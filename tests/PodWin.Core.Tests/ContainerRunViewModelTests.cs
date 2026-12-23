@@ -59,7 +59,8 @@ public sealed class ContainerRunViewModelTests
         Assert.False(model.IsRunEnabled);
         Assert.Null(model.ReviewContent);
         Assert.Contains(model.Errors, error => error.Code == RunConfigurationErrorCode.CommandArgumentEmpty);
-        Assert.Contains("An argument can't be an empty line.", model.ErrorMessages);
+        Assert.Matches(@"^Line \d is blank\. Enter an argument or remove the line\.$", model.Messages.Arguments);
+        Assert.Equal(model.Messages.Arguments, model.ReviewHint);
     }
 
     [Fact]

@@ -284,12 +284,12 @@ public sealed partial class NativeSmokeRuntimeTests
             model.ArgumentsText = blank;
             Assert.Null(model.Plan);
             Assert.False(model.IsRunEnabled);
-            Assert.Contains("An argument can't be an empty line.", model.ErrorMessages);
+            Assert.Equal("Line 2 is blank. Enter an argument or remove the line.", model.Messages.Arguments);
         }
 
         model.ArgumentsText = "sh\r-c\r  echo ok  ";
         Assert.True(model.IsRunEnabled);
-        Assert.Empty(model.ErrorMessages);
+        Assert.Equal(new PodWin.Presentation.RunFormMessages(), model.Messages);
         Assert.Collection(model.Plan!.Command,
             argument => Assert.Equal("sh", argument),
             argument => Assert.Equal("-c", argument),

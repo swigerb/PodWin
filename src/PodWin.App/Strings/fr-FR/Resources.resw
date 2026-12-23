@@ -5908,7 +5908,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>ID de conteneur : {0}.</value></data>
   <data name="ContainerRunErrorNameRequired" xml:space="preserve"><value>Saisissez un nom de conteneur.</value></data>
   <data name="ContainerRunErrorNameInvalid" xml:space="preserve"><value>Commencez le nom par une lettre ou un chiffre. Utilisez uniquement des lettres, des chiffres, des traits de soulignement (_), des points (.) ou des tirets (-).</value></data>
-  <data name="ContainerRunErrorCommandArgumentEmpty" xml:space="preserve"><value>Un argument ne peut pas être une ligne vide.</value></data>
+  <data name="ContainerRunErrorCommandArgumentEmpty" xml:space="preserve"><value>La ligne {0} est vide. Entrez un argument ou supprimez la ligne.</value></data>
   <data name="ContainerRunErrorCommandArgumentInvalid" xml:space="preserve"><value>Le premier argument ne peut pas être vide, et les arguments ne peuvent pas contenir de caractères nuls ou non valides.</value></data>
   <data name="ContainerRunErrorImageDangling" xml:space="preserve"><value>Cette image n’a ni nom ni balise. Ajoutez-lui une balise avant de l’exécuter.</value></data>
   <data name="ContainerRunErrorImageDigestRequired" xml:space="preserve"><value>Cette image nécessite un condensat sha256 complet.</value></data>
@@ -5948,7 +5948,6 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunHostPort.AutomationProperties.Name" xml:space="preserve"><value>Port de l'hôte sur ce PC</value></data>
   <data name="ContainerRunContainerPort.Header" xml:space="preserve"><value>Port du conteneur</value></data>
   <data name="ContainerRunContainerPort.AutomationProperties.Name" xml:space="preserve"><value>Port du conteneur, TCP</value></data>
-  <data name="ContainerRunErrors.AutomationProperties.Name" xml:space="preserve"><value>Problèmes de paramètres d'exécution</value></data>
   <data name="ImageRunAction.Text" xml:space="preserve"><value>Exécuter…</value></data>
   <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>Exécuter l'image comme conteneur</value></data>
   <data name="ContainerRunResultOpenInBrowser" xml:space="preserve"><value>Ouvrir dans le navigateur</value></data>

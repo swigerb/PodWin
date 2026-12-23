@@ -1,3 +1,4 @@
+using System.Globalization;
 using PodWin.Core;
 
 namespace PodWin.Presentation;
@@ -33,30 +34,57 @@ public static class RunFieldErrorText
         _ => GenericKey
     };
 
-    public static IReadOnlyList<string> Messages(
-        IUiStrings strings,
-        IEnumerable<RunConfigurationError> errors)
+    /// <summary>The localized messages for these errors, grouped by the form field that they belong to.</summary>
+    public static RunFormMessages ByField(IUiStrings strings, IEnumerable<RunConfigurationError> errors)
     {
         ArgumentNullException.ThrowIfNull(strings);
         ArgumentNullException.ThrowIfNull(errors);
 
-        var codes = errors.Select(error => error.Code).ToArray();
-        var hasNameRequired = codes.Contains(RunConfigurationErrorCode.NameRequired);
-        var hasSpecificPort = codes.Any(IsSpecificPortCode);
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        List<string> messages = [];
-        foreach (var code in codes)
-        {
-            if (code == RunConfigurationErrorCode.NameInvalid && hasNameRequired)
-                continue;
-            if (code == RunConfigurationErrorCode.PortMappingInvalid && hasSpecificPort)
-                continue;
-            var text = strings.GetString(Key(code));
-            if (seen.Add(text))
-                messages.Add(text);
-        }
+        var fields = Relevant(errors).ToLookup(error => Field(error.Code), error => Text(strings, error));
+        return new(
+            Joined(RunFormField.General), Joined(RunFormField.Name), Joined(RunFormField.Arguments),
+            Joined(RunFormField.HostPort), Joined(RunFormField.ContainerPort));
 
-        return messages;
+        string Joined(RunFormField field) => string.Join('\n', fields[field].Distinct(StringComparer.Ordinal));
+    }
+
+    private enum RunFormField { General, Name, Arguments, HostPort, ContainerPort }
+
+    private static RunFormField Field(RunConfigurationErrorCode code) => code switch
+    {
+        RunConfigurationErrorCode.NameRequired or RunConfigurationErrorCode.NameInvalid => RunFormField.Name,
+        RunConfigurationErrorCode.CommandArgumentEmpty or RunConfigurationErrorCode.CommandArgumentInvalid =>
+            RunFormField.Arguments,
+        RunConfigurationErrorCode.PortContainerPortOutOfRange => RunFormField.ContainerPort,
+        RunConfigurationErrorCode.PortMappingRequired or RunConfigurationErrorCode.PortMappingInvalid =>
+            RunFormField.HostPort,
+        _ when IsSpecificPortCode(code) => RunFormField.HostPort,
+        _ => RunFormField.General
+    };
+
+    // Drops a general message when a more precise one covers the same problem.
+    private static List<RunConfigurationError> Relevant(IEnumerable<RunConfigurationError> errors)
+    {
+        var all = errors.ToArray();
+        var hasNameRequired = all.Any(error => error.Code == RunConfigurationErrorCode.NameRequired);
+        var hasSpecificPort = all.Any(error => IsSpecificPortCode(error.Code));
+        var firstBlank = Array.Find(all, error => error.Code == RunConfigurationErrorCode.CommandArgumentEmpty);
+        return [.. all.Where(error => error.Code switch
+        {
+            RunConfigurationErrorCode.NameInvalid => !hasNameRequired,
+            RunConfigurationErrorCode.PortMappingInvalid => !hasSpecificPort,
+            RunConfigurationErrorCode.CommandArgumentInvalid => firstBlank is null,
+            RunConfigurationErrorCode.CommandArgumentEmpty => ReferenceEquals(error, firstBlank),
+            _ => true
+        })];
+    }
+
+    private static string Text(IUiStrings strings, RunConfigurationError error)
+    {
+        var text = strings.GetString(Key(error.Code));
+        return error.Code == RunConfigurationErrorCode.CommandArgumentEmpty
+            ? string.Format(CultureInfo.CurrentCulture, text, error.Index.GetValueOrDefault() + 1)
+            : text;
     }
 
     private static bool IsSpecificPortCode(RunConfigurationErrorCode code) => code is

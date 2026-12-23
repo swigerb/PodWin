@@ -2448,7 +2448,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>Container ID: {0}.</value></data>
   <data name="ContainerRunErrorNameRequired" xml:space="preserve"><value>Enter a container name.</value></data>
   <data name="ContainerRunErrorNameInvalid" xml:space="preserve"><value>Start the name with a letter or digit. Use only letters, digits, underscores (_), periods (.) or hyphens (-).</value></data>
-  <data name="ContainerRunErrorCommandArgumentEmpty" xml:space="preserve"><value>An argument can't be an empty line.</value></data>
+  <data name="ContainerRunErrorCommandArgumentEmpty" xml:space="preserve"><value>Line {0} is blank. Enter an argument or remove the line.</value></data>
   <data name="ContainerRunErrorCommandArgumentInvalid" xml:space="preserve"><value>The first argument can't be blank, and arguments can't contain null or invalid characters.</value></data>
   <data name="ContainerRunErrorImageDangling" xml:space="preserve"><value>This image has no name or tag. Tag it before you run it.</value></data>
   <data name="ContainerRunErrorImageDigestRequired" xml:space="preserve"><value>This image needs a full sha256 digest.</value></data>
@@ -2488,7 +2488,6 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunHostPort.AutomationProperties.Name" xml:space="preserve"><value>Host port on this PC</value></data>
   <data name="ContainerRunContainerPort.Header" xml:space="preserve"><value>Container port</value></data>
   <data name="ContainerRunContainerPort.AutomationProperties.Name" xml:space="preserve"><value>Container port, TCP</value></data>
-  <data name="ContainerRunErrors.AutomationProperties.Name" xml:space="preserve"><value>Run settings problems</value></data>
   <data name="ImageRunAction.Text" xml:space="preserve"><value>Run…</value></data>
   <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>Run image as a container</value></data>
   <data name="ContainerRunResultOpenInBrowser" xml:space="preserve"><value>Open in browser</value></data>

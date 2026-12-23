@@ -9,6 +9,9 @@ public sealed partial class ContainerRunViewModel : ObservableObject
     private readonly IUiStrings strings;
     private readonly RuntimeCapabilityContext capabilities;
     private OrdinaryContainerRunValidation validation = null!;
+    private bool nameEdited;
+    private bool hostPortEdited;
+    private bool containerPortEdited;
 
     public ContainerRunViewModel(
         IUiStrings strings,
@@ -58,7 +61,15 @@ public sealed partial class ContainerRunViewModel : ObservableObject
     public OrdinaryContainerRunValidation Validation => validation;
     public OrdinaryContainerRunPlan? Plan => validation.Plan;
     public IReadOnlyList<RunConfigurationError> Errors => validation.Errors;
-    public IReadOnlyList<string> ErrorMessages { get; private set; } = [];
+
+    // A field that is still untouched has no message of its own; ReviewHint already says that it is needed.
+    [ObservableProperty]
+    public partial RunFormMessages Messages { get; private set; } = new();
+
+    /// <summary>Why Review is disabled. Empty when it is enabled.</summary>
+    [ObservableProperty]
+    public partial string ReviewHint { get; private set; } = "";
+
     public bool IsRunEnabled => IsAvailable && Plan is not null;
     public OrdinaryContainerRunPlan? ConfirmedPlan { get; private set; }
     public bool IsReviewConfirmed => ConfirmedPlan is not null;
@@ -66,11 +77,31 @@ public sealed partial class ContainerRunViewModel : ObservableObject
         ? ContainerRunConsentText.Review(strings, plan)
         : null;
 
-    partial void OnNameChanged(string value) => Revalidate();
+    partial void OnNameChanged(string value)
+    {
+        nameEdited = true;
+        Revalidate();
+    }
+
     partial void OnArgumentsTextChanged(string value) => Revalidate();
-    partial void OnPublishPortChanged(bool value) => Revalidate();
-    partial void OnHostPortChanged(int? value) => Revalidate();
-    partial void OnContainerPortChanged(int? value) => Revalidate();
+
+    partial void OnPublishPortChanged(bool value)
+    {
+        hostPortEdited = containerPortEdited = false;
+        Revalidate();
+    }
+
+    partial void OnHostPortChanged(int? value)
+    {
+        hostPortEdited = true;
+        Revalidate();
+    }
+
+    partial void OnContainerPortChanged(int? value)
+    {
+        containerPortEdited = true;
+        Revalidate();
+    }
 
     public bool ConfirmReview()
     {
@@ -182,8 +213,14 @@ public sealed partial class ContainerRunViewModel : ObservableObject
         OnPropertyChanged(nameof(Validation));
         OnPropertyChanged(nameof(Plan));
         OnPropertyChanged(nameof(Errors));
-        ErrorMessages = RunFieldErrorText.Messages(strings, validation.Errors);
-        OnPropertyChanged(nameof(ErrorMessages));
+        var messages = RunFieldErrorText.ByField(strings, validation.Errors);
+        ReviewHint = IsAvailable ? messages.First : UnavailableReason;
+        Messages = messages with
+        {
+            Name = nameEdited ? messages.Name : "",
+            HostPort = hostPortEdited ? messages.HostPort : "",
+            ContainerPort = containerPortEdited ? messages.ContainerPort : ""
+        };
         OnPropertyChanged(nameof(IsRunEnabled));
         OnPropertyChanged(nameof(ReviewContent));
         OnPropertyChanged(nameof(ConfirmedPlan));

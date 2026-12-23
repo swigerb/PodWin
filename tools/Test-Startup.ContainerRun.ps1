@@ -30,6 +30,8 @@
 
 function Initialize-ContainerRunForm($Scenario, [string] $Name) {
     Open-ContainerRunDialog $Scenario.Image
+    $needsName = Get-ResourceValue 'ContainerRunErrorNameRequired'
+    $null = Wait-ForUi { Test-ContainerRunText 'ContainerRunReviewHint' $needsName } 'the reason that Review is disabled in a new Run form'
     $nameBox = Wait-ForUi { By-Id 'ContainerRunName' } 'the container name box'
     $nameBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Name)
     if ($Scenario.ContainsKey('Port')) { Set-ContainerRunPort $Scenario.Port }
@@ -44,46 +46,44 @@ function Set-ContainerRunPort([int] $Port) {
     }
 }
 
+# Like a person, works in the focused box, so the form may scroll to keep that box's message in view.
 function Set-ContainerRunArguments([string] $Text) {
     $box = Wait-ForUi { By-Id 'ContainerRunArguments' } 'the Arguments box'
+    $box.SetFocus()
     $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Text)
 }
 
-function Test-ContainerRunErrorShown([string] $Message) {
-    $errors = By-Id 'ContainerRunErrors'
-    if (-not $errors) { return $false }
+function Test-ContainerRunText([string] $Id, [string] $Message) {
     try {
-        $items = @($errors.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-            [System.Windows.Automation.Condition]::TrueCondition))
+        $element = By-Id $Id
+        [bool] ($element -and $element.Current.Name -ceq $Message -and -not $element.Current.IsOffscreen)
     }
     catch {
         if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
-        return $false
+        $false
     }
-    foreach ($item in $items) {
-        try {
-            if ($item.Current.Name -ceq $Message -and -not $item.Current.IsOffscreen) { return $true }
-        }
-        catch {
-            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
-        }
-    }
-    $false
 }
 
-# Runs inside one already-open, baseline-valid form: a blank interior line must disable Review with the exact error, and restoring valid text must clear both.
+# Runs inside one already-open, baseline-valid form: a blank interior line must disable Review and name the line both
+# under Arguments and next to Review, without scrolling. Restoring valid text must clear all three.
 function Assert-ContainerRunArgumentsField {
-    $message = Get-ResourceValue 'ContainerRunErrorCommandArgumentEmpty'
+    $message = (Get-ResourceValue 'ContainerRunErrorCommandArgumentEmpty') -f 2
     $valid = "sh`r`n-c`r`necho ok"
     Set-ContainerRunArguments $valid
     $null = Wait-ForUi { $review = By-Id 'ContainerRunReview'; if ($review -and $review.Current.IsEnabled) { $review } } 'Review enabled for valid multi-line Arguments'
-    if (Test-ContainerRunErrorShown $message) { throw 'Valid multi-line Arguments showed the empty-argument error.' }
+    foreach ($id in 'ContainerRunArgumentsError', 'ContainerRunReviewHint') {
+        if (Test-ContainerRunText $id $message) { throw "Valid multi-line Arguments showed the blank-line message in $id." }
+    }
     Set-ContainerRunArguments "sh`r`n`r`n-c`r`necho ok"
     $null = Wait-ForUi { $review = By-Id 'ContainerRunReview'; if ($review -and -not $review.Current.IsEnabled) { $review } } 'Review disabled for an empty Arguments line'
-    $null = Wait-ForUi { Test-ContainerRunErrorShown $message } 'the empty-argument error in the Run settings problems'
+    foreach ($id in 'ContainerRunArgumentsError', 'ContainerRunReviewHint') {
+        $null = Wait-ForUi { Test-ContainerRunText $id $message } "the blank-line message in $id"
+    }
     Set-ContainerRunArguments $valid
     $null = Wait-ForUi { $review = By-Id 'ContainerRunReview'; if ($review -and $review.Current.IsEnabled) { $review } } 'Review re-enabled after restoring valid Arguments'
-    $null = Wait-ForUi { -not (Test-ContainerRunErrorShown $message) } 'the empty-argument error to clear'
+    foreach ($id in 'ContainerRunArgumentsError', 'ContainerRunReviewHint') {
+        $null = Wait-ForUi { -not (Test-ContainerRunText $id $message) } "the blank-line message in $id to clear"
+    }
 }
 
 function Assert-ContainerRunReview($Scenario, [string] $Name) {

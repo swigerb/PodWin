@@ -134,48 +134,73 @@ public sealed class ContainerRunUiContractTests
     public void PortInputRefusesAnythingThatIsNotAWholePortNumber(double value, int? expected) =>
         Assert.Equal(expected, RunPortInput.FromNumberBox(value));
 
-    [Fact]
-    public void ValidationErrorsRegionIsPoliteBoundAndRaisesLiveRegionChanged()
-    {
-        var region = ById(Dialog(), "ContainerRunErrors");
-        var code = DialogCode();
-
-        Assert.Equal("ErrorsList", (string?)region.Attribute(xaml + "Name"));
-        var item = region.Descendants().Single(e => e.Name.LocalName == "TextBlock");
-        Assert.Equal("{x:Bind}", (string?)item.Attribute("AutomationProperties.Name"));
-        Assert.Contains("ViewModel.PropertyChanged += ", code, StringComparison.Ordinal);
-        Assert.Contains("ViewModel.PropertyChanged -= ", code, StringComparison.Ordinal);
-        Assert.Contains("nameof(ContainerRunViewModel.ErrorMessages)", code, StringComparison.Ordinal);
-        Assert.DoesNotContain("nameof(ContainerRunViewModel.Errors)", code, StringComparison.Ordinal);
-        Assert.Contains("FrameworkElementAutomationPeer.FromElement(ErrorsList)", code, StringComparison.Ordinal);
-        Assert.Contains("RaiseAutomationEvent(AutomationEvents.LiveRegionChanged)", code, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void ValidationErrorsRegionIsPoliteAndBoundToTheViewModel()
-    {
-        var region = ById(Dialog(), "ContainerRunErrors");
-
-        Assert.Equal("Polite", (string?)region.Attribute("AutomationProperties.LiveSetting"));
-        Assert.Equal("False", (string?)region.Attribute("IsTabStop"));
-        Assert.Equal("{x:Bind ViewModel.ErrorMessages, Mode=OneWay}", (string?)region.Attribute("ItemsSource"));
-        Assert.Equal("ContainerRunErrors", (string?)region.Attribute(xaml + "Uid"));
-        // The message text is the signal; it is never conveyed by color alone.
-        Assert.Contains(region.Descendants(), e => e.Name.LocalName == "TextBlock"
-            && (string?)e.Attribute("Text") == "{x:Bind}");
-    }
-
-    [Fact]
-    public void ContentIsScrollViewerBoundedAndEveryControlIsInsideIt()
+    [Theory]
+    [InlineData("ContainerRunName", "NameBox", "ContainerRunNameError", "Name")]
+    [InlineData("ContainerRunArguments", "ArgumentsBox", "ContainerRunArgumentsError", "Arguments")]
+    public void AFieldMessageFollowsItsFieldAndDescribesIt(string field, string name, string message, string property)
     {
         var doc = Dialog();
-        var content = doc.Root!.Elements().First(e => !e.Name.LocalName.Contains('.', StringComparison.Ordinal));
+        var control = ById(doc, field);
+        var text = control.ElementsAfterSelf().First();
 
-        Assert.Equal("ScrollViewer", content.Name.LocalName);
-        Assert.Equal("Auto", (string?)content.Attribute("VerticalScrollBarVisibility"));
-        Assert.True(double.Parse((string)content.Attribute("MaxHeight")!,
+        Assert.Equal(message, (string?)text.Attribute(automationId));
+        Assert.Equal($"{{x:Bind ViewModel.Messages.{property}, Mode=OneWay}}", (string?)text.Attribute("Text"));
+        Assert.Equal(name, (string?)control.Attribute(xaml + "Name"));
+        Assert.Contains($"({name}, {property}Error)", DialogCode(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PortMessagesFollowThePortFieldsAndEveryFieldIsDescribedByItsMessage()
+    {
+        var doc = Dialog();
+        var ports = ById(doc, "ContainerRunHostPort").Parent!;
+
+        Assert.Equal(["ContainerRunHostPortError", "ContainerRunContainerPortError"],
+            ports.ElementsAfterSelf().Select(e => (string?)e.Attribute(automationId)));
+        Assert.Contains("(HostPortBox, HostPortError), (ContainerPortBox, ContainerPortError)", DialogCode(),
+            StringComparison.Ordinal);
+        Assert.Contains("AutomationProperties.GetDescribedBy(field).Add(message);", DialogCode(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheReviewHintIsOutsideTheScrollAreaAndIsTheOnlyLiveRegion()
+    {
+        var doc = Dialog();
+        var hint = ById(doc, "ContainerRunReviewHint");
+
+        Assert.DoesNotContain(hint.Ancestors(), e => e.Name.LocalName == "ScrollViewer");
+        Assert.Equal("{x:Bind ViewModel.ReviewHint, Mode=OneWay}", (string?)hint.Attribute("Text"));
+        Assert.Equal("Polite", (string?)hint.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Same(hint, Assert.Single(doc.Descendants(), e => e.Attribute("AutomationProperties.LiveSetting") is not null));
+    }
+
+    [Fact]
+    public void TheHintIsAnnouncedAfterTypingPauses()
+    {
+        var code = DialogCode();
+        var changed = Method(code, "private void ViewModel_PropertyChanged(").ReplaceLineEndings("\n");
+        var tick = Method(code, "private void AnnounceTimer_Tick(");
+
+        Assert.Contains("nameof(ContainerRunViewModel.Validation)", changed, StringComparison.Ordinal);
+        Assert.Contains("announceTimer.Stop();\n            announceTimer.Start();", changed, StringComparison.Ordinal);
+        Assert.DoesNotContain("LiveRegionChanged", changed, StringComparison.Ordinal);
+        Assert.Contains("if (announcement.IsNew(ViewModel.ReviewHint))", tick, StringComparison.Ordinal);
+        Assert.Contains("RaiseAutomationEvent(AutomationEvents.LiveRegionChanged)", tick, StringComparison.Ordinal);
+        Assert.Contains("announceTimer.IsRepeating = false;", code, StringComparison.Ordinal);
+        Assert.Contains("announceTimer.Tick -= AnnounceTimer_Tick;", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EveryControlIsInsideOneBoundedScrollArea()
+    {
+        var doc = Dialog();
+        var scroll = Assert.Single(doc.Descendants(), e => e.Name.LocalName == "ScrollViewer");
+
+        Assert.Equal("Auto", (string?)scroll.Attribute("VerticalScrollBarVisibility"));
+        Assert.True(double.Parse((string)scroll.Attribute("MaxHeight")!,
             System.Globalization.CultureInfo.InvariantCulture) <= 600);
-        Assert.All(Interactive(doc), control => Assert.Contains(control.Ancestors(), a => a == content));
+        Assert.Equal(["*", "Auto"], scroll.Parent!.Elements().First().Elements().Select(row => (string?)row.Attribute("Height")));
+        Assert.All(Interactive(doc), control => Assert.Contains(control.Ancestors(), a => a == scroll));
     }
 
     [Fact]
@@ -262,7 +287,6 @@ public sealed class ContainerRunUiContractTests
                          || k.StartsWith("ContainerRunPublish.", StringComparison.Ordinal)
                          || k.StartsWith("ContainerRunHost", StringComparison.Ordinal)
                          || k.StartsWith("ContainerRunContainerPort.", StringComparison.Ordinal)
-                         || k.StartsWith("ContainerRunErrors.", StringComparison.Ordinal)
                          || k.StartsWith("ContainerRunUnavailable.", StringComparison.Ordinal)
                          || k.StartsWith("ContainerRunImageLabel.", StringComparison.Ordinal)))
                 Assert.True(other.ContainsKey(key), $"{locale} {key}");

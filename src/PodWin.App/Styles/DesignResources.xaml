@@ -149,6 +149,9 @@
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
+    <Style x:Key="PodWinFieldErrorStyle" TargetType="TextBlock" BasedOn="{StaticResource PodWinCaptionStyle}">
+        <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+    </Style>
     <Style x:Key="PodWinCardHeaderIconStyle" TargetType="FontIcon">
         <Setter Property="FontFamily" Value="Segoe Fluent Icons" />
         <Setter Property="FontSize" Value="16" />

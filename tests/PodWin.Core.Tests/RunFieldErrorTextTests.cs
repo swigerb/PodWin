@@ -60,9 +60,7 @@ public sealed class RunFieldErrorTextTests
             foreach (var key in AllKeys)
                 Assert.False(string.IsNullOrWhiteSpace(resources.GetValueOrDefault(key)), $"{locale} {key}");
             Assert.DoesNotContain(resources.Keys, key =>
-                key.StartsWith("ContainerRunError", StringComparison.Ordinal) &&
-                !key.StartsWith("ContainerRunErrors.", StringComparison.Ordinal) &&
-                !AllKeys.Contains(key));
+                key.StartsWith("ContainerRunError", StringComparison.Ordinal) && !AllKeys.Contains(key));
         }
     }
 
@@ -105,161 +103,186 @@ public sealed class RunFieldErrorTextTests
         _ => @"ない|ません"
     };
 
-    [Fact]
-    public void MessagesComeFromStringsNotCoreMessage()
+    public static TheoryData<RunConfigurationErrorCode, string> FieldOfEveryCode
     {
-        var errors = Codes.Select(code => Error(code)).Append(new RunConfigurationError("x", "Core text", RunConfigurationErrorCode.Unspecified)).ToArray();
-
-        var messages = RunFieldErrorText.Messages(marked, errors);
-
-        Assert.All(messages, message =>
+        get
         {
-            Assert.StartsWith("«ContainerRunError", message, StringComparison.Ordinal);
-            Assert.DoesNotContain("Core", message, StringComparison.Ordinal);
-        });
-        Assert.Contains("«ContainerRunErrorCommandArgumentEmpty»", messages);
-        Assert.Contains("«" + generic + "»", messages);
-    }
-
-    [Fact]
-    public void DuplicateLocalizedMessagesAreShownOnce()
-    {
-        var capability = RunConfigurationErrorCode.CapabilityUnavailable;
-        var repeated = RunFieldErrorText.Messages(
-            marked, [Error(capability, "A"), Error(capability, "B"), Error(capability, "C")]);
-        Assert.Equal(["«ContainerRunErrorCapabilityUnavailable»"], repeated);
-
-        var sameText = new ResourceStrings(key => key is "ContainerRunErrorNameInvalid" or "ContainerRunErrorCommandArgumentEmpty" ? "same" : key);
-        Assert.Equal(
-            ["same", "ContainerRunErrorImageDangling"],
-            RunFieldErrorText.Messages(sameText, [
-                Error(RunConfigurationErrorCode.NameInvalid),
-                Error(RunConfigurationErrorCode.CommandArgumentEmpty),
-                Error(RunConfigurationErrorCode.ImageDangling)]));
-
-        var differentCase = new ResourceStrings(key => key == "ContainerRunErrorNameInvalid" ? "Same" : "same");
-        Assert.Equal(2, RunFieldErrorText.Messages(differentCase, [
-            Error(RunConfigurationErrorCode.NameInvalid),
-            Error(RunConfigurationErrorCode.CommandArgumentEmpty)]).Count);
-    }
-
-    [Fact]
-    public void ErrorsKeepTheirOrderAfterDeduplication()
-    {
-        var result = RunFieldErrorText.Messages(marked, [
-            Error(RunConfigurationErrorCode.PortsTooMany),
-            Error(RunConfigurationErrorCode.ImageDangling),
-            Error(RunConfigurationErrorCode.PortsTooMany),
-            Error(RunConfigurationErrorCode.NameRequired)]);
-
-        Assert.Equal(
-            ["«ContainerRunErrorPortsTooMany»", "«ContainerRunErrorImageDangling»", "«ContainerRunErrorNameRequired»"],
-            result);
+            var fields = new TheoryData<RunConfigurationErrorCode, string>();
+            foreach (var code in Codes)
+                fields.Add(code, code switch
+                {
+                    RunConfigurationErrorCode.NameRequired or RunConfigurationErrorCode.NameInvalid =>
+                        nameof(RunFormMessages.Name),
+                    RunConfigurationErrorCode.CommandArgumentEmpty or RunConfigurationErrorCode.CommandArgumentInvalid =>
+                        nameof(RunFormMessages.Arguments),
+                    RunConfigurationErrorCode.PortContainerPortOutOfRange => nameof(RunFormMessages.ContainerPort),
+                    _ when code.ToString().StartsWith("Port", StringComparison.Ordinal) => nameof(RunFormMessages.HostPort),
+                    _ => nameof(RunFormMessages.General)
+                });
+            return fields;
+        }
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void NameRequiredHidesNameInvalidInEitherOrder(bool invalidFirst)
+    [MemberData(nameof(FieldOfEveryCode))]
+    public void EveryErrorAppearsBesideItsOwnFieldInEveryLocale(RunConfigurationErrorCode code, string field)
     {
-        RunConfigurationError[] both = invalidFirst
-            ? [Error(RunConfigurationErrorCode.NameInvalid), Error(RunConfigurationErrorCode.NameRequired)]
-            : [Error(RunConfigurationErrorCode.NameRequired), Error(RunConfigurationErrorCode.NameInvalid)];
+        foreach (var locale in locales)
+        {
+            var resources = Resources(locale);
+            var messages = RunFieldErrorText.ByField(
+                new ResourceStrings(key => resources[key]), [Error(code) with { Index = 2 }]);
+            var shown = typeof(RunFormMessages).GetProperties()
+                .Where(property => property.Name != nameof(RunFormMessages.First))
+                .Select(property => (property.Name, Text: (string)property.GetValue(messages)!))
+                .Where(item => item.Text.Length > 0);
 
-        Assert.Equal(["«ContainerRunErrorNameRequired»"], RunFieldErrorText.Messages(marked, both));
-        Assert.Equal(["«ContainerRunErrorNameInvalid»"],
-            RunFieldErrorText.Messages(marked, [Error(RunConfigurationErrorCode.NameInvalid)]));
-        Assert.Equal(["«ContainerRunErrorNameRequired»"],
-            RunFieldErrorText.Messages(marked, [Error(RunConfigurationErrorCode.NameRequired)]));
+            var (name, text) = Assert.Single(shown);
+            Assert.Equal(field, name);
+            Assert.Equal(text, messages.First);
+            Assert.DoesNotContain("Core English", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("{0}", text, StringComparison.Ordinal);
+            if (code == RunConfigurationErrorCode.CommandArgumentEmpty)
+                Assert.Contains("3", text, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void UnknownErrorsUseTheGenericMessageAboveTheFields() =>
+        Assert.Equal(new RunFormMessages(General: "«" + generic + "»"),
+            RunFieldErrorText.ByField(marked, [Error(RunConfigurationErrorCode.Unspecified)]));
+
+    [Fact]
+    public void SeveralProblemsWithOneFieldAreListedOnceEach()
+    {
+        var general = RunFieldErrorText.ByField(marked, [
+            Error(RunConfigurationErrorCode.ImageDangling), Error(RunConfigurationErrorCode.CapabilityUnavailable, "A"),
+            Error(RunConfigurationErrorCode.CapabilityUnavailable, "B")]).General;
+
+        Assert.Equal("«ContainerRunErrorImageDangling»\n«ContainerRunErrorCapabilityUnavailable»", general);
     }
 
     [Theory]
-    [InlineData(RunConfigurationErrorCode.PortHostAddressNotLoopback)]
-    [InlineData(RunConfigurationErrorCode.PortHostPortOutOfRange)]
-    [InlineData(RunConfigurationErrorCode.PortContainerPortOutOfRange)]
-    [InlineData(RunConfigurationErrorCode.PortRangeNotSupported)]
-    [InlineData(RunConfigurationErrorCode.PortProtocolNotSupported)]
-    [InlineData(RunConfigurationErrorCode.PortsTooMany)]
-    public void ASpecificPortErrorHidesPortMappingInvalid(RunConfigurationErrorCode specific)
+    [InlineData(RunConfigurationErrorCode.NameRequired, RunConfigurationErrorCode.NameInvalid)]
+    [InlineData(RunConfigurationErrorCode.CommandArgumentEmpty, RunConfigurationErrorCode.CommandArgumentInvalid)]
+    [InlineData(RunConfigurationErrorCode.PortHostAddressNotLoopback, RunConfigurationErrorCode.PortMappingInvalid)]
+    [InlineData(RunConfigurationErrorCode.PortHostPortOutOfRange, RunConfigurationErrorCode.PortMappingInvalid)]
+    [InlineData(RunConfigurationErrorCode.PortContainerPortOutOfRange, RunConfigurationErrorCode.PortMappingInvalid)]
+    [InlineData(RunConfigurationErrorCode.PortRangeNotSupported, RunConfigurationErrorCode.PortMappingInvalid)]
+    [InlineData(RunConfigurationErrorCode.PortProtocolNotSupported, RunConfigurationErrorCode.PortMappingInvalid)]
+    [InlineData(RunConfigurationErrorCode.PortsTooMany, RunConfigurationErrorCode.PortMappingInvalid)]
+    public void APreciseMessageHidesTheGeneralOneInEitherOrder(
+        RunConfigurationErrorCode precise, RunConfigurationErrorCode general)
     {
-        var expected = new[] { "«" + RunFieldErrorText.Key(specific) + "»" };
+        var expected = RunFieldErrorText.ByField(marked, [Error(precise)]);
 
-        Assert.Equal(expected, RunFieldErrorText.Messages(
-            marked, [Error(RunConfigurationErrorCode.PortMappingInvalid), Error(specific)]));
-        Assert.Equal(expected, RunFieldErrorText.Messages(
-            marked, [Error(specific), Error(RunConfigurationErrorCode.PortMappingInvalid)]));
+        Assert.Equal(expected, RunFieldErrorText.ByField(marked, [Error(precise), Error(general)]));
+        Assert.Equal(expected, RunFieldErrorText.ByField(marked, [Error(general), Error(precise)]));
+        Assert.NotEqual(new RunFormMessages(), RunFieldErrorText.ByField(marked, [Error(general)]));
     }
 
     [Fact]
-    public void PortMappingInvalidAndRequiredStayWhenNoSpecificPortErrorIsPresent()
+    public void ByFieldRejectsNullArguments()
     {
-        Assert.Equal(["«ContainerRunErrorPortMappingInvalid»"],
-            RunFieldErrorText.Messages(marked, [Error(RunConfigurationErrorCode.PortMappingInvalid)]));
-        Assert.Equal(["«ContainerRunErrorPortMappingRequired»"],
-            RunFieldErrorText.Messages(marked, [Error(RunConfigurationErrorCode.PortMappingRequired)]));
-        Assert.Equal(
-            ["«ContainerRunErrorPortMappingInvalid»", "«ContainerRunErrorPortMappingRequired»"],
-            RunFieldErrorText.Messages(marked, [
-                Error(RunConfigurationErrorCode.PortMappingInvalid), Error(RunConfigurationErrorCode.PortMappingRequired)]));
-        Assert.Equal(
-            ["«ContainerRunErrorPortMappingRequired»", "«ContainerRunErrorPortProtocolNotSupported»"],
-            RunFieldErrorText.Messages(marked, [
-                Error(RunConfigurationErrorCode.PortMappingRequired), Error(RunConfigurationErrorCode.PortProtocolNotSupported)]));
-        Assert.Equal(["«ContainerRunErrorNameInvalid»", "«ContainerRunErrorPortMappingInvalid»"],
-            RunFieldErrorText.Messages(marked, [
-                Error(RunConfigurationErrorCode.NameInvalid), Error(RunConfigurationErrorCode.PortMappingInvalid)]));
+        Assert.Throws<ArgumentNullException>(() => RunFieldErrorText.ByField(null!, []));
+        Assert.Throws<ArgumentNullException>(() => RunFieldErrorText.ByField(marked, null!));
     }
 
     [Fact]
-    public void MessagesRejectNullArguments()
-    {
-        Assert.Throws<ArgumentNullException>(() => RunFieldErrorText.Messages(null!, []));
-        Assert.Throws<ArgumentNullException>(() => RunFieldErrorText.Messages(marked, null!));
-    }
-
-    [Fact]
-    public void ViewModelRaisesErrorMessagesOnRevalidate()
+    public void AnUntouchedFieldShowsOnlyTheReviewHint()
     {
         var model = Create(marked);
+        Assert.Equal(new RunFormMessages(), model.Messages);
+        Assert.Equal("«ContainerRunErrorNameRequired»", model.ReviewHint);
+
+        model.Name = "demo";
+        Assert.Equal(("", true), (model.ReviewHint, model.IsRunEnabled));
+
+        model.Name = "";
+        Assert.Equal("«ContainerRunErrorNameRequired»", model.Messages.Name);
+
+        model.Name = "demo";
+        model.PublishPort = true;
+        Assert.Equal(new RunFormMessages(), model.Messages);
+        Assert.Equal("«ContainerRunErrorPortHostPortOutOfRange»", model.ReviewHint);
+
+        model.HostPort = 8080;
+        Assert.Equal(new RunFormMessages(), model.Messages);
+        Assert.Equal("«ContainerRunErrorPortContainerPortOutOfRange»", model.ReviewHint);
+
+        model.HostPort = null;
+        Assert.Equal(new RunFormMessages(HostPort: "«ContainerRunErrorPortHostPortOutOfRange»"), model.Messages);
+
+        model.PublishPort = false;
+        model.PublishPort = true;
+        Assert.Equal(new RunFormMessages(), model.Messages);
+    }
+
+    [Theory]
+    [InlineData("\n", 1)]
+    [InlineData("sh\r\r-c", 2)]
+    [InlineData("sh\r\n-c\r\n\r\necho ok\r\n\r\n", 3)]
+    public void ABlankArgumentNamesItsLineAndClearsWhenItIsFixed(string arguments, int line)
+    {
+        var model = Create(LocalizationTests.English);
+        model.Name = "demo";
+
+        model.ArgumentsText = arguments;
+        var expected = $"Line {line} is blank. Enter an argument or remove the line.";
+        Assert.Equal(new RunFormMessages(Arguments: expected), model.Messages);
+        Assert.Equal(expected, model.ReviewHint);
+
+        model.ArgumentsText = "sh";
+        Assert.Equal((new RunFormMessages(), ""), (model.Messages, model.ReviewHint));
+    }
+
+    [Fact]
+    public void AnUnavailableRunExplainsItselfNextToTheDisabledButton()
+    {
+        var model = new ContainerRunViewModel(marked, image, target, capabilities, isAvailable: false, "Not on this PC.");
+        Assert.Equal("Not on this PC.", model.ReviewHint);
+
+        model.Name = "demo";
+        Assert.False(model.IsRunEnabled);
+        Assert.Equal("Not on this PC.", model.ReviewHint);
+    }
+
+    [Fact]
+    public void TypingOnRaisesNoChangeWhileTheMessageStaysTheSame()
+    {
+        var model = Create(marked);
+        model.Name = "demo";
+        model.ArgumentsText = "sh\n\n";
         var raised = new List<string?>();
         model.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
 
-        model.Name = "demo";
+        model.ArgumentsText = "sh\n\n-c";
+        Assert.DoesNotContain(nameof(ContainerRunViewModel.Messages), raised);
+        Assert.DoesNotContain(nameof(ContainerRunViewModel.ReviewHint), raised);
 
-        Assert.Contains(nameof(ContainerRunViewModel.ErrorMessages), raised);
-        Assert.Contains(nameof(ContainerRunViewModel.Errors), raised);
-        Assert.Empty(model.ErrorMessages);
-
-        raised.Clear();
-        model.Name = "";
-        Assert.Contains(nameof(ContainerRunViewModel.ErrorMessages), raised);
-        Assert.Equal(["«ContainerRunErrorNameRequired»"], model.ErrorMessages);
+        model.ArgumentsText = "sh\n-c";
+        Assert.Contains(nameof(ContainerRunViewModel.Messages), raised);
+        Assert.Contains(nameof(ContainerRunViewModel.ReviewHint), raised);
     }
 
     [Fact]
-    public void ErrorMessagesAreAlreadyComputedAtConstructionAndMatchTheMapper()
+    public void ASettledMessageIsAnnouncedOnceUntilItClearsOrChanges()
     {
-        var model = Create(marked);
+        var announcement = new SettledAnnouncement("shown when the form opened");
 
-        Assert.Equal(RunFieldErrorText.Messages(marked, model.Errors), model.ErrorMessages);
-        Assert.NotEmpty(model.ErrorMessages);
-    }
-
-    [Fact]
-    public void ValidFormShowsNoMessages()
-    {
-        var model = Create(marked);
-        model.Name = "demo";
-
-        Assert.Empty(model.ErrorMessages);
-        Assert.Empty(model.Errors);
+        Assert.False(announcement.IsNew("shown when the form opened"));
+        Assert.True(announcement.IsNew("line 2"));
+        Assert.False(announcement.IsNew("line 2"));
+        Assert.True(announcement.IsNew("line 3"));
+        Assert.False(announcement.IsNew(""));
+        Assert.True(announcement.IsNew("line 3"));
     }
 
     public static TheoryData<string, string[]> FormRows => new()
     {
         { "empty-name", ["ContainerRunErrorNameRequired"] },
         { "invalid-name", ["ContainerRunErrorNameInvalid"] },
-        { "empty-argument", ["ContainerRunErrorCommandArgumentInvalid", "ContainerRunErrorCommandArgumentEmpty"] },
+        { "empty-argument", ["ContainerRunErrorCommandArgumentEmpty"] },
         { "dangling-image", ["ContainerRunErrorImageReferenceInvalid", "ContainerRunErrorImageDangling"] },
         { "host-port-out-of-range", ["ContainerRunErrorPortHostPortOutOfRange"] },
         { "container-port-out-of-range", ["ContainerRunErrorPortContainerPortOutOfRange"] },
@@ -275,55 +298,10 @@ public sealed class RunFieldErrorTextTests
     {
         var model = FormFor(row);
 
-        Assert.Equal(keys.Select(key => "«" + key + "»"), model.ErrorMessages);
+        Assert.Equal(string.Join('\n', keys.Select(key => "«" + key + "»")), model.ReviewHint);
         Assert.Null(model.Plan);
-        Assert.All(model.ErrorMessages, message => Assert.DoesNotContain(
-            model.Errors, error => message.Contains(error.Message, StringComparison.Ordinal)));
-    }
-
-    [Fact]
-    public void EnglishDialogTextIsTheEnglishResourceForEveryRow()
-    {
-        var english = Resources("en-US");
-        var model = FormFor("only-host-port", new ResourceStrings(key => english[key]));
-
-        Assert.Equal([english["ContainerRunErrorPortContainerPortOutOfRange"]], model.ErrorMessages);
-    }
-
-    [Fact]
-    public void DialogBindsErrorMessagesNotCoreMessage()
-    {
-        var markup = SourceTree.Read(@"src\PodWin.App\ContainerRunDialog.xaml");
-        var list = XDocument.Parse(markup).Descendants()
-            .Single(e => (string?)e.Attribute("{http://schemas.microsoft.com/winfx/2006/xaml}Name") == "ErrorsList");
-        var template = list.Descendants().Single(e => e.Name.LocalName == "DataTemplate");
-        var text = template.Descendants().Single();
-
-        Assert.Equal("{x:Bind ViewModel.ErrorMessages, Mode=OneWay}", (string?)list.Attribute("ItemsSource"));
-        Assert.Equal("x:String", (string?)template.Attribute("{http://schemas.microsoft.com/winfx/2006/xaml}DataType"));
-        Assert.Equal("TextBlock", text.Name.LocalName);
-        Assert.Equal("{x:Bind}", (string?)text.Attribute("Text"));
-        Assert.Equal("{x:Bind}", (string?)text.Attribute("AutomationProperties.Name"));
-        Assert.DoesNotContain("x:Bind Message", markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("RunConfigurationError", markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("ViewModel.Errors", markup, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void LiveRegionKeysOnErrorMessages()
-    {
-        var code = SourceTree.Read(@"src\PodWin.App\ContainerRunDialog.xaml.cs");
-        var start = code.IndexOf("private void ViewModel_PropertyChanged(", StringComparison.Ordinal);
-        Assert.True(start >= 0);
-        var end = code.IndexOf("private void HostPort_ValueChanged", start, StringComparison.Ordinal);
-        var body = code[start..end];
-
-        Assert.Contains(
-            "if (e.PropertyName == nameof(ContainerRunViewModel.ErrorMessages))",
-            body, StringComparison.Ordinal);
-        Assert.DoesNotContain("nameof(ContainerRunViewModel.Errors)", body, StringComparison.Ordinal);
-        Assert.Contains("FrameworkElementAutomationPeer.FromElement(ErrorsList)", body, StringComparison.Ordinal);
-        Assert.Contains("RaiseAutomationEvent(AutomationEvents.LiveRegionChanged)", body, StringComparison.Ordinal);
+        Assert.All(model.Errors, error =>
+            Assert.DoesNotContain(error.Message, model.ReviewHint, StringComparison.Ordinal));
     }
 
     private static readonly ImageSummary image = new(

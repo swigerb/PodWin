@@ -119,7 +119,10 @@ public static class OrdinaryContainerRunPolicy
         if (command is not null)
             for (var index = 0; index < command.Length; index++)
                 if (command[index]?.Length == 0)
-                    errors.Add(new($"Command[{index}]", "Command elements cannot be empty.", RunConfigurationErrorCode.CommandArgumentEmpty));
+                    errors.Add(new($"Command[{index}]", "Command elements cannot be empty.", RunConfigurationErrorCode.CommandArgumentEmpty)
+                    {
+                        Index = index
+                    });
 
         var port = ValidatePorts(ports, errors);
         var imageReference = $"{image.Repository}:{image.Tag}";

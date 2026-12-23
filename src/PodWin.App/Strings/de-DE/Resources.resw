@@ -5876,7 +5876,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>Container-ID: {0}.</value></data>
   <data name="ContainerRunErrorNameRequired" xml:space="preserve"><value>Geben Sie einen Containernamen ein.</value></data>
   <data name="ContainerRunErrorNameInvalid" xml:space="preserve"><value>Beginnen Sie den Namen mit einem Buchstaben oder einer Ziffer. Verwenden Sie nur Buchstaben, Ziffern, Unterstriche (_), Punkte (.) oder Bindestriche (-).</value></data>
-  <data name="ContainerRunErrorCommandArgumentEmpty" xml:space="preserve"><value>Ein Argument darf keine leere Zeile sein.</value></data>
+  <data name="ContainerRunErrorCommandArgumentEmpty" xml:space="preserve"><value>Zeile {0} ist leer. Geben Sie ein Argument ein, oder entfernen Sie die Zeile.</value></data>
   <data name="ContainerRunErrorCommandArgumentInvalid" xml:space="preserve"><value>Das erste Argument darf nicht leer sein, und Argumente dürfen keine Nullzeichen oder ungültigen Zeichen enthalten.</value></data>
   <data name="ContainerRunErrorImageDangling" xml:space="preserve"><value>Dieses Image hat keinen Namen und kein Tag. Versehen Sie es mit einem Tag, bevor Sie es ausführen.</value></data>
   <data name="ContainerRunErrorImageDigestRequired" xml:space="preserve"><value>Dieses Image benötigt einen vollständigen sha256-Digest.</value></data>
@@ -5916,7 +5916,6 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunHostPort.AutomationProperties.Name" xml:space="preserve"><value>Hostport auf diesem PC</value></data>
   <data name="ContainerRunContainerPort.Header" xml:space="preserve"><value>Containerport</value></data>
   <data name="ContainerRunContainerPort.AutomationProperties.Name" xml:space="preserve"><value>Containerport, TCP</value></data>
-  <data name="ContainerRunErrors.AutomationProperties.Name" xml:space="preserve"><value>Probleme mit den Ausführungseinstellungen</value></data>
   <data name="ImageRunAction.Text" xml:space="preserve"><value>Ausführen…</value></data>
   <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>Image als Container ausführen</value></data>
   <data name="ContainerRunResultOpenInBrowser" xml:space="preserve"><value>Im Browser öffnen</value></data>

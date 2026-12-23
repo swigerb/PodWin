@@ -108,7 +108,11 @@ public enum RunConfigurationErrorCode
 public sealed record RunConfigurationError(
     string Field,
     string Message,
-    RunConfigurationErrorCode Code = RunConfigurationErrorCode.Unspecified);
+    RunConfigurationErrorCode Code = RunConfigurationErrorCode.Unspecified)
+{
+    /// <summary>The position in a list field, such as an argument. Null for other fields.</summary>
+    public int? Index { get; init; }
+}
 
 /// <summary>In-memory preview only. Never log or persist arguments, which may contain secrets.</summary>
 public sealed class ContainerRunPreview
