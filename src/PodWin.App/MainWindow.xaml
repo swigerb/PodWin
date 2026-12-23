@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:PodWin.App"
+    xmlns:controls="using:PodWin.App.Controls"
     xmlns:presentation="using:PodWin.Presentation"
     Title="PodWin">
     <Grid x:Name="Root" Loaded="Root_Loaded" SizeChanged="Root_SizeChanged"
@@ -216,8 +217,7 @@
                                         <StackPanel x:Name="OwnedSessionStatusPanel" Spacing="{StaticResource PodWinSpaceSmall}">
                                             <TextBlock x:Name="RetainedSessionStatusText" Visibility="Collapsed"
                                                        TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
-                                                       AutomationProperties.AutomationId="RetainedSessionStatusText"
-                                                       AutomationProperties.LiveSetting="Polite" />
+                                                       AutomationProperties.AutomationId="RetainedSessionStatusText" />
                                             <TextBlock x:Name="OwnedSessionStatusText"
                                                        Text="{x:Bind sessionFlow.StatusText, Mode=OneWay}"
                                                        TextWrapping="Wrap"
@@ -619,7 +619,8 @@
                                 <TextBlock x:Name="FirstRunSessionStatusText"
                                            Text="{x:Bind firstRun.SessionStatus, Mode=OneWay}"
                                            TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
-                                           AutomationProperties.LiveSetting="Polite"
+                                           controls:LiveText.Announces="Polite"
+                                           controls:LiveText.Phase="{x:Bind firstRun.SessionPhase, Mode=OneWay}"
                                            AutomationProperties.AutomationId="FirstRunSessionStatus" />
                                 <StackPanel Visibility="{x:Bind firstRun.BlockingStoragePathVisible, Mode=OneWay}"
                                             Spacing="{StaticResource PodWinSpaceXSmall}">

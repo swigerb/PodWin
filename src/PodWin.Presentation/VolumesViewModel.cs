@@ -15,12 +15,14 @@ public enum VolumeInventoryState
     Stale
 }
 
-public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOffset>? utcNow = null) : ObservableObject
+public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOffset>? utcNow = null)
+    : ObservableObject, IPageVoices
 {
     private IReadOnlyList<VolumeSummary>? volumes;
     private VolumeInventory? mutationInventory;
     private RuntimeCapabilityContext? mutationCapabilities;
     private DateTimeOffset? capturedAt;
+    private (VolumeInventoryState State, DateTimeOffset? Snapshot)? filteredAt;
     private RuntimeSession? connectedSession;
     private HashSet<VolumeListItem> visibleRows = new(ReferenceEqualityComparer.Instance);
     private HashSet<string> uniqueNames = new(StringComparer.Ordinal);
@@ -28,6 +30,17 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsInventoryToolbarVisible))]
     public partial bool IsSessionConnected { get; private set; }
+
+    /// <summary>
+    /// The connected session is the one that PodWin created, and it runs now. PodWin creates a volume only there, like a
+    /// network. The window sets it from the owner's state. It is off until it is set, and for every other session.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCreate))]
+    [NotifyPropertyChangedFor(nameof(CreateUnavailableReason))]
+    [NotifyPropertyChangedFor(nameof(CreateNotice))]
+    [NotifyPropertyChangedFor(nameof(IsCreateNoticeVisible))]
+    public partial bool IsOwnedSession { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EmptyStateAction))]
@@ -43,6 +56,10 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanUseRows))]
     [NotifyPropertyChangedFor(nameof(CanInspectSelected))]
+    [NotifyPropertyChangedFor(nameof(CanCreate))]
+    [NotifyPropertyChangedFor(nameof(CreateUnavailableReason))]
+    [NotifyPropertyChangedFor(nameof(CreateNotice))]
+    [NotifyPropertyChangedFor(nameof(IsCreateNoticeVisible))]
     public partial bool CanRefresh { get; set; }
 
     [ObservableProperty]
@@ -121,7 +138,25 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     public bool IsCountVisible => HasInventory;
     public bool IsStale => InventoryState == VolumeInventoryState.Stale;
     public bool HasInventory => volumes is not null;
-    private bool IsListCurrent => IsSessionConnected && InventoryState == VolumeInventoryState.Ready;
+
+    // What VoiceOrder needs to know about this page.
+    public bool IsTransferRunning => false;
+    public bool IsListCurrent => IsSessionConnected && InventoryState == VolumeInventoryState.Ready;
+    public bool IsListOutOfDate => InventoryState is VolumeInventoryState.Failed or VolumeInventoryState.Stale;
+    public bool IsReadLineShown => IsStatusVisible;
+
+    // The count line shows the count of the filtered list. The person's filter changes it without a read, and only a read
+    // moves the state or the snapshot, so these two tell the two causes apart.
+    public bool CountFollowsFilter => filteredAt is { } basis && basis.State == InventoryState && basis.Snapshot == capturedAt;
+
+    /// <summary>
+    /// The names in the list of this session's volumes, or null when that list isn't current. The Run form chooses a volume
+    /// from it, and a list that isn't current says nothing about any volume.
+    /// </summary>
+    public IReadOnlyList<string>? CurrentVolumeNames(RuntimeSession session) =>
+        IsListCurrent && volumes is not null && Equals(connectedSession, session)
+            ? [.. volumes.Select(volume => volume.Name)]
+            : null;
     public bool CanUseRows => CanRefresh && IsListCurrent;
     public bool CanInspectSelected => SelectedVolume is { } row && CanUseIdentity(row);
     public bool CanDeleteSelected => SelectedVolume is { } row && CanDelete(row);
@@ -162,9 +197,15 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     [RelayCommand]
     private void ClearFilters() => SearchText = "";
 
-    partial void OnSearchTextChanged(string value) => Filter();
-    partial void OnSortIndexChanged(int value) => Filter();
+    partial void OnSearchTextChanged(string value) => FilterByPerson();
+    partial void OnSortIndexChanged(int value) => FilterByPerson();
     partial void OnRuntimeAvailabilityChanged(RuntimeAvailability value) => Filter();
+
+    private void FilterByPerson()
+    {
+        Filter();
+        filteredAt = (InventoryState, capturedAt);
+    }
 
     public bool CanUseIdentity(VolumeListItem row) =>
         CanUseRows && visibleRows.Contains(row) &&
@@ -188,7 +229,11 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     public void SetSessionConnected(bool connected, RuntimeSession? session = null)
     {
         DeleteStatus = "";
-        connectedSession = connected ? session : null;
+        var next = connected ? session : null;
+        // The window says again which session is the one that PodWin created; any other session starts as not owned.
+        if (next != connectedSession)
+            IsOwnedSession = false;
+        connectedSession = next;
         Outcome.SetConnectedSession(connectedSession);
         if (IsSessionConnected == connected)
             return;
@@ -244,7 +289,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
             var snapshot = await read(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             Apply(snapshot, capabilities);
-            Outcome.NoteRefreshed(snapshot.Session, snapshot.CapturedAt);
+            Outcome.NoteRefreshed(snapshot.Session, snapshot.CapturedAt, ObservedCreate(snapshot));
             return snapshot;
         }
         catch
@@ -266,6 +311,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     {
         DeleteStatus = "";
         Outcome.Dismiss();
+        unconfirmedCreate = null;
         ArgumentNullException.ThrowIfNull(confirm);
         ArgumentNullException.ThrowIfNull(execute);
         ArgumentNullException.ThrowIfNull(read);
@@ -292,6 +338,13 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
+        }
+        catch (CommandNotStartedException stopped)
+        {
+            // A check ended it before the command, so nothing was changed and there is no list to read again.
+            Outcome.Show(new OperationReport(OperationResult.NotStarted, strings.GetString("VolumesDeleteFailed"),
+                CommandNotStartedText.For(strings, stopped.Reason)), connectedSession);
+            return false;
         }
         catch
         {
@@ -409,6 +462,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
         OnPropertyChanged(nameof(CanUseRows));
         OnPropertyChanged(nameof(CanInspectSelected));
         OnPropertyChanged(nameof(CanDeleteSelected));
+        NotifyCreateChanged();
     }
 
     private void Filter()
@@ -507,6 +561,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
         OnPropertyChanged(nameof(InventoryCaption));
         OnPropertyChanged(nameof(CanInspectSelected));
         OnPropertyChanged(nameof(CanDeleteSelected));
+        NotifyCreateChanged();
     }
 
     private void UpdateEmptyState()

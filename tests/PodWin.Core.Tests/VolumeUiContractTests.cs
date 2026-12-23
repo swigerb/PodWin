@@ -29,8 +29,14 @@ public sealed class VolumeUiContractTests
         Assert.Equal("Delete_Click", (string?)remove.Attribute("Click"));
         Assert.DoesNotContain(page.Descendants(), element =>
             element.Name.LocalName is "Button" or "MenuFlyoutItem" &&
-            new[] { "Create_Click", "Prune_Click", "Remove_Click" }
+            new[] { "Prune_Click", "Remove_Click" }
                 .Contains((string?)element.Attribute("Click"), StringComparer.Ordinal));
+        var create = Assert.Single(page.Descendants(presentation + "Button"), element =>
+            (string?)element.Attribute("Click") == "CreateVolume_Click");
+        Assert.Equal("VolumesCreate", (string?)create.Attribute(xaml + "Uid"));
+        Assert.Equal("VolumesCreateButton", (string?)create.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("{x:Bind ViewModel.CanCreate, Mode=OneWay}", (string?)create.Attribute("IsEnabled"));
+        Assert.Equal("VolumesToolbar", (string?)create.Parent!.Attribute(xaml + "Name"));
     }
 
     [Fact]
@@ -294,8 +300,7 @@ public sealed class VolumeUiContractTests
         Assert.Equal("Wrap", (string?)count.Attribute("TextWrapping"));
         var inventoryStatus = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumesInventoryStatus");
-        Assert.Equal("Polite",
-            (string?)inventoryStatus.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Polite", LiveRegionSource.Announces(inventoryStatus));
         Assert.Equal("{x:Bind ViewModel.IsInventoryStatusVisible, Mode=OneWay}",
             (string?)inventoryStatus.Attribute("Visibility"));
         Assert.Equal("Wrap", (string?)inventoryStatus.Attribute("TextWrapping"));

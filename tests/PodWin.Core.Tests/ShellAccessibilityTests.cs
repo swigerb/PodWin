@@ -178,12 +178,25 @@ public sealed class ShellAccessibilityTests
             compact);
         Assert.DoesNotContain("ConfirmOwnedSessionActionAsync", compact);
         // The only answer-yes-at-once confirm is the switch's, and it runs only after the one review was accepted:
-        // SessionSwitchFlow calls PrepareAsync after ReviewAsync returns true, and Cancel never reaches it.
-        Assert.Equal(1, Regex.Count(compact, Regex.Escape("Task.FromResult(true)")));
+        // SessionSwitchFlow calls PrepareAsync after ReviewAsync returns true, and Cancel never reaches it. It lives in
+        // SessionSwitchPreparation, and only that port of the presenter calls it.
+        Assert.Equal(0, Regex.Count(compact, Regex.Escape("Task.FromResult(true)")));
+        Assert.DoesNotContain("PrepareSwitchTargetAsync", compact);
+        var preparation = Regex.Replace(SourceTree.Read(@"src\PodWin.App\Shell\SessionSwitchPreparation.cs"), @"\s+", "");
+        Assert.Equal(1, Regex.Count(preparation, Regex.Escape("Task.FromResult(true)")));
         Assert.Contains(
             "staticTask<bool>Reviewed(SessionLaunchConfirmationconfirmation,CancellationTokentoken)=>Task.FromResult(true);",
-            compact);
-        Assert.Contains("privateasyncTask<RuntimeSession>PrepareSwitchTargetAsync(", compact);
+            preparation);
+        Assert.Contains("publicasyncTask<RuntimeSession>PrepareAsync(SessionSwitchReviewreview,", preparation);
+        var appRoot = Path.Combine(SourceTree.Root(), "src", "PodWin.App");
+        var users = Directory.EnumerateFiles(appRoot, "*.cs", SearchOption.AllDirectories)
+            .Where(file => !file.Contains(@"\obj\", StringComparison.Ordinal) &&
+                !file.Contains(@"\bin\", StringComparison.Ordinal))
+            .Where(file => Regex.IsMatch(File.ReadAllText(file), @"\bSessionSwitchPreparation\b"))
+            .Select(file => Path.GetRelativePath(appRoot, file))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal([@"Shell\SessionFlyoutPresenter.cs", @"Shell\SessionSwitchPreparation.cs"], users);
     }
 
     [Fact]
@@ -528,8 +541,13 @@ public sealed class ShellAccessibilityTests
         Assert.DoesNotContain("ScheduleSnapshotAnnouncement", ShellMethod(
             source, "private void ApplySessionStatus()"));
 
-        var announcement = ShellMethod(
+        // The footer waits for the end of the operation and for the pause of a status line, then asks the voice order.
+        var scheduled = ShellMethod(
             source, "private void ScheduleSnapshotAnnouncement(string expectedText)");
+        Assert.Contains("footerAnnouncementText = expectedText;", scheduled);
+        Assert.DoesNotContain("RaiseAutomationEvent", scheduled);
+
+        var announcement = ShellMethod(source, "private void AnnounceSnapshot()");
         var layout = announcement.IndexOf("SnapshotText.UpdateLayout();", StringComparison.Ordinal);
         var liveEvent = announcement.IndexOf(
             "RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);", StringComparison.Ordinal);
@@ -538,7 +556,7 @@ public sealed class ShellAccessibilityTests
         Assert.Contains(
             "viewModel.Containers.InventoryState != ContainerInventoryState.Ready", announcement);
         Assert.Contains(
-            "!string.Equals(SnapshotText.Text, expectedText, StringComparison.Ordinal)", announcement);
+            "!string.Equals(SnapshotText.Text, footerAnnouncementText, StringComparison.Ordinal)", announcement);
         Assert.Equal(1, Regex.Count(announcement,
             @"RaiseAutomationEvent\(AutomationEvents\.LiveRegionChanged\)",
             RegexOptions.CultureInvariant));
@@ -641,7 +659,7 @@ public sealed class ShellAccessibilityTests
         }
 
         Assert.Contains(Squeeze("""
-            Notice.IsOpen = severity is InfoBarSeverity.Warning or InfoBarSeverity.Error ||
+            Notice.IsOpen = alwaysOpen || severity is InfoBarSeverity.Warning or InfoBarSeverity.Error ||
                 discoveryNotice && viewModel.Discovery.RuntimeAvailability == RuntimeAvailability.UnavailableOnThisPc;
             """), Method("SetNotice"));
         Assert.DoesNotContain("SessionContextToggle", source);

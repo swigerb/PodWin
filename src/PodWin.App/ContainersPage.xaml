@@ -145,6 +145,7 @@
                            Text="{x:Bind ViewModel.ItemCountText, Mode=OneWay}"
                            ToolTipService.ToolTip="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
                            AutomationProperties.AutomationId="ContainersInventoryCount"
+                           AutomationProperties.LiveSetting="Polite"
                            Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap" />
             </Grid>
             <ProgressBar x:Uid="ContainerProgress" IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />

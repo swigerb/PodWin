@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
+using PodWin.App.Controls;
 using PodWin.Core;
 using PodWin.Presentation;
 using Windows.UI.ViewManagement;
@@ -58,9 +59,19 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             item => InventoryRowIdentity.For((ImageListItem)item, pages.Strings));
         // Rows settle first, because stacked rows leave more of the page to the controls.
         ImagesLayout.SizeChanged += (_, _) => UpdateImagesControlsCap();
-        // An open result takes the room that it needs, so the cap follows it as it opens, closes and wraps.
+        // An open result takes the room that it needs, so the cap follows it as it opens, closes and wraps. A result that
+        // closes is collapsed, which skips the layout step that raises SizeChanged, so the bar says so itself. Without
+        // that, the larger cap would stay until the next resize.
         ImagesOutcomeBar.RevealWith = ImagesToolbar;
+        // The toolbar wraps with the width of the page and the length of the labels, so the line of the Pull and Load buttons
+        // is not always its last one.
+        ImagesOutcomeBar.RevealButtons = [ImagesPullOpenButton, ImagesLoadOpenButton];
         ImagesOutcomeBar.SizeChanged += (_, _) => UpdateImagesControlsCap();
+        ImagesOutcomeBar.ResultChanged += (_, _) =>
+        {
+            ImagesOutcomeBar.UpdateLayout();
+            UpdateImagesControlsCap();
+        };
     }
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -103,11 +114,31 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         UpdateRows();
         var cap = imagesControlsCap.TryApply(
             ImagesLayout.ActualHeight, uiSettings.TextScaleFactor, rows.IsStacked, ImagesOutcomeBar.MeasureSpace());
-        if (cap is not { } appliedCap || Math.Abs(ImagesControlsViewport.MaxHeight - appliedCap) < 0.5)
-            return;
-        // The list changes height with the controls. The person's place in it stays.
-        rows.KeepPlace(() => ImagesControlsViewport.MaxHeight = appliedCap);
+        if (cap is { } appliedCap && Math.Abs(ImagesControlsViewport.MaxHeight - appliedCap) >= 0.5)
+        {
+            // The list changes height with the controls. The person's place in it stays.
+            rows.KeepPlace(() => ImagesControlsViewport.MaxHeight = appliedCap);
+        }
+#if PODWIN_UI_SMOKE
+        PublishSplit();
+#endif
     }
+
+#if PODWIN_UI_SMOKE
+    // For the smoke harness: where the page split its height between the controls and the list. Cap is what the controls
+    // got, Usual what they get with no result open at this height, and Result whether one is open. After a result has
+    // closed the two have to be the same. Room is one whole stacked row with the gap above it, and Floor half of that: what
+    // the list keeps, by the rule on ImagesVerticalBudget.
+    private void PublishSplit()
+    {
+        var usual = ImagesVerticalBudget.ControlCap(ImagesLayout.ActualHeight, uiSettings.TextScaleFactor, rows.IsStacked);
+        var room = ImagesVerticalBudget.ListRoom(uiSettings.TextScaleFactor, rows.IsStacked);
+        var floor = ImagesVerticalBudget.ListRoomAtFloor(uiSettings.TextScaleFactor, rows.IsStacked);
+        var result = ImagesOutcomeBar.Visibility == Visibility.Visible ? "open" : "closed";
+        AutomationProperties.SetItemStatus(ImagesLayout, FormattableString.Invariant(
+            $"NativeSmokeImagesSplit;Cap={ImagesControlsViewport.MaxHeight};Usual={usual};Host={ImagesLayout.ActualHeight};Room={room};Floor={floor};Result={result}"));
+    }
+#endif
 
     public static string EmptyStateActionAutomationId(EmptyStateActionKind action) => action switch
     {
@@ -215,7 +246,11 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
     }
 
     public bool CanExecute => ViewModel?.CanRefresh == true;
-    public Task ExecuteAsync() => pages.RefreshAsync();
+
+    public Task ExecuteAsync() =>
+        // The person asked for this read, so the lines that report it say it even when it reads the same as the last one,
+        // for as long as the request lasts.
+        LiveText.Confirming(pages.RefreshAsync, ImagesInventoryStatusLine, ImagesPullInventoryStatusLine);
     internal void FocusPaletteResult(ImageListItem image)
     {
         ViewModel.SearchForPaletteResult(image);
@@ -265,7 +300,11 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         var focus = ImagesPullOpenButton.FocusState;
         ImagesPullOpenButton.Style = style;
         if (focus != FocusState.Unfocused)
+        {
+            // The same state again, which may be a keyboard or pointer one: the app's own move, not a person's.
+            using var moving = AppFocus.Moving();
             ImagesPullOpenButton.Focus(focus);
+        }
     }
 
     // Replacing ItemsSource can clear the native selection; the view model decides what survives.
@@ -422,7 +461,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         if (!shown || dialog?.AcceptedPlan is not { } plan)
             return;
         var result = await pages.TagImageAsync(model, plan, XamlRoot);
-        ImagesActionStatus.Text = model.OutcomeText(result);
+        LiveText.Say(ImagesActionStatus, model.OutcomeText(result));
     }
 
     private async void TryInSandbox_Click(object sender, RoutedEventArgs e)
@@ -432,13 +471,13 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             return;
         if (trialResult.CanStop)
         {
-            ImagesActionStatus.Text = pages.Strings.GetString("ImagesTrialResultStillLive");
+            LiveText.Say(ImagesActionStatus, pages.Strings.GetString("ImagesTrialResultStillLive"));
             UpdateTrialResultAffordance();
             return;
         }
         if (!await trialEntryPoint.TryRunAsync(() => TryInSandboxAsync(row)))
         {
-            ImagesActionStatus.Text = pages.Strings.GetString("ImagesTrialRunInProgress");
+            LiveText.Say(ImagesActionStatus, pages.Strings.GetString("ImagesTrialRunInProgress"));
         }
     }
 
@@ -454,11 +493,11 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         {
             var (unavailable, resolved) = await HumanSandboxTrialLaunchFlow.InspectIfQualifiedAsync(
                 pages.Strings, pages.HumanSandboxTrialAvailability, row.Image,
-                () => ImagesActionStatus.Text = pages.Strings.GetString("ImagesTrialResolvingReference"),
+                () => LiveText.Say(ImagesActionStatus, pages.Strings.GetString("ImagesTrialResolvingReference")),
                 _ => pages.InspectImageAsync(row.Image, lifetime), lifetime);
             if (unavailable is not null || resolved is not { } image)
             {
-                ImagesActionStatus.Text = unavailable;
+                LiveText.Say(ImagesActionStatus, unavailable ?? "");
                 return;
             }
             trial = pages.CreateHumanSandboxTrial();
@@ -475,10 +514,12 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
                 () => XamlRoot is { } root && ContentDialogPresenter.IsShowing(root),
                 ShowTrialResultAsync,
                 lifetime);
-            ImagesActionStatus.Text = outcome == HumanSandboxTrialLaunchOutcome.Presented
-                ? trial.Status
-                : pages.Strings.GetString(
-                    HumanSandboxTrialLaunchFlow.InlineStatusKey(outcome));
+            // The result dialog gave the status, so the line under the toolbar shows it without saying it again.
+            if (HumanSandboxTrialLaunchFlow.DialogGaveTheStatus(outcome))
+                LiveText.ShowQuietly(ImagesActionStatus, trial.Status);
+            else
+                LiveText.Say(ImagesActionStatus, pages.Strings.GetString(
+                    HumanSandboxTrialLaunchFlow.InlineStatusKey(outcome)));
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
         {
@@ -486,9 +527,9 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         }
         catch (Exception failure)
         {
-            ImagesActionStatus.Text = trial is not null && trialResult.Contains(trial)
+            LiveText.Say(ImagesActionStatus, trial is not null && trialResult.Contains(trial)
                 ? pages.Strings.GetString("ImagesTrialResultNotPresented")
-                : OperationErrorBoundary.OperationFailureNotice(failure, pages.Strings).Message;
+                : OperationErrorBoundary.OperationFailureNotice(failure, pages.Strings).Message);
         }
         finally
         {
@@ -511,9 +552,10 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             });
             if (lifetime.IsCancellationRequested)
                 return;
-            ImagesActionStatus.Text = shown
-                ? shownTrial!.Status
-                : pages.Strings.GetString("ImagesTrialResultNotPresented");
+            if (shown)
+                LiveText.ShowQuietly(ImagesActionStatus, shownTrial!.Status);
+            else
+                LiveText.Say(ImagesActionStatus, pages.Strings.GetString("ImagesTrialResultNotPresented"));
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
         {
@@ -521,8 +563,8 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         }
         catch (Exception failure)
         {
-            ImagesActionStatus.Text = OperationErrorBoundary
-                .OperationFailureNotice(failure, pages.Strings).Message;
+            LiveText.Say(ImagesActionStatus, OperationErrorBoundary
+                .OperationFailureNotice(failure, pages.Strings).Message);
         }
     }
 
@@ -534,7 +576,8 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             XamlRoot,
             () => new HumanSandboxTrialDialog(trial, reference),
             dialog => dialog.Opened += (_, _) => opened = true,
-            pages.AppLifetimeToken);
+            pages.AppLifetimeToken,
+            givesResult: true);
         return HumanSandboxTrialLaunchFlow.WasPresented(accepted, opened);
     }
 
@@ -567,8 +610,9 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
     {
         var copied = ClipboardCopy.TryCopy(WindowsClipboardWriter.Instance, () => text,
             ClipboardWriteOptions.Private);
-        ImagesActionStatus.Text = pages.Strings.GetString(
-            copied ? successKey : "ImagesActionClipboardUnavailable");
+        // Every press is confirmed, also for the same image again.
+        LiveText.Say(ImagesActionStatus, pages.Strings.GetString(
+            copied ? successKey : "ImagesActionClipboardUnavailable"));
     }
 
     private static bool IsDangling(ImageListItem row) =>
@@ -627,7 +671,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         return null;
     }
 
-    // Pull image… opens a dialog that only collects the reference. A pull is dispatched solely by
+    // Pull image… opens a dialog that only chooses the reference. A pull is dispatched solely by
     // pages.PullImageAsync, which shows its own safe-default consent dialog after this one has closed,
     // so accepting the text alone never starts a download and dialogs never stack.
     private async void Pull_Click(object sender, RoutedEventArgs e)
@@ -640,11 +684,14 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         timer.Interval = TimeSpan.FromMilliseconds(200);
         timer.Tick += (_, _) => ViewModel.Pull.UpdateProgress();
         ImagePullDialog? dialog = null;
+        using var picker = ViewModel.CreatePicker();
         try
         {
+            // Three local reads, so the dialog opens complete: the catalog, the saved lists and the policy.
+            await picker.LoadAsync(lifetime);
             var shown = await ContentDialogPresenter.ShowOwnedAsync(XamlRoot,
-                () => dialog = new ImagePullDialog(ViewModel.Pull, SessionSwitch) { RequestedTheme = ActualTheme },
-                prepare: null, lifetime);
+                () => dialog = new ImagePullDialog(ViewModel.Pull, picker, SessionSwitch) { RequestedTheme = ActualTheme },
+                prepare: opened => opened.FitToWindow(), lifetime);
             if (shown && dialog is { Accepted: true })
             {
                 timer.Start();

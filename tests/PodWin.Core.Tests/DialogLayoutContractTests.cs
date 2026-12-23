@@ -117,9 +117,13 @@ public sealed class DialogLayoutContractTests
     [InlineData("CommandPaletteDialog")]
     [InlineData("UserGuideDialog")]
     [InlineData("ContainerRunDialog")]
+    [InlineData("ImagePullDialog")]
     [InlineData("ContainerDetailsDialog")]
     [InlineData("ImageDetailsDialog")]
     [InlineData("VolumeDetailsDialog")]
+    [InlineData("VolumeCreateDialog")]
+    [InlineData("NetworkCreateDialog")]
+    [InlineData("NetworkAttachDialog")]
     public void DialogContentIsBoundedAndScrollable(string name)
     {
         var doc = Dialog(name);

@@ -57,6 +57,9 @@
     <ProjectReference Include="..\..\src\PodWin.McpServer\PodWin.McpServer.csproj" />
     <Compile Include="..\..\src\PodWin.App\AgentSandboxes\AgentMcpHost.cs" Link="AgentMcpHost.cs" />
     <Compile Include="..\..\src\PodWin.App\SdkImageTagOwner.cs" Link="SdkImageTagOwner.cs" />
+    <Compile Include="..\..\src\PodWin.App\SdkOrdinaryContainerSettings.cs" Link="SdkOrdinaryContainerSettings.cs" />
+    <Compile Include="..\..\src\PodWin.App\SdkOrdinaryContainerObservation.cs" Link="SdkOrdinaryContainerObservation.cs" />
+    <Compile Include="..\..\src\PodWin.App\WindowsHostPortReader.cs" Link="WindowsHostPortReader.cs" />
     <Compile Include="..\..\src\PodWin.App\AgentSandboxes\AgentMcpController.cs" Link="AgentMcpController.cs" />
     <Compile Include="..\..\src\PodWin.App\AgentSandboxes\NetworkPolicyEnforcer.cs" Link="NetworkPolicyEnforcer.cs" />
     <Compile Include="..\..\src\PodWin.App\SandboxServiceForwarding.cs" Link="SandboxServiceForwarding.cs" />
@@ -93,11 +96,16 @@
     <Compile Include="..\..\src\PodWin.App\PrivateSessionStorage.cs" Link="PrivateSessionStorage.cs" />
     <Compile Include="..\..\src\PodWin.App\Shell\IEmptyPrivateSessionRootRemover.cs"
              Link="Shell\IEmptyPrivateSessionRootRemover.cs" />
+    <Compile Include="..\..\src\PodWin.App\Shell\SessionSwitchPreparation.cs"
+             Link="Shell\SessionSwitchPreparation.cs" />
     <Compile Include="..\..\src\PodWin.App\PrivateStorageRepairer.cs" Link="PrivateStorageRepairer.cs" />
     <Compile Include="..\..\src\PodWin.App\AgentSandboxes\PrivateSessionStorage.RetainedSandboxes.cs" Link="PrivateSessionStorage.RetainedSandboxes.cs" />
     <Compile Include="..\..\src\PodWin.App\SessionLifecycleViewModel.cs" Link="SessionLifecycleViewModel.cs" />
     <Compile Include="..\..\src\PodWin.App\SessionLaunchFlowViewModel.cs" Link="SessionLaunchFlowViewModel.cs" />
     <Compile Include="..\..\src\PodWin.App\AppServices.Sessions.cs" Link="AppServices.Sessions.cs" />
+    <Compile Include="..\..\src\PodWin.App\AppServices.ImagePicker.cs" Link="AppServices.ImagePicker.cs" />
+    <Compile Include="..\..\src\PodWin.App\NativeSmokeImagePicker.cs" Link="NativeSmokeImagePicker.cs" />
+    <Compile Include="..\..\src\PodWin.App\NativeSmokeRegistries.cs" Link="NativeSmokeRegistries.cs" />
     <Compile Include="..\..\src\PodWin.App\AppServiceLifetime.cs" Link="AppServiceLifetime.cs" />
     <Compile Include="..\..\src\PodWin.App\WindowCloseCoordinator.cs" Link="WindowCloseCoordinator.cs" />
     <Compile Include="..\..\src\PodWin.App\DirectUpdates\UpdateViewModel.cs;..\..\src\PodWin.App\DirectUpdates\UpdateRestartPreparation.cs;..\..\src\PodWin.App\DirectUpdates\UpdateManifest.cs;..\..\src\PodWin.App\DirectUpdates\UpdateTrustRoot.cs;..\..\src\PodWin.App\DirectUpdates\VerifiedUpdateFeed.cs;..\..\src\PodWin.App\DirectUpdates\NativeSmokeUpdateBackend.cs"

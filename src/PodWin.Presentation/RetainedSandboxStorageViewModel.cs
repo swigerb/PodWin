@@ -30,6 +30,12 @@ public sealed partial class RetainedSandboxStorageViewModel(
     private volatile bool disposed;
 
     public event Action<Guid>? OperationEnded;
+
+    /// <summary>
+    /// The notice was already open and another one replaced it, also when the text is the same, so people who listen
+    /// must hear it. Opening the notice is announced by its bar itself.
+    /// </summary>
+    public event EventHandler? OpenNoticeChanged;
     public ObservableCollection<RetainedSandboxStorageItemViewModel> Items { get; } = [];
     [ObservableProperty] public partial bool IsAvailable { get; private set; } = service.IsAvailable;
     [ObservableProperty] public partial bool IsEmpty { get; private set; }
@@ -244,7 +250,15 @@ public sealed partial class RetainedSandboxStorageViewModel(
         SetNotice(value.Text, value.Kind, origin);
     private void SetNotice(string text, RetainedStorageNoticeKind kind, NoticeOrigin origin)
     {
-        Notice = text; NoticeKind = kind; noticeOrigin = origin;
+        // The bar says its severity and message when it opens, so the severity comes first. A notice that replaces an
+        // open one keeps the bar open and is said through OpenNoticeChanged, also when the text is the same, because the
+        // bar never says it again by itself.
+        var replaced = HasNotice && text.Length > 0;
+        noticeOrigin = origin;
+        NoticeKind = kind;
+        Notice = text;
+        if (replaced)
+            OpenNoticeChanged?.Invoke(this, EventArgs.Empty);
     }
     private string Format(string key, params object[] values) =>
         string.Format(CultureInfo.CurrentCulture, strings.GetString(key), values);
@@ -274,6 +288,9 @@ public sealed partial class RetainedSandboxStorageItemViewModel : ObservableObje
     public string FolderName => Format("RetainedSandboxFolderName", FolderText);
     public string StatusName => Format("RetainedSandboxStatusName", StatusText);
     public string RemoveName => Format("RetainedSandboxRemoveName", IdText);
+    // The tag is the one visible sentence about what removal does; the help text repeats it so that it is read with the action.
+    public string RemoveTag => Strings.GetString("RetainedSandboxRemoveTag");
+    public string RemoveHelp => Format("RetainedSandboxRemoveHelp", RemoveTag);
     public string CancelName => Format("RetainedSandboxCancelName", IdText);
     public string CopyPathName => Format("RetainedSandboxCopyPathName", FolderText);
     [ObservableProperty] public partial string StatusText { get; private set; } = "";
@@ -322,6 +339,7 @@ public sealed partial class RetainedSandboxStorageItemViewModel : ObservableObje
         string.Format(CultureInfo.CurrentCulture, Strings.GetString(key), values);
     public static string StatusAutomationId(Guid id) => "RetainedSandboxStatus_" + id.ToString("N");
     public static string RemoveAutomationId(Guid id) => "RetainedSandboxRemove_" + id.ToString("N");
+    public static string RemoveTagAutomationId(Guid id) => "RetainedSandboxRemoveTag_" + id.ToString("N");
     public static string CancelAutomationId(Guid id) => "RetainedSandboxCancel_" + id.ToString("N");
     public static string CopyPathAutomationId(Guid id) => "RetainedSandboxCopyPath_" + id.ToString("N");
     public static string FolderAutomationId(Guid id) => "RetainedSandboxFolder_" + id.ToString("N");

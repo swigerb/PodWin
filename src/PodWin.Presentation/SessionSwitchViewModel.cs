@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace PodWin.Presentation;
@@ -29,6 +30,7 @@ public sealed partial class SessionSwitchViewModel(IUiStrings strings) : Observa
     [NotifyPropertyChangedFor(nameof(Reason))]
     [NotifyPropertyChangedFor(nameof(BarMessage))]
     [NotifyPropertyChangedFor(nameof(PullMessage))]
+    [NotifyPropertyChangedFor(nameof(PullName))]
     [NotifyPropertyChangedFor(nameof(Action))]
     [NotifyPropertyChangedFor(nameof(HasAction))]
     [NotifyPropertyChangedFor(nameof(ActionText))]
@@ -65,6 +67,14 @@ public sealed partial class SessionSwitchViewModel(IUiStrings strings) : Observa
     /// What the Pull dialog says when it can't pull. With nothing to explain, PodWin is busy with another operation.
     /// </summary>
     public string PullMessage => Need == SessionNeed.None ? strings.GetString("ImagePullPodWinBusy") : Reason;
+
+    /// <summary>
+    /// The accessible name of the Pull dialog's unavailable bar: its title and the reason. The bar opens together with the
+    /// dialog, so WinUI never says it, and a screen reader hears only what the focus is on. A name that held just the
+    /// title left the reason unread, so the reason is part of the name. The action button carries it as help text too.
+    /// </summary>
+    public string PullName => string.Format(
+        CultureInfo.CurrentCulture, strings.GetString("ImagePullUnavailableName"), PullMessage);
 
     public SessionSwitchAction Action => Need switch
     {

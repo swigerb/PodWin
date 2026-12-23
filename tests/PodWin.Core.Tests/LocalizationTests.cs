@@ -37,8 +37,10 @@ public sealed class LocalizationTests
             "ImageTagTarget.PlaceholderText", "ImageDetailsOverviewTagsLabel", "ImagesMutationFieldTarget", "ImagesMutationFieldTargets",
             "ContainersRowFacts", "ContainersRowPorts", "ImagePullReference.PlaceholderText", "NetworksColumnName.Text",
             "ConsentFieldCpus", "AgentSandboxFieldContainer", "AgentSandboxFieldImage", "CommandPaletteGroupImages",
-            "ImageDetailsConfigurationEntrypointLabel", "ImageDetailsConfigurationLabelsLabel", "ImageDetailsConfigurationVolumesLabel", "AgentSandboxesRawClientConfiguration.OffContent",
-            "ShellUpdateDownloadSourceEffect", "ContainerRunFieldImage", "ContainerRunFieldName", "ContainerRunImageLabel.Text"
+            "ImageDetailsConfigurationEntrypointLabel", "ImageDetailsConfigurationLabelsLabel", "ImageDetailsConfigurationVolumesLabel",
+            "ShellUpdateDownloadSourceEffect", "ContainerRunFieldImage", "ContainerRunFieldName", "ContainerRunImageLabel.Text",
+            "NetworksAttachFieldContainer", "NetworksAttachFieldAlias",
+            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay", "ImagePickerTagList.AutomationProperties.Name"
         ],
         ["es-ES"] = [
             "EnvironmentDiagnosticsChannelDirect", "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "SessionSetupCpu.Header",
@@ -51,8 +53,9 @@ public sealed class LocalizationTests
             "PodWinChannelDirect", "PodWinChannelStore", "AboutLicenseName", "AboutStoreLink.Content",
             "AboutStoreWebLink.Content", "AboutWebsiteLink.Content", "PublishedPortHttpScheme.Content", "PublishedPortHttpsScheme.Content",
             "ImageTagTarget.PlaceholderText", "ImageDetailsSizeFormat", "ImagePullReference.PlaceholderText", "ConsentFieldCpus",
-            "AgentSandboxValueBytes", "CommandPaletteShortcut", "CommandPaletteShortcutComma", "AgentSandboxesRawClientConfiguration.OffContent",
-            "AboutLegalGroup.Text", "ShellUpdateDownloadSourceEffect"
+            "AgentSandboxValueBytes", "CommandPaletteShortcut", "CommandPaletteShortcutComma",
+            "AboutLegalGroup.Text", "ShellUpdateDownloadSourceEffect", "NetworksAttachFieldAlias",
+            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay"
         ],
         ["fr-FR"] = [
             "EnvironmentImageCount", "EnvironmentImageCountOne", "EnvironmentImagesLabel.Text", "EnvironmentVolumesLabel.Text",
@@ -75,9 +78,11 @@ public sealed class LocalizationTests
             "ImageDetailsOverviewArchitectureLabel", "ImageDetailsOverviewParentLabel", "ImagesMutationFieldTarget", "ImagesMutationFieldTargets",
             "ContainersRowAccessibleName", "ImagePullReference.PlaceholderText", "NetworksColumnActions.Text", "ConsentFieldSession",
             "AgentSandboxFieldImage", "CommandPaletteGroupPages", "CommandPaletteGroupActions", "CommandPaletteGroupImages",
-            "CommandPaletteShortcut", "CommandPaletteShortcutComma", "ImageDetailsConfigurationVolumesLabel", "AgentSandboxesRawClientConfiguration.OffContent",
+            "CommandPaletteShortcut", "CommandPaletteShortcutComma", "ImageDetailsConfigurationVolumesLabel",
             "ShellUpdateDownloadSourceEffect", "SandboxDestinationFieldDestination", "ContainerRunFieldImage", "ContainerRunFieldCommand",
-            "ContainerRunImageLabel.Text", "ContainerRunArguments.Header"
+            "ContainerRunImageLabel.Text", "ContainerRunArguments.Header", "NetworksAttachFieldAlias",
+            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay",
+            "ImagePickerWindowMinute", "ImagePickerWindowMinutes"
         ],
         ["ja-JP"] = [
             "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text",
@@ -88,7 +93,8 @@ public sealed class LocalizationTests
             "AboutLicenseName", "AboutStoreLink.Content", "AboutStoreWebLink.Content", "AboutWebsiteLink.Content",
             "ContainerLogsStdoutLabel", "ContainerLogsStderrLabel", "PublishedPortHttpScheme.Content", "PublishedPortHttpsScheme.Content",
             "ImageTagTarget.PlaceholderText", "ImagePullReference.PlaceholderText", "CommandPaletteShortcut", "CommandPaletteShortcutComma",
-            "AgentSandboxesRawClientConfiguration.OffContent", "ShellUpdateDownloadSourceEffect"
+            "ShellUpdateDownloadSourceEffect",
+            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay"
         ],
     };
 
@@ -1346,6 +1352,7 @@ public sealed class LocalizationTests
             ["ContentDialog"] = ["Title", "PrimaryButtonText", "CloseButtonText"],
             ["Grid"] = ["AutomationProperties.Name"],
             ["InfoBar"] = ["Title", "Message", "AutomationProperties.Name"],
+            ["ItemsControl"] = ["AutomationProperties.Name"],
             ["MenuFlyoutItem"] = ["Text", "AutomationProperties.Name"],
             ["ProgressBar"] = ["AutomationProperties.Name"],
             ["TextBlock"] = ["Text", "AutomationProperties.Name", "AutomationProperties.HelpText"],
@@ -1690,10 +1697,13 @@ public sealed class LocalizationTests
         Assert.Equal("Supported scope", title);
         Assert.Equal(title, resources["AgentSandboxesScopeInfo.AutomationProperties.Name"]);
         Assert.DoesNotContain("preview", title, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("until native safety is qualified",
-            resources["AgentSandboxesScopeInfoMessage.Text"], StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("keeps its storage", resources["AgentSandboxesScopeCaption"], StringComparison.Ordinal);
+        // The caption and the flyout lines are built from the action tags, so the sentence about an action exists once.
+        Assert.Equal("Kill Switch: {0}", resources["AgentSandboxesScopeCaption"]);
         Assert.DoesNotContain("enforcement isn't qualified", resources["AgentSandboxesScopeCaption"], StringComparison.Ordinal);
+        Assert.Contains("{0}", resources["AgentSandboxesScopeKillLine"], StringComparison.Ordinal);
+        Assert.Contains("{0}", resources["AgentSandboxesScopeDestroyLine"], StringComparison.Ordinal);
+        Assert.Contains("{0}", resources["AgentSandboxesScopeRemoveLine"], StringComparison.Ordinal);
+        Assert.DoesNotContain(resources.Keys, key => key.StartsWith("AgentSandboxesScopeInfoMessage", StringComparison.Ordinal));
         Assert.Contains("not qualified",
             resources["AgentSandboxQualifier"], StringComparison.OrdinalIgnoreCase);
     }
@@ -1746,10 +1756,10 @@ public sealed class LocalizationTests
         var overview = Assert.Single(dialog.Descendants(), element =>
             element.Name.LocalName == "ScrollViewer" && (string?)element.Attribute(xaml + "Name") == "OverviewSection");
         var status = Assert.Single(overview.Descendants(), element =>
-            (string?)element.Attribute(xaml + "Uid") == "ContainerDetailsStatus");
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ContainerDetailsOverviewStatus");
         Assert.Equal("{x:Bind ViewModel.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
-        Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
-        Assert.False(string.IsNullOrWhiteSpace(resources["ContainerDetailsStatus.AutomationProperties.Name"]));
+        Assert.Equal("Polite", LiveRegionSource.Announces(status));
+        Assert.DoesNotContain("ContainerDetailsStatus.AutomationProperties.Name", resources.Keys);
     }
 
     [Fact]
@@ -1763,7 +1773,7 @@ public sealed class LocalizationTests
             "PublishedPortHttpScheme.Content", "PublishedPortHttpsScheme.Content",
             "PublishedPortCandidates.AutomationProperties.Name",
             "PublishedPortCandidateMessage.AutomationProperties.Name",
-            "PublishedPortSelectedUrl.AutomationProperties.Name", "PublishedPortStatus.AutomationProperties.Name",
+            "PublishedPortSelectedUrl.AutomationProperties.Name",
             "PublishedPortOpen.AutomationProperties.Name", "PublishedPortOpen.AccessKey",
             "PublishedPortOpenLabel.Text"
         })
@@ -1966,8 +1976,15 @@ public sealed class LocalizationTests
         Assert.Contains("\"ImagePullStart\"", dialogCode, StringComparison.Ordinal);
         Assert.Equal("Review pull…", resources["ImagePullDialog.PrimaryButtonText"]);
         Assert.Equal("Pull unavailable", resources["ImagePullDialogUnavailable.Title"]);
-        Assert.Equal(resources["ImagePullDialogUnavailable.AutomationProperties.Name"],
-            resources["ImagePullDialogUnavailable.Title"]);
+        // The bar opens together with the dialog, so WinUI never says it and a screen reader hears only what has the
+        // focus. Its accessible name therefore carries the reason and is bound from the view model. A fixed resource
+        // name would replace that binding, so none exists, and the button carries the reason as its help text too.
+        Assert.DoesNotContain("ImagePullDialogUnavailable.AutomationProperties.Name", resources.Keys);
+        var unavailable = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "ImagePullDialogUnavailable");
+        Assert.Equal("{x:Bind SessionSwitch.PullName, Mode=OneWay}",
+            (string?)unavailable.Attribute("AutomationProperties.Name"));
+        Assert.Equal("Pull unavailable. {0}", resources["ImagePullUnavailableName"]);
         Assert.Contains("needs the PodWin session", new ImagesViewModel(English).Pull.Status);
         Assert.False(new ImagesViewModel(English).Pull.CanPull);
         Assert.Equal("Refresh inventory", resources["OutcomeRefresh.Content"]);
@@ -1999,6 +2016,9 @@ public sealed class LocalizationTests
         Assert.Equal("{x:Bind SessionSwitch.ActionText, Mode=OneWay}", (string?)openSession.Attribute("Content"));
         Assert.Equal("{x:Bind SessionSwitch.ActionName, Mode=OneWay}",
             (string?)openSession.Attribute("AutomationProperties.Name"));
+        // The focused button is what a screen reader reads when the dialog opens, so it gives the reason as help text.
+        Assert.Equal("{x:Bind SessionSwitch.PullMessage, Mode=OneWay}",
+            (string?)openSession.Attribute("AutomationProperties.HelpText"));
         Assert.Equal("OpenSessionControls_Click", (string?)openSession.Attribute("Click"));
         Assert.Equal("Switch to PodWin session", resources["SessionSwitchActionText"]);
         Assert.Equal(resources["SessionSwitchActionText"], resources["SessionSwitchActionName"]);
@@ -2030,7 +2050,9 @@ public sealed class LocalizationTests
         var statusRow = runningParts[0];
         var status = Assert.Single(statusRow.Elements(), element => (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagePullStatus");
         Assert.Equal("{x:Bind ViewModel.Pull.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
-        Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Polite", LiveRegionSource.Announces(status));
+        // The text carries a byte count, so the line is read when the step changes and not for every count.
+        Assert.Equal("{x:Bind ViewModel.Pull.StatusPhase, Mode=OneWay}", LiveRegionSource.Phase(status));
         var cancel = Assert.Single(statusRow.Elements(), element => (string?)element.Attribute(xaml + "Uid") == "ImagePullCancel");
         Assert.Equal("{x:Bind ViewModel.Pull.CanCancel, Mode=OneWay}", (string?)cancel.Attribute("IsEnabled"));
         Assert.DoesNotContain(section.Descendants(), element => element.Name.LocalName == "ProgressRing");
@@ -2047,7 +2069,7 @@ public sealed class LocalizationTests
         Assert.Equal("{StaticResource PodWinCaptionStyle}",
             (string?)inventoryStatus.Attribute("Style"));
         Assert.Equal("Wrap", (string?)inventoryStatus.Attribute("TextWrapping"));
-        Assert.Equal("Polite", (string?)inventoryStatus.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Polite", LiveRegionSource.Announces(inventoryStatus));
 
         Assert.False(string.IsNullOrWhiteSpace(resources["ImagePullBusy.AutomationProperties.Name"]));
         Assert.False(string.IsNullOrWhiteSpace(resources["OutcomeBar.AutomationProperties.Name"]));
@@ -2435,9 +2457,9 @@ public sealed class LocalizationTests
     public void DestroyConsentNamesTheRetainedChannelStoragePath(RuntimeChannel channel)
     {
         const string directNote =
-            @"Destroy deletes the exact owned container; it is not the row Kill action. Its VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sandboxes.Direct\<id>, where <id> is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}";
+            @"Destroy deletes the exact owned container; it is not the Kill Switch action. Its VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sandboxes.Direct\<id>, where <id> is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}";
         const string storeNote =
-            @"Destroy deletes the exact owned container; it is not the row Kill action. Its VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\<id>, where <id> is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}";
+            @"Destroy deletes the exact owned container; it is not the Kill Switch action. Its VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\<id>, where <id> is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}";
         var expectedNote = channel == RuntimeChannel.Direct ? directNote : storeNote;
         var expectedPath = channel == RuntimeChannel.Direct
             ? @"%LOCALAPPDATA%\PodWin.Sandboxes.Direct\<id>"
@@ -2748,7 +2770,6 @@ public sealed class LocalizationTests
             ("UpdatesCancelCheck.AutomationProperties.Name", "Cancel check for updates"),
             ("UpdatesCancelDownload.Content", "Cancel download"),
             ("UpdatesCancelDownload.AutomationProperties.Name", "Cancel download of the update"),
-            ("UpdatesStatus.AutomationProperties.Name", "Update status"),
         };
         var uids = section.Descendants().Attributes(xaml + "Uid").Select(a => a.Value).ToArray();
         Assert.Equal(expected.Select(e => e.Key).Order(StringComparer.Ordinal),
@@ -2757,10 +2778,11 @@ public sealed class LocalizationTests
             Assert.Equal(english, resources[key]);
 
         var ids = section.Descendants().Attributes("AutomationProperties.AutomationId").Select(a => a.Value);
-        Assert.Equal(["CheckUpdates", "DownloadUpdate", "UpdatesCancelCheck", "ApplyUpdate", "UpdatesCancelDownload"], ids);
-        var status = section.Descendants().Single(e => (string?)e.Attribute(xaml + "Uid") == "UpdatesStatus");
+        Assert.Equal(["CheckUpdates", "DownloadUpdate", "UpdatesCancelCheck", "ApplyUpdate", "UpdatesCancelDownload", "UpdatesStatus"], ids);
+        var status = section.Descendants().Single(e =>
+            (string?)e.Attribute("AutomationProperties.AutomationId") == "UpdatesStatus");
         Assert.Equal("{x:Bind ViewModel.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
-        Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Polite", LiveRegionSource.Announces(status));
 
         var shell = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\MainWindow.xaml"));
         string[] settingsPageKeys = ["SettingsAppearancePicker.AccessKey", "SettingsOpenLogsFolder.AccessKey",
@@ -3045,8 +3067,8 @@ public sealed class LocalizationTests
             ("ShellUpdateRestartConfirm", "Restart and apply"),
             ("ShellDescriptionContainers", "Inspect containers and logs."),
             ("ShellDescriptionImages", "Inspect images in the connected session."),
-            ("ShellDescriptionVolumes", "Browse volume inventory and details, and delete unused volumes in the connected session."),
-            ("ShellDescriptionNetworks", "Inspect networks in the PodWin session."),
+            ("ShellDescriptionVolumes", "Browse volume inventory and details, create volumes, and delete unused volumes in the connected session."),
+            ("ShellDescriptionNetworks", "Inspect and create networks, delete unused ones, and connect containers to them, in the PodWin session."),
             ("ShellDescriptionCompose", "Review PodWin's Compose file support."),
             ("ShellDescriptionEnvironment", "Discovered runtime versions, sessions, and last-known inventory."),
             ("ShellDescriptionSettings", "Appearance, sandbox defaults, updates, and privacy."),
@@ -3556,7 +3578,7 @@ public sealed class LocalizationTests
         Assert.Equal("MCP setup guide", resources["AgentSandboxesMcpSetupGuideLink"]);
         Assert.Contains("connect a local MCP client",
             resources["AgentSandboxesEmptySubtitleDisabled"], StringComparison.Ordinal);
-        Assert.Contains("Copy client config", resources["AgentSandboxesEmptySubtitleServing"],
+        Assert.Contains("Copy a configuration", resources["AgentSandboxesEmptySubtitleServing"],
             StringComparison.Ordinal);
     }
     [Fact]

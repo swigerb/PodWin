@@ -79,7 +79,13 @@ public static class AgentMcpText
             strings.GetString("AgentSandboxConsentCancel"),
             operation is SandboxOperation.Kill or SandboxOperation.Destroy or SandboxOperation.Reclaim
                 ? ConsentTone.Caution
-                : ConsentTone.Informational);
+                : ConsentTone.Informational,
+            operation switch
+            {
+                SandboxOperation.Kill => strings.GetString("AgentSandboxKillTag"),
+                SandboxOperation.Destroy => strings.GetString("AgentSandboxDestroyTag"),
+                _ => ""
+            });
     }
 
     private static readonly JsonSerializerOptions displayOptions =

@@ -28,6 +28,11 @@
                   ZoomMode="Disabled"
                   AutomationProperties.AutomationId="ConsentContentScroll">
         <StackPanel x:Name="RootPanel" Spacing="{StaticResource PodWinSpaceLarge}">
+            <TextBlock x:Name="ConsequenceText"
+                       Style="{StaticResource BodyStrongTextBlockStyle}"
+                       TextWrapping="Wrap"
+                       IsTextSelectionEnabled="True"
+                       AutomationProperties.AutomationId="ConsentConsequence" />
             <Grid x:Name="FieldsGrid"
                   ColumnSpacing="{StaticResource PodWinSpaceMedium}"
                   RowSpacing="{StaticResource PodWinSpaceCompact}">

@@ -265,6 +265,9 @@ public sealed partial class EnvironmentViewModel : ObservableObject
 
     public void ReportDiagnosticsCopy(bool copied)
     {
+        // Every press is confirmed, so the same result is new again after it is cleared.
+        IsCopyDiagnosticsStatusVisible = false;
+        CopyDiagnosticsStatus = "";
         CopyDiagnosticsStatus = strings.GetString(copied
             ? "EnvironmentCopyDiagnosticsCopied"
             : "EnvironmentCopyDiagnosticsFailed");

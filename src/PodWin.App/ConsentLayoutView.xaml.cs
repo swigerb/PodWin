@@ -11,6 +11,10 @@ internal sealed partial class ConsentLayoutView : UserControl
     {
         InitializeComponent();
         ExplanationText.Text = content.Explanation;
+        if (ConsentConsequence.ShowsLine(content))
+            ConsequenceText.Text = content.Consequence;
+        else
+            RootPanel.Children.Remove(ConsequenceText);
         if (beforeExplanation is not null)
             RootPanel.Children.Insert(RootPanel.Children.IndexOf(ExplanationText), beforeExplanation);
 

@@ -40,6 +40,9 @@ public sealed class ConsentToneTests
     [InlineData("RemoveEmptySessionRoot", ConsentTone.Caution)]
     [InlineData("NetworkRemove", ConsentTone.Caution)]
     [InlineData("VolumeRemove", ConsentTone.Caution)]
+    [InlineData("NetworkConsentText.Create", ConsentTone.Informational)]
+    [InlineData("NetworkConsentText.Attachment", ConsentTone.Informational)]
+    [InlineData("VolumeConsentText.Create", ConsentTone.Informational)]
     [InlineData("ContainerStart", ConsentTone.Caution)]
     [InlineData("ContainerStop", ConsentTone.Caution)]
     [InlineData("ContainerRestart", ConsentTone.Caution)]
@@ -269,6 +272,25 @@ public sealed class ConsentToneTests
             "SessionConsentText.ConnectOrSwitch" => SessionConsentText.ConnectOrSwitch(
                 strings, session, new RuntimeSession(71, "other"), ListWithAShellIn(new RuntimeSession(71, "other"))),
             "SessionConsentText.ExitWithShells" => SessionConsentText.ExitWithShells(strings, new ShellCounts(1, 0)),
+            "NetworkConsentText.Create" => NetworkConsentText.Create(
+                strings,
+                NetworkMutationPlanner.PlanCreate(
+                    new NetworkMutationInventory(session, [new(NetworkInspectNamed("data", new string('a', 64)), 0)]),
+                    new NetworkCreateRequest("fresh"), capable31)),
+            "NetworkConsentText.Attachment" => NetworkConsentText.Attachment(
+                strings,
+                NetworkAttachmentPlanner.Plan(
+                    new NetworkMutationInventory(
+                        session, [new(NetworkInspectNamed("data", new string('a', 64)), 0)],
+                        [new(new string('1', 64), "web", "running", "bridge", ["bridge"], [])]),
+                    new NetworkAttachmentRequest(NetworkAttachmentAction.Connect, new string('a', 64), new string('1', 64)),
+                    capable31)),
+            "VolumeConsentText.Create" => VolumeConsentText.Create(
+                strings,
+                VolumeMutationPlanner.PlanCreate(
+                    new VolumeInventory(session, [], DateTimeOffset.UtcNow, null),
+                    new VolumeCreateRequest("fresh"), capable31),
+                null),
             _ => throw new ArgumentOutOfRangeException(nameof(factory), factory, null)
         };
     }
@@ -279,6 +301,18 @@ public sealed class ConsentToneTests
         _ = list.Begin(session, new string('5', 64), "web");
         return list;
     }
+
+    private static readonly RuntimeCapabilityContext capable31 = new(
+        "3.1.0", "3.1.0", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+
+    private static NetworkInspect NetworkInspectNamed(string name, string id) => new()
+    {
+        Id = id, Name = name, Created = "", Driver = "bridge", Scope = "local", EnableIPv4 = true,
+        EnableIPv6 = false, Internal = false, Attachable = false, Ingress = false, ConfigOnly = false,
+        ConfigFrom = new() { Network = "" }, IPAM = new() { Driver = "default", Options = [] },
+        Options = [], Labels = [], Containers = [],
+        Status = System.Text.Json.JsonSerializer.SerializeToElement(new { })
+    };
 
     private static OrdinaryContainerRunPlan ContainerRunPlan(RuntimeSession session) =>
         new(

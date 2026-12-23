@@ -36,7 +36,7 @@ ESPACIOS AISLADOS PARA AGENTES DE PROGRAMACIÓN CON IA
 El aislamiento de estos espacios no se ha verificado de forma independiente.
 
 PRIVADA DE FORMA PREDETERMINADA
-PodWin no requiere cuenta, no envía telemetría y no supervisa sus contenedores en segundo plano. Los registros de diagnóstico permanecen en su equipo y nunca incluyen la salida de los contenedores.
+PodWin no requiere cuenta, no envía telemetría y no supervisa sus contenedores en segundo plano. Solo consulta imágenes en un registro cuando usted lo pide y después de que lo permita. Los registros de diagnóstico permanecen en su equipo y nunca incluyen la salida de los contenedores.
 
 HECHA PARA WINDOWS 11
 Diseño Fluent en modo claro, oscuro o de alto contraste. Métodos abreviados de teclado, una paleta de comandos (Ctrl+K) y compatibilidad con lectores de pantalla. Disponible en inglés, alemán, español, francés y japonés.

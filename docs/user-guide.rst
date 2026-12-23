@@ -38,7 +38,8 @@ Then run your first container:
    offers **Reconnect** instead, select that, then **Reconnect & connect**. If a step
    fails, PodWin keeps the session. Select **Check & connect**, or **Connect** after
    step 3.
-3. On **Images**, select **Pull image…** and enter a public image, such as
+3. On **Images**, select **Pull image…**. Pick an image under **Safe starters**, or
+   choose **Type a reference** in **From** and enter a public image, such as
    ``docker.io/library/nginx:alpine``. Select **Review pull…**, then **Pull image**. When
    the pull finishes, select **Refresh inventory**.
 4. Open the image's menu, select **Run…**, and enter a container name. To open this example
@@ -78,7 +79,9 @@ Stored data
 PodWin keeps its data on this PC, in three places:
 
 * **Settings and diagnostics** are in the app's package folder. Windows removes them when
-  you uninstall or reset PodWin.
+  you uninstall or reset PodWin. Your saved Run presets are there too, in
+  ``run-presets.json``. A preset holds a hidden value only if you chose to save it, and the
+  file isn't encrypted.
 * **Your PodWin session** is in ``%USERPROFILE%\.podwin\PodWin.Sessions.Store``. It has a
   virtual disk (VHDX) and an ownership record, ``owner-v2.json``. Both stay when you
   uninstall or reset PodWin, so you can use **Reconnect** later. PodWin never deletes them.
@@ -174,16 +177,18 @@ The **Set up PodWin** card shows one step and one action at a time:
 2. **Checking:** PodWin confirms that the session runs.
 3. **Reading:** PodWin reads its containers, images, and volumes.
 
-PodWin announces each step once, as it starts. One voice speaks at a time: while the card is on
-screen, it speaks for the session and the title-bar status stays quiet, and a failure is spoken
-once, by the notice that the operation ends with. If a step fails, the card says which one
+A screen reader reads each step as it starts. A step that is over within about half a second is
+not read, so a fast check does not talk over the next step. One voice speaks at a time: while the
+card is on screen, it speaks for the session and the title-bar status stays quiet, and a failure is
+spoken once, by the notice that the operation ends with. If a step fails, the card says which one
 and that PodWin keeps the session:
 
 * After step 2, select **Check & connect**. One confirmation covers the check and the
   connection.
 * After step 3, the session runs. Select **Connect** to read its lists again.
 * If PodWin can't tell whether it created a session, the card says so and offers **Check
-  again**. **Create session** stays away until a check that began later finds no kept session
+  again**. After **Reconnect**, the card says that PodWin can't tell whether the session was
+  opened. **Create session** stays away until a check that began later finds no kept session
   and no session with the requested name. That check reads folders and session names. It
   doesn't start a VM. Every check says what it found, also when nothing changed.
 * If the request failed after PodWin took its session folder, the card says that PodWin
@@ -193,12 +198,13 @@ and that PodWin keeps the session:
   stay away. Close PodWin, then open it again. PodWin then finds the folder that the attempt
   left. It can't reuse that folder, and it never deletes it. The card shows the folder. To
   start over, remove it as `Stored data`_ describes, then select **Create session**.
-* If WSLc refuses the name, the card says that the session is still running, because
-  another program has it open. A shell window that you opened with **Open shell…** is such a
-  program. End the shell or close its window. After a failed request, PodWin still holds the
-  attempt (see above), so close that program and PodWin, then open PodWin again. If a check
-  finds the name taken while PodWin holds nothing, close that program, then select **Check
-  again**. PodWin never creates a session under another name, and never deletes anything.
+* If WSLc refuses the name, or another program's session already has it, the card says that the
+  session is still running, because another program has it open. A shell window that you opened
+  with **Open shell…** is such a program. End the shell or close its window. After a failed
+  request, PodWin still holds the attempt (see above), so close that program and PodWin, then
+  open PodWin again. If **Create session**, **Reconnect**, or a check finds the name taken before
+  anything started, PodWin holds nothing: close that program, then select **Check again**. PodWin
+  never creates a session under another name, and never deletes anything.
 
 PodWin counts the PodWin session as running only after a check that you confirmed.
 
@@ -412,9 +418,100 @@ the same text and the same button instead of starting. **Review pull…** stays 
 dialog shows a **Pull unavailable** warning with the same text and button. Only public image
 references are supported.
 
-Select **Pull image…** to open the pull dialog, enter the image reference, and select
-**Review pull…**. A reference that is invalid, or an all-tags request, keeps the dialog open
-with an inline message and starts nothing. A valid reference opens a consent dialog that
+Select **Pull image…** to open the pull dialog. **From** chooses where the image comes from, and
+the dialog opens on **Safe starters**.
+
+* **Safe starters** lists a short set of public images that PodWin ships. Each row names the
+  image, who publishes it (**Microsoft**, **Docker Official Image**, **Docker-Sponsored Open
+  Source**, or **Published by** a project), whether it has builds for x64, ARM64 or both, and
+  its exact reference. Use the filter box and the category buttons to narrow the list. The
+  category buttons are one group, named **Starter categories**: Tab reaches it once, on the
+  chosen button, and the arrow keys, Home and End move between the buttons. Enter on a row
+  chooses it. A row can carry
+  a note: an image that starts a shell stops at once in PodWin's **Run**, which has no
+  terminal, and an image that needs your files or code can't run without them. Choosing a
+  row only fills in the reference. **Review pull…** is still what starts the review.
+* The pin button on a row adds the image to **Pinned**. **Recent** lists the images that
+  PodWin pulled for you, newest first. The two lists stay on this PC in a small file next to
+  your settings. PodWin writes that file only when you pin or unpin an image, when a pull
+  finishes, when you answer the notice of a registry or take that answer back, and when you
+  start a new list. A pull that you cancel, or that fails, is not listed. If PodWin can't read
+  that file, a notice offers **Start a new list**, and PodWin saves nothing until you select
+  it. A new list also forgets the registries that you allowed.
+* **Microsoft Artifact Registry** and **Quay.io** search by name. Select **Search**, or press
+  Enter in the search box, then choose a repository to see its tags. Each tag shows the
+  architectures, compressed size and last update that the registry reports, and **Not
+  reported** where it reports nothing. **Filter tags** narrows the list, **Look up tag** finds
+  one tag by its exact name and also shows its architectures and its digest where the
+  registry has them, and **Show more** reads the next 100. A tag can move to another image
+  later. The review shows the digest that the registry reported when you looked, and PodWin
+  pulls the tag, not that digest.
+* **Docker Hub** publishes no search for apps. Type the exact name of a repository, such as
+  ``nginx`` or ``bitnami/redis``, and select **Look up**. It also shows how many anonymous
+  pulls Docker Hub reports as left for your internet address, for example 87 of 100 per 6
+  hours. The window is the length of time that Docker Hub counts the pulls over, not a time
+  from now. Others on your network share those pulls. Reading that number uses none up. If
+  Docker Hub sends no window, the sentence leaves it out. After the first 1,000 tags, look a
+  tag up by its exact name.
+* **Type a reference** takes a reference that you type.
+
+The line above the buttons says which image **Review pull…** will review, or why that button
+is off. If the image has no build for this PC, the line says so in a few words, for example
+"x64 only. This PC uses ARM64, so it may not run.", and **Review pull…** stays on because you
+may want the image anyway. The review says it in full and shows the digest. When the window
+and the text size leave the list less than one whole row, PodWin moves that short note to the
+top of the list, so the line keeps the reference and the list keeps its row. If your
+organization blocks a registry through Windows policy, its rows say **Blocked by your
+organization** and can't be chosen, its search is off, and **Review pull…** is off for a typed
+reference to it. Opening the dialog, choosing a registry, typing, filtering the starters,
+choosing a row and pinning contact no registry and start nothing.
+
+What PodWin sends
+~~~~~~~~~~~~~~~~~
+
+PodWin contacts a registry only when you ask it to: you select **Search** or **Look up**, press
+Enter in that field, open a repository, apply a tag filter, look up a tag, or select **Show
+more**. It does so only after you allowed that registry. The first time, PodWin shows a notice
+instead of sending, and you choose **Allow and search** (or **Allow and look up**) or **Not
+now**. **Not now** has the focus and sends nothing. The notice says what that registry receives:
+
+* Microsoft Artifact Registry (``mcr.microsoft.com``) receives no search text and no tag
+  filter, because PodWin reads its public lists and searches them on your PC. It receives the
+  name of a repository when you open it, and the name of a tag when you look one up.
+* Docker Hub (``hub.docker.com``) receives the exact repository name that you look up,
+  and the name of a tag when you look one up. To show the anonymous pull limit, PodWin also
+  contacts ``auth.docker.io`` and ``registry-1.docker.io``, which receive only a fixed test
+  name and no text of yours. ``auth.docker.io`` gives PodWin an anonymous token, and PodWin
+  hands it only to ``registry-1.docker.io``.
+* Quay.io (``quay.io``) receives the text that you search for, the name of a repository
+  when you open it, and the tag filter or tag name that you enter.
+
+Each of them also receives the IP address of your PC, as any website does. PodWin sends no
+account, no cookie and no identifier of you or your PC, and its requests name only the program,
+PodWin. It follows no redirect, and it writes no search text and no list of results to a log or
+a file. Results stay in memory for a short time and are never saved.
+**Allowed** and **Take back** appear under **From**. PodWin keeps your answer in the file of
+the **Recent** and **Pinned** lists, so **Start a new list** and a Microsoft Store **Reset**
+forget it. If that file can't be used at all, your answer holds only until you close the
+dialog. If a save fails, for example while another copy of PodWin writes the file, PodWin
+keeps your choice in memory, and the row beside **Take back** says that it is not saved. While
+a save is still running, the row says what you did, and it says that the save failed only
+after it did. An
+answer that is not saved lasts until you close PodWin, and PodWin asks again after that. A
+**Take back** that is not saved is the one to watch: the file still allows the registry, so a
+restart would search without asking. PodWin asks again until you close it, and the row keeps
+**Take back**, so you can choose it again to try the save again. When you close PodWin, it
+waits up to 2 seconds for a save that is running, and no longer.
+Registry text is untrusted: PodWin shows it as one short line, and shows hidden characters as
+codes. A failed lookup says so in plain words, says what to do next, and is never repeated by
+itself. While a lookup runs, the first Escape stops it, wherever the focus is in the dialog, and
+the next Escape closes the dialog. **Cancel search** stops it too. A key that you hold down counts as
+one press: holding Enter in a search box or on a repository, a tag filter or an exact tag sends
+one request, not one for every repeat of the key, and holding Enter or Space on **Search**,
+**Look up** or **Show more** presses that button once. A held Escape stops a lookup once and
+does not close the dialog.
+
+**Review pull…** opens a consent dialog that
 names the exact image and your PodWin session. Select **Pull image** there to
 start the pull, or **Cancel** to stop without changes. If the image or the session changes while
 that dialog is open, PodWin starts nothing and asks again.
@@ -506,17 +603,59 @@ image, it hides the action or says why.
 
 Run creates and starts one container from an image that is already in the connected
 session, after an exact-target review. The review names the image and its ID, the session,
-the container name, the arguments, the network, and the published port. PodWin never
-downloads images for Run, and never deletes or retries when something fails.
+the container name, the arguments, the network, the published ports, and every other setting
+you chose. PodWin never downloads images for Run, and never deletes or retries when
+something fails.
 
-Arguments are one per line, with no shell. V1 supports the container name, optional
-command arguments, and one optional TCP port bound to ``127.0.0.1``. It does not expose
-mounts, environment variables, TTY, Compose, network allowlisting, or disk reclamation.
-Every result is reported honestly: running, exited quickly, not created, created but
-not started (the container ID is shown and the container is left in place), or outcome
-unknown when PodWin lost contact with the operation. If the Containers list could not be
-read after the run, the result says so and offers **Refresh inventory**. Check
-**Containers** before you try again.
+The form starts with the container name, the arguments and one published port. Arguments are
+one per line, with no shell. A published port is TCP and bound to ``127.0.0.1``, so only this
+PC can reach it. Everything else is in groups that stay closed until you open them. A group
+that has a problem opens by itself. Each problem is written beside its field, and the first
+one is also written next to **Review**, which stays off until the form is valid.
+
+* **More ports:** Publish up to ten ports in all. PodWin reads the ports that other programs
+  use from Windows and refuses one that is taken. For a port that Windows doesn't list, it
+  tries the port on ``127.0.0.1`` for a moment without listening. If Windows doesn't let
+  PodWin use the port, because Windows reserves it (as Hyper-V and WSL do for whole ranges)
+  or another program holds it, PodWin refuses it and names that port. It checks the ports
+  again right before the run.
+* **Environment values:** Set up to 50 names and values. A value is masked when you turn on
+  **Keep this value hidden**, and PodWin turns it on by itself for a name that contains
+  password, secret, token, key or credential. The review shows only the name of a hidden
+  value. PodWin does not put a hidden value in a message, a log or a preset unless you ask.
+  A value can't contain the Ctrl+Z character (U+001A), because WSLc can read it as the end
+  of the values and drop the rest.
+* **Folders and volumes:** Share up to ten Windows folders and named volumes with the
+  container. A folder starts read-only. If you let the container change a folder, the review
+  warns that it can change and delete files there. PodWin asks Windows where each folder
+  really is, so a short name such as ``PODWIN~2`` or a drive made with ``subst`` leads to the
+  same answer as the long name. The review shows that real path, and the container gets it.
+  PodWin refuses a folder on a network or device path, a whole drive, a link (a symbolic
+  link or a junction), a folder that belongs to Windows, PodWin's own data under any of its
+  names, and a folder that Windows can't place. It checks each folder again right before the
+  run, and refuses the run if one changed. To choose a volume, open **Volumes** and refresh
+  the list first.
+* **Advanced:** Set the working directory, an absolute Linux path such as ``/app``, and the
+  restart policy: no restart, on failure, always or unless stopped. A restart policy needs
+  WSLc 3.1.0 or later in PodWin and in the installed runtime, and it can't be changed after
+  the container is created. PodWin then creates the container through the WSLc command line.
+  While that command runs, other programs on this PC can see its arguments and folder paths.
+  Environment values go in a private file that PodWin deletes afterwards, so a value can't
+  have a line break.
+* **Presets:** Save what is in the form under a name, and apply it later. You can keep up to
+  50. Applying a preset fills in the form and runs nothing. A preset leaves out hidden values,
+  so you enter them again, unless you choose **Also save hidden values**. Then they are
+  written as plain text to a file that isn't encrypted. If PodWin can't use the presets file,
+  it keeps the file as it is and says so. **Start a new list** moves it aside.
+
+Run has no TTY, standard input, entry point, user, label, CPU or memory limit, health check,
+environment file, UDP port, port range, or network choice, and it does not run Compose files.
+Every result is reported honestly: running, exited quickly (with its exit code when PodWin
+can read it), not created, refused because a shared folder changed or a published port is no
+longer free, created but not started (the container ID is shown and the container is left in
+place), or outcome unknown when PodWin lost contact with the operation. If the Containers
+list could not be read after the run, the result says so and offers **Refresh inventory**.
+Check **Containers** before you try again.
 
 Container logs
 --------------
@@ -636,7 +775,8 @@ an explicit choice from you; a shell in Windows Terminal is outside PodWin's con
 Volumes and networks
 --------------------
 
-**Volumes** is an inventory for the connected WSLc session. Visiting the page does
+**Volumes** is an inventory for the connected WSLc session. In your PodWin session it is also the place to create a
+volume. Visiting the page does
 not read the runtime. Choose **Read volume inventory** from the empty state to list volumes
 after connecting; later reads use **Refresh**. PodWin shows the name, driver, scope,
 mountpoint, and reported size with filter, sort, and a single snapshot caption. Choose a
@@ -655,6 +795,46 @@ Refresh and inspect errors are shown as failures, never as successful empty inve
 If a refresh fails after a successful read, PodWin keeps the last snapshot visibly marked as
 stale and disables details until another successful refresh.
 
+**Create a volume**
+
+Choose **Create volume…** next to **Refresh**. PodWin creates a volume only in your PodWin session, the session that it
+created, and only while that session runs and is connected. In any other session the button is off, and the page says
+why: **Creating a volume needs a running session that PodWin created. Create or connect it in session controls.**
+Reading the list doesn't change that. In your PodWin session the button is on while the volume list is
+current and PodWin isn't busy, because PodWin checks the name against that list. It needs
+WSLc 3.1.0 or later. With an older version the button is off, and the page says why.
+
+The form asks for:
+
+* **Volume name**: 1 to 255 letters (a to z and A to Z), digits, underscores, periods and hyphens,
+  starting with a letter or digit. PodWin checks the name as you type. It refuses a name that the list
+  already holds, including one that differs only by capital letters.
+* **Type**: **Guest (recommended)** keeps the data inside the session's disk. **VHD** makes a separate
+  virtual disk on this PC.
+* **Maximum size (GB)**, for a VHD volume only: a whole number from 1 to 1,024. The disk can grow
+  up to this size.
+
+When **Review** is off, the reason is shown beside the field and next to the buttons. Choose **Review**
+to see **Create volume {name}?** with the session, the exact name, the type and, for a VHD volume, the maximum
+size in GB and in bytes. It also shows the free space on the session's drive, and it says so when the size is
+larger. When PodWin can't read the free space it shows **Not known**. **Cancel**
+is the default button.
+
+After you confirm, PodWin reads the volume list again and checks the name once more. If the name is still free,
+it runs one command, ``wslc --session <exact session> volume create --driver guest <name>``, or for a VHD volume
+``wslc --session <exact session> volume create --driver vhd --opt SizeBytes=<bytes> <name>``. PodWin never
+repeats it by itself. Then it reads the list once and shows one result:
+
+* **Volume {name} created**, with the new row selected and in view.
+* **Volume not created**, because a program was faster and the name exists now. Nothing changed.
+* When PodWin ran no command because a check just before it stopped it, the result is also **Volume not created**: the
+  connection or the session changed, this PC or WSLc no longer meets a requirement, or PodWin couldn't check the
+  session. The text says which, and that nothing was changed. PodWin doesn't read the list again, because nothing ran.
+* When WSLc didn't answer or the answer wasn't clear, the result is **Result unknown**, and it says whether the
+  refreshed list shows the volume.
+* **Volume {name} created. The list doesn't show it yet.** Choose **Refresh inventory** to read the list again.
+* **Volume {name} created. Inventory refresh failed.** Choose **Refresh inventory** to read the list again.
+
 **Delete an unused volume**
 
 Each volume row has an actions menu with **Delete**, and the volume details dialog
@@ -670,8 +850,11 @@ button. Right before removal, PodWin re-reads a fresh volume inventory and refus
 to remove the volume if it is now in use or usage cannot be verified. It then runs
 ``wslc --session <exact session> volume remove <name>`` without force removal. After
 removal, PodWin refreshes the inventory. The result is deleted, not deleted, unknown,
-or deleted with a failed refresh. PodWin never creates volumes or removes
-in-use volumes. Force removal, pruning, and VHDX or disk reclamation are unavailable.
+or deleted with a failed refresh. When a check just before the command stops it (the connection or the session
+changed, this PC or WSLc no longer meets a requirement, or PodWin couldn't check the session), the result is
+**Volume not deleted**. Its text says which, and that PodWin ran no command and nothing was changed, and PodWin
+doesn't read the list again, because nothing ran. PodWin never removes in-use volumes. Force removal,
+pruning, and VHDX or disk reclamation are unavailable.
 Stopping a sandbox does not delete its disk or prove that a volume is unused or safe
 to remove.
 
@@ -679,12 +862,17 @@ to remove.
 each read. If another session is connected, **Networks** says that it needs the PodWin session
 and offers **Switch to PodWin session**. If PodWin can't offer the switch, it offers **Open
 session controls** instead. After a read, **Delete** is available
-for an unused, non-reserved network. PodWin shows
+for an unused, non-reserved network. A container uses a network when the network lists its endpoint or the
+container lists the network, whether the container runs or not. A container that was disconnected from the
+network no longer uses it, although WSLc keeps the network mode that the container was made with. PodWin shows
 **Delete network {name}?** with the exact network name, short ID, driver, and session, and
 makes **Cancel** the default. PodWin must re-read the network inventory and confirm the exact
 name immediately before removal; no force option is used. **Refresh inventory** in a network
-result asks for the same read confirmation first. Bridge creation, including an
-optional subnet, and network prune are not available. Host
+result asks for the same read confirmation first. When a check just before the command stops the removal, the result is
+**Network not deleted**: its text says that PodWin ran no command, why (the reasons that **Delete an unused volume**
+lists), and that nothing was changed, and PodWin doesn't read the list again, because nothing ran. The actions menu of a
+network also has **Connect container…** and
+**Disconnect container…**; see **Connect or disconnect a container** below. Network prune is not available. Host
 networking and other host modes are unsupported, and PodWin changes no host configuration.
 Filter an observed inventory by network name, driver, scope, or ID and sort by name, driver,
 or endpoint count; filtering and sorting never reread the session. When there is room, the
@@ -699,6 +887,121 @@ or safe to delete. Visiting these pages performs no runtime operation.
 .. figure:: images/synthetic/networks-light.png
    :alt: PodWin title bar reading "WSLc container manager"; Networks page in light theme showing the centered Switch to PodWin session action and the PodWin session required state with guidance that Network reads need the PodWin session.
    :width: 100%
+
+**Create a network**
+
+Choose **Create network…** next to **Refresh**. PodWin creates networks only in the session that it created.
+The button is on while PodWin has a current list of that session's networks and isn't busy, because PodWin
+checks the name against that list. It needs WSLc 3.1.0 or later. With an older version the button is off, and
+the page says why. While another session is connected, or none is, the button is off and the page tells you to connect your
+PodWin session instead.
+
+The form asks for:
+
+* **Network name**: 1 to 255 letters (a to z and A to Z), digits, underscores, periods and hyphens,
+  starting with a letter or digit. PodWin checks the name as you type. It refuses ``bridge``, ``host``, ``none`` and
+  ``default``, which WSLc and Docker keep for their own use, and a name that the list already holds. Capital letters
+  count, so ``Web`` and ``web`` are two names, and ``Default`` is not ``default``.
+* **Driver**: always ``bridge``. WSLc accepts no other driver for a new network, so there is nothing to choose.
+* **Advanced settings**, closed until you open them or until a message needs them:
+  **Internal only** (containers on the network can't reach other networks), **Subnet (optional)**, **Gateway
+  (optional)**, **Enable IPv6** and **Driver options (optional)**.
+
+The subnet is an IPv4 or IPv6 address with a prefix length, such as ``10.20.0.0/24`` or ``fd00:1::/64``,
+and must name the network itself, with no host bits set. The gateway is an address inside that subnet,
+so it needs a subnet. A subnet that is IPv6 needs **Enable IPv6**. Driver options are one ``key=value`` per
+line, at most 10. PodWin removes the white space at the start and end of each line, skips empty lines and passes the rest
+to WSLc unchanged. It trims the subnet and the gateway the same way, and never the name. When you leave the subnet
+empty, WSLc chooses
+one. Each message appears right beside the field it describes and names the line of a driver option. When **Review**
+is off, the reason is also shown next to the buttons.
+
+PodWin checks only what the form shows: the name, the shape of the subnet and of the gateway, that the gateway lies
+inside the subnet, and the shape of each option. PodWin refuses ``bridge``, ``host``, ``none`` and ``default`` itself:
+WSLc reserves the first three, and Docker under it predefines all four, so that the form can say so before the review.
+WSLc, and Docker under it, make the other checks,
+and PodWin doesn't repeat them: a gateway that is the network address or the broadcast address, a subnet that is too
+small for a gateway and a container, a subnet that another network already uses, and what an option means. If one of
+them fails, WSLc refuses the command, and the result says **Network not created** and that WSLc reported a failure.
+
+Choose **Review** to see **Create network {name}?** with the session, the exact name, the driver, the subnet and
+gateway (or **Chosen by WSLc**), **Internal only**, **IPv6** and every driver option. It says what a network that
+isn't internal can reach: your network and the internet. **Cancel** is the default button.
+
+After you confirm, PodWin reads the network list again and checks the name once more. If the name is still free,
+it runs one command, ``wslc --session <exact session> network create`` followed by only the settings that you
+chose (``--subnet``, ``--gateway``, ``--internal``, ``--ipv6`` and one ``--opt key=value`` for each driver option)
+and the name. PodWin never repeats it by itself. Then it reads the list once and shows one result:
+
+* **Network {name} created**, with the new row in view.
+* **Network not created**, because a program was faster and the name exists now. Nothing changed.
+* When PodWin ran no command because a check just before it stopped it, the result is also **Network not created**, for
+  the reasons that **Create a volume** lists. The text says which, and that nothing was changed.
+* When WSLc didn't answer or the answer wasn't clear, the result is **Result unknown**, and it says whether the
+  refreshed list shows the network.
+* **Network {name} created. The list doesn't show it yet.** Choose **Refresh inventory** to read the list again.
+* **Network {name} created. Inventory refresh failed.** Choose **Refresh inventory** to read the list again.
+
+**Connect or disconnect a container**
+
+Each network row has an actions menu with **Connect container…** and **Disconnect container…**. The list that
+opens from the endpoint-count button of a network has a **Disconnect…** button for each container, with the
+container already chosen. PodWin changes networks only in the session that it created, one container at a time.
+A network read lists and inspects the containers of that session as well, so that PodWin knows which containers
+are on which network. A container is on a network when the network lists its endpoint or the container lists the
+network. The network mode that a container was made with doesn't count: WSLc keeps it when the container is
+disconnected, so a container can leave the network that it was made on and join it again. These actions are on while
+PodWin has a current list of the session's networks and containers
+and isn't busy, and they need WSLc 3.1.0 or later. When one is off, the reason is shown beside it, in the menu or in
+the endpoint list. They are off for the ``host`` and ``none`` networks, which WSLc keeps for its own use. While
+another operation of the window runs, they are off without a reason of their own, because the whole window waits.
+
+**Connect container…** opens a list of the containers of the session that aren't on the network yet, each with its
+state. A container that can't join another network stays in the list with its reason, and **Review** stays off for
+it: it uses the host network, no network, or the network of another container. The dialog asks for:
+
+* **Container**: the one to connect. The list shows its name, the first 12 characters of its ID and its state.
+* **Network alias (optional)**: 1 to 63 letters (a to z and A to Z), digits and hyphens, starting and ending with a
+  letter or digit. Other containers on the network can use it as a name for this container. The default ``bridge``
+  network takes no alias, so the dialog says so there instead of showing the field.
+
+**Disconnect container…** in the menu opens a list of the containers that are on the network. In the endpoint list
+the container is already chosen, and the list closes before the review opens.
+
+Both dialogs have the same title for every network, **Connect container** or **Disconnect container**. Their first line
+says which network they change (**Network: {name}**). A long name wraps there, so it never pushes **Review**, **Cancel**
+or the reason that **Review** is off out of view.
+
+Choose **Review** to see **Connect container {container} to network {network}?** or **Disconnect container
+{container} from network {network}?** with the session, the network and its full ID, the container and its full ID,
+its state, and the alias (connect) or the published ports (disconnect). It says what the change does: a connected
+container can reach the other containers on the network, and they can reach it, and a disconnected container can't.
+A connect also says what the network opens up: containers on a network that isn't internal can reach your network and
+the internet, and containers on an internal network can't reach other networks. A container that is only on an
+internal network can reach your network and the internet once it joins an open one.
+When PodWin knows that the network is the only one of the container, the review says that the container loses all
+network access. When the container publishes ports, it names those that may stop answering. **Cancel** is the
+default button, and it changes nothing and leaves no result.
+
+After you confirm, PodWin reads the networks and the containers again and compares the session, both IDs, both names,
+the state of the container and what the review said. If anything differs, nothing runs and the result says so.
+Otherwise it runs one command, ``wslc --session <exact session> network connect`` followed by ``--network-alias
+<alias>`` when you gave one, the full network ID and the full container ID, or ``wslc --session <exact session>
+network disconnect <network ID> <container ID>``. PodWin never repeats it by itself, sets no IP address or link, and
+never forces a disconnect. Then it reads the list once and shows one result:
+
+* **Container {container} connected to {network}** or **Container {container} disconnected from {network}**, when
+  the refreshed list shows the change.
+* **Container not connected** or **Container not disconnected**, when WSLc reported a failure, or when PodWin ran no
+  command because the network list wasn't current, a list had changed, or a check just before the command stopped it
+  (the connection or the session changed, this PC or WSLc no longer meets a requirement, or PodWin couldn't check the
+  session). Its text says which.
+* **Container {container} connected to {network}. The list doesn't show it yet.** or **Container {container}
+  disconnected from {network}. The list still shows it.** Choose **Refresh inventory** to read the list again.
+* **Container {container} connected to {network}. Inventory refresh failed.** or the same for a disconnect. Choose
+  **Refresh inventory** to read the list again.
+* When WSLc didn't answer or the answer wasn't clear, the result is **Result unknown**. It says whether the refreshed
+  list shows the container on the network. If the list could not be read, the next read of it says that.
 
 Settings, navigation and keyboard
 ---------------------------------
@@ -720,7 +1023,9 @@ keyboard-accessible sections:
   an MCP server, start a sandbox runtime, or authorize agent actions.
 * **Privacy and diagnostics**: diagnostics logs and privacy. See `Settings and local
   diagnostics <troubleshooting.rst#settings-and-local-diagnostics>`_ for storage warnings
-  and **Open logs folder**. PodWin sends no telemetry and uploads no diagnostic files.
+  and **Open logs folder**. PodWin sends no telemetry and uploads no diagnostic files. It
+  looks up images at a registry only when you ask it to and allowed that registry,
+  as `What PodWin sends`_ explains.
   Local diagnostics use fixed event names from a closed list and numeric HRESULTs
   only. Event names cover discovery, crashes, startup and shutdown, sandboxes,
   placement, settings migration, and retained-sandbox storage. They contain no
@@ -769,9 +1074,10 @@ Agent Sandboxes and opt-in MCP
 * **Refresh registry** reads the cached registry of PodWin-owned sandbox records held by
   the shared manager. It does not read the runtime or native WSLc inventory.
 * Navigation never enables MCP, reads native inventory, or starts a VM. The panel and the MCP
-  tools share one retained manager. A page-level caption says that Kill Switch stops the sandbox container and keeps its storage.
+  tools share one retained manager. A page-level caption says: Kill Switch: Stops now. Keeps data. Its help button explains all three actions.
 * Each sandbox card labels the short **Sandbox** ID (the first eight hex digits of the sandbox
   GUID), followed by its copy-sandbox-ID button, then labels the short **Container** ID and its copy-container-ID button.
+* Under its **Kill Switch** button, each card shows that action's tag: Stops now. Keeps data.
 * The state badge uses a dot and semantic success or attention colors.
 * The TTL countdown uses attention styling at five minutes or less and updates every second.
   It is measured in minutes (or hours once at least 60 minutes remain). The caption starts with
@@ -798,8 +1104,30 @@ Agent Sandboxes and opt-in MCP
 
 * The MCP listener is off by default. **Enable MCP for this launch** requires a disclosure and
   your confirmation. A saved preference never opens the pipe at startup.
-* While the listener is serving, the compact client configuration box shows the command and
-  arguments; **Copy client config** copies the full JSON.
+* While the listener is serving, the client configuration box shows what the last copy action
+  copies. **Copy JSON config** copies the server entry as JSON. **Copy raw command** copies the
+  command line, quoted so that Command Prompt and PowerShell run it as one command. If a
+  character in it can't be quoted for both, the message says which shell it is for.
+* **Copy for** copies the complete configuration for GitHub Copilot, Visual Studio Code or Claude
+  Desktop, and the message says which file it belongs in. If that file already lists other
+  servers, add only the ``podwin`` entry to them. For GitHub Copilot and Visual Studio Code, that
+  file is ``mcp-config.json`` in the folder that ``COPILOT_HOME`` names when that variable is set
+  in PodWin's environment, and in ``%USERPROFILE%\.copilot`` when it isn't. If the variable
+  doesn't hold a full path, PodWin shows ``%COPILOT_HOME%\mcp-config.json`` instead. PodWin only
+  shows the path. It never opens it, and it never writes to another app's files.
+* The copy buttons are off while MCP is off, and say why. Copying changes nothing: it doesn't
+  turn MCP on, and PodWin saves nothing about it.
+* A copied configuration is valid until you turn off MCP or close PodWin. Each time MCP starts,
+  PodWin issues a new connection, so a configuration that you copied before no longer works.
+  Whenever you turn on MCP, the page says that earlier configurations no longer work: one from
+  an earlier launch or, if you copied one in this launch, one from before MCP started again.
+  The result line says it, and a notice on the connection card repeats it. The notice also
+  appears when PodWin starts after it closed with MCP on. PodWin saves nothing for this except
+  the MCP preference that it already keeps, and it never saves the connection name.
+* Any program that has this configuration can ask for sandboxes while MCP is on. Creating a
+  sandbox, running a command in it and destroying it still need your approval. Listing
+  sandboxes doesn't. For each sandbox, a list shows its ID, its container ID, its state, when
+  it was created, when it expires and its token count, and nothing else.
 * The copied command is the full path of an alias that comes with PodWin:
   ``%LOCALAPPDATA%\Microsoft\WindowsApps\MightyB.PodWin_d0y5j9g26c5nc\podwin-mcp.exe``.
 * Use the exact ``--pipe`` and ``--app-executable`` arguments that PodWin shows while serving.
@@ -823,7 +1151,8 @@ If a tool call returns ``AppUnavailable``, read the sidecar's stderr:
   means the configured PodWin process ID or exact executable path did not match
   the connected App. Copy the configuration from PodWin again.
 * ``AppUnavailable: PodWin's MCP listener is not reachable (enable MCP for this launch and copy fresh client configuration)``
-  means the listener is unavailable or the endpoint is stale. Open PodWin,
+  means the listener is unavailable or the endpoint is stale. A copied configuration goes stale
+  when you turn off MCP, when PodWin closes, and when MCP starts again. Open PodWin,
   enable MCP for this launch, and copy fresh client configuration.
 
 * Create, execute, and destroy requests each need a fresh confirmation in the UI for their
@@ -833,13 +1162,22 @@ If a tool call returns ``AppUnavailable``, read the sidecar's stderr:
   lists the **Cumulative output budget** before you confirm.
 * When the output budget is spent, later commands are refused; the sandbox keeps running until
   TTL, Kill Switch, or Destroy.
-* **Kill Switch** is a one-click row action that stops that exact owned workload without a
-  second dialog. It works during execution and while MCP is disabled or faulted, and it never
-  deletes disks.
-* A stopping row shows **Stopping** until PodWin observes the stop. The button stays available
-  while stopping so you can retry and recheck; a request alone is not proof of completion.
-* Destroy is a separate consent-gated MCP action. MCP exposes no reclaim or removal tool, and
-  VHDX compaction is unavailable.
+
+Three actions on this page sound alike, but they stop and erase different things. The page, the
+dialogs and this guide give each one the same short tag:
+
+* **Kill Switch**: Stops now. Keeps data. It is a one-click row action that stops that exact owned
+  workload without a second dialog. It works during execution and while MCP is disabled or faulted,
+  and it never deletes disks.
+* **Destroy**: Deletes the container. Keeps its disk. It is a separate consent-gated MCP action.
+  Only an agent can request it, and the page has no Destroy button. MCP exposes no reclaim or
+  removal tool, and VHDX compaction is unavailable.
+* **Remove retained data**: Deletes files for good. It is a separate action for you only, with its
+  own confirmation.
+
+* After you use Kill Switch, the row shows **Stopping** and Kill Switch is off for that row. PodWin
+  never infers a stopped state from a stop request. If PodWin can't confirm the stop, it says that
+  it couldn't stop the sandbox.
 
 After confirmation, **Create** pulls the requested image into a new private WSLc session and
 starts one container with networking disabled. Execute preserves the exact argv within the
@@ -910,7 +1248,8 @@ sandboxes keep their disk and ownership record on this PC. This list reads only
 PodWin's sandbox storage folder. Opening the page does not read WSLc, start a VM, or
 enable MCP.
 
-Each item shows a short sandbox ID, status, disk space, and last-used time.
+Each item shows a short sandbox ID, status, disk space, and last-used time. Under
+**Remove retained data**, a removable item shows that action's tag: Deletes files for good.
 Disk space uses "Size on disk" semantics. **Last used** means the last time its
 storage files were written. The status is:
 
@@ -948,7 +1287,8 @@ item changes to **Can't verify** instead and is not removed.
 
 The **Kill Switch** action stops a running sandbox container. It
 never deletes retained storage. Destroy is separate and also retains the
-sandbox disk and ownership record until you use **Remove retained data**.
+sandbox disk and ownership record. **Remove retained data** is the only action
+that deletes them, and its tag is: Deletes files for good.
 
 PodWin does not automatically remove retained data at startup, shutdown, update,
 uninstall, or Reset.
@@ -1011,12 +1351,19 @@ feature needs. PodWin is built with WSLc SDK 3.1.0.
   Sandbox. Start, Restart and Run were not.
 * **WSLc 3.0.5 or later:** Every feature is available on every supported Windows build, unless
   this guide names another limit.
+* **WSLc 3.1.0 or later for volumes and networks:** Creating a volume or a network, and connecting or disconnecting a
+  container, need it. With
+  an older version the **Create volume…**, **Create network…**, **Connect container…** and **Disconnect container…**
+  actions are off, and the page says so.
 * **WSLc 3.0.3 and 3.0.4 on builds 26100 and 26200:** You can connect to existing sessions, read
   their containers, images, volumes and logs, and remove images and volumes. Your PodWin
   session, image pull, networks, Run, container actions and agent sandboxes need 3.0.5 or
   later.
 * **WSLc 3.0.3 and 3.0.4 on build 26300 or later:** Only streaming output from agent sandboxes
   is missing. It needs 3.0.5 or later.
+* **WSLc 3.1.0 or later:** A restart policy for Run needs it on the WSLc client and in the
+  installed runtime. Without it, the other Run settings work, and the restart choices are off
+  with the reason.
 * **Newer versions:** PodWin does not block newer WSLc versions or newer Windows builds. After
   discovery, a "Newer than tested" notice appears when the WSLc client is newer than 3.1.0, or
   when the Windows build is 26100 or later and not one of the tested ones.
@@ -1029,9 +1376,16 @@ Limits
 
 * PodWin is not a Docker Engine client and provides no Docker API, Kubernetes, or Compose
   compatibility. It does not load or run Compose files.
-* Volumes and networks can be listed, inspected, and deleted when they are unused. Creating
-  them, removing one that is in use, force removal, pruning, and VHDX or disk reclamation
-  are unavailable.
+* Volumes can be listed, inspected, created and deleted when they are unused. Networks can be
+  listed, inspected, created and deleted when they are unused. Removing a volume or
+  network that is in use, force removal, pruning, and VHDX or disk reclamation are unavailable.
+  Creating a volume or a network needs WSLc 3.1.0 or later. PodWin creates a volume or a network only in your
+  PodWin session, and it creates networks only with the
+  ``bridge`` driver.
+* A container can be connected to a network, with an optional alias, and disconnected from it, one container at a
+  time, in your PodWin session only. It needs WSLc 3.1.0 or later. PodWin sets no IP address, link or driver option
+  for a connection, never forces a disconnect, and offers neither for the ``host`` and ``none`` networks or for a
+  container that uses the host network, no network, or the network of another container.
 * PodWin has no live statistics. **Read resource usage** takes one snapshot of the running
   containers when you ask for it.
 * **Open shell…** is turned off in this version of PodWin. When it is on, it uses Windows
@@ -1040,8 +1394,21 @@ Limits
   writing to the clipboard when a program asks it to. To stop this, set
   ``"compatibility.allowOSC52": false`` for the default profile in Windows Terminal's settings
   file. It opens a shell only in a running container of your PodWin session.
-* Registry sign-in and pulls from private registries are not available.
+* Registry sign-in and pulls from private registries are not available. Search covers the
+  public lists of the three registries under **From**; PodWin keeps no mirror of any registry.
+  Docker Hub has no search for apps, so you type the exact repository name, and its tag list
+  ends after 1,000 tags. A digest that PodWin shows is what the registry reported when you
+  looked: PodWin pulls the tag, and a tag can move.
+* Run has no TTY, standard input, entry point, user, label, CPU or memory limit, health check,
+  environment file, UDP port, port range, or network choice.
+* Run can share a Windows folder only on a local drive, and never through a link, a whole
+  drive, a folder that belongs to Windows, or PodWin's own data, by any name that Windows
+  gives the folder. A restart policy can't be changed after the container is created, and a
+  preset can't hold a hidden value unless you choose to save it as plain text.
 * MCP is opt-in for each launch and uses only a local named pipe.
+* A copied MCP configuration works for one launch at most: it stops when you turn off MCP or
+  close PodWin. PodWin never writes into another app's files. You paste the configuration
+  yourself.
 * Network allowlisting is deny-all only: any listed host is refused.
 * Token metering and VHDX compaction are unavailable.
 * If a setup request fails after PodWin took its session folder, PodWin keeps the attempt

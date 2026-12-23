@@ -96,11 +96,11 @@ internal sealed class InventoryRows
     private void BringBack(object? anchor)
     {
         if (anchor is not null)
-            list.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            list.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Run(list, () =>
             {
                 if (list.Items.Contains(anchor) && !IsWhollyVisible(anchor))
                     list.ScrollIntoView(anchor, ScrollIntoViewAlignment.Leading);
-            });
+            }));
     }
 
     private bool IsWhollyVisible(object item)

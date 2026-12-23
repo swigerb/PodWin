@@ -1,0 +1,184 @@
+name: UI journeys
+run-name: ${{ github.event_name == 'push' && 'UI journeys' || format('UI {0} {1}', inputs.modes, inputs.scenarios) }}
+# Every push to dev runs the UI scenarios with the fake runtime on x64: at 100% text, at 200% text, and at 200% text in
+# High Contrast. A run that has started always finishes; of the pushes that wait behind it, only the newest runs.
+# A manual run of "Build and test" adds ARM64 at 100% text. By hand, for some scenarios or modes (GitHub offers this only
+# once the file is on main):
+#   gh workflow run ui-journeys.yml --ref dev -f scenarios="-ImagePull; -Volumes -MinimumSize" -f modes=Text200
+on:
+  push:
+    branches: [dev]
+    paths-ignore: ['.squad/**', 'store-submission/**', '*.md']
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: Scenarios separated by a semicolon. Empty runs all in the list.
+        type: string
+        default: ''
+      modes:
+        description: Light100, Text200, HighContrast or HighContrastText200, separated by a comma.
+        type: string
+        default: Light100,Text200,HighContrastText200
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.modes || 'Light100,Text200,HighContrastText200' }}-${{ inputs.scenarios }}
+  cancel-in-progress: false
+jobs:
+  plan:
+    name: Plan
+    runs-on: windows-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Split the scenarios into jobs
+        id: plan
+        shell: pwsh
+        env:
+          MODES: ${{ inputs.modes || 'Light100,Text200,HighContrastText200' }}
+          SCENARIOS: ${{ inputs.scenarios }}
+        run: |
+          $all = @(
+            'default', '-Maximize', '-MinimumSize', '-LargeInventory', '-LargeInventory -MinimumSize'
+            '-PrerequisiteRetry', '-UnknownArchitecture', '-DialogGeometry', '-MissingGuide', '-ConsentPreview'
+            '-OwnedSession', '-OwnedStartFailure', '-EmptyPicker', '-EmptyPicker -Language de-DE'
+            '-EmptyPicker -OwnedSession', '-SessionSwitch', '-LateTermination', '-LongSessionName', '-RetainedReusableClose'
+            '-SandboxDestinations', '-RetainedStorage', '-CommandPalette -RightToLeft', '-AccessKeyTips'
+            '-ImagePicker', '-ImagePicker -MinimumSize', '-ImagePull', '-ImagePull -PseudoLocale'
+            '-ImageLoad', '-ImageRemove', '-ImagePrune', '-PseudoLocale'
+            '-Volumes', '-Volumes -MinimumSize', '-Volumes -RightToLeft', '-Volumes -PseudoLocale'
+            '-ContainerRun', '-ContainerStart', '-ContainerDetails', '-Events'
+            '-ContainerActions', '-ContainerActions -PseudoLocale'
+            '-AgentSandboxes', '-AgentSandboxMcpEnable', '-AgentSandboxKill', '-AgentOperationConsent'
+            '-HumanTrialFull', '-HumanTrialDecline', '-HumanTrialStop', '-CloseWithDialog'
+          )
+          $modes = @("$env:MODES" -split ',' | ForEach-Object Trim | Where-Object { $_ } | Select-Object -Unique)
+          $scenarios = @("$env:SCENARIOS" -split ';' | ForEach-Object Trim | Where-Object { $_ })
+          if ($modes.Count -eq 0) { throw 'Name at least one mode.' }
+          if ($scenarios.Count -eq 0) { $scenarios = $all }
+          foreach ($mode in $modes) {
+            if ($mode -cnotin 'Light100', 'Text200', 'HighContrast', 'HighContrastText200') { throw "Unknown mode '$mode'." }
+          }
+          foreach ($scenario in $scenarios) {
+            if ($scenario -cne 'default' -and $scenario -cnotmatch '^-[A-Z][A-Za-z]+( +-?[A-Za-z0-9.-]+)*$') {
+              throw "'$scenario' is not a scenario."
+            }
+          }
+          $size = 10
+          $jobs = foreach ($mode in $modes) {
+            for ($start = 0; $start -lt $scenarios.Count; $start += $size) {
+              $part = $scenarios[$start..([Math]::Min($start + $size, $scenarios.Count) - 1)]
+              @{ mode = $mode; part = 1 + $start / $size; scenarios = $part -join ';' }
+            }
+          }
+          "matrix=$(ConvertTo-Json @{ include = @($jobs) } -Depth 4 -Compress)" >> $env:GITHUB_OUTPUT
+
+  ui:
+    name: ${{ matrix.mode }} (${{ matrix.part }})
+    needs: plan
+    runs-on: windows-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      ContinuousIntegrationBuild: true
+      MSBUILDDISABLENODEREUSE: 1
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          global-json-file: global.json
+      - name: Restore Store channel
+        run: dotnet restore src\PodWin.App\PodWin.App.csproj -r win-x64 -p:PodWinChannel=Store
+      - name: Publish the isolated Store NativeSmoke app
+        run: |
+          dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -p:PodWinChannel=Store -r win-x64 `
+            --no-restore -o artifacts\ci\native-smoke
+      - name: Set the display, text size and contrast
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          .\tools\Set-HostedDisplay.ps1 -Width 1920 -Height 1080
+          .\tools\Set-HostedAppearance.ps1 -Mode $env:MODE
+      - name: Run the scenarios
+        timeout-minutes: 38
+        env:
+          MODE: ${{ matrix.mode }}
+          SCENARIOS: ${{ matrix.scenarios }}
+        run: |
+          $minutes = 10
+          $expect = @('-ExpectDisplayScale', '1')
+          $expect += '-ExpectTextScale', $(if ($env:MODE -like '*Text200') { '2' } else { '1' })
+          if ($env:MODE -like 'HighContrast*') { $expect += '-ExpectHighContrast' }
+          # Start-Process would hand on the module path of pwsh, where Windows PowerShell can't load its own commands.
+          $windowsPowerShell = @{
+            PSModulePath = "$env:ProgramFiles\WindowsPowerShell\Modules;$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules"
+          }
+          $sweep = (Resolve-Path .\tools\Stop-HostedForegroundIntruders.ps1).Path
+          $startedWsl = $false
+          @("| $env:MODE | Result | Seconds |", '|---|---|---|') >> $env:GITHUB_STEP_SUMMARY
+          $watcher = Start-Job -ScriptBlock { param($Path) & $Path -WatchSeconds 2400 } -ArgumentList $sweep
+          try {
+            $results = foreach ($scenario in "$env:SCENARIOS" -split ';') {
+              & $sweep -Once | Out-Host
+              if ($LASTEXITCODE -ne 0) { $startedWsl = $true }
+              $switches = @(if ($scenario -cne 'default') { $scenario -split ' +' })
+              $name = ($scenario -replace '[^A-Za-z0-9]+', '-').Trim('-')
+              $evidence = "artifacts\ci\ui\$name"
+              New-Item -ItemType Directory -Path $evidence -Force | Out-Null
+              $arguments = @(
+                '-NoProfile', '-NonInteractive', '-STA', '-File', '.\tools\Test-Startup.ps1'
+                '-Executable', '.\artifacts\ci\native-smoke\PodWin.exe'
+              ) + $switches + @('-ExpectChannel', 'Store') + $expect + @(
+                '-EvidenceDirectory', $evidence, '-FailureRecordPath', "$evidence\failure.json"
+              )
+              $clock = [Diagnostics.Stopwatch]::StartNew()
+              $journey = Start-Process -FilePath powershell.exe -ArgumentList $arguments -Environment $windowsPowerShell `
+                -NoNewWindow -PassThru
+              $null = $journey.Handle  # keeps the exit code readable
+              if (-not $journey.WaitForExit($minutes * 60000)) {
+                $journey.Kill($true)
+                Write-Host "$scenario was stopped after $minutes minutes."
+              }
+              $journey.WaitForExit()
+              $result = [pscustomobject]@{
+                Scenario = $scenario
+                Result = if ($journey.ExitCode -eq 0) { 'PASS' } else { 'FAIL' }
+                Seconds = [int] $clock.Elapsed.TotalSeconds
+              }
+              "| ``$($result.Scenario)`` | $($result.Result) | $($result.Seconds) |" >> $env:GITHUB_STEP_SUMMARY
+              $result
+            }
+          }
+          finally {
+            & $sweep -Once | Out-Host
+            if ($LASTEXITCODE -ne 0) { $startedWsl = $true }
+            $watched = $watcher.State -in 'Running', 'Completed'
+            Stop-Job -Job $watcher -ErrorAction SilentlyContinue
+            $seen = @(Receive-Job -Job $watcher -ErrorAction SilentlyContinue)
+            Remove-Job -Job $watcher -Force -ErrorAction SilentlyContinue
+            $seen | Out-Host
+            if ($seen -match 'PodWinLaunchedWsl=True|ChainFailed; Process=wsl') { $startedWsl = $true }
+          }
+          $results | ForEach-Object {
+            "UiSummary; Mode=$env:MODE; Scenario=$($_.Scenario); Result=$($_.Result); Seconds=$($_.Seconds)"
+          }
+          $failed = @($results | Where-Object Result -eq 'FAIL')
+          if ($failed.Count -gt 0) { throw "Failed at $($env:MODE): $($failed.Scenario -join ', ')." }
+          if ($startedWsl) { throw 'A wsl.exe that PodWin started, or that could not be traced, was seen.' }
+          if (-not $watched) { throw 'The watcher for foreign windows stopped by itself.' }
+      - name: Upload captures and failure records
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ui-${{ matrix.mode }}-${{ matrix.part }}
+          path: artifacts\ci\ui
+          if-no-files-found: ignore
+          retention-days: 14

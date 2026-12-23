@@ -345,7 +345,7 @@ public sealed class CommandPaletteTests
         Assert.DoesNotContain("CommandPaletteNavigateAction", resources.Keys);
         var summary = Assert.Single(dialog.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "CommandPaletteResultSummary");
-        Assert.Equal("Polite", (string?)summary.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Polite", LiveRegionSource.Announces(summary));
         Assert.Contains(dialog.Descendants().Attributes(), attribute =>
             attribute.Name.LocalName == "Text" && attribute.Value == "{x:Bind ViewModel.EmptyState, Mode=OneWay}");
         Assert.DoesNotContain(dialog.Descendants().Attributes(), attribute =>
@@ -806,7 +806,7 @@ public sealed class CommandPaletteTests
         var callback = Regex.Match(method.Value,
             @"(?ms)target\.DispatcherQueue\.TryEnqueue\(DispatcherQueuePriority\.Low, \(\) =>\s*\{.*?^        \}\);");
         Assert.True(callback.Success);
-        Assert.Contains("TryRestoreAfterDialogNow(target, root, static focused => focused is TitleBar, closing);",
+        Assert.Contains("TryRestoreAfterDialogNow(target, root, IsParkedByWinUI, closing);",
             callback.Value);
 
         var synchronous = Regex.Match(source,
@@ -998,13 +998,13 @@ public sealed class CommandPaletteTests
     {
         AssertRefreshPageContract(
             @"src\PodWin.App\ContainersPage.xaml.cs",
-            "pages.RefreshAsync();");
+            "pages.RefreshAsync");
         AssertRefreshPageContract(
             @"src\PodWin.App\ImagesPage.xaml.cs",
-            "pages.RefreshAsync();");
+            "pages.RefreshAsync");
         AssertRefreshPageContract(
             @"src\PodWin.App\VolumesPage.xaml.cs",
-            "pages.RefreshVolumesAsync();");
+            "pages.RefreshVolumesAsync");
     }
 
     [Fact]
@@ -1250,6 +1250,8 @@ public sealed class CommandPaletteTests
         Assert.Equal(expected, palette.ResultSummary);
     }
 
+    // A page reads through one existing path of its own, once. It calls it, or hands it to LiveText.Confirming, which
+    // calls it and has the lines that report the read say it again when the person asked for it.
     private static void AssertRefreshPageContract(string pagePath, string expectedRead)
     {
         var source = SourceTree.Read(pagePath);
@@ -1262,11 +1264,11 @@ public sealed class CommandPaletteTests
             @"(?ms)^    public (?:async )?Task ExecuteAsync\(\).*?" +
             @"(?=^    (?:public|private|internal|protected))");
         Assert.True(execute.Success, $"{pagePath} must expose the shared ExecuteAsync path.");
-        Assert.Single(Regex.Matches(execute.Value, Regex.Escape(expectedRead)));
+        Assert.Single(Regex.Matches(execute.Value, $@"\b{Regex.Escape(expectedRead)}\b"));
         Assert.DoesNotContain(
-            expectedRead == "pages.RefreshVolumesAsync();"
-                ? "pages.RefreshAsync();"
-                : "pages.RefreshVolumesAsync();",
+            expectedRead == "pages.RefreshVolumesAsync"
+                ? "pages.RefreshAsync"
+                : "pages.RefreshVolumesAsync",
             execute.Value);
     }
 
