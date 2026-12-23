@@ -1159,8 +1159,9 @@ and work on streams, so they are tested without WinUI and without a real WSLc se
 * the flat layout of go-containerregistry (``crane``): ``manifest.json``, the config as
   ``sha256:<hash>`` or ``<hash>``, and the layers as ``<hash>.tar`` or ``<hash>.tar.gz``;
 * ``docker save`` since Docker 25 and ``docker buildx build --output type=docker``:
-  ``manifest.json`` and every file that it names as ``blobs/sha256/<hash>``, next to an
-  ``index.json``, an ``oci-layout`` and a ``repositories`` file that PodWin does not read;
+  ``manifest.json`` and every file that it names as ``blobs/sha256/<hash>``. Depending on
+  the tool, an ``index.json``, an ``oci-layout`` and a ``repositories`` file sit beside
+  them, and PodWin does not read those;
 * the older ``docker save``, and ``podman save`` and ``skopeo copy`` to ``docker-archive``:
   ``manifest.json``, the config as ``<hash>.json`` and the layers as ``<id>/layer.tar`` or
   ``<hash>.tar``. A layer ``<id>/layer.tar`` may be a link to the layer file of another
