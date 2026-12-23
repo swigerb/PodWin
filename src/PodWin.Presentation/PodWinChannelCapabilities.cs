@@ -8,7 +8,8 @@ public sealed class PodWinChannelCapabilities
         RuntimeChannel channel,
         bool supportsImageTag = false,
         bool supportsContainerRun = false,
-        bool supportsImageLoad = false)
+        bool supportsImageLoad = false,
+        bool supportsOpenShell = false)
     {
         Channel = channel switch
         {
@@ -20,6 +21,7 @@ public sealed class PodWinChannelCapabilities
         SupportsImageTag = supportsImageTag;
         SupportsContainerRun = supportsContainerRun;
         SupportsImageLoad = supportsImageLoad;
+        SupportsOpenShell = supportsOpenShell;
     }
 
     public static PodWinChannelCapabilities Direct { get; } =
@@ -35,6 +37,9 @@ public sealed class PodWinChannelCapabilities
     public bool SupportsImageTag { get; }
     public bool SupportsContainerRun { get; }
     public bool SupportsImageLoad { get; }
+
+    /// <summary>The real-host switch for Open shell. It is on only where <c>ShellQualification</c> has a row.</summary>
+    public bool SupportsOpenShell { get; }
     public bool SupportsAgentSandboxes => SupportsOwnedSessions;
     public bool SupportsMcp => SupportsAgentSandboxes;
     public bool ShowsAgentSandboxSettings => SupportsAgentSandboxes;
@@ -42,6 +47,7 @@ public sealed class PodWinChannelCapabilities
     public bool ShowsImageTag => SupportsImageTag;
     public bool ShowsContainerRun => SupportsContainerRun;
     public bool ShowsImageLoad => SupportsImageLoad && SupportsOwnedSessions;
+    public bool ShowsOpenShell => SupportsOpenShell && SupportsOwnedSessions;
     public bool ShowsComposePage { get; }
 
     public bool IsNavigationAvailable(NavigationDestination destination) =>

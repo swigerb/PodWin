@@ -1,0 +1,109 @@
+using PodWin.Core;
+using PodWin.Core.Shells;
+
+namespace PodWin.Presentation;
+
+/// <summary>
+/// Why Open shell can't be used on a container right now, in the order that the checks run. The list is current first,
+/// then the session, then the container, then what the PC needs.
+/// </summary>
+public enum ShellUnavailableReason
+{
+    None,
+    /// <summary>The action isn't offered at all: this host has no proof for it yet.</summary>
+    Hidden,
+    /// <summary>The list is not current, or the row has no usable full ID.</summary>
+    Identity,
+    NotPodWinSession,
+    Managed,
+    NotRunning,
+    WslcVersion,
+    Capability,
+    BrokerMissing,
+    BrokerAliasOff,
+    BrokerPath,
+    TerminalMissing,
+    TerminalAliasOff
+}
+
+/// <summary>
+/// Starts a shell launch. Production wraps the Windows implementation, which only the full app contains. The interface-test
+/// build gives the page a fake that answers with scripted states, so no test starts a real terminal.
+/// </summary>
+public interface IContainerShellLauncher
+{
+    /// <summary>Returns <see cref="ShellLaunchReason.None"/> when a shell can be opened, or what is missing.</summary>
+    ShellLaunchReason CheckPrerequisites();
+
+    /// <summary>Runs one launch. It reports every state to <paramref name="progress"/> and ends with one end state.</summary>
+    Task<ShellLaunchResult> LaunchAsync(
+        ShellLaunchRequest request, IShellLaunchGuard guard, IProgress<ShellLaunchState> progress,
+        CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// What the Containers page needs from the app for Open shell: where the list of shells lives, how to start a launch, who
+/// the PodWin session is, and how to reach the UI thread.
+/// </summary>
+/// <param name="Shells">The list of open and pending shells.</param>
+/// <param name="Launcher">Starts the launch.</param>
+/// <param name="IsVisible">False hides the action everywhere. In production this is the host qualification.</param>
+/// <param name="PodWinSession">The target of the running PodWin session, or null.</param>
+/// <param name="ConnectionGeneration">Changes with every connect and disconnect. It is read from any thread.</param>
+/// <param name="ReadInspectJson">Reads one container by its full ID in a session. It touches no UI state.</param>
+/// <param name="Post">Runs the action on the UI thread. It does nothing once the window is closing.</param>
+public sealed record ContainerShellHost(
+    OpenShellList Shells,
+    IContainerShellLauncher Launcher,
+    Func<bool> IsVisible,
+    Func<RuntimeSession?> PodWinSession,
+    Func<long> ConnectionGeneration,
+    Func<RuntimeSession, string, CancellationToken, Task<string>> ReadInspectJson,
+    Action<Action> Post);
+
+/// <summary>
+/// What <see cref="ContainersViewModel.OpenShellAsync"/> did. When <see cref="Started"/> is true the launch is running and
+/// the page is free again. <see cref="Completion"/> ends when the launch ended and its result was handed to the page.
+/// </summary>
+public readonly record struct ContainerShellOpened(bool Started, Task Completion)
+{
+    public static ContainerShellOpened NotStarted { get; } = new(false, Task.CompletedTask);
+}
+
+public enum ShellChoice { Sh, Bash, Other }
+
+/// <summary>The shell that the person picked in the review. A path of their own is checked with the one rule of Core.</summary>
+public sealed class ShellReviewModel(IUiStrings strings)
+{
+    public const string DefaultShell = "/bin/sh";
+    public const string BashShell = "/bin/bash";
+
+    public ShellChoice Choice { get; set; } = ShellChoice.Sh;
+
+    public string CustomPath { get; set; } = "";
+
+    /// <summary>The path that <c>wslc</c> would run. Spaces around a path of their own are not part of it.</summary>
+    public string ShellPath => Choice switch
+    {
+        ShellChoice.Sh => DefaultShell,
+        ShellChoice.Bash => BashShell,
+        _ => CustomPath.Trim()
+    };
+
+    public bool IsValid => ShellInput.IsValidShellPath(ShellPath);
+
+    /// <summary>The reason that a path of their own can't be used, beside its field. Empty when there is nothing to say.</summary>
+    public string PathMessage
+    {
+        get
+        {
+            if (Choice != ShellChoice.Other || IsValid)
+                return "";
+            return ShellPath.Length == 0
+                ? strings.GetString("ContainerShellPathEmpty")
+                : string.Format(
+                    System.Globalization.CultureInfo.CurrentCulture, strings.GetString("ContainerShellPathInvalid"),
+                    ShellLimits.MaxShellPathLength);
+        }
+    }
+}

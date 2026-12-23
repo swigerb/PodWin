@@ -110,6 +110,31 @@ public sealed class ShellBrokerScreenTests
         Assert.Equal(0, await harness.BrokerExit!);
     }
 
+    [Theory]
+    [InlineData("de-DE", "de")]
+    [InlineData("es-ES", "es")]
+    [InlineData("fr-FR", "fr")]
+    [InlineData("ja-JP", "ja")]
+    [InlineData("it-IT", "en")]
+    public async Task TheBrokersOwnSentencesAreInTheLanguageOfItsSession(string culture, string language)
+    {
+        var picked = System.Globalization.CultureInfo.GetCultureInfo(culture);
+        var inspector = new FakePeerInspector(
+            ShellTestData.Identity(ShellTestData.BrokerImage), ShellTestData.Identity(ShellTestData.AppImage));
+
+        var gone = new FakeBrokerConsole();
+        await new ShellBrokerSession(
+                new FakePipeClient { PipeExists = false }, inspector, new FakeShellProcessLauncher(), gone, culture: picked)
+            .RunAsync(ShellLaunchToken.Create(), CancellationToken.None).WaitAsync(patience);
+        var unreachable = new FakeBrokerConsole();
+        await new ShellBrokerSession(
+                new FakePipeClient { PipeExists = true }, inspector, new FakeShellProcessLauncher(), unreachable, culture: picked)
+            .RunAsync(ShellLaunchToken.Create(), CancellationToken.None).WaitAsync(patience);
+
+        Assert.Equal([ShellBrokerSentences.Find(language, ShellBrokerSentence.Ended)!], gone.Lines);
+        Assert.Equal([ShellBrokerSentences.Find(language, ShellBrokerSentence.NotStarted)!], unreachable.Lines);
+    }
+
     [Fact]
     public async Task ABrokerWhosePipeIsGoneSaysSoAtOnceAndNeverTriesToConnect()
     {

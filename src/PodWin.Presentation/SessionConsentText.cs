@@ -15,18 +15,18 @@ public static class SessionConsentText
         strings.GetString("ShellDialogCancel"));
 
     public static ConsentContent Switch(
-        IUiStrings strings, RuntimeSession session, RuntimeSession connectedSession)
+        IUiStrings strings, RuntimeSession session, RuntimeSession connectedSession, ShellCounts shells = default)
     {
         var content = Connect(strings, session);
         return content with
         {
-            Explanation = string.Concat(
+            Explanation = OpenShellText.Append(string.Concat(
                 string.Format(
                     CultureInfo.CurrentCulture,
                     strings.GetString("ShellSwitchConnectMessage"),
                     connectedSession.Name),
                 " ",
-                content.Explanation)
+                content.Explanation), OpenShellText.Disconnect(strings, shells))
         };
     }
 
@@ -110,9 +110,14 @@ public static class SessionConsentText
             strings.GetString("OwnedSessionObserveCancel"));
     }
 
-    public static ConsentContent Terminate(IUiStrings strings, RuntimeSession session) => Owned(
-        strings, session, "SessionLaunchTerminateTitle", "SessionLaunchTerminateExplanation",
-        "SessionLaunchTerminateConfirm", ConsentTone.Caution);
+    /// <param name="shells">The shells that are open or opening in this session. They end with it, and the question says so.</param>
+    public static ConsentContent Terminate(IUiStrings strings, RuntimeSession session, ShellCounts shells = default)
+    {
+        var content = Owned(
+            strings, session, "SessionLaunchTerminateTitle", "SessionLaunchTerminateExplanation",
+            "SessionLaunchTerminateConfirm", ConsentTone.Caution);
+        return content with { Explanation = OpenShellText.Append(content.Explanation, OpenShellText.Terminate(strings, shells)) };
+    }
 
     /// <summary>
     /// What Load and Run show when the connection can't serve them. The text names the real cause, the primary button is
@@ -130,16 +135,50 @@ public static class SessionConsentText
     public static ConsentContent Exit(IUiStrings strings, RuntimeSession session) =>
         Exit(strings, session, SessionState.Unknown);
 
+    /// <summary>
+    /// The question when PodWin closes. With shells open it keeps every sentence that it has and adds the one about the
+    /// shells. Keeping PodWin open is the default, and its button says so.
+    /// </summary>
     public static ConsentContent Exit(
-        IUiStrings strings, RuntimeSession session, SessionState state) => Owned(
-        strings,
-        session,
-        "OwnedSessionExitTitle",
-        state == SessionState.Stopped
-            ? "OwnedSessionExitStoppedExplanation"
-            : "OwnedSessionExitExplanation",
-        "OwnedSessionExitConfirm",
+        IUiStrings strings, RuntimeSession session, SessionState state, ShellCounts shells = default)
+    {
+        var content = Owned(
+            strings,
+            session,
+            "OwnedSessionExitTitle",
+            state == SessionState.Stopped
+                ? "OwnedSessionExitStoppedExplanation"
+                : "OwnedSessionExitExplanation",
+            "OwnedSessionExitConfirm",
+            ConsentTone.Caution);
+        return shells.IsNone
+            ? content
+            : content with
+            {
+                Explanation = OpenShellText.Append(content.Explanation, OpenShellText.Exit(strings, shells)),
+                CloseButton = strings.GetString("ContainerShellExitKeepOpen")
+            };
+    }
+
+    /// <summary>The question when PodWin closes with shells open but no session of its own to release.</summary>
+    public static ConsentContent ExitWithShells(IUiStrings strings, ShellCounts shells) => new(
+        strings.GetString("ContainerShellExitOnlyTitle"),
+        [],
+        OpenShellText.Exit(strings, shells),
+        strings.GetString("ContainerShellExitOnlyConfirm"),
+        strings.GetString("ContainerShellExitKeepOpen"),
         ConsentTone.Caution);
+
+    /// <summary>
+    /// Disconnecting has no question today. While a shell is open or opening it gets one: the shell stays open, and it
+    /// keeps the session running.
+    /// </summary>
+    public static ConsentContent Disconnect(IUiStrings strings, RuntimeSession session, ShellCounts shells) => new(
+        string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainerShellDisconnectTitle"), session.Name),
+        Fields(strings, session),
+        OpenShellText.Disconnect(strings, shells),
+        strings.GetString("ContainerShellDisconnectConfirm"),
+        strings.GetString("ShellDialogCancel"));
 
     public static ConsentContent UnknownExit(IUiStrings strings, SessionCreationRequest request) => new(
         strings.GetString("OwnedSessionUnknownExitTitle"),

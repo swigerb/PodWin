@@ -12,8 +12,24 @@ public sealed class ShellSourceContractTests
     private const string shellsFolder = @"src\PodWin.Core\Shells";
     private const string launcherPath = @"src\PodWin.Core\Shells\WindowsTerminalLauncher.cs";
 
+    // The pure data types of the shell launch. Presentation and the interface-test build may use these and nothing
+    // else from PodWin.Core.Shells: every other type touches Windows or belongs to the broker.
+    private static readonly string[] pureShellTypes =
+    [
+        "ShellLaunchState", "ShellLaunchReason", "ShellLaunchResult", "ShellLaunchRequest", "IShellLaunchGuard",
+        "IShellLaunchLog", "NullShellLaunchLog", "ShellBrokerTexts", "ShellInput", "ShellLimits", "ShellQualification"
+    ];
+
+    private static readonly string[] pureShellFiles =
+    [
+        "ShellLaunch.cs", "ShellInput.cs", "ShellMessages.cs", "ShellLimits.cs", "ShellQualification.cs"
+    ];
+
     private static readonly Regex smokeForbidden = new(
-        @"PodWin\.Core\.Shells|ShellLaunch|WindowsTerminal|WindowsShell|ShellBroker|ShellPeer|ShellPipe",
+        @"\b(" + string.Join("|", typeof(ShellInput).Assembly.GetTypes()
+            .Where(type => type.Namespace == "PodWin.Core.Shells" && !type.IsNested && !pureShellTypes.Contains(type.Name))
+            .Select(type => Regex.Escape(type.Name))
+            .Order(StringComparer.Ordinal)) + @")\b",
         RegexOptions.CultureInvariant);
 
     [Fact]
@@ -243,7 +259,7 @@ public sealed class ShellSourceContractTests
     }
 
     [Fact]
-    public void NoCodeThatTheSmokeBuildsCompileReferencesTheShellLaunch()
+    public void CodeThatTheSmokeBuildsCompileUsesOnlyThePureShellTypes()
     {
         var (removed, included) = SmokeRemovedPatterns();
         var offenders = new List<string>();
@@ -260,16 +276,38 @@ public sealed class ShellSourceContractTests
         Assert.Empty(offenders);
     }
 
+    [Fact]
+    public void PresentationUsesOnlyThePureShellTypes() =>
+        Assert.Empty(ShellSourceScan.FilesWhere(@"src\PodWin.Presentation", text => smokeForbidden.IsMatch(text)));
+
+    [Fact]
+    public void ThePureShellTypesExistAndTouchNoWindowsApi()
+    {
+        var existing = typeof(ShellInput).Assembly.GetTypes()
+            .Where(type => type.Namespace == "PodWin.Core.Shells")
+            .Select(type => type.Name)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.All(pureShellTypes, name => Assert.Contains(name, existing));
+        foreach (var file in pureShellFiles)
+            Assert.DoesNotMatch(
+                @"DllImport|LibraryImport|SupportedOSPlatform|ProcessStartInfo|NamedPipe|Process\.Start|\bShellNative\b",
+                SourceTree.ReadCode(shellsFolder + @"\" + file));
+    }
+
     [Theory]
     [InlineData("#if PODWIN_UI_SMOKE\nvar c = WindowsShellLaunch.CreateCoordinator();\n#endif", true)]
     [InlineData("#if !PODWIN_UI_SMOKE\nvar c = WindowsShellLaunch.CreateCoordinator();\n#endif", false)]
     [InlineData("#if !PODWIN_UI_SMOKE\nvar c = 1;\n#else\nvar c = new WindowsTerminalLauncher(e);\n#endif", true)]
     [InlineData("#if !PODWIN_UI_SMOKE\nvar c = new WindowsTerminalLauncher(e);\n#else\nvar c = 1;\n#endif", false)]
-    [InlineData("#if PODWIN_DIRECT && !PODWIN_UI_SMOKE\nPodWin.Core.Shells.X();\n#endif", false)]
-    [InlineData("#if PODWIN_UI_SMOKE || PODWIN_DIRECT\nPodWin.Core.Shells.X();\n#endif", true)]
-    [InlineData("#if X\n#elif PODWIN_UI_SMOKE\nPodWin.Core.Shells.X();\n#endif", true)]
-    [InlineData("#if PODWIN_STORE\n#elif PODWIN_DIRECT\n#else\nPodWin.Core.Shells.X();\n#endif", false)]
+    [InlineData("#if PODWIN_DIRECT && !PODWIN_UI_SMOKE\nvar c = new WindowsShellPeerInspector();\n#endif", false)]
+    [InlineData("#if PODWIN_UI_SMOKE || PODWIN_DIRECT\nvar c = new WindowsShellPeerInspector();\n#endif", true)]
+    [InlineData("#if X\n#elif PODWIN_UI_SMOKE\nvar c = new ShellPipeException();\n#endif", true)]
+    [InlineData("#if PODWIN_STORE\n#elif PODWIN_DIRECT\n#else\nvar c = new ShellPipeException();\n#endif", false)]
     [InlineData("var c = new ShellLaunchCoordinator();", true)]
+    [InlineData("var c = new ShellBrokerLocator(e);", true)]
+    [InlineData("var c = ShellLaunchState.Opened; var d = new ShellLaunchRequest(a, b, c, d, e);", false)]
+    [InlineData("using PodWin.Core.Shells;\nvar t = new ShellBrokerTexts(a, b, c, d, e);", false)]
     public void TheSmokeScannerSeesWhatTheSmokeCompilerSees(string source, bool visibleInSmoke) =>
         Assert.Equal(visibleInSmoke, smokeForbidden.IsMatch(SmokeVisible(source)));
 

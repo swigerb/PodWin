@@ -48,6 +48,9 @@ public sealed class ConsentToneTests
     [InlineData("ContainerRunConsentText.Review", ConsentTone.Caution)]
     [InlineData("ImageConsentText.Mutation", ConsentTone.Caution)]
     [InlineData("ImageConsentText.WithRemoveForce", ConsentTone.Caution)]
+    [InlineData("OpenShellText.Review", ConsentTone.Caution)]
+    [InlineData("SessionConsentText.Disconnect", ConsentTone.Informational)]
+    [InlineData("SessionConsentText.ExitWithShells", ConsentTone.Caution)]
     public void EveryConsentFactoryUsesTheExpectedTone(string factory, ConsentTone expected)
     {
         Assert.Equal(expected, Build(factory).Tone);
@@ -257,6 +260,9 @@ public sealed class ConsentToneTests
             "ImageConsentText.Mutation" => ImageMutationConsent(),
             "ImageConsentText.WithRemoveForce" => ImageConsentText.WithRemoveForce(
                 strings, ImageMutationConsent(), true, 1),
+            "OpenShellText.Review" => OpenShellText.Review(strings, session, "web", new string('5', 64), "app"),
+            "SessionConsentText.Disconnect" => SessionConsentText.Disconnect(strings, session, new ShellCounts(1, 0)),
+            "SessionConsentText.ExitWithShells" => SessionConsentText.ExitWithShells(strings, new ShellCounts(1, 0)),
             _ => throw new ArgumentOutOfRangeException(nameof(factory), factory, null)
         };
     }
