@@ -751,6 +751,20 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string SmokeCreateLagName = "zz-lag";
     // The list read right after the create fails once.
     internal const string SmokeCreateRefreshFailsName = "zz-refresh-fails";
+    // Containers of the owned session for the Connect and Disconnect journeys, besides smoke-endpoint. Each ID is one
+    // repeated digit. Only the explicit owned-session launch lists them.
+    internal const string SmokeAttachWebName = "smoke-web";
+    internal static readonly string SmokeAttachWebId = new('d', 64);
+    internal const string SmokeAttachStoppedName = "smoke-stopped";
+    internal const string SmokeAttachHostName = "smoke-host";
+    // WSLc refuses the connect.
+    internal const string SmokeAttachFailsName = "smoke-fails";
+    // The connect prints something that it never prints, and nothing changes.
+    internal const string SmokeAttachUnknownName = "smoke-unknown";
+    // The first list read after the connect leaves the container out of the network.
+    internal const string SmokeAttachLagName = "smoke-lag";
+    // The list read right after the connect fails once.
+    internal const string SmokeAttachRefreshFailsName = "smoke-refresh-fails";
     // The synthetic free space of the disk that holds the session's storage. A 10 GB VHD volume is larger than it.
     internal const long SmokeVolumeFreeBytes = 8L << 30;
     internal long? VolumeFreeBytes => volumesScenario ? SmokeVolumeFreeBytes : null;
@@ -816,6 +830,10 @@ internal sealed partial class NativeSmokeRuntime(
     private string? laggingVolume;
     private readonly List<SmokeNetwork> createdNetworks = [];
     private string? laggingNetwork;
+    // The networks that a container joined with Connect, by container ID, and the container whose change the list
+    // doesn't show yet.
+    private readonly Dictionary<string, HashSet<string>> joinedNetworks = new(StringComparer.Ordinal);
+    private string? laggingContainer;
     private bool networkRemoved;
     // The list read that fails once, right after an operation that worked.
     private string? failingRead;
@@ -979,6 +997,10 @@ internal sealed partial class NativeSmokeRuntime(
             ["--session", "PodWin", "network", "create", .. var networkCreateTail] &&
             TryParseNetworkCreate(networkCreateTail) is { } networkCreate)
             return Task.FromResult(CreateSmokeNetwork(networkCreate));
+        if (ownedSessionLaunch && arguments.ToArray() is
+            ["--session", "PodWin", "network", "connect" or "disconnect", .. var attachTail] &&
+            TryParseAttachment(arguments[3] == "connect", attachTail) is { } attachment)
+            return Task.FromResult(ChangeSmokeAttachment(attachment));
         if (OwnedRead(arguments) is { } owned)
         {
             bool injectedFailure;
@@ -997,6 +1019,9 @@ internal sealed partial class NativeSmokeRuntime(
                 // A read that fails shows nothing, so the lag waits for the next one that works.
                 else if (owned.Entry == "owned:networks" && !injectedFailure)
                     laggingNetwork = null;
+                // The container list is the last command of a read, so a lagging container stays out until the read ends.
+                else if (owned.Entry == "owned:container-inspect" && !injectedFailure)
+                    laggingContainer = null;
             }
             Changed?.Invoke();
             return Task.FromResult(injectedFailure
@@ -1374,7 +1399,12 @@ internal sealed partial class NativeSmokeRuntime(
             ["container", "list", "--all", "--no-trunc", "--format", "json"] =>
                 ("owned:containers", ownedScenarioMode == NativeSmokeOwnedScenario.LateTermination
                     ? lateTerminationContainers
-                    : containerRunMode ? RunContainerList() : ownedNetworkContainers),
+                    : containerRunMode ? RunContainerList()
+                    : ownedSessionLaunch ? OwnedContainerList() : ownedNetworkContainers),
+            ["container", "inspect", "--format", "json", .. var inspectIds] when ownedSessionLaunch &&
+                !containerRunMode && ownedScenarioMode != NativeSmokeOwnedScenario.LateTermination &&
+                OwnedContainerInspect(inspectIds) is { } inspected =>
+                ("owned:container-inspect", inspected),
             ["container", "inspect", "--format", "json", OwnedNetworkEndpointContainerId] =>
                 ("owned:container-inspect", ownedNetworkContainerInspect),
             ["container", "inspect", "--format", "json", .. var ids] when containerRunMode && ids.Length > 0 &&
@@ -1422,7 +1452,8 @@ internal sealed partial class NativeSmokeRuntime(
             {
                 var known = id == OwnedNetworkId ? ownedNetworkInspect
                     : id == OwnedDeletableNetworkId ? ownedDeletableNetworkInspect
-                    : createdNetworks.Find(network => network.Id == id) is { } created ? NetworkInspectJson(created) : null;
+                    : createdNetworks.Find(network => network.Id == id) is { } created
+                        ? NetworkInspectJson(created, AttachedEndpoints(created)) : null;
                 if (known is null)
                     return null;
                 parts.Add(known[1..^1]);
@@ -1519,8 +1550,9 @@ internal sealed partial class NativeSmokeRuntime(
             System.Text.Encoding.UTF8.GetBytes(Name)));
     }
 
-    // What WSLc inspects for a network that was created with these options.
-    private static string NetworkInspectJson(SmokeNetwork network)
+    // What WSLc inspects for a network that was created with these options. Like Docker, only a running container has an
+    // endpoint, so a stopped container that joined is known to the container only.
+    private static string NetworkInspectJson(SmokeNetwork network, IEnumerable<SmokeContainer> endpoints)
     {
         var config = new JsonObject { ["Subnet"] = network.Subnet };
         if (network.Gateway.Length > 0)
@@ -1539,8 +1571,164 @@ internal sealed partial class NativeSmokeRuntime(
             },
             ["Options"] = new JsonObject(network.Options.Select(option => new KeyValuePair<string, JsonNode?>(
                 option[..option.IndexOf('=')], option[(option.IndexOf('=') + 1)..]))),
-            ["Labels"] = new JsonObject(), ["Containers"] = new JsonObject(), ["Status"] = new JsonObject()
+            ["Labels"] = new JsonObject(),
+            ["Containers"] = new JsonObject(endpoints.Select(container => new KeyValuePair<string, JsonNode?>(
+                container.Id, new JsonObject
+                {
+                    ["Name"] = container.Name, ["EndpointID"] = "", ["MacAddress"] = "", ["IPv4Address"] = "",
+                    ["IPv6Address"] = ""
+                }))),
+            ["Status"] = new JsonObject()
         }).ToJsonString();
+    }
+
+    private sealed record SmokeContainer(
+        string Id, string Name, string State, string Mode, string[] Networks, string[] Ports);
+
+    // Each port as host address, host port and container port, divided by a bar.
+    private static readonly SmokeContainer[] attachContainers =
+    [
+        new(SmokeAttachWebId, SmokeAttachWebName, "running", "bridge", ["bridge"], ["127.0.0.1|8081|80/tcp"]),
+        new(new string('7', 64), SmokeAttachStoppedName, "exited", "bridge", ["bridge"], []),
+        new(new string('e', 64), SmokeAttachHostName, "running", "host", ["host"], []),
+        new(new string('1', 64), SmokeAttachFailsName, "running", "bridge", ["bridge"], []),
+        new(new string('2', 64), SmokeAttachUnknownName, "running", "bridge", ["bridge"], []),
+        new(new string('3', 64), SmokeAttachLagName, "running", "bridge", ["bridge"], []),
+        new(new string('4', 64), SmokeAttachRefreshFailsName, "running", "bridge", ["bridge"], [])
+    ];
+
+    private static SmokeContainer? AttachContainer(string id) =>
+        Array.Find(attachContainers, container => container.Id == id);
+
+    // Call this while holding the gate. The networks that a container is on now, as the fixture shows them.
+    private HashSet<string> NetworksOf(SmokeContainer container)
+    {
+        HashSet<string> networks = [.. container.Networks];
+        if (joinedNetworks.TryGetValue(container.Id, out var joined) && container.Id != laggingContainer)
+            networks.UnionWith(joined);
+        return networks;
+    }
+
+    // The containers that a created network lists: the running ones that joined it.
+    private SmokeContainer[] AttachedEndpoints(SmokeNetwork network)
+    {
+        lock (gate)
+            return [.. attachContainers.Where(container => container.State == "running" &&
+                NetworksOf(container).Contains(network.Name))];
+    }
+
+    private string OwnedContainerList()
+    {
+        lock (gate)
+            return string.Join('\n', new[] { ownedNetworkContainers }.Concat(attachContainers.Select(container =>
+                new JsonObject
+                {
+                    ["ID"] = container.Id, ["Names"] = container.Name, ["Image"] = "smoke:latest",
+                    ["State"] = container.State, ["Status"] = container.State, ["Ports"] = ""
+                }.ToJsonString())));
+    }
+
+    // The inspect of each container that the fixture knows, in the order that they were asked for. An ID that it doesn't
+    // know is refused like any other command.
+    private string? OwnedContainerInspect(string[] ids)
+    {
+        if (ids.Length == 0)
+            return null;
+        var parts = new List<string>();
+        lock (gate)
+            foreach (var id in ids)
+            {
+                if (id == OwnedNetworkEndpointContainerId)
+                {
+                    parts.Add(ownedNetworkContainerInspect[1..^1]);
+                    continue;
+                }
+                if (AttachContainer(id) is not { } container)
+                    return null;
+                var node = JsonNode.Parse(ownedNetworkContainerInspect)!.AsArray()[0]!.DeepClone();
+                node["Id"] = container.Id;
+                node["Name"] = "/" + container.Name;
+                node["State"]!["Status"] = container.State;
+                node["State"]!["Running"] = container.State == "running";
+                node["State"]!["ExitCode"] = container.State == "exited" ? 3 : 0;
+                node["HostConfig"]!["NetworkMode"] = container.Mode;
+                node["Ports"] = new JsonObject(container.Ports.Select(port =>
+                {
+                    var fields = port.Split('|');
+                    return new KeyValuePair<string, JsonNode?>(fields[2], new JsonArray(new JsonObject
+                    {
+                        ["HostIp"] = fields[0], ["HostPort"] = fields[1]
+                    }));
+                }));
+                node["NetworkSettings"]!["Networks"] = new JsonObject(NetworksOf(container).Order(StringComparer.Ordinal)
+                    .Select(name => new KeyValuePair<string, JsonNode?>(name, new JsonObject
+                    {
+                        ["IPAddress"] = "", ["Gateway"] = "", ["MacAddress"] = "", ["IPPrefixLen"] = 0,
+                        ["Aliases"] = new JsonArray(), ["Links"] = new JsonArray(), ["DriverOpts"] = new JsonObject()
+                    })));
+                parts.Add(node.ToJsonString());
+            }
+        return $"[{string.Join(',', parts)}]";
+    }
+
+    private sealed record SmokeAttachment(bool Connect, string Alias, string NetworkId, string ContainerId);
+
+    // Only the argument lists that PodWin sends: an optional alias for a connect, then the network, then the container.
+    private static SmokeAttachment? TryParseAttachment(bool connect, string[] tail)
+    {
+        var alias = "";
+        var index = 0;
+        if (connect && tail.Length >= 2 && tail[0] == "--network-alias")
+        {
+            alias = tail[1];
+            index = 2;
+            if (NetworkAlias.Check(alias) is not null || alias.Length == 0)
+                return null;
+        }
+
+        return tail.Length - index == 2 && NetworkAttachments.IsFullId(tail[index]) &&
+            NetworkAttachments.IsFullId(tail[index + 1])
+            ? new(connect, alias, tail[index], tail[index + 1])
+            : null;
+    }
+
+    private CommandResult ChangeSmokeAttachment(SmokeAttachment change)
+    {
+        CommandResult result;
+        lock (gate)
+        {
+            if (!ownedRegistered)
+                throw new InvalidOperationException("The synthetic owned session is not registered.");
+            var network = createdNetworks.Find(item => item.Id == change.NetworkId) ??
+                throw new InvalidOperationException("The fixture refused a network that it does not know.");
+            var container = AttachContainer(change.ContainerId) ??
+                throw new InvalidOperationException("The fixture refused a container that it does not know.");
+            Interlocked.Increment(ref networkMutations);
+            trace.Add($"owned:network-{(change.Connect ? "connect" : "disconnect")}:{network.Name}:{container.Name}");
+            if (!joinedNetworks.TryGetValue(container.Id, out var joined))
+                joinedNetworks[container.Id] = joined = [];
+            var isOn = NetworksOf(container).Contains(network.Name);
+            if (!NetworkAttachments.UsesOwnNetwork(container.Mode) || change.Connect == isOn)
+                result = new(1, "", "Error code: Wslc/ConnectToNetwork/E_INVALIDARG");
+            else if (change.Connect && container.Name == SmokeAttachFailsName)
+                result = new(1, "", "Error code: Wslc/ConnectToNetwork/E_FAIL");
+            else if (change.Connect && container.Name == SmokeAttachUnknownName)
+                result = new(0, "unexpected output\n", "");
+            else
+            {
+                if (change.Connect)
+                    joined.Add(network.Name);
+                else
+                    joined.Remove(network.Name);
+                if (container.Name == SmokeAttachLagName)
+                    laggingContainer = container.Id;
+                if (container.Name == SmokeAttachRefreshFailsName)
+                    failingRead = "owned:networks";
+                result = new(0, "", "");
+            }
+        }
+        Changed?.Invoke();
+        return result;
     }
 
     // Call this while holding the gate.
