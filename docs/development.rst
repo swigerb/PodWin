@@ -386,12 +386,19 @@ the values to be redacted again. It then disconnects and requires the list and
 details action to clear, reconnects, and requires the page to remain not read
 without stale rows until the next Refresh. It then deletes ``smoke-volume`` with a list read that
 fails once, as described above.
-The last part of the journey creates volumes through **Create volume…**, with ``zz-`` names that sort after
+Next it requires **Create volume…** to be off in UI smoke, which PodWin didn't create: the button is disabled, its help
+text and the page text ``VolumesCreateNotice`` give the owner reason, and nothing is dispatched. It then disconnects,
+creates and connects the PodWin session through the session flyout, as a person does, opens the Volumes page and reads
+its list. The fake gives that session the same answers and the same trace names as UI smoke, and the owner is only
+registered once the create flow ran. The Create journey counts from the ``Reads`` and ``Trace`` that the page reports
+at that point, because making the session adds calls that the script doesn't spell out.
+The last part of the journey creates volumes in the PodWin session through **Create volume…**, with ``zz-`` names that sort after
 the synthetic rows. It runs at the window size of the run, and the form check runs again at 900 x 640 and
 puts the window back. The form refuses a taken name, the same name in other capitals and ``-bad``
 beside the field and next to **Review**, and dispatches nothing. At 900 x 640 the reason that **Review**
 is off, **Review** and **Cancel** lie inside the window with a VHD form open. Cancel is the focused default
-in each review, the review of a guest volume and of a 10 GB VHD volume name every value that is sent (the VHD
+in each review, the review of a guest volume and of a 10 GB VHD volume name every value that is sent (the session is
+``PodWin``, and the VHD
 review also names the exact bytes and the fixture's 8 GB of free space), and Cancel dispatches nothing. Then it creates
 a guest volume (``zz-guest``) and a 4 GB VHD volume (``zz-vhd``), and requires the success result, one dispatch
 each, and the new row selected, in view, with the driver that WSLc lists and a **Delete** action that is on.
@@ -400,7 +407,8 @@ changed), ``zz-unknown`` gets no answer (unknown, and the list is read once), ``
 read (the warning that the list doesn't show it yet, and one **Refresh inventory** settles it) and ``zz-refresh-fails``
 fails the first list read (the failed-refresh warning, which is also checked at 900 x 640, and one **Refresh inventory**
 settles it). Every step compares the exact ordered trace, so no command is repeated. ``NativeSmokeVolumeCreateTests``
-runs the same services on the same fake and pins each of these traces and read counts in the script. It runs
+runs the same services on the same fake, in the PodWin session, and pins each of these traces and read counts in the
+script, counted from that baseline. It runs
 alone except with ``-MinimumSize``. Only a confirmed Delete or a confirmed Create volume review dispatches a volume mutation:
 the ``volume remove`` command and the ``volume create`` commands above, each once.
 ``-AgentSandboxes`` launches ``--native-smoke-agent-sandboxes-populated`` and visits the three fixed fake cards in Light and Dark. It requires all deadline captions, the exact 64-character container-ID copy names, adjacency between each visible container ID and its copy button at the native rasterization scale without overlapping the TTL pill or Kill Switch, and the focus-only Tab order from sandbox copy to container copy to Kill Switch. It never invokes Copy or Kill Switch and requires zero runtime dispatch. It runs alone except with ``-MinimumSize`` or ``-PseudoLocale`` and rejects ``-Maximize``.

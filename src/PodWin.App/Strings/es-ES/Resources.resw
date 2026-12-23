@@ -699,6 +699,9 @@
   <data name="VolumesCreateUnavailableCapability" xml:space="preserve">
     <value>No se puede crear con el dispositivo actual o la capacidad actual de WSLc.</value>
   </data>
+  <data name="VolumesCreateUnavailableOwner" xml:space="preserve">
+    <value>Crear un volumen requiere una sesión en ejecución creada por PodWin. Créela o conéctese a ella en los controles de sesión.</value>
+  </data>
   <data name="VolumeCreateDialog.Title" xml:space="preserve">
     <value>Crear volumen</value>
   </data>
@@ -4893,6 +4896,9 @@ Puertos: {5}</value>
   </data>
   <data name="NetworksCreateUnavailableOwner" xml:space="preserve">
     <value>Crear una red requiere una sesión en ejecución creada por PodWin.</value>
+  </data>
+  <data name="NetworksCreateUnavailableDisconnected" xml:space="preserve">
+    <value>Conéctese a la sesión exacta antes de crear una red.</value>
   </data>
   <data name="NetworkCreateDialog.Title" xml:space="preserve">
     <value>Crear red</value>

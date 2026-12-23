@@ -231,6 +231,7 @@ public sealed class VolumeCreateViewModelTests
         Assert.Equal("", model.CreateUnavailableReason);
 
         model.SetSessionConnected(true, session);
+        model.IsOwnedSession = true;
         Assert.False(model.CanCreate);
         Assert.Equal("Read the volume inventory first, so PodWin can check the name.", model.CreateUnavailableReason);
         Assert.Null(model.CreateForm());
@@ -277,6 +278,81 @@ public sealed class VolumeCreateViewModelTests
         await RunOperationAsync(model, () => model.ReadMutationInventoryAsync(
             _ => Task.FromResult(Inventory("alpha")), capable, default));
         Assert.True(model.CanCreate);
+    }
+
+    [Fact]
+    public async Task OnlyTheSessionThatPodWinCreatedCanCreateAVolumeAndTheReasonIsSaidAsTextOnThePage()
+    {
+        var model = new VolumesViewModel(LocalizationTests.English);
+        model.CanRefresh = true;
+        model.SetSessionConnected(true, session);
+        model.Apply(Inventory("alpha"), capable);
+        const string owner = "Creating a volume needs a running session that PodWin created. Create or connect it in session controls.";
+
+        // Any other session: the list is current and the client is new enough, and the button stays off. Reading again
+        // can't change that, so the page says it at once.
+        Assert.False(model.CanCreate);
+        Assert.Equal(owner, model.CreateUnavailableReason);
+        Assert.Equal(owner, model.CreateNotice);
+        Assert.True(model.IsCreateNoticeVisible);
+        Assert.Null(model.CreateForm());
+
+        // A call that doesn't come from the button plans nothing, asks nothing and runs nothing.
+        var created = await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => throw new InvalidOperationException("The review must not open."),
+            (_, _, _) => throw new InvalidOperationException("Nothing may run."),
+            _ => throw new InvalidOperationException("Nothing may be read."),
+            capable, default));
+        Assert.False(created);
+        Assert.Equal(new(OutcomeSeverity.Informational, "Volume not created", owner + " Nothing was changed.", false),
+            model.Outcome.Current);
+
+        // The session that PodWin created: the form opens, and the text is gone.
+        var changed = new List<string?>();
+        ((INotifyPropertyChanged)model).PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        model.IsOwnedSession = true;
+        Assert.True(model.CanCreate);
+        Assert.Equal("", model.CreateUnavailableReason);
+        Assert.Equal("", model.CreateNotice);
+        Assert.False(model.IsCreateNoticeVisible);
+        Assert.NotNull(model.CreateForm());
+        foreach (var property in new[]
+            { nameof(VolumesViewModel.CanCreate), nameof(VolumesViewModel.CreateUnavailableReason),
+                nameof(VolumesViewModel.CreateNotice), nameof(VolumesViewModel.IsCreateNoticeVisible) })
+            Assert.Contains(property, changed);
+
+        // Another session is not the owner until the window says so, and a disconnect leaves nothing behind.
+        model.SetSessionConnected(true, new RuntimeSession(70, "Other"));
+        Assert.False(model.IsOwnedSession);
+        Assert.False(model.CanCreate);
+        model.IsOwnedSession = true;
+        model.SetSessionConnected(false);
+        Assert.False(model.IsOwnedSession);
+        Assert.Equal("", model.CreateNotice);
+    }
+
+    [Fact]
+    public async Task AnOwnerThatStopsAfterTheReviewStopsTheCommand()
+    {
+        var model = ReadyModel("alpha");
+
+        var created = await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) =>
+            {
+                model.IsOwnedSession = false;
+                return Task.FromResult(true);
+            },
+            (_, _, _) => throw new InvalidOperationException("A session that isn't the owner must not get the command."),
+            _ => throw new InvalidOperationException("Nothing may be read."),
+            capable, default));
+
+        Assert.False(created);
+        Assert.Equal("Volume not created", model.Outcome.Title);
+        Assert.Equal(
+            "Creating a volume needs a running session that PodWin created. Create or connect it in session controls. Nothing was changed.",
+            model.Outcome.Message);
     }
 
     [Fact]
@@ -593,6 +669,7 @@ public sealed class VolumeCreateViewModelTests
     {
         var model = new VolumesViewModel(LocalizationTests.English);
         model.SetSessionConnected(true, session);
+        model.IsOwnedSession = true;
         model.CanRefresh = true;
         Assert.Equal("", model.CreateNotice);
         Assert.False(model.IsCreateNoticeVisible);
@@ -746,6 +823,7 @@ public sealed class VolumeCreateViewModelTests
     {
         var model = new VolumesViewModel(LocalizationTests.English);
         model.SetSessionConnected(true, session);
+        model.IsOwnedSession = true;
         model.Apply(Inventory(names), capable);
         model.CanRefresh = true;
         return model;

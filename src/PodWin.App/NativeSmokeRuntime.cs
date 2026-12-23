@@ -505,7 +505,7 @@ internal sealed partial class NativeSmokeRuntime(
             throw new ArgumentException("The human sandbox trial native smoke scenario runs alone.",
                 nameof(arguments));
         return new(retry,
-            succeed || events || imageTag || imageLoad || containerRunScenario ? NativeSmokeOwnedScenario.Succeed
+            succeed || events || imageTag || imageLoad || containerRunScenario || volumes ? NativeSmokeOwnedScenario.Succeed
             : fail ? NativeSmokeOwnedScenario.StartFails
             : late ? NativeSmokeOwnedScenario.LateTermination : NativeSmokeOwnedScenario.Refuse,
             large, volumes, offscreen, longName,
@@ -996,6 +996,17 @@ internal sealed partial class NativeSmokeRuntime(
             return Task.FromResult(new CommandResult(0,
                 $$"""{"Client":{"Version":"{{ClientVersionReported}}"},"Server":{"SessionManagerVersion":"3.0.4","Sessions":[""" +
                 string.Join(',', sessions) + "]}}", ""));
+        }
+        // PodWin creates volumes only in the session that it made. In the Volumes scenario that session answers every
+        // command like "UI smoke" and leaves the same trace, so one set of rows and one script serve both.
+        if (volumesScenario && arguments.ToArray() is ["--session", "PodWin", .. var ownedCommand])
+        {
+            lock (gate)
+            {
+                if (!ownedRegistered)
+                    throw new InvalidOperationException("The synthetic owned session is not registered.");
+            }
+            arguments = ["--session", "UI smoke", .. ownedCommand];
         }
         if (ownedSessionLaunch && arguments.ToArray() is
             ["--session", "PodWin", "network", "create", .. var networkCreateTail] &&

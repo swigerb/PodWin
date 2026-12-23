@@ -376,7 +376,8 @@ This document assigns no regional age rating.
   one, disconnects it and deletes an unused network only after a review that
   names the exact targets and defaults to Cancel. Pruning and force removal are
   unavailable.
-- Volume values are redacted by default. PodWin creates a volume with WSLc 3.1.0
+- Volume values are redacted by default. PodWin creates a volume, in a running
+  PodWin-owned session only, with WSLc 3.1.0
   or later and deletes unused volumes with WSLc 3.0.3 or later on qualified
   hosts, each only after a review that defaults to Cancel.
   In-use removal, force removal,

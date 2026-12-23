@@ -1980,6 +1980,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         viewModel.Containers.SetMutationContext(
             connectedSession, connectedSession, ContainerCapabilityContext());
         viewModel.Volumes.CanRefresh = canRefresh;
+        // PodWin creates a volume only in the session that it created, and only while that session runs.
+        viewModel.Volumes.IsOwnedSession = ownedSession.Lifecycle is { State: SessionState.Running } volumesOwner &&
+            volumesOwner.Target == connectedSession;
         viewModel.Networks.IsOperationRunning = !canUseRuntime;
         viewModel.Images.Pull.IsOwnerRunning = channelCapabilities.SupportsImagePull &&
             ownedSession.Lifecycle is { State: SessionState.Running } owner &&

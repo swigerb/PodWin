@@ -344,6 +344,18 @@ public sealed class VolumeCreateUiContractTests
     }
 
     [Fact]
+    public void TheWindowTellsThePageWhetherTheConnectedSessionIsTheRunningOneThatPodWinCreated()
+    {
+        var main = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var body = Method(main, "private void UpdateControls()");
+        var assignment = body[body.IndexOf("viewModel.Volumes.IsOwnedSession =", StringComparison.Ordinal)..];
+        assignment = assignment[..assignment.IndexOf(';', StringComparison.Ordinal)];
+
+        Assert.Contains("ownedSession.Lifecycle is { State: SessionState.Running }", assignment, StringComparison.Ordinal);
+        Assert.Contains(".Target == connectedSession", assignment, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void NothingInTheCreateCodeCanPruneForceOrRemoveSeveralTargets()
     {
         string[] files =

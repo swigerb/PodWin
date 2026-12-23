@@ -16,9 +16,9 @@ public sealed partial class VolumesViewModel
 
     /// <summary>
     /// A form needs the list that PodWin read, because the name is checked against it first. The button is off while
-    /// PodWin reads or runs something, and while the list isn't current.
+    /// PodWin reads or runs something, while the list isn't current, and in every session but the one that PodWin created.
     /// </summary>
-    public bool CanCreate => CanUseRows && mutationInventory is not null && mutationCapabilities is not null &&
+    public bool CanCreate => IsOwnedSession && CanUseRows && mutationInventory is not null && mutationCapabilities is not null &&
         ResourceCreationCapability.Evaluate(mutationCapabilities).IsAvailable;
 
     /// <summary>Why <see cref="CanCreate"/> is off, when a person can change that. Empty while PodWin is only busy.</summary>
@@ -28,6 +28,8 @@ public sealed partial class VolumesViewModel
         {
             if (CanCreate || !IsSessionConnected)
                 return "";
+            if (!IsOwnedSession)
+                return strings.GetString("VolumesCreateUnavailableOwner");
             if (mutationInventory is null || mutationCapabilities is null || !IsListCurrent)
                 return strings.GetString("VolumesCreateUnavailableList");
             var capability = ResourceCreationCapability.Evaluate(mutationCapabilities);
@@ -40,13 +42,16 @@ public sealed partial class VolumesViewModel
     }
 
     /// <summary>
-    /// The reason the button is off for as long as this client and device stay as they are. A tooltip alone is out of
-    /// reach of the keyboard, so the page says it as text. A list that only needs a read has its own text.
+    /// The reason the button is off for as long as this client, device and session stay as they are. A tooltip alone is
+    /// out of reach of the keyboard, so the page says it as text. A list that only needs a read has its own text.
+    /// Reading the list never turns Create on in a session that PodWin didn't create, so that reason shows at once.
     /// </summary>
-    public string CreateNotice => IsListCurrent && mutationCapabilities is not null &&
-        !ResourceCreationCapability.Evaluate(mutationCapabilities).IsAvailable
-        ? CreateUnavailableReason
-        : "";
+    public string CreateNotice => IsSessionConnected && !IsOwnedSession
+        ? strings.GetString("VolumesCreateUnavailableOwner")
+        : IsListCurrent && mutationCapabilities is not null &&
+            !ResourceCreationCapability.Evaluate(mutationCapabilities).IsAvailable
+            ? CreateUnavailableReason
+            : "";
 
     public bool IsCreateNoticeVisible => CreateNotice.Length > 0;
 
@@ -88,6 +93,13 @@ public sealed partial class VolumesViewModel
         unconfirmedCreate = null;
 
         VolumeCreatePlan? plan = null;
+        if (IsSessionConnected && !IsOwnedSession)
+        {
+            // The button is off in such a session, so this call didn't come from it. Nothing is planned or run.
+            Outcome.Show(NotCreatedOutsideOwner(), connectedSession);
+            return false;
+        }
+
         if (IsSessionConnected && connectedSession is not null && IsListCurrent && mutationInventory is not null)
         {
             try
@@ -108,9 +120,10 @@ public sealed partial class VolumesViewModel
         if (!await confirm(VolumeConsentText.Create(strings, plan, FreeBytes()), cancellationToken))
             return false;
         cancellationToken.ThrowIfCancellationRequested();
-        if (connectedSession != plan.Session)
+        if (connectedSession != plan.Session || !IsOwnedSession)
         {
-            Outcome.Show(NotCreated(request.Name, null), connectedSession);
+            Outcome.Show(connectedSession == plan.Session ? NotCreatedOutsideOwner() : NotCreated(request.Name, null),
+                connectedSession);
             return false;
         }
 
@@ -202,6 +215,11 @@ public sealed partial class VolumesViewModel
         SelectedVolume = created;
         CreatedRowSelected?.Invoke(this, created);
     }
+
+    // PodWin creates a volume only in the session that it created, and no command ran in any other.
+    private OperationReport NotCreatedOutsideOwner() => new(OperationResult.NotStarted,
+        strings.GetString("VolumesCreateFailed"),
+        strings.GetString("VolumesCreateUnavailableOwner") + " " + strings.GetString("OutcomeNothingChanged"));
 
     private OperationReport NotCreated(string name, VolumeCreatePlan? plan)
     {

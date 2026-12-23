@@ -78,8 +78,9 @@ state text, focus order, access keys, Narrator announcements, theme variants,
 and 200 percent text scaling remain usable.
 
 The Volumes page's **Create volume…** button (access key L, ``VolumesCreateButton``) sits beside
-**Refresh**. While it is off, its help text and tooltip give the reason. A reason that a person can
-only fix by updating WSLc is also text on the page (``VolumesCreateNotice``), because the keyboard
+**Refresh**. While it is off, its help text and tooltip give the reason. A reason that lasts until a person changes
+something outside the page, that is, connecting to the session that PodWin created or updating WSLc, is also text on
+the page (``VolumesCreateNotice``), because the keyboard
 can't reach a disabled button. The form (``VolumeCreateDialog``) follows the pattern of the Run form.
 It opens with **Cancel** as the default and the focus in **Volume name**. Each message is a text block right
 after its field (``VolumeCreateNameError``, ``VolumeCreateSizeError``) and describes that field. The
@@ -91,7 +92,7 @@ message once and that the reason, **Review** and **Cancel** stay in view.
 
 The Networks page's **Create network…** button (access key K, ``NetworksCreateButton``) sits beside
 **Refresh**, and gives its reason the same way (help text, tooltip, and ``NetworksCreateNotice`` for a reason that only
-an update of WSLc fixes). The form (``NetworkCreateDialog``) opens with **Cancel** as the default and the focus in
+an update of WSLc or a connection to the PodWin session fixes). The form (``NetworkCreateDialog``) opens with **Cancel** as the default and the focus in
 **Network name**. **Internal only**, **Subnet (optional)**, **Gateway (optional)**, **Enable IPv6** and
 **Driver options (optional)** are in an **Advanced settings** expander that starts closed and opens by itself when
 a message needs it, so a message is never hidden in a closed section. Each message is a text block right after its

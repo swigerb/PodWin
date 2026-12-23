@@ -698,6 +698,9 @@
   <data name="VolumesCreateUnavailableCapability" xml:space="preserve">
     <value>現在のデバイスまたは WSLc の機能では、作成できません。</value>
   </data>
+  <data name="VolumesCreateUnavailableOwner" xml:space="preserve">
+    <value>ボリュームを作成するには、PodWin が作成した実行中のセッションが必要です。セッション コントロールで、そのセッションを作成するか、接続してください。</value>
+  </data>
   <data name="VolumeCreateDialog.Title" xml:space="preserve">
     <value>ボリュームを作成</value>
   </data>
@@ -4892,6 +4895,9 @@ ID: {1}
   </data>
   <data name="NetworksCreateUnavailableOwner" xml:space="preserve">
     <value>ネットワークを作成するには、PodWin が作成した実行中のセッションが必要です。</value>
+  </data>
+  <data name="NetworksCreateUnavailableDisconnected" xml:space="preserve">
+    <value>ネットワークを作成するには、対象のセッションに接続してください。</value>
   </data>
   <data name="NetworkCreateDialog.Title" xml:space="preserve">
     <value>ネットワークを作成</value>

@@ -330,6 +330,39 @@ public sealed class NetworkCreateViewModelTests
         model.Apply(Inventory("alpha"), capable);
         model.SetSessionConnected(null);
         Assert.False(model.CanCreate);
+        Assert.Equal("Connect to the exact session before creating a network.", model.CreateNotice);
+    }
+
+    [Fact]
+    public async Task AnOwnerThatRunsWhileAnotherSessionIsConnectedSaysToConnectToItAndAReadDoesNotChangeThat()
+    {
+        var networks = Inventory("alpha").Items.Select(item => item.Network).ToArray();
+        var model = new NetworksViewModel(LocalizationTests.English, new ObservingReader(networks), () => true);
+        model.SetSessionConnected(new RuntimeSession(71, "Other"));
+        model.UpdateAvailability();
+        const string connect = "Connect to the exact session before creating a network.";
+
+        // The page reads the networks of the owner. That list is only an observation, so it can't make Create current,
+        // and "Read the networks first" would send a person in a circle.
+        Assert.False(model.CanCreate);
+        Assert.Equal(connect, model.CreateUnavailableReason);
+        Assert.Equal(connect, model.CreateNotice);
+        Assert.True(model.IsCreateNoticeVisible);
+        await model.RefreshAsync(capable, new Consent(true),
+            (_, _, _) => throw new InvalidOperationException("Only the connected session is read for a change."), default);
+        Assert.Equal(NetworkInventoryState.Ready, model.State);
+        Assert.Single(model.Items);
+        Assert.False(model.CanCreate);
+        Assert.Equal(connect, model.CreateUnavailableReason);
+        Assert.Equal(connect, model.CreateNotice);
+        Assert.Null(model.CreateForm());
+
+        // Connected to the owner, the list still has to be read for a change, and the page says that instead.
+        model.SetSessionConnected(session);
+        Assert.Equal("Read the networks first, so PodWin can check the name.", model.CreateUnavailableReason);
+        Assert.Equal("", model.CreateNotice);
+        await model.RefreshAsync(capable, new Consent(true), (_, _, _) => Task.FromResult(Inventory("alpha")), default);
+        Assert.True(model.CanCreate);
         Assert.Equal("", model.CreateNotice);
     }
 
@@ -902,6 +935,16 @@ public sealed class NetworkCreateViewModelTests
         public Task<IReadOnlyList<NetworkInspect>> ReadAsync(
             RuntimeSession confirmedTarget, RuntimeCapabilityContext capability, CancellationToken token) =>
             throw new InvalidOperationException("The create flow reads through the mutation inventory.");
+    }
+
+    // What the page reads from the owner when the window is connected to another session.
+    private sealed class ObservingReader(IReadOnlyList<NetworkInspect> networks) : INetworkReader
+    {
+        public RuntimeSession? Target => session;
+
+        public Task<IReadOnlyList<NetworkInspect>> ReadAsync(
+            RuntimeSession confirmedTarget, RuntimeCapabilityContext capability, CancellationToken token) =>
+            Task.FromResult(networks);
     }
 
     private sealed class Consent(bool accept) : INetworkReadConsent

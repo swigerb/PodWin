@@ -239,6 +239,7 @@
   <data name="VolumesCreateUnavailableList" xml:space="preserve"><value>Read the volume inventory first, so PodWin can check the name.</value></data>
   <data name="VolumesCreateUnavailableVersion" xml:space="preserve"><value>Creating volumes needs WSLc 3.1.0 or later.</value></data>
   <data name="VolumesCreateUnavailableCapability" xml:space="preserve"><value>Create is unavailable for the current device or WSLc capability.</value></data>
+  <data name="VolumesCreateUnavailableOwner" xml:space="preserve"><value>Creating a volume needs a running session that PodWin created. Create or connect it in session controls.</value></data>
   <data name="VolumeCreateDialog.Title" xml:space="preserve"><value>Create volume</value></data>
   <data name="VolumeCreateDialog.PrimaryButtonText" xml:space="preserve"><value>Review</value></data>
   <data name="VolumeCreateDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
@@ -1910,6 +1911,7 @@ Metadata:
   <data name="NetworksCreateUnavailableVersion" xml:space="preserve"><value>Creating networks needs WSLc 3.1.0 or later.</value></data>
   <data name="NetworksCreateUnavailableCapability" xml:space="preserve"><value>Create is unavailable for the current device or WSLc capability.</value></data>
   <data name="NetworksCreateUnavailableOwner" xml:space="preserve"><value>Creating a network needs a running session that PodWin created.</value></data>
+  <data name="NetworksCreateUnavailableDisconnected" xml:space="preserve"><value>Connect to the exact session before creating a network.</value></data>
   <data name="NetworkCreateDialog.Title" xml:space="preserve"><value>Create network</value></data>
   <data name="NetworkCreateDialog.PrimaryButtonText" xml:space="preserve"><value>Review</value></data>
   <data name="NetworkCreateDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>

@@ -506,7 +506,8 @@ to the location you choose. Canceling the picker writes nothing.
 Volumes and networks
 --------------------
 
-**Volumes** is an inventory for the connected WSLc session, and the place to create a volume. Visiting the page does
+**Volumes** is an inventory for the connected WSLc session. In your PodWin session it is also the place to create a
+volume. Visiting the page does
 not read the runtime. Choose **Read volume inventory** from the empty state to list volumes
 after connecting; later reads use **Refresh**. PodWin shows the name, driver, scope,
 mountpoint, and reported size with filter, sort, and a single snapshot caption. Choose a
@@ -527,7 +528,10 @@ stale and disables details until another successful refresh.
 
 **Create a volume**
 
-Choose **Create volume…** next to **Refresh**. The button is on while the volume list is
+Choose **Create volume…** next to **Refresh**. PodWin creates a volume only in your PodWin session, the session that it
+created, and only while that session runs and is connected. In any other session the button is off, and the page says
+why: **Creating a volume needs a running session that PodWin created. Create or connect it in session controls.**
+Reading the list doesn't change that. In your PodWin session the button is on while the volume list is
 current and PodWin isn't busy, because PodWin checks the name against that list. It needs
 WSLc 3.1.0 or later. With an older version the button is off, and the page says why.
 
@@ -543,8 +547,8 @@ The form asks for:
 
 When **Review** is off, the reason is shown beside the field and next to the buttons. Choose **Review**
 to see **Create volume {name}?** with the session, the exact name, the type and, for a VHD volume, the maximum
-size in GB and in bytes. For your PodWin session it also shows the free space on the session's drive, and it says
-so when the size is larger. For another session PodWin doesn't know the drive and shows **Not known**. **Cancel**
+size in GB and in bytes. It also shows the free space on the session's drive, and it says so when the size is
+larger. When PodWin can't read the free space it shows **Not known**. **Cancel**
 is the default button.
 
 After you confirm, PodWin reads the volume list again and checks the name once more. If the name is still free,
@@ -610,7 +614,7 @@ or safe to delete. Visiting these pages performs no runtime operation.
 Choose **Create network…** next to **Refresh**. PodWin creates networks only in the session that it created.
 The button is on while PodWin has a current list of that session's networks and isn't busy, because PodWin
 checks the name against that list. It needs WSLc 3.1.0 or later. With an older version the button is off, and
-the page says why. While another session is connected, the button is off and the page tells you to connect your
+the page says why. While another session is connected, or none is, the button is off and the page tells you to connect your
 PodWin session instead.
 
 The form asks for:
@@ -1035,7 +1039,8 @@ Limits
 * Volumes can be listed, inspected, created and deleted when they are unused. Networks can be
   listed, inspected, created and deleted when they are unused. Removing a volume or
   network that is in use, force removal, pruning, and VHDX or disk reclamation are unavailable.
-  Creating a volume or a network needs WSLc 3.1.0 or later. PodWin creates networks only with the
+  Creating a volume or a network needs WSLc 3.1.0 or later. PodWin creates a volume or a network only in your
+  PodWin session, and it creates networks only with the
   ``bridge`` driver.
 * A container can be connected to a network, with an optional alias, and disconnected from it, one container at a
   time, in your PodWin session only. It needs WSLc 3.1.0 or later. PodWin sets no IP address, link or driver option

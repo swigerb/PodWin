@@ -187,7 +187,9 @@ hasn't confirmed that your PodWin session is running. Select **Create session** 
 **Reconnect**, or **Check state** if the session is already open. Connecting to a session that
 PodWin didn't create doesn't enable them.
 
-**Create volume…** is off in these cases. PodWin hasn't read the volume list yet, or the last read
+**Create volume…** is off in these cases. The connected session isn't the one that PodWin created: PodWin creates
+volumes only in your PodWin session, so create or connect it in session controls. The page says so, and reading the list
+doesn't turn the button on in another session. PodWin hasn't read the volume list yet, or the last read
 failed: choose **Read volume inventory** or **Refresh**, because PodWin checks the name against a current
 list. PodWin is busy with another operation: wait for it to finish. Your WSLc is older than 3.1.0: the page
 says so, and updating WSLc turns the button on. This PC or WSLc doesn't meet another requirement of the
@@ -195,8 +197,10 @@ create command, for example when PodWin can't recognize the processor architectu
 says **Result unknown**, PodWin has read the list once and says whether it shows the volume. It never runs the
 command again by itself. If you still want the volume, check the list and create it again.
 
-**Create network…** is off in these cases. Another session than your PodWin session is connected: Networks reads
-and creates only in the session that PodWin created, so connect that one. PodWin hasn't read the network list yet,
+**Create network…** is off in these cases. Another session than your PodWin session is connected, or none is: Networks
+reads and creates only in the session that PodWin created, so connect that one. While your PodWin session runs and
+another is connected, the page says **Connect to the exact session before creating a network.**, and a list that PodWin
+reads there is only an observation. PodWin hasn't read the network list yet,
 or the last read failed: choose **Read networks** or **Refresh**, because PodWin checks the name against a current
 list. PodWin is busy with another operation: wait for it to finish. Your WSLc is older than 3.1.0: the page says so,
 and updating WSLc turns the button on. If a result says **Result unknown**, PodWin has read the list once and says

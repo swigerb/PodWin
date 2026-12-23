@@ -11,29 +11,34 @@ namespace PodWin.Core.Tests;
 public sealed class NativeSmokeVolumeCreateTests
 {
     private static readonly RuntimeSession external = new(69, "UI smoke");
+    private static readonly RuntimeSession owned = new(70, "PodWin");
     private static readonly RuntimeCapabilityContext capabilities =
         new("3.1.0", "3.1.0", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
     private static readonly string harness = HarnessSource.ReadSource().ReplaceLineEndings("\n")
         .Replace("$volumeRead", "volumes,containers,inspect", StringComparison.Ordinal);
-
-    // The Delete journey ends with this many container reads, and every Create journey step goes on from there.
-    private const int readsAfterDelete = 8;
 
     private sealed class Accept : IConnectionDialogs
     {
         public Task<bool> ConfirmConnectionAsync(RuntimeSession session, CancellationToken cancellationToken) => Task.FromResult(true);
     }
 
-    private static async Task<(NativeSmokeRuntime Fake, ConnectionService Connection, VolumesViewModel Model)> StartAsync()
+    // PodWin creates a volume only in the session that it created, so the journey runs there: the owner is made and
+    // connected, and the list is read. The harness counts from that state, because making the session adds calls.
+    private static async Task<(NativeSmokeRuntime Fake, ConnectionService Connection, VolumesViewModel Model,
+        ISessionStorageLease Lease, ISessionOwner Owner)> StartAsync()
     {
         var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.VolumesArgument]);
+        var lease = fake.CreateNew(NativeSmokeRuntime.OwnedRequest);
+        var owner = fake.Create(NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedStoragePath);
+        owner.Start();
         var connection = new ConnectionService(new WslcClient(fake), new Accept(), fake);
-        _ = await connection.ConnectAsync(external, default);
+        _ = await connection.ConnectAsync(owned, default);
         var model = new VolumesViewModel(LocalizationTests.English);
-        model.SetSessionConnected(true, external);
+        model.SetSessionConnected(true, owned);
+        model.IsOwnedSession = true;
         await WhileBusy(model, () => model.ReadMutationInventoryAsync(
-            token => connection.ReadVolumeInventoryAsync(external, capabilities, token), capabilities, default));
-        return (fake, connection, model);
+            token => connection.ReadVolumeInventoryAsync(owned, capabilities, token), capabilities, default));
+        return (fake, connection, model, lease, owner);
     }
 
     // The app turns CanRefresh off for the length of every read and operation.
@@ -56,7 +61,7 @@ public sealed class NativeSmokeVolumeCreateTests
             request,
             (_, _) => Task.FromResult(confirm),
             (plan, consent, token) => connection.CreateVolumeAsync(plan, consent, capabilities, token),
-            token => connection.ReadVolumeInventoryAsync(external, capabilities, token),
+            token => connection.ReadVolumeInventoryAsync(owned, capabilities, token),
             capabilities, default));
 
     private static async Task<T> Run<T>(VolumesViewModel model, Func<Task<T>> operation)
@@ -92,9 +97,12 @@ public sealed class NativeSmokeVolumeCreateTests
     [Fact]
     public async Task EveryCreateScenarioOfTheHarnessMatchesWhatTheServicesDoOnTheFake()
     {
-        var (fake, connection, model) = await StartAsync();
+        var (fake, connection, model, lease, owner) = await StartAsync();
+        using var disposeLease = lease;
+        using var disposeOwner = owner;
         var trace = fake.Trace;
-        var reads = readsAfterDelete;
+        var baselineReads = fake.InventoryReads;
+        var reads = 0;
 
         // Nothing is dispatched by a form, a refusal or Cancel.
         Assert.False(await CreateAsync(connection, model, new(NativeSmokeRuntime.SmokeCreateGuestName), confirm: false));
@@ -104,9 +112,9 @@ public sealed class NativeSmokeVolumeCreateTests
         // A guest volume: one command, one read, a new row that is selected.
         Assert.True(await CreateAsync(connection, model, new(NativeSmokeRuntime.SmokeCreateGuestName)));
         var guest = Delta(fake, ref trace);
-        AssertHarnessHas($"$createdGuestTrace = \"$TraceAfterDelete,{guest}\"");
-        Assert.Equal(["--session", "UI smoke", "volume", "create", "--driver", "guest", "zz-guest"],
-            VolumeMutationCommandBuilder.BuildCreate(external, new("zz-guest"), capabilities));
+        AssertHarnessHas($"$createdGuestTrace = \"$BaselineTrace,{guest}\"");
+        Assert.Equal(["--session", "PodWin", "volume", "create", "--driver", "guest", "zz-guest"],
+            VolumeMutationCommandBuilder.BuildCreate(owned, new("zz-guest"), capabilities));
         Assert.Equal(new(OutcomeSeverity.Success, "Volume zz-guest created", "Inventory refreshed.", false),
             model.Outcome.Current);
         Assert.Equal("zz-guest", model.SelectedVolume?.Name);
@@ -148,7 +156,7 @@ public sealed class NativeSmokeVolumeCreateTests
         Assert.DoesNotContain("zz-lag", Rows(model));
         AssertReads(delta: lag, reads: ref reads, variable: "$createdLagTrace");
         await Run(model, () => model.ReadMutationInventoryAsync(
-            token => connection.ReadVolumeInventoryAsync(external, capabilities, token), capabilities, default));
+            token => connection.ReadVolumeInventoryAsync(owned, capabilities, token), capabilities, default));
         var lagRead = Delta(fake, ref trace);
         AssertHarnessHas($"$createdLagReadTrace = \"$createdLagTrace,{lagRead}\"");
         Assert.Equal(new(OutcomeSeverity.Success, "Volume zz-lag created", "Inventory refreshed.", false),
@@ -165,7 +173,7 @@ public sealed class NativeSmokeVolumeCreateTests
             "Refresh inventory to see the current list.", true), model.Outcome.Current);
         AssertReads(delta: failedRefresh, reads: ref reads, variable: "$createdFailedRefreshTrace");
         await Run(model, () => model.ReadMutationInventoryAsync(
-            token => connection.ReadVolumeInventoryAsync(external, capabilities, token), capabilities, default));
+            token => connection.ReadVolumeInventoryAsync(owned, capabilities, token), capabilities, default));
         var recovered = Delta(fake, ref trace);
         AssertHarnessHas($"$createdRecoveredTrace = \"$createdFailedRefreshTrace,{recovered}\"");
         Assert.Equal(new(OutcomeSeverity.Success, "Volume zz-refresh-fails created", "Inventory refreshed.", false),
@@ -177,6 +185,8 @@ public sealed class NativeSmokeVolumeCreateTests
         Assert.Equal(["zz-guest", "zz-vhd", "zz-race", "zz-unknown", "zz-lag", "zz-refresh-fails"],
             trace.Split(',').Where(entry => entry.StartsWith("volume-create:", StringComparison.Ordinal))
                 .Select(entry => entry["volume-create:".Length..]));
+        // The count that the harness compares is the one that the fake reports.
+        Assert.Equal(baselineReads + reads, fake.InventoryReads);
         Assert.True(missing.Count == 0, "The Volumes harness lacks:\n" + string.Join("\n", missing));
     }
 
@@ -184,7 +194,7 @@ public sealed class NativeSmokeVolumeCreateTests
     private void AssertReads(string delta, ref int reads, string variable)
     {
         reads += delta.Split(',').Count(entry => entry is "containers" or "containers-fail");
-        AssertHarnessHas($"Assert-Calls {reads} {variable}");
+        AssertHarnessHas($"Assert-Calls ($BaselineReads + {reads}) {variable}");
     }
 
     [Fact]
@@ -217,6 +227,71 @@ public sealed class NativeSmokeVolumeCreateTests
         ];
         foreach (var other in refused)
             await Assert.ThrowsAsync<InvalidOperationException>(() => fake.RunAsync(other, default));
+    }
+
+    [Fact]
+    public async Task ThePodWinSessionAnswersLikeUiSmokeOnlyOnceItRunsAndOnlyInTheVolumesScenario()
+    {
+        string[] create = ["--session", "PodWin", "volume", "create", "--driver", "guest", "zz-guest"];
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.VolumesArgument]);
+        var client = new WslcClient(fake);
+
+        // A session that doesn't exist is refused, like WSLc refuses it.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => fake.RunAsync(create, default));
+        Assert.Equal("", fake.Trace);
+
+        using var lease = fake.CreateNew(NativeSmokeRuntime.OwnedRequest);
+        using var owner = fake.Create(NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedStoragePath);
+        owner.Start();
+        Assert.Equal(ResourceCreatePortStatus.Succeeded,
+            await client.CreateVolumeAsync(owned, new("zz-guest"), capabilities, default));
+        Assert.Equal(ResourceCreatePortStatus.AlreadyExists,
+            await client.CreateVolumeAsync(owned, new("zz-guest"), capabilities, default));
+        Assert.Contains("volume-create:zz-guest", fake.Trace.Split(','));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => fake.RunAsync(
+            ["--session", "PodWin", "volume", "create", "--driver", "bridge", "zz-x"], default));
+
+        // No other scenario answers a volume command for the PodWin session.
+        var other = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.OwnedSessionArgument]);
+        using var otherLease = other.CreateNew(NativeSmokeRuntime.OwnedRequest);
+        using var otherOwner = other.Create(NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedStoragePath);
+        otherOwner.Start();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => other.RunAsync(create, default));
+    }
+
+    [Fact]
+    public void TheHarnessShowsCreateOffInUiSmokeBeforeItMakesThePodWinSessionAndCreatesOnlyThere()
+    {
+        var off = harness.IndexOf("Assert-VolumeCreateIsOffOutsideTheOwnedSession $deletedTrace 8", StringComparison.Ordinal);
+        var connect = harness.IndexOf("    Connect-VolumesOwnedSession\n", StringComparison.Ordinal);
+        var baseline = harness.IndexOf("$created = Get-VolumesCreateBaseline", StringComparison.Ordinal);
+        var journey = harness.IndexOf("Assert-VolumeCreateJourney $created.Trace $created.Reads", StringComparison.Ordinal);
+        Assert.True(off > 0 && connect > off && baseline > connect && journey > baseline,
+            "The Volumes journey must show Create off in UI smoke, make the PodWin session, count from there and then create.");
+
+        var offCheck = FunctionBody("function Assert-VolumeCreateIsOffOutsideTheOwnedSession(");
+        Assert.Contains("'VolumesCreateUnavailableOwner'", offCheck, StringComparison.Ordinal);
+        Assert.Contains("'VolumesCreateNotice'", offCheck, StringComparison.Ordinal);
+        Assert.Contains("$create.Current.IsEnabled", offCheck, StringComparison.Ordinal);
+        Assert.Contains("Assert-Calls $Reads $Trace", offCheck, StringComparison.Ordinal);
+
+        var make = FunctionBody("function Connect-VolumesOwnedSession {");
+        Assert.True(make.IndexOf("'DisconnectButton'", StringComparison.Ordinal) <
+            make.IndexOf("'CreateOwnedSessionButton'", StringComparison.Ordinal));
+        Assert.Contains("'Connected · PodWin session'", make, StringComparison.Ordinal);
+
+        var create = FunctionBody("function Assert-VolumeCreateJourney(");
+        Assert.DoesNotContain("UI smoke", create, StringComparison.Ordinal);
+        Assert.Contains("@('PodWin', 'zz-guest'", create, StringComparison.Ordinal);
+        Assert.Contains("@('PodWin', 'zz-vhd'", create, StringComparison.Ordinal);
+    }
+
+    private static string FunctionBody(string header)
+    {
+        var start = harness.IndexOf(header, StringComparison.Ordinal);
+        Assert.True(start >= 0, header);
+        var end = harness.IndexOf("\n}\n", start, StringComparison.Ordinal);
+        return harness[start..end];
     }
 
     [Fact]

@@ -57,6 +57,11 @@ public sealed partial class NetworksViewModel
                 return strings.GetString("NetworksCreateUnavailableOwner");
             if (reader?.Target is null)
                 return "";
+            // A read can't make the list current while the window isn't connected to the session that PodWin created.
+            if (!IsConnectedToOwner)
+                return State is NetworkInventoryState.Confirming or NetworkInventoryState.Reading
+                    ? ""
+                    : strings.GetString("NetworksCreateUnavailableDisconnected");
             if (!IsListCurrent)
                 return State is NetworkInventoryState.Confirming or NetworkInventoryState.Reading
                     ? ""
@@ -70,13 +75,18 @@ public sealed partial class NetworksViewModel
         }
     }
 
+    // The session that PodWin created runs, and this window is connected to it.
+    private bool IsConnectedToOwner => reader?.Target is { } owner && connectedSession == owner;
+
     /// <summary>
-    /// The reason the button is off for as long as this client and device stay as they are. A tooltip alone is out of
-    /// reach of the keyboard, so the page says it as text. A list that only needs a read has its own text.
+    /// The reason the button is off for as long as this client, device and connection stay as they are. A tooltip alone is
+    /// out of reach of the keyboard, so the page says it as text. A list that only needs a read has its own text.
     /// </summary>
-    public string CreateNotice => IsListCurrent && !ResourceCreationCapability.Evaluate(mutationCapabilities!).IsAvailable
-        ? CreateUnavailableReason
-        : "";
+    public string CreateNotice => reader?.Target is not null && !IsConnectedToOwner
+        ? strings.GetString("NetworksCreateUnavailableDisconnected")
+        : IsListCurrent && !ResourceCreationCapability.Evaluate(mutationCapabilities!).IsAvailable
+            ? CreateUnavailableReason
+            : "";
 
     public bool IsCreateNoticeVisible => CreateNotice.Length > 0;
 

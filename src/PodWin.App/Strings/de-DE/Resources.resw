@@ -663,6 +663,9 @@
   <data name="VolumesCreateUnavailableCapability" xml:space="preserve">
     <value>Erstellen ist für das aktuelle Gerät oder die WSLc-Fähigkeit nicht verfügbar.</value>
   </data>
+  <data name="VolumesCreateUnavailableOwner" xml:space="preserve">
+    <value>Zum Erstellen eines Volumes ist eine ausgeführte Sitzung erforderlich, die PodWin erstellt hat. Erstellen Sie sie in den Sitzungssteuerelementen, oder verbinden Sie sich mit ihr.</value>
+  </data>
   <data name="VolumeCreateDialog.Title" xml:space="preserve">
     <value>Volume erstellen</value>
   </data>
@@ -4862,6 +4865,9 @@ Ports: {5}</value>
   </data>
   <data name="NetworksCreateUnavailableOwner" xml:space="preserve">
     <value>Zum Erstellen eines Netzwerks ist eine ausgeführte Sitzung erforderlich, die PodWin erstellt hat.</value>
+  </data>
+  <data name="NetworksCreateUnavailableDisconnected" xml:space="preserve">
+    <value>Verbinden Sie sich mit der genauen Sitzung, bevor Sie ein Netzwerk erstellen.</value>
   </data>
   <data name="NetworkCreateDialog.Title" xml:space="preserve">
     <value>Netzwerk erstellen</value>
