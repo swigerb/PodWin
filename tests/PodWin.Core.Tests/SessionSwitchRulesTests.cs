@@ -103,6 +103,10 @@ public sealed class SessionSwitchRulesTests
 
     // ---- When the old connection may close -----------------------------------------------------------------------
 
+    // The review names "Held" in every plan, so a session with the same name is the reviewed one.
+    private static SessionSwitchReview ReviewOf(SessionSwitchPlan plan) => SessionSwitchRules.Review(
+        plan, connection, new("Held", 2, 2048), new("Held", 2, 2048), held);
+
     [Theory]
     [InlineData(SessionSwitchPlan.UseRunning, true, SessionState.Running, false, true)]
     [InlineData(SessionSwitchPlan.UseRunning, true, SessionState.Running, true, true)]
@@ -124,9 +128,35 @@ public sealed class SessionSwitchRulesTests
     public void OnlyAProvenRunMayCloseTheOldConnection(
         SessionSwitchPlan plan, bool hasTarget, SessionState state, bool flowFinished, bool proven)
     {
-        var result = SessionSwitchRules.ProvenTarget(plan, hasTarget ? held : null, state, flowFinished);
+        var result = SessionSwitchRules.ProvenTarget(ReviewOf(plan), hasTarget ? held : null, state, flowFinished);
 
         Assert.Equal(proven ? held : null, result);
+    }
+
+    [Theory]
+    [InlineData(SessionSwitchPlan.UseRunning)]
+    [InlineData(SessionSwitchPlan.Check)]
+    [InlineData(SessionSwitchPlan.Reopen)]
+    [InlineData(SessionSwitchPlan.Create)]
+    public void OnlyTheSessionThatTheReviewNamedMayCloseTheOldConnection(SessionSwitchPlan plan)
+    {
+        var review = ReviewOf(plan);
+
+        // Another session that runs is not the one that the person agreed to.
+        Assert.Null(SessionSwitchRules.ProvenTarget(review, new RuntimeSession(71, "Other"), SessionState.Running, true));
+        Assert.Null(SessionSwitchRules.ProvenTarget(review, new RuntimeSession(70, "held"), SessionState.Running, true));
+        Assert.Same(held, SessionSwitchRules.ProvenTarget(review, held, SessionState.Running, true));
+    }
+
+    [Theory]
+    [InlineData(SessionSwitchPlan.UseRunning)]
+    [InlineData(SessionSwitchPlan.Check)]
+    public void AHeldSessionMustBeTheVerySessionThatTheReviewShowedNotOneWithTheSameName(SessionSwitchPlan plan)
+    {
+        var review = ReviewOf(plan);
+
+        // The same name with another ID is another session.
+        Assert.Null(SessionSwitchRules.ProvenTarget(review, new RuntimeSession(99, "Held"), SessionState.Running, true));
     }
 
     // ---- What the person is told afterwards ----------------------------------------------------------------------
@@ -265,7 +295,12 @@ public sealed class SessionSwitchRulesTests
 
         Assert.Contains("SessionSwitchNotices.For(result, connectedSession, strings, SwitchFailureDetail)", window,
             StringComparison.Ordinal);
-        Assert.Contains("if (notice.OffersConnect)", window, StringComparison.Ordinal);
+        // The one action that connects again is shown exactly when the notice offers it.
+        var offers = window.IndexOf("if (notice.OffersConnect)", StringComparison.Ordinal);
+        var shows = window.IndexOf("NoticeConnectPodWinSessionButton.Visibility = Visibility.Visible;", offers,
+            StringComparison.Ordinal);
+        Assert.True(offers >= 0 && shows > offers && shows - offers < 120,
+            "The Connect button must be made visible by the branch that the notice's own flag selects.");
         // The window no longer decides which outcome says what.
         Assert.DoesNotContain("case SessionSwitchOutcome.", window, StringComparison.Ordinal);
     }
