@@ -194,11 +194,12 @@ and that PodWin keeps the session:
   stay away. Close PodWin, then open it again. PodWin then finds the folder that the attempt
   left. It can't reuse that folder, and it never deletes it. The card shows the folder. To
   start over, remove it as `Stored data`_ describes, then select **Create session**.
-* If WSLc refuses the name, the card says that the session is still running, because
-  another program has it open. After a failed request, PodWin still holds the attempt (see
-  above), so close that program and PodWin, then open PodWin again. If a check finds the
-  name taken while PodWin holds nothing, close that program, then select **Check again**.
-  PodWin never creates a session under another name, and never deletes anything.
+* If WSLc refuses the name, or another program's session already has it, the card says that the
+  session is still running, because another program has it open. After a failed request, PodWin
+  still holds the attempt (see above), so close that program and PodWin, then open PodWin
+  again. If **Create session**, **Reconnect**, or a check finds the name taken before anything
+  started, PodWin holds nothing: close that program, then select **Check again**. PodWin never
+  creates a session under another name, and never deletes anything.
 
 PodWin counts the PodWin session as running only after a check that you confirmed.
 

@@ -92,6 +92,9 @@ public sealed class OwnedSessionTests
         Assert.Equal(kind, outcome.FailureKind);
         Assert.Equal(message, outcome.Message);
         Assert.Null(outcome.Target);
+        // A name that another program's session holds is a known cause, so the card can say it and offer Check again.
+        if (failure == "collision")
+            Assert.Equal(WslcSdkFailure.SessionNameInUse, outcome.SdkFailure);
         var dispatches = failure is not ("consent" or "canceled");
         var ownerCalls = failure is "owner" or "cancel-after-start";
         var storageCalls = failure == "storage" || ownerCalls || (reconnect && failure == "collision");
@@ -2105,12 +2108,13 @@ public sealed class OwnedSessionTests
         Assert.Equal(0, storage.OpenCalls);
 
         factory.Discovery.SessionId++;
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAsync<SessionNameInUseException>(() =>
             service.ReconnectAsync(Request, Request, CancellationToken.None));
         Assert.Equal(1, storage.OpenCalls);
         Assert.True(storage.Disposed);
         Assert.Null(factory.Settings);
         Assert.Empty(factory.Owner.Calls);
+        Assert.False(service.HoldsUnfinishedAttempt);
     }
 
     private static CommandResult Info(params (long Id, string Name)[] sessions) => new(0,
@@ -2162,22 +2166,26 @@ public sealed class OwnedSessionTests
     }
 
     [Theory]
-    [InlineData(50, "podwin direct & EXACT")]
-    [InlineData(29, "unrelated")]
-    public async Task ReconnectRefusesNameCollisionOrIdConflictBeforeStartWithoutCreatingOwner(long id, string name)
+    [InlineData(50, "podwin direct & EXACT", typeof(SessionNameInUseException))]
+    [InlineData(29, "unrelated", typeof(InvalidOperationException))]
+    public async Task ReconnectRefusesNameCollisionOrIdConflictBeforeStartWithoutCreatingOwner(
+        long id, string name, Type expected)
     {
         var storage = await RetainedStorageAsync();
         var factory = new Factory();
         factory.Discovery.OnRun = arguments => IsInfo(arguments) ? Info((id, name)) : null;
         await using var service = new OwnedSessionService(storage, factory, new(factory.Discovery));
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.ReconnectAsync(Request, Request, CancellationToken.None));
+        // Another program's session holds the name under another ID, which is a known cause. An ID that is registered
+        // under another name is a conflict that PodWin can't name.
+        var error = await Record.ExceptionAsync(() => service.ReconnectAsync(Request, Request, CancellationToken.None));
+        Assert.IsType(expected, error);
 
         Assert.Null(factory.Settings);
         Assert.Empty(factory.Owner.Calls);
         Assert.Empty(storage.Rebinds);
         Assert.True(storage.Disposed);
         Assert.Null(service.Lifecycle);
+        Assert.False(service.HoldsUnfinishedAttempt);
     }
 
     [Theory]
@@ -2613,7 +2621,7 @@ public sealed class OwnedSessionTests
         await using var service = new OwnedSessionService(storage, factory, new(runner));
         var error = await Record.ExceptionAsync(() => service.CreateAsync(Request, Request, CancellationToken.None));
         Assert.NotNull(error);
-        if (collision) Assert.IsType<InvalidOperationException>(error);
+        if (collision) Assert.IsType<SessionNameInUseException>(error);
         Assert.Equal(0, storage.Calls);
         Assert.Null(factory.Settings);
     }

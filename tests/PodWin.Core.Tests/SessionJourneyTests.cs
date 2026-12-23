@@ -23,14 +23,16 @@ public sealed class SessionJourneyTests
     private static readonly int generalFailure = unchecked((int)0x80004005);
     private static readonly int alreadyExists = unchecked((int)0x800700B7);
     private const long keptId = 29;
+    private const long otherProgramsId = 50;
     private const int maximumMoves = 8;
 
     private enum Way { Startup, Create, Reopen, Switch }
 
-    private enum Before { Fresh, Kept, KeptStillRegistered, HalfCreated, KeptLocked }
+    private enum Before { Fresh, Kept, KeptStillRegistered, KeptNameTaken, HalfCreated, KeptLocked }
 
     private const FirstRunSessionSetupState held = FirstRunSessionSetupState.ResultUnknownHeld;
     private const FirstRunSessionSetupState nameHeld = FirstRunSessionSetupState.NameInUseHeld;
+    private const FirstRunSessionSetupState nameInUse = FirstRunSessionSetupState.NameInUse;
     private const FirstRunSessionSetupState unusable = FirstRunSessionSetupState.Unusable;
     private const FirstRunSessionSetupState noSession = FirstRunSessionSetupState.None;
     private const FirstRunSessionSetupState kept = FirstRunSessionSetupState.Retained;
@@ -77,6 +79,13 @@ public sealed class SessionJourneyTests
         new("create: another program has the name", Way.Create, Before.Fresh,
             pc => pc.World.StartFails = alreadyExists, pc => pc.World.StartFails = null,
             nameHeld, checkAgain, "another program has it open", afterAHeldAttempt, [nameHeld, unusable, noSession]),
+        new("create: another program takes the name after the list was read", Way.Create, Before.Fresh,
+            pc => pc.World.AnotherProgramKeepsOpen(new RuntimeSession(otherProgramsId, request.Name)),
+            pc => pc.World.OtherProgramLetsGo(),
+            nameInUse, checkAgain, "another program has it open", afterAHeldAttempt, [nameInUse, noSession])
+        {
+            PressesBeforeHealing = 1
+        },
         new("create: the owner can't be made", Way.Create, Before.Fresh,
             pc => pc.World.OwnerCreationFails = true, pc => pc.World.OwnerCreationFails = false,
             held, checkAgain, "close PodWin", afterAHeldAttempt, [held, unusable, noSession]),
@@ -106,6 +115,12 @@ public sealed class SessionJourneyTests
         new("reopen: another program has the name", Way.Reopen, Before.Kept,
             pc => pc.World.StartFails = alreadyExists, pc => pc.World.StartFails = null,
             nameHeld, checkAgain, "another program has it open", afterAHeldAttempt, [nameHeld, kept]),
+        new("reopen: another program's session has the name under another ID", Way.Reopen, Before.KeptNameTaken,
+            pc => { }, pc => pc.World.OtherProgramLetsGo(),
+            nameInUse, checkAgain, "another program has it open", afterAHeldAttempt, [nameInUse, kept])
+        {
+            PressesBeforeHealing = 1
+        },
         new("reopen: the owner can't be made", Way.Reopen, Before.Kept,
             pc => pc.World.OwnerCreationFails = true, pc => pc.World.OwnerCreationFails = false,
             held, checkAgain, "close PodWin", afterAHeldAttempt, [held, kept]),
@@ -166,6 +181,14 @@ public sealed class SessionJourneyTests
             readFailed, connect, "Step 3 of 3 failed", withARunningSession, [readFailed])
         {
             External = true
+        },
+        new("switch: reopening, another program's session has the name", Way.Switch, Before.KeptNameTaken,
+            pc => { }, pc => pc.World.OtherProgramLetsGo(),
+            connected, noAction, "Disconnect, then choose Check again", [SessionFlyoutAction.Disconnect],
+            [nameInUse, kept])
+        {
+            External = true,
+            FirstPlan = SessionSwitchPlan.None
         },
 
         // ---- Opening PodWin with something kept ----
@@ -333,7 +356,7 @@ public sealed class SessionJourneyTests
             var pc = new Pc();
             switch (before)
             {
-                case Before.Kept or Before.KeptStillRegistered or Before.KeptLocked:
+                case Before.Kept or Before.KeptStillRegistered or Before.KeptNameTaken or Before.KeptLocked:
                     // An earlier PodWin run kept a ready folder for session 29.
                     using (var lease = pc.Storage.CreateNew(request))
                         lease.MarkReady(new RuntimeSession(keptId, request.Name));
@@ -345,6 +368,8 @@ public sealed class SessionJourneyTests
             }
             if (before == Before.KeptStillRegistered)
                 pc.World.AnotherProgramKeepsOpen(new RuntimeSession(keptId, request.Name));
+            if (before == Before.KeptNameTaken)
+                pc.World.AnotherProgramKeepsOpen(new RuntimeSession(otherProgramsId, request.Name));
             if (before == Before.KeptLocked)
                 pc.lockOnTheRecord = new FileStream(
                     Path.Combine(pc.Root, "owner-v2.json"), FileMode.Open, FileAccess.Read, FileShare.None);
@@ -459,6 +484,8 @@ public sealed class SessionJourneyTests
                     await SwitchAsync();
                 else if (screen.Guidance == english.GetString("SessionFlyoutGuidanceExternalHeld"))
                     await RestartAsync();
+                else if (screen.Guidance == english.GetString("SessionFlyoutGuidanceExternalCheck"))
+                    Disconnect();
                 else
                     Assert.Fail($"Dead end while connected to another session: the flyout says \"{screen.Guidance}\".");
                 return;
@@ -495,6 +522,13 @@ public sealed class SessionJourneyTests
                     Assert.Fail($"Dead end: {screen.Card} offers {screen.CardAction}: \"{screen.CardText}\"");
                     break;
             }
+        }
+
+        // The flyout's Disconnect: the card shows again, and its Check again can run.
+        private void Disconnect()
+        {
+            Moves.Add("disconnect");
+            Connection = "none";
         }
 
         // ---- The moves. Each runs the calls that the shell runs, in the order that it runs them. ----

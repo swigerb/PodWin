@@ -114,6 +114,14 @@ public sealed class SessionOperationBusyException()
     : InvalidOperationException("An owner operation is already in progress.");
 
 /// <summary>
+/// Another program's session holds the name that PodWin asked for. Raised before storage is locked and before anything
+/// starts, so nothing was created and PodWin holds nothing. The cause is known and a person can fix it, so it is not an
+/// unknown outcome.
+/// </summary>
+public sealed class SessionNameInUseException()
+    : InvalidOperationException("A registered session already has the requested name.");
+
+/// <summary>
 /// Holds one SDK owner and consented exact-session helper leases. Disposal releases but never deletes storage.
 /// </summary>
 public sealed class OwnedSessionService(
@@ -184,9 +192,10 @@ public sealed class OwnedSessionService(
                     UnavailableReasons = [reason]
                 };
             }
-            if (!MeetsClientBaseline(before) || before.Sessions.Any(s =>
-                string.Equals(s.Name, request.Name, StringComparison.OrdinalIgnoreCase)))
-                throw new InvalidOperationException("Unsupported runtime or session name collision.");
+            if (!MeetsClientBaseline(before))
+                throw new InvalidOperationException("Unsupported runtime; the session was not created.");
+            if (before.Sessions.Any(s => string.Equals(s.Name, request.Name, StringComparison.OrdinalIgnoreCase)))
+                throw new SessionNameInUseException();
             factory.EnsureCreateCapability();
             cancellationToken.ThrowIfCancellationRequested();
             lease = await Task.Run(() =>
@@ -269,7 +278,12 @@ public sealed class OwnedSessionService(
                 var retainedDisk = !before.Sessions.Any(s => s.Id == target.Id ||
                     string.Equals(s.Name, request.Name, StringComparison.OrdinalIgnoreCase));
                 if (!retainedDisk)
+                {
+                    // PodWin's own ID is not registered, so the session that holds the name is another program's.
+                    if (!before.Sessions.Any(s => s.Id == target.Id))
+                        throw new SessionNameInUseException();
                     RequireExactRegistration(before, target);
+                }
 
                 var storagePath = recoveredLease.StoragePath;
                 lease = recoveredLease;
