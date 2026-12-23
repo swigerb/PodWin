@@ -23,8 +23,9 @@ public enum ImageShortListsNotice
 /// changes them at once, and saves all of them through the store, one save at a time. A change made before the file was
 /// read waits for that read, so it can't replace what the file holds. A file that could not be read is never written until
 /// the person asks for a new list, and a failed save never undoes a change: the lists stay until PodWin closes. What the
-/// file holds is known too (<see cref="OnDisk"/>), so a screen can say that a change is not in it yet, and the next thing the
-/// person does saves it again, even when that changes nothing in memory. Closing PodWin gives a save that runs a moment to end
+/// file holds is known too (<see cref="OnDisk"/>). While a save runs, the file differs from the lists, and that is no failure.
+/// Once a save failed (<see cref="Notice"/>), a screen can say that a change is not in the file, and the next thing the person
+/// does saves it again, even when that changes nothing in memory. Closing PodWin gives a save that runs a moment to end
 /// (<see cref="DisposeAsync"/>).
 /// </summary>
 public sealed class ImageShortListsKeeper(IImageShortListsStore store, TimeProvider? timeProvider = null) : IDisposable, IAsyncDisposable

@@ -72,9 +72,11 @@ In the Destroy approval and in the retained-data dialog, the tag is also a line
 above the fields (``ConsentConsequence``). The dialog and its primary button
 carry it as their description, and Cancel carries nothing.
 ``ConsentConsequence`` in ``PodWin.Presentation`` decides which dialogs show the
-line and which button carries the text. The VM scenarios
-``-AgentOperationConsent`` and ``-RetainedStorage`` check that the dialog found
-its primary button in the visual tree.
+line and which button carries the text. The dialog describes its primary button
+when it opens and again after every layout pass until it closes, so a button that
+WinUI creates late or creates again carries it too. The VM scenarios
+``-AgentOperationConsent`` and ``-RetainedStorage`` check that UI Automation shows
+the tag in the description of the primary button.
 
 Container rows use the ``ContainerDetails_``, ``ContainerActions_``,
 ``ContainerCopyIdAction_`` and ``ContainerLogsAction_`` prefixes followed by the
@@ -199,7 +201,8 @@ build:
   **Not now** is not pressed.
 * [ ] While another program holds ``image-lists.json.lock`` in the settings folder, **Take back**
   on a registry that you allowed says that PodWin couldn't save it, keeps **Take back** beside
-  that text, and makes PodWin ask again. Narrator says it once. After the other program lets
+  that text, and makes PodWin ask again. Narrator says it once, and only after the save failed:
+  while a save is still running, nothing says that it failed. After the other program lets
   go, choosing **Take back** again says that PodWin will ask before it contacts the registry
   again.
 * [ ] At 200 percent text scale, at the 900 by 640 minimum window, and in high contrast, the

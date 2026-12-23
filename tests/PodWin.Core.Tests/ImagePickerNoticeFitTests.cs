@@ -326,6 +326,29 @@ public sealed class ImagePickerNoticeFitTests(ITestOutputHelper output)
         }
     }
 
+    // A filter that matches nothing empties the list, and the next key fills it again. With a long reference at 200% text the note is at
+    // the top of the list, and it stays there all along: it neither goes into the line while the list is empty nor needs to come back.
+    // A note in the line stays in the line the same way.
+    [Fact]
+    public async Task AListThatEmptiesAndFillsAgainLeavesTheNoteWhereItWasInEveryLanguage()
+    {
+        var longReference = "docker.io/library/" + new string('a', 120) + ":latest";
+        foreach (var locale in locales)
+        {
+            var long200 = await MeasureAsync(locale, 2, 640, longReference);
+            Assert.Equal(NoticePlace.TopOfTheList, Settle(NoticePlace.LineAboveTheButtons, long200, otherPlaceLess: 0));
+
+            var emptied = DialogBodyLayout.PlaceNotice(NoticePlace.TopOfTheList, long200.ViewportList, long200.ShortSpace, wholeRow: 0);
+            Assert.Equal(NoticePlace.TopOfTheList, emptied);
+            Assert.Equal(NoticePlace.TopOfTheList, Settle(emptied, long200, otherPlaceLess: 0));
+
+            var usual = await MeasureAsync(locale, 2, 640);
+            var kept = DialogBodyLayout.PlaceNotice(NoticePlace.LineAboveTheButtons, usual.ViewportLine, usual.ShortSpace, wholeRow: 0);
+            Assert.Equal(NoticePlace.LineAboveTheButtons, kept);
+            Assert.Equal(NoticePlace.LineAboveTheButtons, Settle(kept, usual, otherPlaceLess: 0));
+        }
+    }
+
     [Theory]
     // The note stays in the line while the list keeps one whole row, and the boundary is inclusive.
     [InlineData(NoticePlace.LineAboveTheButtons, 113, 33, 113, NoticePlace.LineAboveTheButtons)]
@@ -335,8 +358,10 @@ public sealed class ImagePickerNoticeFitTests(ITestOutputHelper output)
     [InlineData(NoticePlace.TopOfTheList, 179, 33, 113, NoticePlace.LineAboveTheButtons)]
     [InlineData(NoticePlace.TopOfTheList, 178.9, 33, 113, NoticePlace.TopOfTheList)]
     [InlineData(NoticePlace.TopOfTheList, 120, 33, 113, NoticePlace.TopOfTheList)]
-    // Without a list there is nothing to keep room for, so the note is in the line.
-    [InlineData(NoticePlace.TopOfTheList, 10, 33, 0, NoticePlace.LineAboveTheButtons)]
+    // While no list is shown the note stays where it is: a list that empties for a moment, for example under a filter that matches
+    // nothing, must not move it, and the next key must not move it back.
+    [InlineData(NoticePlace.TopOfTheList, 10, 33, 0, NoticePlace.TopOfTheList)]
+    [InlineData(NoticePlace.TopOfTheList, 400, 33, 0, NoticePlace.TopOfTheList)]
     [InlineData(NoticePlace.LineAboveTheButtons, 10, 33, 0, NoticePlace.LineAboveTheButtons)]
     // A note with no height yet stays where it is.
     [InlineData(NoticePlace.TopOfTheList, 10, 0, 113, NoticePlace.TopOfTheList)]
