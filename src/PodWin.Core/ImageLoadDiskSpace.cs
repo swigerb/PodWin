@@ -22,8 +22,10 @@ public sealed record VolumeRequirement(string Root, long NeededBytes, long FreeB
 /// as large as the layers unpacked. The session needs twice that on the volume of its data, because Docker unpacks the archive
 /// into a temporary folder before it applies the layers, and for a while it holds both. When the two folders are on one volume,
 /// that volume needs all three copies. Each volume also needs <see cref="HeadroomBytes"/> that nothing of the load uses, so that
-/// the load does not fill the volume up. Only <see cref="Calculate"/> makes one, and it remembers the size that it was
-/// calculated for, so that a result for one archive cannot stand for another.
+/// the load does not fill the volume up. Only <see cref="Calculate"/> makes one, and it is internal: the measuring of a staging
+/// (<see cref="IImageLoadStaging.MeasureDiskSpaceAsync"/>) is the one place that calls it, so no other code can make a result
+/// for an archive that nobody measured. It remembers the size that it was calculated for, so that a result for one archive
+/// cannot stand for another.
 /// </summary>
 public sealed record ImageLoadDiskSpace
 {
@@ -47,7 +49,7 @@ public sealed record ImageLoadDiskSpace
     /// <summary>True when every volume has what it needs. A result without a volume is never enough.</summary>
     public bool IsEnough => Volumes.Count > 0 && Volumes.All(volume => volume.IsEnough);
 
-    public static ImageLoadDiskSpace Calculate(long unpackedBytes, VolumeSpace privateFolder, VolumeSpace sessionData)
+    internal static ImageLoadDiskSpace Calculate(long unpackedBytes, VolumeSpace privateFolder, VolumeSpace sessionData)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(unpackedBytes);
         ArgumentException.ThrowIfNullOrWhiteSpace(privateFolder.Root);

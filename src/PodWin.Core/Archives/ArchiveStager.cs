@@ -6,8 +6,13 @@ using System.Security.Principal;
 
 namespace PodWin.Core.Archives;
 
+/// <summary>
+/// Gives PodWin's own archive a private folder of its own under the staging root. It never copies a file: the only way
+/// to stage is <see cref="StageAsync"/>, which hands the new private file to the code that writes it, and that code
+/// (<see cref="ImageArchiveStaging"/>) runs only for a checked archive and a disk-space result that was measured for it.
+/// </summary>
 [SupportedOSPlatform("windows")]
-public sealed class ArchiveStager : IArchiveStager
+internal sealed class ArchiveStager
 {
     internal const string ActiveLockName = ".podwin-stage-active";
     internal const string StagedFileName = "archive";
@@ -15,9 +20,6 @@ public sealed class ArchiveStager : IArchiveStager
     private const FileSystemRights genericWrite = (FileSystemRights)0x40000000;
     private const FileSystemRights genericAll = (FileSystemRights)0x10000000;
     private readonly string root;
-    private readonly long maximumArchiveBytes;
-    private readonly IProgress<ArchiveCopyProgress>? progress;
-    private readonly Func<PinnedArchiveSource, Stream> openSource;
     private readonly Action<string, DirectorySecurity> createPrivateDirectory;
     private readonly Action<string, SecurityIdentifier, SecurityIdentifier> validatePrivateRoot;
     private static readonly SemaphoreSlim gate = new(1, 1);
@@ -26,48 +28,15 @@ public sealed class ArchiveStager : IArchiveStager
     // Test seam: runs immediately before the stale sweep deletes a staged file, while its active lock is held.
     internal Action<string>? BeforeStaleStagedFileDelete { get; init; }
 
-    public ArchiveStager(
-        string stagingRoot,
-        long maximumArchiveBytes,
-        IProgress<ArchiveCopyProgress>? progress = null)
-        : this(
-            stagingRoot,
-            maximumArchiveBytes,
-            progress,
-            source => source.OpenReadStream(),
-            null,
-            null)
-    {
-    }
-
     internal ArchiveStager(
         string stagingRoot,
-        long maximumArchiveBytes,
-        IProgress<ArchiveCopyProgress>? progress,
-        Func<PinnedArchiveSource, Stream> openSource,
         Action<string, DirectorySecurity>? createPrivateDirectory = null,
         Action<string, SecurityIdentifier, SecurityIdentifier>? validatePrivateRoot = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(stagingRoot);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumArchiveBytes);
-        ArgumentNullException.ThrowIfNull(openSource);
         root = Path.GetFullPath(stagingRoot);
-        this.maximumArchiveBytes = maximumArchiveBytes;
-        this.progress = progress;
-        this.openSource = openSource;
         this.createPrivateDirectory = createPrivateDirectory ?? CreatePrivateDirectory;
         this.validatePrivateRoot = validatePrivateRoot ?? ValidatePrivateRoot;
-    }
-
-    public async Task<ArchiveStageResult> StageAsync(
-        PinnedArchiveSource source,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        return await RunOperationAsync(
-                (operationPath, ownsOperation) => StageIntoAsync(source, operationPath, ownsOperation, cancellationToken),
-                cancellationToken)
-            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -83,6 +52,19 @@ public sealed class ArchiveStager : IArchiveStager
                 (operationPath, ownsOperation) =>
                     StageWriteIntoAsync(write, operationPath, ownsOperation, cancellationToken),
                 cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    // Test seam: stages into a folder that the test made, so that a name that is taken and a folder that is a link can be tried.
+    internal static async Task<ArchiveStageResult> StageWriteIntoAsync(
+        Func<FileStream, CancellationToken, Task<ArchiveStageFailure>> write,
+        string operationPath,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+        ArgumentException.ThrowIfNullOrWhiteSpace(operationPath);
+        return await StageWriteIntoAsync(
+                write, Path.GetFullPath(operationPath), ownsOperation: false, cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -135,145 +117,6 @@ public sealed class ArchiveStager : IArchiveStager
             if (acquiredGate)
                 gate.Release();
         }
-    }
-
-    internal async Task<ArchiveStageResult> StageIntoAsync(
-        PinnedArchiveSource source,
-        string operationPath,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentException.ThrowIfNullOrWhiteSpace(operationPath);
-        return await StageIntoAsync(
-                source, Path.GetFullPath(operationPath), ownsOperation: false, cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    private async Task<ArchiveStageResult> StageIntoAsync(
-        PinnedArchiveSource source,
-        string operationPath,
-        bool ownsOperation,
-        CancellationToken cancellationToken)
-    {
-        FileStream? activeLock = null;
-        bool ownsStagedFile = false;
-        string stagedPath = Path.Combine(operationPath, StagedFileName);
-        ArchiveStageResult? success = null;
-        ArchiveStageFailure failure = ArchiveStageFailure.Failed;
-        ArchiveCleanupResult cleanup = new(ArchiveCleanupState.NotNeeded);
-        bool transferredOwnership = false;
-        try
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            EnsureOperationDirectory(operationPath);
-            activeLock = new FileStream(
-                Path.Combine(operationPath, ActiveLockName),
-                FileMode.CreateNew,
-                FileAccess.ReadWrite,
-                FileShare.None,
-                1,
-                FileOptions.Asynchronous);
-
-            await using var input = openSource(source);
-            if (!input.CanSeek)
-                throw new IOException("The pinned archive source is not seekable.");
-            input.Position = 0;
-            long totalBytes = input.CanSeek
-                ? input.Length
-                : maximumArchiveBytes;
-            long boundedTotal = Math.Min(totalBytes, maximumArchiveBytes);
-            if (input.CanSeek && totalBytes > maximumArchiveBytes)
-            {
-                failure = ArchiveStageFailure.TooLarge;
-                goto Complete;
-            }
-
-            ReportProgress(new(0, boundedTotal));
-            await using (var output = new FileStream(
-                       stagedPath,
-                       FileMode.CreateNew,
-                       FileAccess.Write,
-                       FileShare.None,
-                       81_920,
-                       FileOptions.Asynchronous))
-            {
-                ownsStagedFile = true;
-                var buffer = new byte[81_920];
-                long copied = 0;
-                while (true)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    int count = await input.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
-                    if (count == 0)
-                        break;
-                    if (copied > maximumArchiveBytes - count)
-                    {
-                        failure = ArchiveStageFailure.TooLarge;
-                        break;
-                    }
-                    await output.WriteAsync(
-                            buffer.AsMemory(0, count),
-                            cancellationToken)
-                        .ConfigureAwait(false);
-                    copied += count;
-                    ReportProgress(new(copied, Math.Max(copied, boundedTotal)));
-                }
-
-                if (failure == ArchiveStageFailure.TooLarge)
-                    goto Complete;
-                if (copied != totalBytes)
-                    throw new IOException(
-                        $"Pinned archive copy ended after {copied} bytes; expected {totalBytes}.");
-                await output.FlushAsync(cancellationToken).ConfigureAwait(false);
-            }
-
-            var staged = new StagedArchive(operationPath, stagedPath, activeLock);
-            activeLock = null;
-            success = new(
-                ArchiveStageFailure.None,
-                stagedPath,
-                staged,
-                new(ArchiveCleanupState.NotNeeded));
-            transferredOwnership = true;
-        }
-        catch (OperationCanceledException)
-        {
-            failure = ArchiveStageFailure.Canceled;
-        }
-        catch (ArchiveProgressException)
-        {
-            failure = ArchiveStageFailure.Failed;
-        }
-        catch (Exception exception) when (
-            exception is IOException
-            or UnauthorizedAccessException
-            or System.Security.SecurityException
-            or Win32Exception
-            or ObjectDisposedException)
-        {
-            failure = ArchiveStageFailure.Failed;
-        }
-        finally
-        {
-            if (!transferredOwnership)
-            {
-                bool ownsActiveLock = activeLock is not null;
-                if (ownsOperation)
-                {
-                    cleanup = CleanupOperation(operationPath, activeLock, ownsStagedFile);
-                    activeLock = null;
-                }
-                else if (ownsActiveLock || ownsStagedFile)
-                {
-                    cleanup = CleanupOwnedArtifacts(
-                        operationPath, activeLock, ownsActiveLock, ownsStagedFile);
-                    activeLock = null;
-                }
-            }
-        }
-
-    Complete:
-        return success ?? new(failure, CleanupResult: cleanup);
     }
 
     private static async Task<ArchiveStageResult> StageWriteIntoAsync(
@@ -360,18 +203,6 @@ public sealed class ArchiveStager : IArchiveStager
         }
 
         return success ?? new(failure, CleanupResult: cleanup);
-    }
-
-    private void ReportProgress(ArchiveCopyProgress value)
-    {
-        try
-        {
-            progress?.Report(value);
-        }
-        catch (Exception exception)
-        {
-            throw new ArchiveProgressException(exception);
-        }
     }
 
     private void EnsurePrivateRoot()
@@ -785,7 +616,4 @@ public sealed class ArchiveStager : IArchiveStager
     private static extern bool CreateDirectoryW(
         string path,
         ref SecurityAttributes securityAttributes);
-
-    private sealed class ArchiveProgressException(Exception innerException)
-        : Exception("Archive staging progress reporting failed.", innerException);
 }

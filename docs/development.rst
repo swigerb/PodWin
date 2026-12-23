@@ -1391,8 +1391,13 @@ and holds both for a while; the real-host check confirms or corrects this factor
 both are on one volume that volume needs all three. Each volume also needs 2 GiB
 that the load does not use. The function returns what each volume needs and has, and
 remembers the unpacked size that it was calculated for. Only ``Calculate`` makes one, so
-there is no result without a drive, and the load compares the size with that of its own
-check: a result for another archive is not used, also when it says that there is room.
+there is no result without a drive. ``Calculate`` is internal, and the one code that calls
+it is ``ImageArchiveStaging.MeasureDiskSpaceAsync`` (the fake runtime of the harness makes
+its own, because only the NativeSmoke build of ``PodWin.Core`` shows its internals to the
+app). No public code makes a result, so nothing that stages can take a result that nobody
+measured, and a test lists the public methods that return one. The load compares the size
+with that of its own check: a result for another archive is not used, also when it says
+that there is room.
 ``VolumeProbe.Measure`` measures the volume that holds a folder: its root, the bytes free
 for the person, and its identity. It asks Windows, so a junction that leads to another
 drive gives that drive, and the spellings of one path that a test tries (letter case, a

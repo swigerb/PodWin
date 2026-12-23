@@ -38,7 +38,7 @@ internal static class ImageArchiveStaging
 
         var layout = OutputLayout.Create(accepted.Plan);
         var guarded = progress is null ? null : new GuardedProgress(progress);
-        var stager = new ArchiveStager(stagingRoot, layout.Length)
+        var stager = new ArchiveStager(stagingRoot)
         {
             ProvisionPrivateCache = provisionPrivateCache
         };
