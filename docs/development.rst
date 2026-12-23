@@ -26,7 +26,7 @@ PodWin is built with WSLc SDK 3.1.0. On builds 26100 and 26200, owned-session, i
 Agent Sandbox streaming requires installed WSLc runtime 3.0.5 or later on every build.
 Ordinary container actions use ``ContainerCreateStartStopDelete`` and keep every SDK gate:
 a recognized architecture, Direct or Store channel, Windows build 26100 or later, the exact SDK package 3.1.0, and the runtime and client floors.
-CLI-route reads and image, network and volume removal require Windows 11 build 22621 or later,
+CLI-route reads, file copies and image, network and volume removal require Windows 11 build 22621 or later,
 and WSLc client 3.0.3 or later.
 The route table also lists GPU and VHD volumes as SdkOwner operations, but neither
 has a product path: no UI or App caller exists, ``EnableGpu`` is false, and
@@ -51,7 +51,7 @@ mutations or discovery. On builds 26100 and 26200, SDK-owner operations require
 installed runtime 3.0.5 or later; on build 26300 and later, installed runtime 3.0.3 or later
 works for those routes. The exact SDK package pin is 3.1.0. Ordinary container
 actions use ``ContainerCreateStartStopDelete`` and keep every SDK gate, plus the
-WSLc client 3.0.3 or later floor. CLI-route reads and image, network and volume
+WSLc client 3.0.3 or later floor. CLI-route reads, file copies and image, network and volume
 removal require Windows 11 build 22621 or later and WSLc client 3.0.3 or later.
 Callers supply ``InstalledRuntimeVersion`` from independently established installed
 service/runtime version evidence (for example, previously obtained session-manager
