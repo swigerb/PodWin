@@ -104,7 +104,8 @@
                            AutomationProperties.AutomationId="ImagesActionStatus"
                            AutomationProperties.LiveSetting="Polite"
                            Style="{StaticResource PodWinCaptionStyle}"
-                           TextWrapping="Wrap" />
+                           TextWrapping="Wrap"
+                           Visibility="{x:Bind local:ImagesPage.VisibleWithText(ImagesActionStatus.Text), Mode=OneWay}" />
                 <ContentControl x:Name="HumanSandboxTrialProgressHost" x:Uid="ImagesTrialProgressHost"
                                 AutomationProperties.AutomationId="HumanSandboxTrialProgressHost"
                                 HorizontalContentAlignment="Stretch" Visibility="Collapsed">
@@ -118,30 +119,32 @@
                     </Grid>
                 </ContentControl>
                 <Border x:Name="ImagesPullPanel" x:Uid="ImagesPullSection"
-                        Style="{StaticResource PodWinCardStyle}"
                         AutomationProperties.AutomationId="ImagesPullSection"
                         HorizontalAlignment="Stretch"
                         Visibility="{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImagePull, ViewModel.Pull.IsActivityVisible), Mode=OneWay}">
                     <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
-                        <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}"
-                              Visibility="{x:Bind ViewModel.Pull.IsPulling, Mode=OneWay}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{x:Bind ViewModel.Pull.Status, Mode=OneWay}" TextWrapping="Wrap"
-                                       VerticalAlignment="Center"
-                                       AutomationProperties.AutomationId="ImagePullStatus"
-                                       AutomationProperties.LiveSetting="Polite" />
-                            <Button Grid.Column="1" x:Uid="ImagePullCancel"
-                                    Command="{x:Bind ViewModel.Pull.CancelCommand}"
-                                    AutomationProperties.AutomationId="ImagePullCancel"
-                                    IsEnabled="{x:Bind ViewModel.Pull.CanCancel, Mode=OneWay}" />
-                        </Grid>
-                        <ProgressBar x:Uid="ImagePullBusy"
-                                     AutomationProperties.AutomationId="ImagePullProgress"
-                                     IsIndeterminate="True"
-                                     Visibility="{x:Bind ViewModel.Pull.IsPulling, Mode=OneWay}" />
+                        <Border Style="{StaticResource PodWinCardStyle}"
+                                Visibility="{x:Bind ViewModel.Pull.IsPulling, Mode=OneWay}">
+                            <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+                                <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind ViewModel.Pull.Status, Mode=OneWay}" TextWrapping="Wrap"
+                                               VerticalAlignment="Center"
+                                               AutomationProperties.AutomationId="ImagePullStatus"
+                                               AutomationProperties.LiveSetting="Polite" />
+                                    <Button Grid.Column="1" x:Uid="ImagePullCancel"
+                                            Command="{x:Bind ViewModel.Pull.CancelCommand}"
+                                            AutomationProperties.AutomationId="ImagePullCancel"
+                                            IsEnabled="{x:Bind ViewModel.Pull.CanCancel, Mode=OneWay}" />
+                                </Grid>
+                                <ProgressBar x:Uid="ImagePullBusy"
+                                             AutomationProperties.AutomationId="ImagePullProgress"
+                                             IsIndeterminate="True" />
+                            </StackPanel>
+                        </Border>
                         <TextBlock Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
                                    Visibility="{x:Bind ViewModel.IsPullInventoryStatusVisible, Mode=OneWay}"
                                    AutomationProperties.AutomationId="ImagesPullInventoryStatus"
@@ -165,30 +168,32 @@
                     </StackPanel>
                 </Border>
                 <Border x:Name="ImagesLoadPanel" x:Uid="ImagesLoadSection"
-                        Style="{StaticResource PodWinCardStyle}"
                         AutomationProperties.AutomationId="ImagesLoadSection"
                         HorizontalAlignment="Stretch"
                         Visibility="{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImageLoad, ViewModel.Load.IsActivityVisible), Mode=OneWay}">
                     <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
-                        <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}"
-                              Visibility="{x:Bind ViewModel.Load.IsLoading, Mode=OneWay}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{x:Bind ViewModel.Load.Status, Mode=OneWay}" TextWrapping="Wrap"
-                                       VerticalAlignment="Center"
-                                       AutomationProperties.AutomationId="ImageLoadStatus"
-                                       AutomationProperties.LiveSetting="Polite" />
-                            <Button Grid.Column="1" x:Uid="ImageLoadCancel"
-                                    Command="{x:Bind ViewModel.Load.CancelCommand}"
-                                    AutomationProperties.AutomationId="ImageLoadCancel"
-                                    IsEnabled="{x:Bind ViewModel.Load.CanCancel, Mode=OneWay}" />
-                        </Grid>
-                        <ProgressBar x:Uid="ImageLoadBusy"
-                                     AutomationProperties.AutomationId="ImageLoadProgress"
-                                     IsIndeterminate="True"
-                                     Visibility="{x:Bind ViewModel.Load.IsLoading, Mode=OneWay}" />
+                        <Border Style="{StaticResource PodWinCardStyle}"
+                                Visibility="{x:Bind ViewModel.Load.IsLoading, Mode=OneWay}">
+                            <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+                                <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind ViewModel.Load.Status, Mode=OneWay}" TextWrapping="Wrap"
+                                               VerticalAlignment="Center"
+                                               AutomationProperties.AutomationId="ImageLoadStatus"
+                                               AutomationProperties.LiveSetting="Polite" />
+                                    <Button Grid.Column="1" x:Uid="ImageLoadCancel"
+                                            Command="{x:Bind ViewModel.Load.CancelCommand}"
+                                            AutomationProperties.AutomationId="ImageLoadCancel"
+                                            IsEnabled="{x:Bind ViewModel.Load.CanCancel, Mode=OneWay}" />
+                                </Grid>
+                                <ProgressBar x:Uid="ImageLoadBusy"
+                                             AutomationProperties.AutomationId="ImageLoadProgress"
+                                             IsIndeterminate="True" />
+                            </StackPanel>
+                        </Border>
                         <InfoBar x:Uid="ImageLoadOutcome"
                                  AutomationProperties.AutomationId="ImageLoadOutcome"
                                  IsClosable="True"

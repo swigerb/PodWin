@@ -27,11 +27,17 @@ public sealed class ImagesVerticalBudgetTests
         Assert.Equal(600, ImagesVerticalBudget.ControlCap(1000, 2));
     }
 
-    [Fact]
-    public void ShortHostClampsTheControlCapAtZero()
+    [Theory]
+    [InlineData(146, 2, 73)]
+    [InlineData(100, 2, 50)]
+    [InlineData(220, 2, 96)]
+    [InlineData(130, 1, 48)]
+    [InlineData(20, 1, 10)]
+    public void AShortPageKeepsRoomForItsControlsAndItsList(double hostHeight, double scale, double expected)
     {
-        Assert.True(ImagesVerticalBudget.TryControlCap(100, 2, out var cap));
-        Assert.Equal(0, cap);
+        Assert.True(ImagesVerticalBudget.TryControlCap(hostHeight, scale, out var cap));
+        Assert.Equal(expected, cap);
+        Assert.True(hostHeight - cap > 0);
     }
 
     [Theory]

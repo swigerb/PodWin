@@ -6,6 +6,7 @@ public static class ImagesVerticalBudget
     public const double HeaderHeight = 40;
     public const double RowHeight = 56;
     public const double RowSpacing = 20;
+    public const double MinimumControlsHeight = 48;
 
     public static double ControlCap(double hostHeight, double textScaleFactor)
     {
@@ -22,7 +23,9 @@ public static class ImagesVerticalBudget
 
         var scale = NormalizeScale(textScaleFactor);
         var listRoom = (HeaderHeight + RowHeight + RowSpacing) * scale;
-        cap = Math.Max(0, Math.Min(hostHeight * ShareOfHost, hostHeight - listRoom));
+        // On a short page both parts scroll in what is left. Neither may collapse, or its actions can't be reached.
+        var floor = Math.Min(MinimumControlsHeight * scale, hostHeight / 2);
+        cap = Math.Max(floor, Math.Min(hostHeight * ShareOfHost, hostHeight - listRoom));
         return true;
     }
 

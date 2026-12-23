@@ -56,6 +56,10 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         supported && otherwiseVisible ? Visibility.Visible : Visibility.Collapsed;
 
     public static Visibility Invert(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
+
+    // An empty line would still take up the space that a result needs at large text sizes.
+    public static Visibility VisibleWithText(string text) =>
+        string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
     public static string FormatImageSize(string size) => ImagesViewModel.FormatSize(size);
     public ImagesPage()
     {

@@ -65,8 +65,8 @@ function Assert-ImageTagMutationDelta(
 
 function Assert-ImageTagStatusCleared([string] $Description) {
     $null = Wait-ForUi {
-        $status = By-Id 'ImagesActionStatus'
-        if ($status -and $status.Current.Name -ceq '') { $status }
+        # An empty status takes no space, so it isn't in the UI Automation tree.
+        -not (By-Id 'ImagesActionStatus')
     } "$Description cleared status"
 }
 

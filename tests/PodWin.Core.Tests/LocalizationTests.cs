@@ -1903,24 +1903,26 @@ public sealed class LocalizationTests
         var panel = Assert.Single(section.Elements());
         var children = panel.Elements().ToList();
         var ids = children.Select(element => (string?)element.Attribute("AutomationProperties.AutomationId")).ToList();
-        Assert.Equal(new[] { null, "ImagePullProgress", "ImagesPullInventoryStatus", "ImagePullOutcome" }, ids);
+        Assert.Equal(new[] { null, "ImagesPullInventoryStatus", "ImagePullOutcome" }, ids);
         Assert.DoesNotContain(page.Descendants(), element => (string?)element.Attribute(xaml + "Uid") == "ImagesPullPanelHeading");
 
-        var statusRow = children[0];
+        var running = children[0];
+        Assert.Equal("{x:Bind ViewModel.Pull.IsPulling, Mode=OneWay}", (string?)running.Attribute("Visibility"));
+        var runningParts = Assert.Single(running.Elements()).Elements().ToArray();
+        Assert.Equal(2, runningParts.Length);
+        var statusRow = runningParts[0];
         var status = Assert.Single(statusRow.Elements(), element => (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagePullStatus");
         Assert.Equal("{x:Bind ViewModel.Pull.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
         Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
-        Assert.Equal("{x:Bind ViewModel.Pull.IsPulling, Mode=OneWay}",
-            (string?)statusRow.Attribute("Visibility"));
         var cancel = Assert.Single(statusRow.Elements(), element => (string?)element.Attribute(xaml + "Uid") == "ImagePullCancel");
         Assert.Equal("{x:Bind ViewModel.Pull.CanCancel, Mode=OneWay}", (string?)cancel.Attribute("IsEnabled"));
         Assert.DoesNotContain(section.Descendants(), element => element.Name.LocalName == "ProgressRing");
 
-        var progress = children[1];
-        Assert.Equal("{x:Bind ViewModel.Pull.IsPulling, Mode=OneWay}", (string?)progress.Attribute("Visibility"));
+        var progress = runningParts[1];
+        Assert.Equal("ImagePullProgress", (string?)progress.Attribute("AutomationProperties.AutomationId"));
         Assert.Equal("True", (string?)progress.Attribute("IsIndeterminate"));
 
-        var inventoryStatus = children[2];
+        var inventoryStatus = children[1];
         Assert.Equal("{x:Bind ViewModel.IsPullInventoryStatusVisible, Mode=OneWay}",
             (string?)inventoryStatus.Attribute("Visibility"));
         Assert.Equal("{x:Bind ViewModel.InventoryStatus, Mode=OneWay}",
@@ -1930,7 +1932,7 @@ public sealed class LocalizationTests
         Assert.Equal("Wrap", (string?)inventoryStatus.Attribute("TextWrapping"));
         Assert.Equal("Polite", (string?)inventoryStatus.Attribute("AutomationProperties.LiveSetting"));
 
-        var outcome = children[3];
+        var outcome = children[2];
         Assert.Equal("True", (string?)outcome.Attribute("IsClosable"));
         Assert.Equal("ImagePullOutcome_Closed", (string?)outcome.Attribute("Closed"));
         Assert.Equal("{x:Bind ViewModel.Pull.IsOutcomeBannerVisible, Mode=OneWay}", (string?)outcome.Attribute("IsOpen"));

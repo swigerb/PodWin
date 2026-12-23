@@ -63,6 +63,18 @@ public sealed class ResponsivePageSourceContractTests
         var actionStatus = Named(page, "ImagesActionStatus");
         Assert.Equal("Polite", (string?)actionStatus.Attribute("AutomationProperties.LiveSetting"));
         Assert.Equal("{StaticResource PodWinCaptionStyle}", (string?)actionStatus.Attribute("Style"));
+        Assert.Equal("{x:Bind local:ImagesPage.VisibleWithText(ImagesActionStatus.Text), Mode=OneWay}",
+            (string?)actionStatus.Attribute("Visibility"));
+        // A result banner has its own frame. Only the running operation needs a card.
+        foreach (var name in new[] { "ImagesPullPanel", "ImagesLoadPanel" })
+        {
+            var panel = Named(page, name);
+            Assert.Null(panel.Attribute("Style"));
+            var card = Assert.Single(panel.Descendants(ui + "Border"),
+                element => (string?)element.Attribute("Style") == "{StaticResource PodWinCardStyle}");
+            Assert.NotEmpty(card.Descendants(ui + "ProgressBar"));
+            Assert.Empty(card.Descendants(ui + "InfoBar"));
+        }
         Assert.DoesNotContain(page.Descendants(), element => element.Attribute("Margin") is not null);
         AssertNoSizeClampsOrLiteralAccessibleNames(page);
 
