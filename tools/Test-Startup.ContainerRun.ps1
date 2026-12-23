@@ -155,6 +155,7 @@ function Assert-ContainerRunOutcome($Scenario) {
     if ([bool] ($text -match $idPattern) -ne [bool] $Scenario.Id) {
         throw "The $($Scenario.Name) outcome container ID presence was wrong."
     }
+    if ($Scenario.Id) { Assert-OutcomeIdDrawn 'ContainerRunOutcome' '[0-9a-f]{64}' "$($Scenario.Name) run" }
     $hasLink = $text.Contains((Get-ResourceValue 'ContainerRunResultOpenInBrowser'))
     if ($hasLink -ne [bool] $Scenario.Link) { throw "The $($Scenario.Name) outcome link presence was $hasLink." }
     foreach ($forbidden in 'Delete', 'Retry', 'Run again') {

@@ -144,6 +144,74 @@ function Assert-OutcomeRefreshReachable([string] $Id, [string] $Label) {
     Write-Host "PASS: the Refresh inventory button of the $Label result is reached by scrolling and by keyboard focus."
 }
 
+# The element of a result that holds a container ID: the text of the bar whose name has it, and its text pattern.
+function Find-OutcomeTextWithId($Bar, [string] $IdPattern) {
+    foreach ($candidate in @($Bar.FindAll(
+            [System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition))) {
+        try {
+            $match = [regex]::Match($candidate.Current.Name, $IdPattern)
+            $pattern = $null
+            if ($match.Success -and
+                $candidate.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref] $pattern)) {
+                return [pscustomobject]@{ Element = $candidate; Pattern = $pattern; Id = $match.Value }
+            }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    }
+}
+
+# The range of the one character at an index. A range moves by units from its ends: collapse it to the start, grow it to
+# the end of the character, collapse it there, and take one character back.
+function Get-TextCharacterRange($Document, [int] $Index) {
+    $start = [System.Windows.Automation.Text.TextPatternRangeEndpoint]::Start
+    $end = [System.Windows.Automation.Text.TextPatternRangeEndpoint]::End
+    $character = [System.Windows.Automation.Text.TextUnit]::Character
+    $range = $Document.Clone()
+    $range.MoveEndpointByRange($end, $range, $start)
+    $null = $range.MoveEndpointByUnit($end, $character, $Index + 1)
+    $range.MoveEndpointByRange($start, $range, $end)
+    $null = $range.MoveEndpointByUnit($start, $character, -1)
+    $range
+}
+
+# InfoBar breaks its text only between words, so OutcomeBar lets a word that doesn't fit wrap anywhere. It does that
+# through the names of two parts of InfoBar's template, and a rename there would switch it off without a sign: a long
+# container ID would be cut off at the edge of the bar. UI Automation reports a character's area as far as it is drawn,
+# so the last character of the ID has an area inside the bar only if the whole ID is drawn. A character that is cut off
+# has no area, or lies outside the bar. Where the page can't give the range of one character, every line of the text
+# has to lie inside the bar, and an ID wider than a line has to take more than one.
+function Assert-OutcomeIdDrawn([string] $BarId, [string] $IdPattern, [string] $Label) {
+    $bar = Wait-ForUi { By-Id $BarId } "the $Label result"
+    $found = Wait-ForUi { Find-OutcomeTextWithId $bar $IdPattern } "the text with an ID in the $Label result"
+    $barBounds = $bar.Current.BoundingRectangle
+    $document = $found.Pattern.DocumentRange
+    $index = $document.GetText(-1).IndexOf($found.Id, [StringComparison]::Ordinal)
+    if ($index -lt 0) { throw "The text of the $Label result doesn't hold the ID that its name has." }
+    $lastCharacter = $null
+    try {
+        $range = Get-TextCharacterRange $document ($index + $found.Id.Length - 1)
+        if ($range.GetText(1) -ceq [string] $found.Id[-1]) { $lastCharacter = $range }
+    }
+    catch {
+        if (Test-UiElementUnavailable $_.Exception) { throw }
+    }
+    $areas = @(if ($lastCharacter) { $lastCharacter.GetBoundingRectangles() } else { $document.GetBoundingRectangles() })
+    $inside = @($areas | Where-Object { Test-RectInside $_ $barBounds })
+    $lines = @($areas | ForEach-Object { [Math]::Round($_.Top) } | Sort-Object -Unique).Count
+    $drawn = $areas.Count -gt 0 -and $inside.Count -eq $areas.Count -and ($lastCharacter -or $lines -ge 2)
+    if (-not $drawn) {
+        [Console]::Error.WriteLine("OutcomeIdNotDrawn; Label=$Label; LastCharacterRange=$([bool] $lastCharacter); Bar=$barBounds; Areas=$($areas -join ' | ')")
+        throw "The ID in the $Label result isn't drawn whole inside its bar."
+    }
+    if (-not $lastCharacter) {
+        Write-Host "NOTE: the page gave no range for the last character of the ID in the $Label result, so its lines were measured."
+    }
+    $measured = if ($lastCharacter) { "its last character is at $($areas -join ' | ')" } else { "its text takes $lines line(s)" }
+    Write-Host "PASS: the ID in the $Label result is drawn whole inside its bar; $measured."
+}
+
 # A result says what the operation did, then whether the list was read again. The text and the refresh button must be
 # on screen together without scrolling. With a framing, the Images page has to show the result as its room allows.
 function Assert-OperationOutcome(
