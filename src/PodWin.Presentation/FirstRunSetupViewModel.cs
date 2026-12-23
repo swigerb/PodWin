@@ -59,7 +59,13 @@ public enum FirstRunSessionSetupState
     ResultUnknownHeld,
 
     /// <summary>WSLc refused the name, and PodWin still holds that attempt. Only closing PodWin lets go.</summary>
-    NameInUseHeld
+    NameInUseHeld,
+
+    /// <summary>PodWin can't tell whether the session was opened, after Reconnect.</summary>
+    ResultUnknownReopen,
+
+    /// <summary>PodWin can't tell whether the session was opened, and it still holds that attempt. Only closing PodWin lets go.</summary>
+    ResultUnknownReopenHeld
 }
 
 public enum FirstRunSetupAction
@@ -203,25 +209,11 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
     public partial bool SessionStepWorking { get; private set; }
 
     /// <summary>
-    /// The text that the card announces once: a step as it begins, or a failure. Empty for every other state, because
-    /// the card already shows those offers.
+    /// The step or the finding that the session line is in: one phase per step, and one for each failure, so the line
+    /// is read once when it enters its phase and not again when only its text changes. See <see cref="PhaseOf"/>.
     /// </summary>
     [ObservableProperty]
-    public partial string SessionAnnouncement { get; private set; } = "";
-
-    /// <summary>
-    /// True when <see cref="SessionAnnouncement"/> reports a failure. The notice that the operation ends with says a
-    /// failure, so the card leaves it to the notice. The answer of <b>Check again</b> is not a failure.
-    /// </summary>
-    [ObservableProperty]
-    public partial bool SessionAnnouncementIsFailure { get; private set; }
-
-    /// <summary>
-    /// Counts the checks that reported. A finding that repeats is still news to the person who pressed Check again, so
-    /// the announcement is new whenever this changes.
-    /// </summary>
-    [ObservableProperty]
-    public partial int SessionAnnouncementSerial { get; private set; }
+    public partial string SessionPhase { get; private set; } = "";
 
     [ObservableProperty]
     public partial string SessionActionLabel { get; private set; } = "";
@@ -289,20 +281,7 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
         SessionStepWorking = input.Session is FirstRunSessionSetupState.AwaitingConsent or
             FirstRunSessionSetupState.Creating or FirstRunSessionSetupState.StartingSession or
             FirstRunSessionSetupState.VerifyingSession or FirstRunSessionSetupState.ReadingLists;
-        SessionAnnouncement = input.Session is FirstRunSessionSetupState.StartingSession or
-            FirstRunSessionSetupState.VerifyingSession or FirstRunSessionSetupState.ReadingLists or
-            FirstRunSessionSetupState.VerifyFailed or FirstRunSessionSetupState.ReadFailed or
-            FirstRunSessionSetupState.ResultUnknown or FirstRunSessionSetupState.NameInUse or
-            FirstRunSessionSetupState.ResultUnknownHeld or FirstRunSessionSetupState.NameInUseHeld ||
-            ShowsCheckReport(input) && input.CheckReport != SetupCheckReport.None
-            ? projection.SessionStatus
-            : string.Empty;
-        SessionAnnouncementSerial = input.CheckSerial;
-        SessionAnnouncementIsFailure = SessionAnnouncement.Length > 0 &&
-            !(ShowsCheckReport(input) && input.CheckReport != SetupCheckReport.None) &&
-            input.Session is FirstRunSessionSetupState.VerifyFailed or FirstRunSessionSetupState.ReadFailed or
-                FirstRunSessionSetupState.ResultUnknown or FirstRunSessionSetupState.NameInUse or
-                FirstRunSessionSetupState.ResultUnknownHeld or FirstRunSessionSetupState.NameInUseHeld;
+        SessionPhase = PhaseOf(input);
         ConnectedStatus = projection.ConnectedStatus;
         IsVisible = projection.IsVisible;
         IsRuntimeUnavailableOnThisPc = projection.IsRuntimeUnavailableOnThisPc;
@@ -386,6 +365,10 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
                 FirstRunSetupAction.CheckAgain),
             FirstRunSessionSetupState.ResultUnknownHeld => (
                 strings.GetString("FirstRunSessionResultUnknownHeld"), FirstRunSetupAction.CheckAgain),
+            FirstRunSessionSetupState.ResultUnknownReopen => (
+                strings.GetString("FirstRunSessionResultUnknownReopen"), FirstRunSetupAction.CheckAgain),
+            FirstRunSessionSetupState.ResultUnknownReopenHeld => (
+                strings.GetString("FirstRunSessionResultUnknownReopenHeld"), FirstRunSetupAction.CheckAgain),
             FirstRunSessionSetupState.NameInUseHeld => (
                 string.Format(
                     CultureInfo.CurrentCulture,
@@ -424,10 +407,38 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
                 : null);
     }
 
+    /// <summary>
+    /// The phase of the session line. The line is read when its phase changes, not when its text does, so each step is
+    /// read once whatever the text says, and the step that fails is a phase of its own. A finished check is a phase of
+    /// its own too, numbered, so a check that finds the same again is still news to the person who asked. The states that
+    /// only offer something, such as Create session, have no phase: the line is then read whenever its text changes,
+    /// like any other status line. The phase is never shown or spoken, so it needs no translation.
+    /// </summary>
+    public static string PhaseOf(FirstRunSetupInput input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (ShowsCheckReport(input))
+            return string.Create(CultureInfo.InvariantCulture, $"Check {input.CheckSerial}");
+        return input.Session switch
+        {
+            FirstRunSessionSetupState.StartingSession => "Step 1",
+            FirstRunSessionSetupState.VerifyingSession => "Step 2",
+            FirstRunSessionSetupState.ReadingLists => "Step 3",
+            FirstRunSessionSetupState.VerifyFailed => "Step 2 failed",
+            FirstRunSessionSetupState.ReadFailed => "Step 3 failed",
+            FirstRunSessionSetupState.ResultUnknown or FirstRunSessionSetupState.ResultUnknownHeld or
+                FirstRunSessionSetupState.ResultUnknownReopen or FirstRunSessionSetupState.ResultUnknownReopenHeld =>
+                "Unknown result",
+            FirstRunSessionSetupState.NameInUse or FirstRunSessionSetupState.NameInUseHeld => "Name in use",
+            _ => string.Empty
+        };
+    }
+
     /// <summary>The states that a check can end in, so a finding belongs before their text. Other states never carry it.</summary>
     private static bool ShowsCheckReport(FirstRunSetupInput input) =>
         input.CheckReport != SetupCheckReport.None &&
         input.Session is FirstRunSessionSetupState.ResultUnknown or FirstRunSessionSetupState.ResultUnknownHeld or
+            FirstRunSessionSetupState.ResultUnknownReopen or FirstRunSessionSetupState.ResultUnknownReopenHeld or
             FirstRunSessionSetupState.NameInUse or FirstRunSessionSetupState.NameInUseHeld or
             FirstRunSessionSetupState.CheckFailed or FirstRunSessionSetupState.None or
             FirstRunSessionSetupState.Retained or FirstRunSessionSetupState.Unusable or
@@ -483,11 +494,17 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
         // Until a check clears it, an unknown result or a taken name is the only thing the card says. A check that is
         // running shows its own progress. While PodWin itself holds the attempt, the card says so and says what to do.
         if (input.Hold != SessionSetupHold.None && !input.IsRetainedProbeInFlight)
-            return input.Hold == SessionSetupHold.NameInUse
-                ? input.HoldHeldByPodWin ? FirstRunSessionSetupState.NameInUseHeld : FirstRunSessionSetupState.NameInUse
-                : input.HoldHeldByPodWin
-                    ? FirstRunSessionSetupState.ResultUnknownHeld
-                    : FirstRunSessionSetupState.ResultUnknown;
+        {
+            if (input.Hold == SessionSetupHold.NameInUse)
+                return input.HoldHeldByPodWin ? FirstRunSessionSetupState.NameInUseHeld : FirstRunSessionSetupState.NameInUse;
+            if (input.Hold == SessionSetupHold.ReopenResultUnknown)
+                return input.HoldHeldByPodWin
+                    ? FirstRunSessionSetupState.ResultUnknownReopenHeld
+                    : FirstRunSessionSetupState.ResultUnknownReopen;
+            return input.HoldHeldByPodWin
+                ? FirstRunSessionSetupState.ResultUnknownHeld
+                : FirstRunSessionSetupState.ResultUnknown;
+        }
         return FromRetainedProbe(
             input.Retained, input.IsRetainedProbeInFlight, input.IsRetainedProbeExhausted);
     }

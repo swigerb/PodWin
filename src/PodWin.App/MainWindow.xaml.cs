@@ -57,6 +57,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private bool discoveryInProgress;
     private bool discoveryFailed;
     private readonly SessionStatusViewModel sessionStatus;
+    private readonly TitleBarStatusVoice titleBarVoice = new();
     private readonly WindowCloseCoordinator close;
     private bool closePending => close.IsActive;
     private bool noticeIsClose;
@@ -66,7 +67,6 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private double navigationPaneBaseWidth;
     private double navigationPaneMaximumWidth;
     private FrameworkElement? shownFirstRunStep;
-    private readonly AnnouncementGate sessionStepGate = new();
     private Microsoft.UI.Dispatching.DispatcherQueueTimer titleBarActivationRefresh = null!;
     private readonly AppServiceLifetime serviceLifetime;
     private readonly OwnedSessionService ownedSession;
@@ -146,6 +146,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         close = new(this, ownedSession, serviceLifetime, diagnostics);
         this.connection = connection;
         sessionSwitch = new(strings);
+        viewModel.Volumes.FreeBytes = SessionStorageFreeBytes;
         connectionDialogs.Attach(this);
         pages = new(viewModel, settings, RefreshAsync, LogsAsync, OpenLogsFolderAsync, PullImageAsync,
             InspectContainerAsync);
@@ -172,10 +173,14 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             MutateContainerAsync = MutateContainerAsync,
             InspectVolumeAsync = InspectVolumeAsync,
             DeleteVolumeAsync = DeleteVolumeAsync,
+            CreateVolumeAsync = CreateVolumeAsync,
             MutateImagesAsync = MutateImagesAsync,
             ReadNetworkInventoryAsync = (session, context, token) =>
                 connection.ReadNetworkInventoryAsync(session, context, token),
             DeleteNetworkAsync = DeleteNetworkAsync,
+            CreateNetworkAsync = CreateNetworkAsync,
+            ConnectNetworkAsync = ConnectNetworkAsync,
+            DisconnectNetworkAsync = DisconnectNetworkAsync,
             CreateImageTagViewModel = CreateImageTagViewModel,
             TagImageAsync = TagImageAsync,
             CreateContainerRunViewModel = CreateContainerRunViewModel,
@@ -218,6 +223,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ReadResourceUsageAsync = ReadResourceUsageAsync
         };
         InitializeComponent();
+        // The notice can show a new result while it is open, such as a second failed check, and WinUI says nothing for
+        // that. It gets its automation peer once it has loaded, so a result that opens it is heard, and SetNotice says a
+        // result that replaces an open one.
+        Controls.InfoBarVoice.Prepare(Notice);
         navigationPaneBaseWidth = Navigation.OpenPaneLength;
         navigationPaneMaximumWidth = (double)Navigation.Tag;
         ApplyNavigationPaneTextScale(uiSettings.TextScaleFactor);
@@ -870,14 +879,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     }
 
     // Cancel and a switch that completed say nothing more: Cancel changed nothing, and a success has its own connected
-    // notice. Everything else says what happened, names the connection that really exists now, and what to do next.
+    // notice. Everything else says what happened, names the connection that really exists now, and what to do next. The
+    // person who chose Switch must see why nothing happened, so "Nothing was switched" opens although it is informational.
     private void ReportSwitchResult(SessionSwitchResult result)
     {
         if (SessionSwitchNotices.For(result, connectedSession, strings, SwitchFailureDetail) is { } notice)
         {
             SetNotice(
                 notice.Tone == SessionSwitchNoticeTone.Warning ? InfoBarSeverity.Warning : InfoBarSeverity.Informational,
-                notice.Title, notice.Message);
+                notice.Title, notice.Message, alwaysOpen: true);
             // One action that connects again. It reads the lists of the PodWin session, which is proven to run.
             if (notice.OffersConnect)
                 NoticeConnectPodWinSessionButton.Visibility = Visibility.Visible;
@@ -901,8 +911,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         if (busy)
         {
             SetNotice(InfoBarSeverity.Informational, strings.GetString("ShellBusyTitle"),
-                strings.GetString("ShellBusyMessage"));
-            Notice.IsOpen = true;
+                strings.GetString("ShellBusyMessage"), alwaysOpen: true);
             return;
         }
         if (!HasConnectTarget)
@@ -1193,6 +1202,39 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 context, token);
         });
 
+    // A VHD volume's disk is a file under the session's own storage. PodWin knows that folder only for the session
+    // that it owns, so the free space of any other session is not known.
+    private long? SessionStorageFreeBytes()
+    {
+#if PODWIN_UI_SMOKE
+        return NativeSmokeRuntime.Instance.VolumeFreeBytes;
+#else
+        return connectedSession is { } session && sessionFlow.Target == session
+            ? StorageFreeSpace.Of(AppServices.ResolveStoragePaths().SessionDirectory)
+            : null;
+#endif
+    }
+
+    private Task CreateVolumeAsync(VolumeCreateRequest request, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var context = VolumeCapabilityContext();
+            await viewModel.Volumes.CreateAsync(
+                request,
+                (content, cancellation) =>
+                    ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
+                (plan, consent, cancellation) =>
+                    connection.CreateVolumeAsync(plan, consent, context, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session ||
+                        !viewModel.Volumes.IsSessionConnected)
+                        throw new InvalidOperationException();
+                    return connection.ReadVolumeInventoryAsync(session, context, readToken);
+                },
+                context, token);
+        });
+
     private Task DeleteNetworkAsync(NetworkListItem row, XamlRoot? xamlRoot) =>
         RunOperationAsync(async token =>
         {
@@ -1203,6 +1245,63 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
                 (plan, consent, cancellation) =>
                     connection.RemoveNetworkAsync(plan, consent, context, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session)
+                        throw new InvalidOperationException();
+                    return connection.ReadNetworkInventoryAsync(session, context, readToken);
+                },
+                context, token);
+        });
+
+    private Task CreateNetworkAsync(NetworkCreateRequest request, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var context = NetworkCapabilityContext();
+            await viewModel.Networks.CreateAsync(
+                request,
+                (content, cancellation) =>
+                    ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
+                (plan, consent, cancellation) =>
+                    connection.CreateNetworkAsync(plan, consent, context, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session)
+                        throw new InvalidOperationException();
+                    return connection.ReadNetworkInventoryAsync(session, context, readToken);
+                },
+                context, token);
+        });
+
+    private Task ConnectNetworkAsync(NetworkAttachmentRequest request, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var context = NetworkCapabilityContext();
+            await viewModel.Networks.ConnectAsync(
+                request,
+                (content, cancellation) =>
+                    ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
+                (plan, consent, cancellation) =>
+                    connection.ConnectNetworkAsync(plan, consent, context, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session)
+                        throw new InvalidOperationException();
+                    return connection.ReadNetworkInventoryAsync(session, context, readToken);
+                },
+                context, token);
+        });
+
+    private Task DisconnectNetworkAsync(NetworkAttachmentRequest request, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var context = NetworkCapabilityContext();
+            await viewModel.Networks.DisconnectAsync(
+                request,
+                (content, cancellation) =>
+                    ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
+                (plan, consent, cancellation) =>
+                    connection.DisconnectNetworkAsync(plan, consent, context, cancellation),
                 readToken =>
                 {
                     if (connectedSession is not { } session)
@@ -1989,6 +2088,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         viewModel.Containers.SetMutationContext(
             connectedSession, connectedSession, ContainerCapabilityContext());
         viewModel.Volumes.CanRefresh = canRefresh;
+        // PodWin creates a volume only in the session that it created, and only while that session runs.
+        viewModel.Volumes.IsOwnedSession = ownedSession.Lifecycle is { State: SessionState.Running } volumesOwner &&
+            volumesOwner.Target == connectedSession;
+        viewModel.Networks.IsOperationRunning = !canUseRuntime;
         viewModel.Images.Pull.IsOwnerRunning = channelCapabilities.SupportsImagePull &&
             ownedSession.Lifecycle is { State: SessionState.Running } owner &&
             owner.Target == connectedSession;
@@ -2072,7 +2175,6 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         viewModel.EnvironmentPage.ApplySessionActions(
             input, viewModel.Discovery.ActionLabel, CanUseRuntime(), owner);
         var status = sessionStatus.Summary;
-        var changed = !string.Equals(AutomationProperties.GetName(SessionStatusButton), status.AutomationName, StringComparison.Ordinal);
         var compactStatus = status.Text == strings.GetString("SessionStatusRetainedUnusable")
             ? strings.GetString("SessionStatusRetainedUnusableCompact")
             : status.Text;
@@ -2089,16 +2191,18 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         if (status.Tone == SessionStatusTone.Neutral)
             SessionStatusNeutralGlyph.Glyph = status.Glyph;
         ApplyFirstRunSetup();
-        // One voice per moment: the card speaks while it is on screen, and the notice says a failure. The new name
-        // counts as read either way, so the title bar doesn't repeat it when the other voice is gone.
-        if (changed && SessionVoices.TitleBarSpeaks(
-                FirstRunSetupCard.Visibility == Visibility.Visible, SessionVoices.IsFailure(input),
-                SessionVoices.FailureIsCovered(OperationWorks, NoticeShowsFailure)))
+        // One voice per moment: while the setup card is on screen it says the session, so the title bar stays silent, and
+        // a failure is said once, by the notice that the operation ends with. The new name counts as read either way, so
+        // the title bar doesn't repeat it later.
+        if (titleBarVoice.Speaks(
+                input, status.AutomationName, FirstRunSetupCard.Visibility == Visibility.Visible, OperationWorks,
+                NoticeShowsFailure))
             (FrameworkElementAutomationPeer.FromElement(SessionStatusButton)
                 ?? FrameworkElementAutomationPeer.CreatePeerForElement(SessionStatusButton))
                 ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
+    // The result of an operation comes as a notice when it ends, so a failure that shows before that is covered.
     private bool OperationWorks => busy || sessionFlow.IsBusy;
 
     private bool NoticeShowsFailure =>
@@ -2174,29 +2278,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             firstRun.ShowSetupCard && navigation.Current == NavigationDestination.Containers
                 ? Visibility.Visible
                 : Visibility.Collapsed;
-        AnnounceSessionStep();
         UpdateFirstRunFrameMargin();
         if (CurrentFirstRunStep()?.Step is { } step && step != shownFirstRunStep)
             QueueShowFirstRunStep();
-    }
-
-    // Each step is announced once, when its text first shows, and a failure once. The text is a polite live region,
-    // so a screen reader says it after what is already being read. Offers that the card already shows stay quiet. A
-    // failure is said by the notice that the operation ends with, so the card leaves it to the notice and counts it
-    // as read.
-    private void AnnounceSessionStep()
-    {
-        var shown = FirstRunSetupCard.Visibility == Visibility.Visible;
-        var announcement = shown ? firstRun.SessionAnnouncement : string.Empty;
-        if (!sessionStepGate.ShouldAnnounce(announcement, firstRun.SessionAnnouncementSerial))
-            return;
-        if (!SessionVoices.CardSpeaks(
-                shown, firstRun.SessionAnnouncementIsFailure,
-                SessionVoices.FailureIsCovered(OperationWorks, NoticeShowsFailure)))
-            return;
-        (FrameworkElementAutomationPeer.FromElement(FirstRunSessionStatusText)
-            ?? FrameworkElementAutomationPeer.CreatePeerForElement(FirstRunSessionStatusText))
-            ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     private void FirstRunSetupCard_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -2435,8 +2519,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         Notice.IsOpen = false;
     }
 
+    // alwaysOpen: the person asked for something that changed nothing and must see why, so the notice opens although it is
+    // informational. A notice that is open stays open, and the result that replaces it is said through the bar's peer.
     private void SetNotice(
-        InfoBarSeverity severity, string title, string message, bool discoveryNotice = false)
+        InfoBarSeverity severity, string title, string message, bool discoveryNotice = false,
+        bool alwaysOpen = false)
     {
         noticeIsDiscovery = discoveryNotice;
         noticeIsPullFailure = false;
@@ -2447,11 +2534,21 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         NoticeConnectPodWinSessionButton.Visibility = Visibility.Collapsed;
         ApplyNoticeChrome();
         ApplyFirstRunSetup();
+        var wasOpen = Notice.IsOpen;
         Notice.Severity = severity;
         Notice.Title = title;
         Notice.Message = message;
-        Notice.IsOpen = severity is InfoBarSeverity.Warning or InfoBarSeverity.Error ||
+        Notice.IsOpen = alwaysOpen || severity is InfoBarSeverity.Warning or InfoBarSeverity.Error ||
             discoveryNotice && viewModel.Discovery.RuntimeAvailability == RuntimeAvailability.UnavailableOnThisPc;
+        // WinUI says a bar that opens and nothing for a result that replaces an open one, such as a second failed check.
+        // That result is said through the bar's peer, as the result banner does.
+        if (wasOpen && Notice.IsOpen)
+            Controls.InfoBarVoice.SayChange(Notice, title, message, Controls.InfoBarVoice.ShellNotice);
+        // The notice is the result banner of what the person just did, so it says a failure. The card shows the same
+        // failure in its own words, and its line stays silent: what it shows counts as read.
+        if (Notice.IsOpen && severity is InfoBarSeverity.Warning or InfoBarSeverity.Error &&
+            FirstRunSetupCard.Visibility == Visibility.Visible)
+            Controls.LiveText.ShowQuietly(FirstRunSessionStatusText, firstRun.SessionStatus);
         if (severity == InfoBarSeverity.Error)
             DispatcherQueue.TryEnqueue(() => Notice.StartBringIntoView(new BringIntoViewOptions
             {

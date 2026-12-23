@@ -39,6 +39,7 @@ public sealed class LocalizationTests
             "ConsentFieldCpus", "AgentSandboxFieldContainer", "AgentSandboxFieldImage", "CommandPaletteGroupImages",
             "ImageDetailsConfigurationEntrypointLabel", "ImageDetailsConfigurationLabelsLabel", "ImageDetailsConfigurationVolumesLabel",
             "ShellUpdateDownloadSourceEffect", "ContainerRunFieldImage", "ContainerRunFieldName", "ContainerRunImageLabel.Text",
+            "NetworksAttachFieldContainer", "NetworksAttachFieldAlias",
             "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay", "ImagePickerTagList.AutomationProperties.Name"
         ],
         ["es-ES"] = [
@@ -53,7 +54,7 @@ public sealed class LocalizationTests
             "AboutStoreWebLink.Content", "AboutWebsiteLink.Content", "PublishedPortHttpScheme.Content", "PublishedPortHttpsScheme.Content",
             "ImageTagTarget.PlaceholderText", "ImageDetailsSizeFormat", "ImagePullReference.PlaceholderText", "ConsentFieldCpus",
             "AgentSandboxValueBytes", "CommandPaletteShortcut", "CommandPaletteShortcutComma",
-            "AboutLegalGroup.Text", "ShellUpdateDownloadSourceEffect",
+            "AboutLegalGroup.Text", "ShellUpdateDownloadSourceEffect", "NetworksAttachFieldAlias",
             "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay"
         ],
         ["fr-FR"] = [
@@ -79,7 +80,7 @@ public sealed class LocalizationTests
             "AgentSandboxFieldImage", "CommandPaletteGroupPages", "CommandPaletteGroupActions", "CommandPaletteGroupImages",
             "CommandPaletteShortcut", "CommandPaletteShortcutComma", "ImageDetailsConfigurationVolumesLabel",
             "ShellUpdateDownloadSourceEffect", "SandboxDestinationFieldDestination", "ContainerRunFieldImage", "ContainerRunFieldCommand",
-            "ContainerRunImageLabel.Text", "ContainerRunArguments.Header",
+            "ContainerRunImageLabel.Text", "ContainerRunArguments.Header", "NetworksAttachFieldAlias",
             "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay",
             "ImagePickerWindowMinute", "ImagePickerWindowMinutes"
         ],
@@ -1975,8 +1976,15 @@ public sealed class LocalizationTests
         Assert.Contains("\"ImagePullStart\"", dialogCode, StringComparison.Ordinal);
         Assert.Equal("Review pull…", resources["ImagePullDialog.PrimaryButtonText"]);
         Assert.Equal("Pull unavailable", resources["ImagePullDialogUnavailable.Title"]);
-        Assert.Equal(resources["ImagePullDialogUnavailable.AutomationProperties.Name"],
-            resources["ImagePullDialogUnavailable.Title"]);
+        // The bar opens together with the dialog, so WinUI never says it and a screen reader hears only what has the
+        // focus. Its accessible name therefore carries the reason and is bound from the view model. A fixed resource
+        // name would replace that binding, so none exists, and the button carries the reason as its help text too.
+        Assert.DoesNotContain("ImagePullDialogUnavailable.AutomationProperties.Name", resources.Keys);
+        var unavailable = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "ImagePullDialogUnavailable");
+        Assert.Equal("{x:Bind SessionSwitch.PullName, Mode=OneWay}",
+            (string?)unavailable.Attribute("AutomationProperties.Name"));
+        Assert.Equal("Pull unavailable. {0}", resources["ImagePullUnavailableName"]);
         Assert.Contains("needs the PodWin session", new ImagesViewModel(English).Pull.Status);
         Assert.False(new ImagesViewModel(English).Pull.CanPull);
         Assert.Equal("Refresh inventory", resources["OutcomeRefresh.Content"]);
@@ -2008,6 +2016,9 @@ public sealed class LocalizationTests
         Assert.Equal("{x:Bind SessionSwitch.ActionText, Mode=OneWay}", (string?)openSession.Attribute("Content"));
         Assert.Equal("{x:Bind SessionSwitch.ActionName, Mode=OneWay}",
             (string?)openSession.Attribute("AutomationProperties.Name"));
+        // The focused button is what a screen reader reads when the dialog opens, so it gives the reason as help text.
+        Assert.Equal("{x:Bind SessionSwitch.PullMessage, Mode=OneWay}",
+            (string?)openSession.Attribute("AutomationProperties.HelpText"));
         Assert.Equal("OpenSessionControls_Click", (string?)openSession.Attribute("Click"));
         Assert.Equal("Switch to PodWin session", resources["SessionSwitchActionText"]);
         Assert.Equal(resources["SessionSwitchActionText"], resources["SessionSwitchActionName"]);
@@ -3056,8 +3067,8 @@ public sealed class LocalizationTests
             ("ShellUpdateRestartConfirm", "Restart and apply"),
             ("ShellDescriptionContainers", "Inspect containers and logs."),
             ("ShellDescriptionImages", "Inspect images in the connected session."),
-            ("ShellDescriptionVolumes", "Browse volume inventory and details, and delete unused volumes in the connected session."),
-            ("ShellDescriptionNetworks", "Inspect networks in the PodWin session."),
+            ("ShellDescriptionVolumes", "Browse volume inventory and details, create volumes, and delete unused volumes in the connected session."),
+            ("ShellDescriptionNetworks", "Inspect and create networks, delete unused ones, and connect containers to them, in the PodWin session."),
             ("ShellDescriptionCompose", "Review PodWin's Compose file support."),
             ("ShellDescriptionEnvironment", "Discovered runtime versions, sessions, and last-known inventory."),
             ("ShellDescriptionSettings", "Appearance, sandbox defaults, updates, and privacy."),

@@ -120,6 +120,9 @@ Select **Connect** to read its containers, images, and volumes again.
 **PodWin can't tell whether a session was created, and it still holds that attempt. Close
 PodWin, then open it again.**
 
+After **Reconnect**, the card says that PodWin can't tell whether the session was *opened*, and
+the session controls say that PodWin holds an attempt to open it. The rest is the same.
+
 The request failed after PodWin took its private session folder. PodWin keeps that folder
 locked until it closes, because nothing proves that WSLc has finished with the disk, and it
 never lets go early. While PodWin holds the attempt, no check can read the folder. **Check
@@ -155,9 +158,11 @@ deletes anything. PodWin knows that it did not create a second session, so this 
 unknown result.
 
 **The session {name} is still running, because another program has it open. Close that program,
-then select Check again.** A check shows this text when it finds the name taken while PodWin
-holds nothing. Close that program, then select **Check again**. When the name is free, PodWin
-offers **Create session** again.
+then select Check again.** PodWin shows this text when it finds the name taken before it starts
+anything, and then it holds nothing. **Create session** and **Reconnect** read the registered
+sessions first, and so does a check, so each of them can find it. Close that program, then select
+**Check again**. When the name is free, PodWin offers **Create session** or **Reconnect** again,
+whichever fits what it finds.
 
 **Couldn't switch to the PodWin session** means that **Switch to PodWin session** did not
 finish, and nothing closed. The message names the connection that PodWin has now. Usually that
@@ -290,6 +295,56 @@ required** on **Networks** means that PodWin hasn't confirmed that your PodWin s
 running. Select **Switch to PodWin session**. If nothing is connected, select **Create
 session**, **Reconnect**, or **Check & connect** on the setup card instead. Connecting to a
 session that PodWin didn't create doesn't enable them.
+
+**Create volume…** is off in these cases. The connected session isn't the one that PodWin created: PodWin creates
+volumes only in your PodWin session, so create or connect it in session controls. The page says so, and reading the list
+doesn't turn the button on in another session. PodWin hasn't read the volume list yet, or the last read
+failed: choose **Read volume inventory** or **Refresh**, because PodWin checks the name against a current
+list. PodWin is busy with another operation: wait for it to finish. Your WSLc is older than 3.1.0: the page
+says so, and updating WSLc turns the button on. This PC or WSLc doesn't meet another requirement of the
+create command, for example when PodWin can't recognize the processor architecture: the page says so. If a result
+says **Result unknown**, PodWin has read the list once and says whether it shows the volume. It never runs the
+command again by itself. If you still want the volume, check the list and create it again.
+
+**Create network…** is off in these cases. Another session than your PodWin session is connected, or none is: Networks
+reads and creates only in the session that PodWin created, so connect that one. While your PodWin session runs and
+another is connected, the page says **Connect to the exact session before creating a network.**, and a list that PodWin
+reads there is only an observation. PodWin hasn't read the network list yet,
+or the last read failed: choose **Read networks** or **Refresh**, because PodWin checks the name against a current
+list. PodWin is busy with another operation: wait for it to finish. Your WSLc is older than 3.1.0: the page says so,
+and updating WSLc turns the button on. If a result says **Result unknown**, PodWin has read the list once and says
+whether it shows the network. It never runs the command again by itself. If you still want the network, check the
+list and create it again. If a result says that the list doesn't show the network yet, choose **Refresh inventory**.
+If a result says **Network not created** and that WSLc reported a failure, WSLc refused the command. PodWin doesn't
+show WSLc's own message, so check the settings, for example a gateway that is the network address or the broadcast
+address, a subnet that is too small for a gateway and a container, or a subnet that another network already uses,
+and try again.
+
+**Connect container…** and **Disconnect container…** (in the actions menu of a network, and **Disconnect…** in its
+endpoint list) are off in these cases. Unless PodWin is only busy, the menu or the endpoint list shows the reason.
+Another session than your PodWin session is
+connected: Networks reads and changes only the session that PodWin created, so connect that one. PodWin hasn't read
+the network list yet, the last read failed, or it couldn't read the containers: choose **Read networks** or
+**Refresh**. PodWin is busy with another operation: wait for it to finish. Your WSLc is older than 3.1.0: updating
+WSLc turns them on. The network is ``host`` or ``none``, which WSLc keeps for its own use. Every container is already
+on the network, or uses the host network, no network or the network of another container, so none can join it, or no
+container is on the network, so none can leave it. If a result says **Container not connected** or **Container not
+disconnected** and that WSLc reported a failure, WSLc refused the command. PodWin doesn't show WSLc's own message, so
+check the container, for example whether it still exists, and try again. If a result says that PodWin ran no command,
+nothing was changed: the network or the container had changed since the review, or a check just before the command
+failed (see below). Read the list again and start over. If a result says that the list doesn't show the change yet, or
+still shows it, choose **Refresh inventory**. If a
+result says **Result unknown**, PodWin has read the list once and says whether it shows the container on the network.
+It never runs the command again by itself, so check the list before you try again.
+
+**Volume not created**, **Network not created**, **Container not connected**, **Container not disconnected**, **Volume not
+deleted** and **Network not deleted** say that PodWin ran no command when a check just before the command stopped it.
+Nothing was changed, and PodWin doesn't read the list again, because nothing ran. The text names the reason:
+
+* The connection to the session changed: connect to the exact session again.
+* The session changed or is gone: choose **Discover**, then connect to the exact session again.
+* This PC or WSLc no longer meets a requirement: fix it, for example by updating WSLc, and try again.
+* PodWin couldn't check the session first: try again, and choose **Discover** if it keeps happening.
 
 An empty list belongs only to the connected session. PodWin cannot show containers from Docker
 Desktop.

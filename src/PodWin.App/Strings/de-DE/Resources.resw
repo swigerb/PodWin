@@ -645,6 +645,159 @@
   <data name="VolumesDeleteFailed" xml:space="preserve">
     <value>Volume nicht gelöscht</value>
   </data>
+  <data name="VolumesCreate.Content" xml:space="preserve">
+    <value>Volume erstellen…</value>
+  </data>
+  <data name="VolumesCreate.AutomationProperties.Name" xml:space="preserve">
+    <value>Volume erstellen</value>
+  </data>
+  <data name="VolumesCreate.AccessKey" xml:space="preserve">
+    <value>L</value>
+  </data>
+  <data name="VolumesCreateUnavailableList" xml:space="preserve">
+    <value>Lesen Sie zuerst das Volumeinventar, damit PodWin den Namen prüfen kann.</value>
+  </data>
+  <data name="VolumesCreateUnavailableVersion" xml:space="preserve">
+    <value>Zum Erstellen von Volumes ist WSLc 3.1.0 oder höher erforderlich.</value>
+  </data>
+  <data name="VolumesCreateUnavailableCapability" xml:space="preserve">
+    <value>Erstellen ist für das aktuelle Gerät oder die WSLc-Fähigkeit nicht verfügbar.</value>
+  </data>
+  <data name="VolumesCreateUnavailableOwner" xml:space="preserve">
+    <value>Zum Erstellen eines Volumes ist eine ausgeführte Sitzung erforderlich, die PodWin erstellt hat. Erstellen Sie sie in den Sitzungssteuerelementen, oder verbinden Sie sich mit ihr.</value>
+  </data>
+  <data name="VolumeCreateDialog.Title" xml:space="preserve">
+    <value>Volume erstellen</value>
+  </data>
+  <data name="VolumeCreateDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Überprüfen</value>
+  </data>
+  <data name="VolumeCreateDialog.CloseButtonText" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
+  <data name="VolumeCreateDialog.AutomationProperties.Name" xml:space="preserve">
+    <value>Ein Volume erstellen</value>
+  </data>
+  <data name="VolumeCreateName.Header" xml:space="preserve">
+    <value>Volumename</value>
+  </data>
+  <data name="VolumeCreateName.AutomationProperties.Name" xml:space="preserve">
+    <value>Volumename</value>
+  </data>
+  <data name="VolumeCreateNameHelp.Text" xml:space="preserve">
+    <value>Buchstaben, Ziffern, Unterstriche (_), Punkte (.) und Bindestriche (-). Beginnen Sie mit einem Buchstaben oder einer Ziffer.</value>
+  </data>
+  <data name="VolumeCreateType.Header" xml:space="preserve">
+    <value>Typ</value>
+  </data>
+  <data name="VolumeCreateType.AutomationProperties.Name" xml:space="preserve">
+    <value>Volumetyp</value>
+  </data>
+  <data name="VolumeCreateTypeGuest.Content" xml:space="preserve">
+    <value>Guest (empfohlen)</value>
+  </data>
+  <data name="VolumeCreateTypeVhd.Content" xml:space="preserve">
+    <value>VHD (separater virtueller Datenträger)</value>
+  </data>
+  <data name="VolumeCreateTypeGuestExplanation" xml:space="preserve">
+    <value>Die Daten liegen im Datenträger der Sitzung.</value>
+  </data>
+  <data name="VolumeCreateTypeVhdExplanation" xml:space="preserve">
+    <value>Ein separater virtueller Datenträger auf diesem PC mit fester Höchstgröße.</value>
+  </data>
+  <data name="VolumeCreateSize.Header" xml:space="preserve">
+    <value>Höchstgröße (GB)</value>
+  </data>
+  <data name="VolumeCreateSize.AutomationProperties.Name" xml:space="preserve">
+    <value>Höchstgröße (GB), von 1 bis 1.024</value>
+  </data>
+  <data name="VolumeCreateErrorNameRequired" xml:space="preserve">
+    <value>Geben Sie einen Volumenamen ein.</value>
+  </data>
+  <data name="VolumeCreateErrorNameTooLong" xml:space="preserve">
+    <value>Verwenden Sie höchstens 255 Zeichen.</value>
+  </data>
+  <data name="VolumeCreateErrorNameInvalid" xml:space="preserve">
+    <value>Beginnen Sie den Namen mit einem Buchstaben oder einer Ziffer. Verwenden Sie nur die Buchstaben a bis z und A bis Z, Ziffern, Unterstriche (_), Punkte (.) oder Bindestriche (-).</value>
+  </data>
+  <data name="VolumeCreateErrorNameExists" xml:space="preserve">
+    <value>Ein Volume mit dem Namen {0} ist bereits vorhanden. Wählen Sie einen anderen Namen.</value>
+  </data>
+  <data name="VolumeCreateErrorNameExistsCase" xml:space="preserve">
+    <value>Ein Volume mit diesem Namen in anderer Groß- und Kleinschreibung ist bereits vorhanden. Wählen Sie einen anderen Namen.</value>
+  </data>
+  <data name="VolumeCreateErrorSize" xml:space="preserve">
+    <value>Geben Sie eine ganze Zahl von 1 bis 1.024 ein.</value>
+  </data>
+  <data name="VolumeCreateErrorGeneric" xml:space="preserve">
+    <value>Überprüfen Sie diese Einstellung, und versuchen Sie es erneut.</value>
+  </data>
+  <data name="VolumesCreateConsentTitle" xml:space="preserve">
+    <value>Volume „{0}“ erstellen?</value>
+  </data>
+  <data name="VolumesCreateFieldVolume" xml:space="preserve">
+    <value>Name des Volumes</value>
+  </data>
+  <data name="VolumesCreateFieldType" xml:space="preserve">
+    <value>Typ</value>
+  </data>
+  <data name="VolumesCreateFieldSize" xml:space="preserve">
+    <value>Höchstgröße</value>
+  </data>
+  <data name="VolumesCreateFieldFree" xml:space="preserve">
+    <value>Freier Speicherplatz auf dem Laufwerk der Sitzung</value>
+  </data>
+  <data name="VolumesCreateTypeGuest" xml:space="preserve">
+    <value>Guest-Volume</value>
+  </data>
+  <data name="VolumesCreateTypeVhd" xml:space="preserve">
+    <value>VHD-Volume</value>
+  </data>
+  <data name="VolumesCreateSizeFormat" xml:space="preserve">
+    <value>{0:N0} GB ({1:N0} Bytes)</value>
+  </data>
+  <data name="VolumesCreateFreeUnknown" xml:space="preserve">
+    <value>Nicht bekannt</value>
+  </data>
+  <data name="VolumesCreateExplanationGuest" xml:space="preserve">
+    <value>WSLc erstellt das Volume im Datenträger der Sitzung.</value>
+  </data>
+  <data name="VolumesCreateExplanationVhd" xml:space="preserve">
+    <value>WSLc erstellt einen separaten virtuellen Datenträger auf diesem PC. Er kann bis zur Höchstgröße wachsen.</value>
+  </data>
+  <data name="VolumesCreateExplanationVhdLarge" xml:space="preserve">
+    <value>Die Höchstgröße ist größer als der freie Speicherplatz auf dem Laufwerk der Sitzung.</value>
+  </data>
+  <data name="VolumesCreateConfirm" xml:space="preserve">
+    <value>Volume erstellen</value>
+  </data>
+  <data name="VolumesCreateSucceeded" xml:space="preserve">
+    <value>Volume {0} erstellt</value>
+  </data>
+  <data name="VolumesCreateFailed" xml:space="preserve">
+    <value>Volume nicht erstellt</value>
+  </data>
+  <data name="VolumesCreateExistsDetail" xml:space="preserve">
+    <value>Ein Volume mit dem Namen {0} ist bereits vorhanden. PodWin hat nichts geändert.</value>
+  </data>
+  <data name="VolumesCreateExistsCaseDetail" xml:space="preserve">
+    <value>Ein Volume mit diesem Namen in anderer Groß- und Kleinschreibung ist bereits vorhanden. PodWin hat nichts geändert.</value>
+  </data>
+  <data name="VolumesCreateNotListedTitle" xml:space="preserve">
+    <value>Volume {0} erstellt. Die Liste zeigt es noch nicht.</value>
+    <comment>Banner title when WSLc created the volume but the list that PodWin read afterwards doesn't show it. {0} is the volume name.</comment>
+  </data>
+  <data name="VolumesCreateUnknownFound" xml:space="preserve">
+    <value>PodWin konnte nicht bestätigen, ob WSLc {0} erstellt hat. Die Liste zeigt es.</value>
+    <comment>{0} is the volume name. The list was read after the result was unknown.</comment>
+  </data>
+  <data name="VolumesCreateUnknownMissing" xml:space="preserve">
+    <value>PodWin konnte nicht bestätigen, ob WSLc {0} erstellt hat. Die Liste zeigt es nicht.</value>
+    <comment>{0} is the volume name. The list was read after the result was unknown.</comment>
+  </data>
+  <data name="VolumesCreateNotStartedDetail" xml:space="preserve">
+    <value>Die Volumeliste ist nicht aktuell. Es wurde nichts geändert.</value>
+  </data>
   <data name="VolumesNotConnected" xml:space="preserve">
     <value>Nicht verbunden. Das Volumeinventar ist unbekannt.</value>
   </data>
@@ -1126,6 +1279,12 @@
   <data name="FirstRunSessionResultUnknownHeld" xml:space="preserve">
     <value>PodWin kann nicht feststellen, ob eine Sitzung erstellt wurde, und hält diesen Versuch noch offen. Schließen Sie PodWin, und öffnen Sie PodWin danach erneut.</value>
   </data>
+  <data name="FirstRunSessionResultUnknownReopen" xml:space="preserve">
+    <value>PodWin kann nicht feststellen, ob die Sitzung geöffnet wurde. Prüfen Sie erneut, bevor Sie etwas anderes tun.</value>
+  </data>
+  <data name="FirstRunSessionResultUnknownReopenHeld" xml:space="preserve">
+    <value>PodWin kann nicht feststellen, ob die Sitzung geöffnet wurde, und hält diesen Versuch noch offen. Schließen Sie PodWin, und öffnen Sie PodWin danach erneut.</value>
+  </data>
   <data name="SessionAttemptHeldHint" xml:space="preserve">
     <value>PodWin hält diesen Versuch noch offen. Schließen Sie PodWin, und öffnen Sie PodWin danach erneut.</value>
   </data>
@@ -1134,6 +1293,9 @@
   </data>
   <data name="SessionFlyoutGuidanceExternalHeld" xml:space="preserve">
     <value>Abrufen, Laden, Ausführen und Netzwerke benötigen die PodWin-Sitzung. PodWin hält noch einen Versuch offen, sie zu erstellen. Schließen Sie PodWin, und öffnen Sie PodWin danach erneut.</value>
+  </data>
+  <data name="SessionFlyoutGuidanceExternalHeldReopen" xml:space="preserve">
+    <value>Abrufen, Laden, Ausführen und Netzwerke benötigen die PodWin-Sitzung. PodWin hält noch einen Versuch offen, sie zu öffnen. Schließen Sie PodWin, und öffnen Sie PodWin danach erneut.</value>
   </data>
   <data name="SessionCheckDone" xml:space="preserve">
     <value>Erneut geprüft.</value>
@@ -1151,7 +1313,7 @@
     <value>PodWin führt der Reihe nach aus:
 1. Es prüft, ob die genaue PodWin-Sitzung läuft. Dabei kann ihre VM starten.
 2. Es liest ihr Inventar aus Containern, Images und Volumes.
-Das belegt CPU und Arbeitsspeicher auf diesem PC. Die Standardsitzung und externe Sitzungen werden nicht verwendet. Schlägt ein Schritt fehl, beendet PodWin die Abfolge und meldet den Fehler.</value>
+Das belegt CPU und Arbeitsspeicher auf diesem PC. Die Standardsitzung und externe Sitzungen werden nicht verwendet. Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt ein Schritt fehl, beendet PodWin die Abfolge und meldet den Fehler.</value>
   </data>
   <data name="SessionLaunchCheckConnectConfirm" xml:space="preserve">
     <value>Prüfen und verbinden</value>
@@ -1202,7 +1364,7 @@ Das belegt CPU und Arbeitsspeicher auf diesem PC. Die Standardsitzung und extern
     <value>PodWin hält die PodWin-Sitzung, aber nichts belegt, dass sie läuft. PodWin führt der Reihe nach aus:
 1. Es prüft, ob die genaue PodWin-Sitzung läuft. Dabei kann ihre VM starten und CPU sowie Arbeitsspeicher belegen.
 2. Es liest ihr Inventar aus Containern, Images und Volumes.
-Schlägt ein Schritt fehl, beendet PodWin die Abfolge, und Sie bleiben verbunden.</value>
+Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt ein Schritt fehl, beendet PodWin die Abfolge, und Sie bleiben verbunden.</value>
   </data>
   <data name="SessionSwitchUseRunningExplanation" xml:space="preserve">
     <value>Die PodWin-Sitzung läuft bereits. PodWin liest ihr Inventar aus Containern, Images und Volumes. WSLc kann seine VM starten und Systemressourcen verbrauchen. Es werden keine Container erstellt, gestartet, gestoppt oder entfernt.</value>
@@ -2027,10 +2189,10 @@ Schlägt ein Schritt fehl, beendet PodWin die Abfolge, und Sie bleiben verbunden
     <value>Images in der verbundenen Sitzung untersuchen.</value>
   </data>
   <data name="ShellDescriptionVolumes" xml:space="preserve">
-    <value>Volumeinventar und -details durchsuchen und nicht verwendete Volumes in der verbundenen Sitzung löschen.</value>
+    <value>Volumeinventar und -details durchsuchen, Volumes erstellen und nicht verwendete Volumes in der verbundenen Sitzung löschen.</value>
   </data>
   <data name="ShellDescriptionNetworks" xml:space="preserve">
-    <value>Überprüfen Sie Netzwerke in der PodWin-Sitzung.</value>
+    <value>Überprüfen und erstellen Sie Netzwerke, löschen Sie nicht verwendete und verbinden Sie Container mit ihnen, in der PodWin-Sitzung.</value>
   </data>
   <data name="ShellDescriptionCompose" xml:space="preserve">
     <value>Compose-Dateiunterstützung in PodWin untersuchen.</value>
@@ -4670,8 +4832,8 @@ Ports: {5}</value>
     <value>Abruf nicht verfügbar</value>
     <comment>Visible title of the unavailable image-pull warning.</comment>
   </data>
-  <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve">
-    <value>Abruf nicht verfügbar</value>
+  <data name="ImagePullUnavailableName" xml:space="preserve">
+    <value>Abruf nicht verfügbar. {0}</value>
   </data>
   <data name="ImagePullDialogInvalidReference" xml:space="preserve">
     <value>Geben Sie ein Repository mit optionalem Tag oder SHA-256-Digest ohne URL-Schema oder Anmeldeinformationen ein.</value>
@@ -5362,6 +5524,455 @@ Ports: {5}</value>
   <data name="NetworksDeleteFailed" xml:space="preserve">
     <value>Netzwerk nicht gelöscht</value>
   </data>
+  <data name="NetworksCreate.Content" xml:space="preserve">
+    <value>Netzwerk erstellen…</value>
+  </data>
+  <data name="NetworksCreate.AutomationProperties.Name" xml:space="preserve">
+    <value>Netzwerk erstellen</value>
+  </data>
+  <data name="NetworksCreate.AccessKey" xml:space="preserve">
+    <value>K</value>
+  </data>
+  <data name="NetworksCreateUnavailableList" xml:space="preserve">
+    <value>Lesen Sie zuerst die Netzwerke, damit PodWin den Namen prüfen kann.</value>
+  </data>
+  <data name="NetworksCreateUnavailableVersion" xml:space="preserve">
+    <value>Zum Erstellen von Netzwerken ist WSLc 3.1.0 oder höher erforderlich.</value>
+  </data>
+  <data name="NetworksCreateUnavailableCapability" xml:space="preserve">
+    <value>Erstellen ist für das aktuelle Gerät oder die WSLc-Fähigkeit nicht verfügbar.</value>
+  </data>
+  <data name="NetworksCreateUnavailableOwner" xml:space="preserve">
+    <value>Zum Erstellen eines Netzwerks ist eine ausgeführte Sitzung erforderlich, die PodWin erstellt hat.</value>
+  </data>
+  <data name="NetworksCreateUnavailableDisconnected" xml:space="preserve">
+    <value>Verbinden Sie sich mit der genauen Sitzung, bevor Sie ein Netzwerk erstellen.</value>
+  </data>
+  <data name="NetworkCreateDialog.Title" xml:space="preserve">
+    <value>Netzwerk erstellen</value>
+  </data>
+  <data name="NetworkCreateDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Überprüfen</value>
+  </data>
+  <data name="NetworkCreateDialog.CloseButtonText" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
+  <data name="NetworkCreateDialog.AutomationProperties.Name" xml:space="preserve">
+    <value>Ein Netzwerk erstellen</value>
+  </data>
+  <data name="NetworkCreateName.Header" xml:space="preserve">
+    <value>Netzwerkname</value>
+  </data>
+  <data name="NetworkCreateName.AutomationProperties.Name" xml:space="preserve">
+    <value>Netzwerkname</value>
+  </data>
+  <data name="NetworkCreateNameHelp.Text" xml:space="preserve">
+    <value>Buchstaben, Ziffern, Unterstriche (_), Punkte (.) und Bindestriche (-). Beginnen Sie mit einem Buchstaben oder einer Ziffer.</value>
+  </data>
+  <data name="NetworkCreateDriver.Text" xml:space="preserve">
+    <value>Treiber: bridge</value>
+  </data>
+  <data name="NetworkCreateDriverHelp.Text" xml:space="preserve">
+    <value>Bridge ist der einzige Treiber, den WSLc für neue Netzwerke akzeptiert.</value>
+  </data>
+  <data name="NetworkCreateAdvanced.Header" xml:space="preserve">
+    <value>Erweiterte Einstellungen</value>
+  </data>
+  <data name="NetworkCreateAdvanced.AutomationProperties.Name" xml:space="preserve">
+    <value>Erweiterte Einstellungen</value>
+  </data>
+  <data name="NetworkCreateInternal.Content" xml:space="preserve">
+    <value>Nur intern</value>
+  </data>
+  <data name="NetworkCreateInternal.AutomationProperties.Name" xml:space="preserve">
+    <value>Nur intern</value>
+  </data>
+  <data name="NetworkCreateInternalHelp.Text" xml:space="preserve">
+    <value>Container in einem internen Netzwerk können andere Netzwerke nicht erreichen.</value>
+  </data>
+  <data name="NetworkCreateSubnet.Header" xml:space="preserve">
+    <value>Subnetz (optional)</value>
+  </data>
+  <data name="NetworkCreateSubnet.PlaceholderText" xml:space="preserve">
+    <value>10.20.0.0/24</value>
+  </data>
+  <data name="NetworkCreateSubnet.AutomationProperties.Name" xml:space="preserve">
+    <value>Subnetz (optional)</value>
+  </data>
+  <data name="NetworkCreateSubnetHelp.Text" xml:space="preserve">
+    <value>Ein IPv4- oder IPv6-Subnetz als Adresse mit Präfixlänge, ohne gesetzte Hostbits.</value>
+  </data>
+  <data name="NetworkCreateGateway.Header" xml:space="preserve">
+    <value>Gateway-Adresse (optional)</value>
+  </data>
+  <data name="NetworkCreateGateway.PlaceholderText" xml:space="preserve">
+    <value>10.20.0.1</value>
+  </data>
+  <data name="NetworkCreateGateway.AutomationProperties.Name" xml:space="preserve">
+    <value>Gateway-Adresse (optional)</value>
+  </data>
+  <data name="NetworkCreateGatewayHelp.Text" xml:space="preserve">
+    <value>Eine Adresse innerhalb des Subnetzes. Für ein Gateway ist ein Subnetz erforderlich.</value>
+  </data>
+  <data name="NetworkCreateIpv6.Content" xml:space="preserve">
+    <value>IPv6 aktivieren</value>
+  </data>
+  <data name="NetworkCreateIpv6.AutomationProperties.Name" xml:space="preserve">
+    <value>IPv6 aktivieren</value>
+  </data>
+  <data name="NetworkCreateIpv6Help.Text" xml:space="preserve">
+    <value>Ein IPv6-Subnetz setzt dies voraus.</value>
+  </data>
+  <data name="NetworkCreateOptions.Header" xml:space="preserve">
+    <value>Treiberoptionen (optional)</value>
+  </data>
+  <data name="NetworkCreateOptions.PlaceholderText" xml:space="preserve">
+    <value>Schlüssel=Wert</value>
+  </data>
+  <data name="NetworkCreateOptions.AutomationProperties.Name" xml:space="preserve">
+    <value>Treiberoptionen (optional)</value>
+  </data>
+  <data name="NetworkCreateOptionsHelp.Text" xml:space="preserve">
+    <value>Eine Option pro Zeile als Schlüssel=Wert, höchstens 10. PodWin entfernt die Leerzeichen um jede Zeile, überspringt leere Zeilen und übergibt den Rest unverändert an WSLc.</value>
+  </data>
+  <data name="NetworkCreateErrorNameRequired" xml:space="preserve">
+    <value>Geben Sie einen Netzwerknamen ein.</value>
+  </data>
+  <data name="NetworkCreateErrorNameTooLong" xml:space="preserve">
+    <value>Verwenden Sie höchstens 255 Zeichen.</value>
+  </data>
+  <data name="NetworkCreateErrorNameInvalid" xml:space="preserve">
+    <value>Beginnen Sie den Namen mit einem Buchstaben oder einer Ziffer. Verwenden Sie nur die Buchstaben a bis z und A bis Z, Ziffern, Unterstriche (_), Punkte (.) oder Bindestriche (-).</value>
+  </data>
+  <data name="NetworkCreateErrorNameReserved" xml:space="preserve">
+    <value>WSLc behält sich den Namen {0} für eigene Netzwerke vor. Wählen Sie einen anderen Namen.</value>
+  </data>
+  <data name="NetworkCreateErrorNameExists" xml:space="preserve">
+    <value>Ein Netzwerk mit dem Namen {0} ist bereits vorhanden. Wählen Sie einen anderen Namen.</value>
+  </data>
+  <data name="NetworkCreateErrorSubnetInvalid" xml:space="preserve">
+    <value>Geben Sie das Subnetz als Adresse mit Präfixlänge ein, zum Beispiel 10.20.0.0/24 oder fd00:1::/64.</value>
+  </data>
+  <data name="NetworkCreateErrorSubnetHostBits" xml:space="preserve">
+    <value>Im Subnetz sind Hostbits gesetzt. Verwenden Sie die Netzwerkadresse, zum Beispiel 10.20.0.0/24 statt 10.20.0.5/24.</value>
+  </data>
+  <data name="NetworkCreateErrorIpv6Required" xml:space="preserve">
+    <value>Ein IPv6-Subnetz setzt IPv6 voraus. Wählen Sie „IPv6 aktivieren“, oder geben Sie ein IPv4-Subnetz ein.</value>
+  </data>
+  <data name="NetworkCreateErrorGatewayInvalid" xml:space="preserve">
+    <value>Geben Sie eine IP-Adresse ein, zum Beispiel 10.20.0.1.</value>
+  </data>
+  <data name="NetworkCreateErrorGatewayOutside" xml:space="preserve">
+    <value>Das Gateway muss eine Adresse innerhalb des Subnetzes {0} sein.</value>
+  </data>
+  <data name="NetworkCreateErrorGatewayNeedsSubnet" xml:space="preserve">
+    <value>Für ein Gateway ist ein Subnetz erforderlich. Geben Sie zuerst das Subnetz ein.</value>
+  </data>
+  <data name="NetworkCreateErrorOptionInvalid" xml:space="preserve">
+    <value>Zeile {0}: Verwenden Sie Schlüssel=Wert. Der Schlüssel beginnt mit einem Buchstaben oder einer Ziffer und enthält nur Buchstaben, Ziffern und die Zeichen . _ : - (bis zu 128). Der Wert hat bis zu 256 Zeichen und keine Steuerzeichen.</value>
+  </data>
+  <data name="NetworkCreateErrorOptionDuplicate" xml:space="preserve">
+    <value>Zeile {0}: Der Schlüssel {1} wird bereits in einer früheren Zeile verwendet.</value>
+  </data>
+  <data name="NetworkCreateErrorOptionsTooMany" xml:space="preserve">
+    <value>Verwenden Sie höchstens {0} Treiberoptionen.</value>
+  </data>
+  <data name="NetworkCreateErrorGeneric" xml:space="preserve">
+    <value>Überprüfen Sie diese Einstellung, und versuchen Sie es erneut.</value>
+  </data>
+  <data name="NetworksCreateConsentTitle" xml:space="preserve">
+    <value>Netzwerk „{0}“ erstellen?</value>
+  </data>
+  <data name="NetworksCreateFieldNetwork" xml:space="preserve">
+    <value>Netzwerk</value>
+  </data>
+  <data name="NetworksCreateFieldDriver" xml:space="preserve">
+    <value>Treiber</value>
+  </data>
+  <data name="NetworksCreateFieldSubnet" xml:space="preserve">
+    <value>Subnetz</value>
+  </data>
+  <data name="NetworksCreateFieldGateway" xml:space="preserve">
+    <value>Gateway-Adresse</value>
+  </data>
+  <data name="NetworksCreateFieldInternal" xml:space="preserve">
+    <value>Nur intern</value>
+  </data>
+  <data name="NetworksCreateFieldIpv6" xml:space="preserve">
+    <value>IPv6</value>
+  </data>
+  <data name="NetworksCreateFieldOptions" xml:space="preserve">
+    <value>Treiberoptionen</value>
+  </data>
+  <data name="NetworksCreateChosenByWslc" xml:space="preserve">
+    <value>Wird von WSLc gewählt</value>
+  </data>
+  <data name="NetworksCreateNone" xml:space="preserve">
+    <value>Keine</value>
+  </data>
+  <data name="NetworksCreateYes" xml:space="preserve">
+    <value>Ja</value>
+  </data>
+  <data name="NetworksCreateNo" xml:space="preserve">
+    <value>Nein</value>
+  </data>
+  <data name="NetworksCreateExplanationOpen" xml:space="preserve">
+    <value>Container in diesem Netzwerk können Ihr Netzwerk und das Internet erreichen.</value>
+  </data>
+  <data name="NetworksCreateExplanationInternal" xml:space="preserve">
+    <value>„Nur intern“ ist aktiviert. Container in diesem Netzwerk können andere Netzwerke nicht erreichen.</value>
+  </data>
+  <data name="NetworksCreateConfirm" xml:space="preserve">
+    <value>Netzwerk erstellen</value>
+  </data>
+  <data name="NetworksCreateSucceeded" xml:space="preserve">
+    <value>Netzwerk {0} erstellt</value>
+  </data>
+  <data name="NetworksCreateFailed" xml:space="preserve">
+    <value>Netzwerk nicht erstellt</value>
+  </data>
+  <data name="NetworksCreateExistsDetail" xml:space="preserve">
+    <value>Ein Netzwerk mit dem Namen {0} ist bereits vorhanden. PodWin hat nichts geändert.</value>
+  </data>
+  <data name="NetworksCreateNotListedTitle" xml:space="preserve">
+    <value>Netzwerk {0} erstellt. Die Liste zeigt es noch nicht.</value>
+  </data>
+  <data name="NetworksCreateUnknownFound" xml:space="preserve">
+    <value>PodWin konnte nicht bestätigen, ob WSLc {0} erstellt hat. Die Liste zeigt es.</value>
+  </data>
+  <data name="NetworksCreateUnknownMissing" xml:space="preserve">
+    <value>PodWin konnte nicht bestätigen, ob WSLc {0} erstellt hat. Die Liste zeigt es nicht.</value>
+  </data>
+  <data name="NetworksCreateNotStartedDetail" xml:space="preserve">
+    <value>Die Netzwerkliste ist nicht aktuell. Es wurde nichts geändert.</value>
+  </data>
+  <data name="NetworksRowConnect.Text" xml:space="preserve">
+    <value>Container verbinden…</value>
+  </data>
+  <data name="NetworksRowConnect.AutomationProperties.Name" xml:space="preserve">
+    <value>Container verbinden mit diesem Netzwerk</value>
+  </data>
+  <data name="NetworksRowConnect.AccessKey" xml:space="preserve">
+    <value>C</value>
+  </data>
+  <data name="NetworksRowDisconnect.Text" xml:space="preserve">
+    <value>Container trennen…</value>
+  </data>
+  <data name="NetworksRowDisconnect.AutomationProperties.Name" xml:space="preserve">
+    <value>Container trennen von diesem Netzwerk</value>
+  </data>
+  <data name="NetworksRowDisconnect.AccessKey" xml:space="preserve">
+    <value>I</value>
+  </data>
+  <data name="NetworksEndpointDisconnect.Content" xml:space="preserve">
+    <value>Trennen…</value>
+  </data>
+  <data name="NetworksEndpointDisconnect.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Diesen Container vom Netzwerk trennen</value>
+  </data>
+  <data name="NetworksEndpointDisconnectName" xml:space="preserve">
+    <value>Trennen: Container {0} vom Netzwerk {1}, Container-ID {2}</value>
+    <comment>Accessible name of the Disconnect button of one endpoint. {0} is the container name, {1} the network name and {2} the full container ID. Keep the word for Disconnect at the start.</comment>
+  </data>
+  <data name="NetworksAttachUnavailableVersion" xml:space="preserve">
+    <value>Zum Verbinden und Trennen ist WSLc 3.1.0 oder höher erforderlich.</value>
+  </data>
+  <data name="NetworksAttachUnavailableCapability" xml:space="preserve">
+    <value>Verbinden und Trennen sind für das aktuelle Gerät oder die aktuelle WSLc-Fähigkeit nicht verfügbar.</value>
+  </data>
+  <data name="NetworksAttachUnavailableContainers" xml:space="preserve">
+    <value>PodWin konnte die Container dieser Sitzung nicht lesen. Aktualisieren Sie, um es erneut zu versuchen.</value>
+  </data>
+  <data name="NetworksAttachUnavailableList" xml:space="preserve">
+    <value>Die Netzwerkliste ist nicht aktuell. Aktualisieren Sie sie und versuchen Sie es dann erneut.</value>
+  </data>
+  <data name="NetworksAttachUnavailableDisconnected" xml:space="preserve">
+    <value>Verbinden Sie sich mit der genauen Sitzung, bevor Sie die Container dieses Netzwerks ändern.</value>
+  </data>
+  <data name="NetworksAttachUnavailableBuiltIn" xml:space="preserve">
+    <value>WSLc hält die Netzwerke host und none für den eigenen Gebrauch vor.</value>
+    <comment>The words host and none are the names of two networks. Keep them as they are.</comment>
+  </data>
+  <data name="NetworksAttachUnavailableOther" xml:space="preserve">
+    <value>PodWin kann diesen Container nicht ändern.</value>
+  </data>
+  <data name="NetworksConnectUnavailableNone" xml:space="preserve">
+    <value>Jeder Container befindet sich bereits in diesem Netzwerk oder hat einen Netzwerkmodus, der keinem weiteren Netzwerk beitreten kann.</value>
+  </data>
+  <data name="NetworksDisconnectUnavailableNone" xml:space="preserve">
+    <value>Mit diesem Netzwerk ist kein Container verbunden.</value>
+  </data>
+  <data name="NetworksDisconnectUnavailableUnlisted" xml:space="preserve">
+    <value>Die Container dieses Netzwerks fehlen in der Liste. Aktualisieren Sie die Liste.</value>
+  </data>
+  <data name="NetworksEndpointDisconnectUnavailableUnknown" xml:space="preserve">
+    <value>PodWin findet diesen Container nicht in der Liste der Sitzung und kann ihn daher nicht trennen. Aktualisieren Sie, um die Liste erneut zu lesen.</value>
+  </data>
+  <data name="NetworkAttachDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Überprüfen</value>
+  </data>
+  <data name="NetworkAttachDialog.CloseButtonText" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
+  <data name="NetworksConnectDialogTitle" xml:space="preserve">
+    <value>Container verbinden</value>
+  </data>
+  <data name="NetworksDisconnectDialogTitle" xml:space="preserve">
+    <value>Container trennen</value>
+  </data>
+  <data name="NetworksConnectDialogName" xml:space="preserve">
+    <value>Container mit {0} verbinden</value>
+    <comment>Accessible name of the Connect container dialog. {0} is the network name.</comment>
+  </data>
+  <data name="NetworksDisconnectDialogName" xml:space="preserve">
+    <value>Container von {0} trennen</value>
+    <comment>Accessible name of the Disconnect container dialog. {0} is the network name.</comment>
+  </data>
+  <data name="NetworkAttachNetworkLine" xml:space="preserve">
+    <value>Netzwerk: {0}</value>
+    <comment>The first line of the Connect and Disconnect container dialogs. {0} is the network name, which can be long, so it is not in the title.</comment>
+  </data>
+  <data name="NetworksConnectInstruction" xml:space="preserve">
+    <value>Wählen Sie den Container aus, der verbunden werden soll. Die Liste zeigt die Container dieser Sitzung, die noch nicht im Netzwerk sind.</value>
+  </data>
+  <data name="NetworksDisconnectInstruction" xml:space="preserve">
+    <value>Wählen Sie den Container aus, der getrennt werden soll. Die Liste zeigt die Container, die im Netzwerk sind.</value>
+  </data>
+  <data name="NetworkAttachList.AutomationProperties.Name" xml:space="preserve">
+    <value>Container</value>
+  </data>
+  <data name="NetworksAttachCandidateName" xml:space="preserve">
+    <value>{0}, ID {1}, {2}</value>
+    <comment>Accessible name of one container in the list. {0} is the container name, {1} the short ID and {2} the state.</comment>
+  </data>
+  <data name="NetworksAttachCandidateNameRefused" xml:space="preserve">
+    <value>{0}, ID {1}, {2}. Kann nicht ausgewählt werden: {3}</value>
+    <comment>Accessible name of one container that can't be chosen. {3} is the reason.</comment>
+  </data>
+  <data name="NetworksConnectRefusedHost" xml:space="preserve">
+    <value>Verwendet das Host-Netzwerk und kann daher keinem weiteren Netzwerk beitreten.</value>
+  </data>
+  <data name="NetworksConnectRefusedNone" xml:space="preserve">
+    <value>Verwendet kein Netzwerk und kann daher keinem weiteren Netzwerk beitreten.</value>
+  </data>
+  <data name="NetworksConnectRefusedShared" xml:space="preserve">
+    <value>Teilt das Netzwerk eines anderen Containers und kann daher keinem weiteren Netzwerk beitreten.</value>
+  </data>
+  <data name="NetworkAttachAlias.Header" xml:space="preserve">
+    <value>Netzwerkalias (optional)</value>
+  </data>
+  <data name="NetworkAttachAlias.AutomationProperties.Name" xml:space="preserve">
+    <value>Netzwerkalias (optional)</value>
+  </data>
+  <data name="NetworkAttachAliasHelp.Text" xml:space="preserve">
+    <value>Andere Container in diesem Netzwerk können den Container unter diesem Namen erreichen. Verwenden Sie 1 bis 63 Buchstaben (a bis z und A bis Z), Ziffern und Bindestriche (-). Beginnen und enden Sie mit einem Buchstaben oder einer Ziffer.</value>
+  </data>
+  <data name="NetworkAttachAliasBridge.Text" xml:space="preserve">
+    <value>Das Standard-Bridge-Netzwerk unterstützt keinen Alias.</value>
+  </data>
+  <data name="NetworkAttachErrorAliasInvalid" xml:space="preserve">
+    <value>Verwenden Sie 1 bis 63 Buchstaben (a bis z und A bis Z), Ziffern und Bindestriche (-). Beginnen und enden Sie mit einem Buchstaben oder einer Ziffer.</value>
+  </data>
+  <data name="NetworkAttachErrorAliasTooLong" xml:space="preserve">
+    <value>Verwenden Sie höchstens 63 Zeichen.</value>
+  </data>
+  <data name="NetworkAttachHintChoose" xml:space="preserve">
+    <value>Wählen Sie einen Container aus, um fortzufahren.</value>
+  </data>
+  <data name="NetworkAttachErrorGeneric" xml:space="preserve">
+    <value>Überprüfen Sie diese Einstellung, und versuchen Sie es erneut.</value>
+  </data>
+  <data name="NetworksConnectConsentTitle" xml:space="preserve">
+    <value>Container {0} mit Netzwerk {1} verbinden?</value>
+  </data>
+  <data name="NetworksDisconnectConsentTitle" xml:space="preserve">
+    <value>Container {0} von Netzwerk {1} trennen?</value>
+  </data>
+  <data name="NetworksAttachFieldNetwork" xml:space="preserve">
+    <value>Netzwerk</value>
+  </data>
+  <data name="NetworksAttachFieldNetworkId" xml:space="preserve">
+    <value>Netzwerk-ID</value>
+  </data>
+  <data name="NetworksAttachFieldContainer" xml:space="preserve">
+    <value>Container</value>
+  </data>
+  <data name="NetworksAttachFieldContainerId" xml:space="preserve">
+    <value>Container-ID</value>
+  </data>
+  <data name="NetworksAttachFieldState" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="NetworksAttachFieldAlias" xml:space="preserve">
+    <value>Alias</value>
+  </data>
+  <data name="NetworksAttachFieldPorts" xml:space="preserve">
+    <value>Veröffentlichte Ports</value>
+  </data>
+  <data name="NetworksAttachNone" xml:space="preserve">
+    <value>Keine</value>
+  </data>
+  <data name="NetworksAttachPortFormat" xml:space="preserve">
+    <value>{0} → {1}</value>
+    <comment>A published port: {0} is the host side such as 127.0.0.1:8080 and {1} the container side such as 80/tcp.</comment>
+  </data>
+  <data name="NetworksConnectExplanation" xml:space="preserve">
+    <value>Der Container kann die anderen Container in diesem Netzwerk erreichen, und sie können ihn erreichen.</value>
+  </data>
+  <data name="NetworksDisconnectExplanation" xml:space="preserve">
+    <value>Der Container kann die anderen Container in diesem Netzwerk nicht mehr erreichen, und sie können ihn nicht mehr erreichen.</value>
+  </data>
+  <data name="NetworksDisconnectLastNetwork" xml:space="preserve">
+    <value>Dies ist das einzige Netzwerk des Containers. Er verliert den gesamten Netzwerkzugriff.</value>
+  </data>
+  <data name="NetworksDisconnectPorts" xml:space="preserve">
+    <value>Diese veröffentlichten Ports antworten möglicherweise nicht mehr: {0}.</value>
+    <comment>{0} is the list of published ports, such as 127.0.0.1:8080 → 80/tcp.</comment>
+  </data>
+  <data name="NetworksConnectConfirm" xml:space="preserve">
+    <value>Container verbinden</value>
+  </data>
+  <data name="NetworksDisconnectConfirm" xml:space="preserve">
+    <value>Container trennen</value>
+  </data>
+  <data name="NetworksConnectSucceeded" xml:space="preserve">
+    <value>Container {0} mit {1} verbunden</value>
+    <comment>{0} is the container name and {1} the network name.</comment>
+  </data>
+  <data name="NetworksDisconnectSucceeded" xml:space="preserve">
+    <value>Container {0} von {1} getrennt</value>
+    <comment>{0} is the container name and {1} the network name.</comment>
+  </data>
+  <data name="NetworksConnectFailed" xml:space="preserve">
+    <value>Container nicht verbunden</value>
+  </data>
+  <data name="NetworksDisconnectFailed" xml:space="preserve">
+    <value>Container nicht getrennt</value>
+  </data>
+  <data name="NetworksConnectNotListedTitle" xml:space="preserve">
+    <value>Container {0} mit {1} verbunden. Die Liste zeigt ihn noch nicht.</value>
+  </data>
+  <data name="NetworksDisconnectNotListedTitle" xml:space="preserve">
+    <value>Container {0} von {1} getrennt. Die Liste zeigt ihn noch.</value>
+  </data>
+  <data name="NetworksConnectUnknownDone" xml:space="preserve">
+    <value>PodWin konnte nicht bestätigen, ob WSLc {0} mit {1} verbunden hat. Die Liste zeigt ihn im Netzwerk.</value>
+  </data>
+  <data name="NetworksConnectUnknownNotDone" xml:space="preserve">
+    <value>PodWin konnte nicht bestätigen, ob WSLc {0} mit {1} verbunden hat. Die Liste zeigt ihn nicht im Netzwerk.</value>
+  </data>
+  <data name="NetworksDisconnectUnknownDone" xml:space="preserve">
+    <value>PodWin konnte nicht bestätigen, ob WSLc {0} von {1} getrennt hat. Die Liste zeigt ihn nicht im Netzwerk.</value>
+  </data>
+  <data name="NetworksDisconnectUnknownNotDone" xml:space="preserve">
+    <value>PodWin konnte nicht bestätigen, ob WSLc {0} von {1} getrennt hat. Die Liste zeigt ihn noch im Netzwerk.</value>
+  </data>
+  <data name="NetworksAttachChangedDetail" xml:space="preserve">
+    <value>PodWin hat keinen Befehl ausgeführt, weil sich das Netzwerk oder der Container geändert hat oder nicht erneut geprüft werden konnte. Es wurde nichts geändert.</value>
+  </data>
+  <data name="NetworksAttachNotStartedDetail" xml:space="preserve">
+    <value>Die Netzwerkliste ist nicht aktuell, oder das Netzwerk oder der Container ist nicht mehr darin. Es wurde nichts geändert.</value>
+  </data>
   <data name="NetworksOwnerRequired" xml:space="preserve">
     <value>Verbinden Sie eine laufende PodWin-Sitzung, um Netzwerke zu lesen.</value>
   </data>
@@ -5387,7 +5998,7 @@ Ports: {5}</value>
     <value>Netzwerke der PodWin-Sitzung lesen?</value>
   </data>
   <data name="NetworksConfirmExplanation" xml:space="preserve">
-    <value>PodWin liest und untersucht Netzwerke nur in dieser exakten PodWin-Sitzung. Lesevorgänge können ihre VM aktivieren. PodWin erfordert eine bereits bestätigte, ausgeführte PodWin-Sitzung und startet, übernimmt oder wählt keine Standardsitzung.</value>
+    <value>PodWin liest und untersucht Netzwerke nur in dieser exakten PodWin-Sitzung. Außerdem listet und untersucht es die Container dieser Sitzung, um zu sehen, welche davon in welchem Netzwerk sind. Lesevorgänge können ihre VM aktivieren. PodWin erfordert eine bereits bestätigte, ausgeführte PodWin-Sitzung und startet, übernimmt oder wählt keine Standardsitzung.</value>
   </data>
   <data name="ConsentFieldSession" xml:space="preserve">
     <value>Sitzung</value>
@@ -6744,6 +7355,10 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="OutcomeRefreshNeeded" xml:space="preserve"><value>Aktualisieren Sie das Inventar, um die aktuelle Liste anzuzeigen.</value></data>
   <data name="OutcomeReconnectNeeded" xml:space="preserve"><value>Stellen Sie erneut eine Verbindung mit {0} her, um die aktuelle Liste anzuzeigen.</value><comment>Says why the Refresh inventory button is disabled. {0} is a session name.</comment></data>
   <data name="OutcomeNothingChanged" xml:space="preserve"><value>Es wurde nichts geändert.</value></data>
+  <data name="OutcomeNotStartedConnection" xml:space="preserve"><value>PodWin hat keinen Befehl ausgeführt, weil sich die Verbindung zur Sitzung geändert hat. Es wurde nichts geändert.</value></data>
+  <data name="OutcomeNotStartedSession" xml:space="preserve"><value>PodWin hat keinen Befehl ausgeführt, weil sich die Sitzung geändert hat oder nicht mehr vorhanden ist. Es wurde nichts geändert. Wählen Sie „Ermitteln“ und verbinden Sie sich erneut mit der genauen Sitzung.</value></data>
+  <data name="OutcomeNotStartedRequirements" xml:space="preserve"><value>PodWin hat keinen Befehl ausgeführt, weil dieser PC oder WSLc eine Anforderung nicht mehr erfüllt. Es wurde nichts geändert.</value></data>
+  <data name="OutcomeNotStartedUnchecked" xml:space="preserve"><value>PodWin hat keinen Befehl ausgeführt, weil die Sitzung vorher nicht geprüft werden konnte. Es wurde nichts geändert.</value></data>
   <data name="OutcomeUnknownTitle" xml:space="preserve"><value>Ergebnis unbekannt</value></data>
   <data name="OutcomeUnknownMessage" xml:space="preserve"><value>PodWin konnte nicht bestätigen, was mit {0} passiert ist. Prüfen Sie die Liste, bevor Sie fortfahren.</value><comment>{0} is the name of a container, image, volume or network. The text must not suggest repeating the operation.</comment></data>
   <data name="OutcomeFailedMessage" xml:space="preserve"><value>WSLc hat einen Fehler für {0} gemeldet. Der Zustand hat sich möglicherweise geändert.</value><comment>{0} is the name of a container, image, volume or network.</comment></data>

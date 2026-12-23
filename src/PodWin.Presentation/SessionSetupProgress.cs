@@ -28,7 +28,13 @@ public enum SessionSetupHold
 {
     None,
     ResultUnknown,
-    NameInUse
+    NameInUse,
+
+    /// <summary>
+    /// The same as <see cref="ResultUnknown"/> after <b>Reconnect</b>, so that its texts ask whether the session was
+    /// opened and not whether one was created. Everything else treats it as an unknown result.
+    /// </summary>
+    ReopenResultUnknown
 }
 
 /// <summary>How a check for a held result ended.</summary>

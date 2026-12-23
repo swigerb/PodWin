@@ -720,6 +720,11 @@ function Assert-OwnedSessionJourney {
         Stop-LiveRegionListener
     }
 
+    Assert-NetworkCreateJourney $networkTrace
+    $networkTrace = $script:networkCreateFinalTrace
+    Assert-NetworkAttachJourney $networkTrace
+    $networkTrace = $script:networkAttachFinalTrace
+
     $script:phase = 'owned resource usage snapshot'
     (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers navigation for resource usage').`
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()

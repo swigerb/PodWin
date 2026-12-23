@@ -622,7 +622,7 @@ public sealed class ResponsivePageSourceContractTests
             @"\(\) => RestoreFocusedRow\(targetRow\)\);",
             code);
         Assert.Matches(
-            @"DispatcherQueue\.TryEnqueue\(DispatcherQueuePriority\.Low,\s*\(\) =>\s*\{\s*" +
+            @"DispatcherQueue\.TryEnqueue\(DispatcherQueuePriority\.Low,\s*\(\) =>\s*AppShutdown\.Run\(this,\s*\(\) =>\s*\{\s*" +
             @"if\s*\(!InventoryRefreshRestore\.ShouldBringSelectionIntoView\(" +
             @"IsLoaded,\s*ViewModel\.HasSingleSelection\)\)\s*return;",
             code);

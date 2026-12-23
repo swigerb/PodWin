@@ -466,7 +466,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         if (!IsBusy && actions.HoldsUnfinishedAttempt)
         {
             if (setupHold == SessionSetupHold.None)
-                SetHold(SessionSetupHold.ResultUnknown, request.Name);
+                SetHold(UnknownResultOf(reconnect), request.Name);
             return SetFlowState(unresolvedFlow ?? SessionLaunchFlowState.OutcomeUnknown);
         }
         if (!reconnect && RefuseUnqualifiedCreate() is { } refused)
@@ -505,7 +505,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                 state = SessionState.Unknown;
                 stateUncertain = true;
                 // PodWin can't tell whether a session was created. Nothing offers Create until a check proves it.
-                SetHold(SessionSetupHold.ResultUnknown, request.Name);
+                SetHold(UnknownResultOf(reconnect), request.Name);
                 return SetFlowState(SessionLaunchFlowState.OutcomeUnknown);
             }
 
@@ -524,7 +524,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                     state = SessionState.Unknown;
                     stateUncertain = true;
                     NotifyState();
-                    SetHold(SessionSetupHold.ResultUnknown, request.Name);
+                    SetHold(UnknownResultOf(reconnect), request.Name);
                     return SetFlowState(SessionLaunchFlowState.OutcomeUnknown);
                 }
                 stateUncertain = true;
@@ -1038,6 +1038,10 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         failedStep = value;
         OnPropertyChanged(nameof(FailedStep));
     }
+
+    // A reopen that ends without a result asks whether the session was opened, not whether one was created.
+    private static SessionSetupHold UnknownResultOf(bool reconnect) =>
+        reconnect ? SessionSetupHold.ReopenResultUnknown : SessionSetupHold.ResultUnknown;
 
     private void SetHold(SessionSetupHold value, string? name)
     {

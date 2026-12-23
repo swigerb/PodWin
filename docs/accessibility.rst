@@ -102,16 +102,61 @@ and 200 percent text scaling remain usable.
 **Switch to PodWin session** has the same label and accessible name in the
 flyout, on Networks, on Images, and in the Pull dialog. It opens one
 default-Cancel review (``SessionSwitchReviewDialog``) that names the connection
-that closes and the PodWin session. The **Set up PodWin** card announces each of
-its three steps once, as the step starts, through a polite live region. One voice
-speaks at a time: while the card is on screen, the title-bar status stays
-silent, and the title bar speaks otherwise. A failure is spoken once, by the
-notice that the operation ends with. The card speaks a failure only when no
-notice is shown, and the title bar only when neither the card nor a notice does.
-**Check again** reports what it found each time it finishes,
-also when nothing changed, and the card announces that report again for each
-press. The card keeps a gutter beside its scroll bar so that the
-bar never covers the step's button.
+that closes and the PodWin session. The **Set up PodWin** card keeps a gutter
+beside its scroll bar so that the bar never covers the step's button.
+
+The unavailable bar of the Pull dialog opens together with the dialog, so WinUI
+never says it, and a screen reader reads what has the focus. The bar's accessible
+name is therefore "Pull unavailable." followed by the reason (``SessionSwitch.PullName``,
+no fixed ``x:Uid`` name), and its button gives the reason as help text.
+The Volumes page's **Create volume…** button (access key L, ``VolumesCreateButton``) sits beside
+**Refresh**. While it is off, its help text and tooltip give the reason. A reason that lasts until a person changes
+something outside the page, that is, connecting to the session that PodWin created or updating WSLc, is also text on
+the page (``VolumesCreateNotice``), because the keyboard
+can't reach a disabled button. The form (``VolumeCreateDialog``) follows the pattern of the Run form.
+It opens with **Cancel** as the default and the focus in **Volume name**. Each message is a text block right
+after its field (``VolumeCreateNameError``, ``VolumeCreateSizeError``) and describes that field. The
+reason that **Review** (``VolumeCreateReview``) is off is the form's one live region
+(``VolumeCreateReviewHint``, announced by ``controls:LiveText``), outside the scroll area so that it stays in view, and
+a message is announced once, after typing pauses. The messages beside the fields are said as one notification, without
+the one that the hint says (``FormMessageAnnouncer``). The body is kept inside the window at any text size
+(``FormDialogViewport``). Verify in the native app, at 200 percent text and 900 x 640, that Narrator reads each
+message once and that the reason, **Review** and **Cancel** stay in view.
+
+The Networks page's **Create network…** button (access key K, ``NetworksCreateButton``) sits beside
+**Refresh**, and gives its reason the same way (help text, tooltip, and ``NetworksCreateNotice`` for a reason that only
+an update of WSLc or a connection to the PodWin session fixes). The form (``NetworkCreateDialog``) opens with **Cancel** as the default and the focus in
+**Network name**. **Internal only**, **Subnet (optional)**, **Gateway (optional)**, **Enable IPv6** and
+**Driver options (optional)** are in an **Advanced settings** expander that starts closed and opens by itself when
+a message needs it, so a message is never hidden in a closed section. Each message is a text block right after its
+field (``NetworkCreateNameError``, ``NetworkCreateSubnetError``, ``NetworkCreateGatewayError``,
+``NetworkCreateOptionsError``) and a driver option message names its line. The reason that **Review**
+(``NetworkCreateReview``) is off is the form's one live region (``NetworkCreateReviewHint``, announced by
+``controls:LiveText``), outside the scroll
+area, and a message is announced once, after typing pauses. Verify in the native app, at 200 percent text and
+900 x 640, that Narrator reads each message once, that **Advanced settings** reads as expanded after a message
+opens it, and that the reason, **Review** and **Cancel** stay in view.
+
+The actions menu of a network row has **Connect container…** (access key C, ``NetworkConnect_<id>``) and
+**Disconnect container…** (access key I, ``NetworkDisconnect_<id>``) before **Delete** (access key D). While one is
+off for a reason of its own, a disabled item with the reason follows it (``NetworkConnect_<id>_Reason``,
+``NetworkDisconnect_<id>_Reason``) and the item's help text carries the same reason. While another operation of the
+window runs, the items are off without one, because the whole window waits. The list that opens from the
+endpoint-count button has a **Disconnect…**
+button for each container (``NetworkEndpointDisconnect_<id>_<container id>``). Its name says the container, the network
+and the container's full ID, and the reason is text right below it while it is off. The dialog (``NetworkAttachDialog``)
+opens with **Cancel** as the default and the focus in the list of containers (``NetworkAttachList``). Its title is the
+same for every network (**Connect container** or **Disconnect container**), because a network name can have 255
+characters and a title that wraps takes room from the buttons and the reason. The first line of the scrolling body names
+the network (``NetworkAttachNetwork``, **Network: {name}**), and so does the dialog's accessible name. Each row's name says
+the container, its short ID, its state and, for a container that can't be chosen, why (``NetworkAttachCandidate_<id>``).
+**Network alias (optional)** (``NetworkAttachAlias``) has its message right after it (``NetworkAttachAliasError``). The
+reason that **Review** (``NetworkAttachReview``) is off is the dialog's one live region (``NetworkAttachReviewHint``,
+announced by ``controls:LiveText``),
+outside the scroll area, and a message is announced once, after typing pauses. Verify in the native app, at 200 percent
+text and 900 x 640, that Narrator reads each container with its state and reason, that it reads each message once, that
+the reason, **Review** and **Cancel** stay in view (also for a network with a name of 255 characters), and that an open
+endpoint list's **Disconnect…** buttons turn off and on again while another operation of the window runs.
 
 Status lines are announced through one helper, ``controls:LiveText.Announces``.
 A ``TextBlock`` never raises the live-region event, so ``AutomationProperties.LiveSetting``
@@ -177,11 +222,43 @@ so it does not speak when the louder voice is gone. ``VoiceOrder`` in
 * A result that a dialog already gave, such as the result of **Try in sandbox**,
   is shown on the page without being said again.
 
+Setting up and switching the PodWin session add no rule of their own. They add
+these rows to the voices above:
+
+==================  ======================  ==============================================  ==============================================
+Line                Voice                   Speaks when                                     Stays silent when
+==================  ======================  ==============================================  ==============================================
+Setup card line     status line             A step that has lasted the pause (one phase     A dialog is open: it waits for the dialog.
+                    (``LiveText``)          per step), a state that only offers something   The step is over within the pause.
+                                            appears, or a **Check again** finishes (its     The notice says the failure.
+                                            phase is the number of the check).              The card is gone.
+Shell notice        result banner           A failure or an unknown result opens it.        Nothing covers it.
+                    (``InfoBarVoice``)      A result that replaces an open one is said
+                                            as a notification.
+Title-bar status    status line             The session status changes while the card       The setup card is on screen: it is the
+                    (peer event)            is not on screen, such as on another page.      status line then. The status shows a new
+                                            A step on its way and a success that has        failure while an operation runs or while
+                                            no notice are said, too.                        the notice is open as a warning or an
+                                                                                            error: the notice says it (``VoiceOrder``).
+==================  ======================  ==============================================  ==============================================
+
+A failure that ends an operation is said by the notice, which opens as a warning or an error,
+and not again by the card or the title bar. The card shows the same failure in its own words,
+and what it shows counts as read (``LiveText.ShowQuietly``), so the last step and a closing
+result never speak together. The title bar sets its new name without raising its event while
+an operation runs, because the notice comes when the operation ends, and while the notice is
+open as a warning or an error. A failure that was already there when the status changed for
+another reason, such as a connection to another session, is not new, so the title bar says
+that change. A failure that the notice does not open for is not covered, so the title bar
+says it. This holds also when a switch fails, because the card is not on screen during a
+switch. A second failed check that finds the same as before is said again by the notice, because the bar stays open and ``InfoBarVoice`` says
+the new result. The card has nothing new then and stays silent.
+
 Every press of a copy button is confirmed, also a second press for the same
 item: the status line is cleared first and then set, because the same text again
-is not a change. Three bars show a result that can change while they are open: the
-result banner, the result of an Agent Sandboxes action and the retained-storage
-notice. Their ``InfoBar`` gets its automation peer when it has loaded
+is not a change. Four bars show a result that can change while they are open: the
+result banner, the result of an Agent Sandboxes action, the retained-storage
+notice and the notice of the shell. Their ``InfoBar`` gets its automation peer when it has loaded
 (``InfoBarVoice``), so a result that opens it is read. A result that the page still
 holds when it is visited again is not read again: the bar opens while the page is
 built, and WinUI says that a bar opened when it applies its template if the peer
@@ -197,6 +274,20 @@ creates is listed. It fails when a ``TextBlock`` sets ``LiveSetting`` and neithe
 uses the helper nor raises the event itself, and when code raises the event for an
 element that sets no ``LiveSetting``, because a screen reader does not treat that
 element as a live region.
+
+A result banner scrolls itself into view when it opens, and keeps correcting the
+view for a moment while the page around it settles (``OutcomeBar``, see
+``development.rst``): 1.5 seconds on an idle PC, and up to 10 seconds on a slow PC
+whose layout keeps changing. The correction ends when a person takes over: a key,
+a click or the wheel in the scroll viewer, or a focus move that an input device
+makes into it, such as Tab or Shift+Tab from the navigation pane, or an access
+key. It does not end for focus that assistive technology moves through UI
+Automation. That focus is programmatic and reports no input device, like the
+page's own programmatic focus moves, and the app cannot tell the two apart. So
+while a result is being shown, an element that Narrator or Voice Access focuses
+inside the viewer can be scrolled out of view again by the correction, until the
+window runs out or a key, a click or the wheel in the viewer ends it. No automated
+check covers Narrator.
 
 Contributor review checklist
 ----------------------------

@@ -170,7 +170,9 @@ public sealed record SessionFlyoutState(
                 ? "OwnedSessionStoppedGuidance"
                 : "SessionFlyoutGuidanceOwned";
         if (input.SetupHold != SessionSetupHold.None && input.SetupHoldHeldByPodWin)
-            return "SessionFlyoutGuidanceExternalHeld";
+            return input.SetupHold == SessionSetupHold.ReopenResultUnknown
+                ? "SessionFlyoutGuidanceExternalHeldReopen"
+                : "SessionFlyoutGuidanceExternalHeld";
         if (input.SetupHold != SessionSetupHold.None ||
             input.RetainedSession == RetainedSessionProbeResult.Unknown ||
             input.RetainedSessionProbeFailed || input.RetainedSessionProbeInFlight)

@@ -51,7 +51,7 @@ public sealed class NativeSmokeRunJourneyContractTests
     {
         string script = Script();
         string app = AppSource();
-        var ids = Regex.Matches(script, @"(?:By-Id|By-IdPrefix|Invoke-Button)\s+'(?<id>[A-Za-z_]+)'")
+        var ids = Regex.Matches(script, @"(?:By-Id|By-IdPrefix|Invoke-Button|Invoke-ContainerRunButton)\s+'(?<id>[A-Za-z_]+)'")
             .Select(match => match.Groups["id"].Value)
             .Concat(Regex.Matches(script, @"StartsWith\('(?<id>[A-Za-z_]+)'")
                 .Select(match => match.Groups["id"].Value))
@@ -975,7 +975,8 @@ public sealed class NativeSmokeRunJourneyContractTests
         ["review-text-missing"] = "THREW",
         ["hidden-value-typed-after-focus"] = "sent=hidden",
         ["hidden-value-not-typed-when-focus-is-elsewhere"] = "THREW;sent=",
-        ["hidden-value-not-typed-into-a-plain-box"] = "THREW;sent="
+        ["hidden-value-not-typed-into-a-plain-box"] = "THREW;sent=",
+        ["hidden-value-not-typed-into-a-box-that-cannot-take-the-focus"] = "THREW;sent=;focus=0"
     };
 
     private const string formHarness = """
@@ -986,6 +987,8 @@ public sealed class NativeSmokeRunJourneyContractTests
         $script:focusedId = ''
         $script:sent = @()
         $script:boxIsPassword = $true
+        $script:boxIsFocusable = $true
+        $script:focusCalls = 0
         function Test-UiElementUnavailable($e) {
             for ($c = $e; $c; $c = $c.InnerException) { if ($c.Message -eq 'unavailable') { return $true } }
             $false
@@ -998,7 +1001,9 @@ public sealed class NativeSmokeRunJourneyContractTests
         function Send-Text([string] $Text) { $script:sent += $Text }
         function New-Element($name, $id = '', $help = '', $status = '', $value = $null, [bool] $password = $false) {
             $e = [pscustomobject] @{
-                Current = [pscustomobject] @{ Name = $name; AutomationId = $id; HelpText = $help; ItemStatus = $status; IsPassword = $password }
+                Current = [pscustomobject] @{
+                    Name = $name; AutomationId = $id; HelpText = $help; ItemStatus = $status; IsPassword = $password; IsKeyboardFocusable = $true
+                }
                 Value = $value
             }
             $e | Add-Member -MemberType ScriptMethod -Name TryGetCurrentPattern -Value {
@@ -1026,7 +1031,8 @@ public sealed class NativeSmokeRunJourneyContractTests
         $window | Add-Member -MemberType ScriptMethod -Name FindAll -Value { param($scope, $condition) $script:tree }
         function By-Id($id) {
             $box = New-Element 'box' $id '' '' $null $script:boxIsPassword
-            $box | Add-Member -MemberType ScriptMethod -Name SetFocus -Value { }
+            $box.Current.IsKeyboardFocusable = $script:boxIsFocusable
+            $box | Add-Member -MemberType ScriptMethod -Name SetFocus -Value { $script:focusCalls++ }
             $box
         }
         function Test-ContainerRunFocusedId([string] $Id) { $script:focusedId -ceq $Id }
@@ -1076,6 +1082,10 @@ public sealed class NativeSmokeRunJourneyContractTests
             $script:sent = @(); $script:boxIsPassword = $false; $script:focusedId = 'ContainerRunEnvValue2'
             try { Send-ContainerRunHiddenValue 'ContainerRunEnvValue2' 'hidden'; 'typed' } catch { "THREW;sent=$($script:sent -join '|')" }
         }
+        Case 'hidden-value-not-typed-into-a-box-that-cannot-take-the-focus' {
+            $script:sent = @(); $script:boxIsPassword = $true; $script:boxIsFocusable = $false; $script:focusCalls = 0; $script:focusedId = 'ContainerRunEnvValue2'
+            try { Send-ContainerRunHiddenValue 'ContainerRunEnvValue2' 'hidden'; 'typed' } catch { "THREW;sent=$($script:sent -join '|');focus=$($script:focusCalls)" }
+        }
         """;
 
     [Fact]
@@ -1104,6 +1114,258 @@ public sealed class NativeSmokeRunJourneyContractTests
         {
             File.Delete(path);
         }
+    }
+
+    private static readonly string[] viewFunctions =
+    [
+        "Wait-ContainerRunFormElement", "Invoke-ContainerRunButton", "Get-ContainerRunFocusTarget", "Set-ContainerRunField",
+        "Set-ContainerRunNumber", "Get-ContainerRunField", "Get-ContainerRunNumber", "Test-ContainerRunToggle", "Set-ContainerRunToggle"
+    ];
+
+    private const string waitForAddPort = "viewport:the ContainerRunAddPort button in the form";
+    private const string waitForPortHost = "viewport:the ContainerRunPortHost1 box";
+    private const string findTextBox = "find:Descendants:AutomationElementIdentifiers.ControlTypeProperty=ControlType.Edit";
+
+    private static readonly Dictionary<string, string> expectedView = new(StringComparer.Ordinal)
+    {
+        ["number-box-takes-the-focus-in-its-text-box"] =
+            $"{waitForPortHost}|{findTextBox}|focus:InputBox|RangeValue:ContainerRunPortHost1=8090",
+        ["number-box-takes-the-focus-itself-when-it-can"] =
+            $"{waitForPortHost}|focus:ContainerRunPortHost1|RangeValue:ContainerRunPortHost1=8090",
+        ["number-box-whose-text-box-takes-no-focus-is-not-set"] = $"THREW;{waitForPortHost}|{findTextBox}",
+        ["number-box-without-a-text-box-is-not-set"] = $"THREW;{waitForPortHost}|{findTextBox}",
+        ["text-box-is-brought-into-view-before-its-text-is-set"] = "viewport:the ContainerRunName box|Value:ContainerRunName=web",
+        ["button-is-brought-into-view-before-it-is-invoked"] = $"{waitForAddPort}|Invoke:ContainerRunAddPort",
+        ["disabled-button-is-not-invoked"] = $"THREW;{waitForAddPort}",
+        ["button-that-never-comes-into-view-is-not-invoked"] = $"THREW;{waitForAddPort}",
+        ["button-that-was-replaced-is-waited-for-again"] =
+            $"{waitForAddPort}|{waitForAddPort}|{waitForAddPort}|Invoke:ContainerRunAddPort",
+        ["button-that-keeps-vanishing-is-given-up-after-three-tries"] = $"THREW;{waitForAddPort}|{waitForAddPort}|{waitForAddPort}",
+        ["check-box-is-brought-into-view-before-it-is-switched"] =
+            "viewport:the ContainerRunMountReadOnly1 check box|Toggle:ContainerRunMountReadOnly1",
+        ["text-of-a-box-is-read"] = "[7]",
+        ["text-of-a-box-that-vanished-is-nothing"] = "[]",
+        ["number-of-a-box-that-vanished-is-nothing"] = "[]",
+        ["another-failure-while-reading-a-box-is-not-hidden"] = "THREW;",
+        ["check-box-that-vanished-is-not-switched"] = "False"
+    };
+
+    private const string viewHarness = """
+        $ErrorActionPreference = 'Stop'
+        Set-StrictMode -Version Latest
+        Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+        $script:log = [System.Collections.Generic.List[string]]::new()
+        $script:boxes = @{}
+        $script:viewportFailures = 0
+        $script:viewportFailure = 'unavailable'
+        function Test-UiElementUnavailable($e) {
+            for ($c = $e; $c; $c = $c.InnerException) { if ($c.Message -eq 'unavailable') { return $true } }
+            $false
+        }
+        function By-Id([string] $Id) { if ($script:boxes.ContainsKey($Id)) { $script:boxes[$Id] } }
+        function Wait-ForUi([scriptblock] $Block, [string] $What) {
+            for ($i = 0; $i -lt 3; $i++) { $r = & $Block; if ($r) { return $r } }
+            throw "timeout: $What"
+        }
+        # Like the real one: the lookup runs inside, and the wait fails when the element does not show or was replaced.
+        function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $PreserveFocus) {
+            $script:log.Add("viewport:$Description")
+            if ($script:viewportFailures -gt 0) {
+                $script:viewportFailures--
+                throw [System.Exception]::new($script:viewportFailure)
+            }
+            $element = & $Find
+            if (-not $element) { throw "timeout: $Description" }
+            $element
+        }
+        function New-Box([string] $Id, [bool] $Focusable = $true, [bool] $Enabled = $true, $Part = $null) {
+            $box = [pscustomobject] @{
+                Id = $Id; Part = $Part; Failure = ''; Toggled = $true
+                Current = [pscustomobject] @{ AutomationId = $Id; IsKeyboardFocusable = $Focusable; IsEnabled = $Enabled }
+            }
+            # Like UI Automation, an element that can't take the focus refuses it.
+            $box | Add-Member -MemberType ScriptMethod -Name SetFocus -Value {
+                if (-not $this.Current.IsKeyboardFocusable) { throw [System.InvalidOperationException]::new('Target element cannot receive focus.') }
+                $script:log.Add("focus:$($this.Id)")
+            }
+            $box | Add-Member -MemberType ScriptMethod -Name FindFirst -Value {
+                param($scope, $condition)
+                $type = [System.Windows.Automation.ControlType]::LookupById($condition.Value)
+                $script:log.Add("find:${scope}:$($condition.Property.ProgrammaticName)=$($type.ProgrammaticName)")
+                $this.Part
+            }
+            $box | Add-Member -MemberType ScriptMethod -Name GetCurrentPattern -Value {
+                param($pattern)
+                if ($this.Failure) { throw [System.Exception]::new($this.Failure) }
+                $state = if ($this.Toggled) { [System.Windows.Automation.ToggleState]::On } else { [System.Windows.Automation.ToggleState]::Off }
+                $made = [pscustomobject] @{
+                    Owner = $this; Kind = ($pattern.ProgrammaticName -replace 'PatternIdentifiers\.Pattern$', '')
+                    Current = [pscustomobject] @{ Value = 7; ToggleState = $state }
+                }
+                $made | Add-Member -MemberType ScriptMethod -Name SetValue -Value { param($value) $script:log.Add("$($this.Kind):$($this.Owner.Id)=$value") }
+                $made | Add-Member -MemberType ScriptMethod -Name Invoke -Value { $script:log.Add("Invoke:$($this.Owner.Id)") }
+                $made | Add-Member -MemberType ScriptMethod -Name Toggle -Value {
+                    $script:log.Add("Toggle:$($this.Owner.Id)")
+                    $this.Owner.Toggled = -not $this.Owner.Toggled
+                }
+                $made
+            }
+            $box
+        }
+        """;
+
+    private const string viewCases = """
+        function Entries { $script:log -join '|' }
+        function Case($name, [scriptblock] $body) {
+            $script:log.Clear()
+            $script:boxes = @{}
+            $script:viewportFailures = 0
+            $script:viewportFailure = 'unavailable'
+            try { $value = & $body; Write-Output "$name=$value" } catch { Write-Output "$name=THREW;$(Entries)" }
+        }
+        Case 'number-box-takes-the-focus-in-its-text-box' {
+            $script:boxes['ContainerRunPortHost1'] = New-Box 'ContainerRunPortHost1' $false $true (New-Box 'InputBox')
+            Set-ContainerRunNumber 'ContainerRunPortHost1' 8090
+            Entries
+        }
+        Case 'number-box-takes-the-focus-itself-when-it-can' {
+            $script:boxes['ContainerRunPortHost1'] = New-Box 'ContainerRunPortHost1'
+            Set-ContainerRunNumber 'ContainerRunPortHost1' 8090
+            Entries
+        }
+        Case 'number-box-whose-text-box-takes-no-focus-is-not-set' {
+            $script:boxes['ContainerRunPortHost1'] = New-Box 'ContainerRunPortHost1' $false $true (New-Box 'InputBox' $false)
+            Set-ContainerRunNumber 'ContainerRunPortHost1' 8090
+            'set'
+        }
+        Case 'number-box-without-a-text-box-is-not-set' {
+            $script:boxes['ContainerRunPortHost1'] = New-Box 'ContainerRunPortHost1' $false
+            Set-ContainerRunNumber 'ContainerRunPortHost1' 8090
+            'set'
+        }
+        Case 'text-box-is-brought-into-view-before-its-text-is-set' {
+            $script:boxes['ContainerRunName'] = New-Box 'ContainerRunName'
+            Set-ContainerRunField 'ContainerRunName' 'web'
+            Entries
+        }
+        Case 'button-is-brought-into-view-before-it-is-invoked' {
+            $script:boxes['ContainerRunAddPort'] = New-Box 'ContainerRunAddPort'
+            Invoke-ContainerRunButton 'ContainerRunAddPort'
+            Entries
+        }
+        Case 'disabled-button-is-not-invoked' {
+            $script:boxes['ContainerRunAddPort'] = New-Box 'ContainerRunAddPort' $true $false
+            Invoke-ContainerRunButton 'ContainerRunAddPort'
+            'invoked'
+        }
+        Case 'button-that-never-comes-into-view-is-not-invoked' {
+            $script:boxes['ContainerRunAddPort'] = New-Box 'ContainerRunAddPort'
+            $script:viewportFailures = 9; $script:viewportFailure = 'boom'
+            Invoke-ContainerRunButton 'ContainerRunAddPort'
+            'invoked'
+        }
+        Case 'button-that-was-replaced-is-waited-for-again' {
+            $script:boxes['ContainerRunAddPort'] = New-Box 'ContainerRunAddPort'
+            $script:viewportFailures = 2
+            Invoke-ContainerRunButton 'ContainerRunAddPort'
+            Entries
+        }
+        Case 'button-that-keeps-vanishing-is-given-up-after-three-tries' {
+            $script:boxes['ContainerRunAddPort'] = New-Box 'ContainerRunAddPort'
+            $script:viewportFailures = 9
+            Invoke-ContainerRunButton 'ContainerRunAddPort'
+            'invoked'
+        }
+        Case 'check-box-is-brought-into-view-before-it-is-switched' {
+            $script:boxes['ContainerRunMountReadOnly1'] = New-Box 'ContainerRunMountReadOnly1'
+            Set-ContainerRunToggle 'ContainerRunMountReadOnly1' $false
+            Entries
+        }
+        Case 'text-of-a-box-is-read' {
+            $script:boxes['X'] = New-Box 'X'
+            "[$(Get-ContainerRunField 'X')]"
+        }
+        Case 'text-of-a-box-that-vanished-is-nothing' {
+            $script:boxes['X'] = New-Box 'X'; $script:boxes['X'].Failure = 'unavailable'
+            "[$(Get-ContainerRunField 'X')]"
+        }
+        Case 'number-of-a-box-that-vanished-is-nothing' {
+            $script:boxes['X'] = New-Box 'X'; $script:boxes['X'].Failure = 'unavailable'
+            "[$(Get-ContainerRunNumber 'X')]"
+        }
+        Case 'another-failure-while-reading-a-box-is-not-hidden' {
+            $script:boxes['X'] = New-Box 'X'; $script:boxes['X'].Failure = 'boom'
+            Get-ContainerRunField 'X'
+        }
+        Case 'check-box-that-vanished-is-not-switched' {
+            $script:boxes['X'] = New-Box 'X'; $script:boxes['X'].Failure = 'unavailable'
+            Test-ContainerRunToggle 'X' $true
+        }
+        """;
+
+    // The form scrolls, and so does the number box that is not focusable itself. Each control of the form is brought into view before
+    // it is used, and a number box gets the focus through its text box. A single request for the focus left Add a port below the
+    // visible part of the form at 200% text, and SetFocus on the number box failed with "Target element cannot receive focus."
+    [Fact]
+    public async Task TheFormJourneyBringsEveryControlIntoViewAndFocusesANumberBoxThroughItsTextBoxInWindowsPowerShellAndPwsh()
+    {
+        string script = Script().Replace("\r\n", "\n");
+        string functions = string.Join("\n", viewFunctions.Select(name => FunctionBody(script, name)));
+        string path = Path.Combine(Path.GetTempPath(), "podwin-run-view-" + Guid.NewGuid().ToString("N") + ".ps1");
+        File.WriteAllText(path, viewHarness + "\n" + functions + "\n" + viewCases, new System.Text.UTF8Encoding(true));
+        try
+        {
+            foreach (string host in PowerShellHosts())
+            {
+                var actual = ParseResults(await RunHostAsync(host, path, TimeSpan.FromSeconds(60)));
+                var differences = expectedView
+                    .Where(pair => !actual.TryGetValue(pair.Key, out var value) || value != pair.Value)
+                    .Select(pair => $"{pair.Key}: expected '{pair.Value}' but got '{(actual.TryGetValue(pair.Key, out var got) ? got : "<missing>")}'")
+                    .Concat(actual.Keys.Except(expectedView.Keys).Select(key => $"unexpected case {key}"))
+                    .ToArray();
+
+                Assert.True(differences.Length == 0, $"{Path.GetFileName(host)}: {string.Join("; ", differences)}");
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static readonly string[] formStepFunctions =
+        ["Assert-ContainerRunFormGroups", "Assert-ContainerRunFormPreset", "Assert-ContainerRunFormMinimum"];
+
+    private static readonly string[] buttonsOutsideTheScrollingPart =
+        ["'CloseButton'", "'ContainerRunReview'", "'PrimaryButton'", "'VolumesRefreshButton'"];
+
+    private static readonly string[] buttonsInTheScrollingPart =
+    [
+        "'ContainerRunAddPort'", "'ContainerRunAddEnvironment'", "'ContainerRunAddFolder'", "'ContainerRunAddVolume'",
+        "'ContainerRunPresetSave'", "'ContainerRunPresetApply'", "(Get-ContainerRunRowId 'PortRemove' 1)",
+        "(Get-ContainerRunRowId 'MountBrowse' 1)"
+    ];
+
+    private static readonly string[] helpersThatBringTheControlIntoViewFirst =
+    [
+        "Invoke-ContainerRunButton", "Set-ContainerRunField", "Set-ContainerRunNumber", "Set-ContainerRunToggle",
+        "Select-ContainerRunListItem"
+    ];
+
+    [Fact]
+    public void TheFormJourneyKeepsInvokeButtonForTheButtonsThatDoNotScrollAndUsesTheScrollingHelperForTheRest()
+    {
+        string script = Script().Replace("\r\n", "\n");
+        string form = string.Join("\n", formStepFunctions.Select(name => CodeOnly(FunctionBody(script, name))));
+        var invoked = Regex.Matches(form, @"Invoke-Button (?<id>\S+)").Select(match => match.Groups["id"].Value).Distinct().ToArray();
+
+        Assert.Contains("'ContainerRunReview'", invoked);
+        Assert.All(invoked, id => Assert.True(
+            buttonsOutsideTheScrollingPart.Contains(id), $"{id} is in the scrolling part of the form, so it needs Invoke-ContainerRunButton."));
+        Assert.All(buttonsInTheScrollingPart, call => Assert.Contains($"Invoke-ContainerRunButton {call}", form, StringComparison.Ordinal));
+        Assert.All(helpersThatBringTheControlIntoViewFirst, name =>
+            Assert.Contains("Wait-ContainerRunFormElement", FunctionBody(script, name), StringComparison.Ordinal));
+        Assert.Contains("Wait-InViewport", FunctionBody(script, "Wait-ContainerRunFormElement"), StringComparison.Ordinal);
     }
 
     private static readonly string[] argumentsFunctions =
