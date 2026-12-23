@@ -13,6 +13,14 @@ public sealed class SessionLaunchSdkFailureTests
 
     private const string unknownOutcome = "PodWin could not confirm the outcome. The session state is unknown.";
 
+    // The WinRT projection raises COMException for a failed HRESULT, so PodWin has to handle that exact type.
+    private static COMException Native(string message, int hresult)
+    {
+#pragma warning disable CA2201
+        return new COMException(message, hresult);
+#pragma warning restore CA2201
+    }
+
     private static readonly (int HResult, string Reason)[] reasons =
     [
         (unchecked((int)0x8004060B),
@@ -47,7 +55,7 @@ public sealed class SessionLaunchSdkFailureTests
     [MemberData(nameof(Refusals))]
     public async Task CreateAndReconnectSayWhyTheSdkRefused(int hresult, string reason, Stage stage, bool reconnect)
     {
-        await using var rig = new Rig(stage, reconnect, new COMException(@"native text at C:\secret\owner", hresult));
+        await using var rig = new Rig(stage, reconnect, Native(@"native text at C:\secret\owner", hresult));
 
         var state = await rig.RunAsync();
 
@@ -70,7 +78,7 @@ public sealed class SessionLaunchSdkFailureTests
     [InlineData(Stage.Start, true)]
     public async Task OtherSdkFailuresKeepTheGeneralText(Stage stage, bool reconnect)
     {
-        await using var rig = new Rig(stage, reconnect, new COMException(@"native text at C:\secret\owner", unchecked((int)0x80004005)));
+        await using var rig = new Rig(stage, reconnect, Native(@"native text at C:\secret\owner", unchecked((int)0x80004005)));
 
         var state = await rig.RunAsync();
 
@@ -102,19 +110,19 @@ public sealed class SessionLaunchSdkFailureTests
     {
         foreach (var (hresult, _) in reasons)
         {
-            await using var started = new Rig(Stage.Start, false, new COMException("native", hresult));
+            await using var started = new Rig(Stage.Start, false, Native("native", hresult));
             var unknown = await started.Launch.CreateAsync(started.Request, started.Request, default);
             Assert.Equal(SessionLaunchFailureKind.OutcomeUnknown, unknown.FailureKind);
             Assert.Equal(WslcSdkFailures.Classify(hresult), unknown.SdkFailure);
             Assert.NotEqual(WslcSdkFailure.None, unknown.SdkFailure);
 
-            await using var refused = new Rig(Stage.Capability, false, new COMException("native", hresult));
+            await using var refused = new Rig(Stage.Capability, false, Native("native", hresult));
             var failed = await refused.Launch.CreateAsync(refused.Request, refused.Request, default);
             Assert.Equal(SessionLaunchFailureKind.Failed, failed.FailureKind);
             Assert.Equal(WslcSdkFailures.Classify(hresult), failed.SdkFailure);
         }
 
-        await using var other = new Rig(Stage.Start, false, new COMException("native", unchecked((int)0x80004005)));
+        await using var other = new Rig(Stage.Start, false, Native("native", unchecked((int)0x80004005)));
         var general = await other.Launch.CreateAsync(other.Request, other.Request, default);
         Assert.Equal(SessionLaunchFailureKind.OutcomeUnknown, general.FailureKind);
         Assert.Equal(WslcSdkFailure.None, general.SdkFailure);
