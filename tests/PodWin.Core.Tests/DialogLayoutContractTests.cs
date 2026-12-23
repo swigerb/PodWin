@@ -121,6 +121,7 @@ public sealed class DialogLayoutContractTests
     [InlineData("ImageDetailsDialog")]
     [InlineData("VolumeDetailsDialog")]
     [InlineData("VolumeCreateDialog")]
+    [InlineData("NetworkCreateDialog")]
     public void DialogContentIsBoundedAndScrollable(string name)
     {
         var doc = Dialog(name);

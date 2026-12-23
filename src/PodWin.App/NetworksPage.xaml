@@ -43,6 +43,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <AutoSuggestBox x:Name="NetworksSearch" x:Uid="NetworksSearch" Grid.Column="0"
                                     VerticalAlignment="Center"
@@ -72,6 +73,13 @@
                             IsEnabled="{x:Bind ViewModel.CanRead, Mode=OneWay}"
                             Visibility="{x:Bind ViewModel.IsReadVisible, Mode=OneWay}"
                             Click="Read_Click" />
+                    <Button x:Name="NetworksCreate" Grid.Column="3" x:Uid="NetworksCreate"
+                            VerticalAlignment="Center"
+                            AutomationProperties.AutomationId="NetworksCreateButton"
+                            AutomationProperties.HelpText="{x:Bind ViewModel.CreateUnavailableReason, Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind ViewModel.CreateUnavailableReason, Mode=OneWay}"
+                            IsEnabled="{x:Bind ViewModel.CanCreate, Mode=OneWay}"
+                            Click="CreateNetwork_Click" />
                 </Grid>
                 <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
                            Style="{StaticResource PodWinCaptionStyle}"
@@ -86,6 +94,10 @@
                                      Outcome="{x:Bind ViewModel.Outcome, Mode=OneWay}"
                                      CanRead="{x:Bind ViewModel.CanRead, Mode=OneWay}"
                                      RefreshRequested="Outcome_RefreshRequested" />
+                <TextBlock Text="{x:Bind ViewModel.CreateNotice, Mode=OneWay}" TextWrapping="Wrap"
+                           Style="{StaticResource PodWinDescriptionStyle}"
+                           Visibility="{x:Bind ViewModel.IsCreateNoticeVisible, Mode=OneWay}"
+                           AutomationProperties.AutomationId="NetworksCreateNotice" />
                 <TextBlock Text="{x:Bind ViewModel.DeleteStatus, Mode=OneWay}" TextWrapping="Wrap"
                            Style="{StaticResource PodWinDescriptionStyle}"
                            Visibility="{x:Bind ViewModel.IsDeleteStatusVisible, Mode=OneWay}"

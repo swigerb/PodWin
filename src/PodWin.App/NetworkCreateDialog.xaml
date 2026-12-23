@@ -1,0 +1,106 @@
+<ContentDialog
+    x:Class="PodWin.App.NetworkCreateDialog"
+    x:Uid="NetworkCreateDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:PodWin.App"
+    AutomationProperties.AutomationId="NetworkCreateDialog"
+    DefaultButton="Close"
+    IsPrimaryButtonEnabled="{x:Bind ViewModel.IsReviewEnabled, Mode=OneWay}"
+    Opened="Dialog_Opened" PrimaryButtonClick="Dialog_PrimaryButtonClick">
+    <Grid x:Name="DialogBody" MaxHeight="560" RowSpacing="{StaticResource PodWinSpaceMedium}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      AutomationProperties.AutomationId="NetworkCreateScroll">
+            <StackPanel MinWidth="360" Spacing="{StaticResource PodWinSpaceMedium}">
+                <TextBlock x:Name="GeneralError" Style="{StaticResource PodWinFieldErrorStyle}"
+                           AutomationProperties.AutomationId="NetworkCreateGeneralError"
+                           Text="{x:Bind ViewModel.Messages.General, Mode=OneWay}"
+                           Visibility="{x:Bind local:NetworkCreateDialog.VisibleWithText(ViewModel.Messages.General), Mode=OneWay}" />
+                <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                    <TextBox x:Name="NameBox" x:Uid="NetworkCreateName"
+                             AutomationProperties.AutomationId="NetworkCreateName"
+                             AutomationProperties.IsRequiredForForm="True"
+                             Text="{x:Bind ViewModel.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock x:Name="NameError" Style="{StaticResource PodWinFieldErrorStyle}"
+                               AutomationProperties.AutomationId="NetworkCreateNameError"
+                               Text="{x:Bind ViewModel.Messages.Name, Mode=OneWay}"
+                               Visibility="{x:Bind local:NetworkCreateDialog.VisibleWithText(ViewModel.Messages.Name), Mode=OneWay}" />
+                    <TextBlock x:Uid="NetworkCreateNameHelp" TextWrapping="Wrap"
+                               Style="{ThemeResource CaptionTextBlockStyle}" />
+                </StackPanel>
+                <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                    <TextBlock x:Name="DriverText" x:Uid="NetworkCreateDriver" TextWrapping="Wrap"
+                               Style="{ThemeResource BodyStrongTextBlockStyle}"
+                               AutomationProperties.AutomationId="NetworkCreateDriver" />
+                    <TextBlock x:Uid="NetworkCreateDriverHelp" TextWrapping="Wrap"
+                               Style="{ThemeResource CaptionTextBlockStyle}" />
+                </StackPanel>
+                <Expander x:Name="AdvancedExpander" x:Uid="NetworkCreateAdvanced"
+                          AutomationProperties.AutomationId="NetworkCreateAdvanced" IsExpanded="False"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+                        <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                            <CheckBox x:Name="InternalBox" x:Uid="NetworkCreateInternal"
+                                      AutomationProperties.AutomationId="NetworkCreateInternal"
+                                      IsChecked="{x:Bind ViewModel.IsInternal, Mode=TwoWay}" />
+                            <TextBlock x:Name="InternalHelp" x:Uid="NetworkCreateInternalHelp" TextWrapping="Wrap"
+                                       Style="{ThemeResource CaptionTextBlockStyle}" />
+                        </StackPanel>
+                        <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                            <TextBox x:Name="SubnetBox" x:Uid="NetworkCreateSubnet"
+                                     AutomationProperties.AutomationId="NetworkCreateSubnet"
+                                     Text="{x:Bind ViewModel.Subnet, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock x:Name="SubnetError" Style="{StaticResource PodWinFieldErrorStyle}"
+                                       AutomationProperties.AutomationId="NetworkCreateSubnetError"
+                                       Text="{x:Bind ViewModel.Messages.Subnet, Mode=OneWay}"
+                                       Visibility="{x:Bind local:NetworkCreateDialog.VisibleWithText(ViewModel.Messages.Subnet), Mode=OneWay}" />
+                            <TextBlock x:Uid="NetworkCreateSubnetHelp" TextWrapping="Wrap"
+                                       Style="{ThemeResource CaptionTextBlockStyle}" />
+                        </StackPanel>
+                        <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                            <TextBox x:Name="GatewayBox" x:Uid="NetworkCreateGateway"
+                                     AutomationProperties.AutomationId="NetworkCreateGateway"
+                                     Text="{x:Bind ViewModel.Gateway, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock x:Name="GatewayError" Style="{StaticResource PodWinFieldErrorStyle}"
+                                       AutomationProperties.AutomationId="NetworkCreateGatewayError"
+                                       Text="{x:Bind ViewModel.Messages.Gateway, Mode=OneWay}"
+                                       Visibility="{x:Bind local:NetworkCreateDialog.VisibleWithText(ViewModel.Messages.Gateway), Mode=OneWay}" />
+                            <TextBlock x:Uid="NetworkCreateGatewayHelp" TextWrapping="Wrap"
+                                       Style="{ThemeResource CaptionTextBlockStyle}" />
+                        </StackPanel>
+                        <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                            <CheckBox x:Name="Ipv6Box" x:Uid="NetworkCreateIpv6"
+                                      AutomationProperties.AutomationId="NetworkCreateIpv6"
+                                      IsChecked="{x:Bind ViewModel.IPv6, Mode=TwoWay}" />
+                            <TextBlock x:Name="Ipv6Help" x:Uid="NetworkCreateIpv6Help" TextWrapping="Wrap"
+                                       Style="{ThemeResource CaptionTextBlockStyle}" />
+                        </StackPanel>
+                        <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                            <TextBox x:Name="OptionsBox" x:Uid="NetworkCreateOptions"
+                                     AutomationProperties.AutomationId="NetworkCreateOptions"
+                                     AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72" MaxHeight="144"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     Text="{x:Bind ViewModel.OptionsText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock x:Name="OptionsError" Style="{StaticResource PodWinFieldErrorStyle}"
+                                       AutomationProperties.AutomationId="NetworkCreateOptionsError"
+                                       Text="{x:Bind ViewModel.Messages.Options, Mode=OneWay}"
+                                       Visibility="{x:Bind local:NetworkCreateDialog.VisibleWithText(ViewModel.Messages.Options), Mode=OneWay}" />
+                            <TextBlock x:Uid="NetworkCreateOptionsHelp" TextWrapping="Wrap"
+                                       Style="{ThemeResource CaptionTextBlockStyle}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+        <!-- Outside the scroll area, so the reason is visible whenever Review is disabled. -->
+        <TextBlock x:Name="ReviewHint" Grid.Row="1" Style="{StaticResource PodWinCaptionStyle}"
+                   AutomationProperties.AutomationId="NetworkCreateReviewHint"
+                   AutomationProperties.LiveSetting="Polite"
+                   Text="{x:Bind ViewModel.ReviewHint, Mode=OneWay}"
+                   Visibility="{x:Bind local:NetworkCreateDialog.VisibleWithText(ViewModel.ReviewHint), Mode=OneWay}" />
+    </Grid>
+</ContentDialog>

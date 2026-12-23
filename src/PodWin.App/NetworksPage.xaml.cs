@@ -47,6 +47,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     {
         pages = (ShellPages)e.Parameter;
         ViewModel = pages.Main.Networks;
+        ViewModel.CreatedRowShown += Networks_CreatedRowShown;
         ViewModel.UpdateContainerInventory(pages.Main.Containers.InventoryItems);
         ViewModel.UpdateAvailability();
         uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
@@ -64,6 +65,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         activeRead?.Cancel();
+        ViewModel.CreatedRowShown -= Networks_CreatedRowShown;
         uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;
         base.OnNavigatedFrom(e);
     }
@@ -152,7 +154,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             return;
         foreach (var item in menu.Items.OfType<MenuFlyoutItem>())
             if (item.Tag is NetworkListItem row)
-                item.IsEnabled = ViewModel.CanDelete(row);
+                item.IsEnabled = ViewModel.CanStartDelete(row);
     }
 
     private void MarkInteraction(object sender, RoutedEventArgs e) => interactions++;
@@ -182,7 +184,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
 
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuFlyoutItem { Tag: NetworkListItem row } || !ViewModel.CanDelete(row))
+        if (sender is not MenuFlyoutItem { Tag: NetworkListItem row } || !ViewModel.CanStartDelete(row))
             return;
         await Task.Yield();
         var before = interactions;
@@ -191,6 +193,47 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         if (ViewModel.Outcome.OffersRefresh && !ViewModel.IsListVisible)
             NetworksOutcomeBar.FocusRefresh(() => interactions == before && !FocusIsOutsideThePage());
     }
+
+    private int createInFlight;
+
+    private async void CreateNetwork_Click(object sender, RoutedEventArgs e)
+    {
+        if (Interlocked.CompareExchange(ref createInFlight, 1, 0) != 0)
+            return;
+        try
+        {
+            if (!ViewModel.CanCreate || ViewModel.CreateForm() is not { } form)
+                return;
+            var xamlRoot = XamlRoot;
+            NetworkCreateDialog? dialog = null;
+            await ContentDialogPresenter.ShowOwnedAsync(
+                xamlRoot, () => dialog = new NetworkCreateDialog(form) { RequestedTheme = ActualTheme },
+                prepare: null, pages.AppLifetimeToken);
+            if (dialog?.Accepted != true)
+                return;
+            await Task.Yield();
+            var before = interactions;
+            await pages.CreateNetworkAsync(form.Request, xamlRoot);
+            if (ViewModel.Outcome.OffersRefresh && !ViewModel.IsListVisible)
+                NetworksOutcomeBar.FocusRefresh(() => interactions == before && !FocusIsOutsideThePage());
+        }
+        catch (OperationCanceledException) when (pages.AppLifetimeToken.IsCancellationRequested)
+        {
+            // Window closure cancels this dialog flow.
+        }
+        finally
+        {
+            Volatile.Write(ref createInFlight, 0);
+        }
+    }
+
+    // The new row has to be on screen, so the list scrolls to it once its rows are laid out.
+    private void Networks_CreatedRowShown(object? sender, NetworkListItem row) =>
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            if (ViewModel.Items.Contains(row, ReferenceEqualityComparer.Instance))
+                NetworksList.ScrollIntoView(row);
+        });
 
     private async void Read_Click(object sender, RoutedEventArgs e) => await ReadAsync();
 

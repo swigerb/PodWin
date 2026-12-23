@@ -535,6 +535,14 @@ public sealed class NetworksViewModelTests
                 Assert.False(string.IsNullOrWhiteSpace(resources["NetworksCopyIdName"]));
                 continue;
             }
+            if (uid == "NetworksCreate")
+            {
+                // The one button that creates something. It is on only when the form may open (see NetworkCreateViewModelTests).
+                Assert.Equal("{x:Bind ViewModel.CanCreate, Mode=OneWay}", (string?)control.Attribute("IsEnabled"));
+                Assert.Equal("CreateNetwork_Click", (string?)control.Attribute("Click"));
+                Assert.False(string.IsNullOrWhiteSpace(resources["NetworksCreate.AutomationProperties.Name"]));
+                continue;
+            }
             if (uid == "NetworksRowActions")
             {
                 Assert.False(string.IsNullOrWhiteSpace(
