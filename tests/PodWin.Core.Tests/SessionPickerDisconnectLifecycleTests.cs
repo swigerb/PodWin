@@ -259,6 +259,7 @@ public sealed class SessionPickerDisconnectLifecycleTests
         public List<string> Calls { get; } = [];
         public RuntimeSession? Target { get; private set; }
         public SessionState State { get; } = SessionState.Running;
+        public bool HoldsUnfinishedAttempt => false;
 
         public Task<SessionLaunchOutcome> CreateAsync(
             SessionCreationRequest request, SessionCreationRequest? confirmedRequest, CancellationToken token)

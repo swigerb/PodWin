@@ -234,34 +234,35 @@ internal sealed class SessionFlyoutPresenter : IDisposable
     /// <summary>
     /// The card's and the flyout's <b>Check again</b>. It reads the kept-session folders. While an unknown result or a
     /// taken name holds Create session back, it also runs discovery, and only then can the hold lift. Neither read
-    /// starts a VM.
+    /// starts a VM. The flow decides what a check proves and reports what it found.
     /// </summary>
     public async Task CheckAgainAsync()
     {
         if (disposed || callbacks.IsClosing())
             return;
-        if (sessionFlow.SetupHold == SessionSetupHold.None)
-        {
-            await RefreshRetainedSessionAsync(callbacks.LifetimeToken);
-            return;
-        }
-
-        var check = sessionFlow.BeginSetupHoldCheck();
-        var before = callbacks.DiscoveredSessions();
-        await callbacks.DiscoverAsync();
-        if (disposed || callbacks.IsClosing())
-            return;
-        await RefreshRetainedSessionAsync(callbacks.LifetimeToken);
-        // What the check couldn't read stays null, and then the hold stays. A list that discovery didn't replace is
-        // not a result of this check.
-        var after = callbacks.DiscoveredSessions();
-        var sessions = ReferenceEquals(before, after) ? null : after;
-        var folders = retainedSessionProbeCoordinator.IsInFlight || retainedSessionProbeCoordinator.Exhausted
-            ? (RetainedSessionProbeResult?)null
-            : retainedSessionProbeCoordinator.State;
-        sessionFlow.CompleteSetupHoldCheck(
-            check, folders, sessions?.Select(session => session.Name).ToArray());
+        await sessionFlow.CheckAgainAsync(new CheckPorts(this), callbacks.LifetimeToken);
         callbacks.ApplySessionStatus();
+    }
+
+    // What Check again reads. A folder read counts only when it finished after the check began, because a refresh that
+    // finds a read already running does nothing and leaves an older answer behind.
+    private sealed class CheckPorts(SessionFlyoutPresenter presenter) : ISetupCheckPorts
+    {
+        public bool IsClosing => presenter.disposed || presenter.callbacks.IsClosing();
+
+        public IReadOnlyList<RuntimeSession>? DiscoveredSessions() => presenter.callbacks.DiscoveredSessions();
+
+        public Task DiscoverAsync() => presenter.callbacks.DiscoverAsync();
+
+        public async Task<FolderRead> ReadFoldersAsync(CancellationToken cancellationToken)
+        {
+            var coordinator = presenter.retainedSessionProbeCoordinator;
+            var before = coordinator.State;
+            var completed = coordinator.Completed;
+            await presenter.RefreshRetainedSessionAsync(cancellationToken);
+            var answered = coordinator.Completed != completed && !coordinator.IsInFlight && !coordinator.Exhausted;
+            return new(before, answered ? coordinator.State : null);
+        }
     }
 
     private async void CreateOwnedSession_Click(object sender, RoutedEventArgs e) =>

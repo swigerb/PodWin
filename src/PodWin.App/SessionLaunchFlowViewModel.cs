@@ -91,11 +91,39 @@ public sealed record SessionLaunchConfirmation(
     public string Title => Content.Title;
 }
 
+/// <summary>
+/// One read of the kept-session folder. <see cref="After"/> is null when no read completed or it couldn't answer, for
+/// example because another program held a file.
+/// </summary>
+public readonly record struct FolderRead(
+    RetainedSessionProbeResult Before, RetainedSessionProbeResult? After);
+
+/// <summary>What <b>Check again</b> reads. None of it starts a VM, creates, or changes anything.</summary>
+public interface ISetupCheckPorts
+{
+    bool IsClosing { get; }
+
+    /// <summary>The sessions of the last successful discovery, or null. Each successful discovery makes a new list.</summary>
+    IReadOnlyList<RuntimeSession>? DiscoveredSessions();
+
+    /// <summary>Runs discovery, which lists the registered sessions.</summary>
+    Task DiscoverAsync();
+
+    /// <summary>Reads the kept-session folder once more, and says whether that read completed.</summary>
+    Task<FolderRead> ReadFoldersAsync(CancellationToken cancellationToken);
+}
+
 public interface ISessionLaunchFlowActions
 {
     event Action<SessionState>? StateChanged;
     RuntimeSession? Target { get; }
     SessionState State { get; }
+
+    /// <summary>
+    /// PodWin still holds the storage or the owner of a create or reopen that produced no session. Only closing PodWin
+    /// lets go, so a read of the kept-session folder can't answer and a second create or reopen can't work.
+    /// </summary>
+    bool HoldsUnfinishedAttempt { get; }
     Task<SessionLaunchOutcome> CreateAsync(
         SessionCreationRequest request, SessionCreationRequest? confirmedRequest, CancellationToken cancellationToken);
     Task<SessionLaunchOutcome> ReconnectAsync(
@@ -115,6 +143,7 @@ public sealed class OwnedSessionLaunchFlowActions(
 
     public RuntimeSession? Target => ownedSession.Lifecycle?.Target;
     public SessionState State => ownedSession.Lifecycle?.State ?? SessionState.Unknown;
+    public bool HoldsUnfinishedAttempt => ownedSession.HoldsUnfinishedAttempt;
 
     public Task<SessionLaunchOutcome> CreateAsync(
         SessionCreationRequest request, SessionCreationRequest? confirmedRequest, CancellationToken cancellationToken) =>
@@ -158,6 +187,8 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     private SessionSetupHold setupHold;
     private string? setupHoldName;
     private long setupHoldCheck;
+    private SetupCheckReport setupCheckReport;
+    private int setupCheckSerial;
     private IReadOnlyList<RuntimeSession> discoveredSessions = [];
     private IReadOnlyList<RuntimeSession> externalSessions = [];
     private SessionDiscoveryState sessionDiscoveryState = SessionDiscoveryState.NotStarted;
@@ -203,6 +234,21 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
 
     /// <summary>The name that the held attempt asked for.</summary>
     public string? SetupHoldName => setupHoldName;
+
+    /// <summary>
+    /// True while the held result comes from an attempt that PodWin itself still holds. PodWin keeps the storage locked
+    /// until it closes, so a check can't answer, and the way forward is to close and reopen PodWin.
+    /// </summary>
+    public bool SetupHoldHeldByPodWin => setupHold != SessionSetupHold.None && actions.HoldsUnfinishedAttempt;
+
+    /// <summary>What the last <b>Check again</b> found, so the card can say it also when nothing changed.</summary>
+    public SetupCheckReport SetupCheckReport => setupCheckReport;
+
+    /// <summary>
+    /// Counts the checks that reported. A finding that repeats is still news to the person who asked again, so
+    /// whoever announces it counts this too.
+    /// </summary>
+    public int SetupCheckSerial => setupCheckSerial;
     public IReadOnlyList<RuntimeSession> ExternalSessions => externalSessions;
     public bool HasExternalSessions => ExternalSessions.Count > 0;
     public bool CanUseRuntime => canUseRuntime;
@@ -226,10 +272,34 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     public string? RepairableStoragePath => repairableStoragePath;
     public SessionState State => stateUncertain ? SessionState.Unknown : state;
     public string? RecoveryText => FlowState == SessionLaunchFlowState.OutcomeUnknown && !sessionVmUnavailable
-        ? strings.GetString("SessionLaunchOutcomeUnknownRecovery") : null;
+        ? strings.GetString(SetupHoldHeldByPodWin
+            ? "SessionLaunchOutcomeUnknownRecoveryHeld" : "SessionLaunchOutcomeUnknownRecovery")
+        : null;
     private string? LaunchFailureText =>
         WslcSdkFailureText.MessageKey(launchFailureCause) is { } key ? strings.GetString(key) : null;
-    public string StatusText =>
+
+    /// <summary>
+    /// What the last action or check says. While a result is held, the finding of the last <b>Check again</b> comes
+    /// first, so the person hears it also when the check changed nothing.
+    /// </summary>
+    public string StatusText => setupHold != SessionSetupHold.None &&
+        FlowState is SessionLaunchFlowState.OutcomeUnknown or SessionLaunchFlowState.Failed
+            ? SetupCheckReportText.Compose(strings, setupCheckReport, LaunchStatusText)
+            : LaunchStatusText;
+
+    private string LaunchStatusText
+    {
+        get
+        {
+            var text = LaunchStatusBase;
+            // The text of a held name says that PodWin holds the attempt. An unknown result gets that sentence here.
+            return SetupHoldHeldByPodWin && FlowState == SessionLaunchFlowState.OutcomeUnknown
+                ? string.Concat(text, " ", strings.GetString("SessionAttemptHeldHint"))
+                : text;
+        }
+    }
+
+    private string LaunchStatusBase =>
         FlowState == SessionLaunchFlowState.OutcomeUnknown && sessionVmUnavailable
             ? strings.GetString("SessionLaunchVmUnavailable")
         : FlowState == SessionLaunchFlowState.OutcomeUnknown && LaunchFailureText is { } cause
@@ -391,6 +461,14 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(confirm);
+        // PodWin still holds an earlier attempt. A second create or reopen can't work, and no dialog should promise one.
+        // The card and the flyout never offer it, so this only keeps a stale button from asking.
+        if (!IsBusy && actions.HoldsUnfinishedAttempt)
+        {
+            if (setupHold == SessionSetupHold.None)
+                SetHold(SessionSetupHold.ResultUnknown, request.Name);
+            return SetFlowState(unresolvedFlow ?? SessionLaunchFlowState.OutcomeUnknown);
+        }
         if (!reconnect && RefuseUnqualifiedCreate() is { } refused)
             return refused;
         if (!TryBegin())
@@ -819,15 +897,19 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     public long BeginSetupHoldCheck() => ++setupHoldCheck;
 
     /// <summary>
-    /// Finishes the check. Pass null for what the check couldn't read. The hold lifts only when the folder check found
-    /// no problem and no registered session has the requested name. A registered session with that name is a taken
-    /// name. Nothing here starts a VM.
+    /// Finishes the check. Pass null for what the check couldn't read. The hold lifts only when PodWin no longer holds
+    /// the attempt, the folder check found no problem, and no registered session has the requested name. A registered
+    /// session with that name is a taken name. While PodWin holds the attempt, its own lock keeps the folder
+    /// unreadable, so no answer lifts the hold. Nothing here starts a VM.
     /// </summary>
     public SetupHoldCheckOutcome CompleteSetupHoldCheck(
         long check, RetainedSessionProbeResult? keptSession, IReadOnlyCollection<string>? registeredNames)
     {
         if (setupHold == SessionSetupHold.None || check != setupHoldCheck)
             return SetupHoldCheckOutcome.NotCurrent;
+        // A folder that PodWin itself keeps locked can't say anything, and a probe that claims otherwise is wrong.
+        if (actions.HoldsUnfinishedAttempt)
+            return SetupHoldCheckOutcome.HeldByPodWin;
         if (keptSession is null or RetainedSessionProbeResult.Unknown || registeredNames is null)
             return SetupHoldCheckOutcome.Inconclusive;
         var name = setupHoldName ?? string.Empty;
@@ -852,13 +934,80 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         return SetupHoldCheckOutcome.Cleared;
     }
 
+    /// <summary>
+    /// The card's and the flyout's <b>Check again</b>. It reads the kept-session folder. While an unknown result or a
+    /// taken name holds Create session back, it also runs discovery and only then decides whether the hold lifts.
+    /// Neither read starts a VM. Every check that finishes reports what it found, so the person gets an answer also
+    /// when nothing changed.
+    /// </summary>
+    public async Task CheckAgainAsync(ISetupCheckPorts ports, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ports);
+        var kindBefore = setupHold;
+        // The check starts before anything it reads. A result that arrives while it runs then makes the check stale.
+        var check = kindBefore == SessionSetupHold.None ? 0 : BeginSetupHoldCheck();
+        var listBefore = kindBefore == SessionSetupHold.None ? null : ports.DiscoveredSessions();
+        if (kindBefore != SessionSetupHold.None)
+            await ports.DiscoverAsync();
+        if (ports.IsClosing)
+            return;
+        var folders = await ports.ReadFoldersAsync(cancellationToken);
+        if (ports.IsClosing)
+            return;
+
+        if (kindBefore == SessionSetupHold.None)
+        {
+            ReportSetupCheck(folders.After is null
+                ? SetupCheckReport.CouldNotRead
+                : folders.After == folders.Before ? SetupCheckReport.NothingChanged : SetupCheckReport.Checked);
+            return;
+        }
+
+        // What the check couldn't read stays null, and then the hold stays. A list that discovery didn't replace is not
+        // a result of this check.
+        var listAfter = ports.DiscoveredSessions();
+        var names = ReferenceEquals(listBefore, listAfter)
+            ? null
+            : listAfter?.Select(session => session.Name).ToArray();
+        var outcome = CompleteSetupHoldCheck(check, folders.After, names);
+        if (outcome == SetupHoldCheckOutcome.NotCurrent)
+            return;
+        ReportSetupCheck(outcome switch
+        {
+            SetupHoldCheckOutcome.HeldByPodWin => SetupCheckReport.NothingChanged,
+            SetupHoldCheckOutcome.NameInUse when kindBefore == SessionSetupHold.NameInUse =>
+                SetupCheckReport.NothingChanged,
+            SetupHoldCheckOutcome.Inconclusive => SetupCheckReport.CouldNotRead,
+            _ => SetupCheckReport.Checked
+        });
+    }
+
+    private void ReportSetupCheck(SetupCheckReport report)
+    {
+        setupCheckReport = report;
+        setupCheckSerial++;
+        OnPropertyChanged(nameof(SetupCheckReport));
+        OnPropertyChanged(nameof(SetupCheckSerial));
+        OnPropertyChanged(nameof(StatusText));
+    }
+
     private string NameInUseText(string name) => string.Format(
-        CultureInfo.CurrentCulture, strings.GetString(WslcSdkFailureText.SessionNameInUseKey), name);
+        CultureInfo.CurrentCulture,
+        strings.GetString(actions.HoldsUnfinishedAttempt
+            ? WslcSdkFailureText.SessionNameInUseHeldKey
+            : WslcSdkFailureText.SessionNameInUseKey),
+        name);
 
     private void BeginSetupAttempt(SessionSetupStep step = SessionSetupStep.Starting)
     {
         SetFailedStep(SessionSetupFailedStep.None);
         SetStep(step);
+        // A new attempt makes the last finding old news.
+        if (setupCheckReport != SetupCheckReport.None)
+        {
+            setupCheckReport = SetupCheckReport.None;
+            OnPropertyChanged(nameof(SetupCheckReport));
+        }
     }
 
     private void SetStep(SessionSetupStep value)
@@ -886,8 +1035,12 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             setupHoldCheck++;
         setupHold = value;
         setupHoldName = value == SessionSetupHold.None ? null : name;
+        // What an earlier check found belongs to the earlier hold.
+        setupCheckReport = SetupCheckReport.None;
         OnPropertyChanged(nameof(SetupHold));
         OnPropertyChanged(nameof(SetupHoldName));
+        OnPropertyChanged(nameof(SetupHoldHeldByPodWin));
+        OnPropertyChanged(nameof(SetupCheckReport));
     }
 
     private void End()

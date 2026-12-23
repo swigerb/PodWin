@@ -1565,6 +1565,7 @@ public sealed class SessionLaunchFlowViewModelTests
         }
 
         public RuntimeSession? Target { get; set; }
+        public bool HoldsUnfinishedAttempt { get; set; }
         public SessionState State
         {
             get

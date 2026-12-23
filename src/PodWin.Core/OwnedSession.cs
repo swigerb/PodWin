@@ -148,6 +148,16 @@ public sealed class OwnedSessionService(
 
     public SessionLifecycle? Lifecycle { get; private set; }
 
+    /// <summary>
+    /// True while this service still holds the storage lease or the owner of a create or reopen that produced no session.
+    /// PodWin lets go of both only when it closes, because nothing proves that WSLc has finished with the disk. While
+    /// this is true, PodWin itself keeps the kept-session folder locked, so a read of that folder says nothing and a
+    /// second create or reopen can't work.
+    /// </summary>
+    public bool HoldsUnfinishedAttempt =>
+        !Volatile.Read(ref disposed) && Lifecycle is null &&
+        (Volatile.Read(ref lease) is not null || Volatile.Read(ref owner) is not null);
+
     public async Task<SessionLifecycle> CreateAsync(
         SessionCreationRequest request, SessionCreationRequest? confirmedRequest, CancellationToken cancellationToken)
     {

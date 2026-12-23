@@ -31,7 +31,8 @@ public sealed record SessionStatusInput(
     bool HasPendingSessionSwitch = false,
     bool RetainedSessionProbeInFlight = false,
     bool RetainedSessionProbeFailed = false,
-    SessionSetupHold SetupHold = SessionSetupHold.None);
+    SessionSetupHold SetupHold = SessionSetupHold.None,
+    bool SetupHoldHeldByPodWin = false);
 
 public sealed record RetainedSessionProbeOutcome(
     RetainedSessionProbeResult State,

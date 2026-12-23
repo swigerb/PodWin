@@ -103,6 +103,7 @@ public sealed class SessionPickerRediscoveryTests
 
         public RuntimeSession? Target { get; init; }
         public SessionState State { get; init; } = SessionState.Running;
+        public bool HoldsUnfinishedAttempt => false;
 
         public Task<SessionLaunchOutcome> CreateAsync(
             SessionCreationRequest request,

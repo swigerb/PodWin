@@ -1082,7 +1082,7 @@
     <value>Una carpeta de sesión privada vacía está bloqueando la configuración. Quítela antes de crear la sesión.</value>
   </data>
   <data name="FirstRunSessionUnusable" xml:space="preserve">
-    <value>Los datos de la sesión conservada requieren atención manual.</value>
+    <value>PodWin encontró una carpeta de sesión que no puede reutilizar, por ejemplo tras una configuración que no terminó. PodWin nunca la elimina. Para empezar de nuevo, cierre PodWin y elimine la carpeta que aparece abajo. Los pasos están en la sección «Stored data» de la guía del usuario.</value>
   </data>
   <data name="FirstRunSessionWorking" xml:space="preserve">
     <value>La acción de sesión confirmada está en curso.</value>
@@ -1155,6 +1155,30 @@
   </data>
   <data name="SessionNameInUse" xml:space="preserve">
     <value>La sesión {0} sigue en ejecución porque otro programa la tiene abierta. Cierre ese programa y vuelva a conectar.</value>
+  </data>
+  <data name="SessionNameInUseHeld" xml:space="preserve">
+    <value>La sesión {0} sigue en ejecución porque otro programa la tiene abierta. PodWin aún mantiene este intento. Cierre ese programa, cierre PodWin y vuelva a abrir PodWin.</value>
+  </data>
+  <data name="FirstRunSessionResultUnknownHeld" xml:space="preserve">
+    <value>PodWin no puede saber si se creó una sesión, y aún mantiene ese intento. Cierre PodWin y vuelva a abrirlo.</value>
+  </data>
+  <data name="SessionAttemptHeldHint" xml:space="preserve">
+    <value>PodWin aún mantiene este intento. Cierre PodWin y vuelva a abrirlo.</value>
+  </data>
+  <data name="SessionLaunchOutcomeUnknownRecoveryHeld" xml:space="preserve">
+    <value>PodWin no supone que la sesión esté en ejecución o detenida. Mientras PodWin mantenga este intento, Volver a comprobar no puede saber qué dejó. Cuando vuelva a abrir PodWin, este comprobará lo que se conservó.</value>
+  </data>
+  <data name="SessionFlyoutGuidanceExternalHeld" xml:space="preserve">
+    <value>Extraer, Cargar, Ejecutar y las redes necesitan la sesión de PodWin. PodWin aún mantiene un intento de crearla. Cierre PodWin y vuelva a abrirlo.</value>
+  </data>
+  <data name="SessionCheckDone" xml:space="preserve">
+    <value>Comprobado de nuevo.</value>
+  </data>
+  <data name="SessionCheckNothingChanged" xml:space="preserve">
+    <value>Comprobado de nuevo. No cambió nada.</value>
+  </data>
+  <data name="SessionCheckCouldNotRead" xml:space="preserve">
+    <value>Comprobado de nuevo, pero PodWin no pudo leer todo lo que necesita.</value>
   </data>
   <data name="SessionLaunchCheckConnectTitle" xml:space="preserve">
     <value>¿Comprobar y conectar {0} (ID {1})?</value>
