@@ -43,31 +43,39 @@
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.TargetId}"
                            FontFamily="{StaticResource PodWinMonospaceFont}" IsTextSelectionEnabled="True" />
             </Grid>
-            <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}"
-                       Visibility="{x:Bind local:SessionEventsDialog.Hidden(ViewModel.IsStreamWarningVisible), Mode=OneWay}"
-                       AutomationProperties.AutomationId="SessionEventsStatus"
-                       AutomationProperties.LiveSetting="Polite"
-                       Style="{StaticResource BodyStrongTextBlockStyle}"
-                       TextWrapping="Wrap" />
+            <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                  Visibility="{x:Bind local:SessionEventsDialog.Hidden(ViewModel.IsStreamWarningVisible), Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}"
+                           VerticalAlignment="Center"
+                           AutomationProperties.AutomationId="SessionEventsStatus"
+                           AutomationProperties.LiveSetting="Polite"
+                           Style="{StaticResource BodyStrongTextBlockStyle}"
+                           TextWrapping="Wrap" />
+                <Button x:Name="PauseButton" Grid.Column="1" Click="Pause_Click"
+                        VerticalAlignment="Center"
+                        Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.CanPause), Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.PauseHelpText}"
+                        AutomationProperties.AutomationId="SessionEventsPause"
+                        AutomationProperties.Name="{x:Bind ViewModel.PauseActionName, Mode=OneWay}"
+                        AutomationProperties.FullDescription="{x:Bind ViewModel.PauseCountDescription, Mode=OneWay}"
+                        AutomationProperties.HelpText="{x:Bind ViewModel.PauseHelpText}">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
+                        <FontIcon Glyph="{x:Bind local:SessionEventsDialog.PauseGlyph(ViewModel.IsPaused), Mode=OneWay}"
+                                  FontFamily="Segoe Fluent Icons" AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock Text="{x:Bind ViewModel.PauseButtonText, Mode=OneWay}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Button>
+            </Grid>
             <InfoBar Severity="Warning" IsClosable="False"
                      IsOpen="{x:Bind ViewModel.IsStreamWarningVisible, Mode=OneWay}"
                      Message="{x:Bind ViewModel.Status, Mode=OneWay}"
                      AutomationProperties.AutomationId="SessionEventsStreamWarning"
                      AutomationProperties.Name="{x:Bind ViewModel.Status, Mode=OneWay}"
                      AutomationProperties.LiveSetting="Polite" />
-            <Button x:Name="PauseButton" Click="Pause_Click"
-                    Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.CanPause), Mode=OneWay}"
-                    ToolTipService.ToolTip="{x:Bind ViewModel.PauseHelpText}"
-                    AutomationProperties.AutomationId="SessionEventsPause"
-                    AutomationProperties.Name="{x:Bind ViewModel.PauseActionName, Mode=OneWay}"
-                    AutomationProperties.FullDescription="{x:Bind ViewModel.PauseCountDescription, Mode=OneWay}"
-                    AutomationProperties.HelpText="{x:Bind ViewModel.PauseHelpText}">
-                <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
-                    <FontIcon Glyph="{x:Bind local:SessionEventsDialog.PauseGlyph(ViewModel.IsPaused), Mode=OneWay}"
-                              FontFamily="Segoe Fluent Icons" AutomationProperties.AccessibilityView="Raw" />
-                    <TextBlock Text="{x:Bind ViewModel.PauseButtonText, Mode=OneWay}" TextWrapping="Wrap" />
-                </StackPanel>
-            </Button>
             <TextBlock Text="{x:Bind ViewModel.PausedDroppedNote, Mode=OneWay}"
                        Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.HasPausedDropped), Mode=OneWay}"
                        AutomationProperties.AutomationId="SessionEventsPausedDropped"

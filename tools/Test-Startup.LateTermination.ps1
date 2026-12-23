@@ -201,6 +201,104 @@
     Write-Host "PASS: late Terminated changed the unknown outcome to Stopped without input; Check state made no runtime dispatch; $terminateTrace"
 }
 
+function Get-EventRowNames {
+    $list = By-Id 'SessionEventsList'
+    if (-not $list) { throw 'The session event list was not available.' }
+    @(Get-ListItems $list | ForEach-Object { $_.Current.Name })
+}
+
+function Move-EventsList([double] $Percent) {
+    $list = By-Id 'SessionEventsList'
+    $scroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+    $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, $Percent)
+}
+
+function Wait-EventsPauseButton([string] $Name, [string] $Description) {
+    Wait-ForUi {
+        $button = By-Id 'SessionEventsPause'
+        if ($button -and $button.Current.Name -ceq $Name) { $button }
+    } $Description
+}
+
+function Wait-EventsStatus([string] $Expected, [string] $Description) {
+    Wait-ForUi {
+        $status = By-Id 'SessionEventsStatus'
+        if ($status -and (Read-ElementText $status) -ceq $Expected) { $status }
+    } $Description
+}
+
+# The fake delivers 12 events after the first Pause and 130 after the second, so the list must stay as it was while
+# paused, the button must count them, and the overflow must say how many events were dropped.
+function Assert-EventsPauseJourney {
+    $pauseName = Get-ResourceValue 'SessionEventsPause'
+    $resumeName = Get-ResourceValue 'SessionEventsResume'
+    $pausedStatus = Get-ResourceValue 'SessionEventsPausedStatus'
+    $watchingStatus = Get-ResourceValue 'SessionEventsWatchingStatus'
+    $resumeNew = Get-ResourceValue 'SessionEventsResumeNew'
+    $droppedNote = Get-ResourceValue 'SessionEventsPausedDropped'
+
+    # The cap notice appears with the 101st event, so the list is full and quiet before the first Pause.
+    $null = Wait-ForUi { By-Id 'SessionEventsCapNotice' } 'event cap notice before Pause'
+    $pause = Wait-EventsPauseButton $pauseName 'Pause offered while the watch runs'
+    if (-not $pause.Current.IsKeyboardFocusable) { throw 'The Pause button was not keyboard reachable.' }
+    $before = @(Get-EventRowNames)
+    if ($before.Count -eq 0 -or $before[0] -cnotlike '*native-smoke-event-2') {
+        throw "The list did not start with the oldest event that fits: '$($before -join ' | ')'."
+    }
+
+    Invoke-Button 'SessionEventsPause'
+    $null = Wait-EventsPauseButton $resumeName 'Resume offered while paused'
+    $null = Wait-EventsStatus $pausedStatus 'paused status line'
+    $null = Wait-ForUi { Visible-Name ($resumeNew -f 12) } 'Resume counts the 12 events read while paused'
+    if ((Read-ElementText (By-Id 'SessionEventsStatus')) -cne $pausedStatus) {
+        throw 'The status line changed when events arrived while paused.'
+    }
+    if (By-Id 'SessionEventsPausedDropped') { throw 'A dropped-event note appeared although the 12 events fit.' }
+    if ((@(Get-EventRowNames) -join '|') -cne ($before -join '|')) { throw 'Events were shown while paused.' }
+    Save-DetailsScreenshot 'session-events-paused'
+
+    Invoke-Button 'SessionEventsPause'
+    $null = Wait-EventsPauseButton $pauseName 'Pause offered again after Resume'
+    $null = Wait-EventsStatus $watchingStatus 'watching status line after Resume'
+    Move-EventsList 0
+    $null = Wait-ForUi {
+        $names = @(Get-EventRowNames)
+        if ($names.Count -gt 0 -and $names[0] -clike '*native-smoke-event-14') { $true }
+    } 'the 12 held events shown after Resume, the 12 oldest dropped by the list limit'
+    Move-EventsList 100
+    $null = Wait-ForUi { Find-RowByText (By-Id 'SessionEventsList') 'native-smoke-held-12' } 'newest held event after Resume'
+
+    Invoke-Button 'SessionEventsPause'
+    $null = Wait-EventsPauseButton $resumeName 'Resume offered during the second pause'
+    $null = Wait-ForUi { Visible-Name ($resumeNew -f 130) } 'Resume counts the 130 events of the second pause'
+    $note = Wait-ForUi { By-Id 'SessionEventsPausedDropped' } 'dropped-event note'
+    $expectedNote = $droppedNote -f 30, 100
+    if ($note.Current.Name -cne $expectedNote) {
+        throw "Unexpected dropped-event note: '$($note.Current.Name)'; expected '$expectedNote'."
+    }
+    if ((Read-ElementText (By-Id 'SessionEventsStatus')) -cne $pausedStatus) {
+        throw 'The status line changed when the held events overflowed.'
+    }
+    Save-DetailsScreenshot 'session-events-paused-dropped'
+
+    Invoke-Button 'SessionEventsPause'
+    $null = Wait-EventsPauseButton $pauseName 'Pause offered after the second Resume'
+    $null = Wait-ForUi { -not (By-Id 'SessionEventsPausedDropped') } 'dropped-event note cleared by Resume'
+    Move-EventsList 100
+    $null = Wait-ForUi { Find-RowByText (By-Id 'SessionEventsList') 'native-smoke-held-142' } 'newest event after the second Resume'
+    Move-EventsList 0
+    $null = Wait-ForUi {
+        $names = @(Get-EventRowNames)
+        if ($names.Count -gt 0 -and $names[0] -clike '*native-smoke-held-43') { $true }
+    } 'only the 100 newest events kept after the overflow'
+
+    # The journey ends paused, so Stop is proven to end the pause.
+    Invoke-Button 'SessionEventsPause'
+    $null = Wait-EventsPauseButton $resumeName 'Resume offered before Stop'
+    $null = Wait-EventsStatus $pausedStatus 'paused status line before Stop'
+    Write-Host 'PASS: event pause kept reading, held 12 then 130 events out of the list, counted them on Resume, named the 30 dropped events, and resumed in order.'
+}
+
 function Assert-EventsJourney {
     $createTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70"
     $observeTrace = "$createTrace,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images"
@@ -250,11 +348,13 @@ function Assert-EventsJourney {
         if ($status -and (Read-ElementText $status).StartsWith('Watching this exact session.')) { $status }
     } 'fresh Start after the disconnected watch'
     if (-not $stopped) { throw 'A fresh watch did not Start explicitly.' }
+    Assert-EventsPauseJourney
     Invoke-Button 'PrimaryButton'
     $null = Wait-ForUi {
         $status = By-Id 'SessionEventsStatus'
         if ($status -and (Read-ElementText $status).StartsWith('Watch stopped.')) { $status }
     } 'explicitly stopped event watch'
+    $null = Wait-ForUi { -not (By-Id 'SessionEventsPause') } 'Pause removed once Stop ended the paused watch'
     Invoke-Button 'CloseButton'
     Open-SessionFlyout
     Invoke-Button 'WatchSessionEventsButton'

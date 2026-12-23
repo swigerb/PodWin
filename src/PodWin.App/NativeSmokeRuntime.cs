@@ -285,6 +285,7 @@ internal sealed partial class NativeSmokeRuntime(
     private int ownedStage;
     private bool ownedRegistered;
     private int eventSubscriptions;
+    private readonly SemaphoreSlim eventsPauseSignal = new(0);
     private Action? notifyOwnedTerminated;
     internal bool IsEventsScenario { get; } = eventsScenario;
     internal bool IsImageLoadScenario { get; } = imageLoad;
@@ -554,9 +555,41 @@ internal sealed partial class NativeSmokeRuntime(
             }
             if (subscription >= 3)
                 fixture.LoseOwnedSession();
+            if (subscription == 2)
+            {
+                // The second watch is the one a person pauses. Each Pause brings events: 12 that fit the held
+                // buffer, then 130 that overflow it, so the journey sees the count and the dropped-event note.
+                var held = 0;
+                foreach (var burst in new[] { 12, 130 })
+                {
+                    await fixture.eventsPauseSignal.WaitAsync(cancellationToken);
+                    for (var count = 0; count < burst; count++)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        await Task.Yield();
+                        held++;
+                        yield return new RuntimeEvent
+                        {
+                            Type = "container",
+                            Action = "die",
+                            Actor = new RuntimeEventActor { ID = $"native-smoke-held-{held}", Attributes = [] },
+                            Scope = "local",
+                            Time = 1762214600 + held,
+                            TimeNano = (1762214600 + held) * 1_000_000_000L
+                        };
+                    }
+                }
+            }
             if (subscription >= 2)
                 await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         }
+    }
+
+    // The events dialog reports each Pause so the fake delivers its events while the view is paused.
+    internal void NoteEventsPauseChanged(bool paused)
+    {
+        if (paused)
+            eventsPauseSignal.Release();
     }
 
     private static NativeSmokeAgentSandboxSnapshot AgentSandboxSnapshotFor(

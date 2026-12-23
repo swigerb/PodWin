@@ -37,7 +37,11 @@ containers in the exact PodWin-owned session after consent. This is a single
 snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that
 are not reported are shown as "Not reported". Open Watch session events from the
 session status flyout in the title bar. Choose Start watching in the dialog to
-start the stream; events from before Start are not available. If the stream ends
+start the stream; events from before Start are not available. Pause stops showing
+events, not reading them: the stream keeps running, new events are held (the same
+100-event limit applies, and dropped events are counted and named) and counted on
+the Resume button. Stop, a stream that ends, or a changed session ends the pause
+and shows what was read. If the stream ends
 or fails, or the PodWin-owned session or owner changes, the dialog marks the watch
 disconnected and the timeline incomplete.
 An installed CLI alone does not guarantee healthy WSL components.

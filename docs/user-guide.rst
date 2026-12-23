@@ -238,6 +238,16 @@ as a container that starts or stops. Select **Start watching** to begin. Earlier
 available. If the watch ends or fails, or your PodWin session changes, the dialog says that the
 list is incomplete.
 
+While a watch runs, **Pause** stops the list from changing so that you can read it. Pausing
+stops showing events, not reading them: PodWin keeps reading, holds the new events and counts
+them on the button, for example **Resume (12 new)**. **Resume** adds the held events to the
+list in the order they arrived. The list keeps the 100 newest events, and so does the held
+group. If more than 100 events arrive while you are paused, a note says how many were
+dropped. **Stop**, a watch that ends, or a changed session ends the pause and shows
+everything that PodWin read. A screen reader hears one message when you pause or resume, not
+one for each new event. Image events, such as a pull, tag, or delete, and event kinds that
+PodWin does not know appear as the runtime reports them.
+
 The Environment page
 ~~~~~~~~~~~~~~~~~~~~
 

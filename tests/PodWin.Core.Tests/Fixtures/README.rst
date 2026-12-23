@@ -15,6 +15,27 @@ They are pinned to the microsoft/WSL tag 3.1.0, commit
 ``status`` and ``id`` fields described by PR 42116. A tag reference is not proof
 of installed-binary equivalence.
 
+The ``events-image-3.1.0.json`` fixture is original synthetic NDJSON with one line for
+each image action that Docker documents (``pull``, ``tag``, ``push``, ``save``,
+``load``, ``import``, ``untag``, ``delete``) and for ``prune``, which has an empty
+actor ID and no ``id`` field. The shapes follow the same 3.1.0 tag. It was checked on
+December 23, 2026 in the public source, without running WSLc:
+
+* https://github.com/microsoft/WSL/blob/3.1.0/src/windows/wslcsession/DockerEventTracker.cpp#L183-L186
+  routes every event of type ``image`` to ``OnImageEvent`` with the Docker action
+  unchanged. There is no list of image actions. Lines 310-343 parse the actor; a
+  missing ``Actor.ID`` is accepted only for ``prune`` (line 337).
+* https://github.com/microsoft/WSL/blob/3.1.0/src/windows/wslcsession/WSLCSession.cpp#L2714-L2718
+  records the event as ``("image", Action, ImageId, Attributes, TimeNano)``, and line 527
+  registers the handler.
+* https://github.com/microsoft/WSL/blob/3.1.0/src/windows/wslc/services/SessionService.cpp#L61-L89
+  writes ``status`` for container and image events and ``id`` only when the actor ID is
+  not empty. https://github.com/microsoft/WSL/blob/3.1.0/src/windows/inc/wslc_schema.h#L399-L414
+  always writes ``Actor.ID`` and ``Attributes``, so ``prune`` arrives with ``"ID":""``.
+
+PodWin's event reader has no list of known kinds: ``Type`` and ``Action`` are open
+strings, so image events and kinds that do not exist yet are shown as they arrive.
+
 WSLc 3.0.5 tagged fixtures
 -------------------------
 

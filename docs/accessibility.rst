@@ -140,6 +140,20 @@ launch-at-sign-in confirmation):
 
 These checks stay unchecked until that evidence exists.
 
+Session events Pause (owner-gated)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The Session events dialog offers **Pause** while a watch runs. Its status line is the
+only live text: it says that the watch is paused or watching once, when you press the
+button. The button's accessible name changes only between Pause and Resume, because a
+name that counted would be read again for every event. The count is in the visible
+label (**Resume (12 new)**) and in the button's description, and a note below the
+status says how many events were dropped when more than the list holds arrived.
+Source contracts and the ``-Events`` harness check these bindings and the order of the
+events. They do not prove what Narrator says. An authorized owner confirms with
+Narrator that pressing Pause or Resume gives one message, and that events arriving
+while paused say nothing.
+
 Settings verification (owner-gated)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
