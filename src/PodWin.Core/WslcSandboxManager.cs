@@ -819,17 +819,19 @@ public sealed class WslcSandboxManager(
             // Covers all disposed-state failures, including the shutdown override.
             ObjectDisposedException)
             return;
-        Report(SandboxFailureOperation.AgentCreate, failure.HResult);
+        Report(SandboxFailureOperation.AgentCreate, failure.HResult, WslcSdkFailures.Classify(failure));
     }
 
-    private void Report(SandboxFailureOperation operation, int errorCode)
+    private void Report(SandboxFailureOperation operation, int errorCode, WslcSdkFailure cause = WslcSdkFailure.None)
     {
         try
         {
-            if (failureReporter is not null)
-                failureReporter.Report(operation, errorCode);
-            else
+            if (failureReporter is null)
                 System.Diagnostics.Trace.TraceError("Sandbox{0} HResult={1}", operation, errorCode);
+            else if (operation == SandboxFailureOperation.AgentCreate)
+                failureReporter.ReportAgentCreate(errorCode, cause);
+            else
+                failureReporter.Report(operation, errorCode);
         }
         catch (Exception ex)
         {

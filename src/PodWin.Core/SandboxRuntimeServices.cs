@@ -121,6 +121,13 @@ public enum SandboxFailureOperation { Notification, Expiry, Execution, AgentCrea
 public interface ISandboxFailureReporter
 {
     void Report(SandboxFailureOperation operation, int errorCode);
+
+    /// <summary>
+    /// An agent's create failed. <paramref name="cause"/> names a cause the user can fix, or is None. A reporter
+    /// that does not tell the user anything more than the code can keep this default.
+    /// </summary>
+    void ReportAgentCreate(int errorCode, WslcSdkFailure cause) =>
+        Report(SandboxFailureOperation.AgentCreate, errorCode);
 }
 
 // The reclaimer seam. Returns a typed outcome with nullable observed bytes.

@@ -1051,7 +1051,7 @@ public sealed class AgentSandboxesViewModelTests
         var diagnostic = reporter.IndexOf(
             "diagnostics.Record(DiagnosticEvent.AgentSandboxCreateFailed, errorCode);",
             StringComparison.Ordinal);
-        var signal = reporter.IndexOf("session.ReportCreateFailure();", StringComparison.Ordinal);
+        var signal = reporter.IndexOf("session.ReportCreateFailure(cause);", StringComparison.Ordinal);
         Assert.True(diagnostic >= 0);
         Assert.True(diagnostic < signal);
     }
@@ -1232,6 +1232,63 @@ public sealed class AgentSandboxesViewModelTests
         Assert.Equal(LocalizationTests.English.GetString("AgentSandboxesCreateFailed"), vm.LastAction);
         Assert.Equal(LocalizationTests.English.GetString("AgentSandboxesCreateFailedDetail"),
             vm.LastActionErrorDetail);
+    }
+
+    [Theory]
+    [InlineData(WslcSdkFailure.PodWinUpdateNeeded, "WslcFailurePodWinUpdateNeeded")]
+    [InlineData(WslcSdkFailure.WslUpdateNeeded, "WslcFailureWslUpdateNeeded")]
+    [InlineData(WslcSdkFailure.ContainersBlockedByPolicy, "WslcFailureContainersBlocked")]
+    [InlineData(WslcSdkFailure.RegistryBlockedByPolicy, "WslcFailureRegistryBlocked")]
+    public async Task AgentCreateFailureNamesTheCauseTheUserCanFixBeforeTheStandingDetail(
+        WslcSdkFailure cause, string reasonKey)
+    {
+        var strings = LocalizationTests.English;
+        var manager = new NotificationManager { Empty = true };
+        var dispatcher = new QueuedDispatcher();
+        var session = new AgentSandboxSession();
+        using var vm = Create(manager, dispatcher, session: session);
+        vm.Activate();
+        await dispatcher.RunUntilAsync(() => manager.Reads == 1 && dispatcher.Actions.IsEmpty);
+
+        session.ReportCreateFailure(cause);
+        dispatcher.RunOne();
+
+        Assert.Equal(strings.GetString("AgentSandboxesCreateFailed"), vm.LastAction);
+        Assert.Equal(
+            strings.GetString(reasonKey) + " " + strings.GetString("AgentSandboxesCreateFailedDetail"),
+            vm.LastActionErrorDetail);
+        Assert.True(vm.HasLastActionError);
+
+        // The next failure replaces the cause; one without a cause shows only the standing detail.
+        session.ReportCreateFailure();
+        dispatcher.RunOne();
+        Assert.Equal(strings.GetString("AgentSandboxesCreateFailedDetail"), vm.LastActionErrorDetail);
+    }
+
+    [Fact]
+    public void AgentCreateFailureCauseIsRecordedBeforeSubscribersAreNotified()
+    {
+        var session = new AgentSandboxSession();
+        WslcSdkFailure seen = WslcSdkFailure.None;
+        session.CreateFailureChanged += (_, _) => seen = session.CreateFailureCause;
+
+        session.ReportCreateFailure(WslcSdkFailure.RegistryBlockedByPolicy);
+        Assert.Equal(WslcSdkFailure.RegistryBlockedByPolicy, seen);
+
+        session.ReportCreateFailure();
+        Assert.Equal(WslcSdkFailure.None, seen);
+        Assert.Equal(2, session.CreateFailureRevision);
+    }
+
+    [Fact]
+    public void UserGuideSaysThatAFailedAgentCreateNamesACauseTheUserCanFix()
+    {
+        var guide = Regex.Replace(SourceTree.Read(@"docs\user-guide.rst"), @"\s+", " ");
+
+        Assert.Contains(
+            "When an agent's request to create a sandbox fails, PodWin adds nothing to the list and says so. " +
+            "If you or your administrator can fix the cause, the page names it first:",
+            guide, StringComparison.Ordinal);
     }
 
     [Fact]

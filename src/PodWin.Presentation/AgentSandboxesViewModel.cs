@@ -266,9 +266,15 @@ public sealed partial class AgentSandboxesViewModel(
         createFailureVisible = true;
         LastAction = strings.GetString("AgentSandboxesCreateFailed");
         LastActionTitle = strings.GetString("AgentSandboxesActionTitle");
-        LastActionErrorDetail = strings.GetString("AgentSandboxesCreateFailedDetail");
+        LastActionErrorDetail = CreateFailureDetail(consent.Session.CreateFailureCause);
         OnPropertyChanged(nameof(HasLastActionError));
     }
+
+    // A cause the user can fix comes first, then the standing fact that no sandbox was added.
+    private string CreateFailureDetail(WslcSdkFailure cause) =>
+        WslcSdkFailureText.MessageKey(cause) is { } key
+            ? string.Concat(strings.GetString(key), " ", strings.GetString("AgentSandboxesCreateFailedDetail"))
+            : strings.GetString("AgentSandboxesCreateFailedDetail");
 
     private async void RefreshLatest()
     {

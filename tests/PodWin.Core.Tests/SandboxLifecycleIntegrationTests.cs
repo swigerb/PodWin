@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -42,6 +43,63 @@ public sealed class SandboxLifecycleIntegrationTests
             SandboxFailureOperation.AgentCreate,
             Assert.Single(h.Failures.Events).Operation);
         Assert.Empty(await h.Manager.ListAsync(CancellationToken.None));
+    }
+
+    public static TheoryData<int, string> AgentCreateCauses => new()
+    {
+        { unchecked((int)0x8004060B), "This version of PodWin does not support the installed version of WSL. Check the Microsoft Store for a PodWin update." },
+        { unchecked((int)0x80040615), "The installed version of WSL is too old for this action. Run wsl --update in a terminal, then try again." },
+        { unchecked((int)0x8004060C), "Your organization has turned off WSL containers on this PC. Contact your administrator." },
+        { unchecked((int)0x8004060D), "Your organization does not allow images from this registry. Use an allowed registry, or contact your administrator." }
+    };
+
+    [Theory]
+    [MemberData(nameof(AgentCreateCauses))]
+    public async Task AgentCreateFailureTellsTheUserTheCauseOnTheAgentSandboxesPage(int hresult, string reason)
+    {
+        await using var h = new SandboxUiHarness();
+        h.Failures.PageSignal = h.Session.ReportCreateFailure;
+        await h.View.SetMcpEnabledAsync(true, CancellationToken.None);
+        h.View.Activate();
+        await h.View.RefreshAsync(CancellationToken.None);
+#pragma warning disable CA2201 // The WinRT projection raises COMException for a failed HRESULT.
+        h.Scopes.Owner.CreateContainerFailure = new COMException(@"PRIVATE_NATIVE_TEXT C:\secret", hresult);
+#pragma warning restore CA2201
+        using var arguments = JsonDocument.Parse("""{"image":"nginx"}""");
+
+        var result = await new SandboxMcpTools(h.Manager).CallAsync(
+            "create_sandbox", arguments.RootElement, CancellationToken.None);
+
+        Assert.True(result.IsError);
+        Assert.Equal("PodWin could not finish creating the sandbox.", h.View.LastAction);
+        Assert.Equal(reason + " PodWin did not add an active sandbox to the Agent Sandboxes list.",
+            h.View.LastActionErrorDetail);
+        var shown = h.View.LastAction + h.View.LastActionErrorDetail;
+        Assert.DoesNotContain("PRIVATE_NATIVE_TEXT", shown, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", shown, StringComparison.Ordinal);
+        Assert.DoesNotContain("0x", shown, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal([WslcSdkFailures.Classify(hresult)], h.Failures.AgentCreateCauses);
+        Assert.Empty(await h.Manager.ListAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task AgentCreateFailureWithoutAFixableCauseKeepsTheStandingDetail()
+    {
+        await using var h = new SandboxUiHarness();
+        h.Failures.PageSignal = h.Session.ReportCreateFailure;
+        await h.View.SetMcpEnabledAsync(true, CancellationToken.None);
+        h.View.Activate();
+        await h.View.RefreshAsync(CancellationToken.None);
+#pragma warning disable CA2201 // The WinRT projection raises COMException for a failed HRESULT.
+        h.Scopes.Owner.CreateContainerFailure = new COMException("PRIVATE_NATIVE_TEXT", unchecked((int)0x80004005));
+#pragma warning restore CA2201
+        using var arguments = JsonDocument.Parse("""{"image":"nginx"}""");
+
+        await new SandboxMcpTools(h.Manager).CallAsync(
+            "create_sandbox", arguments.RootElement, CancellationToken.None);
+
+        Assert.Equal("PodWin did not add an active sandbox to the Agent Sandboxes list.", h.View.LastActionErrorDetail);
+        Assert.Equal([WslcSdkFailure.None], h.Failures.AgentCreateCauses);
     }
 
     [Fact]
@@ -566,7 +624,16 @@ internal sealed class SandboxTestScopes : ISandboxOwnerScopeFactory, ISessionOwn
 internal sealed class SandboxTestFailureReporter : ISandboxFailureReporter
 {
     public List<(SandboxFailureOperation Operation, int ErrorCode)> Events { get; } = [];
+    public List<WslcSdkFailure> AgentCreateCauses { get; } = [];
+    // Stands in for the App's reporter, which records the code and then tells the Agent Sandboxes page.
+    public Action<WslcSdkFailure>? PageSignal { get; set; }
     public void Report(SandboxFailureOperation operation, int errorCode) => Events.Add((operation, errorCode));
+    public void ReportAgentCreate(int errorCode, WslcSdkFailure cause)
+    {
+        Report(SandboxFailureOperation.AgentCreate, errorCode);
+        AgentCreateCauses.Add(cause);
+        PageSignal?.Invoke(cause);
+    }
 }
 
 internal sealed class SandboxTestOwner : ISandboxSessionOwner, ISandboxEgressOwner

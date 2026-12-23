@@ -33,9 +33,12 @@ public sealed class AgentSandboxSession
 {
     private long revision;
     private long createFailureRevision;
+    private int createFailureCause;
     private int enabled;
     public long Revision => Interlocked.Read(ref revision);
     public long CreateFailureRevision => Interlocked.Read(ref createFailureRevision);
+    /// <summary>The user-fixable cause of the latest create failure, or None.</summary>
+    public WslcSdkFailure CreateFailureCause => (WslcSdkFailure)Volatile.Read(ref createFailureCause);
     public bool IsEnabled => Volatile.Read(ref enabled) != 0;
     public event EventHandler? CreateFailureChanged;
 
@@ -45,8 +48,11 @@ public sealed class AgentSandboxSession
         Volatile.Write(ref enabled, value ? 1 : 0);
     }
 
-    public void ReportCreateFailure()
+    public void ReportCreateFailure() => ReportCreateFailure(WslcSdkFailure.None);
+
+    public void ReportCreateFailure(WslcSdkFailure cause)
     {
+        Volatile.Write(ref createFailureCause, (int)cause);
         Interlocked.Increment(ref createFailureRevision);
         if (CreateFailureChanged is not { } changed)
             return;

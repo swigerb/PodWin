@@ -724,6 +724,10 @@ Agent Sandboxes and opt-in MCP
 * When only the limit is unknown, it says **Output 768 KB used; limit unavailable**.
 * When both are unknown, it says **Output usage and limit unavailable**.
 * A failed refresh keeps the last snapshot with a stale or error notice.
+* When an agent's request to create a sandbox fails, PodWin adds nothing to the list and
+  says so. If you or your administrator can fix the cause, the page names it first: PodWin
+  or WSL needs an update, or your organization turned off WSL containers or blocked the
+  registry. It never shows error numbers or runtime text.
 
 .. figure:: images/synthetic/agentsandboxes-light.png
    :alt: PodWin title bar reading "WSLc container manager"; Agent Sandboxes page in light theme. The description is Local agents, sandboxes, and MCP. MCP is off. The warning says MCP is unavailable with NativeSmoke: listener unavailable (fake only). The Enable MCP for this launch action is visible. The Preview scope message says Kill Switch stops the sandbox container without deleting disk storage. This panel does not destroy sandboxes or reclaim storage. No agent sandboxes are active.

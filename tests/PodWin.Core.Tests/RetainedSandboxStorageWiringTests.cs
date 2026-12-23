@@ -74,7 +74,7 @@ public sealed class RetainedSandboxStorageWiringTests
         Assert.Contains("SandboxFailureOperation.AgentCreate", source, StringComparison.Ordinal);
         Assert.Contains("diagnostics.Record(DiagnosticEvent.AgentSandboxCreateFailed, errorCode);",
             source, StringComparison.Ordinal);
-        Assert.Contains("session.ReportCreateFailure();", source, StringComparison.Ordinal);
+        Assert.Contains("session.ReportCreateFailure(cause);", source, StringComparison.Ordinal);
         Assert.Contains(
             "new SandboxFailureReporter(\n                provider.GetRequiredService<LocalDiagnostics>(),\n" +
             "                provider.GetRequiredService<AgentSandboxSession>())",

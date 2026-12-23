@@ -97,8 +97,7 @@ internal static partial class AppServices
         {
             if (operation == SandboxFailureOperation.AgentCreate)
             {
-                diagnostics.Record(DiagnosticEvent.AgentSandboxCreateFailed, errorCode);
-                session.ReportCreateFailure();
+                ReportAgentCreate(errorCode, WslcSdkFailure.None);
                 return;
             }
             var diagnostic = operation switch
@@ -109,6 +108,12 @@ internal static partial class AppServices
                 _ => throw new ArgumentOutOfRangeException(nameof(operation))
             };
             diagnostics.Record(diagnostic, errorCode);
+        }
+
+        public void ReportAgentCreate(int errorCode, WslcSdkFailure cause)
+        {
+            diagnostics.Record(DiagnosticEvent.AgentSandboxCreateFailed, errorCode);
+            session.ReportCreateFailure(cause);
         }
     }
 #endif
