@@ -5471,6 +5471,108 @@ Ports : {5}</value>
   <data name="WslcFailureRegistryBlocked" xml:space="preserve">
     <value>Votre organisation n'autorise pas les images de ce registre. Utilisez un registre autorisé ou contactez votre administrateur.</value>
   </data>
+  <data name="ManagedPolicyHeading" xml:space="preserve">
+    <value>Géré par votre organisation</value>
+  </data>
+  <data name="ManagedPolicyCaption" xml:space="preserve">
+    <value>Votre organisation définit ces stratégies WSL. PodWin les lit à l'ouverture de cette page, quand vous choisissez Actualiser et quand il recherche des sessions. Il ne les modifie jamais.</value>
+  </data>
+  <data name="ManagedPolicyContainersLabel" xml:space="preserve">
+    <value>Conteneurs WSL</value>
+  </data>
+  <data name="ManagedPolicyPrivilegedLabel" xml:space="preserve">
+    <value>Conteneurs privilégiés</value>
+  </data>
+  <data name="ManagedPolicyRegistriesLabel" xml:space="preserve">
+    <value>Registres autorisés</value>
+  </data>
+  <data name="ManagedPolicyStateAllowed" xml:space="preserve">
+    <value>Autorisé</value>
+  </data>
+  <data name="ManagedPolicyStateBlocked" xml:space="preserve">
+    <value>Bloqué</value>
+  </data>
+  <data name="ManagedPolicyStateNotConfigured" xml:space="preserve">
+    <value>Non configuré</value>
+  </data>
+  <data name="ManagedPolicyStateCouldNotRead" xml:space="preserve">
+    <value>Lecture impossible</value>
+  </data>
+  <data name="ManagedPolicyContainersBlocked" xml:space="preserve">
+    <value>Votre organisation a désactivé les conteneurs WSL. Contactez votre administrateur si vous en avez besoin.</value>
+  </data>
+  <data name="ManagedPolicyContainersNotConfigured" xml:space="preserve">
+    <value>Aucune règle n'est définie, donc WSL autorise les conteneurs.</value>
+  </data>
+  <data name="ManagedPolicyPrivilegedNote" xml:space="preserve">
+    <value>PodWin ne démarre jamais de conteneurs privilégiés.</value>
+  </data>
+  <data name="ManagedPolicyRegistriesNotConfigured" xml:space="preserve">
+    <value>Aucune liste n'est définie, donc WSL télécharge des images depuis n'importe quel registre.</value>
+  </data>
+  <data name="ManagedPolicyRegistriesAllowedOne" xml:space="preserve">
+    <value>WSL télécharge des images uniquement depuis ce registre.</value>
+  </data>
+  <data name="ManagedPolicyRegistriesAllowedMany" xml:space="preserve">
+    <value>WSL télécharge des images uniquement depuis ces {0} registres.</value>
+  </data>
+  <data name="ManagedPolicyCouldNotRead" xml:space="preserve">
+    <value>PodWin n'a pas pu lire cette stratégie. WSLc décide de ce qui se passe.</value>
+  </data>
+  <data name="ManagedPolicyReasonAccessDenied" xml:space="preserve">
+    <value>Windows a refusé l'accès.</value>
+  </data>
+  <data name="ManagedPolicyReasonWrongType" xml:space="preserve">
+    <value>La valeur n'est pas un nombre.</value>
+  </data>
+  <data name="ManagedPolicyReasonInvalidValue" xml:space="preserve">
+    <value>La valeur n'est ni 0 ni 1.</value>
+  </data>
+  <data name="ManagedPolicyReasonFailed" xml:space="preserve">
+    <value>Windows n'a pas pu la lire.</value>
+  </data>
+  <data name="ManagedPolicyRowName" xml:space="preserve">
+    <value>{0} : {1}</value>
+  </data>
+  <data name="ManagedPolicyRowNameDetail" xml:space="preserve">
+    <value>{0} : {1}. {2}</value>
+  </data>
+  <data name="ManagedPolicyRefresh" xml:space="preserve">
+    <value>Actualiser</value>
+  </data>
+  <data name="ManagedPolicyRefreshName" xml:space="preserve">
+    <value>Actualiser la stratégie de l'organisation</value>
+  </data>
+  <data name="ManagedPolicyCopyList" xml:space="preserve">
+    <value>Copier la liste</value>
+  </data>
+  <data name="ManagedPolicyCopyListName" xml:space="preserve">
+    <value>Copier la liste des registres autorisés</value>
+  </data>
+  <data name="ManagedPolicyCopied" xml:space="preserve">
+    <value>La liste des registres autorisés a été copiée.</value>
+  </data>
+  <data name="ManagedPolicyCopyFailed" xml:space="preserve">
+    <value>La liste n'a pas pu être copiée.</value>
+  </data>
+  <data name="ManagedPolicyRead" xml:space="preserve">
+    <value>Dernière lecture : {0}.</value>
+  </data>
+  <data name="ManagedSetupContainersBlocked" xml:space="preserve">
+    <value>Votre organisation a désactivé les conteneurs WSL sur ce PC (stratégie « Autoriser le conteneur WSL »). PodWin ne peut pas créer de session. Contactez votre administrateur, puis choisissez Vérifier à nouveau.</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyContainers" xml:space="preserve">
+    <value>Stratégie des conteneurs WSL</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyPrivileged" xml:space="preserve">
+    <value>Stratégie des conteneurs privilégiés</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyRegistries" xml:space="preserve">
+    <value>Stratégie de la liste des registres autorisés</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyConfigured" xml:space="preserve">
+    <value>Configurée</value>
+  </data>
   <data name="AgentSandboxSettingsScopeHeader.Text" xml:space="preserve">
     <value>Écouteur et réseau</value>
   </data>

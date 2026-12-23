@@ -5470,6 +5470,108 @@ ID: {1}
   <data name="WslcFailureRegistryBlocked" xml:space="preserve">
     <value>組織の設定により、このレジストリのイメージは使用できません。許可されているレジストリを使用するか、管理者に問い合わせてください。</value>
   </data>
+  <data name="ManagedPolicyHeading" xml:space="preserve">
+    <value>組織による管理</value>
+  </data>
+  <data name="ManagedPolicyCaption" xml:space="preserve">
+    <value>これらの WSL ポリシーは組織が設定します。PodWin は、このページを開いたとき、[更新] を選んだとき、セッションを確認するときに読み取ります。PodWin がポリシーを変更することはありません。</value>
+  </data>
+  <data name="ManagedPolicyContainersLabel" xml:space="preserve">
+    <value>WSL コンテナー</value>
+  </data>
+  <data name="ManagedPolicyPrivilegedLabel" xml:space="preserve">
+    <value>特権コンテナー</value>
+  </data>
+  <data name="ManagedPolicyRegistriesLabel" xml:space="preserve">
+    <value>許可されたレジストリ</value>
+  </data>
+  <data name="ManagedPolicyStateAllowed" xml:space="preserve">
+    <value>許可</value>
+  </data>
+  <data name="ManagedPolicyStateBlocked" xml:space="preserve">
+    <value>ブロック</value>
+  </data>
+  <data name="ManagedPolicyStateNotConfigured" xml:space="preserve">
+    <value>未構成</value>
+  </data>
+  <data name="ManagedPolicyStateCouldNotRead" xml:space="preserve">
+    <value>読み取れません</value>
+  </data>
+  <data name="ManagedPolicyContainersBlocked" xml:space="preserve">
+    <value>組織が WSL コンテナーを無効にしています。必要な場合は、管理者に問い合わせてください。</value>
+  </data>
+  <data name="ManagedPolicyContainersNotConfigured" xml:space="preserve">
+    <value>ルールが設定されていないため、WSL はコンテナーを許可します。</value>
+  </data>
+  <data name="ManagedPolicyPrivilegedNote" xml:space="preserve">
+    <value>PodWin が特権コンテナーを起動することはありません。</value>
+  </data>
+  <data name="ManagedPolicyRegistriesNotConfigured" xml:space="preserve">
+    <value>リストが設定されていないため、WSL はどのレジストリからでもイメージを取得します。</value>
+  </data>
+  <data name="ManagedPolicyRegistriesAllowedOne" xml:space="preserve">
+    <value>WSL は、このレジストリからのみイメージを取得します。</value>
+  </data>
+  <data name="ManagedPolicyRegistriesAllowedMany" xml:space="preserve">
+    <value>WSL は、これら {0} 件のレジストリからのみイメージを取得します。</value>
+  </data>
+  <data name="ManagedPolicyCouldNotRead" xml:space="preserve">
+    <value>PodWin はこのポリシーを読み取れませんでした。結果は WSLc が決定します。</value>
+  </data>
+  <data name="ManagedPolicyReasonAccessDenied" xml:space="preserve">
+    <value>Windows がアクセスを拒否しました。</value>
+  </data>
+  <data name="ManagedPolicyReasonWrongType" xml:space="preserve">
+    <value>値が数値ではありません。</value>
+  </data>
+  <data name="ManagedPolicyReasonInvalidValue" xml:space="preserve">
+    <value>値が 0 でも 1 でもありません。</value>
+  </data>
+  <data name="ManagedPolicyReasonFailed" xml:space="preserve">
+    <value>Windows が読み取れませんでした。</value>
+  </data>
+  <data name="ManagedPolicyRowName" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="ManagedPolicyRowNameDetail" xml:space="preserve">
+    <value>{0}: {1}。{2}</value>
+  </data>
+  <data name="ManagedPolicyRefresh" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="ManagedPolicyRefreshName" xml:space="preserve">
+    <value>組織のポリシーを更新</value>
+  </data>
+  <data name="ManagedPolicyCopyList" xml:space="preserve">
+    <value>リストをコピー</value>
+  </data>
+  <data name="ManagedPolicyCopyListName" xml:space="preserve">
+    <value>許可されたレジストリのリストをコピー</value>
+  </data>
+  <data name="ManagedPolicyCopied" xml:space="preserve">
+    <value>許可されたレジストリのリストをコピーしました。</value>
+  </data>
+  <data name="ManagedPolicyCopyFailed" xml:space="preserve">
+    <value>リストをコピーできませんでした。</value>
+  </data>
+  <data name="ManagedPolicyRead" xml:space="preserve">
+    <value>最終読み取り: {0}</value>
+  </data>
+  <data name="ManagedSetupContainersBlocked" xml:space="preserve">
+    <value>組織の設定により、この PC では WSL コンテナーが無効になっています (ポリシー「WSL コンテナーを許可する」)。PodWin はセッションを作成できません。管理者に問い合わせてから、[再確認] を選んでください。</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyContainers" xml:space="preserve">
+    <value>WSL コンテナーのポリシー</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyPrivileged" xml:space="preserve">
+    <value>特権コンテナーのポリシー</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyRegistries" xml:space="preserve">
+    <value>レジストリ許可リストのポリシー</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyConfigured" xml:space="preserve">
+    <value>構成済み</value>
+  </data>
   <data name="AgentSandboxSettingsScopeHeader.Text" xml:space="preserve">
     <value>リスナーとネットワーク</value>
   </data>
