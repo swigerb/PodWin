@@ -252,6 +252,23 @@ public sealed class JsonImageShortListsStoreTests : IDisposable
         Assert.True(new FileInfo(ListPath).Length > JsonImageShortListsStore.MaximumBytes);
     }
 
+    // The depth bound is 8 levels, and the root object is the first level. The numbers are the contract on purpose, so
+    // that a changed bound fails here.
+    [Theory]
+    [InlineData(7, ImageShortListsLoadNotice.None, true)]
+    [InlineData(8, ImageShortListsLoadNotice.Damaged, false)]
+    public async Task AFileNestedDeeperThanEightLevelsIsDamagedAndOneOfEightLevelsLoads(
+        int nestedArrays, ImageShortListsLoadNotice notice, bool canSave)
+    {
+        var nest = new string('[', nestedArrays) + new string(']', nestedArrays);
+        await WriteAsync($$"""{"SchemaVersion":1,"Recent":[],"Pinned":[],"Extra":{{nest}}}""");
+
+        var loaded = await Store.LoadAsync(CancellationToken.None);
+
+        Assert.Equal(notice, loaded.Notice);
+        Assert.Equal(canSave, loaded.CanSave);
+    }
+
     [Fact]
     public async Task AFileThatCannotBeReadIsReportedAndLeftAlone()
     {
