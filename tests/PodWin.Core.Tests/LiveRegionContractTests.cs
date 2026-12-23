@@ -63,6 +63,7 @@ public sealed class LiveRegionContractTests
         new("ContainerResourceUsageDialog.xaml", "ContainerResourceUsageStatus"),
         Code("ContainerRunDialog.xaml", "ContainerRunReviewHint"),
         Code("ContainersPage.xaml", "ContainerActionStatus"),
+        Code("ContainersPage.xaml", "ContainersInventoryCount"),
         Code("ContainersPage.xaml", "InventoryStatus"),
         new("EnvironmentPage.xaml", "EnvironmentCopyDiagnosticsStatus"),
         new("HumanSandboxTrialProgressView.xaml", "HumanSandboxTrialRunStatus"),
@@ -113,6 +114,8 @@ public sealed class LiveRegionContractTests
             [@"announceTimer\.Tick\s*\+=\s*AnnounceTimer_Tick", @"announceTimer\.Start\(\)"]),
         new("ContainerActionStatus", "ContainersPage.xaml.cs", "ScheduleStatusAnnouncement",
             [], [@"\bScheduleStatusAnnouncement\(\s*ActionStatus\s*\)"]),
+        new("ContainersInventoryCount", "ContainersPage.xaml.cs", "ScheduleStatusAnnouncement",
+            [], [@"\bScheduleStatusAnnouncement\(\s*ItemCount\s*\)"]),
         new("InventoryStatus", "ContainersPage.xaml.cs", "ScheduleStatusAnnouncement",
             [], [@"\bScheduleStatusAnnouncement\(\s*InventoryStatus\s*,"]),
         new("OwnedSessionRecoveryText", @"Shell\SessionFlyoutPresenter.cs", "SessionFlow_PropertyChanged",
@@ -247,6 +250,44 @@ public sealed class LiveRegionContractTests
                 Assert.True(Regex.IsMatch(code, pattern),
                     $"{entry.CodeFile}: nothing calls {entry.Method} for {entry.Key} ({pattern}).");
         }
+    }
+
+    // Narrator treats an element as a live region only when it sets a LiveSetting, so an element that code raises the event
+    // for sets one. The calls are read from the code, not from the pinned list, so a call that names a new element without
+    // pinning it is caught too. An element that its own XAML does not declare is created in code and checked below.
+    [Fact]
+    public void EveryElementThatCodeRaisesTheEventForSetsALiveSetting()
+    {
+        var root = Path.Combine(SourceTree.Root(), "src", "PodWin.App");
+        var raised = new List<string>();
+        foreach (var path in Directory.EnumerateFiles(root, "*.xaml.cs", SearchOption.AllDirectories))
+        {
+            if (IsBuildOutput(Path.GetRelativePath(root, path)) || !File.Exists(path[..^3]))
+                continue;
+            var code = SourceTree.StripCommentsAndLiterals(File.ReadAllText(path));
+            if (!Regex.IsMatch(code, raise))
+                continue;
+            var declared = XDocument.Load(path[..^3]).Descendants()
+                .Where(element => element.Attribute(LiveRegionSource.Xaml + "Name") is not null)
+                .ToLookup(element => (string)element.Attribute(LiveRegionSource.Xaml + "Name")!);
+            var named = Regex.Matches(
+                    code, @"\b(?:FromElement|CreatePeerForElement|ScheduleStatusAnnouncement|SetStatus)\(\s*([A-Za-z_]\w*)\s*[,)]")
+                .Select(match => match.Groups[1].Value)
+                .Where(declared.Contains)
+                .Distinct();
+            foreach (var name in named)
+            {
+                raised.Add($"{Path.GetFileName(path)}: {name}");
+                Assert.All(declared[name], element => Assert.True(
+                    element.Attribute("AutomationProperties.LiveSetting") is not null,
+                    $"{Path.GetFileName(path)} raises LiveRegionChanged for {name}, which sets no LiveSetting, so a " +
+                    "screen reader does not treat it as a live region."));
+            }
+        }
+
+        Assert.Contains("ContainersPage.xaml.cs: ItemCount", raised);
+        Assert.Contains("ContainersPage.xaml.cs: InventoryStatus", raised);
+        Assert.Contains("MainWindow.xaml.cs: SnapshotText", raised);
     }
 
     // A line that code creates has no XAML to scan. The files that create one are pinned, and each is read from code.
