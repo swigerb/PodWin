@@ -195,6 +195,17 @@ create command, for example when PodWin can't recognize the processor architectu
 says **Result unknown**, PodWin has read the list once and says whether it shows the volume. It never runs the
 command again by itself. If you still want the volume, check the list and create it again.
 
+**Create network…** is off in these cases. Another session than your PodWin session is connected: Networks reads
+and creates only in the session that PodWin created, so connect that one. PodWin hasn't read the network list yet,
+or the last read failed: choose **Read networks** or **Refresh**, because PodWin checks the name against a current
+list. PodWin is busy with another operation: wait for it to finish. Your WSLc is older than 3.1.0: the page says so,
+and updating WSLc turns the button on. If a result says **Result unknown**, PodWin has read the list once and says
+whether it shows the network. It never runs the command again by itself. If you still want the network, check the
+list and create it again. If a result says that the list doesn't show the network yet, choose **Refresh inventory**.
+If a result says **Network not created** and that WSLc reported a failure, WSLc refused the command. PodWin doesn't
+show WSLc's own message, so check the settings, for example whether another network already uses the subnet, and
+try again.
+
 An empty list belongs only to the connected session. PodWin cannot show containers from Docker
 Desktop.
 

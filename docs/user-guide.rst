@@ -586,8 +586,7 @@ for an unused, non-reserved network. PodWin shows
 **Delete network {name}?** with the exact network name, short ID, driver, and session, and
 makes **Cancel** the default. PodWin must re-read the network inventory and confirm the exact
 name immediately before removal; no force option is used. **Refresh inventory** in a network
-result asks for the same read confirmation first. Bridge creation, including an
-optional subnet, and network prune are not available. Host
+result asks for the same read confirmation first. Network prune is not available. Host
 networking and other host modes are unsupported, and PodWin changes no host configuration.
 Filter an observed inventory by network name, driver, scope, or ID and sort by name, driver,
 or endpoint count; filtering and sorting never reread the session. When there is room, the
@@ -602,6 +601,48 @@ or safe to delete. Visiting these pages performs no runtime operation.
 .. figure:: images/synthetic/networks-light.png
    :alt: PodWin title bar reading "WSLc container manager"; Networks page in light theme showing the centered Open session controls action and the Owned session required state with guidance to disconnect, create or reconnect the PodWin session, and check its state.
    :width: 100%
+
+**Create a network**
+
+Choose **Create network…** next to **Refresh**. PodWin creates networks only in the session that it created.
+The button is on while PodWin has a current list of that session's networks and isn't busy, because PodWin
+checks the name against that list. It needs WSLc 3.1.0 or later. With an older version the button is off, and
+the page says why. While another session is connected, the button is off and the page tells you to connect your
+PodWin session instead.
+
+The form asks for:
+
+* **Network name**: 1 to 255 letters (a to z and A to Z), digits, underscores, periods and hyphens,
+  starting with a letter or digit. PodWin checks the name as you type. It refuses ``bridge``, ``host`` and ``none``,
+  which WSLc keeps for its own networks, and a name that the list already holds. Capital letters count, so
+  ``Web`` and ``web`` are two names.
+* **Driver**: always ``bridge``. WSLc accepts no other driver for a new network, so there is nothing to choose.
+* **Advanced settings**, closed until you open them or until a message needs them:
+  **Internal only** (containers on the network can't reach other networks), **Subnet (optional)**, **Gateway
+  (optional)**, **Enable IPv6** and **Driver options (optional)**.
+
+The subnet is an IPv4 or IPv6 address with a prefix length, such as ``10.20.0.0/24`` or ``fd00:1::/64``,
+and must name the network itself, with no host bits set. The gateway is an address inside that subnet,
+so it needs a subnet. A subnet that is IPv6 needs **Enable IPv6**. Driver options are one ``key=value`` per
+line, at most 10, and PodWin passes them to WSLc as you wrote them. When you leave the subnet empty, WSLc chooses
+one. Each message appears right beside the field it describes and names the line of a driver option. When **Review**
+is off, the reason is also shown next to the buttons.
+
+Choose **Review** to see **Create network {name}?** with the session, the exact name, the driver, the subnet and
+gateway (or **Chosen by WSLc**), **Internal only**, **IPv6** and every driver option. It says what a network that
+isn't internal can reach: your network and the internet. **Cancel** is the default button.
+
+After you confirm, PodWin reads the network list again and checks the name once more. If the name is still free,
+it runs one command, ``wslc --session <exact session> network create`` followed by only the settings that you
+chose (``--subnet``, ``--gateway``, ``--internal``, ``--ipv6`` and one ``--opt key=value`` for each driver option)
+and the name. PodWin never repeats it by itself. Then it reads the list once and shows one result:
+
+* **Network {name} created**, with the new row in view.
+* **Network not created**, because a program was faster and the name exists now. Nothing changed.
+* When WSLc didn't answer or the answer wasn't clear, the result is **Result unknown**, and it says whether the
+  refreshed list shows the network.
+* **Network {name} created. The list doesn't show it yet.** Choose **Refresh inventory** to read the list again.
+* **Network {name} created. Inventory refresh failed.** Choose **Refresh inventory** to read the list again.
 
 Settings, navigation and keyboard
 ---------------------------------
@@ -912,8 +953,8 @@ feature needs. PodWin is built with WSLc SDK 3.1.0.
   Sandbox. Start, Restart and Run were not.
 * **WSLc 3.0.5 or later:** Every feature is available on every supported Windows build, unless
   this guide names another limit.
-* **WSLc 3.1.0 or later:** Creating a volume needs it. With an older version the **Create volume…**
-  button is off, and the page says so.
+* **WSLc 3.1.0 or later:** Creating a volume or a network needs it. With an older version the
+  **Create volume…** and **Create network…** buttons are off, and the page says so.
 * **WSLc 3.0.3 and 3.0.4 on builds 26100 and 26200:** You can connect to existing sessions, read
   their containers, images, volumes and logs, and remove images and volumes. Your PodWin
   session, image pull, networks, Run, container actions and agent sandboxes need 3.0.5 or
@@ -933,9 +974,10 @@ Limits
 * PodWin is not a Docker Engine client and provides no Docker API, Kubernetes, or Compose
   compatibility. It does not load or run Compose files.
 * Volumes can be listed, inspected, created and deleted when they are unused. Networks can be
-  listed, inspected, and deleted when they are unused. Creating a network, removing a volume or
+  listed, inspected, created and deleted when they are unused. Removing a volume or
   network that is in use, force removal, pruning, and VHDX or disk reclamation are unavailable.
-  Creating a volume needs WSLc 3.1.0 or later.
+  Creating a volume or a network needs WSLc 3.1.0 or later. PodWin creates networks only with the
+  ``bridge`` driver.
 * PodWin has no live statistics. **Read resource usage** takes one snapshot of the running
   containers when you ask for it.
 * Registry sign-in and pulls from private registries are not available.

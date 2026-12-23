@@ -28,10 +28,11 @@ Ordinary container actions use ``ContainerCreateStartStopDelete`` and keep every
 a recognized architecture, Direct or Store channel, Windows build 26100 or later, the exact SDK package 3.1.0, and the runtime and client floors.
 CLI-route reads and image, network and volume removal require Windows 11 build 22621 or later,
 and WSLc client 3.0.3 or later.
-Creating a volume uses the same route and host gates, and needs WSLc client 3.1.0 or later:
+Creating a volume or a network uses the same route and host gates, and needs WSLc client 3.1.0 or later:
 ``ResourceCreationCapability`` adds that floor on top of the removal capability and adds no
 ``RuntimeOperation`` member. The option names that PodWin sends were checked against the WSLc 3.1.0
-source only.
+source only. PodWin sends ``--driver`` only for a volume, never ``--driver``, ``--label`` or ``--ip-range``
+for a network, and never ``--force`` or a prune command.
 The route table also lists GPU and VHD volumes as SdkOwner operations, but neither
 has an SDK product path: no UI or App caller exists, ``EnableGpu`` is false, and
 ``RuntimeOperation.VhdVolumes`` is only a route-table entry. PodWin creates VHD volumes
@@ -236,6 +237,24 @@ the exact network, short ID, driver, and session, makes Cancel the default, and
 captures ``network-delete-confirm-dark.png`` when evidence is requested. It
 requires that Cancel records no network mutation. Non-x64 hosts skip the network
 read and Delete step with a clear log line.
+On x64, the ``-OwnedSession`` run reports WSLc client 3.1.0 (the first version that creates a network) and
+then creates networks through **Create network…**, with ``zz-`` names. The form check runs again at 900 x 640
+and puts the window back. The form refuses a taken name, ``bridge``, ``-bad``, a subnet with host bits, a subnet
+that is no address, a gateway outside the subnet, an IPv6 subnet without IPv6 and a driver option without an
+equals sign, each beside the field and next to **Review**, and dispatches nothing. At 900 x 640 the reason that
+**Review** is off, **Review** and **Cancel** lie inside the window with the advanced settings open. Cancel is the
+focused default in each review, the review of a network with every option and of a plain network name every
+value that is sent, and Cancel dispatches nothing and leaves no result. Then it creates ``zz-net`` with a subnet,
+a gateway, **Internal only** and one driver option, and requires the success result, the exact ordered trace with
+one ``owned:network-create:zz-net`` dispatch, and the new row in view with a **Delete** action that is on. The
+other names give the other results: ``zz-race`` exists in WSLc but not in the list (already exists, nothing
+changed), ``zz-unknown`` gets no answer (unknown, and the list is read once), ``zz-lag`` is left out of the
+first list read (the warning that the list doesn't show it yet, and one **Refresh inventory** settles it) and
+``zz-refresh-fails`` fails the first list read (the failed-refresh warning, which is also checked at 900 x 640,
+and one **Refresh inventory** settles it). ``NativeSmokeNetworkCreateTests`` runs the same services on the same
+fake and pins each of these traces and read counts in the script. Only a confirmed Delete or a confirmed Create
+network review dispatches a network mutation: the ``network remove`` command and the ``network create``
+commands above, each once.
 ``--native-smoke-large-inventory`` serves the same 1,000 synthetic containers and
 images on every read, never fails a read, and can be used with ``-MinimumSize``.
 ``tools\Test-Startup.ps1 -LargeInventory`` times three filters (a UIA-observed
@@ -318,7 +337,7 @@ It runs alone except with ``-AgentSandboxes``, ``-LargeInventory``, or ``-Volume
 It rejects ``-Maximize``.
 ``-ImagePull`` reuses ``--native-smoke-owned-session``: after create and observe it rediscovers and connects to ``UI smoke``, proves picking ``PodWin`` keeps that connection and inventory with no dispatch, declines **Switch session**, and then confirms the switch to ``PodWin``. The selected switch target is restored after Cancel, and both switch dialogs require the session flyout to be absent. It opens **Pull image…** on Images and cancels that dialog with no dispatch. It then reopens the dialog, enters one synthetic reference, and continues. The consent dialog that follows is declined with no dispatch, then confirmed. It requires the completion status, the exact ``owned:image-pull`` dispatch, and, after the Refresh the status asks for, the synthetic image on screen inside the list. The fake stands in for the SDK pull owner and accepts only a few fixed references. It then pulls a synthetic reference whose next list read fails once, and requires the failed-refresh result described below. It pulls a synthetic failing reference and requires the exact error result, the exact ``owned:image-pull-fail`` dispatch and no completion text, and pulls a synthetic cancelable reference, invokes Cancel pull and requires the exact cancellation result and the ``owned:image-pull-cancel`` dispatch; after a final Refresh neither image is listed. It runs alone.
 
-Seven scenarios check the result of an operation whose list read fails once: ``-ImageLoad``, ``-ImagePull``, ``-ContainerRun``, ``-ContainerActions`` (Delete), ``-ImagePrune``, ``-Volumes`` (Delete and Create volume) and ``-OwnedSession`` (network Delete). Each requires a warning that names both results, with its text and **Refresh inventory** on screen together, then one read and no second operation, then success. Each saves a ``*-refresh-failed*`` capture.
+Seven scenarios check the result of an operation whose list read fails once: ``-ImageLoad``, ``-ImagePull``, ``-ContainerRun``, ``-ContainerActions`` (Delete), ``-ImagePrune``, ``-Volumes`` (Delete and Create volume) and ``-OwnedSession`` (network Delete and Create network). Each requires a warning that names both results, with its text and **Refresh inventory** on screen together, then one read and no second operation, then success. Each saves a ``*-refresh-failed*`` capture.
 ``-Volumes`` launches ``--native-smoke-volumes``; the fixture never fails an
 inventory read on its own, reports WSLc client 3.1.0 (the first version that creates a volume) and runs alone except with ``-MinimumSize``. It connects to the fake session, verifies
 that opening Volumes dispatches nothing, then uses the explicit Refresh to read

@@ -89,6 +89,19 @@ announced once, after typing pauses. The body is kept inside the window at any t
 (``FormDialogViewport``). Verify in the native app, at 200 percent text and 900 x 640, that Narrator reads each
 message once and that the reason, **Review** and **Cancel** stay in view.
 
+The Networks page's **Create network…** button (access key K, ``NetworksCreateButton``) sits beside
+**Refresh**, and gives its reason the same way (help text, tooltip, and ``NetworksCreateNotice`` for a reason that only
+an update of WSLc fixes). The form (``NetworkCreateDialog``) opens with **Cancel** as the default and the focus in
+**Network name**. **Internal only**, **Subnet (optional)**, **Gateway (optional)**, **Enable IPv6** and
+**Driver options (optional)** are in an **Advanced settings** expander that starts closed and opens by itself when
+a message needs it, so a message is never hidden in a closed section. Each message is a text block right after its
+field (``NetworkCreateNameError``, ``NetworkCreateSubnetError``, ``NetworkCreateGatewayError``,
+``NetworkCreateOptionsError``) and a driver option message names its line. The reason that **Review**
+(``NetworkCreateReview``) is off is the form's one live region (``NetworkCreateReviewHint``), outside the scroll
+area, and a message is announced once, after typing pauses. Verify in the native app, at 200 percent text and
+900 x 640, that Narrator reads each message once, that **Advanced settings** reads as expanded after a message
+opens it, and that the reason, **Review** and **Cancel** stay in view.
+
 Contributor review checklist
 ----------------------------
 
