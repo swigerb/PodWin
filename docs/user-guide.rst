@@ -421,8 +421,10 @@ inventory before you retry. Registry sign-in is not available.
 Load a saved image
 ~~~~~~~~~~~~~~~~~~
 
-**Load archive…** is available in the Microsoft Store app on native x64 PCs with
-Windows 11 build 26300 and WSLc client and runtime 3.1.0 or later.
+**Load archive…** is turned off in this version of PodWin. It was last proven with an
+earlier WSLc SDK, and PodWin keeps it off until the same check passes with the SDK
+that PodWin is built with. When Load is on, it is available in the Microsoft Store
+app on native x64 PCs with Windows 11 build 26300 and WSLc client and runtime 3.1.0 or later.
 Other builds, versions and Arm64 PCs are not yet supported for Load. Connect to
 your running PodWin-owned session. If needed, use **Check state** to confirm it
 is running. An external session cannot receive a load.

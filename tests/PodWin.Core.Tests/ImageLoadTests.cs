@@ -413,6 +413,49 @@ public sealed class ImageLoadTests
     }
 
     [Fact]
+    public void TheUserGuideSaysWhetherLoadIsOnOrOff()
+    {
+        var proven = ImageLoadQualification.QualifiedSdkVersion == WslcSdk.PackageVersion;
+        var guide = Regex.Replace(SourceTree.Read(@"docs\user-guide.rst"), @"\s+", " ");
+        var start = guide.IndexOf("Load a saved image", StringComparison.Ordinal);
+        var end = guide.IndexOf("Try an image in a sandbox", start, StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start);
+        var section = guide[start..end];
+
+        // Load is off until it is proven with the bundled SDK, and the guide that ships in the app must say so.
+        Assert.Equal(!proven, section.Contains("is turned off in this version of PodWin", StringComparison.Ordinal));
+        Assert.Equal(proven, section.Contains("**Load archive…** is available in the Microsoft Store app",
+            StringComparison.Ordinal));
+        Assert.Contains("native x64 PCs with Windows 11 build 26300", section, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("1.6.0", "3.0.3", "3.1.0", true)]
+    [InlineData("2.0.0", "3.0.3", "3.1.0", false)]
+    [InlineData("2.1.0", "3.0.3", "3.1.0", false)]
+    [InlineData("2.0.0", "3.1.0", "3.1.0", true)]
+    public void AMajorReleaseNeedsLoadProvenWithTheBundledSdk(
+        string product, string qualified, string bundled, bool allowed) =>
+        Assert.Equal(allowed, ReleaseMayShip(Version.Parse(product), qualified, bundled));
+
+    [Fact]
+    public void ThisVersionMayShipWithTheCurrentLoadQualification()
+    {
+        var props = SourceTree.Read("Directory.Build.props");
+        var version = Version.Parse(Regex.Match(props, @"<Version>(?<v>\d+\.\d+\.\d+)</Version>").Groups["v"].Value);
+
+        Assert.True(
+            ReleaseMayShip(version, ImageLoadQualification.QualifiedSdkVersion, WslcSdk.PackageVersion),
+            $"PodWin {version} bundles WSLc SDK {WslcSdk.PackageVersion}, but Load was last proven with SDK " +
+            $"{ImageLoadQualification.QualifiedSdkVersion}. Repeat the real-host Load check and update " +
+            "ImageLoadQualification.QualifiedSdkVersion, or change this gate on purpose after the owner decides to ship 2.0.0 with Load off.");
+    }
+
+    // 2.0.0 must not ship before Load is proven with the SDK it bundles; this is a recorded decision, not a rule of WSLc.
+    private static bool ReleaseMayShip(Version product, string qualifiedSdk, string bundledSdk) =>
+        product.Major < 2 || qualifiedSdk == bundledSdk;
+
+    [Fact]
     public void StoreNeedsExplicitImageLoadQualification()
     {
         Assert.False(PodWinChannelCapabilities.Store.ShowsImageLoad);
