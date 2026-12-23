@@ -171,7 +171,24 @@ internal sealed partial class ImageArchiveResolver
     {
         var member = BlobFor(scan, indexDescriptor, null);
         using var document = Parse(member, ImageArchiveRefusal.ManifestInvalid);
-        var entries = EntriesOf(document.RootElement, indexTypes, indexDescriptor.MediaType);
+        var candidates = PlatformCandidates(EntriesOf(document.RootElement, indexTypes, indexDescriptor.MediaType));
+        if (candidates.Count == 0)
+            throw Refuse(ImageArchiveRefusal.ManifestInvalid);
+        if (candidates.Count == 1)
+            return candidates[0].Descriptor;
+        var mine = candidates.Where(item => IsThisPc(item.Platform)).ToList();
+        if (mine.Count > 1)
+            throw Refuse(ImageArchiveRefusal.ManifestInvalid);
+        if (mine.Count == 1)
+            return mine[0].Descriptor;
+        var found = candidates.Select(item => item.Platform).Distinct().Order(StringComparer.Ordinal).Take(maxPlatformsListed);
+        throw new ImageArchiveRefusedException(ImageArchiveRefusal.NoPlatformForThisPc, detail: string.Join(", ", found));
+    }
+
+    // The images of an index of platforms, each with its platform. An attestation is not one, and neither is anything that is
+    // not an image manifest.
+    private static List<(Descriptor Descriptor, string Platform)> PlatformCandidates(JsonElement entries)
+    {
         var candidates = new List<(Descriptor Descriptor, string Platform)>();
         foreach (var entry in entries.EnumerateArray())
         {
@@ -187,18 +204,43 @@ internal sealed partial class ImageArchiveResolver
                 continue;
             candidates.Add((descriptor, platform));
         }
+        return candidates;
+    }
 
-        if (candidates.Count == 0)
-            throw Refuse(ImageArchiveRefusal.ManifestInvalid);
-        if (candidates.Count == 1)
-            return candidates[0].Descriptor;
-        var mine = candidates.Where(item => IsThisPc(item.Platform)).ToList();
-        if (mine.Count > 1)
-            throw Refuse(ImageArchiveRefusal.ManifestInvalid);
-        if (mine.Count == 1)
-            return mine[0].Descriptor;
-        var found = candidates.Select(item => item.Platform).Distinct().Order(StringComparer.Ordinal).Take(maxPlatformsListed);
-        throw new ImageArchiveRefusedException(ImageArchiveRefusal.NoPlatformForThisPc, detail: string.Join(", ", found));
+    // The scan stopped at a limit that all layers share. When the archive holds an index with images for several platforms,
+    // the reason says so: the person picked one image, and the limit counted all of them. A document that cannot be read is
+    // not the reason that the scan stopped, so the limit is told as it is.
+    private ImageArchiveRefusedException TripReason(ArchiveScan scan, ImageArchiveRefusalInfo tripped)
+    {
+        try
+        {
+            if (scan.Find("manifest.json") is null && scan.Find("index.json") is { Kind: TarKind.Regular } index &&
+                PlatformsInArchive(scan, index) > 1)
+                return new(ImageArchiveRefusal.SeveralPlatformsTooLarge, tripped.Layer, tripped.Detail);
+        }
+        catch (ImageArchiveRefusedException)
+        {
+        }
+        return new(tripped.Reason, tripped.Layer, tripped.Detail);
+    }
+
+    // How many platforms the first index of platforms of the archive has an image manifest for in the archive.
+    private int PlatformsInArchive(ArchiveScan scan, OuterMember index)
+    {
+        using var indexDocument = Parse(index, ImageArchiveRefusal.ManifestInvalid);
+        foreach (var entry in EntriesOf(indexDocument.RootElement, indexTypes).EnumerateArray())
+        {
+            var descriptor = ReadDescriptor(entry);
+            if (!indexTypes.Contains(descriptor.MediaType) || scan.Find("blobs/sha256/" + descriptor.Hex) is not { Kind: TarKind.Regular } blob)
+                continue;
+            using var document = Parse(blob, ImageArchiveRefusal.ManifestInvalid);
+            return PlatformCandidates(EntriesOf(document.RootElement, indexTypes, descriptor.MediaType))
+                .Where(item => scan.Find("blobs/sha256/" + item.Descriptor.Hex) is not null)
+                .Select(item => item.Platform)
+                .Distinct()
+                .Count();
+        }
+        return 0;
     }
 
     // "linux/arm64" or "linux/arm64/v8", or "unknown" when the entry says nothing about its platform.

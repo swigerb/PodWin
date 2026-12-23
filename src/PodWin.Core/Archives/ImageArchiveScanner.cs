@@ -54,6 +54,12 @@ internal sealed class ArchiveScan
     /// <summary>Names that look like a root file system, such as <c>etc/</c> or <c>usr/bin</c>.</summary>
     public bool LooksLikeRootFilesystem { get; set; }
 
+    /// <summary>
+    /// A limit that all layers share was reached, and the layers after it were not read. The resolver tells the reason, because
+    /// what else the archive holds decides how it is told.
+    /// </summary>
+    public ImageArchiveRefusalInfo? Tripped { get; set; }
+
     public void Add(OuterMember member)
     {
         Members.Add(member);
@@ -136,6 +142,7 @@ internal sealed class ImageArchiveScanner(
 
     private readonly ScanBudget budget = new(limits);
     private readonly TimeProvider time = clock ?? TimeProvider.System;
+    private ImageArchiveRefusalInfo? tripped;
     private long jsonBuffered;
     private long lastReported;
     private long lastReportedAt;
@@ -195,6 +202,7 @@ internal sealed class ImageArchiveScanner(
             scan.Add(member);
         }
 
+        scan.Tripped = tripped;
         Report(source, length, force: true);
         return scan;
     }
@@ -205,6 +213,12 @@ internal sealed class ImageArchiveScanner(
         if (entry.Size == 0)
         {
             member.StoredSha256 = Convert.ToHexStringLower(SHA256.HashData([]));
+            return;
+        }
+        if (tripped is not null)
+        {
+            // Nothing is hashed or unpacked any more, but the small documents are still read.
+            SkimDocument(data, entry.Size, member);
             return;
         }
 
@@ -273,7 +287,7 @@ internal sealed class ImageArchiveScanner(
 
             measuring = new MeasuringReadStream(unpacked, unpackedHash, limits.MaxLayerBytes, ImageArchiveRefusal.LayerTooLarge);
             var entries = TarLayerScanner.Scan(measuring, limits, budget, token);
-            budget.AddUnpacked(measuring.BytesRead);
+            AddUnpacked(measuring.BytesRead);
             member.Layer = new LayerScan
             {
                 Compression = member.Compression,
@@ -284,17 +298,51 @@ internal sealed class ImageArchiveScanner(
             return true;
         }
         catch (ImageArchiveRefusedException exception) when (
-            exception.Reason is not (ImageArchiveRefusal.TooManyEntries or ImageArchiveRefusal.UnpackedTooLarge))
+            exception.Reason is ImageArchiveRefusal.TooManyEntries or ImageArchiveRefusal.UnpackedTooLarge)
+        {
+            Trip(exception);
+            return false;
+        }
+        catch (ImageArchiveRefusedException exception)
         {
             member.LayerFailure = exception.ToInfo();
             // What a damaged layer gave out before it failed was still unpacked, and counts against the total, so that many
             // small streams that each expand far cannot be used to keep PodWin busy.
             if (measuring is not null)
-                budget.AddUnpacked(measuring.BytesRead);
+                AddUnpacked(measuring.BytesRead);
             // The rest of the member is skipped, so a damaged layer cannot have a hash.
             return false;
         }
         finally { unpackedHash?.Dispose(); }
+    }
+
+    private void AddUnpacked(long bytes)
+    {
+        try { budget.AddUnpacked(bytes); }
+        catch (ImageArchiveRefusedException exception) { Trip(exception); }
+    }
+
+    // A limit that all layers share was reached. Layers are not read any more, because what else the archive holds decides how
+    // the refusal is told (see ImageArchiveResolver): the scan goes on for the names and the small documents only.
+    private void Trip(ImageArchiveRefusedException exception) => tripped ??= exception.ToInfo();
+
+    // The first bytes of a member, and the whole member when it is a small JSON document. The rest is skipped by the reader.
+    private void SkimDocument(Stream data, long size, OuterMember member)
+    {
+        var prefix = new byte[(int)Math.Min(size, 512)];
+        var prefixLength = ReadUpTo(data, prefix);
+        if (!IsJsonStart(prefix.AsSpan(0, prefixLength)))
+            return;
+        if (size > limits.MaxJsonBytes || jsonBuffered + size > limits.MaxJsonBufferBytes)
+        {
+            member.JsonSkipped = true;
+            return;
+        }
+        var json = new byte[size];
+        prefix.AsSpan(0, prefixLength).CopyTo(json);
+        ReadExactly(data, json.AsSpan(prefixLength));
+        member.Json = json;
+        jsonBuffered += json.Length;
     }
 
     private static bool IsJsonStart(ReadOnlySpan<byte> prefix)

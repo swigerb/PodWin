@@ -366,6 +366,36 @@ public sealed class ImageArchiveFormatsTests
     }
 
     [Fact]
+    public void AnIndexThatListsAnotherPlatformWithoutItsBlobsIsNotSeveralPlatformsWhenTheImageIsTooLarge()
+    {
+        var model = ImageArchiveBuilder.OciBuildx(image);
+        OciEdit.EditBlob(model, model.ImageIndex!, root => root["manifests"]!.AsArray().Add(PlatformEntry("arm64", "v8")));
+        var limits = ImageArchiveLimits.Default with { MaxLayerEntries = 5 };
+
+        Assert.Equal(ImageArchiveRefusal.TooManyEntries, ArchiveRun.Refusal(model.ToTar(), limits).Reason);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SeveralPlatformsThatAreTooLargeTogetherAreToldWhateverTheOrderOfTheMembers(bool reversed)
+    {
+        // The first image has 11 entries and the second 3. The limit lets each pass, and not both. The index may come before
+        // or after the layers that go over.
+        var model = ImageArchiveBuilder.OciBuildx(new TinyImage { Layers = [image.Layers[0], image.Layers[2]] });
+        OciEdit.AddPlatform(model, new TinyImage { Architecture = "arm64", Variant = "v8", Layers = [image.Layers[1]] });
+        if (reversed)
+            model.Members.Reverse();
+        var limits = ImageArchiveLimits.Default with { MaxLayerEntries = 12 };
+
+        Assert.Equal(ImageArchiveRefusal.SeveralPlatformsTooLarge, ArchiveRun.Refusal(model.ToTar(), limits).Reason);
+        // Under the limit the same archive is read, and the image for this PC is the one that comes out.
+        AssertSameBytes(
+            ArchiveRun.Expected(new TinyImage { Layers = [image.Layers[0], image.Layers[2]] }),
+            ArchiveRun.Output(model.ToTar(), ImageArchiveLimits.Default with { MaxLayerEntries = 14 }));
+    }
+
+    [Fact]
     public void ASinglePlatformThatIsNotThisPcIsAcceptedAndSaysSo()
     {
         var arm = new TinyImage { Architecture = "arm64", Variant = "v8" };

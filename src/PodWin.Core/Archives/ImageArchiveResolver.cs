@@ -47,6 +47,8 @@ internal sealed partial class ImageArchiveResolver(ImageArchiveLimits limits, Ru
     // A manifest.json is what the loader of Docker reads, and so it decides, also when an OCI index is next to it.
     public ImageArchivePlan Resolve(ArchiveScan scan, long sourceBytes)
     {
+        if (scan.Tripped is { } tripped)
+            throw TripReason(scan, tripped);
         if (scan.Find("manifest.json") is { } manifest)
             return ResolveManifestJson(scan, manifest, sourceBytes);
         if (scan.Find("oci-layout") is { } layout && scan.Find("index.json") is { } index)

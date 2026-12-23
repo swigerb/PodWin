@@ -49,6 +49,31 @@ internal static class OciEdit
         }
     }
 
+    /// <summary>
+    /// Adds an image for another platform to the index of platforms of a buildx layout: its blobs come into the archive, and its
+    /// manifest is listed in the index.
+    /// </summary>
+    public static void AddPlatform(ArchiveModel model, TinyImage other)
+    {
+        var second = ImageArchiveBuilder.OciBuildx(other);
+        foreach (var blob in second.Members.Where(member => member.Type == '0' && member.Name.StartsWith("blobs/", StringComparison.Ordinal)))
+        {
+            if (model.Members.All(member => member.Name != blob.Name))
+                model.Members.Add(blob);
+        }
+        var platform = new JsonObject { ["architecture"] = other.Architecture, ["os"] = other.Os };
+        if (other.Variant is not null)
+            platform["variant"] = other.Variant;
+        var entry = new JsonObject
+        {
+            ["mediaType"] = "application/vnd.oci.image.manifest.v1+json",
+            ["digest"] = "sha256:" + TestArchive.Sha256(second.ImageManifest!.Data),
+            ["size"] = second.ImageManifest.Data.Length,
+            ["platform"] = platform
+        };
+        EditBlob(model, model.ImageIndex!, root => root["manifests"]!.AsArray().Add(entry));
+    }
+
     // The JSON documents of the archive that hold a descriptor with the digest, and those descriptors.
     private static List<(Member Parent, JsonNode Root, List<JsonObject> Descriptors)> ParentsOf(ArchiveModel model, string digest)
     {

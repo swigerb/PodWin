@@ -1264,6 +1264,15 @@ needs a big file:
   two levels, a root of ten bits and small tables for longer codes, so that a block of 31
   bytes does not cost 32,768 entries.
 
+The limits for all layers together (32 GiB and 1,000,000 entries) count the layers of every
+platform that an OCI index lists and the archive holds, also those that PodWin would not
+load, because reading them costs the same time and memory. When one of them is reached and
+the archive holds an index with images for several platforms, the refusal is
+``SeveralPlatformsTooLarge``: each image may fit alone, and together they do not. The
+first pass then goes on without reading a layer, only to see what the index lists, so that
+the reason is the same whatever the order of the members. Otherwise the refusal is the
+limit itself, ``UnpackedTooLarge`` or ``TooManyEntries``.
+
 These limits keep the memory of a check below 64 MiB for any input. Until the check is
 over, at most 20 MiB stay: 4 MiB of records for 4,096 members, 8 MiB of names and link
 targets and 8 MiB of JSON. For a moment more is in use: while a layer is read, the

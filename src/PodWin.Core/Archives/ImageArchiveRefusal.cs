@@ -116,6 +116,12 @@ public enum ImageArchiveRefusal
     TooManyLayers,
     TooManyEntries,
 
+    /// <summary>
+    /// A limit that all layers share was reached, and the archive holds an index of images for several platforms. Each image may
+    /// fit alone, and together they do not.
+    /// </summary>
+    SeveralPlatformsTooLarge,
+
     // Between the check and the copy.
 
     /// <summary>The bytes read while copying differ from the bytes read while checking.</summary>

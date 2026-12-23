@@ -766,7 +766,21 @@ public sealed class ImageArchiveRefusalTests
             Limits: _ => Lower(limits => limits with { MaxLayers = 2 })),
         new("too-many-entries", ImageArchiveRefusal.TooManyEntries, Detail: Defect.AnyDetail,
             Limits: _ => Lower(limits => limits with { MaxLayerEntries = 5 })),
+
+        // An index of platforms: each image fits alone, and together they do not.
+        new("several-platforms-have-too-many-entries-together", ImageArchiveRefusal.SeveralPlatformsTooLarge, AppliesTo: OciBuildx,
+            Detail: "12", Image: FirstPlatform, Model: AddSecondPlatform,
+            Limits: _ => Lower(limits => limits with { MaxLayerEntries = 12 })),
+        new("several-platforms-are-over-the-unpacked-limit-together", ImageArchiveRefusal.SeveralPlatformsTooLarge, AppliesTo: OciBuildx,
+            Detail: Defect.AnyDetail, Image: FirstPlatform, Model: AddSecondPlatform,
+            Limits: _ => Lower(limits => limits with { MaxUnpackedBytes = layers[0].Length + layers[2].Length + 100 })),
     ];
+
+    // The first platform has the first and the last layer, and the second has the one between them.
+    private static TinyImage FirstPlatform(TinyImage _) => new() { Layers = [layers[0], layers[2]] };
+
+    private static void AddSecondPlatform(ArchiveModel model) =>
+        OciEdit.AddPlatform(model, new TinyImage { Architecture = "arm64", Variant = "v8", Layers = [layers[1]] });
 
     private static Defect Name(string name, string memberName, ImageArchiveRefusal expected) =>
         new(name, expected, Model: model => model.Members.Add(Member.File(memberName, [1])));
