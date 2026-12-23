@@ -515,8 +515,7 @@ function Assert-RetainedStorageJourney {
     Save-DetailsScreenshot 'retained-storage-consent-Light'
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
     $canceled = Wait-ForUi {
-        $element = By-Id 'AgentSandboxesRetainedNoticeText'
-        if ($element -and $element.Current.Name -ceq 'Removal canceled. Nothing was removed.') { $element }
+        InfoBar-Message 'AgentSandboxesRetainedNotice' 'Removal canceled. Nothing was removed.'
     } 'Light retained cancellation notice'
     Assert-FocusedId "RetainedSandboxRemove_$($ids.A)" 'A Remove focus after default Cancel'
     Assert-Calls 0 $cancelTrace
@@ -534,8 +533,7 @@ function Assert-RetainedStorageJourney {
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
     $success = 'Removed 3.00 GB of retained data for sandbox 0f8fad5b. PodWin verified that its folder no longer exists.'
     $notice = Wait-ForUi {
-        $element = By-Id 'AgentSandboxesRetainedNoticeText'
-        if ($element -and $element.Current.Name -ceq $success) { $element }
+        InfoBar-Message 'AgentSandboxesRetainedNotice' $success
     } 'Dark retained removal success'
     if (By-Id "RetainedSandboxStatus_$($ids.A)") {
         & $fail 'RetainedStorageRemovedCardFailed;' 'Confirmed A remained after its verified removal.'
@@ -550,9 +548,7 @@ function Assert-RetainedStorageJourney {
 
     & $openRemove 'C'
     $registered = Wait-ForUi {
-        $element = By-Id 'AgentSandboxesRetainedNoticeText'
-        if ($element -and $element.Current.Name.StartsWith(
-            'WSLc still lists sandbox 9a2b3c4d, so nothing was removed.', [StringComparison]::Ordinal)) { $element }
+        InfoBar-Message 'AgentSandboxesRetainedNotice' 'WSLc still lists sandbox 9a2b3c4d, so nothing was removed.' -Prefix
     } 'registered retained refusal'
     if (By-Id 'PrimaryButton') { & $fail 'RetainedStorageRegisteredDialogFailed;' 'Registered C opened a removal dialog.' }
     Assert-FocusedId "RetainedSandboxRemove_$($ids.C)" 'C Remove focus after registered refusal'
@@ -566,8 +562,7 @@ function Assert-RetainedStorageJourney {
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
     $partial = "Removal of retained data for sandbox 7c9e6679 didn't finish (0x80070091). Verified removed: 512 KB. Still in its folder: 4.00 KB. Try again, or see Troubleshooting."
     $partialNotice = Wait-ForUi {
-        $element = By-Id 'AgentSandboxesRetainedNoticeText'
-        if ($element -and $element.Current.Name -ceq $partial) { $element }
+        InfoBar-Message 'AgentSandboxesRetainedNotice' $partial
     } 'partial retained removal notice'
     $statusB = Wait-ForUi { By-Id "RetainedSandboxStatus_$($ids.B)" } 'B status after partial removal'
     $statusBText = Read-ElementText $statusB

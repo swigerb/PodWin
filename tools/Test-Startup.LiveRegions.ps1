@@ -138,7 +138,10 @@ namespace PodWinSmoke
 
 function Start-LiveRegionListener {
     Initialize-LiveRegionListener
-    Stop-LiveRegionListener
+    # One listener serves a whole journey. A second start keeps the one that runs, so the silent checks and the check
+    # that proves the listener alive are made by the same instance. A journey that starts it stops it in a finally.
+    $running = Get-Variable -Name liveRegionListener -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+    if ($running) { return }
     $script:liveRegionListener = [PodWinSmoke.LiveRegionListener]::new($window)
 }
 
@@ -248,13 +251,27 @@ function Assert-NetworksReopenedSilently([string] $Theme) {
         "$Theme Networks page opened with its old status"
 }
 
-# The read that failed after the Delete leaves the list stale. The line says so once, and it says nothing when the list
-# is current again and the line is hidden.
-function Assert-VolumesStatusAnnouncedOnce {
-    Assert-LiveRegionAnnouncedOnce 'VolumesInventoryStatus' `
-        (Get-ExpectedUiText (Get-ResourceValue 'VolumesReadStale')) 'the Volumes status after the failed refresh'
+# A read that no result banner reports is said by the count line, once, with the text that is on screen. The check waits for
+# the announcement, as a person would, before anything else is pressed, and it proves that the listener hears.
+function Assert-VolumesSnapshotAnnouncedOnce([string] $Description, [int] $Since = 0) {
+    $count = Wait-ForUi {
+        $line = By-Id 'VolumesInventoryCount'
+        if ($line -and $line.Current.Name.Trim().Length -gt 0) { $line }
+    } 'the Volumes snapshot caption'
+    Assert-LiveRegionAnnouncedOnce 'VolumesInventoryCount' $count.Current.Name $Description -Since $Since -Final
+}
+
+# The result banner speaks for the read that failed after the Delete, and then for the read that put it right. The status
+# line would say that the list is stale a second time, and the count line would say the snapshot, so neither speaks for as
+# long as the banner is open. A "refreshing" line may still be read if the read took long, so only the stale and failed
+# texts are refused. The check waits out the pause that an announcement would need before it passes, so pressing the next
+# button quickly cannot hide a line that was about to speak.
+function Assert-VolumesResultSpeaksAlone([string] $Description, [int] $Since = 0, [int] $QuietMilliseconds = 1500) {
+    Wait-LiveRegionQuiet $QuietMilliseconds
     Assert-LiveRegionNeverSaid 'VolumesInventoryStatus' `
-        @((Get-ExpectedUiText (Get-ResourceValue 'VolumesSnapshot')), '') 'the Volumes status once the list was current'
+        @((Get-ExpectedUiText (Get-ResourceValue 'VolumesReadStale')),
+            (Get-ExpectedUiText (Get-ResourceValue 'VolumesReadFailed'))) $Description -Since $Since
+    Assert-LiveRegionSilent @('VolumesInventoryCount') $Description -Since $Since -QuietMilliseconds 0
 }
 
 # Only the tab that is shown speaks. The other two tabs share the same text and stay silent.

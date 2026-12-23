@@ -271,20 +271,27 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
     } else { throw "$Theme endpoint clipboard write count was missing before Copy ID." }
     $resolvableCopy.SetFocus()
     Assert-FocusedId $resolvableCopyId "$Theme endpoint Copy ID focus"
+    # In the owned-session journey the listener that checked the silent reopen is still running, so this announcement is
+    # the proof that the same listener hears. Started here alone, it is stopped here in any case.
     Start-LiveRegionListener
-    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
-    $null = Wait-ForUi {
-        $status = Get-UiDiagnosticItemStatus
-        $clipboardMatch = [regex]::Match(
-            $status, '(?:^|;)EndpointClipboard=(?<Id>[0-9a-f]{64});EndpointClipboardWrites=(?<Writes>\d+)(?:;|$)')
-        if ($clipboardMatch.Success -and $clipboardMatch.Groups['Id'].Value -ceq $resolvableId -and
-            [int]$clipboardMatch.Groups['Writes'].Value -eq $beforeClipboardWrites + 1) { $resolvableCopy }
-    } "$Theme endpoint Copy ID full clipboard projection"
-    Assert-Calls 0 $Trace
-    Assert-LiveRegionAnnouncedOnce 'NetworksCopyStatus' `
-        ((Get-ExpectedUiText (Get-ResourceValue 'NetworksEndpointCopyIdCopied')) -f 'smoke-endpoint') `
-        "$Theme network endpoint Copy ID" -Final
-    Stop-LiveRegionListener
+    try {
+        $copyMark = Get-LiveRegionMark
+        Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+        $null = Wait-ForUi {
+            $status = Get-UiDiagnosticItemStatus
+            $clipboardMatch = [regex]::Match(
+                $status, '(?:^|;)EndpointClipboard=(?<Id>[0-9a-f]{64});EndpointClipboardWrites=(?<Writes>\d+)(?:;|$)')
+            if ($clipboardMatch.Success -and $clipboardMatch.Groups['Id'].Value -ceq $resolvableId -and
+                [int]$clipboardMatch.Groups['Writes'].Value -eq $beforeClipboardWrites + 1) { $resolvableCopy }
+        } "$Theme endpoint Copy ID full clipboard projection"
+        Assert-Calls 0 $Trace
+        Assert-LiveRegionAnnouncedOnce 'NetworksCopyStatus' `
+            ((Get-ExpectedUiText (Get-ResourceValue 'NetworksEndpointCopyIdCopied')) -f 'smoke-endpoint') `
+            "$Theme network endpoint Copy ID" -Since $copyMark -Final
+    }
+    finally {
+        Stop-LiveRegionListener
+    }
     Write-Host "PASS: $Theme endpoint Copy ID projected the full 64-character ID through the fake clipboard seam with zero runtime calls."
 
 }

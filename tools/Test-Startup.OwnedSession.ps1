@@ -623,17 +623,24 @@ function Assert-OwnedSessionJourney {
         (Wait-ForUi { By-Id 'NavigateContainers' } "Containers navigation before $endpointTheme endpoint inventory binding").
             GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         $null = Wait-ForUi { By-Id 'ContainersPageReady' } "Containers page before $endpointTheme endpoints"
+        # One listener for this visit: it checks that reopening Networks is silent, and Assert-OwnedNetworkEndpoints then
+        # proves that the same listener hears by the Copy ID it announces. It is stopped here whatever happens.
         Start-LiveRegionListener
-        (Wait-ForUi { By-Id 'NavigateNetworks' } "Networks navigation for $endpointTheme endpoints").
-            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-        $revisitedRow = Wait-ForUi {
-            $element = By-Name 'podwin-smoke'
-            $list = & $networkViewport $element
-            if ($element -and $list -and (Test-VisibleBounds $element $list.Current.BoundingRectangle)) { $element }
-        } "$endpointTheme connected owned network row"
-        $revisitedList = & $networkViewport $revisitedRow
-        Assert-NetworksReopenedSilently $endpointTheme
-        Assert-OwnedNetworkEndpoints $revisitedList $endpointTheme $networkTrace
+        try {
+            (Wait-ForUi { By-Id 'NavigateNetworks' } "Networks navigation for $endpointTheme endpoints").
+                GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            $revisitedRow = Wait-ForUi {
+                $element = By-Name 'podwin-smoke'
+                $list = & $networkViewport $element
+                if ($element -and $list -and (Test-VisibleBounds $element $list.Current.BoundingRectangle)) { $element }
+            } "$endpointTheme connected owned network row"
+            $revisitedList = & $networkViewport $revisitedRow
+            Assert-NetworksReopenedSilently $endpointTheme
+            Assert-OwnedNetworkEndpoints $revisitedList $endpointTheme $networkTrace
+        }
+        finally {
+            Stop-LiveRegionListener
+        }
     }
 
     $script:phase = 'endpoint-bearing network delete disabled'

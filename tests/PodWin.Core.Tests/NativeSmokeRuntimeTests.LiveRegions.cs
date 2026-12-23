@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace PodWin.Core.Tests;
 
 public sealed partial class NativeSmokeRuntimeTests
@@ -28,10 +30,18 @@ public sealed partial class NativeSmokeRuntimeTests
         var run = await RunExtractedHarnessFunctionsAsync(
             ["Get-LiveRegionListener", "Get-LiveRegionMark", "Get-LiveRegionEvents", "Format-LiveRegionEvents",
                 "Throw-LiveRegionFailure", "Wait-LiveRegionQuiet", "Assert-LiveRegionAnnouncedOnce",
-                "Assert-LiveRegionSilent", "Assert-LiveRegionNeverSaid"],
+                "Assert-LiveRegionSilent", "Assert-LiveRegionNeverSaid", "Assert-VolumesResultSpeaksAlone"],
             """
             $TimeoutSeconds = 1
             function Assert-Running { }
+            function Get-ExpectedUiText([string] $Text) { $Text }
+            function Get-ResourceValue([string] $Key) {
+                switch ($Key) {
+                    'VolumesReadStale' { 'Stale text' }
+                    'VolumesReadFailed' { 'Failed text' }
+                    default { throw "Unexpected resource $Key." }
+                }
+            }
             function Start-Fake {
                 $script:liveRegionListener = [pscustomobject]@{ Events = [System.Collections.ArrayList]::new() }
                 $script:liveRegionListener | Add-Member -MemberType ScriptProperty -Name Count -Value { $this.Events.Count }
@@ -47,6 +57,14 @@ public sealed partial class NativeSmokeRuntimeTests
             function Try-Case([string] $Name, [scriptblock] $Body) {
                 Start-Fake
                 try { & $Body *> $null; "$Name=passed" }
+                catch { "$Name=failed: $($_.Exception.Message)" }
+            }
+            # A check that is silent has waited for the announcement that it refuses. Without the wait, a line that is
+            # about to speak is missed by a check that is quicker than its pause.
+            function Time-Case([string] $Name, [scriptblock] $Body) {
+                Start-Fake
+                $clock = [System.Diagnostics.Stopwatch]::StartNew()
+                try { & $Body *> $null; "$Name=$($clock.ElapsedMilliseconds)" }
                 catch { "$Name=failed: $($_.Exception.Message)" }
             }
 
@@ -85,12 +103,41 @@ public sealed partial class NativeSmokeRuntimeTests
             }
             Try-Case 'never-said' { Hear 'Copy' 'Stale'; Assert-LiveRegionNeverSaid 'Copy' @('Snapshot', '') 'case' }
             Try-Case 'never-said-but-said' { Hear 'Copy' ''; Assert-LiveRegionNeverSaid 'Copy' @('Snapshot', '') 'case' }
+            Try-Case 'volumes-quiet' { Assert-VolumesResultSpeaksAlone 'case' -QuietMilliseconds 50 }
+            Try-Case 'volumes-loading-allowed' {
+                Hear 'VolumesInventoryStatus' 'Refreshing'
+                Assert-VolumesResultSpeaksAlone 'case' -QuietMilliseconds 50
+            }
+            Try-Case 'volumes-before-the-mark' {
+                Hear 'VolumesInventoryCount' 'Snapshot'
+                $mark = Get-LiveRegionMark
+                Assert-VolumesResultSpeaksAlone 'case' -Since $mark -QuietMilliseconds 50
+            }
+            Try-Case 'volumes-stale-heard' {
+                Hear 'VolumesInventoryStatus' 'Stale text'
+                Assert-VolumesResultSpeaksAlone 'case' -QuietMilliseconds 50
+            }
+            Try-Case 'volumes-failed-heard' {
+                Hear 'VolumesInventoryStatus' 'Failed text'
+                Assert-VolumesResultSpeaksAlone 'case' -QuietMilliseconds 50
+            }
+            Try-Case 'volumes-count-heard' {
+                Hear 'VolumesInventoryCount' 'Snapshot'
+                Assert-VolumesResultSpeaksAlone 'case' -QuietMilliseconds 50
+            }
+            Time-Case 'silent-waits' { Assert-LiveRegionSilent @('Copy') 'case' -QuietMilliseconds 600 }
+            Time-Case 'once-waits' { Hear 'Copy' 'Copied'; Assert-LiveRegionAnnouncedOnce 'Copy' 'Copied' 'case' -QuietMilliseconds 600 }
+            Time-Case 'volumes-waits' { Assert-VolumesResultSpeaksAlone 'case' -QuietMilliseconds 600 }
             """);
 
         Assert.True(run.ExitCode == 0, run.Error);
         var results = run.Output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .ToDictionary(line => line[..line.IndexOf('=')], line => line[(line.IndexOf('=') + 1)..]);
-        foreach (var name in new[] { "once", "earlier-text", "later-text-allowed", "since", "silent", "silent-since", "never-said" })
+        foreach (var name in new[]
+        {
+            "once", "earlier-text", "later-text-allowed", "since", "silent", "silent-since", "never-said",
+            "volumes-quiet", "volumes-loading-allowed", "volumes-before-the-mark"
+        })
             Assert.Equal("passed", results[name]);
         Assert.Contains("2 times instead of once", results["twice"], StringComparison.Ordinal);
         Assert.Contains("was never announced", results["never"], StringComparison.Ordinal);
@@ -99,6 +146,54 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("said something else", results["later-text"], StringComparison.Ordinal);
         Assert.Contains("should have been silent", results["silent-but-heard"], StringComparison.Ordinal);
         Assert.Contains("should never announce", results["never-said-but-said"], StringComparison.Ordinal);
+        Assert.Contains("should never announce", results["volumes-stale-heard"], StringComparison.Ordinal);
+        Assert.Contains("should never announce", results["volumes-failed-heard"], StringComparison.Ordinal);
+        Assert.Contains("should have been silent", results["volumes-count-heard"], StringComparison.Ordinal);
+
+        // Each check that expects silence or the end of an announcement waits for the quiet time that it was given.
+        foreach (var name in new[] { "silent-waits", "once-waits", "volumes-waits" })
+            Assert.True(int.Parse(results[name], System.Globalization.CultureInfo.InvariantCulture) >= 590,
+                $"{name} returned after {results[name]} ms instead of waiting 600 ms.");
+    }
+
+    // The listener of a journey is shared by its checks, so that the silent ones are made by a listener that the
+    // journey's own announcement has proven to hear.
+    [Fact]
+    public void StartingTheListenerAgainKeepsTheOneThatRuns()
+    {
+        var harness = HarnessSource.ReadOutput().ReplaceLineEndings("\n");
+        var start = FunctionBody(harness, "function Start-LiveRegionListener {");
+
+        Assert.Contains("if ($running) { return }", start, StringComparison.Ordinal);
+        Assert.True(start.IndexOf("if ($running) { return }", StringComparison.Ordinal) <
+            start.IndexOf("[PodWinSmoke.LiveRegionListener]::new($window)", StringComparison.Ordinal));
+        Assert.DoesNotContain("Stop-LiveRegionListener", start, StringComparison.Ordinal);
+    }
+
+    // A listener that never heard anything proves nothing about the silence that it recorded, and one that is left
+    // running lets the next journey's checks count this journey's events. Each start is in a try, its stop is in the
+    // finally, and the announcement that proves it alive is checked between them.
+    [Theory]
+    [InlineData("function Assert-VolumesJourney {", "Assert-VolumesSnapshotAnnouncedOnce")]
+    [InlineData("function Assert-OwnedSessionJourney {", "Assert-OwnedNetworkEndpoints")]
+    [InlineData("function Assert-OwnedNetworkEndpoints(", "Assert-LiveRegionAnnouncedOnce 'NetworksCopyStatus'")]
+    [InlineData("function Assert-DialogGeometryJourney {", "Assert-ImageDetailsStatusAnnounced")]
+    [InlineData("function Assert-SandboxDestinationsJourney {", "Assert-LiveRegionAnnouncedOnce 'SettingsSandboxDestinationInputError'")]
+    public void EveryLiveRegionListenerIsProvenAliveAndStoppedInAFinally(string signature, string proof)
+    {
+        var harness = HarnessSource.ReadOutput().ReplaceLineEndings("\n");
+        var body = FunctionBody(harness, signature);
+
+        var starts = Regex.Matches(body, @"Start-LiveRegionListener\b");
+        var guarded = Regex.Matches(body, @"Start-LiveRegionListener\n\s*try \{");
+        Assert.NotEmpty(starts);
+        Assert.Equal(starts.Count, guarded.Count);
+        foreach (Match start in guarded)
+        {
+            var stopped = Regex.Match(body[start.Index..], @"\}\n\s*finally \{\n\s*Stop-LiveRegionListener\n\s*\}");
+            Assert.True(stopped.Success, $"{signature}: a listener is not stopped in a finally.");
+            Assert.Contains(proof, body.Substring(start.Index, stopped.Index), StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -137,12 +232,17 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.True(endpoints.IndexOf("Stop-LiveRegionListener", heard, StringComparison.Ordinal) > heard);
 
         var volumes = FunctionBody(harness, "function Assert-VolumesJourney {");
-        var confirm = volumes.LastIndexOf("Invoke-Button 'PrimaryButton'", StringComparison.Ordinal);
-        Assert.True(volumes.LastIndexOf("Start-LiveRegionListener", StringComparison.Ordinal) is var volumesStarted &&
-            volumesStarted > 0 && volumesStarted < confirm);
+        var volumesStarted = volumes.LastIndexOf("Start-LiveRegionListener", StringComparison.Ordinal);
+        var firstRead = volumes.IndexOf("Invoke-Button 'VolumesReadInventory'", volumesStarted, StringComparison.Ordinal);
+        var proof = volumes.IndexOf("Assert-VolumesSnapshotAnnouncedOnce", firstRead, StringComparison.Ordinal);
+        var confirm = volumes.IndexOf("Invoke-Button 'PrimaryButton'", proof, StringComparison.Ordinal);
         var recovered = volumes.IndexOf("Assert-FailedRefreshRecovery 'VolumesOutcome'", confirm, StringComparison.Ordinal);
-        Assert.True(recovered > confirm);
-        Assert.True(volumes.IndexOf("Assert-VolumesStatusAnnouncedOnce", recovered, StringComparison.Ordinal) > recovered);
+        var beforeRefresh = volumes.IndexOf("-BeforeRefresh", recovered, StringComparison.Ordinal);
+        var silentBefore = volumes.IndexOf("Assert-VolumesResultSpeaksAlone", beforeRefresh, StringComparison.Ordinal);
+        var silentAfter = volumes.IndexOf("Assert-VolumesResultSpeaksAlone", silentBefore + 1, StringComparison.Ordinal);
+        Assert.True(volumesStarted > 0 && firstRead > volumesStarted && proof > firstRead && confirm > proof &&
+            recovered > confirm && beforeRefresh > recovered && silentBefore > beforeRefresh && silentAfter > silentBefore,
+            "The Volumes listener must hear the first read, then watch the failed refresh and the refresh from the result.");
 
         var geometry = FunctionBody(harness, "function Assert-DialogGeometryJourney {");
         var details = geometry.IndexOf("Invoke-Button 'ImageDetailsAction_' -Prefix -Popup", StringComparison.Ordinal);

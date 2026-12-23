@@ -642,24 +642,37 @@ function Assert-VolumesJourney {
 
     $script:phase = 'volume Delete with a failed refresh'
     $volumeRead = 'volumes,containers,inspect'
-    Invoke-Button 'VolumesReadInventory'
-    $rereadTrace = "$reconnectedTrace,gate:Inspect,info,$volumeRead"
-    Assert-Calls 6 $rereadTrace
-    $list = Wait-ForUi { By-Id 'VolumeInventory' } 'volume inventory before the confirmed Delete'
-    $target = Wait-ForUi { Find-RowByText $list 'smoke-volume' } 'the volume row before the confirmed Delete'
-    $actions = Find-DescendantByIdPrefix $target 'VolumesRowActions_'
-    $deleteId = $actions.Current.AutomationId.Replace('VolumesRowActions_', 'VolumesRowDelete_')
-    $actions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    Invoke-Button $deleteId -Popup
-    $null = Wait-ForUi { Visible-Name $deleteTitle } 'the confirmed volume Delete dialog'
+    # One listener serves the whole Delete moment. The first read proves that it hears, then it records what the failed
+    # refresh does and what the refresh from the result does. It is always stopped.
     Start-LiveRegionListener
-    Invoke-Button 'PrimaryButton'
-    $failedRefreshTrace = "$rereadTrace,gate:VolumeRemove,info,$volumeRead,volume-remove,gate:Inspect,info,volumes-fail"
-    $deletedTrace = "$failedRefreshTrace,gate:Inspect,info,$volumeRead"
-    Assert-FailedRefreshRecovery 'VolumesOutcome' 'VolumesDeleteSucceeded' '' 'volume Delete' `
-        'volume-delete-refresh-failed' $failedRefreshTrace $deletedTrace 7 8 -AtMinimumSize
-    Assert-VolumesStatusAnnouncedOnce
-    Stop-LiveRegionListener
+    try {
+        Invoke-Button 'VolumesReadInventory'
+        $rereadTrace = "$reconnectedTrace,gate:Inspect,info,$volumeRead"
+        Assert-Calls 6 $rereadTrace
+        # No result banner reports this read, so the count line says the new snapshot, once. A person waits for that.
+        Assert-VolumesSnapshotAnnouncedOnce 'the Volumes snapshot after the explicit read'
+        $readMark = Get-LiveRegionMark
+        $list = Wait-ForUi { By-Id 'VolumeInventory' } 'volume inventory before the confirmed Delete'
+        $target = Wait-ForUi { Find-RowByText $list 'smoke-volume' } 'the volume row before the confirmed Delete'
+        $actions = Find-DescendantByIdPrefix $target 'VolumesRowActions_'
+        $deleteId = $actions.Current.AutomationId.Replace('VolumesRowActions_', 'VolumesRowDelete_')
+        $actions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Invoke-Button $deleteId -Popup
+        $null = Wait-ForUi { Visible-Name $deleteTitle } 'the confirmed volume Delete dialog'
+        Invoke-Button 'PrimaryButton'
+        $failedRefreshTrace = "$rereadTrace,gate:VolumeRemove,info,$volumeRead,volume-remove,gate:Inspect,info,volumes-fail"
+        $deletedTrace = "$failedRefreshTrace,gate:Inspect,info,$volumeRead"
+        # The result says that the Delete worked and the list was not read again. The stale line and the count line say the
+        # same, so they stay silent, and the check waits out their pause before the button below can cancel it.
+        Assert-FailedRefreshRecovery 'VolumesOutcome' 'VolumesDeleteSucceeded' '' 'volume Delete' `
+            'volume-delete-refresh-failed' $failedRefreshTrace $deletedTrace 7 8 -AtMinimumSize -BeforeRefresh {
+                Assert-VolumesResultSpeaksAlone 'the Volumes lines while the result reports the failed refresh' -Since $readMark
+            }
+        Assert-VolumesResultSpeaksAlone 'the Volumes lines after the result refreshed the list' -Since $readMark
+    }
+    finally {
+        Stop-LiveRegionListener
+    }
     if (Find-RowByText (Wait-ForUi { By-Id 'VolumeInventory' } 'volume inventory after the Delete') 'smoke-volume') {
         throw 'The deleted volume is still listed after the refresh.'
     }
