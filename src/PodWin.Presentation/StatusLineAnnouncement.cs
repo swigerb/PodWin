@@ -91,6 +91,12 @@ public sealed class StatusLineAnnouncement(TimeProvider clock)
     public void ConfirmNext() => confirmNext = true;
 
     /// <summary>
+    /// A confirmation waits for the next text that the line settles on. The step results show it only where the line still
+    /// remembers the text that was read, so the tests of where it is dropped look at it directly.
+    /// </summary>
+    internal bool IsConfirming => confirmNext;
+
+    /// <summary>
     /// The request that the person made has ended. A confirmation that the line did not start to use, because no read ran
     /// (the request was refused, canceled or blocked), is dropped, so that a later read that nobody asked for says nothing
     /// new. One that a pause already carries stays with that pause, which may still be running when the request ends.

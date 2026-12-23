@@ -527,6 +527,63 @@ public sealed class StatusLineAnnouncementTests
         Assert.Equal(StatusLineStep.Idle, Settle(line));
     }
 
+    // The confirmation belongs to the text that the person asked about. It goes wherever the line stops being that: it opens
+    // again, it closes, it leaves the screen while its pause runs, another voice said what it shows, or it was read. Some of
+    // these show in no step that Settle returns, because the text that the line forgets goes with it, so the confirmation
+    // itself is what is checked.
+    [Theory]
+    [InlineData("open")]
+    [InlineData("close")]
+    [InlineData("left the screen")]
+    [InlineData("said by another voice")]
+    [InlineData("read")]
+    public void TheConfirmationGoesWhereverTheLineStopsBeingWhatThePersonAskedAbout(string how)
+    {
+        var (line, clock) = Open();
+        Read(line, clock, "Snapshot 9:00");
+        line.ConfirmNext();
+        Assert.True(line.IsConfirming);
+        line.Change("Refreshing", "", isShown: true);
+        clock.Advance(pause);
+
+        switch (how)
+        {
+            case "open":
+                line.Open("Refreshing", "", isShown: true);
+                break;
+            case "close":
+                line.Close();
+                break;
+            case "left the screen":
+                Assert.Equal(StatusLineStep.Idle, Settle(line, isShown: false));
+                break;
+            case "said by another voice":
+                Assert.Equal(StatusLineStep.Idle, line.Settle(true, true, StatusLineCover.Said, out _));
+                break;
+            default:
+                Assert.Equal(StatusLineStep.Announce, Settle(line));
+                break;
+        }
+
+        Assert.False(line.IsConfirming);
+    }
+
+    // A pause that waits behind a dialog, and a pause that is still running, carry the confirmation.
+    [Fact]
+    public void TheConfirmationStaysWhereTheLineStillWaitsToSpeak()
+    {
+        var (line, clock) = Open();
+        Read(line, clock, "Snapshot 9:00");
+        line.ConfirmNext();
+        line.Change("Refreshing", "", isShown: true);
+
+        Assert.Equal(StatusLineStep.Wait, Settle(line));
+        Assert.True(line.IsConfirming);
+        clock.Advance(pause);
+        Assert.Equal(StatusLineStep.Wait, line.Settle(true, true, StatusLineCover.Dialog, out _));
+        Assert.True(line.IsConfirming);
+    }
+
     [Fact]
     public void AQuietMarkForOneTextDoesNotSilenceAnotherText()
     {
