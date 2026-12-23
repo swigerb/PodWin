@@ -62,6 +62,8 @@ public sealed class RunConfigurationErrorCodeTests
             "This host port is used twice.", RunConfigurationErrorCode.PortHostPortDuplicate, none),
         new(() => Run(Cfg(ports: [Port()]), host: new() { Ports = new HostPortSnapshot([8080]) }), "Ports[0].HostPort",
             "This host port is in use.", RunConfigurationErrorCode.PortHostPortInUse, none),
+        new(() => Run(Cfg(workingDirectory: "app")), "WorkingDirectory",
+            "Use an absolute Linux working directory.", RunConfigurationErrorCode.WorkingDirectoryInvalid, none),
         new(() => Run(Cfg(ports: [null!])), portField,
             "Provide a port mapping.", RunConfigurationErrorCode.PortMappingRequired,
             [(portField, RunConfigurationErrorCode.PortMappingInvalid)]),
@@ -111,14 +113,16 @@ public sealed class RunConfigurationErrorCodeTests
         IReadOnlyList<ContainerPortMapping>? ports = null,
         string? hostname = null,
         bool nullCommand = false,
-        bool nullPorts = false) =>
+        bool nullPorts = false,
+        string? workingDirectory = null) =>
         new()
         {
             Image = image!,
             Name = name,
             Command = nullCommand ? null! : command ?? [],
             Ports = nullPorts ? null! : ports ?? [],
-            Hostname = hostname
+            Hostname = hostname,
+            WorkingDirectory = workingDirectory
         };
 
 

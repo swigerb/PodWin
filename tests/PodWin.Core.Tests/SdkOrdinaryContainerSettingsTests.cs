@@ -79,6 +79,55 @@ public sealed class SdkOrdinaryContainerSettingsTests
     }
 
     [Fact]
+    public void AWorkingDirectoryGoesToTheInitProcessAndAnEmptyCommandStaysEmptySoTheImageKeepsItsOwn()
+    {
+        var spec = new OrdinaryNativeCreateSpec(image, "run-337", ImmutableArray<string>.Empty, ImmutableArray<OrdinaryRunPort>.Empty)
+        {
+            WorkingDirectory = "/srv/app"
+        };
+
+        AssertSettings(
+            """
+            ContainerSettings
+              CapabilityAdditions = []
+              CapabilityDrops = []
+              DomainName = ""
+              EnableAutoRemove = False
+              EnableGpu = False
+              HostName = ""
+              ImageName = "synthetic/run:latest"
+              InitProcess = ProcessSettings
+                CommandLine = []
+                EnableStandardInput = False
+                EnvironmentVariables = {}
+                OutputMode = Discard
+                WorkingDirectory = "/srv/app"
+              Name = "run-337"
+              NamedVolumes = []
+              NetworkingMode = Bridged
+              Networks = []
+              PortMappings = []
+              Privileged = False
+              Volumes = []
+            """,
+            spec);
+    }
+
+    [Fact]
+    public void AWorkingDirectoryAndACommandTravelTogether()
+    {
+        var spec = new OrdinaryNativeCreateSpec(image, "run-337", ImmutableArray.Create("node", "server.js"), ImmutableArray<OrdinaryRunPort>.Empty)
+        {
+            WorkingDirectory = "/srv/app"
+        };
+
+        var settings = SdkOrdinaryContainerSettings.Build(spec);
+
+        Assert.Equal(["node", "server.js"], settings.InitProcess!.CommandLine);
+        Assert.Equal("/srv/app", settings.InitProcess.WorkingDirectory);
+    }
+
+    [Fact]
     public void SeveralPortsAreEachPublishedOnLoopbackInTheOrderOfTheForm()
     {
         var spec = new OrdinaryNativeCreateSpec(

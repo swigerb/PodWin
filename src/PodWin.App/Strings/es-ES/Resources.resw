@@ -6407,6 +6407,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunErrorClientVersionUnreviewed" xml:space="preserve"><value>PodWin no se ha revisado con esta versión de WSLc.</value></data>
   <data name="ContainerRunErrorPortHostPortDuplicate" xml:space="preserve"><value>Otro puerto ya usa este puerto del host. Escriba uno distinto.</value></data>
   <data name="ContainerRunErrorPortHostPortInUse" xml:space="preserve"><value>Otro programa de este equipo usa este puerto. Escriba otro puerto del host.</value></data>
+  <data name="ContainerRunErrorWorkingDirectoryInvalid" xml:space="preserve"><value>Escriba una ruta absoluta de Linux, por ejemplo /app.</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Compruebe esta configuración e inténtelo de nuevo.</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Ejecutar imagen</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Revisar</value></data>

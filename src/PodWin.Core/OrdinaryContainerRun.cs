@@ -148,7 +148,8 @@ public static class OrdinaryContainerRunPolicy
         nameof(ContainerRunConfiguration.Image),
         nameof(ContainerRunConfiguration.Name),
         nameof(ContainerRunConfiguration.Command),
-        nameof(ContainerRunConfiguration.Ports)
+        nameof(ContainerRunConfiguration.Ports),
+        nameof(ContainerRunConfiguration.WorkingDirectory)
     };
 
     public static OrdinaryContainerRunValidation Validate(
@@ -181,6 +182,7 @@ public static class OrdinaryContainerRunPolicy
                     });
 
         var validPorts = ValidatePorts(ports, host.Ports, errors);
+        var workingDirectory = ValidateWorkingDirectory(configuration.WorkingDirectory, errors);
         var imageReference = $"{image.Repository}:{image.Tag}";
         if (image.IsDangling)
             errors.Add(new(nameof(configuration.Image), "Use a non-dangling image row.", RunConfigurationErrorCode.ImageDangling));
@@ -198,10 +200,27 @@ public static class OrdinaryContainerRunPolicy
                 image.Id,
                 configuration.Name!,
                 command!.ToImmutableArray(),
-                validPorts)
+                validPorts,
+                workingDirectory: workingDirectory)
             : null;
 
         return new(plan, preview, errors.AsReadOnly());
+    }
+
+    // The builder reports the same problem without a code. This check names it beside its own field.
+    private static string ValidateWorkingDirectory(string? workingDirectory, List<RunConfigurationError> errors)
+    {
+        if (workingDirectory is null)
+            return "";
+        if (RunInputRules.IsLinuxAbsolutePath(workingDirectory))
+            return workingDirectory;
+
+        errors.RemoveAll(error =>
+            error.Field == nameof(ContainerRunConfiguration.WorkingDirectory) &&
+            error.Code == RunConfigurationErrorCode.Unspecified);
+        errors.Add(new(nameof(ContainerRunConfiguration.WorkingDirectory),
+            "Use an absolute Linux working directory.", RunConfigurationErrorCode.WorkingDirectoryInvalid));
+        return "";
     }
 
     private static ContainerRunConfiguration SnapshotForPreview(

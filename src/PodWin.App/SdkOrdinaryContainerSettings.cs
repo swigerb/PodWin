@@ -33,14 +33,15 @@ internal static class SdkOrdinaryContainerSettings
             Volumes = [],
             NamedVolumes = []
         };
-        if (!spec.Command.IsEmpty)
+        if (!spec.Command.IsEmpty || spec.WorkingDirectory.Length > 0)
         {
+            // An empty command line is not sent, so the image keeps its own entry point and command.
             settings.InitProcess = new ProcessSettings
             {
                 CommandLine = [.. spec.Command],
                 OutputMode = ProcessOutputMode.Discard,
                 EnableStandardInput = false,
-                WorkingDirectory = string.Empty,
+                WorkingDirectory = spec.WorkingDirectory,
                 EnvironmentVariables = new Dictionary<string, string>()
             };
         }

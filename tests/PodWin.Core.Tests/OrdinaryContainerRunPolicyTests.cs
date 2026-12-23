@@ -10,13 +10,14 @@ public sealed class OrdinaryContainerRunPolicyTests
     private const string imageId = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private static readonly string[] allowedPropertyNames =
         [nameof(ContainerRunConfiguration.Image), nameof(ContainerRunConfiguration.Name),
-            nameof(ContainerRunConfiguration.Command), nameof(ContainerRunConfiguration.Ports)];
+            nameof(ContainerRunConfiguration.Command), nameof(ContainerRunConfiguration.Ports),
+            nameof(ContainerRunConfiguration.WorkingDirectory)];
     private static readonly string[] rejectedPropertyNames =
     [
         nameof(ContainerRunConfiguration.AutoRemove), nameof(ContainerRunConfiguration.Detach),
         nameof(ContainerRunConfiguration.Environment), nameof(ContainerRunConfiguration.EnvironmentFiles),
         nameof(ContainerRunConfiguration.Mounts), nameof(ContainerRunConfiguration.Networks),
-        nameof(ContainerRunConfiguration.Entrypoint), nameof(ContainerRunConfiguration.WorkingDirectory),
+        nameof(ContainerRunConfiguration.Entrypoint),
         nameof(ContainerRunConfiguration.User), nameof(ContainerRunConfiguration.Labels),
         nameof(ContainerRunConfiguration.Cpus), nameof(ContainerRunConfiguration.MemoryBytes),
         nameof(ContainerRunConfiguration.Gpus), nameof(ContainerRunConfiguration.HealthCheck),
@@ -285,6 +286,56 @@ public sealed class OrdinaryContainerRunPolicyTests
         Assert.Equal(["printf", "  two words  "], plan.Command.ToArray());
     }
 
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/app")]
+    [InlineData("/srv/my app")]
+    [InlineData("/données/été")]
+    public void AnAbsoluteLinuxWorkingDirectoryReachesThePlanAsTyped(string directory)
+    {
+        var plan = AssertPlan(ValidConfiguration(workingDirectory: directory));
+
+        Assert.Equal(directory, plan.WorkingDirectory);
+        Assert.Equal("", AssertPlan(ValidConfiguration()).WorkingDirectory);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("app")]
+    [InlineData("./app")]
+    [InlineData(@"\app")]
+    [InlineData(@"C:\app")]
+    [InlineData("/app ")]
+    [InlineData("/app\n")]
+    [InlineData("/ap\tp")]
+    public void AWorkingDirectoryThatIsNotAnAbsoluteLinuxPathIsFlaggedBesideItsField(string directory) =>
+        AssertWorkingDirectoryRefused(directory);
+
+    [Fact]
+    public void AWorkingDirectoryWithANulOrALoneSurrogateIsFlaggedBesideItsField()
+    {
+        AssertWorkingDirectoryRefused("/a\0b");
+        AssertWorkingDirectoryRefused("/a\ud800b");
+    }
+
+    private static void AssertWorkingDirectoryRefused(string directory)
+    {
+        var validation = Validate(ValidConfiguration(workingDirectory: directory));
+
+        var error = Assert.Single(validation.Errors);
+        Assert.Equal(nameof(ContainerRunConfiguration.WorkingDirectory), error.Field);
+        Assert.Equal(RunConfigurationErrorCode.WorkingDirectoryInvalid, error.Code);
+        Assert.Null(validation.Plan);
+    }
+
+    [Fact]
+    public void AWorkingDirectoryThatIsTooLongIsFlagged()
+    {
+        AssertInvalid(
+            Validate(ValidConfiguration(workingDirectory: "/" + new string('a', RunInputRules.MaximumPathLength))),
+            nameof(ContainerRunConfiguration.WorkingDirectory));
+    }
+
     [Fact]
     public void ExactImageBindingRejectsDanglingShortAndMismatchedRows()
     {
@@ -463,14 +514,16 @@ public sealed class OrdinaryContainerRunPolicyTests
         string? name = "run-261",
         IReadOnlyList<string>? command = null,
         IReadOnlyList<ContainerPortMapping>? ports = null,
-        IReadOnlyList<string>? entrypoint = null) =>
+        IReadOnlyList<string>? entrypoint = null,
+        string? workingDirectory = null) =>
         new()
         {
             Image = "synthetic/run:latest",
             Name = name,
             Command = command ?? [],
             Ports = ports ?? [],
-            Entrypoint = entrypoint
+            Entrypoint = entrypoint,
+            WorkingDirectory = workingDirectory
         };
 
     private static ContainerPortMapping Port(

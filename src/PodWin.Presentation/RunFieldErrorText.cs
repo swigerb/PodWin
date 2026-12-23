@@ -33,6 +33,7 @@ public static class RunFieldErrorText
         RunConfigurationErrorCode.ClientVersionUnreviewed => "ContainerRunErrorClientVersionUnreviewed",
         RunConfigurationErrorCode.PortHostPortDuplicate => "ContainerRunErrorPortHostPortDuplicate",
         RunConfigurationErrorCode.PortHostPortInUse => "ContainerRunErrorPortHostPortInUse",
+        RunConfigurationErrorCode.WorkingDirectoryInvalid => "ContainerRunErrorWorkingDirectoryInvalid",
         _ => GenericKey
     };
 
@@ -45,12 +46,12 @@ public static class RunFieldErrorText
         var fields = Relevant(errors).ToLookup(error => Field(error.Code), error => Text(strings, error));
         return new(
             Joined(RunFormField.General), Joined(RunFormField.Name), Joined(RunFormField.Arguments),
-            Joined(RunFormField.HostPort), Joined(RunFormField.ContainerPort));
+            Joined(RunFormField.HostPort), Joined(RunFormField.ContainerPort), Joined(RunFormField.WorkingDirectory));
 
         string Joined(RunFormField field) => string.Join('\n', fields[field].Distinct(StringComparer.Ordinal));
     }
 
-    private enum RunFormField { General, Name, Arguments, HostPort, ContainerPort }
+    private enum RunFormField { General, Name, Arguments, HostPort, ContainerPort, WorkingDirectory }
 
     private static RunFormField Field(RunConfigurationErrorCode code) => code switch
     {
@@ -60,6 +61,7 @@ public static class RunFieldErrorText
         RunConfigurationErrorCode.PortContainerPortOutOfRange => RunFormField.ContainerPort,
         RunConfigurationErrorCode.PortMappingRequired or RunConfigurationErrorCode.PortMappingInvalid =>
             RunFormField.HostPort,
+        RunConfigurationErrorCode.WorkingDirectoryInvalid => RunFormField.WorkingDirectory,
         _ when IsSpecificPortCode(code) => RunFormField.HostPort,
         _ => RunFormField.General
     };

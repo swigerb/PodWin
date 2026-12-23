@@ -113,7 +113,8 @@ public enum RunConfigurationErrorCode
     CapabilityUnavailable,
     ClientVersionUnreviewed,
     PortHostPortDuplicate,
-    PortHostPortInUse
+    PortHostPortInUse,
+    WorkingDirectoryInvalid
 }
 
 public sealed record RunConfigurationError(

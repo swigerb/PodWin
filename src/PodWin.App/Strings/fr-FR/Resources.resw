@@ -6407,6 +6407,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunErrorClientVersionUnreviewed" xml:space="preserve"><value>PodWin n’a pas été vérifié avec cette version de WSLc.</value></data>
   <data name="ContainerRunErrorPortHostPortDuplicate" xml:space="preserve"><value>Un autre port utilise déjà ce port hôte. Saisissez-en un autre.</value></data>
   <data name="ContainerRunErrorPortHostPortInUse" xml:space="preserve"><value>Un autre programme de ce PC utilise ce port. Saisissez un autre port hôte.</value></data>
+  <data name="ContainerRunErrorWorkingDirectoryInvalid" xml:space="preserve"><value>Saisissez un chemin Linux absolu, par exemple /app.</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Vérifiez ce paramètre, puis réessayez.</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Exécuter l'image</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Vérifier</value></data>

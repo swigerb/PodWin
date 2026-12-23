@@ -6406,6 +6406,7 @@ ID: {1}
   <data name="ContainerRunErrorClientVersionUnreviewed" xml:space="preserve"><value>PodWin は、この WSLc バージョンでは確認されていません。</value></data>
   <data name="ContainerRunErrorPortHostPortDuplicate" xml:space="preserve"><value>このホスト ポートは別のポートで既に使われています。別のポートを入力してください。</value></data>
   <data name="ContainerRunErrorPortHostPortInUse" xml:space="preserve"><value>この PC の別のプログラムがこのポートを使っています。別のホスト ポートを入力してください。</value></data>
+  <data name="ContainerRunErrorWorkingDirectoryInvalid" xml:space="preserve"><value>/app のような Linux の絶対パスを入力してください。</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>この設定を確認して、もう一度お試しください。</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>イメージを実行</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>確認</value></data>

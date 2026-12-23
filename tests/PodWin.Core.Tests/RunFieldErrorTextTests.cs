@@ -39,7 +39,7 @@ public sealed class RunFieldErrorTextTests
         }
 
         Assert.Equal(keys.Count, keys.Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(22, keys.Count);
+        Assert.Equal(23, keys.Count);
         Assert.Equal(generic, RunFieldErrorText.Key(RunConfigurationErrorCode.Unspecified));
     }
 
@@ -53,7 +53,7 @@ public sealed class RunFieldErrorTextTests
     [Fact]
     public void EveryMappedKeyExistsWithTextInEveryLocale()
     {
-        Assert.Equal(23, AllKeys.Length);
+        Assert.Equal(24, AllKeys.Length);
         foreach (var locale in locales)
         {
             var resources = Resources(locale);
@@ -116,6 +116,7 @@ public sealed class RunFieldErrorTextTests
                     RunConfigurationErrorCode.CommandArgumentEmpty or RunConfigurationErrorCode.CommandArgumentInvalid =>
                         nameof(RunFormMessages.Arguments),
                     RunConfigurationErrorCode.PortContainerPortOutOfRange => nameof(RunFormMessages.ContainerPort),
+                    RunConfigurationErrorCode.WorkingDirectoryInvalid => nameof(RunFormMessages.WorkingDirectory),
                     _ when code.ToString().StartsWith("Port", StringComparison.Ordinal) => nameof(RunFormMessages.HostPort),
                     _ => nameof(RunFormMessages.General)
                 });
