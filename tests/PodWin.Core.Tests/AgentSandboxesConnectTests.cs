@@ -811,9 +811,9 @@ public sealed class AgentSandboxesConnectTests
         Assert.Equal("ConsentConsequence", (string?)consequence.Attribute("AutomationProperties.AutomationId"));
     }
 
-    // Which dialogs show the tag line and which parts carry the tag are decided by ConsentConsequence, which has no WinUI
-    // type. The dialog code only follows it. That it found the buttons in the visual tree is checked in the VM by
-    // -AgentOperationConsent and -RetainedStorage.
+    // Which dialogs show the tag line and what the primary button says are decided by ConsentConsequence, which has no WinUI
+    // type. FakeConsentDialog hands it the button the way the dialog does. The VM scenarios -AgentOperationConsent and
+    // -RetainedStorage check that UI Automation shows the description on the real button.
     [Fact]
     public void OnlyAnActionWithATagShowsTheTagLineAndCarriesItOnTheDialogAndThePrimaryButton()
     {
@@ -825,53 +825,117 @@ public sealed class AgentSandboxesConnectTests
             new RetainedSandboxStorageEntry(
                 id, RetainedSandboxStorageState.Removable, RetainedSandboxStorageIssue.None, [], null));
 
-        // Requests without a tag show no empty line, and nothing carries a description.
+        // Requests without a tag show no empty line, and the dialog neither looks for a button nor writes a description.
         foreach (var content in new[]
             { Operation(SandboxOperation.Create), Operation(SandboxOperation.Execute), AgentMcpText.Enable(English) })
         {
             Assert.False(ConsentConsequence.ShowsLine(content));
             Assert.Equal("", ConsentConsequence.DialogDescription(content));
-            Assert.All(Enum.GetValues<ConsentButtonRole>(), role =>
-                Assert.Equal("", ConsentConsequence.ButtonDescription(content, role)));
+            var dialog = new FakeConsentDialog { Primary = new FakeDialogButton() };
+            Assert.False(dialog.Describe(content));
+            Assert.Empty(dialog.Asked);
+            Assert.Equal(0, dialog.Writes);
         }
 
-        // An action with a tag shows it, and the dialog and the primary button carry it. Cancel carries nothing.
+        // An action with a tag shows it, and the dialog and the primary button carry it. Cancel is never asked for.
         foreach (var (content, tag) in new[]
             { (Operation(SandboxOperation.Destroy), tagDestroy), (Operation(SandboxOperation.Kill), tagKill), (retained, tagRemove) })
         {
             Assert.True(ConsentConsequence.ShowsLine(content));
             Assert.Equal(tag, ConsentConsequence.DialogDescription(content));
-            Assert.Equal(tag, ConsentConsequence.ButtonDescription(content, ConsentButtonRole.Primary));
-            Assert.Equal("", ConsentConsequence.ButtonDescription(content, ConsentButtonRole.Close));
-            Assert.Equal("", ConsentConsequence.ButtonDescription(content, ConsentButtonRole.Secondary));
+            var dialog = new FakeConsentDialog { Primary = new FakeDialogButton() };
+            Assert.True(dialog.Describe(content));
+            Assert.Equal(["PrimaryButton"], dialog.Asked);
+            Assert.Equal(tag, dialog.Primary.HelpText);
         }
     }
 
+    // WinUI names the template part of the primary button of a content dialog "PrimaryButton". The harness finds it by that name.
     [Fact]
-    public void AButtonIsFoundByTheExactNameThatWinUiGivesItsTemplatePart()
+    public void ThePrimaryButtonIsAskedForByTheExactNameThatWinUiGivesItsTemplatePart() =>
+        Assert.Equal("PrimaryButton", ConsentConsequence.PrimaryButton);
+
+    // The Destroy consent of -AgentOperationConsent showed its tag but had no description on its primary button, so the
+    // description cannot depend on the button being there at one moment.
+    [Fact]
+    public void AButtonThatTheTemplateCreatesLaterOrAgainOrThatLosesItsDescriptionIsDescribedAgain()
     {
-        Assert.Equal(ConsentButtonRole.Primary, ConsentConsequence.RoleOf("PrimaryButton"));
-        Assert.Equal(ConsentButtonRole.Secondary, ConsentConsequence.RoleOf("SecondaryButton"));
-        Assert.Equal(ConsentButtonRole.Close, ConsentConsequence.RoleOf("CloseButton"));
-        Assert.All(new string?[] { null, "", "Button", "primarybutton", "PrimaryButton ", "CloseButtonText", "ConsentFieldValue0" },
-            name => Assert.Null(ConsentConsequence.RoleOf(name)));
+        var config = new SandboxConfig("alpine:3.20", new NetworkPolicy([]), new SandboxLimits(300, 30), 1, 512);
+        var destroy = AgentMcpText.Operation(
+            English, SandboxOperation.Destroy, config, Guid.NewGuid(), "c1", [], RuntimeChannel.Store);
+        var dialog = new FakeConsentDialog();
+
+        Assert.False(dialog.Describe(destroy));
+
+        var first = dialog.Primary = new FakeDialogButton();
+        Assert.True(dialog.Describe(destroy));
+        Assert.Equal(tagDestroy, first.HelpText);
+
+        Assert.False(dialog.Describe(destroy));
+        Assert.Equal(1, dialog.Writes);
+
+        var second = dialog.Primary = new FakeDialogButton();
+        Assert.True(dialog.Describe(destroy));
+        Assert.Equal(tagDestroy, second.HelpText);
+
+        second.HelpText = "";
+        Assert.True(dialog.Describe(destroy));
+        Assert.Equal(tagDestroy, second.HelpText);
+        Assert.Equal(3, dialog.Writes);
     }
 
-    // The dialog code has to ask ConsentConsequence for each decision. Which buttons it found in the visual tree is checked
-    // in the VM, so this only holds that the questions are asked.
+    // The dialog code describes the button when the dialog opens and after every layout pass until it closes. That UI
+    // Automation then shows the description is checked in the VM.
     [Fact]
-    public void TheDialogCodeAsksConsentConsequenceForEachOfItsDecisions()
+    public void TheDialogDescribesItsPrimaryButtonWhenItOpensAndAfterEveryLayoutPassUntilItCloses()
     {
         Assert.Contains("ConsentConsequence.ShowsLine(content)",
             SourceTree.Read(@"src\PodWin.App\ConsentLayoutView.xaml.cs"), StringComparison.Ordinal);
-        var presenter = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
-        string[] calls =
-        [
-            "ConsentConsequence.ShowsLine(content)", "ConsentConsequence.DialogDescription(content)",
-            "ConsentConsequence.RoleOf(button.Name)", "ConsentConsequence.ButtonDescription(content, role)"
-        ];
-        foreach (var call in calls)
-            Assert.Contains(call, presenter, StringComparison.Ordinal);
+        var presenter = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs").ReplaceLineEndings("\n");
+        var confirm = presenter[presenter.IndexOf("public static async Task<bool> ConfirmAsync(", StringComparison.Ordinal)..];
+        Assert.True(
+            confirm.IndexOf("ConsentDescription.Attach(dialog, content);", StringComparison.Ordinal) is var attach and > 0 &&
+            attach < confirm.IndexOf("prepare?.Invoke(dialog);", StringComparison.Ordinal),
+            "ConfirmAsync attaches the description before the caller's preparation and the show.");
+
+        var start = presenter.IndexOf("private sealed class ConsentDescription", StringComparison.Ordinal);
+        var description = presenter[start..presenter.IndexOf("private sealed class InitialCloseFocus", start, StringComparison.Ordinal)];
+        Assert.Contains("AutomationProperties.SetHelpText(dialog, ConsentConsequence.DialogDescription(content));", description, StringComparison.Ordinal);
+        Assert.Contains("ConsentConsequence.DescribePrimaryButton(", description, StringComparison.Ordinal);
+        foreach (var handler in new[] { "Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args) => Describe();",
+                     "Dialog_LayoutUpdated(object? sender, object args) => Describe();" })
+            Assert.Contains(handler, description, StringComparison.Ordinal);
+        foreach (var subscription in new[] { "dialog.Opened += Dialog_Opened;", "dialog.LayoutUpdated += Dialog_LayoutUpdated;",
+                     "dialog.Closed += Dialog_Closed;", "dialog.Opened -= Dialog_Opened;",
+                     "dialog.LayoutUpdated -= Dialog_LayoutUpdated;", "dialog.Closed -= Dialog_Closed;" })
+            Assert.Contains(subscription, description, StringComparison.Ordinal);
+    }
+
+    private sealed class FakeDialogButton
+    {
+        public string HelpText { get; set; } = "";
+    }
+
+    // Hands ConsentConsequence the primary button that the dialog has right now, the way ConsentDescription does.
+    private sealed class FakeConsentDialog
+    {
+        public FakeDialogButton? Primary { get; set; }
+        public List<string> Asked { get; } = [];
+        public int Writes { get; private set; }
+
+        public bool Describe(ConsentContent content) => ConsentConsequence.DescribePrimaryButton(
+            content,
+            name =>
+            {
+                Asked.Add(name);
+                return name == "PrimaryButton" ? Primary : null;
+            },
+            button => button.HelpText,
+            (button, text) =>
+            {
+                button.HelpText = text;
+                Writes++;
+            });
     }
 
     [Fact]

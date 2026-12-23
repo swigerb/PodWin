@@ -4881,7 +4881,7 @@ Ports: {5}</value>
     <value>Docker Hub meldet für Ihre Internetadresse noch {0} von {1} anonymen Abrufen. Andere in Ihrem Netzwerk teilen sie mit Ihnen.</value>
   </data>
   <data name="ImagePickerAllowanceLeftIn" xml:space="preserve">
-    <value>Docker Hub meldet für Ihre Internetadresse noch {0} von {1} anonymen Abrufen in {2}. Andere in Ihrem Netzwerk teilen sie mit Ihnen.</value>
+    <value>Docker Hub meldet für Ihre Internetadresse noch {0} von {1} anonymen Abrufen pro {2}. Andere in Ihrem Netzwerk teilen sie mit Ihnen.</value>
   </data>
   <data name="ImagePickerWindowHour" xml:space="preserve">
     <value>{0} Stunde</value>

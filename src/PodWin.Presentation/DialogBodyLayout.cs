@@ -57,16 +57,15 @@ public static class DialogBodyLayout
     /// <param name="current">Where the note is now.</param>
     /// <param name="viewport">The height of the scrolling area now, with the note where <paramref name="current"/> says.</param>
     /// <param name="noticeSpace">What the note takes in the line, its height and the gap above it, or 0 while it has no height.</param>
-    /// <param name="wholeRow">The height of one whole row of the list in view, or 0 while the dialog shows no list.</param>
+    /// <param name="wholeRow">The height of one whole row of the list in view, or 0 while the dialog shows no list. The note then stays where it is.</param>
     public static NoticePlace PlaceNotice(NoticePlace current, double viewport, double noticeSpace, double wholeRow)
     {
         if (!double.IsFinite(viewport) || !double.IsFinite(noticeSpace) || !double.IsFinite(wholeRow))
             return current;
-        // With no list to keep room for, the note is in the line, where it is shown first.
-        if (wholeRow <= 0)
-            return NoticePlace.LineAboveTheButtons;
-        // The note has no height while it is not shown or not laid out yet. It stays where it is until it has.
-        if (noticeSpace <= 0)
+        // With no list to keep room for, or a note that has no height yet (it is not shown, or not laid out), the note stays where it
+        // is. A list that empties for a moment, for example under a filter that matches nothing, must not move it into the line, and
+        // the next key must not have to move it back.
+        if (wholeRow <= 0 || noticeSpace <= 0)
             return current;
         if (current == NoticePlace.LineAboveTheButtons)
             return viewport >= wholeRow ? NoticePlace.LineAboveTheButtons : NoticePlace.TopOfTheList;

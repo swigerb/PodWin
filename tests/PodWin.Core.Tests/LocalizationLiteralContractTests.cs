@@ -154,6 +154,7 @@ public sealed class LocalizationLiteralContractTests
             @"src\PodWin.App\ContainerDetailsDialog.xaml.cs|PublishedPortPrimaryText",
             @"src\PodWin.App\ContainerDetailsDialog.xaml.cs|PublishedPortHostText",
             @"src\PodWin.App\ContainerLogsView.xaml.cs|LogTimerTicks={};LogTimerRunning={}",
+            @"src\PodWin.App\ContentDialogPresenter.cs|ConsentDescribed={}",
             @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|PropertyLabel",
             @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|PropertyValue",
             @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|PropertyCopy",

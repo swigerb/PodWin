@@ -270,8 +270,9 @@ function Assert-ImagePickerLayout([string] $Label) {
 
 # The one short note about the chosen image is in the line above the buttons. When the window and the text size leave the list less
 # than one whole row it is at the top of the scrolling area instead, and then the line holds only the reference. It is in exactly one
-# of the two places. At the default window, with the text at its usual size, and with no list to keep room for, it is in the line.
-function Assert-ImagePickerNoticePlaced([string] $Label, [switch] $ExpectLine) {
+# of the two places, and it stays where it is while no list is shown, for example after From changes to Type a reference. At the
+# default window, with the text at its usual size, it is in the line.
+function Assert-ImagePickerNoticePlaced([string] $Label) {
     $null = Wait-ForUi { if ((By-Id 'ImagePickerNotice') -or (By-Id 'ImagePickerNoticeInList')) { $true } } "the $Label notice"
     $line = By-Id 'ImagePickerNotice'
     $list = By-Id 'ImagePickerNoticeInList'
@@ -284,7 +285,7 @@ function Assert-ImagePickerNoticePlaced([string] $Label, [switch] $ExpectLine) {
     }
     # The scale was read when the window opened: the dialog covers the page title that reports it.
     $textScale = if ($null -ne $scale) { $scale.Text } else { (Get-NativeScale).Text }
-    if ($ExpectLine -or (-not $MinimumSize -and $textScale -lt 2)) {
+    if (-not $MinimumSize -and $textScale -lt 2) {
         throw "The $Label notice was at the top of the list, but the line above the buttons has room for it here."
     }
     Write-Host "MEASURED: the $Label notice is at the top of the list, because the window leaves the list less than one whole row with it in the line."
@@ -439,7 +440,7 @@ function Assert-ImagePickerJourney {
     Set-ImagePickerReference $mssql.pullReference
     Wait-ImagePickerChosen $mssql.pullReference
     $null = Wait-ForUi { By-Name $archShort } 'the notice for a typed reference that a starter lists'
-    Assert-ImagePickerNoticePlaced 'Type a reference' -ExpectLine
+    Assert-ImagePickerNoticePlaced 'Type a reference'
     Assert-ImagePickerLayout 'Type a reference'
     Save-DetailsScreenshot 'image-picker-direct'
     Select-ImagePickerSource 'ImagePickerSourceStarters'
