@@ -195,7 +195,7 @@
                                  Text="{x:Bind Source, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Loaded="MountSource_Loaded" />
                         <Button Grid.Column="1" VerticalAlignment="Bottom" Content="{x:Bind BrowseText}"
-                                Click="BrowseFolder_Click"
+                                Click="BrowseFolder_Click" Loaded="MountBrowse_Loaded"
                                 AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountBrowse', Number), Mode=OneWay}"
                                 AutomationProperties.Name="{x:Bind BrowseLabel, Mode=OneWay}" />
                     </Grid>
@@ -245,7 +245,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <ScrollViewer VerticalScrollBarVisibility="Auto"
+        <ScrollViewer x:Name="FormScroll" VerticalScrollBarVisibility="Auto"
                       AutomationProperties.AutomationId="ContainerRunScroll">
             <StackPanel x:Name="FormPanel" MinWidth="360" Spacing="{StaticResource PodWinSpaceMedium}">
                 <InfoBar x:Uid="ContainerRunUnavailable"

@@ -241,6 +241,16 @@ inside the viewer can be scrolled out of view again by the correction, until the
 window runs out or a key, a click or the wheel in the viewer ends it. No automated
 check covers Narrator.
 
+The Run form brings a message into view when it appears (``ScrollReveal``, see
+``development.rst``): the message under the field that you work in, with the field when
+both fit, and the result of a preset action, with the button that made it. It looks
+again for up to half a second while the layout settles, scrolls without animation and
+never moves the focus. It ends when you scroll with the wheel, click in the form or move
+the focus with an input device, and when the view moves in a way that nothing explains,
+such as a pan or assistive technology that scrolls. A message is followed only while the
+focus is in its field, and a result only while the focus stays on its button, so focus
+that assistive technology moves elsewhere also ends it.
+
 Contributor review checklist
 ----------------------------
 
