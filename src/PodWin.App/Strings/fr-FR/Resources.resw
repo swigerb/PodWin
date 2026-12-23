@@ -541,6 +541,43 @@
   <data name="EnvironmentCapabilityReasonOwner" xml:space="preserve">
     <value>Connectez-vous d'abord à une session PodWin et confirmez qu'elle est en cours d'exécution.</value>
   </data>
+  <data name="EnvironmentStorageHeading.Text" xml:space="preserve"><value>Stockage</value></data>
+  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Espace disque utilisé sur ce PC par la session PodWin et les bacs à sable conservés. PodWin lit uniquement la taille des fichiers. Il ne démarre aucune machine virtuelle et n'ouvre aucun disque virtuel.</value></data>
+  <data name="EnvironmentStorageMeasure.Content" xml:space="preserve"><value>Mesurer à nouveau</value></data>
+  <data name="EnvironmentStorageCancel.Content" xml:space="preserve"><value>Annuler</value></data>
+  <data name="EnvironmentStorageCancel.AutomationProperties.Name" xml:space="preserve"><value>Annuler la mesure du stockage</value></data>
+  <data name="EnvironmentStorageList.AutomationProperties.Name" xml:space="preserve"><value>Utilisation du stockage</value></data>
+  <data name="StorageSessionTitle" xml:space="preserve"><value>Session PodWin</value></data>
+  <data name="StorageSandboxTitle" xml:space="preserve"><value>Bac à sable {0}</value></data>
+  <data name="StorageSizeUnknown" xml:space="preserve"><value>Non mesuré</value></data>
+  <data name="StorageSizeName" xml:space="preserve"><value>{0} : {1} sur le disque</value></data>
+  <data name="StorageSizeNameUnknown" xml:space="preserve"><value>{0} : taille non mesurée</value></data>
+  <data name="StorageCaptionMaximum" xml:space="preserve"><value>Taille maximale {0}</value></data>
+  <data name="StoragePartial" xml:space="preserve"><value>Une suppression ne s'est pas terminée. Seuls certains fichiers restent.</value></data>
+  <data name="StorageSessionNotPresent" xml:space="preserve"><value>Aucune session PodWin n'est stockée sur ce PC.</value></data>
+  <data name="StorageReasonUnavailable" xml:space="preserve"><value>Le dossier de stockage de la session PodWin est indisponible pour ce lancement, PodWin ne peut donc pas le mesurer.</value></data>
+  <data name="StorageReasonInUse" xml:space="preserve"><value>Un autre programme a ces données ouvertes, PodWin ne peut donc pas lire leur taille.</value></data>
+  <data name="StorageReasonLink" xml:space="preserve"><value>Ce dossier contient un lien. PodWin ne suit jamais les liens, il ne l'a donc pas mesuré.</value></data>
+  <data name="StorageReasonPermissions" xml:space="preserve"><value>Les autorisations de ce dossier diffèrent de celles que PodWin a définies, il ne l'a donc pas mesuré.</value></data>
+  <data name="StorageReasonUnexpectedContent" xml:space="preserve"><value>Ce dossier contient un élément que PodWin n'a pas créé, il ne l'a donc pas mesuré.</value></data>
+  <data name="StorageReasonOwnershipRecord" xml:space="preserve"><value>Ce dossier n'a pas d'enregistrement de propriété PodWin valide, il ne l'a donc pas mesuré.</value></data>
+  <data name="StorageReasonDiskIdentity" xml:space="preserve"><value>Le disque de ce dossier ne correspond pas à son enregistrement de propriété, PodWin ne l'a donc pas mesuré.</value></data>
+  <data name="StorageReasonUnreadable" xml:space="preserve"><value>PodWin n'a pas pu lire ce dossier (0x{0:X8}).</value></data>
+  <data name="StorageTotal" xml:space="preserve"><value>Total {0}</value></data>
+  <data name="StorageTotalAtLeast" xml:space="preserve"><value>Au moins {0} au total.</value></data>
+  <data name="StorageNotMeasuredOne" xml:space="preserve"><value>1 élément n'a pas pu être mesuré.</value></data>
+  <data name="StorageNotMeasuredMany" xml:space="preserve"><value>{0} éléments n'ont pas pu être mesurés.</value></data>
+  <data name="StorageMeasured" xml:space="preserve"><value>Mesuré : {0}</value></data>
+  <data name="StorageNotMeasuredYet" xml:space="preserve"><value>Pas encore mesuré.</value></data>
+  <data name="StorageMeasuring" xml:space="preserve"><value>Mesure en cours…</value></data>
+  <data name="StorageSandboxesNone" xml:space="preserve"><value>Aucune donnée de bac à sable conservée sur ce PC.</value></data>
+  <data name="StorageSandboxStorageUnavailable" xml:space="preserve"><value>Le dossier de stockage des bacs à sable de PodWin est indisponible pour ce lancement, les bacs à sable conservés ne peuvent donc pas être répertoriés.</value></data>
+  <data name="StorageReadFailedTitle" xml:space="preserve"><value>Le stockage n'a pas pu être mesuré</value></data>
+  <data name="StorageReadFailedNone" xml:space="preserve"><value>PodWin n'a pas pu lire ses dossiers de stockage (0x{0:X8}). Rien n'a été modifié.</value></data>
+  <data name="StorageReadFailedStale" xml:space="preserve"><value>PodWin n'a pas pu lire ses dossiers de stockage (0x{0:X8}). Rien n'a été modifié. Les tailles ci-dessous proviennent de la mesure précédente.</value></data>
+  <data name="StorageMeasureCanceledTitle" xml:space="preserve"><value>Mesure annulée</value></data>
+  <data name="StorageMeasureCanceledNone" xml:space="preserve"><value>Rien n'a été modifié. Aucune taille n'a été mesurée.</value></data>
+  <data name="StorageMeasureCanceledStale" xml:space="preserve"><value>Rien n'a été modifié. Les tailles ci-dessous proviennent de la mesure précédente.</value></data>
   <data name="ComposeUnavailableTitle" xml:space="preserve">
     <value>Exécution Compose indisponible</value>
     <comment>Informational notice title; do not imply execution is available.</comment>

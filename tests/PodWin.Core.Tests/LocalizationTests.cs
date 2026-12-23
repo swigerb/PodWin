@@ -38,7 +38,8 @@ public sealed class LocalizationTests
             "ContainersRowFacts", "ContainersRowPorts", "ImagePullReference.PlaceholderText", "NetworksColumnName.Text",
             "ConsentFieldCpus", "AgentSandboxFieldContainer", "AgentSandboxFieldImage", "CommandPaletteGroupImages",
             "ImageDetailsConfigurationEntrypointLabel", "ImageDetailsConfigurationLabelsLabel", "ImageDetailsConfigurationVolumesLabel",
-            "ShellUpdateDownloadSourceEffect", "ContainerRunFieldImage", "ContainerRunFieldName", "ContainerRunImageLabel.Text"
+            "ShellUpdateDownloadSourceEffect", "ContainerRunFieldImage", "ContainerRunFieldName", "ContainerRunImageLabel.Text",
+            "StorageSandboxTitle"
         ],
         ["es-ES"] = [
             "EnvironmentDiagnosticsChannelDirect", "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "SessionSetupCpu.Header",
@@ -77,7 +78,7 @@ public sealed class LocalizationTests
             "AgentSandboxFieldImage", "CommandPaletteGroupPages", "CommandPaletteGroupActions", "CommandPaletteGroupImages",
             "CommandPaletteShortcut", "CommandPaletteShortcutComma", "ImageDetailsConfigurationVolumesLabel",
             "ShellUpdateDownloadSourceEffect", "SandboxDestinationFieldDestination", "ContainerRunFieldImage", "ContainerRunFieldCommand",
-            "ContainerRunImageLabel.Text", "ContainerRunArguments.Header"
+            "ContainerRunImageLabel.Text", "ContainerRunArguments.Header", "StorageTotal"
         ],
         ["ja-JP"] = [
             "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text",

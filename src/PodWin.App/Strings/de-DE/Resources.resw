@@ -505,6 +505,43 @@
   <data name="EnvironmentCapabilityReasonHost" xml:space="preserve"><value>Diese Kombination aus Windows, Architektur oder Distribution ist nicht qualifiziert.</value></data>
   <data name="EnvironmentCapabilityReasonChannel" xml:space="preserve"><value>Diese Aktion wird vom aktuellen Vertriebskanal nicht angeboten.</value></data>
   <data name="EnvironmentCapabilityReasonOwner" xml:space="preserve"><value>Verbinden Sie sich zunächst mit einer PodWin-Sitzung und bestätigen Sie, dass sie ausgeführt wird.</value></data>
+  <data name="EnvironmentStorageHeading.Text" xml:space="preserve"><value>Speicher</value></data>
+  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Speicherplatz, den die PodWin-Sitzung und aufbewahrte Sandboxes auf diesem PC belegen. PodWin liest nur Dateigrößen. Es startet keinen virtuellen Computer und öffnet keine virtuelle Festplatte.</value></data>
+  <data name="EnvironmentStorageMeasure.Content" xml:space="preserve"><value>Erneut messen</value></data>
+  <data name="EnvironmentStorageCancel.Content" xml:space="preserve"><value>Abbrechen</value></data>
+  <data name="EnvironmentStorageCancel.AutomationProperties.Name" xml:space="preserve"><value>Messung des Speichers abbrechen</value></data>
+  <data name="EnvironmentStorageList.AutomationProperties.Name" xml:space="preserve"><value>Speichernutzung</value></data>
+  <data name="StorageSessionTitle" xml:space="preserve"><value>PodWin-Sitzung</value></data>
+  <data name="StorageSandboxTitle" xml:space="preserve"><value>Sandbox {0}</value></data>
+  <data name="StorageSizeUnknown" xml:space="preserve"><value>Nicht gemessen</value></data>
+  <data name="StorageSizeName" xml:space="preserve"><value>{0}: {1} auf dem Datenträger</value></data>
+  <data name="StorageSizeNameUnknown" xml:space="preserve"><value>{0}: Größe nicht gemessen</value></data>
+  <data name="StorageCaptionMaximum" xml:space="preserve"><value>Maximale Größe {0}</value></data>
+  <data name="StoragePartial" xml:space="preserve"><value>Ein Entfernen wurde nicht abgeschlossen. Nur einige Dateien sind noch vorhanden.</value></data>
+  <data name="StorageSessionNotPresent" xml:space="preserve"><value>Auf diesem PC ist keine PodWin-Sitzung gespeichert.</value></data>
+  <data name="StorageReasonUnavailable" xml:space="preserve"><value>Der Sitzungsspeicherordner von PodWin ist bei diesem Start nicht verfügbar, daher kann PodWin ihn nicht messen.</value></data>
+  <data name="StorageReasonInUse" xml:space="preserve"><value>Ein anderes Programm hat diese Daten geöffnet, daher kann PodWin ihre Größe nicht lesen.</value></data>
+  <data name="StorageReasonLink" xml:space="preserve"><value>Dieser Ordner enthält einen Link. PodWin folgt nie Links und hat ihn deshalb nicht gemessen.</value></data>
+  <data name="StorageReasonPermissions" xml:space="preserve"><value>Die Berechtigungen dieses Ordners weichen von denen ab, die PodWin festgelegt hat. PodWin hat ihn deshalb nicht gemessen.</value></data>
+  <data name="StorageReasonUnexpectedContent" xml:space="preserve"><value>Dieser Ordner enthält etwas, das PodWin nicht erstellt hat. PodWin hat ihn deshalb nicht gemessen.</value></data>
+  <data name="StorageReasonOwnershipRecord" xml:space="preserve"><value>Dieser Ordner hat keinen gültigen PodWin-Besitzeintrag. PodWin hat ihn deshalb nicht gemessen.</value></data>
+  <data name="StorageReasonDiskIdentity" xml:space="preserve"><value>Der Datenträger dieses Ordners passt nicht zu seinem Besitzeintrag. PodWin hat ihn deshalb nicht gemessen.</value></data>
+  <data name="StorageReasonUnreadable" xml:space="preserve"><value>PodWin konnte diesen Ordner nicht lesen (0x{0:X8}).</value></data>
+  <data name="StorageTotal" xml:space="preserve"><value>Gesamt {0}</value></data>
+  <data name="StorageTotalAtLeast" xml:space="preserve"><value>Mindestens {0} insgesamt.</value></data>
+  <data name="StorageNotMeasuredOne" xml:space="preserve"><value>1 Element konnte nicht gemessen werden.</value></data>
+  <data name="StorageNotMeasuredMany" xml:space="preserve"><value>{0} Elemente konnten nicht gemessen werden.</value></data>
+  <data name="StorageMeasured" xml:space="preserve"><value>Gemessen: {0}</value></data>
+  <data name="StorageNotMeasuredYet" xml:space="preserve"><value>Noch nicht gemessen.</value></data>
+  <data name="StorageMeasuring" xml:space="preserve"><value>Messung läuft…</value></data>
+  <data name="StorageSandboxesNone" xml:space="preserve"><value>Auf diesem PC sind keine Sandbox-Daten aufbewahrt.</value></data>
+  <data name="StorageSandboxStorageUnavailable" xml:space="preserve"><value>Der Sandbox-Speicherordner von PodWin ist bei diesem Start nicht verfügbar, daher können aufbewahrte Sandboxes nicht aufgelistet werden.</value></data>
+  <data name="StorageReadFailedTitle" xml:space="preserve"><value>Der Speicher konnte nicht gemessen werden</value></data>
+  <data name="StorageReadFailedNone" xml:space="preserve"><value>PodWin konnte seine Speicherordner nicht lesen (0x{0:X8}). Es wurde nichts geändert.</value></data>
+  <data name="StorageReadFailedStale" xml:space="preserve"><value>PodWin konnte seine Speicherordner nicht lesen (0x{0:X8}). Es wurde nichts geändert. Die Größen unten stammen aus der früheren Messung.</value></data>
+  <data name="StorageMeasureCanceledTitle" xml:space="preserve"><value>Messung abgebrochen</value></data>
+  <data name="StorageMeasureCanceledNone" xml:space="preserve"><value>Es wurde nichts geändert. Es wurden keine Größen gemessen.</value></data>
+  <data name="StorageMeasureCanceledStale" xml:space="preserve"><value>Es wurde nichts geändert. Die Größen unten stammen aus der früheren Messung.</value></data>
   <data name="ComposeUnavailableTitle" xml:space="preserve">
     <value>Compose-Ausführung nicht verfügbar</value>
     <comment>Informational notice title; do not imply execution is available.</comment>

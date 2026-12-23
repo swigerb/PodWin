@@ -181,6 +181,43 @@
   <data name="EnvironmentCapabilityReasonHost" xml:space="preserve"><value>This Windows, architecture, or distribution combination is not qualified.</value></data>
   <data name="EnvironmentCapabilityReasonChannel" xml:space="preserve"><value>This action is not offered by the current distribution channel.</value></data>
   <data name="EnvironmentCapabilityReasonOwner" xml:space="preserve"><value>Connect to a PodWin session and confirm that it is running first.</value></data>
+  <data name="EnvironmentStorageHeading.Text" xml:space="preserve"><value>Storage</value></data>
+  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Disk space that PodWin's session and retained sandboxes use on this PC. PodWin reads file sizes only. It starts no virtual machine and opens no virtual disk.</value></data>
+  <data name="EnvironmentStorageMeasure.Content" xml:space="preserve"><value>Measure again</value></data>
+  <data name="EnvironmentStorageCancel.Content" xml:space="preserve"><value>Cancel</value></data>
+  <data name="EnvironmentStorageCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancel measuring storage</value></data>
+  <data name="EnvironmentStorageList.AutomationProperties.Name" xml:space="preserve"><value>Storage use</value></data>
+  <data name="StorageSessionTitle" xml:space="preserve"><value>PodWin session</value></data>
+  <data name="StorageSandboxTitle" xml:space="preserve"><value>Sandbox {0}</value><comment>{0} is the first eight hexadecimal characters of the compact sandbox ID.</comment></data>
+  <data name="StorageSizeUnknown" xml:space="preserve"><value>Not measured</value></data>
+  <data name="StorageSizeName" xml:space="preserve"><value>{0}: {1} on disk</value><comment>Accessible name of a size. {0} is the item, such as "PodWin session". {1} is the formatted size with its unit.</comment></data>
+  <data name="StorageSizeNameUnknown" xml:space="preserve"><value>{0}: size not measured</value><comment>Accessible name of a size that PodWin couldn't read. {0} is the item.</comment></data>
+  <data name="StorageCaptionMaximum" xml:space="preserve"><value>Largest size {0}</value><comment>{0} is the formatted largest size that the disk can grow to.</comment></data>
+  <data name="StoragePartial" xml:space="preserve"><value>A removal didn't finish. Only some files remain.</value></data>
+  <data name="StorageSessionNotPresent" xml:space="preserve"><value>No PodWin session is stored on this PC.</value></data>
+  <data name="StorageReasonUnavailable" xml:space="preserve"><value>PodWin's session storage folder is unavailable on this launch, so PodWin can't measure it.</value></data>
+  <data name="StorageReasonInUse" xml:space="preserve"><value>Another program has this data open, so PodWin can't read its size.</value></data>
+  <data name="StorageReasonLink" xml:space="preserve"><value>This folder contains a link. PodWin never follows links, so it didn't measure it.</value></data>
+  <data name="StorageReasonPermissions" xml:space="preserve"><value>This folder's permissions differ from the ones PodWin set, so PodWin didn't measure it.</value></data>
+  <data name="StorageReasonUnexpectedContent" xml:space="preserve"><value>This folder contains something PodWin didn't create, so PodWin didn't measure it.</value></data>
+  <data name="StorageReasonOwnershipRecord" xml:space="preserve"><value>This folder has no valid PodWin ownership record, so PodWin didn't measure it.</value></data>
+  <data name="StorageReasonDiskIdentity" xml:space="preserve"><value>This folder's disk doesn't match its ownership record, so PodWin didn't measure it.</value></data>
+  <data name="StorageReasonUnreadable" xml:space="preserve"><value>PodWin couldn't read this folder (0x{0:X8}).</value><comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment></data>
+  <data name="StorageTotal" xml:space="preserve"><value>Total {0}</value><comment>{0} is the formatted total disk space.</comment></data>
+  <data name="StorageTotalAtLeast" xml:space="preserve"><value>At least {0} in total.</value><comment>{0} is the formatted total of the sizes that PodWin could read. Some items couldn't be read.</comment></data>
+  <data name="StorageNotMeasuredOne" xml:space="preserve"><value>1 item couldn't be measured.</value></data>
+  <data name="StorageNotMeasuredMany" xml:space="preserve"><value>{0} items couldn't be measured.</value><comment>{0} is the number of items.</comment></data>
+  <data name="StorageMeasured" xml:space="preserve"><value>Measured {0}</value><comment>{0} is the localized local date and time of the measurement.</comment></data>
+  <data name="StorageNotMeasuredYet" xml:space="preserve"><value>Not measured yet.</value></data>
+  <data name="StorageMeasuring" xml:space="preserve"><value>Measuring…</value></data>
+  <data name="StorageSandboxesNone" xml:space="preserve"><value>No retained sandbox data on this PC.</value></data>
+  <data name="StorageSandboxStorageUnavailable" xml:space="preserve"><value>PodWin's sandbox storage folder is unavailable on this launch, so retained sandboxes can't be listed.</value></data>
+  <data name="StorageReadFailedTitle" xml:space="preserve"><value>Storage couldn't be measured</value></data>
+  <data name="StorageReadFailedNone" xml:space="preserve"><value>PodWin couldn't read its storage folders (0x{0:X8}). Nothing was changed.</value><comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment></data>
+  <data name="StorageReadFailedStale" xml:space="preserve"><value>PodWin couldn't read its storage folders (0x{0:X8}). Nothing was changed. The sizes below are from the earlier measurement.</value><comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment></data>
+  <data name="StorageMeasureCanceledTitle" xml:space="preserve"><value>Measuring canceled</value></data>
+  <data name="StorageMeasureCanceledNone" xml:space="preserve"><value>Nothing was changed. No sizes were measured.</value></data>
+  <data name="StorageMeasureCanceledStale" xml:space="preserve"><value>Nothing was changed. The sizes below are from the earlier measurement.</value></data>
   <data name="ComposeUnavailableTitle" xml:space="preserve">
     <value>Compose execution unavailable</value>
     <comment>Informational notice title; do not imply execution is available.</comment>

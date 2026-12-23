@@ -541,6 +541,43 @@
   <data name="EnvironmentCapabilityReasonOwner" xml:space="preserve">
     <value>Conéctese a una sesión de PodWin y confirme primero que está en ejecución.</value>
   </data>
+  <data name="EnvironmentStorageHeading.Text" xml:space="preserve"><value>Almacenamiento</value></data>
+  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Espacio en disco que usan la sesión de PodWin y los espacios aislados conservados en este equipo. PodWin solo lee tamaños de archivo. No inicia ninguna máquina virtual ni abre ningún disco virtual.</value></data>
+  <data name="EnvironmentStorageMeasure.Content" xml:space="preserve"><value>Medir de nuevo</value></data>
+  <data name="EnvironmentStorageCancel.Content" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="EnvironmentStorageCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancelar la medición del almacenamiento</value></data>
+  <data name="EnvironmentStorageList.AutomationProperties.Name" xml:space="preserve"><value>Uso del almacenamiento</value></data>
+  <data name="StorageSessionTitle" xml:space="preserve"><value>Sesión de PodWin</value></data>
+  <data name="StorageSandboxTitle" xml:space="preserve"><value>Espacio aislado {0}</value></data>
+  <data name="StorageSizeUnknown" xml:space="preserve"><value>Sin medir</value></data>
+  <data name="StorageSizeName" xml:space="preserve"><value>{0}: {1} en disco</value></data>
+  <data name="StorageSizeNameUnknown" xml:space="preserve"><value>{0}: tamaño sin medir</value></data>
+  <data name="StorageCaptionMaximum" xml:space="preserve"><value>Tamaño máximo {0}</value></data>
+  <data name="StoragePartial" xml:space="preserve"><value>Una eliminación no terminó. Solo quedan algunos archivos.</value></data>
+  <data name="StorageSessionNotPresent" xml:space="preserve"><value>No hay ninguna sesión de PodWin almacenada en este equipo.</value></data>
+  <data name="StorageReasonUnavailable" xml:space="preserve"><value>La carpeta de almacenamiento de sesiones de PodWin no está disponible en este inicio, por lo que PodWin no puede medirla.</value></data>
+  <data name="StorageReasonInUse" xml:space="preserve"><value>Otro programa tiene abiertos estos datos, por lo que PodWin no puede leer su tamaño.</value></data>
+  <data name="StorageReasonLink" xml:space="preserve"><value>Esta carpeta contiene un vínculo. PodWin nunca sigue vínculos, por lo que no la midió.</value></data>
+  <data name="StorageReasonPermissions" xml:space="preserve"><value>Los permisos de esta carpeta difieren de los que estableció PodWin, por lo que PodWin no la midió.</value></data>
+  <data name="StorageReasonUnexpectedContent" xml:space="preserve"><value>Esta carpeta contiene algo que PodWin no creó, por lo que PodWin no la midió.</value></data>
+  <data name="StorageReasonOwnershipRecord" xml:space="preserve"><value>Esta carpeta no tiene un registro de propiedad de PodWin válido, por lo que PodWin no la midió.</value></data>
+  <data name="StorageReasonDiskIdentity" xml:space="preserve"><value>El disco de esta carpeta no coincide con su registro de propiedad, por lo que PodWin no la midió.</value></data>
+  <data name="StorageReasonUnreadable" xml:space="preserve"><value>PodWin no pudo leer esta carpeta (0x{0:X8}).</value></data>
+  <data name="StorageTotal" xml:space="preserve"><value>Total: {0}</value></data>
+  <data name="StorageTotalAtLeast" xml:space="preserve"><value>Al menos {0} en total.</value></data>
+  <data name="StorageNotMeasuredOne" xml:space="preserve"><value>No se pudo medir 1 elemento.</value></data>
+  <data name="StorageNotMeasuredMany" xml:space="preserve"><value>No se pudieron medir {0} elementos.</value></data>
+  <data name="StorageMeasured" xml:space="preserve"><value>Medido: {0}</value></data>
+  <data name="StorageNotMeasuredYet" xml:space="preserve"><value>Aún sin medir.</value></data>
+  <data name="StorageMeasuring" xml:space="preserve"><value>Midiendo…</value></data>
+  <data name="StorageSandboxesNone" xml:space="preserve"><value>No hay datos de espacios aislados conservados en este equipo.</value></data>
+  <data name="StorageSandboxStorageUnavailable" xml:space="preserve"><value>La carpeta de almacenamiento de espacios aislados de PodWin no está disponible en este inicio, por lo que no se pueden enumerar los espacios aislados conservados.</value></data>
+  <data name="StorageReadFailedTitle" xml:space="preserve"><value>No se pudo medir el almacenamiento</value></data>
+  <data name="StorageReadFailedNone" xml:space="preserve"><value>PodWin no pudo leer sus carpetas de almacenamiento (0x{0:X8}). No se cambió nada.</value></data>
+  <data name="StorageReadFailedStale" xml:space="preserve"><value>PodWin no pudo leer sus carpetas de almacenamiento (0x{0:X8}). No se cambió nada. Los tamaños de abajo son de la medición anterior.</value></data>
+  <data name="StorageMeasureCanceledTitle" xml:space="preserve"><value>Medición cancelada</value></data>
+  <data name="StorageMeasureCanceledNone" xml:space="preserve"><value>No se cambió nada. No se midió ningún tamaño.</value></data>
+  <data name="StorageMeasureCanceledStale" xml:space="preserve"><value>No se cambió nada. Los tamaños de abajo son de la medición anterior.</value></data>
   <data name="ComposeUnavailableTitle" xml:space="preserve">
     <value>Ejecución de Compose no disponible</value>
     <comment>Informational notice title; do not imply execution is available.</comment>

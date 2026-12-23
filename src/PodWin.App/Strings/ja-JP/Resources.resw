@@ -540,6 +540,43 @@
   <data name="EnvironmentCapabilityReasonOwner" xml:space="preserve">
     <value>まず PodWin セッションに接続し、実行中であることを確認してください。</value>
   </data>
+  <data name="EnvironmentStorageHeading.Text" xml:space="preserve"><value>ストレージ</value></data>
+  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>PodWin のセッションと、保持されているサンドボックスがこの PC で使用しているディスク領域です。PodWin が読み取るのはファイルのサイズだけです。仮想マシンは起動せず、仮想ディスクも開きません。</value></data>
+  <data name="EnvironmentStorageMeasure.Content" xml:space="preserve"><value>もう一度測定</value></data>
+  <data name="EnvironmentStorageCancel.Content" xml:space="preserve"><value>キャンセル</value></data>
+  <data name="EnvironmentStorageCancel.AutomationProperties.Name" xml:space="preserve"><value>ストレージの測定をキャンセル</value></data>
+  <data name="EnvironmentStorageList.AutomationProperties.Name" xml:space="preserve"><value>ストレージの使用量</value></data>
+  <data name="StorageSessionTitle" xml:space="preserve"><value>PodWin セッション</value></data>
+  <data name="StorageSandboxTitle" xml:space="preserve"><value>サンドボックス {0}</value></data>
+  <data name="StorageSizeUnknown" xml:space="preserve"><value>未測定</value></data>
+  <data name="StorageSizeName" xml:space="preserve"><value>{0}: ディスク上で {1}</value></data>
+  <data name="StorageSizeNameUnknown" xml:space="preserve"><value>{0}: サイズは未測定</value></data>
+  <data name="StorageCaptionMaximum" xml:space="preserve"><value>最大サイズ {0}</value></data>
+  <data name="StoragePartial" xml:space="preserve"><value>削除が完了しませんでした。一部のファイルだけが残っています。</value></data>
+  <data name="StorageSessionNotPresent" xml:space="preserve"><value>この PC に保存されている PodWin セッションはありません。</value></data>
+  <data name="StorageReasonUnavailable" xml:space="preserve"><value>今回の起動では PodWin のセッション ストレージ フォルダーを利用できないため、測定できません。</value></data>
+  <data name="StorageReasonInUse" xml:space="preserve"><value>別のプログラムがこのデータを開いているため、PodWin はサイズを読み取れません。</value></data>
+  <data name="StorageReasonLink" xml:space="preserve"><value>このフォルダーにはリンクが含まれています。PodWin はリンクをたどらないため、測定しませんでした。</value></data>
+  <data name="StorageReasonPermissions" xml:space="preserve"><value>このフォルダーのアクセス許可が PodWin の設定と異なるため、測定しませんでした。</value></data>
+  <data name="StorageReasonUnexpectedContent" xml:space="preserve"><value>このフォルダーには PodWin が作成していないものが含まれているため、測定しませんでした。</value></data>
+  <data name="StorageReasonOwnershipRecord" xml:space="preserve"><value>このフォルダーに有効な PodWin の所有権の記録がないため、測定しませんでした。</value></data>
+  <data name="StorageReasonDiskIdentity" xml:space="preserve"><value>このフォルダーのディスクが所有権の記録と一致しないため、PodWin は測定しませんでした。</value></data>
+  <data name="StorageReasonUnreadable" xml:space="preserve"><value>PodWin はこのフォルダーを読み取れませんでした (0x{0:X8})。</value></data>
+  <data name="StorageTotal" xml:space="preserve"><value>合計 {0}</value></data>
+  <data name="StorageTotalAtLeast" xml:space="preserve"><value>合計 {0} 以上。</value></data>
+  <data name="StorageNotMeasuredOne" xml:space="preserve"><value>1 件を測定できませんでした。</value></data>
+  <data name="StorageNotMeasuredMany" xml:space="preserve"><value>{0} 件を測定できませんでした。</value></data>
+  <data name="StorageMeasured" xml:space="preserve"><value>測定日時: {0}</value></data>
+  <data name="StorageNotMeasuredYet" xml:space="preserve"><value>まだ測定していません。</value></data>
+  <data name="StorageMeasuring" xml:space="preserve"><value>測定中…</value></data>
+  <data name="StorageSandboxesNone" xml:space="preserve"><value>この PC に保持されているサンドボックスのデータはありません。</value></data>
+  <data name="StorageSandboxStorageUnavailable" xml:space="preserve"><value>今回の起動では PodWin のサンドボックス ストレージ フォルダーを利用できないため、保持されているサンドボックスを一覧表示できません。</value></data>
+  <data name="StorageReadFailedTitle" xml:space="preserve"><value>ストレージを測定できませんでした</value></data>
+  <data name="StorageReadFailedNone" xml:space="preserve"><value>PodWin はストレージ フォルダーを読み取れませんでした (0x{0:X8})。何も変更されていません。</value></data>
+  <data name="StorageReadFailedStale" xml:space="preserve"><value>PodWin はストレージ フォルダーを読み取れませんでした (0x{0:X8})。何も変更されていません。下のサイズは前回の測定結果です。</value></data>
+  <data name="StorageMeasureCanceledTitle" xml:space="preserve"><value>測定をキャンセルしました</value></data>
+  <data name="StorageMeasureCanceledNone" xml:space="preserve"><value>何も変更されていません。サイズは測定されていません。</value></data>
+  <data name="StorageMeasureCanceledStale" xml:space="preserve"><value>何も変更されていません。下のサイズは前回の測定結果です。</value></data>
   <data name="ComposeUnavailableTitle" xml:space="preserve">
     <value>Compose は実行できません</value>
     <comment>Informational notice title; do not imply execution is available.</comment>
