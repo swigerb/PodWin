@@ -337,7 +337,8 @@ public sealed class LiveStatsSessionTests
         await reads.StartedAsync(1);
         Assert.False(reads.TokenOf(1).IsCancellationRequested);
 
-        await session.DisposeAsync();
+        // A read that is not canceled would keep the loop, and so this call, waiting for ever.
+        await session.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.True(reads.TokenOf(1).IsCancellationRequested);
         Assert.Equal(LiveRunState.Stopped, session.State);
