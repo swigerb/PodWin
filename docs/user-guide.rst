@@ -516,7 +516,10 @@ requested but not yet confirmed, or that the stop was confirmed.
 
 An image that does not have the program gives a plain result, for example "This image
 doesn't have df." That is not an error in PodWin. Small images leave out programs that
-larger ones include, so choose another check or another image.
+larger ones include.
+
+PodWin runs one trial sandbox at a time. A stopped trial sandbox keeps the one place until
+you close PodWin. Until then, a new trial says that the single sandbox slot is in use.
 
 If PodWin can read that an image is built for a different processor than this PC, for
 example an x64-only image on an Arm64 PC, it shows a notice before the review and offers no
