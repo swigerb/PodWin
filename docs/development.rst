@@ -28,11 +28,13 @@ Ordinary container actions use ``ContainerCreateStartStopDelete`` and keep every
 a recognized architecture, Direct or Store channel, Windows build 26100 or later, the exact SDK package 3.1.0, and the runtime and client floors.
 CLI-route reads and image, network and volume removal require Windows 11 build 22621 or later,
 and WSLc client 3.0.3 or later.
-Creating a volume or a network uses the same route and host gates, and needs WSLc client 3.1.0 or later:
+Creating a volume or a network, and connecting or disconnecting a container, use the same route and host gates, and need
+WSLc client 3.1.0 or later:
 ``ResourceCreationCapability`` adds that floor on top of the removal capability and adds no
 ``RuntimeOperation`` member. The option names that PodWin sends were checked against the WSLc 3.1.0
 source only. PodWin sends ``--driver`` only for a volume, never ``--driver``, ``--label`` or ``--ip-range``
-for a network, and never ``--force`` or a prune command.
+for a network, and never ``--force`` or a prune command. For a connection it sends only ``--network-alias``,
+before the two full IDs, and never ``--ip``, ``--link``, ``--link-local-ip`` or ``--driver-opt``.
 The route table also lists GPU and VHD volumes as SdkOwner operations, but neither
 has an SDK product path: no UI or App caller exists, ``EnableGpu`` is false, and
 ``RuntimeOperation.VhdVolumes`` is only a route-table entry. PodWin creates VHD volumes
@@ -252,9 +254,29 @@ changed), ``zz-unknown`` gets no answer (unknown, and the list is read once), ``
 first list read (the warning that the list doesn't show it yet, and one **Refresh inventory** settles it) and
 ``zz-refresh-fails`` fails the first list read (the failed-refresh warning, which is also checked at 900 x 640,
 and one **Refresh inventory** settles it). ``NativeSmokeNetworkCreateTests`` runs the same services on the same
-fake and pins each of these traces and read counts in the script. Only a confirmed Delete or a confirmed Create
-network review dispatches a network mutation: the ``network remove`` command and the ``network create``
-commands above, each once.
+fake and pins each of these traces and read counts in the script.
+The same run then connects and disconnects containers. In this launch only, the owned fake holds seven more
+containers: ``smoke-web`` (running on the bridge, publishing ``127.0.0.1:8081`` to ``80/tcp``), ``smoke-stopped``
+(exited), ``smoke-host`` (host network) and ``smoke-fails``, ``smoke-unknown``, ``smoke-lag`` and
+``smoke-refresh-fails``, which give the other results. The fake accepts ``network connect`` and ``network disconnect``
+only for a network that the run created, for a container that it holds, and with the exact argument list that PodWin
+sends (``--network-alias`` before the two full IDs when there is an alias). It throws on any other list, so a wrong
+list fails the run. The journey opens the Connect dialog of ``zz-net`` and requires the reason that ``smoke-host``
+can't be chosen, with **Review** off. It requires an alias of ``-bad``, ``bad-`` or ``a b`` to be refused beside its
+field and next to **Review**, and it puts the window at 900 x 640 to require the reason, **Review** and **Cancel**
+inside it. Cancel is the focused default in each review, dispatches nothing and leaves no result: the Connect review of
+``smoke-web`` with the alias ``web-1``, the Disconnect review from the endpoint list, which names the published port and
+does not say that this is the container's last network, and the Disconnect review of the endpoint container of
+``podwin-smoke``, which does. Then it connects ``smoke-web`` (one ``owned:network-connect:zz-net:smoke-web`` dispatch,
+one list read and the success result) and disconnects it from the endpoint list (one
+``owned:network-disconnect:zz-net:smoke-web``). The other containers give the other results: ``smoke-fails`` (WSLc
+reported a failure), ``smoke-unknown`` (unknown), ``smoke-lag`` (the warning that the list doesn't show it yet, and one
+**Refresh inventory** settles it) and ``smoke-refresh-fails`` (the failed-refresh warning, which is also checked at
+900 x 640, and one **Refresh inventory** settles it). ``NativeSmokeNetworkAttachTests`` runs the same services on the
+same fake and pins each trace, read count and argument list in the script. The old-client state (WSLc older than
+3.1.0) has no harness path, because the fake reports 3.1.0 for the whole run; the unit tests and the XAML tests cover
+it. Only a confirmed Delete, Create network, Connect or Disconnect review dispatches a network mutation: the
+``network remove``, ``network create``, ``network connect`` and ``network disconnect`` commands above, each once.
 ``--native-smoke-large-inventory`` serves the same 1,000 synthetic containers and
 images on every read, never fails a read, and can be used with ``-MinimumSize``.
 ``tools\Test-Startup.ps1 -LargeInventory`` times three filters (a UIA-observed
@@ -337,7 +359,7 @@ It runs alone except with ``-AgentSandboxes``, ``-LargeInventory``, or ``-Volume
 It rejects ``-Maximize``.
 ``-ImagePull`` reuses ``--native-smoke-owned-session``: after create and observe it rediscovers and connects to ``UI smoke``, proves picking ``PodWin`` keeps that connection and inventory with no dispatch, declines **Switch session**, and then confirms the switch to ``PodWin``. The selected switch target is restored after Cancel, and both switch dialogs require the session flyout to be absent. It opens **Pull image…** on Images and cancels that dialog with no dispatch. It then reopens the dialog, enters one synthetic reference, and continues. The consent dialog that follows is declined with no dispatch, then confirmed. It requires the completion status, the exact ``owned:image-pull`` dispatch, and, after the Refresh the status asks for, the synthetic image on screen inside the list. The fake stands in for the SDK pull owner and accepts only a few fixed references. It then pulls a synthetic reference whose next list read fails once, and requires the failed-refresh result described below. It pulls a synthetic failing reference and requires the exact error result, the exact ``owned:image-pull-fail`` dispatch and no completion text, and pulls a synthetic cancelable reference, invokes Cancel pull and requires the exact cancellation result and the ``owned:image-pull-cancel`` dispatch; after a final Refresh neither image is listed. It runs alone.
 
-Seven scenarios check the result of an operation whose list read fails once: ``-ImageLoad``, ``-ImagePull``, ``-ContainerRun``, ``-ContainerActions`` (Delete), ``-ImagePrune``, ``-Volumes`` (Delete and Create volume) and ``-OwnedSession`` (network Delete and Create network). Each requires a warning that names both results, with its text and **Refresh inventory** on screen together, then one read and no second operation, then success. Each saves a ``*-refresh-failed*`` capture.
+Seven scenarios check the result of an operation whose list read fails once: ``-ImageLoad``, ``-ImagePull``, ``-ContainerRun``, ``-ContainerActions`` (Delete), ``-ImagePrune``, ``-Volumes`` (Delete and Create volume) and ``-OwnedSession`` (network Delete, Create network, and Connect). Each requires a warning that names both results, with its text and **Refresh inventory** on screen together, then one read and no second operation, then success. Each saves a ``*-refresh-failed*`` capture.
 ``-Volumes`` launches ``--native-smoke-volumes``; the fixture never fails an
 inventory read on its own, reports WSLc client 3.1.0 (the first version that creates a volume) and runs alone except with ``-MinimumSize``. It connects to the fake session, verifies
 that opening Volumes dispatches nothing, then uses the explicit Refresh to read

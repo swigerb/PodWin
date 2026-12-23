@@ -102,6 +102,21 @@ area, and a message is announced once, after typing pauses. Verify in the native
 900 x 640, that Narrator reads each message once, that **Advanced settings** reads as expanded after a message
 opens it, and that the reason, **Review** and **Cancel** stay in view.
 
+The actions menu of a network row has **Connect container…** (access key C, ``NetworkConnect_<id>``) and
+**Disconnect container…** (access key I, ``NetworkDisconnect_<id>``) before **Delete** (access key D). While one is
+off, a disabled item with the reason follows it (``NetworkConnect_<id>_Reason``, ``NetworkDisconnect_<id>_Reason``) and
+the item's help text carries the same reason. The list that opens from the endpoint-count button has a **Disconnect…**
+button for each container (``NetworkEndpointDisconnect_<id>_<container id>``). Its name says the container, the network
+and the container's full ID, and the reason is text right below it while it is off. The dialog (``NetworkAttachDialog``)
+opens with **Cancel** as the default and the focus in the list of containers (``NetworkAttachList``). Each row's name says
+the container, its short ID, its state and, for a container that can't be chosen, why (``NetworkAttachCandidate_<id>``).
+**Network alias (optional)** (``NetworkAttachAlias``) has its message right after it (``NetworkAttachAliasError``). The
+reason that **Review** (``NetworkAttachReview``) is off is the dialog's one live region (``NetworkAttachReviewHint``),
+outside the scroll area, and a message is announced once, after typing pauses. Verify in the native app, at 200 percent
+text and 900 x 640, that Narrator reads each container with its state and reason, that it reads each message once, that
+the reason, **Review** and **Cancel** stay in view, and that an open endpoint list's **Disconnect…** buttons turn off and
+on again while another operation of the window runs.
+
 Contributor review checklist
 ----------------------------
 

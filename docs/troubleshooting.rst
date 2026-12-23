@@ -206,6 +206,21 @@ If a result says **Network not created** and that WSLc reported a failure, WSLc 
 show WSLc's own message, so check the settings, for example whether another network already uses the subnet, and
 try again.
 
+**Connect container…** and **Disconnect container…** (in the actions menu of a network, and **Disconnect…** in its
+endpoint list) are off in these cases, and each one shows its reason. Another session than your PodWin session is
+connected: Networks reads and changes only the session that PodWin created, so connect that one. PodWin hasn't read
+the network list yet, the last read failed, or it couldn't read the containers: choose **Read networks** or
+**Refresh**. PodWin is busy with another operation: wait for it to finish. Your WSLc is older than 3.1.0: updating
+WSLc turns them on. The network is ``host`` or ``none``, which WSLc keeps for its own use. Every container is already
+on the network, or uses the host network, no network or the network of another container, so none can join it, or no
+container is on the network, so none can leave it. If a result says **Container not connected** or **Container not
+disconnected** and that WSLc reported a failure, WSLc refused the command. PodWin doesn't show WSLc's own message, so
+check the container, for example whether it still exists, and try again. If a result says that PodWin ran no command,
+the network or the container had changed since the review, and nothing was changed: read the list again and start
+over. If a result says that the list doesn't show the change yet, or still shows it, choose **Refresh inventory**. If a
+result says **Result unknown**, PodWin has read the list once and says whether it shows the container on the network.
+It never runs the command again by itself, so check the list before you try again.
+
 An empty list belongs only to the connected session. PodWin cannot show containers from Docker
 Desktop.
 
