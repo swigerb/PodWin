@@ -45,6 +45,20 @@ public sealed class TarHeaderReaderTests
         return entry;
     }
 
+    // A header with a size that is written as a base-256 number: a marker, and then eleven bytes, the highest first.
+    private static byte[] HeaderWithBase256Size(string name, long size)
+    {
+        var header = RawTar.Header(name, 0);
+        header[124] = 0x80;
+        for (var i = 0; i < 11; i++)
+        {
+            var shift = 8 * (10 - i);
+            header[125 + i] = shift >= 64 ? (byte)0 : (byte)(size >> shift);
+        }
+        RawTar.Checksum(header);
+        return header;
+    }
+
     [Theory]
     [InlineData(TarEntryFormat.Ustar)]
     [InlineData(TarEntryFormat.Pax)]
@@ -181,6 +195,29 @@ public sealed class TarHeaderReaderTests
         RawTar.Checksum(header);
 
         Assert.Equal(ImageArchiveRefusal.TarDamaged, Refusal(new RawTar().Raw(header, []).ToArray()));
+    }
+
+    [Fact]
+    public void ASizeThatWrapsAroundWithItsPaddingIsRefusedAndNeverHidesTheNextHeaderAsData()
+    {
+        // The size and the padding of its last block add up to 2^63. A reader that adds them in a long skips nothing, reads the
+        // data of this entry as headers, and shows an entry that Go and every other tool do not see.
+        var tar = new RawTar().Raw(HeaderWithBase256Size("big", long.MaxValue), [])
+            .Raw(RawTar.Header("forged", 3), [1, 2, 3]).ToArray();
+
+        Assert.Equal(ImageArchiveRefusal.TarDamaged, Refusal(tar));
+        Assert.Equal(ImageArchiveRefusal.TarDamaged, Refusal(tar, forwardOnly: true));
+    }
+
+    [Theory]
+    [InlineData(long.MaxValue - 512, ImageArchiveRefusal.TarTruncated)]
+    [InlineData(long.MaxValue - 511, ImageArchiveRefusal.TarDamaged)]
+    public void ASizeIsReadUpToWhatItsPaddingCanBeAddedToAndRefusedBeyondIt(long size, ImageArchiveRefusal expected)
+    {
+        var tar = new RawTar().Raw(HeaderWithBase256Size("big", size), []).File("after", [1]).ToArray();
+
+        Assert.Equal(expected, Refusal(tar));
+        Assert.Equal(expected, Refusal(tar, forwardOnly: true));
     }
 
     [Fact]

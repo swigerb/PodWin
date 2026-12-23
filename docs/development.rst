@@ -1219,7 +1219,10 @@ the SHA-256 of the file as it is stored; the folder of a layer ``<id>/layer.tar`
 and not such a hash. In a layer, links, long names and device entries are normal, as in
 real images, and WSLc unpacks them inside the session as after a pull. PodWin checks
 structure, sizes and end markers of a layer, refuses a name with a ``..`` part and counts
-the entries. In the objects that PodWin reads, no name is repeated, no two names differ
+the entries. A size that cannot be added to the padding of its last block in 63 bits is
+refused, because a skip of it would skip nothing and the data would be read as headers.
+
+In the objects that PodWin reads, no name is repeated, no two names differ
 only by letter case, and every name is plain ASCII: Go folds a few other letters (the
 long s and the Kelvin sign) to ASCII letters that .NET keeps apart, so a name like
 ``digeſt`` could be read by WSLc as ``digest`` and not by PodWin. A map of text, such as

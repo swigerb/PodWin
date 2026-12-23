@@ -195,7 +195,9 @@ internal sealed class TarHeaderReader
         var gnu = magic.SequenceEqual("ustar  \0"u8);
         if (!posix && !gnu && magic.ContainsAnyExcept((byte)0))
             throw Refuse(ImageArchiveRefusal.TarDamaged);
-        if (!TryParseNumber(block.AsSpan(sizeOffset, sizeLength), out size) || size < 0)
+        // The size and the padding of its last block have to fit in a long. If they did not, skipping them would skip nothing,
+        // and the data of the entry would be read as headers.
+        if (!TryParseNumber(block.AsSpan(sizeOffset, sizeLength), out size) || size < 0 || size > long.MaxValue - blockSize)
             throw Refuse(ImageArchiveRefusal.TarDamaged);
 
         var shortName = CString(block.AsSpan(nameOffset, nameLength));
