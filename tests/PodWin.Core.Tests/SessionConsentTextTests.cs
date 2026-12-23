@@ -76,7 +76,7 @@ public sealed class SessionConsentTextTests
         var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
 
         Assert.Contains(
-            "ConfirmCloseAsync(SessionConsentText.Exit(strings, target, sessionFlow.State));",
+            "ConfirmCloseAsync(SessionConsentText.Exit(strings, target, sessionFlow.State, openShells.Counts));",
             source,
             StringComparison.Ordinal);
     }

@@ -68,7 +68,8 @@ internal sealed record SessionFlyoutCallbacks(
     Action ApplySessionStatus,
     Action UpdateControls,
     Action NotifyCloseIdle,
-    CancellationToken LifetimeToken);
+    CancellationToken LifetimeToken,
+    Func<RuntimeSession, Task<bool>?>? DisconnectQuestion = null);
 
 public sealed class SessionFlyoutPresenterFactory(
     IUiStrings strings,
@@ -726,6 +727,11 @@ internal sealed class SessionFlyoutPresenter : IDisposable
     public void DisconnectFromFlyout()
     {
         Dismiss();
+        if (DisconnectQuestion() is { } question)
+        {
+            _ = DisconnectAfterQuestionAsync(question, restoreFocus: true);
+            return;
+        }
         Disconnect();
         RestoreFocus();
     }
@@ -733,7 +739,33 @@ internal sealed class SessionFlyoutPresenter : IDisposable
     public void DisconnectFromPage()
     {
         Dismiss();
+        if (DisconnectQuestion() is { } question)
+        {
+            _ = DisconnectAfterQuestionAsync(question, restoreFocus: false);
+            return;
+        }
         Disconnect();
+    }
+
+    // Disconnecting has no question, except while a shell is open: it stays open and keeps the session running.
+    private Task<bool>? DisconnectQuestion() =>
+        callbacks.ConnectedSession() is { } session ? callbacks.DisconnectQuestion?.Invoke(session) : null;
+
+    private async Task DisconnectAfterQuestionAsync(Task<bool> question, bool restoreFocus)
+    {
+        var confirmed = false;
+        try
+        {
+            confirmed = await question;
+        }
+        catch (OperationCanceledException) when (callbacks.IsClosing())
+        {
+            return;
+        }
+        if (confirmed)
+            Disconnect();
+        if (restoreFocus)
+            RestoreFocus();
     }
 
     // Moves focus back to the title-bar button after a dialog closes. It never pulls focus out of a flyout that was
