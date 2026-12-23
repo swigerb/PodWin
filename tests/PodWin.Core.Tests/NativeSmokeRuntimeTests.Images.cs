@@ -657,7 +657,7 @@ public sealed partial class NativeSmokeRuntimeTests
         // A button beside the text, as InfoBar lays out a short result at 100% text, has 8 DIP under it, and 6 are the least
         // there. The check knows which one it reads only from the text of the result.
         var run = await RunExtractedHarnessFunctionsAsync(
-            ["Assert-OutcomeBottomEdgeOnScreen", "Get-OutcomeBottomGap"],
+            ["Assert-OutcomeBottomEdgeOnScreen", "Get-OutcomeBottomGap", "Save-OutcomeTimeoutScreenshot"],
             """
             Add-Type -AssemblyName WindowsBase
             function Write-Host { }
