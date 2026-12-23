@@ -513,16 +513,35 @@ function Get-StackedRowMap([string] $HeaderId) {
 function Set-StackedRowExpanded($Row, [string] $MorePrefix, [bool] $Expanded, [string] $Label) {
     $state = if ($Expanded) { [System.Windows.Automation.ExpandCollapseState]::Expanded }
         else { [System.Windows.Automation.ExpandCollapseState]::Collapsed }
-    $more = Wait-ForUi { Find-DescendantByIdPrefix $Row $MorePrefix } "$Label button for the row's other fields"
+    # In a small window a row that is open can be taller than its list, and its button can be scrolled out of view.
+    $more = Wait-ForUi { Find-DescendantByIdPrefix $Row $MorePrefix -IncludeOffscreen } "$Label button for the row's other fields"
     $pattern = $more.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
     if ($pattern.Current.ExpandCollapseState -ne $state) {
         if ($Expanded) { $pattern.Expand() } else { $pattern.Collapse() }
     }
     $null = Wait-ForUi {
-        $current = Find-DescendantByIdPrefix $Row $MorePrefix
+        $current = Find-DescendantByIdPrefix $Row $MorePrefix -IncludeOffscreen
         if ($current -and $current.GetCurrentPattern(
                 [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Current.ExpandCollapseState -eq $state) { $current }
     } "$Label row to report $state"
+}
+
+# Closes an open stacked row the way a person does, with its own button, and waits until it is drawn closed again. In a
+# small window an open row can be taller than its list, and the last field that was scrolled to leaves the button for the
+# other fields out of view, so the button is brought back into view first. The row reports closed before it is laid out and
+# drawn closed, so its labels have to be gone from the tree. UI Automation reports only the visible part of an element, so
+# no height is compared.
+function Close-StackedRow($Row, [string] $MorePrefix, [string[]] $Labels, [string] $Label) {
+    $null = Wait-InViewport { Find-DescendantByIdPrefix $Row $MorePrefix -IncludeOffscreen } `
+        "$Label button for the row's other fields" -PreserveFocus
+    Set-StackedRowExpanded $Row $MorePrefix $false $Label
+    $null = Wait-ForUi {
+        try { @($Labels | Where-Object { Find-DescendantByExactName $Row $_ }).Count -eq 0 }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+            $false
+        }
+    } "$Label stacked row to be drawn closed again"
 }
 
 function Assert-StackedRow([string] $HeaderId, $List, $Row) {
@@ -582,7 +601,7 @@ function Assert-StackedRow([string] $HeaderId, $List, $Row) {
         try { $Row.Current.BoundingRectangle.Height }
         catch { if (-not (Test-UiElementUnavailable $_.Exception)) { throw } }
     }
-    $collapsedHeight = Wait-ForStableHeight $rowHeight "$HeaderId stacked row closed"
+    $null = Wait-ForStableHeight $rowHeight "$HeaderId stacked row closed"
 
     Set-StackedRowExpanded $Row $map.More $true $HeaderId
     foreach ($label in $labels) {
@@ -590,11 +609,8 @@ function Assert-StackedRow([string] $HeaderId, $List, $Row) {
         $null = Wait-InViewport { Find-DescendantByExactName $Row $label } `
             "$HeaderId stacked row label '$label'" -PreserveFocus
     }
-    Set-StackedRowExpanded $Row $map.More $false $HeaderId
-    # The row reports closed before it is laid out and drawn closed again, and a screenshot taken now shows it open.
-    $null = Wait-ForStableHeight $rowHeight "$HeaderId stacked row to be drawn closed again" {
-        param($height) [Math]::Abs($height - $collapsedHeight) -lt 1
-    }
+    Close-StackedRow $Row $map.More $labels $HeaderId
+    $null = Wait-ForStableHeight $rowHeight "$HeaderId stacked row to hold still after it closed"
     Write-Host "PASS: $HeaderId rows are stacked: name, identifier and actions are fully visible in reading order, and the other $($labels.Count) fields open and close with their labels. MEASURED: List=$viewport; Name=$nameBounds; Actions=$actionBounds"
 }
 

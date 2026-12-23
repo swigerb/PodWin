@@ -1237,13 +1237,70 @@ public sealed partial class NativeSmokeRuntimeTests
             Assert.True(index >= 0, $"Assert-StackedRow must still contain, in order: {needle}");
             return index;
         }
-        var measured = Step("$collapsedHeight = Wait-ForStableHeight $rowHeight \"$HeaderId stacked row closed\"", 0);
+        var measured = Step("$null = Wait-ForStableHeight $rowHeight \"$HeaderId stacked row closed\"", 0);
         var opened = Step("Set-StackedRowExpanded $Row $map.More $true $HeaderId", measured);
-        var closed = Step("Set-StackedRowExpanded $Row $map.More $false $HeaderId", opened);
-        var drawn = Step("Wait-ForStableHeight $rowHeight \"$HeaderId stacked row to be drawn closed again\" {", closed);
-        var tolerance = Step("[Math]::Abs($height - $collapsedHeight) -lt 1", drawn);
-        var passed = Step("Write-Host \"PASS: $HeaderId rows are stacked", tolerance);
-        Assert.True(passed > tolerance);
+        var closed = Step("Close-StackedRow $Row $map.More $labels $HeaderId", opened);
+        var settled = Step("Wait-ForStableHeight $rowHeight \"$HeaderId stacked row to hold still after it closed\"", closed);
+        var passed = Step("Write-Host \"PASS: $HeaderId rows are stacked", settled);
+        Assert.True(passed > settled);
+        // UI Automation reports only the visible part of an element, so no height of a row that was scrolled is compared.
+        Assert.DoesNotContain("collapsedHeight", row, StringComparison.Ordinal);
+        Assert.DoesNotContain("[Math]::Abs($height", row, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AStackedRowIsClosedWithItsOwnButtonOnceThatButtonIsBackInViewAndIsDrawnClosedWhenItsLabelsAreGone()
+    {
+        // A row that is open can be taller than its list, and the last field that was scrolled to leaves its button for the
+        // other fields out of view. That button is also left out of the finder unless it is asked for off-screen.
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Close-StackedRow", "Test-UiElementUnavailable"],
+            """
+            $script:log = [System.Collections.Generic.List[string]]::new()
+            $script:polls = 0
+            $script:vanishOnce = $true
+            $TimeoutSeconds = 5
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                for ($attempt = 0; $attempt -lt 10; $attempt++) {
+                    $result = & $Condition
+                    if ($result) { return $result }
+                }
+                throw "Timed out waiting for $Description."
+            }
+            function Find-DescendantByIdPrefix($Root, [string] $Prefix, [switch] $IncludeOffscreen) {
+                $script:log.Add("finder:$Prefix offscreen=$([bool] $IncludeOffscreen)")
+                'more'
+            }
+            function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $PreserveFocus) {
+                $found = & $Find
+                $script:log.Add("in-view:$found focus-kept=$([bool] $PreserveFocus)")
+                $found
+            }
+            function Set-StackedRowExpanded($Row, [string] $MorePrefix, [bool] $Expanded, [string] $Label) {
+                $script:log.Add("expanded=$Expanded")
+            }
+            function Find-DescendantByExactName($Root, [string] $Name) {
+                $script:polls++
+                # The first look finds the labels still there, the second one finds the row gone for a moment, and the
+                # fourth one finds them gone.
+                if ($script:polls -eq 2 -and $script:vanishOnce) {
+                    $script:vanishOnce = $false
+                    throw [System.Windows.Automation.ElementNotAvailableException]::new()
+                }
+                if ($script:polls -le 3) { "label:$Name" }
+            }
+            Close-StackedRow 'row' 'VolumesRowMore_' @('Driver', 'Scope') 'Volumes'
+            Write-Output ($script:log -join '|')
+            Write-Output "polls=$($script:polls)"
+            """);
+
+        Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+        var lines = run.Output.ReplaceLineEndings("\n").TrimEnd().Split('\n');
+        // The button is found off-screen too, scrolled back into view with focus left alone, and only then is the row closed.
+        Assert.Equal(
+            "finder:VolumesRowMore_ offscreen=True|in-view:more focus-kept=True|expanded=False", lines[0]);
+        // The labels were still there for three looks, a look at a vanished row didn't end the wait, and it ended when they were gone.
+        Assert.Equal("polls=6", lines[1]);
     }
 
     [Fact]
