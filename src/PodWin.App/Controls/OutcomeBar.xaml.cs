@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using PodWin.Presentation;
 
 namespace PodWin.App.Controls;
@@ -18,6 +19,7 @@ public sealed partial class OutcomeBar : UserControl
         new PropertyMetadata(false, static (sender, _) => ((OutcomeBar)sender).ApplyRefreshState()));
 
     private OutcomeBannerViewModel? outcome;
+    private bool wrapsLongWords;
 
     public OutcomeBar()
     {
@@ -25,6 +27,7 @@ public sealed partial class OutcomeBar : UserControl
         RefreshFocusReturn.Attach(RefreshButton);
         // InfoBar announces that it opened only if its automation peer already exists.
         FrameworkElementAutomationPeer.CreatePeerForElement(Bar);
+        Bar.Loaded += (_, _) => WrapLongWords();
     }
 
     /// <summary>Raised by <b>Refresh inventory</b>. The page reads its list. It must never repeat the operation.</summary>
@@ -119,6 +122,7 @@ public sealed partial class OutcomeBar : UserControl
         RefreshButton.Visibility = current.OffersRefresh ? Visibility.Visible : Visibility.Collapsed;
         ApplyRefreshState();
         Visibility = Visibility.Visible;
+        WrapLongWords();
         if (Bar.IsOpen)
             return;
         Bar.IsOpen = true;
@@ -130,6 +134,34 @@ public sealed partial class OutcomeBar : UserControl
     }
 
     private void ApplyRefreshState() => RefreshButton.IsEnabled = CanRead && outcome?.CanReadSession == true;
+
+    // InfoBar breaks its title and message only between words, so a container ID or a long image reference is cut off at
+    // the edge. Both let a word that doesn't fit wrap anywhere. The text parts exist once the template is applied.
+    private void WrapLongWords()
+    {
+        if (wrapsLongWords)
+            return;
+        Bar.ApplyTemplate();
+        var wrapped = 0;
+        foreach (var text in TextBlocks(Bar).Where(text => text.Name is "Title" or "Message"))
+        {
+            text.TextWrapping = TextWrapping.Wrap;
+            wrapped++;
+        }
+        wrapsLongWords = wrapped == 2;
+    }
+
+    private static IEnumerable<TextBlock> TextBlocks(DependencyObject parent)
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is TextBlock text)
+                yield return text;
+            foreach (var descendant in TextBlocks(child))
+                yield return descendant;
+        }
+    }
 
     private void Outcome_OpenResultChanged(object? sender, EventArgs e)
     {

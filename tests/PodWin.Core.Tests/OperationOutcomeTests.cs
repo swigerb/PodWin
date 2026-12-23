@@ -324,6 +324,28 @@ public sealed class OperationOutcomeTests
             Assert.DoesNotContain(mutation, reads, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void TheBarLetsALongWordWrapInsteadOfCuttingItOff()
+    {
+        var code = SourceTree.Read(Path.Combine("src", "PodWin.App", "Controls", "OutcomeBar.xaml.cs")).ReplaceLineEndings("\n");
+        var start = code.IndexOf("    private void WrapLongWords()", StringComparison.Ordinal);
+        Assert.True(start > 0);
+        var wrap = code[start..code.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+        var apply = code[code.IndexOf("    private void Apply()", StringComparison.Ordinal)..];
+        apply = apply[..apply.IndexOf("\n    }\n", StringComparison.Ordinal)];
+
+        // InfoBar's template breaks its title and message only between words, so a 64-character container ID is cut off
+        // at the edge although UI Automation reads all of it. Both parts must let a word that doesn't fit wrap anywhere.
+        Assert.Contains("Bar.ApplyTemplate();", wrap, StringComparison.Ordinal);
+        Assert.Contains("text.Name is \"Title\" or \"Message\"", wrap, StringComparison.Ordinal);
+        Assert.Contains("text.TextWrapping = TextWrapping.Wrap;", wrap, StringComparison.Ordinal);
+        Assert.Contains("wrapsLongWords = wrapped == 2;", wrap, StringComparison.Ordinal);
+        // The parts exist once the bar is shown, or once its template is applied later.
+        Assert.True(apply.IndexOf("Visibility = Visibility.Visible;", StringComparison.Ordinal) <
+            apply.IndexOf("WrapLongWords();", StringComparison.Ordinal));
+        Assert.Contains("Bar.Loaded += (_, _) => WrapLongWords();", code, StringComparison.Ordinal);
+    }
+
     // ---- The flows, driven through the real view models with injected results
 
     private static async Task<OutcomeBannerViewModel> LoadAsync(OperationResult result, InventoryRefresh refresh)
