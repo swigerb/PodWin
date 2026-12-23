@@ -931,6 +931,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             snapshot = await connection.ConnectAsync(selected, token);
         }
         catch
+        // A step that failed before this connection is over, so a later Disconnect doesn't show it again.
+        sessionFlow.ConnectionSucceeded(selected);
         {
             viewModel.Containers.Invalidate(InventoryStaleReason.ReadFailed, selected);
             throw;

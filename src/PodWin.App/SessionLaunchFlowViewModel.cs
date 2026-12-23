@@ -891,6 +891,19 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     }
 
     /// <summary>
+    /// A connection succeeded, whichever button asked for it: the card, the notice, the flyout, a switch, or the
+    /// consolidated actions. A step that failed while PodWin kept the PodWin session is over once that session is
+    /// connected, so a later Disconnect never shows a step that failed before. A connection to another session says
+    /// nothing about it.
+    /// </summary>
+    public void ConnectionSucceeded(RuntimeSession connected)
+    {
+        ArgumentNullException.ThrowIfNull(connected);
+        if (Target == connected)
+            SetFailedStep(SessionSetupFailedStep.None);
+    }
+
+    /// <summary>
     /// Starts the check that can lift an unknown result or a taken name. A check counts only when it started after the
     /// result and is still the latest one when it finishes.
     /// </summary>
