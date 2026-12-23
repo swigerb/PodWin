@@ -230,6 +230,8 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
     private void NotifyCanReadChanged()
     {
         OnPropertyChanged(nameof(CanRead));
+        OnPropertyChanged(nameof(CanToggleLive));
+        OnPropertyChanged(nameof(LiveTarget));
         OnPropertyChanged(nameof(UnavailableReason));
         OnPropertyChanged(nameof(IsBusy));
     }

@@ -3464,6 +3464,9 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve">
     <value>La última lectura falló, así que estos valores proceden de una lectura anterior.</value>
   </data>
+  <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve">
+    <value>Uso de recursos en vivo por contenedor</value>
+  </data>
   <data name="ContainerOnlyRunning.Content" xml:space="preserve">
     <value>Solo en ejecución</value>
   </data>

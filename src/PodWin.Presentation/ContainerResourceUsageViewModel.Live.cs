@@ -29,6 +29,15 @@ public sealed partial class ContainerResourceUsageViewModel
 
     public bool IsLivePaused => live is { State: LiveRunState.Paused };
 
+    /// <summary>The switch can be turned on only where a read is allowed, and off at any time while live usage is on.</summary>
+    public bool CanToggleLive => IsLive || CanRead;
+
+    /// <summary>The exact session that live usage would read, or null while a read is not allowed.</summary>
+    public RuntimeSession? LiveTarget => CanRead ? context.ConnectedTarget : null;
+
+    /// <summary>Asked before every live turn. The window sets it so that a minimized window ends the run.</summary>
+    public Func<bool>? IsWindowMinimized { get; set; }
+
     /// <summary>The stale warning of a snapshot. A live run that has old values says so in its own words.</summary>
     public bool IsSnapshotStale => IsStale && !IsLive;
 
@@ -92,7 +101,9 @@ public sealed partial class ContainerResourceUsageViewModel
         var session = new LiveStatsSession(
             timeProvider, TimeSpan.FromSeconds(liveIntervalSeconds),
             token => ReadLiveTurnAsync(confirmedTarget, token),
-            () => MatchesTarget(confirmedTarget) ? null : LiveStopReason.SessionChanged);
+            () => !MatchesTarget(confirmedTarget)
+                ? LiveStopReason.SessionChanged
+                : IsWindowMinimized?.Invoke() == true ? LiveStopReason.WindowMinimized : null);
         session.Transitioned += OnLiveTransition;
         live = session;
         liveStatusShown = true;
@@ -288,6 +299,8 @@ public sealed partial class ContainerResourceUsageViewModel
     private void NotifyLiveChanged()
     {
         OnPropertyChanged(nameof(IsLive));
+        OnPropertyChanged(nameof(CanToggleLive));
+        OnPropertyChanged(nameof(LiveTarget));
         OnPropertyChanged(nameof(IsLivePaused));
         OnPropertyChanged(nameof(IsSnapshotStale));
         OnPropertyChanged(nameof(IsLiveValuesOld));

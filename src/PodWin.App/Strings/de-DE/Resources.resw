@@ -5656,6 +5656,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerResourceUsageInterval.AutomationProperties.Name" xml:space="preserve"><value>Intervall der Live-Nutzung</value></data>
   <data name="ContainerResourceUsageLiveOld.Title" xml:space="preserve"><value>Veraltete Werte</value></data>
   <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve"><value>Der letzte Lesevorgang ist fehlgeschlagen. Diese Werte stammen deshalb aus einem früheren Lesevorgang.</value></data>
+  <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve"><value>Live-Ressourcenverbrauch nach Container</value></data>
   <!-- AUD-19 (Track 4) -->
   <data name="DirectStartupConsentCommandLabel" xml:space="preserve"><value>Befehl</value></data>
   <data name="DirectStartupConsentSourceEffect" xml:space="preserve"><value>Windows-Ausführungsschlüssel</value></data>

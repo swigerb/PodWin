@@ -3464,6 +3464,9 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve">
     <value>La dernière lecture a échoué ; ces valeurs proviennent donc d'une lecture précédente.</value>
   </data>
+  <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve">
+    <value>Utilisation des ressources en direct par conteneur</value>
+  </data>
   <data name="ContainerOnlyRunning.Content" xml:space="preserve">
     <value>En cours d'exécution uniquement</value>
   </data>

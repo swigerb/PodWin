@@ -133,7 +133,14 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 #else
             return telemetry.ReadStatsSnapshotAsync(target, token);
 #endif
-        });
+        })
+        {
+            // A minimized window ends a live run. The run asks before every reading, and the window also tells it.
+            IsWindowMinimized = () => AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter
+            {
+                State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized
+            }
+        };
         this.serviceLifetime = serviceLifetime;
         close = new(this, ownedSession, serviceLifetime, diagnostics);
         this.connection = connection;
@@ -448,9 +455,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         windowPlacement = new WindowPlacementCoordinator(settings, new AppWindowFrame(AppWindow,
             WinRT.Interop.WindowNative.GetWindowHandle(this)), new Win32MonitorProvider());
         AppWindow.Closing += Window_Closing;
+        AppWindow.Changed += AppWindow_Changed;
         Closed += (_, _) =>
         {
             closing = true;
+            resourceUsage.StopLive(LiveStopReason.DialogClosed);
             titleBarActivationRefresh.Stop();
             titleBarPassthroughRefresh.Stop();
 #if PODWIN_UI_SMOKE
@@ -1440,8 +1449,14 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                         () => completed = new(resourceUsage),
                         null, lifetime.Token))
                     return;
-                if (completed is not { RefreshRequested: true } ||
-                    lifetime.IsCancellationRequested)
+                if (lifetime.IsCancellationRequested)
+                    return;
+                if (completed is { LiveRequested: true })
+                {
+                    await StartLiveUsageAsync();
+                    continue;
+                }
+                if (completed is not { RefreshRequested: true })
                     return;
                 UpdateResourceUsageContext();
                 if (!await resourceUsage.ReadWithConsentAsync(
@@ -1455,6 +1470,32 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             }
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+    }
+
+    // Live usage asks its own confirmation after the dialog stepped aside, and starts only for the exact session that
+    // the confirmation named. The dialog reopens with the run going, or without one when the person said no.
+    private async Task StartLiveUsageAsync()
+    {
+        UpdateResourceUsageContext();
+        if (resourceUsage.LiveTarget is not { } target)
+            return;
+        if (!await ContentDialogPresenter.ConfirmAsync(
+                Root.XamlRoot, resourceUsage.LiveConsent(target), lifetime.Token, dialog =>
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(
+                        dialog, ContainerResourceUsageDialog.LiveConsentAutomationId)))
+            return;
+        lifetime.Token.ThrowIfCancellationRequested();
+        UpdateResourceUsageContext();
+        resourceUsage.StartLive(target);
+    }
+
+    private void AppWindow_Changed(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowChangedEventArgs args)
+    {
+        if (sender.Presenter is Microsoft.UI.Windowing.OverlappedPresenter
+            {
+                State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized
+            })
+            resourceUsage.StopLive(LiveStopReason.WindowMinimized);
     }
 
     private async Task LogsAsync()

@@ -3463,6 +3463,9 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve">
     <value>最後の読み取りに失敗したため、これらの値は以前の読み取りのものです。</value>
   </data>
+  <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve">
+    <value>コンテナーごとのライブ リソース使用状況</value>
+  </data>
   <data name="ContainerOnlyRunning.Content" xml:space="preserve">
     <value>実行中のみ</value>
   </data>
