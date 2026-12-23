@@ -595,6 +595,90 @@ public sealed class ContainerResourceUsageLiveTests
     }
 
     [Fact]
+    public async Task AReadingThatEndsAfterLiveUsageWasTurnedOffAndOnAgainLandsInNoRowAndNoChartOfTheNewRun()
+    {
+        var clock = new LiveClock(start);
+        var reads = new ManualReads();
+        var model = new ContainerResourceUsageViewModel(english, reads.ReadAsync, clock);
+        Eligible(model);
+        await Task.Run(() => model.StartLive(target));
+        Assert.False(model.SwitchMoved(false));
+        Assert.False(model.IsLive);
+        await Task.Run(() => model.StartLive(target));
+        Assert.Equal(2, reads.Calls);
+
+        // The slow reading of the first run ends while the second run waits for its own first reading.
+        reads.Complete(1, [Sample("late", "late-web", "99.00%", "99MiB / 1GiB")]);
+
+        Assert.True(model.IsLive);
+        Assert.Empty(model.LiveRows);
+        Assert.False(model.HasRows);
+        Assert.Null(model.CaptureTime);
+        Assert.Equal(Format("ResourceUsageLiveStarted", 2), model.Status);
+
+        reads.Complete(2, Rows(2));
+        var row = Assert.Single(model.LiveRows);
+        Assert.Equal("web", row.Name);
+        Assert.Equal([12.5], row.CpuSeries.Values.ToArray());
+        Assert.Equal(1, row.CpuSeries.Count);
+        await Task.Run(() => model.StopLive(LiveStopReason.Person));
+    }
+
+    [Fact]
+    public async Task AReadingThatFailsAfterLiveUsageWasTurnedOffAndOnAgainShowsNoFailureInTheNewRun()
+    {
+        var clock = new LiveClock(start);
+        var reads = new ManualReads();
+        var model = new ContainerResourceUsageViewModel(english, reads.ReadAsync, clock);
+        Eligible(model);
+        var looks = 0;
+        model.RefreshContext = () => looks++;
+        await Task.Run(() => model.StartLive(target));
+        model.StopLive(LiveStopReason.Person);
+        await Task.Run(() => model.StartLive(target));
+        reads.Complete(2, Rows(2));
+
+        // The failure belongs to the first run, and nothing in the second run shows it.
+        reads.Fail(1);
+
+        Assert.True(model.IsLive);
+        Assert.False(model.IsStale);
+        Assert.False(model.IsLiveValuesOld);
+        Assert.Equal(Format("ResourceUsageLiveStarted", 2), model.Status);
+        Assert.Equal("web", Assert.Single(model.LiveRows).Name);
+        // The session is the same for both runs, so the window still looks at it again.
+        Assert.Equal(1, looks);
+        await clock.WhenPendingAsync(1);
+        model.StopLive(LiveStopReason.Person);
+    }
+
+    [Fact]
+    public async Task AReadingThatEndsWhileLiveUsageIsPausedIsDroppedBecauseThePausedRunSaysItDoesNotRead()
+    {
+        var clock = new LiveClock(start);
+        var reads = new ManualReads();
+        var model = new ContainerResourceUsageViewModel(english, reads.ReadAsync, clock);
+        Eligible(model);
+        await Task.Run(() => model.StartLive(target));
+
+        model.PauseLive();
+        reads.Complete(1, Rows(1));
+
+        Assert.True(model.IsLivePaused);
+        Assert.Empty(model.LiveRows);
+        Assert.False(model.HasRows);
+        Assert.Equal(english.GetString("ResourceUsageLivePaused"), model.Status);
+
+        // Resume reads at once, and that reading is the one that counts.
+        model.ResumeLive();
+        await reads.StartedAsync(2);
+        reads.Complete(2, Rows(2));
+        Assert.Equal([12.5], Assert.Single(model.LiveRows).CpuSeries.Values.ToArray());
+        await clock.WhenPendingAsync(1);
+        model.StopLive(LiveStopReason.Person);
+    }
+
+    [Fact]
     public async Task AFailedReadingAsksTheWindowToLookAgainAndARunWhoseSessionIsGoneStopsWithThatReasonAlone()
     {
         var clock = new LiveClock(start);
@@ -977,6 +1061,64 @@ public sealed class ContainerResourceUsageLiveTests
             BlockIO = "",
             PIDs = 0
         };
+
+    /// <summary>
+    /// A read that stays in flight until the test completes or fails it. Its task completes inline, so the view model
+    /// has handled the end of a reading when the call returns.
+    /// </summary>
+    private sealed class ManualReads
+    {
+        private readonly object sync = new();
+        private readonly List<TaskCompletionSource<IReadOnlyList<ContainerStatsSample>>> calls = [];
+        private TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int Calls
+        {
+            get
+            {
+                lock (sync)
+                    return calls.Count;
+            }
+        }
+
+        public Task<IReadOnlyList<ContainerStatsSample>> ReadAsync(RuntimeSession session, CancellationToken token)
+        {
+            var result = new TaskCompletionSource<IReadOnlyList<ContainerStatsSample>>();
+            lock (sync)
+            {
+                calls.Add(result);
+                var previous = started;
+                started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                previous.TrySetResult();
+            }
+            return result.Task;
+        }
+
+        public void Complete(int call, IReadOnlyList<ContainerStatsSample> rows) => Result(call).TrySetResult(rows);
+
+        public void Fail(int call) => Result(call).TrySetException(new IOException("The reading failed."));
+
+        public async Task StartedAsync(int count)
+        {
+            while (true)
+            {
+                Task wait;
+                lock (sync)
+                {
+                    if (calls.Count >= count)
+                        return;
+                    wait = started.Task;
+                }
+                await wait.WaitAsync(TimeSpan.FromSeconds(10));
+            }
+        }
+
+        private TaskCompletionSource<IReadOnlyList<ContainerStatsSample>> Result(int call)
+        {
+            lock (sync)
+                return calls[call - 1];
+        }
+    }
 
     /// <summary>The read of the view model. It counts its calls and answers as the test scripts it.</summary>
     private sealed class CountingReads

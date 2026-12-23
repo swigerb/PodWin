@@ -116,9 +116,11 @@ public sealed partial class ContainerResourceUsageViewModel
         ClearLiveRows();
         liveFailureShown = false;
         lastTurnSkipped = false;
-        var session = new LiveStatsSession(
+        // A reading asks which run began it, so the closure names the session that is created in this statement.
+        LiveStatsSession session = null!;
+        session = new LiveStatsSession(
             timeProvider, TimeSpan.FromSeconds(liveIntervalSeconds),
-            token => ReadLiveTurnAsync(confirmedTarget, token),
+            token => ReadLiveTurnAsync(session, confirmedTarget, token),
             () => !MatchesTarget(confirmedTarget)
                 ? LiveStopReason.SessionChanged
                 : IsWindowMinimized?.Invoke() == true ? LiveStopReason.WindowMinimized : null);
@@ -224,15 +226,18 @@ public sealed partial class ContainerResourceUsageViewModel
 
     private LiveRunState lastLiveState = LiveRunState.Stopped;
 
-    private async Task<LiveReadOutcome> ReadLiveTurnAsync(RuntimeSession target, CancellationToken cancellationToken)
+    private async Task<LiveReadOutcome> ReadLiveTurnAsync(
+        LiveStatsSession session, RuntimeSession target, CancellationToken cancellationToken)
     {
         if (IsBusy || !MatchesTarget(target))
             return LiveReadOutcome.Skipped;
         try
         {
             var samples = await read(target, cancellationToken);
-            // A run that ended during the reading takes nothing from it.
-            if (!RunIsGoing || !MatchesTarget(target))
+            // A reading counts for the run that began it, while that run reads. One that ends after its run ended,
+            // after a newer run began, or while the run is paused is dropped: a paused run says that PodWin does not
+            // read until the person resumes.
+            if (!IsReading(session) || !MatchesTarget(target))
                 return LiveReadOutcome.Skipped;
             ApplyLiveSamples(samples);
             SetTurnSkipped(false);
@@ -250,22 +255,26 @@ public sealed partial class ContainerResourceUsageViewModel
         }
         catch (SessionOperationBusyException)
         {
-            if (RunIsGoing)
+            if (IsReading(session))
                 SetTurnSkipped(true);
             return LiveReadOutcome.Skipped;
         }
         catch (Exception)
         {
-            // Core no longer confirms the session as running after a failed read. The window looks again, and a run
-            // that stops for that has no failed reading to show: its stop is the one message.
+            // Core no longer confirms the session as running after a failed read, whichever run began it, so the
+            // window looks again. A failure of an earlier run changes nothing in the run that is going.
             RefreshContext?.Invoke();
-            if (RunIsGoing)
+            if (IsCurrent(session))
                 MarkLiveReadingFailed();
             return LiveReadOutcome.Failed;
         }
     }
 
-    private bool RunIsGoing => live is { State: not LiveRunState.Stopped };
+    private bool IsCurrent(LiveStatsSession session) =>
+        ReferenceEquals(live, session) && session.State != LiveRunState.Stopped;
+
+    private bool IsReading(LiveStatsSession session) =>
+        ReferenceEquals(live, session) && session.State == LiveRunState.Running;
 
     /// <summary>The last values stay, marked old. The first failure of a run is said once.</summary>
     private void MarkLiveReadingFailed()
