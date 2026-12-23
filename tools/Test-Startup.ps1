@@ -4,10 +4,16 @@ Runs native UIA checks against a compiled, fake-only NativeSmoke payload.
 .DESCRIPTION
 ContainerDetails selects a bounded Light-theme details check instead of the
 general startup checks, including the exact three-tab set and visible text of
-published-port rows.
+published-port rows. Its container list also carries one container for each
+health state. After the general checks it opens the details of each of them and
+checks the Health, Failures in a row and Last health check values, and that no
+health command output reaches the inspect JSON.
 ContainerActions selects a full-ID, running synthetic container in Dark theme,
 opens and cancels Stop and Delete confirmations, verifies their exact target and
-default-off Delete options, and requires zero container mutations.
+default-off Delete options, and requires zero container mutations. Its list also
+carries the health containers. Before the confirmations it checks that three
+rows show Healthy, Unhealthy and Starting as an icon and a word, and that two
+rows show nothing.
 ContainerStart selects a full-ID, exited synthetic container, verifies Start is
 offered in row and details actions, accepts exact-target consent, and requires one
 Start and a refresh that observes Running.
@@ -1236,6 +1242,7 @@ try {
     if ($RetainedReusablePlainClose -or $RetainedReusableClose -or $RetainedReusableSettingsClose -or $RetainedReusableCancelRaceClose) { $startInfo.Arguments = '--native-smoke-retained-reusable' }
     if ($LargeInventory) { $startInfo.Arguments = '--native-smoke-large-inventory' }
     if ($ContainerActions) { $startInfo.Arguments = '--native-smoke-container-actions' }
+    if ($ContainerDetails -and -not $PseudoLocale) { $startInfo.Arguments = '--native-smoke-container-health' }
     if ($ContainerStart) { $startInfo.Arguments = '--native-smoke-container-start' }
     if ($ContainerRun) { $startInfo.Arguments = '--native-smoke-container-run' }
     if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }

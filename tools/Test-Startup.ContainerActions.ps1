@@ -88,6 +88,47 @@ function Resolve-ContainerActionRow($Action, [scriptblock] $GetParent = $null) {
     throw "The container action $actionId did not resolve its own ListViewItem $expectedRowId."
 }
 
+# Each health word shows as an icon and a localized word, and the row's name carries it once. A row whose status text
+# has no health word shows nothing. The filter leaves one row, so that its cells exist on the screen.
+function Assert-ContainerHealthRows {
+    $textCondition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Text)
+    $healthRows = @(
+        @{ Name = 'smoke-web-healthy'; Id = ('5' * 64); WordKey = 'ContainersHealthHealthy' },
+        @{ Name = 'smoke-web-unhealthy'; Id = ('6' * 64); WordKey = 'ContainersHealthUnhealthy' },
+        @{ Name = 'smoke-web-starting'; Id = ('7' * 64); WordKey = 'ContainersHealthStarting' },
+        @{ Name = 'smoke-web-unreported'; Id = ('8' * 64); WordKey = $null },
+        @{ Name = 'smoke-web-stopped'; Id = ('9' * 64); WordKey = $null }
+    )
+    foreach ($healthRow in $healthRows) {
+        $rowName = [string] $healthRow.Name
+        Set-UiValue 'ContainerFilter' $rowName "the container filter for $rowName"
+        $stateCellId = 'ContainerStateCell_' + $healthRow.Id
+        $null = Wait-InViewport { By-Id $stateCellId } "the state cell of $rowName" -PreserveFocus
+        $healthCellId = 'ContainerHealthCell_' + $healthRow.Id
+        if ($null -eq $healthRow.WordKey) {
+            if (By-Id $healthCellId) {
+                throw "The row $rowName shows a health word, but its status text has none."
+            }
+            continue
+        }
+        $word = Get-ExpectedUiText (Get-ResourceValue $healthRow.WordKey)
+        $expectedName = (Get-ExpectedUiText (Get-ResourceValue 'ContainersHealthName')) -f $word
+        $healthCell = Wait-InViewport { By-Id $healthCellId } "the health word of $rowName" -PreserveFocus
+        if ($healthCell.Current.Name -cne $expectedName) {
+            throw "The health of $rowName is named '$($healthCell.Current.Name)' instead of '$expectedName'."
+        }
+        $shownWords = @($healthCell.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition) |
+            Where-Object { $_.Current.Name -ceq $word })
+        if ($shownWords.Count -ne 1) {
+            throw "The health of $rowName shows its word $($shownWords.Count) times instead of once."
+        }
+        Assert-VisibleBounds $healthCell $window.Current.BoundingRectangle "the health word of $rowName"
+    }
+    Set-UiValue 'ContainerFilter' '' 'the cleared container filter'
+}
+
 function Assert-ContainerActions {
     Set-DialogAppearance 'Dark'
     (Wait-ForUi { By-Id 'NavigateContainers' } 'the Containers navigation item').
@@ -103,6 +144,10 @@ function Assert-ContainerActions {
     $null = Wait-ForUi { -not (By-Id 'PrimaryButton') } `
         'connection confirmation to finish closing'
     Start-Sleep -Milliseconds 250
+
+    Assert-ContainerHealthRows
+    Assert-Calls 2 $trace
+    Write-Host "PASS: three rows show Healthy, Unhealthy and Starting as an icon and a word, and two rows show nothing; $trace"
 
     foreach ($action in 'Stop', 'Delete') {
         $containerActions = Wait-ForUi { By-IdPrefix 'ContainerActions_' } `
@@ -161,5 +206,7 @@ function Assert-ContainerActions {
     }
     Assert-FailedRefreshRecovery 'ContainersOutcome' 'ContainersDeleteSucceeded' '' 'container Delete' `
         'container-delete-refresh-failed-dark' $failedRefreshTrace $deletedTrace 3 5
-    if (By-IdPrefix 'ContainerActions_') { throw 'The deleted container is still listed after the refresh.' }
+    # Only the deleted container leaves. The health containers stay, as the other containers of a real list do.
+    if (By-Id ('ContainerActions_' + ('a' * 64))) { throw 'The deleted container is still listed after the refresh.' }
+    if (-not (By-IdPrefix 'ContainerActions_')) { throw 'The refresh dropped the containers that were not deleted.' }
 }

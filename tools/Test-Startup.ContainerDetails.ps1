@@ -245,6 +245,71 @@ function Assert-ContainerStart {
 }
 
 
+# One container for each health state. Overview names the state in a word. The failures in a row and the time of the last
+# check appear only when the inspect data has a health result. What the health command printed is on no screen.
+function Assert-ContainerHealthDetails([string] $Trace) {
+    $notReported = Get-ResourceValue 'ContainerDetailsNotReported'
+    $redacted = Get-ResourceValue 'SensitiveValueRedacted'
+    $healthContainers = @(
+        @{ Name = 'smoke-web-healthy'; Id = ('5' * 64); Word = 'ContainersHealthHealthy'; Failures = '0'; LastCheck = 'time'; HasOutput = $true },
+        @{ Name = 'smoke-web-unhealthy'; Id = ('6' * 64); Word = 'ContainersHealthUnhealthy'; Failures = '3'; LastCheck = 'time'; HasOutput = $true },
+        @{ Name = 'smoke-web-starting'; Id = ('7' * 64); Word = 'ContainersHealthStarting'; Failures = '0'; LastCheck = 'none'; HasOutput = $false },
+        @{ Name = 'smoke-web-unreported'; Id = ('8' * 64); Word = 'ContainerDetailsNotReported'; Failures = $null; LastCheck = $null; HasOutput = $false },
+        @{ Name = 'smoke-web-stopped'; Id = ('9' * 64); Word = 'ContainerDetailsHealthNotRunning'; Failures = '0'; LastCheck = 'time'; HasOutput = $true }
+    )
+    foreach ($healthContainer in $healthContainers) {
+        $containerName = [string] $healthContainer.Name
+        Set-UiValue 'ContainerFilter' $containerName "the container filter for $containerName"
+        Invoke-Button ('ContainerDetails_' + $healthContainer.Id)
+        $Trace += ',gate:Inspect,info,inspect'
+        Assert-Calls 2 $Trace
+        $expectedWord = Get-ResourceValue $healthContainer.Word
+        $healthValue = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageValue_Health' } "the health value of $containerName"
+        $healthText = Read-ElementText $healthValue
+        if ($healthText -cne $expectedWord) {
+            throw "The health of $containerName reads '$healthText' instead of '$expectedWord'."
+        }
+        if ($null -eq $healthContainer.Failures) {
+            if ((By-Id 'ContainerDetailsRuntimeImageValue_HealthFailures') -or
+                (By-Id 'ContainerDetailsRuntimeImageValue_HealthLastCheck')) {
+                throw "The details of $containerName show failures or a last check, but its inspect data has no health result."
+            }
+        }
+        else {
+            $failuresValue = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageValue_HealthFailures' } "the failures in a row of $containerName"
+            $failuresText = Read-ElementText $failuresValue
+            if ($failuresText -cne $healthContainer.Failures) {
+                throw "The failures in a row of $containerName read '$failuresText' instead of '$($healthContainer.Failures)'."
+            }
+            $lastCheckValue = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageValue_HealthLastCheck' } "the last health check of $containerName"
+            $lastCheckText = Read-ElementText $lastCheckValue
+            if ($healthContainer.LastCheck -ceq 'time') {
+                if ($lastCheckText -ceq $notReported -or $lastCheckText -match '^\d{4}-\d{2}-\d{2}T') {
+                    throw "The last health check of $containerName reads '$lastCheckText' instead of a local time."
+                }
+            }
+            elseif ($lastCheckText -cne $notReported) {
+                throw "The last health check of $containerName reads '$lastCheckText' instead of '$notReported'."
+            }
+        }
+        Select-DialogTab 'ContainerDetailsInspectTab'
+        $healthJson = Wait-ForUi { By-Name 'Container inspect JSON with environment values redacted by default' } "the inspect JSON of $containerName"
+        $healthJsonText = Read-ElementText $healthJson
+        if ($healthJsonText.Contains('synthetic-health-output-secret')) {
+            throw "The inspect JSON of $containerName shows what its health command printed."
+        }
+        if ($healthContainer.HasOutput -and -not $healthJsonText.Contains('"Output": "' + $redacted + '"')) {
+            throw "The inspect JSON of $containerName does not hide the health command output behind '$redacted'."
+        }
+        Invoke-Button 'CloseButton' -DialogFooter
+        $null = Wait-ForUi { -not (By-Id 'ContainerDetailsTabs') } "the details of $containerName to close"
+        $Trace += ',details:closed'
+        Assert-Calls 2 $Trace
+    }
+    Set-UiValue 'ContainerFilter' '' 'the cleared container filter'
+    Write-Host "PASS: Overview shows Healthy, Unhealthy, Starting, Not reported and Not running with their failures and last check, and no health output; $Trace"
+}
+
 function Assert-ContainerDetails {
     (Wait-ForUi { By-Id 'NavigateSettings' } 'Settings navigation').
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -280,6 +345,7 @@ function Assert-ContainerDetails {
             ContainerDetailsRuntimeImageValue_Id = 'smoke-contai'
             ContainerDetailsRuntimeImageValue_Image = 'example.invalid/podwin/smoke:fixture'
             ContainerDetailsRuntimeImageValue_State = 'Running'
+            ContainerDetailsRuntimeImageValue_Health = (Get-ResourceValue 'ContainerDetailsHealthNoCheck')
             ContainerDetailsRuntimeImageValue_User = 'synthetic-user'
             ContainerDetailsRuntimeImageValue_WorkingDirectory = '/synthetic'
             ContainerDetailsNetworkingMountsValue_Ports = '5432/tcp, 80/tcp'
@@ -849,5 +915,6 @@ function Assert-ContainerDetails {
     $trace += ',details:closed'
     Assert-Calls 2 $trace
     Write-Host "PASS: reset details overview, three tabs, redaction and fake clipboard projections."
+    Assert-ContainerHealthDetails $trace
     Write-Host "PASS: Light details reveal and close/reopen reset; Windows clipboard untouched; $(Get-UiDiagnosticItemStatus)"
 }
