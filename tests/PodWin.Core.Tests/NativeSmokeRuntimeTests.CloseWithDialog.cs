@@ -183,7 +183,7 @@ public sealed partial class NativeSmokeRuntimeTests
         var emptyStateRead = journey.IndexOf("Invoke-Button 'NetworksEmptyStateRead'", networkPhase, StringComparison.Ordinal);
         var decline = journey.IndexOf("Invoke-Button 'CloseButton'", emptyStateRead, StringComparison.Ordinal);
         var canceled = journey.IndexOf("By-Name 'Network read canceled. No current network inventory is available.'", decline, StringComparison.Ordinal);
-        var toolbarRead = journey.IndexOf("Invoke-NamedButton 'Read networks of the owned session'", canceled, StringComparison.Ordinal);
+        var toolbarRead = journey.IndexOf("Invoke-NamedButton 'Read networks of the PodWin session'", canceled, StringComparison.Ordinal);
         var confirmButton = journey.IndexOf("Invoke-Button 'PrimaryButton'", toolbarRead, StringComparison.Ordinal);
         var detachedTrace = journey.IndexOf("Assert-Calls 0 $detachedNetworkTrace", confirmButton, StringComparison.Ordinal);
         var reconnect = journey.IndexOf("'owned reconnect consent title'", detachedTrace, StringComparison.Ordinal);

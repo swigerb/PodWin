@@ -72,7 +72,7 @@ public sealed class NetworksViewModelTests
         Assert.True(model.IsEmptyStateActionVisible);
         Assert.Equal(0, consent.Calls);
         Assert.Equal(0, source.Calls);
-        Assert.Contains("Connect an owned, running session", model.Status);
+        Assert.Contains("Connect a running PodWin session", model.Status);
     }
 
     [Theory]
@@ -186,11 +186,11 @@ public sealed class NetworksViewModelTests
         Assert.Empty(model.Items);
         Assert.False(model.HasInventory);
         Assert.Equal("Read networks", model.ReadActionText);
-        Assert.Equal("Read networks of the owned session", model.ReadActionName);
+        Assert.Equal("Read networks of the PodWin session", model.ReadActionName);
         Assert.NotEmpty(readActionTextChanges);
         Assert.NotEmpty(readActionNameChanges);
         Assert.Equal("Read networks", readActionTextChanges[^1]);
-        Assert.Equal("Read networks of the owned session", readActionNameChanges[^1]);
+        Assert.Equal("Read networks of the PodWin session", readActionNameChanges[^1]);
     }
 
     [Theory]
@@ -230,11 +230,11 @@ public sealed class NetworksViewModelTests
         Assert.True(model.HasInventory);
         Assert.Empty(model.Items);
         Assert.Equal("Refresh", model.ReadActionText);
-        Assert.Equal("Refresh networks of the owned session", model.ReadActionName);
+        Assert.Equal("Refresh networks of the PodWin session", model.ReadActionName);
         Assert.NotEmpty(readActionTextChanges);
         Assert.NotEmpty(readActionNameChanges);
         Assert.Equal("Refresh", readActionTextChanges[^1]);
-        Assert.Equal("Refresh networks of the owned session", readActionNameChanges[^1]);
+        Assert.Equal("Refresh networks of the PodWin session", readActionNameChanges[^1]);
         Assert.Equal(mutationPath ? 0 : 1, source.Calls);
     }
 
@@ -260,7 +260,7 @@ public sealed class NetworksViewModelTests
         Assert.True(model.IsEmpty);
         Assert.True(model.HasInventory);
         Assert.Equal("Read networks", model.ReadActionText);
-        Assert.Equal("Read networks of the owned session", model.ReadActionName);
+        Assert.Equal("Read networks of the PodWin session", model.ReadActionName);
         Assert.StartsWith("Snapshot · 0 of 0 networks · ", model.Status, StringComparison.Ordinal);
         source.Rows = [Detail()];
         source.Rows[0].Containers.Clear();
@@ -591,7 +591,7 @@ public sealed class NetworksViewModelTests
         Assert.False(string.IsNullOrWhiteSpace(resources["NetworksOpenSessionControls.Content"]));
         Assert.False(string.IsNullOrWhiteSpace(resources["NetworksOpenSessionControls.AutomationProperties.Name"]));
         Assert.Contains(page.Descendants(), e => (string?)e.Attribute("AutomationProperties.LiveSetting") == "Polite");
-        Assert.Contains("owned, running session", resources["NetworksOwnerRequired"]);
+        Assert.Contains("running PodWin session", resources["NetworksOwnerRequired"]);
     }
 
     [Fact]

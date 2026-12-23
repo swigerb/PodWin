@@ -78,8 +78,8 @@ again**. If you don't manage this PC, ask your administrator.
   create your PodWin session. Containers from Docker Desktop, Podman, or Rancher Desktop never
   appear in PodWin.
 
-Owned session storage
----------------------
+PodWin session storage
+----------------------
 
 **A retained PodWin session already exists on this PC. Choose Reconnect to use
 it. To start a new session instead, first remove the retained session; see the
@@ -381,7 +381,7 @@ For the manual fallback, close PodWin and verify the exact GUID-named directory 
 <user-guide.rst#retained-sandbox-data>`_: run ``wslc info``, restart Windows if it lists the
 sandbox, and remove only that one verified directory once ``wslc info`` no longer lists it. If it
 is still listed after the restart, keep the folder and ask for help. Never remove the whole
-``.podwin`` directory, the ``PodWin.Sessions.Store`` owned-session root, or another sandbox
+``.podwin`` directory, the ``PodWin.Sessions.Store`` PodWin session root, or another sandbox
 directory as a troubleshooting shortcut.
 
 Settings and local diagnostics
