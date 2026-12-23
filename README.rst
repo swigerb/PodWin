@@ -49,12 +49,17 @@ Get started
 1. Install PodWin from the `Microsoft Store
    <https://apps.microsoft.com/detail/9P48Q1CXZ8KH>`_, or run
    ``winget install --id 9P48Q1CXZ8KH --source msstore``.
-2. Open PodWin and select **Create session** on the setup card. This creates a
-   private WSL environment for your containers.
-3. On **Images**, select **Pull image…** and enter a public image, such as
-   ``docker.io/library/nginx:alpine``. Refresh the list when the pull finishes.
-4. Open the image's menu and select **Run…**. To see this example in your
-   browser, publish host port 8080 to container port 80.
+2. Open PodWin. On the setup card, select **Create session**, then **Continue**,
+   then **Create & connect**. PodWin creates a private WSL environment for your
+   containers and connects to it. If the card shows **Reconnect** instead,
+   select that. If the card stays open, use **Check state**, then **Connect**.
+3. On **Images**, select **Pull image…**. Enter a public image, such as
+   ``docker.io/library/nginx:alpine``, then select **Review pull…** and
+   **Pull image**. When the pull finishes, select **Refresh inventory**.
+4. Open the image's menu, select **Run…**, and enter a container name. To see
+   this example in your browser, turn on **Publish one port to this PC only**
+   and set host port 8080 and container port 80. Then select **Review**,
+   **Run**, and **Open in browser**.
 
 Press **F1** in PodWin to open the built-in user guide.
 
@@ -64,9 +69,10 @@ Privacy and safety
 * PodWin has no account and sends no telemetry. Its own logs stay on your PC and
   never contain container output.
 * PodWin asks before it downloads an image, or runs, changes, or deletes a
-  container, image, volume, or network. The one exception is **Kill Switch**,
-  which stops an agent sandbox at once.
+  container, image, volume, or network. The only exception is stopping a
+  sandbox: **Kill Switch** and **Stop sandbox** act at once.
 * Agent access is off by default. You turn it on for one launch at a time.
+* Sandbox isolation has not been independently verified.
 * Your session and sandbox disks stay on your PC if you uninstall or reset
   PodWin. See `how to remove them <docs/user-guide.rst#install-channels>`_.
 * To report a vulnerability, follow the `security policy <SECURITY.md>`_.

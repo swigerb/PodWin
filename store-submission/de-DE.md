@@ -17,7 +17,7 @@ CONTAINER AUSFÜHREN UND VERWALTEN
 • Öffentliche Images abrufen und mit eigenem Namen, Argumenten und einem lokalen Port ausführen
 • Container starten, beenden, neu starten und löschen
 • Die Webseite eines Containers im Browser öffnen
-• Ein Image in einer Sandbox ohne Netzwerk testen (nur x64-PCs)
+• Ein Image in einer Sandbox ohne Netzwerk testen (nur unterstützte x64-PCs)
 • Nicht mehr benötigte Images, Volumes und Netzwerke entfernen
 
 PROBLEME SCHNELLER FINDEN
@@ -65,7 +65,7 @@ Sitzungsereignisse in Echtzeit beobachten
 Ports, Einbindungen und Netzwerke prüfen
 Werte von Umgebungsvariablen bleiben verborgen, bis Sie sie anzeigen
 Ungenutzte Images, Volumes und Netzwerke entfernen
-Ein Image in einer Sandbox ohne Netzwerk testen (x64-PCs)
+Ein Image in einer Sandbox ohne Netzwerk testen (unterstützte x64-PCs)
 Einem lokalen KI-Coding-Agenten über MCP eine Sandbox geben
 Jede Agent-Sandbox und jeden Befehl selbst genehmigen
 Eine Agent-Sandbox mit einem Klick beenden

@@ -17,7 +17,7 @@ EJECUTAR Y ADMINISTRAR CONTENEDORES
 • Extraer imágenes públicas y ejecutarlas con un nombre, argumentos y un puerto local
 • Iniciar, detener, reiniciar y eliminar contenedores
 • Abrir la página web de un contenedor en el explorador
-• Probar una imagen en un espacio aislado sin red (solo en equipos x64)
+• Probar una imagen en un espacio aislado sin red (solo en equipos x64 compatibles)
 • Eliminar las imágenes, los volúmenes y las redes que ya no necesite
 
 ENCONTRAR PROBLEMAS MÁS RÁPIDO
@@ -65,7 +65,7 @@ Ver los eventos de la sesión en tiempo real
 Revisar puertos, montajes y redes
 Los valores de las variables de entorno permanecen ocultos hasta que usted los muestre
 Eliminar imágenes, volúmenes y redes sin usar
-Probar una imagen en un espacio aislado sin red (equipos x64)
+Probar una imagen en un espacio aislado sin red (equipos x64 compatibles)
 Dar a un agente local de programación con IA un espacio aislado mediante MCP
 Aprobar usted mismo cada espacio aislado y cada comando de un agente
 Detener el espacio aislado de un agente con un solo clic

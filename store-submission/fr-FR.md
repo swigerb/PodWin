@@ -17,7 +17,7 @@ EXÉCUTER ET GÉRER DES CONTENEURS
 • Extraire des images publiques et les exécuter avec un nom, des arguments et un port local
 • Démarrer, arrêter, redémarrer et supprimer des conteneurs
 • Ouvrir la page web d'un conteneur dans le navigateur
-• Essayer une image dans un bac à sable sans réseau (PC x64 uniquement)
+• Essayer une image dans un bac à sable sans réseau (PC x64 pris en charge uniquement)
 • Supprimer les images, les volumes et les réseaux devenus inutiles
 
 TROUVER LES PROBLÈMES PLUS VITE
@@ -65,7 +65,7 @@ Observer les événements de la session en temps réel
 Vérifier les ports, les montages et les réseaux
 Les valeurs des variables d'environnement restent masquées tant que vous ne les affichez pas
 Supprimer les images, volumes et réseaux inutilisés
-Essayer une image dans un bac à sable sans réseau (PC x64)
+Essayer une image dans un bac à sable sans réseau (PC x64 pris en charge)
 Donner un bac à sable à un agent de codage IA local avec MCP
 Approuver vous-même chaque bac à sable et chaque commande d'un agent
 Arrêter le bac à sable d'un agent en un clic

@@ -76,7 +76,7 @@ RUN AND MANAGE CONTAINERS
 • Pull public images and run them with a name, arguments, and a local port
 • Start, stop, restart, and delete containers
 • Open a container's web page in your browser
-• Try an image in a sandbox with networking off (x64 PCs only)
+• Try an image in a sandbox with networking off (supported x64 PCs only)
 • Remove images, volumes, and networks you no longer need
 
 FIND PROBLEMS FASTER
@@ -111,7 +111,7 @@ SYSTEM REQUIREMENTS
 PodWin is developed by Brian Swiger and published by MightyB.
 ```
 
-**Character count:** 2309. **Limit:** 10,000 characters.
+**Character count:** 2319. **Limit:** 10,000 characters.
 
 ### Product features
 
@@ -126,7 +126,7 @@ Watch session events as they happen
 Check ports, mounts, and networks
 Environment values stay hidden until you reveal them
 Remove unused images, volumes, and networks
-Try an image in a sandbox with networking off (x64 PCs)
+Try an image in a sandbox with networking off (supported x64 PCs)
 Give a local AI coding agent a sandbox through MCP
 Approve every agent sandbox and command yourself
 Stop an agent sandbox with one click
@@ -138,7 +138,7 @@ Available in English, German, Spanish, French, and Japanese
 Built-in User Guide that works offline
 ```
 
-**Character counts:** 20 entries; 869 characters total without newlines; each
+**Character counts:** 20 entries; 879 characters total without newlines; each
 entry is 200 characters or fewer.
 **Limit:** 20 entries; 200 characters per entry.
 
@@ -154,7 +154,7 @@ entry is 200 characters or fewer.
 | Check ports, mounts, and networks | 33 |
 | Environment values stay hidden until you reveal them | 52 |
 | Remove unused images, volumes, and networks | 43 |
-| Try an image in a sandbox with networking off (x64 PCs) | 55 |
+| Try an image in a sandbox with networking off (supported x64 PCs) | 65 |
 | Give a local AI coding agent a sandbox through MCP | 50 |
 | Approve every agent sandbox and command yourself | 48 |
 | Stop an agent sandbox with one click | 36 |
@@ -393,8 +393,8 @@ This document assigns no regional age rating.
 | Paste-ready block | Characters | Limit |
 |---|---:|---:|
 | Short description | 232 | 270 recommended; 1,000 allowed |
-| Description | 2309 | 10,000 |
-| Product features | 20 entries; 869 characters without newlines | 20 entries; 200 per entry |
+| Description | 2319 | 10,000 |
+| Product features | 20 entries; 879 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
 | What's new | 864 | 1,500 characters |
 | Website | 18 | Exact field value |

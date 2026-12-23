@@ -17,7 +17,7 @@ RUN AND MANAGE CONTAINERS
 • Pull public images and run them with a name, arguments, and a local port
 • Start, stop, restart, and delete containers
 • Open a container's web page in your browser
-• Try an image in a sandbox with networking off (x64 PCs only)
+• Try an image in a sandbox with networking off (supported x64 PCs only)
 • Remove images, volumes, and networks you no longer need
 
 FIND PROBLEMS FASTER
@@ -65,7 +65,7 @@ Watch session events as they happen
 Check ports, mounts, and networks
 Environment values stay hidden until you reveal them
 Remove unused images, volumes, and networks
-Try an image in a sandbox with networking off (x64 PCs)
+Try an image in a sandbox with networking off (supported x64 PCs)
 Give a local AI coding agent a sandbox through MCP
 Approve every agent sandbox and command yourself
 Stop an agent sandbox with one click
