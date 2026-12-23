@@ -175,11 +175,6 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         root.RemoveHandler(UIElement.KeyDownEvent, keyInput);
     }
 
-    // Focus that someone else put outside this page, such as in the title-bar search, is not this page's to take.
-    private bool FocusIsOutsideThePage() =>
-        XamlRoot is { } root && FocusManager.GetFocusedElement(root) is DependencyObject focused &&
-        !VisualTree.IsWithin(focused, this);
-
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not MenuFlyoutItem { Tag: NetworkListItem row } || !ViewModel.CanDelete(row))
@@ -187,9 +182,12 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         await Task.Yield();
         var before = interactions;
         await pages.DeleteNetworkAsync(row, XamlRoot);
-        // The person may have gone elsewhere while the delete ran. Focus stays where they put it.
+        // The person may have gone elsewhere while the delete ran: that is a key or a click, and focus stays where they
+        // put it. Where focus is now isn't a sign of it. WinUI moves it by itself when the list closes with the focused
+        // row, and sometimes to the title bar.
         if (ViewModel.Outcome.OffersRefresh && !ViewModel.IsListVisible)
-            NetworksOutcomeBar.FocusRefresh(() => interactions == before && !FocusIsOutsideThePage());
+            NetworksOutcomeBar.FocusRefresh(() => OutcomeFocus.ShouldMoveToRefresh(
+                before, interactions, XamlRoot is { } root && ContentDialogPresenter.IsShowing(root)));
     }
 
     private async void Read_Click(object sender, RoutedEventArgs e) => await ReadAsync();

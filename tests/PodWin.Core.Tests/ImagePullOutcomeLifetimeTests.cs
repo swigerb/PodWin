@@ -280,13 +280,18 @@ public sealed class ImagePullOutcomeLifetimeTests
         Assert.DoesNotContain("new PointerEventHandler(", page, StringComparison.Ordinal);
         Assert.DoesNotContain("new KeyEventHandler(", page, StringComparison.Ordinal);
         Assert.Contains("private void MarkInteraction(object sender, RoutedEventArgs e) => interactions++;", page, StringComparison.Ordinal);
-        // Focus that someone put outside the page, such as in the title-bar search, is not the page's to take.
-        Assert.Contains("!VisualTree.IsWithin(focused, this)", page, StringComparison.Ordinal);
+        // Where focus is when it would move says nothing about the person's choice: WinUI moves it by itself when the list
+        // closes with the focused row, and sometimes to the title bar. Only keys and clicks decide, and a dialog on screen.
+        Assert.DoesNotContain("FocusIsOutsideThePage", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("VisualTree.IsWithin", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("GetFocusedElement", page, StringComparison.Ordinal);
         var delete = page[page.IndexOf("private async void Delete_Click(", StringComparison.Ordinal)..];
         delete = delete[..delete.IndexOf("\n    }\n", StringComparison.Ordinal)];
         Assert.True(delete.IndexOf("var before = interactions;", StringComparison.Ordinal) <
             delete.IndexOf("await pages.DeleteNetworkAsync(", StringComparison.Ordinal));
-        Assert.Contains("NetworksOutcomeBar.FocusRefresh(() => interactions == before && !FocusIsOutsideThePage());",
+        Assert.Contains(
+            "NetworksOutcomeBar.FocusRefresh(() => OutcomeFocus.ShouldMoveToRefresh(\n" +
+            "                before, interactions, XamlRoot is { } root && ContentDialogPresenter.IsShowing(root)));",
             delete, StringComparison.Ordinal);
     }
 }
