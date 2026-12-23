@@ -148,11 +148,12 @@ began later finds no kept session and no session with the requested name.
 this attempt. Close that program, close PodWin, then open PodWin again.**
 
 WSLc refuses a second session with the same name. This happens when another program still has
-the session open after PodWin closed. WSLc refuses the name when the session starts, which is
-after PodWin took its folder, so PodWin holds the attempt, as above. Close that program and
-PodWin, then open PodWin again. PodWin never creates a session under another name, and it never
-deletes anything. PodWin knows that it did not create a second session, so this is not an
-unknown result.
+the session open after PodWin closed. A shell window that you opened with **Open shell…** is
+such a program. End the shell or close its window. WSLc refuses the name when the session
+starts, which is after PodWin took its folder, so PodWin holds the attempt, as above. Close
+that program and PodWin, then open PodWin again. PodWin never creates a session under another
+name, and it never deletes anything. PodWin knows that it did not create a second session, so
+this is not an unknown result.
 
 **The session {name} is still running, because another program has it open. Close that program,
 then select Check again.** A check shows this text when it finds the name taken while PodWin
@@ -265,6 +266,10 @@ Desktop.
 Open shell
 ----------
 
+**Open shell…** is turned off in this version of PodWin, so no menu shows it. PodWin shows it
+only on a kind of PC (x64 or Arm64) where it has been checked with real WSLc and Windows
+Terminal. The rest of this section says what you see when it is on.
+
 **Open shell…** is in the **More** menu of a running container and in the **Actions** menu of
 **Container details**. When PodWin can't open a shell, the item is off and the line under it
 says why:
@@ -283,6 +288,12 @@ says why:
   shell helper through the same alias that MCP clients use. Turn it on again there.
 * **PodWin's shell helper is missing. Reinstall PodWin from the Microsoft Store.** means the
   packaged program isn't where PodWin expects it.
+
+In the review, **Open shell** stays off while a path of your own can't be used, and the line
+beside the field says why: **Enter the path of the shell**, **Remove the space at the start or
+end of the path**, **Remove control characters, such as a tab or a line break, from the path**,
+or the rule that a path starts with ``/`` and has at most 255 characters. PodWin runs exactly
+the path that the review shows.
 
 The result of a shell appears as a banner on **Containers**. It says only what PodWin saw:
 
