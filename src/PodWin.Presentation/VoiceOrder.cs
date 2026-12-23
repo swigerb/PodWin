@@ -37,8 +37,10 @@ public static class VoiceSubject
 
 /// <summary>
 /// One voice speaks at a time. In this order: an open dialog, then a result banner, then a status line, then the
-/// footer. A voice stays silent when one above it already speaks for the same thing, and what it shows then counts as
-/// read, so it does not speak again when the louder voice is gone. Every place that decides this asks here.
+/// footer. A voice stays silent when one above it already says the same thing, and what it shows then counts as read, so
+/// it does not speak again when the louder voice is gone. A dialog says nothing about the page behind it unless it gives
+/// the result of what finished there, so what changed behind it is said when the dialog closes. Every place that
+/// decides this asks here.
 /// </summary>
 public static class VoiceOrder
 {
@@ -61,13 +63,23 @@ public static class VoiceOrder
             page.Outcome.ReportsRead && (page.Outcome.OffersRefresh || !page.IsListOutOfDate);
     }
 
-    /// <summary>Whether a line of this subject is covered, by a dialog or by its page.</summary>
-    public static bool IsCovered(string subject, IPageVoices? page, bool dialogIsOpen, bool lineIsInsideDialog)
+    /// <summary>
+    /// What the voices above a line do for it. A result or a transfer on its page says what a read line shows. An open
+    /// dialog hides every line behind it and says nothing, so the line keeps what it has to say until the dialog closes,
+    /// unless the dialog gives the result of what finished behind it. The lines inside the dialog speak for the dialog.
+    /// </summary>
+    public static StatusLineCover Cover(
+        string subject, IPageVoices? page, bool dialogIsOpen, bool dialogGivesResult, bool lineIsInsideDialog)
     {
-        if (DialogCovers(dialogIsOpen, lineIsInsideDialog))
-            return true;
-        if (page is null)
-            return false;
+        if (page is not null && ResultOrTransferSays(subject, page))
+            return StatusLineCover.Said;
+        if (!DialogCovers(dialogIsOpen, lineIsInsideDialog))
+            return StatusLineCover.None;
+        return dialogGivesResult ? StatusLineCover.Said : StatusLineCover.Dialog;
+    }
+
+    private static bool ResultOrTransferSays(string subject, IPageVoices page)
+    {
         // A result reports a read. A count that changed because the person filtered the list is no read, so a result
         // that is still open does not cover it.
         var coveredByResult = ReadLinesAreCovered(page) && !page.CountFollowsFilter;
@@ -88,10 +100,16 @@ public static class VoiceOrder
         announcedSnapshot == snapshot;
 
     /// <summary>
-    /// The footer says how many containers and images the last read found. It stays silent when a dialog is open, and
-    /// when the page it sits under already says that read with a line, a transfer or a result.
+    /// The footer says how many containers and images the last read found. It stays silent when the page it sits under
+    /// already says that read with a line, a transfer or a result, and when a dialog gives the result. Any other dialog
+    /// hides the footer, which then waits for the dialog to close.
     /// </summary>
-    public static bool FooterIsCovered(IPageVoices? page, bool dialogIsOpen) =>
-        dialogIsOpen ||
-        page is not null && (page.IsReadLineShown || page.IsTransferRunning || page.Outcome.ReportsRead);
+    public static StatusLineCover FooterCover(IPageVoices? page, bool dialogIsOpen, bool dialogGivesResult)
+    {
+        if (page is not null && (page.IsReadLineShown || page.IsTransferRunning || page.Outcome.ReportsRead))
+            return StatusLineCover.Said;
+        if (!dialogIsOpen)
+            return StatusLineCover.None;
+        return dialogGivesResult ? StatusLineCover.Said : StatusLineCover.Dialog;
+    }
 }

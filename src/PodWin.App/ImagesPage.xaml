@@ -125,7 +125,7 @@
                                              IsIndeterminate="True" />
                             </StackPanel>
                         </Border>
-                        <TextBlock Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
+                        <TextBlock x:Name="ImagesPullInventoryStatusLine" Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
                                    Visibility="{x:Bind ViewModel.IsPullInventoryStatusVisible, Mode=OneWay}"
                                    AutomationProperties.AutomationId="ImagesPullInventoryStatus"
                                    controls:LiveText.Announces="Polite"
@@ -209,7 +209,7 @@
                             </Button.Flyout>
                         </Button>
                     </StackPanel>
-                    <TextBlock Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
+                    <TextBlock x:Name="ImagesInventoryStatusLine" Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
                                Visibility="{x:Bind ViewModel.IsToolbarStatusVisible, Mode=OneWay}"
                                AutomationProperties.AutomationId="ImagesInventoryStatus"
                                Style="{StaticResource PodWinCaptionStyle}" VerticalAlignment="Center"

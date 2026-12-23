@@ -24,6 +24,22 @@ public enum StatusLineWait
     Keep
 }
 
+/// <summary>What a voice above a status line does for it when its pause ends.</summary>
+public enum StatusLineCover
+{
+    /// <summary>No voice above speaks for the line, so the line speaks.</summary>
+    None,
+
+    /// <summary>A voice above says what the line shows. It counts as read, and the line does not come back for it.</summary>
+    Said,
+
+    /// <summary>
+    /// A dialog is open over the line and does not say what it shows. The line keeps what it has to say until the
+    /// dialog closes.
+    /// </summary>
+    Dialog
+}
+
 /// <summary>
 /// Decides when a status line is read aloud. A line is read once it has been still for a short pause, so "Loading"
 /// followed by "Ready" is read once, as "Ready". It is read only while it is on screen and only when it says something
@@ -34,7 +50,8 @@ public enum StatusLineWait
 /// A line whose text carries a moving number, such as a byte count, names the step it is in instead. It is then read
 /// when the step changes and not when the number does, and the number never moves the pause: a transfer that updates
 /// every 200 ms is still read once per step. A line that another voice already spoke for stays silent, and what it
-/// shows then counts as read.
+/// shows then counts as read. A dialog that hides the line is not such a voice unless it says the same thing: the line
+/// waits for the dialog to close and is read then.
 /// </remarks>
 public sealed class StatusLineAnnouncement(TimeProvider clock)
 {
@@ -45,11 +62,13 @@ public sealed class StatusLineAnnouncement(TimeProvider clock)
     private string quiet = "";
     private DateTimeOffset changedAt;
     private bool pending;
+    private bool confirmNext;
 
     /// <summary>The line opened. What is on screen now is not news.</summary>
     public void Open(string text, string phase, bool isShown)
     {
         pending = false;
+        confirmNext = false;
         quiet = "";
         announced = isShown ? Identity(text, phase) : "";
         latest = announced;
@@ -59,10 +78,17 @@ public sealed class StatusLineAnnouncement(TimeProvider clock)
     public void Close()
     {
         pending = false;
+        confirmNext = false;
         quiet = "";
         announced = "";
         latest = "";
     }
+
+    /// <summary>
+    /// The person asked for what this line reports, such as a read of its list. The next text that the line settles on is
+    /// read, also when it is the same as the one that was read last.
+    /// </summary>
+    public void ConfirmNext() => confirmNext = true;
 
     /// <summary>
     /// The line is about to show a text that another voice has just said, such as a result that a dialog gave. It
@@ -105,10 +131,10 @@ public sealed class StatusLineAnnouncement(TimeProvider clock)
 
     /// <summary>
     /// The caller's wait ended. <paramref name="isShown"/> says whether the line is loaded and every parent shows it,
-    /// <paramref name="hasHeight"/> whether it has a size on screen, and <paramref name="isCovered"/> whether a voice
-    /// above this line speaks for what it says.
+    /// <paramref name="hasHeight"/> whether it has a size on screen, and <paramref name="cover"/> what the voices above
+    /// this line do for what it says.
     /// </summary>
-    public StatusLineStep Settle(bool isShown, bool hasHeight, bool isCovered, out TimeSpan wait)
+    public StatusLineStep Settle(bool isShown, bool hasHeight, StatusLineCover cover, out TimeSpan wait)
     {
         wait = TimeSpan.Zero;
         if (!pending)
@@ -119,24 +145,42 @@ public sealed class StatusLineAnnouncement(TimeProvider clock)
             wait = remaining < Pause ? remaining : Pause;
             return StatusLineStep.Wait;
         }
-        pending = false;
         if (!isShown || !hasHeight)
         {
+            pending = false;
+            confirmNext = false;
             announced = "";
             return StatusLineStep.Idle;
         }
-        if (isCovered || latest == quiet)
+        if (cover == StatusLineCover.Said || latest == quiet)
         {
             // It is on screen and already said, so it must not come back when the other voice is done.
+            pending = false;
+            confirmNext = false;
             announced = latest;
             quiet = "";
             return StatusLineStep.Idle;
         }
-        if (latest == announced)
+        if (latest == announced && !confirmNext)
+        {
+            pending = false;
             return StatusLineStep.Idle;
+        }
+        if (cover == StatusLineCover.Dialog)
+        {
+            // What a dialog hides is news when it closes, so the line keeps it and asks again.
+            wait = Pause;
+            return StatusLineStep.Wait;
+        }
+        pending = false;
+        confirmNext = false;
         announced = latest;
         return StatusLineStep.Announce;
     }
+
+    /// <summary>The same, for a caller that only knows whether another voice says what the line shows.</summary>
+    public StatusLineStep Settle(bool isShown, bool hasHeight, bool isCovered, out TimeSpan wait) =>
+        Settle(isShown, hasHeight, isCovered ? StatusLineCover.Said : StatusLineCover.None, out wait);
 
     private static string Identity(string text, string phase) =>
         text.Length == 0 ? "" : phase.Length > 0 ? phase : text;

@@ -139,6 +139,70 @@ public sealed class LiveLineTests
         Assert.Equal(["Copied"], stage.Heard.Select(item => item.Text));
     }
 
+    // A pressed Refresh is confirmed once, also when the read looks the same as the last one. A read that nobody pressed
+    // and that looks the same says nothing.
+    [Fact]
+    public void APressedRefreshIsConfirmedOnceEvenWhenItReadsTheSameAndAReadNobodyPressedIsNot()
+    {
+        var stage = new Stage();
+        var shown = "Snapshot 9:00";
+        var line = stage.Add("Status", () => shown);
+        stage.Load();
+
+        foreach (var press in new[] { 1, 2 })
+        {
+            line.Line.Confirm();
+            shown = "Refreshing";
+            stage.Changed();
+            shown = "Snapshot 9:00";
+            stage.Changed();
+            stage.Advance(second);
+        }
+        Assert.Equal(["Snapshot 9:00", "Snapshot 9:00"], stage.Heard.Select(item => item.Text));
+
+        shown = "Refreshing";
+        stage.Changed();
+        shown = "Snapshot 9:00";
+        stage.Changed();
+        stage.Advance(second);
+        Assert.Equal(2, stage.Heard.Count);
+    }
+
+    // A read that takes longer is first said as "Refreshing", and the same result at the end is still said once.
+    [Fact]
+    public void APressedRefreshThatTakesLongerSaysLoadingAndThenTheResultOnce()
+    {
+        var stage = new Stage();
+        var shown = "Snapshot 9:00";
+        var line = stage.Add("Status", () => shown);
+        stage.Load();
+
+        line.Line.Confirm();
+        shown = "Refreshing";
+        stage.Changed();
+        stage.Advance(second);
+        shown = "Snapshot 9:00";
+        stage.Changed();
+        stage.Advance(second);
+
+        Assert.Equal(["Refreshing", "Snapshot 9:00"], stage.Heard.Select(item => item.Text));
+    }
+
+    [Fact]
+    public void AConfirmationThatNothingChangesAfterSaysNothing()
+    {
+        var stage = new Stage();
+        var shown = "Snapshot 9:00";
+        var line = stage.Add("Status", () => shown);
+        stage.Load();
+
+        line.Line.Confirm();
+        stage.Changed();
+        stage.Advance(second);
+
+        Assert.Empty(stage.Heard);
+    }
+
     [Fact]
     public void ALineThatIsToldNotToAnnounceStopsListeningAndStaysSilent()
     {
@@ -157,7 +221,7 @@ public sealed class LiveLineTests
     }
 
     [Fact]
-    public void AnOpenDialogCoversTheLinesBehindItAndNeverTheOnesInsideIt()
+    public void AnOpenDialogHidesTheLinesBehindItUntilItClosesAndNeverTheOnesInsideIt()
     {
         var stage = new Stage();
         var behind = "";
@@ -173,18 +237,72 @@ public sealed class LiveLineTests
         stage.Advance(second);
         Assert.Equal(["Inside"], stage.HeardLines);
 
-        // The dialog closes. What it covered was given by the dialog, so it does not come back.
+        // The dialog closes. What it hid is news, and it is said once, a pause after the dialog is gone.
         stage.DialogIsOpen = false;
         stage.Advance(second);
-        stage.Changed();
-        stage.Advance(second);
-        Assert.Equal(["Inside"], stage.HeardLines);
-
-        // What the line shows after the dialog is news again.
-        behind = "Stale";
+        Assert.Equal(["Inside", "Behind"], stage.HeardLines);
         stage.Changed();
         stage.Advance(second);
         Assert.Equal(["Inside", "Behind"], stage.HeardLines);
+    }
+
+    // A dialog that gives the result of what finished behind it says it, so the line does not say it again.
+    [Fact]
+    public void ADialogThatGivesTheResultKeepsTheLinesBehindItQuietWhenItCloses()
+    {
+        var stage = new Stage();
+        var behind = "";
+        stage.Add("Behind", () => behind);
+        stage.Load();
+
+        stage.DialogIsOpen = true;
+        stage.DialogGivesResult = true;
+        behind = "Ready";
+        stage.Changed();
+        stage.Advance(second);
+        stage.DialogIsOpen = false;
+        stage.DialogGivesResult = false;
+        stage.Advance(second);
+
+        Assert.Empty(stage.Heard);
+    }
+
+    // The line keeps only the newest text while it waits, and it stops waiting when it leaves the tree.
+    [Fact]
+    public void ALineBehindADialogSpeaksOnlyItsNewestTextAndStopsWaitingWhenItIsUnloaded()
+    {
+        var stage = new Stage();
+        var behind = "";
+        var line = stage.Add("Behind", () => behind);
+        stage.Load();
+        stage.DialogIsOpen = true;
+
+        behind = "Loading";
+        stage.Changed();
+        stage.Advance(second);
+        behind = "Ready";
+        stage.Changed();
+        stage.Advance(second);
+        Assert.True(line.IsRunning);
+
+        line.IsLoaded = false;
+        line.Line.Unloaded();
+        Assert.False(line.IsRunning);
+        line.IsLoaded = true;
+        line.Line.Loaded();
+        stage.DialogIsOpen = false;
+        stage.Advance(second);
+        Assert.Empty(stage.Heard);
+
+        stage.DialogIsOpen = true;
+        behind = "Stale";
+        stage.Changed();
+        behind = "Ready again";
+        stage.Changed();
+        stage.Advance(second);
+        stage.DialogIsOpen = false;
+        stage.Advance(second);
+        Assert.Equal(["Ready again"], stage.Heard.Select(item => item.Text));
     }
 
     [Fact]

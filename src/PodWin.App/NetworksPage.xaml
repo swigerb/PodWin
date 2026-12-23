@@ -73,7 +73,7 @@
                             Visibility="{x:Bind ViewModel.IsReadVisible, Mode=OneWay}"
                             Click="Read_Click" />
                 </Grid>
-                <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
+                <TextBlock x:Name="NetworksStatusLine" Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
                            Style="{StaticResource PodWinCaptionStyle}"
                            Visibility="{x:Bind ViewModel.IsStatusVisible, Mode=OneWay}"
                            AutomationProperties.AutomationId="NetworksStatus"

@@ -143,6 +143,22 @@ public sealed class SpokenMomentsTests
         Assert.Equal(model.InventoryCaption, stage.Heard[1].Text);
     }
 
+    // The filter was typed first. The read that the Delete ends in is still a read, and the banner still reports it.
+    [Fact]
+    public async Task AFilterTypedBeforeAVolumeDeleteDoesNotMakeTheReadThatItReportsSpeakAgain()
+    {
+        var (model, stage) = Volumes();
+        model.Apply(VolumeInventory(0, volumes: ["data", "cache"], offset: 2), capability);
+        model.SearchText = "cac";
+        stage.Advance(second);
+        Assert.Equal(["VolumesInventoryCount"], stage.HeardLines);
+
+        await Delete(model, stage, TimeSpan.Zero, _ => Task.FromResult(VolumeInventory(0, volumes: ["data", "logs"], offset: 3)));
+        stage.Advance(second);
+
+        Assert.Equal(["VolumesInventoryCount", "Banner"], stage.HeardLines);
+    }
+
     [Fact]
     public async Task TheReasonForADisabledDeleteIsSpokenEveryTimeItIsAsked()
     {
@@ -408,7 +424,7 @@ public sealed class SpokenMomentsTests
         Assert.Equal(model.InventoryStatus, stage.Heard[^1].Text);
         // The footer asks the page, and the page says the same read with its line.
         Assert.True(model.IsReadLineShown);
-        Assert.True(VoiceOrder.FooterIsCovered(main.PageThatSpeaksForFooter(NavigationDestination.Images), false));
+        Assert.True(Voices.FooterIsCovered(main.PageThatSpeaksForFooter(NavigationDestination.Images), false));
     }
 
     [Fact]
@@ -424,7 +440,7 @@ public sealed class SpokenMomentsTests
         main.Images.Apply(empty.Images, empty.Containers, empty.CapturedAt);
 
         Assert.False(main.Images.IsReadLineShown);
-        Assert.False(VoiceOrder.FooterIsCovered(main.PageThatSpeaksForFooter(NavigationDestination.Images), false));
+        Assert.False(Voices.FooterIsCovered(main.PageThatSpeaksForFooter(NavigationDestination.Images), false));
     }
 
     // ---- Pull and load ----
@@ -545,7 +561,7 @@ public sealed class SpokenMomentsTests
         model.Apply([web, db], snapshot);
 
         Assert.False(model.IsReadLineShown);
-        Assert.False(VoiceOrder.FooterIsCovered(model, dialogIsOpen: false));
+        Assert.False(Voices.FooterIsCovered(model, dialogIsOpen: false));
 
         var announced = model.CapturedAt;
         model.Apply([web], snapshot.AddMinutes(1));
@@ -581,7 +597,7 @@ public sealed class SpokenMomentsTests
 
         Assert.True(model.Outcome.ReportsRead);
         Assert.True(VoiceOrder.ReadLinesAreCovered(model));
-        Assert.True(VoiceOrder.FooterIsCovered(model, false));
+        Assert.True(Voices.FooterIsCovered(model, false));
         model.Outcome.Dismiss();
         Assert.False(VoiceOrder.ReadLinesAreCovered(model));
     }
@@ -595,12 +611,14 @@ public sealed class SpokenMomentsTests
     {
         var (model, containers, stage) = Images();
         stage.DialogIsOpen = true;
+        stage.DialogGivesResult = true;
 
         var fresh = ImageInventory(DateTimeOffset.UtcNow.AddSeconds(5), count: 2);
         await ReadImages(model, containers, _ => Task.FromResult(fresh));
         model.Apply(fresh.Images, fresh.Containers, fresh.CapturedAt);
         stage.Advance(second);
         stage.DialogIsOpen = false;
+        stage.DialogGivesResult = false;
         stage.Advance(second);
 
         Assert.Empty(stage.Heard);
@@ -618,8 +636,10 @@ public sealed class SpokenMomentsTests
         model.Apply(fresh.Images, fresh.Containers, fresh.CapturedAt);
         stage.Advance(TimeSpan.FromMilliseconds(100));
         stage.DialogIsOpen = true;
+        stage.DialogGivesResult = true;
         stage.Advance(second);
         stage.DialogIsOpen = false;
+        stage.DialogGivesResult = false;
         stage.Advance(second);
 
         Assert.Empty(stage.Heard);
@@ -631,11 +651,13 @@ public sealed class SpokenMomentsTests
     {
         var (model, containers, stage) = Images();
         stage.DialogIsOpen = true;
+        stage.DialogGivesResult = true;
         var behindTheDialog = ImageInventory(DateTimeOffset.UtcNow.AddSeconds(5), count: 2);
         await ReadImages(model, containers, _ => Task.FromResult(behindTheDialog));
         model.Apply(behindTheDialog.Images, behindTheDialog.Containers, behindTheDialog.CapturedAt);
         stage.Advance(second);
         stage.DialogIsOpen = false;
+        stage.DialogGivesResult = false;
         stage.Advance(second);
         Assert.Empty(stage.Heard);
 
@@ -648,6 +670,49 @@ public sealed class SpokenMomentsTests
         Assert.Equal(model.InventoryStatus, stage.Heard[0].Text);
     }
 
+    // The command palette or the user guide says nothing about a read that finishes behind it. The read waits, and it is
+    // said once when the dialog closes, with the caption that the page shows then.
+    [Fact]
+    public async Task AReadThatFinishesBehindADialogThatGivesNoResultIsSpokenOnceWhenItCloses()
+    {
+        var (model, containers, stage) = Images();
+        stage.DialogIsOpen = true;
+
+        var fresh = ImageInventory(DateTimeOffset.UtcNow.AddSeconds(5), count: 2);
+        await ReadImages(model, containers, _ => Task.FromResult(fresh));
+        model.Apply(fresh.Images, fresh.Containers, fresh.CapturedAt);
+        stage.Advance(TimeSpan.FromSeconds(5));
+        Assert.Empty(stage.Heard);
+
+        stage.DialogIsOpen = false;
+        stage.Advance(second);
+
+        Assert.Equal(["ImagesInventoryStatus"], stage.HeardLines);
+        Assert.Equal(model.InventoryStatus, stage.Heard[0].Text);
+        stage.Advance(second);
+        Assert.Single(stage.Heard);
+    }
+
+    // The same holds for a count and for a line that is no read line: they are news when the dialog closes.
+    [Fact]
+    public void ACountThatChangesBehindADialogIsSpokenWhenItCloses()
+    {
+        var (model, stage) = Volumes();
+        model.Apply(VolumeInventory(0, volumes: ["data", "cache"], offset: 2), capability);
+        stage.Advance(second);
+        Assert.Equal(["VolumesInventoryCount"], stage.HeardLines);
+
+        stage.DialogIsOpen = true;
+        model.SearchText = "cac";
+        stage.Advance(second);
+        Assert.Single(stage.Heard);
+        stage.DialogIsOpen = false;
+        stage.Advance(second);
+
+        Assert.Equal(["VolumesInventoryCount", "VolumesInventoryCount"], stage.HeardLines);
+        Assert.Equal(model.InventoryCaption, stage.Heard[1].Text);
+    }
+
     [Fact]
     public void TheTrialStatusIsReadByTheDialogAndNotAgainByThePage()
     {
@@ -658,14 +723,16 @@ public sealed class SpokenMomentsTests
         var page = stage.Add("ImagesActionStatus", () => pageStatus);
         stage.Load();
 
-        // The trial finishes and its result dialog opens over the page.
+        // The trial finishes and its result dialog opens over the page. The dialog gives the status.
         stage.DialogIsOpen = true;
+        stage.DialogGivesResult = true;
         trialStatus = "The trial finished with exit code 0.";
         stage.Changed();
         stage.Advance(second);
 
         // The dialog closes and the page shows the same text. It is quiet, because the dialog gave it.
         stage.DialogIsOpen = false;
+        stage.DialogGivesResult = false;
         Assert.True(Presentation_DialogGaveTheStatus(presented: true));
         page.Line.Quiet(trialStatus);
         pageStatus = trialStatus;

@@ -38,6 +38,9 @@ internal sealed class Stage
     /// <summary>A dialog is open over the window.</summary>
     public bool DialogIsOpen { get; set; }
 
+    /// <summary>The open dialog gives the result of what finished behind it, as the result of a Run does.</summary>
+    public bool DialogGivesResult { get; set; }
+
     public List<Heard> Heard { get; } = [];
 
     public IEnumerable<string> HeardLines => Heard.Select(item => item.Line);
@@ -166,6 +169,8 @@ internal sealed class StageLine : ILiveLineHost, IPauseTimer
     public bool IsInsideDialog => insideDialog;
 
     public bool DialogIsOpen => stage.DialogIsOpen;
+
+    public bool DialogGivesResult => stage.DialogGivesResult;
 
     public IEnumerable<bool> VisibleSelfAndParents()
     {

@@ -6,7 +6,10 @@ public enum ContentDialogPresentationKind
     Consent,
     ContainerMutation,
     ImageMutation,
-    SessionSetup
+    SessionSetup,
+
+    /// <summary>The dialog gives the result of what finished behind it, so the page's lines need not say it again.</summary>
+    Result
 }
 
 public static class ContentDialogInitialCloseFocusAttachment

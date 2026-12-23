@@ -52,6 +52,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private bool closing;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? footerAnnouncement;
     private string footerAnnouncementText = "";
+    private bool footerConfirmsRead;
     private bool discoveryInProgress;
     private bool discoveryFailed;
     private readonly SessionStatusViewModel sessionStatus;
@@ -950,13 +951,23 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ShowOperationFailureNotice(new InvalidOperationException());
             return;
         }
-        await RunOperationAsync(async token =>
+        // The person pressed Refresh, so the footer says the read when it is the one that does, also when the read says
+        // the same as the last one.
+        footerConfirmsRead = true;
+        try
         {
-            var read = viewModel.Containers.ReadInventoryAsync(
-                readToken => connection.RefreshAsync(session, readToken), token);
-            viewModel.EnvironmentPage.ApplyInventory(connectedSession, inventory, viewModel.Containers.InventoryState);
-            ApplyInventory(await read);
-        });
+            await RunOperationAsync(async token =>
+            {
+                var read = viewModel.Containers.ReadInventoryAsync(
+                    readToken => connection.RefreshAsync(session, readToken), token);
+                viewModel.EnvironmentPage.ApplyInventory(connectedSession, inventory, viewModel.Containers.InventoryState);
+                ApplyInventory(await read);
+            });
+        }
+        finally
+        {
+            footerConfirmsRead = false;
+        }
     }
 
     private async Task RefreshVolumesAsync()
@@ -1589,6 +1600,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private void ApplyInventory(Inventory snapshot)
     {
         var previousSnapshotText = SnapshotText.Text;
+        var confirmed = footerConfirmsRead;
         inventory = snapshot;
         // The session goes first, so a result that waits for this read can tell whose list it is.
         viewModel.Containers.SetMutationContext(
@@ -1607,7 +1619,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 : strings.GetString("ShellConnectedMessage"));
         var snapshotText = SnapshotText.Text;
         if (viewModel.Containers.InventoryState == ContainerInventoryState.Ready &&
-            !string.Equals(previousSnapshotText, snapshotText, StringComparison.Ordinal))
+            (confirmed || !string.Equals(previousSnapshotText, snapshotText, StringComparison.Ordinal)))
             ScheduleSnapshotAnnouncement(snapshotText);
     }
 
@@ -2167,9 +2179,17 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             footerAnnouncement!.Start();
             return;
         }
-        // It stays silent when a dialog is open, or when the page says the same read.
-        if (VoiceOrder.FooterIsCovered(
-                viewModel.PageThatSpeaksForFooter(navigation.Current), ContentDialogPresenter.IsShowing(Root.XamlRoot)))
+        // It stays silent when the page or a dialog says the same read. Any other dialog hides it, so it waits for that
+        // dialog to close.
+        var cover = VoiceOrder.FooterCover(
+            viewModel.PageThatSpeaksForFooter(navigation.Current), ContentDialogPresenter.IsShowing(Root.XamlRoot),
+            ContentDialogPresenter.IsGivingResult(Root.XamlRoot));
+        if (cover == StatusLineCover.Dialog)
+        {
+            footerAnnouncement!.Start();
+            return;
+        }
+        if (cover == StatusLineCover.Said)
             return;
         SnapshotText.UpdateLayout();
         if (SnapshotText.ActualHeight <= 0)

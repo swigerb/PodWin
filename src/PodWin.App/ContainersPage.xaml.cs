@@ -642,25 +642,42 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             ScheduleStatusAnnouncement(ActionStatus);
     }
 
-    // The page decides when it speaks at the moment of speaking: a result banner or a dialog that appeared since the
-    // change already tells the person this. Lines that are not about a read (subject null) are covered by a dialog only.
-    private void ScheduleStatusAnnouncement(TextBlock status, string? subject = null) =>
-        DispatcherQueue.TryEnqueue(() =>
+    // The page decides when it speaks at the moment of speaking: a result banner that appeared since the change already
+    // tells the person this, and so does a dialog that reports the read. Any other dialog hides the line, which then
+    // waits for it to close and is said then. A newer change of the same line takes over from an older one that waits.
+    private readonly Dictionary<TextBlock, int> announcementVersions = [];
+
+    private void ScheduleStatusAnnouncement(TextBlock status, string? subject = null)
+    {
+        var version = announcementVersions[status] = announcementVersions.GetValueOrDefault(status) + 1;
+        DispatcherQueue.TryEnqueue(() => AnnounceStatus(status, version, subject));
+    }
+
+    private void AnnounceStatus(TextBlock status, int version, string? subject)
+    {
+        if (announcementVersions[status] != version || !IsLoaded)
+            return;
+        status.UpdateLayout();
+        if (status.Visibility != Visibility.Visible || string.IsNullOrEmpty(status.Text) ||
+            status.ActualHeight <= 0)
+            return;
+        var cover = VoiceOrder.Cover(
+            subject ?? "", subject is null ? null : ViewModel, ContentDialogPresenter.IsShowing(XamlRoot),
+            ContentDialogPresenter.IsGivingResult(XamlRoot), lineIsInsideDialog: false);
+        if (cover == StatusLineCover.Said)
+            return;
+        if (cover == StatusLineCover.Dialog)
         {
-            status.UpdateLayout();
-            if (status.Visibility != Visibility.Visible || string.IsNullOrEmpty(status.Text) ||
-                status.ActualHeight <= 0)
-                return;
-            var dialogIsOpen = ContentDialogPresenter.IsShowing(XamlRoot);
-            if (subject is null
-                ? VoiceOrder.DialogCovers(dialogIsOpen, lineIsInsideDialog: false)
-                : VoiceOrder.IsCovered(subject, ViewModel, dialogIsOpen, lineIsInsideDialog: false))
-                return;
-            status.StartBringIntoView();
-            (FrameworkElementAutomationPeer.FromElement(status)
-                ?? FrameworkElementAutomationPeer.CreatePeerForElement(status))
-                ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-        });
+            _ = Task.Delay(StatusLineAnnouncement.Pause).ContinueWith(
+                _ => DispatcherQueue.TryEnqueue(() => AnnounceStatus(status, version, subject)),
+                TaskScheduler.Default);
+            return;
+        }
+        status.StartBringIntoView();
+        (FrameworkElementAutomationPeer.FromElement(status)
+            ?? FrameworkElementAutomationPeer.CreatePeerForElement(status))
+            ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
 
     private void ClearSelection_Click(object sender, RoutedEventArgs e)
     {

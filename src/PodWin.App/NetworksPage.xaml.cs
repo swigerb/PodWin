@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using Windows.UI.ViewManagement;
+using PodWin.App.Controls;
 using PodWin.Core;
 using PodWin.Presentation;
 
@@ -212,6 +213,8 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     {
         if (activeRead is not null)
             return;
+        // The person asked for this read, so the line that reports it says it even when it reads the same as the last one.
+        LiveText.Confirm(NetworksStatusLine);
         using var cancellation = new CancellationTokenSource();
         activeRead = cancellation;
         try

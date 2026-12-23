@@ -34,6 +34,9 @@ public interface ILiveLineHost
     /// <summary>A dialog is open over the window.</summary>
     bool DialogIsOpen { get; }
 
+    /// <summary>The open dialog gives the result of what finished behind it, so the page's lines need not say it again.</summary>
+    bool DialogGivesResult { get; }
+
     /// <summary>The visibility of the line and of each of its parents, starting with the line.</summary>
     IEnumerable<bool> VisibleSelfAndParents();
 
@@ -106,6 +109,12 @@ public sealed class LiveLine
     /// <summary>The line is about to show this text and the person has already heard it from somewhere else.</summary>
     public void Quiet(string text) => announcement.Quiet(text, host.Phase);
 
+    /// <summary>
+    /// The person asked for what this line reports, such as a read of its list. The next text that it settles on is read,
+    /// also when it is the same as the one that was read last.
+    /// </summary>
+    public void Confirm() => announcement.ConfirmNext();
+
     public void Changed()
     {
         if (!attached)
@@ -130,8 +139,9 @@ public sealed class LiveLine
         var onScreen = IsOnScreen();
         if (onScreen)
             host.UpdateLayout();
-        var covered = VoiceOrder.IsCovered(host.Subject, host.Page, host.DialogIsOpen, host.IsInsideDialog);
-        switch (announcement.Settle(onScreen, onScreen && host.HasHeight, covered, out var wait))
+        var cover = VoiceOrder.Cover(
+            host.Subject, host.Page, host.DialogIsOpen, host.DialogGivesResult, host.IsInsideDialog);
+        switch (announcement.Settle(onScreen, onScreen && host.HasHeight, cover, out var wait))
         {
             case StatusLineStep.Wait:
                 timer.Start(wait);

@@ -104,7 +104,7 @@
                     <FontIcon Glyph="&#xE7BA;" Style="{StaticResource PodWinCautionStatusGlyphStyle}"
                               Visibility="{x:Bind ViewModel.IsStale, Mode=OneWay}"
                               AutomationProperties.AccessibilityView="Raw" />
-                    <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.InventoryCaption, Mode=OneWay}"
+                    <TextBlock x:Name="VolumesCountLine" Grid.Column="1" Text="{x:Bind ViewModel.InventoryCaption, Mode=OneWay}"
                                TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
                                AutomationProperties.AutomationId="VolumesInventoryCount"
                                controls:LiveText.Announces="Polite"

@@ -201,7 +201,14 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
     }
 
     public bool CanExecute => ViewModel?.CanRefresh == true;
-    public Task ExecuteAsync() => pages.RefreshAsync();
+
+    public Task ExecuteAsync()
+    {
+        // The person asked for this read, so the line that reports it says it even when it reads the same as the last one.
+        LiveText.Confirm(ImagesInventoryStatusLine);
+        LiveText.Confirm(ImagesPullInventoryStatusLine);
+        return pages.RefreshAsync();
+    }
     internal void FocusPaletteResult(ImageListItem image)
     {
         ViewModel.SearchForPaletteResult(image);
@@ -518,7 +525,8 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             XamlRoot,
             () => new HumanSandboxTrialDialog(trial, reference),
             dialog => dialog.Opened += (_, _) => opened = true,
-            pages.AppLifetimeToken);
+            pages.AppLifetimeToken,
+            givesResult: true);
         return HumanSandboxTrialLaunchFlow.WasPresented(accepted, opened);
     }
 

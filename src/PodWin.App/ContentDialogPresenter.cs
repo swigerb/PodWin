@@ -19,6 +19,10 @@ internal static class ContentDialogPresenter
     public static bool IsShowing(XamlRoot? xamlRoot) =>
         xamlRoot is not null && states.TryGetValue(xamlRoot, out var state) && state.IsActive;
 
+    // The dialog on screen gives the result of what finished behind it, so what the page shows for it is said.
+    public static bool IsGivingResult(XamlRoot? xamlRoot) =>
+        xamlRoot is not null && states.TryGetValue(xamlRoot, out var state) && state.ActiveGivesResult;
+
     public static void RegisterBeforeShow(
         XamlRoot xamlRoot, Func<CancellationToken, Task> callback) =>
         beforeShow.AddOrUpdate(xamlRoot, callback);
@@ -27,7 +31,8 @@ internal static class ContentDialogPresenter
         states.GetValue(xamlRoot, static _ => new DialogPresentationTracker()).RegisterWindowLifecycle(canInteract);
 
     public static async Task<bool> ShowOwnedAsync<T>(
-        XamlRoot? xamlRoot, Func<T> create, Action<T>? prepare, CancellationToken cancellationToken)
+        XamlRoot? xamlRoot, Func<T> create, Action<T>? prepare, CancellationToken cancellationToken,
+        bool givesResult = false)
         where T : ContentDialog, IAsyncDisposable
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -44,7 +49,8 @@ internal static class ContentDialogPresenter
                 active = state.Begin(
                     () => IsAttached(dialog, xamlRoot),
                     dialog.Hide,
-                    action => dialog.DispatcherQueue.TryEnqueue(() => action()));
+                    action => dialog.DispatcherQueue.TryEnqueue(() => action()),
+                    givesResult: givesResult);
                 await BeforeShowAsync(xamlRoot, cancellationToken);
                 DialogTheme.Apply(dialog, xamlRoot);
                 cancellationToken.ThrowIfCancellationRequested();
@@ -124,7 +130,8 @@ internal static class ContentDialogPresenter
                 () => IsAttached(dialog, xamlRoot),
                 dialog.Hide,
                 action => dialog.DispatcherQueue.TryEnqueue(() => action()),
-                closeConsent: IsCloseConsent(dialog));
+                closeConsent: IsCloseConsent(dialog),
+                givesResult: kind == ContentDialogPresentationKind.Result);
             await BeforeShowAsync(xamlRoot, cancellationToken);
             DialogTheme.Apply(dialog, xamlRoot);
             ApplyConfirmationButtonResources(dialog);

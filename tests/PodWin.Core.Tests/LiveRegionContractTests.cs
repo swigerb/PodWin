@@ -112,11 +112,11 @@ public sealed class LiveRegionContractTests
         new("ContainerRunReviewHint", "ContainerRunDialog.xaml.cs", "AnnounceTimer_Tick",
             [@"FromElement\(\s*ReviewHint\s*\)"],
             [@"announceTimer\.Tick\s*\+=\s*AnnounceTimer_Tick", @"announceTimer\.Start\(\)"]),
-        new("ContainerActionStatus", "ContainersPage.xaml.cs", "ScheduleStatusAnnouncement",
+        new("ContainerActionStatus", "ContainersPage.xaml.cs", "AnnounceStatus",
             [], [@"\bScheduleStatusAnnouncement\(\s*ActionStatus\s*\)"]),
-        new("ContainersInventoryCount", "ContainersPage.xaml.cs", "ScheduleStatusAnnouncement",
+        new("ContainersInventoryCount", "ContainersPage.xaml.cs", "AnnounceStatus",
             [], [@"\bScheduleStatusAnnouncement\(\s*ItemCount\s*\)"]),
-        new("InventoryStatus", "ContainersPage.xaml.cs", "ScheduleStatusAnnouncement",
+        new("InventoryStatus", "ContainersPage.xaml.cs", "AnnounceStatus",
             [], [@"\bScheduleStatusAnnouncement\(\s*InventoryStatus\s*,"]),
         new("OwnedSessionRecoveryText", @"Shell\SessionFlyoutPresenter.cs", "SessionFlow_PropertyChanged",
             [@"FromElement\(\s*parts\.OwnedRecoveryText\s*\)"],
@@ -342,6 +342,13 @@ public sealed class LiveRegionContractTests
         Assert.Matches(@"text\.ActualHeight\s*>\s*0", Member(code, @"bool ILiveLineHost\.HasHeight\b", inClass));
         Assert.Matches(
             @"ContentDialogPresenter\.IsShowing\(", Member(code, @"bool ILiveLineHost\.DialogIsOpen\b", inClass));
+        Assert.Matches(
+            @"ContentDialogPresenter\.IsGivingResult\(",
+            Member(code, @"bool ILiveLineHost\.DialogGivesResult\b", inClass));
+        Assert.Matches(@"line\.Confirm\(\)", Member(code, @"public void Confirm\(\)", inClass));
+        Assert.Matches(
+            @"element\.GetValue\(announcerProperty\) as Announcer\)\?\.Confirm\(\)",
+            Member(code, @"public static void Confirm\(", 4));
         Assert.Matches(@"is ContentDialog", Member(code, @"private bool IsInsideDialog\(\)", inClass));
         Assert.Matches(@"=>\s*IsInsideDialog\(\)", Member(code, @"bool ILiveLineHost\.IsInsideDialog\b", inClass));
 
@@ -403,26 +410,63 @@ public sealed class LiveRegionContractTests
 
         var footer = Member(window, @"void AnnounceSnapshot\(", 4);
         Assert.Matches(@"if \(busy\)\s*\{\s*footerAnnouncement!\.Start\(\);\s*return;\s*\}", footer);
-        Assert.Matches(@"VoiceOrder\.FooterIsCovered\(", footer);
+        Assert.Matches(@"VoiceOrder\.FooterCover\(", footer);
         Assert.Matches(@"PageThatSpeaksForFooter\(\s*navigation\.Current\s*\)", footer);
         Assert.Matches(@"ContentDialogPresenter\.IsShowing\(\s*Root\.XamlRoot\s*\)", footer);
+        Assert.Matches(@"ContentDialogPresenter\.IsGivingResult\(\s*Root\.XamlRoot\s*\)", footer);
         Assert.True(footer.IndexOf("if (busy)", StringComparison.Ordinal) <
-            footer.IndexOf("VoiceOrder.FooterIsCovered(", StringComparison.Ordinal));
-        Assert.True(footer.IndexOf("VoiceOrder.FooterIsCovered(", StringComparison.Ordinal) <
+            footer.IndexOf("VoiceOrder.FooterCover(", StringComparison.Ordinal));
+        Assert.True(footer.IndexOf("VoiceOrder.FooterCover(", StringComparison.Ordinal) <
             footer.IndexOf("RaiseAutomationEvent", StringComparison.Ordinal));
+        // A dialog that hides the footer makes it wait, as the end of an operation does, and a voice that says the read
+        // makes it stay silent for good.
+        Assert.Matches(
+            @"if \(cover == StatusLineCover\.Dialog\)\s*\{\s*footerAnnouncement!\.Start\(\);\s*return;\s*\}", footer);
+        Assert.Matches(@"if \(cover == StatusLineCover\.Said\)\s*return;", footer);
         Assert.Matches(@"footerAnnouncement\?\.Stop\(\);", window);
 
         // Both ask it when they are about to speak, which can be after their page left the window.
+        var presenter = Stripped("ContentDialogPresenter.cs");
+        Assert.Matches(@"public static bool IsShowing\(XamlRoot\? xamlRoot\)\s*=>\s*xamlRoot is not null\s*&&", presenter);
         Assert.Matches(
-            @"public static bool IsShowing\(XamlRoot\? xamlRoot\)\s*=>\s*xamlRoot is not null\s*&&",
-            Stripped("ContentDialogPresenter.cs"));
+            @"public static bool IsGivingResult\(XamlRoot\? xamlRoot\)\s*=>\s*xamlRoot is not null\s*&&.*ActiveGivesResult",
+            presenter);
 
-        var containers = Member(Stripped("ContainersPage.xaml.cs"), @"void ScheduleStatusAnnouncement\(", 4);
-        Assert.Matches(@"VoiceOrder\.IsCovered\(\s*subject\s*,\s*ViewModel\s*,", containers);
-        Assert.Matches(@"VoiceOrder\.DialogCovers\(", containers);
+        var containers = Member(Stripped("ContainersPage.xaml.cs"), @"void AnnounceStatus\(", 4);
+        Assert.Matches(@"VoiceOrder\.Cover\(", containers);
+        Assert.Matches(@"subject is null \? null : ViewModel", containers);
         Assert.Matches(@"ContentDialogPresenter\.IsShowing\(\s*XamlRoot\s*\)", containers);
-        Assert.True(containers.IndexOf("VoiceOrder.IsCovered(", StringComparison.Ordinal) <
+        Assert.Matches(@"ContentDialogPresenter\.IsGivingResult\(\s*XamlRoot\s*\)", containers);
+        Assert.True(containers.IndexOf("VoiceOrder.Cover(", StringComparison.Ordinal) <
             containers.IndexOf("RaiseAutomationEvent", StringComparison.Ordinal));
+        // A dialog that hides the line makes it ask again after the pause, for as long as the line is the newest one.
+        Assert.Matches(@"if \(cover == StatusLineCover\.Said\)\s*return;", containers);
+        Assert.Matches(
+            @"if \(cover == StatusLineCover\.Dialog\)\s*\{\s*_ = Task\.Delay\(StatusLineAnnouncement\.Pause\)\.ContinueWith\(" +
+            @"[^;]*AnnounceStatus\(\s*status\s*,\s*version\s*,\s*subject\s*\)", containers);
+        Assert.Matches(@"if \(announcementVersions\[status\]\s*!=\s*version\s*\|\|\s*!IsLoaded\)\s*return;", containers);
+        var scheduled = Member(Stripped("ContainersPage.xaml.cs"), @"void ScheduleStatusAnnouncement\(", 4);
+        Assert.Matches(
+            @"DispatcherQueue\.TryEnqueue\(\(\)\s*=>\s*AnnounceStatus\(\s*status\s*,\s*version\s*,\s*subject\s*\)\)", scheduled);
+
+        // Only the dialogs that give the result of what finished behind them are shown as such: the result of a Run and the
+        // result of a trial. Every other dialog hides the page and says nothing about it.
+        Assert.Matches(
+            @"givesResult:\s*kind\s*==\s*ContentDialogPresentationKind\.Result", presenter);
+        Assert.Matches(
+            @"ContentDialogPresenter\.ShowAsync\(\s*dialog\s*,\s*ContentDialogPresentationKind\.Result\s*,",
+            Stripped("ContainerRunResultDialog.cs"));
+        Assert.Matches(@"givesResult:\s*true\s*\)", Member(Stripped("ImagesPage.xaml.cs"), @"\bShowTrialResultAsync\("));
+        var appRoot = Path.Combine(SourceTree.Root(), "src", "PodWin.App");
+        var givers = Directory.EnumerateFiles(appRoot, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !IsBuildOutput(Path.GetRelativePath(appRoot, path)))
+            .Where(path => Regex.IsMatch(
+                SourceTree.StripCommentsAndLiterals(File.ReadAllText(path)),
+                @"\bgivesResult:\s*true\b|ContentDialogPresentationKind\.Result\b"))
+            .Select(path => Path.GetRelativePath(appRoot, path))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(["ContainerRunResultDialog.cs", "ContentDialogPresenter.cs", "ImagesPage.xaml.cs"], givers);
 
         var calls = Stripped("ContainersPage.xaml.cs");
         Assert.Matches(@"ScheduleStatusAnnouncement\(\s*InventoryStatus\s*,\s*VoiceSubject\.Read\s*\)", calls);
@@ -481,6 +525,50 @@ public sealed class LiveRegionContractTests
             .Order(StringComparer.Ordinal)
             .ToArray();
         Assert.Equal(["ContainerRunDialog.xaml.cs", @"Controls\InfoBarVoice.cs", "MainWindow.xaml.cs"], raisers);
+    }
+
+    // A pressed Refresh is confirmed once by whichever voice reports the read, also when the read looks the same as the last
+    // one. Each page tells the line that reports its read before it starts, and the shell does the same for the footer,
+    // which is the voice of the Containers page. The line that a page names must be the live read line of that page.
+    [Fact]
+    public void EveryPressedRefreshConfirmsTheVoiceThatReportsItsRead()
+    {
+        var images = Member(Stripped("ImagesPage.xaml.cs"), @"\bTask ExecuteAsync\(");
+        Assert.Matches(
+            @"LiveText\.Confirm\(\s*ImagesInventoryStatusLine\s*\);\s*LiveText\.Confirm\(\s*ImagesPullInventoryStatusLine\s*\);" +
+            @"\s*return pages\.RefreshAsync\(\);", images);
+        var volumes = Member(Stripped("VolumesPage.xaml.cs"), @"\basync Task ExecuteAsync\(");
+        Assert.True(Regex.IsMatch(
+            volumes, @"LiveText\.Confirm\(\s*VolumesCountLine\s*\);.*await pages\.RefreshVolumesAsync\(\);",
+            RegexOptions.Singleline));
+        var networks = Member(Stripped("NetworksPage.xaml.cs"), @"\basync Task ReadAsync\(");
+        Assert.True(Regex.IsMatch(
+            networks, @"LiveText\.Confirm\(\s*NetworksStatusLine\s*\);.*ViewModel\.RefreshAsync\(",
+            RegexOptions.Singleline));
+
+        var window = Stripped("MainWindow.xaml.cs");
+        Assert.True(Regex.IsMatch(
+            Member(window, @"\basync Task RefreshAsync\(\)"),
+            @"footerConfirmsRead = true;\s*try\s*\{.*RunOperationAsync.*\}\s*finally\s*\{\s*footerConfirmsRead = false;\s*\}",
+            RegexOptions.Singleline));
+        var apply = Member(window, @"\bvoid ApplyInventory\(Inventory snapshot\)");
+        Assert.Matches(@"var confirmed = footerConfirmsRead;", apply);
+        Assert.Matches(@"\(confirmed \|\| !string\.Equals\(previousSnapshotText,\s*snapshotText", apply);
+        Assert.Matches(@"ScheduleSnapshotAnnouncement\(\s*snapshotText\s*\)", apply);
+
+        foreach (var (file, name, id) in new[]
+        {
+            ("ImagesPage.xaml", "ImagesInventoryStatusLine", "ImagesInventoryStatus"),
+            ("ImagesPage.xaml", "ImagesPullInventoryStatusLine", "ImagesPullInventoryStatus"),
+            ("VolumesPage.xaml", "VolumesCountLine", "VolumesInventoryCount"),
+            ("NetworksPage.xaml", "NetworksStatusLine", "NetworksStatus")
+        })
+        {
+            var line = Assert.Single(TextBlocks(), candidate => candidate.File == file && candidate.Name == name);
+            Assert.Equal(id, KeyOf(line));
+            Assert.NotNull(LiveRegionSource.Announces(line.Element));
+            Assert.NotNull(LiveRegionSource.Subject(line.Element));
+        }
     }
 
     // The trial result dialog tells the person the status, so the line on the page shows it without saying it again. A

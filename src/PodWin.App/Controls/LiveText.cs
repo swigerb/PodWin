@@ -80,6 +80,12 @@ public static class LiveText
         element.Text = text;
     }
 
+    /// <summary>
+    /// The person asked for what the line reports, such as a read of its list. The next text that the line settles on is
+    /// said, also when it is the same as the text that it said last.
+    /// </summary>
+    public static void Confirm(TextBlock element) => (element.GetValue(announcerProperty) as Announcer)?.Confirm();
+
     private static void OnAnnouncesChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
     {
         var text = (TextBlock)sender;
@@ -116,6 +122,8 @@ public static class LiveText
 
         public void Quiet(string value) => line.Quiet(value);
 
+        public void Confirm() => line.Confirm();
+
         private void Text_Loaded(object sender, RoutedEventArgs args) => line.Loaded();
 
         private void Text_Unloaded(object sender, RoutedEventArgs args) => line.Unloaded();
@@ -135,6 +143,8 @@ public static class LiveText
         bool ILiveLineHost.HasHeight => text.ActualHeight > 0;
 
         bool ILiveLineHost.DialogIsOpen => text.XamlRoot is { } root && ContentDialogPresenter.IsShowing(root);
+
+        bool ILiveLineHost.DialogGivesResult => text.XamlRoot is { } root && ContentDialogPresenter.IsGivingResult(root);
 
         bool ILiveLineHost.IsInsideDialog => IsInsideDialog();
 

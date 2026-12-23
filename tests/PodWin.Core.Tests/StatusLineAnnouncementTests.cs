@@ -315,6 +315,150 @@ public sealed class StatusLineAnnouncementTests
         Read(line, clock, "Trial failed");
     }
 
+    // A dialog that hides the line says nothing, so what the line shows is news when the dialog closes. The line keeps it
+    // and asks again after each pause.
+    [Fact]
+    public void ATextBehindADialogWaitsAndIsReadOnceWhenTheDialogCloses()
+    {
+        var (line, clock) = Open();
+        line.Change("Snapshot A", "", isShown: true);
+        clock.Advance(pause);
+
+        Assert.Equal(StatusLineStep.Wait, line.Settle(true, true, StatusLineCover.Dialog, out var wait));
+        Assert.Equal(pause, wait);
+        clock.Advance(pause);
+        Assert.Equal(StatusLineStep.Wait, line.Settle(true, true, StatusLineCover.Dialog, out wait));
+        Assert.Equal(pause, wait);
+
+        clock.Advance(pause);
+        Assert.Equal(StatusLineStep.Announce, Settle(line));
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
+    }
+
+    [Fact]
+    public void ATextBehindADialogThatChangesAgainIsReadOnceAsTheNewestOne()
+    {
+        var (line, clock) = Open();
+        line.Change("Loading", "", isShown: true);
+        clock.Advance(pause);
+        Assert.Equal(StatusLineStep.Wait, line.Settle(true, true, StatusLineCover.Dialog, out _));
+
+        Assert.Equal(StatusLineWait.Start, line.Change("Ready", "", isShown: true));
+        clock.Advance(pause);
+        Assert.Equal(StatusLineStep.Wait, line.Settle(true, true, StatusLineCover.Dialog, out _));
+        clock.Advance(pause);
+
+        Assert.Equal(StatusLineStep.Announce, Settle(line));
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
+    }
+
+    [Fact]
+    public void ADialogThatGivesTheResultMakesTheTextCountAsReadAndItDoesNotComeBack()
+    {
+        var (line, clock) = Open();
+        line.Change("Snapshot A", "", isShown: true);
+        clock.Advance(pause);
+
+        Assert.Equal(StatusLineStep.Idle, line.Settle(true, true, StatusLineCover.Said, out _));
+        Assert.Equal(StatusLineWait.Stop, line.Change("Snapshot A", "", isShown: true));
+        clock.Advance(pause);
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
+    }
+
+    [Fact]
+    public void ATextThatWasShownQuietlyIsNotHeldBackByADialog()
+    {
+        var (line, clock) = Open();
+        line.Quiet("Trial finished");
+        line.Change("Trial finished", "", isShown: true);
+        clock.Advance(pause);
+
+        Assert.Equal(StatusLineStep.Idle, line.Settle(true, true, StatusLineCover.Dialog, out _));
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
+    }
+
+    [Fact]
+    public void ATextThatIsAlreadyReadIsNotHeldBackByADialog()
+    {
+        var (line, clock) = Open();
+        Read(line, clock, "Ready");
+
+        line.Change("Loading", "", isShown: true);
+        line.Change("Ready", "", isShown: true);
+        clock.Advance(pause);
+
+        Assert.Equal(StatusLineStep.Idle, line.Settle(true, true, StatusLineCover.Dialog, out _));
+    }
+
+    // The person asked for what the line reports, so the next text that it settles on is read, also when it is the same as
+    // the one that was read last. It is read once, and only for that one request.
+    [Fact]
+    public void AConfirmedLineReadsTheSameTextAgainOnceAndOnlyForThatRequest()
+    {
+        var (line, clock) = Open();
+        Read(line, clock, "Snapshot 9:00");
+
+        line.ConfirmNext();
+        line.Change("Refreshing", "", isShown: true);
+        line.Change("Snapshot 9:00", "", isShown: true);
+        clock.Advance(pause);
+        Assert.Equal(StatusLineStep.Announce, Settle(line));
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
+
+        line.Change("Refreshing", "", isShown: true);
+        line.Change("Snapshot 9:00", "", isShown: true);
+        clock.Advance(pause);
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
+    }
+
+    [Fact]
+    public void AConfirmationWaitsForADialogToCloseAndIsNotUsedUpByASilentLook()
+    {
+        var (line, clock) = Open();
+        Read(line, clock, "Snapshot 9:00");
+        line.ConfirmNext();
+        line.Change("Refreshing", "", isShown: true);
+        line.Change("Snapshot 9:00", "", isShown: true);
+        clock.Advance(pause);
+
+        Assert.Equal(StatusLineStep.Wait, line.Settle(true, true, StatusLineCover.Dialog, out _));
+        clock.Advance(pause);
+
+        Assert.Equal(StatusLineStep.Announce, Settle(line));
+    }
+
+    // Another voice said the read that the person asked for, so the line has nothing left to confirm.
+    [Fact]
+    public void AVoiceThatSaidTheReadUsesUpTheConfirmation()
+    {
+        var (line, clock) = Open();
+        Read(line, clock, "Snapshot 9:00");
+        line.ConfirmNext();
+        line.Change("Refreshing", "", isShown: true);
+        line.Change("Snapshot 9:00", "", isShown: true);
+        clock.Advance(pause);
+        Assert.Equal(StatusLineStep.Idle, line.Settle(true, true, StatusLineCover.Said, out _));
+
+        line.Change("Refreshing", "", isShown: true);
+        line.Change("Snapshot 9:00", "", isShown: true);
+        clock.Advance(pause);
+
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
+    }
+
+    [Fact]
+    public void AConfirmationThatNothingFollowsDoesNotMakeALineSpeakByItself()
+    {
+        var (line, clock) = Open();
+        Read(line, clock, "Snapshot 9:00");
+        line.ConfirmNext();
+
+        Assert.Equal(StatusLineWait.Stop, line.Change("Snapshot 9:00", "", isShown: true));
+        clock.Advance(pause);
+
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
+    }
+
     [Fact]
     public void AQuietMarkForOneTextDoesNotSilenceAnotherText()
     {
