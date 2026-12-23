@@ -6,8 +6,10 @@ using Microsoft.Win32.SafeHandles;
 namespace PodWin.Core.ContainerCopy;
 
 /// <summary>What Windows says about an open file or folder: its kind, its link tag and which one it is.</summary>
+/// <param name="ModifiedUnixSeconds">The time of the last write, in seconds since 1970, never below 0.</param>
 [SupportedOSPlatform("windows")]
-internal readonly record struct FileFacts(uint Attributes, uint ReparseTag, SourceIdentity Identity, long Size)
+internal readonly record struct FileFacts(
+    uint Attributes, uint ReparseTag, SourceIdentity Identity, long Size, long ModifiedUnixSeconds = 0)
 {
     public bool IsDirectory => (Attributes & NativeFiles.AttributeDirectory) != 0;
 
@@ -99,6 +101,7 @@ internal static class NativeFiles
     // provider's number in the bits 12 to 15.
     private const uint cloudTag = 0x9000001A;
     private const uint cloudTagProviderBits = 0x0000F000;
+    private const long windowsToUnixSeconds = 11_644_473_600;
 
     /// <summary>True for a reparse tag of a cloud placeholder.</summary>
     internal static bool IsCloudTag(uint tag) => (tag & ~cloudTagProviderBits) == cloudTag;
@@ -171,7 +174,10 @@ internal static class NativeFiles
             GetFileInformationByHandleEx(handle, fileAttributeTagInfo, out FileAttributeTagInformation tagInfo,
                 Marshal.SizeOf<FileAttributeTagInformation>()))
             tag = tagInfo.ReparseTag;
-        return new FileFacts(raw.FileAttributes, tag, identity, ((long)raw.FileSizeHigh << 32) | raw.FileSizeLow);
+        return new FileFacts(
+            raw.FileAttributes, tag, identity, ((long)raw.FileSizeHigh << 32) | raw.FileSizeLow,
+            Math.Max(0, ((((long)raw.LastWriteTime.dwHighDateTime << 32) | (uint)raw.LastWriteTime.dwLowDateTime) / 10_000_000) -
+                windowsToUnixSeconds));
     }
 
     /// <summary>The place that Windows says the open handle has now: no short names, no links, no drive substitution.</summary>

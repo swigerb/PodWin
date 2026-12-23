@@ -6,15 +6,23 @@ namespace PodWin.Core.ContainerCopy;
 /// <summary>
 /// Writes the TAR of a copy into a container. It never walks the source again: it opens each file of the plan and finds
 /// out whether it is still the file that the person saw. A different file, a link in its place, a file that grew or
-/// shrank, or one that can't be read ends the copy, so that what reaches the container is what the review showed.
+/// shrank, or one that can't be read ends the copy, so that what reaches the container is what the review showed. A
+/// file that a cloud service keeps is opened again the way Windows opens it, so that Windows downloads what is only
+/// online, and it has to be the same file.
 /// </summary>
 [SupportedOSPlatform("windows")]
 internal static class ContainerUploadWriter
 {
     private static readonly long progressInterval = Stopwatch.Frequency / 10;
 
-    public static async Task WriteAsync(
-        ContainerUploadPlan plan, Stream output, IProgress<ContainerCopyProgress>? progress, CancellationToken cancellationToken)
+    public static Task WriteAsync(
+        ContainerUploadPlan plan, Stream output, IProgress<ContainerCopyProgress>? progress, CancellationToken cancellationToken) =>
+        WriteAsync(plan, output, progress, cloudReader: null, cancellationToken);
+
+    /// <param name="cloudReader">How a file that a cloud service keeps is opened to be read. Null opens it the way Windows does.</param>
+    internal static async Task WriteAsync(
+        ContainerUploadPlan plan, Stream output, IProgress<ContainerCopyProgress>? progress, CloudReader? cloudReader,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(output);
@@ -33,7 +41,7 @@ internal static class ContainerUploadWriter
                 continue;
             }
 
-            using var handle = OpenPlanned(entry, out var info);
+            using var handle = OpenPlanned(entry, cloudReader, out var info);
             // The file is open and checked before its header is written, so nothing is sent for a file that changed.
             await output.WriteAsync(
                 TarHeaderWriter.Entry(entry.Name, false, entry.Size, info.ModifiedUnixSeconds), cancellationToken).ConfigureAwait(false);
@@ -69,12 +77,13 @@ internal static class ContainerUploadWriter
         progress?.Report(new ContainerCopyProgress(bytes, files, plan.TotalBytes));
     }
 
-    private static Microsoft.Win32.SafeHandles.SafeFileHandle OpenPlanned(ContainerUploadEntry entry, out SourceInfo info)
+    private static Microsoft.Win32.SafeHandles.SafeFileHandle OpenPlanned(
+        ContainerUploadEntry entry, CloudReader? cloudReader, out SourceInfo info)
     {
         Microsoft.Win32.SafeHandles.SafeFileHandle handle;
         try
         {
-            handle = LocalSources.Open(entry.FullPath, forRead: true, out info);
+            handle = LocalSources.Open(entry.FullPath, forRead: true, cloudReader, out info);
         }
         catch (ContainerUploadRefusedException exception) when (exception.Reason == ContainerUploadRefusal.SourceMissing)
         {

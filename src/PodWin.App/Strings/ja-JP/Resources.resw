@@ -3079,6 +3079,8 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerCopyFromReviewNoMarks" xml:space="preserve"><value>このドライブではファイルをダウンロードしたものとしてマークできないため、Windows は開く前に警告しません。</value></data>
   <data name="ContainerCopyToReviewTitle" xml:space="preserve"><value>このコンテナーにコピーしますか？</value></data>
   <data name="ContainerCopyToReviewExplanation" xml:space="preserve"><value>PodWin は、このファイルまたはフォルダーだけを、コンテナー内の指定したフォルダーに送ります。コンテナー内の同じ名前のファイルは置き換えられます。送信するファイルと同じ名前のフォルダーがコンテナー内にある場合、そのフォルダーは中身ごと削除されます。送信するフォルダーと同じ名前のフォルダーは、ほかのファイルが残り、所有者は root になります。WSLc は事前に確認できず、PodWin は元に戻せません。ファイルは root が所有し、モードは 0644 です。フォルダーのモードは 0755 です。必要に応じて、コンテナー内で chmod または chown を使用してください。PodWin は、リンク、デバイス、読み取り中に変更されるものを拒否します。</value></data>
+  <data name="ContainerCopyOnlineOnlyOne" xml:space="preserve"><value>オンラインにのみ存在するファイルが {0:N0} 個あります。PodWin のコピー中に Windows がダウンロードします。</value></data>
+  <data name="ContainerCopyOnlineOnlyMany" xml:space="preserve"><value>オンラインにのみ存在するファイルが {0:N0} 個あります。PodWin のコピー中に Windows がダウンロードします。</value></data>
   <data name="ContainerCopyToReplaceNotice" xml:space="preserve"><value>コンテナー内の同じ名前のファイルは置き換えられます。送信するファイルと同じ名前のフォルダーがコンテナー内にある場合、そのフォルダーは中身ごと削除されます。送信するフォルダーと同じ名前のフォルダーは、ほかのファイルが残り、所有者は root になります。</value></data>
   <data name="ContainerCopyConfirm" xml:space="preserve"><value>コピー</value></data>
   <data name="ContainerCopyCancel" xml:space="preserve"><value>キャンセル</value></data>
@@ -3137,7 +3139,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerCopyReasonMarkFailed" xml:space="preserve"><value>PodWin は、このドライブでファイルをダウンロードしたものとしてマークできませんでした。</value></data>
   <data name="ContainerCopyUploadReasonMissing" xml:space="preserve"><value>ファイルまたはフォルダーは存在しなくなりました。</value></data>
   <data name="ContainerCopyUploadReasonUnreadable" xml:space="preserve"><value>PodWin がファイルまたはフォルダーを読み取れないか、別のプログラムが書き込み中です。</value></data>
-  <data name="ContainerCopyUploadReasonLink" xml:space="preserve"><value>リンク、ジャンクション、またはクラウドのプレースホルダーが含まれており、PodWin はリンクをたどりません。</value></data>
+  <data name="ContainerCopyUploadReasonLink" xml:space="preserve"><value>リンクまたはジャンクションが含まれており、PodWin はリンクをたどりません。</value></data>
   <data name="ContainerCopyUploadReasonSpecial" xml:space="preserve"><value>デバイスまたはその他の特殊ファイルが含まれています。</value></data>
   <data name="ContainerCopyUploadReasonOtherPc" xml:space="preserve"><value>ネットワーク上の場所にあります。この PC のドライブ上にあるものを選んでください。</value></data>
   <data name="ContainerCopyUploadReasonDrive" xml:space="preserve"><value>ドライブ全体はコピーできません。ファイルまたはフォルダーを選んでください。</value></data>

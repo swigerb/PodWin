@@ -1176,6 +1176,18 @@ folder that is held and its name, and a folder that is exchanged meanwhile ends 
 (``ContainerUploadRefusal.SourceChanged``). ``PodWinStorageGuard`` keeps copies out of PodWin's own
 storage.
 
+A file or folder that OneDrive or another Cloud Files provider keeps is a reparse point whose tag
+is ``IO_REPARSE_TAG_CLOUD`` (0x9000001A, with the provider's number in the bits 12 to 15). It is
+a normal file or folder for a person, so ``LocalSources`` reads the tag from the open handle and
+accepts that tag for files and folders; every other tag is a link and is refused. A cloud file is
+opened as a reparse point for the checks, and to be read it is opened again by its name without
+``FILE_FLAG_OPEN_REPARSE_POINT``, which is what makes Windows download it. The second handle has to
+have the file ID of the first. A file with ``FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`` or
+``FILE_ATTRIBUTE_OFFLINE`` is only online: ``ContainerUploadPlan.OnlineOnlyFiles`` counts them, and
+the review says how many. No test machine runs a cloud service. The tests give a file the tag by hand
+(``FolderSwap.SetReparseTag``) and replace the second open (``CloudReader``), and a real OneDrive file
+is a check on a real PC.
+
 ``RuntimeOperation.ContainerCopy`` is a CLI operation, and
 ``ContainerCopyCommandBuilder.CanCopyWhileStopped`` adds one rule. WSLc 3.0.3 doesn't mount the
 volumes of a container for ``UploadArchive`` and ``DownloadArchive``
@@ -1206,10 +1218,10 @@ path of about 290 characters that must wrap inside the dialog), a name that
 exists (Esc, **Keep both** and **Replace**), Cancel in the middle of a copy, a path that doesn't
 exist, a link from the container, the size limit, a full drive, a folder that vanishes after the
 review, a folder that can't be cleaned, a drive that can't keep the mark, and the same for a copy
-into the container. With
+into the container, where a file that is only online (the offline attribute) is counted in the review. With
 ``-EvidenceDirectory`` it saves ``container-copy-<step>.png`` for the dialogs and reviews
 (``from-dialog``, ``from-review``, ``from-review-long-path``, ``from-review-no-marks``,
-``to-dialog``, ``to-review``), the
+``to-dialog``, ``to-review``, ``to-review-online``), the
 name clash (``clash``), the progress (``from-progress``) and the results (``from-done``,
 ``from-refused``, ``from-leftover``, ``to-refused-source``, ``to-done``, ``to-canceled``).
 

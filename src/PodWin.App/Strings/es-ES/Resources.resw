@@ -3080,6 +3080,8 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerCopyFromReviewNoMarks" xml:space="preserve"><value>Esta unidad no puede marcar los archivos como descargados, por lo que Windows no le avisará antes de que los abra.</value></data>
   <data name="ContainerCopyToReviewTitle" xml:space="preserve"><value>¿Copiar en este contenedor?</value></data>
   <data name="ContainerCopyToReviewExplanation" xml:space="preserve"><value>PodWin envía exactamente este archivo o esta carpeta a la carpeta del contenedor. Los archivos con el mismo nombre en el contenedor se reemplazan. Si allí una carpeta tiene el nombre de un archivo que usted envía, la carpeta se elimina con todo su contenido. Una carpeta con el mismo nombre que la suya conserva sus otros archivos, y su propietario pasa a ser root. WSLc no puede preguntar antes, y PodWin no puede deshacerlo. Los archivos pertenecen a root con el modo 0644 y las carpetas con el modo 0755, por lo que quizá necesite chmod o chown en el contenedor. PodWin rechaza vínculos, dispositivos y cualquier cosa que cambie mientras se lee.</value></data>
+  <data name="ContainerCopyOnlineOnlyOne" xml:space="preserve"><value>{0:N0} archivo solo está en línea. Windows lo descarga mientras PodWin copia.</value></data>
+  <data name="ContainerCopyOnlineOnlyMany" xml:space="preserve"><value>{0:N0} archivos solo están en línea. Windows los descarga mientras PodWin copia.</value></data>
   <data name="ContainerCopyToReplaceNotice" xml:space="preserve"><value>Los archivos con el mismo nombre en el contenedor se reemplazan. Si allí una carpeta tiene el nombre de un archivo que usted envía, la carpeta se elimina con todo su contenido. Una carpeta con el mismo nombre que la suya conserva sus otros archivos, y su propietario pasa a ser root.</value></data>
   <data name="ContainerCopyConfirm" xml:space="preserve"><value>Copiar</value></data>
   <data name="ContainerCopyCancel" xml:space="preserve"><value>Cancelar</value></data>
@@ -3138,7 +3140,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerCopyReasonMarkFailed" xml:space="preserve"><value>PodWin no pudo marcar un archivo como descargado en esta unidad.</value></data>
   <data name="ContainerCopyUploadReasonMissing" xml:space="preserve"><value>El archivo o la carpeta ya no existe.</value></data>
   <data name="ContainerCopyUploadReasonUnreadable" xml:space="preserve"><value>PodWin no puede leer el archivo o la carpeta, o bien otro programa está escribiendo en él.</value></data>
-  <data name="ContainerCopyUploadReasonLink" xml:space="preserve"><value>Contiene un vínculo, una unión o un marcador de posición de la nube, y PodWin nunca sigue vínculos.</value></data>
+  <data name="ContainerCopyUploadReasonLink" xml:space="preserve"><value>Contiene un vínculo o una unión, y PodWin nunca sigue vínculos.</value></data>
   <data name="ContainerCopyUploadReasonSpecial" xml:space="preserve"><value>Contiene un dispositivo u otro archivo especial.</value></data>
   <data name="ContainerCopyUploadReasonOtherPc" xml:space="preserve"><value>Está en una ubicación de red. Elija algo que esté en una unidad de este equipo.</value></data>
   <data name="ContainerCopyUploadReasonDrive" xml:space="preserve"><value>No se puede copiar una unidad completa. Elija un archivo o una carpeta.</value></data>

@@ -15,6 +15,9 @@ function New-ContainerCopyFixture {
     }
     $null = New-Item -ItemType Directory -Path (Join-Path $root 'src\tree\sub')
     [IO.File]::WriteAllText((Join-Path $root 'src\notes.txt'), 'twelve bytes')
+    # A file that only the cloud has: Windows marks it offline, and reading it would download it.
+    [IO.File]::WriteAllText((Join-Path $root 'src\online.txt'), 'twelve bytes')
+    [IO.File]::SetAttributes((Join-Path $root 'src\online.txt'), [IO.FileAttributes]::Offline)
     [IO.File]::WriteAllText((Join-Path $root 'src\tree\a.txt'), 'aaa')
     [IO.File]::WriteAllText((Join-Path $root 'src\tree\sub\b.txt'), 'bb')
     [IO.File]::WriteAllBytes((Join-Path $root 'src\big.bin'), (New-Object byte[] (4MB)))
@@ -457,6 +460,18 @@ function Assert-ContainerCopyTo {
     Save-DetailsScreenshot 'container-copy-to-review'
     Close-ContainerCopyReview 'To'
     Assert-ContainerCopyDeclined 'copy:to' $starts 'declined copy to the container'
+
+    # Files that are only online are counted in the review before the person confirms.
+    $script:phase = 'copy to the container: a file that is only online'
+    $onlineFile = Join-Path $src 'online.txt'
+    Open-ContainerCopyToDialog 'online.txt' '/srv/inbox'
+    Invoke-Button 'ContainerCopyToReview'
+    Assert-ContainerCopyReview 'To' @($onlineFile, $contents, 'smoke-files', ('c' * 64), 'PodWin', '/srv/inbox') `
+        ($toExplanation + ' ' + (Get-ContainerCopyText 'ContainerCopyOnlineOnlyOne' @(1)))
+    Save-DetailsScreenshot 'container-copy-to-review-online'
+    Close-ContainerCopyReview 'To'
+    Assert-ContainerCopyDeclined 'copy:to' $starts 'declined copy of a file that is only online'
+    Write-Host 'PASS: a file that is only online was counted in the review before anything was sent.'
 
     # A long folder of the container wraps inside the review, too.
     $script:phase = 'copy to the container: long folder in the review'

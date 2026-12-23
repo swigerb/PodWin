@@ -210,7 +210,11 @@ Nothing was saved, and the folder that you chose is the way it was. Copy a more 
 make a single archive file in the container with ``tar`` and copy that file, which PodWin saves
 as one file without unpacking it. **PodWin didn't copy this** is the same for a copy into a
 container: the file or folder on this PC holds a link, a junction, a special file or something
-else that PodWin won't send, or it changed while PodWin read it. Nothing was sent.
+else that PodWin won't send, or it changed while PodWin read it. Nothing was sent. A file that is
+only online in OneDrive needs OneDrive to be running and signed in. If Windows can't download
+it, PodWin says that it can't read the file or folder, and the result says whether some files were
+already sent. Choose **Always keep on this device** for it in File Explorer, or try again when
+OneDrive works.
 
 **Path not found in the container** and **Folder not found in the container** mean that WSLc
 found nothing at the path. Check the path and the container. A copy into a container needs a

@@ -21,6 +21,9 @@ public sealed record ContainerUploadEntry(string Name, bool IsFolder, long Size,
 
     /// <summary>Which file the plan saw. Opening it later has to find the same one.</summary>
     internal SourceIdentity Identity { get; init; }
+
+    /// <summary>A file that a cloud service keeps and that is not on this PC yet. Windows downloads it when it is read.</summary>
+    internal bool OnlineOnly { get; init; }
 }
 
 /// <summary>
@@ -38,6 +41,7 @@ public sealed class ContainerUploadPlan
         FileCount = entries.Count(entry => !entry.IsFolder);
         FolderCount = entries.Count - FileCount;
         TotalBytes = entries.Sum(entry => entry.Size);
+        OnlineOnlyFiles = entries.Count(entry => !entry.IsFolder && entry.OnlineOnly);
     }
 
     /// <summary>The real place of the source on this PC.</summary>
@@ -54,6 +58,12 @@ public sealed class ContainerUploadPlan
     public int FolderCount { get; }
 
     public long TotalBytes { get; }
+
+    /// <summary>
+    /// How many of the files are only online: a cloud service such as OneDrive keeps them, and Windows downloads each one
+    /// while it is read. The review says it, because the copy then takes as long as the downloads.
+    /// </summary>
+    public int OnlineOnlyFiles { get; }
 }
 
 /// <summary>What a test does while the walk of a source runs. A hook gets the full path of the name that is being walked.</summary>
@@ -64,7 +74,8 @@ internal sealed record WalkHooks(Action<string>? AfterChildOpened = null, Action
 /// <summary>
 /// Walks the file or folder that a person chose, once. It opens every name without following a link and refuses links
 /// and special files, a whole drive, a file on another PC, and PodWin's own session and sandbox storage, also when
-/// the chosen folder only holds that storage.
+/// the chosen folder only holds that storage. A file or folder that a cloud service such as OneDrive keeps is allowed,
+/// and the files in it that are only online are counted.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public static class ContainerUploadPlanner
@@ -115,7 +126,8 @@ public static class ContainerUploadPlanner
             new(name, rootInfo.IsFolder, rootInfo.IsFolder ? 0 : rootInfo.Size, rootInfo.ModifiedUnixSeconds)
             {
                 FullPath = full,
-                Identity = rootInfo.Identity
+                Identity = rootInfo.Identity,
+                OnlineOnly = rootInfo.OnlineOnly
             }
         };
         if (!rootInfo.IsFolder)
@@ -160,7 +172,8 @@ public static class ContainerUploadPlanner
                         childRelative, info.IsFolder, info.IsFolder ? 0 : info.Size, info.ModifiedUnixSeconds)
                     {
                         FullPath = NativeFiles.ToDisplayPath(child),
-                        Identity = info.Identity
+                        Identity = info.Identity,
+                        OnlineOnly = info.OnlineOnly
                     });
                     hooks?.AfterChildOpened?.Invoke(child);
                     if (info.IsFolder)

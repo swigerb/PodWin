@@ -59,10 +59,16 @@ public static class ContainerCopyText
             new(strings.GetString("ContainerCopyFieldContainerId"), container.Id, true),
             new(strings.GetString("ContainerCopyFieldSession"), session.Name),
             new(strings.GetString("ContainerCopyFieldContainerFolder"), linuxFolder, true)),
-        strings.GetString("ContainerCopyToReviewExplanation"),
+        plan.OnlineOnlyFiles > 0
+            ? Join(strings.GetString("ContainerCopyToReviewExplanation"), OnlineOnly(strings, plan.OnlineOnlyFiles))
+            : strings.GetString("ContainerCopyToReviewExplanation"),
         strings.GetString("ContainerCopyConfirm"),
         strings.GetString("ContainerCopyCancel"),
         ConsentTone.Caution);
+
+    /// <summary>How many files are only online, in one sentence: Windows downloads them while PodWin copies, so the copy takes as long as that.</summary>
+    private static string OnlineOnly(IUiStrings strings, int files) => string.Format(
+        CultureInfo.CurrentCulture, strings.GetString(files == 1 ? "ContainerCopyOnlineOnlyOne" : "ContainerCopyOnlineOnlyMany"), files);
 
     public static string ProgressTitle(IUiStrings strings, bool fromContainer, ContainerSummary container) =>
         string.Format(CultureInfo.CurrentCulture,
