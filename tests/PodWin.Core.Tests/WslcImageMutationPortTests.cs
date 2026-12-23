@@ -258,9 +258,13 @@ public sealed class WslcImageMutationPortTests
         string adapter = SourceTree.Read(@"src\PodWin.App\SdkImageTagOwner.cs");
 
         Assert.Contains(
-            "private static bool SupportsImageTag => #if PODWIN_UI_SMOKE true; #else false; #endif",
+            "private static bool SupportsImageTag => #if PODWIN_UI_SMOKE true; #else " +
+            "ImageTagQualification.IsHostQualified( HostArchitecture.Current(), Environment.OSVersion.Version.Build, " +
+            "WslcSdk.PackageVersion); #endif",
             compactServices,
             StringComparison.Ordinal);
+        // No kind of PC is qualified, so the entry stays hidden in production. Only the interface-test build counts as proven.
+        Assert.Empty(ImageTagQualification.QualifiedHosts);
         Assert.False(WslcImageTagQualification.IsQualified);
         Assert.Contains(
             "WslcImageTagQualification.IsQualified",

@@ -508,7 +508,10 @@ public sealed class ImageLoadTests
     [Fact]
     public void LoadNeedsTheQualifiedStoreHostAndWslc310OrLater()
     {
-        var cell = new RuntimeCapabilityContext("3.1.0.0", "3.1.0", ImageLoadQualification.QualifiedSdkVersion, 26300,
+        // Today the table has one row: Load passed on x64 with one Windows build and one SDK.
+        var row = Assert.Single(ImageLoadQualification.QualifiedHosts);
+        Assert.Equal((RuntimeArchitecture.X64, 26300), (row.Architecture, row.WindowsBuild));
+        var cell = new RuntimeCapabilityContext("3.1.0.0", "3.1.0", row.SdkVersion, row.WindowsBuild,
             HostArchitecture.Map(Architecture.X64, Architecture.X64), RuntimeChannel.Store);
         Assert.True(ImageLoadQualification.IsQualified(cell with { InstalledRuntimeVersion = null }, false));
         string[] accepted = ["3.1.0", "3.1.0.0", "3.1.0.1", "3.1.1", "4.0.0"];
@@ -540,7 +543,7 @@ public sealed class ImageLoadTests
     [Fact]
     public void LoadIsAvailableOnlyWhenItWasProvenWithTheBundledSdk()
     {
-        const bool proven = ImageLoadQualification.QualifiedSdkVersion == WslcSdk.PackageVersion;
+        var proven = ImageLoadQualification.IsProvenWith(WslcSdk.PackageVersion);
         var store = new RuntimeCapabilityContext(
             "3.1.0", "3.1.0", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Store);
 
@@ -561,7 +564,7 @@ public sealed class ImageLoadTests
     [Fact]
     public void TheUserGuideSaysWhetherLoadIsOnOrOff()
     {
-        var proven = ImageLoadQualification.QualifiedSdkVersion == WslcSdk.PackageVersion;
+        var proven = ImageLoadQualification.IsProvenWith(WslcSdk.PackageVersion);
         var guide = Regex.Replace(SourceTree.Read(@"docs\user-guide.rst"), @"\s+", " ");
         var start = guide.IndexOf("Load a saved image", StringComparison.Ordinal);
         var end = guide.IndexOf("Try an image in a sandbox", start, StringComparison.Ordinal);
@@ -582,7 +585,7 @@ public sealed class ImageLoadTests
     [InlineData("2.0.0", "3.1.0", "3.1.0", true)]
     public void AMajorReleaseNeedsLoadProvenWithTheBundledSdk(
         string product, string qualified, string bundled, bool allowed) =>
-        Assert.Equal(allowed, ReleaseMayShip(Version.Parse(product), qualified, bundled));
+        Assert.Equal(allowed, ReleaseMayShip(Version.Parse(product), qualified == bundled));
 
     [Fact]
     public void ThisVersionMayShipWithTheCurrentLoadQualification()
@@ -591,15 +594,15 @@ public sealed class ImageLoadTests
         var version = Version.Parse(Regex.Match(props, @"<Version>(?<v>\d+\.\d+\.\d+)</Version>").Groups["v"].Value);
 
         Assert.True(
-            ReleaseMayShip(version, ImageLoadQualification.QualifiedSdkVersion, WslcSdk.PackageVersion),
-            $"PodWin {version} bundles WSLc SDK {WslcSdk.PackageVersion}, but Load was last proven with SDK " +
-            $"{ImageLoadQualification.QualifiedSdkVersion}. Repeat the real-host Load check and update " +
-            "ImageLoadQualification.QualifiedSdkVersion, or change this gate on purpose after the owner decides to ship 2.0.0 with Load off.");
+            ReleaseMayShip(version, ImageLoadQualification.IsProvenWith(WslcSdk.PackageVersion)),
+            $"PodWin {version} bundles WSLc SDK {WslcSdk.PackageVersion}, but Load has not been proven with it on any kind of " +
+            "PC. Repeat the real-host Load check and add its row to ImageLoadQualification, or change this gate on purpose " +
+            "after the owner decides to ship 2.0.0 with Load off.");
     }
 
     // 2.0.0 must not ship before Load is proven with the SDK it bundles; this is a recorded decision, not a rule of WSLc.
-    private static bool ReleaseMayShip(Version product, string qualifiedSdk, string bundledSdk) =>
-        product.Major < 2 || qualifiedSdk == bundledSdk;
+    private static bool ReleaseMayShip(Version product, bool loadIsProvenWithTheBundledSdk) =>
+        product.Major < 2 || loadIsProvenWithTheBundledSdk;
 
     [Fact]
     public void StoreNeedsExplicitImageLoadQualification()

@@ -1138,7 +1138,7 @@ public sealed class RuntimeCapabilitiesTests
                 foreach (var right in results.Where(right => right.Version >= left.Version))
                 {
                     if (operation == RuntimeOperation.LoadImage)
-                        Assert.Equal(ImageLoadQualification.QualifiedSdkVersion == WslcSdk.PackageVersion &&
+                        Assert.Equal(ImageLoadQualification.IsProvenWith(WslcSdk.PackageVersion) &&
                             build == 26300 && channel == RuntimeChannel.Store && axis == "both" &&
                             left.Version >= new Version(3, 1, 0, 0), left.Result.IsAvailable);
                     if (left.Result.IsAvailable)

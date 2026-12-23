@@ -33,7 +33,7 @@ public sealed class RuntimePrerequisiteTests
         string client, int build, string runtime, bool readsTheRuntime, bool ready)
     {
         // Load reads nothing from the runtime until it is proven with the bundled SDK.
-        const bool proven = ImageLoadQualification.QualifiedSdkVersion == WslcSdk.PackageVersion;
+        var proven = ImageLoadQualification.IsProvenWith(WslcSdk.PackageVersion);
         var context = new RuntimeCapabilityContext(client, null, WslcSdk.PackageVersion, build, RuntimeArchitecture.X64, RuntimeChannel.Store);
         var sdk = new FakeSdk { Version = runtime };
         var report = await new RuntimePrerequisites(() => context, new FakeWsl(), sdk)
