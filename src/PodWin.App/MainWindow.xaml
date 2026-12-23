@@ -553,7 +553,7 @@
                                         Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
                                 <TextBlock x:Uid="FirstRunPrerequisitesTitle"
                                            Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                <TextBlock Text="{x:Bind firstRun.PrerequisiteStatus, Mode=OneWay}"
+                                <TextBlock Text="{x:Bind presentation:ManagedSetupNotice.Choose(viewModel.ManagedSetup.IsBlocked, viewModel.ManagedSetup.Message, firstRun.PrerequisiteStatus), Mode=OneWay}"
                                            TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
                                            AutomationProperties.AutomationId="FirstRunPrerequisiteStatus" />
                             </StackPanel>

@@ -2006,6 +2006,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             : viewModel.Environment?.MeetsBaseline == true
                 ? FirstRunPrerequisiteState.Ready
                 : FirstRunPrerequisiteState.NeedsAttention;
+        // The organization may have turned off WSL containers. The first step says so, and no session action is offered.
+        prerequisites = ManagedSetupNotice.Gate(prerequisites, viewModel.ManagedSetup.Update());
         var retained = sessionFlyout.RetainedSessionState;
         var retainedProbeUnknown = retained == RetainedSessionProbeResult.Unknown;
         var retainedProbeExhausted =
