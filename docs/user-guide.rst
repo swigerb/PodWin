@@ -183,10 +183,19 @@ and that PodWin keeps the session:
 * If PodWin can't tell whether it created a session, the card says so and offers **Check
   again**. **Create session** stays away until a check that began later finds no kept session
   and no session with the requested name. That check reads folders and session names. It
-  doesn't start a VM.
+  doesn't start a VM. Every check says what it found, also when nothing changed.
+* If the request failed after PodWin took its session folder, the card says that PodWin
+  still holds that attempt. PodWin lets go only when it closes, because nothing proves that
+  WSLc has finished with the disk. Until then no check can read the folder, so **Check
+  again** can only tell you that nothing changed, and **Create session** and **Reconnect**
+  stay away. Close PodWin, then open it again. PodWin then finds the folder that the attempt
+  left. It can't reuse that folder, and it never deletes it. The card shows the folder. To
+  start over, remove it as `Stored data`_ describes, then select **Create session**.
 * If WSLc refuses the name, the card says that the session is still running, because
-  another program has it open. Close that program, then select **Check again**. PodWin never
-  creates a session under another name, and never deletes anything.
+  another program has it open. After a failed request, PodWin still holds the attempt (see
+  above), so close that program and PodWin, then open PodWin again. If a check finds the
+  name taken while PodWin holds nothing, close that program, then select **Check again**.
+  PodWin never creates a session under another name, and never deletes anything.
 
 PodWin counts the PodWin session as running only after a check that you confirmed.
 
@@ -220,7 +229,8 @@ start a VM:
   **Create session**, because a new session can't use the same folder.
 * **Empty private root:** Only an empty folder is there. Use **Remove empty folder** first.
 * **Unusable** hides both Create session and Reconnect, because PodWin can't safely use or
-  replace what it found. To start over, follow the steps in `Stored data`_.
+  replace what it found. A setup that didn't finish leaves such a folder, and the card shows
+  where it is. To start over, follow the steps in `Stored data`_.
 * **Unknown:** PodWin couldn't check, for example because another program held a file. It
   keeps the last known state.
 
@@ -951,6 +961,9 @@ Limits
 * MCP is opt-in for each launch and uses only a local named pipe.
 * Network allowlisting is deny-all only: any listed host is refused.
 * Token metering and VHDX compaction are unavailable.
+* After a setup request fails, PodWin keeps the attempt until you close it, because it can't
+  prove that WSLc has finished with the disk. Closing and reopening PodWin is the only way
+  to check what the attempt kept.
 * PodWin runs on x64 and Arm64. If PodWin cannot recognize the processor architecture,
   every WSLc runtime operation is unavailable. `Compatibility`_ lists what was tested.
 

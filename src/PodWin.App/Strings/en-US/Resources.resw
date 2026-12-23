@@ -389,7 +389,7 @@
   <data name="FirstRunSessionCheckFailed" xml:space="preserve"><value>PodWin couldn't check for a retained PodWin session.</value></data>
   <data name="FirstRunSessionRetained" xml:space="preserve"><value>PodWin kept your session from last time. It can be reopened.</value></data>
   <data name="FirstRunSessionEmptyPrivateRoot" xml:space="preserve"><value>An empty private session folder is blocking setup. Remove it before creating the session.</value></data>
-  <data name="FirstRunSessionUnusable" xml:space="preserve"><value>Retained session data needs manual attention.</value></data>
+  <data name="FirstRunSessionUnusable" xml:space="preserve"><value>PodWin found a session folder that it can't reuse, for example after a setup that didn't finish. PodWin never deletes it. To start over, close PodWin and remove the folder shown below. The Stored data section of the user guide has the steps.</value></data>
   <data name="FirstRunSessionWorking" xml:space="preserve"><value>The confirmed session action is in progress.</value></data>
   <data name="FirstRunSessionAwaitingConsent" xml:space="preserve"><value>Waiting for your confirmation.</value></data>
   <data name="FirstRunSessionStarted" xml:space="preserve"><value>PodWin holds your session. Check that it runs, then connect.</value></data>
@@ -414,6 +414,14 @@
   <data name="FirstRunSessionReadFailed" xml:space="preserve"><value>Step 3 of 3 failed: PodWin couldn't read the session. It runs, and PodWin keeps it.</value></data>
   <data name="FirstRunSessionResultUnknown" xml:space="preserve"><value>PodWin can't tell whether a session was created. Check again before you do anything else.</value></data>
   <data name="SessionNameInUse" xml:space="preserve"><value>The session {0} is still running, because another program has it open. Close that program, then connect again.</value><comment>{0} is the exact name of the PodWin session. WSLc refused a second session with that name.</comment></data>
+  <data name="SessionNameInUseHeld" xml:space="preserve"><value>The session {0} is still running, because another program has it open. PodWin still holds this attempt. Close that program, close PodWin, then open PodWin again.</value><comment>{0} is the exact name of the PodWin session. WSLc refused a second session with that name, and PodWin still holds the attempt that asked for it.</comment></data>
+  <data name="FirstRunSessionResultUnknownHeld" xml:space="preserve"><value>PodWin can't tell whether a session was created, and it still holds that attempt. Close PodWin, then open it again.</value></data>
+  <data name="SessionAttemptHeldHint" xml:space="preserve"><value>PodWin still holds this attempt. Close PodWin, then open it again.</value></data>
+  <data name="SessionLaunchOutcomeUnknownRecoveryHeld" xml:space="preserve"><value>PodWin does not assume the session is running or stopped. While PodWin holds this attempt, Check again can't tell what it left behind. When you open PodWin again, it checks what was kept.</value></data>
+  <data name="SessionFlyoutGuidanceExternalHeld" xml:space="preserve"><value>Pull, Load, Run, and Networks need the PodWin session. PodWin still holds an attempt to create it. Close PodWin, then open it again.</value></data>
+  <data name="SessionCheckDone" xml:space="preserve"><value>Checked again.</value></data>
+  <data name="SessionCheckNothingChanged" xml:space="preserve"><value>Checked again. Nothing changed.</value></data>
+  <data name="SessionCheckCouldNotRead" xml:space="preserve"><value>Checked again, but PodWin couldn't read everything it needs.</value></data>
   <data name="SessionLaunchCheckConnectTitle" xml:space="preserve"><value>Check &amp; connect {0} (ID {1})?</value></data>
   <data name="SessionLaunchCheckConnectExplanation" xml:space="preserve"><value>PodWin will, in order:
 1. check that the exact PodWin session is running, which can start its VM;

@@ -117,21 +117,46 @@ connect**. One confirmation covers the check and the connection.
 
 Select **Connect** to read its containers, images, and volumes again.
 
+**PodWin can't tell whether a session was created, and it still holds that attempt. Close
+PodWin, then open it again.**
+
+The request failed after PodWin took its private session folder. PodWin keeps that folder
+locked until it closes, because nothing proves that WSLc has finished with the disk, and it
+never lets go early. While PodWin holds the attempt, no check can read the folder. **Check
+again** then reports that nothing changed, and **Create session** and **Reconnect** stay
+away. Close PodWin. When it holds an owner, it asks first (see `Closing PodWin`_). Then open
+PodWin again. PodWin finds the folder that the attempt left, and the card shows it.
+
+**PodWin found a session folder that it can't reuse, for example after a setup that didn't
+finish. PodWin never deletes it. To start over, close PodWin and remove the folder shown
+below. The Stored data section of the user guide has the steps.**
+
+This is the card after PodWin opened again. The folder that a failed setup left has no usable
+ownership record or disk. If you might need what is in it, keep a copy. Follow the steps in
+`Stored data <user-guide.rst#stored-data>`_, then open PodWin and select **Create session**.
+
 **PodWin can't tell whether a session was created. Check again before you do anything else.**
 
-The request ended without a result. PodWin doesn't assume that it created a session, and it
-doesn't offer **Create session** yet. Select **Check again**. The check reads the session
-folders and the names of the registered sessions, and it doesn't start a VM. **Create session**
-returns only after a check that began later finds no kept session and no session with the
-requested name.
+The request ended without a result, and PodWin holds nothing from it. For example, you
+canceled it before PodWin took its folder. PodWin doesn't assume that it created a session,
+and it doesn't offer **Create session** yet. Select **Check again**. The check reads the session
+folders and the names of the registered sessions, and it doesn't start a VM. Every check says
+what it found, also when nothing changed. **Create session** returns only after a check that
+began later finds no kept session and no session with the requested name.
 
-**The session {name} is still running, because another program has it open. Close that program,
-then connect again.**
+**The session {name} is still running, because another program has it open. PodWin still holds
+this attempt. Close that program, close PodWin, then open PodWin again.**
 
 WSLc refuses a second session with the same name. This happens when another program still has
-the session open after PodWin closed. Close that program, then select **Check again**. PodWin
-never creates a session under another name, and it never deletes anything. PodWin knows that it
-did not create a second session, so this is not an unknown result.
+the session open after PodWin closed. WSLc refuses the name when the session starts, which is
+after PodWin took its folder, so PodWin holds the attempt, as above. Close that program and
+PodWin, then open PodWin again. PodWin never creates a session under another name, and it never
+deletes anything. PodWin knows that it did not create a second session, so this is not an
+unknown result.
+
+**The session {name} is still running, because another program has it open. Close that program,
+then connect again.** A check shows this text when it finds the name taken while PodWin holds
+nothing. Close that program, then select **Check again**.
 
 **Couldn't switch to the PodWin session** means that **Switch to PodWin session** did not
 finish. If the message ends with **You are still connected to** a name, nothing closed, and

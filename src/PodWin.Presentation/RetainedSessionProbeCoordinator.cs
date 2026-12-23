@@ -36,6 +36,12 @@ public sealed class RetainedSessionProbeCoordinator
     public bool Exhausted { get; private set; }
     public string? RepairPath { get; private set; }
 
+    /// <summary>
+    /// Counts the reads that finished and were applied. A caller that needs a read that started after some moment
+    /// compares this before and after, because a refresh that finds a read already running does nothing.
+    /// </summary>
+    public int Completed { get; private set; }
+
     public async Task RefreshAsync(CancellationToken cancellationToken)
     {
         if (isClosing() || !shouldProbe() ||
@@ -82,6 +88,7 @@ public sealed class RetainedSessionProbeCoordinator
                     return;
                 }
                 State = RetainedSessionProbePolicy.KeepLastOnUnknown(State, outcome.State);
+                Completed++;
                 applyStatus();
             }))
             {

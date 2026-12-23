@@ -167,10 +167,15 @@ public sealed class NativeSmokeOwnedSessionTests
     [Fact]
     public async Task StartFailureIsReportedAsUnknownWithoutAHeldTarget()
     {
-        var (fake, _, flow) = Compose(OwnedStartFailureArgument);
+        var (fake, service, flow) = Compose(OwnedStartFailureArgument);
         Assert.Equal(SessionLaunchFlowState.OutcomeUnknown, await flow.CreateAsync(OwnedRequest, Answer(true), default));
-        Assert.Equal("PodWin could not confirm the outcome. The session state is unknown.", flow.StatusText);
+        // The start failed after PodWin took its storage, so PodWin holds the attempt until it closes, and the text
+        // says what to do.
+        Assert.Equal(
+            "PodWin could not confirm the outcome. The session state is unknown. " +
+            "PodWin still holds this attempt. Close PodWin, then open it again.", flow.StatusText);
         Assert.StartsWith("PodWin does not assume the session is running or stopped.", flow.RecoveryText);
+        Assert.True(service.HoldsUnfinishedAttempt);
         Assert.Equal(SessionState.Unknown, flow.State);
         Assert.Null(flow.Target);
         Assert.Equal("info,storage:create,owner:create,owner:start-fail", fake.Trace);
@@ -179,6 +184,27 @@ public sealed class NativeSmokeOwnedSessionTests
         Assert.Equal(SessionLaunchFlowState.Failed, await flow.ObserveAsync((_, _) => Task.FromResult(asked = true), default));
         Assert.False(asked);
         Assert.DoesNotContain(await SessionsAsync(fake), session => session.Name == "PodWin");
+    }
+
+    [Fact]
+    public async Task TheFakeStorageKeepsTheFolderLockedWhileAnAttemptIsHeldAndUnusableAfterItIsReleased()
+    {
+        var (fake, service, flow) = Compose(OwnedStartFailureArgument);
+        Assert.Equal(RetainedSessionProbeResult.None, fake.ProbeRetainedSession(OwnedRequest));
+        Assert.Null(fake.ReadRetainedSessionRequest());
+
+        await flow.CreateAsync(OwnedRequest, Answer(true), default);
+
+        // Real storage can't open its record while PodWin holds the lease. A fake that answered None here let the
+        // check lift the hold, and a second Create then failed with "Session unavailable".
+        Assert.Equal(RetainedSessionProbeResult.Unknown, fake.ProbeRetainedSession(OwnedRequest));
+        Assert.Throws<IOException>(() => fake.ReadRetainedSessionRequest());
+
+        await service.DisposeAsync();
+
+        // The attempt never became ready, so what it left can't be reused.
+        Assert.Equal(RetainedSessionProbeResult.Unusable, fake.ProbeRetainedSession(OwnedRequest));
+        Assert.Equal(OwnedRequest, fake.ReadRetainedSessionRequest());
     }
 
     [Fact]

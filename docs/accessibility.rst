@@ -82,7 +82,9 @@ flyout, on Networks, on Images, and in the Pull dialog. It opens one
 default-Cancel review (``SessionSwitchReviewDialog``) that names the connection
 that closes and the PodWin session. The **Set up PodWin** card announces each of
 its three steps once, when the step completes, and a failure once, through a
-polite live region. The card keeps a gutter beside its scroll bar so that the
+polite live region. **Check again** reports what it found each time it finishes,
+also when nothing changed, and the card announces that report again for each
+press. The card keeps a gutter beside its scroll bar so that the
 bar never covers the step's button.
 
 Contributor review checklist

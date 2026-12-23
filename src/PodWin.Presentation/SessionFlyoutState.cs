@@ -161,13 +161,16 @@ public sealed record SessionFlyoutState(
     }
 
     // Create session never appears in text while a kept session may exist: an unknown result, a taken name, and a
-    // kept-session check that has not finished or failed all send the person to Check again.
+    // kept-session check that has not finished or failed all send the person to Check again. While PodWin itself holds
+    // the attempt, Check again can't help, so the text says to close and reopen PodWin instead.
     internal static string GuidanceKey(SessionStatusInput input)
     {
         if (input.HasOwnedTarget)
             return input.OwnedState == SessionState.Stopped
                 ? "OwnedSessionStoppedGuidance"
                 : "SessionFlyoutGuidanceOwned";
+        if (input.SetupHold != SessionSetupHold.None && input.SetupHoldHeldByPodWin)
+            return "SessionFlyoutGuidanceExternalHeld";
         if (input.SetupHold != SessionSetupHold.None ||
             input.RetainedSession == RetainedSessionProbeResult.Unknown ||
             input.RetainedSessionProbeFailed || input.RetainedSessionProbeInFlight)

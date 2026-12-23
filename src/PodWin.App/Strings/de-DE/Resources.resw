@@ -1046,7 +1046,7 @@
     <value>Ein leerer privater Sitzungsordner blockiert die Einrichtung. Entfernen Sie es, bevor Sie die Sitzung erstellen.</value>
   </data>
   <data name="FirstRunSessionUnusable" xml:space="preserve">
-    <value>Behaltene Sitzungsdaten erfordern manuelle Aufmerksamkeit.</value>
+    <value>PodWin hat einen Sitzungsordner gefunden, den PodWin nicht wiederverwenden kann, zum Beispiel nach einer Einrichtung, die nicht abgeschlossen wurde. PodWin löscht ihn nie. Um neu zu beginnen, schließen Sie PodWin, und entfernen Sie den unten angezeigten Ordner. Die Schritte stehen im Abschnitt „Stored data“ des Benutzerhandbuchs.</value>
   </data>
   <data name="FirstRunSessionWorking" xml:space="preserve">
     <value>Die bestätigte Sitzungsaktion ist im Gange.</value>
@@ -1119,6 +1119,30 @@
   </data>
   <data name="SessionNameInUse" xml:space="preserve">
     <value>Die Sitzung {0} läuft noch, weil ein anderes Programm sie geöffnet hat. Schließen Sie dieses Programm, und verbinden Sie dann erneut.</value>
+  </data>
+  <data name="SessionNameInUseHeld" xml:space="preserve">
+    <value>Die Sitzung {0} läuft noch, weil ein anderes Programm sie geöffnet hat. PodWin hält diesen Versuch noch offen. Schließen Sie dieses Programm, schließen Sie PodWin, und öffnen Sie PodWin danach erneut.</value>
+  </data>
+  <data name="FirstRunSessionResultUnknownHeld" xml:space="preserve">
+    <value>PodWin kann nicht sagen, ob eine Sitzung erstellt wurde, und hält diesen Versuch noch offen. Schließen Sie PodWin, und öffnen Sie PodWin danach erneut.</value>
+  </data>
+  <data name="SessionAttemptHeldHint" xml:space="preserve">
+    <value>PodWin hält diesen Versuch noch offen. Schließen Sie PodWin, und öffnen Sie PodWin danach erneut.</value>
+  </data>
+  <data name="SessionLaunchOutcomeUnknownRecoveryHeld" xml:space="preserve">
+    <value>PodWin geht nicht davon aus, dass die Sitzung läuft oder beendet ist. Solange PodWin diesen Versuch offen hält, kann „Nochmals prüfen“ nicht sagen, was er hinterlassen hat. Wenn Sie PodWin erneut öffnen, prüft PodWin, was erhalten geblieben ist.</value>
+  </data>
+  <data name="SessionFlyoutGuidanceExternalHeld" xml:space="preserve">
+    <value>Abrufen, Laden, Ausführen und Netzwerke benötigen die PodWin-Sitzung. PodWin hält noch einen Versuch offen, sie zu erstellen. Schließen Sie PodWin, und öffnen Sie PodWin danach erneut.</value>
+  </data>
+  <data name="SessionCheckDone" xml:space="preserve">
+    <value>Erneut geprüft.</value>
+  </data>
+  <data name="SessionCheckNothingChanged" xml:space="preserve">
+    <value>Erneut geprüft. Nichts hat sich geändert.</value>
+  </data>
+  <data name="SessionCheckCouldNotRead" xml:space="preserve">
+    <value>Erneut geprüft, aber PodWin konnte nicht alles lesen, was dafür nötig ist.</value>
   </data>
   <data name="SessionLaunchCheckConnectTitle" xml:space="preserve">
     <value>{0} (ID {1}) prüfen und verbinden?</value>
