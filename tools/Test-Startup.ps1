@@ -33,8 +33,9 @@ opens a keyboard-focusable text flyout and returns focus on Escape. On x64 it th
 connects, re-reads through the mutation-inventory path, and cancels the Delete dialog.
 AgentSandboxes selects a populated fake MCP snapshot and checks the three
 sandbox deadline captions, container-ID copy buttons, copy-button adjacency to
-the container ID without overlapping the TTL pill or Kill Switch, and keyboard
-tab order in Light and Dark without invoking Copy or Kill Switch.
+the container ID without overlapping the TTL pill or Kill Switch, each card's
+Kill Switch tag, and keyboard tab order in Light and Dark without invoking Copy
+or Kill Switch.
 RetainedStorage selects five fake retained-data cards. It checks the verified and
 can't-verify inventory in Light and Dark, default-cancel consent, exact in-memory
 removal dispatch, a registered refusal, and an honest partial result. It runs
