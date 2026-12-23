@@ -132,22 +132,26 @@ public sealed class RetainedSandboxStorageViewModelTests
         Assert.Equal(0, h.Runner.Calls);
     }
 
-    // An InfoBar says its severity and message when it opens, and only then. A second result closes the bar and opens it
-    // again, so it is said, and it opens with the severity that belongs to the new message.
+    // The bar says its severity and message when it opens, and nothing when an open bar shows a new result. So a notice that
+    // replaces an open one keeps the bar open, because closing it would make WinUI say that it was dismissed, and is said
+    // through OpenNoticeChanged, also when the text is the same. The severity is in place before the message.
     [Fact]
-    public async Task EveryNoticeClosesTheBarAndOpensItAgainWithTheSeverityOfTheNewMessage()
+    public async Task ANoticeThatReplacesAnOpenOneKeepsTheBarOpenAndIsSaidOnce()
     {
         using var h = CreateHarness([Entry(id)]);
         await h.View.RefreshAsync(default);
         var item = Assert.Single(h.View.Items);
-        var opened = new List<(string Notice, RetainedStorageNoticeKind Kind)>();
+        var shown = new List<(string Notice, RetainedStorageNoticeKind Kind)>();
         h.View.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(RetainedSandboxStorageViewModel.Notice))
-                opened.Add((h.View.Notice, h.View.NoticeKind));
+                shown.Add((h.View.Notice, h.View.NoticeKind));
         };
+        var said = new List<string>();
+        h.View.OpenNoticeChanged += (_, _) => said.Add(h.View.Notice);
 
         h.View.CopyPath(item, new RecordingClipboard());
+        Assert.Empty(said);
         h.View.ReportPathCopied(false);
         h.View.CopyPath(item, new RecordingClipboard());
         h.View.CopyPath(item, new RecordingClipboard());
@@ -157,14 +161,27 @@ public sealed class RetainedSandboxStorageViewModelTests
         Assert.Equal(
             [
                 (copied, RetainedStorageNoticeKind.Success),
-                ("", RetainedStorageNoticeKind.Success),
                 (failed, RetainedStorageNoticeKind.Warning),
-                ("", RetainedStorageNoticeKind.Warning),
-                (copied, RetainedStorageNoticeKind.Success),
-                ("", RetainedStorageNoticeKind.Success),
                 (copied, RetainedStorageNoticeKind.Success)
             ],
-            opened);
+            shown);
+        Assert.Equal([failed, copied, copied], said);
+    }
+
+    [Fact]
+    public async Task ClearingTheNoticeClosesTheBarWithoutSayingAnything()
+    {
+        using var h = CreateHarness([Entry(id)]);
+        await h.View.RefreshAsync(default);
+        var said = 0;
+        h.View.OpenNoticeChanged += (_, _) => said++;
+        h.View.CopyPath(Assert.Single(h.View.Items), new RecordingClipboard());
+        Assert.True(h.View.HasNotice);
+
+        await h.View.RefreshAsync(default);
+
+        Assert.False(h.View.HasNotice);
+        Assert.Equal(0, said);
     }
 
     [Fact]

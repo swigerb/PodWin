@@ -395,6 +395,53 @@ public sealed class LiveRegionContractTests
         Assert.Matches(@"countSnapshot = ViewModel\.CapturedAt;\s*ViewModel\.PropertyChanged \+= Inventory_PropertyChanged;", calls);
     }
 
+    // Three bars can show a new result while they are open: the result banner and the two notices of Agent Sandboxes.
+    // WinUI says nothing for that, and closing a bar to say it makes WinUI say "dismissed", so every one of them creates
+    // its peer when it is built and says a replaced result through one shared voice. No other file raises a
+    // notification for a bar.
+    [Fact]
+    public void BarsThatChangeWhileOpenAreHeardThroughOneSharedVoice()
+    {
+        var voice = Stripped(@"Controls\InfoBarVoice.cs");
+        Assert.Matches(
+            @"FrameworkElementAutomationPeer\.CreatePeerForElement\(\s*bar\s*\)", Member(voice, @"\bPrepare\s*\("));
+        var say = Member(voice, @"\bSayChange\s*\(");
+        Assert.Matches(@"if \(!bar\.IsLoaded\)\s*return;", say);
+        Assert.Matches(@"FrameworkElementAutomationPeer\.FromElement\(\s*bar\s*\)", say);
+        Assert.Matches(
+            @"RaiseNotificationEvent\(\s*AutomationNotificationKind\.ActionCompleted,\s*" +
+            @"AutomationNotificationProcessing\.ImportantMostRecent,", say);
+
+        var banner = Stripped(@"Controls\OutcomeBar.xaml.cs");
+        Assert.Contains("InfoBarVoice.Prepare(Bar);", banner, StringComparison.Ordinal);
+        Assert.Matches(@"InfoBarVoice\.SayChange\(\s*Bar\s*,", Member(banner, @"void Outcome_OpenResultChanged\("));
+
+        var page = Stripped("AgentSandboxesPage.xaml.cs");
+        foreach (var bar in new[] { "AgentSandboxesLastAction", "RetainedNotice" })
+        {
+            Assert.Contains($"InfoBarVoice.Prepare({bar});", page, StringComparison.Ordinal);
+            Assert.Matches($@"InfoBarVoice\.SayChange\(\s*{bar}\s*,", page);
+        }
+        foreach (var subscription in new[]
+        {
+            "ViewModel.OpenResultChanged {0}= LastAction_OpenResultChanged;",
+            "retained.OpenNoticeChanged {0}= RetainedStorage_OpenNoticeChanged;"
+        })
+            foreach (var sign in new[] { "+", "-" })
+                Assert.Contains(string.Format(System.Globalization.CultureInfo.InvariantCulture, subscription, sign),
+                    page, StringComparison.Ordinal);
+
+        var root = Path.Combine(SourceTree.Root(), "src", "PodWin.App");
+        var raisers = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !IsBuildOutput(Path.GetRelativePath(root, path)))
+            .Where(path => Regex.IsMatch(
+                SourceTree.StripCommentsAndLiterals(File.ReadAllText(path)), @"\bRaiseNotificationEvent\s*\("))
+            .Select(path => Path.GetRelativePath(root, path))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(["ContainerRunDialog.xaml.cs", @"Controls\InfoBarVoice.cs", "MainWindow.xaml.cs"], raisers);
+    }
+
     // The trial result dialog tells the person the status, so the line on the page shows it without saying it again. A
     // trial that could not be shown has only the page to say so.
     [Fact]

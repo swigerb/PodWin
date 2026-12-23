@@ -55,6 +55,12 @@ public sealed partial class AgentSandboxesViewModel(
     [ObservableProperty]
     public partial string LastActionErrorDetail { get; private set; } = "";
     public bool HasLastActionError => LastActionErrorDetail.Length > 0;
+
+    /// <summary>
+    /// The action result was already open and another one replaced it, also when the text is the same, so people who
+    /// listen must hear it. Opening the result is announced by its bar itself.
+    /// </summary>
+    public event EventHandler? OpenResultChanged;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsListVisible))]
     [NotifyPropertyChangedFor(nameof(IsNoticeVisible))]
@@ -263,11 +269,9 @@ public sealed partial class AgentSandboxesViewModel(
         if (revision <= lastProjectedCreateFailureRevision)
             return;
         lastProjectedCreateFailureRevision = revision;
-        createFailureVisible = true;
-        LastAction = strings.GetString("AgentSandboxesCreateFailed");
-        LastActionTitle = strings.GetString("AgentSandboxesActionTitle");
-        LastActionErrorDetail = CreateFailureDetail(consent.Session.CreateFailureCause);
-        OnPropertyChanged(nameof(HasLastActionError));
+        ShowLastAction(
+            strings.GetString("AgentSandboxesCreateFailed"), strings.GetString("AgentSandboxesActionTitle"),
+            CreateFailureDetail(consent.Session.CreateFailureCause), isCreateFailure: true);
     }
 
     // A cause the user can fix comes first, then the standing fact that no sandbox was added.
@@ -559,22 +563,27 @@ public sealed partial class AgentSandboxesViewModel(
         }
     }
 
-    private void SetLastAction(string text)
-    {
-        createFailureVisible = false;
-        LastAction = text;
-        LastActionTitle = strings.GetString("AgentSandboxesActionTitle");
-        LastActionErrorDetail = "";
-        OnPropertyChanged(nameof(HasLastActionError));
-    }
+    private void SetLastAction(string text) =>
+        ShowLastAction(text, strings.GetString("AgentSandboxesActionTitle"), "");
 
-    private void SetStopFailure(int hresult)
+    private void SetStopFailure(int hresult) =>
+        ShowLastAction(
+            strings.GetString("AgentSandboxesStopFailed"), strings.GetString("AgentSandboxesStopFailedTitle"),
+            Format("AgentSandboxesStopFailedDetail", hresult));
+
+    // The bar says its severity, title and message when it opens, so the message comes last and the bar opens with
+    // everything in place. A result that replaces an open one is said through OpenResultChanged, also when the text is
+    // the same, because the bar never says it again by itself.
+    private void ShowLastAction(string text, string title, string detail, bool isCreateFailure = false)
     {
-        createFailureVisible = false;
-        LastAction = strings.GetString("AgentSandboxesStopFailed");
-        LastActionTitle = strings.GetString("AgentSandboxesStopFailedTitle");
-        LastActionErrorDetail = Format("AgentSandboxesStopFailedDetail", hresult);
+        var wasOpen = HasLastAction;
+        createFailureVisible = isCreateFailure;
+        LastActionTitle = title;
+        LastActionErrorDetail = detail;
         OnPropertyChanged(nameof(HasLastActionError));
+        LastAction = text;
+        if (wasOpen)
+            OpenResultChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private string Format(string key, int hresult) =>

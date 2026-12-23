@@ -3,7 +3,6 @@ using System.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -54,7 +53,7 @@ public sealed partial class OutcomeBar : UserControl
         InitializeComponent();
         RefreshFocusReturn.Attach(RefreshButton);
         // InfoBar announces that it opened only if its automation peer already exists.
-        FrameworkElementAutomationPeer.CreatePeerForElement(Bar);
+        InfoBarVoice.Prepare(Bar);
         Bar.Loaded += (_, _) => WrapLongWords();
         // A bar that left the tree has nothing left to check while it is away, but it keeps what it owes. Unloaded can
         // also arrive late, after the bar was loaded again, so it counts only while the bar is out of the tree.
@@ -422,13 +421,8 @@ public sealed partial class OutcomeBar : UserControl
 
     private void Outcome_OpenResultChanged(object? sender, EventArgs e)
     {
-        // A page that isn't on screen stays silent, and so does a window that is closing.
-        if (!AppShutdown.HasBegun && IsLoaded && outcome?.Current is { } current)
-            FrameworkElementAutomationPeer.FromElement(Bar)?.RaiseNotificationEvent(
-                AutomationNotificationKind.ActionCompleted,
-                AutomationNotificationProcessing.ImportantMostRecent,
-                current.Title + Environment.NewLine + current.Message,
-                "PodWinOperationOutcome");
+        if (outcome?.Current is { } current)
+            InfoBarVoice.SayChange(Bar, current.Title, current.Message, "PodWinOperationOutcome");
     }
 
     // Outcome changes close the bar too. Only the close button is the user's own choice.

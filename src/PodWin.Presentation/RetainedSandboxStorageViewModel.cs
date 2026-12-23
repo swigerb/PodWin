@@ -30,6 +30,12 @@ public sealed partial class RetainedSandboxStorageViewModel(
     private volatile bool disposed;
 
     public event Action<Guid>? OperationEnded;
+
+    /// <summary>
+    /// The notice was already open and another one replaced it, also when the text is the same, so people who listen
+    /// must hear it. Opening the notice is announced by its bar itself.
+    /// </summary>
+    public event EventHandler? OpenNoticeChanged;
     public ObservableCollection<RetainedSandboxStorageItemViewModel> Items { get; } = [];
     [ObservableProperty] public partial bool IsAvailable { get; private set; } = service.IsAvailable;
     [ObservableProperty] public partial bool IsEmpty { get; private set; }
@@ -244,13 +250,15 @@ public sealed partial class RetainedSandboxStorageViewModel(
         SetNotice(value.Text, value.Kind, origin);
     private void SetNotice(string text, RetainedStorageNoticeKind kind, NoticeOrigin origin)
     {
-        // An InfoBar says its severity and message when it opens. A new notice closes the old one first, so every
-        // result is heard, also a second copy of the same text, and the severity is set before the bar opens.
-        if (text.Length > 0 && HasNotice)
-            Notice = "";
+        // The bar says its severity and message when it opens, so the severity comes first. A notice that replaces an
+        // open one keeps the bar open and is said through OpenNoticeChanged, also when the text is the same, because the
+        // bar never says it again by itself.
+        var replaced = HasNotice && text.Length > 0;
         noticeOrigin = origin;
         NoticeKind = kind;
         Notice = text;
+        if (replaced)
+            OpenNoticeChanged?.Invoke(this, EventArgs.Empty);
     }
     private string Format(string key, params object[] values) =>
         string.Format(CultureInfo.CurrentCulture, strings.GetString(key), values);

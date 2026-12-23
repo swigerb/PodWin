@@ -315,15 +315,16 @@ public sealed class AgentSandboxesPageSourceContractTests
             (string?)element.Attribute("Command") == "{x:Bind CancelCommand}");
         Assert.Equal("{x:Bind IsCancelable, Mode=OneWay}", (string?)cancel.Attribute("Visibility"));
         // The notice is the InfoBar's own message, so it is read when the bar opens. The bar says nothing until its
-        // automation peer exists, so the page creates the peer when it is built.
+        // automation peer exists, so the page prepares the bar when it is built, as it does for the action result.
         var notice = Assert.Single(page.Descendants(ui + "InfoBar"), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesRetainedNotice");
         Assert.Equal("{x:Bind ViewModel.RetainedStorage.Notice, Mode=OneWay}", (string?)notice.Attribute("Message"));
         Assert.Null(notice.Attribute("Title"));
         Assert.DoesNotContain(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesRetainedNoticeText");
-        Assert.Contains("FrameworkElementAutomationPeer.CreatePeerForElement(RetainedNotice)",
-            SourceTree.ReadCode(@"src\PodWin.App\AgentSandboxesPage.xaml.cs"), StringComparison.Ordinal);
+        var pageCode = SourceTree.ReadCode(@"src\PodWin.App\AgentSandboxesPage.xaml.cs");
+        Assert.Contains("InfoBarVoice.Prepare(RetainedNotice)", pageCode, StringComparison.Ordinal);
+        Assert.Contains("InfoBarVoice.Prepare(AgentSandboxesLastAction)", pageCode, StringComparison.Ordinal);
         var copyPath = Assert.Single(page.Descendants(ui + "Button"), element =>
             (string?)element.Attribute("Click") == "CopyRetainedPath_Click");
         Assert.Equal("{x:Bind presentation:RetainedSandboxStorageItemViewModel.CopyPathAutomationId(Id)}",
