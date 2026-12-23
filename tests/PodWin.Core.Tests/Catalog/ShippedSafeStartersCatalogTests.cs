@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using PodWin.Core.Catalog;
 
 namespace PodWin.Core.Tests.Catalog;
@@ -9,6 +10,10 @@ public sealed class ShippedSafeStartersCatalogTests
 
     private static readonly string[] goTexts =
         ["golang-1-27", "Go 1.27 (Alpine)", "1.27-alpine", "Official Go 1.27 compiler and toolchain on Alpine Linux."];
+
+    private static readonly Regex preRelease = new(
+        @"(?:^|[-._/:])(?:preview|alpha|beta|nightly|rc)[0-9]*(?:$|[-._/:])",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
     [Fact]
     public void TheShippedCatalogMatchesItsSchema()
@@ -39,9 +44,6 @@ public sealed class ShippedSafeStartersCatalogTests
         Assert.Equal(("docker.io", "valkey/valkey", "docker.io/valkey/valkey:8-alpine", StarterTrustBadge.DockerSponsored),
             (valkey.Registry, valkey.Repository, valkey.PullReference, valkey.TrustBadge));
 
-        // powershell:latest has no ARM64 image.
-        Assert.Equal<string>(["linux/amd64"], items["powershell-linux"].Architectures);
-
         // The image exits unless the user name and the password are both set.
         var mongo = items["mongo-8"].RunPreset.Environment.ToDictionary(variable => variable.Name);
         Assert.True(mongo["MONGO_INITDB_ROOT_USERNAME"].Required);
@@ -56,7 +58,9 @@ public sealed class ShippedSafeStartersCatalogTests
         Assert.StartsWith("https://", license.LicenseUrl, StringComparison.Ordinal);
         Assert.Equal("Y", license.AcceptedValue);
 
-        // These two are left out: haproxy exits without a configuration file; traefik starts an unauthenticated dashboard.
+        // Left out: powershell:latest is a 2024 preview image without a Linux ARM64 build (the .NET SDK image has
+        // PowerShell), haproxy exits without a configuration file, and traefik starts an unauthenticated dashboard.
+        Assert.DoesNotContain("powershell-linux", items.Keys);
         Assert.DoesNotContain("haproxy-alpine", items.Keys);
         Assert.DoesNotContain("traefik-v3", items.Keys);
 
@@ -71,6 +75,19 @@ public sealed class ShippedSafeStartersCatalogTests
         // Quay.io documents no endorsement program, so its entries name the publisher.
         Assert.All(items.Values.Where(item => item.Registry == "quay.io"),
             item => Assert.Equal(StarterTrustBadge.Publisher, item.TrustBadge));
+    }
+
+    // Reads the names of the reference only. A floating tag such as latest can still point to an old preview, which only
+    // a look at the image shows.
+    [Fact]
+    public void NoShippedStarterNamesAPreReleaseInItsReference()
+    {
+        var offenders = Shipped().Catalog!.Items
+            .Where(item => preRelease.IsMatch(item.PullReference))
+            .Select(item => item.PullReference)
+            .ToArray();
+
+        Assert.Empty(offenders);
     }
 
     internal static CatalogLoadResult Shipped() =>

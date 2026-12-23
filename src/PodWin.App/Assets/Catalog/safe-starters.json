@@ -67,7 +67,7 @@
       "pullReference": "mcr.microsoft.com/dotnet/sdk:10.0",
       "trustBadge": "microsoft-official",
       "publisher": "Microsoft",
-      "summary": "Official .NET 10 LTS SDK for building and testing C# apps in Linux.",
+      "summary": "Official .NET 10 LTS SDK for building and testing C# apps in Linux. Includes PowerShell (pwsh).",
       "architectures": ["linux/amd64", "linux/arm64"],
       "launchKind": "shell",
       "sandboxFriendly": true,
@@ -185,30 +185,6 @@
         "environment": [],
         "mounts": [
           { "containerPath": "/data", "purpose": "Persisted emulator storage data" }
-        ]
-      }
-    },
-    {
-      "id": "powershell-linux",
-      "displayName": "PowerShell 7 (Linux)",
-      "categoryId": "microsoft-dotnet",
-      "registry": "mcr.microsoft.com",
-      "repository": "powershell",
-      "defaultTag": "latest",
-      "pullReference": "mcr.microsoft.com/powershell:latest",
-      "trustBadge": "microsoft-official",
-      "publisher": "Microsoft",
-      "summary": "Official cross-platform PowerShell 7 environment on Linux.",
-      "architectures": ["linux/amd64"],
-      "launchKind": "shell",
-      "sandboxFriendly": true,
-      "runPreset": {
-        "defaultContainerName": "pwsh-linux",
-        "args": [],
-        "ports": [],
-        "environment": [],
-        "mounts": [
-          { "containerPath": "/workspace", "purpose": "Scripts and project files" }
         ]
       }
     },
