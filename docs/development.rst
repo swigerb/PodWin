@@ -35,6 +35,10 @@ WSLc client 3.1.0 or later:
 source only. PodWin sends ``--driver`` only for a volume, never ``--driver``, ``--label`` or ``--ip-range``
 for a network, and never ``--force`` or a prune command. For a connection it sends only ``--network-alias``,
 before the two full IDs, and never ``--ip``, ``--link``, ``--link-local-ip`` or ``--driver-opt``.
+``ConnectionService`` checks the connection, the prerequisites and the identity of the session before each of these
+four commands. A stop in those checks throws ``CommandNotStartedException`` with a reason (connection, session,
+requirements, or a check that couldn't be made). The view models show "not started" with that reason and read no list,
+because no command ran. An exception from the command itself stays an unknown result.
 The route table also lists GPU and VHD volumes as SdkOwner operations, but neither
 has an SDK product path: no UI or App caller exists, ``EnableGpu`` is false, and
 ``RuntimeOperation.VhdVolumes`` is only a route-table entry. PodWin creates VHD volumes

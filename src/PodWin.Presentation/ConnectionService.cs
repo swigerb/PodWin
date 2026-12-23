@@ -143,10 +143,7 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
         VolumeCreatePlan plan, VolumeCreateConsent consent, RuntimeCapabilityContext context,
         CancellationToken cancellationToken)
     {
-        var currentGeneration = RequireConnection(plan.Session);
-        await ConfirmSessionAsync(
-            plan.Session, RuntimeOperation.VolumeRemove, cancellationToken, currentGeneration);
-        RequireConnection(plan.Session, currentGeneration);
+        await ConfirmBeforeChangeAsync(plan.Session, RuntimeOperation.VolumeRemove, cancellationToken);
         return await new VolumeMutationService(client).CreateAsync(
             plan, consent, context, cancellationToken);
     }
@@ -178,10 +175,7 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
         NetworkCreatePlan plan, NetworkCreateConsent consent, RuntimeCapabilityContext context,
         CancellationToken cancellationToken)
     {
-        var currentGeneration = RequireConnection(plan.Session);
-        await ConfirmSessionAsync(
-            plan.Session, RuntimeOperation.NetworkRemove, cancellationToken, currentGeneration);
-        RequireConnection(plan.Session, currentGeneration);
+        await ConfirmBeforeChangeAsync(plan.Session, RuntimeOperation.NetworkRemove, cancellationToken);
         return await new NetworkMutationService(client).CreateAsync(
             plan, consent, context, cancellationToken);
     }
@@ -191,10 +185,7 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
         NetworkAttachmentPlan plan, NetworkAttachmentConsent consent, RuntimeCapabilityContext context,
         CancellationToken cancellationToken)
     {
-        var currentGeneration = RequireConnection(plan.Session);
-        await ConfirmSessionAsync(
-            plan.Session, RuntimeOperation.NetworkRemove, cancellationToken, currentGeneration);
-        RequireConnection(plan.Session, currentGeneration);
+        await ConfirmBeforeChangeAsync(plan.Session, RuntimeOperation.NetworkRemove, cancellationToken);
         return await new NetworkMutationService(client).ConnectAsync(
             plan, consent, context, cancellationToken);
     }
@@ -203,10 +194,7 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
         NetworkAttachmentPlan plan, NetworkAttachmentConsent consent, RuntimeCapabilityContext context,
         CancellationToken cancellationToken)
     {
-        var currentGeneration = RequireConnection(plan.Session);
-        await ConfirmSessionAsync(
-            plan.Session, RuntimeOperation.NetworkRemove, cancellationToken, currentGeneration);
-        RequireConnection(plan.Session, currentGeneration);
+        await ConfirmBeforeChangeAsync(plan.Session, RuntimeOperation.NetworkRemove, cancellationToken);
         return await new NetworkMutationService(client).DisconnectAsync(
             plan, consent, context, cancellationToken);
     }
@@ -249,6 +237,37 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
             throw new InvalidOperationException("Connect to the exact session before reading its inventory, logs, or inspect data.");
         return connectionGeneration;
     }
+
+    // Until these checks pass no command has run, so a stop in them changed nothing. The exception says that, and why,
+    // so that the result isn't "unknown", which is for a command whose answer was lost.
+    private async Task ConfirmBeforeChangeAsync(
+        RuntimeSession session, RuntimeOperation operation, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var currentGeneration = RequireConnection(session);
+            await ConfirmSessionAsync(session, operation, cancellationToken, currentGeneration);
+            RequireConnection(session, currentGeneration);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception failure)
+        {
+            throw new CommandNotStartedException(ReasonOf(failure), failure);
+        }
+    }
+
+    // The checks throw these two plain types themselves: RequireConnection an InvalidOperationException, and
+    // ConfirmSessionAsync an IOException when the session isn't the one that was connected. A failed query has its own type.
+    private static CommandNotStartedReason ReasonOf(Exception failure) => failure switch
+    {
+        RuntimePrerequisiteException => CommandNotStartedReason.Requirements,
+        _ when failure.GetType() == typeof(InvalidOperationException) => CommandNotStartedReason.Connection,
+        _ when failure.GetType() == typeof(IOException) => CommandNotStartedReason.Session,
+        _ => CommandNotStartedReason.Unchecked
+    };
 
     private void RequireConnection(RuntimeSession session, long expectedGeneration)
     {

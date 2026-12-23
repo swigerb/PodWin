@@ -6556,6 +6556,10 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="OutcomeRefreshNeeded" xml:space="preserve"><value>Actualisez l’inventaire pour voir la liste actuelle.</value></data>
   <data name="OutcomeReconnectNeeded" xml:space="preserve"><value>Reconnectez-vous à {0} pour voir la liste actuelle.</value><comment>Says why the Refresh inventory button is disabled. {0} is a session name.</comment></data>
   <data name="OutcomeNothingChanged" xml:space="preserve"><value>Rien n’a été modifié.</value></data>
+  <data name="OutcomeNotStartedConnection" xml:space="preserve"><value>PodWin n'a exécuté aucune commande, car la connexion à la session a changé. Rien n'a été modifié.</value></data>
+  <data name="OutcomeNotStartedSession" xml:space="preserve"><value>PodWin n'a exécuté aucune commande, car la session a changé ou n'existe plus. Rien n'a été modifié. Choisissez Découvrir et reconnectez-vous à la session exacte.</value></data>
+  <data name="OutcomeNotStartedRequirements" xml:space="preserve"><value>PodWin n'a exécuté aucune commande, car ce PC ou WSLc ne répond plus à une exigence. Rien n'a été modifié.</value></data>
+  <data name="OutcomeNotStartedUnchecked" xml:space="preserve"><value>PodWin n'a exécuté aucune commande, car il n'a pas pu vérifier la session au préalable. Rien n'a été modifié.</value></data>
   <data name="OutcomeUnknownTitle" xml:space="preserve"><value>Résultat inconnu</value></data>
   <data name="OutcomeUnknownMessage" xml:space="preserve"><value>PodWin n’a pas pu confirmer ce qui est arrivé à {0}. Vérifiez la liste avant de continuer.</value><comment>{0} is the name of a container, image, volume or network. The text must not suggest repeating the operation.</comment></data>
   <data name="OutcomeFailedMessage" xml:space="preserve"><value>WSLc a signalé un échec pour {0}. Son état a peut-être changé.</value><comment>{0} is the name of a container, image, volume or network.</comment></data>

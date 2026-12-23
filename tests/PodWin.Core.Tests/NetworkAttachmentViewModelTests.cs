@@ -724,6 +724,25 @@ public sealed class NetworkAttachmentViewModelTests
         Assert.Equal(1, flow.Events.Count(value => value == "execute"));
     }
 
+    [Theory]
+    [InlineData(NetworkAttachmentAction.Connect, "Container not connected", CommandNotStartedReason.Session,
+        "PodWin ran no command, because the session changed or is gone. Nothing was changed. Choose Discover and connect to the exact session again.")]
+    [InlineData(NetworkAttachmentAction.Disconnect, "Container not disconnected", CommandNotStartedReason.Unchecked,
+        "PodWin ran no command, because it couldn't check the session first. Nothing was changed.")]
+    public async Task ACheckThatStopsTheChangeBeforeItsCommandSaysThatNothingRanAndWhyAndReadsNothing(
+        NetworkAttachmentAction action, string title, CommandNotStartedReason reason, string message)
+    {
+        var connect = action == NetworkAttachmentAction.Connect;
+        var model = Model(Base(webOnData: !connect));
+        var flow = new Flow { ExecuteError = new CommandNotStartedException(reason, new IOException()), Fresh = () => Base() };
+
+        var done = await Change(model, connect ? Connect() : Disconnect(webId), flow);
+
+        Assert.False(done);
+        Assert.Equal(["confirm", "execute"], flow.Events);
+        Assert.Equal(new(OutcomeSeverity.Informational, title, message, false), model.Outcome.Current);
+    }
+
     [Fact]
     public async Task AnExecutorThatThrowsLeavesTheResultUnknownAndTheListIsReadOnce()
     {

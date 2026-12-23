@@ -684,6 +684,29 @@ public sealed class NetworkCreateViewModelTests
         Assert.DoesNotContain("WSLc reported", model.Outcome.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(CommandNotStartedReason.Connection,
+        "PodWin ran no command, because the connection to the session changed. Nothing was changed.")]
+    [InlineData(CommandNotStartedReason.Requirements,
+        "PodWin ran no command, because this PC or WSLc no longer meets a requirement. Nothing was changed.")]
+    public async Task ACheckThatStopsTheCreateBeforeItsCommandSaysThatNothingRanAndWhyAndReadsNothing(
+        CommandNotStartedReason reason, string message)
+    {
+        var model = ReadyModel("alpha");
+
+        var created = await model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => throw new CommandNotStartedException(reason, new IOException()),
+            _ => throw new InvalidOperationException("Nothing ran, so there is nothing to read again."),
+            capable, default);
+
+        Assert.False(created);
+        Assert.Equal(new(OutcomeSeverity.Informational, "Network not created", message, false), model.Outcome.Current);
+        Assert.Equal(NetworkInventoryState.Ready, model.State);
+        Assert.DoesNotContain(model.Items, row => row.Name == "beta");
+    }
+
     [Fact]
     public async Task AnExecutorThatThrowsLeavesTheResultUnknownAfterTheListIsRead()
     {

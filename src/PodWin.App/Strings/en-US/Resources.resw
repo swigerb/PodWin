@@ -2717,6 +2717,10 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="OutcomeRefreshNeeded" xml:space="preserve"><value>Refresh inventory to see the current list.</value></data>
   <data name="OutcomeReconnectNeeded" xml:space="preserve"><value>Connect to {0} again to see the current list.</value><comment>Says why the Refresh inventory button is disabled. {0} is a session name.</comment></data>
   <data name="OutcomeNothingChanged" xml:space="preserve"><value>Nothing was changed.</value></data>
+  <data name="OutcomeNotStartedConnection" xml:space="preserve"><value>PodWin ran no command, because the connection to the session changed. Nothing was changed.</value></data>
+  <data name="OutcomeNotStartedSession" xml:space="preserve"><value>PodWin ran no command, because the session changed or is gone. Nothing was changed. Choose Discover and connect to the exact session again.</value></data>
+  <data name="OutcomeNotStartedRequirements" xml:space="preserve"><value>PodWin ran no command, because this PC or WSLc no longer meets a requirement. Nothing was changed.</value></data>
+  <data name="OutcomeNotStartedUnchecked" xml:space="preserve"><value>PodWin ran no command, because it couldn't check the session first. Nothing was changed.</value></data>
   <data name="OutcomeUnknownTitle" xml:space="preserve"><value>Result unknown</value></data>
   <data name="OutcomeUnknownMessage" xml:space="preserve"><value>PodWin couldn't confirm what happened to {0}. Check the list before you continue.</value><comment>{0} is the name of a container, image, volume or network. The text must not suggest repeating the operation.</comment></data>
   <data name="OutcomeFailedMessage" xml:space="preserve"><value>WSLc reported a failure for {0}. Its state may have changed.</value><comment>{0} is the name of a container, image, volume or network.</comment></data>

@@ -698,6 +698,112 @@ public sealed class ConnectionServiceTests
             call.Contains("rm", StringComparer.Ordinal));
     }
 
+    // ---- a change that a check stops before its command ----
+
+    private static readonly RuntimeCapabilityContext creating = new(
+        "3.1.0", "3.1.0", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+
+    public static TheoryData<string> Changes => new() { "create volume", "create network", "connect", "disconnect" };
+
+    // One of the four changes of the session, with real plans. Only the checks before the command matter to these tests.
+    private static Task RunChange(ConnectionService service, string change, CancellationToken cancellationToken = default)
+    {
+        var networkId = new string('a', 64);
+        var containerId = new string('1', 64);
+        var network = new NetworkMutationInventoryItem(new NetworkInspect
+        {
+            Id = networkId, Name = "data", Created = "", Driver = "bridge", Scope = "local", EnableIPv4 = true,
+            EnableIPv6 = false, Internal = false, Attachable = false, Ingress = false, ConfigOnly = false,
+            ConfigFrom = new() { Network = "" }, IPAM = new() { Driver = "default", Options = [] },
+            Options = [], Labels = [], Containers = [], Status = JsonSerializer.SerializeToElement(new { })
+        }, 0);
+        NetworkMutationInventory Networks(string joined) =>
+            new(session, [network], [new(containerId, "web", "running", "bridge", [joined], [])]);
+        switch (change)
+        {
+            case "create volume":
+                var volume = VolumeMutationPlanner.PlanCreate(
+                    new(session, [], DateTimeOffset.UtcNow, null), new("data"), creating);
+                return service.CreateVolumeAsync(volume, new(volume.Session, volume.Request), creating, cancellationToken);
+            case "create network":
+                var created = NetworkMutationPlanner.PlanCreate(new(session, []), new("data"), creating);
+                return service.CreateNetworkAsync(created, new(created.Session, created.Request), creating, cancellationToken);
+            case "connect":
+                var connect = NetworkAttachmentPlanner.Plan(
+                    Networks("bridge"), new(NetworkAttachmentAction.Connect, networkId, containerId), creating);
+                return service.ConnectNetworkAsync(connect, new(connect.Session, connect.Request), creating, cancellationToken);
+            default:
+                var disconnect = NetworkAttachmentPlanner.Plan(
+                    Networks("data"), new(NetworkAttachmentAction.Disconnect, networkId, containerId), creating);
+                return service.DisconnectNetworkAsync(
+                    disconnect, new(disconnect.Session, disconnect.Request), creating, cancellationToken);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Changes))]
+    public async Task AChangeWhoseConnectionWentAwayStopsBeforeAnyCheckOrCommandAndSaysWhy(string change)
+    {
+        var runner = new FakeRunner(discovery);
+        var prerequisites = new FakeRuntimePrerequisites();
+        var service = new ConnectionService(
+            new(runner), new FakeDialogs((_, _) => Task.FromResult(true)), prerequisites);
+        await service.ConnectAsync(session, default);
+        service.Disconnect();
+        runner.Calls.Clear();
+        prerequisites.Calls.Clear();
+
+        var stopped = await Assert.ThrowsAsync<CommandNotStartedException>(() => RunChange(service, change));
+
+        Assert.Equal(CommandNotStartedReason.Connection, stopped.Reason);
+        Assert.Empty(runner.Calls);
+        Assert.Empty(prerequisites.Calls);
+    }
+
+    [Theory]
+    [InlineData(CommandNotStartedReason.Requirements)]
+    [InlineData(CommandNotStartedReason.Session)]
+    [InlineData(CommandNotStartedReason.Unchecked)]
+    public async Task AChangeWhoseChecksFailStopsBeforeAnyCommandAndNamesWhy(CommandNotStartedReason reason)
+    {
+        var runner = new FakeRunner(discovery);
+        var prerequisites = new FakeRuntimePrerequisites();
+        var service = new ConnectionService(
+            new(runner), new FakeDialogs((_, _) => Task.FromResult(true)), prerequisites);
+        await service.ConnectAsync(session, default);
+        runner.Calls.Clear();
+        prerequisites.Calls.Clear();
+        switch (reason)
+        {
+            case CommandNotStartedReason.Requirements:
+                prerequisites.Report = new([new(PrerequisiteFailure.Configuration)]);
+                break;
+            case CommandNotStartedReason.Session:
+                runner.Environment = discovery.Replace("\"ID\":4", "\"ID\":5", StringComparison.Ordinal);
+                break;
+            default:
+                runner.Environment = "not json";
+                break;
+        }
+
+        var stopped = await Assert.ThrowsAsync<CommandNotStartedException>(() => RunChange(service, "create volume"));
+
+        Assert.Equal(reason, stopped.Reason);
+        Assert.DoesNotContain(runner.Calls, call => call.Contains("create", StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task ACanceledChangeIsACancelAndNeverAStopThatRanNoCommand()
+    {
+        var service = new ConnectionService(
+            new(new FakeRunner(discovery)), new FakeDialogs((_, _) => Task.FromResult(true)), new FakeRuntimePrerequisites());
+        await service.ConnectAsync(session, default);
+        using var canceled = new CancellationTokenSource();
+        await canceled.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RunChange(service, "create volume", canceled.Token));
+    }
+
     private sealed class FakeDialogs(Func<RuntimeSession, CancellationToken, Task<bool>> confirm) : IConnectionDialogs
     {
         public int Calls { get; private set; }

@@ -136,6 +136,13 @@ public sealed partial class VolumesViewModel
         {
             throw;
         }
+        catch (CommandNotStartedException stopped)
+        {
+            // A check ended it before the command, so nothing was changed and there is no list to read again.
+            Outcome.Show(new OperationReport(OperationResult.NotStarted, strings.GetString("VolumesCreateFailed"),
+                CommandNotStartedText.For(strings, stopped.Reason)), connectedSession);
+            return false;
+        }
         catch
         {
             result = new(ResourceCreateStatus.Unknown, false, "");

@@ -558,6 +558,9 @@ repeats it by itself. Then it reads the list once and shows one result:
 
 * **Volume {name} created**, with the new row selected and in view.
 * **Volume not created**, because a program was faster and the name exists now. Nothing changed.
+* **Volume not created**, when PodWin ran no command because a check just before it stopped it: the connection or the
+  session changed, this PC or WSLc no longer meets a requirement, or PodWin couldn't check the session. The text says
+  which, and that nothing was changed. PodWin doesn't read the list again, because nothing ran.
 * When WSLc didn't answer or the answer wasn't clear, the result is **Result unknown**, and it says whether the
   refreshed list shows the volume.
 * **Volume {name} created. The list doesn't show it yet.** Choose **Refresh inventory** to read the list again.
@@ -646,6 +649,8 @@ and the name. PodWin never repeats it by itself. Then it reads the list once and
 
 * **Network {name} created**, with the new row in view.
 * **Network not created**, because a program was faster and the name exists now. Nothing changed.
+* **Network not created**, when PodWin ran no command because a check just before it stopped it, for the reasons that
+  **Create a volume** lists. The text says which, and that nothing was changed.
 * When WSLc didn't answer or the answer wasn't clear, the result is **Result unknown**, and it says whether the
   refreshed list shows the network.
 * **Network {name} created. The list doesn't show it yet.** Choose **Refresh inventory** to read the list again.
@@ -698,7 +703,9 @@ never forces a disconnect. Then it reads the list once and shows one result:
 * **Container {container} connected to {network}** or **Container {container} disconnected from {network}**, when
   the refreshed list shows the change.
 * **Container not connected** or **Container not disconnected**, when WSLc reported a failure, or when PodWin ran no
-  command because the network list wasn't current or a list had changed. Its text says which.
+  command because the network list wasn't current, a list had changed, or a check just before the command stopped it
+  (the connection or the session changed, this PC or WSLc no longer meets a requirement, or PodWin couldn't check the
+  session). Its text says which.
 * **Container {container} connected to {network}. The list doesn't show it yet.** or **Container {container}
   disconnected from {network}. The list still shows it.** Choose **Refresh inventory** to read the list again.
 * **Container {container} connected to {network}. Inventory refresh failed.** or the same for a disconnect. Choose
