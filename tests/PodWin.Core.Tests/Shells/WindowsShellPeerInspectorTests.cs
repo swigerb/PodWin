@@ -58,6 +58,19 @@ public sealed class WindowsShellPeerInspectorTests
     }
 
     [Fact]
+    public void ASuspendedChildEndsWhenTheLastHandleOfItsJobCloses()
+    {
+        using var child = new SuspendedChild(ShellProcessPaths.Cmd);
+        using var observer = Process.GetProcessById(child.Id);
+        Assert.False(observer.HasExited);
+
+        // The system closes every handle of a test host that dies, and a job with kill-on-close takes its programs along.
+        child.CloseJob();
+
+        Assert.True(observer.WaitForExit(10_000), "The child outlived the last handle of its job.");
+    }
+
+    [Fact]
     public async Task ARealChildThatConnectsIsIdentifiedByProgramAccountElevationPackageAndStartTime()
     {
         var token = ShellLaunchToken.Create();
@@ -125,14 +138,18 @@ public sealed class WindowsShellPeerInspectorTests
     }
 
     // A program that was created but never resumed: it has an image and a handle, and it never runs a single instruction.
-    // It is ended through the exact handle that this test got, and never touches another process.
+    // It lives in a job that kills it when the job closes, so a test host that dies cannot leave it behind. Normally the
+    // test ends it through the exact handle that it got, and it never touches another process.
     private sealed class SuspendedChild : IDisposable
     {
         private const uint createSuspended = 0x00000004;
         private const uint createNoWindow = 0x08000000;
+        private const uint killOnJobClose = 0x00002000;
+        private const int extendedLimitInformation = 9;
 
         private readonly IntPtr process;
         private readonly IntPtr thread;
+        private IntPtr job;
 
         public SuspendedChild(string image)
         {
@@ -143,15 +160,50 @@ public sealed class WindowsShellPeerInspectorTests
             process = created.Process;
             thread = created.Thread;
             Id = (int)created.ProcessId;
+            try
+            {
+                job = CreateKillOnCloseJob(process);
+            }
+            catch
+            {
+                // A child that cannot be put into the job must not be left behind.
+                Dispose();
+                throw;
+            }
         }
 
         public int Id { get; }
+
+        /// <summary>Closes the last handle of the job, as the system does for a test host that dies.</summary>
+        public void CloseJob()
+        {
+            var closing = Interlocked.Exchange(ref job, IntPtr.Zero);
+            if (closing != IntPtr.Zero)
+                CloseHandle(closing);
+        }
 
         public void Dispose()
         {
             TerminateProcess(process, 1);
             CloseHandle(thread);
             CloseHandle(process);
+            CloseJob();
+        }
+
+        private static IntPtr CreateKillOnCloseJob(IntPtr process)
+        {
+            var created = CreateJobObject(IntPtr.Zero, null);
+            if (created == IntPtr.Zero)
+                throw new Win32Exception(Marshal.GetLastPInvokeError());
+            var limits = new JobLimits { LimitFlags = killOnJobClose };
+            if (!SetInformationJobObject(created, extendedLimitInformation, ref limits, Marshal.SizeOf<JobLimits>()) ||
+                !AssignProcessToJobObject(created, process))
+            {
+                var error = Marshal.GetLastPInvokeError();
+                CloseHandle(created);
+                throw new Win32Exception(error);
+            }
+            return created;
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -186,6 +238,31 @@ public sealed class WindowsShellPeerInspectorTests
             public uint ThreadId;
         }
 
+        // JOBOBJECT_EXTENDED_LIMIT_INFORMATION. Only the limit flags are used.
+        [StructLayout(LayoutKind.Sequential)]
+        private struct JobLimits
+        {
+            public long PerProcessUserTimeLimit;
+            public long PerJobUserTimeLimit;
+            public uint LimitFlags;
+            public nuint MinimumWorkingSetSize;
+            public nuint MaximumWorkingSetSize;
+            public uint ActiveProcessLimit;
+            public nuint Affinity;
+            public uint PriorityClass;
+            public uint SchedulingClass;
+            public ulong ReadOperationCount;
+            public ulong WriteOperationCount;
+            public ulong OtherOperationCount;
+            public ulong ReadTransferCount;
+            public ulong WriteTransferCount;
+            public ulong OtherTransferCount;
+            public nuint ProcessMemoryLimit;
+            public nuint JobMemoryLimit;
+            public nuint PeakProcessMemoryUsed;
+            public nuint PeakJobMemoryUsed;
+        }
+
         [DllImport("kernel32.dll", EntryPoint = "CreateProcessW", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         private static extern bool CreateProcess(
@@ -196,6 +273,18 @@ public sealed class WindowsShellPeerInspectorTests
         [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         private static extern bool TerminateProcess(IntPtr process, uint exitCode);
+
+        [DllImport("kernel32.dll", EntryPoint = "CreateJobObjectW", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        private static extern IntPtr CreateJobObject(IntPtr attributes, string? name);
+
+        [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        private static extern bool SetInformationJobObject(IntPtr job, int informationClass, ref JobLimits information, int length);
+
+        [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        private static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
 
         [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
