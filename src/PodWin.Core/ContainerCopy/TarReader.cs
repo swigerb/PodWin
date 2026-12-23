@@ -249,9 +249,12 @@ internal sealed class TarReader(Stream stream, ContainerCopyLimits limits)
         return true;
     }
 
-    private static string DecodeName(byte[]? paxPath, ReadOnlySpan<byte> name, ReadOnlySpan<byte> prefix, bool usesPrefix)
+    private string DecodeName(byte[]? paxPath, ReadOnlySpan<byte> name, ReadOnlySpan<byte> prefix, bool usesPrefix)
     {
         var raw = paxPath ?? Combine(usesPrefix ? CString(prefix) : [], CString(name));
+        // The bytes are counted before they are decoded and split, so that a name of 256 KiB costs nothing more.
+        if (raw.Length > limits.MaxNameBytes)
+            throw Refuse(ContainerCopyRefusal.NameTooLong);
         if (raw.Length == 0 || raw.Contains((byte)0))
             throw Refuse(ContainerCopyRefusal.TarDamaged);
         try

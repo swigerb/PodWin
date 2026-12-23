@@ -25,6 +25,7 @@ public sealed record ContainerCopyLimits
 
     public int MaxComponentLength { get; init; } = 255;
 
+    /// <summary>The longest name of one entry, in the bytes of its UTF-8 form. It is checked before the name is decoded.</summary>
     public int MaxNameBytes { get; init; } = 4096;
 
     /// <summary>The largest block of extended header records that PodWin reads for one entry.</summary>

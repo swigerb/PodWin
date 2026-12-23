@@ -244,6 +244,46 @@ public sealed class TarReaderTests
         Assert.Equal(ContainerCopyRefusal.TarDamaged, await RefusalOfAsync(TarFixtures.Build(new TarFixtureEntry("", NameBytes: []))));
     }
 
+    [Theory]
+    [InlineData("x", 4096, true)]
+    [InlineData("x", 4097, false)]
+    [InlineData("é", 2048, true)]
+    [InlineData("é", 2049, false)]
+    public async Task ANameIsLimitedInBytesNotInCharacters(string character, int count, bool accepted)
+    {
+        var tar = TarFixtures.Build(TarFixtureEntry.File(string.Concat(Enumerable.Repeat(character, count))));
+
+        if (accepted)
+            Assert.Equal(count, Assert.Single(await ReadAllAsync(new MemoryStream(tar))).Entry.Name.Length);
+        else
+            Assert.Equal(ContainerCopyRefusal.NameTooLong, await RefusalOfAsync(tar));
+    }
+
+    [Fact]
+    public async Task AnotherLimitOfNameBytesIsHonored()
+    {
+        var tar = TarFixtures.Build(TarFixtureEntry.File("data/" + new string('n', 60)));
+
+        Assert.Equal(ContainerCopyRefusal.NameTooLong,
+            await RefusalOfAsync(tar, new ContainerCopyLimits { MaxNameBytes = 64 }));
+    }
+
+    [Fact]
+    public async Task ANameThatIsTooLongIsRefusedBeforeItIsDecodedSoItsBytesNeverNeedToBeValid()
+    {
+        // 5000 bytes that are no UTF-8 at all. Decoding them first would say "not UTF-8" instead.
+        var value = Enumerable.Repeat((byte)0xFF, 5000).ToArray();
+        var body = System.Text.Encoding.ASCII.GetBytes(" path=").Concat(value).Concat("\n"u8.ToArray()).ToArray();
+        var length = body.Length + 1;
+        while (length.ToString(System.Globalization.CultureInfo.InvariantCulture).Length + body.Length != length)
+            length = length.ToString(System.Globalization.CultureInfo.InvariantCulture).Length + body.Length;
+        var records = System.Text.Encoding.ASCII.GetBytes(length.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            .Concat(body).ToArray();
+        var tar = TarFixtures.Build(new TarFixtureEntry("pax", 'x', Data: records), TarFixtureEntry.File("data/a"));
+
+        Assert.Equal(ContainerCopyRefusal.NameTooLong, await RefusalOfAsync(tar));
+    }
+
     [Fact]
     public async Task ATarWhoseDataIsReadOnlyPartlyIsStillSkippedInFull()
     {
