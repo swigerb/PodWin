@@ -45,7 +45,7 @@ jobs:
             '-OwnedSession', '-OwnedStartFailure', '-EmptyPicker', '-EmptyPicker -Language de-DE'
             '-SandboxDestinations', '-RetainedStorage'
             '-ImagePull', '-ImageLoad', '-ImageRemove', '-ImagePrune', '-PseudoLocale'
-            '-Volumes', '-Volumes -MinimumSize', '-Volumes -RightToLeft', '-ContainerRun', '-ContainerStart'
+            '-Volumes', '-Volumes -MinimumSize', '-Volumes -RightToLeft', '-ContainerRun', '-PullAndRun', '-ContainerStart'
             '-ContainerActions', '-ContainerActions -PseudoLocale'
             '-AgentSandboxes', '-AgentSandboxMcpEnable', '-AgentSandboxKill', '-AgentOperationConsent'
             '-HumanTrialFull', '-HumanTrialDecline', '-HumanTrialStop', '-CloseWithDialog'
