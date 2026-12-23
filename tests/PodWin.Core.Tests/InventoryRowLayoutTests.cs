@@ -111,8 +111,9 @@ public sealed class InventoryRowLayoutTests
         Assert.DoesNotContain("ScrollIntoView(anchor);", code, StringComparison.Ordinal);
         Assert.Contains("list.Items.Contains(anchor) && !IsWhollyVisible(anchor)", bringBack, StringComparison.Ordinal);
         Assert.Contains("DispatcherQueuePriority.Low", bringBack, StringComparison.Ordinal);
-        // A layout switch and a change of the page's split use the same place.
-        Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(code, @"BringBack\(anchor\);"));
+        // A layout switch and a change of the page's split use the same place. A call that is commented out does nothing.
+        var live = SourceTree.ReadCode(@"src\PodWin.App\InventoryRows.cs");
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(live, @"BringBack\(anchor\);"));
         Assert.Contains("public void KeepPlace(Action change)", code, StringComparison.Ordinal);
         Assert.True(code.IndexOf("AnchorOf(panel) : null;", StringComparison.Ordinal) <
             code.IndexOf("change();", StringComparison.Ordinal));
@@ -125,8 +126,8 @@ public sealed class InventoryRowLayoutTests
     [Fact]
     public void ALayoutSwitchNeverChangesTheSelectionAndOnlyMovesTheFocusOffAToggleThatTheColumnsDoNotHave()
     {
-        var rows = SourceTree.Read(@"src\PodWin.App\InventoryRows.cs").ReplaceLineEndings("\n");
-        var row = SourceTree.Read(@"src\PodWin.App\Controls\InventoryRow.cs").ReplaceLineEndings("\n");
+        var rows = SourceTree.ReadCode(@"src\PodWin.App\InventoryRows.cs").ReplaceLineEndings("\n");
+        var row = SourceTree.ReadCode(@"src\PodWin.App\Controls\InventoryRow.cs").ReplaceLineEndings("\n");
 
         foreach (var change in new[]
                  {
