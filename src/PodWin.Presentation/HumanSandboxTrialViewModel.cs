@@ -281,7 +281,10 @@ public sealed partial class HumanSandboxTrialViewModel(
         token.ThrowIfCancellationRequested();
         if (snapshot.Length != 0)
         {
-            SetError(strings.GetString("HumanSandboxTrialBusy"));
+            // A stopped sandbox keeps the one slot until PodWin closes, so waiting would not help. Anything else may end by itself.
+            SetError(strings.GetString(snapshot.All(item => item.State == SandboxState.Stopped)
+                ? "HumanSandboxTrialSlotHeld"
+                : "HumanSandboxTrialBusy"));
             return;
         }
         token.ThrowIfCancellationRequested();

@@ -522,7 +522,8 @@ doesn't have df." That is not an error in PodWin. Small images leave out program
 larger ones include.
 
 PodWin runs one trial sandbox at a time. A stopped trial sandbox keeps the one place until
-you close PodWin. Until then, a new trial says that the single sandbox slot is in use.
+you close PodWin. Until then, a new trial says that a stopped sandbox holds the single
+sandbox slot and tells you to close PodWin.
 
 If PodWin can read that an image is built for a different processor than this PC, for
 example an x64-only image on an Arm64 PC, it shows a notice before the review and offers no

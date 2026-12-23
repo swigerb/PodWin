@@ -662,6 +662,50 @@ public sealed class HumanSandboxTrialViewModelTests
         Assert.Contains("single sandbox slot", h.Vm.Status, StringComparison.Ordinal);
     }
 
+    // A stopped sandbox keeps the one slot until PodWin closes, so "try again later" would send a person into a dead end. The
+    // text says what holds the slot and what to do. A sandbox in any other state may still end by itself, and a mix of states
+    // may too, so those keep the text that they had.
+    [Theory]
+    [InlineData(SandboxState.Stopped, false, "HumanSandboxTrialSlotHeld")]
+    [InlineData(SandboxState.Running, false, "HumanSandboxTrialBusy")]
+    [InlineData(SandboxState.Stopping, false, "HumanSandboxTrialBusy")]
+    [InlineData(SandboxState.Unknown, false, "HumanSandboxTrialBusy")]
+    [InlineData(SandboxState.Stopped, true, "HumanSandboxTrialBusy")]
+    public async Task AStoppedSandboxThatHoldsTheSlotSaysSoAndAnythingElseKeepsTheBusyText(
+        SandboxState state, bool alsoRunning, string key)
+    {
+        var h = Harness.Create();
+        h.Manager.Snapshot.Add(Instance(state));
+        if (alsoRunning)
+            h.Manager.Snapshot.Add(Instance(SandboxState.Running));
+        h.Vm.SelectedImage = Image();
+
+        await h.Vm.RunAsync(CancellationToken.None);
+
+        Assert.Equal(LocalizationTests.English.GetString(key), h.Vm.Status);
+        Assert.True(h.Vm.HasError);
+        Assert.Equal(0, h.Manager.CreateCalls);
+        Assert.Equal(0, h.Manager.ExecuteCalls);
+    }
+
+    [Fact]
+    public async Task AfterAStoppedTrialASecondTrialSaysThatTheStoppedSandboxHoldsTheSlot()
+    {
+        var h = Harness.Create();
+        h.Vm.SelectedImage = Image();
+        await h.Vm.RunAsync(CancellationToken.None);
+        await h.Vm.StopAsync(CancellationToken.None);
+        Assert.Equal(SandboxState.Stopped, h.Vm.Sandbox!.State);
+        Assert.True(h.Vm.CanRun);
+
+        await h.Vm.RunAsync(CancellationToken.None);
+
+        Assert.Equal(LocalizationTests.English.GetString("HumanSandboxTrialSlotHeld"), h.Vm.Status);
+        Assert.True(h.Vm.HasError);
+        Assert.Equal(1, h.Manager.CreateCalls);
+        Assert.Equal(1, h.Manager.ExecuteCalls);
+    }
+
     [Fact]
     public async Task CancellationAfterCreatePreventsExecuteAndExplainsRetainedStorage()
     {
