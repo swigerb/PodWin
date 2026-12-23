@@ -248,9 +248,9 @@ them on the button, for example **Resume (12 new)**. **Resume** adds the held ev
 list in the order they arrived. The list keeps the 100 newest events, and so does the held
 group. If more than 100 events arrive while you are paused, a note says how many were
 dropped. **Stop**, a watch that ends, or a changed session ends the pause and shows
-everything that PodWin read. A screen reader hears one message when you pause or resume, not
-one for each new event. Image events, such as a pull, tag, or delete, and event kinds that
-PodWin does not know appear as the runtime reports them.
+everything that PodWin read. A screen reader announces that you paused or resumed, not each new
+event that arrives while you are paused. Image events, such as a pull, tag, or delete, and event
+kinds that PodWin does not know appear as the runtime reports them.
 
 The Environment page
 ~~~~~~~~~~~~~~~~~~~~
@@ -348,7 +348,7 @@ finite read.
   usage is on.
 
 Readings stay in memory. PodWin never logs or saves them, and the charts show only the readings
-of the current run. A screen reader hears one message when live usage starts, pauses, resumes,
+of the current run. The status line tells a screen reader when live usage starts, pauses, resumes,
 fails for the first time, recovers, or stops. It does not read out the values or the charts as
 they change. The values and the chart texts are ordinary text in each row, so you can read them
 when you want.
