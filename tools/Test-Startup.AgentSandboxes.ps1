@@ -830,7 +830,7 @@ function Assert-AgentSandboxMcpEnableJourney {
     $disabledTrace = "$enableTrace,agent:mcp:disable"
     $expectedEndpointText = (@'
 {
-  "command": "PodWin.McpServer.exe",
+  "command": "{COMMAND}",
   "args": [
     "--pipe",
     "podwin-nativesmoke-synthetic-pipe",
@@ -838,7 +838,7 @@ function Assert-AgentSandboxMcpEnableJourney {
     "NativeSmoke:\\Synthetic\\PodWin.exe"
   ]
 }
-'@).Replace("`r`n", "`n")
+'@).Replace('{COMMAND}', (Get-ExpectedAgentCommandJson)).Replace("`r`n", "`n")
     $expectedEndpointName = Get-ResourceValue `
         'AgentSandboxesClientConfiguration.AutomationProperties.Name'
     $expectedOff = Get-ResourceValue 'AgentSandboxesMcpBadgeOff'

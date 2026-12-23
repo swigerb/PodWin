@@ -515,8 +515,10 @@ public sealed partial class NativeSmokeRuntimeTests
             "$endpoint = Wait-InViewport { By-Id 'AgentMcpEndpoint' }",
             journey, StringComparison.Ordinal);
         Assert.Contains(
-            "\"command\": \"PodWin.McpServer.exe\"",
+            "\"command\": \"{COMMAND}\"",
             journey, StringComparison.Ordinal);
+        Assert.Contains(".Replace('{COMMAND}', (Get-ExpectedAgentCommandJson))", journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("PodWin.McpServer.exe", journey, StringComparison.Ordinal);
         Assert.Contains("$pendingEnable.Current.IsEnabled", journey, StringComparison.Ordinal);
         Assert.Contains("$pendingLabel.Current.Name", journey, StringComparison.Ordinal);
         Assert.Contains("$pendingBadge.Current.Name -cne $expectedOff", journey, StringComparison.Ordinal);

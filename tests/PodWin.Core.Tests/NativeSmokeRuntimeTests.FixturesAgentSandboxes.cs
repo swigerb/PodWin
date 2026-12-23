@@ -9,6 +9,7 @@ using PodWin.App;
 using PodWin.App.DirectStartup;
 using PodWin.Core;
 using PodWin.Core.Contracts;
+using PodWin.McpServer;
 using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
@@ -416,6 +417,43 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal(
             new[] { "--pipe", NativeSmokeRuntime.SyntheticAgentPipeName, "--app-executable", NativeSmokeRuntime.SyntheticAgentAppExecutable },
             document.RootElement.GetProperty("args").EnumerateArray().Select(argument => argument.GetString()).ToArray());
+    }
+
+    // A Store client starts the execution alias that comes with the package, never the bare sidecar name.
+    [Theory]
+    [InlineData(NativeSmokeRuntime.AgentSandboxesServingArgument)]
+    [InlineData(NativeSmokeRuntime.AgentSandboxesPopulatedArgument)]
+    [InlineData(NativeSmokeRuntime.AgentSandboxesKillArgument)]
+    [InlineData(NativeSmokeRuntime.AgentOperationConsentArgument)]
+    [InlineData(NativeSmokeRuntime.AgentSandboxesMcpEnableArgument)]
+    public async Task AgentSandboxSnapshotNamesTheSidecarCommandOfTheBuildsChannel(string argument)
+    {
+        foreach (var channel in new[] { RuntimeChannel.Direct, RuntimeChannel.Store })
+        {
+            var fake = NativeSmokeRuntime.FromArguments([argument], channel: channel);
+            if (argument == NativeSmokeRuntime.AgentSandboxesMcpEnableArgument)
+            {
+                Assert.Equal("", fake.AgentSandbox.ClientConfiguration);
+                await fake.EnableAgentMcpAsync(CancellationToken.None);
+            }
+
+            using var document = JsonDocument.Parse(fake.AgentSandbox.ClientConfiguration);
+            var command = document.RootElement.GetProperty("command").GetString();
+            Assert.Equal(NativeSmokeRuntime.SyntheticAgentCommandFor(channel), command);
+            Assert.Equal(
+                channel == RuntimeChannel.Store ? "podwin-mcp.exe" : "PodWin.McpServer.exe", Path.GetFileName(command));
+        }
+    }
+
+    // The fixture follows the product: the Direct command is the product's own, and the Store alias has the product's name.
+    [Fact]
+    public void SyntheticSidecarCommandsMatchWhatTheProductIssuesForEachChannel()
+    {
+        Assert.Equal(NativeSmokeRuntime.SyntheticDirectAgentCommand, McpClientLaunch.CommandFor(RuntimeChannel.Direct));
+        Assert.Equal(
+            Path.GetFileName(McpClientLaunch.CommandFor(RuntimeChannel.Store)),
+            Path.GetFileName(NativeSmokeRuntime.SyntheticStoreAgentCommand));
+        Assert.NotEqual(NativeSmokeRuntime.SyntheticDirectAgentCommand, NativeSmokeRuntime.SyntheticStoreAgentCommand);
     }
 
     [Fact]

@@ -1,4 +1,6 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
+using PodWin.App;
 using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
@@ -234,6 +236,25 @@ public sealed partial class NativeSmokeRuntimeTests
             "        if ($script:NativeSmokeChannel -eq 'Store') { Assert-StoreConsentPreviewJourney }\n" +
             "        else { Assert-ConsentPreviewJourney }\n        return\n    }",
             preview, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Store", RuntimeChannel.Store)]
+    [InlineData("Direct", RuntimeChannel.Direct)]
+    public async Task HarnessExpectsTheSidecarCommandThatTheChannelsFixtureShows(string name, RuntimeChannel channel)
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(["Get-ExpectedAgentCommandJson"], $$"""
+            $script:NativeSmokeChannel = '{{name}}'
+            Get-ExpectedAgentCommandJson
+            """);
+
+        Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+        var snapshot = NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.AgentSandboxesServingArgument], channel: channel).AgentSandbox;
+        using var document = JsonDocument.Parse(snapshot.ClientConfiguration);
+        var command = document.RootElement.GetProperty("command").GetString()!;
+        // The harness holds the JSON text of the command, so the backslashes are doubled.
+        Assert.Equal(JsonSerializer.Serialize(command)[1..^1], run.Output.Trim());
     }
 
     [Fact]

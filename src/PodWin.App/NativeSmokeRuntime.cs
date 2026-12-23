@@ -145,7 +145,8 @@ internal sealed partial class NativeSmokeRuntime(
         NativeSmokeHumanSandboxTrialScenario.None,
     bool newerWslc = false,
     bool containerRun = false, bool sandboxDestinations = false,
-    TimeProvider? containerRunTimeProvider = null, bool imageLoad = false)
+    TimeProvider? containerRunTimeProvider = null, bool imageLoad = false,
+    RuntimeChannel channel = RuntimeChannel.Direct)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -199,6 +200,12 @@ internal sealed partial class NativeSmokeRuntime(
     // Obviously fake endpoint values; the fake never opens this pipe or launches this path.
     internal const string SyntheticAgentPipeName = "podwin-nativesmoke-synthetic-pipe";
     internal const string SyntheticAgentAppExecutable = @"NativeSmoke:\Synthetic\PodWin.exe";
+    // The sidecar command of each channel. A Direct client starts the bare sidecar name. A Store client starts the
+    // execution alias that comes with the package, so the Store fixture shows the alias, not the Direct name.
+    internal const string SyntheticDirectAgentCommand = "PodWin.McpServer.exe";
+    internal const string SyntheticStoreAgentCommand = @"NativeSmoke:\Synthetic\podwin-mcp.exe";
+    internal static string SyntheticAgentCommandFor(RuntimeChannel channel) =>
+        channel == RuntimeChannel.Store ? SyntheticStoreAgentCommand : SyntheticDirectAgentCommand;
     internal static readonly Guid AgentSandboxKillSuccessId = Guid.Parse("12345678-0000-0000-0000-000000000001");
     internal static readonly Guid AgentSandboxKillFailureId = Guid.Parse("12345678-0000-0000-0000-000000000002");
     internal static readonly Guid AgentOperationCreateId = Guid.Parse("95a95a95-0000-0000-0000-000000000001");
@@ -305,7 +312,8 @@ internal sealed partial class NativeSmokeRuntime(
     private AppSettings settings = offscreenPlacement
         ? new(Placement: OffscreenPlacement)
         : sandboxDestinations ? SeededDestinationsSettings() : new();
-    private NativeSmokeAgentSandboxSnapshot agentSandbox = AgentSandboxSnapshotFor(agentSandboxScenario);
+    private NativeSmokeAgentSandboxSnapshot agentSandbox = AgentSandboxSnapshotFor(agentSandboxScenario, channel);
+    private readonly RuntimeChannel channelMode = channel;
     internal int InventoryReads => Volatile.Read(ref inventoryReads);
     internal int ImageMutations => Volatile.Read(ref imageMutations);
     internal int AgentSandboxOperations => Volatile.Read(ref agentSandboxOperations);
@@ -514,7 +522,7 @@ internal sealed partial class NativeSmokeRuntime(
             imageTag: imageTag, emptyPicker: emptyPicker,
             humanSandboxTrialScenario: selectedHumanTrial.SingleOrDefault().Item2,
             newerWslc: newerWslcScenario, containerRun: containerRunScenario,
-            sandboxDestinations: sandboxDestinationsScenario, imageLoad: imageLoad);
+            sandboxDestinations: sandboxDestinationsScenario, imageLoad: imageLoad, channel: channel);
     }
 
     internal IRuntimeEventSource CreateEventSource()
@@ -551,38 +559,39 @@ internal sealed partial class NativeSmokeRuntime(
         }
     }
 
-    private static NativeSmokeAgentSandboxSnapshot AgentSandboxSnapshotFor(NativeSmokeAgentSandboxScenario scenario) =>
+    private static NativeSmokeAgentSandboxSnapshot AgentSandboxSnapshotFor(
+        NativeSmokeAgentSandboxScenario scenario, RuntimeChannel channel) =>
         scenario switch
         {
             NativeSmokeAgentSandboxScenario.Disabled => DisabledSnapshot(),
-            NativeSmokeAgentSandboxScenario.Serving => ServingSnapshot(),
-            NativeSmokeAgentSandboxScenario.ServingPopulated => PopulatedSnapshot(DateTimeOffset.UtcNow),
-            NativeSmokeAgentSandboxScenario.Kill => KillSnapshot(DateTimeOffset.UtcNow),
+            NativeSmokeAgentSandboxScenario.Serving => ServingSnapshot(channel),
+            NativeSmokeAgentSandboxScenario.ServingPopulated => PopulatedSnapshot(DateTimeOffset.UtcNow, channel),
+            NativeSmokeAgentSandboxScenario.Kill => KillSnapshot(DateTimeOffset.UtcNow, channel),
             NativeSmokeAgentSandboxScenario.McpEnable => DisabledSnapshot(),
-            NativeSmokeAgentSandboxScenario.OperationConsent => OperationConsentSnapshot(DateTimeOffset.UtcNow),
+            NativeSmokeAgentSandboxScenario.OperationConsent => OperationConsentSnapshot(DateTimeOffset.UtcNow, channel),
             _ => new(AgentMcpState.Unavailable, false, "NativeSmoke: listener unavailable (fake only).", "")
         };
 
     private static NativeSmokeAgentSandboxSnapshot DisabledSnapshot() => new(AgentMcpState.Disabled, false,
         "NativeSmoke: agent sandboxes disabled (fake snapshot only).", "");
 
-    private static NativeSmokeAgentSandboxSnapshot ServingSnapshot() => new(AgentMcpState.Serving, true,
+    private static NativeSmokeAgentSandboxSnapshot ServingSnapshot(RuntimeChannel channel) => new(AgentMcpState.Serving, true,
         "NativeSmoke: synthetic endpoint (fake snapshot only; no listener is open).",
         JsonSerializer.Serialize(new
         {
-            command = "PodWin.McpServer.exe",
+            command = SyntheticAgentCommandFor(channel),
             args = new[] { "--pipe", SyntheticAgentPipeName, "--app-executable", SyntheticAgentAppExecutable }
         }, agentConfigJsonOptions));
 
     // Deterministic fake cards relative to a single startup instant. Ids 1 and 2 share their first 8 hex digits,
     // so the visible short IDs match while the full-GUID machine IDs stay unique. Only sandbox 1 has a config,
     // while every card has realistic cumulative output usage.
-    private static NativeSmokeAgentSandboxSnapshot PopulatedSnapshot(DateTimeOffset now)
+    private static NativeSmokeAgentSandboxSnapshot PopulatedSnapshot(DateTimeOffset now, RuntimeChannel channel)
     {
         var first = AgentSandboxKillSuccessId;
         var second = AgentSandboxKillFailureId;
         var third = Guid.Parse("9abcdef0-0000-0000-0000-000000000003");
-        return ServingSnapshot() with
+        return ServingSnapshot(channel) with
         {
             Sandboxes =
             [
@@ -599,9 +608,9 @@ internal sealed partial class NativeSmokeRuntime(
         };
     }
 
-    private static NativeSmokeAgentSandboxSnapshot KillSnapshot(DateTimeOffset now)
+    private static NativeSmokeAgentSandboxSnapshot KillSnapshot(DateTimeOffset now, RuntimeChannel channel)
     {
-        var populated = PopulatedSnapshot(now);
+        var populated = PopulatedSnapshot(now, channel);
         var sandboxes = populated.SandboxList.Where(sandbox =>
             sandbox.Id == AgentSandboxKillSuccessId || sandbox.Id == AgentSandboxKillFailureId)
             .Select(sandbox => sandbox.Id == AgentSandboxKillFailureId
@@ -611,8 +620,8 @@ internal sealed partial class NativeSmokeRuntime(
         return populated with { Sandboxes = sandboxes };
     }
 
-    private static NativeSmokeAgentSandboxSnapshot OperationConsentSnapshot(DateTimeOffset now) =>
-        ServingSnapshot() with
+    private static NativeSmokeAgentSandboxSnapshot OperationConsentSnapshot(DateTimeOffset now, RuntimeChannel channel) =>
+        ServingSnapshot(channel) with
         {
             Sandboxes =
             [
@@ -681,7 +690,7 @@ internal sealed partial class NativeSmokeRuntime(
                 agentSandbox.IsEnabled)
                 throw new SandboxConsentRequiredException(
                     "NativeSmoke MCP enablement requires this launch's exact disabled scenario.");
-            agentSandbox = ServingSnapshot();
+            agentSandbox = ServingSnapshot(channelMode);
             trace.Add("agent:mcp:enable");
         }
         Changed?.Invoke();

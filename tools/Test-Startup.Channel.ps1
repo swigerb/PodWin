@@ -78,6 +78,14 @@ function Get-RetainedStorageFolderText([string] $MachineId) {
     return "$root\$MachineId"
 }
 
+# The synthetic client configuration starts the sidecar the way the channel's client does: by the bare sidecar name in a
+# Direct build, and through the execution alias that comes with the package in a Store build. This is the JSON text of
+# that command, so the backslashes are doubled. NativeSmokeRuntime.SyntheticAgentCommandFor shows the same two values.
+function Get-ExpectedAgentCommandJson {
+    if ($script:NativeSmokeChannel -eq 'Store') { return 'NativeSmoke:\\Synthetic\\podwin-mcp.exe' }
+    return 'PodWin.McpServer.exe'
+}
+
 # The Settings distribution section holds the update and start-at-sign-in controls of one channel only.
 function Get-DistributionControlIds([string] $Channel) {
     if ($Channel -eq 'Store') {
