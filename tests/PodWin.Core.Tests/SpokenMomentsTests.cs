@@ -341,11 +341,11 @@ public sealed class SpokenMomentsTests
         var (model, containers, stage) = Images(main.Containers, main.Images);
 
         var fresh = ImageInventory(DateTimeOffset.UtcNow.AddSeconds(5), count: 2);
-        await containers.ReadInventoryAsync(_ =>
+        await ReadImages(model, containers, _ =>
         {
             stage.Advance(longRead);
             return Task.FromResult(fresh);
-        }, default);
+        });
         model.Apply(fresh.Images, fresh.Containers, fresh.CapturedAt);
         stage.Advance(second);
 
@@ -365,7 +365,7 @@ public sealed class SpokenMomentsTests
             LocalizationTests.English, new FakeRuntimePrerequisites());
         var empty = new Inventory([], [], DateTimeOffset.UtcNow);
 
-        await main.Containers.ReadInventoryAsync(_ => Task.FromResult(empty), default);
+        await Busy(main.Images, main.Containers, () => main.Containers.ReadInventoryAsync(_ => Task.FromResult(empty), default));
         main.Images.Apply(empty.Images, empty.Containers, empty.CapturedAt);
 
         Assert.False(main.Images.IsReadLineShown);
@@ -382,7 +382,7 @@ public sealed class SpokenMomentsTests
         var (model, containers, stage) = Images();
         containers.Invalidate(InventoryStaleReason.ImagePull);
 
-        await model.Pull.RunAsync(session, async (progress, token) =>
+        await Busy(model, containers, () => model.Pull.RunAsync(session, async (progress, token) =>
         {
             stage.Advance(second);
             for (var update = 1; update <= 300; update++)
@@ -392,7 +392,7 @@ public sealed class SpokenMomentsTests
                 stage.Advance(TimeSpan.FromMilliseconds(200));
             }
             await Task.CompletedTask;
-        }, default);
+        }, default));
         stage.Advance(second);
 
         Assert.Equal(["ImagePullStatus", "ImagePullStatus", "Banner"], stage.HeardLines);
@@ -410,11 +410,11 @@ public sealed class SpokenMomentsTests
         var (model, containers, stage) = Images();
         containers.Invalidate(InventoryStaleReason.ImagePull);
 
-        await model.Pull.RunAsync(session, (_, _) =>
+        await Busy(model, containers, () => model.Pull.RunAsync(session, (_, _) =>
         {
             stage.Advance(second);
             throw new ImagePullException(unchecked((int)0x80070057));
-        }, default);
+        }, default));
         stage.Advance(second);
 
         Assert.Equal(["ImagePullStatus", "Banner"], stage.HeardLines);
@@ -427,14 +427,14 @@ public sealed class SpokenMomentsTests
         var (model, containers, stage) = Images();
         containers.Invalidate(InventoryStaleReason.ImagePull);
 
-        await model.Pull.RunAsync(session, (_, token) =>
+        await Busy(model, containers, () => model.Pull.RunAsync(session, (_, token) =>
         {
             stage.Advance(second);
             model.Pull.CancelCommand.Execute(null);
             stage.Advance(second);
             token.ThrowIfCancellationRequested();
             return Task.CompletedTask;
-        }, default);
+        }, default));
         stage.Advance(second);
 
         Assert.Equal(["ImagePullStatus", "ImagePullStatus", "Banner"], stage.HeardLines);
@@ -447,7 +447,7 @@ public sealed class SpokenMomentsTests
     {
         var (model, containers, stage) = Images();
 
-        await model.Load.RunAsync(session, async (progress, token) =>
+        await Busy(model, containers, () => model.Load.RunAsync(session, async (progress, token) =>
         {
             for (var update = 1; update <= 300; update++)
             {
@@ -466,7 +466,7 @@ public sealed class SpokenMomentsTests
         {
             stage.Advance(second);
             return Task.FromResult(new ImageLoadRefresh(InventoryRefresh.Succeeded));
-        }, default);
+        }, default));
         stage.Advance(second);
 
         Assert.Equal(
@@ -512,6 +512,8 @@ public sealed class SpokenMomentsTests
         model.SetMutationContext(session, session, new("3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
         Assert.False(VoiceOrder.ReadLinesAreCovered(model));
 
+        // The app turns CanRefresh off for the length of the operation.
+        model.CanRefresh = false;
         await model.MutateAsync(
             Assert.Single(model.Items), ContainerMutationAction.Delete,
             (_, _) => Task.FromResult<ContainerMutationOptions?>(new(false, false)),
@@ -520,6 +522,7 @@ public sealed class SpokenMomentsTests
                 ? Task.FromResult(new Inventory([], [], DateTimeOffset.UtcNow.AddSeconds(1)))
                 : Task.FromException<Inventory>(new IOException("refresh failed")),
             default);
+        model.CanRefresh = true;
 
         Assert.True(model.Outcome.ReportsRead);
         Assert.True(VoiceOrder.ReadLinesAreCovered(model));
@@ -539,7 +542,7 @@ public sealed class SpokenMomentsTests
         stage.DialogIsOpen = true;
 
         var fresh = ImageInventory(DateTimeOffset.UtcNow.AddSeconds(5), count: 2);
-        await containers.ReadInventoryAsync(_ => Task.FromResult(fresh), default);
+        await ReadImages(model, containers, _ => Task.FromResult(fresh));
         model.Apply(fresh.Images, fresh.Containers, fresh.CapturedAt);
         stage.Advance(second);
         stage.DialogIsOpen = false;
@@ -556,7 +559,7 @@ public sealed class SpokenMomentsTests
         var (model, containers, stage) = Images();
 
         var fresh = ImageInventory(DateTimeOffset.UtcNow.AddSeconds(5), count: 2);
-        await containers.ReadInventoryAsync(_ => Task.FromResult(fresh), default);
+        await ReadImages(model, containers, _ => Task.FromResult(fresh));
         model.Apply(fresh.Images, fresh.Containers, fresh.CapturedAt);
         stage.Advance(TimeSpan.FromMilliseconds(100));
         stage.DialogIsOpen = true;
@@ -612,7 +615,7 @@ public sealed class SpokenMomentsTests
         line.IsInTree = false;
         line.Line.Unloaded();
         var fresh = ImageInventory(DateTimeOffset.UtcNow.AddSeconds(5), count: 2);
-        await containers.ReadInventoryAsync(_ => Task.FromResult(fresh), default);
+        await ReadImages(model, containers, _ => Task.FromResult(fresh));
         model.Apply(fresh.Images, fresh.Containers, fresh.CapturedAt);
         stage.Advance(second);
         line.IsInTree = true;
@@ -681,7 +684,7 @@ public sealed class SpokenMomentsTests
 
     private static Task RemoveImage(
         ImagesViewModel model, ContainersViewModel containers, ImageListItem row, Stage stage, bool fail) =>
-        model.MutateAsync(
+        Busy(model, containers, () => model.MutateAsync(
             row, session, capability,
             (_, _) => Task.FromResult(new ImageMutationConsent(true)),
             (_, _) => Task.FromResult(new ImageMutationExecutionResult(
@@ -693,7 +696,27 @@ public sealed class SpokenMomentsTests
                     ? Task.FromException<Inventory>(new IOException("refresh failed"))
                     : Task.FromResult(ImageInventory(DateTimeOffset.UtcNow.AddSeconds(5)));
             }, token),
-            default);
+            default));
+
+    // The app turns CanRefresh off for the length of every read and operation of these pages.
+    private static async Task Busy(ImagesViewModel model, ContainersViewModel containers, Func<Task> operation)
+    {
+        model.CanRefresh = false;
+        containers.CanRefresh = false;
+        try
+        {
+            await operation();
+        }
+        finally
+        {
+            model.CanRefresh = true;
+            containers.CanRefresh = true;
+        }
+    }
+
+    private static Task ReadImages(
+        ImagesViewModel model, ContainersViewModel containers, Func<CancellationToken, Task<Inventory>> read) =>
+        Busy(model, containers, () => containers.ReadInventoryAsync(read, default));
 
     private sealed class IdleRunner : ICommandRunner
     {
