@@ -263,7 +263,8 @@ Opts into the NativeSmoke-only consent preview fixture. It checks what the build
 channel really has. In a Store build there is one confirmation, Start at sign-in through
 the Windows startup task. The harness opens it in Light and Dark, checks its labels,
 values, geometry, tone and focus, and always declines, so the in-memory startup task is
-never asked to enable. In a Direct build the fake update feed reports version 1.2.3 and
+never asked to enable. A Direct build is a legacy check of code that is not distributed.
+Its fake update feed reports version 1.2.3 and
 records only check and download calls. The harness opens the update download, restart,
 and startup confirmations, checks their labels, badges, and command text, then declines
 restart and startup. Only the download is confirmed. It never applies an update, never
