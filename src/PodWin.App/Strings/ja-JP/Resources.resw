@@ -541,10 +541,15 @@
     <value>まず PodWin セッションに接続し、実行中であることを確認してください。</value>
   </data>
   <data name="EnvironmentStorageHeading.Text" xml:space="preserve"><value>ストレージ</value></data>
-  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>PodWin のセッションと、保持されているサンドボックスがこの PC で使用しているディスク領域です。PodWin が読み取るのはファイルのサイズだけです。仮想マシンは起動せず、仮想ディスクも開きません。</value></data>
+  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>PodWin のセッションと、保持されているサンドボックスがこの PC で使用しているディスク領域です。測定で読み取るのはファイルのサイズだけです。仮想マシンは起動せず、仮想ディスクも開きません。</value></data>
   <data name="EnvironmentStorageMeasure.Content" xml:space="preserve"><value>もう一度測定</value></data>
   <data name="EnvironmentStorageCancel.Content" xml:space="preserve"><value>キャンセル</value></data>
   <data name="EnvironmentStorageCancel.AutomationProperties.Name" xml:space="preserve"><value>ストレージの測定をキャンセル</value></data>
+  <data name="EnvironmentStorageCompact.Content" xml:space="preserve"><value>圧縮…</value></data>
+  <data name="EnvironmentStorageCompact.AutomationProperties.HelpText" xml:space="preserve"><value>ディスクが使用していない領域を返すよう Windows に依頼します。ディスク内のデータは削除されません。先に PodWin が確認画面を表示します。エージェントはこの操作を要求できません。</value></data>
+  <data name="EnvironmentStorageCompactCancel.Content" xml:space="preserve"><value>圧縮をキャンセル</value></data>
+  <data name="EnvironmentStorageCompactCancel.AutomationProperties.Name" xml:space="preserve"><value>ディスクの圧縮をキャンセル</value></data>
+  <data name="EnvironmentStorageCompactBar.AutomationProperties.Name" xml:space="preserve"><value>圧縮の進行状況</value></data>
   <data name="EnvironmentStorageList.AutomationProperties.Name" xml:space="preserve"><value>ストレージの使用量</value></data>
   <data name="StorageSessionTitle" xml:space="preserve"><value>PodWin セッション</value></data>
   <data name="StorageSandboxTitle" xml:space="preserve"><value>サンドボックス {0}</value></data>
@@ -578,6 +583,46 @@
   <data name="StorageMeasureCanceledTitle" xml:space="preserve"><value>測定をキャンセルしました</value></data>
   <data name="StorageMeasureCanceledNone" xml:space="preserve"><value>何も変更されていません。サイズは測定されていません。</value></data>
   <data name="StorageMeasureCanceledStale" xml:space="preserve"><value>何も変更されていません。下のサイズは前回の測定結果です。</value></data>
+  <data name="StorageCompactName" xml:space="preserve"><value>{0} のディスクを圧縮</value></data>
+  <data name="StorageCompactTargetSession" xml:space="preserve"><value>PodWin セッション</value></data>
+  <data name="StorageCompactTargetSandbox" xml:space="preserve"><value>サンドボックス {0}</value></data>
+  <data name="StorageCompactOffNotProven" xml:space="preserve"><value>ディスクの圧縮は無効です。PodWin は、実際の PC で動作を確認できてから有効にします。確認はまだ行われていません。</value></data>
+  <data name="StorageCompactOffNotStore" xml:space="preserve"><value>ディスクの圧縮は無効です。この機能は Microsoft Store 版のアプリにのみあります。</value></data>
+  <data name="StorageCompactOffPcType" xml:space="preserve"><value>ディスクの圧縮は無効です。PodWin は、この種類の PC ではまだ動作を確認していません。</value></data>
+  <data name="StorageCompactOffWindowsBuild" xml:space="preserve"><value>ディスクの圧縮は無効です。PodWin は、この Windows のビルドではまだ動作を確認していません。</value></data>
+  <data name="StorageCompactOffSdk" xml:space="preserve"><value>ディスクの圧縮は無効です。PodWin は、この WSLc SDK のバージョンではまだ動作を確認していません。</value></data>
+  <data name="StorageCompactChecking" xml:space="preserve"><value>{0} のディスクを確認しています…</value></data>
+  <data name="StorageCompactRunning" xml:space="preserve"><value>{0} のディスクを圧縮しています…</value></data>
+  <data name="StorageCompactRunningPercent" xml:space="preserve"><value>{0} のディスクを圧縮しています… {1}%</value></data>
+  <data name="StorageCompactCanceling" xml:space="preserve"><value>キャンセルしています… Windows が圧縮を終了し、ディスクはそのままの状態になります。</value></data>
+  <data name="StorageCompactTitle" xml:space="preserve"><value>{0} のディスクを圧縮しますか?</value></data>
+  <data name="StorageCompactFieldDisk" xml:space="preserve"><value>ディスク</value></data>
+  <data name="StorageCompactFieldSize" xml:space="preserve"><value>現在のディスク上のサイズ</value></data>
+  <data name="StorageCompactExplanation" xml:space="preserve"><value>PodWin は、このディスクが使用していない領域を返すよう Windows に依頼します。Windows が解放できるのは、ゼロだけが入っているディスクの部分に限られるため、ディスクが大きく小さくなる場合も、わずかな場合も、まったく変わらない場合もあります。ディスク内のデータは削除されず、これまでどおり開けます。PodWin はこのために何も終了しません。セッションは切断したままにしてください。数分かかることがあります。キャンセルすると Windows が安全に終了し、後でもう一度実行できます。スワップは変更されません。PodWin に管理者権限は必要ありません。エージェントはこの操作を要求できません。</value></data>
+  <data name="StorageCompactPrimary" xml:space="preserve"><value>圧縮</value></data>
+  <data name="StorageCompactFreedTitle" xml:space="preserve"><value>ディスクを圧縮しました</value></data>
+  <data name="StorageCompactFreedDetail" xml:space="preserve"><value>{0} のディスクは、圧縮前はディスク上で {1} でしたが、現在は {2} です。PodWin は {3} を解放しました。ディスク内のデータは削除されていません。</value></data>
+  <data name="StorageCompactNothingTitle" xml:space="preserve"><value>解放できる領域はありませんでした</value></data>
+  <data name="StorageCompactNothingDetail" xml:space="preserve"><value>{0} のディスクは、引き続きディスク上で {1} です。Windows は返せる未使用の領域を見つけられませんでした。ディスク内のデータは削除されていません。</value></data>
+  <data name="StorageCompactCanceledTitle" xml:space="preserve"><value>圧縮をキャンセルしました</value></data>
+  <data name="StorageCompactDeclinedDetail" xml:space="preserve"><value>何も変更されていません。</value></data>
+  <data name="StorageCompactCanceledDetail" xml:space="preserve"><value>失われたものはなく、{0} のディスクはこれまでどおり開けます。ディスク上のサイズは、以前は {1}、現在は {2} です。圧縮はもう一度実行できます。</value></data>
+  <data name="StorageCompactCanceledUnchanged" xml:space="preserve"><value>失われたものはなく、{0} のディスクはこれまでどおり開けます。ディスク上のサイズは変わらず {1} です。圧縮はもう一度実行できます。</value></data>
+  <data name="StorageCompactFailedTitle" xml:space="preserve"><value>圧縮が完了しませんでした</value></data>
+  <data name="StorageCompactFailedDetail" xml:space="preserve"><value>Windows が {0} のディスクの圧縮を停止しました (0x{1:X8})。失われたものはなく、ディスクはこれまでどおり開けます。ディスク上のサイズは、以前は {2}、現在は {3} です。もう一度お試しください。</value></data>
+  <data name="StorageCompactUnexpectedDetail" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮できませんでした (0x{1:X8})。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedTitle" xml:space="preserve"><value>PodWin はディスクを圧縮しませんでした</value></data>
+  <data name="StorageCompactRefusedSessionHeld" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。PodWin がまだセッションを保持しているためです。PodWin を閉じて開き直し、接続する前に圧縮してください。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedLive" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。このサンドボックスが、この起動中にまだアクティブなためです。破棄された後、または PodWin の再起動後に圧縮してください。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedInUse" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。ほかのものがそのディスクを使用しているためです。ほかの PodWin ウィンドウや、ディスクを使用しているプログラムを閉じ、しばらく待ってから、もう一度お試しください。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedRegistered" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。WSLc がまだ一覧に表示しているためです。しばらく待ってから、もう一度お試しください。一覧に残り続ける場合は、トラブルシューティングを参照してください。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedRegistrationUnknown" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。何も使用していないことを WSLc で確認できなかったためです。WSLc がインストールされて動作していることを確認してから、もう一度お試しください。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedNotFound" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。そのディスクがこの PC にもうないためです。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedNoDisk" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。圧縮するディスクがないためです。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedUnverifiable" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。PodWin が作成したデータであることを確認できないためです。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedStorageUnavailable" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。PodWin のストレージ フォルダーが、この起動では利用できないためです。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedChanged" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。PodWin が測定した後にディスクが変更されたためです。もう一度測定して確認してください。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedUnreadable" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。ディスクを読み取れなかったためです (0x{1:X8})。何も変更されていません。</value></data>
   <data name="ComposeUnavailableTitle" xml:space="preserve">
     <value>Compose は実行できません</value>
     <comment>Informational notice title; do not imply execution is available.</comment>

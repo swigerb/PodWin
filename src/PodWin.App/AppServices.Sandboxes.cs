@@ -79,6 +79,13 @@ internal static partial class AppServices
         services.AddSingleton<ISessionStorageMeter>(_ => new SessionFolderSizeReader(
             storagePaths.SessionDirectory,
             storagePaths.PrivateStoreDirectory is { } privateStoreRoot ? [privateStoreRoot] : []));
+        // Compacting a disk is off until it has been proven on a real PC: DiskCompactionQualification has no row yet, so the
+        // card says why and offers nothing. The adapters are registered anyway, and nothing opens a disk without a review.
+        services.AddSingleton(_ => DiskCompactionAvailability.Evaluate(
+            DistributionChannel, HostArchitecture.Current(), Environment.OSVersion.Version.Build, WslcSdk.PackageVersion));
+        services.AddSingleton<IVirtualDiskCompactor, VirtualDiskCompactor>();
+        services.AddSingleton<IDiskCompactionSource>(provider => new DiskCompactionSource(
+            provider.GetRequiredService<ISessionStorage>(), storagePaths.SessionDirectory, storagePaths.SandboxDirectory));
         if (SandboxEgressFeature.IsEnabled)
         {
             services.AddSingleton<SandboxDestinationsViewModel>();

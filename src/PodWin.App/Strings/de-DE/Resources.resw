@@ -506,10 +506,15 @@
   <data name="EnvironmentCapabilityReasonChannel" xml:space="preserve"><value>Diese Aktion wird vom aktuellen Vertriebskanal nicht angeboten.</value></data>
   <data name="EnvironmentCapabilityReasonOwner" xml:space="preserve"><value>Verbinden Sie sich zunächst mit einer PodWin-Sitzung und bestätigen Sie, dass sie ausgeführt wird.</value></data>
   <data name="EnvironmentStorageHeading.Text" xml:space="preserve"><value>Speicher</value></data>
-  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Speicherplatz, den die PodWin-Sitzung und aufbewahrte Sandboxes auf diesem PC belegen. PodWin liest nur Dateigrößen. Es startet keinen virtuellen Computer und öffnet keine virtuelle Festplatte.</value></data>
+  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Speicherplatz, den die PodWin-Sitzung und aufbewahrte Sandboxes auf diesem PC belegen. Beim Messen liest PodWin nur Dateigrößen. Es startet keinen virtuellen Computer und öffnet keine virtuelle Festplatte.</value></data>
   <data name="EnvironmentStorageMeasure.Content" xml:space="preserve"><value>Erneut messen</value></data>
   <data name="EnvironmentStorageCancel.Content" xml:space="preserve"><value>Abbrechen</value></data>
   <data name="EnvironmentStorageCancel.AutomationProperties.Name" xml:space="preserve"><value>Messung des Speichers abbrechen</value></data>
+  <data name="EnvironmentStorageCompact.Content" xml:space="preserve"><value>Kompaktieren…</value></data>
+  <data name="EnvironmentStorageCompact.AutomationProperties.HelpText" xml:space="preserve"><value>Fordert Windows auf, nicht genutzten Platz des Datenträgers zurückzugeben. Es wird nichts im Datenträger gelöscht. PodWin zeigt zuerst eine Prüfung an. Agenten können dies nicht anfordern.</value></data>
+  <data name="EnvironmentStorageCompactCancel.Content" xml:space="preserve"><value>Kompaktieren abbrechen</value></data>
+  <data name="EnvironmentStorageCompactCancel.AutomationProperties.Name" xml:space="preserve"><value>Kompaktieren des Datenträgers abbrechen</value></data>
+  <data name="EnvironmentStorageCompactBar.AutomationProperties.Name" xml:space="preserve"><value>Fortschritt des Kompaktierens</value></data>
   <data name="EnvironmentStorageList.AutomationProperties.Name" xml:space="preserve"><value>Speichernutzung</value></data>
   <data name="StorageSessionTitle" xml:space="preserve"><value>PodWin-Sitzung</value></data>
   <data name="StorageSandboxTitle" xml:space="preserve"><value>Sandbox {0}</value></data>
@@ -543,6 +548,46 @@
   <data name="StorageMeasureCanceledTitle" xml:space="preserve"><value>Messung abgebrochen</value></data>
   <data name="StorageMeasureCanceledNone" xml:space="preserve"><value>Es wurde nichts geändert. Es wurden keine Größen gemessen.</value></data>
   <data name="StorageMeasureCanceledStale" xml:space="preserve"><value>Es wurde nichts geändert. Die Größen unten stammen aus der früheren Messung.</value></data>
+  <data name="StorageCompactName" xml:space="preserve"><value>Datenträger {0} kompaktieren</value></data>
+  <data name="StorageCompactTargetSession" xml:space="preserve"><value>der PodWin-Sitzung</value></data>
+  <data name="StorageCompactTargetSandbox" xml:space="preserve"><value>von Sandbox {0}</value></data>
+  <data name="StorageCompactOffNotProven" xml:space="preserve"><value>Das Kompaktieren eines Datenträgers ist deaktiviert. PodWin aktiviert es erst, nachdem es auf einem echten PC nachgewiesen wurde, und das ist noch nicht geschehen.</value></data>
+  <data name="StorageCompactOffNotStore" xml:space="preserve"><value>Das Kompaktieren eines Datenträgers ist deaktiviert. Es ist nur in der Microsoft Store-App verfügbar.</value></data>
+  <data name="StorageCompactOffPcType" xml:space="preserve"><value>Das Kompaktieren eines Datenträgers ist deaktiviert. PodWin hat es auf diesem PC-Typ noch nicht nachgewiesen.</value></data>
+  <data name="StorageCompactOffWindowsBuild" xml:space="preserve"><value>Das Kompaktieren eines Datenträgers ist deaktiviert. PodWin hat es auf diesem Windows-Build noch nicht nachgewiesen.</value></data>
+  <data name="StorageCompactOffSdk" xml:space="preserve"><value>Das Kompaktieren eines Datenträgers ist deaktiviert. PodWin hat es mit dieser Version des WSLc-SDK noch nicht nachgewiesen.</value></data>
+  <data name="StorageCompactChecking" xml:space="preserve"><value>Datenträger {0} wird geprüft…</value></data>
+  <data name="StorageCompactRunning" xml:space="preserve"><value>Datenträger {0} wird kompaktiert…</value></data>
+  <data name="StorageCompactRunningPercent" xml:space="preserve"><value>Datenträger {0} wird kompaktiert… {1} %</value></data>
+  <data name="StorageCompactCanceling" xml:space="preserve"><value>Wird abgebrochen… Windows beendet das Kompaktieren, und der Datenträger bleibt, wie er ist.</value></data>
+  <data name="StorageCompactTitle" xml:space="preserve"><value>Datenträger {0} kompaktieren?</value></data>
+  <data name="StorageCompactFieldDisk" xml:space="preserve"><value>Datenträger</value></data>
+  <data name="StorageCompactFieldSize" xml:space="preserve"><value>Größe auf dem Datenträger jetzt</value></data>
+  <data name="StorageCompactExplanation" xml:space="preserve"><value>PodWin bittet Windows, Platz zurückzugeben, den dieser Datenträger nicht mehr nutzt. Windows kann nur Teile des Datenträgers freigeben, die ausschließlich Nullen enthalten. Der Datenträger kann daher stark, geringfügig oder gar nicht schrumpfen. Es wird nichts im Datenträger gelöscht, und er lässt sich wie zuvor öffnen. PodWin beendet dafür nichts. Die Sitzung muss getrennt bleiben. Das kann einige Minuten dauern, und Sie können es abbrechen: Windows beendet es dann sicher, und Sie können es später erneut ausführen. Die Swap-Datei wird nicht angetastet. PodWin benötigt keine Administratorrechte. Agenten können dies nicht anfordern.</value></data>
+  <data name="StorageCompactPrimary" xml:space="preserve"><value>Kompaktieren</value></data>
+  <data name="StorageCompactFreedTitle" xml:space="preserve"><value>Datenträger kompaktiert</value></data>
+  <data name="StorageCompactFreedDetail" xml:space="preserve"><value>Der Datenträger {0} belegte vorher {1} und belegt jetzt {2}. PodWin hat {3} freigegeben. Es wurde nichts im Datenträger gelöscht.</value></data>
+  <data name="StorageCompactNothingTitle" xml:space="preserve"><value>Es konnte nichts freigegeben werden</value></data>
+  <data name="StorageCompactNothingDetail" xml:space="preserve"><value>Der Datenträger {0} belegt weiterhin {1}. Windows hat keinen ungenutzten Platz zum Zurückgeben gefunden. Es wurde nichts im Datenträger gelöscht.</value></data>
+  <data name="StorageCompactCanceledTitle" xml:space="preserve"><value>Kompaktieren abgebrochen</value></data>
+  <data name="StorageCompactDeclinedDetail" xml:space="preserve"><value>Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactCanceledDetail" xml:space="preserve"><value>Es ging nichts verloren, und der Datenträger {0} lässt sich wie zuvor öffnen. Er belegte vorher {1} und belegt jetzt {2}. Sie können das Kompaktieren erneut ausführen.</value></data>
+  <data name="StorageCompactCanceledUnchanged" xml:space="preserve"><value>Es ging nichts verloren, und der Datenträger {0} lässt sich wie zuvor öffnen. Er belegt weiterhin {1}. Sie können das Kompaktieren erneut ausführen.</value></data>
+  <data name="StorageCompactFailedTitle" xml:space="preserve"><value>Das Kompaktieren wurde nicht abgeschlossen</value></data>
+  <data name="StorageCompactFailedDetail" xml:space="preserve"><value>Windows hat das Kompaktieren des Datenträgers {0} beendet (0x{1:X8}). Es ging nichts verloren, und der Datenträger lässt sich wie zuvor öffnen. Er belegte vorher {2} und belegt jetzt {3}. Sie können es erneut versuchen.</value></data>
+  <data name="StorageCompactUnexpectedDetail" xml:space="preserve"><value>PodWin konnte den Datenträger {0} nicht kompaktieren (0x{1:X8}). Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedTitle" xml:space="preserve"><value>PodWin hat den Datenträger nicht kompaktiert</value></data>
+  <data name="StorageCompactRefusedSessionHeld" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil PodWin die Sitzung noch hält. Schließen Sie PodWin, öffnen Sie es erneut und kompaktieren Sie, bevor Sie eine Verbindung herstellen. Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedLive" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil er in diesem Start noch aktiv ist. Kompaktieren Sie ihn, nachdem die Sandbox zerstört wurde oder nachdem PodWin neu gestartet wurde. Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedInUse" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil etwas ihn verwendet. Schließen Sie andere PodWin-Fenster und Programme, die ihn verwenden, warten Sie einen Moment und versuchen Sie es erneut. Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedRegistered" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil WSLc ihn noch auflistet. Warten Sie einen Moment und versuchen Sie es erneut. Wenn er aufgeführt bleibt, siehe Fehlerbehebung. Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedRegistrationUnknown" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil PodWin mit WSLc nicht bestätigen konnte, dass ihn nichts verwendet. Überprüfen Sie, ob WSLc installiert ist und funktioniert, und versuchen Sie es erneut. Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedNotFound" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil er nicht mehr auf diesem PC vorhanden ist. Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedNoDisk" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil es keinen Datenträger zum Kompaktieren gibt. Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedUnverifiable" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil PodWin nicht überprüfen kann, dass die Daten von PodWin stammen. Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedStorageUnavailable" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil der Speicherordner von PodWin bei diesem Start nicht verfügbar ist. Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedChanged" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil sich der Datenträger geändert hat, nachdem PodWin ihn gemessen hatte. Messen Sie erneut und prüfen Sie ihn. Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedUnreadable" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil PodWin den Datenträger nicht lesen konnte (0x{1:X8}). Es wurde nichts geändert.</value></data>
   <data name="ComposeUnavailableTitle" xml:space="preserve">
     <value>Compose-Ausführung nicht verfügbar</value>
     <comment>Informational notice title; do not imply execution is available.</comment>

@@ -8,7 +8,8 @@ namespace PodWin.App;
 
 // Test-only registry and consent fake. No SDK, listener, or native owner backs the synthetic state.
 public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivitySource, IAgentMcpController,
-    IAgentSandboxDispatcher, IRetainedSandboxStore, ISandboxUserOperations, ISessionStorageMeter
+    IAgentSandboxDispatcher, IRetainedSandboxStore, ISandboxUserOperations, ISessionStorageMeter,
+    IDiskCompactionSource, IVirtualDiskCompactor
 {
     private readonly DispatcherQueue? dispatcher = DispatcherQueue.GetForCurrentThread();
     private readonly NativeSmokeRuntime runtime;
@@ -30,6 +31,8 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
     private static readonly DateTimeOffset retainedGUsed = new(2026, 11, 19, 14, 45, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset retainedHUsed = new(2026, 11, 17, 8, 20, 0, TimeSpan.Zero);
     private const int storageMeasurementThatWaits = 3;
+    private const long compactionFreedBytes = 1610612736;
+    private long sessionDiskBytes = 5368709120;
     private static readonly Guid retainedC = Guid.Parse("9a2b3c4d-1111-4222-8333-944455556666");
     private static readonly Guid retainedD = Guid.Parse("b3d4e5f6-2222-4333-9444-a55566667777");
     private static readonly Guid retainedE = Guid.Parse("c4d5e6f7-3333-4444-a555-b66677778888");
@@ -239,7 +242,8 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
     }
     // The default fake holds no session folder. The storage scenario holds a disk of 5 GB that may grow to 1 TB.
     // Its third measurement (the first Measure again, after one visit in each theme) waits until it is canceled, so that
-    // the harness can see the buttons while a measurement runs and cancel it.
+    // the harness can see the buttons while a measurement runs and cancel it. A compaction that frees space makes the
+    // next measurement smaller, as it would on disk.
     StorageItem ISessionStorageMeter.MeasureSession(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
@@ -248,11 +252,65 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
             token.WaitHandle.WaitOne(TimeSpan.FromSeconds(10));
             token.ThrowIfCancellationRequested();
         }
+        long bytes;
+        lock (retainedGate) bytes = sessionDiskBytes;
         return runtime.IsStorageInsights
             ? new(StorageItemKind.Session, null, StorageItemState.Measured, RetainedSandboxStorageIssue.None,
-                5368709120, 1099511627776, retainedSessionUsed, null)
+                bytes, 1099511627776, retainedSessionUsed, null)
             : StorageItem.Failed(StorageItemKind.Session, null, StorageItemState.NotPresent);
     }
+
+    // The fake disks of the storage scenario. Nothing here opens a file or a virtual disk: the session's disk is the 5 GB
+    // that the fake meter reports, and a sandbox's disk is the one that its fake entry lists.
+    DiskCompactionDiskLookup IDiskCompactionSource.FindSessionDisk(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!runtime.IsStorageInsights)
+            return new(DiskCompactionRefusal.NotFound, null, null);
+        long bytes;
+        lock (retainedGate) bytes = sessionDiskBytes;
+        return new(DiskCompactionRefusal.None, new(DiskCompactionTarget.ForSession,
+            @"NativeSmoke:\Sessions\PodWin\storage\storage.vhdx", 1, 100, bytes, retainedSessionUsed, "PodWin"), null);
+    }
+
+    string? IDiskCompactionSource.SandboxDiskPath(Guid sandboxId) => runtime.IsStorageInsights
+        ? $@"NativeSmoke:\Sandboxes\{sandboxId:N}\storage\storage.vhdx"
+        : null;
+
+    // The first compaction starts, reports 10 and 35 percent and waits until it is canceled, as a long compaction would. The
+    // second one gives back 1.5 GB of the session's disk. The third finds nothing to give back. The fourth finds that
+    // another program has the disk open. Every call is traced.
+    Task<VirtualDiskCompactionResult> IVirtualDiskCompactor.CompactAsync(
+        DiskCompactionDisk disk, IProgress<int>? percent, CancellationToken token) =>
+        Task.Run<VirtualDiskCompactionResult>(() =>
+        {
+            var number = runtime.RecordDiskCompaction(disk.Target);
+            var before = disk.AllocatedBytes;
+            percent?.Report(number == 2 ? 20 : 10);
+            Thread.Sleep(150);
+            switch (number)
+            {
+                case 1:
+                    percent?.Report(35);
+                    token.WaitHandle.WaitOne(TimeSpan.FromSeconds(30));
+                    return token.IsCancellationRequested
+                        ? new(VirtualDiskCompactionOutcome.Canceled, DiskCompactionRefusal.None, before, before, null)
+                        : new(VirtualDiskCompactionOutcome.Failed, DiskCompactionRefusal.None, before, before,
+                            unchecked((int)0x800705B4));
+                case 2:
+                    percent?.Report(60);
+                    Thread.Sleep(150);
+                    percent?.Report(100);
+                    lock (retainedGate) sessionDiskBytes = before - compactionFreedBytes;
+                    return new(VirtualDiskCompactionOutcome.Completed, DiskCompactionRefusal.None, before,
+                        before - compactionFreedBytes, null);
+                case 3:
+                    percent?.Report(100);
+                    return new(VirtualDiskCompactionOutcome.Completed, DiskCompactionRefusal.None, before, before, null);
+                default:
+                    return new(VirtualDiskCompactionOutcome.Refused, DiskCompactionRefusal.InUse, before, before, null);
+            }
+        }, CancellationToken.None);
     private void RuntimeAgentSandboxChanged() => Changed?.Invoke(this, EventArgs.Empty);
     private static SandboxConsentRequiredException Refused() => new("NativeSmoke refuses sandbox mutations.");
 

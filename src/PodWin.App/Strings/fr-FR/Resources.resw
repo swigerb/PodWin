@@ -542,10 +542,15 @@
     <value>Connectez-vous d'abord à une session PodWin et confirmez qu'elle est en cours d'exécution.</value>
   </data>
   <data name="EnvironmentStorageHeading.Text" xml:space="preserve"><value>Stockage</value></data>
-  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Espace disque utilisé sur ce PC par la session PodWin et les bacs à sable conservés. PodWin lit uniquement la taille des fichiers. Il ne démarre aucune machine virtuelle et n'ouvre aucun disque virtuel.</value></data>
+  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Espace disque utilisé sur ce PC par la session PodWin et les bacs à sable conservés. La mesure lit uniquement la taille des fichiers. Elle ne démarre aucune machine virtuelle et n'ouvre aucun disque virtuel.</value></data>
   <data name="EnvironmentStorageMeasure.Content" xml:space="preserve"><value>Mesurer à nouveau</value></data>
   <data name="EnvironmentStorageCancel.Content" xml:space="preserve"><value>Annuler</value></data>
   <data name="EnvironmentStorageCancel.AutomationProperties.Name" xml:space="preserve"><value>Annuler la mesure du stockage</value></data>
+  <data name="EnvironmentStorageCompact.Content" xml:space="preserve"><value>Compacter…</value></data>
+  <data name="EnvironmentStorageCompact.AutomationProperties.HelpText" xml:space="preserve"><value>Demande à Windows de restituer l'espace que le disque n'utilise pas. Rien n'est supprimé dans le disque. PodWin affiche d'abord une vérification. Les agents ne peuvent pas demander cette action.</value></data>
+  <data name="EnvironmentStorageCompactCancel.Content" xml:space="preserve"><value>Annuler le compactage</value></data>
+  <data name="EnvironmentStorageCompactCancel.AutomationProperties.Name" xml:space="preserve"><value>Annuler le compactage du disque</value></data>
+  <data name="EnvironmentStorageCompactBar.AutomationProperties.Name" xml:space="preserve"><value>Progression du compactage</value></data>
   <data name="EnvironmentStorageList.AutomationProperties.Name" xml:space="preserve"><value>Utilisation du stockage</value></data>
   <data name="StorageSessionTitle" xml:space="preserve"><value>Session PodWin</value></data>
   <data name="StorageSandboxTitle" xml:space="preserve"><value>Bac à sable {0}</value></data>
@@ -579,6 +584,46 @@
   <data name="StorageMeasureCanceledTitle" xml:space="preserve"><value>Mesure annulée</value></data>
   <data name="StorageMeasureCanceledNone" xml:space="preserve"><value>Rien n'a été modifié. Aucune taille n'a été mesurée.</value></data>
   <data name="StorageMeasureCanceledStale" xml:space="preserve"><value>Rien n'a été modifié. Les tailles ci-dessous proviennent de la mesure précédente.</value></data>
+  <data name="StorageCompactName" xml:space="preserve"><value>Compacter le disque {0}</value></data>
+  <data name="StorageCompactTargetSession" xml:space="preserve"><value>de la session PodWin</value></data>
+  <data name="StorageCompactTargetSandbox" xml:space="preserve"><value>du bac à sable {0}</value></data>
+  <data name="StorageCompactOffNotProven" xml:space="preserve"><value>Le compactage d'un disque est désactivé. PodWin ne l'active qu'après l'avoir validé sur un vrai PC, et cela n'a pas encore eu lieu.</value></data>
+  <data name="StorageCompactOffNotStore" xml:space="preserve"><value>Le compactage d'un disque est désactivé. Il n'existe que dans l'application du Microsoft Store.</value></data>
+  <data name="StorageCompactOffPcType" xml:space="preserve"><value>Le compactage d'un disque est désactivé. PodWin ne l'a pas encore validé sur ce type de PC.</value></data>
+  <data name="StorageCompactOffWindowsBuild" xml:space="preserve"><value>Le compactage d'un disque est désactivé. PodWin ne l'a pas encore validé sur cette build de Windows.</value></data>
+  <data name="StorageCompactOffSdk" xml:space="preserve"><value>Le compactage d'un disque est désactivé. PodWin ne l'a pas encore validé avec cette version du SDK WSLc.</value></data>
+  <data name="StorageCompactChecking" xml:space="preserve"><value>Vérification du disque {0}…</value></data>
+  <data name="StorageCompactRunning" xml:space="preserve"><value>Compactage du disque {0}…</value></data>
+  <data name="StorageCompactRunningPercent" xml:space="preserve"><value>Compactage du disque {0}… {1} %</value></data>
+  <data name="StorageCompactCanceling" xml:space="preserve"><value>Annulation… Windows met fin au compactage, et le disque reste tel quel.</value></data>
+  <data name="StorageCompactTitle" xml:space="preserve"><value>Compacter le disque {0} ?</value></data>
+  <data name="StorageCompactFieldDisk" xml:space="preserve"><value>Disque</value></data>
+  <data name="StorageCompactFieldSize" xml:space="preserve"><value>Taille sur le disque maintenant</value></data>
+  <data name="StorageCompactExplanation" xml:space="preserve"><value>PodWin demande à Windows de restituer l'espace que ce disque n'utilise plus. Windows ne peut libérer que les parties du disque qui ne contiennent que des zéros : le disque peut donc beaucoup diminuer, un peu, ou pas du tout. Rien n'est supprimé dans le disque, et il s'ouvre comme avant. PodWin ne met fin à rien pour cela. La session doit rester déconnectée. Cela peut prendre quelques minutes, et vous pouvez l'annuler : Windows y met alors fin sans risque, et vous pourrez le relancer plus tard. Le fichier d'échange (swap) n'est pas modifié. PodWin n'a pas besoin de droits d'administrateur. Les agents ne peuvent pas demander cette action.</value></data>
+  <data name="StorageCompactPrimary" xml:space="preserve"><value>Compacter</value></data>
+  <data name="StorageCompactFreedTitle" xml:space="preserve"><value>Disque compacté</value></data>
+  <data name="StorageCompactFreedDetail" xml:space="preserve"><value>Le disque {0} occupait {1} sur le disque avant et en occupe {2} maintenant. PodWin a libéré {3}. Rien n'a été supprimé dans le disque.</value></data>
+  <data name="StorageCompactNothingTitle" xml:space="preserve"><value>Rien n'a pu être libéré</value></data>
+  <data name="StorageCompactNothingDetail" xml:space="preserve"><value>Le disque {0} occupe toujours {1} sur le disque. Windows n'a trouvé aucun espace inutilisé à restituer. Rien n'a été supprimé dans le disque.</value></data>
+  <data name="StorageCompactCanceledTitle" xml:space="preserve"><value>Compactage annulé</value></data>
+  <data name="StorageCompactDeclinedDetail" xml:space="preserve"><value>Rien n'a été modifié.</value></data>
+  <data name="StorageCompactCanceledDetail" xml:space="preserve"><value>Rien n'a été perdu, et le disque {0} s'ouvre comme avant. Il occupait {1} sur le disque avant et en occupe {2} maintenant. Vous pouvez relancer le compactage.</value></data>
+  <data name="StorageCompactCanceledUnchanged" xml:space="preserve"><value>Rien n'a été perdu, et le disque {0} s'ouvre comme avant. Il occupe toujours {1} sur le disque. Vous pouvez relancer le compactage.</value></data>
+  <data name="StorageCompactFailedTitle" xml:space="preserve"><value>Le compactage ne s'est pas terminé</value></data>
+  <data name="StorageCompactFailedDetail" xml:space="preserve"><value>Windows a interrompu le compactage du disque {0} (0x{1:X8}). Rien n'a été perdu, et le disque s'ouvre comme avant. Il occupait {2} sur le disque avant et en occupe {3} maintenant. Vous pouvez réessayer.</value></data>
+  <data name="StorageCompactUnexpectedDetail" xml:space="preserve"><value>PodWin n'a pas pu compacter le disque {0} (0x{1:X8}). Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedTitle" xml:space="preserve"><value>PodWin n'a pas compacté le disque</value></data>
+  <data name="StorageCompactRefusedSessionHeld" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car PodWin détient encore la session. Fermez PodWin, rouvrez-le et compactez avant de vous connecter. Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedLive" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car il est encore actif dans ce lancement. Compactez-le après sa destruction ou après le redémarrage de PodWin. Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedInUse" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car quelque chose l'utilise. Fermez les autres fenêtres PodWin et les programmes qui l'utilisent, attendez un moment et réessayez. Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedRegistered" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car WSLc le répertorie toujours. Attendez un moment et réessayez. S'il reste répertorié, consultez Dépannage. Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedRegistrationUnknown" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car il n'a pas pu confirmer auprès de WSLc que rien ne l'utilise. Vérifiez que WSLc est installé et fonctionne, puis réessayez. Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedNotFound" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car il n'est plus sur ce PC. Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedNoDisk" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car il n'y a aucun disque à compacter. Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedUnverifiable" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car il ne peut pas vérifier que les données sont les siennes. Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedStorageUnavailable" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car son dossier de stockage n'est pas disponible pour ce lancement. Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedChanged" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car le disque a changé après sa mesure par PodWin. Mesurez à nouveau et vérifiez-le. Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedUnreadable" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car il n'a pas pu lire le disque (0x{1:X8}). Rien n'a été modifié.</value></data>
   <data name="ComposeUnavailableTitle" xml:space="preserve">
     <value>Exécution Compose indisponible</value>
     <comment>Informational notice title; do not imply execution is available.</comment>

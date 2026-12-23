@@ -182,10 +182,15 @@
   <data name="EnvironmentCapabilityReasonChannel" xml:space="preserve"><value>This action is not offered by the current distribution channel.</value></data>
   <data name="EnvironmentCapabilityReasonOwner" xml:space="preserve"><value>Connect to a PodWin session and confirm that it is running first.</value></data>
   <data name="EnvironmentStorageHeading.Text" xml:space="preserve"><value>Storage</value></data>
-  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Disk space that PodWin's session and retained sandboxes use on this PC. PodWin reads file sizes only. It starts no virtual machine and opens no virtual disk.</value></data>
+  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Disk space that PodWin's session and retained sandboxes use on this PC. Measuring reads file sizes only. It starts no virtual machine and opens no virtual disk.</value></data>
   <data name="EnvironmentStorageMeasure.Content" xml:space="preserve"><value>Measure again</value></data>
   <data name="EnvironmentStorageCancel.Content" xml:space="preserve"><value>Cancel</value></data>
   <data name="EnvironmentStorageCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancel measuring storage</value></data>
+  <data name="EnvironmentStorageCompact.Content" xml:space="preserve"><value>Compact…</value></data>
+  <data name="EnvironmentStorageCompact.AutomationProperties.HelpText" xml:space="preserve"><value>Asks Windows to give back space that the disk doesn't use. Nothing in the disk is deleted. PodWin shows a review first. Agents can't request this.</value></data>
+  <data name="EnvironmentStorageCompactCancel.Content" xml:space="preserve"><value>Cancel compaction</value></data>
+  <data name="EnvironmentStorageCompactCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancel compaction of the disk</value></data>
+  <data name="EnvironmentStorageCompactBar.AutomationProperties.Name" xml:space="preserve"><value>Compaction progress</value></data>
   <data name="EnvironmentStorageList.AutomationProperties.Name" xml:space="preserve"><value>Storage use</value></data>
   <data name="StorageSessionTitle" xml:space="preserve"><value>PodWin session</value></data>
   <data name="StorageSandboxTitle" xml:space="preserve"><value>Sandbox {0}</value><comment>{0} is the first eight hexadecimal characters of the compact sandbox ID.</comment></data>
@@ -219,6 +224,46 @@
   <data name="StorageMeasureCanceledTitle" xml:space="preserve"><value>Measuring canceled</value></data>
   <data name="StorageMeasureCanceledNone" xml:space="preserve"><value>Nothing was changed. No sizes were measured.</value></data>
   <data name="StorageMeasureCanceledStale" xml:space="preserve"><value>Nothing was changed. The sizes below are from the earlier measurement.</value></data>
+  <data name="StorageCompactName" xml:space="preserve"><value>Compact the disk of {0}</value><comment>Accessible name of the Compact button of one row. {0} is the target, such as "your PodWin session" or "sandbox 9a2b3c4d".</comment></data>
+  <data name="StorageCompactTargetSession" xml:space="preserve"><value>your PodWin session</value><comment>Fits after "the disk of". Other languages may include their own preposition.</comment></data>
+  <data name="StorageCompactTargetSandbox" xml:space="preserve"><value>sandbox {0}</value><comment>Fits after "the disk of". {0} is the first eight characters of the sandbox ID.</comment></data>
+  <data name="StorageCompactOffNotProven" xml:space="preserve"><value>Compacting a disk is off. PodWin turns it on only after it has been proven on a real PC, and that hasn't happened yet.</value></data>
+  <data name="StorageCompactOffNotStore" xml:space="preserve"><value>Compacting a disk is off. It is only in the Microsoft Store app.</value></data>
+  <data name="StorageCompactOffPcType" xml:space="preserve"><value>Compacting a disk is off. PodWin hasn't proven it on this type of PC yet.</value></data>
+  <data name="StorageCompactOffWindowsBuild" xml:space="preserve"><value>Compacting a disk is off. PodWin hasn't proven it on this build of Windows yet.</value></data>
+  <data name="StorageCompactOffSdk" xml:space="preserve"><value>Compacting a disk is off. PodWin hasn't proven it with this version of the WSLc SDK yet.</value></data>
+  <data name="StorageCompactChecking" xml:space="preserve"><value>Checking the disk of {0}…</value><comment>{0} is the target, such as "your PodWin session".</comment></data>
+  <data name="StorageCompactRunning" xml:space="preserve"><value>Compacting the disk of {0}…</value><comment>{0} is the target, such as "your PodWin session".</comment></data>
+  <data name="StorageCompactRunningPercent" xml:space="preserve"><value>Compacting the disk of {0}… {1}%</value><comment>{0} is the target; {1} is the percentage that Windows reports, from 0 to 100.</comment></data>
+  <data name="StorageCompactCanceling" xml:space="preserve"><value>Canceling… Windows ends the compaction, and the disk stays as it is.</value></data>
+  <data name="StorageCompactTitle" xml:space="preserve"><value>Compact the disk of {0}?</value><comment>Title of the review. {0} is the target, such as "your PodWin session".</comment></data>
+  <data name="StorageCompactFieldDisk" xml:space="preserve"><value>Disk</value></data>
+  <data name="StorageCompactFieldSize" xml:space="preserve"><value>Size on disk now</value></data>
+  <data name="StorageCompactExplanation" xml:space="preserve"><value>PodWin asks Windows to give back space that this disk no longer uses. Windows can release only parts of the disk that hold nothing but zeros, so the disk may shrink a lot, a little, or not at all. Nothing in the disk is deleted, and it opens as before. PodWin ends nothing for this. The session must stay disconnected. This can take a few minutes, and you can cancel it: Windows then ends it safely, and you can run it again later. Swap isn't touched. PodWin needs no administrator rights. Agents can't request this.</value></data>
+  <data name="StorageCompactPrimary" xml:space="preserve"><value>Compact</value></data>
+  <data name="StorageCompactFreedTitle" xml:space="preserve"><value>Disk compacted</value></data>
+  <data name="StorageCompactFreedDetail" xml:space="preserve"><value>The disk of {0} took {1} on disk before and takes {2} now. PodWin freed {3}. Nothing in the disk was deleted.</value><comment>{0} is the target; {1} and {2} are the sizes on disk before and after; {3} is the difference.</comment></data>
+  <data name="StorageCompactNothingTitle" xml:space="preserve"><value>Nothing could be freed</value></data>
+  <data name="StorageCompactNothingDetail" xml:space="preserve"><value>The disk of {0} still takes {1} on disk. Windows found no unused space to give back. Nothing in the disk was deleted.</value><comment>{0} is the target; {1} is the size on disk.</comment></data>
+  <data name="StorageCompactCanceledTitle" xml:space="preserve"><value>Compaction canceled</value></data>
+  <data name="StorageCompactDeclinedDetail" xml:space="preserve"><value>Nothing was changed.</value></data>
+  <data name="StorageCompactCanceledDetail" xml:space="preserve"><value>Nothing was lost, and the disk of {0} opens as before. It took {1} on disk before and takes {2} now. You can run the compaction again.</value><comment>{0} is the target; {1} and {2} are the sizes on disk before and after.</comment></data>
+  <data name="StorageCompactCanceledUnchanged" xml:space="preserve"><value>Nothing was lost, and the disk of {0} opens as before. It still takes {1} on disk. You can run the compaction again.</value><comment>{0} is the target; {1} is the size on disk.</comment></data>
+  <data name="StorageCompactFailedTitle" xml:space="preserve"><value>Compaction didn't finish</value></data>
+  <data name="StorageCompactFailedDetail" xml:space="preserve"><value>Windows stopped compacting the disk of {0} (0x{1:X8}). Nothing was lost, and the disk opens as before. It took {2} on disk before and takes {3} now. You can try again.</value><comment>{0} is the target; {1} is the HRESULT as hexadecimal; {2} and {3} are the sizes on disk before and after.</comment></data>
+  <data name="StorageCompactUnexpectedDetail" xml:space="preserve"><value>PodWin couldn't compact the disk of {0} (0x{1:X8}). Nothing was changed.</value><comment>{0} is the target; {1} is the HRESULT as hexadecimal.</comment></data>
+  <data name="StorageCompactRefusedTitle" xml:space="preserve"><value>PodWin didn't compact the disk</value></data>
+  <data name="StorageCompactRefusedSessionHeld" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because PodWin still holds the session. Close PodWin, open it again, and compact before you connect. Nothing was changed.</value><comment>{0} is the target.</comment></data>
+  <data name="StorageCompactRefusedLive" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because it is still active in this launch. Compact it after it's destroyed or after PodWin restarts. Nothing was changed.</value><comment>{0} is the target.</comment></data>
+  <data name="StorageCompactRefusedInUse" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because something is using it. Close other PodWin windows and programs that use it, wait a moment, and try again. Nothing was changed.</value><comment>{0} is the target.</comment></data>
+  <data name="StorageCompactRefusedRegistered" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because WSLc still lists it. Wait a moment and try again. If it stays listed, see Troubleshooting. Nothing was changed.</value><comment>{0} is the target.</comment></data>
+  <data name="StorageCompactRefusedRegistrationUnknown" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because it couldn't confirm with WSLc that nothing uses it. Check that WSLc is installed and working, then try again. Nothing was changed.</value><comment>{0} is the target.</comment></data>
+  <data name="StorageCompactRefusedNotFound" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because it is no longer on this PC. Nothing was changed.</value><comment>{0} is the target.</comment></data>
+  <data name="StorageCompactRefusedNoDisk" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because there is no disk to compact. Nothing was changed.</value><comment>{0} is the target.</comment></data>
+  <data name="StorageCompactRefusedUnverifiable" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because it can't verify that the data is its own. Nothing was changed.</value><comment>{0} is the target.</comment></data>
+  <data name="StorageCompactRefusedStorageUnavailable" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because its storage folder is unavailable on this launch. Nothing was changed.</value><comment>{0} is the target.</comment></data>
+  <data name="StorageCompactRefusedChanged" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because the disk changed after PodWin measured it. Measure again and review it. Nothing was changed.</value><comment>{0} is the target.</comment></data>
+  <data name="StorageCompactRefusedUnreadable" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because it couldn't read the disk (0x{1:X8}). Nothing was changed.</value><comment>{0} is the target; {1} is the HRESULT as hexadecimal.</comment></data>
   <data name="ComposeUnavailableTitle" xml:space="preserve">
     <value>Compose execution unavailable</value>
     <comment>Informational notice title; do not imply execution is available.</comment>

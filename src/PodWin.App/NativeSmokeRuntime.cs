@@ -324,6 +324,7 @@ internal sealed partial class NativeSmokeRuntime(
     private readonly bool containerRunMode = containerRun;
     private readonly bool sandboxDestinationsMode = sandboxDestinations;
     private int storageMeasures;
+    private int diskCompactions;
     private readonly TimeProvider runTimeProvider = containerRunTimeProvider ?? TimeProvider.System;
     private readonly Dictionary<string, RunRow> runRows = [];
     private int containerRunCreates;
@@ -1494,6 +1495,16 @@ internal sealed partial class NativeSmokeRuntime(
             return 0;
         var number = Interlocked.Increment(ref storageMeasures);
         Record("storage:measure");
+        return number;
+    }
+
+    // The storage scenario compacts fake disks. The call is traced with its target, and the fake knows which call it is.
+    internal int RecordDiskCompaction(DiskCompactionTarget target)
+    {
+        if (!storageInsights)
+            throw new InvalidOperationException("Native smoke disk compaction is scenario-gated.");
+        var number = Interlocked.Increment(ref diskCompactions);
+        Record(target.Kind == DiskCompactionTargetKind.Session ? "compact:session" : $"compact:{target.SandboxId:N}");
         return number;
     }
 

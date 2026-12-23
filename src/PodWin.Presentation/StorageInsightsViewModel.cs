@@ -16,6 +16,8 @@ public sealed partial class StorageInsightsViewModel : ObservableObject, IDispos
     private readonly IUiStrings strings;
     private readonly TimeProvider clock;
     private readonly StorageOperationGate gate;
+    private readonly DiskCompactionService? compaction;
+    private readonly PodWinChannelCapabilities channel;
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource? measuring;
     private bool canceledByPerson;
@@ -25,17 +27,20 @@ public sealed partial class StorageInsightsViewModel : ObservableObject, IDispos
 
     public StorageInsightsViewModel(
         StorageInsightsService service, IUiStrings strings, TimeProvider? timeProvider = null,
-        StorageOperationGate? operationGate = null)
+        StorageOperationGate? operationGate = null, DiskCompactionService? diskCompaction = null,
+        PodWinChannelCapabilities? channelCapabilities = null)
     {
         this.service = service;
         this.strings = strings;
         clock = timeProvider ?? TimeProvider.System;
         gate = operationGate ?? new();
+        compaction = diskCompaction;
+        channel = channelCapabilities ?? PodWinChannelCapabilities.Store;
         gate.Changed += GateChanged;
         Outcome = new(strings);
     }
 
-    /// <summary>The page's one result banner. It shows a failed or canceled measurement.</summary>
+    /// <summary>The page's one result banner. It shows a failed or canceled measurement, and what a compaction did.</summary>
     public OutcomeBannerViewModel Outcome { get; }
 
     public ObservableCollection<StorageRowViewModel> Rows { get; } = [];
@@ -69,7 +74,7 @@ public sealed partial class StorageInsightsViewModel : ObservableObject, IDispos
     public bool IsBusy => gate.IsBusy;
 
     /// <summary>Another storage operation runs, so Measure again is off, and the card says why.</summary>
-    public bool IsWaitingForOther => gate.IsBusy && !IsMeasuring;
+    public bool IsWaitingForOther => gate.IsBusy && !IsMeasuring && !IsCompacting;
     public string WaitingText => strings.GetString("StorageBusyElsewhere");
 
     partial void OnIsMeasuringChanged(bool value)
@@ -86,6 +91,8 @@ public sealed partial class StorageInsightsViewModel : ObservableObject, IDispos
         OnPropertyChanged(nameof(IsWaitingForOther));
         MeasureCommand.NotifyCanExecuteChanged();
         CancelMeasureCommand.NotifyCanExecuteChanged();
+        foreach (var row in Rows)
+            row.NotifyCompaction();
         // A card that opened while another operation ran has measured nothing yet, so it measures once the gate is free.
         if (measureWhenFree && !gate.IsBusy && !disposed)
         {
@@ -184,7 +191,7 @@ public sealed partial class StorageInsightsViewModel : ObservableObject, IDispos
             var key = StorageRowViewModel.KeyOf(items[index]);
             var row = Rows.FirstOrDefault(candidate => candidate.Key == key);
             if (row is null)
-                Rows.Insert(index, row = new(strings, clock, items[index]));
+                Rows.Insert(index, row = new(strings, clock, items[index], this));
             row.Update(items[index]);
             var current = Rows.IndexOf(row);
             if (current != index)
@@ -221,7 +228,7 @@ public sealed partial class StorageInsightsViewModel : ObservableObject, IDispos
         lifetime.Dispose();
     }
 
-    private enum BannerOrigin { None, Measure }
+    private enum BannerOrigin { None, Measure, Compaction }
 }
 
 /// <summary>One line of the Storage card: the PodWin session, or one retained sandbox.</summary>
@@ -229,11 +236,14 @@ public sealed partial class StorageRowViewModel : ObservableObject
 {
     private readonly IUiStrings strings;
     private readonly TimeProvider clock;
+    private readonly StorageInsightsViewModel? parent;
 
-    internal StorageRowViewModel(IUiStrings strings, TimeProvider clock, StorageItem item)
+    internal StorageRowViewModel(
+        IUiStrings strings, TimeProvider clock, StorageItem item, StorageInsightsViewModel? parent = null)
     {
         this.strings = strings;
         this.clock = clock;
+        this.parent = parent;
         Key = KeyOf(item);
         Kind = item.Kind;
         Update(item);
@@ -284,10 +294,38 @@ public sealed partial class StorageRowViewModel : ObservableObject
         Detail = StorageInsightsText.Detail(strings, item);
         OnPropertyChanged(nameof(IsSizeKnown));
         OnPropertyChanged(nameof(IsSizeUnknown));
+        NotifyCompaction();
+    }
+
+    /// <summary>
+    /// Compaction is offered for a disk that was measured, never for a sandbox that was partly removed, and only on a PC
+    /// where compaction has been proven. The checks run when the person asks, and they can still refuse.
+    /// </summary>
+    public bool OffersCompaction => parent is { CompactionIsOn: true } && Item.HasSize && !Item.IsPartial &&
+        Item.AllocatedBytes > 0 && (Kind == StorageItemKind.Session || Item.SandboxId is not null);
+
+    public DiskCompactionTarget CompactionTarget => Kind == StorageItemKind.Session
+        ? DiskCompactionTarget.ForSession
+        : DiskCompactionTarget.ForSandbox(Item.SandboxId ?? Guid.Empty);
+
+    /// <summary>The accessible name of the button, which says which disk it compacts.</summary>
+    public string CompactName => DiskCompactionText.Name(strings, CompactionTarget);
+
+    private bool CanCompact() => OffersCompaction && parent is { IsBusy: false };
+
+    [RelayCommand(CanExecute = nameof(CanCompact))]
+    public Task CompactAsync() => parent is null ? Task.CompletedTask : parent.CompactAsync(this);
+
+    internal void NotifyCompaction()
+    {
+        OnPropertyChanged(nameof(OffersCompaction));
+        OnPropertyChanged(nameof(CompactName));
+        CompactCommand.NotifyCanExecuteChanged();
     }
 
     public static string TitleAutomationId(string suffix) => "EnvironmentStorageTitle_" + suffix;
     public static string SizeAutomationId(string suffix) => "EnvironmentStorageSize_" + suffix;
     public static string CaptionAutomationId(string suffix) => "EnvironmentStorageCaption_" + suffix;
     public static string DetailAutomationId(string suffix) => "EnvironmentStorageDetail_" + suffix;
+    public static string CompactAutomationId(string suffix) => "EnvironmentStorageCompact_" + suffix;
 }

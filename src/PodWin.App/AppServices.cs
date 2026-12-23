@@ -152,6 +152,10 @@ internal static partial class AppServices
         services.AddSingleton<IAgentSandboxDispatcher>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton<IRetainedSandboxStore>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton<ISessionStorageMeter>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
+        // The interface-test build counts as proven. Its compactor and its disks are fakes that open nothing.
+        services.AddSingleton(DiskCompactionAvailability.On);
+        services.AddSingleton<IVirtualDiskCompactor>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
+        services.AddSingleton<IDiskCompactionSource>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton(provider => new AgentSandboxes.WinUiSandboxConsent(
             () => provider.GetRequiredService<Core.Contracts.ISandboxManager>(),
             provider.GetRequiredService<IUiStrings>(),
@@ -177,6 +181,19 @@ internal static partial class AppServices
         services.AddSingleton<AgentSandboxesViewModel>();
 #endif
         services.AddSingleton<StorageOperationGate>();
+        // PodWin holds the session while it has one, or while an attempt to open it holds the storage until PodWin closes.
+        services.AddSingleton(provider => new DiskCompactionService(
+            provider.GetRequiredService<DiskCompactionAvailability>(),
+            provider.GetRequiredService<RetainedSandboxStorageService>(),
+            provider.GetRequiredService<IDiskCompactionSource>(),
+            provider.GetRequiredService<IVirtualDiskCompactor>(),
+            provider.GetRequiredService<WslcClient>(),
+            provider.GetRequiredService<IRuntimePrerequisites>(),
+            () =>
+            {
+                var owned = provider.GetRequiredService<OwnedSessionService>();
+                return owned.Lifecycle is not null || owned.HoldsUnfinishedAttempt;
+            }));
         services.AddSingleton<StorageInsightsService>();
         services.AddSingleton<StorageInsightsViewModel>();
         services.AddSingleton<INetworkReader, OwnedNetworkReader>();
