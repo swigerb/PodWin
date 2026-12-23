@@ -188,6 +188,45 @@ public sealed class RunFieldErrorTextTests
             "Windows doesn't let PodWin use port {0}. It's reserved or held by another program. Enter a different host port.",
             Resources("en-US")["ContainerRunErrorPortHostPortReserved"]);
 
+    // German, Spanish and French use the formal address. These are the forms of the informal address that a text of the Run
+    // form slipped into once: the pronouns anywhere, and an imperative at the start of a sentence, such as "Revísala de nuevo".
+    // The formal imperative is another word: "Revísela", "Prüfen Sie", "Vérifiez". A button that is an infinitive, such as
+    // "Revisar", is neither.
+    public static TheoryData<string, string> InformalAddress => new()
+    {
+        {
+            "es-ES",
+            @"(?<![\p{L}])(?:tu|tus|tú|ti|contigo|puedes|quieres|necesitas|debes|tienes)(?![\p{L}])|" +
+            @"(?:^|[.!?¿¡:]\s+)(?:revisa|revísal[aeo]s?|elige|elígel[aeo]s?|escribe|quita|quítal[aeo]s?|actualiza|vuelve|" +
+            @"comprueba|selecciona|intenta|inténtal[aeo]s?|pulsa|haz|etiquétal[aeo]s?|déjal[aeo]s?|abre|cierra|usa|acepta|" +
+            @"elimina)(?![\p{L}])"
+        },
+        {
+            "de-DE",
+            @"(?<![\p{L}])(?:du|dich|dir|dein\w*|musst|kannst|willst|hast|bist)(?![\p{L}])|" +
+            @"(?:^|[.!?:]\s+)(?:gib|wähle|prüfe|entferne|lösche|öffne|schließe|versuche|beachte|aktiviere|aktualisiere|" +
+            @"akzeptiere|verwende|bestätige|lass|beginne|überprüfe)(?![\p{L}])"
+        },
+        {
+            "fr-FR",
+            @"(?<![\p{L}])(?:tu|toi|ton|ta|tes|peux|veux|dois)(?![\p{L}])|" +
+            @"(?:^|[.!?:]\s+)(?:saisis|vérifie|choisis|supprime|essaie|réessaie|utilise|accepte|sélectionne|actualise|laisse|" +
+            @"mets|ajoute|ferme|ouvre|entre|active|commence)(?![\p{L}])"
+        }
+    };
+
+    [Theory]
+    [MemberData(nameof(InformalAddress))]
+    public void TheTextsOfTheRunFormUseTheFormalAddress(string locale, string informal)
+    {
+        var runTexts = Resources(locale).Where(item => item.Key.StartsWith("ContainerRun", StringComparison.Ordinal)).ToArray();
+
+        Assert.True(runTexts.Length > 100, "The Run texts are missing.");
+        Assert.All(runTexts, item => Assert.False(
+            Regex.IsMatch(item.Value, informal, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant),
+            $"{locale} {item.Key} uses the informal address: {item.Value}"));
+    }
+
     [Fact]
     public void SeveralProblemsWithOneFieldAreListedOnceEach()
     {
