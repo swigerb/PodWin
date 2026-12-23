@@ -197,7 +197,8 @@ internal static class ContentDialogPresenter
             DefaultButton = ContentDialogButton.Close
         };
         AutomationProperties.SetName(dialog, content.Title);
-        ConsentDescription.Attach(dialog, content);
+        // Closed never fires for a dialog that never opens, so this owner releases the description on every exit.
+        using var description = ConsentDescription.Attach(dialog, content);
         prepare?.Invoke(dialog);
         return await ShowAsync(
             dialog, ContentDialogPresentationKind.Consent, cancellationToken) ==
@@ -208,21 +209,23 @@ internal static class ContentDialogPresenter
     // ConsentConsequence decides what each says. WinUI creates the buttons when it applies the template, and a single walk
     // when the dialog opened left the Destroy consent of -AgentOperationConsent with its tag but without the description
     // on its primary button. So this asks for the button again after every layout pass until the dialog closes, and it
-    // writes only when the description differs.
-    private sealed class ConsentDescription
+    // writes only when the description differs. LayoutUpdated reaches every layout pass in the process, and a dialog that
+    // never opens never raises Closed, so the owner disposes this on every exit or it keeps describing that dialog.
+    private sealed class ConsentDescription : IDisposable
     {
         private readonly ContentDialog dialog;
         private readonly ConsentContent content;
+        private int unsubscribed;
 #if PODWIN_UI_SMOKE
         private int writes;
 #endif
 
-        public static void Attach(ContentDialog dialog, ConsentContent content)
+        public static ConsentDescription? Attach(ContentDialog dialog, ConsentContent content)
         {
             if (!ConsentConsequence.ShowsLine(content))
-                return;
+                return null;
             AutomationProperties.SetHelpText(dialog, ConsentConsequence.DialogDescription(content));
-            _ = new ConsentDescription(dialog, content);
+            return new ConsentDescription(dialog, content);
         }
 
         private ConsentDescription(ContentDialog dialog, ConsentContent content)
@@ -234,12 +237,19 @@ internal static class ContentDialogPresenter
             dialog.Closed += Dialog_Closed;
         }
 
+        public void Dispose() => Unsubscribe();
+
         private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args) => Describe();
 
         private void Dialog_LayoutUpdated(object? sender, object args) => Describe();
 
-        private void Dialog_Closed(ContentDialog sender, ContentDialogClosedEventArgs args)
+        private void Dialog_Closed(ContentDialog sender, ContentDialogClosedEventArgs args) => Unsubscribe();
+
+        // Closed and Dispose both end it, in either order, and the second finds nothing left to remove.
+        private void Unsubscribe()
         {
+            if (Interlocked.Exchange(ref unsubscribed, 1) != 0)
+                return;
             dialog.Opened -= Dialog_Opened;
             dialog.LayoutUpdated -= Dialog_LayoutUpdated;
             dialog.Closed -= Dialog_Closed;
