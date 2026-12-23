@@ -48,4 +48,22 @@ public sealed class StarterLaunchDocsTests
             Assert.Contains(promise, guide, StringComparison.Ordinal);
         Assert.Contains("Pull & run is offered only for a starter of **Safe starters** that keeps running.", guide, StringComparison.Ordinal);
     }
+
+    // A person who sees a result with one of these titles looks for it in the troubleshooting page.
+    [Fact]
+    public void TroubleshootingQuotesTheTitleOfEveryResultThatAFailedLaunchShows()
+    {
+        var strings = LocalizationTests.English;
+        var troubleshooting = Regex.Replace(SourceTree.Read(@"docs\troubleshooting.rst"), @"\s+", " ");
+
+        foreach (var key in new[]
+        {
+            "StarterLaunchOutcomeNotIdentifiedTitle",
+            "StarterLaunchOutcomeChangedTitle",
+            "StarterLaunchOutcomeNotStartedTitle",
+            "StarterLaunchOutcomeUnknownTitle",
+            "StarterLaunchOutcomeExitedTitle"
+        })
+            Assert.Contains($"**{strings.GetString(key)}:**", troubleshooting, StringComparison.Ordinal);
+    }
 }

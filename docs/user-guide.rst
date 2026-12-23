@@ -46,7 +46,7 @@ Then run your first container:
 
 For a starter that keeps running, such as NGINX, steps 3 and 4 can be one flow: choose it
 under **Safe starters** and select **Pull & run…**. Each of its two steps still asks for its
-own confirmation. See `Pull and run a starter`_.
+own confirmation. See `Start an app from a starter`_.
 
 PodWin asks before it downloads, runs, changes, or deletes anything. The only exception is
 stopping a sandbox: **Kill Switch** and **Stop sandbox** act at once.
@@ -363,7 +363,7 @@ the dialog opens on **Safe starters**.
   terminal, and an image that needs your files or code can't run without them. Choosing a
   row only fills in the reference. **Review pull…** is still what starts the review. For a
   starter that keeps running, the dialog offers **Pull & run…** and **Pull only…** instead.
-  See `Pull and run a starter`_.
+  See `Start an app from a starter`_.
 * The pin button on a row adds the image to **Pinned**. **Recent** lists the images that
   PodWin pulled for you, newest first. The two lists stay on this PC in a small file next to
   your settings. PodWin writes that file only when you pin or unpin an image, when a pull
@@ -399,8 +399,8 @@ organization** and can't be chosen, its search is off, and **Review pull…** is
 reference to it. Opening the dialog, choosing a registry, typing, filtering the starters,
 choosing a row and pinning contact no registry and start nothing.
 
-Pull and run a starter
-~~~~~~~~~~~~~~~~~~~~~~
+Start an app from a starter
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 When you choose a starter that keeps running in **Safe starters**, such as a web server, a
 database or a cache, the first button of the dialog is **Pull & run…** and the second is
