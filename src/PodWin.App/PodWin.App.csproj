@@ -83,6 +83,8 @@
     <Compile Remove="SdkOrdinaryContainerSettings.cs" />
     <Compile Remove="StoreStartup\WindowsStartupTask.cs" />
     <Compile Remove="WindowImageArchivePicker.cs" />
+    <Compile Remove="WindowRunFolderPicker.cs" />
+    <Compile Remove="WindowsHostPortReader.cs" />
     <Compile Remove="AgentSandboxes\*.cs" />
     <Compile Include="AgentSandboxes\WinUiSandboxConsent.cs" />
   </ItemGroup>

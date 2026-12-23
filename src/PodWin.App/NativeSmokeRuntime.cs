@@ -1203,8 +1203,71 @@ internal sealed partial class NativeSmokeRuntime(
         "sha256:" + (Array.IndexOf(runReferences, reference) + 1).ToString("x64", System.Globalization.CultureInfo.InvariantCulture);
 
     internal RuntimeCapabilityContext ContainerRunCapabilityContext(RuntimeChannel channel) =>
-        new(smokeClientVersion, smokeClientVersion, WslcSdk.PackageVersion, 26300,
+        new(containerRunMode ? RunSmokeWslcVersion : smokeClientVersion,
+            containerRunMode ? RunSmokeWslcVersion : smokeClientVersion, WslcSdk.PackageVersion, 26300,
             unknownArchitectureMode ? RuntimeArchitecture.Unknown : RuntimeArchitecture.X64, channel);
+
+    // The Run form's reads of this PC, as fakes. The folder checker, the picker and the ports never touch the disk or the
+    // network, and the presets stay in memory.
+    internal const string RunSmokeWslcVersion = "3.1.1";
+    internal const string RunSmokeFolder = @"C:\SmokeData";
+    internal const string RunSmokeMissingFolder = @"C:\SmokeMissing";
+    internal const string RunSmokeLinkFolder = @"C:\SmokeLink";
+    internal const int RunSmokePortInUse = 8090;
+
+    internal IRunFolderChecker RunFolderChecker { get; } = new SmokeRunFolderChecker();
+
+    internal IHostPortReader RunPortReader { get; } = new SmokeRunPortReader();
+
+    internal IRunFolderPicker RunFolderPicker { get; } = new SmokeRunFolderPicker();
+
+    internal static IRunPresetStore CreateRunPresetStore() => new SmokeRunPresetStore();
+
+    private sealed class SmokeRunFolderChecker : IRunFolderChecker
+    {
+        public RunFolderProblem Check(string path) => path switch
+        {
+            RunSmokeFolder => RunFolderProblem.None,
+            RunSmokeMissingFolder => RunFolderProblem.Missing,
+            RunSmokeLinkFolder => RunFolderProblem.Link,
+            @"C:\" => RunFolderProblem.DriveRoot,
+            _ when path.StartsWith(@"\\", StringComparison.Ordinal) => RunFolderProblem.NotLocal,
+            _ => RunFolderProblem.Invalid
+        };
+    }
+
+    private sealed class SmokeRunPortReader : IHostPortReader
+    {
+        public HostPortSnapshot Read() => new([RunSmokePortInUse]);
+    }
+
+    private sealed class SmokeRunFolderPicker : IRunFolderPicker
+    {
+        public Task<string?> PickAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(RunSmokeFolder);
+    }
+
+    // Like the file, it leaves a hidden value out of a preset that did not ask for it.
+    private sealed class SmokeRunPresetStore : IRunPresetStore
+    {
+        private System.Collections.Immutable.ImmutableArray<RunPreset> presets = [];
+
+        public Task<RunPresetLoadResult> LoadAsync(CancellationToken cancellationToken) => Task.FromResult(new RunPresetLoadResult(presets));
+
+        public Task SaveAsync(System.Collections.Immutable.ImmutableArray<RunPreset> next, CancellationToken cancellationToken)
+        {
+            presets = [.. next.Select(preset => preset with
+            {
+                Values = preset.Values with
+                {
+                    Environment = [.. preset.Values.Environment.Select(variable =>
+                        variable.Hidden && !preset.IncludesHiddenValues ? variable with { Value = null } : variable)]
+                }
+            })];
+            return Task.CompletedTask;
+        }
+
+        public Task StartNewAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
 
     internal RuntimeCapabilityContext ContainerActionsCapabilityContext(RuntimeChannel channel) =>
         ContainerRunCapabilityContext(channel);
@@ -1213,7 +1276,7 @@ internal sealed partial class NativeSmokeRuntime(
         OrdinaryContainerRunPlan plan, CancellationToken cancellationToken) =>
         OrdinaryContainerRunExecutor.RunAsync(
             plan, OrdinaryRunQualification.Qualified, () => new RunSession(this, plan.ImageReference),
-            runTimeProvider, cancellationToken);
+            runTimeProvider, cancellationToken, RunFolderChecker);
 
     private static string RunImageList() => string.Join('\n', runReferences.Select(reference =>
     {

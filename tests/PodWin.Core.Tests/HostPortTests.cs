@@ -65,7 +65,7 @@ public sealed class HostPortTests
     [Fact]
     public void OnlyListenersThatCollideWithLoopbackCountAsInUse()
     {
-        var snapshot = WindowsHostPortReader.FromEndpoints(
+        var snapshot = HostPortSnapshot.FromEndpoints(
             [
                 new IPEndPoint(IPAddress.Any, 1001), new IPEndPoint(IPAddress.Loopback, 1002),
                 new IPEndPoint(IPAddress.IPv6Any, 1003), new IPEndPoint(other, 1004), new IPEndPoint(IPAddress.IPv6Loopback, 1005)
@@ -79,10 +79,14 @@ public sealed class HostPortTests
     }
 
     [Fact]
-    public void ReadingTheTableOfWindowsOpensNoListenerAndReturnsAKnownList()
+    public void TheWindowsReaderLivesInTheAppAndOnlyReadsTheTableOfWindows()
     {
-        var snapshot = new WindowsHostPortReader().Read();
+        var reader = SourceTree.Read(@"src\PodWin.App\WindowsHostPortReader.cs");
 
-        Assert.True(snapshot.IsKnown);
+        Assert.Contains("properties.GetActiveTcpListeners()", reader, StringComparison.Ordinal);
+        Assert.Contains("HostPortSnapshot.Unknown", reader, StringComparison.Ordinal);
+        foreach (var forbidden in new[] { "new TcpListener", ".Listen(", ".Bind(", "new Socket" })
+            Assert.DoesNotContain(forbidden, reader, StringComparison.Ordinal);
+        Assert.Matches(@"<Compile Remove=""WindowsHostPortReader\.cs"" />", SourceTree.Read(@"src\PodWin.App\PodWin.App.csproj"));
     }
 }

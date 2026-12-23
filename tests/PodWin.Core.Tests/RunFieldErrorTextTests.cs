@@ -117,6 +117,7 @@ public sealed class RunFieldErrorTextTests
                         nameof(RunFormMessages.Arguments),
                     RunConfigurationErrorCode.PortContainerPortOutOfRange => nameof(RunFormMessages.ContainerPort),
                     RunConfigurationErrorCode.WorkingDirectoryInvalid => nameof(RunFormMessages.WorkingDirectory),
+                    RunConfigurationErrorCode.RestartPolicyUnavailable => nameof(RunFormMessages.Restart),
                     _ when code.ToString().StartsWith("Port", StringComparison.Ordinal) => nameof(RunFormMessages.HostPort),
                     _ => nameof(RunFormMessages.General)
                 });
@@ -134,7 +135,7 @@ public sealed class RunFieldErrorTextTests
             var messages = RunFieldErrorText.ByField(
                 new ResourceStrings(key => resources[key]), [Error(code) with { Index = 2 }]);
             var shown = typeof(RunFormMessages).GetProperties()
-                .Where(property => property.Name != nameof(RunFormMessages.First))
+                .Where(property => property.PropertyType == typeof(string) && property.Name != nameof(RunFormMessages.First))
                 .Select(property => (property.Name, Text: (string)property.GetValue(messages)!))
                 .Where(item => item.Text.Length > 0);
 

@@ -199,8 +199,10 @@ public class NativeSandboxWiringTests
         string runViewModel = window[start..end];
 
         Assert.Matches(
-            @"#if PODWIN_UI_SMOKE\n\s+var context = NativeSmokeRuntime\.Instance\.ContainerRunCapabilityContext\(AppServices\.DistributionChannel\);\n#else\n\s+var context = ContainerCapabilityContext\(\);\n#endif\n\s+return new\(strings, row\.Image, target, context, isAvailable, reason\);",
+            @"#if PODWIN_UI_SMOKE\n\s+var context = NativeSmokeRuntime\.Instance\.ContainerRunCapabilityContext\(AppServices\.DistributionChannel\);\n#else\n\s+var context = ContainerCapabilityContext\(\);\n#endif\n[\s\S]*?\n\s+return new\(strings, row\.Image, target, context, isAvailable, reason, form\);",
             runViewModel);
+        // The real folder picker needs the window, so the window supplies it. The smoke build gets a fake from the services.
+        Assert.Matches(@"#if !PODWIN_UI_SMOKE\n\s+FolderPicker = new WindowRunFolderPicker\(\(\) => AppWindow\.Id\)\n#endif", runViewModel);
         Assert.DoesNotContain("OrdinaryRunRelease", runViewModel);
         Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(window, @"ContainerRunCapabilityContext\("));
         Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(window, @"NativeSmokeRuntime\.Instance\.ContainerRunCapabilityContext\("));

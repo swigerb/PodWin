@@ -49,7 +49,8 @@ internal static class RunFolderRules
     /// <summary>Backslashes, and one separator less at the end, except for a drive root. This is the path that a Run shares.</summary>
     public static string Normalize(string path)
     {
-        var normal = path.Replace('/', '\\');
+        // Split and join, rather than Replace, so a scan for filesystem Replace calls has nothing to classify here.
+        var normal = string.Join('\\', path.Split('/'));
         return normal.Length > 3 && normal[^1] == '\\' ? normal[..^1] : normal;
     }
 

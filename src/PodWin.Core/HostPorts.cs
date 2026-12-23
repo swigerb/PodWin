@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Net;
-using System.Net.NetworkInformation;
 using System.Net.Sockets;
 
 namespace PodWin.Core;
@@ -38,6 +37,18 @@ public sealed class HostPortSnapshot
     public bool IsInUse(int port) => inUse?.Contains(port) == true;
 
     /// <summary>
+    /// The ports from the table of Windows: the listeners, and the local ports of connections that a new listener would
+    /// collide with. A listener on another address of this PC doesn't stop PodWin from using the same port on 127.0.0.1.
+    /// </summary>
+    public static HostPortSnapshot FromEndpoints(IEnumerable<IPEndPoint> listeners, IEnumerable<IPEndPoint> connections)
+    {
+        ArgumentNullException.ThrowIfNull(listeners);
+        ArgumentNullException.ThrowIfNull(connections);
+
+        return new(listeners.Concat(connections).Where(Collides).Select(endpoint => endpoint.Port));
+    }
+
+    /// <summary>
     /// Keeps <paramref name="preferred"/> when it is free; otherwise takes the next free port, up to
     /// <paramref name="span"/> above it. <paramref name="alsoTaken"/> holds ports that the same form already uses.
     /// </summary>
@@ -54,38 +65,15 @@ public sealed class HostPortSnapshot
                 return new(HostPortChoiceKind.Moved, port);
         return new(HostPortChoiceKind.NoneFree, preferred);
     }
-}
-
-public interface IHostPortReader
-{
-    HostPortSnapshot Read();
-}
-
-/// <summary>Reads the TCP table of Windows: the listeners, and the local ports of connections that a new listener would collide with.</summary>
-public sealed class WindowsHostPortReader : IHostPortReader
-{
-    public HostPortSnapshot Read()
-    {
-        try
-        {
-            var properties = IPGlobalProperties.GetIPGlobalProperties();
-            return FromEndpoints(
-                properties.GetActiveTcpListeners(),
-                properties.GetActiveTcpConnections().Select(connection => connection.LocalEndPoint));
-        }
-        catch (Exception exception) when (
-            exception is NetworkInformationException or PlatformNotSupportedException or UnauthorizedAccessException)
-        {
-            return HostPortSnapshot.Unknown;
-        }
-    }
-
-    // A listener on another address of this PC doesn't stop PodWin from using the same port on 127.0.0.1.
-    internal static HostPortSnapshot FromEndpoints(IEnumerable<IPEndPoint> listeners, IEnumerable<IPEndPoint> connections) =>
-        new(listeners.Concat(connections).Where(Collides).Select(endpoint => endpoint.Port));
 
     private static bool Collides(IPEndPoint endpoint) =>
         endpoint.Address.Equals(IPAddress.Any) ||
         endpoint.Address.Equals(IPAddress.Loopback) ||
         (endpoint.Address.AddressFamily == AddressFamily.InterNetworkV6 && endpoint.Address.Equals(IPAddress.IPv6Any));
+}
+
+/// <summary>Reads which TCP ports are in use. The Windows reader lives in the app; tests use a fake.</summary>
+public interface IHostPortReader
+{
+    HostPortSnapshot Read();
 }

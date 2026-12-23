@@ -6398,6 +6398,99 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunErrorRestartPolicyUnavailable" xml:space="preserve"><value>Neustartrichtlinien erfordern WSLc 3.1.0 oder höher. Aktualisieren Sie WSLc, oder wählen Sie „Kein Neustart“.</value></data>
   <data name="ContainerRunErrorEnvironmentValueLineBreak" xml:space="preserve"><value>Mit einer Neustartrichtlinie werden Werte in einer Datei gesendet, deshalb darf ein Wert keinen Zeilenumbruch enthalten. Entfernen Sie den Zeilenumbruch, oder wählen Sie „Kein Neustart“.</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Überprüfen Sie diese Einstellung, und versuchen Sie es erneut.</value></data>
+  <data name="ContainerRunGroupMorePorts" xml:space="preserve"><value>Weitere Ports</value></data>
+  <data name="ContainerRunGroupEnvironment" xml:space="preserve"><value>Umgebungswerte</value></data>
+  <data name="ContainerRunGroupMounts" xml:space="preserve"><value>Ordner und Volumes</value></data>
+  <data name="ContainerRunGroupAdvanced" xml:space="preserve"><value>Erweitert</value></data>
+  <data name="ContainerRunGroupPresets" xml:space="preserve"><value>Voreinstellungen</value></data>
+  <data name="ContainerRunGroupHeaderCount" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="ContainerRunGroupHeaderAttention" xml:space="preserve"><value>{0} (erfordert Aufmerksamkeit)</value></data>
+  <data name="ContainerRunMorePortsNeedPublish" xml:space="preserve"><value>Aktivieren Sie zuerst „Einen Port nur auf diesem PC veröffentlichen“. Danach können Sie weitere Ports hinzufügen.</value></data>
+  <data name="ContainerRunPortsUnknown" xml:space="preserve"><value>PodWin konnte nicht lesen, welche Ports dieser PC verwendet, und kann deshalb nicht sagen, ob dieser Port frei ist.</value></data>
+  <data name="ContainerRunVolumesUnavailable" xml:space="preserve"><value>Sie können jetzt kein Volume auswählen, weil die Liste der Volumes nicht aktuell ist. Öffnen Sie die Volumes, und aktualisieren Sie die Liste.</value></data>
+  <data name="ContainerRunRestartUnavailable" xml:space="preserve"><value>Neustartrichtlinien erfordern WSLc 3.1.0 oder höher in PodWin und in der installierten Runtime.</value></data>
+  <data name="ContainerRunRestartNote" xml:space="preserve"><value>Die Neustartrichtlinie kann nach dem Erstellen des Containers nicht mehr geändert werden. Erstellen Sie den Container dazu erneut.</value></data>
+  <data name="ContainerRunRestartNoteNo" xml:space="preserve"><value>PodWin startet diesen Container nicht von selbst neu. Eine Neustartrichtlinie kann nach dem Erstellen des Containers nicht mehr hinzugefügt werden.</value></data>
+  <data name="ContainerRunMountReadsFolder" xml:space="preserve"><value>Der Container kann diesen Ordner lesen.</value></data>
+  <data name="ContainerRunMountChangesFolder" xml:space="preserve"><value>Der Container kann Dateien in diesem Ordner lesen, ändern und löschen.</value></data>
+  <data name="ContainerRunBrowseFailed" xml:space="preserve"><value>PodWin konnte die Ordnerauswahl nicht öffnen. Geben Sie stattdessen den Ordnerpfad ein.</value></data>
+  <data name="ContainerRunRestartLabelNo" xml:space="preserve"><value>Kein Neustart</value></data>
+  <data name="ContainerRunRestartLabelOnFailure" xml:space="preserve"><value>Bei Fehler</value></data>
+  <data name="ContainerRunRestartLabelAlways" xml:space="preserve"><value>Immer</value></data>
+  <data name="ContainerRunRestartLabelUnlessStopped" xml:space="preserve"><value>Außer bei manuellem Stopp</value></data>
+  <data name="ContainerRunRowLabelPort" xml:space="preserve"><value>Zusätzlicher Port {0}</value></data>
+  <data name="ContainerRunRowLabelEnvironment" xml:space="preserve"><value>Umgebungswert {0}</value></data>
+  <data name="ContainerRunRowLabelMount" xml:space="preserve"><value>Ordner oder Volume {0}</value></data>
+  <data name="ContainerRunRowMessage" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="ContainerRunRowHostAddressName" xml:space="preserve"><value>127.0.0.1, Hostadresse nur auf diesen PC festgelegt</value></data>
+  <data name="ContainerRunRowHostPortHeader" xml:space="preserve"><value>Hostport</value></data>
+  <data name="ContainerRunRowContainerPortHeader" xml:space="preserve"><value>Containerport</value></data>
+  <data name="ContainerRunRowHostPortName" xml:space="preserve"><value>Zusätzlicher Port {0}, Hostport auf diesem PC</value></data>
+  <data name="ContainerRunRowContainerPortName" xml:space="preserve"><value>Zusätzlicher Port {0}, Containerport, TCP</value></data>
+  <data name="ContainerRunRowPortRemoveName" xml:space="preserve"><value>Zusätzlichen Port {0} entfernen</value></data>
+  <data name="ContainerRunRowEnvironmentNameHeader" xml:space="preserve"><value>Variablenname</value></data>
+  <data name="ContainerRunRowEnvironmentValueHeader" xml:space="preserve"><value>Wert</value></data>
+  <data name="ContainerRunRowEnvironmentHiddenText" xml:space="preserve"><value>Diesen Wert verborgen halten</value></data>
+  <data name="ContainerRunRowEnvironmentRevealText" xml:space="preserve"><value>Diesen Wert anzeigen oder ausblenden</value></data>
+  <data name="ContainerRunRowEnvironmentNameName" xml:space="preserve"><value>Umgebungswert {0}, Variablenname</value></data>
+  <data name="ContainerRunRowEnvironmentValueName" xml:space="preserve"><value>Umgebungswert {0}, Wert</value></data>
+  <data name="ContainerRunRowEnvironmentHiddenName" xml:space="preserve"><value>Umgebungswert {0}, diesen Wert verborgen halten</value></data>
+  <data name="ContainerRunRowEnvironmentRevealName" xml:space="preserve"><value>Umgebungswert {0}, diesen Wert anzeigen oder ausblenden</value></data>
+  <data name="ContainerRunRowEnvironmentRemoveName" xml:space="preserve"><value>Umgebungswert {0} entfernen</value></data>
+  <data name="ContainerRunRowEnvironmentLicenseText" xml:space="preserve"><value>Ich akzeptiere die Lizenz: {0}</value></data>
+  <data name="ContainerRunRowEnvironmentLicenseName" xml:space="preserve"><value>Umgebungswert {0}, Lizenz akzeptieren: {1}</value></data>
+  <data name="ContainerRunRowEnvironmentLicenseLink" xml:space="preserve"><value>Lizenz lesen</value></data>
+  <data name="ContainerRunRowEnvironmentLicenseLinkName" xml:space="preserve"><value>Lizenz lesen: {0}</value></data>
+  <data name="ContainerRunRowValueRequired" xml:space="preserve"><value>Erforderlich</value></data>
+  <data name="ContainerRunRowMountFolderHeader" xml:space="preserve"><value>Windows-Ordner</value></data>
+  <data name="ContainerRunRowMountVolumeHeader" xml:space="preserve"><value>Name des Volumes</value></data>
+  <data name="ContainerRunRowMountTargetHeader" xml:space="preserve"><value>Pfad im Container</value></data>
+  <data name="ContainerRunRowMountReadOnlyText" xml:space="preserve"><value>Schreibgeschützt</value></data>
+  <data name="ContainerRunRowMountBrowseText" xml:space="preserve"><value>Durchsuchen…</value></data>
+  <data name="ContainerRunRowMountFolderName" xml:space="preserve"><value>Ordner oder Volume {0}, Windows-Ordner</value></data>
+  <data name="ContainerRunRowMountVolumeName" xml:space="preserve"><value>Ordner oder Volume {0}, Name des Volumes</value></data>
+  <data name="ContainerRunRowMountTargetName" xml:space="preserve"><value>Ordner oder Volume {0}, Pfad im Container</value></data>
+  <data name="ContainerRunRowMountAccessName" xml:space="preserve"><value>Ordner oder Volume {0}, schreibgeschützt</value></data>
+  <data name="ContainerRunRowMountRemoveName" xml:space="preserve"><value>Ordner oder Volume {0} entfernen</value></data>
+  <data name="ContainerRunRowMountBrowseName" xml:space="preserve"><value>Durchsuchen: Windows-Ordner für Ordner oder Volume {0}</value></data>
+  <data name="ContainerRunApplyArgumentLineBreak" xml:space="preserve"><value>Diese Voreinstellung enthält ein Argument mit einem Zeilenumbruch, das das Formular nicht darstellen kann. Es wurde nichts geändert.</value></data>
+  <data name="ContainerRunApplyTooMany" xml:space="preserve"><value>Diese Voreinstellung enthält mehr Ports, Werte oder Ordner, als das Formular aufnehmen kann. Es wurde nichts geändert.</value></data>
+  <data name="ContainerRunPresetSaved" xml:space="preserve"><value>Die Voreinstellung „{0}“ wurde gespeichert.</value></data>
+  <data name="ContainerRunPresetReplaced" xml:space="preserve"><value>Die Voreinstellung „{0}“ wurde ersetzt.</value></data>
+  <data name="ContainerRunPresetRenamed" xml:space="preserve"><value>Die Voreinstellung wurde in „{0}“ umbenannt.</value></data>
+  <data name="ContainerRunPresetDeleted" xml:space="preserve"><value>Die Voreinstellung „{0}“ wurde gelöscht.</value></data>
+  <data name="ContainerRunPresetApplied" xml:space="preserve"><value>Das Formular wurde mit der Voreinstellung „{0}“ ausgefüllt. Es wurde nichts ausgeführt.</value></data>
+  <data name="ContainerRunPresetNameInvalid" xml:space="preserve"><value>Geben Sie einen Namen mit 1 bis 64 Zeichen ein, ohne Steuerzeichen.</value></data>
+  <data name="ContainerRunPresetNameTaken" xml:space="preserve"><value>Eine andere Voreinstellung hat diesen Namen bereits.</value></data>
+  <data name="ContainerRunPresetLimitReached" xml:space="preserve"><value>Sie können bis zu 50 Voreinstellungen speichern. Löschen Sie zuerst eine.</value></data>
+  <data name="ContainerRunPresetNotFound" xml:space="preserve"><value>Diese Voreinstellung gibt es nicht mehr.</value></data>
+  <data name="ContainerRunPresetUnavailable" xml:space="preserve"><value>PodWin kann die Datei mit den Voreinstellungen erst ändern, wenn Sie eine neue Liste beginnen.</value></data>
+  <data name="ContainerRunPresetTooLarge" xml:space="preserve"><value>Diese Voreinstellung ist zu groß zum Speichern oder enthält ein Zeichen, das nicht gespeichert werden kann.</value></data>
+  <data name="ContainerRunPresetFailed" xml:space="preserve"><value>PodWin konnte die Voreinstellungen nicht speichern. Versuchen Sie es erneut.</value></data>
+  <data name="ContainerRunPresetStartedNew" xml:space="preserve"><value>Eine neue Liste wurde begonnen. PodWin hat die alte Datei daneben aufbewahrt.</value></data>
+  <data name="ContainerRunPresetNoticeInvalid" xml:space="preserve"><value>Die Datei mit den Voreinstellungen ist beschädigt, daher kann PodWin sie weder verwenden noch ändern. Sie bleibt unverändert erhalten. Beginnen Sie eine neue Liste, um Voreinstellungen zu speichern.</value></data>
+  <data name="ContainerRunPresetNoticeNewer" xml:space="preserve"><value>Die Datei mit den Voreinstellungen wurde von einer neueren PodWin-Version gespeichert, daher kann diese Version sie weder verwenden noch ändern. Sie bleibt unverändert erhalten. Beginnen Sie eine neue Liste, um Voreinstellungen zu speichern.</value></data>
+  <data name="ContainerRunPresetNoticeUnreadable" xml:space="preserve"><value>PodWin kann die Datei mit den Voreinstellungen im Moment nicht lesen. Sie bleibt unverändert erhalten. Schließen Sie das Formular, und öffnen Sie es später erneut.</value></data>
+  <data name="ContainerRunPresetPromptReplace" xml:space="preserve"><value>Die Voreinstellung „{0}“ durch den aktuellen Inhalt des Formulars ersetzen?</value></data>
+  <data name="ContainerRunPresetPromptDelete" xml:space="preserve"><value>Die Voreinstellung „{0}“ löschen? Das lässt sich nicht rückgängig machen.</value></data>
+  <data name="ContainerRunPresetPromptReplaceButton" xml:space="preserve"><value>Ersetzen</value></data>
+  <data name="ContainerRunPresetPromptDeleteButton" xml:space="preserve"><value>Löschen</value></data>
+  <data name="ContainerRunFieldPorts" xml:space="preserve"><value>Veröffentlichte Ports</value></data>
+  <data name="ContainerRunFieldWorkingDirectory" xml:space="preserve"><value>Arbeitsverzeichnis</value></data>
+  <data name="ContainerRunFieldEnvironment" xml:space="preserve"><value>Umgebungswerte</value></data>
+  <data name="ContainerRunFieldMounts" xml:space="preserve"><value>Ordner und Volumes</value></data>
+  <data name="ContainerRunFieldRestart" xml:space="preserve"><value>Neustartrichtlinie</value></data>
+  <data name="ContainerRunReviewEnvironmentHidden" xml:space="preserve"><value>{0}: verborgen</value></data>
+  <data name="ContainerRunReviewEnvironmentVisible" xml:space="preserve"><value>{0}={1}</value></data>
+  <data name="ContainerRunReviewEnvironmentLicense" xml:space="preserve"><value>{0}: Lizenz {1} akzeptiert</value></data>
+  <data name="ContainerRunReviewMountFolder" xml:space="preserve"><value>{0} → {1} ({2})</value></data>
+  <data name="ContainerRunReviewMountVolume" xml:space="preserve"><value>Volume „{0}“ → {1} ({2})</value></data>
+  <data name="ContainerRunAccessReadOnly" xml:space="preserve"><value>schreibgeschützt</value></data>
+  <data name="ContainerRunAccessReadWrite" xml:space="preserve"><value>lesend und schreibend</value></data>
+  <data name="ContainerRunReviewWarnFolderRead" xml:space="preserve"><value>Der Container kann die Windows-Ordner lesen, die Sie schreibgeschützt freigeben.</value></data>
+  <data name="ContainerRunReviewWarnFolderWrite" xml:space="preserve"><value>Der Container kann Dateien in den Windows-Ordnern lesen, ändern und löschen, die Sie lesend und schreibend freigeben.</value></data>
+  <data name="ContainerRunReviewRestartNote" xml:space="preserve"><value>Die Neustartrichtlinie kann nach dem Erstellen des Containers nicht mehr geändert werden.</value></data>
+  <data name="ContainerRunReviewCliRoute" xml:space="preserve"><value>PodWin erstellt diesen Container über die WSLc-Befehlszeile, weil nur die Befehlszeile Neustartrichtlinien kennt. Solange dieser Befehl läuft, können andere Programme auf diesem PC seine Argumente und Ordnerpfade sehen. Umgebungswerte werden in einer privaten Datei übergeben, die PodWin danach löscht.</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Image ausführen</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Überprüfen</value></data>
   <data name="ContainerRunDialog.CloseButtonText" xml:space="preserve"><value>Abbrechen</value></data>
@@ -6419,6 +6512,32 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunHostPort.AutomationProperties.Name" xml:space="preserve"><value>Hostport auf diesem PC</value></data>
   <data name="ContainerRunContainerPort.Header" xml:space="preserve"><value>Containerport</value></data>
   <data name="ContainerRunContainerPort.AutomationProperties.Name" xml:space="preserve"><value>Containerport, TCP</value></data>
+  <data name="ContainerRunAddPort.Content" xml:space="preserve"><value>Port hinzufügen</value></data>
+  <data name="ContainerRunAddEnvironment.Content" xml:space="preserve"><value>Wert hinzufügen</value></data>
+  <data name="ContainerRunAddFolder.Content" xml:space="preserve"><value>Ordner hinzufügen…</value></data>
+  <data name="ContainerRunAddVolume.Content" xml:space="preserve"><value>Volume hinzufügen</value></data>
+  <data name="ContainerRunEnvironmentHelp.Text" xml:space="preserve"><value>Verborgene Werte werden maskiert. PodWin zeigt sie nie in der Überprüfung an, speichert sie nur auf Ihren Wunsch in einer Voreinstellung und schreibt sie nie in ein Protokoll.</value></data>
+  <data name="ContainerRunMountsHelp.Text" xml:space="preserve"><value>Ein freigegebener Ordner oder ein Volume ist für den Container sichtbar. Ein Windows-Ordner ist zunächst schreibgeschützt.</value></data>
+  <data name="ContainerRunWorkingDirectory.Header" xml:space="preserve"><value>Arbeitsverzeichnis</value></data>
+  <data name="ContainerRunWorkingDirectory.PlaceholderText" xml:space="preserve"><value>/app</value></data>
+  <data name="ContainerRunWorkingDirectory.AutomationProperties.Name" xml:space="preserve"><value>Arbeitsverzeichnis im Container</value></data>
+  <data name="ContainerRunWorkingDirectoryHelp.Text" xml:space="preserve"><value>Ein absoluter Linux-Pfad, zum Beispiel /app. Lassen Sie das Feld leer, um das Arbeitsverzeichnis des Images zu verwenden.</value></data>
+  <data name="ContainerRunRestart.Header" xml:space="preserve"><value>Neustartrichtlinie</value></data>
+  <data name="ContainerRunRestart.AutomationProperties.Name" xml:space="preserve"><value>Neustartrichtlinie</value></data>
+  <data name="ContainerRunPresetsHelp.Text" xml:space="preserve"><value>Eine Voreinstellung speichert den Inhalt dieses Formulars. Das Anwenden einer Voreinstellung füllt das Formular aus und führt nichts aus.</value></data>
+  <data name="ContainerRunPresetPick.Header" xml:space="preserve"><value>Gespeicherte Voreinstellungen</value></data>
+  <data name="ContainerRunPresetPick.PlaceholderText" xml:space="preserve"><value>Voreinstellung auswählen</value></data>
+  <data name="ContainerRunPresetPick.AutomationProperties.Name" xml:space="preserve"><value>Gespeicherte Voreinstellungen</value></data>
+  <data name="ContainerRunPresetName.Header" xml:space="preserve"><value>Name der Voreinstellung</value></data>
+  <data name="ContainerRunPresetName.AutomationProperties.Name" xml:space="preserve"><value>Name der Voreinstellung</value></data>
+  <data name="ContainerRunPresetIncludeHidden.Content" xml:space="preserve"><value>Auch verborgene Werte speichern</value></data>
+  <data name="ContainerRunPresetIncludeHiddenWarning.Text" xml:space="preserve"><value>Verborgene Werte werden nicht in Voreinstellungen gespeichert. Wenn Sie sie speichern, werden sie als Klartext in eine Datei geschrieben, die nicht verschlüsselt ist.</value></data>
+  <data name="ContainerRunPresetApply.Text" xml:space="preserve"><value>Anwenden</value></data>
+  <data name="ContainerRunPresetSave.Text" xml:space="preserve"><value>Speichern</value></data>
+  <data name="ContainerRunPresetRename.Text" xml:space="preserve"><value>Umbenennen</value></data>
+  <data name="ContainerRunPresetDelete.Text" xml:space="preserve"><value>Löschen…</value></data>
+  <data name="ContainerRunPresetStartNew.Content" xml:space="preserve"><value>Neue Liste beginnen</value></data>
+  <data name="ContainerRunPresetPromptCancel.Content" xml:space="preserve"><value>Abbrechen</value></data>
   <data name="ImageRunAction.Text" xml:space="preserve"><value>Ausführen…</value></data>
   <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>Image als Container ausführen</value></data>
   <data name="ContainerRunResultOpenInBrowser" xml:space="preserve"><value>Im Browser öffnen</value></data>

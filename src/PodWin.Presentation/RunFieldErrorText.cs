@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using PodWin.Core;
 
@@ -64,15 +65,22 @@ public static class RunFieldErrorText
         ArgumentNullException.ThrowIfNull(strings);
         ArgumentNullException.ThrowIfNull(errors);
 
-        var fields = Relevant(errors).ToLookup(error => Field(error.Code), error => Text(strings, error));
+        var relevant = Relevant(errors);
+        var fields = relevant
+            .Where(error => RunFieldPath.RowOf(error.Field) is null)
+            .ToLookup(error => Field(error.Code), error => Text(strings, error));
         return new(
             Joined(RunFormField.General), Joined(RunFormField.Name), Joined(RunFormField.Arguments),
-            Joined(RunFormField.HostPort), Joined(RunFormField.ContainerPort), Joined(RunFormField.WorkingDirectory));
+            Joined(RunFormField.HostPort), Joined(RunFormField.ContainerPort), Joined(RunFormField.WorkingDirectory),
+            Joined(RunFormField.Restart))
+        {
+            Rows = Rows(strings, relevant)
+        };
 
         string Joined(RunFormField field) => string.Join('\n', fields[field].Distinct(StringComparer.Ordinal));
     }
 
-    private enum RunFormField { General, Name, Arguments, HostPort, ContainerPort, WorkingDirectory }
+    private enum RunFormField { General, Name, Arguments, HostPort, ContainerPort, WorkingDirectory, Restart }
 
     private static RunFormField Field(RunConfigurationErrorCode code) => code switch
     {
@@ -83,8 +91,38 @@ public static class RunFieldErrorText
         RunConfigurationErrorCode.PortMappingRequired or RunConfigurationErrorCode.PortMappingInvalid =>
             RunFormField.HostPort,
         RunConfigurationErrorCode.WorkingDirectoryInvalid => RunFormField.WorkingDirectory,
+        RunConfigurationErrorCode.RestartPolicyUnavailable => RunFormField.Restart,
         _ when IsSpecificPortCode(code) => RunFormField.HostPort,
         _ => RunFormField.General
+    };
+
+    // An error of a group names its row, such as Environment[2].Value. The form moves the port fields there before it asks.
+    private static ImmutableArray<RunRowMessage> Rows(IUiStrings strings, IEnumerable<RunConfigurationError> errors)
+    {
+        return [.. errors
+            .Select(error => (Error: error, Row: RunFieldPath.RowOf(error.Field)))
+            .Where(item => item.Row is not null)
+            .Select(item => (item.Error, Row: item.Row!.Value))
+            .OrderBy(item => RunFieldPath.RowGroups.ToList().IndexOf(item.Row.Group))
+            .ThenBy(item => item.Row.Index)
+            .ThenBy(item => RunRowParts.InRowOrder.ToList().IndexOf(item.Row.Part))
+            .Select(item =>
+            {
+                var text = Text(strings, item.Error);
+                var label = string.Format(
+                    CultureInfo.CurrentCulture, strings.GetString(RowLabelKey(item.Row.Group)), item.Row.Index + 1);
+                return new RunRowMessage(
+                    item.Row.Group, item.Row.Index, item.Row.Part, text,
+                    string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainerRunRowMessage"), label, text));
+            })
+            .DistinctBy(message => (message.Group, message.Index, message.Part, message.Text))];
+    }
+
+    private static string RowLabelKey(string group) => group switch
+    {
+        RunFormGroups.MorePorts => "ContainerRunRowLabelPort",
+        RunFormGroups.Environment => "ContainerRunRowLabelEnvironment",
+        _ => "ContainerRunRowLabelMount"
     };
 
     // Drops a general message when a more precise one covers the same problem.

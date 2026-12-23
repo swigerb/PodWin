@@ -6431,6 +6431,99 @@ ID: {1}
   <data name="ContainerRunErrorRestartPolicyUnavailable" xml:space="preserve"><value>再起動ポリシーには WSLc 3.1.0 以降が必要です。WSLc を更新するか、[再起動しない] を選んでください。</value></data>
   <data name="ContainerRunErrorEnvironmentValueLineBreak" xml:space="preserve"><value>再起動ポリシーを使うと値はファイルで送信されるため、値に改行を含めることはできません。改行を削除するか、[再起動しない] を選んでください。</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>この設定を確認して、もう一度お試しください。</value></data>
+  <data name="ContainerRunGroupMorePorts" xml:space="preserve"><value>その他のポート</value></data>
+  <data name="ContainerRunGroupEnvironment" xml:space="preserve"><value>環境変数の値</value></data>
+  <data name="ContainerRunGroupMounts" xml:space="preserve"><value>フォルダーとボリューム</value></data>
+  <data name="ContainerRunGroupAdvanced" xml:space="preserve"><value>詳細設定</value></data>
+  <data name="ContainerRunGroupPresets" xml:space="preserve"><value>プリセット</value></data>
+  <data name="ContainerRunGroupHeaderCount" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="ContainerRunGroupHeaderAttention" xml:space="preserve"><value>{0} (要確認)</value></data>
+  <data name="ContainerRunMorePortsNeedPublish" xml:space="preserve"><value>先に [この PC のみに 1 つのポートを公開する] をオンにしてください。そのあと、ポートを追加できます。</value></data>
+  <data name="ContainerRunPortsUnknown" xml:space="preserve"><value>この PC が使っているポートを PodWin が読み取れなかったため、このポートが空いているかどうかは判断できません。</value></data>
+  <data name="ContainerRunVolumesUnavailable" xml:space="preserve"><value>ボリュームの一覧が最新ではないため、今はボリュームを選べません。ボリュームの画面を開いて、一覧を更新してください。</value></data>
+  <data name="ContainerRunRestartUnavailable" xml:space="preserve"><value>再起動ポリシーには、PodWin とインストール済みのランタイムの両方で WSLc 3.1.0 以降が必要です。</value></data>
+  <data name="ContainerRunRestartNote" xml:space="preserve"><value>再起動ポリシーは、コンテナーの作成後に変更できません。変更するには、コンテナーを作り直してください。</value></data>
+  <data name="ContainerRunRestartNoteNo" xml:space="preserve"><value>PodWin はこのコンテナーを自動的には再起動しません。再起動ポリシーは、コンテナーの作成後に追加できません。</value></data>
+  <data name="ContainerRunMountReadsFolder" xml:space="preserve"><value>コンテナーはこのフォルダーを読み取れます。</value></data>
+  <data name="ContainerRunMountChangesFolder" xml:space="preserve"><value>コンテナーはこのフォルダー内のファイルを読み取り、変更し、削除できます。</value></data>
+  <data name="ContainerRunBrowseFailed" xml:space="preserve"><value>PodWin がフォルダーの選択ダイアログを開けませんでした。代わりにフォルダーのパスを入力してください。</value></data>
+  <data name="ContainerRunRestartLabelNo" xml:space="preserve"><value>再起動しない</value></data>
+  <data name="ContainerRunRestartLabelOnFailure" xml:space="preserve"><value>失敗時</value></data>
+  <data name="ContainerRunRestartLabelAlways" xml:space="preserve"><value>常に</value></data>
+  <data name="ContainerRunRestartLabelUnlessStopped" xml:space="preserve"><value>停止した場合を除く</value></data>
+  <data name="ContainerRunRowLabelPort" xml:space="preserve"><value>追加のポート {0}</value></data>
+  <data name="ContainerRunRowLabelEnvironment" xml:space="preserve"><value>環境変数の値 {0}</value></data>
+  <data name="ContainerRunRowLabelMount" xml:space="preserve"><value>フォルダーまたはボリューム {0}</value></data>
+  <data name="ContainerRunRowMessage" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="ContainerRunRowHostAddressName" xml:space="preserve"><value>127.0.0.1、ホスト アドレス (この PC に固定)</value></data>
+  <data name="ContainerRunRowHostPortHeader" xml:space="preserve"><value>ホスト ポート</value></data>
+  <data name="ContainerRunRowContainerPortHeader" xml:space="preserve"><value>コンテナー ポート</value></data>
+  <data name="ContainerRunRowHostPortName" xml:space="preserve"><value>追加のポート {0}、この PC 上のホスト ポート</value></data>
+  <data name="ContainerRunRowContainerPortName" xml:space="preserve"><value>追加のポート {0}、コンテナー ポート (TCP)</value></data>
+  <data name="ContainerRunRowPortRemoveName" xml:space="preserve"><value>追加のポート {0} を削除</value></data>
+  <data name="ContainerRunRowEnvironmentNameHeader" xml:space="preserve"><value>名前</value></data>
+  <data name="ContainerRunRowEnvironmentValueHeader" xml:space="preserve"><value>値</value></data>
+  <data name="ContainerRunRowEnvironmentHiddenText" xml:space="preserve"><value>この値を非表示にする</value></data>
+  <data name="ContainerRunRowEnvironmentRevealText" xml:space="preserve"><value>この値を表示または非表示にする</value></data>
+  <data name="ContainerRunRowEnvironmentNameName" xml:space="preserve"><value>環境変数の値 {0}、名前</value></data>
+  <data name="ContainerRunRowEnvironmentValueName" xml:space="preserve"><value>環境変数の値 {0}、値</value></data>
+  <data name="ContainerRunRowEnvironmentHiddenName" xml:space="preserve"><value>環境変数の値 {0}、この値を非表示にする</value></data>
+  <data name="ContainerRunRowEnvironmentRevealName" xml:space="preserve"><value>環境変数の値 {0}、この値を表示または非表示にする</value></data>
+  <data name="ContainerRunRowEnvironmentRemoveName" xml:space="preserve"><value>環境変数の値 {0} を削除</value></data>
+  <data name="ContainerRunRowEnvironmentLicenseText" xml:space="preserve"><value>ライセンスに同意します: {0}</value></data>
+  <data name="ContainerRunRowEnvironmentLicenseName" xml:space="preserve"><value>環境変数の値 {0}、ライセンスに同意する: {1}</value></data>
+  <data name="ContainerRunRowEnvironmentLicenseLink" xml:space="preserve"><value>ライセンスを読む</value></data>
+  <data name="ContainerRunRowEnvironmentLicenseLinkName" xml:space="preserve"><value>ライセンスを読む: {0}</value></data>
+  <data name="ContainerRunRowValueRequired" xml:space="preserve"><value>必須</value></data>
+  <data name="ContainerRunRowMountFolderHeader" xml:space="preserve"><value>Windows のフォルダー</value></data>
+  <data name="ContainerRunRowMountVolumeHeader" xml:space="preserve"><value>ボリューム</value></data>
+  <data name="ContainerRunRowMountTargetHeader" xml:space="preserve"><value>コンテナー内のパス</value></data>
+  <data name="ContainerRunRowMountReadOnlyText" xml:space="preserve"><value>読み取り専用</value></data>
+  <data name="ContainerRunRowMountBrowseText" xml:space="preserve"><value>参照…</value></data>
+  <data name="ContainerRunRowMountFolderName" xml:space="preserve"><value>フォルダーまたはボリューム {0}、Windows のフォルダー</value></data>
+  <data name="ContainerRunRowMountVolumeName" xml:space="preserve"><value>フォルダーまたはボリューム {0}、ボリューム</value></data>
+  <data name="ContainerRunRowMountTargetName" xml:space="preserve"><value>フォルダーまたはボリューム {0}、コンテナー内のパス</value></data>
+  <data name="ContainerRunRowMountAccessName" xml:space="preserve"><value>フォルダーまたはボリューム {0}、読み取り専用</value></data>
+  <data name="ContainerRunRowMountRemoveName" xml:space="preserve"><value>フォルダーまたはボリューム {0} を削除</value></data>
+  <data name="ContainerRunRowMountBrowseName" xml:space="preserve"><value>参照: フォルダーまたはボリューム {0} の Windows のフォルダー</value></data>
+  <data name="ContainerRunApplyArgumentLineBreak" xml:space="preserve"><value>このプリセットには改行を含む引数があり、フォームには表示できません。何も変更されていません。</value></data>
+  <data name="ContainerRunApplyTooMany" xml:space="preserve"><value>このプリセットのポート、値、フォルダーの数がフォームの上限を超えています。何も変更されていません。</value></data>
+  <data name="ContainerRunPresetSaved" xml:space="preserve"><value>プリセット「{0}」を保存しました。</value></data>
+  <data name="ContainerRunPresetReplaced" xml:space="preserve"><value>プリセット「{0}」を置き換えました。</value></data>
+  <data name="ContainerRunPresetRenamed" xml:space="preserve"><value>プリセットの名前を「{0}」に変更しました。</value></data>
+  <data name="ContainerRunPresetDeleted" xml:space="preserve"><value>プリセット「{0}」を削除しました。</value></data>
+  <data name="ContainerRunPresetApplied" xml:space="preserve"><value>プリセット「{0}」でフォームに入力しました。何も実行されていません。</value></data>
+  <data name="ContainerRunPresetNameInvalid" xml:space="preserve"><value>1 ～ 64 文字で、制御文字を含まないプリセット名を入力してください。</value></data>
+  <data name="ContainerRunPresetNameTaken" xml:space="preserve"><value>この名前のプリセットは既にあります。</value></data>
+  <data name="ContainerRunPresetLimitReached" xml:space="preserve"><value>プリセットは 50 個まで保存できます。先に 1 つ削除してください。</value></data>
+  <data name="ContainerRunPresetNotFound" xml:space="preserve"><value>このプリセットは存在しません。</value></data>
+  <data name="ContainerRunPresetUnavailable" xml:space="preserve"><value>新しい一覧を開始するまで、PodWin はプリセットのファイルを変更できません。</value></data>
+  <data name="ContainerRunPresetTooLarge" xml:space="preserve"><value>このプリセットは大きすぎて保存できないか、保存できない文字を含んでいます。</value></data>
+  <data name="ContainerRunPresetFailed" xml:space="preserve"><value>PodWin がプリセットを保存できませんでした。もう一度お試しください。</value></data>
+  <data name="ContainerRunPresetStartedNew" xml:space="preserve"><value>新しい一覧を開始しました。PodWin は以前のファイルをその隣に保管しています。</value></data>
+  <data name="ContainerRunPresetNoticeInvalid" xml:space="preserve"><value>プリセットのファイルが破損しているため、PodWin は使用も変更もできません。ファイルはそのまま保管されます。プリセットを保存するには、新しい一覧を開始してください。</value></data>
+  <data name="ContainerRunPresetNoticeNewer" xml:space="preserve"><value>プリセットのファイルは新しいバージョンの PodWin によって保存されたため、このバージョンでは使用も変更もできません。ファイルはそのまま保管されます。プリセットを保存するには、新しい一覧を開始してください。</value></data>
+  <data name="ContainerRunPresetNoticeUnreadable" xml:space="preserve"><value>今は PodWin がプリセットのファイルを読み取れません。ファイルはそのまま保管されます。フォームを閉じて、後でもう一度開いてください。</value></data>
+  <data name="ContainerRunPresetPromptReplace" xml:space="preserve"><value>プリセット「{0}」を、現在のフォームの内容で置き換えますか?</value></data>
+  <data name="ContainerRunPresetPromptDelete" xml:space="preserve"><value>プリセット「{0}」を削除しますか? この操作は元に戻せません。</value></data>
+  <data name="ContainerRunPresetPromptReplaceButton" xml:space="preserve"><value>置き換える</value></data>
+  <data name="ContainerRunPresetPromptDeleteButton" xml:space="preserve"><value>削除</value></data>
+  <data name="ContainerRunFieldPorts" xml:space="preserve"><value>公開ポート</value></data>
+  <data name="ContainerRunFieldWorkingDirectory" xml:space="preserve"><value>作業ディレクトリ</value></data>
+  <data name="ContainerRunFieldEnvironment" xml:space="preserve"><value>環境変数の値</value></data>
+  <data name="ContainerRunFieldMounts" xml:space="preserve"><value>フォルダーとボリューム</value></data>
+  <data name="ContainerRunFieldRestart" xml:space="preserve"><value>再起動ポリシー</value></data>
+  <data name="ContainerRunReviewEnvironmentHidden" xml:space="preserve"><value>{0}: 非表示</value></data>
+  <data name="ContainerRunReviewEnvironmentVisible" xml:space="preserve"><value>{0}={1}</value></data>
+  <data name="ContainerRunReviewEnvironmentLicense" xml:space="preserve"><value>{0}: ライセンス {1} に同意済み</value></data>
+  <data name="ContainerRunReviewMountFolder" xml:space="preserve"><value>{0} → {1} ({2})</value></data>
+  <data name="ContainerRunReviewMountVolume" xml:space="preserve"><value>ボリューム「{0}」→ {1} ({2})</value></data>
+  <data name="ContainerRunAccessReadOnly" xml:space="preserve"><value>読み取り専用</value></data>
+  <data name="ContainerRunAccessReadWrite" xml:space="preserve"><value>読み取りと書き込み</value></data>
+  <data name="ContainerRunReviewWarnFolderRead" xml:space="preserve"><value>読み取り専用で共有する Windows のフォルダーを、コンテナーは読み取れます。</value></data>
+  <data name="ContainerRunReviewWarnFolderWrite" xml:space="preserve"><value>読み取りと書き込みで共有する Windows のフォルダー内のファイルを、コンテナーは読み取り、変更し、削除できます。</value></data>
+  <data name="ContainerRunReviewRestartNote" xml:space="preserve"><value>再起動ポリシーは、コンテナーの作成後に変更できません。</value></data>
+  <data name="ContainerRunReviewCliRoute" xml:space="preserve"><value>再起動ポリシーはコマンド ラインでしか使えないため、PodWin はこのコンテナーを WSLc のコマンド ラインで作成します。そのコマンドの実行中は、この PC 上の他のプログラムが引数とフォルダーのパスを見られます。環境変数の値は、PodWin があとで削除するプライベートなファイルで渡されます。</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>イメージを実行</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>確認</value></data>
   <data name="ContainerRunDialog.CloseButtonText" xml:space="preserve"><value>キャンセル</value></data>
@@ -6452,6 +6545,32 @@ ID: {1}
   <data name="ContainerRunHostPort.AutomationProperties.Name" xml:space="preserve"><value>この PC のホスト ポート</value></data>
   <data name="ContainerRunContainerPort.Header" xml:space="preserve"><value>コンテナー ポート</value></data>
   <data name="ContainerRunContainerPort.AutomationProperties.Name" xml:space="preserve"><value>コンテナー ポート (TCP)</value></data>
+  <data name="ContainerRunAddPort.Content" xml:space="preserve"><value>ポートを追加</value></data>
+  <data name="ContainerRunAddEnvironment.Content" xml:space="preserve"><value>値を追加</value></data>
+  <data name="ContainerRunAddFolder.Content" xml:space="preserve"><value>フォルダーを追加…</value></data>
+  <data name="ContainerRunAddVolume.Content" xml:space="preserve"><value>ボリュームを追加</value></data>
+  <data name="ContainerRunEnvironmentHelp.Text" xml:space="preserve"><value>非表示の値はマスクされます。PodWin は、それらを確認画面に表示せず、お客様が求めない限りプリセットに保存せず、ログにも書き込みません。</value></data>
+  <data name="ContainerRunMountsHelp.Text" xml:space="preserve"><value>共有したフォルダーやボリュームは、コンテナーから見えます。Windows のフォルダーは、最初は読み取り専用です。</value></data>
+  <data name="ContainerRunWorkingDirectory.Header" xml:space="preserve"><value>作業ディレクトリ</value></data>
+  <data name="ContainerRunWorkingDirectory.PlaceholderText" xml:space="preserve"><value>/app</value></data>
+  <data name="ContainerRunWorkingDirectory.AutomationProperties.Name" xml:space="preserve"><value>コンテナー内の作業ディレクトリ</value></data>
+  <data name="ContainerRunWorkingDirectoryHelp.Text" xml:space="preserve"><value>/app のような Linux の絶対パス。空のままにすると、イメージ自身の作業ディレクトリが使われます。</value></data>
+  <data name="ContainerRunRestart.Header" xml:space="preserve"><value>再起動ポリシー</value></data>
+  <data name="ContainerRunRestart.AutomationProperties.Name" xml:space="preserve"><value>再起動ポリシー</value></data>
+  <data name="ContainerRunPresetsHelp.Text" xml:space="preserve"><value>プリセットには、このフォームの内容が保存されます。プリセットを適用するとフォームに入力されるだけで、何も実行されません。</value></data>
+  <data name="ContainerRunPresetPick.Header" xml:space="preserve"><value>保存済みのプリセット</value></data>
+  <data name="ContainerRunPresetPick.PlaceholderText" xml:space="preserve"><value>プリセットを選んでください</value></data>
+  <data name="ContainerRunPresetPick.AutomationProperties.Name" xml:space="preserve"><value>保存済みのプリセット</value></data>
+  <data name="ContainerRunPresetName.Header" xml:space="preserve"><value>プリセット名</value></data>
+  <data name="ContainerRunPresetName.AutomationProperties.Name" xml:space="preserve"><value>プリセット名</value></data>
+  <data name="ContainerRunPresetIncludeHidden.Content" xml:space="preserve"><value>非表示の値も保存する</value></data>
+  <data name="ContainerRunPresetIncludeHiddenWarning.Text" xml:space="preserve"><value>非表示の値は、プリセットには含まれません。保存すると、暗号化されていないファイルにプレーン テキストとして書き込まれます。</value></data>
+  <data name="ContainerRunPresetApply.Text" xml:space="preserve"><value>適用</value></data>
+  <data name="ContainerRunPresetSave.Text" xml:space="preserve"><value>保存</value></data>
+  <data name="ContainerRunPresetRename.Text" xml:space="preserve"><value>名前の変更</value></data>
+  <data name="ContainerRunPresetDelete.Text" xml:space="preserve"><value>削除…</value></data>
+  <data name="ContainerRunPresetStartNew.Content" xml:space="preserve"><value>新しい一覧を開始</value></data>
+  <data name="ContainerRunPresetPromptCancel.Content" xml:space="preserve"><value>キャンセル</value></data>
   <data name="ImageRunAction.Text" xml:space="preserve"><value>実行…</value></data>
   <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>イメージをコンテナーとして実行</value></data>
   <data name="ContainerRunResultOpenInBrowser" xml:space="preserve"><value>ブラウザーで開く</value></data>

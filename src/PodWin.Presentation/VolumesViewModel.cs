@@ -122,6 +122,15 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     public bool IsStale => InventoryState == VolumeInventoryState.Stale;
     public bool HasInventory => volumes is not null;
     private bool IsListCurrent => IsSessionConnected && InventoryState == VolumeInventoryState.Ready;
+
+    /// <summary>
+    /// The names in the list of this session's volumes, or null when that list isn't current. The Run form chooses a volume
+    /// from it, and a list that isn't current says nothing about any volume.
+    /// </summary>
+    public IReadOnlyList<string>? CurrentVolumeNames(RuntimeSession session) =>
+        IsListCurrent && volumes is not null && Equals(connectedSession, session)
+            ? [.. volumes.Select(volume => volume.Name)]
+            : null;
     public bool CanUseRows => CanRefresh && IsListCurrent;
     public bool CanInspectSelected => SelectedVolume is { } row && CanUseIdentity(row);
     public bool CanDeleteSelected => SelectedVolume is { } row && CanDelete(row);

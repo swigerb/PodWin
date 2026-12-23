@@ -2647,6 +2647,99 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunErrorRestartPolicyUnavailable" xml:space="preserve"><value>Restart policies need WSLc 3.1.0 or later. Update WSLc, or choose No restart.</value></data>
   <data name="ContainerRunErrorEnvironmentValueLineBreak" xml:space="preserve"><value>A restart policy sends values in a file, so a value can't have a line break. Remove the line break, or choose No restart.</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Check this setting and try again.</value></data>
+  <data name="ContainerRunGroupMorePorts" xml:space="preserve"><value>More ports</value></data>
+  <data name="ContainerRunGroupEnvironment" xml:space="preserve"><value>Environment values</value></data>
+  <data name="ContainerRunGroupMounts" xml:space="preserve"><value>Folders and volumes</value></data>
+  <data name="ContainerRunGroupAdvanced" xml:space="preserve"><value>Advanced</value></data>
+  <data name="ContainerRunGroupPresets" xml:space="preserve"><value>Presets</value></data>
+  <data name="ContainerRunGroupHeaderCount" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="ContainerRunGroupHeaderAttention" xml:space="preserve"><value>{0} (needs attention)</value></data>
+  <data name="ContainerRunMorePortsNeedPublish" xml:space="preserve"><value>Turn on “Publish one port to this PC only” first. Then you can add more ports.</value></data>
+  <data name="ContainerRunPortsUnknown" xml:space="preserve"><value>PodWin couldn't read which ports this PC uses, so it can't tell whether this port is free.</value></data>
+  <data name="ContainerRunVolumesUnavailable" xml:space="preserve"><value>You can't choose a volume now, because the list of volumes isn't current. Open Volumes and refresh it.</value></data>
+  <data name="ContainerRunRestartUnavailable" xml:space="preserve"><value>Restart policies need WSLc 3.1.0 or later in PodWin and in the installed runtime.</value></data>
+  <data name="ContainerRunRestartNote" xml:space="preserve"><value>The restart policy can't be changed after the container is created. To change it, create the container again.</value></data>
+  <data name="ContainerRunRestartNoteNo" xml:space="preserve"><value>PodWin doesn't restart this container by itself. A restart policy can't be added after the container is created.</value></data>
+  <data name="ContainerRunMountReadsFolder" xml:space="preserve"><value>The container can read this folder.</value></data>
+  <data name="ContainerRunMountChangesFolder" xml:space="preserve"><value>The container can read, change and delete files in this folder.</value></data>
+  <data name="ContainerRunBrowseFailed" xml:space="preserve"><value>PodWin couldn't open the folder picker. Type the folder path instead.</value></data>
+  <data name="ContainerRunRestartLabelNo" xml:space="preserve"><value>No restart</value></data>
+  <data name="ContainerRunRestartLabelOnFailure" xml:space="preserve"><value>On failure</value></data>
+  <data name="ContainerRunRestartLabelAlways" xml:space="preserve"><value>Always</value></data>
+  <data name="ContainerRunRestartLabelUnlessStopped" xml:space="preserve"><value>Unless stopped</value></data>
+  <data name="ContainerRunRowLabelPort" xml:space="preserve"><value>Additional port {0}</value></data>
+  <data name="ContainerRunRowLabelEnvironment" xml:space="preserve"><value>Environment value {0}</value></data>
+  <data name="ContainerRunRowLabelMount" xml:space="preserve"><value>Folder or volume {0}</value></data>
+  <data name="ContainerRunRowMessage" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="ContainerRunRowHostAddressName" xml:space="preserve"><value>127.0.0.1, host address fixed to this PC only</value></data>
+  <data name="ContainerRunRowHostPortHeader" xml:space="preserve"><value>Host port</value></data>
+  <data name="ContainerRunRowContainerPortHeader" xml:space="preserve"><value>Container port</value></data>
+  <data name="ContainerRunRowHostPortName" xml:space="preserve"><value>Additional port {0}, host port on this PC</value></data>
+  <data name="ContainerRunRowContainerPortName" xml:space="preserve"><value>Additional port {0}, container port, TCP</value></data>
+  <data name="ContainerRunRowPortRemoveName" xml:space="preserve"><value>Remove additional port {0}</value></data>
+  <data name="ContainerRunRowEnvironmentNameHeader" xml:space="preserve"><value>Name</value></data>
+  <data name="ContainerRunRowEnvironmentValueHeader" xml:space="preserve"><value>Value</value></data>
+  <data name="ContainerRunRowEnvironmentHiddenText" xml:space="preserve"><value>Keep this value hidden</value></data>
+  <data name="ContainerRunRowEnvironmentRevealText" xml:space="preserve"><value>Show or hide this value</value></data>
+  <data name="ContainerRunRowEnvironmentNameName" xml:space="preserve"><value>Environment value {0}, name</value></data>
+  <data name="ContainerRunRowEnvironmentValueName" xml:space="preserve"><value>Environment value {0}, value</value></data>
+  <data name="ContainerRunRowEnvironmentHiddenName" xml:space="preserve"><value>Environment value {0}, keep this value hidden</value></data>
+  <data name="ContainerRunRowEnvironmentRevealName" xml:space="preserve"><value>Environment value {0}, show or hide this value</value></data>
+  <data name="ContainerRunRowEnvironmentRemoveName" xml:space="preserve"><value>Remove environment value {0}</value></data>
+  <data name="ContainerRunRowEnvironmentLicenseText" xml:space="preserve"><value>I accept the license: {0}</value></data>
+  <data name="ContainerRunRowEnvironmentLicenseName" xml:space="preserve"><value>Environment value {0}, accept the license: {1}</value></data>
+  <data name="ContainerRunRowEnvironmentLicenseLink" xml:space="preserve"><value>Read the license</value></data>
+  <data name="ContainerRunRowEnvironmentLicenseLinkName" xml:space="preserve"><value>Read the license: {0}</value></data>
+  <data name="ContainerRunRowValueRequired" xml:space="preserve"><value>Required</value></data>
+  <data name="ContainerRunRowMountFolderHeader" xml:space="preserve"><value>Windows folder</value></data>
+  <data name="ContainerRunRowMountVolumeHeader" xml:space="preserve"><value>Volume</value></data>
+  <data name="ContainerRunRowMountTargetHeader" xml:space="preserve"><value>Path in the container</value></data>
+  <data name="ContainerRunRowMountReadOnlyText" xml:space="preserve"><value>Read-only</value></data>
+  <data name="ContainerRunRowMountBrowseText" xml:space="preserve"><value>Browse…</value></data>
+  <data name="ContainerRunRowMountFolderName" xml:space="preserve"><value>Folder or volume {0}, Windows folder</value></data>
+  <data name="ContainerRunRowMountVolumeName" xml:space="preserve"><value>Folder or volume {0}, volume</value></data>
+  <data name="ContainerRunRowMountTargetName" xml:space="preserve"><value>Folder or volume {0}, path in the container</value></data>
+  <data name="ContainerRunRowMountAccessName" xml:space="preserve"><value>Folder or volume {0}, read-only</value></data>
+  <data name="ContainerRunRowMountRemoveName" xml:space="preserve"><value>Remove folder or volume {0}</value></data>
+  <data name="ContainerRunRowMountBrowseName" xml:space="preserve"><value>Browse: Windows folder for folder or volume {0}</value></data>
+  <data name="ContainerRunApplyArgumentLineBreak" xml:space="preserve"><value>This preset has an argument with a line break, and the form can't show it. Nothing was changed.</value></data>
+  <data name="ContainerRunApplyTooMany" xml:space="preserve"><value>This preset has more ports, values or folders than the form can hold. Nothing was changed.</value></data>
+  <data name="ContainerRunPresetSaved" xml:space="preserve"><value>Saved the preset “{0}”.</value></data>
+  <data name="ContainerRunPresetReplaced" xml:space="preserve"><value>Replaced the preset “{0}”.</value></data>
+  <data name="ContainerRunPresetRenamed" xml:space="preserve"><value>Renamed the preset to “{0}”.</value></data>
+  <data name="ContainerRunPresetDeleted" xml:space="preserve"><value>Deleted the preset “{0}”.</value></data>
+  <data name="ContainerRunPresetApplied" xml:space="preserve"><value>Filled in the form with the preset “{0}”. Nothing was run.</value></data>
+  <data name="ContainerRunPresetNameInvalid" xml:space="preserve"><value>Enter a preset name of 1 to 64 characters, without control characters.</value></data>
+  <data name="ContainerRunPresetNameTaken" xml:space="preserve"><value>Another preset already has this name.</value></data>
+  <data name="ContainerRunPresetLimitReached" xml:space="preserve"><value>You can save up to 50 presets. Delete one first.</value></data>
+  <data name="ContainerRunPresetNotFound" xml:space="preserve"><value>This preset no longer exists.</value></data>
+  <data name="ContainerRunPresetUnavailable" xml:space="preserve"><value>PodWin can't change the presets file until you start a new list.</value></data>
+  <data name="ContainerRunPresetTooLarge" xml:space="preserve"><value>This preset is too large to save, or it has a character that can't be saved.</value></data>
+  <data name="ContainerRunPresetFailed" xml:space="preserve"><value>PodWin couldn't save the presets. Try again.</value></data>
+  <data name="ContainerRunPresetStartedNew" xml:space="preserve"><value>Started a new list. PodWin kept the old file next to it.</value></data>
+  <data name="ContainerRunPresetNoticeInvalid" xml:space="preserve"><value>The presets file is damaged, so PodWin can't use or change it. It is kept as it is. Start a new list to save presets.</value></data>
+  <data name="ContainerRunPresetNoticeNewer" xml:space="preserve"><value>The presets file was saved by a newer version of PodWin, so this version can't use or change it. It is kept as it is. Start a new list to save presets.</value></data>
+  <data name="ContainerRunPresetNoticeUnreadable" xml:space="preserve"><value>PodWin can't read the presets file right now. It is kept as it is. Close the form and open it again later.</value></data>
+  <data name="ContainerRunPresetPromptReplace" xml:space="preserve"><value>Replace the preset “{0}” with what is in the form now?</value></data>
+  <data name="ContainerRunPresetPromptDelete" xml:space="preserve"><value>Delete the preset “{0}”? This can't be undone.</value></data>
+  <data name="ContainerRunPresetPromptReplaceButton" xml:space="preserve"><value>Replace</value></data>
+  <data name="ContainerRunPresetPromptDeleteButton" xml:space="preserve"><value>Delete</value></data>
+  <data name="ContainerRunFieldPorts" xml:space="preserve"><value>Published ports</value></data>
+  <data name="ContainerRunFieldWorkingDirectory" xml:space="preserve"><value>Working directory</value></data>
+  <data name="ContainerRunFieldEnvironment" xml:space="preserve"><value>Environment values</value></data>
+  <data name="ContainerRunFieldMounts" xml:space="preserve"><value>Folders and volumes</value></data>
+  <data name="ContainerRunFieldRestart" xml:space="preserve"><value>Restart policy</value></data>
+  <data name="ContainerRunReviewEnvironmentHidden" xml:space="preserve"><value>{0}: hidden</value></data>
+  <data name="ContainerRunReviewEnvironmentVisible" xml:space="preserve"><value>{0}={1}</value></data>
+  <data name="ContainerRunReviewEnvironmentLicense" xml:space="preserve"><value>{0}: accepted the license {1}</value></data>
+  <data name="ContainerRunReviewMountFolder" xml:space="preserve"><value>{0} → {1} ({2})</value></data>
+  <data name="ContainerRunReviewMountVolume" xml:space="preserve"><value>Volume “{0}” → {1} ({2})</value></data>
+  <data name="ContainerRunAccessReadOnly" xml:space="preserve"><value>read-only</value></data>
+  <data name="ContainerRunAccessReadWrite" xml:space="preserve"><value>read-write</value></data>
+  <data name="ContainerRunReviewWarnFolderRead" xml:space="preserve"><value>The container can read the Windows folders that you share read-only.</value></data>
+  <data name="ContainerRunReviewWarnFolderWrite" xml:space="preserve"><value>The container can read, change and delete files in the Windows folders that you share read-write.</value></data>
+  <data name="ContainerRunReviewRestartNote" xml:space="preserve"><value>The restart policy can't be changed after the container is created.</value></data>
+  <data name="ContainerRunReviewCliRoute" xml:space="preserve"><value>PodWin creates this container through the WSLc command line, because only the command line has restart policies. While that command runs, other programs on this PC can see its arguments and folder paths. Environment values go in a private file that PodWin deletes afterwards.</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Run image</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Review</value></data>
   <data name="ContainerRunDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
@@ -2668,6 +2761,32 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunHostPort.AutomationProperties.Name" xml:space="preserve"><value>Host port on this PC</value></data>
   <data name="ContainerRunContainerPort.Header" xml:space="preserve"><value>Container port</value></data>
   <data name="ContainerRunContainerPort.AutomationProperties.Name" xml:space="preserve"><value>Container port, TCP</value></data>
+  <data name="ContainerRunAddPort.Content" xml:space="preserve"><value>Add a port</value></data>
+  <data name="ContainerRunAddEnvironment.Content" xml:space="preserve"><value>Add a value</value></data>
+  <data name="ContainerRunAddFolder.Content" xml:space="preserve"><value>Add a folder…</value></data>
+  <data name="ContainerRunAddVolume.Content" xml:space="preserve"><value>Add a volume</value></data>
+  <data name="ContainerRunEnvironmentHelp.Text" xml:space="preserve"><value>Hidden values are masked. PodWin never shows them in the review, never saves them in a preset unless you ask, and never writes them to a log.</value></data>
+  <data name="ContainerRunMountsHelp.Text" xml:space="preserve"><value>A shared folder or volume is visible to the container. A Windows folder starts read-only.</value></data>
+  <data name="ContainerRunWorkingDirectory.Header" xml:space="preserve"><value>Working directory</value></data>
+  <data name="ContainerRunWorkingDirectory.PlaceholderText" xml:space="preserve"><value>/app</value></data>
+  <data name="ContainerRunWorkingDirectory.AutomationProperties.Name" xml:space="preserve"><value>Working directory in the container</value></data>
+  <data name="ContainerRunWorkingDirectoryHelp.Text" xml:space="preserve"><value>An absolute Linux path, such as /app. Leave it empty to use the image's own working directory.</value></data>
+  <data name="ContainerRunRestart.Header" xml:space="preserve"><value>Restart policy</value></data>
+  <data name="ContainerRunRestart.AutomationProperties.Name" xml:space="preserve"><value>Restart policy</value></data>
+  <data name="ContainerRunPresetsHelp.Text" xml:space="preserve"><value>A preset saves what is in this form. Applying a preset fills in the form and runs nothing.</value></data>
+  <data name="ContainerRunPresetPick.Header" xml:space="preserve"><value>Saved presets</value></data>
+  <data name="ContainerRunPresetPick.PlaceholderText" xml:space="preserve"><value>Choose a preset</value></data>
+  <data name="ContainerRunPresetPick.AutomationProperties.Name" xml:space="preserve"><value>Saved presets</value></data>
+  <data name="ContainerRunPresetName.Header" xml:space="preserve"><value>Preset name</value></data>
+  <data name="ContainerRunPresetName.AutomationProperties.Name" xml:space="preserve"><value>Preset name</value></data>
+  <data name="ContainerRunPresetIncludeHidden.Content" xml:space="preserve"><value>Also save hidden values</value></data>
+  <data name="ContainerRunPresetIncludeHiddenWarning.Text" xml:space="preserve"><value>Hidden values are left out of presets. If you save them, they are written as plain text to a file that isn't encrypted.</value></data>
+  <data name="ContainerRunPresetApply.Text" xml:space="preserve"><value>Apply</value></data>
+  <data name="ContainerRunPresetSave.Text" xml:space="preserve"><value>Save</value></data>
+  <data name="ContainerRunPresetRename.Text" xml:space="preserve"><value>Rename</value></data>
+  <data name="ContainerRunPresetDelete.Text" xml:space="preserve"><value>Delete…</value></data>
+  <data name="ContainerRunPresetStartNew.Content" xml:space="preserve"><value>Start a new list</value></data>
+  <data name="ContainerRunPresetPromptCancel.Content" xml:space="preserve"><value>Cancel</value></data>
   <data name="ImageRunAction.Text" xml:space="preserve"><value>Run…</value></data>
   <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>Run image as a container</value></data>
   <data name="ContainerRunResultOpenInBrowser" xml:space="preserve"><value>Open in browser</value></data>

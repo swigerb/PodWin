@@ -259,8 +259,8 @@ public sealed class StoreReadinessTests
             services.ReplaceLineEndings("\n"),
             StringComparison.Ordinal);
         Assert.Contains(
-            "new SdkSessionOwnerFactory(provider.GetRequiredService<PodWinChannelCapabilities>())",
-            appServices,
+            "new SdkSessionOwnerFactory(\n            provider.GetRequiredService<PodWinChannelCapabilities>(),",
+            appServices.ReplaceLineEndings("\n"),
             StringComparison.Ordinal);
         Assert.DoesNotContain("PodWinChannelCapabilities.Direct", services, StringComparison.Ordinal);
         Assert.DoesNotContain("PodWinChannelCapabilities.Direct", host, StringComparison.Ordinal);

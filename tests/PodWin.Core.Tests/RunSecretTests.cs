@@ -24,10 +24,14 @@ public sealed class RunSecretTests : IDisposable
     private readonly string root = Path.Combine(Path.GetTempPath(), "podwin-secret-" + Guid.NewGuid().ToString("N"));
 
     // The only files that may call RunSecretText.Reveal. A new caller needs a reason, and a line here.
+    // The consent text reveals only a value that the person left visible. The form rows put a value from a preset or a starter
+    // back into the box that it came from.
     private static readonly string[] revealCallers =
     [
         @"src\PodWin.App\SdkOrdinaryContainerSettings.cs",
         @"src\PodWin.Core\RunEnvironmentFiles.cs",
+        @"src\PodWin.Presentation\ContainerRunConsentText.cs",
+        @"src\PodWin.Presentation\RunFormRows.cs",
         @"src\PodWin.Presentation\RunPresetStore.cs"
     ];
 
