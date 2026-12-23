@@ -44,11 +44,6 @@ function Measure-TitleContrast([string] $Label) {
     return $script:sample
 }
 
-function Get-NavigationPaneOpenWidth([double] $TextScale) {
-    $growth = [Math]::Min([Math]::Max($TextScale - 1, 0), 1)
-    return 220 + (320 - 220) * $growth
-}
-
 function Get-NativeScale {
     $status = Wait-ForUi {
         $title = By-Id 'PageTitle'
@@ -59,12 +54,17 @@ function Get-NativeScale {
     $raster = [regex]::Match($status, 'RasterizationScale=([0-9.]+)').Groups[1].Value
     $text = [regex]::Match($status, 'TextScale=([0-9.]+)').Groups[1].Value
     $hc = [regex]::Match($status, 'HighContrast=(True|False)').Groups[1].Value
-    if (-not $raster -or -not $text) { throw "The native smoke status does not report RasterizationScale and TextScale: $status" }
+    $pane = [regex]::Match($status, 'OpenPaneLength=([0-9.]+)').Groups[1].Value
+    if (-not $raster -or -not $text -or -not $pane) {
+        throw "The native smoke status does not report RasterizationScale, TextScale and OpenPaneLength: $status"
+    }
     $invariant = [System.Globalization.CultureInfo]::InvariantCulture
     return [pscustomobject]@{
         RasterizationText = $raster; TextText = $text
         Rasterization = [double]::Parse($raster, $invariant); Text = [double]::Parse($text, $invariant)
         HighContrast = if ($hc) { $hc -eq 'True' } else { $null }
+        # The app's own value, so the harness can't disagree with the pane it measures.
+        OpenPaneLength = [double]::Parse($pane, $invariant)
     }
 }
 

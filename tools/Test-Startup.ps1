@@ -1890,8 +1890,7 @@ try {
                 $scale = Get-NativeScale
                 $titleRect = $title.Current.BoundingRectangle
                 $paneRect = $pane.Current.BoundingRectangle
-                $paneEdgeDip = $paneRect.Left / $scale.Rasterization +
-                    (Get-NavigationPaneOpenWidth $scale.Text)
+                $paneEdgeDip = $paneRect.Left / $scale.Rasterization + $scale.OpenPaneLength
                 $gapDip = [Math]::Abs(($titleRect.Left / $scale.Rasterization) - $paneEdgeDip)
                 Write-Host "MEASURED: $destination PageTitle-to-pane gap=$($gapDip.ToString('F1')) DIP"
                 if ([Math]::Abs($gapDip - 24) -gt 4) {

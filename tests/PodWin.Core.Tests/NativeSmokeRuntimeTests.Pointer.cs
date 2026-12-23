@@ -232,37 +232,33 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public async Task MaximizedPaneGapUsesTheTextScaledOpenPaneWidth()
+    public async Task MaximizedPaneGapUsesThePaneWidthThatTheAppReports()
     {
         var script = File.ReadAllText(Path.Combine(
             HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
-
         Assert.Contains(
-            "$paneEdgeDip = $paneRect.Left / $scale.Rasterization +",
+            "$paneEdgeDip = $paneRect.Left / $scale.Rasterization + $scale.OpenPaneLength\n",
             script, StringComparison.Ordinal);
-        Assert.Contains(
-            "(Get-NavigationPaneOpenWidth $scale.Text)",
-            script, StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "$paneEdgeDip = $paneRect.Left / $scale.Rasterization + 220",
-            script, StringComparison.Ordinal);
+        Assert.Contains("OpenPaneLength={Navigation.OpenPaneLength};",
+            SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs"), StringComparison.Ordinal);
 
         var run = await RunExtractedHarnessFunctionsAsync(
-            ["Get-NavigationPaneOpenWidth"],
+            ["Get-NativeScale"],
             """
-            [pscustomobject]@{
-                Text100 = Get-NavigationPaneOpenWidth 1
-                Text150 = Get-NavigationPaneOpenWidth 1.5
-                Text200 = Get-NavigationPaneOpenWidth 2
-            } | ConvertTo-Json -Compress
+            function Wait-ForUi([scriptblock] $Probe, [string] $Name) { & $Probe }
+            function By-Id([string] $Id) { [pscustomobject]@{ Current = [pscustomobject]@{ ItemStatus = $status } } }
+            $status = 'NativeSmoke;RasterizationScale=2;TextScale=2;HighContrast=False;OpenPaneLength=400;Frame=1x1'
+            [Console]::Out.WriteLine((Get-NativeScale).OpenPaneLength)
+            $status = 'NativeSmoke;RasterizationScale=2;TextScale=2;HighContrast=False;Frame=1x1'
+            try { $null = Get-NativeScale; [Console]::Out.WriteLine('accepted') }
+            catch { [Console]::Out.WriteLine($_.Exception.Message) }
             """);
-        Assert.True(run.ExitCode == 0,
-            $"Navigation pane width probe failed: {run.Output}\n{run.Error}");
-        using var document = JsonDocument.Parse(run.Output.Trim());
-        Assert.Equal(220, document.RootElement.GetProperty("Text100").GetDouble());
-        Assert.Equal(270, document.RootElement.GetProperty("Text150").GetDouble());
-        Assert.Equal(320, document.RootElement.GetProperty("Text200").GetDouble());
+        Assert.True(run.ExitCode == 0, $"Native scale probe failed: {run.Output}\n{run.Error}");
+        var lines = run.Output.Trim().Split('\n', StringSplitOptions.TrimEntries);
+        Assert.Equal("400", lines[0]);
+        Assert.StartsWith("The native smoke status does not report RasterizationScale, TextScale and OpenPaneLength",
+            lines[1], StringComparison.Ordinal);
     }
 
     [Fact]
