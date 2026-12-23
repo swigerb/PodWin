@@ -518,6 +518,11 @@ function Assert-OwnedSessionJourney {
         }
         $ancestor
     }
+    $firstNetworkList = Wait-ForUi { By-Id 'NetworkInventory' } 'the owned network list'
+    if (Test-StackedRowsExpected 'NetworksColumnName' $firstNetworkList) {
+        $smokeNetworkRow = Wait-ForUi { Find-RowByText $firstNetworkList 'podwin-smoke' } 'the stacked owned network row'
+        Set-StackedRowExpanded $smokeNetworkRow 'NetworkMore_' $true 'Owned network'
+    }
     $networkResults = foreach ($resultName in 'podwin-smoke', 'bridge / local') {
         $text = $resultName
         $result = Wait-ForUi {

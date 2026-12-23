@@ -132,7 +132,7 @@ public sealed class ResponsivePageSourceContractTests
         else if (pageName == "Images")
             Assert.Contains(
                 "hostHeight => imagesControlsCap.TryApply(\n" +
-                "                hostHeight, uiSettings.TextScaleFactor)",
+                "                hostHeight, uiSettings.TextScaleFactor, rows.IsStacked)",
                 code.ReplaceLineEndings("\n"),
                 StringComparison.Ordinal);
         else
@@ -340,7 +340,7 @@ public sealed class ResponsivePageSourceContractTests
         var list = Named(page, "NetworksList");
         Assert.Same(results, headers.Parent);
         Assert.Empty(headers.Ancestors(ui + "ListView"));
-        var itemGrid = list.Descendants(ui + "Grid").Single(grid =>
+        var itemGrid = list.Descendants().Single(grid => grid.Name.LocalName == "InventoryRow" &&
             (string?)grid.Attribute("Padding") == "{StaticResource PodWinListRowPadding}");
         Assert.Equal(ColumnWidths(headers), ColumnWidths(itemGrid));
         Assert.Equal(["NetworksColumnName", "NetworksColumnDriverScope", "NetworksColumnId",
@@ -410,6 +410,8 @@ public sealed class ResponsivePageSourceContractTests
             Assert.Equal("1", (string?)list.Attribute("Grid.Row"));
             Assert.Equal(expected.Header, (string?)header.Attribute("AutomationProperties.AutomationId"));
             Assert.Equal((string?)list.Attribute("Visibility"), (string?)header.Attribute("Visibility"));
+            Assert.Equal("{x:Bind ViewModel.IsListVisible, Mode=OneWay}",
+                (string?)list.Attribute("Visibility") ?? (string?)results.Attribute("Visibility"));
             Assert.Null(list.Element(ui + "ListView.Header"));
             Assert.DoesNotContain(list.Ancestors(ui + "ScrollViewer"), ancestor =>
                 (string?)ancestor.Attribute(xaml + "Name") != "ContainersPageViewport");
@@ -441,7 +443,7 @@ public sealed class ResponsivePageSourceContractTests
             });
             var shared = expected.Widths.Select(key => "{StaticResource " + key + "}").ToArray();
             Assert.Equal(shared, ColumnWidths(header));
-            var rowGrid = list.Descendants(ui + "Grid").Single(grid =>
+            var rowGrid = list.Descendants().Single(grid => grid.Name.LocalName is "Grid" or "InventoryRow" &&
                 ColumnWidths(grid).Length == expected.Widths.Length &&
                 ColumnWidths(grid).SequenceEqual(shared, StringComparer.Ordinal));
             Assert.Equal(shared, ColumnWidths(rowGrid));

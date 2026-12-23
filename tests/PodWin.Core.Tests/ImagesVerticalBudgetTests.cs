@@ -35,9 +35,21 @@ public sealed class ImagesVerticalBudgetTests
     [InlineData(20, 1, 10)]
     public void AShortPageKeepsRoomForItsControlsAndItsList(double hostHeight, double scale, double expected)
     {
-        Assert.True(ImagesVerticalBudget.TryControlCap(hostHeight, scale, out var cap));
+        Assert.True(ImagesVerticalBudget.TryControlCap(hostHeight, scale, rowsStacked: false, out var cap));
         Assert.Equal(expected, cap);
         Assert.True(hostHeight - cap > 0);
+    }
+
+    // At 1200x800 and 200% text the page is 465 high. Pull image and its result need 249 of it.
+    [Fact]
+    public void StackedRowsLeaveRoomForPullImageAndItsResult()
+    {
+        Assert.Equal(233, ImagesVerticalBudget.ControlCap(465, 2));
+        Assert.Equal(279, ImagesVerticalBudget.ControlCap(465, 2, rowsStacked: true));
+        Assert.Equal(279, new ImagesControlsCapState().TryApply(465, 2, rowsStacked: true));
+        // One stacked row stays whole below them: 115 high, after a gap of 12.
+        Assert.True(465 - ImagesVerticalBudget.ControlCap(465, 2, rowsStacked: true) >= 127);
+        Assert.True(374 - ImagesVerticalBudget.ControlCap(374, 2, rowsStacked: true) >= 127);
     }
 
     [Theory]
@@ -47,7 +59,7 @@ public sealed class ImagesVerticalBudgetTests
     [InlineData(double.PositiveInfinity)]
     public void InvalidHostDoesNotApplyACollapsingCap(double hostHeight)
     {
-        Assert.False(ImagesVerticalBudget.TryControlCap(hostHeight, 2, out var cap));
+        Assert.False(ImagesVerticalBudget.TryControlCap(hostHeight, 2, rowsStacked: false, out var cap));
         Assert.Equal(0, cap);
     }
 
@@ -88,7 +100,7 @@ public sealed class ImagesVerticalBudgetTests
     [Fact]
     public void ScaleChangeComputationReservesTheRowBudget()
     {
-        Assert.True(ImagesVerticalBudget.TryControlCap(500, 2, out var cap));
+        Assert.True(ImagesVerticalBudget.TryControlCap(500, 2, rowsStacked: false, out var cap));
         Assert.Equal(268, cap);
     }
 }

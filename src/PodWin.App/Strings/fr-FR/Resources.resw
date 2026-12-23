@@ -5989,4 +5989,5 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ShellSnapshotStaleAfterLoad" xml:space="preserve"><value>Dernier instantané connu : {0:g}. Actualisez pour inclure les modifications liées au chargement d’images.</value></data>
   <data name="ImageLoadProgressCopying" xml:space="preserve"><value>Préparation de l’archive… {0} copiés</value></data>
   <data name="ImageLoadProgressLoading" xml:space="preserve"><value>Chargement des images dans la session…</value></data>
+  <data name="InventoryRowMore" xml:space="preserve"><value>Plus d'informations sur {0}</value><comment>Name of the button that opens a stacked image, network or volume row to show its other fields. {0} is the item's name. UI Automation reports expanded or collapsed separately.</comment></data>
 </root>

@@ -199,6 +199,7 @@ public sealed class LocalizationLiteralContractTests
             @"src\PodWin.Presentation\NetworksViewModel.cs|NetworkEndpointViewContainer_",
             @"src\PodWin.Presentation\NetworksViewModel.cs|NetworkEndpoints_",
             @"src\PodWin.Presentation\NetworksViewModel.cs|NetworkActions_",
+            @"src\PodWin.Presentation\NetworksViewModel.cs|NetworkMore_",
             @"src\PodWin.Presentation\NetworksViewModel.cs|NetworkDelete_",
             @"src\PodWin.Presentation\NetworksViewModel.cs|_Reason",
             @"src\PodWin.Presentation\UserGuideViewModel.cs|Agent Sandboxes and opt-in MCP",

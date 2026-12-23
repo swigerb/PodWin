@@ -15,6 +15,7 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
     internal const double WideContentWidth = 880;
     private readonly UISettings uiSettings = new();
     private readonly FocusRestoration emptyStateReadFocus = new();
+    private readonly InventoryRows rows;
     private ShellPages pages = null!;
     private bool focusEmptyStateReadResult;
     private bool synchronizingRows;
@@ -27,6 +28,8 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
         RefreshFocusReturn.Attach(RefreshButton);
         BoundedViewport.Attach(VolumesControlsViewport, VolumesLayout);
         InventoryColumnHeaders.Attach(VolumeInventoryHeader, VolumeList);
+        rows = new(VolumeInventoryHeader, VolumeList, InventoryRowLayout.VolumesColumnsWidth,
+            item => InventoryRowIdentity.For((VolumeListItem)item, pages.Strings));
         VolumesLayout.SizeChanged += (_, args) => UpdateContentLayout(args.NewSize);
     }
 
@@ -57,6 +60,7 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
     {
         var wide = size.Width >= WideContentWidth * Math.Max(1, uiSettings.TextScaleFactor);
         VisualStateManager.GoToState(this, wide ? "WideVolumes" : "NarrowVolumes", false);
+        rows.Update(size.Width, uiSettings.TextScaleFactor);
     }
 
     private void Volumes_PropertyChanged(object? sender, PropertyChangedEventArgs e)

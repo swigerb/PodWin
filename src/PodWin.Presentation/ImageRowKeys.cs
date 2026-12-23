@@ -11,6 +11,7 @@ public static class ImageRowKeys
 {
     public const string RowPrefix = "ImagesRow_";
     public const string ActionsPrefix = "ImagesRowActions_";
+    public const string MorePrefix = "ImagesRowMore_";
     public const string DetailsPrefix = "ImageDetailsAction_";
     public const string CopyIdPrefix = "ImageCopyIdAction_";
     public const string CopyReferencePrefix = "ImageCopyReferenceAction_";
@@ -31,6 +32,7 @@ public static class ImageRowKeys
 
     public static string Row(string key) => RowPrefix + key;
     public static string Actions(string key) => ActionsPrefix + key;
+    public static string More(string key) => MorePrefix + key;
     public static string Details(string key) => DetailsPrefix + key;
     public static string CopyId(string key) => CopyIdPrefix + key;
     public static string CopyReference(string key) => CopyReferencePrefix + key;

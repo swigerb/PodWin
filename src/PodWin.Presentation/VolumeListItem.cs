@@ -15,6 +15,7 @@ public sealed record VolumeListItem(VolumeSummary Volume, string RowKey = "")
     public string DetailsAccessibleName { get; init; } = "";
     public string RowAutomationId => VolumeRowKeys.Row(EffectiveKey);
     public string DetailsAutomationId => VolumeRowKeys.Details(EffectiveKey);
+    public string MoreAutomationId => VolumeRowKeys.More(EffectiveKey);
     public string NameCellAutomationId => VolumeRowKeys.NameCell(EffectiveKey);
     public string DriverCellAutomationId => VolumeRowKeys.DriverCell(EffectiveKey);
     public string ScopeCellAutomationId => VolumeRowKeys.ScopeCell(EffectiveKey);

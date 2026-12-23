@@ -104,7 +104,8 @@
                 </Grid>
             </StackPanel>
         </ScrollViewer>
-        <Grid x:Name="VolumesInventoryResults" Grid.Row="1">
+        <Grid x:Name="VolumesInventoryResults" Grid.Row="1"
+              Visibility="{x:Bind ViewModel.IsListVisible, Mode=OneWay}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -113,8 +114,7 @@
                   AutomationProperties.AutomationId="VolumeInventoryHeader"
                   AutomationProperties.AccessibilityView="Content"
                   Padding="{StaticResource PodWinListRowPadding}"
-                  ColumnSpacing="{StaticResource PodWinSpaceMedium}"
-                  Visibility="{x:Bind ViewModel.IsListVisible, Mode=OneWay}">
+                  ColumnSpacing="{StaticResource PodWinSpaceMedium}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="{StaticResource PodWinVolumeNameColumnWidth}" />
                     <ColumnDefinition Width="{StaticResource PodWinVolumeDriverColumnWidth}" />
@@ -140,7 +140,6 @@
             <ListView x:Name="VolumeList" Grid.Row="1" x:Uid="VolumesList" SelectionMode="Single"
                       AutomationProperties.AutomationId="VolumeInventory"
                       IsTabStop="True"
-                      Visibility="{x:Bind ViewModel.IsListVisible, Mode=OneWay}"
                       SelectionChanged="VolumeList_SelectionChanged"
                       DoubleTapped="VolumeList_DoubleTapped"
                       ContainerContentChanging="VolumeList_ContainerContentChanging">
@@ -157,7 +156,9 @@
                 </ListView.ItemContainerStyle>
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="presentation:VolumeListItem">
-                    <Grid Padding="{StaticResource PodWinListRowPadding}" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                    <controls:InventoryRow Padding="{StaticResource PodWinListRowPadding}"
+                                           ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                                           RowSpacing="{StaticResource PodWinSpaceXSmall}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="{StaticResource PodWinVolumeNameColumnWidth}" />
                             <ColumnDefinition Width="{StaticResource PodWinVolumeDriverColumnWidth}" />
@@ -167,26 +168,30 @@
                             <ColumnDefinition Width="{StaticResource PodWinVolumeActionsColumnWidth}"
                                               MinWidth="{StaticResource PodWinVolumeActionsColumnMinWidth}" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{x:Bind Name}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                        <TextBlock controls:InventoryRow.Place="Name"
+                                   Text="{x:Bind Name}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                   ToolTipService.ToolTip="{x:Bind Name}" VerticalAlignment="Center"
                                    AutomationProperties.AutomationId="{x:Bind NameCellAutomationId}"
                                    AutomationProperties.AccessibilityView="Content"
                                    Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                        <TextBlock Grid.Column="1" Text="{x:Bind Driver}" TextWrapping="Wrap"
+                        <TextBlock Grid.Column="1" Text="{x:Bind Driver}" TextWrapping="Wrap" VerticalAlignment="Center"
                                    AutomationProperties.AutomationId="{x:Bind DriverCellAutomationId}"
                                    AutomationProperties.AccessibilityView="Content" />
-                        <TextBlock Grid.Column="2" Text="{x:Bind Scope}" TextWrapping="Wrap"
+                        <TextBlock Grid.Column="2" Text="{x:Bind Scope}" TextWrapping="Wrap" VerticalAlignment="Center"
                                    AutomationProperties.AutomationId="{x:Bind ScopeCellAutomationId}"
                                    AutomationProperties.AccessibilityView="Content" />
-                        <TextBlock Grid.Column="3" Text="{x:Bind Mountpoint}" TextWrapping="NoWrap"
+                        <TextBlock Grid.Column="3" controls:InventoryRow.Place="Subtitle"
+                                   Text="{x:Bind Mountpoint}" TextWrapping="NoWrap" VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Mountpoint}"
                                    AutomationProperties.AutomationId="{x:Bind MountpointCellAutomationId}"
                                    AutomationProperties.AccessibilityView="Content"
                                    Style="{ThemeResource CaptionTextBlockStyle}" />
-                        <TextBlock Grid.Column="4" Text="{x:Bind Size}" TextWrapping="Wrap"
+                        <TextBlock Grid.Column="4" Text="{x:Bind Size}" TextWrapping="Wrap" VerticalAlignment="Center"
                                    AutomationProperties.AutomationId="{x:Bind SizeCellAutomationId}"
                                    AutomationProperties.AccessibilityView="Content"
                                    Typography.NumeralAlignment="Tabular" />
-                        <Grid Grid.Column="5" ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                        <Grid Grid.Column="5" controls:InventoryRow.Place="Actions"
+                              ColumnSpacing="{StaticResource PodWinSpaceSmall}" VerticalAlignment="Center"
                               MinWidth="{StaticResource PodWinVolumeActionsColumnMinWidth}"
                               HorizontalAlignment="Stretch"
                               x:Uid="VolumesRowActionsCell"
@@ -225,7 +230,7 @@
                                 </Button.Flyout>
                             </Button>
                         </Grid>
-                    </Grid>
+                    </controls:InventoryRow>
                 </DataTemplate>
             </ListView.ItemTemplate>
             </ListView>

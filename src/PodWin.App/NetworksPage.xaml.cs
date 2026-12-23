@@ -12,6 +12,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     internal const double WideToolbarWidth = 720;
     private ShellPages pages = null!;
     private readonly UISettings uiSettings = new();
+    private readonly InventoryRows rows;
     private CancellationTokenSource? activeRead;
     public NetworksViewModel ViewModel { get; private set; } = null!;
     public NetworksPage()
@@ -26,6 +27,10 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             NativeSmokeTextLayoutProbe.NetworksCopyIdLabelAutomationId);
 #endif
         NetworksToolbar.SizeChanged += (_, args) => UpdateToolbarLayout(args.NewSize.Width);
+        InventoryColumnHeaders.Attach(NetworksColumnHeaders, NetworksList);
+        rows = new(NetworksColumnHeaders, NetworksList, InventoryRowLayout.NetworksColumnsWidth,
+            item => InventoryRowIdentity.For((NetworkListItem)item, pages.Strings));
+        NetworksLayout.SizeChanged += (_, _) => UpdateRows();
     }
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -36,7 +41,10 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
         Bindings.Update();
         UpdateToolbarLayout(NetworksToolbar.ActualWidth);
+        UpdateRows();
     }
+
+    private void UpdateRows() => rows.Update(NetworksLayout.ActualWidth, uiSettings.TextScaleFactor);
 
     private void Networks_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args) =>
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(args.ItemContainer,
@@ -51,7 +59,11 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     private void Page_Unloaded(object sender, RoutedEventArgs e) => activeRead?.Cancel();
 
     private void TextScaleFactor_Changed(UISettings sender, object args) =>
-        DispatcherQueue.TryEnqueue(() => UpdateToolbarLayout(NetworksToolbar.ActualWidth));
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            UpdateToolbarLayout(NetworksToolbar.ActualWidth);
+            UpdateRows();
+        });
 
     private void UpdateToolbarLayout(double width)
     {

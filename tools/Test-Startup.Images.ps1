@@ -292,6 +292,8 @@ function Assert-ImagePullJourney {
         $open = By-Id 'ImagesPullOpenButton'
         if ($open -and $open.Current.Name -ceq $idlePullName) { $open }
     } "the Pull image button named '$idlePullName' while idle"
+    $idlePull = Wait-InViewport { By-Id 'ImagesPullOpenButton' } 'the whole idle Pull image button' -PreserveFocus
+    $wholePullHeight = $idlePull.Current.BoundingRectangle.Height
     $lightAccentFill = Measure-CommandPaletteAccentFill 'Light'
     if (By-Id 'ImagePullReference') {
         throw 'The Pull image dialog must stay closed until the Pull image button is invoked.'
@@ -403,7 +405,10 @@ function Assert-ImagePullJourney {
         $chain = Get-ViewportChain (By-Id 'ImagePullOutcome')
         $inside = @('ImagesPullOpenButton', 'ImagePullOutcome') |
             Where-Object { Test-VisibleBounds (By-Id $_) $chain.Rect }
-        @($inside).Count -eq 2
+        # UI Automation reports only the visible part of an element, so a clipped button looks shorter.
+        $pull = By-Id 'ImagesPullOpenButton'
+        @($inside).Count -eq 2 -and $pull -and
+            $pull.Current.BoundingRectangle.Height -ge $wholePullHeight - 2
     } 'the Pull image button and result notice share one viewport'
     Save-DetailsScreenshot 'image-pull-completed'
     Assert-Calls 2 $pullTrace

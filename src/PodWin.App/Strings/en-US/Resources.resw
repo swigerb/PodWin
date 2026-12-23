@@ -2529,4 +2529,5 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ShellSnapshotStaleAfterLoad" xml:space="preserve"><value>Last known snapshot: {0:g}. Refresh to include changes from the image load.</value></data>
   <data name="ImageLoadProgressCopying" xml:space="preserve"><value>Preparing archive… {0} copied</value></data>
   <data name="ImageLoadProgressLoading" xml:space="preserve"><value>Loading images into the session…</value></data>
+  <data name="InventoryRowMore" xml:space="preserve"><value>More about {0}</value><comment>Name of the button that opens a stacked image, network or volume row to show its other fields. {0} is the item's name. UI Automation reports expanded or collapsed separately.</comment></data>
 </root>

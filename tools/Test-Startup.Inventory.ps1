@@ -476,7 +476,124 @@ function Assert-ImageHeaderSingleLine($LineHeights, $HeaderScale) {
     Write-Host 'PASS: every ImagesColumn header rendered on one line within the caption-line height limit.'
 }
 
+# Image, network and volume rows stack when the list is too narrow for its columns at the current text size.
+# The widths match InventoryRowLayout, so a header that is hidden by mistake still fails.
+function Test-StackedRowsExpected([string] $HeaderId, $List) {
+    $columnsWidth = @{
+        ImageInventoryHeader = 900
+        NetworksColumnName = 760
+        VolumeInventoryHeader = 760
+    }[$HeaderId]
+    if (-not $columnsWidth) { return $false }
+    $scale = Get-NativeScale
+    $List.Current.BoundingRectangle.Width / $scale.Rasterization -lt $columnsWidth * [Math]::Max(1, $scale.Text)
+}
+
+function Get-StackedRowMap([string] $HeaderId) {
+    switch ($HeaderId) {
+        'ImageInventoryHeader' {
+            @{ Name = 'ImageRepositoryCell_'; Identifier = 'ImageIdCell_'; Actions = 'ImagesRowActions_'
+               More = 'ImagesRowMore_'
+               Labels = @('ImagesColumnCreated.Text', 'ImagesColumnSize.Text', 'ImagesColumnUsage.Text') }
+        }
+        'NetworksColumnName' {
+            @{ Name = $null; Identifier = $null; Copy = 'NetworkCopyId_'; Actions = 'NetworkActions_'
+               More = 'NetworkMore_'
+               Labels = @('NetworksColumnDriverScope.Text', 'NetworksColumnEndpoints.Text') }
+        }
+        'VolumeInventoryHeader' {
+            @{ Name = 'VolumesNameCell_'; Identifier = 'VolumesMountpointCell_'; Actions = 'VolumesRowActionsCell_'
+               More = 'VolumesRowMore_'
+               Labels = @('VolumesColumnDriver.Text', 'VolumesColumnScope.Text', 'VolumesColumnSize.Text') }
+        }
+        default { throw "No stacked row map exists for $HeaderId." }
+    }
+}
+
+function Set-StackedRowExpanded($Row, [string] $MorePrefix, [bool] $Expanded, [string] $Label) {
+    $state = if ($Expanded) { [System.Windows.Automation.ExpandCollapseState]::Expanded }
+        else { [System.Windows.Automation.ExpandCollapseState]::Collapsed }
+    $more = Wait-ForUi { Find-DescendantByIdPrefix $Row $MorePrefix } "$Label button for the row's other fields"
+    $pattern = $more.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+    if ($pattern.Current.ExpandCollapseState -ne $state) {
+        if ($Expanded) { $pattern.Expand() } else { $pattern.Collapse() }
+    }
+    $null = Wait-ForUi {
+        $current = Find-DescendantByIdPrefix $Row $MorePrefix
+        if ($current -and $current.GetCurrentPattern(
+                [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Current.ExpandCollapseState -eq $state) { $current }
+    } "$Label row to report $state"
+}
+
+function Assert-StackedRow([string] $HeaderId, $List, $Row) {
+    if (By-Id $HeaderId) { throw "$HeaderId is still exposed while its rows are stacked." }
+    $map = Get-StackedRowMap $HeaderId
+    $viewport = $List.Current.BoundingRectangle
+    $textCondition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Text)
+    Set-StackedRowExpanded $Row $map.More $false $HeaderId
+    $texts = @($Row.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition))
+    $cells = [ordered]@{
+        Name = if ($map.Name) { Find-DescendantByIdPrefix $Row $map.Name } else { $texts[0] }
+        Identifier = if ($map.Identifier) { Find-DescendantByIdPrefix $Row $map.Identifier } else { $texts[1] }
+    }
+    if ($map.Copy) { $cells.Copy = Find-DescendantByIdPrefix $Row $map.Copy }
+    $cells.Actions = Find-DescendantByIdPrefix $Row $map.Actions
+    $cells.More = Find-DescendantByIdPrefix $Row $map.More
+    foreach ($cell in $cells.GetEnumerator()) {
+        if (-not $cell.Value) { throw "$HeaderId stacked row did not expose its $($cell.Key)." }
+        Assert-VisibleBounds $cell.Value $viewport "$HeaderId stacked row $($cell.Key)"
+    }
+
+    # Reading order: name, identifier, then the row's buttons.
+    $order = @($Row.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.Condition]::TrueCondition))
+    $previous = -1
+    foreach ($cell in $cells.GetEnumerator()) {
+        $position = [Array]::FindIndex([object[]]$order, [Predicate[object]] {
+            param($candidate) [System.Windows.Automation.Automation]::Compare($candidate, $cell.Value)
+        })
+        if ($position -le $previous) { throw "$HeaderId stacked row reads its $($cell.Key) out of order." }
+        $previous = $position
+    }
+
+    # A name may wrap onto a few lines. A squeezed cell would be many lines tall.
+    $scale = Get-NativeScale
+    $lineHeight = 20 * [Math]::Max(1, $scale.Text) * $scale.Rasterization
+    foreach ($key in 'Name', 'Identifier') {
+        $bounds = $cells[$key].Current.BoundingRectangle
+        if ($bounds.Height -gt 3 * $lineHeight + 4) {
+            throw "$HeaderId stacked row squeezed its $key into $($bounds.Width)x$($bounds.Height)."
+        }
+    }
+    $nameBounds = $cells.Name.Current.BoundingRectangle
+    $actionBounds = $cells.Actions.Current.BoundingRectangle
+    if ($nameBounds.IntersectsWith($actionBounds) -or
+        $cells.Identifier.Current.BoundingRectangle.Top -lt $nameBounds.Bottom - 1) {
+        throw "$HeaderId stacked row overlaps: Name=$nameBounds; Identifier=$($cells.Identifier.Current.BoundingRectangle); Actions=$actionBounds."
+    }
+    $labels = @($map.Labels | ForEach-Object { Get-ExpectedUiText (Get-ResourceValue $_) })
+    $collapsedTexts = @(Get-RowTexts $Row)
+    foreach ($label in $labels) {
+        if ($collapsedTexts -ccontains $label) { throw "$HeaderId stacked row showed '$label' before it was opened." }
+    }
+
+    Set-StackedRowExpanded $Row $map.More $true $HeaderId
+    foreach ($label in $labels) {
+        $labelElement = Wait-ForUi { Find-DescendantByExactName $Row $label } "$HeaderId stacked row label '$label'"
+        Scroll-ElementIntoView $labelElement "$HeaderId stacked row label '$label'"
+        Assert-VisibleBounds $labelElement $viewport "$HeaderId stacked row label '$label'"
+    }
+    Set-StackedRowExpanded $Row $map.More $false $HeaderId
+    Write-Host "PASS: $HeaderId rows are stacked: name, identifier and actions are fully visible in reading order, and the other $($labels.Count) fields open and close with their labels. MEASURED: List=$viewport; Name=$nameBounds; Actions=$actionBounds"
+}
+
 function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
+    if (Test-StackedRowsExpected $HeaderId $List) {
+        Assert-StackedRow $HeaderId $List $Row
+        return
+    }
     if ($HeaderId -ceq 'ImageInventoryHeader') {
         $script:imageHeaderLineHeights = @{}
         $imageHeaderLineHeights = @{}
@@ -644,9 +761,12 @@ function Assert-H2cSelectedContainerHeaderAlignment([string] $Context) {
 
 function Assert-PinnedInventory([string] $Label, [string] $HeaderId, [string] $ListId) {
     $list = Wait-ForUi { By-Id $ListId } "$Label inventory list"
-    $header = Wait-ForUi { By-Id $HeaderId } "$Label pinned inventory header"
-    Assert-VisibleBounds $header $window.Current.BoundingRectangle "$Label pinned inventory header"
-    $before = $header.Current.BoundingRectangle
+    $stacked = Test-StackedRowsExpected $HeaderId $list
+    if (-not $stacked) {
+        $header = Wait-ForUi { By-Id $HeaderId } "$Label pinned inventory header"
+        Assert-VisibleBounds $header $window.Current.BoundingRectangle "$Label pinned inventory header"
+        $before = $header.Current.BoundingRectangle
+    }
     $scroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
     if (-not $scroll.Current.VerticallyScrollable) {
         throw "$Label inventory did not overflow its sole inventory scrollport."
@@ -681,6 +801,11 @@ function Assert-PinnedInventory([string] $Label, [string] $HeaderId, [string] $L
     $list = $midpoint.List
     $viewport = $midpoint.Viewport
     $row = $midpoint.Row
+    if ($stacked) {
+        Assert-StackedRow $HeaderId $list $row
+        Write-Host "PASS: $Label stacked rows hold their layout at the midpoint of the virtualized list."
+        return
+    }
     $after = (Wait-ForUi { By-Id $HeaderId } "$Label header after scrolling").Current.BoundingRectangle
     if ([Math]::Abs($before.Top - $after.Top) -gt 2 -or $after.Bottom -gt $viewport.Top + 2) {
         throw "$Label header moved into or away from its pinned position while rows scrolled."
@@ -704,6 +829,9 @@ function Assert-CompactUnknownImageUsage($List) {
             "ImageUsageRowHeightsFailed; Count=$($heights.Count); Heights=$($heights -join ',')")
         throw "Unknown image usage produced mixed row heights: $($heights -join ', ')."
     }
+    # A stacked row shows usage with its other fields.
+    $stacked = Test-StackedRowsExpected 'ImageInventoryHeader' $List
+    if ($stacked) { Set-StackedRowExpanded $rows[0] 'ImagesRowMore_' $true 'Images' }
     $usage = Wait-ForUi {
         Get-ListItems $List | ForEach-Object {
             Find-DescendantByIdPrefix $_ 'ImageUsage_'
@@ -723,6 +851,7 @@ function Assert-CompactUnknownImageUsage($List) {
         $repository.Current.BoundingRectangle.Height + 8) {
         throw 'Unknown image usage wrapped beyond one compact text line.'
     }
+    if ($stacked) { Set-StackedRowExpanded $rows[0] 'ImagesRowMore_' $false 'Images' }
     Write-Host 'PASS: unknown image usage is one-line Usage unknown with localized help and uniform row height.'
 }
 

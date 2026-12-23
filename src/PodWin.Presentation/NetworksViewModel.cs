@@ -60,6 +60,7 @@ public sealed record NetworkListItem(string Name, string Id, string Kind,
     public bool CanDelete { get; init; }
     public string DeleteUnavailableReason { get; init; } = "";
     public string ActionsAutomationId { get; init; } = "";
+    public string MoreAutomationId { get; init; } = "";
     public string DeleteAutomationId { get; init; } = "";
     public string DeleteReasonAutomationId { get; init; } = "";
     public int EndpointCount { get; init; }
@@ -80,6 +81,7 @@ public sealed partial class NetworksViewModel(
     private const string endpointViewContainerAutomationIdPrefix = "NetworkEndpointViewContainer_";
     private const string endpointsAutomationIdPrefix = "NetworkEndpoints_";
     private const string actionsAutomationIdPrefix = "NetworkActions_";
+    private const string moreAutomationIdPrefix = "NetworkMore_";
     private const string deleteAutomationIdPrefix = "NetworkDelete_";
     private readonly Func<DateTimeOffset> now = utcNow ?? (() => DateTimeOffset.UtcNow);
     private NetworkListItem[]? observedItems;
@@ -657,6 +659,7 @@ public sealed partial class NetworksViewModel(
                 EndpointsNone = strings.GetString("NetworksEndpointsNone"),
                 EndpointsHelp = help,
                 ActionsAutomationId = actionsAutomationIdPrefix + idSuffix,
+                MoreAutomationId = moreAutomationIdPrefix + idSuffix,
                 DeleteAutomationId = deleteAutomationIdPrefix + idSuffix,
                 DeleteReasonAutomationId = deleteAutomationIdPrefix + idSuffix + "_Reason",
             };

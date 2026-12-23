@@ -64,6 +64,9 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
     $row = if ($rows.Count -gt 0) { $rows[0] } else { $null }
     $endpointId = 'NetworkEndpoints_0123456789ab'
     $copyId = 'NetworkCopyId_0123456789ab'
+    # A stacked row keeps its endpoints with the other fields, after the button that opens them.
+    $stacked = Test-StackedRowsExpected 'NetworksColumnName' $NetworkList
+    if ($stacked -and $row) { Set-StackedRowExpanded $row 'NetworkMore_' $true "$Theme owned network" }
     $resolvableCopyId = "NetworkEndpointCopyId_0123456789ab_$($resolvableId.Substring(0, 12))"
     $resolvableViewId = "NetworkEndpointViewContainer_0123456789ab_$($resolvableId.Substring(0, 12))"
     $missingCopyId = "NetworkEndpointCopyId_0123456789ab_$($missingId.Substring(0, 12))"
@@ -97,18 +100,26 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
         [Console]::Error.WriteLine("NetworkEndpointsTabFailed; Theme=$Theme; Step=RowFocus; Expected=podwin-smoke")
         throw 'The network row could not take keyboard focus for the Tab-order check.'
     }
-    try { Send-Chord ([uint16[]] @()) ([uint16] 0x09) }
-    catch {
-        [Console]::Error.WriteLine("NetworkEndpointsTabFailed; Theme=$Theme; Step=RowToEndpoints; Expected=$endpointId")
-        throw
+    if ($stacked) {
+        foreach ($stop in $copyId, 'NetworkActions_0123456789ab', 'NetworkMore_0123456789ab', $endpointId) {
+            Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+            Assert-FocusedId $stop "$Theme stacked network row Tab stop $stop"
+        }
     }
-    Assert-FocusedId $endpointId "$Theme network endpoints button after Tab from the row"
-    try { Send-Chord ([uint16[]] @()) ([uint16] 0x09) }
-    catch {
-        [Console]::Error.WriteLine("NetworkEndpointsTabFailed; Theme=$Theme; Step=EndpointsToCopy; Expected=$copyId")
-        throw
+    else {
+        try { Send-Chord ([uint16[]] @()) ([uint16] 0x09) }
+        catch {
+            [Console]::Error.WriteLine("NetworkEndpointsTabFailed; Theme=$Theme; Step=RowToEndpoints; Expected=$endpointId")
+            throw
+        }
+        Assert-FocusedId $endpointId "$Theme network endpoints button after Tab from the row"
+        try { Send-Chord ([uint16[]] @()) ([uint16] 0x09) }
+        catch {
+            [Console]::Error.WriteLine("NetworkEndpointsTabFailed; Theme=$Theme; Step=EndpointsToCopy; Expected=$copyId")
+            throw
+        }
+        Assert-FocusedId $copyId "$Theme network Copy ID button after Tab from endpoints"
     }
-    Assert-FocusedId $copyId "$Theme network Copy ID button after Tab from endpoints"
 
     Assert-InfoFlyoutKeyboard $endpointId '2 endpoints on network podwin-smoke' @(
         ((Get-ResourceValue 'NetworksEndpointsTitle') -f 'podwin-smoke'),
@@ -274,6 +285,11 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
 }
 
 function Assert-NetworkColumnAlignment($NetworkList) {
+    if (Test-StackedRowsExpected 'NetworksColumnName' $NetworkList) {
+        $row = Wait-ForUi { Find-RowByText $NetworkList 'podwin-smoke' } 'the stacked owned network row'
+        Assert-StackedRow 'NetworksColumnName' $NetworkList $row
+        return
+    }
     $cells = @(
         @{ Header = 'NetworksColumnName'; GetCell = { By-Name 'podwin-smoke' }; Label = 'Name' },
         @{ Header = 'NetworksColumnDriverScope'; GetCell = { By-Name 'bridge / local' }; Label = 'Driver / Scope' },

@@ -352,6 +352,10 @@ or usage. Created time is local time when reported; a missing timestamp says **N
 reported**. Unknown values sort after known values. Each digest ID shows 12 characters
 on one line; its tooltip contains the full ID.
 
+In a narrow window, or with large text, image, network, and volume rows stack instead of
+using columns. The name, ID, and row menu stay in view. Select the arrow at the end of a row
+to see its other fields.
+
 .. figure:: images/synthetic/images-light.png
    :alt: PodWin title bar reading "WSLc container manager"; Images page in light theme with Filter images…, Sort: Repository (A-Z), Dangling only (untagged), an About image usage counts button, Refresh, Pull image…, Snapshot · 1 image, and one smoke:latest row showing a short image ID, Not reported creation time, 1 MB size, and In use by 1 container.
    :width: 100%
@@ -607,9 +611,10 @@ name immediately before removal; no force option is used. Bridge creation, inclu
 optional subnet, and network prune are not available. Host
 networking and other host modes are unsupported, and PodWin changes no host configuration.
 Filter an observed inventory by network name, driver, scope, or ID and sort by name, driver,
-or endpoint count; filtering and sorting never reread the session. The list keeps its Name,
-Driver / Scope, ID, Endpoints, and Actions columns aligned below the toolbar. Network IDs show
-their first 12 characters; **Copy ID** copies the full ID to the clipboard.
+or endpoint count; filtering and sorting never reread the session. When there is room, the
+list keeps its Name, Driver / Scope, ID, Endpoints, and Actions columns aligned below the
+toolbar. Network IDs show their first 12 characters; **Copy ID** copies the full ID to the
+clipboard.
 The endpoint-count button opens the observed endpoint names and container IDs, or says that
 none were observed in this read. Attached endpoints are observations, not a complete
 reference inventory. Observed endpoints, including none, never prove that a network is unused

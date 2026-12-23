@@ -9,9 +9,9 @@ public sealed class ImagesControlsCapState
         ImagesVerticalBudget.ShouldRecomputeForScaleChange(
             appliedTextScaleFactor, newTextScaleFactor);
 
-    public double? TryApply(double hostHeight, double textScaleFactor)
+    public double? TryApply(double hostHeight, double textScaleFactor, bool rowsStacked = false)
     {
-        if (!ImagesVerticalBudget.TryControlCap(hostHeight, textScaleFactor, out var cap))
+        if (!ImagesVerticalBudget.TryControlCap(hostHeight, textScaleFactor, rowsStacked, out var cap))
             return null;
 
         appliedTextScaleFactor = textScaleFactor;

@@ -21,6 +21,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
     private readonly UISettings uiSettings = new();
     private readonly FocusRestoration pullFocus = new();
     private readonly ImagesControlsCapState imagesControlsCap = new();
+    private readonly InventoryRows rows;
     public ImagesViewModel ViewModel { get; private set; } = null!;
     public bool ShowsImagePull { get; private set; }
     public bool ShowsImageLoad { get; private set; }
@@ -66,10 +67,14 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         NavigationCacheMode = NavigationCacheMode.Required;
         RefreshFocusReturn.Attach(RefreshButton);
         RefreshFocusReturn.Attach(ImagePullRefresh);
+        InventoryColumnHeaders.Attach(ImageInventoryHeader, ImageList);
+        rows = new(ImageInventoryHeader, ImageList, InventoryRowLayout.ImagesColumnsWidth,
+            item => InventoryRowIdentity.For((ImageListItem)item, pages.Strings));
+        // Rows settle first, because stacked rows leave more of the page to the controls.
+        ImagesLayout.SizeChanged += (_, _) => UpdateRows();
         BoundedViewport.Attach(ImagesControlsViewport, ImagesLayout,
             hostHeight => imagesControlsCap.TryApply(
-                hostHeight, uiSettings.TextScaleFactor));
-        InventoryColumnHeaders.Attach(ImageInventoryHeader, ImageList);
+                hostHeight, uiSettings.TextScaleFactor, rows.IsStacked));
     }
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -104,10 +109,13 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         DispatcherQueue.TryEnqueue(UpdateImagesControlsCap);
     }
 
+    private void UpdateRows() => rows.Update(ImagesLayout.ActualWidth, uiSettings.TextScaleFactor);
+
     private void UpdateImagesControlsCap()
     {
+        UpdateRows();
         var cap = imagesControlsCap.TryApply(
-            ImagesLayout.ActualHeight, uiSettings.TextScaleFactor);
+            ImagesLayout.ActualHeight, uiSettings.TextScaleFactor, rows.IsStacked);
         if (cap is { } appliedCap)
             ImagesControlsViewport.MaxHeight = appliedCap;
     }

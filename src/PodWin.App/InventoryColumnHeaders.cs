@@ -13,6 +13,9 @@ internal static class InventoryColumnHeaders
         ScrollViewer? viewport = null;
         void Synchronize()
         {
+            // Stacked rows have no columns to follow.
+            if (header.Visibility == Visibility.Collapsed)
+                return;
             viewport ??= FindDescendant<ScrollViewer>(list);
             if (viewport is not null && viewport.ViewportWidth > 0 &&
                 (double.IsNaN(header.Width) || Math.Abs(header.Width - viewport.ViewportWidth) > widthTolerance))

@@ -568,7 +568,7 @@ public sealed class AccessibilityPageSourceContractTests
         Assert.Contains(
             "BoundedViewport.Attach(ImagesControlsViewport, ImagesLayout,\n" +
             "            hostHeight => imagesControlsCap.TryApply(\n" +
-            "                hostHeight, uiSettings.TextScaleFactor));",
+            "                hostHeight, uiSettings.TextScaleFactor, rows.IsStacked));",
             code.ReplaceLineEndings("\n"),
             StringComparison.Ordinal);
         Assert.Contains(
@@ -595,8 +595,9 @@ public sealed class AccessibilityPageSourceContractTests
         var expectedUpdate = """
             private void UpdateImagesControlsCap()
             {
+                UpdateRows();
                 var cap = imagesControlsCap.TryApply(
-                    ImagesLayout.ActualHeight, uiSettings.TextScaleFactor);
+                    ImagesLayout.ActualHeight, uiSettings.TextScaleFactor, rows.IsStacked);
                 if (cap is { } appliedCap)
                     ImagesControlsViewport.MaxHeight = appliedCap;
             }

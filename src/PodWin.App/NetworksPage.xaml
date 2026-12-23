@@ -101,7 +101,8 @@
                     <ColumnDefinition Width="1.4*" />
                     <ColumnDefinition Width="1*" />
                     <ColumnDefinition Width="1.2*" />
-                    <ColumnDefinition Width=".9*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Uid="NetworksColumnName" AutomationProperties.AutomationId="NetworksColumnName"
                            MaxLines="1" TextTrimming="CharacterEllipsis" />
@@ -114,7 +115,7 @@
                 <TextBlock Grid.Column="3" x:Uid="NetworksColumnEndpoints"
                            AutomationProperties.AutomationId="NetworksColumnEndpoints"
                            MaxLines="1" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="4" x:Uid="NetworksColumnActions"
+                <TextBlock Grid.Column="4" Grid.ColumnSpan="2" x:Uid="NetworksColumnActions"
                            AutomationProperties.AutomationId="NetworksColumnActions"
                            MaxLines="1" TextTrimming="CharacterEllipsis" />
             </Grid>
@@ -135,21 +136,25 @@
                 </ListView.ItemContainerStyle>
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="presentation:NetworkListItem">
-                        <Grid Padding="{StaticResource PodWinListRowPadding}"
-                              ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                        <controls:InventoryRow Padding="{StaticResource PodWinListRowPadding}"
+                                               ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                                               RowSpacing="{StaticResource PodWinSpaceXSmall}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="1.8*" />
                                 <ColumnDefinition Width="1.4*" />
                                 <ColumnDefinition Width="1*" />
                                 <ColumnDefinition Width="1.2*" />
-                                <ColumnDefinition Width=".9*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{x:Bind Name}" ToolTipService.ToolTip="{x:Bind Name}"
-                                       MaxLines="1" TextTrimming="CharacterEllipsis"
+                            <TextBlock controls:InventoryRow.Place="Name"
+                                       Text="{x:Bind Name}" ToolTipService.ToolTip="{x:Bind Name}"
+                                       MaxLines="1" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                        Style="{ThemeResource BodyStrongTextBlockStyle}" />
                             <TextBlock Grid.Column="1" Text="{x:Bind Kind}" ToolTipService.ToolTip="{x:Bind Kind}"
-                                       MaxLines="1" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="2" Text="{x:Bind ShortId}" VerticalAlignment="Center"
+                                       MaxLines="1" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" controls:InventoryRow.Place="Subtitle"
+                                       Text="{x:Bind ShortId}" VerticalAlignment="Center"
                                        MaxLines="1" TextTrimming="CharacterEllipsis"
                                        ToolTipService.ToolTip="{x:Bind Id}"
                                        Style="{StaticResource PodWinCaptionStyle}" />
@@ -224,54 +229,50 @@
                                     </Flyout>
                                 </DropDownButton.Flyout>
                             </DropDownButton>
-                            <Grid Grid.Column="4" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <Button x:Uid="NetworksCopyId" Tag="{x:Bind}" Click="CopyId_Click"
-                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                        ToolTipService.ToolTip="{x:Bind Id}"
-                                        AutomationProperties.AutomationId="{x:Bind CopyAutomationId}"
-                                        AutomationProperties.Name="{x:Bind CopyAccessibleName}">
-                                    <Button.ContentTemplate>
-                                        <DataTemplate x:DataType="x:String">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{x:Bind}"
-                                                           AutomationProperties.AutomationId="NetworksCopyIdLabel"
-                                                           TextWrapping="Wrap" />
-                                            </Grid>
-                                        </DataTemplate>
-                                    </Button.ContentTemplate>
-                                </Button>
-                                <Button Grid.Column="1" x:Uid="NetworksRowActions" Tag="{x:Bind}"
-                                        HorizontalAlignment="Right"
-                                        Style="{ThemeResource SubtleButtonStyle}"
-                                        AutomationProperties.AutomationId="{x:Bind ActionsAutomationId}">
-                                    <FontIcon Glyph="&#xE712;" FontFamily="Segoe Fluent Icons"
-                                              AutomationProperties.AccessibilityView="Raw" />
-                                    <Button.Flyout>
-                                        <MenuFlyout Opening="RowActions_Opening">
-                                            <MenuFlyoutItem x:Uid="NetworksRowDelete" Tag="{x:Bind}"
-                                                            AutomationProperties.AutomationId="{x:Bind DeleteAutomationId}"
-                                                            AutomationProperties.HelpText="{x:Bind DeleteUnavailableReason}"
-                                                            Click="Delete_Click">
-                                                <MenuFlyoutItem.Icon>
-                                                    <FontIcon Glyph="&#xE74D;" FontFamily="Segoe Fluent Icons"
-                                                              AutomationProperties.AccessibilityView="Raw" />
-                                                </MenuFlyoutItem.Icon>
-                                            </MenuFlyoutItem>
-                                            <MenuFlyoutItem Text="{x:Bind DeleteUnavailableReason}" IsEnabled="False"
-                                                            Visibility="{x:Bind local:NetworksPage.ReasonVisibility(CanDelete)}"
-                                                            AutomationProperties.AutomationId="{x:Bind DeleteReasonAutomationId}" />
-                                        </MenuFlyout>
-                                    </Button.Flyout>
-                                </Button>
-                            </Grid>
-                        </Grid>
+                            <Button Grid.Column="4" controls:InventoryRow.Place="SubtitleEnd"
+                                    x:Uid="NetworksCopyId" Tag="{x:Bind}" Click="CopyId_Click"
+                                    VerticalAlignment="Center"
+                                    ToolTipService.ToolTip="{x:Bind Id}"
+                                    AutomationProperties.AutomationId="{x:Bind CopyAutomationId}"
+                                    AutomationProperties.Name="{x:Bind CopyAccessibleName}">
+                                <Button.ContentTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{x:Bind}"
+                                                       AutomationProperties.AutomationId="NetworksCopyIdLabel"
+                                                       TextWrapping="Wrap" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </Button.ContentTemplate>
+                            </Button>
+                            <Button Grid.Column="5" controls:InventoryRow.Place="Actions"
+                                    x:Uid="NetworksRowActions" Tag="{x:Bind}"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    Style="{ThemeResource SubtleButtonStyle}"
+                                    AutomationProperties.AutomationId="{x:Bind ActionsAutomationId}">
+                                <FontIcon Glyph="&#xE712;" FontFamily="Segoe Fluent Icons"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                                <Button.Flyout>
+                                    <MenuFlyout Opening="RowActions_Opening">
+                                        <MenuFlyoutItem x:Uid="NetworksRowDelete" Tag="{x:Bind}"
+                                                        AutomationProperties.AutomationId="{x:Bind DeleteAutomationId}"
+                                                        AutomationProperties.HelpText="{x:Bind DeleteUnavailableReason}"
+                                                        Click="Delete_Click">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE74D;" FontFamily="Segoe Fluent Icons"
+                                                          AutomationProperties.AccessibilityView="Raw" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem Text="{x:Bind DeleteUnavailableReason}" IsEnabled="False"
+                                                        Visibility="{x:Bind local:NetworksPage.ReasonVisibility(CanDelete)}"
+                                                        AutomationProperties.AutomationId="{x:Bind DeleteReasonAutomationId}" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+                        </controls:InventoryRow>
                     </DataTemplate>
                 </ListView.ItemTemplate>
             </ListView>

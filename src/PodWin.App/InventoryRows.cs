@@ -1,0 +1,104 @@
+using System.Collections;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using PodWin.App.Controls;
+using PodWin.Presentation;
+
+namespace PodWin.App;
+
+/// <summary>
+/// Switches an inventory list between columns and stacked rows, and remembers which stacked rows are open. It only
+/// rearranges what is already on screen: no switch or expansion reads the runtime.
+/// </summary>
+internal sealed class InventoryRows
+{
+    private readonly Grid header;
+    private readonly ListView list;
+    private readonly double columnsWidth;
+    private readonly Func<object, InventoryRowIdentity> identify;
+    private readonly ExpandedRows expanded = new();
+    private readonly Dictionary<int, string> columnLabels;
+
+    public InventoryRows(Grid header, ListView list, double columnsWidth, Func<object, InventoryRowIdentity> identify)
+    {
+        this.header = header;
+        this.list = list;
+        this.columnsWidth = columnsWidth;
+        this.identify = identify;
+        columnLabels = header.Children.OfType<TextBlock>().ToDictionary(Grid.GetColumn, label => label.Text);
+        list.ContainerContentChanging += (_, args) =>
+        {
+            if (!args.InRecycleQueue)
+                Show(args.ItemContainer, args.Item);
+        };
+        list.RegisterPropertyChangedCallback(ItemsControl.ItemsSourceProperty, (_, _) =>
+        {
+            if (!expanded.IsEmpty)
+                expanded.Keep((list.ItemsSource as IEnumerable ?? Array.Empty<object>())
+                    .Cast<object>().Select(item => identify(item).Key));
+        });
+    }
+
+    public bool IsStacked { get; private set; }
+
+    public void Update(double listWidth, double textScale)
+    {
+        var next = InventoryRowLayout.IsStacked(listWidth, textScale, columnsWidth, IsStacked);
+        if (next == IsStacked)
+            return;
+        IsStacked = next;
+        header.Visibility = IsStacked ? Visibility.Collapsed : Visibility.Visible;
+        if (list.ItemsPanelRoot is not ItemsStackPanel panel || list.XamlRoot is null)
+            return;
+
+        var focused = FocusManager.GetFocusedElement(list.XamlRoot) as DependencyObject;
+        var containers = panel.Children.OfType<ListViewItem>().ToArray();
+        var anchor = containers.FirstOrDefault(container => VisualTree.IsWithin(focused, container)) is { } withFocus
+            ? list.ItemFromContainer(withFocus)
+            : list.SelectedItem ?? (panel.FirstVisibleIndex > 0 ? list.Items[panel.FirstVisibleIndex] : null);
+        foreach (var container in containers)
+        {
+            if (list.ItemFromContainer(container) is not { } item)
+                continue;
+            // A focused control stays on screen, so its row opens.
+            if (IsStacked && (container.ContentTemplateRoot as InventoryRow)?.HasDetailWith(focused) == true)
+                expanded.Set(identify(item).Key, true);
+            Show(container, item);
+        }
+        // Rows changed height, so bring the user's place back after the new layout.
+        if (anchor is not null)
+            list.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                if (list.Items.Contains(anchor))
+                    list.ScrollIntoView(anchor);
+            });
+    }
+
+    private void Show(SelectorItem container, object item)
+    {
+        if (container.ContentTemplateRoot is not InventoryRow row)
+            return;
+        if (!IsStacked)
+        {
+            row.ShowColumns();
+            return;
+        }
+        row.ExpandRequested -= Row_ExpandRequested;
+        row.ExpandRequested += Row_ExpandRequested;
+        var identity = identify(item);
+        row.ShowStacked(identity, expanded.Contains(identity.Key), columnLabels);
+    }
+
+    private void Row_ExpandRequested(InventoryRow row, bool expand)
+    {
+        var identity = identify(row.DataContext);
+        expanded.Set(identity.Key, expand);
+        row.ShowStacked(identity, expand, columnLabels);
+        if (expand)
+            list.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+                row.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false }));
+    }
+}

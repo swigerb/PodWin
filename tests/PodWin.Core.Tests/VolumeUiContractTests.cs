@@ -22,7 +22,7 @@ public sealed class VolumeUiContractTests
         Assert.Equal("VolumesList", (string?)list.Attribute(xaml + "Uid"));
         Assert.Equal("Single", (string?)list.Attribute("SelectionMode"));
         Assert.Equal("{x:Bind ViewModel.IsListVisible, Mode=OneWay}",
-            (string?)list.Attribute("Visibility"));
+            (string?)list.Parent!.Attribute("Visibility"));
         var remove = Assert.Single(page.Descendants(), element =>
             element.Name.LocalName == "MenuFlyoutItem" &&
             (string?)element.Attribute(xaml + "Uid") == "VolumesRowDelete");
