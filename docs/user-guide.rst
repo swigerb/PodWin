@@ -293,8 +293,9 @@ removes something, one result says what happened and whether the list was read a
 * If the action worked but the list could not be read, the result is a warning that names both,
   for example **Archive loaded. Inventory refresh failed.** The action is done, so don't repeat it.
 * **Refresh inventory** in the result reads the list of the session that the action used. It never
-  repeats the action. If you disconnect first, the button stays disabled until you connect to that
-  session again.
+  repeats the action. If you disconnect first, the button stays disabled and names the session to
+  connect to again. If you connect to a different session, the result closes, because it describes
+  a session that you left.
 * **Result unknown** means that PodWin couldn't confirm what happened. Check the list before you
   continue.
 
