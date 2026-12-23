@@ -66,7 +66,22 @@ Each row uses ``EnvironmentStorageTitle_<suffix>``, ``EnvironmentStorageSize_<su
 ``EnvironmentStorageCaption_<suffix>`` and ``EnvironmentStorageDetail_<suffix>``, where
 ``<suffix>`` is ``Session`` or the sandbox's full 32-hex compact GUID. The size's accessible
 name repeats the item and says the unit ("PodWin session: 5.00 GB on disk"). A size that
-PodWin could not read says "size not measured", never a number. The Agent connection card's copy actions use ``AgentMcpCopyJson``,
+PodWin could not read says "size not measured", never a number. On Agent Sandboxes,
+each retained sandbox that PodWin can remove has a check box named "Select retained data
+for sandbox" with its full GUID (``RetainedSandboxSelect_<id>``). The reason that a check
+refused a sandbox is the text beside it (``RetainedSandboxSelectionNote_<id>``). The
+buttons are ``AgentSandboxesRetainedSelectAll``, ``AgentSandboxesRetainedClearSelection``,
+``AgentSandboxesRetainedRemoveSelected`` and ``AgentSandboxesRetainedBatchCancel``. The tag
+under Remove selected (``AgentSandboxesRetainedRemoveSelectedTag``) is visible text and part
+of its description, as for one sandbox. How many sandboxes are selected, and how many Select
+all left out, is ``AgentSandboxesRetainedSelection``, a polite live region. What a running
+removal does is ``AgentSandboxesRetainedBatchStatus``. The results are
+``AgentSandboxesRetainedResults``, with one ``RetainedBatchResult_<id>`` line for each
+sandbox. The progress ring is hidden from screen readers, so that the status is said once.
+After a check, the focus returns to the check box that was selected, or to Select all. While
+a removal runs it is on Cancel. After a review that was canceled it returns to Remove
+selected, and after a removal it goes to Refresh, because nothing is selected then. The
+Agent connection card's copy actions use ``AgentMcpCopyJson``,
 ``AgentMcpCopyRaw`` and ``AgentMcpCopyFor``. The menu items of **Copy for** use
 ``AgentMcpCopyForGitHubCopilot``, ``AgentMcpCopyForVisualStudioCode`` and
 ``AgentMcpCopyForClaudeDesktop``. While MCP is off the three buttons are disabled

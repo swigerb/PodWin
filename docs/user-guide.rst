@@ -113,7 +113,10 @@ Storage use
 The **Storage** card on the **Environment** page shows how much disk space your PodWin
 session and each retained sandbox use on this PC. It lists every item with its size, the time
 of the measurement, and a total. Opening the page measures. **Measure again** measures anew,
-and **Cancel** ends a measurement that is running.
+and **Cancel** ends a measurement that is running. While a measurement runs, the buttons that
+select or remove retained data on **Agent Sandboxes** are off, and while one of those runs,
+**Measure again** is off. If you open the page while one of them runs, the card says so and
+measures when that one is done.
 
 PodWin reads file sizes only. It starts no VM, opens no virtual disk, and runs no ``wslc``
 command. Each size is the space that the files take on disk. A virtual disk can grow to a
@@ -937,6 +940,39 @@ removed bytes and any measured bytes that remain. A partial item keeps **Partial
 removed** status when the remaining objects still pass verification, so you can
 try again. If unexpected content or another verification problem appears, the
 item changes to **Can't verify** instead and is not removed.
+
+To remove several items after one review, use the check boxes. Every item that PodWin
+offers to remove has one. Selecting it runs the same checks as **Remove retained data**:
+that the sandbox is not active in this launch, that nothing is using its files, and that
+WSLc no longer lists it. One question to WSLc covers all the items that a check looks at.
+An item that fails a check stays unselected, and the reason appears beside it. The check
+boxes and the removal buttons are off while a check or a removal runs, and also while the
+**Environment** page measures, so that two of these actions never run at once.
+
+* **Select all** checks every item that PodWin offers to remove and selects those that pass.
+  It says how many it selected and how many it left out, for example "4 sandboxes selected.
+  3 sandboxes were left out. PodWin can't remove them now."
+* **Clear selection** clears every check box.
+* **Remove selected…** checks the selected items again and opens one review for all of
+  them. For each sandbox, the review lists its full ID, folder, files, exact disk space, and
+  last-used time. It ends with the total disk space. Its tag is the one of **Remove retained
+  data**: Deletes files for good. **Cancel** is the default. Pressing Enter or Escape cancels,
+  and the items stay selected. Choose **Remove permanently** to continue.
+
+After confirmation, PodWin removes the sandboxes one after the other, in the order of the
+list. It does for each of them what **Remove retained data** does for one: it checks again,
+right before it deletes anything, that PodWin created the data, that nothing is using it, and
+that WSLc no longer lists the sandbox. A sandbox that fails one of those checks at that
+moment, for example because it changed after the review, is skipped on its own, and PodWin
+goes on with the others. The card shows which sandbox is being removed, for example
+**Removing sandbox 2 of 4.** **Cancel** stops after the sandbox that is being removed. Deleting
+itself can't be canceled, so that sandbox finishes, and PodWin doesn't touch the ones after it.
+
+When PodWin is done, **Removal results** lists one line for each selected sandbox: removed,
+not removed with the reason, only partly removed, or not removed because you canceled. The
+notice above it says how many sandboxes PodWin removed and how much disk space it verified
+as removed in total. Nothing is selected afterward, so that you decide again after you
+read the results. Agents can't request any of this, and no MCP tool removes retained data.
 
 The **Kill Switch** action stops a running sandbox container. It
 never deletes retained storage. Destroy is separate and also retains the
