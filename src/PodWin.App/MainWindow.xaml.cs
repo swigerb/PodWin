@@ -61,6 +61,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private readonly Windows.UI.ViewManagement.UISettings uiSettings = new();
     private double navigationPaneBaseWidth;
     private double navigationPaneMaximumWidth;
+    private FrameworkElement? shownFirstRunStep;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer titleBarActivationRefresh = null!;
     private readonly AppServiceLifetime serviceLifetime;
     private readonly OwnedSessionService ownedSession;
@@ -2017,10 +2018,52 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 ? Visibility.Visible
                 : Visibility.Collapsed;
         UpdateFirstRunFrameMargin();
+        if (CurrentFirstRunStep()?.Step is { } step && step != shownFirstRunStep)
+            QueueShowFirstRunStep();
     }
 
-    private void FirstRunSetupCard_SizeChanged(object sender, SizeChangedEventArgs e) =>
+    private void FirstRunSetupCard_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
         UpdateFirstRunFrameMargin();
+        QueueShowFirstRunStep();
+    }
+
+    private void FirstRunSetupContent_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        QueueShowFirstRunStep();
+
+    private (FrameworkElement Step, FrameworkElement Button)? CurrentFirstRunStep() => firstRun switch
+    {
+        { PrerequisiteActionVisible: true } => (FirstRunPrerequisiteStep, FirstRunPrerequisiteButton),
+        { StorageActionVisible: true } => (FirstRunStorageStep, FirstRunStorageButton),
+        { SessionActionVisible: true } => (FirstRunSessionStep, FirstRunSessionButton),
+        _ => null
+    };
+
+    private void QueueShowFirstRunStep() =>
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, ShowCurrentFirstRunStep);
+
+    // A small window or large text can't show every step, so the card opens at the one that needs the user.
+    private void ShowCurrentFirstRunStep()
+    {
+        if (closing || FirstRunSetupCard.Visibility != Visibility.Visible ||
+            FirstRunSetupScrollViewer.ViewportHeight <= 0 || CurrentFirstRunStep() is not var (step, button))
+            return;
+        shownFirstRunStep = step;
+        // Someone working elsewhere in the card keeps their place.
+        if (FocusManager.GetFocusedElement(FirstRunSetupCard.XamlRoot) is DependencyObject focused &&
+            focused != button && VisualTree.IsWithin(focused, FirstRunSetupContent))
+            return;
+        var stepTop = TopInCard(step);
+        var buttonTop = TopInCard(button);
+        FirstRunSetupScrollViewer.ChangeView(null, FirstRunCardLayout.OffsetToShow(
+            Math.Min(stepTop, buttonTop),
+            Math.Max(stepTop + step.ActualHeight, buttonTop + button.ActualHeight),
+            FirstRunSetupScrollViewer.ViewportHeight,
+            FirstRunSetupScrollViewer.VerticalOffset), null, disableAnimation: true);
+
+        double TopInCard(FrameworkElement element) =>
+            element.TransformToVisual(FirstRunSetupContent).TransformPoint(default).Y;
+    }
 
     private void PageContentHost_SizeChanged(object sender, SizeChangedEventArgs e) =>
         UpdateFirstRunFrameMargin();

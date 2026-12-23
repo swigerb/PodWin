@@ -91,6 +91,24 @@ public sealed class UiSourceContractTests
             StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("PrerequisiteActionVisible", "FirstRunPrerequisiteStep", "FirstRunPrerequisiteButton", "FirstRunCheckAgain")]
+    [InlineData("StorageActionVisible", "FirstRunStorageStep", "FirstRunStorageButton", "FirstRunStorageAction")]
+    [InlineData("SessionActionVisible", "FirstRunSessionStep", "FirstRunSessionButton", "FirstRunSessionAction")]
+    public void TheSetupCardKeepsEachStepWithItsButtonInView(
+        string visible, string step, string button, string automationId)
+    {
+        var shell = LoadSources()["MainWindow.xaml"];
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+
+        Assert.Equal(Named(shell, step)!.Parent, Named(shell, button)!.Parent);
+        Assert.Equal((string?)Named(shell, step)!.Attribute("Grid.Row"), (string?)Named(shell, button)!.Attribute("Grid.Row"));
+        Assert.Equal(automationId, (string?)Named(shell, button)!.Attribute("AutomationProperties.AutomationId"));
+        Assert.Contains($"{{ {visible}: true }} => ({step}, {button}),", source, StringComparison.Ordinal);
+        Assert.Equal("FirstRunSetupContent_SizeChanged", (string?)Named(shell, "FirstRunSetupContent")!.Attribute("SizeChanged"));
+        Assert.Contains("focused != button && VisualTree.IsWithin(focused, FirstRunSetupContent))", source, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void MainWindowBoundsActionNoticesWhilePreservingThePageViewport()
     {

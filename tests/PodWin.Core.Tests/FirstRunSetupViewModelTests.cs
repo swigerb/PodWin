@@ -107,6 +107,24 @@ public sealed class FirstRunSetupViewModelTests
         Assert.Equal(expected, FirstRunCardLayout.MaxCardHeight(availableHeight));
     }
 
+    // The third step at 900x640 and 200% text: 250-420 in a 293-high card that opened at the top.
+    [Theory]
+    [InlineData(250, 420, 293, 0, 127)]
+    [InlineData(250, 420, 600, 0, 0)]
+    [InlineData(20, 90, 293, 127, 20)]
+    [InlineData(250, 420, 293, 200, 200)]
+    [InlineData(100, 500, 293, 0, 100)]
+    public void TheCardScrollsAsLittleAsPossibleToShowTheWholeCurrentStep(
+        double top, double bottom, double viewport, double offset, double expected)
+    {
+        var target = FirstRunCardLayout.OffsetToShow(top, bottom, viewport, offset);
+
+        Assert.Equal(expected, target);
+        Assert.True(top >= target, "The step's title must be visible.");
+        if (bottom - top <= viewport)
+            Assert.True(bottom <= target + viewport, "The step's button must be visible.");
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(200)]

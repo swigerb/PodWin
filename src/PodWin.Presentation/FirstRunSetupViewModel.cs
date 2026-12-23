@@ -70,6 +70,16 @@ public static class FirstRunCardLayout
         var reservedFrameHeight = Math.Min(ReservedFrameHeight, availableHeight / 2);
         return availableHeight - reservedFrameHeight;
     }
+
+    /// <summary>
+    /// The smallest scroll that shows a whole step. A step that is taller than the viewport starts at its top.
+    /// </summary>
+    public static double OffsetToShow(double top, double bottom, double viewportHeight, double offset)
+    {
+        if (top < offset || bottom - top > viewportHeight)
+            return Math.Max(0, top);
+        return Math.Max(offset, bottom - viewportHeight);
+    }
 }
 
 public sealed record FirstRunSetupProjection(

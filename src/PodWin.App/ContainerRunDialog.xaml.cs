@@ -4,7 +4,6 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
 using PodWin.Presentation;
 
 namespace PodWin.App;
@@ -94,16 +93,8 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
             return;
         var focused = FocusManager.GetFocusedElement(XamlRoot) as DependencyObject;
         foreach (var (field, message) in fieldMessages)
-            if (message.Visibility == Visibility.Visible && IsWithin(focused, field))
+            if (message.Visibility == Visibility.Visible && VisualTree.IsWithin(focused, field))
                 message.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
-    }
-
-    private static bool IsWithin(DependencyObject? element, DependencyObject ancestor)
-    {
-        for (var current = element; current is not null; current = VisualTreeHelper.GetParent(current))
-            if (current == ancestor)
-                return true;
-        return false;
     }
 
     private void HostPort_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) =>

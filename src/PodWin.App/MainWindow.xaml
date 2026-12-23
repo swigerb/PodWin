@@ -508,7 +508,8 @@
                                 BringIntoViewOnFocusChange="True"
                                 VerticalScrollBarVisibility="Visible"
                                 HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+                    <StackPanel x:Name="FirstRunSetupContent" SizeChanged="FirstRunSetupContent_SizeChanged"
+                                Spacing="{StaticResource PodWinSpaceMedium}">
                         <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -547,14 +548,15 @@
                                           Visibility="{x:Bind firstRun.PrerequisiteComplete, Mode=OneWay}"
                                           AutomationProperties.AccessibilityView="Raw" />
                             </Grid>
-                            <StackPanel Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
+                            <StackPanel x:Name="FirstRunPrerequisiteStep"
+                                        Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
                                 <TextBlock x:Uid="FirstRunPrerequisitesTitle"
                                            Style="{StaticResource BodyStrongTextBlockStyle}" />
                                 <TextBlock Text="{x:Bind firstRun.PrerequisiteStatus, Mode=OneWay}"
                                            TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
                                            AutomationProperties.AutomationId="FirstRunPrerequisiteStatus" />
                             </StackPanel>
-                            <Button Grid.Column="2"
+                            <Button x:Name="FirstRunPrerequisiteButton" Grid.Column="2"
                                     Style="{ThemeResource AccentButtonStyle}"
                                     Content="{x:Bind firstRun.PrerequisiteActionLabel, Mode=OneWay}"
                                     Visibility="{x:Bind firstRun.PrerequisiteActionVisible, Mode=OneWay}"
@@ -573,14 +575,15 @@
                                           Visibility="{x:Bind firstRun.StorageComplete, Mode=OneWay}"
                                           AutomationProperties.AccessibilityView="Raw" />
                             </Grid>
-                            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
+                            <StackPanel x:Name="FirstRunStorageStep"
+                                        Grid.Row="1" Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
                                 <TextBlock x:Uid="FirstRunStorageTitle"
                                            Style="{StaticResource BodyStrongTextBlockStyle}" />
                                 <TextBlock Text="{x:Bind firstRun.StorageStatus, Mode=OneWay}"
                                            TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
                                            AutomationProperties.AutomationId="FirstRunStorageStatus" />
                             </StackPanel>
-                            <Button Grid.Row="1" Grid.Column="2"
+                            <Button x:Name="FirstRunStorageButton" Grid.Row="1" Grid.Column="2"
                                     Style="{ThemeResource AccentButtonStyle}"
                                     Content="{x:Bind firstRun.StorageActionLabel, Mode=OneWay}"
                                     Visibility="{x:Bind firstRun.StorageActionVisible, Mode=OneWay}"
@@ -599,7 +602,8 @@
                                           Visibility="{x:Bind firstRun.SessionComplete, Mode=OneWay}"
                                           AutomationProperties.AccessibilityView="Raw" />
                             </Grid>
-                            <StackPanel Grid.Row="2" Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
+                            <StackPanel x:Name="FirstRunSessionStep"
+                                        Grid.Row="2" Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
                                 <TextBlock x:Uid="FirstRunSessionTitle"
                                            Style="{StaticResource BodyStrongTextBlockStyle}" />
                                 <TextBlock Text="{x:Bind firstRun.SessionStatus, Mode=OneWay}"
@@ -616,7 +620,7 @@
                                             AutomationProperties.AutomationId="FirstRunCopyPath" />
                                 </StackPanel>
                             </StackPanel>
-                            <Button Grid.Row="2" Grid.Column="2"
+                            <Button x:Name="FirstRunSessionButton" Grid.Row="2" Grid.Column="2"
                                     Style="{ThemeResource AccentButtonStyle}"
                                     Content="{x:Bind firstRun.SessionActionLabel, Mode=OneWay}"
                                     Visibility="{x:Bind firstRun.SessionActionVisible, Mode=OneWay}"
