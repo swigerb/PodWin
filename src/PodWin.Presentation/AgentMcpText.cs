@@ -101,25 +101,7 @@ public static class AgentMcpText
             allowedHosts.Select(host => Format(strings, "AgentSandboxValueAllowedHost", host)));
     }
 
-    internal static string DisplayText(string text)
-    {
-        var sb = new System.Text.StringBuilder(text.Length);
-        var units = new char[2];
-        foreach (var rune in text.EnumerateRunes())
-        {
-            var category = System.Text.Rune.GetUnicodeCategory(rune);
-            if (category is UnicodeCategory.Control or UnicodeCategory.Format
-                or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator)
-            {
-                var count = rune.EncodeToUtf16(units);
-                for (var i = 0; i < count; i++)
-                    sb.Append("\\u").Append(((int)units[i]).ToString("x4", CultureInfo.InvariantCulture));
-            }
-            else
-                sb.Append(rune);
-        }
-        return sb.ToString();
-    }
+    internal static string DisplayText(string text) => UntrustedText.ShowHiddenCharacters(text);
 
     public static AgentMcpState State(bool enabled, string? failureCode) =>
         failureCode is not null ? AgentMcpState.Unavailable : enabled ? AgentMcpState.Serving : AgentMcpState.Disabled;
