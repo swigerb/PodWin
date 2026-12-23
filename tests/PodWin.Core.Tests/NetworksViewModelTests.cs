@@ -839,8 +839,20 @@ public sealed class NetworksViewModelTests
             context, default);
 
         Assert.False(deleted);
-        Assert.Equal(new(OutcomeSeverity.Warning, "Network deleted. Inventory refresh failed.",
-            "Refresh inventory to see the current list.", true), model.Outcome.Current);
+        var warning = new OutcomePresentation(OutcomeSeverity.Warning, "Network deleted. Inventory refresh failed.",
+            "Refresh inventory to see the current list.", true);
+        Assert.Equal(warning, model.Outcome.Current);
+
+        // Refresh inventory can fail again, and people who listen need to hear that it did.
+        var announced = 0;
+        model.Outcome.OpenResultChanged += (_, _) => announced++;
+        await model.RefreshAsync(context, new Consent(true), (_, _, _) => throw new IOException("refresh failed"), default);
+        Assert.Equal(1, announced);
+        Assert.Equal(warning, model.Outcome.Current);
+
+        await model.RefreshAsync(context, new Consent(true), (_, _, _) => Task.FromResult(DeleteInventory()), default);
+        Assert.Equal(new(OutcomeSeverity.Success, "Network deleted", "Inventory refreshed.", false), model.Outcome.Current);
+        Assert.Equal(2, announced);
     }
 
     [Fact]

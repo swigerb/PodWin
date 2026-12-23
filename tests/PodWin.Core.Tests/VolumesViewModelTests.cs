@@ -857,8 +857,22 @@ public sealed class VolumesViewModelTests
             capableVolumeDelete, default);
 
         Assert.False(deleted);
-        Assert.Equal(new(OutcomeSeverity.Warning, "Volume deleted. Inventory refresh failed.",
-            "Refresh inventory to see the current list.", true), model.Outcome.Current);
+        var warning = new OutcomePresentation(OutcomeSeverity.Warning, "Volume deleted. Inventory refresh failed.",
+            "Refresh inventory to see the current list.", true);
+        Assert.Equal(warning, model.Outcome.Current);
+
+        // Refresh inventory can fail again, and people who listen need to hear that it did.
+        var announced = 0;
+        model.Outcome.OpenResultChanged += (_, _) => announced++;
+        await Assert.ThrowsAsync<IOException>(() => model.ReadMutationInventoryAsync(
+            _ => Task.FromException<VolumeInventory>(new IOException()), capableVolumeDelete, default));
+        Assert.Equal(1, announced);
+        Assert.Equal(warning, model.Outcome.Current);
+
+        await model.ReadMutationInventoryAsync(
+            _ => Task.FromResult(MutationInventory(0)), capableVolumeDelete, default);
+        Assert.Equal(new(OutcomeSeverity.Success, "Volume deleted", "Inventory refreshed.", false), model.Outcome.Current);
+        Assert.Equal(2, announced);
     }
 
     [Fact]
