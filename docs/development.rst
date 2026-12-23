@@ -527,6 +527,21 @@ Successful compilation/resources alone are not native
 XAML proof, and the maximized pass does not close the default-size layout gate.
 The job's time limit is 65 minutes; comments in the workflow show how the budget
 adds up.
+Every push to ``dev`` that changes more than ``.squad``, ``store-submission`` or Markdown
+files in the root starts the ``UI journeys`` workflow. It runs the Store smoke build at
+100% text, at 200% text, and at 200% text in High Contrast, on hosted x64 desktops of 1920
+by 1080 at 100% display scale. The layout has the same space as in the test VM with 3840
+by 2160 at 200%, and every journey checks the display scale and text size that PodWin
+really uses, and the High Contrast journeys check that PodWin sees High Contrast. The run
+does not prove 200% display scale with its rounding and images, or Windows 11, because the
+runner is a Windows Server. The test VM proves those. Once the workflow file is on
+``main``, you can run only some journeys or modes:
+
+.. code-block:: powershell
+
+    gh workflow run ui-journeys.yml --ref dev -f scenarios="-ImagePull; -Volumes -MinimumSize" -f modes=Text200
+
+Each job uploads the captures and failure records of its journeys.
 An online interactive runner is required; a queued or skipped job is not evidence.
 
 Configure these exact required status checks in branch protection:
