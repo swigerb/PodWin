@@ -25,6 +25,7 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     private string announcedReview;
     private string announcedResult;
     private XamlRoot? observedRoot;
+    private bool firstUseShown;
     private bool disposed;
 
     public ImagePullDialog(ImagePullViewModel viewModel, ImagePickerViewModel picker)
@@ -42,6 +43,7 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
         announceTimer.Tick += AnnounceTimer_Tick;
         Picker.PropertyChanged += Picker_PropertyChanged;
         Picker.RowChanged += Picker_RowChanged;
+        Picker.TagRowChanged += Picker_TagRowChanged;
     }
 
     public ImagePullViewModel ViewModel { get; }
@@ -70,13 +72,14 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
         announceTimer.Tick -= AnnounceTimer_Tick;
         Picker.PropertyChanged -= Picker_PropertyChanged;
         Picker.RowChanged -= Picker_RowChanged;
+        Picker.TagRowChanged -= Picker_TagRowChanged;
         Picker.Dispose();
         return ValueTask.CompletedTask;
     }
 
     // Sizes the body to the window before the dialog shows and again when the window or the text size changes, so the line
-    // above the buttons stays in view: DialogViewport does the same for the detail dialogs. Safe starters keeps one height
-    // while the filter changes the list; a typed reference needs only what it takes.
+    // above the buttons stays in view: DialogViewport does the same for the detail dialogs. Safe starters and the registries
+    // keep one height while their lists change; a typed reference needs only what it takes.
     internal void FitToWindow()
     {
         if (disposed || XamlRoot is not { } root)
@@ -84,7 +87,7 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
         var scale = uiSettings.TextScaleFactor;
         var (_, bounds) = DialogBodyLayout.Bounds(root.Size.Height, scale);
         var max = Math.Max(0, Math.Min(Math.Min(bounds, bodyAllowance), templateMaxHeight - DialogBodyLayout.ChromeAllowance(scale)));
-        var min = ViewModel.HasRunningOwner && Picker.IsStartersVisible ? max : 0;
+        var min = ViewModel.HasRunningOwner && (Picker.IsStartersVisible || Picker.IsLiveVisible) ? max : 0;
         if (Math.Abs(DialogBody.MaxHeight - max) > 0.0001)
             DialogBody.MaxHeight = max;
         if (Math.Abs(DialogBody.MinHeight - min) > 0.0001)
@@ -183,11 +186,37 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
                 if (Picker.HasListsNotice)
                     Announce(Picker.ListsNotice, "ImagePickerNotice");
                 break;
+            case nameof(ImagePickerViewModel.LiveAnnouncement):
+                // What a lookup started, found, or why it failed is said once, as it happens.
+                if (Picker.LiveAnnouncement.Length > 0)
+                    Announce(Picker.LiveAnnouncement, "ImagePickerLive");
+                break;
+            case nameof(ImagePickerViewModel.Live):
+                MoveFocusWithTheNotice();
+                break;
             case nameof(ImagePickerViewModel.SourceIndex):
                 FitToWindow();
                 break;
         }
     }
+
+    // The first-use notice takes the focus, on Not now, when it appears, and gives it back to the search box when it goes.
+    private void MoveFocusWithTheNotice()
+    {
+        var visible = Picker.Live.IsFirstUseVisible;
+        if (visible == firstUseShown)
+            return;
+        firstUseShown = visible;
+        FocusAfterLayout(visible ? NotNowButton : LiveQueryBox);
+    }
+
+    private void FocusAfterLayout(Control target) => DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+    {
+        if (disposed)
+            return;
+        LivePanel.UpdateLayout();
+        target.Focus(FocusState.Programmatic);
+    });
 
     private void AnnounceTimer_Tick(DispatcherQueueTimer sender, object args) => AnnounceChanges();
 
@@ -347,4 +376,197 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     }
 
     private async void StartNewList_Click(object sender, RoutedEventArgs args) => await Picker.StartNewListAsync();
+
+    // The registries: Microsoft Artifact Registry, Docker Hub and Quay.io. Every lookup starts from a button or Enter in a field
+    // of this panel, and the view model asks before the first one for a registry. Nothing here starts one on its own.
+
+    private async void LiveSearch_Click(object sender, RoutedEventArgs args) => await Picker.SearchAsync();
+
+    private async void Allow_Click(object sender, RoutedEventArgs args) => await Picker.AllowAndSearchAsync();
+
+    private void NotNow_Click(object sender, RoutedEventArgs args) => Picker.DeclineFirstUse();
+
+    private async void TakeBack_Click(object sender, RoutedEventArgs args)
+    {
+        await Picker.TakeBackAsync();
+        // The button went away with the permission.
+        FocusAfterLayout(LiveQueryBox);
+    }
+
+    private void LiveCancel_Click(object sender, RoutedEventArgs args)
+    {
+        Picker.CancelLookup();
+        FocusAfterLayout(LiveSearchButton);
+    }
+
+    private async void LiveQuery_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        switch (args.Key)
+        {
+            case VirtualKey.Enter:
+                args.Handled = true;
+                await Picker.SearchAsync();
+                break;
+            // Escape stops a running lookup first. It closes the dialog only when nothing runs.
+            case VirtualKey.Escape when Picker.Live.IsWorking:
+                args.Handled = true;
+                Picker.CancelLookup();
+                break;
+            case VirtualKey.Down:
+                args.Handled = FocusFirstRowOf(ShownLiveList());
+                break;
+        }
+    }
+
+    private ListView? ShownLiveList() =>
+        Picker.Live is { ShowTags: true, Tags.Count: > 0 } ? TagList
+        : Picker.Live is { ShowRepositories: true, Repositories.Count: > 0 } ? RepositoryList
+        : null;
+
+    private static bool FocusFirstRowOf(ListView? list) =>
+        list?.ContainerFromIndex(0) is Control first && first.Focus(FocusState.Keyboard);
+
+    private async void RepositoryList_ItemClick(object sender, ItemClickEventArgs args)
+    {
+        if (args.ClickedItem is ImagePickerRepositoryRow row)
+            await OpenRepositoryAsync(row);
+    }
+
+    // Enter on a repository opens it, as a click does. It never reaches the dialog's default button.
+    private async void RepositoryList_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        if (args.Key != VirtualKey.Enter || args.OriginalSource is not ListViewItem { Content: ImagePickerRepositoryRow row })
+            return;
+        args.Handled = true;
+        await OpenRepositoryAsync(row);
+    }
+
+    private async Task OpenRepositoryAsync(ImagePickerRepositoryRow row)
+    {
+        await Picker.OpenRepositoryAsync(row);
+        // The list that held the focus is gone once the tags show, unless the person moved on while PodWin waited.
+        if (Picker.Live.ShowTags && FocusIsLostOrIn(RepositoryList))
+        {
+            LivePanel.UpdateLayout();
+            if (!FocusFirstRowOf(TagList))
+                LiveBackButton.Focus(FocusState.Programmatic);
+        }
+    }
+
+    private bool FocusIsLostOrIn(DependencyObject container)
+    {
+        if (XamlRoot is null || FocusManager.GetFocusedElement(XamlRoot) is not DependencyObject focused)
+            return true;
+        for (DependencyObject? parent = focused; parent is not null; parent = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(parent))
+        {
+            if (ReferenceEquals(parent, container))
+                return true;
+        }
+        return false;
+    }
+
+    private void RepositoryList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (disposed)
+            return;
+        if (args.InRecycleQueue || args.Item is not ImagePickerRepositoryRow row)
+        {
+            ClearLiveRowAutomation(args.ItemContainer);
+            return;
+        }
+        AutomationProperties.SetName(args.ItemContainer, row.AccessibleName);
+        AutomationProperties.SetAutomationId(args.ItemContainer, row.AutomationId);
+    }
+
+    private void TagList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (disposed)
+            return;
+        if (args.InRecycleQueue || args.Item is not ImagePickerTagRow row)
+        {
+            ClearLiveRowAutomation(args.ItemContainer);
+            return;
+        }
+        ApplyTagAutomation(args.ItemContainer, row);
+    }
+
+    private static void ClearLiveRowAutomation(DependencyObject container)
+    {
+        AutomationProperties.SetName(container, "");
+        AutomationProperties.SetAutomationId(container, "");
+    }
+
+    private static void ApplyTagAutomation(DependencyObject container, ImagePickerTagRow row)
+    {
+        AutomationProperties.SetName(container, row.AccessibleName);
+        AutomationProperties.SetAutomationId(container, row.AutomationId);
+    }
+
+    private void Picker_TagRowChanged(object? sender, ImagePickerTagRow row)
+    {
+        if (TagList.ContainerFromItem(row) is { } container)
+            ApplyTagAutomation(container, row);
+    }
+
+    private void TagList_ItemClick(object sender, ItemClickEventArgs args)
+    {
+        if (args.ClickedItem is ImagePickerTagRow row)
+            ChooseTagRow(row);
+    }
+
+    // Enter on a tag chooses it and nothing else, as it does on a starter.
+    private void TagList_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        if (args.Key != VirtualKey.Enter || args.OriginalSource is not ListViewItem { Content: ImagePickerTagRow row })
+            return;
+        args.Handled = true;
+        ChooseTagRow(row);
+    }
+
+    private void ChooseTagRow(ImagePickerTagRow row)
+    {
+        if (Picker.ChooseTag(row))
+            AnnounceNow();
+    }
+
+    private async void ShowMore_Click(object sender, RoutedEventArgs args)
+    {
+        await Picker.ShowMoreAsync();
+        // The button goes when nothing more is left, and the focus goes with it: the last row is where the person was reading.
+        if (sender is Button { Visibility: Visibility.Collapsed })
+        {
+            LivePanel.UpdateLayout();
+            var list = ReferenceEquals(sender, RepositoriesMoreButton) ? RepositoryList : TagList;
+            if (list.Items.Count > 0 && list.ContainerFromIndex(list.Items.Count - 1) is Control last)
+                last.Focus(FocusState.Keyboard);
+        }
+    }
+
+    private void LiveBack_Click(object sender, RoutedEventArgs args)
+    {
+        Picker.BackToResults();
+        LivePanel.UpdateLayout();
+        if (!FocusFirstRowOf(RepositoryList))
+            LiveQueryBox.Focus(FocusState.Programmatic);
+    }
+
+    private async void ApplyFilter_Click(object sender, RoutedEventArgs args) => await Picker.ApplyTagFilterAsync();
+
+    private async void TagFilter_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        if (args.Key != VirtualKey.Enter)
+            return;
+        args.Handled = true;
+        await Picker.ApplyTagFilterAsync();
+    }
+
+    private async void LookUpTag_Click(object sender, RoutedEventArgs args) => await Picker.LookUpTagAsync();
+
+    private async void ExactTag_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        if (args.Key != VirtualKey.Enter)
+            return;
+        args.Handled = true;
+        await Picker.LookUpTagAsync();
+    }
 }

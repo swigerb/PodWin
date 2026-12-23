@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.Versioning;
 using System.Xml.Linq;
 using Microsoft.Extensions.DependencyInjection;
@@ -197,9 +198,134 @@ public sealed class ImagePickerWiringTests
         var gate = SourceTree.Read(@"tools\Test-UiSmokePayload.ps1");
 
         Assert.Contains("<Compile Remove=\"NativeSmokeImagePicker.cs\" />", notSmoke, StringComparison.Ordinal);
+        Assert.Contains("<Compile Remove=\"NativeSmokeRegistries.cs\" />", notSmoke, StringComparison.Ordinal);
         Assert.Contains("'NativeSmokeImagePicker'", gate, StringComparison.Ordinal);
+        Assert.Contains("'NativeSmokeRegistries'", gate, StringComparison.Ordinal);
+        Assert.Contains("'NativeSmokeSearchRegistry'", gate, StringComparison.Ordinal);
+        Assert.Contains("'NativeSmokeDockerHub'", gate, StringComparison.Ordinal);
         Assert.Contains("'JsonImageShortListsStore'", gate, StringComparison.Ordinal);
         Assert.Contains("'WindowsPolicyRegistry'", gate, StringComparison.Ordinal);
+        Assert.Contains("'RegistryLookups'", gate, StringComparison.Ordinal);
+        Assert.Contains("'RegistryLookups'", SourceTree.Read(@"tools\Test-UiSmokePayloadGate.ps1"), StringComparison.Ordinal);
+    }
+
+    // The smoke build has no network code path: the registries that its dialog gets are fakes that answer from memory, and no
+    // HTTP client and no real lookup is reachable from anything that the dialog is given. The app's graph is the control: the
+    // same walk finds the HTTP client there, so the proof is not an empty search.
+    [Fact]
+    public void NoHttpClientIsInTheSmokeBuildsObjectGraphWhileTheAppsGraphHasOne()
+    {
+        using var smoke = NativeSmokeImagePicker
+            .Register(new ServiceCollection(), ShippedCatalogPath(), [NativeSmokeImagePicker.ScenarioArgument])
+            .BuildServiceProvider();
+        var smokeServices = smoke.GetRequiredService<ImagePickerServices>();
+        var smokeRegistries = Assert.IsType<ImageRegistries>(smokeServices.Registries!());
+
+        Assert.NotNull(smokeServices.Registries);
+        Assert.Null(FindInGraph(smokeRegistries, IsNetworkType));
+        Assert.Null(FindInGraph(smokeServices with { Registries = null }, IsNetworkType));
+        Assert.All(new object[] { smokeRegistries.Mcr, smokeRegistries.DockerHub, smokeRegistries.Quay },
+            registry => Assert.StartsWith("PodWin.App.NativeSmoke", registry.GetType().FullName, StringComparison.Ordinal));
+
+        var directory = Path.Combine(Path.GetTempPath(), "PodWinPickerGraph-" + Guid.NewGuid().ToString("N"));
+        using var app = new ServiceCollection()
+            .AddImagePickerServices(new ChannelStoragePaths(directory, "", "", "", ""))
+            .BuildServiceProvider();
+        var appRegistries = app.GetRequiredService<ImagePickerServices>().Registries!();
+
+        Assert.NotNull(FindInGraph(appRegistries, IsNetworkType));
+        Assert.False(Directory.Exists(directory));
+    }
+
+    private static bool IsNetworkType(Type type) =>
+        type.Namespace is "System.Net.Http" ||
+        type.Namespace is "PodWin.Core.RegistryLookup" && type.Name is "RegistryLookups" or "RegistryHttp";
+
+    // Walks every field that can be reached from the root, through arrays and the targets of delegates, and names the first
+    // object that the test rejects.
+    private static string? FindInGraph(object root, Func<Type, bool> rejects)
+    {
+        var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        var queue = new Queue<(object Value, string Path)>();
+        queue.Enqueue((root, root.GetType().Name));
+        while (queue.Count > 0 && seen.Count < 200_000)
+        {
+            var (value, path) = queue.Dequeue();
+            var type = value.GetType();
+            if (!type.IsValueType && !seen.Add(value))
+                continue;
+            if (rejects(type))
+                return $"{path}: {type.FullName}";
+            if (type.IsPrimitive || type.IsEnum || value is string or Type or MemberInfo or Assembly or Module)
+                continue;
+            if (value is Delegate { Target: { } target })
+                queue.Enqueue((target, path + ".Target"));
+            if (value is Array array)
+            {
+                foreach (var item in array)
+                {
+                    if (item is not null)
+                        queue.Enqueue((item, path + "[]"));
+                }
+                continue;
+            }
+            for (var current = type; current is not null && current != typeof(object); current = current.BaseType)
+            {
+                foreach (var field in current.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                {
+                    if (field.FieldType.IsPointer || field.FieldType.IsByRefLike)
+                        continue;
+                    object? child;
+                    try
+                    {
+                        child = field.GetValue(value);
+                    }
+                    catch (Exception exception) when (exception is NotSupportedException or InvalidOperationException or TargetException)
+                    {
+                        continue;
+                    }
+                    if (child is not null)
+                        queue.Enqueue((child, $"{path}.{field.Name}"));
+                }
+            }
+        }
+        return null;
+    }
+
+    [Fact]
+    public void TheLivePanelLivesInTheScrollingAreaAndEveryLookupStartsFromAButtonOrEnterInAFieldAndNeverFromTyping()
+    {
+        var dialog = XDocument.Load(Path.Combine(SourceTree.Root(), @"src\PodWin.App\ImagePullDialog.xaml"));
+        var scroll = ById(dialog, "ImagePickerScroll");
+        foreach (var id in new[]
+                 {
+                     "ImagePickerLiveQuery", "ImagePickerLiveSearch", "ImagePickerLiveCancel", "ImagePickerAllow", "ImagePickerNotNow",
+                     "ImagePickerTakeBack", "ImagePickerRepositoryList", "ImagePickerTagList", "ImagePickerTagFilter", "ImagePickerExactTag",
+                     "ImagePickerApplyFilter", "ImagePickerLookUpTag", "ImagePickerLiveBack", "ImagePickerRepositoriesMore", "ImagePickerTagsMore"
+                 })
+            Assert.Contains(scroll, ById(dialog, id).Ancestors());
+
+        // A text box only writes its text into the picker, which starts nothing. A lookup starts from a click or from Enter.
+        foreach (var (id, binding) in new[]
+                 {
+                     ("ImagePickerLiveQuery", "Picker.LiveQuery"), ("ImagePickerTagFilter", "Picker.TagFilter"), ("ImagePickerExactTag", "Picker.ExactTag")
+                 })
+            Assert.StartsWith($"{{x:Bind {binding}, Mode=TwoWay", (string?)ById(dialog, id).Attribute("Text"), StringComparison.Ordinal);
+        var notice = ById(dialog, "ImagePickerFirstUse");
+        var buttons = notice.Descendants().Where(element => element.Name.LocalName == "Button").ToArray();
+        Assert.Equal(["ImagePickerNotNow", "ImagePickerAllow"], buttons.Select(button => (string?)button.Attribute("AutomationProperties.AutomationId")));
+
+        var code = SourceTree.Read(@"src\PodWin.App\ImagePullDialog.xaml.cs").ReplaceLineEndings("\n");
+        foreach (var handler in new[] { "LiveQuery_PreviewKeyDown", "TagFilter_PreviewKeyDown", "ExactTag_PreviewKeyDown" })
+        {
+            var body = Body(code, $"private async void {handler}(");
+            Assert.Contains("VirtualKey.Enter", body, StringComparison.Ordinal);
+            Assert.Contains("args.Handled = true;", body, StringComparison.Ordinal);
+        }
+        Assert.Contains("case VirtualKey.Escape when Picker.Live.IsWorking:", Body(code, "private async void LiveQuery_PreviewKeyDown("), StringComparison.Ordinal);
+        Assert.Contains("NotNowButton", Body(code, "private void MoveFocusWithTheNotice()"), StringComparison.Ordinal);
+        Assert.Contains("VirtualKey.Enter", Body(code, "private void TagList_PreviewKeyDown("), StringComparison.Ordinal);
+        Assert.Contains("VirtualKey.Enter", Body(code, "private async void RepositoryList_PreviewKeyDown("), StringComparison.Ordinal);
     }
 
     [Fact]

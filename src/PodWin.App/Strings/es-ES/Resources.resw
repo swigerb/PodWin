@@ -4663,7 +4663,7 @@ Puertos: {5}</value>
     <value>Empezar una lista nueva</value>
   </data>
   <data name="ImagePickerStartNewList.AutomationProperties.Name" xml:space="preserve">
-    <value>Empezar una lista nueva de imágenes recientes y fijadas</value>
+    <value>Empezar una lista nueva de imágenes recientes y fijadas y de registros permitidos</value>
   </data>
   <data name="ImagePickerPillAll" xml:space="preserve">
     <value>Todas</value>
@@ -4765,13 +4765,13 @@ Puertos: {5}</value>
     <value>PodWin no puede leer su lista de imágenes iniciales. Aun así, puede escribir una referencia: elija «Escribir una referencia» en «Origen».</value>
   </data>
   <data name="ImagePickerListsUnreadable" xml:space="preserve">
-    <value>PodWin no pudo leer sus imágenes recientes y fijadas. No guarda nada hasta que vuelva a abrir este cuadro de diálogo o empiece una lista nueva.</value>
+    <value>PodWin no pudo leer sus imágenes recientes y fijadas. No guarda nada hasta que vuelva a abrir este cuadro de diálogo o empiece una lista nueva. Una lista nueva también olvida los registros que usted permitió.</value>
   </data>
   <data name="ImagePickerListsDamaged" xml:space="preserve">
-    <value>PodWin no puede leer sus imágenes recientes y fijadas porque el archivo está dañado. Deja el archivo como está y no guarda nada hasta que empiece una lista nueva.</value>
+    <value>PodWin no puede leer sus imágenes recientes y fijadas porque el archivo está dañado. Deja el archivo como está y no guarda nada hasta que empiece una lista nueva. Una lista nueva también olvida los registros que usted permitió.</value>
   </data>
   <data name="ImagePickerListsNewerVersion" xml:space="preserve">
-    <value>Una versión más reciente de PodWin guardó sus imágenes recientes y fijadas. Esta versión deja el archivo como está y no guarda nada hasta que empiece una lista nueva.</value>
+    <value>Una versión más reciente de PodWin guardó sus imágenes recientes y fijadas. Esta versión deja el archivo como está y no guarda nada hasta que empiece una lista nueva. Una lista nueva también olvida los registros que usted permitió.</value>
   </data>
   <data name="ImagePickerListsSaveFailed" xml:space="preserve">
     <value>PodWin no pudo guardar sus imágenes recientes y fijadas. Se conservan hasta que cierre PodWin.</value>
@@ -4787,6 +4787,225 @@ Puertos: {5}</value>
   </data>
   <data name="ImagePickerReasonEnter" xml:space="preserve">
     <value>Escriba una referencia de imagen para continuar.</value>
+  </data>
+  <data name="ImagePickerSourceMcr" xml:space="preserve">
+    <value>Microsoft Artifact Registry</value>
+  </data>
+  <data name="ImagePickerSourceDockerHub" xml:space="preserve">
+    <value>Docker Hub</value>
+  </data>
+  <data name="ImagePickerSourceQuay" xml:space="preserve">
+    <value>Quay.io</value>
+  </data>
+  <data name="ImagePickerLiveIntroSearch" xml:space="preserve">
+    <value>Busque repositorios de {0} por nombre. PodWin solo se conecta con {0} cuando usted elige «Buscar».</value>
+  </data>
+  <data name="ImagePickerLiveIntroLookUp" xml:space="preserve">
+    <value>{0} no publica una búsqueda de aplicaciones. Escriba el nombre exacto de un repositorio, como nginx o bitnami/redis, y elija «Consultar». PodWin solo se conecta con {0} en ese momento.</value>
+  </data>
+  <data name="ImagePickerQuerySearchName" xml:space="preserve">
+    <value>Texto de búsqueda</value>
+  </data>
+  <data name="ImagePickerQueryLookUpName" xml:space="preserve">
+    <value>Nombre del repositorio</value>
+  </data>
+  <data name="ImagePickerQuerySearchPlaceholder" xml:space="preserve">
+    <value>Buscar repositorios…</value>
+  </data>
+  <data name="ImagePickerQueryLookUpPlaceholder" xml:space="preserve">
+    <value>nginx o bitnami/redis</value>
+  </data>
+  <data name="ImagePickerActionSearch" xml:space="preserve">
+    <value>Buscar</value>
+  </data>
+  <data name="ImagePickerActionLookUp" xml:space="preserve">
+    <value>Consultar</value>
+  </data>
+  <data name="ImagePickerAllowedStatus" xml:space="preserve">
+    <value>Usted permitió que PodWin se conecte con {0}.</value>
+  </data>
+  <data name="ImagePickerAllowedForNow" xml:space="preserve">
+    <value>PodWin puede conectarse con {0} hasta que cierre este cuadro de diálogo. No puede guardar su elección.</value>
+  </data>
+  <data name="ImagePickerTakeBackText" xml:space="preserve">
+    <value>Retirar permiso</value>
+  </data>
+  <data name="ImagePickerTakeBackName" xml:space="preserve">
+    <value>Retirar permiso para conectarse con {0}</value>
+  </data>
+  <data name="ImagePickerTakenBack" xml:space="preserve">
+    <value>PodWin volverá a preguntar antes de conectarse con {0}.</value>
+  </data>
+  <data name="ImagePickerFirstUseTitle" xml:space="preserve">
+    <value>¿Conectarse con {0}?</value>
+  </data>
+  <data name="ImagePickerFirstUseMcr" xml:space="preserve">
+    <value>PodWin lee las listas públicas de Microsoft Artifact Registry (mcr.microsoft.com) y las busca en este PC, así que el registro no recibe ni el texto de búsqueda ni el filtro de etiquetas. Recibe el nombre de un repositorio cuando usted lo abre y el nombre de una etiqueta cuando la consulta. Como cualquier sitio web, el registro también recibe la dirección IP de este PC. PodWin no envía ninguna cuenta ni ningún identificador.</value>
+  </data>
+  <data name="ImagePickerFirstUseDockerHub" xml:space="preserve">
+    <value>Docker Hub (hub.docker.com) recibe el nombre exacto del repositorio que usted consulta y el nombre de una etiqueta cuando la consulta. Para mostrar su límite de extracciones anónimas, PodWin también se conecta con auth.docker.io y registry-1.docker.io. Estos solo reciben un nombre de prueba fijo y ningún texto suyo. Como cualquier sitio web, cada uno de ellos recibe la dirección IP de este PC. PodWin no envía ninguna cuenta ni ningún identificador.</value>
+  </data>
+  <data name="ImagePickerFirstUseQuay" xml:space="preserve">
+    <value>Quay.io (quay.io) recibe el texto que usted busca, el nombre de un repositorio cuando lo abre y el filtro o el nombre de etiqueta que escribe. Como cualquier sitio web, también recibe la dirección IP de este PC. PodWin no envía ninguna cuenta ni ningún identificador.</value>
+  </data>
+  <data name="ImagePickerFirstUseNotSaved" xml:space="preserve">
+    <value>PodWin no puede guardar su elección mientras el archivo de listas esté dañado. Volverá a preguntar la próxima vez.</value>
+  </data>
+  <data name="ImagePickerAllowSearch" xml:space="preserve">
+    <value>Permitir y buscar</value>
+  </data>
+  <data name="ImagePickerAllowLookUp" xml:space="preserve">
+    <value>Permitir y consultar</value>
+  </data>
+  <data name="ImagePickerNotNow.Content" xml:space="preserve">
+    <value>Ahora no</value>
+  </data>
+  <data name="ImagePickerLiveCancel.Content" xml:space="preserve">
+    <value>Cancelar búsqueda</value>
+  </data>
+  <data name="ImagePickerWorkingSearch" xml:space="preserve">
+    <value>Buscando en {0}…</value>
+  </data>
+  <data name="ImagePickerWorkingTags" xml:space="preserve">
+    <value>Leyendo las etiquetas de {0}…</value>
+  </data>
+  <data name="ImagePickerWorkingMore" xml:space="preserve">
+    <value>Leyendo más de {0}…</value>
+  </data>
+  <data name="ImagePickerWorkingTag" xml:space="preserve">
+    <value>Consultando la etiqueta en {0}…</value>
+  </data>
+  <data name="ImagePickerLookupCanceled" xml:space="preserve">
+    <value>Cancelado. PodWin dejó de esperar a {0}.</value>
+  </data>
+  <data name="ImagePickerRepositoriesFound" xml:space="preserve">
+    <value>Repositorios encontrados: {0}</value>
+  </data>
+  <data name="ImagePickerTagsFound" xml:space="preserve">
+    <value>Etiquetas mostradas: {0}</value>
+  </data>
+  <data name="ImagePickerMoreAvailable" xml:space="preserve">
+    <value>Hay más disponibles.</value>
+  </data>
+  <data name="ImagePickerNoRepositories" xml:space="preserve">
+    <value>Ningún repositorio coincide con esa búsqueda.</value>
+  </data>
+  <data name="ImagePickerNoTags" xml:space="preserve">
+    <value>Ninguna etiqueta coincide.</value>
+  </data>
+  <data name="ImagePickerTagFound" xml:space="preserve">
+    <value>Etiqueta {0} encontrada.</value>
+  </data>
+  <data name="ImagePickerAllowanceLeft" xml:space="preserve">
+    <value>Quedan {0} de {1} extracciones anónimas</value>
+  </data>
+  <data name="ImagePickerAllowanceUnknown" xml:space="preserve">
+    <value>Extracciones anónimas restantes: No notificado</value>
+  </data>
+  <data name="ImagePickerEnterSearch" xml:space="preserve">
+    <value>Escriba el texto que desea buscar.</value>
+  </data>
+  <data name="ImagePickerEnterRepository" xml:space="preserve">
+    <value>Escriba el nombre de un repositorio.</value>
+  </data>
+  <data name="ImagePickerInvalidSearch" xml:space="preserve">
+    <value>Use hasta 100 caracteres y ningún carácter de control.</value>
+  </data>
+  <data name="ImagePickerInvalidRepository" xml:space="preserve">
+    <value>Escriba un nombre de repositorio en minúsculas, como nginx o bitnami/redis.</value>
+  </data>
+  <data name="ImagePickerInvalidTag" xml:space="preserve">
+    <value>Escriba un nombre de etiqueta, como latest o 1.0.</value>
+  </data>
+  <data name="ImagePickerInvalidFilter" xml:space="preserve">
+    <value>Use hasta 128 caracteres y ningún carácter de control.</value>
+  </data>
+  <data name="ImagePickerNotAllowed" xml:space="preserve">
+    <value>Usted no ha permitido que PodWin se conecte con {0}.</value>
+  </data>
+  <data name="ImagePickerFailOffline" xml:space="preserve">
+    <value>PodWin no pudo conectarse con {0}. Compruebe su conexión de red y vuelva a intentarlo.</value>
+  </data>
+  <data name="ImagePickerFailTimedOut" xml:space="preserve">
+    <value>{0} no respondió a tiempo. Vuelva a intentarlo dentro de un momento.</value>
+  </data>
+  <data name="ImagePickerFailRateLimited" xml:space="preserve">
+    <value>{0} está limitando las solicitudes. Vuelva a intentarlo más tarde.</value>
+  </data>
+  <data name="ImagePickerFailRateLimitedAt" xml:space="preserve">
+    <value>{0} está limitando las solicitudes. Vuelva a intentarlo después de {1}.</value>
+  </data>
+  <data name="ImagePickerFailNotFoundRepository" xml:space="preserve">
+    <value>{0} no tiene ningún repositorio con ese nombre.</value>
+  </data>
+  <data name="ImagePickerFailNotFoundTag" xml:space="preserve">
+    <value>Este repositorio no tiene ninguna etiqueta con ese nombre.</value>
+  </data>
+  <data name="ImagePickerFailRefused" xml:space="preserve">
+    <value>{0} rechazó la solicitud.</value>
+  </data>
+  <data name="ImagePickerFailRedirected" xml:space="preserve">
+    <value>{0} redirigió a PodWin a otra dirección. PodWin no sigue redirecciones.</value>
+  </data>
+  <data name="ImagePickerFailUnexpected" xml:space="preserve">
+    <value>{0} envió una respuesta que PodWin no puede usar.</value>
+  </data>
+  <data name="ImagePickerTagsHeading" xml:space="preserve">
+    <value>Etiquetas de {0}</value>
+  </data>
+  <data name="ImagePickerLiveBack.Content" xml:space="preserve">
+    <value>Volver a los resultados</value>
+  </data>
+  <data name="ImagePickerTagFilter.PlaceholderText" xml:space="preserve">
+    <value>Filtrar etiquetas…</value>
+  </data>
+  <data name="ImagePickerTagFilter.AutomationProperties.Name" xml:space="preserve">
+    <value>Filtrar etiquetas</value>
+  </data>
+  <data name="ImagePickerApplyFilter.Content" xml:space="preserve">
+    <value>Aplicar filtro</value>
+  </data>
+  <data name="ImagePickerExactTag.PlaceholderText" xml:space="preserve">
+    <value>Nombre exacto de la etiqueta…</value>
+  </data>
+  <data name="ImagePickerExactTag.AutomationProperties.Name" xml:space="preserve">
+    <value>Nombre exacto de la etiqueta</value>
+  </data>
+  <data name="ImagePickerLookUpTag.Content" xml:space="preserve">
+    <value>Consultar etiqueta</value>
+  </data>
+  <data name="ImagePickerShowMore.Content" xml:space="preserve">
+    <value>Mostrar más</value>
+  </data>
+  <data name="ImagePickerTagsEnd" xml:space="preserve">
+    <value>Esta lista termina aquí. Para usar otra etiqueta, consúltela por su nombre exacto.</value>
+  </data>
+  <data name="ImagePickerRepositoryList.AutomationProperties.Name" xml:space="preserve">
+    <value>Repositorios encontrados</value>
+  </data>
+  <data name="ImagePickerTagList.AutomationProperties.Name" xml:space="preserve">
+    <value>Etiquetas</value>
+  </data>
+  <data name="ImagePickerNotReported" xml:space="preserve">
+    <value>No notificado</value>
+  </data>
+  <data name="ImagePickerArchNeither" xml:space="preserve">
+    <value>ninguna compilación de Linux para x64 ni ARM64</value>
+  </data>
+  <data name="ImagePickerTagSize" xml:space="preserve">
+    <value>Tamaño comprimido: {0}</value>
+  </data>
+  <data name="ImagePickerTagUpdated" xml:space="preserve">
+    <value>Actualizada: {0}</value>
+  </data>
+  <data name="ImagePickerArchitectureNoticeNone" xml:space="preserve">
+    <value>Esta imagen no tiene ninguna compilación de Linux para {0}, la arquitectura de este PC, por lo que es posible que no se ejecute.</value>
+  </data>
+  <data name="ImagePickerDigestNotice" xml:space="preserve">
+    <value>Esta etiqueta apunta ahora a {0}. Una etiqueta puede apuntar más tarde a otra imagen.</value>
+  </data>
+  <data name="ImagePullConfirmationDigest" xml:space="preserve">
+    <value>La etiqueta apunta ahora a {0}. Una etiqueta puede apuntar más tarde a otra imagen.</value>
   </data>
   <data name="PublishedPortLaunching" xml:space="preserve">
     <value>Solicitando la apertura del explorador...</value>

@@ -103,7 +103,8 @@ $fake = $types -ccontains 'NativeSmokeRuntime'
 if ($Mode -eq 'Production') {
     if ($fake) { throw 'Test-only runtime found in production payload.' }
     foreach ($type in 'NativeSmokeSandboxServices', 'NativeSmokeStartup', 'NativeSmokeStartupTaskSource',
-        'NativeSmokeStartupTask', 'NativeSmokeCrashPreview', 'NativeSmokeImagePicker') {
+        'NativeSmokeStartupTask', 'NativeSmokeCrashPreview', 'NativeSmokeImagePicker', 'NativeSmokeRegistries',
+        'NativeSmokeSearchRegistry', 'NativeSmokeDockerHub') {
         if ($types -ccontains $type) { throw "Test-only smoke type found in production payload: $type" }
     }
     if ($userStringMarkerFound) {
@@ -151,7 +152,7 @@ else {
         'WslcSandboxManager', 'SdkSandboxOwnerFactory', 'SdkRelayProcess',
         'SystemEgressResolver', 'SocketEgressConnector',
         'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore',
-        'JsonImageShortListsStore', 'WindowsPolicyRegistry') {
+        'JsonImageShortListsStore', 'WindowsPolicyRegistry', 'RegistryLookups') {
         if ($types -ccontains $type) { throw "Production adapter found in native smoke: $type" }
     }
     # A smoke build compiles exactly one channel's settings UI, so the harness knows which screens it drives.

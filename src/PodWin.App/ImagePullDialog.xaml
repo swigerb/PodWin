@@ -273,6 +273,214 @@
                                AutomationProperties.AutomationId="ImagePullSignpost"
                                Style="{StaticResource PodWinCaptionStyle}" />
                 </StackPanel>
+                <StackPanel x:Name="LivePanel" Spacing="{StaticResource PodWinSpaceMedium}"
+                            Visibility="{x:Bind Picker.IsLiveVisible, Mode=OneWay}">
+                    <TextBlock AutomationProperties.AutomationId="ImagePickerLiveIntro"
+                               Text="{x:Bind Picker.Live.Intro, Mode=OneWay}" TextWrapping="Wrap"
+                               Style="{StaticResource PodWinCaptionStyle}" />
+                    <InfoBar AutomationProperties.AutomationId="ImagePickerLiveBlocked"
+                             Severity="Warning" IsClosable="False"
+                             IsOpen="{x:Bind Picker.Live.IsBlocked, Mode=OneWay}"
+                             Message="{x:Bind Picker.Live.BlockedText, Mode=OneWay}" />
+                    <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                                      RowSpacing="{StaticResource PodWinSpaceXSmall}"
+                                      Visibility="{x:Bind Picker.Live.IsAllowed, Mode=OneWay}">
+                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="ImagePickerLiveAllowed"
+                                   Text="{x:Bind Picker.Live.AllowedText, Mode=OneWay}" />
+                        <Button x:Name="TakeBackButton"
+                                AutomationProperties.AutomationId="ImagePickerTakeBack"
+                                Content="{x:Bind Picker.Live.TakeBackText, Mode=OneWay}"
+                                AutomationProperties.Name="{x:Bind Picker.Live.TakeBackName, Mode=OneWay}"
+                                Click="TakeBack_Click" />
+                    </controls:WrapRow>
+                    <!-- Shown instead of sending: the first search or look-up at a registry asks, and it names what that registry
+                         receives. Not now has the focus. -->
+                    <Border x:Name="FirstUseNotice" Style="{StaticResource PodWinValueWellStyle}"
+                            AutomationProperties.AutomationId="ImagePickerFirstUse"
+                            Visibility="{x:Bind Picker.Live.IsFirstUseVisible, Mode=OneWay}">
+                        <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+                            <TextBlock Text="{x:Bind Picker.Live.FirstUseTitle, Mode=OneWay}" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="ImagePickerFirstUseTitle"
+                                       Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="{x:Bind Picker.Live.FirstUseBody, Mode=OneWay}" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="ImagePickerFirstUseBody" />
+                            <TextBlock Text="{x:Bind Picker.Live.FirstUseSaveNote, Mode=OneWay}" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="ImagePickerFirstUseSaveNote"
+                                       Style="{StaticResource PodWinCaptionStyle}"
+                                       Visibility="{x:Bind Picker.Live.HasFirstUseSaveNote, Mode=OneWay}" />
+                            <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                                              RowSpacing="{StaticResource PodWinSpaceSmall}">
+                                <Button x:Name="NotNowButton" x:Uid="ImagePickerNotNow"
+                                        AutomationProperties.AutomationId="ImagePickerNotNow"
+                                        Click="NotNow_Click" />
+                                <Button x:Name="AllowButton"
+                                        AutomationProperties.AutomationId="ImagePickerAllow"
+                                        Content="{x:Bind Picker.Live.AllowText, Mode=OneWay}"
+                                        AutomationProperties.Name="{x:Bind Picker.Live.AllowText, Mode=OneWay}"
+                                        Click="Allow_Click" />
+                            </controls:WrapRow>
+                        </StackPanel>
+                    </Border>
+                    <controls:WrapRow x:Name="LiveQueryRow" ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                                      RowSpacing="{StaticResource PodWinSpaceSmall}"
+                                      Visibility="{x:Bind Picker.Live.IsQueryVisible, Mode=OneWay}">
+                        <TextBox x:Name="LiveQueryBox" controls:WrapRow.FillFrom="220"
+                                 AutomationProperties.AutomationId="ImagePickerLiveQuery"
+                                 AutomationProperties.Name="{x:Bind Picker.Live.QueryName, Mode=OneWay}"
+                                 PlaceholderText="{x:Bind Picker.Live.QueryPlaceholder, Mode=OneWay}"
+                                 MaxLength="{x:Bind Picker.Live.QueryMaxLength, Mode=OneWay}"
+                                 IsEnabled="{x:Bind Picker.Live.CanSearch, Mode=OneWay}"
+                                 Text="{x:Bind Picker.LiveQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 PreviewKeyDown="LiveQuery_PreviewKeyDown" />
+                        <Button x:Name="LiveSearchButton"
+                                AutomationProperties.AutomationId="ImagePickerLiveSearch"
+                                Content="{x:Bind Picker.Live.ActionText, Mode=OneWay}"
+                                AutomationProperties.Name="{x:Bind Picker.Live.ActionText, Mode=OneWay}"
+                                IsEnabled="{x:Bind Picker.Live.CanSearch, Mode=OneWay}"
+                                Click="LiveSearch_Click" />
+                        <Button x:Name="LiveCancelButton" x:Uid="ImagePickerLiveCancel"
+                                AutomationProperties.AutomationId="ImagePickerLiveCancel"
+                                Visibility="{x:Bind Picker.Live.IsWorking, Mode=OneWay}"
+                                Click="LiveCancel_Click" />
+                    </controls:WrapRow>
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}"
+                                Visibility="{x:Bind Picker.Live.HasStatus, Mode=OneWay}">
+                        <ProgressRing Width="16" Height="16" VerticalAlignment="Top"
+                                      IsActive="{x:Bind Picker.Live.IsWorking, Mode=OneWay}"
+                                      Visibility="{x:Bind Picker.Live.IsWorking, Mode=OneWay}"
+                                      AutomationProperties.AccessibilityView="Raw" />
+                        <FontIcon Glyph="&#xE783;" FontFamily="Segoe Fluent Icons" FontSize="14"
+                                  VerticalAlignment="Top"
+                                  Visibility="{x:Bind Picker.Live.IsError, Mode=OneWay}"
+                                  AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock x:Name="LiveStatusText" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="ImagePickerLiveStatus"
+                                   Text="{x:Bind Picker.Live.Status, Mode=OneWay}" />
+                    </StackPanel>
+                    <TextBlock AutomationProperties.AutomationId="ImagePickerAllowance" TextWrapping="Wrap"
+                               Style="{StaticResource PodWinCaptionStyle}"
+                               Text="{x:Bind Picker.Live.AllowanceText, Mode=OneWay}"
+                               Visibility="{x:Bind Picker.Live.HasAllowance, Mode=OneWay}" />
+                    <StackPanel Spacing="{StaticResource PodWinSpaceSmall}"
+                                Visibility="{x:Bind Picker.Live.ShowRepositories, Mode=OneWay}">
+                        <ListView x:Name="RepositoryList" x:Uid="ImagePickerRepositoryList"
+                                  AutomationProperties.AutomationId="ImagePickerRepositoryList"
+                                  ItemsSource="{x:Bind Picker.Live.Repositories, Mode=OneWay}"
+                                  ItemContainerStyle="{StaticResource PodWinPickerRowStyle}"
+                                  SelectionMode="None" IsItemClickEnabled="True"
+                                  ScrollViewer.VerticalScrollMode="Disabled"
+                                  ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                                  ScrollViewer.HorizontalScrollMode="Disabled"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  ItemClick="RepositoryList_ItemClick"
+                                  PreviewKeyDown="RepositoryList_PreviewKeyDown"
+                                  ContainerContentChanging="RepositoryList_ContainerContentChanging">
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="presentation:ImagePickerRepositoryRow">
+                                    <StackPanel Padding="{StaticResource PodWinPickerRowPadding}"
+                                                Spacing="{StaticResource PodWinSpaceNone}">
+                                        <TextBlock Text="{x:Bind Name}" TextWrapping="Wrap"
+                                                   Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock Text="{x:Bind Description}" MaxLines="2"
+                                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                                   Style="{StaticResource PodWinCaptionStyle}"
+                                                   Visibility="{x:Bind local:ImagePullDialog.VisibleWithText(Description)}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                        <Button x:Name="RepositoriesMoreButton" x:Uid="ImagePickerShowMore"
+                                AutomationProperties.AutomationId="ImagePickerRepositoriesMore"
+                                Visibility="{x:Bind Picker.Live.CanShowMoreRepositories, Mode=OneWay}"
+                                Click="ShowMore_Click" />
+                    </StackPanel>
+                    <StackPanel Spacing="{StaticResource PodWinSpaceSmall}"
+                                Visibility="{x:Bind Picker.Live.ShowTags, Mode=OneWay}">
+                        <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                                          RowSpacing="{StaticResource PodWinSpaceXSmall}">
+                            <Button x:Name="LiveBackButton" x:Uid="ImagePickerLiveBack"
+                                    AutomationProperties.AutomationId="ImagePickerLiveBack"
+                                    Visibility="{x:Bind Picker.Live.CanGoBack, Mode=OneWay}"
+                                    Click="LiveBack_Click" />
+                            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="ImagePickerTagsHeading"
+                                       Text="{x:Bind Picker.Live.TagsHeading, Mode=OneWay}"
+                                       Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                        </controls:WrapRow>
+                        <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                                          RowSpacing="{StaticResource PodWinSpaceSmall}"
+                                          Visibility="{x:Bind Picker.Live.CanFilterTags, Mode=OneWay}">
+                            <TextBox x:Name="TagFilterBox" x:Uid="ImagePickerTagFilter"
+                                     controls:WrapRow.FillFrom="220"
+                                     AutomationProperties.AutomationId="ImagePickerTagFilter"
+                                     Text="{x:Bind Picker.TagFilter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     PreviewKeyDown="TagFilter_PreviewKeyDown" />
+                            <Button x:Name="ApplyFilterButton" x:Uid="ImagePickerApplyFilter"
+                                    AutomationProperties.AutomationId="ImagePickerApplyFilter"
+                                    Click="ApplyFilter_Click" />
+                        </controls:WrapRow>
+                        <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                                          RowSpacing="{StaticResource PodWinSpaceSmall}">
+                            <TextBox x:Name="ExactTagBox" x:Uid="ImagePickerExactTag"
+                                     controls:WrapRow.FillFrom="220"
+                                     AutomationProperties.AutomationId="ImagePickerExactTag"
+                                     Text="{x:Bind Picker.ExactTag, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     PreviewKeyDown="ExactTag_PreviewKeyDown" />
+                            <Button x:Name="LookUpTagButton" x:Uid="ImagePickerLookUpTag"
+                                    AutomationProperties.AutomationId="ImagePickerLookUpTag"
+                                    Click="LookUpTag_Click" />
+                        </controls:WrapRow>
+                        <ListView x:Name="TagList" x:Uid="ImagePickerTagList"
+                                  AutomationProperties.AutomationId="ImagePickerTagList"
+                                  ItemsSource="{x:Bind Picker.Live.Tags, Mode=OneWay}"
+                                  ItemContainerStyle="{StaticResource PodWinPickerRowStyle}"
+                                  SelectionMode="None" IsItemClickEnabled="True"
+                                  ScrollViewer.VerticalScrollMode="Disabled"
+                                  ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                                  ScrollViewer.HorizontalScrollMode="Disabled"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  ItemClick="TagList_ItemClick"
+                                  PreviewKeyDown="TagList_PreviewKeyDown"
+                                  ContainerContentChanging="TagList_ContainerContentChanging">
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="presentation:ImagePickerTagRow">
+                                    <StackPanel Padding="{StaticResource PodWinPickerRowPadding}"
+                                                Spacing="{StaticResource PodWinSpaceNone}">
+                                        <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                                                          RowSpacing="{StaticResource PodWinSpaceNone}">
+                                            <FontIcon Glyph="&#xE73E;" FontFamily="Segoe Fluent Icons" FontSize="14"
+                                                      VerticalAlignment="Center"
+                                                      Visibility="{x:Bind IsChosen, Mode=OneWay}"
+                                                      AutomationProperties.AccessibilityView="Raw" />
+                                            <TextBlock Text="{x:Bind Name}" TextWrapping="Wrap"
+                                                       VerticalAlignment="Center"
+                                                       FontFamily="{StaticResource PodWinMonospaceFont}"
+                                                       Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                        </controls:WrapRow>
+                                        <TextBlock Text="{x:Bind ArchitecturesText}" TextWrapping="Wrap"
+                                                   Style="{StaticResource PodWinCaptionStyle}" />
+                                        <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceLarge}"
+                                                          RowSpacing="{StaticResource PodWinSpaceNone}">
+                                            <TextBlock Text="{x:Bind SizeText}"
+                                                       Style="{StaticResource PodWinCaptionStyle}" />
+                                            <TextBlock Text="{x:Bind UpdatedText}"
+                                                       Style="{StaticResource PodWinCaptionStyle}" />
+                                        </controls:WrapRow>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                        <TextBlock AutomationProperties.AutomationId="ImagePickerTagsNote" TextWrapping="Wrap"
+                                   Style="{StaticResource PodWinCaptionStyle}"
+                                   Text="{x:Bind Picker.Live.TagsNote, Mode=OneWay}"
+                                   Visibility="{x:Bind Picker.Live.HasTagsNote, Mode=OneWay}" />
+                        <Button x:Name="TagsMoreButton" x:Uid="ImagePickerShowMore"
+                                AutomationProperties.AutomationId="ImagePickerTagsMore"
+                                Visibility="{x:Bind Picker.Live.CanShowMoreTags, Mode=OneWay}"
+                                Click="ShowMore_Click" />
+                    </StackPanel>
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
         <!-- Outside the scroll area, so what the review will show, or why it is off, is always in view. -->

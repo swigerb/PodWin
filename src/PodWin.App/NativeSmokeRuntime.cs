@@ -1407,6 +1407,10 @@ internal sealed partial class NativeSmokeRuntime(
 
     internal void RecordDetailsClosed() => Record("details:closed");
 
+    // A lookup that the Pull image dialog asked of a registry fake, so the harness can prove that nothing asked before the
+    // person allowed it. The fakes build the whole entry.
+    internal void RecordLookup(string entry) => Record(entry);
+
     internal void RecordVolumeDetailsClosed() => Record("volume-details:closed");
     internal void BeforeImageTagInventoryRead(int readNumber, string targetReference)
     {

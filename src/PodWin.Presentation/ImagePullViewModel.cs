@@ -10,9 +10,10 @@ public enum ImagePullDraftIssue { None, InvalidReference }
 
 /// <summary>
 /// What the pull dialog knows about the reference that it fills in, so the exact-reference review can repeat it. It applies
-/// to that exact reference and to no other.
+/// to that exact reference and to no other. A tag can move, so the digest that the registry reported is only what the tag
+/// pointed to when the person looked.
 /// </summary>
-public sealed record ChosenImageFacts(string Reference, string? ArchitectureNotice);
+public sealed record ChosenImageFacts(string Reference, string? ArchitectureNotice, string? Digest = null);
 
 public sealed partial class ImagePullViewModel(
     IUiStrings strings, OutcomeBannerViewModel outcome, ImageShortListsKeeper? shortLists = null) : ObservableObject
@@ -113,10 +114,14 @@ public sealed partial class ImagePullViewModel(
     {
         var message = string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagePullConfirmationMessage"),
             request.Reference, target.Name);
-        return ChosenFacts is { ArchitectureNotice: { Length: > 0 } notice } facts &&
-            string.Equals(facts.Reference, request.Reference, StringComparison.Ordinal)
-            ? message + "\n\n" + notice
-            : message;
+        // What the dialog knows applies to the exact reference that it filled in, and to no other.
+        if (ChosenFacts is not { } facts || !string.Equals(facts.Reference, request.Reference, StringComparison.Ordinal))
+            return message;
+        if (facts.ArchitectureNotice is { Length: > 0 } notice)
+            message += "\n\n" + notice;
+        if (facts.Digest is { Length: > 0 } digest)
+            message += "\n\n" + string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagePullConfirmationDigest"), digest);
+        return message;
     }
 
     public async Task RunAsync(

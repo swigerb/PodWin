@@ -32,6 +32,7 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
     private readonly Func<WslPolicySnapshot> readPolicy;
     private readonly RuntimeArchitecture host;
     private readonly Action<Action> post;
+    private readonly TimeProvider time;
     private readonly CancellationTokenSource lifetime = new();
     private readonly Dictionary<string, ImagePickerPill> pillCache = [];
     private readonly Dictionary<string, ImagePickerRow> starterRows = [];
@@ -48,6 +49,11 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
     /// Runs an action on the thread of the dialog. The default posts to the context that created the view model, as the lists
     /// can change on the thread of a save.
     /// </param>
+    /// <param name="registries">
+    /// The registries of the live lookups. Without them the dialog offers only Safe starters and a typed reference, and
+    /// nothing in it can use the network.
+    /// </param>
+    /// <param name="time">The clock that turns the time to try again, which a registry reports, into a time of day.</param>
     public ImagePickerViewModel(
         IUiStrings strings,
         ImagePullViewModel pull,
@@ -55,7 +61,9 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
         Func<CancellationToken, Task<CatalogLoadResult>> loadCatalog,
         Func<WslPolicySnapshot> readPolicy,
         RuntimeArchitecture host,
-        Action<Action>? post = null)
+        Action<Action>? post = null,
+        ImageRegistries? registries = null,
+        TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(strings);
         ArgumentNullException.ThrowIfNull(pull);
@@ -68,6 +76,7 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
         this.loadCatalog = loadCatalog;
         this.readPolicy = readPolicy;
         this.host = host;
+        this.time = time ?? TimeProvider.System;
         var context = SynchronizationContext.Current;
         this.post = post ?? (action =>
         {
@@ -76,11 +85,14 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
             else
                 context.Post(_ => action(), null);
         });
-        SourceOptions = new ImagePickerSourceOption[]
+        var options = new List<ImagePickerSourceOption>
         {
-            new(ImagePickerSource.SafeStarters, strings.GetString("ImagePickerSourceStarters")),
-            new(ImagePickerSource.DirectReference, strings.GetString("ImagePickerSourceDirect"))
+            new(ImagePickerSource.SafeStarters, strings.GetString("ImagePickerSourceStarters"))
         };
+        if (registries is not null)
+            options.AddRange(CreateLiveRegistries(registries));
+        options.Add(new(ImagePickerSource.DirectReference, strings.GetString("ImagePickerSourceDirect")));
+        SourceOptions = options;
         pull.PropertyChanged += Pull_PropertyChanged;
         lists.Changed += Lists_Changed;
         UpdateReview();
@@ -196,6 +208,7 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
         SyncPills();
         RefreshNotice();
         RebuildRows();
+        SyncLive();
         UpdateReview();
     }
 
@@ -270,7 +283,11 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
             RebuildRows(announce: true);
     }
 
-    partial void OnSourceIndexChanged(int value) => UpdateReview();
+    partial void OnSourceIndexChanged(int value)
+    {
+        ChangeLiveSource();
+        UpdateReview();
+    }
 
     public void Dispose()
     {
@@ -279,6 +296,7 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
         disposed = true;
         pull.PropertyChanged -= Pull_PropertyChanged;
         lists.Changed -= Lists_Changed;
+        StopRunning();
         lifetime.Cancel();
         lifetime.Dispose();
     }
@@ -551,6 +569,12 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
             RebuildRows();
         else
             RefreshShownRows();
+        // A new list forgets the registries that the person allowed, so a lookup that runs for one of them stops.
+        if (lists.CanSave)
+            allowedForNow.Clear();
+        if (running is not null && current is { } registry && !IsAllowed(registry))
+            StopRunning();
+        SyncLive();
     }
 
     private void RefreshNotice()
@@ -577,6 +601,7 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
         {
             case nameof(ImagePullViewModel.Reference):
                 RefreshShownRows();
+                RefreshChosenTags();
                 UpdateReview();
                 break;
             case nameof(ImagePullViewModel.HasRunningOwner):
@@ -592,6 +617,7 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
         var reason = "";
         var chosen = "";
         string? architectureNotice = null;
+        string? digest = null;
         var reviewable = false;
         if (reference.Length == 0)
         {
@@ -609,16 +635,20 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
         {
             reviewable = true;
             chosen = reference;
-            architectureNotice = ArchitectureNotice(reference);
+            // What the registry reported about the tag that the person chose counts for that exact reference only.
+            var picked = chosenTag is { } tag && string.Equals(tag.Reference, reference, StringComparison.Ordinal) ? tag.Tag : null;
+            architectureNotice = LiveArchitectureNotice(picked) ?? ArchitectureNotice(reference);
+            digest = picked?.Digest;
         }
 
+        var digestNotice = digest is null ? null : Format("ImagePickerDigestNotice", digest);
         ReviewReason = reason;
         ReviewReference = chosen;
-        ReviewNotices = architectureNotice is null ? [] : [architectureNotice];
-        pull.ChosenFacts = reviewable ? new ChosenImageFacts(reference, architectureNotice) : null;
+        ReviewNotices = [.. new[] { architectureNotice, digestNotice }.OfType<string>()];
+        pull.ChosenFacts = reviewable ? new ChosenImageFacts(reference, architectureNotice, digest) : null;
         CanReview = reviewable && pull.CanPull;
         ReviewAnnouncement = reviewable
-            ? string.Join(' ', ChosenLine(chosen), architectureNotice ?? "").Trim()
+            ? string.Join(' ', ChosenLine(chosen), architectureNotice ?? "", digestNotice ?? "").Trim()
             : reason;
         OnPropertyChanged(nameof(ReviewReferencePrefix));
         OnPropertyChanged(nameof(ReviewReferenceSuffix));

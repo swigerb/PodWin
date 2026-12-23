@@ -6,6 +6,9 @@ namespace PodWin.Presentation;
 public enum ImagePickerSource
 {
     SafeStarters,
+    MicrosoftArtifactRegistry,
+    DockerHub,
+    Quay,
     DirectReference
 }
 

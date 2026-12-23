@@ -4662,7 +4662,7 @@ ID: {1}
     <value>新しいリストを開始</value>
   </data>
   <data name="ImagePickerStartNewList.AutomationProperties.Name" xml:space="preserve">
-    <value>新しいリストを開始 (最近のイメージとピン留めしたイメージ)</value>
+    <value>新しいリストを開始 (最近のイメージ、ピン留めしたイメージ、許可したレジストリ)</value>
   </data>
   <data name="ImagePickerPillAll" xml:space="preserve">
     <value>すべて</value>
@@ -4764,13 +4764,13 @@ ID: {1}
     <value>PodWin はスターターイメージの一覧を読み取れません。引き続き、[取得元] で [参照を入力] を選んで参照を入力できます。</value>
   </data>
   <data name="ImagePickerListsUnreadable" xml:space="preserve">
-    <value>PodWin は最近のイメージとピン留めしたイメージを読み取れませんでした。このダイアログをもう一度開くか新しいリストを開始するまで、何も保存しません。</value>
+    <value>PodWin は最近のイメージとピン留めしたイメージを読み取れませんでした。このダイアログをもう一度開くか新しいリストを開始するまで、何も保存しません。新しいリストでは、許可したレジストリも解除されます。</value>
   </data>
   <data name="ImagePickerListsDamaged" xml:space="preserve">
-    <value>ファイルが破損しているため、PodWin は最近のイメージとピン留めしたイメージを読み取れません。ファイルはそのままにし、新しいリストを開始するまで何も保存しません。</value>
+    <value>ファイルが破損しているため、PodWin は最近のイメージとピン留めしたイメージを読み取れません。ファイルはそのままにし、新しいリストを開始するまで何も保存しません。新しいリストでは、許可したレジストリも解除されます。</value>
   </data>
   <data name="ImagePickerListsNewerVersion" xml:space="preserve">
-    <value>新しいバージョンの PodWin が最近のイメージとピン留めしたイメージを保存しました。このバージョンはファイルをそのままにし、新しいリストを開始するまで何も保存しません。</value>
+    <value>新しいバージョンの PodWin が最近のイメージとピン留めしたイメージを保存しました。このバージョンはファイルをそのままにし、新しいリストを開始するまで何も保存しません。新しいリストでは、許可したレジストリも解除されます。</value>
   </data>
   <data name="ImagePickerListsSaveFailed" xml:space="preserve">
     <value>PodWin は最近のイメージとピン留めしたイメージを保存できませんでした。PodWin を閉じるまでは保持されます。</value>
@@ -4786,6 +4786,225 @@ ID: {1}
   </data>
   <data name="ImagePickerReasonEnter" xml:space="preserve">
     <value>続行するには、イメージの参照を入力してください。</value>
+  </data>
+  <data name="ImagePickerSourceMcr" xml:space="preserve">
+    <value>Microsoft Artifact Registry</value>
+  </data>
+  <data name="ImagePickerSourceDockerHub" xml:space="preserve">
+    <value>Docker Hub</value>
+  </data>
+  <data name="ImagePickerSourceQuay" xml:space="preserve">
+    <value>Quay.io</value>
+  </data>
+  <data name="ImagePickerLiveIntroSearch" xml:space="preserve">
+    <value>{0} のリポジトリを名前で検索します。PodWin は [検索] を選んだときにだけ {0} に接続します。</value>
+  </data>
+  <data name="ImagePickerLiveIntroLookUp" xml:space="preserve">
+    <value>{0} は、アプリを検索する機能を公開していません。nginx や bitnami/redis のように、リポジトリの正確な名前を入力して [照会] を選んでください。PodWin は、そのときにだけ {0} に接続します。</value>
+  </data>
+  <data name="ImagePickerQuerySearchName" xml:space="preserve">
+    <value>検索テキスト</value>
+  </data>
+  <data name="ImagePickerQueryLookUpName" xml:space="preserve">
+    <value>リポジトリ名</value>
+  </data>
+  <data name="ImagePickerQuerySearchPlaceholder" xml:space="preserve">
+    <value>リポジトリを検索…</value>
+  </data>
+  <data name="ImagePickerQueryLookUpPlaceholder" xml:space="preserve">
+    <value>nginx または bitnami/redis</value>
+  </data>
+  <data name="ImagePickerActionSearch" xml:space="preserve">
+    <value>検索</value>
+  </data>
+  <data name="ImagePickerActionLookUp" xml:space="preserve">
+    <value>照会</value>
+  </data>
+  <data name="ImagePickerAllowedStatus" xml:space="preserve">
+    <value>PodWin が {0} に接続することを許可しています。</value>
+  </data>
+  <data name="ImagePickerAllowedForNow" xml:space="preserve">
+    <value>このダイアログを閉じるまで、PodWin は {0} に接続できます。この選択は保存できません。</value>
+  </data>
+  <data name="ImagePickerTakeBackText" xml:space="preserve">
+    <value>取り消す</value>
+  </data>
+  <data name="ImagePickerTakeBackName" xml:space="preserve">
+    <value>{0} への接続許可を取り消す</value>
+  </data>
+  <data name="ImagePickerTakenBack" xml:space="preserve">
+    <value>PodWin は、{0} に接続する前に、もう一度確認します。</value>
+  </data>
+  <data name="ImagePickerFirstUseTitle" xml:space="preserve">
+    <value>{0} に接続しますか?</value>
+  </data>
+  <data name="ImagePickerFirstUseMcr" xml:space="preserve">
+    <value>PodWin は Microsoft Artifact Registry (mcr.microsoft.com) の公開リストを読み取り、この PC 上で検索します。そのため、検索テキストやタグのフィルターはレジストリに送信されません。送信されるのは、リポジトリを開いたときのリポジトリ名と、タグを照会したときのタグ名です。ほかの Web サイトと同様に、レジストリはこの PC の IP アドレスも受け取ります。PodWin はアカウントや識別子を送信しません。</value>
+  </data>
+  <data name="ImagePickerFirstUseDockerHub" xml:space="preserve">
+    <value>Docker Hub (hub.docker.com) は、照会したリポジトリの正確な名前と、タグを照会したときのタグ名を受け取ります。匿名プルの上限を表示するため、PodWin は auth.docker.io と registry-1.docker.io にも接続します。これらが受け取るのは固定のテスト名だけで、入力したテキストは受け取りません。ほかの Web サイトと同様に、どちらもこの PC の IP アドレスを受け取ります。PodWin はアカウントや識別子を送信しません。</value>
+  </data>
+  <data name="ImagePickerFirstUseQuay" xml:space="preserve">
+    <value>Quay.io (quay.io) は、検索したテキスト、開いたリポジトリの名前、入力したタグのフィルターまたはタグ名を受け取ります。ほかの Web サイトと同様に、この PC の IP アドレスも受け取ります。PodWin はアカウントや識別子を送信しません。</value>
+  </data>
+  <data name="ImagePickerFirstUseNotSaved" xml:space="preserve">
+    <value>リスト ファイルが破損している間は、PodWin は選択を保存できません。次回、もう一度確認します。</value>
+  </data>
+  <data name="ImagePickerAllowSearch" xml:space="preserve">
+    <value>許可して検索</value>
+  </data>
+  <data name="ImagePickerAllowLookUp" xml:space="preserve">
+    <value>許可して照会</value>
+  </data>
+  <data name="ImagePickerNotNow.Content" xml:space="preserve">
+    <value>今はしない</value>
+  </data>
+  <data name="ImagePickerLiveCancel.Content" xml:space="preserve">
+    <value>検索をキャンセル</value>
+  </data>
+  <data name="ImagePickerWorkingSearch" xml:space="preserve">
+    <value>{0} を検索しています…</value>
+  </data>
+  <data name="ImagePickerWorkingTags" xml:space="preserve">
+    <value>{0} からタグを読み取っています…</value>
+  </data>
+  <data name="ImagePickerWorkingMore" xml:space="preserve">
+    <value>{0} からさらに読み取っています…</value>
+  </data>
+  <data name="ImagePickerWorkingTag" xml:space="preserve">
+    <value>{0} でタグを照会しています…</value>
+  </data>
+  <data name="ImagePickerLookupCanceled" xml:space="preserve">
+    <value>キャンセルしました。PodWin は {0} の応答を待つのをやめました。</value>
+  </data>
+  <data name="ImagePickerRepositoriesFound" xml:space="preserve">
+    <value>見つかったリポジトリ: {0}</value>
+  </data>
+  <data name="ImagePickerTagsFound" xml:space="preserve">
+    <value>表示中のタグ: {0}</value>
+  </data>
+  <data name="ImagePickerMoreAvailable" xml:space="preserve">
+    <value>ほかにもあります。</value>
+  </data>
+  <data name="ImagePickerNoRepositories" xml:space="preserve">
+    <value>この検索に一致するリポジトリはありません。</value>
+  </data>
+  <data name="ImagePickerNoTags" xml:space="preserve">
+    <value>一致するタグはありません。</value>
+  </data>
+  <data name="ImagePickerTagFound" xml:space="preserve">
+    <value>タグ {0} が見つかりました。</value>
+  </data>
+  <data name="ImagePickerAllowanceLeft" xml:space="preserve">
+    <value>匿名プルの残り: {0} / {1}</value>
+  </data>
+  <data name="ImagePickerAllowanceUnknown" xml:space="preserve">
+    <value>匿名プルの残り: 報告なし</value>
+  </data>
+  <data name="ImagePickerEnterSearch" xml:space="preserve">
+    <value>検索するテキストを入力してください。</value>
+  </data>
+  <data name="ImagePickerEnterRepository" xml:space="preserve">
+    <value>リポジトリの名前を入力してください。</value>
+  </data>
+  <data name="ImagePickerInvalidSearch" xml:space="preserve">
+    <value>100 文字以内で入力してください。制御文字は使えません。</value>
+  </data>
+  <data name="ImagePickerInvalidRepository" xml:space="preserve">
+    <value>nginx や bitnami/redis のように、リポジトリ名を小文字で入力してください。</value>
+  </data>
+  <data name="ImagePickerInvalidTag" xml:space="preserve">
+    <value>latest や 1.0 のように、タグ名を入力してください。</value>
+  </data>
+  <data name="ImagePickerInvalidFilter" xml:space="preserve">
+    <value>128 文字以内で入力してください。制御文字は使えません。</value>
+  </data>
+  <data name="ImagePickerNotAllowed" xml:space="preserve">
+    <value>PodWin が {0} に接続することを許可していません。</value>
+  </data>
+  <data name="ImagePickerFailOffline" xml:space="preserve">
+    <value>PodWin は {0} に接続できませんでした。ネットワーク接続を確認して、もう一度お試しください。</value>
+  </data>
+  <data name="ImagePickerFailTimedOut" xml:space="preserve">
+    <value>{0} が時間内に応答しませんでした。しばらくしてからもう一度お試しください。</value>
+  </data>
+  <data name="ImagePickerFailRateLimited" xml:space="preserve">
+    <value>{0} がリクエストを制限しています。しばらくしてからもう一度お試しください。</value>
+  </data>
+  <data name="ImagePickerFailRateLimitedAt" xml:space="preserve">
+    <value>{0} がリクエストを制限しています。{1} 以降にもう一度お試しください。</value>
+  </data>
+  <data name="ImagePickerFailNotFoundRepository" xml:space="preserve">
+    <value>{0} に、その名前のリポジトリはありません。</value>
+  </data>
+  <data name="ImagePickerFailNotFoundTag" xml:space="preserve">
+    <value>このリポジトリに、その名前のタグはありません。</value>
+  </data>
+  <data name="ImagePickerFailRefused" xml:space="preserve">
+    <value>{0} がリクエストを拒否しました。</value>
+  </data>
+  <data name="ImagePickerFailRedirected" xml:space="preserve">
+    <value>{0} が PodWin を別のアドレスに転送しました。PodWin はリダイレクトに従いません。</value>
+  </data>
+  <data name="ImagePickerFailUnexpected" xml:space="preserve">
+    <value>{0} が、PodWin で使用できない応答を返しました。</value>
+  </data>
+  <data name="ImagePickerTagsHeading" xml:space="preserve">
+    <value>{0} のタグ</value>
+  </data>
+  <data name="ImagePickerLiveBack.Content" xml:space="preserve">
+    <value>結果に戻る</value>
+  </data>
+  <data name="ImagePickerTagFilter.PlaceholderText" xml:space="preserve">
+    <value>タグを絞り込む…</value>
+  </data>
+  <data name="ImagePickerTagFilter.AutomationProperties.Name" xml:space="preserve">
+    <value>タグを絞り込む</value>
+  </data>
+  <data name="ImagePickerApplyFilter.Content" xml:space="preserve">
+    <value>フィルターを適用</value>
+  </data>
+  <data name="ImagePickerExactTag.PlaceholderText" xml:space="preserve">
+    <value>正確なタグ名…</value>
+  </data>
+  <data name="ImagePickerExactTag.AutomationProperties.Name" xml:space="preserve">
+    <value>正確なタグ名</value>
+  </data>
+  <data name="ImagePickerLookUpTag.Content" xml:space="preserve">
+    <value>タグを照会</value>
+  </data>
+  <data name="ImagePickerShowMore.Content" xml:space="preserve">
+    <value>さらに表示</value>
+  </data>
+  <data name="ImagePickerTagsEnd" xml:space="preserve">
+    <value>一覧はここで終わりです。ほかのタグを使うには、正確な名前で照会してください。</value>
+  </data>
+  <data name="ImagePickerRepositoryList.AutomationProperties.Name" xml:space="preserve">
+    <value>見つかったリポジトリ</value>
+  </data>
+  <data name="ImagePickerTagList.AutomationProperties.Name" xml:space="preserve">
+    <value>タグ</value>
+  </data>
+  <data name="ImagePickerNotReported" xml:space="preserve">
+    <value>報告なし</value>
+  </data>
+  <data name="ImagePickerArchNeither" xml:space="preserve">
+    <value>x64 または ARM64 の Linux ビルドなし</value>
+  </data>
+  <data name="ImagePickerTagSize" xml:space="preserve">
+    <value>圧縮サイズ: {0}</value>
+  </data>
+  <data name="ImagePickerTagUpdated" xml:space="preserve">
+    <value>更新日: {0}</value>
+  </data>
+  <data name="ImagePickerArchitectureNoticeNone" xml:space="preserve">
+    <value>このイメージには、この PC のアーキテクチャである {0} 用の Linux ビルドがないため、実行できない場合があります。</value>
+  </data>
+  <data name="ImagePickerDigestNotice" xml:space="preserve">
+    <value>このタグは現在 {0} を指しています。タグは、後で別のイメージを指すことがあります。</value>
+  </data>
+  <data name="ImagePullConfirmationDigest" xml:space="preserve">
+    <value>このタグは現在 {0} を指しています。タグは、後で別のイメージを指すことがあります。</value>
   </data>
   <data name="PublishedPortLaunching" xml:space="preserve">
     <value>ブラウザーの起動を要求しています...</value>

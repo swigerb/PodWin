@@ -39,7 +39,9 @@ internal sealed class PickerFixture
         ImageShortListsLoadResult? lists = null,
         bool catalogReadable = true,
         bool hasRunningOwner = true,
-        Func<WslPolicySnapshot>? policy = null)
+        Func<WslPolicySnapshot>? policy = null,
+        ImageRegistries? registries = null,
+        TimeProvider? time = null)
     {
         var fixture = new PickerFixture(hasRunningOwner);
         if (lists is not null)
@@ -61,7 +63,9 @@ internal sealed class PickerFixture
                 return policy is not null ? policy() : new WslPolicyReader(policyRegistry ?? new FakePolicyRegistry(_ => null)).Read();
             },
             host,
-            static action => action());
+            static action => action(),
+            registries,
+            time);
         await fixture.Picker.LoadAsync(CancellationToken.None);
         return fixture;
     }

@@ -52,7 +52,8 @@ public sealed partial class ImagesViewModel : ObservableObject
     /// </summary>
     public ImagePickerViewModel CreatePicker() => picker is null
         ? throw new InvalidOperationException("The images page has no picker services.")
-        : new ImagePickerViewModel(strings, Pull, picker.Lists, picker.LoadCatalog, picker.ReadPolicy, picker.Host);
+        : new ImagePickerViewModel(
+            strings, Pull, picker.Lists, picker.LoadCatalog, picker.ReadPolicy, picker.Host, registries: picker.Registries?.Invoke());
     public IReadOnlyList<ImageListItem>? InventoryItems => images;
 
     [ObservableProperty]

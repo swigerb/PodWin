@@ -7,8 +7,8 @@ using PodWin.Presentation;
 namespace PodWin.App;
 
 // What the Pull image dialog reads in the NativeSmoke build. The lists live in memory and are never written to disk, the
-// policy comes from a fake registry, and the catalog is the file of the package, read for real so that the shipped catalog
-// is what the harness sees. Nothing here uses the network or the runtime.
+// policy comes from a fake registry, the registries of the live lookups answer from memory, and the catalog is the file of
+// the package, read for real so that the shipped catalog is what the harness sees. Nothing here uses the network or the runtime.
 internal static class NativeSmokeImagePicker
 {
     // Selects the -ImagePicker scenario: the file of the lists starts damaged, Quay.io is blocked by policy and this PC is
@@ -25,7 +25,8 @@ internal static class NativeSmokeImagePicker
             provider.GetRequiredService<ImageShortListsKeeper>(),
             token => SafeStartersCatalogLoader.LoadFileAsync(catalogPath, token),
             () => new WslPolicyReader(new NativeSmokePolicyRegistry(scenario)).Read(),
-            scenario ? RuntimeArchitecture.Arm64 : HostArchitecture.Current()));
+            scenario ? RuntimeArchitecture.Arm64 : HostArchitecture.Current(),
+            () => NativeSmokeRegistries.Create(entry => NativeSmokeRuntime.Instance.RecordLookup(entry))));
         return services;
     }
 }
