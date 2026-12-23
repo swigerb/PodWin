@@ -358,7 +358,8 @@ folder there only after you confirm a sandbox. Uninstalling or resetting PodWin 
 Compacting a sandbox's disk is a separate action on the **Storage** card, and it is off until it has
 been proven on a real PC (see `Compacting a disk <user-guide.rst#compacting-a-disk>`_).
 
-On **Agent Sandboxes**, use **Remove retained data** for one stopped sandbox.
+On **Agent Sandboxes**, use **Remove retained data** for one stopped sandbox, or
+select several and use **Remove selected**.
 The action is the preferred removal path and is not available through MCP.
 PodWin verifies ownership, refuses data that is in use or still registered with
 WSLc, and asks for confirmation. Cancel is the default.

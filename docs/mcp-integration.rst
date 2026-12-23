@@ -277,7 +277,7 @@ real PC, and MCP has no tool for it.
 Uninstalling or resetting PodWin removes its settings and diagnostics but does
 not remove ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store``. Use
 **Remove retained data** on **Agent Sandboxes** to remove one stopped sandbox
-folder. This app action is user-only: MCP has no remove or reclaim tool, and an
+folder, or select several and use **Remove selected**. This app action is user-only: MCP has no remove or reclaim tool, and an
 agent request cannot start it. The action requires specific UI confirmation,
 rechecks ownership and WSLc registration, and deletes only the exact retained
 sandbox folder. If PodWin cannot verify the folder, close PodWin and follow the
@@ -467,4 +467,4 @@ Current limitations
   **Storage** card can do it.
 * MCP-initiated retained-data removal is intentionally unsupported. The MCP
   tools have no removal, reclamation, or compaction call, and only the consent-gated
-  **Remove retained data** user action removes one stopped sandbox folder.
+  **Remove retained data** user action removes stopped sandbox folders.
