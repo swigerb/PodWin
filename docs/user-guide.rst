@@ -672,7 +672,10 @@ Agent Sandboxes and opt-in MCP
   character in it can't be quoted for both, the message says which shell it is for.
 * **Copy for** copies the complete configuration for GitHub Copilot, Visual Studio Code or Claude
   Desktop, and the message says which file it belongs in. If that file already lists other
-  servers, add only the ``podwin`` entry to them.
+  servers, add only the ``podwin`` entry to them. For GitHub Copilot and Visual Studio Code, that
+  file is ``mcp-config.json`` in the folder that ``COPILOT_HOME`` names when that variable is set
+  in PodWin's environment, and in ``%USERPROFILE%\.copilot`` when it isn't. PodWin only shows the
+  path. It never opens it, and it never writes to another app's files.
 * The copy buttons are off while MCP is off, and say why. Copying changes nothing: it doesn't
   turn MCP on, and PodWin saves nothing about it.
 * A copied configuration is valid until you turn off MCP or close PodWin. Each time MCP starts,
@@ -721,6 +724,7 @@ If a tool call returns ``AppUnavailable``, read the sidecar's stderr:
   lists the **Cumulative output budget** before you confirm.
 * When the output budget is spent, later commands are refused; the sandbox keeps running until
   TTL, Kill Switch, or Destroy.
+
 Three actions on this page sound alike, but they stop and erase different things. The page, the
 dialogs and this guide give each one the same short tag:
 
@@ -934,6 +938,9 @@ Limits
   containers when you ask for it.
 * Registry sign-in and pulls from private registries are not available.
 * MCP is opt-in for each launch and uses only a local named pipe.
+* A copied MCP configuration works for one launch at most: it stops when you turn off MCP or
+  close PodWin. PodWin never writes into another app's files. You paste the configuration
+  yourself.
 * Network allowlisting is deny-all only: any listed host is refused.
 * Token metering and VHDX compaction are unavailable.
 * PodWin runs on x64 and Arm64. If PodWin cannot recognize the processor architecture,

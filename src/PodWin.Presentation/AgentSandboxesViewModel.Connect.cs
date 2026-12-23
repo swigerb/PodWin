@@ -18,6 +18,12 @@ public sealed partial class AgentSandboxesViewModel
     private bool copiedInThisLaunch;
     private string earlierConfigurationsKey = "McpEarlierConfigurationsOff";
 
+    // Where COPILOT_HOME comes from. COPILOT_HOME moves the file that GitHub Copilot and Visual Studio Code read, so the
+    // messages name the path that applies on this PC. Tests replace the function. The path is only shown: nothing here
+    // opens it, checks that it exists or writes to it.
+    internal Func<string, string?> EnvironmentVariable { get; init; } =
+        static name => Environment.GetEnvironmentVariable(name);
+
     [ObservableProperty]
     public partial McpClientFormat PreviewFormat { get; private set; } = McpClientFormat.Json;
     [ObservableProperty]
@@ -89,7 +95,7 @@ public sealed partial class AgentSandboxesViewModel
             McpClientFormat.Json => Join(strings.GetString("McpCopiedJson"), lifetime),
             McpClientFormat.RawCommand => Join(strings.GetString("McpCopiedRaw"), lifetime, RawShellNote(raw)),
             _ => Join(FormatText("McpCopiedPreset", McpClientConfigurations.DisplayName(format)), lifetime,
-                FormatText("McpCopiedPresetFile", McpClientConfigurations.ConfigurationFile(format)))
+                FormatText("McpCopiedPresetFile", ConfigurationFile(format)))
         };
     }
 
@@ -153,17 +159,18 @@ public sealed partial class AgentSandboxesViewModel
     {
         McpClientFormat.Json => strings.GetString("McpPreviewJson"),
         McpClientFormat.RawCommand => Join(strings.GetString("McpPreviewRaw"), RawShellNote(raw)),
-        _ => FormatText("McpPreviewPreset", McpClientConfigurations.DisplayName(format),
-            McpClientConfigurations.ConfigurationFile(format))
+        _ => FormatText("McpPreviewPreset", McpClientConfigurations.DisplayName(format), ConfigurationFile(format))
     };
 
     private string PresetName(McpClientFormat format) =>
         FormatText("McpCopyForName", McpClientConfigurations.DisplayName(format));
 
     private string PresetHelp(McpClientFormat format) => Join(
-        FormatText("McpCopyHelpPreset", McpClientConfigurations.DisplayName(format),
-            McpClientConfigurations.ConfigurationFile(format)),
+        FormatText("McpCopyHelpPreset", McpClientConfigurations.DisplayName(format), ConfigurationFile(format)),
         ClientCopyNote);
+
+    private string ConfigurationFile(McpClientFormat format) =>
+        McpClientConfigurations.ConfigurationFile(format, EnvironmentVariable("COPILOT_HOME"));
 
     // The notice about earlier configurations has two causes. MCP was on when PodWin last closed, and is off now. Or MCP has
     // just turned on: each start issues a new connection, so a configuration from before can't work, and if nothing was

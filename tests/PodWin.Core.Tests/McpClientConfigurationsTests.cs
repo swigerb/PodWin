@@ -413,6 +413,25 @@ public sealed class McpClientConfigurationsTests
             format => Assert.False(McpClientConfigurations.IsPreset(format)));
     }
 
+    // COPILOT_HOME replaces ~/.copilot for GitHub Copilot and for Visual Studio Code's Copilot harness. It never moves the
+    // file of another client, and an empty value counts as not set.
+    [Theory]
+    [InlineData(@"D:\Tools\Copilot Home", @"D:\Tools\Copilot Home\mcp-config.json")]
+    [InlineData(@"D:\Tools\Copilot Home\", @"D:\Tools\Copilot Home\mcp-config.json")]
+    [InlineData(@"\\server\share\copilot", @"\\server\share\copilot\mcp-config.json")]
+    [InlineData(@"C:\Users\山田\.copilot-test", @"C:\Users\山田\.copilot-test\mcp-config.json")]
+    [InlineData("", @"%USERPROFILE%\.copilot\mcp-config.json")]
+    [InlineData("  ", @"%USERPROFILE%\.copilot\mcp-config.json")]
+    [InlineData(null, @"%USERPROFILE%\.copilot\mcp-config.json")]
+    public void CopilotHomeMovesTheFileOfGitHubCopilotAndVisualStudioCodeAndNoOtherClient(
+        string? copilotHome, string expected)
+    {
+        Assert.Equal(expected, McpClientConfigurations.ConfigurationFile(McpClientFormat.GitHubCopilot, copilotHome));
+        Assert.Equal(expected, McpClientConfigurations.ConfigurationFile(McpClientFormat.VisualStudioCode, copilotHome));
+        Assert.Equal(@"%APPDATA%\Claude\claude_desktop_config.json",
+            McpClientConfigurations.ConfigurationFile(McpClientFormat.ClaudeDesktop, copilotHome));
+    }
+
     [Fact]
     public void TheIssuedJsonParsesBackAndOtherShapesAreRefused()
     {

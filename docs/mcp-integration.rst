@@ -104,13 +104,15 @@ before you paste.
      - File
      - Documentation
    * - GitHub Copilot
-     - ``%USERPROFILE%\.copilot\mcp-config.json``
+     - ``%USERPROFILE%\.copilot\mcp-config.json``, or
+       ``%COPILOT_HOME%\mcp-config.json`` when ``COPILOT_HOME`` is set
      - `Adding MCP servers (GitHub Copilot CLI)
        <https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers>`_
        and `Customizing the GitHub Copilot app
        <https://docs.github.com/en/copilot/how-tos/github-copilot-app/customize-github-copilot-app>`_
    * - Visual Studio Code
-     - ``%USERPROFILE%\.copilot\mcp-config.json``
+     - ``%USERPROFILE%\.copilot\mcp-config.json``, or
+       ``%COPILOT_HOME%\mcp-config.json`` when ``COPILOT_HOME`` is set
      - `MCP servers in Visual Studio Code
        <https://code.visualstudio.com/docs/agent-customization/mcp-servers>`_
        and `MCP configuration reference
@@ -119,6 +121,16 @@ before you paste.
      - ``%APPDATA%\Claude\claude_desktop_config.json``
      - `Connect to local MCP servers
        <https://modelcontextprotocol.io/docs/develop/connect-local-servers>`_
+
+GitHub's CLI command reference and the Visual Studio Code page both say that
+the file is in the folder that ``COPILOT_HOME`` names when that variable is set.
+So for GitHub Copilot and Visual Studio Code, PodWin names
+``<COPILOT_HOME>\mcp-config.json`` when ``COPILOT_HOME`` is set in PodWin's own
+environment, and the first path in the table when it isn't. PodWin reads the
+variable when it builds the message and only shows the path. It never opens,
+checks or writes it. If you set the variable only in a terminal or only for the
+client, PodWin can't see it and names the default path, so use the folder that
+your client reads.
 
 GitHub Copilot and Visual Studio Code get the same text, because both pages name
 the same user file. It has a top-level ``mcpServers`` object::
@@ -159,18 +171,21 @@ Claude Desktop gets the shape of the Model Context Protocol page, with no
 What the vendors' pages settle, and what they leave open:
 
 * GitHub's CLI page documents ``~/.copilot/mcp-config.json`` with a top-level
-  ``mcpServers`` object, and its `CLI reference
+  ``mcpServers`` object, and its JSON example writes ``"type": "local"``. Its
+  `CLI command reference
   <https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference>`_
-  says that ``COPILOT_HOME`` replaces ``~/.copilot``. The page's JSON example
-  writes ``"type": "local"``, while its text calls ``STDIO`` the standard
-  protocol type name, compatible with Visual Studio Code. PodWin writes
-  ``"type": "stdio"``. GitHub's page about the GitHub Copilot app says that
-  servers configured for the CLI are available in the app. GitHub's page for
+  settles the type name: ``type`` accepts ``"local"`` or ``"stdio"``, and
+  ``"local"`` is the default. The reference also says that ``COPILOT_HOME``
+  replaces ``~/.copilot``. PodWin writes ``"type": "stdio"``, the standard
+  protocol name, which is compatible with Visual Studio Code. GitHub's page about
+  the GitHub Copilot app says that servers configured for the CLI are available
+  in the app. GitHub's page for
   `Copilot Chat in an IDE
   <https://docs.github.com/en/copilot/how-tos/provide-context/use-mcp/extend-copilot-chat-with-mcp>`_
   still shows ``.vscode/mcp.json`` with ``servers``, which disagrees with the
   Visual Studio Code page.
-* The Visual Studio Code page lists ``~/.copilot/mcp-config.json`` and a
+* The Visual Studio Code page lists ``$COPILOT_HOME/mcp-config.json``, or
+  ``~/.copilot/mcp-config.json`` when ``COPILOT_HOME`` is unset, and a
   ``.mcp.json`` file in the workspace root for the Copilot harness, both with
   ``mcpServers``. It calls the older ``.vscode/mcp.json`` format with ``servers``
   deprecated. PodWin doesn't write that format.
