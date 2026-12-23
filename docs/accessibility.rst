@@ -83,11 +83,46 @@ alone says how to announce but announces nothing. The helper reads a line once
 when it has been still for 400 ms, is shown, and has text that differs from the
 last text it read. Text that is already there when a page or dialog opens is not
 read, and clearing or hiding a line makes its next text new again. A pull or load
-status with a moving byte count is read when its phase changes, not for each
-count. Lines that change by themselves, such as container state labels, the log
-match count and the buffer size, are not live regions. A contract test fails
-when a ``TextBlock`` sets ``LiveSetting`` and neither uses the helper nor raises
-the event itself.
+status with a moving byte count names its step in ``controls:LiveText.Phase``
+and is read when the phase changes, not for each count. The counts, which arrive
+every 200 ms, never move the pause, so "Starting" and then "Pulling" are each
+read once while the bytes move. Lines that change by themselves, such as
+container state labels, the log match count and the buffer size, are not live
+regions.
+
+One voice speaks at each moment. In this order: an open dialog, then a result
+banner, then a status line, then the footer. A voice that sits below one that
+already says the same thing stays silent, and what it shows then counts as read,
+so it does not speak when the louder voice is gone. ``VoiceOrder`` in
+``PodWin.Presentation`` holds this rule, and every place that speaks asks it:
+
+* A line behind an open dialog is silent. A line inside the dialog speaks. The
+  dialog loads its data after its content has loaded, because a line takes the
+  text it finds at load for old news (``ContentLoadedGate``); the platform raises
+  ``ContentDialog.Opened`` first and the content's ``Loaded`` event on the next
+  frame, and the dialog does not depend on that order.
+* A result banner covers the status and count lines of its page while it says that
+  the list was read again or that it must be read. A pull or load covers them
+  while it runs. A read that fails after the banner confirmed the list is news
+  again, and the status line says it. Lines bind ``controls:LiveText.Page`` and
+  name their kind in ``controls:LiveText.Subject`` (``Read`` or ``Count``) for this.
+* The footer stays silent when a dialog is open and when the page under it shows
+  its own read line, a transfer or a result that reports the read.
+* A result that a dialog already gave, such as the result of **Try in sandbox**,
+  is shown on the page without being said again.
+
+Every press of a copy button is confirmed, also a second press for the same
+item: the status line is cleared first and then set, because the same text again
+is not a change. The retained-storage notice is the message of an ``InfoBar``
+whose automation peer exists, so its first notice is read when the bar opens; a
+second notice closes and opens the bar again.
+
+A contract test pins the list of lines that announce, with the mode, the phase
+and the subject of each. It reads the C# without comments and string literals, so
+a call that is commented out does not count, and it checks that a line which
+raises the event from code is reached by a real call and that a line which code
+creates is listed. It fails when a ``TextBlock`` sets ``LiveSetting`` and neither
+uses the helper nor raises the event itself.
 
 Contributor review checklist
 ----------------------------
