@@ -45,6 +45,8 @@ public sealed class ConsentToneTests
     [InlineData("ContainerRunConsentText.Review", ConsentTone.Caution)]
     [InlineData("ImageConsentText.Mutation", ConsentTone.Caution)]
     [InlineData("ImageConsentText.WithRemoveForce", ConsentTone.Caution)]
+    [InlineData("ContainerCopyText.FromReview", ConsentTone.Informational)]
+    [InlineData("ContainerCopyText.ToReview", ConsentTone.Caution)]
     public void EveryConsentFactoryUsesTheExpectedTone(string factory, ConsentTone expected)
     {
         Assert.Equal(expected, Build(factory).Tone);
@@ -244,6 +246,14 @@ public sealed class ConsentToneTests
             "ImageConsentText.Mutation" => ImageMutationConsent(),
             "ImageConsentText.WithRemoveForce" => ImageConsentText.WithRemoveForce(
                 strings, ImageMutationConsent(), true, 1),
+            "ContainerCopyText.FromReview" => ContainerCopyText.FromReview(
+                strings, session, Container(), "/data/report.txt", @"C:\Dest", 1L << 30),
+            "ContainerCopyText.ToReview" => ContainerCopyText.ToReview(
+                strings, session, Container(),
+                new PodWin.Core.ContainerCopy.ContainerUploadPlan(
+                    @"C:\Source\notes.txt", "notes.txt", false,
+                    [new PodWin.Core.ContainerCopy.ContainerUploadEntry("notes.txt", false, 12, 0)]),
+                "/srv/app"),
             _ => throw new ArgumentOutOfRangeException(nameof(factory), factory, null)
         };
     }

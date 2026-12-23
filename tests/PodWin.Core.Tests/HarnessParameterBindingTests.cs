@@ -38,6 +38,7 @@ public sealed class HarnessParameterBindingTests
             Case("-ContainerActions", "ContainerActions"),
             Case("-ContainerStart", "ContainerStart"),
             Case("-ContainerRun", "ContainerRun"),
+            Case("-ContainerCopy", "ContainerCopy"),
             Case("-PrerequisiteRetry", "PrerequisiteRetry"),
             Case("-CrashPreview Saved", "CrashPreview"),
             Case("-CrashPreview Saved -CrashPreviewAppearance Light", "CrashPreview"),
@@ -104,7 +105,14 @@ public sealed class HarnessParameterBindingTests
             Invalid("-ContainerRun -ContainerStart"),
             Invalid("-ContainerRun -OwnedSession"),
             Invalid("-ContainerRun -ImagePull"),
-            Invalid("-ContainerRun -Volumes")
+            Invalid("-ContainerRun -Volumes"),
+            Invalid("-ContainerCopy -ContainerRun"),
+            Invalid("-ContainerCopy -ContainerActions"),
+            Invalid("-ContainerCopy -OwnedSession"),
+            Invalid("-ContainerCopy -PseudoLocale"),
+            Invalid("-ContainerCopy -UnknownArchitecture"),
+            Invalid("-ContainerCopy -RightToLeft"),
+            Invalid("-ContainerCopy -Language de-DE")
         };
 
         var script = """

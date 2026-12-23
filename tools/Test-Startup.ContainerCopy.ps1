@@ -1,0 +1,466 @@
+﻿# The container-copy scenario: a synthetic owned session with one container, a fake wslc that streams TARs, and the real
+# copy code working on a folder that this script creates. The scenario folder holds targets\ (where a copy from the
+# container saves), src\ (what a copy to the container reads) and, after a copy to the container, received\ (what the
+# fake container got). The pickers of Windows can't be driven here, so the app reads the next folder and the next source
+# from next-target.txt and next-source.txt in the scenario folder. Test-Startup.ps1 holds the folder in
+# $script:ContainerCopyRoot.
+
+function New-ContainerCopyFixture {
+    $root = Join-Path ([IO.Path]::GetTempPath()) ('PodWinCopy-' + [guid]::NewGuid().ToString('N').Substring(0, 12))
+    $null = New-Item -ItemType Directory -Path $root
+    # The copy code names the real place of a source, so the folder is spelled the way Windows spells it (no 8.3 names).
+    $root = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($root).Path
+    foreach ($name in 'out', 'full', 'locked', 'vanish') {
+        $null = New-Item -ItemType Directory -Path (Join-Path $root "targets\$name")
+    }
+    $null = New-Item -ItemType Directory -Path (Join-Path $root 'src\tree\sub')
+    [IO.File]::WriteAllText((Join-Path $root 'src\notes.txt'), 'twelve bytes')
+    [IO.File]::WriteAllText((Join-Path $root 'src\tree\a.txt'), 'aaa')
+    [IO.File]::WriteAllText((Join-Path $root 'src\tree\sub\b.txt'), 'bb')
+    [IO.File]::WriteAllBytes((Join-Path $root 'src\big.bin'), (New-Object byte[] (4MB)))
+    # A junction needs no privilege, and PodWin must refuse it like any other link.
+    $null = New-Item -ItemType Junction -Path (Join-Path $root 'src\jlink') -Target (Join-Path $root 'src\tree')
+    $root
+}
+
+# Removes only the folder that this run made. The junction goes first and alone, so that nothing is followed through it.
+function Remove-ContainerCopyFixture([string] $Root) {
+    if (-not $script:ContainerCopyRoot -or $Root -cne $script:ContainerCopyRoot -or
+        (Split-Path -Leaf $Root) -notmatch '^PodWinCopy-[0-9a-f]{12}$') {
+        throw "Refusing to remove a folder that this run did not make: $Root"
+    }
+    $junction = Join-Path $Root 'src\jlink'
+    if (Test-Path -LiteralPath $junction) { [IO.Directory]::Delete($junction) }
+    Remove-Item -LiteralPath $Root -Recurse -Force
+}
+
+function Set-ContainerCopyChoice([string] $FileName, [string] $Value) {
+    [IO.File]::WriteAllText((Join-Path $script:ContainerCopyRoot $FileName), $Value, [Text.UTF8Encoding]::new($false))
+}
+
+# The text of a resource as the app shows it, with the values of its placeholders.
+function Get-ContainerCopyText([string] $Key, [object[]] $Values = @()) {
+    $text = Get-ExpectedUiText (Get-ResourceValue $Key)
+    if ($Values.Count -gt 0) { return ($text -f $Values) }
+    $text
+}
+
+function Get-ContainerCopyFolder([string] $Name) { Join-Path $script:ContainerCopyRoot "targets\$Name" }
+
+# Every file and folder below a folder with its size, so that a step can prove that nothing changed.
+function Get-ContainerCopySnapshot([string] $Folder) {
+    $prefix = $Folder.TrimEnd('\').Length
+    (@(Get-ChildItem -LiteralPath $Folder -Force -Recurse | ForEach-Object {
+        $_.FullName.Substring($prefix) + ':' + $(if ($_.PSIsContainer) { 'dir' } else { $_.Length })
+    }) | Sort-Object) -join '|'
+}
+
+function Assert-ContainerCopyNoStaging([string] $Folder) {
+    $left = @(Get-ChildItem -LiteralPath $Folder -Force | Where-Object { $_.Name -like '.podwin-copy-*' })
+    if ($left.Count -ne 0) { throw "A temporary folder is left in ${Folder}: $($left.Name -join ', ')" }
+}
+
+function Assert-ContainerCopyFile([string] $Path, [string] $Content, [switch] $Marked) {
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "The copied file $Path is missing." }
+    $actual = [IO.File]::ReadAllText($Path)
+    if ($actual -cne $Content) { throw "The copied file $Path holds '$actual' instead of '$Content'." }
+    if ($Marked) {
+        $zone = @(Get-Content -LiteralPath $Path -Stream Zone.Identifier -ErrorAction Stop)
+        if ($zone -notcontains 'ZoneId=3') { throw "The copied file $Path lacks the mark of the web." }
+    }
+}
+
+function Open-ContainerCopyDialog([string] $Direction) {
+    $null = Wait-ForUi { By-IdPrefix 'ContainerActions_' } 'the container row actions button'
+    Invoke-Button 'ContainerActions_' -Prefix
+    $item = Wait-ForUi { By-IdPrefix "ContainerCopy${Direction}Action_" } "the Copy $Direction container menu item"
+    if (-not $item.Current.IsEnabled) { throw "The Copy $Direction menu item is disabled: $($item.Current.HelpText)" }
+    Invoke-Button "ContainerCopy${Direction}Action_" -Prefix -Popup
+    $null = Wait-ForUi { By-Id "ContainerCopy${Direction}Dialog" } "the Copy $Direction dialog"
+}
+
+function Select-ContainerCopyLimit([string] $Key) {
+    $combo = Wait-ForUi { By-Id 'ContainerCopyFromLimit' } 'the size limit box'
+    $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $name = Get-ContainerCopyText $Key
+    $item = Wait-ForUi { By-Name $name } "the size limit $name"
+    $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+}
+
+# The dialog of a copy from the container, filled the way a person fills it. $Limit is the key of a limit to choose.
+function Open-ContainerCopyFromDialog([string] $Path, [string] $Target, [string] $Limit = '') {
+    Open-ContainerCopyDialog 'From'
+    Set-UiValue 'ContainerCopyFromPath' $Path 'the path in the container'
+    Set-ContainerCopyChoice 'next-target.txt' $Target
+    Invoke-Button 'ContainerCopyFromBrowse'
+    $expected = Get-ContainerCopyFolder $Target
+    $null = Wait-ForUi {
+        $element = By-Id 'ContainerCopyFromFolder'
+        $element -and (Read-ElementText $element) -ceq $expected
+    } "the chosen folder $expected"
+    if ($Limit) { Select-ContainerCopyLimit $Limit }
+}
+
+# What the review of a copy shows: one value for each field, and the explanation. Cancel has to be the default.
+function Assert-ContainerCopyReview([string] $Direction, [string[]] $Values, [string] $Explanation) {
+    $null = Wait-ForUi { By-Id "ContainerCopy${Direction}ReviewDialog" } "the Copy $Direction review"
+    for ($index = 0; $index -lt $Values.Count; $index++) {
+        $expected = $Values[$index]
+        $null = Wait-ForUi {
+            $element = By-Id "ConsentFieldValue$index"
+            $element -and (Read-ElementText $element) -ceq $expected
+        } "review field $index '$expected'"
+    }
+    $null = Wait-ForUi { Visible-Name $Explanation } "the Copy $Direction review explanation"
+    Assert-FocusedId 'CloseButton' "Cancel is the default of the Copy $Direction review"
+}
+
+function Get-ContainerCopyFromReviewValues([string] $Path, [string] $Target, [string] $Limit) {
+    @('smoke-files', ('c' * 64), 'PodWin', $Path, (Get-ContainerCopyFolder $Target), $Limit)
+}
+
+function Close-ContainerCopyReview([string] $Direction) {
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id "ContainerCopy${Direction}ReviewDialog") } "the Copy $Direction review to close"
+}
+
+# Nothing may be started or written for a copy that was declined.
+function Assert-ContainerCopyDeclined([string] $Entry, [int] $Before, [string] $Label) {
+    Assert-ImageLoadTraceDelta $Entry $Before 0 $Label
+}
+
+function Assert-ContainerCopyOutcome([string] $Severity, [string] $Title, [string] $Message, [string] $Label) {
+    Assert-OperationOutcome 'ContainersOutcome' $Severity $Title $Message $Label
+}
+
+# A copy that runs holds the operation gate: its progress shows, and what could start another operation is off.
+function Wait-ContainerCopyProgress([string] $DetailPattern, [string] $Label) {
+    $null = Wait-ForUi { By-Id 'ContainerCopyProgress' } "the progress of the $Label"
+    $null = Wait-ForUi {
+        $detail = By-Id 'ContainerCopyProgressDetail'
+        $detail -and (Read-ElementText $detail) -match $DetailPattern
+    } "the progress of the $Label to report bytes"
+    foreach ($element in @((By-Id 'RefreshButton'), (By-IdPrefix 'ContainerActions_'))) {
+        if ($element -and $element.Current.IsEnabled) {
+            throw "$($element.Current.AutomationId) stayed enabled during the $Label."
+        }
+    }
+    $cancel = By-Id 'ContainerCopyCancel'
+    if (-not ($cancel -and $cancel.Current.IsEnabled)) { throw "The $Label can't be canceled." }
+}
+
+function Assert-ContainerCopyFrom {
+    $out = Get-ContainerCopyFolder 'out'
+    $reportName = 'report.txt'
+    $reportText = "hello from the container`n"
+    $reviewExplanation = Get-ContainerCopyText 'ContainerCopyFromReviewExplanation'
+
+    # A review that is declined starts nothing and says nothing. The explanation and Cancel are what the person sees first.
+    $script:phase = 'copy from the container: declined review'
+    $starts = Get-ImageLoadTraceCount 'copy:from'
+    Open-ContainerCopyFromDialog '/data/report.txt' 'out'
+    if (-not (By-Id 'ContainerCopyFromReview')) { throw 'The Copy dialog lacks its review button.' }
+    Invoke-Button 'ContainerCopyFromReview'
+    Assert-ContainerCopyReview 'From' (Get-ContainerCopyFromReviewValues '/data/report.txt' 'out' '1 GB') $reviewExplanation
+    Close-ContainerCopyReview 'From'
+    Assert-ContainerCopyDeclined 'copy:from' $starts 'declined copy from the container'
+    if (By-Id 'ContainersOutcome') { throw 'A declined copy from the container must not show a result.' }
+    Assert-ContainerCopyNoStaging $out
+    Write-Host 'PASS: a declined review of a copy from the container started nothing, and Cancel was its default.'
+
+    # A file: saved, marked as downloaded, and the staging folder is gone.
+    $script:phase = 'copy from the container: file'
+    Open-ContainerCopyFromDialog '/data/report.txt' 'out'
+    Invoke-Button 'ContainerCopyFromReview'
+    Assert-ContainerCopyReview 'From' (Get-ContainerCopyFromReviewValues '/data/report.txt' 'out' '1 GB') $reviewExplanation
+    Invoke-Button 'PrimaryButton'
+    $done = Get-ContainerCopyText 'ContainerCopyFromDoneDetail' @($reportName, 'smoke-files', (Join-Path $out $reportName), 1, 0, '25 bytes')
+    Assert-ContainerCopyOutcome 'Success' (Get-ContainerCopyText 'ContainerCopyFromDoneTitle') `
+        ($done + ' ' + (Get-ContainerCopyText 'ContainerCopyCleanupDone')) 'copy of a file from the container'
+    Assert-ContainerCopyFile (Join-Path $out $reportName) $reportText -Marked
+    Assert-ContainerCopyNoStaging $out
+    Assert-ImageLoadTraceDelta 'copy:from' $starts 1 'copy of a file from the container'
+    Assert-ImageLoadTraceDelta 'copy:from-end' 0 1 'copy of a file from the container'
+    Write-Host 'PASS: a file was saved with the mark of the web, the result named it, and no temporary folder is left.'
+
+    # Open folder belongs to this result and asks Windows to open the folder only.
+    $script:phase = 'copy from the container: open folder'
+    $open = Wait-ForUi { By-Id 'ContainerCopyOpenFolder' } 'Open folder after a completed copy'
+    $expectedName = Get-ContainerCopyText 'ContainerCopyOpenFolder.AutomationProperties.Name'
+    if ($open.Current.Name -cne $expectedName) { throw "Open folder is named '$($open.Current.Name)' instead of '$expectedName'." }
+    $opened = Get-ImageLoadTraceCount 'copy:open-folder'
+    Invoke-Button 'ContainerCopyOpenFolder'
+    Assert-ImageLoadTraceDelta 'copy:open-folder' $opened 1 'Open folder'
+
+    # A folder with its files and folders.
+    $script:phase = 'copy from the container: folder'
+    Open-ContainerCopyFromDialog '/data/tree' 'out'
+    Invoke-Button 'ContainerCopyFromReview'
+    $null = Wait-ForUi { By-Id 'ContainerCopyFromReviewDialog' } 'the review of the folder copy'
+    Invoke-Button 'PrimaryButton'
+    $treeDone = Get-ContainerCopyText 'ContainerCopyFromDoneDetail' @('tree', 'smoke-files', (Join-Path $out 'tree'), 2, 2, '5 bytes')
+    Assert-ContainerCopyOutcome 'Success' (Get-ContainerCopyText 'ContainerCopyFromDoneTitle') `
+        ($treeDone + ' ' + (Get-ContainerCopyText 'ContainerCopyCleanupDone')) 'copy of a folder from the container'
+    Assert-ContainerCopyFile (Join-Path $out 'tree\a.txt') 'aaa' -Marked
+    Assert-ContainerCopyFile (Join-Path $out 'tree\sub\b.txt') 'bb' -Marked
+    Write-Host 'PASS: a folder with two files and two folders was saved whole.'
+
+    # The name is taken: Esc cancels, Keep both is the default and adds a number, Replace replaces a plain file.
+    $script:phase = 'copy from the container: name clash'
+    $before = Get-ContainerCopySnapshot $out
+    Open-ContainerCopyFromDialog '/data/report.txt' 'out'
+    Invoke-Button 'ContainerCopyFromReview'
+    $null = Wait-ForUi { By-Id 'ContainerCopyFromReviewDialog' } 'the review before the clash'
+    Invoke-Button 'PrimaryButton'
+    $clashMessage = Get-ContainerCopyText 'ContainerCopyClashMessage' @($reportName, $out)
+    $null = Wait-ForUi { Visible-Name $clashMessage } 'the question about the name that is taken'
+    $null = Wait-ForUi { By-Id 'ContainerCopyClashKeepBoth' } 'Keep both'
+    $null = Wait-ForUi { By-Id 'ContainerCopyClashReplace' } 'Replace for a single file'
+    $null = Wait-ForUi { Visible-Name (Get-ContainerCopyText 'ContainerCopyClashExplanation') } 'the explanation of Keep both and Replace'
+    Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
+    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyFromCanceledTitle') `
+        (Get-ContainerCopyText 'ContainerCopyFromCanceledDetail') 'copy canceled at the name clash'
+    if ((Get-ContainerCopySnapshot $out) -cne $before) { throw 'Canceling the name clash changed the folder.' }
+    Assert-ContainerCopyNoStaging $out
+
+    Open-ContainerCopyFromDialog '/data/report.txt' 'out'
+    Invoke-Button 'ContainerCopyFromReview'
+    $null = Wait-ForUi { By-Id 'ContainerCopyFromReviewDialog' } 'the review before Keep both'
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi { By-Id 'ContainerCopyClashKeepBoth' } 'Keep both'
+    Invoke-Button 'ContainerCopyClashKeepBoth'
+    $second = Get-ContainerCopyText 'ContainerCopyFromDoneDetail' @($reportName, 'smoke-files', (Join-Path $out 'report (2).txt'), 1, 0, '25 bytes')
+    Assert-ContainerCopyOutcome 'Success' (Get-ContainerCopyText 'ContainerCopyFromDoneTitle') `
+        ($second + ' ' + (Get-ContainerCopyText 'ContainerCopyKeptBoth') + ' ' + (Get-ContainerCopyText 'ContainerCopyCleanupDone')) `
+        'copy that kept both'
+    Assert-ContainerCopyFile (Join-Path $out 'report (2).txt') $reportText -Marked
+    Assert-ContainerCopyFile (Join-Path $out $reportName) $reportText
+    Write-Host 'PASS: Esc canceled the name clash without a change, and Keep both added a number.'
+
+    [IO.File]::WriteAllText((Join-Path $out $reportName), 'old content')
+    Open-ContainerCopyFromDialog '/data/report.txt' 'out'
+    Invoke-Button 'ContainerCopyFromReview'
+    $null = Wait-ForUi { By-Id 'ContainerCopyFromReviewDialog' } 'the review before Replace'
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi { By-Id 'ContainerCopyClashReplace' } 'Replace'
+    Invoke-Button 'ContainerCopyClashReplace'
+    $replaced = Get-ContainerCopyText 'ContainerCopyFromDoneDetail' @($reportName, 'smoke-files', (Join-Path $out $reportName), 1, 0, '25 bytes')
+    Assert-ContainerCopyOutcome 'Success' (Get-ContainerCopyText 'ContainerCopyFromDoneTitle') `
+        ($replaced + ' ' + (Get-ContainerCopyText 'ContainerCopyReplaced') + ' ' + (Get-ContainerCopyText 'ContainerCopyCleanupDone')) `
+        'copy that replaced a file'
+    Assert-ContainerCopyFile (Join-Path $out $reportName) $reportText -Marked
+    Write-Host 'PASS: Replace put the new file in the place of the old one.'
+
+    # Cancel in the middle: the copy holds the gate, the progress shows, and nothing is left.
+    $script:phase = 'copy from the container: cancel'
+    $before = Get-ContainerCopySnapshot $out
+    Open-ContainerCopyFromDialog '/data/slow.bin' 'out'
+    Invoke-Button 'ContainerCopyFromReview'
+    $null = Wait-ForUi { By-Id 'ContainerCopyFromReviewDialog' } 'the review of the slow copy'
+    Invoke-Button 'PrimaryButton'
+    $soFar = (Get-ContainerCopyText 'ContainerCopyProgressSoFar') -split '\{0\}' | Select-Object -First 1
+    Wait-ContainerCopyProgress ('^' + [regex]::Escape($soFar)) 'slow copy from the container'
+    Invoke-Button 'ContainerCopyCancel'
+    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyFromCanceledTitle') `
+        (Get-ContainerCopyText 'ContainerCopyFromCanceledDetail') 'canceled copy from the container'
+    $null = Wait-ForUi { -not (By-Id 'ContainerCopyProgress') } 'the progress to go after Cancel'
+    if ((Get-ContainerCopySnapshot $out) -cne $before) { throw 'A canceled copy changed the folder.' }
+    Assert-ContainerCopyNoStaging $out
+    Assert-ImageLoadTraceDelta 'copy:from-canceled' 0 1 'canceled copy from the container'
+    Write-Host 'PASS: Cancel ended the copy, the gate was held while it ran, and the folder is as it was.'
+
+    # The container has nothing at the path.
+    $script:phase = 'copy from the container: not found'
+    Open-ContainerCopyFromDialog '/data/missing.txt' 'out'
+    Invoke-Button 'ContainerCopyFromReview'
+    $null = Wait-ForUi { By-Id 'ContainerCopyFromReviewDialog' } 'the review of the missing path'
+    Invoke-Button 'PrimaryButton'
+    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyFromNotFoundTitle') `
+        (Get-ContainerCopyText 'ContainerCopyFromNotFoundDetail' @('/data/missing.txt')) 'copy of a path that is not there'
+    if ((Get-ContainerCopySnapshot $out) -cne $before) { throw 'A copy of a missing path changed the folder.' }
+
+    # What the container sends is checked. A link is refused, and the folder is as it was.
+    $script:phase = 'copy from the container: hostile archive'
+    Open-ContainerCopyFromDialog '/data/hostile' 'out'
+    Invoke-Button 'ContainerCopyFromReview'
+    $null = Wait-ForUi { By-Id 'ContainerCopyFromReviewDialog' } 'the review of the hostile archive'
+    Invoke-Button 'PrimaryButton'
+    $refused = (Get-ContainerCopyText 'ContainerCopyReasonLink') + ' ' + (Get-ContainerCopyText 'ContainerCopyRefusedUnchanged') + ' ' +
+        (Get-ContainerCopyText 'ContainerCopyCleanupDone')
+    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyFromRefusedTitle') $refused 'copy that the container made hostile'
+    if ((Get-ContainerCopySnapshot $out) -cne $before) { throw 'A refused archive changed the folder.' }
+    Assert-ContainerCopyNoStaging $out
+    Write-Host 'PASS: a link in the archive was refused, with its reason, and the folder is as it was.'
+
+    # A limit that the person chose: the review shows it, and a copy over it is refused at its header.
+    $script:phase = 'copy from the container: size limit'
+    Open-ContainerCopyFromDialog '/data/big.bin' 'out' 'ContainerCopyLimit100MB.Content'
+    Invoke-Button 'ContainerCopyFromReview'
+    Assert-ContainerCopyReview 'From' (Get-ContainerCopyFromReviewValues '/data/big.bin' 'out' '100 MB') $reviewExplanation
+    Invoke-Button 'PrimaryButton'
+    $tooBig = (Get-ContainerCopyText 'ContainerCopyReasonTooManyBytes' @('100 MB')) + ' ' + (Get-ContainerCopyText 'ContainerCopyRefusedUnchanged') + ' ' +
+        (Get-ContainerCopyText 'ContainerCopyCleanupDone')
+    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyFromRefusedTitle') $tooBig 'copy over the chosen limit'
+    if ((Get-ContainerCopySnapshot $out) -cne $before) { throw 'A copy over the limit changed the folder.' }
+    Write-Host 'PASS: the chosen limit was in the review, and a copy over it was refused.'
+
+    # A drive without room is refused before wslc starts.
+    $script:phase = 'copy from the container: no space'
+    $starts = Get-ImageLoadTraceCount 'copy:from'
+    Open-ContainerCopyFromDialog '/data/report.txt' 'full'
+    Invoke-Button 'ContainerCopyFromReview'
+    $null = Wait-ForUi { By-Id 'ContainerCopyFromReviewDialog' } 'the review for the full drive'
+    Invoke-Button 'PrimaryButton'
+    $noSpace = (Get-ContainerCopyText 'ContainerCopyReasonNoSpace' @('1 GB')) + ' ' + (Get-ContainerCopyText 'ContainerCopyRefusedUnchanged')
+    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyFromRefusedTitle') $noSpace 'copy to a drive without room'
+    Assert-ImageLoadTraceDelta 'copy:from' $starts 0 'copy to a drive without room'
+    Assert-ContainerCopyNoStaging (Get-ContainerCopyFolder 'full')
+    Write-Host 'PASS: a drive without room was refused before wslc started.'
+
+    # The folder goes away between the review and the confirmation. What was reviewed is not what is there.
+    $script:phase = 'copy from the container: folder gone after the review'
+    $starts = Get-ImageLoadTraceCount 'copy:from'
+    Open-ContainerCopyFromDialog '/data/report.txt' 'vanish'
+    Invoke-Button 'ContainerCopyFromReview'
+    $null = Wait-ForUi { By-Id 'ContainerCopyFromReviewDialog' } 'the review before the folder goes'
+    Remove-Item -LiteralPath (Get-ContainerCopyFolder 'vanish') -Recurse -Force
+    Invoke-Button 'PrimaryButton'
+    $gone = (Get-ContainerCopyText 'ContainerCopyReasonTargetMissing') + ' ' + (Get-ContainerCopyText 'ContainerCopyRefusedUnchanged')
+    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyFromRefusedTitle') $gone 'copy into a folder that went away'
+    Assert-ImageLoadTraceDelta 'copy:from' $starts 0 'copy into a folder that went away'
+    Write-Host 'PASS: a folder that went away after the review was refused before wslc started.'
+
+    # The temporary folder can't be removed: the copy is saved, and the result says where the leftover is.
+    $script:phase = 'copy from the container: leftover temporary folder'
+    $locked = Get-ContainerCopyFolder 'locked'
+    Open-ContainerCopyFromDialog '/data/report.txt' 'locked'
+    Invoke-Button 'ContainerCopyFromReview'
+    $null = Wait-ForUi { By-Id 'ContainerCopyFromReviewDialog' } 'the review for the locked folder'
+    Invoke-Button 'PrimaryButton'
+    $leftover = Wait-ForUi {
+        $found = @(Get-ChildItem -LiteralPath $locked -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '.podwin-copy-*' })
+        if ($found.Count -eq 1) { $found[0] }
+    } 'the temporary folder that could not be removed'
+    $lockedDone = Get-ContainerCopyText 'ContainerCopyFromDoneDetail' @($reportName, 'smoke-files', (Join-Path $locked $reportName), 1, 0, '25 bytes')
+    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyFromDoneTitle') `
+        ($lockedDone + ' ' + (Get-ContainerCopyText 'ContainerCopyCleanupFailed' @($leftover.FullName))) 'copy with a leftover temporary folder'
+    Assert-ContainerCopyFile (Join-Path $locked $reportName) $reportText -Marked
+    Write-Host 'PASS: a temporary folder that could not be removed was named in the result.'
+}
+
+function Open-ContainerCopyToDialog([string] $Source, [string] $Folder, [switch] $Directory) {
+    Open-ContainerCopyDialog 'To'
+    Set-ContainerCopyChoice 'next-source.txt' $Source
+    Invoke-Button $(if ($Directory) { 'ContainerCopyToChooseFolder' } else { 'ContainerCopyToChooseFile' })
+    $expected = Join-Path $script:ContainerCopyRoot "src\$Source"
+    $null = Wait-ForUi {
+        $element = By-Id 'ContainerCopyToSource'
+        $element -and (Read-ElementText $element) -ceq $expected
+    } "the chosen source $expected"
+    if ($Folder) { Set-UiValue 'ContainerCopyToFolder' $Folder 'the folder in the container' }
+}
+
+function Assert-ContainerCopyTo {
+    $src = Join-Path $script:ContainerCopyRoot 'src'
+    $received = Join-Path $script:ContainerCopyRoot 'received'
+    $toExplanation = Get-ContainerCopyText 'ContainerCopyToReviewExplanation'
+
+    # A source that PodWin refuses says why in the dialog, and the dialog can't go on without a source.
+    $script:phase = 'copy to the container: refused sources'
+    $starts = Get-ImageLoadTraceCount 'copy:to'
+    Open-ContainerCopyToDialog 'gone.txt' ''
+    $null = Wait-ForUi { Visible-Name (Get-ContainerCopyText 'ContainerCopyUploadReasonMissing') } 'the reason for a source that is not there'
+    Set-ContainerCopyChoice 'next-source.txt' 'jlink'
+    Invoke-Button 'ContainerCopyToChooseFolder'
+    $null = Wait-ForUi { Visible-Name (Get-ContainerCopyText 'ContainerCopyUploadReasonLink') } 'the reason for a junction'
+    Set-UiValue 'ContainerCopyToFolder' '/srv/inbox' 'the folder in the container'
+    Invoke-Button 'ContainerCopyToReview'
+    $null = Wait-ForUi { Visible-Name (Get-ContainerCopyText 'ContainerCopyIssueNoSource') } 'the dialog to ask for a source'
+    if (By-Id 'ContainerCopyToReviewDialog') { throw 'The review opened for a source that PodWin refused.' }
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'ContainerCopyToDialog') } 'the Copy to dialog to close'
+    Assert-ImageLoadTraceDelta 'copy:to' $starts 0 'refused sources'
+    Write-Host 'PASS: a missing source and a junction were refused in the dialog, with their reasons, and no review opened.'
+
+    # A file, reviewed. Declining starts nothing. The review says that files are replaced and what the owner is.
+    $script:phase = 'copy to the container: file'
+    $notes = Join-Path $src 'notes.txt'
+    $contents = Get-ContainerCopyText 'ContainerCopyContentsValue' @(1, 0, '12 bytes')
+    $values = @($notes, $contents, 'smoke-files', ('c' * 64), 'PodWin', '/srv/inbox')
+    Open-ContainerCopyToDialog 'notes.txt' '/srv/inbox'
+    $null = Wait-ForUi { Visible-Name (Get-ContainerCopyText 'ContainerCopyToPlanSummary' @(1, 0, '12 bytes')) } 'the plan of the file'
+    Invoke-Button 'ContainerCopyToReview'
+    Assert-ContainerCopyReview 'To' $values $toExplanation
+    Assert-ConsentTone 'Copy to the container review' -Caution
+    Close-ContainerCopyReview 'To'
+    Assert-ContainerCopyDeclined 'copy:to' $starts 'declined copy to the container'
+    Open-ContainerCopyToDialog 'notes.txt' '/srv/inbox'
+    Invoke-Button 'ContainerCopyToReview'
+    Assert-ContainerCopyReview 'To' $values $toExplanation
+    Invoke-Button 'PrimaryButton'
+    $done = Get-ContainerCopyText 'ContainerCopyToDoneDetail' @('notes.txt', '/srv/inbox', 'smoke-files', 1, 0, '12 bytes')
+    Assert-ContainerCopyOutcome 'Success' (Get-ContainerCopyText 'ContainerCopyToDoneTitle') $done 'copy of a file to the container'
+    Assert-ImageLoadTraceDelta 'copy:to' $starts 1 'copy of a file to the container'
+    Assert-ImageLoadTraceDelta 'copy:to-end' 0 1 'copy of a file to the container'
+    $manifest = Wait-ForUi { if (Test-Path -LiteralPath (Join-Path $received '1.txt')) { [IO.File]::ReadAllText((Join-Path $received '1.txt')) } } 'what the container received'
+    if ($manifest -cne "folder /srv/inbox`nF notes.txt 12`n") { throw "The container received '$manifest' instead of one file of 12 bytes." }
+    Write-Host 'PASS: a declined review sent nothing, and the confirmed copy sent exactly the one file.'
+
+    # A folder: the container gets every file and folder, and nothing else.
+    $script:phase = 'copy to the container: folder'
+    Open-ContainerCopyToDialog 'tree' '/srv/inbox' -Directory
+    Invoke-Button 'ContainerCopyToReview'
+    $null = Wait-ForUi { By-Id 'ContainerCopyToReviewDialog' } 'the review of the folder'
+    Invoke-Button 'PrimaryButton'
+    $treeDone = Get-ContainerCopyText 'ContainerCopyToDoneDetail' @('tree', '/srv/inbox', 'smoke-files', 2, 2, '5 bytes')
+    Assert-ContainerCopyOutcome 'Success' (Get-ContainerCopyText 'ContainerCopyToDoneTitle') $treeDone 'copy of a folder to the container'
+    $second = Wait-ForUi { if (Test-Path -LiteralPath (Join-Path $received '2.txt')) { [IO.File]::ReadAllText((Join-Path $received '2.txt')) } } 'what the container received of the folder'
+    $lines = @(($second -split "`n") | Where-Object { $_ } | Sort-Object)
+    $expectedLines = @('D tree', 'D tree/sub', 'F tree/a.txt 3', 'F tree/sub/b.txt 2', 'folder /srv/inbox') | Sort-Object
+    if (($lines -join '|') -cne ($expectedLines -join '|')) { throw "The container received '$($lines -join ' | ')' instead of the folder." }
+    Write-Host 'PASS: the folder reached the container with its two files and two folders.'
+
+    # A folder of the container that is not there is reported, and nothing is sent.
+    $script:phase = 'copy to the container: folder not found'
+    Open-ContainerCopyToDialog 'notes.txt' '/missing'
+    Invoke-Button 'ContainerCopyToReview'
+    $null = Wait-ForUi { By-Id 'ContainerCopyToReviewDialog' } 'the review for the missing folder'
+    Invoke-Button 'PrimaryButton'
+    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyToNotFoundTitle') `
+        (Get-ContainerCopyText 'ContainerCopyToNotFoundDetail' @('/missing')) 'copy to a folder that is not there'
+
+    # Something changes between the review and the copy: the copy refuses, and says that part may have arrived.
+    $script:phase = 'copy to the container: source changed after the review'
+    Open-ContainerCopyToDialog 'notes.txt' '/srv/inbox'
+    Invoke-Button 'ContainerCopyToReview'
+    $null = Wait-ForUi { By-Id 'ContainerCopyToReviewDialog' } 'the review before the change'
+    [IO.File]::WriteAllText($notes, 'twelve bytes, and more')
+    Invoke-Button 'PrimaryButton'
+    $changed = (Get-ContainerCopyText 'ContainerCopyUploadReasonChanged') + ' ' + (Get-ContainerCopyText 'ContainerCopyToPartial' @('/srv/inbox'))
+    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyToRefusedTitle') $changed 'copy of a file that changed'
+    [IO.File]::WriteAllText($notes, 'twelve bytes')
+    Write-Host 'PASS: a file that changed after the review was refused, and the result said that part may have arrived.'
+
+    # Cancel in the middle: the progress knows the total, and the result says that some files may be there.
+    $script:phase = 'copy to the container: cancel'
+    Open-ContainerCopyToDialog 'big.bin' '/slow'
+    Invoke-Button 'ContainerCopyToReview'
+    $null = Wait-ForUi { By-Id 'ContainerCopyToReviewDialog' } 'the review of the slow copy'
+    Invoke-Button 'PrimaryButton'
+    Wait-ContainerCopyProgress ' of 4\.00 MB$' 'slow copy to the container'
+    Invoke-Button 'ContainerCopyCancel'
+    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyToCanceledTitle') `
+        (Get-ContainerCopyText 'ContainerCopyToPartial' @('/slow')) 'canceled copy to the container'
+    $null = Wait-ForUi { -not (By-Id 'ContainerCopyProgress') } 'the progress to go after Cancel'
+    Assert-ImageLoadTraceDelta 'copy:to-canceled' 0 1 'canceled copy to the container'
+    Write-Host 'PASS: Cancel ended the copy to the container, and the result said that some files may be there.'
+}
+
+function Assert-ContainerCopy {
+    Connect-ContainerRunOwnedSession
+    Select-Navigation 'NavigateContainers' 'Containers for the copy journey'
+    $null = Wait-ForUi { By-IdPrefix 'ContainerActions_' } 'the row of the synthetic container'
+    Assert-ContainerCopyFrom
+    Assert-ContainerCopyTo
+    Write-Host 'PASS: copy from and to the container: reviews, results, cancel, clashes, refusals and cleanup against a synthetic container.'
+}

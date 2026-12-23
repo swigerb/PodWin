@@ -210,6 +210,8 @@ public sealed class ContainersRowOrderContractTests
         {
             "{x:Bind local:ContainerRowText.CopyIdActionId(Id)}",
             "{x:Bind local:ContainerRowText.LogsActionId(Id)}",
+            "{x:Bind local:ContainerRowText.CopyFromActionId(Id)}",
+            "{x:Bind local:ContainerRowText.CopyToActionId(Id)}",
             "{x:Bind local:ContainerRowText.StartActionId(Id)}",
             "{x:Bind local:ContainerRowText.StopActionId(Id)}",
             "{x:Bind local:ContainerRowText.RestartActionId(Id)}",
@@ -225,7 +227,7 @@ public sealed class ContainersRowOrderContractTests
                     .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
                     .SequenceEqual(expectedFlyoutIds),
                 "Container row: flyout AutomationId order");
-            Require(flyoutItems.Take(6).All(element =>
+            Require(flyoutItems.Take(8).All(element =>
                     element.Attribute("TabIndex") is null &&
                     element.Attribute("TabNavigation") is null &&
                     element.Attribute("TabFocusNavigation") is null &&

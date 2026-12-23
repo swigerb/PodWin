@@ -64,7 +64,10 @@ public sealed class SettingsRetentionWiringTests
                 "SandboxStorageInventoryFailed", "SandboxStorageRemoved",
                 "SandboxStorageRemovalIncomplete", "SandboxStorageRemovalFailed",
                 "SessionCreateRefused", "SessionVmUnavailable", "AgentSandboxCreateFailed",
-                "AgentSandboxNetworkPolicyNarrowed", "AgentSandboxNetworkPolicyRejected"
+                "AgentSandboxNetworkPolicyNarrowed", "AgentSandboxNetworkPolicyRejected",
+                "ContainerCopyFromCompleted", "ContainerCopyFromRefused", "ContainerCopyFromFailed",
+                "ContainerCopyFromCanceled", "ContainerCopyToCompleted", "ContainerCopyToRefused",
+                "ContainerCopyToFailed", "ContainerCopyToCanceled"
             ],
             Enum.GetNames<DiagnosticEvent>());
         Assert.Equal(9, (int)DiagnosticEvent.PlacementSaveFailed);
@@ -79,6 +82,8 @@ public sealed class SettingsRetentionWiringTests
         Assert.Equal(30, (int)DiagnosticEvent.AgentSandboxCreateFailed);
         Assert.Equal(31, (int)DiagnosticEvent.AgentSandboxNetworkPolicyNarrowed);
         Assert.Equal(32, (int)DiagnosticEvent.AgentSandboxNetworkPolicyRejected);
+        Assert.Equal(33, (int)DiagnosticEvent.ContainerCopyFromCompleted);
+        Assert.Equal(40, (int)DiagnosticEvent.ContainerCopyToCanceled);
     }
 
     [Theory]

@@ -330,6 +330,7 @@ param(
     [switch] $ContainerActions,
     [switch] $ContainerStart,
     [switch] $ContainerRun,
+    [switch] $ContainerCopy,
     [switch] $PrerequisiteRetry,
     [switch] $UnknownArchitecture,
     [switch] $RightToLeft,
@@ -435,6 +436,12 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
             throw ("Invalid native smoke scenario combination: -ContainerRun -{0}." -f $option)
         }
     }
+    # The app accepts --native-smoke-container-copy alone, with the folder of its scenario.
+    foreach ($option in @('UnknownArchitecture', 'RightToLeft', 'Language')) {
+        if ($boundScenarios -contains 'ContainerCopy' -and $BoundParameters.ContainsKey($option)) {
+            throw ("Invalid native smoke scenario combination: -ContainerCopy -{0}." -f $option)
+        }
+    }
     if ($boundScenarios -contains 'SandboxDestinations') {
         if ($BoundParameters.ContainsKey('UnknownArchitecture')) {
             throw 'Invalid native smoke scenario combination: -SandboxDestinations -UnknownArchitecture.'
@@ -521,6 +528,8 @@ $crashPreviewDirectory = $null
 $crashPreviewOwned = $false
 $missingGuideDirectory = $null
 $missingGuideOwned = $false
+$containerCopyOwned = $false
+$script:ContainerCopyRoot = $null
 # Set from the running app once the shell is ready.
 $script:NativeSmokeChannel = $null
 function Assert-Running {
@@ -1025,6 +1034,8 @@ function Stop-CloseWithDialogWatchdog {
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerRun.ps1')
 
+. (Join-Path $PSScriptRoot 'Test-Startup.ContainerCopy.ps1')
+
 . (Join-Path $PSScriptRoot 'Test-Startup.TextFit.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerDetails.ps1')
@@ -1215,6 +1226,11 @@ try {
         $phase = 'missing guide payload'
         $path = New-MissingGuidePayload $path
     }
+    if ($ContainerCopy) {
+        $phase = 'container copy fixture'
+        $script:ContainerCopyRoot = New-ContainerCopyFixture
+        $containerCopyOwned = $true
+    }
     $phase = 'launch'
     $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
     $startInfo.FileName = $path
@@ -1245,6 +1261,9 @@ try {
     if ($ContainerDetails -and -not $PseudoLocale) { $startInfo.Arguments = '--native-smoke-container-health' }
     if ($ContainerStart) { $startInfo.Arguments = '--native-smoke-container-start' }
     if ($ContainerRun) { $startInfo.Arguments = '--native-smoke-container-run' }
+    if ($ContainerCopy) {
+        $startInfo.Arguments = '--native-smoke-container-copy "--native-smoke-copy-root=' + $script:ContainerCopyRoot + '"'
+    }
     if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }
     if ($ImageRemove) { $startInfo.Arguments = '--native-smoke-image-remove' }
     if ($ImagePrune) { $startInfo.Arguments = '--native-smoke-image-prune' }
@@ -1620,6 +1639,11 @@ try {
     if ($ContainerRun) {
         $phase = 'synthetic container run'
         Assert-ContainerRun
+        return
+    }
+    if ($ContainerCopy) {
+        $phase = 'synthetic container copy'
+        Assert-ContainerCopy
         return
     }
 
@@ -2386,7 +2410,7 @@ finally {
                         Invoke-Button 'PrimaryButton'
                     }
                     elseif ($OwnedSession -or $Events -or $ImagePull -or
-                            $resolvedScenario -eq 'ImageTag' -or $resolvedScenario -eq 'ImageLoad' -or $LateTermination -or $ContainerRun) {
+                            $resolvedScenario -eq 'ImageTag' -or $resolvedScenario -eq 'ImageLoad' -or $LateTermination -or $ContainerRun -or $ContainerCopy) {
                         $exitTitle = Get-ExpectedUiText (
                             Get-ResourceValue 'OwnedSessionExitTitle')
                         $null = Wait-ForUi { Visible-Name $exitTitle } 'owned-session exit consent'
@@ -2440,6 +2464,10 @@ finally {
         if ($missingGuideOwned) {
             try { Remove-OwnedMissingGuidePayload $missingGuideDirectory }
             catch { Write-Warning "Missing-guide payload cleanup failed; inspect and remove it manually: $missingGuideDirectory" }
+        }
+        if ($containerCopyOwned) {
+            try { Remove-ContainerCopyFixture $script:ContainerCopyRoot }
+            catch { Write-Warning "Container copy fixture cleanup failed; inspect and remove it manually: $($script:ContainerCopyRoot)" }
         }
     }
     if ($failed) { exit 1 }

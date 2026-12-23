@@ -406,12 +406,14 @@ public sealed class UiSourceContractTests
         var menu = buttons[1].Element(presentation + "Button.Flyout")!.Element(presentation + "MenuFlyout")!;
         Assert.Equal("RowActions_Opening", (string?)menu.Attribute("Opening"));
         var actions = menu.Elements(presentation + "MenuFlyoutItem").ToArray();
-        Assert.Equal(["CopyRowId_Click", "RowLogs_Click", "Start_Click", "Stop_Click",
+        Assert.Equal(["CopyRowId_Click", "RowLogs_Click", "RowCopyFrom_Click", "RowCopyTo_Click", "Start_Click", "Stop_Click",
                 "Restart_Click", "Delete_Click", null],
             actions.Select(action => (string?)action.Attribute("Click")));
         Assert.Equal([
                 "{x:Bind local:ContainerRowText.CopyIdActionId(Id)}",
                 "{x:Bind local:ContainerRowText.LogsActionId(Id)}",
+                "{x:Bind local:ContainerRowText.CopyFromActionId(Id)}",
+                "{x:Bind local:ContainerRowText.CopyToActionId(Id)}",
                 "{x:Bind local:ContainerRowText.StartActionId(Id)}",
                 "{x:Bind local:ContainerRowText.StopActionId(Id)}",
                 "{x:Bind local:ContainerRowText.RestartActionId(Id)}",
@@ -480,7 +482,7 @@ public sealed class UiSourceContractTests
             .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
             .Where(id => id is not null)
             .ToArray();
-        Assert.Equal(14, ids.Length);
+        Assert.Equal(16, ids.Length);
         Assert.All(ids, id => Assert.StartsWith("{x:Bind ", id));
         Assert.Contains("{x:Bind local:ContainerRowText.HealthCellId(Id)}", ids);
     }
