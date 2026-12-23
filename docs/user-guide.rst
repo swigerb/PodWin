@@ -694,9 +694,9 @@ repeats it by itself. Then it reads the list once and shows one result:
 
 * **Volume {name} created**, with the new row selected and in view.
 * **Volume not created**, because a program was faster and the name exists now. Nothing changed.
-* **Volume not created**, when PodWin ran no command because a check just before it stopped it: the connection or the
-  session changed, this PC or WSLc no longer meets a requirement, or PodWin couldn't check the session. The text says
-  which, and that nothing was changed. PodWin doesn't read the list again, because nothing ran.
+* When PodWin ran no command because a check just before it stopped it, the result is also **Volume not created**: the
+  connection or the session changed, this PC or WSLc no longer meets a requirement, or PodWin couldn't check the
+  session. The text says which, and that nothing was changed. PodWin doesn't read the list again, because nothing ran.
 * When WSLc didn't answer or the answer wasn't clear, the result is **Result unknown**, and it says whether the
   refreshed list shows the volume.
 * **Volume {name} created. The list doesn't show it yet.** Choose **Refresh inventory** to read the list again.
@@ -801,8 +801,8 @@ and the name. PodWin never repeats it by itself. Then it reads the list once and
 
 * **Network {name} created**, with the new row in view.
 * **Network not created**, because a program was faster and the name exists now. Nothing changed.
-* **Network not created**, when PodWin ran no command because a check just before it stopped it, for the reasons that
-  **Create a volume** lists. The text says which, and that nothing was changed.
+* When PodWin ran no command because a check just before it stopped it, the result is also **Network not created**, for
+  the reasons that **Create a volume** lists. The text says which, and that nothing was changed.
 * When WSLc didn't answer or the answer wasn't clear, the result is **Result unknown**, and it says whether the
   refreshed list shows the network.
 * **Network {name} created. The list doesn't show it yet.** Choose **Refresh inventory** to read the list again.
@@ -1215,7 +1215,8 @@ feature needs. PodWin is built with WSLc SDK 3.1.0.
   Sandbox. Start, Restart and Run were not.
 * **WSLc 3.0.5 or later:** Every feature is available on every supported Windows build, unless
   this guide names another limit.
-* **WSLc 3.1.0 or later:** Creating a volume or a network, and connecting or disconnecting a container, need it. With
+* **WSLc 3.1.0 or later for volumes and networks:** Creating a volume or a network, and connecting or disconnecting a
+  container, need it. With
   an older version the **Create volume…**, **Create network…**, **Connect container…** and **Disconnect container…**
   actions are off, and the page says so.
 * **WSLc 3.0.3 and 3.0.4 on builds 26100 and 26200:** You can connect to existing sessions, read
