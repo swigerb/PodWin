@@ -470,6 +470,8 @@ function Assert-ImagePullJourney {
     Invoke-Button 'PrimaryButton'
     $operationFailedTitle = Get-OutcomeText 'ImagePullOutcomeFailedTitle'
     Assert-OperationOutcome 'ImagesOutcome' 'Error' $operationFailedTitle $failedNotice 'failed pull' -OffersRefresh
+    # This is the longest result of the page. At large text it has to be scrolled into view, and all of it fits.
+    if (-not $PseudoLocale) { Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull' }
     $null = Wait-ForUi {
         $status = By-Id 'ImagesInventoryStatus'
         -not $status -or $status.Current.IsOffscreen

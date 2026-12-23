@@ -650,6 +650,54 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task AResultCutOffAtItsBottomEdgeFailsTheBottomEdgeCheck()
+    {
+        // wave1c-t200: the failed pull's refresh button ends at 918 px and the visible part of the bar at 922. A whole bar
+        // ends 38 px below the button (18 DIP of padding and the border). Twelve DIP at 2x are the least that must show.
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-OutcomeBottomEdgeOnScreen"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            function Write-Host { }
+            function Get-NativeScale { [pscustomobject]@{ Text = 2.0; Rasterization = 2.0 } }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                if (-not (& $Condition)) { throw "Timed out waiting for $Description." }
+            }
+            function New-Element([double] $Top, [double] $Bottom) {
+                [pscustomobject]@{ Current = [pscustomobject]@{
+                    BoundingRectangle = [System.Windows.Rect]::new(0, $Top, 100, $Bottom - $Top) } }
+            }
+            $script:found = @{}
+            function By-Id([string] $Id) { $script:found[$Id] }
+            function Try-Check($Bar, $Refresh) {
+                $script:found = @{ ImagesOutcome = $Bar; ImagesOutcomeRefresh = $Refresh }
+                try { Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull'; 'passed' }
+                catch { $_.Exception.Message }
+            }
+            $refresh = New-Element 830 918
+            [pscustomobject]@{
+                Cut = Try-Check (New-Element 443 922) $refresh
+                OneBelowTheLeastThatMustShow = Try-Check (New-Element 443 941) $refresh
+                TheLeastThatMustShow = Try-Check (New-Element 443 942) $refresh
+                Whole = Try-Check (New-Element 443 956) $refresh
+                NoBar = Try-Check $null $refresh
+                NoButton = Try-Check (New-Element 443 956) $null
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Bottom edge check run failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var result = document.RootElement;
+        const string timeout = "Timed out waiting for the bottom edge of the failed pull result on screen below its refresh button.";
+        Assert.Equal(timeout, result.GetProperty("Cut").GetString());
+        Assert.Equal(timeout, result.GetProperty("OneBelowTheLeastThatMustShow").GetString());
+        Assert.Equal("passed", result.GetProperty("TheLeastThatMustShow").GetString());
+        Assert.Equal("passed", result.GetProperty("Whole").GetString());
+        Assert.Equal(timeout, result.GetProperty("NoBar").GetString());
+        Assert.Equal(timeout, result.GetProperty("NoButton").GetString());
+    }
+
+    [Fact]
     public void OwnedImagePullFailureAndCancelContractIsPinnedThroughTheHarnessAndFake()
     {
         var source = File.ReadAllText(Path.Combine(
@@ -689,7 +737,9 @@ public sealed partial class NativeSmokeRuntimeTests
         var failNotice = Step(
             "Assert-OperationOutcome 'ImagesOutcome' 'Error' $operationFailedTitle $failedNotice 'failed pull' -OffersRefresh",
             failConsent);
-        var failStatus = Step("'the duplicate stale inventory sentence hidden behind the failed pull outcome'", failNotice);
+        var failEdge = Step(
+            "if (-not $PseudoLocale) { Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull' }", failNotice);
+        var failStatus = Step("'the duplicate stale inventory sentence hidden behind the failed pull outcome'", failEdge);
         var failCalls = Step("Assert-Calls 2 $failTrace", failStatus);
         var failNoCompletion = Step("if (By-Name $completed) { throw 'A failed pull reported completion.' }", failCalls);
         var cancelBox = Step("Open-ImagePullDialog 'example.invalid/podwin/cancelable:fixture'", failNoCompletion);
@@ -714,7 +764,7 @@ public sealed partial class NativeSmokeRuntimeTests
         var notListed = Step("if ((By-Name 'example.invalid/podwin/failing') -or (By-Name 'example.invalid/podwin/cancelable')) {", finalCalls);
         var shown = Step("Write-Host \"PASS: failed pull showed the honest error", notListed);
         int[] steps = [completedOutcome, framingFocus, framingJoint, completedShot, completedCalls, failBox, failConsent,
-            failNotice, failStatus, failCalls, failNoCompletion, cancelBox, declineConsent, declineNotice,
+            failNotice, failEdge, failStatus, failCalls, failNoCompletion, cancelBox, declineConsent, declineNotice,
             declineMessage, declineCalls, cancelConfirm, cancelProgress, clearedNotice, inProgressShot, cancelInvoke,
             cancelStatus, cancelAbsent, canceledShot, cancelCalls, cancelNoCompletion, finalRefresh, finalCalls, notListed, shown];
         Assert.True(steps.Zip(steps.Skip(1)).All(pair => pair.First < pair.Second),

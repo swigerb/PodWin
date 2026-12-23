@@ -36,6 +36,19 @@ function Assert-OperationOutcome(
     Write-Host "PASS: the $Label result shows $Severity, '$Title' and '$Message'; refresh offered=$OffersRefresh."
 }
 
+# InfoBar leaves 18 DIP between its action button and its bottom edge. UI Automation reports only the visible part of the
+# bar, so a bar that is cut off at the bottom ends closer to its button than that. Use it for a result that fits the page.
+function Assert-OutcomeBottomEdgeOnScreen([string] $Id, [string] $Label) {
+    $scale = Get-NativeScale
+    $null = Wait-ForUi {
+        $bar = By-Id $Id
+        $refresh = By-Id "${Id}Refresh"
+        $bar -and $refresh -and
+            $bar.Current.BoundingRectangle.Bottom - $refresh.Current.BoundingRectangle.Bottom -ge 12 * $scale.Rasterization
+    } "the bottom edge of the $Label result on screen below its refresh button"
+    Write-Host "PASS: the $Label result shows its bottom edge below its refresh button."
+}
+
 # The operation worked, but the list could not be read. The result says both, and its button reads the list once.
 function Assert-FailedRefreshRecovery(
     [string] $Id, [string] $TitleKey, [string] $Detail, [string] $Label, [string] $Screenshot,

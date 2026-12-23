@@ -1,9 +1,11 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using PodWin.Presentation;
 
@@ -20,6 +22,15 @@ public sealed partial class OutcomeBar : UserControl
 
     private OutcomeBannerViewModel? outcome;
     private bool wrapsLongWords;
+
+    // A result opens while the page around it still changes: panels close, the viewport gets its cap and focus returns.
+    // So the scroll that shows the result is checked again for a moment. It ends at once when the person scrolls or types.
+    private static readonly TimeSpan revealWindow = TimeSpan.FromMilliseconds(1500);
+    private static readonly TimeSpan revealInterval = TimeSpan.FromMilliseconds(50);
+    private DispatcherQueueTimer? revealTimer;
+    private Stopwatch? revealClock;
+    private ScrollViewer? revealViewer;
+    private int revealGeneration;
 
     public OutcomeBar()
     {
@@ -105,6 +116,7 @@ public sealed partial class OutcomeBar : UserControl
     {
         if (outcome?.Current is not { } current)
         {
+            StopReveal();
             Bar.IsOpen = false;
             Visibility = Visibility.Collapsed;
             return;
@@ -124,16 +136,106 @@ public sealed partial class OutcomeBar : UserControl
         Visibility = Visibility.Visible;
         WrapLongWords();
         if (Bar.IsOpen)
-            return;
-        Bar.IsOpen = true;
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
-            if (IsLoaded && Bar.IsOpen)
-                Bar.StartBringIntoView();
-        });
+            // A change right after it opened moves the layout again.
+            if (revealTimer is not null)
+                StartReveal();
+            return;
+        }
+        Bar.IsOpen = true;
+        StartReveal();
     }
 
     private void ApplyRefreshState() => RefreshButton.IsEnabled = CanRead && outcome?.CanReadSession == true;
+
+    // The result is the only next step, so it is shown whole when it fits. When it doesn't, it starts at the top of the
+    // viewport. The scroll doesn't animate: an animation heads for the offset that was right when it began, and the next
+    // scroll replaces it. Focus stays where it is.
+    private void StartReveal()
+    {
+        StopReveal();
+        var generation = revealGeneration;
+        revealClock = Stopwatch.StartNew();
+        revealTimer = DispatcherQueue.CreateTimer();
+        revealTimer.Interval = revealInterval;
+        revealTimer.Tick += RevealTimer_Tick;
+        revealTimer.Start();
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (generation == revealGeneration)
+                RevealOnce(settleLayout: true);
+        });
+    }
+
+    private void StopReveal()
+    {
+        revealGeneration++;
+        if (revealTimer is { } timer)
+        {
+            timer.Stop();
+            timer.Tick -= RevealTimer_Tick;
+        }
+        revealTimer = null;
+        revealClock = null;
+        UnwatchInput();
+    }
+
+    private void RevealTimer_Tick(DispatcherQueueTimer sender, object args)
+    {
+        if (revealClock is not { } clock || clock.Elapsed >= revealWindow || !Bar.IsOpen)
+        {
+            StopReveal();
+            return;
+        }
+        RevealOnce(settleLayout: false);
+    }
+
+    private void RevealOnce(bool settleLayout)
+    {
+        if (!IsLoaded || !Bar.IsOpen || FindViewer() is not { } viewer)
+            return;
+        WatchInput(viewer);
+        if (settleLayout)
+            UpdateLayout();
+        if (viewer.Content is not UIElement content || Bar.ActualHeight <= 0)
+            return;
+        var top = Bar.TransformToVisual(content).TransformPoint(default).Y;
+        if (ScrollRevealOffset.CalculateWhole(
+                top, top + Bar.ActualHeight, viewer.VerticalOffset, viewer.ViewportHeight, viewer.ScrollableHeight) is { } offset)
+            viewer.ChangeView(null, offset, null, disableAnimation: true);
+    }
+
+    private ScrollViewer? FindViewer()
+    {
+        for (var node = VisualTreeHelper.GetParent(this); node is not null; node = VisualTreeHelper.GetParent(node))
+            if (node is ScrollViewer viewer)
+                return viewer;
+        return null;
+    }
+
+    // Whoever scrolls or types in the viewer has taken over, so the bar stops helping.
+    private void WatchInput(ScrollViewer viewer)
+    {
+        if (ReferenceEquals(revealViewer, viewer))
+            return;
+        UnwatchInput();
+        revealViewer = viewer;
+        viewer.AddHandler(PointerPressedEvent, new PointerEventHandler(RevealInput), true);
+        viewer.AddHandler(PointerWheelChangedEvent, new PointerEventHandler(RevealInput), true);
+        viewer.AddHandler(KeyDownEvent, new KeyEventHandler(RevealInput), true);
+    }
+
+    private void UnwatchInput()
+    {
+        if (revealViewer is not { } viewer)
+            return;
+        revealViewer = null;
+        viewer.RemoveHandler(PointerPressedEvent, new PointerEventHandler(RevealInput));
+        viewer.RemoveHandler(PointerWheelChangedEvent, new PointerEventHandler(RevealInput));
+        viewer.RemoveHandler(KeyDownEvent, new KeyEventHandler(RevealInput));
+    }
+
+    private void RevealInput(object sender, RoutedEventArgs e) => StopReveal();
 
     // InfoBar breaks its title and message only between words, so a container ID or a long image reference is cut off at
     // the edge. Both let a word that doesn't fit wrap anywhere. The text parts exist once the template is applied.

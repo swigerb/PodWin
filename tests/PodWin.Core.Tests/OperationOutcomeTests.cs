@@ -346,6 +346,60 @@ public sealed class OperationOutcomeTests
         Assert.Contains("Bar.Loaded += (_, _) => WrapLongWords();", code, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void TheBarShowsItselfWholeAndKeepsCheckingWhileThePageAroundItSettles()
+    {
+        var code = SourceTree.Read(Path.Combine("src", "PodWin.App", "Controls", "OutcomeBar.xaml.cs")).ReplaceLineEndings("\n");
+        string Method(string signature)
+        {
+            var start = code.IndexOf(signature, StringComparison.Ordinal);
+            Assert.True(start > 0, signature);
+            return code[start..code.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+        }
+        var apply = Method("    private void Apply()");
+        var startReveal = Method("    private void StartReveal()");
+        var stopReveal = Method("    private void StopReveal()");
+        var tick = Method("    private void RevealTimer_Tick(");
+        var once = Method("    private void RevealOnce(");
+        var watch = Method("    private void WatchInput(");
+        var unwatch = Method("    private void UnwatchInput()");
+
+        // StartBringIntoView() without options animates the view, and an animation ends where the layout was when it began.
+        // Other scrolls that follow it, such as focus returning to the toolbar, replace it. The About reveal left it too.
+        Assert.DoesNotContain("StartBringIntoView", code, StringComparison.Ordinal);
+        Assert.Contains("ScrollRevealOffset.CalculateWhole(", once, StringComparison.Ordinal);
+        Assert.Contains("viewer.ChangeView(null, offset, null, disableAnimation: true);", once, StringComparison.Ordinal);
+
+        // It checks from the first layout on and every few frames after, for a bounded time. A change to the result right
+        // after it opened gets a fresh window.
+        var window = System.Text.RegularExpressions.Regex.Match(code, @"revealWindow = TimeSpan\.FromMilliseconds\((\d+)\)");
+        var interval = System.Text.RegularExpressions.Regex.Match(code, @"revealInterval = TimeSpan\.FromMilliseconds\((\d+)\)");
+        Assert.InRange(int.Parse(window.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), 500, 2000);
+        Assert.InRange(int.Parse(interval.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), 16, 100);
+        Assert.Contains("revealTimer.Interval = revealInterval;", startReveal, StringComparison.Ordinal);
+        Assert.Contains("clock.Elapsed >= revealWindow || !Bar.IsOpen", tick, StringComparison.Ordinal);
+        Assert.Contains("RevealOnce(settleLayout: true)", startReveal, StringComparison.Ordinal);
+        Assert.Contains("Bar.IsOpen = true;\n        StartReveal();", apply, StringComparison.Ordinal);
+        Assert.Contains("if (revealTimer is not null)\n                StartReveal();", apply, StringComparison.Ordinal);
+        Assert.Contains("StopReveal();\n            Bar.IsOpen = false;", apply, StringComparison.Ordinal);
+
+        // Work that was queued for a window that has ended must not scroll the person's view.
+        Assert.Contains("if (generation == revealGeneration)", startReveal, StringComparison.Ordinal);
+        Assert.Contains("revealGeneration++;", stopReveal, StringComparison.Ordinal);
+        Assert.Contains("UnwatchInput();", stopReveal, StringComparison.Ordinal);
+
+        // Whoever scrolls, clicks or types in the viewer has taken over, handled or not.
+        foreach (var input in new[] { "PointerPressedEvent", "PointerWheelChangedEvent", "KeyDownEvent" })
+        {
+            Assert.Matches($@"viewer\.AddHandler\({input}, new \w+Handler\(RevealInput\), true\);", watch);
+            Assert.Matches($@"viewer\.RemoveHandler\({input}, new \w+Handler\(RevealInput\)\);", unwatch);
+        }
+        Assert.Contains("private void RevealInput(object sender, RoutedEventArgs e) => StopReveal();", code, StringComparison.Ordinal);
+
+        // Focus stays where it is.
+        Assert.DoesNotContain("Focus(", once + startReveal + tick, StringComparison.Ordinal);
+    }
+
     // ---- The flows, driven through the real view models with injected results
 
     private static async Task<OutcomeBannerViewModel> LoadAsync(OperationResult result, InventoryRefresh refresh)
