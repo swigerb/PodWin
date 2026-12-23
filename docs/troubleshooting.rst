@@ -203,10 +203,11 @@ dialog, use the session button in the title bar to connect or check the session,
 this is the usual way for a run to end after a failure.
 
 **A reading failed.** means that the last reading did not work or took longer than 30 seconds.
-PodWin keeps the last values, marks them as old, and tries again after the interval, unless the
-failure made it lose track of the session. Then live usage stops for the session reason above.
-**Live usage paused after 3 failed readings in a row.** means that PodWin stopped reading. Choose
-**Resume** to try again.
+PodWin keeps the last values and marks them as old. A failed reading normally makes PodWin lose
+track of whether the session is running, so live usage then stops for the session reason above.
+If PodWin still knows that the session is running, it tries again after the interval.
+**Live usage paused after 3 failed readings in a row.** means that PodWin stopped reading.
+Choose **Resume** to try again.
 
 **PodWin is busy with another operation, so it skips this reading.** means that a pull, a run, a
 stop, or another action holds the session. The skipped reading is not a failure, and live usage

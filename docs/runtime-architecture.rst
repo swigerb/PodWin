@@ -456,7 +456,11 @@ like every other one-shot WSLc read, and fails with a ``TimeoutException``, so a
 hung process cannot freeze a live run. A stats read never waits for another
 owner operation: while one holds the owner gate it refuses with
 ``SessionOperationBusyException``, which a live turn counts as skipped, not as
-a failure. Events remain provisional until
+a failure. Because a failed or canceled admitted read drops the Running
+evidence, a live run never cancels a reading when it stops: the reading ends by
+itself and its result is dropped. After a failed reading the window looks at the
+session again, and a run whose session is no longer confirmed running stops with
+that reason instead of retrying a read that cannot be admitted. Events remain provisional until
 successful completion. The typed adapter turns even one malformed/truncated
 record diagnostic into a content-free failure rather than skipping it.
 A complete final JSON record without a trailing newline is still valid.
