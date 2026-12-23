@@ -130,8 +130,10 @@ public sealed partial class MainWindow
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException or ArgumentException)
         {
-            SetNotice(InfoBarSeverity.Error, strings.GetString("ContainerCopyOpenFolderFailedTitle"),
-                strings.GetString("ContainerCopyOpenFolderFailedMessage"));
+            // The window may have closed while the shell launched the folder.
+            if (!closing)
+                SetNotice(InfoBarSeverity.Error, strings.GetString("ContainerCopyOpenFolderFailedTitle"),
+                    strings.GetString("ContainerCopyOpenFolderFailedMessage"));
         }
 #endif
     }
