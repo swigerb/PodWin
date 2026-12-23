@@ -267,6 +267,20 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.True(volumesFilter < volumes.IndexOf("Stop-LiveRegionListener", volumesFilter, StringComparison.Ordinal));
     }
 
+    // Without -Final a check passes when the right text is followed by another one, such as "Loading" after "Ready", and
+    // the person is left with the wrong one. Every call of the check passes it, so removing it from one is caught.
+    [Fact]
+    public void EveryCheckThatATextWasAnnouncedOnceRequiresItToBeTheLastThingTheLineSaid()
+    {
+        var harness = HarnessSource.ReadOutput().ReplaceLineEndings("\n").Replace("`\n", " ");
+        var calls = Regex.Matches(harness, @"(?<!function )\bAssert-LiveRegionAnnouncedOnce\b(?<rest>[^\n]*)")
+            .Select(match => match.Groups["rest"].Value)
+            .ToArray();
+
+        Assert.True(calls.Length >= 5, $"Only {calls.Length} calls of the check were found.");
+        Assert.All(calls, call => Assert.Matches(@"\s-Final\b", call));
+    }
+
     // A listener that never heard anything proves nothing about the silence that it recorded, and one that is left
     // running lets the next journey's checks count this journey's events. Each start is in a try, its stop is in the
     // finally, and the announcement that proves it alive is checked between them.
