@@ -2817,7 +2817,7 @@ public sealed class LocalizationTests
             "DiscoverButton", "TerminateOwnedSessionButton", "WatchSessionEventsButton",
             "ShellNavigation", "NavigateContainers", "NavigateImages", "NavigateVolumes", "NavigateNetworks",
             "NavigateCompose", "NavigateEnvironment", "NavigateAgentSandboxes", "NavigateHelp",
-            "PageTitle", "PageDescription", "ShellActionNotices", "SessionStorageRepairAction",
+            "PaneFooterContext", "PageTitle", "PageDescription", "ShellActionNotices", "SessionStorageRepairAction",
             "PrerequisiteChecklist", "{x:Bind HelpAutomationId}",
             "NoticeHelpLink", "SessionStorageUserGuideLink", "RuntimeUnavailableActions",
             "Arm64LearnAboutSupport", "RuntimeUnavailableSettingsLink",
