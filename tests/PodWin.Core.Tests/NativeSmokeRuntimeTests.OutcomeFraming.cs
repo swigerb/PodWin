@@ -11,7 +11,17 @@ public sealed partial class NativeSmokeRuntimeTests
     [
         "Get-OutcomeFramingMode", "New-OutcomeFraming", "Test-OutcomeLastLineWhole", "Get-OutcomeBottomGap",
         "Read-OutcomeFraming",
-        "Test-OutcomeFramingMet", "Assert-OutcomeFraming", "Assert-OutcomeRefreshReachable"
+        "Test-OutcomeFramingMet", "Assert-OutcomeFraming", "Assert-OutcomeRefreshReachable",
+        "Get-OutcomeFramingModeWithoutButtons", "New-OutcomeFramingWithoutButtons",
+        .. OutcomeTimeoutFunctions
+    ];
+
+    // What a check of a result prints when it times out, and what it needs for that.
+    private static string[] OutcomeTimeoutFunctions =>
+    [
+        "Get-OutcomeScrollState", "Get-OutcomeElementDip", "Format-OutcomeFramingDetail", "Format-OutcomeScroll",
+        "Format-OutcomePageSplit", "Write-OutcomeFramingTimeout", "Save-OutcomeTimeoutScreenshot",
+        "Write-OutcomeLegacyTimeout", "Format-OutcomePartReading"
     ];
 
     // Physical pixels at 2x display scale and 2x text scale, as the VM runs measure them. Test-VisibleBounds takes only
@@ -580,7 +590,7 @@ public sealed partial class NativeSmokeRuntimeTests
     public async Task AFramedResultTakesTheFramingPathAndAnUnframedOneKeepsTheOldCheck()
     {
         var run = await RunExtractedHarnessFunctionsAsync(
-            ["Assert-OperationOutcome", "Set-OutcomeSeen"],
+            ["Assert-OperationOutcome", "Set-OutcomeSeen", .. OutcomeTimeoutFunctions],
             outcomeFramingFakes + """
 
             function Test-ElementText($Element, [string] $Text) { $true }
@@ -669,5 +679,258 @@ public sealed partial class NativeSmokeRuntimeTests
         var recovery = FunctionBody(source, "function Assert-FailedRefreshRecovery(");
         Assert.Contains("\"$Label with a failed refresh\" -OffersRefresh -Framing $Framing", recovery, StringComparison.Ordinal);
         Assert.Contains("\"$Label after Refresh inventory\" -Framing $Framing", recovery, StringComparison.Ordinal);
+    }
+
+    // A page without buttons to keep with its result (Volumes, Containers, Networks) keeps the old check, except at the
+    // smallest window at 200% text and above: a result in a language with long words can be taller there than the room that
+    // its controls get (-Volumes -PseudoLocale, wave1m-t200: a viewport of 166 DIP for a result of about 250).
+    [Fact]
+    public async Task APageWithoutButtonsShowsItsResultWholeOrFromTheTopOnlyWhereTheRoomIsShort()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-OutcomeFramingModeWithoutButtons", "Get-OutcomeFramingMode", "New-OutcomeFraming", "New-OutcomeFramingWithoutButtons",
+                "Get-OutcomeFramingNow"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            function Mode($scale, $width, $english, $short) { Get-OutcomeFramingModeWithoutButtons $scale $width $english $short }
+            $script:nativeScale = [pscustomobject]@{ Text = 2.0; Rasterization = 2.0 }
+            function Get-NativeScale { $script:nativeScale }
+            $script:PseudoLocale = $false
+            $script:Language = ''
+            $window = [pscustomobject]@{ Current = [pscustomobject]@{ BoundingRectangle = [System.Windows.Rect]::new(0, 0, 1800, 1280) } }
+            function Now($framing) { Get-OutcomeFramingNow $framing }
+            $pull = New-OutcomeFraming @('ImagesPullOpenButton') 93 -Short
+            $none = New-OutcomeFramingWithoutButtons
+
+            $inEnglish = [pscustomobject]@{ Without = Now $none; Pull = Now $pull; Unframed = Now $null }
+            $script:PseudoLocale = $true
+            $inPseudo = [pscustomobject]@{ Without = Now $none; Pull = Now $pull; Unframed = Now $null }
+            $script:nativeScale = [pscustomobject]@{ Text = 1.0; Rasterization = 2.0 }
+            $inPseudo100 = Now $none
+
+            [pscustomobject]@{
+                DefaultWindow = @(foreach ($scale in 1.0, 2.0, 3.0) { foreach ($english in $true, $false) { foreach ($short in $true, $false) {
+                    Mode $scale 1200 $english $short } } }) | Select-Object -Unique
+                LeastDefaultWidth = Mode 2.0 1000 $false $false
+                SmallestBelow200 = @(foreach ($english in $true, $false) { Mode 1.5 900 $english $false }) | Select-Object -Unique
+                SmallestEnglishShort = Mode 2.0 900 $true $true
+                SmallestEnglishLong = Mode 2.0 900 $true $false
+                SmallestOtherLanguage = Mode 2.0 900 $false $true
+                Smallest300 = Mode 3.0 900 $false $true
+                Narrow = Mode 2.0 800 $false $true
+                English = $inEnglish; Pseudo = $inPseudo; Pseudo100 = $inPseudo100
+            } | ConvertTo-Json -Compress -Depth 4
+            """);
+
+        Assert.True(run.ExitCode == 0, $"The framing mode run failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var modes = document.RootElement;
+        string Mode(string name) => modes.GetProperty(name).GetString()!;
+        // The default window, below 200% text, and a short English result at the smallest window keep the old check.
+        Assert.Equal("Legacy", Mode("DefaultWindow"));
+        Assert.Equal("Legacy", Mode("LeastDefaultWidth"));
+        Assert.Equal("Legacy", Mode("SmallestBelow200"));
+        Assert.Equal("Legacy", Mode("SmallestEnglishShort"));
+        // At the smallest window from 200% text on, any other result is shown whole or from its top.
+        Assert.Equal("Top", Mode("SmallestEnglishLong"));
+        Assert.Equal("Top", Mode("SmallestOtherLanguage"));
+        Assert.Equal("Top", Mode("Smallest300"));
+        Assert.Equal("Top", Mode("Narrow"));
+
+        // The mode that a result is checked in follows its framing: no buttons, one button, or no framing at all.
+        string Framed(string group, string framing) => modes.GetProperty(group).GetProperty(framing).GetString()!;
+        Assert.Equal("Legacy", Framed("English", "Without"));
+        Assert.Equal("Whole", Framed("English", "Pull"));
+        Assert.Equal("Legacy", Framed("English", "Unframed"));
+        Assert.Equal("Top", Framed("Pseudo", "Without"));
+        Assert.Equal("First", Framed("Pseudo", "Pull"));
+        Assert.Equal("Legacy", Framed("Pseudo", "Unframed"));
+        Assert.Equal("Legacy", Mode("Pseudo100"));
+    }
+
+    // At the smallest window, in a language with long words, the controls of Volumes had 166 DIP for a result of about 250:
+    // the page scrolled the result to its top (title 12 DIP below the top of the view) and the Refresh inventory button was
+    // below the view. That is the result as the page shows it when it can't show it whole. The check asks for the button to
+    // be within reach, by scrolling and by keyboard, and still fails a result that is neither whole nor at the top.
+    [Fact]
+    public async Task AResultThatIsTallerThanTheRoomPassesTheTopCheckWhenItStartsAtTheTopAndItsButtonIsWithinReach()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            OutcomeFramingFunctions,
+            outcomeFramingFakes + """
+
+            function PageOf([string] $Id, [hashtable] $Overrides) {
+                Set-Page $Overrides
+                $script:byId["$Id"] = $script:byId['ImagesOutcome']
+                $script:byId["${Id}Refresh"] = $script:byId['ImagesOutcomeRefresh']
+                $script:byId.Remove('ImagesOutcome'); $script:byId.Remove('ImagesOutcomeRefresh')
+            }
+            $none = New-OutcomeFramingWithoutButtons
+            function Check([string] $Mode, [bool] $OffersRefresh = $true) {
+                try { Assert-OutcomeFraming $Mode 'VolumesOutcome' 'T' 'M' 'volume Delete' $none $OffersRefresh; 'passed' }
+                catch { $_.Exception.Message }
+            }
+            # The viewport is 332 px (166 DIP). The result starts 24 px (12 DIP) below its top, and its Refresh inventory
+            # button, 262 to 350 px, is cut off by the view. The title is whole.
+            function TallerThanTheRoom { PageOf 'VolumesOutcome' @{ ViewBottom = 332; Bar = @(0, 500); Title = @(24, 90)
+                Message = @(92, 224); Refresh = @(262, 350, $false) } }
+
+            TallerThanTheRoom
+            $top = Check 'Top'
+            $topReachedList = @($script:reached)
+            $topMeasured = @($script:log | Where-Object { $_ -like 'MEASURED: the volume Delete result, framing Top*' }).Count
+            # The check of Whole fails it: its Refresh inventory button is cut off.
+            TallerThanTheRoom
+            $whole = Check 'Whole'
+
+            # A result that is whole needs nothing more: the button is in view and nothing is reached. It starts 103.5 DIP
+            # below the top of the view, so First, which asks for the pair or the top, fails it: it has no buttons to pair.
+            PageOf 'VolumesOutcome' @{}
+            $script:reached = @()
+            $fits = Check 'Top'
+            $fitsReached = $script:reached.Count
+            PageOf 'VolumesOutcome' @{}
+            $first = Check 'First'
+
+            # Neither whole nor at the top: the title is 83.5 DIP below the top of the view, and the button is cut off.
+            PageOf 'VolumesOutcome' @{ ViewBottom = 332; Bar = @(0, 500); Title = @(167, 233); Message = @(235, 301); Refresh = @(360, 448, $true) }
+            $lost = Check 'Top'
+            # A title that is cut off is no start at the top either.
+            PageOf 'VolumesOutcome' @{ ViewBottom = 332; Bar = @(0, 500); Title = @(-30, 36); Message = @(92, 224); Refresh = @(262, 350, $true) }
+            $cutTitle = Check 'Top'
+            # A result without a button needs none to be within reach.
+            PageOf 'VolumesOutcome' @{ ViewBottom = 332; Bar = @(0, 500); Title = @(24, 90); Message = @(92, 224); Refresh = @(0, 0, $true) }
+            $script:byId.Remove('VolumesOutcomeRefresh'); $script:reached = @()
+            $noButton = Check 'Top' $false
+            $noButtonReached = $script:reached.Count
+
+            [pscustomobject]@{
+                Top = $top; Reached = $topReachedList; Measured = $topMeasured; First = $first; Whole = $whole
+                Fits = $fits; FitsReached = $fitsReached; Lost = $lost; CutTitle = $cutTitle
+                NoButton = $noButton; NoButtonReached = $noButtonReached
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"The top check run failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var result = document.RootElement;
+        Assert.Equal("passed", result.GetProperty("Top").GetString());
+        Assert.Equal(
+            "the Refresh inventory button of the volume Delete result, reached by scrolling and focus",
+            Assert.Single(result.GetProperty("Reached").EnumerateArray()).GetString());
+        Assert.Equal(1, result.GetProperty("Measured").GetInt32());
+        // Without buttons to keep with it, the pair is never there: a result that is whole but starts well below the top
+        // passes Top, and the check that asks for the pair or the top fails it. A result that is cut off is not whole.
+        Assert.Equal("Timed out waiting for the volume Delete result in view as 'First' requires.", result.GetProperty("First").GetString());
+        Assert.Equal("Timed out waiting for the volume Delete result in view as 'Whole' requires.", result.GetProperty("Whole").GetString());
+        Assert.Equal("passed", result.GetProperty("Fits").GetString());
+        Assert.Equal(0, result.GetProperty("FitsReached").GetInt32());
+        const string unmet = "Timed out waiting for the volume Delete result in view as 'Top' requires.";
+        Assert.Equal(unmet, result.GetProperty("Lost").GetString());
+        Assert.Equal(unmet, result.GetProperty("CutTitle").GetString());
+        Assert.Equal("passed", result.GetProperty("NoButton").GetString());
+        Assert.Equal(0, result.GetProperty("NoButtonReached").GetInt32());
+    }
+
+    // A timeout used to say nothing of why. It now prints what the last reading saw (which parts were whole, where the bar
+    // ends, how tall the parts and the buttons are, and where the viewer is scrolled to) and saves the window, and the
+    // error that it throws is the same as before. A failure that is no timeout prints nothing of this.
+    [Fact]
+    public async Task ATimeoutPrintsWhatTheLastReadingSawAndWhereTheViewerWasScrolledTo()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            [.. OutcomeFramingFunctions, "Assert-OperationOutcome", "Set-OutcomeSeen", "Assert-OutcomeBottomEdgeOnScreen"],
+            outcomeFramingFakes + """
+
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+            function Test-ElementText($Element, [string] $Text) { $true }
+            function Test-OutcomeSeverity($Bar, [string] $Severity) { $true }
+            function Get-OutcomeFramingNow($Framing) { 'Legacy' }
+            # A viewer of 288 DIP (576 px) over 400 DIP of content, scrolled by a quarter of the 112 DIP that it can scroll.
+            $viewer = [pscustomobject]@{ Current = [pscustomobject]@{ BoundingRectangle = [System.Windows.Rect]::new(0, 0, 1500, 576) } }
+            $scroll = [pscustomobject]@{ Current = [pscustomobject]@{ VerticalScrollPercent = 25.0; VerticalViewSize = 72.0 } }
+            $viewer | Add-Member -MemberType ScriptMethod -Name TryGetCurrentPattern -Value ({
+                param($Pattern, [ref] $Out) $Out.Value = $scroll; $true }.GetNewClosure())
+            $script:viewers = @($viewer)
+            $script:shots = @()
+            function Save-DetailsScreenshot([string] $Name) { $script:shots += $Name }
+            function Frame([string] $Label, [string] $Mode = 'Pair') {
+                $framing = New-OutcomeFraming @('ImagesPullOpenButton') 93 -Short
+                try { Assert-OutcomeFraming $Mode 'ImagesOutcome' 'T' 'M' $Label $framing $true; 'passed' }
+                catch { $_.Exception.Message }
+            }
+
+            # The Pull image button is above the view, so the pair is never there.
+            Set-Page @{ Button = @(-100, -7, $true) }
+            $buttonAbove = Frame 'button above'
+            # The bar is gone: nothing was ever read.
+            $script:byId = @{}
+            $barGone = Frame 'bar gone'
+            # A mode that doesn't exist is no timeout, and says nothing of one.
+            Set-Page
+            $badMode = Frame 'bad mode' 'Nope'
+            # A window that can't be saved does not hide the timeout.
+            function Save-DetailsScreenshot([string] $Name) { throw 'The window is gone.' }
+            Set-Page @{ Button = @(-100, -7, $true) }
+            $noWindow = Frame 'no window'
+            $savedBeforeTheOthers = @($script:shots)
+
+            # The old check of a result: its text and its button on screen together. The refresh button is below the view.
+            function Save-DetailsScreenshot([string] $Name) { $script:shots += $Name }
+            Set-Page @{ ViewBottom = 400 }
+            $legacy = try { Assert-OperationOutcome 'ImagesOutcome' 'Success' 'T' 'M' 'legacy result' -OffersRefresh; 'passed' } catch { $_.Exception.Message }
+
+            # The bottom edge of a bar that is cut off 2 DIP below its button.
+            Set-Page @{ ViewBottom = 452; Bar = @(170, 452) }
+            $bottomEdge = try { Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'bottom edge' 'M'; 'passed' } catch { $_.Exception.Message }
+
+            [pscustomobject]@{
+                ButtonAbove = $buttonAbove; BarGone = $barGone; BadMode = $badMode; NoWindow = $noWindow
+                SavedBeforeTheOthers = $savedBeforeTheOthers; Legacy = $legacy; BottomEdge = $bottomEdge
+                Shots = @($script:shots)
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"The timeout diagnosis run failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var result = document.RootElement;
+        // The errors are the ones that the checks threw before.
+        Assert.Equal("Timed out waiting for the button above result in view as 'Pair' requires.", result.GetProperty("ButtonAbove").GetString());
+        Assert.Equal("Timed out waiting for the bar gone result in view as 'Pair' requires.", result.GetProperty("BarGone").GetString());
+        Assert.Equal("Unknown result framing 'Nope'.", result.GetProperty("BadMode").GetString());
+        Assert.Equal("Timed out waiting for the no window result in view as 'Pair' requires.", result.GetProperty("NoWindow").GetString());
+        Assert.Equal(
+            "Timed out waiting for the legacy result result text and its refresh button on screen together.",
+            result.GetProperty("Legacy").GetString());
+        Assert.Equal(
+            "Timed out waiting for the bottom edge of the bottom edge result on screen below its refresh button.",
+            result.GetProperty("BottomEdge").GetString());
+
+        var error = run.Error.ReplaceLineEndings("\n");
+        var timedOut = error.Split('\n').Single(line => line.StartsWith("OutcomeFramingTimedOut; Label=button above;", StringComparison.Ordinal));
+        // What was whole: the text is, and the button is not. Where the bar is, how tall each part is, and where the viewer is.
+        Assert.Contains("; Mode=Pair; View=", timedOut, StringComparison.Ordinal);
+        Assert.Contains("TitleWhole=True; MessageWhole=True; LastLineWhole=True; RefreshWhole=True;", timedOut, StringComparison.Ordinal);
+        Assert.Contains("ButtonsWhole=False;", timedOut, StringComparison.Ordinal);
+        Assert.Contains("BarTopDip=85.0; BarHeightDip=162.5; TitleHeightDip=33.0; MessageHeightDip=33.0; RefreshHeightDip=44.0;", timedOut, StringComparison.Ordinal);
+        Assert.Contains("Buttons=[ImagesPullOpenButton(whole=False; inView=False; heightDip=46.5)];", timedOut, StringComparison.Ordinal);
+        Assert.EndsWith("Scroll=[offsetDip=28.0; viewportDip=288.0; extentDip=400.0]", timedOut, StringComparison.Ordinal);
+        Assert.Contains("OutcomeFramingTimedOut; Label=bar gone; Mode=Pair; the result was never read", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Label=bad mode", error, StringComparison.Ordinal);
+        Assert.Contains("OutcomeTimeoutScreenshotFailed; Label=no window", error, StringComparison.Ordinal);
+
+        var legacy = error.Split('\n').Single(line => line.StartsWith("OutcomeLegacyTimedOut; Label=legacy result;", StringComparison.Ordinal));
+        Assert.Contains("Title(inView=True; heightDip=33.0 of 28.0; topDip=103.5)", legacy, StringComparison.Ordinal);
+        Assert.Contains("Message(inView=True; heightDip=33.0 of 28.0; topDip=137.5)", legacy, StringComparison.Ordinal);
+        Assert.Contains("Refresh(inView=False; heightDip=44.0 of 30.0; topDip=180.0)", legacy, StringComparison.Ordinal);
+        Assert.EndsWith("Scroll=[offsetDip=28.0; viewportDip=288.0; extentDip=400.0]", legacy, StringComparison.Ordinal);
+        Assert.Contains("OutcomeBottomEdgeTimedOut; Label=bottom edge; BottomGapDip=2.0; LeastGapDip=12;", error, StringComparison.Ordinal);
+
+        // The window is saved by what the check was about, once for each timeout that could save it.
+        Assert.Equal(["outcome-timed-out-button-above", "outcome-timed-out-bar-gone"],
+            result.GetProperty("SavedBeforeTheOthers").EnumerateArray().Select(e => e.GetString()!));
+        Assert.Equal(
+            ["outcome-timed-out-button-above", "outcome-timed-out-bar-gone", "outcome-timed-out-legacy-result", "outcome-timed-out-bottom-edge"],
+            result.GetProperty("Shots").EnumerateArray().Select(e => e.GetString()!));
     }
 }

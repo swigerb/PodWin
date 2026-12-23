@@ -55,7 +55,11 @@ public sealed partial class InventoryRow : Grid
         if (!IsStacked)
             return;
         if (toggle!.FocusState != FocusState.Unfocused && Cell(StackedPlace.Actions) is { } actions)
+        {
+            // The same state again, which may be a keyboard or pointer one: the app's own move, not a person's.
+            using var moving = AppFocus.Moving();
             ((actions as Control) ?? FocusManager.FindFirstFocusableElement(actions) as Control)?.Focus(toggle.FocusState);
+        }
         IsStacked = false;
         toggle.Visibility = Visibility.Collapsed;
         foreach (var (label, _) in details)

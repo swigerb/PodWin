@@ -166,4 +166,34 @@ public sealed class ScrollRevealOffsetTests
             ScrollRevealOffset.CalculateWhole(111.5, 367.5, 0, 276, 224),
             ScrollRevealOffset.CalculateWhole(111.5, 367.5, 0, 276, 224, withTop));
     }
+
+    // -ImagePull -PseudoLocale at 900 x 640 and 200% text (wave1m and wave1n, the same end state both times): the toolbar of
+    // 790 DIP wraps to three lines, with the Pull button on the second and Load archive on the third. The completed pull was
+    // shown from its top. Refresh inventory replaced it with a result of 110 that has no button, so the controls (183 high,
+    // 332 of content) could scroll only 149, and the view was at its end. Both the buttons that made the result and the
+    // result need 221.5 and the view has 183, so the result comes first, and it already starts 17 DIP below the top.
+    // With the last line of the toolbar as the buttons, they needed 167, which fit: the view went up to 109, the line of
+    // Load archive, with the Pull button above the view and the title 72 DIP down, so neither framing held.
+    [Fact]
+    public void AResultIsShownWithTheLineOfTheButtonThatMadeItAndNotWithTheLastLineOfTheToolbar()
+    {
+        var lines = WrapLayout.Lines([220, 300, 330, 210, 250], 790, 12);
+        double[] lineTops = [0, 54.5, 109];
+        const double barTop = 166, barBottom = 276, viewport = 183, scrollable = 149, view = 149;
+
+        var pullLine = WrapLayout.FirstLineTop(lines, lineTops, [3, 4]);
+        Assert.Equal(54.5, pullLine);
+        Assert.Null(ScrollRevealOffset.CalculateWhole(barTop, barBottom, view, viewport, scrollable, pullLine));
+        // What the last line did: the view went up to the line of Load archive.
+        Assert.Equal(109, ScrollRevealOffset.CalculateWhole(barTop, barBottom, view, viewport, scrollable, lineTops[^1]));
+    }
+
+    // The same result in a viewport that has room for the buttons and the result: both show.
+    [Fact]
+    public void TheButtonThatMadeAResultShowsWithItWhenBothFit()
+    {
+        // The Pull line starts at 54.5, the result ends at 276: 221.5 in a viewport of 230.
+        Assert.Equal(54.5, ScrollRevealOffset.CalculateWhole(166, 276, 149, 230, 102, withTop: 54.5));
+        Assert.Null(ScrollRevealOffset.CalculateWhole(166, 276, 54.5, 230, 102, withTop: 54.5));
+    }
 }

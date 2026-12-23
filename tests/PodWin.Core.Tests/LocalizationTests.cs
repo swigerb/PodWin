@@ -1663,10 +1663,10 @@ public sealed class LocalizationTests
         var overview = Assert.Single(dialog.Descendants(), element =>
             element.Name.LocalName == "ScrollViewer" && (string?)element.Attribute(xaml + "Name") == "OverviewSection");
         var status = Assert.Single(overview.Descendants(), element =>
-            (string?)element.Attribute(xaml + "Uid") == "ContainerDetailsStatus");
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ContainerDetailsOverviewStatus");
         Assert.Equal("{x:Bind ViewModel.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
-        Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
-        Assert.False(string.IsNullOrWhiteSpace(resources["ContainerDetailsStatus.AutomationProperties.Name"]));
+        Assert.Equal("Polite", LiveRegionSource.Announces(status));
+        Assert.DoesNotContain("ContainerDetailsStatus.AutomationProperties.Name", resources.Keys);
     }
 
     [Fact]
@@ -1680,7 +1680,7 @@ public sealed class LocalizationTests
             "PublishedPortHttpScheme.Content", "PublishedPortHttpsScheme.Content",
             "PublishedPortCandidates.AutomationProperties.Name",
             "PublishedPortCandidateMessage.AutomationProperties.Name",
-            "PublishedPortSelectedUrl.AutomationProperties.Name", "PublishedPortStatus.AutomationProperties.Name",
+            "PublishedPortSelectedUrl.AutomationProperties.Name",
             "PublishedPortOpen.AutomationProperties.Name", "PublishedPortOpen.AccessKey",
             "PublishedPortOpenLabel.Text"
         })
@@ -1944,7 +1944,9 @@ public sealed class LocalizationTests
         var statusRow = runningParts[0];
         var status = Assert.Single(statusRow.Elements(), element => (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagePullStatus");
         Assert.Equal("{x:Bind ViewModel.Pull.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
-        Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Polite", LiveRegionSource.Announces(status));
+        // The text carries a byte count, so the line is read when the step changes and not for every count.
+        Assert.Equal("{x:Bind ViewModel.Pull.StatusPhase, Mode=OneWay}", LiveRegionSource.Phase(status));
         var cancel = Assert.Single(statusRow.Elements(), element => (string?)element.Attribute(xaml + "Uid") == "ImagePullCancel");
         Assert.Equal("{x:Bind ViewModel.Pull.CanCancel, Mode=OneWay}", (string?)cancel.Attribute("IsEnabled"));
         Assert.DoesNotContain(section.Descendants(), element => element.Name.LocalName == "ProgressRing");
@@ -1961,7 +1963,7 @@ public sealed class LocalizationTests
         Assert.Equal("{StaticResource PodWinCaptionStyle}",
             (string?)inventoryStatus.Attribute("Style"));
         Assert.Equal("Wrap", (string?)inventoryStatus.Attribute("TextWrapping"));
-        Assert.Equal("Polite", (string?)inventoryStatus.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Polite", LiveRegionSource.Announces(inventoryStatus));
 
         Assert.False(string.IsNullOrWhiteSpace(resources["ImagePullBusy.AutomationProperties.Name"]));
         Assert.False(string.IsNullOrWhiteSpace(resources["OutcomeBar.AutomationProperties.Name"]));
@@ -2662,7 +2664,6 @@ public sealed class LocalizationTests
             ("UpdatesCancelCheck.AutomationProperties.Name", "Cancel check for updates"),
             ("UpdatesCancelDownload.Content", "Cancel download"),
             ("UpdatesCancelDownload.AutomationProperties.Name", "Cancel download of the update"),
-            ("UpdatesStatus.AutomationProperties.Name", "Update status"),
         };
         var uids = section.Descendants().Attributes(xaml + "Uid").Select(a => a.Value).ToArray();
         Assert.Equal(expected.Select(e => e.Key).Order(StringComparer.Ordinal),
@@ -2671,10 +2672,11 @@ public sealed class LocalizationTests
             Assert.Equal(english, resources[key]);
 
         var ids = section.Descendants().Attributes("AutomationProperties.AutomationId").Select(a => a.Value);
-        Assert.Equal(["CheckUpdates", "DownloadUpdate", "UpdatesCancelCheck", "ApplyUpdate", "UpdatesCancelDownload"], ids);
-        var status = section.Descendants().Single(e => (string?)e.Attribute(xaml + "Uid") == "UpdatesStatus");
+        Assert.Equal(["CheckUpdates", "DownloadUpdate", "UpdatesCancelCheck", "ApplyUpdate", "UpdatesCancelDownload", "UpdatesStatus"], ids);
+        var status = section.Descendants().Single(e =>
+            (string?)e.Attribute("AutomationProperties.AutomationId") == "UpdatesStatus");
         Assert.Equal("{x:Bind ViewModel.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
-        Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Polite", LiveRegionSource.Announces(status));
 
         var shell = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\MainWindow.xaml"));
         string[] settingsPageKeys = ["SettingsAppearancePicker.AccessKey", "SettingsOpenLogsFolder.AccessKey",

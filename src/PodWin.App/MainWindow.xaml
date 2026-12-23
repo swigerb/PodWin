@@ -212,8 +212,7 @@
                                         <StackPanel x:Name="OwnedSessionStatusPanel" Spacing="{StaticResource PodWinSpaceSmall}">
                                             <TextBlock x:Name="RetainedSessionStatusText" Visibility="Collapsed"
                                                        TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
-                                                       AutomationProperties.AutomationId="RetainedSessionStatusText"
-                                                       AutomationProperties.LiveSetting="Polite" />
+                                                       AutomationProperties.AutomationId="RetainedSessionStatusText" />
                                             <TextBlock x:Name="OwnedSessionStatusText"
                                                        Text="{x:Bind sessionFlow.StatusText, Mode=OneWay}"
                                                        TextWrapping="Wrap"

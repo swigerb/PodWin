@@ -65,6 +65,15 @@
         $maskedHeight, $revealedHeight)
     Close-Dialog 'pseudo image details' 'ImagesRowActions_' -OpenerPrefix -GoneId 'ImageDetailsTabs'
     Write-Host 'PASS: qps-ploc Image details opened from the row menu, closed, and restored focus to its row menu button.'
+
+    # The row itself, with the long text: name, identifier and actions whole and in reading order, no squeezed cell and
+    # no overlap, and its other fields open and close with their pseudo-localized labels.
+    $script:phase = 'pseudo image row cells'
+    $cellRow = Wait-ForUi {
+        $row = Find-RowByText $imageList 'smoke'
+        if ($row -and (Test-VisibleBounds $row $imageList.Current.BoundingRectangle)) { $row }
+    } 'pseudo image row after its details closed'
+    Assert-InventoryHeaderColumnsAligned 'ImageInventoryHeader' $imageList $cellRow
 }
 
 function Assert-PseudoLocaleUserGuide {

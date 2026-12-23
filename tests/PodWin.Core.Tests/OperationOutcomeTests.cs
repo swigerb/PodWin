@@ -370,18 +370,26 @@ public sealed class OperationOutcomeTests
         Assert.Contains("ScrollRevealOffset.CalculateWhole(", once, StringComparison.Ordinal);
         Assert.Contains("viewer.ChangeView(null, requested, null, disableAnimation: true);", once, StringComparison.Ordinal);
         // The buttons that made the result are shown with it when both fit.
-        Assert.Contains("ButtonsTop(content));", once, StringComparison.Ordinal);
+        Assert.Contains("var buttons = ButtonsTop(content);", once, StringComparison.Ordinal);
+        Assert.Contains("viewer.ScrollableHeight, buttons);", once, StringComparison.Ordinal);
 
-        // It checks from the first layout on and every few frames after, for a bounded time. Any change to the open
+        // It checks from the first layout on and every few frames after. How long it does is the window's to say
+        // (RevealWindow): at least its minimum, and on after that while the layout still changes. Any change to the open
         // result that shows gets a fresh window, however long ago the result opened.
-        var window = System.Text.RegularExpressions.Regex.Match(code, @"revealWindow = TimeSpan\.FromMilliseconds\((\d+)\)");
         var interval = System.Text.RegularExpressions.Regex.Match(code, @"revealInterval = TimeSpan\.FromMilliseconds\((\d+)\)");
-        Assert.InRange(int.Parse(window.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), 500, 2000);
         Assert.InRange(int.Parse(interval.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), 16, 100);
+        Assert.DoesNotContain("Stopwatch", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("Elapsed", code, StringComparison.Ordinal);
         Assert.Contains("revealTimer.Interval = revealInterval;", startReveal, StringComparison.Ordinal);
-        // The window ends the checks when it ran out and when the result closed. A window that ran out pays the reveal only
-        // if the bar was on screen for it, and a result that closed pays it in any case.
-        Assert.Contains("clock.Elapsed >= revealWindow", tick, StringComparison.Ordinal);
+        Assert.Contains("revealWindow = new();", startReveal, StringComparison.Ordinal);
+        // Each look tells the window what the layout looked like, and each tick looks first and asks the window after it.
+        // The window ends the checks when it says so and when the result closed. A window that ran out pays the reveal
+        // only if the bar was on screen for it, and a result that closed pays it in any case.
+        Assert.Contains(
+            "revealWindow?.Saw(\n            new(viewer.ExtentHeight, viewer.ViewportHeight, top, Bar.ActualHeight, buttons), scrolled: offset is not null);",
+            once, StringComparison.Ordinal);
+        Assert.True(tick.IndexOf("RevealOnce(settleLayout: false);", StringComparison.Ordinal) <
+            tick.IndexOf("if (revealWindow?.IsOver() == true)", StringComparison.Ordinal));
         Assert.Contains("if (!Bar.IsOpen)\n            {\n                EndReveal();", tick, StringComparison.Ordinal);
         Assert.Contains("pendingReveal.WindowRanOut(IsLoaded);", tick, StringComparison.Ordinal);
         Assert.Contains("RevealOnce(settleLayout: true)", startReveal, StringComparison.Ordinal);
@@ -391,6 +399,7 @@ public sealed class OperationOutcomeTests
         // Work that was queued for a window that has ended must not scroll the person's view.
         Assert.Contains("if (generation == revealGeneration)", startReveal, StringComparison.Ordinal);
         Assert.Contains("revealGeneration++;", stopReveal, StringComparison.Ordinal);
+        Assert.Contains("revealWindow = null;", stopReveal, StringComparison.Ordinal);
         Assert.Contains("revealLook = null;", stopReveal, StringComparison.Ordinal);
         Assert.Contains("UnwatchInput();", stopReveal, StringComparison.Ordinal);
 
@@ -427,6 +436,28 @@ public sealed class OperationOutcomeTests
 
         // Focus stays where it is.
         Assert.DoesNotContain("Focus(", once + startReveal + tick, StringComparison.Ordinal);
+    }
+
+    // The toolbar wraps with the width of the page and the length of its labels, so the buttons that made a result are on
+    // the last line only in some languages and sizes. The bar shows the result with the first line that holds one of the
+    // buttons that it was given, and with the last line where none of them is shown.
+    [Fact]
+    public void TheButtonsThatMadeTheResultAreFoundWhereTheToolbarPutThemAndNotOnItsLastLine()
+    {
+        var bar = SourceTree.Read(Path.Combine("src", "PodWin.App", "Controls", "OutcomeBar.xaml.cs")).ReplaceLineEndings("\n");
+        var row = SourceTree.Read(Path.Combine("src", "PodWin.App", "Controls", "WrapRow.cs")).ReplaceLineEndings("\n");
+        var start = bar.IndexOf("    private double? ButtonsTop(UIElement content) =>", StringComparison.Ordinal);
+        Assert.True(start > 0);
+        var buttonsTop = bar[start..bar.IndexOf("\n    private ScrollViewer? FindViewer()", start, StringComparison.Ordinal)];
+
+        Assert.Contains("public IReadOnlyCollection<UIElement> RevealButtons { get; set; } = [];", bar, StringComparison.Ordinal);
+        Assert.Contains("(toolbar.FirstLineTopOf(RevealButtons) ?? toolbar.LastLineTop) is { } line", buttonsTop, StringComparison.Ordinal);
+        Assert.DoesNotContain("LastLineTop: { } line", buttonsTop, StringComparison.Ordinal);
+        // The row says where each line starts as it arranges them, and finds the line by the rule that the tests cover.
+        Assert.Contains("lineTops.Clear();", row, StringComparison.Ordinal);
+        Assert.Contains("lastLine = top;\n            lineTops.Add(top);", row, StringComparison.Ordinal);
+        Assert.Contains("WrapLayout.FirstLineTop(", row, StringComparison.Ordinal);
+        Assert.Contains("public double? FirstLineTopOf(IReadOnlyCollection<UIElement> elements)", row, StringComparison.Ordinal);
     }
 
     // ---- The flows, driven through the real view models with injected results

@@ -130,12 +130,14 @@ public sealed class ManagedPolicyWiringTests
     }
 
     [Fact]
-    public void TheStatusLineOfTheSectionIsAPoliteLiveRegionLikeTheOtherCopyStatusLines()
+    public void TheStatusLineOfTheSectionSpeaksThroughTheSharedHelperLikeTheOtherCopyStatusLines()
     {
         var page = XDocument.Load(Path.Combine(SourceTree.Root(), "src", "PodWin.App", "EnvironmentPage.xaml"));
         var status = Assert.Single(page.Descendants(presentation + "TextBlock"), element => Id(element) == "EnvironmentManagedStatus");
 
-        Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
+        // A TextBlock never raises the live-region event, so LiveSetting alone would say nothing.
+        Assert.Equal("Polite", LiveRegionSource.Announces(status));
+        Assert.Null(status.Attribute("AutomationProperties.LiveSetting"));
         Assert.Contains("ViewModel.Managed.IsStatusVisible", (string?)status.Attribute("Visibility"), StringComparison.Ordinal);
     }
 

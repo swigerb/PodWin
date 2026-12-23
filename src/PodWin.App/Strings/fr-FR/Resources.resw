@@ -3053,9 +3053,6 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="UpdatesCancelDownload.AutomationProperties.Name" xml:space="preserve">
     <value>Annuler le téléchargement de la mise à jour</value>
   </data>
-  <data name="UpdatesStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>Statut de la mise à jour</value>
-  </data>
   <data name="UpdatesIdle" xml:space="preserve">
     <value>Les mises à jour sont vérifiées uniquement sur demande. GitHub Releases est contacté sans compte ni jeton.</value>
   </data>
@@ -3156,9 +3153,6 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainerLogsStopLabel.Text" xml:space="preserve">
     <value>Arrêter</value>
   </data>
-  <data name="ContainerLogsStateLabel.AutomationProperties.Name" xml:space="preserve">
-    <value>État du flux de journaux</value>
-  </data>
   <data name="ContainerLogsTail.Header" xml:space="preserve">
     <value>Dernières lignes</value>
   </data>
@@ -3245,9 +3239,6 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   </data>
   <data name="ContainerLogsPauseAutoScroll.AutomationProperties.Name" xml:space="preserve">
     <value>Suspendre le défilement automatique de la sortie du journal</value>
-  </data>
-  <data name="ContainerLogsActionStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>État de l'action sur les journaux</value>
   </data>
   <data name="ContainerLogsCopy.AutomationProperties.Name" xml:space="preserve">
     <value>Copier les journaux affichés</value>
@@ -3796,9 +3787,6 @@ Réseaux : {11}</value>
   <data name="ContainerDetailsLogsTab.AutomationProperties.Name" xml:space="preserve">
     <value>Journaux de conteneur</value>
   </data>
-  <data name="ContainerDetailsStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>État de l'inspection</value>
-  </data>
   <data name="ContainerDetailsLoading" xml:space="preserve">
     <value>Lecture des données d'inspection. Les valeurs de l'environnement sont masquées jusqu'à ce que vous les révéliez.</value>
   </data>
@@ -3880,9 +3868,6 @@ Réseaux : {11}</value>
   <data name="ContainerDetailsCopyAllLabel.Text" xml:space="preserve">
     <value>Copier tout</value>
   </data>
-  <data name="ContainerDetailsActionStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>État de l'action du Presse-papiers</value>
-  </data>
   <data name="ContainerDetailsJson.AutomationProperties.Name" xml:space="preserve">
     <value>JSON d'inspection du conteneur avec les valeurs d'environnement masquées par défaut</value>
   </data>
@@ -3915,9 +3900,6 @@ Réseaux : {11}</value>
   </data>
   <data name="PublishedPortSelectedUrl.AutomationProperties.Name" xml:space="preserve">
     <value>URL de navigateur sélectionnée</value>
-  </data>
-  <data name="PublishedPortStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>État de l'ouverture du port publié dans le navigateur</value>
   </data>
   <data name="PublishedPortOpen.AutomationProperties.Name" xml:space="preserve">
     <value>Ouvrir dans le navigateur : le port publié sélectionné</value>
@@ -4228,9 +4210,6 @@ Réseaux : {11}</value>
   </data>
   <data name="ImageDetailsUsedByTab.AutomationProperties.Name" xml:space="preserve">
     <value>Utilisé par : conteneurs utilisant cette image</value>
-  </data>
-  <data name="ImageDetailsStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>État des détails de l'image</value>
   </data>
   <data name="ImageDetailsLoading" xml:space="preserve">
     <value>Lecture des détails de l'image...</value>

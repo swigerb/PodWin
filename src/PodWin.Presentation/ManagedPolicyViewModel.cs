@@ -119,9 +119,9 @@ public sealed partial class ManagedPolicyViewModel : ObservableObject
     public void Refresh(bool report = true)
     {
         policy.Refresh();
-        Status = report
+        Say(report
             ? string.Format(CultureInfo.CurrentCulture, strings.GetString("ManagedPolicyRead"), now().ToString("T", CultureInfo.CurrentCulture))
-            : "";
+            : "");
     }
 
     /// <summary>
@@ -135,8 +135,15 @@ public sealed partial class ManagedPolicyViewModel : ObservableObject
             return false;
         var list = Registries;
         var copied = ClipboardCopy.TryCopy(clipboard, () => string.Join(Environment.NewLine, list), ClipboardWriteOptions.Private);
-        Status = strings.GetString(copied ? "ManagedPolicyCopied" : "ManagedPolicyCopyFailed");
+        Say(strings.GetString(copied ? "ManagedPolicyCopied" : "ManagedPolicyCopyFailed"));
         return copied;
+    }
+
+    // Every press is confirmed, also a second press with the same result, and the same text again is not a change.
+    private void Say(string text)
+    {
+        Status = "";
+        Status = text;
     }
 
     private void Project()
