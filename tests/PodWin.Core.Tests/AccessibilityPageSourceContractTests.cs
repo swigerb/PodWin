@@ -55,6 +55,10 @@ public sealed class AccessibilityPageSourceContractTests
         ("EnvironmentPage", "CopyDiagnosticsButton", "EnvironmentCopyDiagnosticsButton",
             "EnvironmentCopyDiagnosticsButton", "EnvironmentCopyDiagnosticsButton.AutomationProperties.Name",
             "EnvironmentCopyDiagnosticsButton.AccessKey", null, null),
+        ("EnvironmentPage", "ManagedPolicyRefreshButton", "EnvironmentManagedRefresh", "",
+            "ManagedPolicyRefreshName", null, null, null),
+        ("EnvironmentPage", "ManagedPolicyCopyListButton", "EnvironmentManagedCopyList", "",
+            "ManagedPolicyCopyListName", null, null, null),
         ("EnvironmentPage", "EnvironmentDiscoverButton", "EnvironmentDiscoverButton", "",
             "DiscoveryNoticeDiscover", null, null, null),
         ("EnvironmentPage", "EnvironmentSessionConnectButton",
@@ -359,6 +363,22 @@ public sealed class AccessibilityPageSourceContractTests
                         HasResource(localizedResources, "SandboxDestinationRemove.Content"),
                         $"{prefix} localized remove action resources");
                 }
+                else if (controlContract.Page == "EnvironmentPage" &&
+                    controlContract.Name is "ManagedPolicyRefreshButton" or "ManagedPolicyCopyListButton")
+                {
+                    // The buttons of "Managed by your organization" take their name and their label from the view model,
+                    // in the language of the person. The label is inside the name (Label in Name).
+                    var (nameBinding, labelBinding) = controlContract.Name == "ManagedPolicyRefreshButton"
+                        ? ("{x:Bind ViewModel.Managed.RefreshAccessibleName}", "{x:Bind ViewModel.Managed.RefreshLabel}")
+                        : ("{x:Bind ViewModel.Managed.CopyListAccessibleName}", "{x:Bind ViewModel.Managed.CopyListLabel}");
+                    Require((string?)control.Attribute("AutomationProperties.Name") == nameBinding,
+                        $"{prefix} localized accessible name");
+                    Require(control.Descendants(presentation + "TextBlock")
+                            .Any(text => (string?)text.Attribute("Text") == labelBinding),
+                        $"{prefix} localized visible label");
+                    Require(HasResource(localizedResources, controlContract.NameResource),
+                        $"{prefix} localized action resource");
+                }
                 else if (controlContract.Uid.Length > 0)
                 {
                     Require((string?)control.Attribute(xaml + "Uid") == controlContract.Uid,
@@ -471,7 +491,7 @@ public sealed class AccessibilityPageSourceContractTests
                     id.Contains("SessionConnectAutomationId", StringComparison.Ordinal) ||
                     id.Contains("SessionDisconnectAutomationId", StringComparison.Ordinal) ||
                     id.Contains("SandboxDestinationItemViewModel.", StringComparison.Ordinal) ||
-                    id == "{x:Bind AutomationId}")) &&
+                    id == "{x:Bind AutomationId}" || id == "{x:Bind PolicyAutomationId}")) &&
             automationIds.Distinct(StringComparer.Ordinal).Count() == automationIds.Length,
             "In-scope pages: stable, unique page-prefixed automation IDs");
 

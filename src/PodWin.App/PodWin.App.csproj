@@ -69,6 +69,7 @@
     <Compile Remove="NativeSmokePseudoLocale.cs" />
     <Compile Remove="NativeSmokeCrashPreview.cs" />
     <Compile Remove="NativeSmokeImagePicker.cs" />
+    <Compile Remove="NativeSmokePolicy.cs" />
     <Compile Remove="NativeSmokeRegistries.cs" />
   </ItemGroup>
   <PropertyGroup>
