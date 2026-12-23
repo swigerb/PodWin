@@ -19,6 +19,16 @@ public static class HumanSandboxTrialText
 
     internal static string Unavailable(IUiStrings strings) =>
         strings.GetString("HumanSandboxTrialUnavailable");
+    // What a person is told when the one sandbox slot is not free, or null when it is. A trial's own sandbox keeps the slot until
+    // PodWin lets it go, so that says to close PodWin, and "try again later" is only for a holder that can really end.
+    internal static string? SlotRefusal(IUiStrings strings, HumanSandboxTrialSlotHolder holder) => holder switch
+    {
+        HumanSandboxTrialSlotHolder.Nobody => null,
+        HumanSandboxTrialSlotHolder.TrialRunning => strings.GetString("ImagesTrialResultStillLive"),
+        HumanSandboxTrialSlotHolder.TrialEnded => strings.GetString("HumanSandboxTrialSlotHeld"),
+        HumanSandboxTrialSlotHolder.Other => strings.GetString("HumanSandboxTrialBusy"),
+        _ => throw new ArgumentOutOfRangeException(nameof(holder), holder, null)
+    };
     // The notice for an image that is not built for this PC, or null when it is or when nothing is known. It names the
     // processors only when the image says one that PodWin names.
     internal static string? ArchitectureNotice(

@@ -184,6 +184,8 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 if ($script:failResult) { throw 'Injected result failure.' }
             }
             function Invoke-Button {}
+            # The second trial after a stop has its own test. Here it has to be asked for after the stop trial and no other.
+            function Assert-HumanTrialSlotHeldAfterStop { $script:slotChecks++ }
             function Get-ResourceValue([string] $Name) { $Name }
             function By-Id([string] $Id) {
                 if ($script:trackAppearance) { $script:observedIds.Add($Id) }
@@ -202,11 +204,16 @@ public sealed class NativeSmokeHumanTrialHarnessTests
             foreach ($case in $cases) {
                 $script:observedIds = [Collections.Generic.List[string]]::new()
                 $script:appearanceWaits = 0
+                $script:slotChecks = 0
                 $script:failAt = 0
                 $script:failResult = $false
                 Assert-HumanSandboxTrialJourney $case.Scenario
                 if ($script:appearanceWaits -ne 2) {
                     throw "$($case.Scenario) performed $($script:appearanceWaits) appearance waits, expected 2."
+                }
+                $expectedSlotChecks = if ($case.Scenario -ceq 'HumanTrialStop') { 1 } else { 0 }
+                if ($script:slotChecks -ne $expectedSlotChecks) {
+                    throw "$($case.Scenario) asked $($script:slotChecks) times for the second trial, expected $expectedSlotChecks."
                 }
                 if (($script:observedIds -join ',') -cne
                     'IHumanSandboxTrialConfirmation,HumanSandboxTrialDialog') {
@@ -386,6 +393,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 $script:pickerExpandEvents = [Collections.Generic.List[string]]::new()
                 $script:scrollCalls = 0
                 $script:busyPreSteps = 0
+                $script:slotChecks = 0
                 $script:listenerStateName = 'MCP is unavailable'
                 $script:resultVisible = $true
                 $script:resultAppeared = $false
@@ -424,20 +432,19 @@ public sealed class NativeSmokeHumanTrialHarnessTests
             function Invoke-Button(
                 [string] $Id, [switch] $Prefix, [switch] $Popup) {
                 $script:buttonCalls.Add($Id)
-                if ($Id -ceq 'HumanSandboxTrialStop') {
-                    $script:stop.Current.IsEnabled = $false
-                }
                 if ($Id -ceq 'CloseButton' -and $script:resultAppeared) {
                     $script:resultVisible = $false
                 }
             }
+            # The second trial after a stop has its own test. Here it has to be asked for after the stop trial and no other.
+            function Assert-HumanTrialSlotHeldAfterStop { $script:slotChecks++ }
             function Get-ResourceValue([string] $Name) {
                 $values = @{
                     HumanSandboxTrialSucceeded = 'Succeeded'
                     HumanSandboxTrialCanceled = 'Canceled'
                     HumanSandboxTrialBusy = 'Busy'
                     HumanSandboxTrialTimedOut = 'Timed out'
-                    HumanSandboxTrialStopped = 'Stopped'
+                    HumanSandboxTrialStopRequested = 'Stop requested'
                     HumanSandboxTrialStorageRetained = 'Storage retained'
                 }
                 $values[$Name]
@@ -493,7 +500,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                     'HumanTrialDecline' { 'Canceled' }
                     'HumanTrialBusy' { 'Busy' }
                     'HumanTrialTimeout' { 'Timed out Storage retained' }
-                    'HumanTrialStop' { 'Stopped Storage retained' }
+                    'HumanTrialStop' { 'Stop requested Storage retained' }
                     'HumanTrialListenerOff' { 'Succeeded' }
                 }
                 if ($script:statusRequests -notcontains $expectedStatus) {
@@ -523,6 +530,21 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                     $script:buttonCalls -notcontains 'HumanSandboxTrialStop') {
                     throw 'Stop did not invoke HumanSandboxTrialStop.'
                 }
+                $expectedSlotChecks = if ($case.Scenario -ceq 'HumanTrialStop') { 1 } else { 0 }
+                if ($script:slotChecks -ne $expectedSlotChecks) {
+                    throw "$($case.Scenario) asked $($script:slotChecks) times for the second trial, expected $expectedSlotChecks."
+                }
+            }
+
+            # A stop that WSLc never confirms leaves the Stop action on, so the person can ask again.
+            Reset-HumanTrial 'HumanTrialStop'
+            $script:stop.Current.IsEnabled = $false
+            try {
+                Assert-HumanSandboxTrialResult 'HumanTrialStop'
+                throw 'Stop accepted a disabled Stop action after the request.'
+            }
+            catch {
+                if ($_.Exception.Message -ceq 'Stop accepted a disabled Stop action after the request.') { throw }
             }
 
             Reset-HumanTrial 'HumanTrialFull'
@@ -1006,6 +1028,96 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 Initial = $top
                 End = @($lastRows | ForEach-Object { New-Label $_ }) + @($lastRows | ForEach-Object { New-Value $_ }) + @(New-Explanation 300)
                 Scrollable = $true } '*explanation starts at*'
+            'ok'
+            """);
+
+        Assert.True(result.ExitCode == 0, result.Failure);
+        Assert.EndsWith("ok", result.Output.Trim(), StringComparison.Ordinal);
+    }
+
+    // The second trial after a stop that WSLc never confirmed, in a stand-in for the app: the sandbox of the first trial holds the
+    // slot, so the result says so before any review and offers no Stop. Every fault that the check is meant to catch has to fail.
+    [Fact]
+    public async Task ASecondTrialAfterAnUnconfirmedStopSaysThatTheSlotIsHeldBeforeAnyReview()
+    {
+        var result = await RunPowerShellAsync("""
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName UIAutomationClient
+            Add-Type -AssemblyName UIAutomationTypes
+            $tokens = $null
+            $errors = $null
+            $ast = [Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref] $tokens, [ref] $errors)
+            if ($errors.Count) { throw ($errors | Out-String) }
+            foreach ($functionName in @(
+                    'Wait-HumanTrialAppearance', 'Assert-HumanTrialStatus', 'Assert-HumanTrialSlotHeldAfterStop')) {
+                $definition = @($ast.FindAll({
+                    param($node)
+                    $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+                        $node.Name -ceq $functionName
+                }, $true))
+                if ($definition.Count -ne 1) {
+                    throw "Expected one $functionName definition; found $($definition.Count)."
+                }
+                . ([scriptblock]::Create($definition[0].Extent.Text))
+            }
+
+            function New-Element([string] $Id, [string] $Name = $Id, [bool] $Enabled = $true) {
+                [pscustomobject]@{ Id = $Id; Current = [pscustomobject]@{
+                    AutomationId = $Id; Name = $Name; IsEnabled = $Enabled } }
+            }
+            function Reset-Second([string] $Fault) {
+                $script:fault = $Fault
+                $script:screen = 'images'
+                $script:buttons = [Collections.Generic.List[string]]::new()
+            }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                $value = & $Condition
+                if ($value) { return $value }
+                throw "Timed out: $Description"
+            }
+            function Get-ResourceValue([string] $Name) {
+                @{ HumanSandboxTrialSlotHeld = 'The slot is held.' }[$Name]
+            }
+            function Open-HumanSandboxTrialConsent {
+                $script:screen = if ($script:fault -ceq 'ReviewOnly') { 'review' } else { 'result' }
+            }
+            function InfoBar-Message([string] $Id, [string] $Message) {
+                $shown = if ($script:fault -ceq 'WrongText') { 'Another sandbox operation is using the slot.' }
+                    else { 'The slot is held.' }
+                if ($script:screen -ceq 'result' -and $Id -ceq 'HumanSandboxTrialStatus' -and $Message -ceq $shown) {
+                    New-Element $Id $Message
+                }
+            }
+            function Invoke-Button([string] $Id, [switch] $Prefix, [switch] $Popup) {
+                $script:buttons.Add($Id)
+                if ($Id -ceq 'CloseButton' -and $script:fault -cne 'NeverCloses') { $script:screen = 'images' }
+            }
+            function By-Id([string] $Id) {
+                switch ($Id) {
+                    'HumanSandboxTrialDialog' { if ($script:screen -ceq 'result') { return (New-Element $Id) } }
+                    'IHumanSandboxTrialConfirmation' {
+                        if ($script:screen -ceq 'review' -or ($script:fault -ceq 'ReviewAndResult' -and $script:screen -ceq 'result')) {
+                            return (New-Element $Id)
+                        }
+                    }
+                    'HumanSandboxTrialStop' {
+                        if ($script:screen -ceq 'result') { return (New-Element $Id 'Stop sandbox' ($script:fault -ceq 'StopEnabled')) }
+                    }
+                }
+            }
+
+            Reset-Second ''
+            Assert-HumanTrialSlotHeldAfterStop
+            if (($script:buttons -join ',') -cne 'CloseButton') { throw "The check pressed '$($script:buttons -join ',')'." }
+            if ($script:screen -cne 'images') { throw 'The check left the result dialog open.' }
+
+            foreach ($fault in @('ReviewOnly', 'ReviewAndResult', 'WrongText', 'StopEnabled', 'NeverCloses')) {
+                Reset-Second $fault
+                try { Assert-HumanTrialSlotHeldAfterStop }
+                catch { continue }
+                throw "The check accepted the fault '$fault'."
+            }
             'ok'
             """);
 

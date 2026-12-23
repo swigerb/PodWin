@@ -465,7 +465,10 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         if (sender is not MenuFlyoutItem { Tag: ImageListItem row } ||
             !ViewModel.CanUseIdentity(row))
             return;
-        if (trialResult.CanStop)
+        // The last trial's sandbox may have stopped by itself when its lifetime ended, so the registry is asked first. A sandbox
+        // that is stopping or stopped is not live: the trial then says what holds the slot before it shows its review.
+        await trialResult.RefreshAsync(CancellationToken.None);
+        if (trialResult.IsRunning)
         {
             LiveText.Say(ImagesActionStatus, pages.Strings.GetString("ImagesTrialResultStillLive"));
             UpdateTrialResultAffordance();

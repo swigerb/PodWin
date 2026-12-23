@@ -136,10 +136,12 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.True(fixture.ViewModel.CanStop);
     }
 
+    // As on a real PC with WSLc 3.1.0, the stop is requested and never confirmed: the registry keeps the sandbox as Stopping.
+    // The status says so and keeps the sandbox's storage in view, and the person can still ask again.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task HumanSandboxTrialStopDistinguishesRequestedFromConfirmed(bool store)
+    public async Task HumanSandboxTrialStopIsRequestedAndNotConfirmedAsOnARealPc(bool store)
     {
         var fixture = CreateHumanTrialFixture(
             NativeSmokeRuntime.HumanSandboxTrialStopArgument, store);
@@ -160,10 +162,13 @@ public sealed partial class NativeSmokeRuntimeTests
             StringComparison.Ordinal));
         Assert.Contains(LocalizationTests.English.GetString("HumanSandboxTrialStorageRetained"),
             fixture.ViewModel.Status);
-        Assert.Equal(LocalizationTests.English.GetString("HumanSandboxTrialStopped") + " " +
+        Assert.Equal(LocalizationTests.English.GetString("HumanSandboxTrialStopRequested") + " " +
             LocalizationTests.English.GetString("HumanSandboxTrialStorageRetained"),
             fixture.ViewModel.Status);
-        Assert.Equal(SandboxState.Stopped, fixture.ViewModel.Sandbox!.State);
+        Assert.True(fixture.ViewModel.HasError);
+        Assert.Equal(SandboxState.Stopping, fixture.ViewModel.Sandbox!.State);
+        Assert.False(fixture.ViewModel.IsSandboxRunning);
+        Assert.True(fixture.ViewModel.CanStop);
     }
 
     [Theory]

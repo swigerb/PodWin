@@ -52,7 +52,8 @@ public sealed class HumanSandboxTrialRetainedRecoveryTests
         Change(recorder, () => AcceptObserved(state), true);
 
         Assert.Equal(stable, (trial.Status, trial.HasError, trial.Result, trial.Sandbox));
-        Assert.Equal((1, 2, 1, 1), (confirmation.Calls, manager.Lists, manager.Creates, manager.Executes));
+        // The registry is read before the review, after the confirmation and by the stop.
+        Assert.Equal((1, 3, 1, 1), (confirmation.Calls, manager.Lists, manager.Creates, manager.Executes));
     }
 
     [Theory]
@@ -79,7 +80,7 @@ public sealed class HumanSandboxTrialRetainedRecoveryTests
         Assert.Equal(flip, recorder.Values.Any(item => item.Name == nameof(trial.IsAvailable) &&
             !item.Value && item.IsBusy));
         await trial.StopCommand.ExecuteAsync(null);
-        Assert.Equal((1, 2, 1, 1), (confirmation.Calls, manager.Lists, manager.Creates, manager.Executes));
+        Assert.Equal((1, 3, 1, 1), (confirmation.Calls, manager.Lists, manager.Creates, manager.Executes));
     }
 
     [Fact]
@@ -206,7 +207,7 @@ public sealed class HumanSandboxTrialRetainedRecoveryTests
         Assert.Equal(SandboxState.Stopped, trial.Sandbox!.State);
         Assert.Same(result, trial.Result);
         Assert.False(trial.CanStop);
-        Assert.Equal((1, 2, 1, 1), (confirmation.Calls, manager.Lists, manager.Creates, manager.Executes));
+        Assert.Equal((1, 3, 1, 1), (confirmation.Calls, manager.Lists, manager.Creates, manager.Executes));
     }
 
     private sealed class Confirmation : IHumanSandboxTrialConfirmation

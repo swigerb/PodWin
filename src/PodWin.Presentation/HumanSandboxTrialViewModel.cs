@@ -84,11 +84,11 @@ public sealed partial class HumanSandboxTrialViewModel(
     ISandboxManager manager, AgentSandboxConsent stopConsent, IUiStrings strings,
     PodWinChannelCapabilities channel, IHumanSandboxTrialConfirmation? confirmation = null,
     IHumanSandboxTrialAvailability? availability = null,
-    HumanSandboxTrialChoiceMemory? choiceMemory = null) : ObservableObject
+    HumanSandboxTrialMemory? memory = null) : ObservableObject
 {
     public static readonly ImmutableArray<string> Command = SandboxTrialProbes.Default.Argv;
     private readonly ISandboxUserOperations? human = manager as ISandboxUserOperations;
-    private readonly HumanSandboxTrialChoiceMemory choices = choiceMemory ?? new();
+    private readonly HumanSandboxTrialMemory launch = memory ?? new();
     private bool createDispatched;
     private bool createCommitted;
     private bool executeDispatched;
@@ -108,6 +108,8 @@ public sealed partial class HumanSandboxTrialViewModel(
     public bool CanStop => !IsBusy && Sandbox is not null &&
         Sandbox.State is not (SandboxState.Stopped or SandboxState.Destroyed);
     public bool HasResult => Result is not null;
+    /// <summary>True while this trial's sandbox is observed running. A sandbox that is stopping or stopped is not.</summary>
+    public bool IsSandboxRunning => Sandbox is { State: SandboxState.Running };
     private bool HasLiveSandbox => Sandbox is not null &&
         Sandbox.State is not (SandboxState.Stopped or SandboxState.Destroyed);
 
@@ -137,8 +139,22 @@ public sealed partial class HumanSandboxTrialViewModel(
     {
         OnPropertyChanged(nameof(CanRun));
         OnPropertyChanged(nameof(CanStop));
+        OnPropertyChanged(nameof(IsSandboxRunning));
         RunCommand.NotifyCanExecuteChanged();
         StopCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>
+    /// Reads the registry again and keeps what it says about this trial's sandbox. A sandbox stops by itself when its lifetime
+    /// ends, and nothing tells this view model, so a person who asks for another trial must not be told that it still runs. A
+    /// sandbox that the registry no longer lists is no longer this trial's. The registry read is cached: it starts nothing.
+    /// </summary>
+    internal async Task RefreshSandboxAsync(CancellationToken token)
+    {
+        if (IsBusy || Sandbox is not { } known)
+            return;
+        var listed = await manager.ListAsync(token);
+        Sandbox = listed.FirstOrDefault(item => item.Id == known.Id);
     }
 
     internal void ActivateAvailability()
@@ -195,10 +211,16 @@ public sealed partial class HumanSandboxTrialViewModel(
             return;
         }
         var config = new SandboxConfig(reference!, new NetworkPolicy([]), SandboxTrialProbes.CreateLimits());
-        var proposal = HumanSandboxTrialText.Proposal(strings, config, choices.Selected, choices.Remember);
+        var proposal = HumanSandboxTrialText.Proposal(strings, config, launch.Selected, launch.Remember);
         IsBusy = true;
         try
         {
+            // The one sandbox slot is checked before the review, so that nobody confirms a trial that can't start.
+            if (SlotRefusal(await manager.ListAsync(token)) is { } held)
+            {
+                SetError(held);
+                return;
+            }
             HumanSandboxTrialProposal? confirmed;
             try
             {
@@ -279,12 +301,10 @@ public sealed partial class HumanSandboxTrialViewModel(
         token.ThrowIfCancellationRequested();
         var snapshot = await manager.ListAsync(token);
         token.ThrowIfCancellationRequested();
-        if (snapshot.Length != 0)
+        // A holder can appear while the review is open, so the slot is read again after the confirmation.
+        if (SlotRefusal(snapshot) is { } held)
         {
-            // A stopped sandbox keeps the one slot until PodWin closes, so waiting would not help. Anything else may end by itself.
-            SetError(strings.GetString(snapshot.All(item => item.State == SandboxState.Stopped)
-                ? "HumanSandboxTrialSlotHeld"
-                : "HumanSandboxTrialBusy"));
+            SetError(held);
             return;
         }
         token.ThrowIfCancellationRequested();
@@ -294,10 +314,11 @@ public sealed partial class HumanSandboxTrialViewModel(
             SetError(lostAfterInventory);
             return;
         }
-        choices.Remember(probe);
+        launch.Remember(probe);
         var createApproval = SandboxUserApproval.ForCreate(confirmed.Config);
         createDispatched = true;
         Sandbox = await human!.CreateAsync(createApproval, token);
+        launch.RememberSandbox(Sandbox.Id, confirmed.Config);
         createCommitted = true;
         token.ThrowIfCancellationRequested();
         var executeApproval = SandboxUserApproval.ForExecute(confirmed.Config, Sandbox.Id, confirmed.Argv);
@@ -331,6 +352,9 @@ public sealed partial class HumanSandboxTrialViewModel(
                 return;
             }
             token.ThrowIfCancellationRequested();
+            // Keep what was observed. A sandbox that is stopping may stay that way, and the next trial must not read it as running.
+            if (observed is not null)
+                Sandbox = observed;
             SetError(HumanSandboxTrialText.WithRetainedStorage(
                 strings, "HumanSandboxTrialStopRequested"));
         }
@@ -359,6 +383,9 @@ public sealed partial class HumanSandboxTrialViewModel(
         }
         finally { IsBusy = false; }
     }
+
+    private string? SlotRefusal(ImmutableArray<SandboxInstance> listed) =>
+        HumanSandboxTrialText.SlotRefusal(strings, HumanSandboxTrialSlot.HolderOf(listed, launch.Sandbox?.Id));
 
     private void Reset()
     {

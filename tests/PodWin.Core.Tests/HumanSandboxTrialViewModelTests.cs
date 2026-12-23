@@ -74,7 +74,8 @@ public sealed class HumanSandboxTrialViewModelTests
 
             await h.Vm.RunAsync(CancellationToken.None);
 
-            Assert.Equal(0, h.Manager.ListCalls);
+            // Only the slot was read, before the review. A confirmation that is not this trial's reads and dispatches nothing more.
+            Assert.Equal(1, h.Manager.ListCalls);
             Assert.Equal(0, h.Manager.CreateCalls);
             Assert.Equal(0, h.Manager.ExecuteCalls);
             Assert.True(h.Vm.HasError);
@@ -111,7 +112,7 @@ public sealed class HumanSandboxTrialViewModelTests
             await Task.WhenAny(gate.Entered.Task, run).WaitAsync(TimeSpan.FromSeconds(5));
             Assert.False(run.IsCompleted);
             Assert.True(h.Vm.IsBusy);
-            Assert.Equal((1, 0), (h.Manager.ListCalls, h.Manager.CreateCalls));
+            Assert.Equal((2, 0), (h.Manager.ListCalls, h.Manager.CreateCalls));
             live.Lose(sequence);
             gate.Release.TrySetResult();
         }
@@ -123,7 +124,7 @@ public sealed class HumanSandboxTrialViewModelTests
             LocalizationTests.English, live.Provider), h.Vm.Status);
         Assert.NotEqual(ready, h.Vm.Status);
         Assert.True(h.Vm.HasError);
-        Assert.Equal((duringInventory ? 1 : 0, 0, 0, 0),
+        Assert.Equal((duringInventory ? 2 : 1, 0, 0, 0),
             (h.Manager.ListCalls, h.Manager.CreateCalls, h.Manager.ExecuteCalls,
                 h.Manager.OrdinaryCreateCalls));
         Assert.Null(h.Manager.CreateApproval);
@@ -158,7 +159,7 @@ public sealed class HumanSandboxTrialViewModelTests
 
         Assert.Equal("registry.example/pod:latest",
             Assert.Single(h.Confirmation.Proposals).Config.Image);
-        Assert.Equal((1, 1, 1), (h.Manager.ListCalls, h.Manager.CreateCalls, h.Manager.ExecuteCalls));
+        Assert.Equal((2, 1, 1), (h.Manager.ListCalls, h.Manager.CreateCalls, h.Manager.ExecuteCalls));
         var create = h.Manager.CreateApproval;
         Assert.NotNull(create);
         Assert.Equal("registry.example/pod:latest", create.Config.Image);
@@ -194,8 +195,13 @@ public sealed class HumanSandboxTrialViewModelTests
                 else cts.Cancel();
             };
         }
+        // Another holder appears while the review is open, so only the read after the confirmation sees it.
         if (point == "busy-inventory")
-            h.Manager.Snapshot.Add(Instance(SandboxState.Running));
+            h.Manager.OnList = call =>
+            {
+                if (call == 2)
+                    h.Manager.Snapshot.Add(Instance(SandboxState.Running));
+            };
 
         var run = h.Vm.RunAsync(cts.Token);
         if (duringInventory)
@@ -224,7 +230,7 @@ public sealed class HumanSandboxTrialViewModelTests
             Assert.Equal(HumanSandboxTrialText.Canceled(
                 LocalizationTests.English, false, false, false), h.Vm.Status);
         Assert.Equal(point == "busy-inventory", h.Vm.HasError);
-        Assert.Equal((duringInventory ? 1 : 0, 0, 0, 0),
+        Assert.Equal((duringInventory ? 2 : 1, 0, 0, 0),
             (h.Manager.ListCalls, h.Manager.CreateCalls, h.Manager.ExecuteCalls,
                 h.Manager.OrdinaryCreateCalls));
         Assert.Null(h.Manager.CreateApproval);
@@ -262,7 +268,7 @@ public sealed class HumanSandboxTrialViewModelTests
         Assert.False(retained.CanStop);
         Assert.Equal("registry.example/pod:latest",
             Assert.Single(h.Confirmation.Proposals).Config.Image);
-        Assert.Equal((0, 0, 0),
+        Assert.Equal((1, 0, 0),
             (h.Manager.ListCalls, h.Manager.CreateCalls, h.Manager.ExecuteCalls));
         Assert.Null(h.Manager.CreateApproval);
         Assert.Null(h.Manager.ExecuteApproval);
@@ -291,7 +297,7 @@ public sealed class HumanSandboxTrialViewModelTests
         Assert.Equal(HumanSandboxTrialLaunchOutcome.Presented, outcome);
         Assert.Equal("registry.example/pod:latest",
             Assert.Single(h.Confirmation.Proposals).Config.Image);
-        Assert.Equal((1, 1, 1),
+        Assert.Equal((2, 1, 1),
             (h.Manager.ListCalls, h.Manager.CreateCalls, h.Manager.ExecuteCalls));
         var create = h.Manager.CreateApproval;
         Assert.NotNull(create);
@@ -380,7 +386,7 @@ public sealed class HumanSandboxTrialViewModelTests
 
         await declined.Vm.RunAsync(CancellationToken.None);
 
-        Assert.Equal(0, declined.Manager.ListCalls);
+        Assert.Equal(1, declined.Manager.ListCalls);
         Assert.Equal(0, declined.Manager.CreateCalls);
         Assert.Equal("The sandbox trial was canceled. Nothing was created or run.",
             declined.Vm.Status);
@@ -393,7 +399,7 @@ public sealed class HumanSandboxTrialViewModelTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => canceled.Vm.RunAsync(cancellation.Token));
 
-        Assert.Equal(0, canceled.Manager.ListCalls);
+        Assert.Equal(1, canceled.Manager.ListCalls);
         Assert.Equal(0, canceled.Manager.CreateCalls);
         Assert.Contains("before creation", canceled.Vm.Status, StringComparison.Ordinal);
 
@@ -435,7 +441,8 @@ public sealed class HumanSandboxTrialViewModelTests
         await entered.Task;
         Assert.True(h.Vm.IsBusy);
         Assert.False(h.Vm.RunCommand.CanExecute(null));
-        Assert.Equal(0, h.Manager.ListCalls);
+        // The slot was read before the review. Nothing more is read or created while the review is open.
+        Assert.Equal(1, h.Manager.ListCalls);
         Assert.Equal(0, h.Manager.CreateCalls);
         release.TrySetResult();
         await operation;
@@ -514,7 +521,7 @@ public sealed class HumanSandboxTrialViewModelTests
 
         await h.Vm.RunAsync(CancellationToken.None);
 
-        Assert.Equal(0, h.Manager.ListCalls);
+        Assert.Equal(1, h.Manager.ListCalls);
         Assert.Equal(0, h.Manager.CreateCalls);
         Assert.True(h.Vm.HasError);
         Assert.Contains("specific human trial confirmation is unavailable", h.Vm.Status,
@@ -640,7 +647,8 @@ public sealed class HumanSandboxTrialViewModelTests
 
         await h.Vm.RunAsync(CancellationToken.None);
 
-        Assert.Equal(1, h.Manager.ListCalls);
+        // Once before the review and once after the confirmation: both found the slot free, and the create refused anyway.
+        Assert.Equal(2, h.Manager.ListCalls);
         Assert.True(h.Vm.HasError);
         Assert.Contains("single sandbox slot", h.Vm.Status, StringComparison.Ordinal);
         Assert.Equal(1, h.Manager.CreateCalls);
@@ -648,50 +656,121 @@ public sealed class HumanSandboxTrialViewModelTests
         Assert.Null(h.Vm.Result);
     }
 
-    [Fact]
-    public async Task CachedOccupiedSlotIsReportedWithoutCreate()
+    // A holder that is not a trial's sandbox, such as an agent's, can end, so "try again later" is true for it, in every state.
+    // Nobody is asked to confirm a trial that cannot start: the slot is read before the review.
+    [Theory]
+    [InlineData(SandboxState.Running)]
+    [InlineData(SandboxState.Stopping)]
+    [InlineData(SandboxState.Stopped)]
+    [InlineData(SandboxState.Unknown)]
+    public async Task ASandboxThatNoTrialCreatedKeepsTheBusyTextAndIsReadBeforeTheReview(SandboxState state)
     {
         var h = Harness.Create();
+        h.Manager.Snapshot.Add(Instance(state));
+        h.Vm.SelectedImage = Image();
+
+        await h.Vm.RunAsync(CancellationToken.None);
+
+        Assert.Equal(LocalizationTests.English.GetString("HumanSandboxTrialBusy"), h.Vm.Status);
+        Assert.Contains("single sandbox slot", h.Vm.Status, StringComparison.Ordinal);
+        Assert.True(h.Vm.HasError);
+        Assert.Empty(h.Confirmation.Proposals);
+        Assert.Equal((1, 0, 0), (h.Manager.ListCalls, h.Manager.CreateCalls, h.Manager.ExecuteCalls));
+        Assert.Null(h.Vm.Sandbox);
+    }
+
+    // The sandbox of an earlier trial of this launch keeps the slot until PodWin closes, whether it stopped, is stopping or is
+    // unknown: nothing ends that by itself, so the text says what to do and the person is not asked to confirm anything first.
+    // WSLc 3.1.0 leaves a stopped sandbox Stopping, so that is the state that a real PC shows.
+    [Theory]
+    [InlineData(SandboxState.Stopping)]
+    [InlineData(SandboxState.Stopped)]
+    [InlineData(SandboxState.Unknown)]
+    public async Task TheSandboxOfAnEarlierTrialThatIsNotRunningHoldsTheSlotAndTheTextSaysSoBeforeTheReview(SandboxState state)
+    {
+        var memory = new HumanSandboxTrialMemory();
+        memory.RememberSandbox(returnedSandboxId, TrialConfig());
+        var h = Harness.Create(memory);
+        h.Manager.Snapshot.Add(Instance(state, returnedSandboxId));
+        h.Vm.SelectedImage = Image();
+
+        await h.Vm.RunAsync(CancellationToken.None);
+
+        Assert.Equal(LocalizationTests.English.GetString("HumanSandboxTrialSlotHeld"), h.Vm.Status);
+        Assert.True(h.Vm.HasError);
+        Assert.Empty(h.Confirmation.Proposals);
+        Assert.Equal((1, 0, 0), (h.Manager.ListCalls, h.Manager.CreateCalls, h.Manager.ExecuteCalls));
+        Assert.Null(h.Vm.Sandbox);
+    }
+
+    // A trial's sandbox that still runs is the person's to stop, so the text sends them to Stop and not to a wait.
+    [Fact]
+    public async Task TheSandboxOfAnEarlierTrialThatRunsSendsThePersonToStopBeforeTheReview()
+    {
+        var memory = new HumanSandboxTrialMemory();
+        memory.RememberSandbox(returnedSandboxId, TrialConfig());
+        var h = Harness.Create(memory);
+        h.Manager.Snapshot.Add(Instance(SandboxState.Running, returnedSandboxId));
+        h.Vm.SelectedImage = Image();
+
+        await h.Vm.RunAsync(CancellationToken.None);
+
+        Assert.Equal(LocalizationTests.English.GetString("ImagesTrialResultStillLive"), h.Vm.Status);
+        Assert.True(h.Vm.HasError);
+        Assert.Empty(h.Confirmation.Proposals);
+        Assert.Equal(0, h.Manager.CreateCalls);
+    }
+
+    // The registry does not say who made a sandbox, so a list that holds anything besides the trial's sandbox is not the trial's.
+    [Fact]
+    public async Task ATrialSandboxBesideAnotherSandboxKeepsTheBusyText()
+    {
+        var memory = new HumanSandboxTrialMemory();
+        memory.RememberSandbox(returnedSandboxId, TrialConfig());
+        var h = Harness.Create(memory);
+        h.Manager.Snapshot.Add(Instance(SandboxState.Stopped, returnedSandboxId));
         h.Manager.Snapshot.Add(Instance(SandboxState.Running));
         h.Vm.SelectedImage = Image();
 
         await h.Vm.RunAsync(CancellationToken.None);
 
-        Assert.Equal(1, h.Manager.ListCalls);
-        Assert.Equal(0, h.Manager.CreateCalls);
-        Assert.Contains("single sandbox slot", h.Vm.Status, StringComparison.Ordinal);
+        Assert.Equal(LocalizationTests.English.GetString("HumanSandboxTrialBusy"), h.Vm.Status);
+        Assert.Empty(h.Confirmation.Proposals);
     }
 
-    // A stopped sandbox keeps the one slot until PodWin closes, so "try again later" would send a person into a dead end. The
-    // text says what holds the slot and what to do. A sandbox in any other state may still end by itself, and a mix of states
-    // may too, so those keep the text that they had.
-    [Theory]
-    [InlineData(SandboxState.Stopped, false, "HumanSandboxTrialSlotHeld")]
-    [InlineData(SandboxState.Running, false, "HumanSandboxTrialBusy")]
-    [InlineData(SandboxState.Stopping, false, "HumanSandboxTrialBusy")]
-    [InlineData(SandboxState.Unknown, false, "HumanSandboxTrialBusy")]
-    [InlineData(SandboxState.Stopped, true, "HumanSandboxTrialBusy")]
-    public async Task AStoppedSandboxThatHoldsTheSlotSaysSoAndAnythingElseKeepsTheBusyText(
-        SandboxState state, bool alsoRunning, string key)
-    {
-        var h = Harness.Create();
-        h.Manager.Snapshot.Add(Instance(state));
-        if (alsoRunning)
-            h.Manager.Snapshot.Add(Instance(SandboxState.Running));
-        h.Vm.SelectedImage = Image();
-
-        await h.Vm.RunAsync(CancellationToken.None);
-
-        Assert.Equal(LocalizationTests.English.GetString(key), h.Vm.Status);
-        Assert.True(h.Vm.HasError);
-        Assert.Equal(0, h.Manager.CreateCalls);
-        Assert.Equal(0, h.Manager.ExecuteCalls);
-    }
-
+    // What a real PC does: the stop is requested and never confirmed. The next trial must say what holds the slot, before its
+    // review, and must not send the person back to Stop, which gives the same answer again.
     [Fact]
-    public async Task AfterAStoppedTrialASecondTrialSaysThatTheStoppedSandboxHoldsTheSlot()
+    public async Task AfterAnUnconfirmedStopASecondTrialSaysWhatHoldsTheSlotBeforeItsReview()
+    {
+        var memory = new HumanSandboxTrialMemory();
+        var first = Harness.Create(memory);
+        first.Vm.SelectedImage = Image();
+        await first.Vm.RunAsync(CancellationToken.None);
+        await first.Vm.StopAsync(CancellationToken.None);
+        Assert.Equal(SandboxState.Stopping, first.Manager.Snapshot.Single().State);
+        Assert.Contains("not been confirmed", first.Vm.Status, StringComparison.Ordinal);
+        // What was observed is kept, so the result of the first trial no longer says that it runs.
+        Assert.Equal(SandboxState.Stopping, first.Vm.Sandbox!.State);
+        Assert.False(first.Vm.IsSandboxRunning);
+
+        var second = Harness.Create(memory, first.Manager);
+        second.Vm.SelectedImage = Image();
+        await second.Vm.RunAsync(CancellationToken.None);
+
+        Assert.Equal(LocalizationTests.English.GetString("HumanSandboxTrialSlotHeld"), second.Vm.Status);
+        Assert.True(second.Vm.HasError);
+        Assert.Empty(second.Confirmation.Proposals);
+        Assert.Equal(1, first.Manager.CreateCalls);
+        Assert.Equal(1, first.Manager.ExecuteCalls);
+    }
+
+    // The same text follows a stop that was confirmed, until PodWin lets the sandbox go.
+    [Fact]
+    public async Task AfterAConfirmedStopASecondTrialOfTheSameViewModelSaysWhatHoldsTheSlot()
     {
         var h = Harness.Create();
+        h.Manager.KillState = SandboxState.Stopped;
         h.Vm.SelectedImage = Image();
         await h.Vm.RunAsync(CancellationToken.None);
         await h.Vm.StopAsync(CancellationToken.None);
@@ -702,8 +781,119 @@ public sealed class HumanSandboxTrialViewModelTests
 
         Assert.Equal(LocalizationTests.English.GetString("HumanSandboxTrialSlotHeld"), h.Vm.Status);
         Assert.True(h.Vm.HasError);
+        Assert.Single(h.Confirmation.Proposals);
         Assert.Equal(1, h.Manager.CreateCalls);
         Assert.Equal(1, h.Manager.ExecuteCalls);
+    }
+
+    // The sandbox of a trial remembers itself for the whole launch as soon as it exists, and a create that failed leaves
+    // nothing to remember.
+    [Fact]
+    public async Task TheLaunchRemembersTheSandboxThatATrialCreatedAndNothingElse()
+    {
+        var memory = new HumanSandboxTrialMemory();
+        var failed = Harness.Create(memory);
+        failed.Manager.CreateError = new IOException("Synthetic create failure");
+        failed.Vm.SelectedImage = Image();
+        await failed.Vm.RunAsync(CancellationToken.None);
+        Assert.Null(memory.Sandbox);
+
+        var h = Harness.Create(memory);
+        h.Vm.SelectedImage = Image();
+        await h.Vm.RunAsync(CancellationToken.None);
+
+        var remembered = Assert.IsType<HumanSandboxTrialSandbox>(memory.Sandbox);
+        Assert.Equal(returnedSandboxId, remembered.Id);
+        Assert.Same(h.Confirmation.Proposals.Single().Config, remembered.Config);
+    }
+
+    // A sandbox stops by itself when its lifetime ends, and nothing tells the view model. Before a person is told that the
+    // sandbox of the last trial runs, the registry is read again.
+    [Fact]
+    public async Task ASandboxThatStoppedByItselfIsNoLongerReportedAsRunning()
+    {
+        var h = Harness.Create();
+        h.Vm.SelectedImage = Image();
+        await h.Vm.RunAsync(CancellationToken.None);
+        Assert.True(h.Vm.IsSandboxRunning);
+        var listed = h.Manager.ListCalls;
+        h.Manager.Snapshot.Clear();
+        h.Manager.Snapshot.Add(Instance(SandboxState.Stopping, returnedSandboxId));
+
+        await h.Vm.RefreshSandboxAsync(CancellationToken.None);
+
+        Assert.Equal(listed + 1, h.Manager.ListCalls);
+        Assert.Equal(SandboxState.Stopping, h.Vm.Sandbox!.State);
+        Assert.False(h.Vm.IsSandboxRunning);
+
+        h.Manager.Snapshot.Clear();
+        await h.Vm.RefreshSandboxAsync(CancellationToken.None);
+
+        Assert.Null(h.Vm.Sandbox);
+        Assert.False(h.Vm.IsSandboxRunning);
+        Assert.False(h.Vm.CanStop);
+
+        // Without a sandbox there is nothing to ask.
+        listed = h.Manager.ListCalls;
+        await h.Vm.RefreshSandboxAsync(CancellationToken.None);
+        Assert.Equal(listed, h.Manager.ListCalls);
+    }
+
+    [Fact]
+    public async Task TheResultThatThePageKeepsAsksTheRegistryAndAStoppingSandboxIsNotRunning()
+    {
+        var h = Harness.Create();
+        h.Vm.SelectedImage = Image();
+        var retained = new HumanSandboxTrialResultState();
+
+        // Nothing is kept yet, so there is nothing to ask and nothing runs.
+        await retained.RefreshAsync(CancellationToken.None);
+        Assert.False(retained.IsRunning);
+        Assert.Equal(0, h.Manager.ListCalls);
+
+        await HumanSandboxTrialLaunchFlow.RunAndShowResultAsync(
+            h.Vm, "registry.example/pod:latest", retained, () => false,
+            (_, _) => Task.FromResult(true), CancellationToken.None);
+        Assert.True(retained.IsRunning);
+        Assert.True(retained.CanStop);
+
+        h.Manager.Snapshot.Clear();
+        h.Manager.Snapshot.Add(Instance(SandboxState.Stopping, returnedSandboxId));
+        await retained.RefreshAsync(CancellationToken.None);
+
+        Assert.False(retained.IsRunning);
+        Assert.True(retained.CanStop);
+    }
+
+    // The registry does not say who made a sandbox, so only the sandbox that the last trial created is a trial's. A list that
+    // holds nothing else, and no state of it but Running, is the one that nothing ends by itself.
+    [Theory]
+    [InlineData(new SandboxState[0], false, HumanSandboxTrialSlotHolder.Nobody)]
+    [InlineData(new[] { SandboxState.Running }, true, HumanSandboxTrialSlotHolder.TrialRunning)]
+    [InlineData(new[] { SandboxState.Stopping }, true, HumanSandboxTrialSlotHolder.TrialEnded)]
+    [InlineData(new[] { SandboxState.Stopped }, true, HumanSandboxTrialSlotHolder.TrialEnded)]
+    [InlineData(new[] { SandboxState.Unknown }, true, HumanSandboxTrialSlotHolder.TrialEnded)]
+    [InlineData(new[] { SandboxState.Destroyed }, true, HumanSandboxTrialSlotHolder.TrialEnded)]
+    [InlineData(new[] { SandboxState.Running }, false, HumanSandboxTrialSlotHolder.Other)]
+    [InlineData(new[] { SandboxState.Stopped }, false, HumanSandboxTrialSlotHolder.Other)]
+    [InlineData(new[] { SandboxState.Stopped, SandboxState.Running }, true, HumanSandboxTrialSlotHolder.Other)]
+    public void OnlyTheSandboxOfTheLastTrialIsTheTrialsAndOnlyAStillRunningOneCanBeStopped(
+        SandboxState[] states, bool trialsOwn, HumanSandboxTrialSlotHolder expected)
+    {
+        // The first listed sandbox is the one that the trial created, when the case says so. Any other one is somebody else's.
+        var listed = states.Select((state, index) => Instance(
+            state, index == 0 && trialsOwn ? returnedSandboxId : Guid.NewGuid())).ToImmutableArray();
+
+        Assert.Equal(expected, HumanSandboxTrialSlot.HolderOf(listed, returnedSandboxId));
+    }
+
+    [Fact]
+    public void WithoutASandboxThatATrialCreatedEveryListedSandboxIsAnotherHolder()
+    {
+        Assert.Equal(HumanSandboxTrialSlotHolder.Other,
+            HumanSandboxTrialSlot.HolderOf([Instance(SandboxState.Stopped, returnedSandboxId)], null));
+        Assert.Equal(HumanSandboxTrialSlotHolder.Nobody, HumanSandboxTrialSlot.HolderOf([], null));
+        Assert.Equal(HumanSandboxTrialSlotHolder.Nobody, HumanSandboxTrialSlot.HolderOf(default, returnedSandboxId));
     }
 
     [Fact]
@@ -736,7 +926,7 @@ public sealed class HumanSandboxTrialViewModelTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => h.Vm.RunAsync(cancellation.Token));
 
-        Assert.Equal(0, h.Manager.ListCalls);
+        Assert.Equal(1, h.Manager.ListCalls);
         Assert.Equal(0, h.Manager.CreateCalls);
         Assert.Equal(0, h.Manager.ExecuteCalls);
     }
@@ -949,7 +1139,7 @@ public sealed class HumanSandboxTrialViewModelTests
     [Fact]
     public async Task TheReviewStartsWithTheProbeThatRanLastAndAnotherLaunchStartsWithTheDefault()
     {
-        var memory = new HumanSandboxTrialChoiceMemory();
+        var memory = new HumanSandboxTrialMemory();
         var first = Harness.Create(memory);
         first.Confirmation.Confirmed = offered => offered.Choices.Single(choice => choice.Probe!.Id == SandboxTrialProbeId.DiskSpace);
         first.Vm.SelectedImage = Image();
@@ -963,7 +1153,7 @@ public sealed class HumanSandboxTrialViewModelTests
         Assert.Equal(SandboxTrialProbeId.DiskSpace, Assert.Single(second.Confirmation.Proposals).Probe!.Id);
         Assert.Equal(["df", "-h"], Assert.Single(second.Confirmation.Proposals).Argv.ToArray());
 
-        var restarted = Harness.Create(new HumanSandboxTrialChoiceMemory());
+        var restarted = Harness.Create(new HumanSandboxTrialMemory());
         restarted.Confirmation.Result = false;
         restarted.Vm.SelectedImage = Image();
         await restarted.Vm.RunAsync(CancellationToken.None);
@@ -975,7 +1165,7 @@ public sealed class HumanSandboxTrialViewModelTests
     [Fact]
     public async Task EveryChoiceInAReviewIsRememberedAlsoWhenTheReviewIsCanceled()
     {
-        var memory = new HumanSandboxTrialChoiceMemory();
+        var memory = new HumanSandboxTrialMemory();
         var h = Harness.Create(memory);
         h.Vm.SelectedImage = Image();
         h.Confirmation.Result = false;
@@ -1000,7 +1190,7 @@ public sealed class HumanSandboxTrialViewModelTests
     [Fact]
     public async Task TheTrialRemembersTheProbeThatRanAndARefusedTrialRemembersNothing()
     {
-        var memory = new HumanSandboxTrialChoiceMemory();
+        var memory = new HumanSandboxTrialMemory();
         memory.Remember(SandboxTrialProbes.Find(SandboxTrialProbeId.CurrentUser)!);
         var h = Harness.Create(memory);
         h.Vm.SelectedImage = Image();
@@ -1276,7 +1466,7 @@ public sealed class HumanSandboxTrialViewModelTests
         var h = Harness.Create();
         h.Manager.ExecuteError = new SandboxTtlExpiredException("Synthetic expired handle");
         h.Manager.OnList = call => {
-            if (call == 2) throw new IOException("Synthetic list failure");
+            if (call == 3) throw new IOException("Synthetic list failure");
         };
         h.Vm.SelectedImage = Image();
 
@@ -1374,6 +1564,9 @@ public sealed class HumanSandboxTrialViewModelTests
     private static HumanSandboxTrialImage Image(string? digest = null) => new(
         localId, "registry.example/pod", "latest", digest is null ? [] : [digest]);
 
+    private static SandboxConfig TrialConfig() =>
+        new("registry.example/pod:latest", new NetworkPolicy([]), SandboxTrialProbes.CreateLimits());
+
     private static HumanSandboxTrialProposal Proposal(string reference)
     {
         var config = new SandboxConfig(reference, new NetworkPolicy([]), new SandboxLimits(
@@ -1414,9 +1607,9 @@ public sealed class HumanSandboxTrialViewModelTests
         public required HumanSandboxTrialViewModel Vm { get; init; }
         public GatedListManager? Gate { get; init; }
 
-        public static Harness Create(HumanSandboxTrialChoiceMemory? memory = null)
+        public static Harness Create(HumanSandboxTrialMemory? memory = null, FakeManager? manager = null)
         {
-            var manager = new FakeManager();
+            manager ??= new FakeManager();
             var session = new AgentSandboxSession();
             var consent = new AgentSandboxConsent(
                 session, new Dialogs(), new ImmediateSandboxDispatcher());
@@ -1424,7 +1617,7 @@ public sealed class HumanSandboxTrialViewModelTests
             var confirmation = new Confirmation();
             var vm = new HumanSandboxTrialViewModel(
                 manager, consent, LocalizationTests.English, PodWinChannelCapabilities.Direct,
-                availability: FakeQualifiedHumanSandboxTrialAvailability.Instance, choiceMemory: memory);
+                availability: FakeQualifiedHumanSandboxTrialAvailability.Instance, memory: memory);
             vm.AttachConfirmation(confirmation);
             return new() { Manager = manager, Session = session, Confirmation = confirmation, Vm = vm };
         }
@@ -1500,7 +1693,8 @@ public sealed class HumanSandboxTrialViewModelTests
         public Exception? KillError { get; set; }
         public AgentSandboxConsent? Authorizer { get; set; }
         public ExecResult ExecutionResult { get; set; } = new(0, "NAME=PodWin", "", false);
-        public SandboxState KillState { get; set; } = SandboxState.Stopped;
+        // A stop on WSLc 3.1.0 leaves the sandbox Stopping: the session never reports that it ended before PodWin closes.
+        public SandboxState KillState { get; set; } = SandboxState.Stopping;
         public bool DropKillResult { get; set; }
 
         public Task<SandboxInstance> CreateAsync(SandboxConfig config, CancellationToken token)
@@ -1586,16 +1780,19 @@ public sealed class HumanSandboxTrialViewModelTests
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
-    private sealed class GatedListManager(FakeManager inner) : ISandboxManager, ISandboxUserOperations
+    private sealed class GatedListManager(FakeManager inner, int gatedCall = 2) : ISandboxManager, ISandboxUserOperations
     {
         public TaskCompletionSource Entered { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Release { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
         public event EventHandler? Changed { add => inner.Changed += value; remove => inner.Changed -= value; }
+        // The first read of the registry comes before the review, so only the one after the confirmation waits by default.
         public async Task<ImmutableArray<SandboxInstance>> ListAsync(CancellationToken token)
         {
             var snapshot = await inner.ListAsync(token);
+            if (inner.ListCalls != gatedCall)
+                return snapshot;
             Entered.TrySetResult();
             await Release.Task;
             return snapshot;

@@ -37,6 +37,15 @@ internal sealed class HumanSandboxTrialResultState
     internal bool HasTrial => viewModel is not null;
     internal bool CanStop => viewModel?.CanStop == true;
 
+    /// <summary>True when the last trial's sandbox is observed running now. Stopping and stopped sandboxes are not running.</summary>
+    internal bool IsRunning => viewModel?.IsSandboxRunning == true;
+
+    /// <summary>
+    /// Asks the registry again about the last trial's sandbox. It may have stopped by itself when its lifetime ended, and the
+    /// result that the page keeps was not told.
+    /// </summary>
+    internal Task RefreshAsync(CancellationToken token) => viewModel?.RefreshSandboxAsync(token) ?? Task.CompletedTask;
+
     internal void Retain(HumanSandboxTrialViewModel trial, string trialReference)
     {
         if (viewModel is not null && !ReferenceEquals(viewModel, trial))

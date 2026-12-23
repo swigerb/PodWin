@@ -122,7 +122,9 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
             await using var lease = authorization;
             if (!ReferenceEquals(humanSandbox, target))
                 throw new SandboxNotFoundException(id);
-            humanSandbox = target with { State = SandboxState.Stopped };
+            // As on a real PC with WSLc 3.1.0: the stop is signaled, but the session never reports that it ended, so the
+            // registry keeps the sandbox as Stopping and nothing here proves it stopped.
+            humanSandbox = target with { State = SandboxState.Stopping };
             return;
         }
         await runtime.StopAgentSandboxAsync(id, token);
@@ -173,8 +175,8 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
         if (sandbox is null || !slot.IsOwnedBy(NativeSmokeSandboxSlotOwner.Human) ||
             approval.Id != sandbox.Id)
             throw Refused();
-        if (sandbox.State == SandboxState.Stopped)
-            throw new SandboxBusyException("The NativeSmoke human sandbox is stopped.");
+        if (sandbox.State != SandboxState.Running)
+            throw new SandboxBusyException("The NativeSmoke human sandbox is not running.");
         await using var lease = approval.Consume(
             SandboxOperation.Execute, approval.Config, approval.Id!.Value, approval.Argv, token);
         // A list that is not one of the fixed ones is refused before anything counts as a dispatch.

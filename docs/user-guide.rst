@@ -606,7 +606,9 @@ Choose **Run trial** to confirm. **Cancel** creates nothing and runs nothing.
 The result dialog shows the observed exit code and the bounded standard output and
 standard error. Output that reaches a limit is marked truncated. A command that runs past
 its timeout is reported as timed out. **Stop sandbox** reports either that a stop was
-requested but not yet confirmed, or that the stop was confirmed.
+requested but not yet confirmed, or that the stop was confirmed. WSLc 3.1.0 doesn't tell
+PodWin that a stopped sandbox has ended, so there the stop stays requested and
+**Stop sandbox** stays available.
 
 Stopping the sandbox, or reaching its lifetime, does not delete retained sandbox storage.
 Cleaning it up needs its own separate consent.
@@ -618,9 +620,11 @@ That is not an error in PodWin. Small images leave out programs that larger ones
 An image without a shell runs the command directly, and the engine then reports a program
 that is missing as one that couldn't start.
 
-PodWin runs one trial sandbox at a time. A stopped trial sandbox keeps the one place until
-you close PodWin. Until then, a new trial says that a stopped sandbox holds the single
-sandbox slot and tells you to close PodWin.
+PodWin runs one trial sandbox at a time. The sandbox of a trial keeps the one place until
+you close PodWin, also after you stop it and after its lifetime ends. Until then, a new
+trial says that the sandbox of the last trial holds the single sandbox slot. It says so
+before it shows any review, and it tells you to close PodWin. While that sandbox still
+runs, the new trial tells you to stop it first.
 
 If PodWin can read that an image is built for a different processor than this PC, for
 example an x64-only image on an Arm64 PC, it shows a notice before the review and offers no

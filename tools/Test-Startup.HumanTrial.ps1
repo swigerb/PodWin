@@ -146,12 +146,13 @@ function Assert-HumanSandboxTrialResult([string] $Scenario) {
             Assert-HumanTrialStatus $succeeded 'stoppable human trial result'
             Assert-HumanTrialOutput
             Invoke-Button 'HumanSandboxTrialStop'
-            $stopped = (Get-ResourceValue 'HumanSandboxTrialStopped') + ' ' + $retained
-            Assert-HumanTrialStatus $stopped 'stopped human trial result'
+            # WSLc 3.1.0 never reports the session as ended, so the stop is requested and never confirmed. The person can ask again.
+            $requested = (Get-ResourceValue 'HumanSandboxTrialStopRequested') + ' ' + $retained
+            Assert-HumanTrialStatus $requested 'requested human trial stop'
             $stop = Wait-ForUi {
                 $candidate = By-Id 'HumanSandboxTrialStop'
-                if ($candidate -and -not $candidate.Current.IsEnabled) { $candidate }
-            } 'disabled Stop action after the human trial stops'
+                if ($candidate -and $candidate.Current.IsEnabled) { $candidate }
+            } 'enabled Stop action after the human trial stop was requested'
         }
         'HumanTrialListenerOff' {
             Assert-HumanTrialStatus $succeeded 'listener-off human trial result'
@@ -267,6 +268,22 @@ function Assert-HumanSandboxTrialProbesJourney {
     Write-Host 'PASS: HumanTrialProbes review, remembered choice and missing program journey.'
 }
 
+# The stop was requested and never confirmed, as on a real PC with WSLc 3.1.0, so the sandbox of the first trial keeps the one
+# slot until PodWin closes. A second trial says so in its result before it shows any review, and it does not send the person
+# back to Stop, which would give the same answer again.
+function Assert-HumanTrialSlotHeldAfterStop {
+    Open-HumanSandboxTrialConsent
+    $null = Wait-HumanTrialAppearance 'HumanSandboxTrialDialog' 'second human trial result dialog'
+    if (By-Id 'IHumanSandboxTrialConfirmation') {
+        throw 'A second human trial showed its review although the sandbox of the first trial holds the slot.'
+    }
+    Assert-HumanTrialStatus (Get-ResourceValue 'HumanSandboxTrialSlotHeld') 'slot text of the second human trial'
+    $stop = Wait-ForUi { By-Id 'HumanSandboxTrialStop' } 'second human trial Stop action'
+    if ($stop.Current.IsEnabled) { throw 'A second human trial that the held slot refused exposed an enabled Stop action.' }
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'HumanSandboxTrialDialog') } 'second human trial result dialog to close'
+}
+
 function Assert-HumanSandboxTrialJourney([string] $Scenario) {
     Connect-HumanSandboxTrialImages $Scenario
     if ($Scenario -ceq 'HumanTrialProbes') {
@@ -287,5 +304,8 @@ function Assert-HumanSandboxTrialJourney([string] $Scenario) {
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id 'HumanSandboxTrialDialog') } `
         "$Scenario result dialog to close"
+    if ($Scenario -ceq 'HumanTrialStop') {
+        Assert-HumanTrialSlotHeldAfterStop
+    }
     Write-Host "PASS: $Scenario human sandbox trial consent and result journey."
 }
