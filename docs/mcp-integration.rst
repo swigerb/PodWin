@@ -71,9 +71,13 @@ first.
 
 A copied configuration works only until you turn off MCP or close PodWin. Each
 time MCP starts, PodWin issues a new pipe name, so a configuration that you
-copied before no longer works. The page says so once when MCP turns on again in
-the same launch, and once when PodWin starts with MCP off after it was on.
-PodWin saves only the fact that MCP was on. It never saves a pipe name.
+copied before no longer works. Whenever MCP turns on, the page says so: a
+configuration from an earlier launch no longer works, and neither does one that
+you copied in this launch before MCP started again. The result line says it, and
+a notice on the connection card repeats it. The notice is not a live region, so
+the result line carries the message. The notice also appears when PodWin starts
+after it closed with MCP on. PodWin saves nothing for this except the MCP
+preference that it already keeps, and it never saves a pipe name.
 
 Any program that has the configuration can ask for sandboxes while MCP is on.
 Creating a sandbox, running a command in it and destroying it still need your

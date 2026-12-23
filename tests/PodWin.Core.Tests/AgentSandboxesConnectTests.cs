@@ -300,7 +300,7 @@ public sealed class AgentSandboxesConnectTests
     }
 
     [Fact]
-    public async Task TheNoticeNeverAppearsWhenPodWinStartsWithMcpOffAndItWasOff()
+    public async Task NoNoticeAppearsAtStartWhenPodWinStartsWithMcpOffAndItWasOff()
     {
         await using var h = new SandboxUiHarness();
         using var view = Build(h, new LaunchController(h.Session), out var settings);
@@ -308,14 +308,48 @@ public sealed class AgentSandboxesConnectTests
 
         view.Activate();
         await view.RefreshAsync(CancellationToken.None);
-        Assert.False(view.IsEarlierConfigurationsVisible);
 
-        await EnableAsync(view);
         Assert.False(view.IsEarlierConfigurationsVisible);
     }
 
+    // Turning MCP off saves that MCP is off, so the next start can't tell that a configuration was copied. Nothing new is
+    // saved for that. Turning MCP on says it instead, as long as nothing was copied in this launch.
     [Fact]
-    public async Task TheNoticeAppearsWhenMcpTurnsOnAgainAndClearsWhenAFreshConfigurationIsCopiedOrMcpTurnsOff()
+    public async Task TurningMcpOnSaysThatAConfigurationFromAnEarlierLaunchNoLongerWorksUntilOneIsCopied()
+    {
+        await using var h = new SandboxUiHarness();
+        h.Store.Settings = new(Appearance.Dark, null, new(false, new NetworkPolicy([]), new SandboxLimits(), 2, 2048));
+        var controller = new LaunchController(h.Session);
+        using var view = Build(h, controller, out var settings);
+        await settings.LoadAsync(CancellationToken.None);
+        view.Activate();
+        await view.RefreshAsync(CancellationToken.None);
+        Assert.False(view.IsEarlierConfigurationsVisible);
+        const string message =
+            "A configuration you copied in an earlier launch no longer works. Copy a new one and replace the old one in your client.";
+
+        await view.SetMcpEnabledAsync(true, CancellationToken.None);
+        await view.RefreshAsync(CancellationToken.None);
+
+        Assert.True(view.IsEarlierConfigurationsVisible);
+        Assert.Equal(message, view.EarlierConfigurationsMessage);
+        Assert.Equal("Earlier configurations no longer work " + message, view.EarlierConfigurationsName);
+
+        // A copy that fails copied nothing, so the notice stays.
+        view.CopyClientConfiguration(McpClientFormat.Json, new RecordingClipboard { Succeeds = false });
+        Assert.True(view.IsEarlierConfigurationsVisible);
+
+        // Turning MCP off and on again, still with nothing copied, says the same.
+        await view.SetMcpEnabledAsync(false, CancellationToken.None);
+        Assert.False(view.IsEarlierConfigurationsVisible);
+        await view.SetMcpEnabledAsync(true, CancellationToken.None);
+        await view.RefreshAsync(CancellationToken.None);
+        Assert.True(view.IsEarlierConfigurationsVisible);
+        Assert.Equal(message, view.EarlierConfigurationsMessage);
+    }
+
+    [Fact]
+    public async Task TurningMcpOnAgainAfterACopySaysThatEarlierConfigurationsOfThisLaunchNoLongerWorkEither()
     {
         await using var h = new SandboxUiHarness();
         var controller = new LaunchController(h.Session);
@@ -324,6 +358,8 @@ public sealed class AgentSandboxesConnectTests
         view.Activate();
         await EnableAsync(view);
         var firstPipe = controller.PipeName;
+        view.CopyClientConfiguration(McpClientFormat.Json, new RecordingClipboard());
+        Assert.False(view.IsEarlierConfigurationsVisible);
         await view.SetMcpEnabledAsync(false, CancellationToken.None);
         Assert.False(view.IsEarlierConfigurationsVisible);
 
@@ -342,6 +378,47 @@ public sealed class AgentSandboxesConnectTests
         await EnableAsync(view);
         Assert.True(view.IsEarlierConfigurationsVisible);
         await view.SetMcpEnabledAsync(false, CancellationToken.None);
+        Assert.False(view.IsEarlierConfigurationsVisible);
+    }
+
+    // One event, one voice: the result line says it, once, when MCP turns on, and the notice is not a live region.
+    [Fact]
+    public async Task TheResultLineSaysThatEarlierConfigurationsNoLongerWorkOnceWhenMcpTurnsOn()
+    {
+        await using var h = new SandboxUiHarness();
+        using var view = Build(h, new LaunchController(h.Session), out var settings);
+        await settings.LoadAsync(CancellationToken.None);
+        view.Activate();
+        const string saved = "Preference saved. Only this launch's UI action controls the listener.";
+
+        await view.SetMcpEnabledAsync(true, CancellationToken.None);
+        Assert.Equal(
+            saved + " A configuration you copied in an earlier launch no longer works. Copy a new one and replace the old one in your client.",
+            view.LastAction);
+
+        // Turning MCP off says nothing about it. After a copy, turning MCP on again says that this launch's configuration
+        // no longer works either.
+        view.CopyClientConfiguration(McpClientFormat.Json, new RecordingClipboard());
+        await view.SetMcpEnabledAsync(false, CancellationToken.None);
+        Assert.Equal(saved, view.LastAction);
+        await view.SetMcpEnabledAsync(true, CancellationToken.None);
+        Assert.Equal(
+            saved + " MCP is on again with a new connection. A configuration you copied before doesn't work. Copy a new one and replace the old one in your client.",
+            view.LastAction);
+    }
+
+    [Fact]
+    public async Task ADeclinedEnableSaysNothingAboutEarlierConfigurations()
+    {
+        await using var h = new SandboxUiHarness();
+        h.Dialogs.Accept = false;
+        using var view = Build(h, new LaunchController(h.Session), out var settings);
+        await settings.LoadAsync(CancellationToken.None);
+        view.Activate();
+
+        await view.SetMcpEnabledAsync(true, CancellationToken.None);
+
+        Assert.Equal("Listener enablement was not authorized.", view.LastAction);
         Assert.False(view.IsEarlierConfigurationsVisible);
     }
 
@@ -628,6 +705,12 @@ public sealed class AgentSandboxesConnectTests
         Assert.Equal("{x:Bind ViewModel.IsEarlierConfigurationsVisible, Mode=TwoWay}",
             (string?)ById("AgentMcpEarlierConfigurations").Attribute("IsOpen"));
         Assert.Equal("True", (string?)ById("AgentMcpEarlierConfigurations").Attribute("IsClosable"));
+        // One event, one voice: the result line announces it when MCP turns on, so the notice sets no live region, and what a
+        // screen reader says when it has focus follows the message that changes.
+        Assert.Null(ById("AgentMcpEarlierConfigurations").Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("{x:Bind ViewModel.EarlierConfigurationsName, Mode=OneWay}",
+            (string?)ById("AgentMcpEarlierConfigurations").Attribute("AutomationProperties.Name"));
+        Assert.Equal("Polite", (string?)ById("AgentSandboxesLastAction").Attribute("AutomationProperties.LiveSetting"));
 
         var code = SourceTree.Read(@"src\PodWin.App\AgentSandboxesPage.xaml.cs");
         Assert.Contains("ViewModel.CopyClientConfiguration(format, WindowsClipboardWriter.Instance)", code, StringComparison.Ordinal);

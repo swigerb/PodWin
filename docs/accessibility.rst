@@ -62,7 +62,10 @@ Agent connection card's copy actions use ``AgentMcpCopyJson``,
 ``AgentMcpCopyRaw`` and ``AgentMcpCopyFor``. The menu items of **Copy for** use
 ``AgentMcpCopyForGitHubCopilot``, ``AgentMcpCopyForVisualStudioCode`` and
 ``AgentMcpCopyForClaudeDesktop``. While MCP is off the three buttons are disabled
-and their description says why.
+and their description says why. The notice about earlier configurations
+(``AgentMcpEarlierConfigurations``) sets no live region: the result line
+(``AgentSandboxesLastAction``) says it once when MCP turns on. The notice's
+accessible name is its title and its message.
 
 In the Destroy approval and in the retained-data dialog, the tag is also a line
 above the fields (``ConsentConsequence``). The dialog and its primary button

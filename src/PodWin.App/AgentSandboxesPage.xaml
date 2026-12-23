@@ -97,8 +97,7 @@
                                  AutomationProperties.AutomationId="AgentMcpEarlierConfigurations"
                                  Title="{x:Bind ViewModel.EarlierConfigurationsTitle}"
                                  Message="{x:Bind ViewModel.EarlierConfigurationsMessage, Mode=OneWay}"
-                                 AutomationProperties.Name="{x:Bind ViewModel.EarlierConfigurationsTitle}"
-                                 AutomationProperties.LiveSetting="Polite"
+                                 AutomationProperties.Name="{x:Bind ViewModel.EarlierConfigurationsName, Mode=OneWay}"
                                  Severity="Informational" />
                         <StackPanel Spacing="{StaticResource PodWinSpaceSmall}"
                                     Visibility="{x:Bind ViewModel.IsClientCopyVisible, Mode=OneWay}">

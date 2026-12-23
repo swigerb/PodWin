@@ -15,6 +15,8 @@ public sealed partial class AgentSandboxesViewModel
     private bool servedInThisLaunch;
     private bool wasServing;
     private bool launchNoticeChecked;
+    private bool copiedInThisLaunch;
+    private string earlierConfigurationsKey = "McpEarlierConfigurationsOff";
 
     [ObservableProperty]
     public partial McpClientFormat PreviewFormat { get; private set; } = McpClientFormat.Json;
@@ -47,8 +49,9 @@ public sealed partial class AgentSandboxesViewModel
     public string CopyForClaudeDesktopHelp => PresetHelp(McpClientFormat.ClaudeDesktop);
 
     public string EarlierConfigurationsTitle => strings.GetString("McpEarlierConfigurationsTitle");
-    public string EarlierConfigurationsMessage => strings.GetString(IsMcpEnabled ?
-        "McpEarlierConfigurationsOn" : "McpEarlierConfigurationsOff");
+    public string EarlierConfigurationsMessage => strings.GetString(earlierConfigurationsKey);
+    // What a screen reader says when the notice has focus. The notice is not a live region.
+    public string EarlierConfigurationsName => Join(EarlierConfigurationsTitle, EarlierConfigurationsMessage);
 
     // Each line is built from the action's tag, so that the page, the dialogs and the guide say the same.
     public string ScopeKillLine => FormatText("AgentSandboxesScopeKillLine", strings.GetString("AgentSandboxKillTag"));
@@ -73,6 +76,7 @@ public sealed partial class AgentSandboxesViewModel
         if (!ClipboardCopy.TryCopy(clipboard, () => text, ClipboardWriteOptions.Private))
             return strings.GetString("AgentSandboxesCopyConfigFailed");
         // A configuration copied now is the current one, so the notice about earlier ones has done its job.
+        copiedInThisLaunch = true;
         IsEarlierConfigurationsVisible = false;
         return CopiedMessage(format, raw);
     }
@@ -161,15 +165,17 @@ public sealed partial class AgentSandboxesViewModel
             McpClientConfigurations.ConfigurationFile(format)),
         ClientCopyNote);
 
-    // The notice about earlier configurations appears once per cause: MCP was on in an earlier launch and is off now, or
-    // MCP starts again in this launch. Each start of MCP issues a new connection, so an older configuration can't work.
+    // The notice about earlier configurations has two causes. MCP was on when PodWin last closed, and is off now. Or MCP has
+    // just turned on: each start issues a new connection, so a configuration from before can't work, and if nothing was
+    // copied in this launch, it is from an earlier launch. The second cause needs no saved value, because it is said when
+    // MCP turns on and not at the start of the next launch, which can't know, because Disable MCP saves that MCP is off.
     private void TrackEarlierConfigurations()
     {
         var serving = McpState == AgentMcpState.Serving;
         if (serving && !wasServing)
         {
-            if (servedInThisLaunch)
-                IsEarlierConfigurationsVisible = true;
+            earlierConfigurationsKey = copiedInThisLaunch ? "McpEarlierConfigurationsOn" : "McpEarlierConfigurationsLaunch";
+            IsEarlierConfigurationsVisible = true;
             servedInThisLaunch = true;
         }
         else if (!serving && wasServing)
@@ -179,10 +185,17 @@ public sealed partial class AgentSandboxesViewModel
         {
             launchNoticeChecked = true;
             if (!serving && !servedInThisLaunch && settings.CurrentAgentSandboxes.Enabled)
+            {
+                earlierConfigurationsKey = "McpEarlierConfigurationsOff";
                 IsEarlierConfigurationsVisible = true;
+            }
         }
         OnPropertyChanged(nameof(EarlierConfigurationsMessage));
+        OnPropertyChanged(nameof(EarlierConfigurationsName));
     }
+
+    // The result line is the one message that is announced when MCP turns on, so it carries what the notice says.
+    private string EarlierConfigurationsSaid => IsEarlierConfigurationsVisible ? EarlierConfigurationsMessage : "";
 
     private string FormatText(string key, params object[] values) =>
         string.Format(CultureInfo.CurrentCulture, strings.GetString(key), values);

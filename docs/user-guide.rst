@@ -677,9 +677,12 @@ Agent Sandboxes and opt-in MCP
   turn MCP on, and PodWin saves nothing about it.
 * A copied configuration is valid until you turn off MCP or close PodWin. Each time MCP starts,
   PodWin issues a new connection, so a configuration that you copied before no longer works.
-  When MCP turns on again, or PodWin starts with MCP off after it was on, the page says once
-  that earlier configurations no longer work. PodWin saves only the fact that MCP was on. It
-  never saves the connection name.
+  Whenever you turn on MCP, the page says that earlier configurations no longer work: one from
+  an earlier launch or, if you copied one in this launch, one from before MCP started again.
+  The result line says it, and a notice on the connection card repeats it. The notice is not a
+  live region, so the result line carries the message. The notice also appears when PodWin
+  starts after it closed with MCP on. PodWin saves nothing for this except the MCP preference
+  that it already keeps, and it never saves the connection name.
 * Any program that has this configuration can ask for sandboxes while MCP is on. Creating a
   sandbox, running a command in it and destroying it still need your approval. Listing
   sandboxes doesn't. For each sandbox, a list shows its ID, its container ID, its state, when
