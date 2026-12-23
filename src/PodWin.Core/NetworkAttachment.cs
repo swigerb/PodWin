@@ -16,9 +16,14 @@ public sealed record NetworkContainerFact(
 public static class NetworkAttachments
 {
     /// <summary>
-    /// A container is on a network when the network lists its endpoint, when the container lists the network, or when
-    /// the container was started in that network's mode. A stopped container has no endpoint, so the second and third
-    /// ways matter.
+    /// A container is on a network when the network lists its endpoint, or when the container lists the network by name or
+    /// ID. Its network mode never proves it: Docker keeps the mode that a container was made with when the container is
+    /// disconnected, so a container can have the mode of a network that it has left. A created or a stopped container has
+    /// no endpoint, but it does list its networks. Docker adds the entry of the network when it creates the container,
+    /// clears only the addresses of the entry when the container stops, and removes the entry only for a disconnect
+    /// (moby <c>daemon/container_operations.go</c>: <c>updateContainerNetworkSettings</c>, <c>releaseNetwork</c>,
+    /// <c>DisconnectFromNetwork</c>). WSLc copies the entries and the mode into its inspect as they are
+    /// (<see href="https://github.com/microsoft/WSL/blob/3.1.0/src/windows/wslcsession/WSLCContainer.cpp#L2597-L2792">WSLCContainer.cpp</see>).
     /// </summary>
     public static bool IsAttached(NetworkInspect network, NetworkContainerFact container)
     {
@@ -26,9 +31,7 @@ public static class NetworkAttachments
         ArgumentNullException.ThrowIfNull(container);
         return network.Containers.ContainsKey(container.Id) ||
             container.Networks.Contains(network.Name, StringComparer.Ordinal) ||
-            container.Networks.Contains(network.Id, StringComparer.Ordinal) ||
-            string.Equals(container.NetworkMode, network.Name, StringComparison.Ordinal) ||
-            string.Equals(container.NetworkMode, network.Id, StringComparison.Ordinal);
+            container.Networks.Contains(network.Id, StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -236,9 +239,9 @@ public static class NetworkAttachmentPlanner
     }
 
     /// <summary>
-    /// The container's networks are the listed ones that it is on, and every name that it lists or starts in but the
-    /// list doesn't hold. A name that PodWin can't place counts as another network, so "last network" is said only
-    /// when it is known.
+    /// The container's networks are the listed ones that it is on, and every name that it lists but the list doesn't hold.
+    /// A name that PodWin can't place counts as another network, so "last network" is said only when it is known. The
+    /// network mode of the container plays no part, as in <see cref="NetworkAttachments.IsAttached"/>.
     /// </summary>
     private static bool OnlyNetworkOf(
         NetworkMutationInventory inventory, NetworkInspect network, NetworkContainerFact container)
@@ -249,9 +252,7 @@ public static class NetworkAttachmentPlanner
         bool Placed(string name) => inventory.Items.Any(item =>
             string.Equals(item.Network.Name, name, StringComparison.Ordinal) ||
             string.Equals(item.Network.Id, name, StringComparison.Ordinal));
-        var unplaced = container.Networks.Any(name => !Placed(name)) ||
-            (container.NetworkMode is not ("" or "default") && !Placed(container.NetworkMode));
-        return !unplaced && known.Count == 1 && known.Contains(network.Id);
+        return known.Count == 1 && known.Contains(network.Id) && container.Networks.All(Placed);
     }
 }
 

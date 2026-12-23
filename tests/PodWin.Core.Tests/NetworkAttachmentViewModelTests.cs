@@ -42,8 +42,8 @@ public sealed class NetworkAttachmentViewModelTests
     // The network "data" has the container "db" and not the container "web".
     private static NetworkMutationInventory Base(bool webOnData = false) => Inv(
         [Net("data", dataId, webOnData ? [dbId, webId] : [dbId])],
-        Ctr(webId, "web", mode: webOnData ? "data" : "bridge", networks: webOnData ? [] : ["bridge"]),
-        Ctr(dbId, "db", mode: "data", networks: []));
+        Ctr(webId, "web", mode: webOnData ? "data" : "bridge", networks: webOnData ? ["data"] : ["bridge"]),
+        Ctr(dbId, "db", mode: "data", networks: ["data"]));
 
     private sealed class Clock
     {
@@ -145,7 +145,7 @@ public sealed class NetworkAttachmentViewModelTests
     [Fact]
     public void AnOrdinaryNetworkOffersBothActionsWithAnIdOfItsOwnForEachControl()
     {
-        var model = Model(Inv([Net("data", dataId, dbId), Net("other", otherId)], Ctr(webId, "web"), Ctr(dbId, "db", mode: "data", networks: [])));
+        var model = Model(Inv([Net("data", dataId, dbId), Net("other", otherId)], Ctr(webId, "web"), Ctr(dbId, "db", mode: "data", networks: ["data"])));
 
         var data = Row(model, "data");
         var other = Row(model, "other");
@@ -217,7 +217,7 @@ public sealed class NetworkAttachmentViewModelTests
     {
         var model = Model(Inv([Net("data", dataId)],
             Ctr(webId, "web", mode: "host", networks: ["host"]),
-            Ctr(dbId, "db", mode: "data", networks: [])));
+            Ctr(dbId, "db", mode: "data", networks: ["data"])));
         var row = Row(model, "data");
 
         Assert.False(row.CanConnect);
@@ -229,7 +229,7 @@ public sealed class NetworkAttachmentViewModelTests
     [Fact]
     public void AnEndpointWhoseContainerIsNotInTheListCannotBeDisconnectedAndSaysWhy()
     {
-        var model = Model(Inv([Net("data", dataId, dbId, new string('9', 64))], Ctr(dbId, "db", mode: "data", networks: [])));
+        var model = Model(Inv([Net("data", dataId, dbId, new string('9', 64))], Ctr(dbId, "db", mode: "data", networks: ["data"])));
 
         var endpoints = Row(model, "data").Endpoints;
 
@@ -337,12 +337,12 @@ public sealed class NetworkAttachmentViewModelTests
         [
             Model(Base()),
             Model(Base(webOnData: true)),
-            Model(Inv([Net("host", dataId, dbId), Net("none", otherId)], Ctr(webId, "web"), Ctr(dbId, "db", mode: "host", networks: []))),
+            Model(Inv([Net("host", dataId, dbId), Net("none", otherId)], Ctr(webId, "web"), Ctr(dbId, "db", mode: "host", networks: ["host"]))),
             Model(Base(), context: older),
             Model(Base() with { Containers = null }),
-            Model(Inv([Net("data", dataId, dbId, new string('9', 64))], Ctr(dbId, "db", mode: "data", networks: []))),
+            Model(Inv([Net("data", dataId, dbId, new string('9', 64))], Ctr(dbId, "db", mode: "data", networks: ["data"]))),
             Model(Inv([Net("data", dataId)], Ctr(webId, "web", mode: "container:abc", networks: []))),
-            Model(Inv([Net("data", dataId, dbId)], Ctr(dbId, "db", mode: "data", networks: []))),
+            Model(Inv([Net("data", dataId, dbId)], Ctr(dbId, "db", mode: "data", networks: ["data"]))),
             Model(Inv([Net("data", dataId, dbId), Net("none", otherId)])),
         ];
         var disconnected = Model(Base());
@@ -380,7 +380,7 @@ public sealed class NetworkAttachmentViewModelTests
     public void TheConnectDialogListsTheContainersThatAreNotOnTheNetworkAndSaysWhyOnesCannotBeChosen()
     {
         var model = Model(Inv([Net("data", dataId, dbId)],
-            Ctr(webId, "web"), Ctr(dbId, "db", mode: "data", networks: []),
+            Ctr(webId, "web"), Ctr(dbId, "db", mode: "data", networks: ["data"]),
             Ctr(new string('3', 64), "shared", mode: "container:abc", networks: []),
             Ctr(new string('4', 64), "isolated", mode: "none", networks: ["none"]),
             Ctr(new string('5', 64), "hosted", mode: "host", networks: ["host"]),
@@ -500,7 +500,7 @@ public sealed class NetworkAttachmentViewModelTests
     public void TheReviewOfADisconnectNamesTheLastNetworkAndEveryPublishedPort()
     {
         NetworkPublishedPort[] ports = [new("127.0.0.1", "8081", "80/tcp"), new("::1", "8443", "443/tcp"), new("", "5000", "5000/udp")];
-        var model = Model(Inv([Net("data", dataId, webId)], Ctr(webId, "web", mode: "data", networks: [], ports: ports)));
+        var model = Model(Inv([Net("data", dataId, webId)], Ctr(webId, "web", mode: "data", networks: ["data"], ports: ports)));
         var picker = model.AttachmentPicker(Row(model, "data"), NetworkAttachmentAction.Disconnect)!;
         picker.SelectedCandidate = Assert.Single(picker.Candidates);
 
@@ -815,7 +815,7 @@ public sealed class NetworkAttachmentViewModelTests
     {
         var clock = new Clock();
         NetworkMutationInventory Initial() => Inv([Net("data", dataId, dbId), Net("spare", otherId)],
-            Ctr(webId, "web"), Ctr(dbId, "db", mode: "data", networks: []));
+            Ctr(webId, "web"), Ctr(dbId, "db", mode: "data", networks: ["data"]));
         var model = Model(Initial(), clock);
         await Change(model, Connect(), new Flow { Fresh = Initial });
         Assert.True(model.Outcome.OffersRefresh);

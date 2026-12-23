@@ -174,8 +174,6 @@ public sealed class NetworkAttachmentTests
     [InlineData("endpoint")]
     [InlineData("networks-name")]
     [InlineData("networks-id")]
-    [InlineData("mode-name")]
-    [InlineData("mode-id")]
     public void EveryWayThatAContainerIsOnANetworkCountsAndBlocksAConnectAndAllowsADisconnect(string way)
     {
         var inventory = OnNetwork(way);
@@ -185,6 +183,22 @@ public sealed class NetworkAttachmentTests
 
         Assert.Equal([NetworkAttachmentBlockCode.AlreadyConnected], connect.Blocks.Select(block => block.Code));
         Assert.True(disconnect.IsExecutable);
+    }
+
+    // Docker removes the entry of a network for a disconnect and keeps the mode that the container was made with, so a
+    // container can have the mode of a network that it has left. Only the endpoint and the entry say that it is on one.
+    [Theory]
+    [InlineData("data")]
+    [InlineData("id")]
+    public void TheNetworkModeOfAContainerIsNotProofThatItIsOnTheNetwork(string reference)
+    {
+        var inventory = Inventory(Container(webId, mode: reference == "id" ? dataId : "data", networks: []));
+
+        var connect = NetworkAttachmentPlanner.Plan(inventory, Connect(webId), capable);
+        var disconnect = NetworkAttachmentPlanner.Plan(inventory, Disconnect(webId), capable);
+
+        Assert.True(connect.IsExecutable);
+        Assert.Equal([NetworkAttachmentBlockCode.NotConnected], disconnect.Blocks.Select(block => block.Code));
     }
 
     [Fact]
@@ -295,21 +309,24 @@ public sealed class NetworkAttachmentTests
     [Fact]
     public void TheLastNetworkIsSaidOnlyWhenItIsKnownToBeTheOnlyOne()
     {
-        var only = Inventory(Container(webId, mode: "data", networks: []));
+        var only = Inventory(Container(webId, mode: "data", networks: ["data"]));
         var viaEndpoint = InventoryOf([Net("data", dataId, webId)], Container(webId, mode: "", networks: []));
         var twoNetworks = InventoryOf([Net("data", dataId), Net("other", otherId)],
             Container(webId, mode: "data", networks: ["data", "other"]));
         var unplaced = Inventory(Container(webId, mode: "data", networks: ["data", "elsewhere"]));
-        var modeNotListed = InventoryOf([Net("data", dataId, webId)], Container(webId, mode: "bridge", networks: []));
-        var secondByMode = InventoryOf([Net("data", dataId), Net("other", otherId)],
+        // The container was made on the bridge and left it, so its mode names a network that it is not on. The network
+        // mode is not a network of the container, whether or not the list holds it.
+        var leftTheNetworkItWasMadeOn = InventoryOf([Net("data", dataId, webId)],
+            Container(webId, mode: "bridge", networks: ["data"]));
+        var leftOneListedNetwork = InventoryOf([Net("data", dataId), Net("other", otherId)],
             Container(webId, mode: "other", networks: ["data"]));
 
         Assert.True(NetworkAttachmentPlanner.Plan(only, Disconnect(webId), capable).IsLastNetwork);
         Assert.True(NetworkAttachmentPlanner.Plan(viaEndpoint, Disconnect(webId), capable).IsLastNetwork);
         Assert.False(NetworkAttachmentPlanner.Plan(twoNetworks, Disconnect(webId), capable).IsLastNetwork);
         Assert.False(NetworkAttachmentPlanner.Plan(unplaced, Disconnect(webId), capable).IsLastNetwork);
-        Assert.False(NetworkAttachmentPlanner.Plan(modeNotListed, Disconnect(webId), capable).IsLastNetwork);
-        Assert.False(NetworkAttachmentPlanner.Plan(secondByMode, Disconnect(webId), capable).IsLastNetwork);
+        Assert.True(NetworkAttachmentPlanner.Plan(leftTheNetworkItWasMadeOn, Disconnect(webId), capable).IsLastNetwork);
+        Assert.True(NetworkAttachmentPlanner.Plan(leftOneListedNetwork, Disconnect(webId), capable).IsLastNetwork);
         Assert.False(NetworkAttachmentPlanner.Plan(only, Connect(dbId), capable).IsLastNetwork);
     }
 
@@ -317,12 +334,13 @@ public sealed class NetworkAttachmentTests
     public void ADisconnectNamesThePortsThatTheContainerPublishesAndAConnectNamesNone()
     {
         NetworkPublishedPort[] ports = [new("127.0.0.1", "8081", "80/tcp"), new("", "9000", "9000/udp")];
-        var inventory = Inventory(Container(webId, mode: "data", networks: [], ports: ports));
+        var inventory = Inventory(Container(webId, mode: "data", networks: ["data"], ports: ports));
 
         var disconnect = NetworkAttachmentPlanner.Plan(inventory, Disconnect(webId), capable);
         var connect = NetworkAttachmentPlanner.Plan(
             Inventory(Container(webId, ports: ports)), Connect(webId), capable);
 
+        Assert.True(disconnect.IsExecutable);
         Assert.Equal(ports, disconnect.PublishedPorts);
         Assert.Empty(connect.PublishedPorts);
     }
@@ -333,13 +351,15 @@ public sealed class NetworkAttachmentTests
         NetworkPublishedPort[] ports = [new("127.0.0.1", "8081", "80/tcp")];
         NetworkAttachmentPlan Reviewed(Func<NetworkContainerFact, NetworkContainerFact>? change = null)
         {
-            var container = Container(webId, mode: "data", networks: [], ports: ports);
+            var container = Container(webId, mode: "data", networks: ["data"], ports: ports);
             return NetworkAttachmentPlanner.Plan(
                 Inventory(change?.Invoke(container) ?? container), Disconnect(webId), capable);
         }
 
         var reviewed = Reviewed();
 
+        Assert.True(reviewed.IsExecutable);
+        Assert.True(reviewed.IsLastNetwork);
         Assert.True(reviewed.Matches(Reviewed()));
         Assert.False(reviewed.Matches(Reviewed(container => container with { State = "exited" })));
         Assert.False(reviewed.Matches(Reviewed(container => container with { Name = "web2" })));
@@ -412,19 +432,20 @@ public sealed class NetworkAttachmentTests
     public async Task AChangeBetweenTheReviewAndTheCommandEndsBeforeTheCommandAndSaysThatNothingRan()
     {
         NetworkPublishedPort[] ports = [new("127.0.0.1", "8081", "80/tcp")];
-        var reviewedInventory = Inventory(Container(webId, mode: "data", networks: [], ports: ports));
+        var reviewedInventory = Inventory(Container(webId, mode: "data", networks: ["data"], ports: ports));
         var request = Disconnect(webId);
         var plan = NetworkAttachmentPlanner.Plan(reviewedInventory, request, capable);
         var changes = new Dictionary<string, NetworkMutationInventory>
         {
-            ["state"] = Inventory(Container(webId, mode: "data", networks: [], state: "exited", ports: ports)),
-            ["name"] = Inventory(Container(webId, name: "renamed", mode: "data", networks: [], ports: ports)),
-            ["ports"] = Inventory(Container(webId, mode: "data", networks: [])),
+            ["state"] = Inventory(Container(webId, mode: "data", networks: ["data"], state: "exited", ports: ports)),
+            ["name"] = Inventory(Container(webId, name: "renamed", mode: "data", networks: ["data"], ports: ports)),
+            ["ports"] = Inventory(Container(webId, mode: "data", networks: ["data"])),
             ["second network"] = InventoryOf([Net("data", dataId), Net("other", otherId)],
-                Container(webId, mode: "data", networks: ["other"], ports: ports)),
-            ["no longer connected"] = Inventory(Container(webId, mode: "bridge", networks: [], ports: ports)),
+                Container(webId, mode: "data", networks: ["data", "other"], ports: ports)),
+            // Someone else disconnected it: the entry is gone and the mode still names the network.
+            ["no longer connected"] = Inventory(Container(webId, mode: "data", networks: [], ports: ports)),
             ["container gone"] = Inventory(Container(dbId, name: "db")),
-            ["network gone"] = InventoryOf([], Container(webId, mode: "data", networks: [], ports: ports)),
+            ["network gone"] = InventoryOf([], Container(webId, mode: "data", networks: ["data"], ports: ports)),
             ["session"] = reviewedInventory with { Session = new RuntimeSession(8, "Other") },
             ["containers unknown"] = reviewedInventory with { Containers = null }
         };
@@ -629,14 +650,12 @@ public sealed class NetworkAttachmentTests
         NetworkMutationInventoryItem[] networks, params NetworkContainerFact[] containers) =>
         new(session, networks, containers.Length > 0 ? containers : [Container(webId), Container(dbId, name: "db")]);
 
-    // The container "web" on the network "data", in one of the five ways that the list can show it.
+    // The container "web" on the network "data", in one of the three ways that the list can show it.
     private static NetworkMutationInventory OnNetwork(string way) => way switch
     {
         "endpoint" => InventoryOf([Net("data", dataId, webId)], Container(webId, mode: "bridge", networks: ["bridge"])),
         "networks-name" => Inventory(Container(webId, networks: ["data"])),
         "networks-id" => Inventory(Container(webId, networks: [dataId])),
-        "mode-name" => Inventory(Container(webId, mode: "data", networks: [])),
-        "mode-id" => Inventory(Container(webId, mode: dataId, networks: [])),
         _ => throw new ArgumentOutOfRangeException(nameof(way))
     };
 

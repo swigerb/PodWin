@@ -1041,6 +1041,20 @@ function Assert-NetworkAttachJourney([string] $TraceAfterCreate) {
     Assert-NetworkCreateOutcome 'Success' (Get-NetworkCreateText 'NetworksConnectSucceeded' @('smoke-refresh-fails', $net)) `
         (Get-NetworkCreateText 'OutcomeRefreshed') 'Connect after Refresh inventory'
     Assert-Calls 0 $recoveredTrace
-    $script:networkAttachFinalTrace = $recoveredTrace
-    Write-Host 'PASS: Connect and Disconnect listed the containers, refused a container in the host network, reviewed every change with Cancel as the default, and dispatched each command once, including a refusal, an unknown result, a list that lagged and a failed refresh.'
+
+    # smoke-endpoint was made on podwin-smoke. Docker keeps the mode of a container when it is disconnected, so the list
+    # has to show the container off the network afterwards, and Connect has to offer it again.
+    $script:phase = 'Connect and Disconnect: the network that the container was made on'
+    Confirm-NetworkAttach 'podwin-smoke' 'Disconnect' 'smoke-endpoint'
+    $leftTrace = "$recoveredTrace,gate:NetworkRemove,info,$read,owned:network-disconnect:podwin-smoke:smoke-endpoint,gate:NetworkInspect,info,$read"
+    Assert-NetworkCreateOutcome 'Success' (Get-NetworkCreateText 'NetworksDisconnectSucceeded' @('smoke-endpoint', 'podwin-smoke')) `
+        (Get-NetworkCreateText 'OutcomeRefreshed') 'Disconnect from the network that the container was made on'
+    Assert-Calls 0 $leftTrace
+    Confirm-NetworkAttach 'podwin-smoke' 'Connect' 'smoke-endpoint'
+    $backTrace = "$leftTrace,gate:NetworkRemove,info,$read,owned:network-connect:podwin-smoke:smoke-endpoint,gate:NetworkInspect,info,$read"
+    Assert-NetworkCreateOutcome 'Success' (Get-NetworkCreateText 'NetworksConnectSucceeded' @('smoke-endpoint', 'podwin-smoke')) `
+        (Get-NetworkCreateText 'OutcomeRefreshed') 'Connect to the network that the container was made on'
+    Assert-Calls 0 $backTrace
+    $script:networkAttachFinalTrace = $backTrace
+    Write-Host 'PASS: Connect and Disconnect listed the containers, refused a container in the host network, reviewed every change with Cancel as the default, and dispatched each command once, including a refusal, an unknown result, a list that lagged, a failed refresh, and a container that left the network that it was made on and joined it again.'
 }

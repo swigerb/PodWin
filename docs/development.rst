@@ -259,9 +259,12 @@ The same run then connects and disconnects containers. In this launch only, the 
 containers: ``smoke-web`` (running on the bridge, publishing ``127.0.0.1:8081`` to ``80/tcp``), ``smoke-stopped``
 (exited), ``smoke-host`` (host network) and ``smoke-fails``, ``smoke-unknown``, ``smoke-lag`` and
 ``smoke-refresh-fails``, which give the other results. The fake accepts ``network connect`` and ``network disconnect``
-only for a network that the run created, for a container that it holds, and with the exact argument list that PodWin
+only for a network that the run created or ``podwin-smoke``, for a container that it holds, and with the exact argument list that PodWin
 sends (``--network-alias`` before the two full IDs when there is an alias). It throws on any other list, so a wrong
-list fails the run. The journey opens the Connect dialog of ``zz-net`` and requires the reason that ``smoke-host``
+list fails the run. Like Docker, it keeps for each container the network mode that the container was made with and the
+entry of each network that it is on: a connect adds an entry, a disconnect removes one and the mode never changes, so a
+container can leave the network that it was made on. It refuses a connect to a network that the container is on and a
+disconnect from one that it is not on. The journey opens the Connect dialog of ``zz-net`` and requires the reason that ``smoke-host``
 can't be chosen, with **Review** off. It requires an alias of ``-bad``, ``bad-`` or ``a b`` to be refused beside its
 field and next to **Review**, and it puts the window at 900 x 640 to require the reason, **Review** and **Cancel**
 inside it. Cancel is the focused default in each review, dispatches nothing and leaves no result: the Connect review of
@@ -272,7 +275,11 @@ one list read and the success result) and disconnects it from the endpoint list 
 ``owned:network-disconnect:zz-net:smoke-web``). The other containers give the other results: ``smoke-fails`` (WSLc
 reported a failure), ``smoke-unknown`` (unknown), ``smoke-lag`` (the warning that the list doesn't show it yet, and one
 **Refresh inventory** settles it) and ``smoke-refresh-fails`` (the failed-refresh warning, which is also checked at
-900 x 640, and one **Refresh inventory** settles it). ``NativeSmokeNetworkAttachTests`` runs the same services on the
+900 x 640, and one **Refresh inventory** settles it). The journey ends with ``smoke-endpoint``, which was made on
+``podwin-smoke``: it disconnects it from that network and requires the success result (the list shows it off the
+network, although its mode still names ``podwin-smoke``), then connects it to ``podwin-smoke`` again, with one
+``owned:network-disconnect:podwin-smoke:smoke-endpoint`` and one ``owned:network-connect:podwin-smoke:smoke-endpoint``
+dispatch. ``NativeSmokeNetworkAttachTests`` runs the same services on the
 same fake and pins each trace, read count and argument list in the script. The old-client state (WSLc older than
 3.1.0) has no harness path, because the fake reports 3.1.0 for the whole run; the unit tests and the XAML tests cover
 it. Only a confirmed Delete, Create network, Connect or Disconnect review dispatches a network mutation: the

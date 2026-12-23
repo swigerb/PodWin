@@ -320,8 +320,29 @@ public sealed class NativeSmokeNetworkAttachTests
             model.Outcome.Current);
         AssertHarnessHas("Assert-Calls 0 $recoveredTrace");
 
-        // Six commands were dispatched, once for every change, and no container list of the other pages was read.
-        Assert.Equal(mutationsBefore + 6, fake.NetworkMutations);
+        // The network that smoke-endpoint was made on: it leaves, the list shows it off the network, and it joins again.
+        clock.Advance();
+        Assert.True(await ChangeAsync(connection, model, new(NetworkAttachmentAction.Disconnect, NativeSmokeRuntime.OwnedNetworkId,
+            NativeSmokeRuntime.OwnedNetworkEndpointContainerId)));
+        var left = Delta(fake, ref trace);
+        Assert.Equal($"gate:NetworkRemove,info,{Read(4)},owned:network-disconnect:podwin-smoke:smoke-endpoint,gate:NetworkInspect,info,{Read(4)}", left);
+        AssertHarnessHas($"$leftTrace = \"$recoveredTrace,{Script(left)}\"");
+        Assert.Equal(new(OutcomeSeverity.Success, "Container smoke-endpoint disconnected from podwin-smoke", "Inventory refreshed.", false),
+            model.Outcome.Current);
+        AssertHarnessHas("Assert-Calls 0 $leftTrace");
+        clock.Advance();
+        Assert.True(await ChangeAsync(connection, model, new(NetworkAttachmentAction.Connect, NativeSmokeRuntime.OwnedNetworkId,
+            NativeSmokeRuntime.OwnedNetworkEndpointContainerId)));
+        var back = Delta(fake, ref trace);
+        Assert.Equal($"gate:NetworkRemove,info,{Read(4)},owned:network-connect:podwin-smoke:smoke-endpoint,gate:NetworkInspect,info,{Read(4)}", back);
+        AssertHarnessHas($"$backTrace = \"$leftTrace,{Script(back)}\"");
+        Assert.Equal(new(OutcomeSeverity.Success, "Container smoke-endpoint connected to podwin-smoke", "Inventory refreshed.", false),
+            model.Outcome.Current);
+        AssertHarnessHas("Assert-Calls 0 $backTrace");
+        AssertHarnessHas("$script:networkAttachFinalTrace = $backTrace");
+
+        // Eight commands were dispatched, once for every change, and no container list of the other pages was read.
+        Assert.Equal(mutationsBefore + 8, fake.NetworkMutations);
         Assert.Equal(0, fake.InventoryReads);
         Assert.True(missing.Count == 0, "The owned-session harness lacks:\n" + string.Join("\n", missing));
     }
@@ -350,6 +371,91 @@ public sealed class NativeSmokeNetworkAttachTests
         Assert.Contains("smoke-stopped", Names(model.AttachmentPicker(Net(), NetworkAttachmentAction.Connect)!.Candidates));
         Assert.Null(model.AttachmentPicker(Net(), NetworkAttachmentAction.Disconnect));
         Assert.Equal("No container is connected to this network.", Net().DisconnectUnavailableReason);
+        Assert.Equal(0, fake.InventoryReads);
+    }
+
+    [Fact]
+    public async Task AContainerMadeOnANetworkLeavesItComesBackAndLeavesAgainAsItsLastNetwork()
+    {
+        var (fake, connection, model, clock, lease, owner) = await StartedAsync();
+        using var disposeLease = lease;
+        using var disposeOwner = owner;
+        var smokeId = NativeSmokeRuntime.OwnedNetworkId;
+        var endpointId = NativeSmokeRuntime.OwnedNetworkEndpointContainerId;
+        var mutationsBefore = fake.NetworkMutations;
+        NetworkListItem Row(string name) => model.Items.Single(item => item.Name == name);
+        static string[] Names(IEnumerable<NetworkAttachCandidate> candidates) => [.. candidates.Select(candidate => candidate.Name)];
+        NetworkAttachmentRequest Request(NetworkAttachmentAction action, string network) => new(action, network, endpointId);
+
+        // What Docker keeps for the container: the mode that it was made with, and the entry of each network that it is on.
+        async Task<(string Mode, string[] Networks)> InspectAsync()
+        {
+            var inspected = await fake.RunAsync(
+                ["--session", "PodWin", "container", "inspect", "--format", "json", endpointId], default);
+            var container = Assert.Single(WslcJson.ParseContainerInspectBatch(inspected.StandardOutput, [endpointId]));
+            return (container.HostConfig.NetworkMode, [.. container.NetworkSettings.Networks.Keys]);
+        }
+
+        // The number of containers that Delete counts on a network.
+        async Task<int?> CountAsync(string network) => (await connection.ReadNetworkInventoryAsync(owned, capabilities, default))
+            .Items.Single(item => item.Network.Name == network).AttachedContainerCount;
+
+        // smoke-endpoint was made on podwin-smoke: its mode, its entry and the endpoint of the network agree.
+        var (mode, networks) = await InspectAsync();
+        Assert.Equal("podwin-smoke", mode);
+        Assert.Equal(["podwin-smoke"], networks);
+        Assert.Equal(2, await CountAsync("podwin-smoke"));
+
+        // It leaves that network. It is the only network of the container, and the review says so.
+        var leaving = model.AttachmentPicker(Row("podwin-smoke"), NetworkAttachmentAction.Disconnect)!;
+        Assert.Equal(["smoke-endpoint"], Names(leaving.Candidates));
+        leaving.SelectedCandidate = Assert.Single(leaving.Candidates);
+        Assert.Contains("It loses all network access.", leaving.ReviewContent!.Explanation, StringComparison.Ordinal);
+        clock.Advance();
+        Assert.True(await ChangeAsync(connection, model, leaving.Request));
+        Assert.Equal(new(OutcomeSeverity.Success, "Container smoke-endpoint disconnected from podwin-smoke", "Inventory refreshed.", false),
+            model.Outcome.Current);
+
+        // Docker took the entry away and kept the mode. The list that was read again shows the container off the network
+        // in every place: the endpoint list, the count of Delete, the Disconnect button and the Connect dialog.
+        (mode, networks) = await InspectAsync();
+        Assert.Equal("podwin-smoke", mode);
+        Assert.Empty(networks);
+        Assert.Equal(1, await CountAsync("podwin-smoke"));
+        Assert.Equal(1, Row("podwin-smoke").EndpointCount);
+        Assert.False(Row("podwin-smoke").CanDisconnect);
+        Assert.Contains("smoke-endpoint", Names(model.AttachmentPicker(Row("podwin-smoke"), NetworkAttachmentAction.Connect)!.Candidates));
+
+        // It joins another network, and then connects back to the first one. Nothing says that it is on podwin-smoke.
+        clock.Advance();
+        Assert.True(await ChangeAsync(connection, model, Request(NetworkAttachmentAction.Connect, netId)));
+        clock.Advance();
+        Assert.True(await ChangeAsync(connection, model, Request(NetworkAttachmentAction.Connect, smokeId)));
+        Assert.Equal(new(OutcomeSeverity.Success, "Container smoke-endpoint connected to podwin-smoke", "Inventory refreshed.", false),
+            model.Outcome.Current);
+        Assert.Equal(["podwin-smoke", "zz-net"], (await InspectAsync()).Networks);
+        Assert.Equal(2, await CountAsync("podwin-smoke"));
+
+        // It is on two networks, so leaving the one that it was made on is not its last network.
+        var again = model.AttachmentPicker(Row("podwin-smoke"), NetworkAttachmentAction.Disconnect)!;
+        again.SelectedCandidate = Assert.Single(again.Candidates);
+        Assert.DoesNotContain("loses all network access", again.ReviewContent!.Explanation, StringComparison.Ordinal);
+        clock.Advance();
+        Assert.True(await ChangeAsync(connection, model, again.Request));
+        Assert.Equal(["zz-net"], (await InspectAsync()).Networks);
+
+        // zz-net is the only network that is left, although the mode still names podwin-smoke. The review says so.
+        var last = model.AttachmentPicker(Row("zz-net"), NetworkAttachmentAction.Disconnect)!;
+        Assert.Equal(["smoke-endpoint"], Names(last.Candidates));
+        last.SelectedCandidate = Assert.Single(last.Candidates);
+        Assert.Equal("The container can no longer reach the other containers on this network, and they can no longer reach it.\n" +
+            "This is the only network of the container. It loses all network access.", last.ReviewContent!.Explanation);
+        clock.Advance();
+        Assert.True(await ChangeAsync(connection, model, last.Request));
+        (mode, networks) = await InspectAsync();
+        Assert.Equal("podwin-smoke", mode);
+        Assert.Empty(networks);
+        Assert.Equal(5, fake.NetworkMutations - mutationsBefore);
         Assert.Equal(0, fake.InventoryReads);
     }
 
@@ -393,7 +499,7 @@ public sealed class NativeSmokeNetworkAttachTests
             ["--session", "PodWin", "network", "connect", "--link", "a", netId, webId],
             ["--session", "PodWin", "network", "connect", new string('9', 64), webId],
             ["--session", "PodWin", "network", "connect", netId, new string('9', 64)],
-            ["--session", "PodWin", "network", "connect", NativeSmokeRuntime.OwnedNetworkId, webId],
+            ["--session", "PodWin", "network", "connect", NativeSmokeRuntime.OwnedDeletableNetworkId, webId],
             ["--session", "PodWin", "network", "disconnect", netId],
             ["--session", "PodWin", "network", "disconnect", "--network-alias", "a", netId, webId],
             ["--session", "PodWin", "network", "disconnect", "--force", netId, webId],

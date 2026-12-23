@@ -582,7 +582,9 @@ to remove.
 **Networks** reads only your PodWin session, only while it is confirmed running, and asks before
 each read. If another session is connected, **Open session controls** opens the session flyout.
 Disconnect, then create or reconnect your PodWin session. After a read, **Delete** is available
-for an unused, non-reserved network. PodWin shows
+for an unused, non-reserved network. A container uses a network when the network lists its endpoint or the
+container lists the network, whether the container runs or not. A container that was disconnected from the
+network no longer uses it, although WSLc keeps the network mode that the container was made with. PodWin shows
 **Delete network {name}?** with the exact network name, short ID, driver, and session, and
 makes **Cancel** the default. PodWin must re-read the network inventory and confirm the exact
 name immediately before removal; no force option is used. **Refresh inventory** in a network
@@ -651,7 +653,10 @@ Each network row has an actions menu with **Connect container…** and **Disconn
 opens from the endpoint-count button of a network has a **Disconnect…** button for each container, with the
 container already chosen. PodWin changes networks only in the session that it created, one container at a time.
 A network read lists and inspects the containers of that session as well, so that PodWin knows which containers
-are on which network. These actions are on while PodWin has a current list of the session's networks and containers
+are on which network. A container is on a network when the network lists its endpoint or the container lists the
+network. The network mode that a container was made with doesn't count: WSLc keeps it when the container is
+disconnected, so a container can leave the network that it was made on and join it again. These actions are on while
+PodWin has a current list of the session's networks and containers
 and isn't busy, and they need WSLc 3.1.0 or later. When one is off, the reason is shown beside it, in the menu or in
 the endpoint list. They are off for the ``host`` and ``none`` networks, which WSLc keeps for its own use. While
 another operation of the window runs, they are off without a reason of their own, because the whole window waits.

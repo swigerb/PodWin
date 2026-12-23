@@ -753,6 +753,7 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string SmokeCreateRefreshFailsName = "zz-refresh-fails";
     // Containers of the owned session for the Connect and Disconnect journeys, besides smoke-endpoint. Each ID is one
     // repeated digit. Only the explicit owned-session launch lists them.
+    internal const string PodwinSmokeName = "podwin-smoke";
     internal const string SmokeAttachWebName = "smoke-web";
     internal static readonly string SmokeAttachWebId = new('d', 64);
     internal const string SmokeAttachStoppedName = "smoke-stopped";
@@ -830,10 +831,13 @@ internal sealed partial class NativeSmokeRuntime(
     private string? laggingVolume;
     private readonly List<SmokeNetwork> createdNetworks = [];
     private string? laggingNetwork;
-    // The networks that a container joined with Connect, by container ID, and the container whose change the list
-    // doesn't show yet.
-    private readonly Dictionary<string, HashSet<string>> joinedNetworks = new(StringComparer.Ordinal);
+    // The networks that each container is on, by container ID, as Docker keeps them: the entry of the network that the
+    // container was made on from the start, one more for every connect and one less for every disconnect. The network
+    // mode of the container never changes, so a container can leave the network that it was made on. The container whose
+    // change the list doesn't show yet keeps showing the networks that it had.
+    private readonly Dictionary<string, HashSet<string>> containerNetworks = new(StringComparer.Ordinal);
     private string? laggingContainer;
+    private HashSet<string> laggingNetworks = [];
     private bool networkRemoved;
     // The list read that fails once, right after an operation that worked.
     private string? failingRead;
@@ -1450,7 +1454,8 @@ internal sealed partial class NativeSmokeRuntime(
         lock (gate)
             foreach (var id in ids)
             {
-                var known = id == OwnedNetworkId ? ownedNetworkInspect
+                var known = id == OwnedNetworkId
+                    ? (ownedSessionLaunch ? OwnedSmokeNetworkInspect() : ownedNetworkInspect)
                     : id == OwnedDeletableNetworkId ? ownedDeletableNetworkInspect
                     : createdNetworks.Find(network => network.Id == id) is { } created
                         ? NetworkInspectJson(created, AttachedEndpoints(created)) : null;
@@ -1597,24 +1602,52 @@ internal sealed partial class NativeSmokeRuntime(
         new(new string('4', 64), SmokeAttachRefreshFailsName, "running", "bridge", ["bridge"], [])
     ];
 
-    private static SmokeContainer? AttachContainer(string id) =>
-        Array.Find(attachContainers, container => container.Id == id);
+    // The container that the owned fixture always holds. It was made on podwin-smoke, so its mode is that network, and it
+    // is running there. Like every other container it can leave that network again.
+    private static readonly SmokeContainer endpointContainer =
+        new(OwnedNetworkEndpointContainerId, "smoke-endpoint", "running", PodwinSmokeName, [PodwinSmokeName], []);
 
-    // Call this while holding the gate. The networks that a container is on now, as the fixture shows them.
-    private HashSet<string> NetworksOf(SmokeContainer container)
+    private static SmokeContainer? AttachContainer(string id) =>
+        id == endpointContainer.Id ? endpointContainer : Array.Find(attachContainers, container => container.Id == id);
+
+    // Call this while holding the gate. The networks that a container is on, whatever the list shows right now.
+    private HashSet<string> CurrentNetworks(SmokeContainer container)
     {
-        HashSet<string> networks = [.. container.Networks];
-        if (joinedNetworks.TryGetValue(container.Id, out var joined) && container.Id != laggingContainer)
-            networks.UnionWith(joined);
+        if (!containerNetworks.TryGetValue(container.Id, out var networks))
+            containerNetworks[container.Id] = networks = [.. container.Networks];
         return networks;
     }
 
-    // The containers that a created network lists: the running ones that joined it.
-    private SmokeContainer[] AttachedEndpoints(SmokeNetwork network)
+    // Call this while holding the gate. The networks that a container is on now, as the fixture shows them.
+    private HashSet<string> NetworksOf(SmokeContainer container) =>
+        container.Id == laggingContainer ? [.. laggingNetworks] : [.. CurrentNetworks(container)];
+
+    // The containers that a network lists: the running ones that are on it.
+    private SmokeContainer[] AttachedEndpoints(string networkName)
     {
         lock (gate)
-            return [.. attachContainers.Where(container => container.State == "running" &&
-                NetworksOf(container).Contains(network.Name))];
+            return [.. attachContainers.Prepend(endpointContainer).Where(container => container.State == "running" &&
+                NetworksOf(container).Contains(networkName))];
+    }
+
+    private SmokeContainer[] AttachedEndpoints(SmokeNetwork network) => AttachedEndpoints(network.Name);
+
+    // Like Docker, only a running container has an endpoint. podwin-smoke also lists an endpoint whose container the
+    // session doesn't hold, so its endpoint list can name a container that the container list doesn't.
+    private string OwnedSmokeNetworkInspect()
+    {
+        var network = JsonNode.Parse(ownedNetworkInspect)!.AsArray()[0]!.DeepClone();
+        var fixture = network["Containers"]!.AsObject();
+        var endpoints = new JsonObject();
+        foreach (var container in AttachedEndpoints(PodwinSmokeName))
+            endpoints[container.Id] = fixture[container.Id]?.DeepClone() ?? new JsonObject
+            {
+                ["Name"] = container.Name, ["EndpointID"] = "", ["MacAddress"] = "", ["IPv4Address"] = "",
+                ["IPv6Address"] = ""
+            };
+        endpoints[OwnedNetworkMissingContainerId] = fixture[OwnedNetworkMissingContainerId]!.DeepClone();
+        network["Containers"] = endpoints;
+        return new JsonArray(network).ToJsonString();
     }
 
     private string OwnedContainerList()
@@ -1638,11 +1671,6 @@ internal sealed partial class NativeSmokeRuntime(
         lock (gate)
             foreach (var id in ids)
             {
-                if (id == OwnedNetworkEndpointContainerId)
-                {
-                    parts.Add(ownedNetworkContainerInspect[1..^1]);
-                    continue;
-                }
                 if (AttachContainer(id) is not { } container)
                     return null;
                 var node = JsonNode.Parse(ownedNetworkContainerInspect)!.AsArray()[0]!.DeepClone();
@@ -1699,15 +1727,17 @@ internal sealed partial class NativeSmokeRuntime(
         {
             if (!ownedRegistered)
                 throw new InvalidOperationException("The synthetic owned session is not registered.");
-            var network = createdNetworks.Find(item => item.Id == change.NetworkId) ??
+            // A network that the run created, or podwin-smoke, which the owned session always has.
+            var networkName = createdNetworks.Find(item => item.Id == change.NetworkId)?.Name ??
+                (change.NetworkId == OwnedNetworkId ? PodwinSmokeName : null) ??
                 throw new InvalidOperationException("The fixture refused a network that it does not know.");
             var container = AttachContainer(change.ContainerId) ??
                 throw new InvalidOperationException("The fixture refused a container that it does not know.");
             Interlocked.Increment(ref networkMutations);
-            trace.Add($"owned:network-{(change.Connect ? "connect" : "disconnect")}:{network.Name}:{container.Name}");
-            if (!joinedNetworks.TryGetValue(container.Id, out var joined))
-                joinedNetworks[container.Id] = joined = [];
-            var isOn = NetworksOf(container).Contains(network.Name);
+            trace.Add($"owned:network-{(change.Connect ? "connect" : "disconnect")}:{networkName}:{container.Name}");
+            var networks = CurrentNetworks(container);
+            var isOn = networks.Contains(networkName);
+            // Docker refuses a second connect and a disconnect of a container that isn't on the network.
             if (!NetworkAttachments.UsesOwnNetwork(container.Mode) || change.Connect == isOn)
                 result = new(1, "", "Error code: Wslc/ConnectToNetwork/E_INVALIDARG");
             else if (change.Connect && container.Name == SmokeAttachFailsName)
@@ -1716,12 +1746,14 @@ internal sealed partial class NativeSmokeRuntime(
                 result = new(0, "unexpected output\n", "");
             else
             {
+                var before = networks.ToHashSet(StringComparer.Ordinal);
+                // Only the entry of the network changes. The mode that the container was made with stays.
                 if (change.Connect)
-                    joined.Add(network.Name);
+                    networks.Add(networkName);
                 else
-                    joined.Remove(network.Name);
+                    networks.Remove(networkName);
                 if (container.Name == SmokeAttachLagName)
-                    laggingContainer = container.Id;
+                    (laggingContainer, laggingNetworks) = (container.Id, before);
                 if (container.Name == SmokeAttachRefreshFailsName)
                     failingRead = "owned:networks";
                 result = new(0, "", "");
