@@ -603,7 +603,11 @@ Both are LateWork in src\PodWin.Presentation: nothing runs in a closing window,
 and a failure that comes with the close is not an error, while any other failure
 is. A routed handler is removed with the delegate that was added, never with a
 new one. The native smoke scenarios close PodWin at their end, in some of them
-within 1.5 seconds after a result, and require exit code zero.
+within 1.5 seconds after a result, and require exit code zero. The -Volumes
+scenario ends with the check that clears the filter of the count line, so PodWin
+closes while that line waits its 400 ms to be read. Every run says how long after
+the last result, and after the last marked status line, it closed, and whether that
+was inside the wait (a PASS) or after it (a NOTE).
 
 A result bar owes its result a reveal into view. The window of checks that
 follows a new result pays that debt when it ran out with the bar on screen, and

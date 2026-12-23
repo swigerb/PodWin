@@ -276,7 +276,8 @@ function Assert-VolumesResultSpeaksAlone([string] $Description, [int] $Since = 0
 
 # A result is open and reports the read that the Delete ended in. A filter is no read, so the line that shows the count says
 # what the filter changed, once. The check types the filter as a person does, waits for the count to change, and then
-# needs the listener to have heard that exact text, so a listener that hears nothing cannot pass it. It clears the filter.
+# needs the listener to have heard that exact text, so a listener that hears nothing cannot pass it. It clears the filter,
+# which changes the count again: a scenario that ends with this check closes PodWin while that line waits to be read.
 function Assert-FilterCountAnnouncedOnce(
     [string] $FilterId, [string] $FilterText, [string] $CountId, [string] $Description) {
     $before = (Wait-ForUi { By-Id $CountId } "$Description count before the filter").Current.Name
@@ -287,8 +288,14 @@ function Assert-FilterCountAnnouncedOnce(
         if ($line -and $line.Current.Name.Trim().Length -gt 0 -and $line.Current.Name -cne $before) { $line }
     } "$Description count after the filter"
     Assert-LiveRegionAnnouncedOnce $CountId $changed.Current.Name $Description -Since $mark -Final
+    Set-StatusLineChanged
     Set-UiValue $FilterId '' "$Description cleared filter"
 }
+
+# When a status line last changed. The close at the end of a scenario says how long after it came: a close within the 400 ms
+# that the line waits before it speaks is the worst moment for its timer and its queued callbacks. It is marked before the
+# change, so that the time that it gives is never shorter than what the line had.
+function Set-StatusLineChanged { $script:StatusLineChangedAt = [System.Diagnostics.Stopwatch]::StartNew() }
 
 # Only the tab that is shown speaks. The other two tabs share the same text and stay silent.
 function Assert-ImageDetailsStatusAnnounced([string] $Theme) {

@@ -172,14 +172,15 @@ public sealed partial class NativeSmokeRuntimeTests
 
     // The filter check types the filter as a person does, waits for the count to change, and needs the listener to have
     // heard that exact text once. A listener that hears nothing, or hears it twice, or hears another text fails it, and
-    // a filter that changes nothing never lets it pass. It always clears the filter again.
+    // a filter that changes nothing never lets it pass. It always clears the filter again, which changes the count once
+    // more, so it marks the status line as changed first: a scenario that ends with it is closed while that line waits.
     [Fact]
     public async Task TheFilterCountCheckNeedsTheChangedCountToBeHeardOnceAndClearsTheFilter()
     {
         var run = await RunExtractedHarnessFunctionsAsync(
             ["Get-LiveRegionListener", "Get-LiveRegionMark", "Get-LiveRegionEvents", "Format-LiveRegionEvents",
                 "Throw-LiveRegionFailure", "Wait-LiveRegionQuiet", "Assert-LiveRegionAnnouncedOnce",
-                "Assert-FilterCountAnnouncedOnce"],
+                "Assert-FilterCountAnnouncedOnce", "Set-StatusLineChanged"],
             """
             $TimeoutSeconds = 1
             function Assert-Running { }
@@ -198,9 +199,12 @@ public sealed partial class NativeSmokeRuntimeTests
                 }
                 throw "Timed out waiting for $Description."
             }
-            # The filter changes the count, and the app says what the case says that it says.
+            # The filter changes the count, and the app says what the case says that it says. Whether the status line was
+            # marked as changed is noted at each call, because the mark has to come before the filter is cleared.
             function Set-UiValue([string] $Id, [string] $Value, [string] $Description) {
                 [void] $script:calls.Add("$Id=$Value")
+                $mark = Get-Variable -Name StatusLineChangedAt -Scope Script -ErrorAction SilentlyContinue
+                [void] $script:marks.Add([bool] ($mark -and $mark.Value -is [System.Diagnostics.Stopwatch] -and $mark.Value.IsRunning))
                 if ($Value.Length -eq 0) { $script:shown = 'Snapshot 2 of 2'; return }
                 if ($script:changes) { $script:shown = 'Snapshot 0 of 2' }
                 foreach ($text in $script:said) { Hear 'Count' $text }
@@ -214,13 +218,15 @@ public sealed partial class NativeSmokeRuntimeTests
                 }
                 $script:shown = 'Snapshot 2 of 2'
                 $script:calls = [System.Collections.ArrayList]::new()
+                $script:marks = [System.Collections.ArrayList]::new()
+                $script:StatusLineChangedAt = $null
                 $script:changes = $Changes
                 $script:said = $Said
                 try {
                     Assert-FilterCountAnnouncedOnce 'Search' 'no-such' 'Count' 'case' *> $null
-                    "$Name=passed;$($script:calls -join ',')"
+                    "$Name=passed;$($script:calls -join ',');marked=$($script:marks -join ',')"
                 }
-                catch { "$Name=failed: $($_.Exception.Message);$($script:calls -join ',')" }
+                catch { "$Name=failed: $($_.Exception.Message);$($script:calls -join ',');marked=$($script:marks -join ',')" }
             }
 
             Try-Case 'once' $true @('Snapshot 0 of 2')
@@ -233,7 +239,10 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.True(run.ExitCode == 0, run.Error);
         var results = run.Output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .ToDictionary(line => line[..line.IndexOf('=')], line => line[(line.IndexOf('=') + 1)..]);
-        Assert.Equal("passed;Search=no-such,Search=", results["once"]);
+        // The filter is typed before the mark and cleared after it.
+        Assert.Equal("passed;Search=no-such,Search=;marked=False,True", results["once"]);
+        // A check that fails marks nothing: the filter was never cleared by it.
+        Assert.EndsWith(";marked=False", results["never"], StringComparison.Ordinal);
         Assert.Contains("was never announced", results["never"], StringComparison.Ordinal);
         Assert.Contains("2 times instead of once", results["twice"], StringComparison.Ordinal);
         Assert.Contains("was never announced", results["other-text"], StringComparison.Ordinal);

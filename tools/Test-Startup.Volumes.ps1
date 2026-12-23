@@ -669,14 +669,16 @@ function Assert-VolumesJourney {
                 Assert-VolumesResultSpeaksAlone 'the Volumes lines while the result reports the failed refresh' -Since $readMark
             }
         Assert-VolumesResultSpeaksAlone 'the Volumes lines after the result refreshed the list' -Since $readMark
-        # The result is still open and reports that read. A filter is no read, so the count line says what it changed.
+        if (Find-RowByText (Wait-ForUi { By-Id 'VolumeInventory' } 'volume inventory after the Delete') 'smoke-volume') {
+            throw 'The deleted volume is still listed after the refresh.'
+        }
+        # The result is still open and reports that read. A filter is no read, so the count line says what it changed. The
+        # journey ends with this check, so that PodWin is closed while that line waits to be read: the check clears the filter,
+        # which changes the count once more (see Set-StatusLineChanged).
         Assert-FilterCountAnnouncedOnce 'VolumesSearch' 'no-such-volume' 'VolumesInventoryCount' `
             'the Volumes count that a filter changed while the result is open'
     }
     finally {
         Stop-LiveRegionListener
-    }
-    if (Find-RowByText (Wait-ForUi { By-Id 'VolumeInventory' } 'volume inventory after the Delete') 'smoke-volume') {
-        throw 'The deleted volume is still listed after the refresh.'
     }
 }
