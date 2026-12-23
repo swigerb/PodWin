@@ -256,7 +256,7 @@
   <data name="VolumeCreateSize.AutomationProperties.Name" xml:space="preserve"><value>Maximum size (GB), from 1 to 1,024</value></data>
   <data name="VolumeCreateErrorNameRequired" xml:space="preserve"><value>Enter a volume name.</value></data>
   <data name="VolumeCreateErrorNameTooLong" xml:space="preserve"><value>Use at most 255 characters.</value></data>
-  <data name="VolumeCreateErrorNameInvalid" xml:space="preserve"><value>Start the name with a letter or digit. Use only the letters A to Z, digits, underscores (_), periods (.) or hyphens (-).</value></data>
+  <data name="VolumeCreateErrorNameInvalid" xml:space="preserve"><value>Start the name with a letter or digit. Use only the letters a to z and A to Z, digits, underscores (_), periods (.) or hyphens (-).</value></data>
   <data name="VolumeCreateErrorNameExists" xml:space="preserve"><value>A volume named {0} already exists. Choose another name.</value></data>
   <data name="VolumeCreateErrorNameExistsCase" xml:space="preserve"><value>A volume with this name in other capitalization already exists. Choose another name.</value></data>
   <data name="VolumeCreateErrorSize" xml:space="preserve"><value>Enter a whole number from 1 to 1,024.</value></data>
@@ -265,19 +265,22 @@
   <data name="VolumesCreateFieldVolume" xml:space="preserve"><value>Volume</value></data>
   <data name="VolumesCreateFieldType" xml:space="preserve"><value>Type</value></data>
   <data name="VolumesCreateFieldSize" xml:space="preserve"><value>Maximum size</value></data>
-  <data name="VolumesCreateFieldFree" xml:space="preserve"><value>Free space on this PC</value></data>
+  <data name="VolumesCreateFieldFree" xml:space="preserve"><value>Free space on the session's drive</value></data>
   <data name="VolumesCreateTypeGuest" xml:space="preserve"><value>Guest volume</value></data>
   <data name="VolumesCreateTypeVhd" xml:space="preserve"><value>VHD volume</value></data>
   <data name="VolumesCreateSizeFormat" xml:space="preserve"><value>{0:N0} GB ({1:N0} bytes)</value></data>
   <data name="VolumesCreateFreeUnknown" xml:space="preserve"><value>Not known</value></data>
-  <data name="VolumesCreateExplanationGuest" xml:space="preserve"><value>WSLc creates the volume inside the session's disk. Its data stays there until you delete the volume.</value></data>
-  <data name="VolumesCreateExplanationVhd" xml:space="preserve"><value>WSLc creates a separate virtual disk on this PC. The disk can grow to the maximum size on this PC's disk.</value></data>
-  <data name="VolumesCreateExplanationVhdLarge" xml:space="preserve"><value>The maximum size is larger than the free space on this PC's disk.</value></data>
+  <data name="VolumesCreateExplanationGuest" xml:space="preserve"><value>WSLc creates the volume inside the session's disk.</value></data>
+  <data name="VolumesCreateExplanationVhd" xml:space="preserve"><value>WSLc creates a separate virtual disk on this PC. It can grow up to the maximum size.</value></data>
+  <data name="VolumesCreateExplanationVhdLarge" xml:space="preserve"><value>The maximum size is larger than the free space on the session's drive.</value></data>
   <data name="VolumesCreateConfirm" xml:space="preserve"><value>Create volume</value></data>
   <data name="VolumesCreateSucceeded" xml:space="preserve"><value>Volume {0} created</value></data>
   <data name="VolumesCreateFailed" xml:space="preserve"><value>Volume not created</value></data>
   <data name="VolumesCreateExistsDetail" xml:space="preserve"><value>A volume named {0} already exists. PodWin changed nothing.</value></data>
   <data name="VolumesCreateExistsCaseDetail" xml:space="preserve"><value>A volume with this name in other capitalization already exists. PodWin changed nothing.</value></data>
+  <data name="VolumesCreateNotListedTitle" xml:space="preserve"><value>Volume {0} created. The list doesn't show it yet.</value><comment>Banner title when WSLc created the volume but the list that PodWin read afterwards doesn't show it. {0} is the volume name.</comment></data>
+  <data name="VolumesCreateUnknownFound" xml:space="preserve"><value>PodWin couldn't confirm whether WSLc created {0}. The list shows it.</value><comment>{0} is the volume name. The list was read after the result was unknown.</comment></data>
+  <data name="VolumesCreateUnknownMissing" xml:space="preserve"><value>PodWin couldn't confirm whether WSLc created {0}. The list doesn't show it.</value><comment>{0} is the volume name. The list was read after the result was unknown.</comment></data>
   <data name="VolumesCreateNotStartedDetail" xml:space="preserve"><value>The volume list isn't current. Nothing was changed.</value></data>
   <data name="VolumesNotConnected" xml:space="preserve"><value>Not connected. Volume inventory is unknown.</value></data>
   <data name="VolumesNotRead" xml:space="preserve"><value>Connected. Volume inventory hasn't been read.</value></data>

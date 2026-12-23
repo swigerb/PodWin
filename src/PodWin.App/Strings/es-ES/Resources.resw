@@ -751,7 +751,7 @@
     <value>Use 255 caracteres como máximo.</value>
   </data>
   <data name="VolumeCreateErrorNameInvalid" xml:space="preserve">
-    <value>Empiece el nombre con una letra o un dígito. Use solo las letras de la A a la Z, dígitos, guiones bajos (_), puntos (.) o guiones (-).</value>
+    <value>Empiece el nombre con una letra o un dígito. Use solo las letras de la a a la z y de la A a la Z, dígitos, guiones bajos (_), puntos (.) o guiones (-).</value>
   </data>
   <data name="VolumeCreateErrorNameExists" xml:space="preserve">
     <value>Ya existe un volumen llamado {0}. Elija otro nombre.</value>
@@ -778,7 +778,7 @@
     <value>Tamaño máximo</value>
   </data>
   <data name="VolumesCreateFieldFree" xml:space="preserve">
-    <value>Espacio libre en este PC</value>
+    <value>Espacio libre en la unidad de la sesión</value>
   </data>
   <data name="VolumesCreateTypeGuest" xml:space="preserve">
     <value>Volumen guest</value>
@@ -793,13 +793,13 @@
     <value>Desconocido</value>
   </data>
   <data name="VolumesCreateExplanationGuest" xml:space="preserve">
-    <value>WSLc crea el volumen dentro del disco de la sesión. Sus datos permanecen allí hasta que elimine el volumen.</value>
+    <value>WSLc crea el volumen dentro del disco de la sesión.</value>
   </data>
   <data name="VolumesCreateExplanationVhd" xml:space="preserve">
-    <value>WSLc crea un disco virtual independiente en este PC. El disco puede crecer hasta el tamaño máximo en el disco de este PC.</value>
+    <value>WSLc crea un disco virtual independiente en este PC. Puede crecer hasta el tamaño máximo.</value>
   </data>
   <data name="VolumesCreateExplanationVhdLarge" xml:space="preserve">
-    <value>El tamaño máximo supera el espacio libre en el disco de este PC.</value>
+    <value>El tamaño máximo supera el espacio libre de la unidad de la sesión.</value>
   </data>
   <data name="VolumesCreateConfirm" xml:space="preserve">
     <value>Crear volumen</value>
@@ -815,6 +815,18 @@
   </data>
   <data name="VolumesCreateExistsCaseDetail" xml:space="preserve">
     <value>Ya existe un volumen con este nombre en otras mayúsculas o minúsculas. PodWin no cambió nada.</value>
+  </data>
+  <data name="VolumesCreateNotListedTitle" xml:space="preserve">
+    <value>Volumen {0} creado. La lista aún no lo muestra.</value>
+    <comment>Banner title when WSLc created the volume but the list that PodWin read afterwards doesn't show it. {0} is the volume name.</comment>
+  </data>
+  <data name="VolumesCreateUnknownFound" xml:space="preserve">
+    <value>PodWin no pudo confirmar si WSLc creó {0}. La lista lo muestra.</value>
+    <comment>{0} is the volume name. The list was read after the result was unknown.</comment>
+  </data>
+  <data name="VolumesCreateUnknownMissing" xml:space="preserve">
+    <value>PodWin no pudo confirmar si WSLc creó {0}. La lista no lo muestra.</value>
+    <comment>{0} is the volume name. The list was read after the result was unknown.</comment>
   </data>
   <data name="VolumesCreateNotStartedDetail" xml:space="preserve">
     <value>La lista de volúmenes no está actualizada. No se cambió nada.</value>

@@ -4,7 +4,11 @@ namespace PodWin.Presentation;
 
 public sealed partial class VolumesViewModel
 {
-    /// <summary>The free space of the disk that holds the session's storage, or null when it isn't known.</summary>
+    // What WSLc said about a volume whose creation the list hasn't settled yet, either because the list couldn't be read
+    // or because it didn't show the volume. The next list that PodWin reads says what it found.
+    private (string Name, ResourceCreateStatus Status)? unconfirmedCreate;
+
+    /// <summary>The free space of the drive that holds the session's storage, or null when it isn't known.</summary>
     public Func<long?> FreeBytes { get; set; } = static () => null;
 
     /// <summary>The new row was selected after a successful create. The page brings it into view.</summary>
@@ -35,6 +39,17 @@ public sealed partial class VolumesViewModel
         }
     }
 
+    /// <summary>
+    /// The reason the button is off for as long as this client and device stay as they are. A tooltip alone is out of
+    /// reach of the keyboard, so the page says it as text. A list that only needs a read has its own text.
+    /// </summary>
+    public string CreateNotice => IsListCurrent && mutationCapabilities is not null &&
+        !ResourceCreationCapability.Evaluate(mutationCapabilities).IsAvailable
+        ? CreateUnavailableReason
+        : "";
+
+    public bool IsCreateNoticeVisible => CreateNotice.Length > 0;
+
     /// <summary>The Create volume form, or null when a volume can't be created from the current list.</summary>
     public VolumeCreateViewModel? CreateForm()
     {
@@ -53,7 +68,7 @@ public sealed partial class VolumesViewModel
     /// <summary>
     /// Reviews, creates and then reads the list once. It runs while PodWin is busy, so it never asks whether the
     /// toolbar is enabled; the button was checked before the form opened. Cancel in the review changes nothing and
-    /// leaves no result.
+    /// leaves no result. The result says what the list showed afterwards, and never claims more than that.
     /// </summary>
     public async Task<bool> CreateAsync(
         VolumeCreateRequest request,
@@ -70,6 +85,7 @@ public sealed partial class VolumesViewModel
         ArgumentNullException.ThrowIfNull(capabilities);
         DeleteStatus = "";
         Outcome.Dismiss();
+        unconfirmedCreate = null;
 
         VolumeCreatePlan? plan = null;
         if (IsSessionConnected && connectedSession is not null && IsListCurrent && mutationInventory is not null)
@@ -113,9 +129,10 @@ public sealed partial class VolumesViewModel
         }
 
         var refresh = InventoryRefresh.Succeeded;
+        VolumeInventory? listed = null;
         try
         {
-            await ReadMutationInventoryAsync(read, capabilities, cancellationToken);
+            listed = await ReadMutationInventoryAsync(read, capabilities, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -126,22 +143,53 @@ public sealed partial class VolumesViewModel
             refresh = InventoryRefresh.Failed;
         }
 
-        Outcome.Show(result.Status switch
-        {
-            ResourceCreateStatus.Succeeded => new(OperationResult.Succeeded, Format("VolumesCreateSucceeded", request.Name)),
-            ResourceCreateStatus.AlreadyExists => new(OperationResult.Failed, strings.GetString("VolumesCreateFailed"),
-                Format("VolumesCreateExistsDetail", request.Name), NothingChanged: true),
-            ResourceCreateStatus.Unknown => OperationReport.Unknown(strings, request.Name),
-            ResourceCreateStatus.NotAttempted => new(OperationResult.NotStarted,
-                strings.GetString("VolumesCreateFailed"), strings.GetString("OutcomeNothingChanged")),
-            _ => OperationReport.Failed(strings, "VolumesCreateFailed", request.Name)
-        }, plan.Session, refresh);
+        var created = result.Status == ResourceCreateStatus.Succeeded && listed is not null &&
+            Lists(listed, request.Name);
+        var notListed = result.Status == ResourceCreateStatus.Succeeded && listed is not null && !created;
+        // A result that the list hasn't settled keeps its name, so a later read can say what it found.
+        unconfirmedCreate = result.Status is ResourceCreateStatus.Succeeded or ResourceCreateStatus.Unknown &&
+            (listed is null || notListed)
+            ? (request.Name, result.Status)
+            : null;
+        // "The list doesn't show it yet" has its own way forward: read the list again.
+        Outcome.Show(CreateReport(result.Status, request.Name, listed), plan.Session,
+            notListed ? InventoryRefresh.NotRun : refresh);
 
-        var created = result.Status == ResourceCreateStatus.Succeeded && refresh == InventoryRefresh.Succeeded;
         if (created)
             SelectCreated(request.Name);
         return created;
     }
+
+    private static bool Lists(VolumeInventory list, string name) =>
+        list.Items.Any(item => string.Equals(item.Volume.Name, name, StringComparison.Ordinal));
+
+    // What PodWin can say about a create: what WSLc answered, and what the list showed afterwards. A list that couldn't
+    // be read (null) shows nothing.
+    private OperationReport CreateReport(ResourceCreateStatus status, string name, VolumeInventory? listed)
+    {
+        var isListed = listed is null ? (bool?)null : Lists(listed, name);
+        return status switch
+        {
+            ResourceCreateStatus.Succeeded when isListed == false =>
+                new(OperationResult.NeedsAttention, Format("VolumesCreateNotListedTitle", name)),
+            ResourceCreateStatus.Succeeded => new(OperationResult.Succeeded, Format("VolumesCreateSucceeded", name)),
+            ResourceCreateStatus.AlreadyExists => new(OperationResult.Failed, strings.GetString("VolumesCreateFailed"),
+                Format("VolumesCreateExistsDetail", name), NothingChanged: true),
+            ResourceCreateStatus.Unknown when isListed is { } found => new(OperationResult.Unknown,
+                strings.GetString("OutcomeUnknownTitle"),
+                Format(found ? "VolumesCreateUnknownFound" : "VolumesCreateUnknownMissing", name)),
+            ResourceCreateStatus.Unknown => OperationReport.Unknown(strings, name),
+            ResourceCreateStatus.NotAttempted => new(OperationResult.NotStarted,
+                strings.GetString("VolumesCreateFailed"), strings.GetString("OutcomeNothingChanged")),
+            _ => OperationReport.Failed(strings, "VolumesCreateFailed", name)
+        };
+    }
+
+    // A later read of the same session settles a result that the first read couldn't.
+    private OperationReport? ObservedCreate(VolumeInventory snapshot) =>
+        unconfirmedCreate is { } pending && snapshot.Session == connectedSession
+            ? CreateReport(pending.Status, pending.Name, snapshot)
+            : null;
 
     // The new row must be on screen. A filter that hides it is cleared, because a created volume that can't be seen
     // looks like a failure.
@@ -171,5 +219,13 @@ public sealed partial class VolumesViewModel
         else
             detail = strings.GetString("OutcomeNothingChanged");
         return new(OperationResult.NotStarted, strings.GetString("VolumesCreateFailed"), detail);
+    }
+
+    private void NotifyCreateChanged()
+    {
+        OnPropertyChanged(nameof(CanCreate));
+        OnPropertyChanged(nameof(CreateUnavailableReason));
+        OnPropertyChanged(nameof(CreateNotice));
+        OnPropertyChanged(nameof(IsCreateNoticeVisible));
     }
 }

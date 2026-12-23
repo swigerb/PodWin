@@ -66,10 +66,32 @@ public sealed class VolumeCreateTests
     [InlineData("données")]
     [InlineData("a/b")]
     [InlineData("a=b")]
+    [InlineData(" data")]
+    [InlineData("data ")]
+    [InlineData("data\t")]
     public void BuilderRefusesNamesThatWslcOrPodWinRefuse(string name)
     {
         Assert.Throws<ArgumentException>(() =>
             VolumeMutationCommandBuilder.BuildCreate(session, new(name), capable));
+    }
+
+    [Fact]
+    public void EveryCharacterBesideTheAcceptedOnesIsRefusedInTheMiddleOfAName()
+    {
+        // One character at a time, with no space beside it: the first 590 code points, then letters and digits of
+        // other scripts that char.IsLetterOrDigit would accept.
+        var others = new[] { '\u0663', '\u0967', '\uFF21', '\uFF41', '\uFF10', '\u0430', '\u03B1', '\u2028', '\u0085', '\u00A0' };
+        foreach (var c in Enumerable.Range(0, 0x250).Select(code => (char)code).Concat(others))
+        {
+            var accepted = c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '-' or '_' or '.';
+
+            var error = ResourceNames.Check("a" + c + "b", isNetwork: false);
+
+            Assert.True(accepted == (error is null), $"U+{(int)c:X4} was {(error is null ? "accepted" : "refused")}.");
+        }
+
+        var surrogatePair = "a\U0001D49Cb";
+        Assert.Equal(ResourceCreateErrorCode.NameInvalidCharacter, ResourceNames.Check(surrogatePair, isNetwork: false));
     }
 
     [Theory]

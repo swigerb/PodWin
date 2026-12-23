@@ -259,6 +259,13 @@ public sealed class VolumeCreateUiContractTests
         Assert.Equal("{x:Bind ViewModel.CreateUnavailableReason, Mode=OneWay}",
             (string?)button.Attribute("AutomationProperties.HelpText"));
         Assert.Equal("L", Resources("en-US")["VolumesCreate.AccessKey"]);
+
+        // Out of reach of the keyboard, a tooltip is not enough: the reason is also text on the page, and not a live region.
+        var notice = ById(Page(), "VolumesCreateNotice");
+        Assert.Equal("TextBlock", notice.Name.LocalName);
+        Assert.Equal("{x:Bind ViewModel.CreateNotice, Mode=OneWay}", (string?)notice.Attribute("Text"));
+        Assert.Equal("{x:Bind ViewModel.IsCreateNoticeVisible, Mode=OneWay}", (string?)notice.Attribute("Visibility"));
+        Assert.Null(notice.Attribute("AutomationProperties.LiveSetting"));
     }
 
     [Fact]
@@ -310,6 +317,11 @@ public sealed class VolumeCreateUiContractTests
         Assert.Contains("connection.ReadVolumeInventoryAsync(session, context, readToken)", body, StringComparison.Ordinal);
         Assert.Contains("CreateVolumeAsync = CreateVolumeAsync,", main, StringComparison.Ordinal);
         Assert.Contains("viewModel.Volumes.FreeBytes = SessionStorageFreeBytes;", main, StringComparison.Ordinal);
+        // PodWin knows the storage folder only of the session that it owns, so no other session gets a number.
+        var free = main[main.IndexOf("private long? SessionStorageFreeBytes()", StringComparison.Ordinal)..];
+        free = free[..free.IndexOf("#endif", StringComparison.Ordinal)];
+        Assert.Contains("sessionFlow.Target == session", free, StringComparison.Ordinal);
+        Assert.Contains("StorageFreeSpace.Of(AppServices.ResolveStoragePaths().SessionDirectory)", free, StringComparison.Ordinal);
         Assert.Contains("CreateVolumeAsync", shell, StringComparison.Ordinal);
     }
 

@@ -750,7 +750,7 @@
     <value>255 文字以内にしてください。</value>
   </data>
   <data name="VolumeCreateErrorNameInvalid" xml:space="preserve">
-    <value>名前は文字または数字で始めてください。使用できるのは、半角の英字 (A ～ Z)、数字、アンダースコア (_)、ピリオド (.)、ハイフン (-) のみです。</value>
+    <value>名前は文字または数字で始めてください。使用できるのは、半角の英字 (a～z、A～Z)、数字、アンダースコア (_)、ピリオド (.)、ハイフン (-) のみです。</value>
   </data>
   <data name="VolumeCreateErrorNameExists" xml:space="preserve">
     <value>{0} という名前のボリュームは既に存在します。別の名前を指定してください。</value>
@@ -777,7 +777,7 @@
     <value>最大サイズ</value>
   </data>
   <data name="VolumesCreateFieldFree" xml:space="preserve">
-    <value>この PC の空き容量</value>
+    <value>セッションのドライブの空き容量</value>
   </data>
   <data name="VolumesCreateTypeGuest" xml:space="preserve">
     <value>Guest ボリューム</value>
@@ -792,13 +792,13 @@
     <value>不明</value>
   </data>
   <data name="VolumesCreateExplanationGuest" xml:space="preserve">
-    <value>WSLc がセッションのディスク内にボリュームを作成します。データは、ボリュームを削除するまでそこに残ります。</value>
+    <value>WSLc がセッションのディスク内にボリュームを作成します。</value>
   </data>
   <data name="VolumesCreateExplanationVhd" xml:space="preserve">
-    <value>WSLc がこの PC 上に独立した仮想ディスクを作成します。ディスクは、この PC のディスク上で最大サイズまで拡張できます。</value>
+    <value>WSLc がこの PC 上に独立した仮想ディスクを作成します。ディスクは最大サイズまで拡張できます。</value>
   </data>
   <data name="VolumesCreateExplanationVhdLarge" xml:space="preserve">
-    <value>最大サイズが、この PC のディスクの空き容量を超えています。</value>
+    <value>最大サイズが、セッションのドライブの空き容量を超えています。</value>
   </data>
   <data name="VolumesCreateConfirm" xml:space="preserve">
     <value>ボリュームを作成</value>
@@ -814,6 +814,18 @@
   </data>
   <data name="VolumesCreateExistsCaseDetail" xml:space="preserve">
     <value>大文字と小文字の違いだけの同じ名前のボリュームが既に存在します。PodWin は何も変更していません。</value>
+  </data>
+  <data name="VolumesCreateNotListedTitle" xml:space="preserve">
+    <value>ボリューム {0} を作成しました。一覧にはまだ表示されていません。</value>
+    <comment>Banner title when WSLc created the volume but the list that PodWin read afterwards doesn't show it. {0} is the volume name.</comment>
+  </data>
+  <data name="VolumesCreateUnknownFound" xml:space="preserve">
+    <value>WSLc が {0} を作成したかどうか、PodWin は確認できませんでした。一覧には表示されています。</value>
+    <comment>{0} is the volume name. The list was read after the result was unknown.</comment>
+  </data>
+  <data name="VolumesCreateUnknownMissing" xml:space="preserve">
+    <value>WSLc が {0} を作成したかどうか、PodWin は確認できませんでした。一覧には表示されていません。</value>
+    <comment>{0} is the volume name. The list was read after the result was unknown.</comment>
   </data>
   <data name="VolumesCreateNotStartedDetail" xml:space="preserve">
     <value>ボリュームの一覧は最新ではありません。何も変更されませんでした。</value>

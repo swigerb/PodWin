@@ -91,6 +91,10 @@
                                      Outcome="{x:Bind ViewModel.Outcome, Mode=OneWay}"
                                      CanRead="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
                                      RefreshRequested="Outcome_RefreshRequested" />
+                <TextBlock Text="{x:Bind ViewModel.CreateNotice, Mode=OneWay}" TextWrapping="Wrap"
+                           Style="{StaticResource PodWinDescriptionStyle}"
+                           Visibility="{x:Bind ViewModel.IsCreateNoticeVisible, Mode=OneWay}"
+                           AutomationProperties.AutomationId="VolumesCreateNotice" />
                 <TextBlock Text="{x:Bind ViewModel.DeleteStatus, Mode=OneWay}" TextWrapping="Wrap"
                            Style="{StaticResource PodWinDescriptionStyle}"
                            Visibility="{x:Bind ViewModel.IsDeleteStatusVisible, Mode=OneWay}"

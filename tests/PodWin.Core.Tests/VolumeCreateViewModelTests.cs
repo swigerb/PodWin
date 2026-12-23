@@ -55,7 +55,7 @@ public sealed class VolumeCreateViewModelTests
 
         form.Name = name;
 
-        const string message = "Start the name with a letter or digit. Use only the letters A to Z, digits, underscores (_), periods (.) or hyphens (-).";
+        const string message = "Start the name with a letter or digit. Use only the letters a to z and A to Z, digits, underscores (_), periods (.) or hyphens (-).";
         Assert.False(form.IsReviewEnabled);
         Assert.Equal(message, form.Messages.Name);
         Assert.Equal(message, form.ReviewHint);
@@ -164,7 +164,7 @@ public sealed class VolumeCreateViewModelTests
                 [
                     new("Session", "UI smoke"), new("Volume", "data"), new("Type", "VHD volume"),
                     new("Maximum size", "10 GB (10,737,418,240 bytes)"),
-                    new("Free space on this PC", "100 GB")
+                    new("Free space on the session's drive", "100 GB")
                 ],
                 vhd.Fields.ToArray());
             Assert.Equal(ConsentTone.Informational, vhd.Tone);
@@ -193,7 +193,7 @@ public sealed class VolumeCreateViewModelTests
         var review = Assert.IsType<ConsentContent>(form.ReviewContent);
 
         Assert.Equal(tone, review.Tone);
-        Assert.Equal(freeText, review.Fields.Single(field => field.Label == "Free space on this PC").Value);
+        Assert.Equal(freeText, review.Fields.Single(field => field.Label == "Free space on the session's drive").Value);
         Assert.Equal(tone == ConsentTone.Caution,
             review.Explanation.Contains("larger than the free space", StringComparison.Ordinal));
     }
@@ -570,6 +570,155 @@ public sealed class VolumeCreateViewModelTests
         Assert.False(model.Outcome.IsOpen);
     }
 
+    [Fact]
+    public void ACreateThatIsOffForGoodIsSaidAsTextOnThePageAndAReadOrAPauseIsNot()
+    {
+        var model = new VolumesViewModel(LocalizationTests.English);
+        model.SetSessionConnected(true, session);
+        model.CanRefresh = true;
+        Assert.Equal("", model.CreateNotice);
+        Assert.False(model.IsCreateNoticeVisible);
+
+        model.Apply(Inventory("alpha"), capable);
+        Assert.Equal("", model.CreateNotice);
+        model.CanRefresh = false;
+        Assert.Equal("", model.CreateNotice);
+        model.CanRefresh = true;
+
+        var changed = new List<string?>();
+        ((INotifyPropertyChanged)model).PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        model.Apply(Inventory("alpha"), older);
+        Assert.Equal("Creating volumes needs WSLc 3.1.0 or later.", model.CreateNotice);
+        Assert.True(model.IsCreateNoticeVisible);
+        Assert.Contains(nameof(VolumesViewModel.CreateNotice), changed);
+        Assert.Contains(nameof(VolumesViewModel.IsCreateNoticeVisible), changed);
+        model.CanRefresh = false;
+        Assert.Equal("Creating volumes needs WSLc 3.1.0 or later.", model.CreateNotice);
+        model.CanRefresh = true;
+
+        model.Apply(Inventory("alpha"), capable with { Architecture = RuntimeArchitecture.Unknown });
+        Assert.Equal("Create is unavailable for the current device or WSLc capability.", model.CreateNotice);
+    }
+
+    [Fact]
+    public async Task AVolumeThatWslcCreatedButTheListDoesNotShowYetIsNeverCalledPlainlyCreated()
+    {
+        var model = ReadyModel("alpha");
+
+        var created = await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.Succeeded, false, "beta")),
+            _ => Task.FromResult(Inventory("alpha")),
+            capable, default));
+
+        Assert.False(created);
+        Assert.Null(model.SelectedVolume);
+        Assert.Equal(new(OutcomeSeverity.Warning, "Volume beta created. The list doesn't show it yet.",
+            "Refresh inventory to see the current list.", true), model.Outcome.Current);
+
+        // The list catches up on the next read, and the result says so.
+        await RunOperationAsync(model, () => model.ReadMutationInventoryAsync(
+            _ => Task.FromResult(InventoryAt(Later, "alpha", "beta")), capable, default));
+        Assert.Equal(new(OutcomeSeverity.Success, "Volume beta created", "Inventory refreshed.", false),
+            model.Outcome.Current);
+    }
+
+    [Fact]
+    public async Task AListThatStillLacksTheVolumeKeepsTheWarningAfterTheNextRead()
+    {
+        var model = ReadyModel("alpha");
+        await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.Succeeded, false, "beta")),
+            _ => Task.FromResult(Inventory("alpha")),
+            capable, default));
+
+        await RunOperationAsync(model, () => model.ReadMutationInventoryAsync(
+            _ => Task.FromResult(InventoryAt(Later, "alpha")), capable, default));
+
+        Assert.Equal(new(OutcomeSeverity.Warning, "Volume beta created. The list doesn't show it yet.",
+            "Inventory refreshed.", false), model.Outcome.Current);
+    }
+
+    [Theory]
+    [InlineData(true, "PodWin couldn't confirm whether WSLc created beta. The list shows it. Inventory refreshed.")]
+    [InlineData(false, "PodWin couldn't confirm whether WSLc created beta. The list doesn't show it. Inventory refreshed.")]
+    public async Task AnUnknownResultSaysWhatTheListShowedAndTheCommandRunsOnlyOnce(bool listed, string message)
+    {
+        var model = ReadyModel("alpha");
+        var commands = 0;
+
+        var created = await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) =>
+            {
+                commands++;
+                return Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.Unknown, false, ""));
+            },
+            _ => Task.FromResult(listed ? Inventory("alpha", "beta") : Inventory("alpha")),
+            capable, default));
+
+        Assert.False(created);
+        Assert.Equal(1, commands);
+        Assert.Equal(new(OutcomeSeverity.Warning, "Result unknown", message, false), model.Outcome.Current);
+        Assert.Null(model.SelectedVolume);
+    }
+
+    [Fact]
+    public async Task AnUnknownResultWhoseListReadFailedSaysWhatTheNextReadFinds()
+    {
+        var model = ReadyModel("alpha");
+
+        await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => throw new TimeoutException(),
+            _ => throw new IOException("The list could not be read."),
+            capable, default));
+
+        Assert.Equal(new(OutcomeSeverity.Warning, "Result unknown",
+            "PodWin couldn't confirm what happened to beta. Check the list before you continue. " +
+            "Inventory refresh failed. Refresh inventory to see the current list.", true), model.Outcome.Current);
+
+        await RunOperationAsync(model, () => model.ReadMutationInventoryAsync(
+            _ => Task.FromResult(InventoryAt(Later, "alpha", "beta")), capable, default));
+
+        Assert.Equal(new(OutcomeSeverity.Warning, "Result unknown",
+            "PodWin couldn't confirm whether WSLc created beta. The list shows it. Inventory refreshed.", false),
+            model.Outcome.Current);
+    }
+
+    [Fact]
+    public async Task ADeleteAfterAnUnsettledCreateKeepsItsOwnResultOnTheNextRead()
+    {
+        var model = ReadyModel("alpha");
+        await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.Succeeded, false, "beta")),
+            _ => Task.FromResult(Inventory("alpha")),
+            capable, default));
+
+        await RunOperationAsync(model, () => model.DeleteAsync(
+            Assert.Single(model.Items),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new VolumeMutationExecutionResult(
+                [new("alpha", VolumeMutationItemStatus.Succeeded, "removed")], false)),
+            _ => throw new IOException("The list could not be read."),
+            capable, default));
+        Assert.Equal("Volume deleted. Inventory refresh failed.", model.Outcome.Title);
+
+        await RunOperationAsync(model, () => model.ReadMutationInventoryAsync(
+            _ => Task.FromResult(InventoryAt(Later, "beta")), capable, default));
+
+        Assert.Equal(new(OutcomeSeverity.Success, "Volume deleted", "Inventory refreshed.", false), model.Outcome.Current);
+    }
+
+    private static DateTimeOffset Later => DateTimeOffset.UtcNow.AddMinutes(5);
+
     private static VolumeCreateViewModel Form(params string[] names) => FormWithFree(null, names);
 
     private static VolumeCreateViewModel FormWithFree(long? freeBytes, params string[] names) =>
@@ -584,12 +733,15 @@ public sealed class VolumeCreateViewModelTests
         return model;
     }
 
-    private static VolumeInventory Inventory(params string[] names) =>
+    private static VolumeInventory Inventory(params string[] names) => InventoryAt(DateTimeOffset.UtcNow, names);
+
+    // A read that happens later has a later capture time. The result banner only trusts a read that is newer than itself.
+    private static VolumeInventory InventoryAt(DateTimeOffset capturedAt, params string[] names) =>
         new(session, names.Select(name => new VolumeInventoryItem(new VolumeSummary
         {
             Availability = "N/A", Driver = "guest", Group = "N/A", Labels = "", Links = "N/A", Mountpoint = "/data",
             Name = name, Scope = "local", Size = "1 GB", Status = "N/A"
-        }, 0)).ToArray(), DateTimeOffset.UtcNow, null);
+        }, 0)).ToArray(), capturedAt, null);
 
     // The app turns CanRefresh off for the length of every read and create, so each flow runs the way the app runs it.
     private static async Task<T> RunOperationAsync<T>(VolumesViewModel model, Func<Task<T>> operation)

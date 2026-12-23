@@ -1101,21 +1101,16 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 context, token);
         });
 
-    private static long? SessionStorageFreeBytes()
+    // A VHD volume's disk is a file under the session's own storage. PodWin knows that folder only for the session
+    // that it owns, so the free space of any other session is not known.
+    private long? SessionStorageFreeBytes()
     {
 #if PODWIN_UI_SMOKE
         return NativeSmokeRuntime.Instance.VolumeFreeBytes;
 #else
-        // A VHD volume's disk is a file under the session's storage folder, so that folder's drive is the one to watch.
-        try
-        {
-            var root = Path.GetPathRoot(AppServices.ResolveStoragePaths().SessionDirectory);
-            return string.IsNullOrEmpty(root) ? null : new DriveInfo(root).AvailableFreeSpace;
-        }
-        catch (Exception)
-        {
-            return null;
-        }
+        return connectedSession is { } session && sessionFlow.Target == session
+            ? StorageFreeSpace.Of(AppServices.ResolveStoragePaths().SessionDirectory)
+            : null;
 #endif
     }
 

@@ -45,6 +45,8 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     [NotifyPropertyChangedFor(nameof(CanInspectSelected))]
     [NotifyPropertyChangedFor(nameof(CanCreate))]
     [NotifyPropertyChangedFor(nameof(CreateUnavailableReason))]
+    [NotifyPropertyChangedFor(nameof(CreateNotice))]
+    [NotifyPropertyChangedFor(nameof(IsCreateNoticeVisible))]
     public partial bool CanRefresh { get; set; }
 
     [ObservableProperty]
@@ -246,7 +248,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
             var snapshot = await read(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             Apply(snapshot, capabilities);
-            Outcome.NoteRefreshed(snapshot.Session, snapshot.CapturedAt);
+            Outcome.NoteRefreshed(snapshot.Session, snapshot.CapturedAt, ObservedCreate(snapshot));
             return snapshot;
         }
         catch
@@ -268,6 +270,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     {
         DeleteStatus = "";
         Outcome.Dismiss();
+        unconfirmedCreate = null;
         ArgumentNullException.ThrowIfNull(confirm);
         ArgumentNullException.ThrowIfNull(execute);
         ArgumentNullException.ThrowIfNull(read);
@@ -411,8 +414,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
         OnPropertyChanged(nameof(CanUseRows));
         OnPropertyChanged(nameof(CanInspectSelected));
         OnPropertyChanged(nameof(CanDeleteSelected));
-        OnPropertyChanged(nameof(CanCreate));
-        OnPropertyChanged(nameof(CreateUnavailableReason));
+        NotifyCreateChanged();
     }
 
     private void Filter()
@@ -511,8 +513,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
         OnPropertyChanged(nameof(InventoryCaption));
         OnPropertyChanged(nameof(CanInspectSelected));
         OnPropertyChanged(nameof(CanDeleteSelected));
-        OnPropertyChanged(nameof(CanCreate));
-        OnPropertyChanged(nameof(CreateUnavailableReason));
+        NotifyCreateChanged();
     }
 
     private void UpdateEmptyState()
