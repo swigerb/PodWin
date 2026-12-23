@@ -1103,7 +1103,8 @@ public sealed class OwnedSessionTests
         {
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
             // The owner gate is held by the observe, so a repeating read does not queue behind it.
-            await Assert.ThrowsAsync<SessionOperationBusyException>(() => ReadAsync(helper));
+            await Assert.ThrowsAsync<SessionOperationBusyException>(
+                () => ReadAsync(helper).WaitAsync(TimeSpan.FromSeconds(10)));
         }
         finally { release.TrySetResult(); }
         await pending;
