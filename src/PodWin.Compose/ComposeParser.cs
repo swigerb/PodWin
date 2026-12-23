@@ -282,7 +282,7 @@ public static partial class ComposeParser
             error.TargetSite?.DeclaringType == typeof(Scanner) &&
             error.TargetSite.Name == "ScanPlainScalar")
         {
-            // YamlDotNet 18.1.0 uses an invariant exception for invalid flow indentation.
+            // YamlDotNet uses an invariant exception for invalid flow indentation.
             throw new ParseFailure("InvalidYaml", scanner.CurrentPosition);
         }
     }
