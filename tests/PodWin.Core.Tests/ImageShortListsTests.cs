@@ -184,6 +184,38 @@ public sealed class JsonImageShortListsStoreTests : IDisposable
         Assert.Equal<string>(["alpine:latest"], (await Store.LoadAsync(CancellationToken.None)).Lists.Pinned);
     }
 
+    [Fact]
+    public async Task ASaveWhileAnotherSaveHoldsTheLockIsBusyAndLeavesTheFileAsItWas()
+    {
+        var first = ImageShortLists.Empty.Pin("alpine:latest");
+        await Store.SaveAsync(first, CancellationToken.None);
+        var committed = await File.ReadAllBytesAsync(ListPath);
+
+        // Another save has the lock file open for as long as it runs.
+        using (new FileStream(ListPath + ".lock", FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            await Assert.ThrowsAsync<ImageShortListsBusyException>(() => Store.SaveAsync(first.Pin("busybox:latest"), CancellationToken.None));
+            await Assert.ThrowsAsync<ImageShortListsBusyException>(() => Store.StartNewListAsync(CancellationToken.None));
+        }
+
+        Assert.Equal(committed, await File.ReadAllBytesAsync(ListPath));
+        Assert.Empty(Directory.GetFiles(directory, "*.tmp"));
+        await Store.SaveAsync(first.Pin("busybox:latest"), CancellationToken.None);
+        Assert.Equal<string>(["alpine:latest", "busybox:latest"], (await Store.LoadAsync(CancellationToken.None)).Lists.Pinned);
+    }
+
+    [Theory]
+    [InlineData("{broken")]
+    [InlineData("""{"SchemaVersion":2,"Recent":[],"Pinned":[]}""")]
+    public async Task ADamagedOrNewerFileIsAPlainIOExceptionSoACallerCanTellItFromABusySave(string contents)
+    {
+        await WriteAsync(contents);
+
+        var failure = await Assert.ThrowsAnyAsync<IOException>(() => Store.SaveAsync(ImageShortLists.Empty, CancellationToken.None));
+
+        Assert.IsNotType<ImageShortListsBusyException>(failure);
+    }
+
     [Theory]
     [InlineData("{broken")]
     [InlineData("null")]

@@ -25,14 +25,27 @@ public enum ImageShortListsLoadNotice
 public sealed record ImageShortListsLoadResult(
     ImageShortLists Lists, ImageShortListsLoadNotice Notice = ImageShortListsLoadNotice.None, bool CanSave = true);
 
+/// <summary>
+/// Another save of the lists holds the file lock, in this PodWin or in another one. Nothing was written and the file is as
+/// it was, so the save can be tried again after the other one ended. A file that is damaged, unreadable or newer is not
+/// this: it is a plain <see cref="IOException"/>.
+/// </summary>
+public sealed class ImageShortListsBusyException() : IOException("Another save of the image lists is running.");
+
 public interface IImageShortListsStore
 {
     Task<ImageShortListsLoadResult> LoadAsync(CancellationToken cancellationToken);
 
-    /// <summary>Throws <see cref="IOException"/> while the file is damaged, unreadable or newer than this PodWin.</summary>
+    /// <summary>
+    /// Throws <see cref="ImageShortListsBusyException"/> while another save is running, and <see cref="IOException"/> while the
+    /// file is damaged, unreadable or newer than this PodWin. Callers run their saves one at a time.
+    /// </summary>
     Task SaveAsync(ImageShortLists lists, CancellationToken cancellationToken);
 
-    /// <summary>The explicit request of the person to replace a file that is damaged, unreadable or newer with an empty list.</summary>
+    /// <summary>
+    /// The explicit request of the person to replace a file that is damaged, unreadable or newer with an empty list. Throws
+    /// <see cref="ImageShortListsBusyException"/> while another save is running.
+    /// </summary>
     Task StartNewListAsync(CancellationToken cancellationToken);
 }
 
@@ -45,6 +58,9 @@ public sealed class JsonImageShortListsStore : IImageShortListsStore
     public const int CurrentSchemaVersion = 1;
     public const string FileName = "image-lists.json";
     internal const int MaximumBytes = 256 * 1024;
+
+    private const int errorSharingViolation = 32;
+    private const int errorLockViolation = 33;
 
     private readonly string directoryPath;
     private readonly string path;
@@ -128,7 +144,7 @@ public sealed class JsonImageShortListsStore : IImageShortListsStore
     {
         Directory.CreateDirectory(directoryPath);
         // Serialize cooperating app instances, including the check of the file that is there and the atomic commit.
-        await using var guard = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        await using var guard = OpenGuard();
         if (mustBeWritable && !(await LoadAsync(cancellationToken).ConfigureAwait(false)).CanSave)
             throw new IOException("The image lists file is not writable by this PodWin version until a new list is started.");
         var staging = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -151,6 +167,19 @@ public sealed class JsonImageShortListsStore : IImageShortListsStore
         finally
         {
             File.Delete(staging);
+        }
+    }
+
+    // A save does not wait for another one: it fails at once, and only a lock that another save holds is called busy.
+    private FileStream OpenGuard()
+    {
+        try
+        {
+            return new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException exception) when ((exception.HResult & 0xFFFF) is errorSharingViolation or errorLockViolation)
+        {
+            throw new ImageShortListsBusyException();
         }
     }
 
