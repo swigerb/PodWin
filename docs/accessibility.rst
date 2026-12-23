@@ -182,6 +182,10 @@ stay visible. An authorized owner records, for the Store build:
   and Narrator says the notice once. A result count, a failure, a canceled lookup, and a new
   list are each said once, and pressing the same button again says the same words again.
 * [ ] Escape stops a running lookup, and closes the dialog only when nothing runs.
+* [ ] Holding Enter in a search or look-up box, on a repository, in the tag filter or in the
+  exact tag box sends one request, and so does holding Enter or Space on **Search**, **Look
+  up** or **Show more**. When the first-use notice takes the focus while the key is down,
+  **Not now** is not pressed.
 * [ ] While another program holds ``image-lists.json.lock`` in the settings folder, **Take back**
   on a registry that you allowed says that PodWin couldn't save it, keeps **Take back** beside
   that text, and makes PodWin ask again. Narrator says it once. After the other program lets

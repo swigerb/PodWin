@@ -5,6 +5,7 @@ public enum ImagePickerKey
 {
     Other,
     Enter,
+    Space,
     Escape,
     Left,
     Up,
@@ -23,7 +24,9 @@ public enum ImagePickerKeyTarget
     RepositoryRow,
     TagRow,
     TagFilter,
-    ExactTag
+    ExactTag,
+    /// <summary>Any button of the dialog, in a row, in the panels or at the bottom. A key presses it, once.</summary>
+    Button
 }
 
 /// <summary>What the dialog does with a key. Anything but None takes the key, so it never reaches the dialog's default button.</summary>
@@ -44,13 +47,15 @@ public enum ImagePickerKeyAction
 /// <summary>
 /// What a key does in the Pull image dialog, as small decisions that the window only carries out. Enter on a row or in a field
 /// does the one thing that its button does, and it never starts the review: the person chooses Review pull… for that. Escape
-/// stops a running lookup first, and closes the dialog only when nothing runs.
+/// stops a running lookup first, and closes the dialog only when nothing runs. A key that is held down does its one thing on
+/// the first press: a repeat is taken and does nothing, so holding Enter never sends a request for every repeat.
 /// </summary>
 public static class ImagePickerKeyboard
 {
     // Windows reports these virtual-key codes, and the dialog passes them on as they are.
     private const int enterCode = 0x0D;
     private const int escapeCode = 0x1B;
+    private const int spaceCode = 0x20;
     private const int endCode = 0x23;
     private const int homeCode = 0x24;
     private const int leftCode = 0x25;
@@ -62,6 +67,7 @@ public static class ImagePickerKeyboard
     {
         enterCode => ImagePickerKey.Enter,
         escapeCode => ImagePickerKey.Escape,
+        spaceCode => ImagePickerKey.Space,
         endCode => ImagePickerKey.End,
         homeCode => ImagePickerKey.Home,
         leftCode => ImagePickerKey.Left,
@@ -73,21 +79,39 @@ public static class ImagePickerKeyboard
 
     /// <param name="lookupRuns">A lookup is waiting for its answer.</param>
     /// <param name="hasRows">The list below the field has a row to move to.</param>
+    /// <param name="isRepeat">The key was already down: the person holds it, and Windows repeats it.</param>
     public static ImagePickerKeyAction Decide(
-        ImagePickerKeyTarget target, ImagePickerKey key, bool lookupRuns = false, bool hasRows = false) => (target, key) switch
+        ImagePickerKeyTarget target, ImagePickerKey key, bool lookupRuns = false, bool hasRows = false, bool isRepeat = false)
     {
-        // The filter chooses nothing, and Enter must not reach the dialog's default button.
-        (ImagePickerKeyTarget.StarterFilter, ImagePickerKey.Enter) => ImagePickerKeyAction.Swallow,
-        (ImagePickerKeyTarget.StarterFilter, ImagePickerKey.Down) when hasRows => ImagePickerKeyAction.FocusFirstRow,
-        (ImagePickerKeyTarget.StarterRow, ImagePickerKey.Enter) => ImagePickerKeyAction.ChooseRow,
-        (ImagePickerKeyTarget.TagRow, ImagePickerKey.Enter) => ImagePickerKeyAction.ChooseRow,
-        (ImagePickerKeyTarget.RepositoryRow, ImagePickerKey.Enter) => ImagePickerKeyAction.OpenRepository,
-        (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Enter) => ImagePickerKeyAction.Search,
-        (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Escape) when lookupRuns => ImagePickerKeyAction.CancelLookup,
-        (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Down) when hasRows => ImagePickerKeyAction.FocusFirstRow,
-        (ImagePickerKeyTarget.TagFilter, ImagePickerKey.Enter) => ImagePickerKeyAction.ApplyTagFilter,
-        (ImagePickerKeyTarget.ExactTag, ImagePickerKey.Enter) => ImagePickerKeyAction.LookUpTag,
-        _ => ImagePickerKeyAction.None
+        if (isRepeat && IsForTheFirstPressOnly(target, key))
+            return ImagePickerKeyAction.Swallow;
+        return (target, key) switch
+        {
+            // The filter chooses nothing, and Enter must not reach the dialog's default button.
+            (ImagePickerKeyTarget.StarterFilter, ImagePickerKey.Enter) => ImagePickerKeyAction.Swallow,
+            (ImagePickerKeyTarget.StarterFilter, ImagePickerKey.Down) when hasRows => ImagePickerKeyAction.FocusFirstRow,
+            (ImagePickerKeyTarget.StarterRow, ImagePickerKey.Enter) => ImagePickerKeyAction.ChooseRow,
+            (ImagePickerKeyTarget.TagRow, ImagePickerKey.Enter) => ImagePickerKeyAction.ChooseRow,
+            (ImagePickerKeyTarget.RepositoryRow, ImagePickerKey.Enter) => ImagePickerKeyAction.OpenRepository,
+            (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Enter) => ImagePickerKeyAction.Search,
+            (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Escape) when lookupRuns => ImagePickerKeyAction.CancelLookup,
+            (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Down) when hasRows => ImagePickerKeyAction.FocusFirstRow,
+            (ImagePickerKeyTarget.TagFilter, ImagePickerKey.Enter) => ImagePickerKeyAction.ApplyTagFilter,
+            (ImagePickerKeyTarget.ExactTag, ImagePickerKey.Enter) => ImagePickerKeyAction.LookUpTag,
+            _ => ImagePickerKeyAction.None
+        };
+    }
+
+    // A key that is held down repeats, and a repeat is not another press. Enter does its one thing at the first press, so a repeat
+    // is taken and does nothing: it must not send another request. Space presses a button or a row the same way. In a field it is
+    // a character, and a held character is typed again, so a field keeps it. Arrow keys repeat on purpose: they walk through the
+    // pills and the rows.
+    private static bool IsForTheFirstPressOnly(ImagePickerKeyTarget target, ImagePickerKey key) => key switch
+    {
+        ImagePickerKey.Enter => true,
+        ImagePickerKey.Space => target is ImagePickerKeyTarget.Button or ImagePickerKeyTarget.StarterRow
+            or ImagePickerKeyTarget.RepositoryRow or ImagePickerKeyTarget.TagRow,
+        _ => false
     };
 
     /// <summary>

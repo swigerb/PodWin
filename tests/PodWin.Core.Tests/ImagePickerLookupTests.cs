@@ -1108,4 +1108,94 @@ public sealed class ImagePickerLookupTests
         Assert.Equal($"quay.io/prometheus/prometheus:{new string('t', 128)}", live.Pull.Reference);
         Assert.True(row.IsChosen);
     }
+
+    // What the window does for a key: it asks ImagePickerKeyboard, and carries out the answer. A key that is held down comes first
+    // as a press and then as repeats, and the window passes that on.
+    private static async Task PressEnterAsync(ImagePickerViewModel picker, ImagePickerKeyTarget target, bool isRepeat, ImagePickerRepositoryRow? row = null)
+    {
+        switch (ImagePickerKeyboard.Decide(target, ImagePickerKey.Enter, picker.Live.IsWorking, isRepeat: isRepeat))
+        {
+            case ImagePickerKeyAction.Search:
+                await picker.SearchAsync();
+                break;
+            case ImagePickerKeyAction.OpenRepository:
+                await picker.OpenRepositoryAsync(row!);
+                break;
+            case ImagePickerKeyAction.ApplyTagFilter:
+                await picker.ApplyTagFilterAsync();
+                break;
+            case ImagePickerKeyAction.LookUpTag:
+                await picker.LookUpTagAsync();
+                break;
+        }
+    }
+
+    private static async Task HoldEnterAsync(ImagePickerViewModel picker, ImagePickerKeyTarget target, ImagePickerRepositoryRow? row = null)
+    {
+        // About a second of a held key: the press, then the repeats.
+        for (var keyEvent = 0; keyEvent < 30; keyEvent++)
+            await PressEnterAsync(picker, target, isRepeat: keyEvent > 0, row);
+    }
+
+    [Fact]
+    public async Task HoldingEnterInTheLookUpBoxOfDockerHubSendsTheRequestsOfOneLookUpAndNotOfEveryRepeat()
+    {
+        var live = await LiveFixture.OpenAsync();
+        live.Hub.OnTags = (_, _, _, _) => Task.FromResult(LiveFixture.Tags(false, LiveFixture.NotReported("latest")));
+        live.Hub.OnAllowance = _ => Task.FromResult(new DockerHubPullAllowance(100, 87, null));
+        await live.AllowAsync(hubHost);
+        live.Select(ImagePickerSource.DockerHub);
+        live.Picker.LiveQuery = "nginx";
+
+        await HoldEnterAsync(live.Picker, ImagePickerKeyTarget.LiveQuery);
+
+        // One Look up reads the tags and the pull limit. A repeat would have cancelled it and sent both again.
+        Assert.Equal(["tags:nginx::1", "allowance"], live.Hub.Calls);
+        Assert.True(live.Picker.Live.ShowTags);
+    }
+
+    [Fact]
+    public async Task HoldingEnterInEveryFieldAndRowOfTheRegistriesStartsEachLookupOnce()
+    {
+        var live = await LiveFixture.OpenAsync();
+        live.Quay.OnSearch = (_, _, _) => Task.FromResult(LiveFixture.Repositories(false, "prometheus/prometheus"));
+        live.Quay.OnTags = (_, _, _, _) => Task.FromResult(LiveFixture.Tags(false, LiveFixture.NotReported("latest")));
+        live.Quay.OnTag = (_, tag, _) => Task.FromResult(LiveFixture.NotReported(tag));
+        await live.AllowAsync(quayHost);
+        live.Select(ImagePickerSource.Quay);
+        var picker = live.Picker;
+        picker.LiveQuery = "prom";
+
+        await HoldEnterAsync(picker, ImagePickerKeyTarget.LiveQuery);
+        Assert.Equal(["search:prom:1"], live.Quay.Calls);
+
+        await HoldEnterAsync(picker, ImagePickerKeyTarget.RepositoryRow, picker.Live.Repositories[0]);
+        Assert.Equal(["search:prom:1", "tags:prometheus/prometheus::1"], live.Quay.Calls);
+
+        picker.TagFilter = "lat";
+        await HoldEnterAsync(picker, ImagePickerKeyTarget.TagFilter);
+        Assert.Equal("tags:prometheus/prometheus:lat:1", live.Quay.Calls[^1]);
+        Assert.Equal(3, live.Quay.Calls.Count);
+
+        picker.ExactTag = "latest";
+        await HoldEnterAsync(picker, ImagePickerKeyTarget.ExactTag);
+        Assert.Equal("tag:prometheus/prometheus:latest", live.Quay.Calls[^1]);
+        Assert.Equal(4, live.Quay.Calls.Count);
+    }
+
+    // A person's second press is another action: after a held key is let go, the next press does its thing again.
+    [Fact]
+    public async Task APressAfterTheKeyWasLetGoIsAnotherActionAndSendsAnotherLookUp()
+    {
+        var live = await LiveFixture.OpenAsync();
+        live.Quay.OnSearch = (_, _, _) => Task.FromResult(LiveFixture.Repositories(false, "prometheus/prometheus"));
+        await live.AllowAsync(quayHost);
+        live.Select(ImagePickerSource.Quay);
+        live.Picker.LiveQuery = "prom";
+
+        await HoldEnterAsync(live.Picker, ImagePickerKeyTarget.LiveQuery);
+        await HoldEnterAsync(live.Picker, ImagePickerKeyTarget.LiveQuery);
+
+        Assert.Equal(["search:prom:1", "search:prom:1"], live.Quay.Calls);
+    }
 }

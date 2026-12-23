@@ -9,6 +9,8 @@ public sealed class ImagePickerKeyboardTests
     private static readonly ImagePickerKeyTarget[] targets = Enum.GetValues<ImagePickerKeyTarget>();
     private static readonly ImagePickerKey[] keys = Enum.GetValues<ImagePickerKey>();
     private static readonly bool[] bothWays = [false, true];
+    // The first report of a held key, then four repeats.
+    private static readonly bool[] heldKey = [false, true, true, true, true];
 
     [Fact]
     public void EveryKeyInEveryPartDoesWhatTheListSaysAndNothingElse()
@@ -81,10 +83,91 @@ public sealed class ImagePickerKeyboardTests
         Assert.All(targets.Where(target => target != ImagePickerKeyTarget.LiveQuery), target =>
             Assert.All(bothWays, runs =>
                 Assert.Equal(ImagePickerKeyAction.None, ImagePickerKeyboard.Decide(target, ImagePickerKey.Escape, runs, hasRows: true))));
-        // Every action that Enter has is the one thing that its button does. None of them is a review.
+        // Every action that Enter has is the one thing that its button does. None of them is a review. A button is pressed by
+        // the key itself, once, so the dialog has no action of its own for it.
         Assert.DoesNotContain(
             ImagePickerKeyAction.None,
-            targets.Select(target => ImagePickerKeyboard.Decide(target, ImagePickerKey.Enter)));
+            targets.Where(target => target != ImagePickerKeyTarget.Button)
+                .Select(target => ImagePickerKeyboard.Decide(target, ImagePickerKey.Enter)));
+        Assert.Equal(ImagePickerKeyAction.None, ImagePickerKeyboard.Decide(ImagePickerKeyTarget.Button, ImagePickerKey.Enter));
+        Assert.Equal(ImagePickerKeyAction.None, ImagePickerKeyboard.Decide(ImagePickerKeyTarget.Button, ImagePickerKey.Space));
+    }
+
+    // A person who holds a key makes Windows repeat it. The first press is the person's action. A repeat is not another action:
+    // before this, each repeat of Enter in a field cancelled the running lookup and sent again, and one Docker Hub Look up is
+    // three requests.
+    [Fact]
+    public void AHeldKeyDoesItsOneThingOnTheFirstPressAndARepeatIsTakenAndDoesNothing()
+    {
+        var pressedByTheKey = new[]
+        {
+            ImagePickerKeyTarget.Button, ImagePickerKeyTarget.StarterRow, ImagePickerKeyTarget.RepositoryRow, ImagePickerKeyTarget.TagRow
+        };
+
+        foreach (var target in targets)
+        {
+            foreach (var key in keys)
+            {
+                foreach (var lookupRuns in bothWays)
+                {
+                    foreach (var hasRows in bothWays)
+                    {
+                        var first = ImagePickerKeyboard.Decide(target, key, lookupRuns, hasRows, isRepeat: false);
+                        var repeat = ImagePickerKeyboard.Decide(target, key, lookupRuns, hasRows, isRepeat: true);
+                        var label = $"{target} {key} lookupRuns={lookupRuns} hasRows={hasRows}";
+                        if (key == ImagePickerKey.Enter || key == ImagePickerKey.Space && pressedByTheKey.Contains(target))
+                            Assert.True(repeat == ImagePickerKeyAction.Swallow, $"{label}: a repeat must be taken and do nothing, not {repeat}.");
+                        else
+                            Assert.True(repeat == first, $"{label}: a repeat of this key does what the press does ({first}), not {repeat}.");
+                    }
+                }
+            }
+        }
+    }
+
+    // Enter starts exactly one lookup in each field and row of the registries, and the repeats of a held key start none.
+    [Theory]
+    [InlineData(ImagePickerKeyTarget.LiveQuery, ImagePickerKeyAction.Search)]
+    [InlineData(ImagePickerKeyTarget.RepositoryRow, ImagePickerKeyAction.OpenRepository)]
+    [InlineData(ImagePickerKeyTarget.TagFilter, ImagePickerKeyAction.ApplyTagFilter)]
+    [InlineData(ImagePickerKeyTarget.ExactTag, ImagePickerKeyAction.LookUpTag)]
+    [InlineData(ImagePickerKeyTarget.StarterRow, ImagePickerKeyAction.ChooseRow)]
+    [InlineData(ImagePickerKeyTarget.TagRow, ImagePickerKeyAction.ChooseRow)]
+    public void HoldingEnterInAFieldOrOnARowDoesItsActionOnceAndTheRepeatsNothing(ImagePickerKeyTarget target, ImagePickerKeyAction action)
+    {
+        var actions = heldKey
+            .Select(isRepeat => ImagePickerKeyboard.Decide(target, ImagePickerKey.Enter, isRepeat: isRepeat))
+            .ToArray();
+
+        Assert.Equal([action, .. Enumerable.Repeat(ImagePickerKeyAction.Swallow, 4)], actions);
+    }
+
+    // A button is pressed by Enter or Space, and Windows presses it again for every repeat unless the dialog takes the repeat.
+    // Search, Look up and Show more are such buttons. The first press is left to the button, the repeats are taken.
+    [Theory]
+    [InlineData(ImagePickerKey.Enter)]
+    [InlineData(ImagePickerKey.Space)]
+    public void HoldingEnterOrSpaceOnAButtonLeavesTheFirstPressToTheButtonAndTakesTheRepeats(ImagePickerKey key)
+    {
+        Assert.Equal(ImagePickerKeyAction.None, ImagePickerKeyboard.Decide(ImagePickerKeyTarget.Button, key, isRepeat: false));
+        Assert.Equal(ImagePickerKeyAction.Swallow, ImagePickerKeyboard.Decide(ImagePickerKeyTarget.Button, key, isRepeat: true));
+    }
+
+    // In a field Space is a character, and a held character is typed again. Arrow keys repeat on purpose.
+    [Fact]
+    public void ARepeatedSpaceStaysAKeystrokeInAFieldAndARepeatedArrowStillWalks()
+    {
+        foreach (var field in new[]
+                 {
+                     ImagePickerKeyTarget.StarterFilter, ImagePickerKeyTarget.LiveQuery, ImagePickerKeyTarget.TagFilter, ImagePickerKeyTarget.ExactTag
+                 })
+            Assert.Equal(ImagePickerKeyAction.None, ImagePickerKeyboard.Decide(field, ImagePickerKey.Space, isRepeat: true));
+
+        Assert.Equal(ImagePickerKeyAction.FocusFirstRow,
+            ImagePickerKeyboard.Decide(ImagePickerKeyTarget.StarterFilter, ImagePickerKey.Down, hasRows: true, isRepeat: true));
+        Assert.Equal(ImagePickerKeyAction.FocusFirstRow,
+            ImagePickerKeyboard.Decide(ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Down, hasRows: true, isRepeat: true));
+        Assert.Equal(0, ImagePickerKeyboard.MovePill(ImagePickerKey.Home, 3, 5));
     }
 
     [Theory]
@@ -97,7 +180,7 @@ public sealed class ImagePickerKeyboardTests
     [InlineData(0x24, ImagePickerKey.Home)]
     [InlineData(0x23, ImagePickerKey.End)]
     [InlineData(0x09, ImagePickerKey.Other)]
-    [InlineData(0x20, ImagePickerKey.Other)]
+    [InlineData(0x20, ImagePickerKey.Space)]
     [InlineData(0x21, ImagePickerKey.Other)]
     [InlineData(0x22, ImagePickerKey.Other)]
     [InlineData(0x2E, ImagePickerKey.Other)]

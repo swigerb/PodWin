@@ -419,7 +419,10 @@ restart would search without asking. PodWin asks again until you close it, and t
 waits up to 2 seconds for a save that is running, and no longer.
 Registry text is untrusted: PodWin shows it as one short line, and shows hidden characters as
 codes. A failed lookup says so in plain words, says what to do next, and is never repeated by
-itself, and **Cancel search** or Escape stops a running one.
+itself, and **Cancel search** or Escape stops a running one. A key that you hold down counts as
+one press: holding Enter in a search box or on a repository, a tag filter or an exact tag sends
+one request, not one for every repeat of the key, and holding Enter or Space on **Search**,
+**Look up** or **Show more** presses that button once.
 
 **Review pull…** opens a consent dialog that
 names the exact image and your PodWin session. Select **Pull image** there to

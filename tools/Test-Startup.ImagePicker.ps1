@@ -81,6 +81,17 @@ function Choose-ImagePickerRow([string] $Id) {
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
 }
 
+# A person who holds a key: Windows reports the first press, and every key-down that arrives while the key is still down is a
+# repeat of it. The key goes up at the end. The number of repeats is fixed, so the wait is bounded.
+function Send-HeldKey([uint16] $Key, [int] $Repeats = 12) {
+    Assert-ForegroundWindow
+    for ($press = 0; $press -le $Repeats; $press++) {
+        $null = [PodWinSmoke.Keyboard]::Send($Key, 0, 0)
+        Start-Sleep -Milliseconds 30
+    }
+    $null = [PodWinSmoke.Keyboard]::Send($Key, 0, 2)
+}
+
 function Wait-ImagePickerText([string] $Id, [string] $Expected, [string] $Description) {
     $null = Wait-ForUi {
         $element = By-Id $Id
@@ -514,14 +525,20 @@ function Assert-ImagePickerJourney {
     Assert-ImagePickerNoDispatch $liveTrace 'Escape on a running search'
 
     Set-ImagePickerLiveQuery 'many'
-    Invoke-Button 'ImagePickerLiveSearch'
+    # A person who holds Enter in the search box searches once. A repeat of the held key would cancel this search and send it again.
+    (By-Id 'ImagePickerLiveQuery').SetFocus()
+    Send-HeldKey ([uint16] 0x0D)
     Wait-ImagePickerLiveStatus (((Get-ResourceValue 'ImagePickerRepositoriesFound') -f 100) + ' ' + (Get-ResourceValue 'ImagePickerMoreAvailable')) 'the first 100 repositories and a way to show more'
     $liveTrace += ',lookup:mcr:search:many:1'
-    Invoke-Button 'ImagePickerRepositoriesMore'
+    Assert-ImagePickerNoDispatch $liveTrace 'a held Enter in the search box: one search, not one for every repeat'
+    # Space presses Show more the same way: one page for a held key.
+    $more = Wait-ForUi { By-Id 'ImagePickerRepositoriesMore' } 'Show more'
+    $more.SetFocus()
+    Send-HeldKey ([uint16] 0x20)
     Wait-ImagePickerLiveStatus ((Get-ResourceValue 'ImagePickerRepositoriesFound') -f 120) 'all 120 repositories after Show more'
     $null = Wait-ForUi { -not (By-Id 'ImagePickerRepositoriesMore') } 'Show more gone when nothing more is left'
     $liveTrace += ',lookup:mcr:search:many:2'
-    Assert-ImagePickerNoDispatch $liveTrace 'Show more'
+    Assert-ImagePickerNoDispatch $liveTrace 'a held Space on Show more: one page, not one for every repeat'
 
     $script:phase = 'registries: a tag with no build for this PC'
     Set-ImagePickerLiveQuery 'mssql'
@@ -591,8 +608,14 @@ function Assert-ImagePickerJourney {
     $lookUp = Wait-ForUi { By-Id 'ImagePickerLiveSearch' } 'the Look up button'
     if ($lookUp.Current.Name -cne (Get-ResourceValue 'ImagePickerActionLookUp')) { throw 'Docker Hub offered Search instead of Look up.' }
     Set-ImagePickerLiveQuery 'nginx'
-    Invoke-Button 'ImagePickerLiveSearch'
+    # Enter in the box shows the notice, and the focus moves to Not now while the key may still be down. The repeats of that key
+    # and its release must not press Not now: the notice stays until the person answers it.
+    (By-Id 'ImagePickerLiveQuery').SetFocus()
+    Send-HeldKey ([uint16] 0x0D)
     $null = Wait-ForUi { By-Id 'ImagePickerFirstUse' } 'the first-use notice for Docker Hub'
+    Start-Sleep -Milliseconds 500
+    if (-not (By-Id 'ImagePickerFirstUse')) { throw 'A held Enter pressed Not now: the first-use notice went away without an answer.' }
+    Assert-FocusedId 'ImagePickerNotNow' 'Not now keeps the focus after a held Enter'
     Wait-ImagePickerText 'ImagePickerFirstUseBody' (Get-ResourceValue 'ImagePickerFirstUseDockerHub') 'the notice naming the three hosts of Docker Hub'
     $allow = Wait-ForUi { By-Id 'ImagePickerAllow' } 'Allow and look up'
     if ($allow.Current.Name -cne (Get-ResourceValue 'ImagePickerAllowLookUp')) { throw 'The notice of Docker Hub offered Allow and search instead of Allow and look up.' }
@@ -625,10 +648,13 @@ function Assert-ImagePickerJourney {
     Select-ImagePickerSource 'ImagePickerSourceDockerHub'
     Wait-ImagePickerText 'ImagePickerLiveAllowed' ((Get-ResourceValue 'ImagePickerAllowedStatus') -f $hub) 'the permission remembered when the dialog opens again'
     Set-ImagePickerLiveQuery 'nginx'
-    Invoke-Button 'ImagePickerLiveSearch'
+    # One Look up at Docker Hub is three requests, so a repeat of a held Enter would send all three again.
+    (By-Id 'ImagePickerLiveQuery').SetFocus()
+    Send-HeldKey ([uint16] 0x0D)
     Wait-ImagePickerLiveStatus ((Get-ResourceValue 'ImagePickerTagsFound') -f 3) 'the tags with no notice for a registry that was allowed'
     if (By-Id 'ImagePickerFirstUse') { throw 'The first-use notice showed again for a registry that was allowed.' }
     $liveTrace += ',lookup:hub:tags:nginx::1,lookup:hub:allowance'
+    Assert-ImagePickerNoDispatch $liveTrace 'a held Enter in the Look up box: one Look up, not one for every repeat'
     Invoke-Button 'ImagePickerTakeBack'
     Wait-ImagePickerLiveStatus ((Get-ResourceValue 'ImagePickerTakenBack') -f $hub) 'the status after the permission is taken back'
     $null = Wait-ForUi { -not (By-Id 'ImagePickerLiveAllowed') } 'the allowed line gone after Take back'

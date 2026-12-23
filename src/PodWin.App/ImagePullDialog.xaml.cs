@@ -23,6 +23,7 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     private readonly ImagePickerAnnouncer announcer;
     private readonly double bodyAllowance;
     private XamlRoot? observedRoot;
+    private KeyEventHandler? dialogKeys;
     private bool firstUseShown;
     private bool disposed;
 
@@ -103,6 +104,7 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
             root.Changed += XamlRoot_Changed;
             uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
         }
+        AttachDialogKeys();
         FitToWindow();
         FocusFirstControl();
         AnnounceOpeningNotices();
@@ -116,11 +118,41 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
 
     private void Detach()
     {
+        DetachDialogKeys();
         if (observedRoot is null)
             return;
         observedRoot.Changed -= XamlRoot_Changed;
         uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;
         observedRoot = null;
+    }
+
+    // Keys that mean the same wherever the focus is in the dialog. The handler is on the dialog, so it sees a key before the
+    // part that has the focus does.
+    private void AttachDialogKeys()
+    {
+        if (dialogKeys is not null)
+            return;
+        dialogKeys = Dialog_PreviewKeyDown;
+        AddHandler(PreviewKeyDownEvent, dialogKeys, handledEventsToo: false);
+    }
+
+    private void DetachDialogKeys()
+    {
+        if (dialogKeys is null)
+            return;
+        RemoveHandler(PreviewKeyDownEvent, dialogKeys);
+        dialogKeys = null;
+    }
+
+    // A button is pressed by Enter or Space, and Windows reports a held key again and again. The first report is the person's
+    // press. A repeat is taken, so a held key presses a button once: Search, Look up and Show more each send one request, and a
+    // button that the focus moves to while the key is down, as Not now does after Search, is not pressed by a key that was pressed
+    // somewhere else.
+    private void Dialog_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        if (args.OriginalSource is Button &&
+            ImagePickerKeyboard.Decide(ImagePickerKeyTarget.Button, KeyOf(args), isRepeat: IsRepeat(args)) == ImagePickerKeyAction.Swallow)
+            args.Handled = true;
     }
 
     private void XamlRoot_Changed(XamlRoot sender, XamlRootChangedEventArgs args) => FitToWindow();
@@ -265,18 +297,29 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
             ChooseRow(row);
     }
 
-    // Enter on a row chooses it and nothing else. Handled here, the dialog's default button never sees it.
+    // Enter on a row chooses it and nothing else. Handled here, the dialog's default button never sees it. A repeat of a held key
+    // is taken, and it chooses nothing again.
     private void StarterList_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
     {
-        if (args.OriginalSource is not ListViewItem { Content: ImagePickerRow row } ||
-            ImagePickerKeyboard.Decide(ImagePickerKeyTarget.StarterRow, KeyOf(args)) != ImagePickerKeyAction.ChooseRow)
+        if (args.OriginalSource is not ListViewItem { Content: ImagePickerRow row })
             return;
-        args.Handled = true;
-        ChooseRow(row);
+        switch (ImagePickerKeyboard.Decide(ImagePickerKeyTarget.StarterRow, KeyOf(args), isRepeat: IsRepeat(args)))
+        {
+            case ImagePickerKeyAction.Swallow:
+                args.Handled = true;
+                break;
+            case ImagePickerKeyAction.ChooseRow:
+                args.Handled = true;
+                ChooseRow(row);
+                break;
+        }
     }
 
     // What the window reports for a key, as the dialog's own decisions know it.
     private static ImagePickerKey KeyOf(KeyRoutedEventArgs args) => ImagePickerKeyboard.KeyOf((int)args.Key);
+
+    // A key that is held down is reported again and again. The first report is the press, and the rest are repeats.
+    private static bool IsRepeat(KeyRoutedEventArgs args) => args.KeyStatus.WasKeyDown;
 
     private void ChooseRow(ImagePickerRow row)
     {
@@ -312,7 +355,7 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
 
     private void Filter_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
     {
-        switch (ImagePickerKeyboard.Decide(ImagePickerKeyTarget.StarterFilter, KeyOf(args), hasRows: Picker.HasRows))
+        switch (ImagePickerKeyboard.Decide(ImagePickerKeyTarget.StarterFilter, KeyOf(args), hasRows: Picker.HasRows, isRepeat: IsRepeat(args)))
         {
             case ImagePickerKeyAction.Swallow:
                 args.Handled = true;
@@ -381,8 +424,11 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     private async void LiveQuery_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
     {
         var list = ShownLiveList();
-        switch (ImagePickerKeyboard.Decide(ImagePickerKeyTarget.LiveQuery, KeyOf(args), Picker.Live.IsWorking, list is not null))
+        switch (ImagePickerKeyboard.Decide(ImagePickerKeyTarget.LiveQuery, KeyOf(args), Picker.Live.IsWorking, list is not null, IsRepeat(args)))
         {
+            case ImagePickerKeyAction.Swallow:
+                args.Handled = true;
+                break;
             case ImagePickerKeyAction.Search:
                 args.Handled = true;
                 await Picker.SearchAsync();
@@ -412,14 +458,22 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
             await OpenRepositoryAsync(row);
     }
 
-    // Enter on a repository opens it, as a click does. It never reaches the dialog's default button.
+    // Enter on a repository opens it, as a click does. It never reaches the dialog's default button. A repeat of a held key is
+    // taken, and it opens nothing again: opening a repository is a request.
     private async void RepositoryList_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
     {
-        if (args.OriginalSource is not ListViewItem { Content: ImagePickerRepositoryRow row } ||
-            ImagePickerKeyboard.Decide(ImagePickerKeyTarget.RepositoryRow, KeyOf(args)) != ImagePickerKeyAction.OpenRepository)
+        if (args.OriginalSource is not ListViewItem { Content: ImagePickerRepositoryRow row })
             return;
-        args.Handled = true;
-        await OpenRepositoryAsync(row);
+        switch (ImagePickerKeyboard.Decide(ImagePickerKeyTarget.RepositoryRow, KeyOf(args), isRepeat: IsRepeat(args)))
+        {
+            case ImagePickerKeyAction.Swallow:
+                args.Handled = true;
+                break;
+            case ImagePickerKeyAction.OpenRepository:
+                args.Handled = true;
+                await OpenRepositoryAsync(row);
+                break;
+        }
     }
 
     private async Task OpenRepositoryAsync(ImagePickerRepositoryRow row)
@@ -495,14 +549,21 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
             ChooseTagRow(row);
     }
 
-    // Enter on a tag chooses it and nothing else, as it does on a starter.
+    // Enter on a tag chooses it and nothing else, as it does on a starter. A repeat of a held key is taken.
     private void TagList_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
     {
-        if (args.OriginalSource is not ListViewItem { Content: ImagePickerTagRow row } ||
-            ImagePickerKeyboard.Decide(ImagePickerKeyTarget.TagRow, KeyOf(args)) != ImagePickerKeyAction.ChooseRow)
+        if (args.OriginalSource is not ListViewItem { Content: ImagePickerTagRow row })
             return;
-        args.Handled = true;
-        ChooseTagRow(row);
+        switch (ImagePickerKeyboard.Decide(ImagePickerKeyTarget.TagRow, KeyOf(args), isRepeat: IsRepeat(args)))
+        {
+            case ImagePickerKeyAction.Swallow:
+                args.Handled = true;
+                break;
+            case ImagePickerKeyAction.ChooseRow:
+                args.Handled = true;
+                ChooseTagRow(row);
+                break;
+        }
     }
 
     private void ChooseTagRow(ImagePickerTagRow row)
@@ -536,19 +597,31 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
 
     private async void TagFilter_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
     {
-        if (ImagePickerKeyboard.Decide(ImagePickerKeyTarget.TagFilter, KeyOf(args)) != ImagePickerKeyAction.ApplyTagFilter)
-            return;
-        args.Handled = true;
-        await Picker.ApplyTagFilterAsync();
+        switch (ImagePickerKeyboard.Decide(ImagePickerKeyTarget.TagFilter, KeyOf(args), isRepeat: IsRepeat(args)))
+        {
+            case ImagePickerKeyAction.Swallow:
+                args.Handled = true;
+                break;
+            case ImagePickerKeyAction.ApplyTagFilter:
+                args.Handled = true;
+                await Picker.ApplyTagFilterAsync();
+                break;
+        }
     }
 
     private async void LookUpTag_Click(object sender, RoutedEventArgs args) => await Picker.LookUpTagAsync();
 
     private async void ExactTag_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
     {
-        if (ImagePickerKeyboard.Decide(ImagePickerKeyTarget.ExactTag, KeyOf(args)) != ImagePickerKeyAction.LookUpTag)
-            return;
-        args.Handled = true;
-        await Picker.LookUpTagAsync();
+        switch (ImagePickerKeyboard.Decide(ImagePickerKeyTarget.ExactTag, KeyOf(args), isRepeat: IsRepeat(args)))
+        {
+            case ImagePickerKeyAction.Swallow:
+                args.Handled = true;
+                break;
+            case ImagePickerKeyAction.LookUpTag:
+                args.Handled = true;
+                await Picker.LookUpTagAsync();
+                break;
+        }
     }
 }

@@ -356,8 +356,9 @@ public sealed class ImagePickerWiringTests
             .Select(match => match.Groups["name"].Value).Order(StringComparer.Ordinal).ToArray();
         Assert.Equal(
             [
-                "ExactTag_PreviewKeyDown", "Filter_PreviewKeyDown", "LiveQuery_PreviewKeyDown", "Pills_PreviewKeyDown",
-                "RepositoryList_PreviewKeyDown", "StarterList_PreviewKeyDown", "TagFilter_PreviewKeyDown", "TagList_PreviewKeyDown"
+                "Dialog_PreviewKeyDown", "ExactTag_PreviewKeyDown", "Filter_PreviewKeyDown", "LiveQuery_PreviewKeyDown",
+                "Pills_PreviewKeyDown", "RepositoryList_PreviewKeyDown", "StarterList_PreviewKeyDown", "TagFilter_PreviewKeyDown",
+                "TagList_PreviewKeyDown"
             ],
             handlers);
         Assert.All(handlers, name =>
@@ -366,6 +367,21 @@ public sealed class ImagePickerWiringTests
             Assert.Contains("ImagePickerKeyboard.", body, StringComparison.Ordinal);
             Assert.DoesNotContain("args.Key", body, StringComparison.Ordinal);
         });
+
+        // A key that is held down is reported again and again. Every handler that does something for Enter or Space passes on
+        // whether the report is a repeat, so that the decision can take it. Only the pills leave it out: the arrow keys walk.
+        Assert.All(handlers.Where(name => name != "Pills_PreviewKeyDown"), name =>
+            Assert.Contains("IsRepeat(args)", Body(code, $"void {name}("), StringComparison.Ordinal));
+        Assert.Contains("args.KeyStatus.WasKeyDown", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("IsRepeat", Body(code, "private void Pills_PreviewKeyDown("), StringComparison.Ordinal);
+
+        // The buttons are covered by one handler on the dialog, which is there while the dialog is open and gone after.
+        var dialogKeys = Body(code, "private void Dialog_PreviewKeyDown(");
+        Assert.Contains("ImagePickerKeyTarget.Button", dialogKeys, StringComparison.Ordinal);
+        Assert.Contains("AddHandler(PreviewKeyDownEvent", Body(code, "private void AttachDialogKeys("), StringComparison.Ordinal);
+        Assert.Contains("RemoveHandler(PreviewKeyDownEvent", Body(code, "private void DetachDialogKeys("), StringComparison.Ordinal);
+        Assert.Contains("AttachDialogKeys();", Body(code, "private void Dialog_Opened("), StringComparison.Ordinal);
+        Assert.Contains("DetachDialogKeys();", Body(code, "private void Detach()"), StringComparison.Ordinal);
     }
 
     // An InfoBar says its own words when it opens, so a notice that can open while the dialog is open would be said twice: once by
