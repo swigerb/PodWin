@@ -331,6 +331,30 @@ public sealed class SessionSwitchRulesTests
         Assert.DoesNotContain("case SessionSwitchOutcome.", window, StringComparison.Ordinal);
     }
 
+    // SetNotice shows a warning or an error and closes everything else. "Nothing was switched" is informational, so
+    // without a line of its own the person who chose Switch saw nothing happen. The report opens the notice, as the
+    // notice of a Connect that came while PodWin was busy does, and only for a switch that has something to say: a
+    // Cancel and a switch that completed return no notice and open nothing.
+    [Fact]
+    public void NothingWasSwitchedIsShownBecauseTheReportOpensTheNoticeThatSetNoticeClosed()
+    {
+        var window = SourceTree.ReadCode(@"src\PodWin.App\MainWindow.xaml.cs");
+
+        var set = window[window.IndexOf("private void SetNotice(", StringComparison.Ordinal)..];
+        Assert.Matches(@"Notice\.IsOpen = severity is InfoBarSeverity\.Warning or InfoBarSeverity\.Error", set);
+
+        var start = window.IndexOf("private void ReportSwitchResult(", StringComparison.Ordinal);
+        var report = window[start..window.IndexOf("\n    private ", start + 1, StringComparison.Ordinal)];
+        Assert.Matches(
+            @"is \{ \} notice\)\s*\{\s*SetNotice\([^;]*;\s*Notice\.IsOpen = true;\s*if \(notice\.OffersConnect\)",
+            report);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(report, @"Notice\.IsOpen = true;"));
+
+        // The same line that the busy notice uses to stay on screen after SetNotice closed it.
+        var raw = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        Assert.Matches(@"GetString\(""ShellBusyMessage""\)\);\s*Notice\.IsOpen = true;", raw);
+    }
+
     [Fact]
     public void TheSwitchTellsEveryPageToWaitFromTheAcceptedReviewUntilItEndsWhateverWayItEnds()
     {

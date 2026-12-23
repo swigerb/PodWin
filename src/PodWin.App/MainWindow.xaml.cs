@@ -878,6 +878,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             SetNotice(
                 notice.Tone == SessionSwitchNoticeTone.Warning ? InfoBarSeverity.Warning : InfoBarSeverity.Informational,
                 notice.Title, notice.Message);
+            // SetNotice shows only a warning or an error. "Nothing was switched" is informational, and the person who
+            // chose Switch must see why nothing happened, as after a Connect that came while PodWin was busy.
+            Notice.IsOpen = true;
             // One action that connects again. It reads the lists of the PodWin session, which is proven to run.
             if (notice.OffersConnect)
                 NoticeConnectPodWinSessionButton.Visibility = Visibility.Visible;
