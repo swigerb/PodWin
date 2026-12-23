@@ -105,6 +105,52 @@ public sealed class RegistryAllowlistMatchingTests
         Assert.Equal(RegistryAccess.Blocked, snapshot.EvaluateRegistry("quay.io"));
     }
 
+    // WSL reads each value as a C string, so it stops at the first NUL (ReadOptionalString resizes the text to wcsnlen).
+    // .NET keeps what follows a NUL, which made quay.io followed by a NUL an entry that matches nothing.
+    [Theory]
+    [InlineData("quay.io\0")]
+    [InlineData("quay.io\0\0")]
+    [InlineData("quay.io\0evil.example.test")]
+    public void AnEntryEndsAtItsFirstNulAsWslReadsIt(string value)
+    {
+        var snapshot = Snapshot(value);
+
+        Assert.Equal<string>(["quay.io"], snapshot.Registries.Entries.Select(entry => entry.Value));
+        Assert.Equal(RegistryAccess.Allowed, snapshot.EvaluateRegistry("quay.io"));
+        Assert.Equal(RegistryAccess.Blocked, snapshot.EvaluateRegistry("evil.example.test"));
+        Assert.Equal(RegistryAccess.Blocked, snapshot.EvaluateRegistry("docker.io"));
+    }
+
+    // A value of only NUL characters, or one that starts with a NUL, is empty for WSL. WSL skips it, so it restricts
+    // nothing, where a value of one NUL used to block every registry.
+    [Theory]
+    [InlineData("\0")]
+    [InlineData("\0\0")]
+    [InlineData("\0quay.io")]
+    public void AValueThatIsEmptyUpToItsFirstNulIsSkippedSoItRestrictsNothing(string value)
+    {
+        var alone = Snapshot(value);
+        var withEntry = Snapshot(value, "mcr.microsoft.com");
+
+        Assert.Equal(RegistryAllowlistState.NotConfigured, alone.Registries.State);
+        Assert.Equal(RegistryAccess.Allowed, alone.EvaluateRegistry("quay.io"));
+        Assert.Equal<string>(["mcr.microsoft.com"], withEntry.Registries.Entries.Select(entry => entry.Value));
+        Assert.Equal(RegistryAccess.Blocked, withEntry.EvaluateRegistry("quay.io"));
+    }
+
+    [Fact]
+    public void ThePercentSignsOfAnExpandableValueAreJudgedAfterTheCutAtTheFirstNul()
+    {
+        var registry = new FakePolicyRegistry().Key(allowlistKey,
+            FakePolicyRegistry.Expandable("AllowedRegistry1", "docker.io\0%PRIVATE_REGISTRY%"),
+            FakePolicyRegistry.Expandable("AllowedRegistry2", "%PRIVATE_REGISTRY%\0quay.io"));
+        var snapshot = new WslPolicyReader(registry).Read();
+
+        Assert.Equal<bool>([false, true], snapshot.Registries.Entries.Select(entry => entry.NeedsExpansion));
+        Assert.Equal(RegistryAccess.Allowed, snapshot.EvaluateRegistry("docker.io"));
+        Assert.Equal(RegistryAccess.Unknown, snapshot.EvaluateRegistry("quay.io"));
+    }
+
     [Fact]
     public void ABlankServerIsRefused() =>
         Assert.Throws<ArgumentException>(() => Snapshot().EvaluateRegistry(""));
