@@ -31,6 +31,8 @@ public static class RunFieldErrorText
         RunConfigurationErrorCode.PortProtocolNotSupported => "ContainerRunErrorPortProtocolNotSupported",
         RunConfigurationErrorCode.CapabilityUnavailable => "ContainerRunErrorCapabilityUnavailable",
         RunConfigurationErrorCode.ClientVersionUnreviewed => "ContainerRunErrorClientVersionUnreviewed",
+        RunConfigurationErrorCode.PortHostPortDuplicate => "ContainerRunErrorPortHostPortDuplicate",
+        RunConfigurationErrorCode.PortHostPortInUse => "ContainerRunErrorPortHostPortInUse",
         _ => GenericKey
     };
 
@@ -93,5 +95,7 @@ public static class RunFieldErrorText
         RunConfigurationErrorCode.PortContainerPortOutOfRange or
         RunConfigurationErrorCode.PortRangeNotSupported or
         RunConfigurationErrorCode.PortProtocolNotSupported or
+        RunConfigurationErrorCode.PortHostPortDuplicate or
+        RunConfigurationErrorCode.PortHostPortInUse or
         RunConfigurationErrorCode.PortsTooMany;
 }

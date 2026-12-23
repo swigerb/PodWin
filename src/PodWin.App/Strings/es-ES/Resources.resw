@@ -6395,7 +6395,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunErrorImageReferenceInvalid" xml:space="preserve"><value>Este nombre de imagen no es válido.</value></data>
   <data name="ContainerRunErrorSessionInvalid" xml:space="preserve"><value>Seleccione una sesión existente.</value></data>
   <data name="ContainerRunErrorFieldNotSupported" xml:space="preserve"><value>Esta configuración no está disponible en esta versión de PodWin.</value></data>
-  <data name="ContainerRunErrorPortsTooMany" xml:space="preserve"><value>Solo puede publicar un puerto.</value></data>
+  <data name="ContainerRunErrorPortsTooMany" xml:space="preserve"><value>Puede publicar hasta 10 puertos.</value></data>
   <data name="ContainerRunErrorPortMappingRequired" xml:space="preserve"><value>Escriba tanto un puerto del host como un puerto del contenedor.</value></data>
   <data name="ContainerRunErrorPortMappingInvalid" xml:space="preserve"><value>Use números de puerto válidos del 1 al 65535.</value></data>
   <data name="ContainerRunErrorPortHostAddressNotLoopback" xml:space="preserve"><value>Los puertos solo se pueden publicar en 127.0.0.1.</value></data>
@@ -6405,6 +6405,8 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunErrorPortProtocolNotSupported" xml:space="preserve"><value>Solo se admiten puertos TCP.</value></data>
   <data name="ContainerRunErrorCapabilityUnavailable" xml:space="preserve"><value>Este equipo no puede ejecutar contenedores con la configuración actual de WSLc.</value></data>
   <data name="ContainerRunErrorClientVersionUnreviewed" xml:space="preserve"><value>PodWin no se ha revisado con esta versión de WSLc.</value></data>
+  <data name="ContainerRunErrorPortHostPortDuplicate" xml:space="preserve"><value>Otro puerto ya usa este puerto del host. Escriba uno distinto.</value></data>
+  <data name="ContainerRunErrorPortHostPortInUse" xml:space="preserve"><value>Otro programa de este equipo usa este puerto. Escriba otro puerto del host.</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Compruebe esta configuración e inténtelo de nuevo.</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Ejecutar imagen</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Revisar</value></data>

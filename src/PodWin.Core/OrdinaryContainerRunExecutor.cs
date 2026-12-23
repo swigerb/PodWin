@@ -64,11 +64,59 @@ public interface IOrdinaryRunNativeContainer : IDisposable
 
 public sealed record OrdinaryNativeImage(string Name, string Sha256Hex);
 
+/// <summary>
+/// The reviewed create request, in the terms of a route. <see cref="Port"/> is the first of <see cref="Ports"/>.
+/// Equality compares every list element by element, because the plan and the spec hold different arrays.
+/// </summary>
 public sealed record OrdinaryNativeCreateSpec(
     string ImageName,
     string Name,
     ImmutableArray<string> Command,
-    OrdinaryRunPort? Port);
+    ImmutableArray<OrdinaryRunPort> Ports)
+{
+    public OrdinaryNativeCreateSpec(string imageName, string name, ImmutableArray<string> command, OrdinaryRunPort? port)
+        : this(imageName, name, command, port is null ? ImmutableArray<OrdinaryRunPort>.Empty : [port])
+    {
+    }
+
+    public OrdinaryRunPort? Port => Ports.IsDefaultOrEmpty ? null : Ports[0];
+    public OrdinaryRunRoute Route { get; init; }
+    public string WorkingDirectory { get; init; } = "";
+    public ImmutableArray<OrdinaryRunEnvironmentValue> Environment { get; init; } = [];
+    public ImmutableArray<OrdinaryRunMount> Mounts { get; init; } = [];
+    public OrdinaryRestartPolicy Restart { get; init; }
+
+    public bool Equals(OrdinaryNativeCreateSpec? other) =>
+        other is not null &&
+        string.Equals(ImageName, other.ImageName, StringComparison.Ordinal) &&
+        string.Equals(Name, other.Name, StringComparison.Ordinal) &&
+        Command.AsSpan().SequenceEqual(other.Command.AsSpan()) &&
+        Ports.AsSpan().SequenceEqual(other.Ports.AsSpan()) &&
+        Route == other.Route &&
+        string.Equals(WorkingDirectory, other.WorkingDirectory, StringComparison.Ordinal) &&
+        Environment.AsSpan().SequenceEqual(other.Environment.AsSpan()) &&
+        Mounts.AsSpan().SequenceEqual(other.Mounts.AsSpan()) &&
+        Restart == other.Restart;
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ImageName, StringComparer.Ordinal);
+        hash.Add(Name, StringComparer.Ordinal);
+        foreach (var argument in Command)
+            hash.Add(argument, StringComparer.Ordinal);
+        foreach (var port in Ports)
+            hash.Add(port);
+        hash.Add(Route);
+        hash.Add(WorkingDirectory, StringComparer.Ordinal);
+        foreach (var variable in Environment)
+            hash.Add(variable);
+        foreach (var mount in Mounts)
+            hash.Add(mount);
+        hash.Add(Restart);
+        return hash.ToHashCode();
+    }
+}
 
 public enum OrdinaryNativeState
 {
@@ -148,7 +196,14 @@ public static class OrdinaryContainerRunExecutor
             return Result(OrdinaryContainerRunOutcome.NotStarted);
 
         var spec = new OrdinaryNativeCreateSpec(
-            plan.ImageReference, plan.Name, plan.Command, plan.Port);
+            plan.ImageReference, plan.Name, plan.Command, plan.Ports)
+        {
+            Route = plan.Route,
+            WorkingDirectory = plan.WorkingDirectory,
+            Environment = plan.Environment,
+            Mounts = plan.Mounts,
+            Restart = plan.Restart
+        };
         IOrdinaryRunNativeContainer container;
         try
         {

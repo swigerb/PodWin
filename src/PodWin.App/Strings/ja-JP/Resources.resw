@@ -6394,7 +6394,7 @@ ID: {1}
   <data name="ContainerRunErrorImageReferenceInvalid" xml:space="preserve"><value>このイメージ名は有効ではありません。</value></data>
   <data name="ContainerRunErrorSessionInvalid" xml:space="preserve"><value>既存のセッションを選択してください。</value></data>
   <data name="ContainerRunErrorFieldNotSupported" xml:space="preserve"><value>この設定は、このバージョンの PodWin では使用できません。</value></data>
-  <data name="ContainerRunErrorPortsTooMany" xml:space="preserve"><value>公開できるポートは 1 つだけです。</value></data>
+  <data name="ContainerRunErrorPortsTooMany" xml:space="preserve"><value>公開できるポートは 10 個までです。</value></data>
   <data name="ContainerRunErrorPortMappingRequired" xml:space="preserve"><value>ホスト ポートとコンテナー ポートの両方を入力してください。</value></data>
   <data name="ContainerRunErrorPortMappingInvalid" xml:space="preserve"><value>1 から 65535 までの有効なポート番号を使用してください。</value></data>
   <data name="ContainerRunErrorPortHostAddressNotLoopback" xml:space="preserve"><value>ポートを公開できるのは 127.0.0.1 のみです。</value></data>
@@ -6404,6 +6404,8 @@ ID: {1}
   <data name="ContainerRunErrorPortProtocolNotSupported" xml:space="preserve"><value>サポートされているのは TCP ポートのみです。</value></data>
   <data name="ContainerRunErrorCapabilityUnavailable" xml:space="preserve"><value>この PC では、現在の WSLc セットアップでコンテナーを実行できません。</value></data>
   <data name="ContainerRunErrorClientVersionUnreviewed" xml:space="preserve"><value>PodWin は、この WSLc バージョンでは確認されていません。</value></data>
+  <data name="ContainerRunErrorPortHostPortDuplicate" xml:space="preserve"><value>このホスト ポートは別のポートで既に使われています。別のポートを入力してください。</value></data>
+  <data name="ContainerRunErrorPortHostPortInUse" xml:space="preserve"><value>この PC の別のプログラムがこのポートを使っています。別のホスト ポートを入力してください。</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>この設定を確認して、もう一度お試しください。</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>イメージを実行</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>確認</value></data>

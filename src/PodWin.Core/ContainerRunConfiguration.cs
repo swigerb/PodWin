@@ -22,6 +22,15 @@ public sealed class ContainerEnvironmentVariable
 {
     public string Name { get; init; } = "";
     public string Value { get; init; } = "";
+    /// <summary>Keeps the value out of the review, out of presets and out of every text that PodWin writes.</summary>
+    public bool Hidden { get; init; }
+    /// <summary>The value can't be empty. A starter marks a password this way, and PodWin never makes one up.</summary>
+    public bool Required { get; init; }
+    /// <summary>The name of a license that comes with this value, such as an EULA. The Run is refused until it is accepted.</summary>
+    public string? License { get; init; }
+    public bool LicenseAccepted { get; init; }
+
+    public override string ToString() => $"{nameof(ContainerEnvironmentVariable)} {{ Name = {Name} }}";
 }
 
 public sealed class ContainerNetworkAttachment
@@ -102,7 +111,9 @@ public enum RunConfigurationErrorCode
     PortRangeNotSupported,
     PortProtocolNotSupported,
     CapabilityUnavailable,
-    ClientVersionUnreviewed
+    ClientVersionUnreviewed,
+    PortHostPortDuplicate,
+    PortHostPortInUse
 }
 
 public sealed record RunConfigurationError(
@@ -112,6 +123,9 @@ public sealed record RunConfigurationError(
 {
     /// <summary>The position in a list field, such as an argument. Null for other fields.</summary>
     public int? Index { get; init; }
+
+    /// <summary>What a message names, such as an environment variable. Never a value that the person typed in secret.</summary>
+    public string? Subject { get; init; }
 }
 
 /// <summary>In-memory preview only. Never log or persist arguments, which may contain secrets.</summary>

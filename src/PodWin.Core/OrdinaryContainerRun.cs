@@ -8,6 +8,9 @@ public sealed record OrdinaryRunPort(string HostAddress, int HostPort, int Conta
 
 public sealed class OrdinaryContainerRunPlan : IEquatable<OrdinaryContainerRunPlan>
 {
+    /// <summary>The most host ports that one Run can publish.</summary>
+    public const int MaximumPorts = 10;
+
     public OrdinaryContainerRunPlan(
         RuntimeSession target,
         string imageReference,
@@ -15,20 +18,44 @@ public sealed class OrdinaryContainerRunPlan : IEquatable<OrdinaryContainerRunPl
         string name,
         ImmutableArray<string> command,
         OrdinaryRunPort? port)
+        : this(target, imageReference, imageId, name, command, port is null ? ImmutableArray<OrdinaryRunPort>.Empty : [port])
+    {
+    }
+
+    public OrdinaryContainerRunPlan(
+        RuntimeSession target,
+        string imageReference,
+        string imageId,
+        string name,
+        ImmutableArray<string> command,
+        ImmutableArray<OrdinaryRunPort> ports,
+        OrdinaryRunRoute route = OrdinaryRunRoute.Sdk,
+        string workingDirectory = "",
+        ImmutableArray<OrdinaryRunEnvironmentValue> environment = default,
+        ImmutableArray<OrdinaryRunMount> mounts = default,
+        OrdinaryRestartPolicy restart = OrdinaryRestartPolicy.No)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(imageReference);
         ArgumentNullException.ThrowIfNull(imageId);
         ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(workingDirectory);
         if (command.IsDefault)
             throw new ArgumentException("Use a materialized command sequence.", nameof(command));
+        if (ports.IsDefault)
+            throw new ArgumentException("Use a materialized port sequence.", nameof(ports));
 
         Target = target;
         ImageReference = imageReference;
         ImageId = imageId;
         Name = name;
         Command = command;
-        Port = port;
+        Ports = ports;
+        Route = route;
+        WorkingDirectory = workingDirectory;
+        Environment = environment.IsDefault ? ImmutableArray<OrdinaryRunEnvironmentValue>.Empty : environment;
+        Mounts = mounts.IsDefault ? ImmutableArray<OrdinaryRunMount>.Empty : mounts;
+        Restart = restart;
     }
 
     public RuntimeSession Target { get; }
@@ -36,7 +63,21 @@ public sealed class OrdinaryContainerRunPlan : IEquatable<OrdinaryContainerRunPl
     public string ImageId { get; }
     public string Name { get; }
     public ImmutableArray<string> Command { get; }
-    public OrdinaryRunPort? Port { get; }
+
+    /// <summary>Every published port, in the order of the form. Each one is on 127.0.0.1.</summary>
+    public ImmutableArray<OrdinaryRunPort> Ports { get; }
+
+    /// <summary>The first port. The Open in browser link of the result follows it.</summary>
+    public OrdinaryRunPort? Port => Ports.IsEmpty ? null : Ports[0];
+
+    public OrdinaryRunRoute Route { get; }
+
+    /// <summary>An absolute Linux path, or empty to keep the image's own working directory.</summary>
+    public string WorkingDirectory { get; }
+
+    public ImmutableArray<OrdinaryRunEnvironmentValue> Environment { get; }
+    public ImmutableArray<OrdinaryRunMount> Mounts { get; }
+    public OrdinaryRestartPolicy Restart { get; }
 
     public bool Equals(OrdinaryContainerRunPlan? other) =>
         other is not null &&
@@ -45,7 +86,12 @@ public sealed class OrdinaryContainerRunPlan : IEquatable<OrdinaryContainerRunPl
         string.Equals(ImageId, other.ImageId, StringComparison.Ordinal) &&
         string.Equals(Name, other.Name, StringComparison.Ordinal) &&
         CommandsEqual(Command, other.Command) &&
-        Equals(Port, other.Port);
+        Ports.SequenceEqual(other.Ports) &&
+        Route == other.Route &&
+        string.Equals(WorkingDirectory, other.WorkingDirectory, StringComparison.Ordinal) &&
+        Environment.SequenceEqual(other.Environment) &&
+        Mounts.SequenceEqual(other.Mounts) &&
+        Restart == other.Restart;
 
     public override bool Equals(object? obj) => Equals(obj as OrdinaryContainerRunPlan);
 
@@ -58,7 +104,15 @@ public sealed class OrdinaryContainerRunPlan : IEquatable<OrdinaryContainerRunPl
         hash.Add(Name, StringComparer.Ordinal);
         foreach (var argument in Command)
             hash.Add(argument, StringComparer.Ordinal);
-        hash.Add(Port);
+        foreach (var port in Ports)
+            hash.Add(port);
+        hash.Add(Route);
+        hash.Add(WorkingDirectory, StringComparer.Ordinal);
+        foreach (var variable in Environment)
+            hash.Add(variable);
+        foreach (var mount in Mounts)
+            hash.Add(mount);
+        hash.Add(Restart);
         return hash.ToHashCode();
     }
 
@@ -101,10 +155,12 @@ public static class OrdinaryContainerRunPolicy
         ContainerRunConfiguration configuration,
         ImageSummary image,
         RuntimeSession target,
-        RuntimeCapabilityContext capabilities)
+        RuntimeCapabilityContext capabilities,
+        OrdinaryRunHostFacts? host = null)
     {
         ArgumentNullException.ThrowIfNull(image);
         ArgumentNullException.ThrowIfNull(configuration);
+        host ??= OrdinaryRunHostFacts.Unknown;
         var command = configuration.Command?.ToArray();
         var ports = configuration.Ports?.ToArray();
         var preview = ContainerRunCommandBuilder.BuildPreview(
@@ -124,7 +180,7 @@ public static class OrdinaryContainerRunPolicy
                         Index = index
                     });
 
-        var port = ValidatePorts(ports, errors);
+        var validPorts = ValidatePorts(ports, host.Ports, errors);
         var imageReference = $"{image.Repository}:{image.Tag}";
         if (image.IsDangling)
             errors.Add(new(nameof(configuration.Image), "Use a non-dangling image row.", RunConfigurationErrorCode.ImageDangling));
@@ -142,7 +198,7 @@ public static class OrdinaryContainerRunPolicy
                 image.Id,
                 configuration.Name!,
                 command!.ToImmutableArray(),
-                port)
+                validPorts)
             : null;
 
         return new(plan, preview, errors.AsReadOnly());
@@ -242,16 +298,18 @@ public static class OrdinaryContainerRunPolicy
         return !Equals(value, defaultValue);
     }
 
-    private static OrdinaryRunPort? ValidatePorts(
+    private static ImmutableArray<OrdinaryRunPort> ValidatePorts(
         ContainerPortMapping[]? ports,
+        HostPortSnapshot inUse,
         List<RunConfigurationError> errors)
     {
         if (ports is null)
-            return null;
-        if (ports.Length > 1)
-            errors.Add(new(nameof(ContainerRunConfiguration.Ports), "Only one port mapping is supported.", RunConfigurationErrorCode.PortsTooMany));
+            return [];
+        if (ports.Length > OrdinaryContainerRunPlan.MaximumPorts)
+            errors.Add(new(nameof(ContainerRunConfiguration.Ports), "At most 10 port mappings are supported.", RunConfigurationErrorCode.PortsTooMany));
 
-        OrdinaryRunPort? result = null;
+        var result = ImmutableArray.CreateBuilder<OrdinaryRunPort>(ports.Length);
+        HashSet<int> hostPorts = [];
         for (var index = 0; index < ports.Length; index++)
         {
             var port = ports[index];
@@ -300,10 +358,27 @@ public static class OrdinaryContainerRunPolicy
                 valid = false;
             }
 
-            if (valid && ports.Length == 1)
-                result = new(port.HostAddress, port.HostPort!.Value, port.ContainerPort);
+            if (valid)
+            {
+                var hostPort = port.HostPort!.Value;
+                if (!hostPorts.Add(hostPort))
+                {
+                    errors.Add(new(field + ".HostPort", "This host port is used twice.",
+                        RunConfigurationErrorCode.PortHostPortDuplicate) { Index = index });
+                    valid = false;
+                }
+                else if (inUse.IsInUse(hostPort))
+                {
+                    errors.Add(new(field + ".HostPort", "This host port is in use.",
+                        RunConfigurationErrorCode.PortHostPortInUse) { Index = index });
+                    valid = false;
+                }
+            }
+
+            if (valid)
+                result.Add(new(port.HostAddress, port.HostPort!.Value, port.ContainerPort));
         }
 
-        return result;
+        return result.ToImmutable();
     }
 }

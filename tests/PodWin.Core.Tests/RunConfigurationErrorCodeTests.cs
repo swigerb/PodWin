@@ -56,8 +56,12 @@ public sealed class RunConfigurationErrorCodeTests
             "Select an exact existing session.", RunConfigurationErrorCode.SessionInvalid, none),
         new(() => Run(Cfg(hostname: "host")), "Hostname",
             "Field is not supported in this version", RunConfigurationErrorCode.FieldNotSupported, none),
-        new(() => Run(Cfg(ports: [Port(), Port()])), "Ports",
-            "Only one port mapping is supported.", RunConfigurationErrorCode.PortsTooMany, none),
+        new(() => Run(Cfg(ports: ManyPorts(11))), "Ports",
+            "At most 10 port mappings are supported.", RunConfigurationErrorCode.PortsTooMany, none),
+        new(() => Run(Cfg(ports: [Port(), Port(containerPort: 81)])), "Ports[1].HostPort",
+            "This host port is used twice.", RunConfigurationErrorCode.PortHostPortDuplicate, none),
+        new(() => Run(Cfg(ports: [Port()]), host: new() { Ports = new HostPortSnapshot([8080]) }), "Ports[0].HostPort",
+            "This host port is in use.", RunConfigurationErrorCode.PortHostPortInUse, none),
         new(() => Run(Cfg(ports: [null!])), portField,
             "Provide a port mapping.", RunConfigurationErrorCode.PortMappingRequired,
             [(portField, RunConfigurationErrorCode.PortMappingInvalid)]),
@@ -336,13 +340,17 @@ public sealed class RunConfigurationErrorCodeTests
         Assert.Empty(expected.Except(produced));
     }
 
+    private static ContainerPortMapping[] ManyPorts(int count) =>
+        [.. Enumerable.Range(0, count).Select(offset => Port(hostPort: 8000 + offset))];
+
     private static OrdinaryContainerRunValidation Run(
         ContainerRunConfiguration value,
         ImageSummary? image = null,
         RuntimeSession? session = null,
-        RuntimeCapabilityContext? capabilities = null) =>
+        RuntimeCapabilityContext? capabilities = null,
+        OrdinaryRunHostFacts? host = null) =>
         OrdinaryContainerRunPolicy.Validate(
-            value, image ?? RunConfigurationErrorCodeTests.image, session ?? target, capabilities ?? known);
+            value, image ?? RunConfigurationErrorCodeTests.image, session ?? target, capabilities ?? known, host);
 
     private static ContainerPortMapping Port(
         string address = "127.0.0.1",

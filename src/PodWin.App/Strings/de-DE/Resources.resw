@@ -6361,7 +6361,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunErrorImageReferenceInvalid" xml:space="preserve"><value>Dieser Imagename ist nicht gültig.</value></data>
   <data name="ContainerRunErrorSessionInvalid" xml:space="preserve"><value>Wählen Sie eine vorhandene Sitzung aus.</value></data>
   <data name="ContainerRunErrorFieldNotSupported" xml:space="preserve"><value>Diese Einstellung ist in dieser Version von PodWin nicht verfügbar.</value></data>
-  <data name="ContainerRunErrorPortsTooMany" xml:space="preserve"><value>Sie können nur einen Port veröffentlichen.</value></data>
+  <data name="ContainerRunErrorPortsTooMany" xml:space="preserve"><value>Sie können bis zu 10 Ports veröffentlichen.</value></data>
   <data name="ContainerRunErrorPortMappingRequired" xml:space="preserve"><value>Geben Sie sowohl einen Hostport als auch einen Containerport ein.</value></data>
   <data name="ContainerRunErrorPortMappingInvalid" xml:space="preserve"><value>Verwenden Sie gültige Portnummern von 1 bis 65535.</value></data>
   <data name="ContainerRunErrorPortHostAddressNotLoopback" xml:space="preserve"><value>Ports können nur auf 127.0.0.1 veröffentlicht werden.</value></data>
@@ -6371,6 +6371,8 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunErrorPortProtocolNotSupported" xml:space="preserve"><value>Es werden nur TCP-Ports unterstützt.</value></data>
   <data name="ContainerRunErrorCapabilityUnavailable" xml:space="preserve"><value>Dieser PC kann Container mit der aktuellen WSLc-Einrichtung nicht ausführen.</value></data>
   <data name="ContainerRunErrorClientVersionUnreviewed" xml:space="preserve"><value>PodWin wurde mit dieser WSLc-Version nicht überprüft.</value></data>
+  <data name="ContainerRunErrorPortHostPortDuplicate" xml:space="preserve"><value>Dieser Hostport wird schon von einem anderen Port verwendet. Geben Sie einen anderen ein.</value></data>
+  <data name="ContainerRunErrorPortHostPortInUse" xml:space="preserve"><value>Ein anderes Programm auf diesem PC verwendet diesen Port. Geben Sie einen anderen Hostport ein.</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Überprüfen Sie diese Einstellung, und versuchen Sie es erneut.</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Image ausführen</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Überprüfen</value></data>

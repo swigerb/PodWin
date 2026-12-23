@@ -78,6 +78,42 @@ public sealed class SdkOrdinaryContainerSettingsTests
             spec);
     }
 
+    [Fact]
+    public void SeveralPortsAreEachPublishedOnLoopbackInTheOrderOfTheForm()
+    {
+        var spec = new OrdinaryNativeCreateSpec(
+            image, "run-337", ImmutableArray<string>.Empty, [loopback, new("127.0.0.1", 5432, 5432)]);
+
+        AssertSettings(
+            """
+            ContainerSettings
+              CapabilityAdditions = []
+              CapabilityDrops = []
+              DomainName = ""
+              EnableAutoRemove = False
+              EnableGpu = False
+              HostName = ""
+              ImageName = "synthetic/run:latest"
+              InitProcess = null
+              Name = "run-337"
+              NamedVolumes = []
+              NetworkingMode = Bridged
+              Networks = []
+              PortMappings = [ContainerPortMapping
+                ContainerPort = 80
+                Protocol = TCP
+                WindowsAddress = host("127.0.0.1")
+                WindowsPort = 8080, ContainerPortMapping
+                ContainerPort = 5432
+                Protocol = TCP
+                WindowsAddress = host("127.0.0.1")
+                WindowsPort = 5432]
+              Privileged = False
+              Volumes = []
+            """,
+            spec);
+    }
+
     private static void AssertSettings(string expected, OrdinaryNativeCreateSpec spec) =>
         Assert.Equal(expected.ReplaceLineEndings("\n"), Dump(SdkOrdinaryContainerSettings.Build(spec)));
 

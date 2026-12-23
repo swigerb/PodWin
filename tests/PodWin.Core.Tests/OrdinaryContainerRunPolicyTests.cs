@@ -102,7 +102,8 @@ public sealed class OrdinaryContainerRunPolicyTests
         yield return [Port(hostPort: 65536), "Ports[0].HostPort"];
         yield return [Port(containerPort: 0), "Ports[0].ContainerPort"];
         yield return [Port(containerPort: 65536), "Ports[0].ContainerPort"];
-        yield return [new[] { Port(), Port() }, "Ports"];
+        yield return [new[] { Port(), Port() }, "Ports[1].HostPort"];
+        yield return [Enumerable.Range(0, 11).Select(offset => Port(hostPort: 8000 + offset)).ToArray(), "Ports"];
     }
 
     [Theory]
@@ -121,6 +122,56 @@ public sealed class OrdinaryContainerRunPolicyTests
         Assert.Equal(new OrdinaryRunPort("127.0.0.1", 8080, 80), plan.Port);
         ports[0] = Port(hostPort: 9090, containerPort: 90);
         Assert.Equal(new OrdinaryRunPort("127.0.0.1", 8080, 80), plan.Port);
+    }
+
+    [Fact]
+    public void UpToTenPortsReachThePlanInTheOrderOfTheForm()
+    {
+        var ports = Enumerable.Range(0, 10)
+            .Select(offset => Port(hostPort: 9000 - offset, containerPort: 80 + offset)).ToArray();
+
+        var plan = AssertPlan(ValidConfiguration(ports: ports));
+
+        Assert.Equal(
+            ports.Select(port => new OrdinaryRunPort("127.0.0.1", port.HostPort!.Value, port.ContainerPort)),
+            plan.Ports);
+        Assert.Equal(new OrdinaryRunPort("127.0.0.1", 9000, 80), plan.Port);
+        Assert.Equal(OrdinaryRunRoute.Sdk, plan.Route);
+    }
+
+    [Fact]
+    public void ARepeatedHostPortIsFlaggedBesideTheLaterField()
+    {
+        var validation = Validate(ValidConfiguration(ports: [Port(), Port(containerPort: 81)]));
+
+        var error = Assert.Single(validation.Errors);
+        Assert.Equal("Ports[1].HostPort", error.Field);
+        Assert.Equal(RunConfigurationErrorCode.PortHostPortDuplicate, error.Code);
+        Assert.Equal(1, error.Index);
+        Assert.Null(validation.Plan);
+    }
+
+    [Fact]
+    public void AHostPortThatWindowsReportsInUseIsFlaggedBesideItsField()
+    {
+        var host = new OrdinaryRunHostFacts { Ports = new HostPortSnapshot([8081]) };
+
+        var validation = Validate(ValidConfiguration(ports: [Port(), Port(hostPort: 8081)]), host: host);
+
+        var error = Assert.Single(validation.Errors);
+        Assert.Equal("Ports[1].HostPort", error.Field);
+        Assert.Equal(RunConfigurationErrorCode.PortHostPortInUse, error.Code);
+        Assert.Null(validation.Plan);
+    }
+
+    [Fact]
+    public void APortListThatWindowsCouldNotReadFlagsNothingAndSaysNothingIsKnown()
+    {
+        var host = new OrdinaryRunHostFacts { Ports = HostPortSnapshot.Unknown };
+
+        Assert.False(host.Ports.IsKnown);
+        Assert.False(host.Ports.IsInUse(8080));
+        Assert.NotNull(AssertPlan(ValidConfiguration(ports: [Port()]), host).Port);
     }
 
     [Fact]
@@ -397,9 +448,10 @@ public sealed class OrdinaryContainerRunPolicyTests
         Assert.DoesNotContain(sensitive, string.Join(" ", validation.Errors), StringComparison.Ordinal);
     }
 
-    private static OrdinaryContainerRunPlan AssertPlan(ContainerRunConfiguration configuration)
+    private static OrdinaryContainerRunPlan AssertPlan(
+        ContainerRunConfiguration configuration, OrdinaryRunHostFacts? host = null)
     {
-        var validation = Validate(configuration);
+        var validation = Validate(configuration, host: host);
         Assert.Empty(validation.Errors);
         return Assert.IsType<OrdinaryContainerRunPlan>(validation.Plan);
     }
@@ -442,8 +494,9 @@ public sealed class OrdinaryContainerRunPolicyTests
         ContainerRunConfiguration configuration,
         ImageSummary? image = null,
         RuntimeSession? target = null,
-        RuntimeCapabilityContext? capabilities = null) =>
-        OrdinaryContainerRunPolicy.Validate(configuration, image ?? Image, target ?? Target, capabilities ?? Known);
+        RuntimeCapabilityContext? capabilities = null,
+        OrdinaryRunHostFacts? host = null) =>
+        OrdinaryContainerRunPolicy.Validate(configuration, image ?? Image, target ?? Target, capabilities ?? Known, host);
 
     private static void AssertInvalid(OrdinaryContainerRunValidation validation, string field)
     {

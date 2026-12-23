@@ -6395,7 +6395,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunErrorImageReferenceInvalid" xml:space="preserve"><value>Ce nom d’image n’est pas valide.</value></data>
   <data name="ContainerRunErrorSessionInvalid" xml:space="preserve"><value>Sélectionnez une session existante.</value></data>
   <data name="ContainerRunErrorFieldNotSupported" xml:space="preserve"><value>Ce paramètre n’est pas disponible dans cette version de PodWin.</value></data>
-  <data name="ContainerRunErrorPortsTooMany" xml:space="preserve"><value>Vous ne pouvez publier qu’un seul port.</value></data>
+  <data name="ContainerRunErrorPortsTooMany" xml:space="preserve"><value>Vous pouvez publier jusqu’à 10 ports.</value></data>
   <data name="ContainerRunErrorPortMappingRequired" xml:space="preserve"><value>Saisissez à la fois un port hôte et un port de conteneur.</value></data>
   <data name="ContainerRunErrorPortMappingInvalid" xml:space="preserve"><value>Utilisez des numéros de port valides de 1 à 65535.</value></data>
   <data name="ContainerRunErrorPortHostAddressNotLoopback" xml:space="preserve"><value>Les ports ne peuvent être publiés que sur 127.0.0.1.</value></data>
@@ -6405,6 +6405,8 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunErrorPortProtocolNotSupported" xml:space="preserve"><value>Seuls les ports TCP sont pris en charge.</value></data>
   <data name="ContainerRunErrorCapabilityUnavailable" xml:space="preserve"><value>Ce PC ne peut pas exécuter de conteneurs avec la configuration WSLc actuelle.</value></data>
   <data name="ContainerRunErrorClientVersionUnreviewed" xml:space="preserve"><value>PodWin n’a pas été vérifié avec cette version de WSLc.</value></data>
+  <data name="ContainerRunErrorPortHostPortDuplicate" xml:space="preserve"><value>Un autre port utilise déjà ce port hôte. Saisissez-en un autre.</value></data>
+  <data name="ContainerRunErrorPortHostPortInUse" xml:space="preserve"><value>Un autre programme de ce PC utilise ce port. Saisissez un autre port hôte.</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Vérifiez ce paramètre, puis réessayez.</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Exécuter l'image</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Vérifier</value></data>

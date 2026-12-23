@@ -277,6 +277,24 @@ public sealed class OrdinaryContainerRunExecutorTests
         Assert.Equal(1, container.DisposeCalls);
     }
 
+    [Fact]
+    public async Task EveryPlannedPortReachesTheRouteInTheOrderOfTheForm()
+    {
+        var ports = ImmutableArray.Create(
+            new OrdinaryRunPort("127.0.0.1", 8080, 80), new OrdinaryRunPort("127.0.0.1", 5432, 5432));
+        var manyPorts = new OrdinaryContainerRunPlan(
+            plan.Target, imageReference, "sha256:" + digest, "run-337", ImmutableArray<string>.Empty, ports);
+        var native = new FakeSession([new(imageReference, digest)]);
+
+        var result = await OrdinaryContainerRunExecutor.RunAsync(
+            manyPorts, OrdinaryRunQualification.Qualified, () => native, native.Clock, default);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Running, result.Outcome);
+        Assert.Equal(ports, native.CreatedSpec!.Ports);
+        Assert.Equal(ports[0], native.CreatedSpec.Port);
+        Assert.Equal(OrdinaryRunRoute.Sdk, native.CreatedSpec.Route);
+    }
+
     [Theory]
     [MemberData(nameof(DeadlineJumps))]
     public async Task ObservationClockJumpPastDeadlineCompletesWithCreatedId(TimeSpan jump)

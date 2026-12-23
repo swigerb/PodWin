@@ -23,15 +23,13 @@ internal static class SdkOrdinaryContainerSettings
             Privileged = false,
             HostName = string.Empty,
             DomainName = string.Empty,
-            PortMappings = spec.Port is null
-                ? []
-                : [new ContainerPortMapping(
-                    (ushort)spec.Port.HostPort,
-                    (ushort)spec.Port.ContainerPort,
-                    PortProtocol.TCP)
-                {
-                    WindowsAddress = new Windows.Networking.HostName("127.0.0.1")
-                }],
+            PortMappings = [.. spec.Ports.Select(port => new ContainerPortMapping(
+                (ushort)port.HostPort,
+                (ushort)port.ContainerPort,
+                PortProtocol.TCP)
+            {
+                WindowsAddress = new Windows.Networking.HostName("127.0.0.1")
+            })],
             Volumes = [],
             NamedVolumes = []
         };
