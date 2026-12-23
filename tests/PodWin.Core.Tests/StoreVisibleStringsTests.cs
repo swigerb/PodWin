@@ -18,6 +18,13 @@ public sealed class StoreVisibleStringsTests
         @"|\bGitHub Releases\b",
         RegexOptions.CultureInvariant);
 
+    // Setup is also the Direct installer's name. English, Spanish and French use the word for nothing else, so a bare
+    // Setup there is a Direct leftover. German and Japanese also use Setup and セットアップ for "set up", so those two
+    // locales only reject Setup.exe and the Setup package, asset and installer names above.
+    private static readonly Regex bareSetup = new(@"(?<![A-Za-z])Setup(?![A-Za-z])", RegexOptions.CultureInvariant);
+
+    private static readonly string[] localesWithoutOrdinarySetup = ["en-US", "es-ES", "fr-FR"];
+
     // Only the Direct build shows these. Each one is chosen by the channel in code, or sits on a Direct-only screen.
     private static readonly string[] directOnlyKeys =
     [
@@ -45,6 +52,8 @@ public sealed class StoreVisibleStringsTests
             foreach (var (key, value) in Resources(locale).Where(pair => !directOnlyKeys.Contains(pair.Key)))
             {
                 var match = directDistribution.Match(value);
+                if (!match.Success && localesWithoutOrdinarySetup.Contains(locale))
+                    match = bareSetup.Match(value);
                 if (match.Success)
                     offenders.Add($"{locale} {key}: '{match.Value}'");
             }
@@ -94,6 +103,16 @@ public sealed class StoreVisibleStringsTests
     [InlineData("Microsoft-Setup-Anleitung")]
     public void TheCheckLeavesOrdinaryWordsAlone(string text) =>
         Assert.DoesNotMatch(directDistribution, text);
+
+    [Theory]
+    [InlineData("Download the Setup from GitHub.", true)]
+    [InlineData("Setup needs a restart.", true)]
+    [InlineData("Ejecute Setup para instalar PodWin.", true)]
+    [InlineData("Set up PodWin", false)]
+    [InlineData("Microsoft WSLc setup", false)]
+    [InlineData("Setups", false)]
+    public void ABareSetupIsADirectLeftoverInEnglishSpanishAndFrench(string text, bool expected) =>
+        Assert.Equal(expected, bareSetup.IsMatch(text));
 
     private static Dictionary<string, string> Resources(string locale) =>
         XDocument.Parse(File.ReadAllText(Path.Combine(
