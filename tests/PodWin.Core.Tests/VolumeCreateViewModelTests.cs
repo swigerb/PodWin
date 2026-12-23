@@ -1,0 +1,607 @@
+using System.ComponentModel;
+using System.Globalization;
+using PodWin.Core;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed class VolumeCreateViewModelTests
+{
+    private static readonly RuntimeSession session = new(69, "UI smoke");
+    private static readonly RuntimeCapabilityContext capable = new(
+        "3.1.0", "3.1.0", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+    private static readonly RuntimeCapabilityContext older = new(
+        "3.0.4", null, null, 26100, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+
+    [Fact]
+    public void AFreshFormAsksForANameAndSaysNothingBesideUntouchedFields()
+    {
+        var form = Form("alpha");
+
+        Assert.False(form.IsReviewEnabled);
+        Assert.Equal("Enter a volume name.", form.ReviewHint);
+        Assert.Equal(new VolumeCreateMessages(), form.Messages);
+        Assert.Equal(new("", VolumeType.Guest, 0), form.Request);
+        Assert.Equal(10, form.SizeGigabytes);
+        Assert.Null(form.ReviewContent);
+        Assert.Equal(["Enter a volume name."], form.CurrentMessages);
+    }
+
+    [Fact]
+    public void ANameThatWslcAcceptsEnablesReviewOfAGuestVolumeWithoutASize()
+    {
+        var form = Form("alpha");
+
+        form.Name = "data-1.v2_x";
+
+        Assert.True(form.IsReviewEnabled);
+        Assert.Equal("", form.ReviewHint);
+        Assert.Equal(new("data-1.v2_x", VolumeType.Guest, 0), form.Request);
+        var review = Assert.IsType<ConsentContent>(form.ReviewContent);
+        Assert.Equal("Create volume data-1.v2_x?", review.Title);
+    }
+
+    [Theory]
+    [InlineData("-data")]
+    [InlineData(".data")]
+    [InlineData("_data")]
+    [InlineData("da ta")]
+    [InlineData("data/x")]
+    [InlineData("daté")]
+    [InlineData("data\n")]
+    public void ANameThatWslcRefusesIsExplainedBesideTheNameField(string name)
+    {
+        var form = Form("alpha");
+
+        form.Name = name;
+
+        const string message = "Start the name with a letter or digit. Use only the letters A to Z, digits, underscores (_), periods (.) or hyphens (-).";
+        Assert.False(form.IsReviewEnabled);
+        Assert.Equal(message, form.Messages.Name);
+        Assert.Equal(message, form.ReviewHint);
+        Assert.Equal("", form.Messages.Size);
+        Assert.Null(form.ReviewContent);
+    }
+
+    [Fact]
+    public void ANameOver255CharactersAndAnExistingNameAreRefusedWithTheirOwnMessages()
+    {
+        var form = Form("alpha", "Beta");
+
+        form.Name = new string('a', 256);
+        Assert.Equal("Use at most 255 characters.", form.Messages.Name);
+        form.Name = new string('a', 255);
+        Assert.True(form.IsReviewEnabled);
+
+        form.Name = "alpha";
+        Assert.False(form.IsReviewEnabled);
+        Assert.Equal("A volume named alpha already exists. Choose another name.", form.Messages.Name);
+
+        form.Name = "beta";
+        Assert.False(form.IsReviewEnabled);
+        Assert.Equal(
+            "A volume with this name in other capitalization already exists. Choose another name.",
+            form.Messages.Name);
+    }
+
+    [Fact]
+    public void AVhdVolumeNeedsAWholeSizeFrom1To1024AndAGuestVolumeIgnoresTheBox()
+    {
+        var form = Form("alpha");
+        form.Name = "data";
+
+        form.TypeIndex = 1;
+        Assert.True(form.IsVhd);
+        Assert.True(form.IsReviewEnabled);
+        Assert.Equal(new("data", VolumeType.Vhd, 10), form.Request);
+
+        form.SizeGigabytes = null;
+        Assert.False(form.IsReviewEnabled);
+        Assert.Equal("Enter a whole number from 1 to 1,024.", form.Messages.Size);
+        Assert.Equal("Enter a whole number from 1 to 1,024.", form.ReviewHint);
+        Assert.Equal("", form.Messages.Name);
+
+        form.SizeGigabytes = 1024;
+        Assert.True(form.IsReviewEnabled);
+        Assert.Equal(new("data", VolumeType.Vhd, 1024), form.Request);
+
+        form.SizeGigabytes = null;
+        form.TypeIndex = 0;
+        Assert.True(form.IsReviewEnabled);
+        Assert.Equal(new("data", VolumeType.Guest, 0), form.Request);
+        Assert.Equal("", form.Messages.Size);
+    }
+
+    [Fact]
+    public void ChangingTheTypeChangesTheExplanationAndTellsTheBindings()
+    {
+        var form = Form("alpha");
+        var changed = new List<string?>();
+        ((INotifyPropertyChanged)form).PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        Assert.Equal("Data lives inside the session's disk.", form.TypeExplanation);
+        form.TypeIndex = 1;
+
+        Assert.Equal("A separate virtual disk on this PC with a fixed maximum size.", form.TypeExplanation);
+        Assert.Contains(nameof(VolumeCreateViewModel.IsVhd), changed);
+        Assert.Contains(nameof(VolumeCreateViewModel.TypeExplanation), changed);
+        Assert.Contains(nameof(VolumeCreateViewModel.IsReviewEnabled), changed);
+    }
+
+    [Fact]
+    public void AnOlderClientSaysItOnceForTheWholeFormAndBlocksReview()
+    {
+        var form = new VolumeCreateViewModel(LocalizationTests.English, Inventory("alpha"), older, null);
+
+        form.Name = "data";
+
+        Assert.False(form.IsReviewEnabled);
+        Assert.Equal("Creating volumes needs WSLc 3.1.0 or later.", form.Messages.General);
+        Assert.Equal("", form.Messages.Name);
+        Assert.Equal("Creating volumes needs WSLc 3.1.0 or later.", form.ReviewHint);
+    }
+
+    [Fact]
+    public void TheReviewNamesTheSessionTheExactNameTheTypeAndEveryOptionThatIsSent()
+    {
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
+            var form = FormWithFree(100L << 30, "alpha");
+            form.Name = "data";
+
+            var guest = Assert.IsType<ConsentContent>(form.ReviewContent);
+            Assert.Equal(
+                [new("Session", "UI smoke"), new("Volume", "data"), new("Type", "Guest volume")],
+                guest.Fields.ToArray());
+            Assert.Equal(ConsentTone.Informational, guest.Tone);
+
+            form.TypeIndex = 1;
+            form.SizeGigabytes = 10;
+            var vhd = Assert.IsType<ConsentContent>(form.ReviewContent);
+            Assert.Equal(
+                [
+                    new("Session", "UI smoke"), new("Volume", "data"), new("Type", "VHD volume"),
+                    new("Maximum size", "10 GB (10,737,418,240 bytes)"),
+                    new("Free space on this PC", "100 GB")
+                ],
+                vhd.Fields.ToArray());
+            Assert.Equal(ConsentTone.Informational, vhd.Tone);
+            Assert.DoesNotContain("larger than the free space", vhd.Explanation, StringComparison.Ordinal);
+            Assert.Equal("Create volume", vhd.PrimaryButton);
+            Assert.Equal("Cancel", vhd.CloseButton);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Theory]
+    [InlineData(8L << 30, ConsentTone.Caution, "8 GB")]
+    [InlineData(10L << 30, ConsentTone.Informational, "10 GB")]
+    [InlineData(null, ConsentTone.Informational, "Not known")]
+    public void OnlyAVhdLargerThanTheFreeSpaceWarnsAndAnUnknownFreeSpaceIsSaidSo(
+        long? freeBytes, ConsentTone tone, string freeText)
+    {
+        var form = FormWithFree(freeBytes, "alpha");
+        form.Name = "data";
+        form.TypeIndex = 1;
+        form.SizeGigabytes = 10;
+
+        var review = Assert.IsType<ConsentContent>(form.ReviewContent);
+
+        Assert.Equal(tone, review.Tone);
+        Assert.Equal(freeText, review.Fields.Single(field => field.Label == "Free space on this PC").Value);
+        Assert.Equal(tone == ConsentTone.Caution,
+            review.Explanation.Contains("larger than the free space", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(1d, 1)]
+    [InlineData(10d, 10)]
+    [InlineData(1024d, 1024)]
+    [InlineData(0d, null)]
+    [InlineData(1025d, null)]
+    [InlineData(-3d, null)]
+    [InlineData(2.5d, null)]
+    [InlineData(double.NaN, null)]
+    [InlineData(double.PositiveInfinity, null)]
+    public void TheNumberBoxNeverTruncatesASizeSilently(double value, int? expected) =>
+        Assert.Equal(expected, VolumeSizeInput.FromNumberBox(value));
+
+    [Fact]
+    public void TheFirstMessageFollowsTheOrderOfTheForm()
+    {
+        var messages = new VolumeCreateMessages(General: "g", Name: "n1\nn2", Size: "s");
+
+        Assert.Equal("g", messages.First);
+        Assert.Equal(["g", "n1", "n2", "s"], messages.ToLines().ToArray());
+        Assert.Equal("n1\nn2", (messages with { General = "" }).First);
+        Assert.Equal("", new VolumeCreateMessages().First);
+    }
+
+    [Fact]
+    public void CanCreateFollowsTheCurrentListTheCapabilityAndWhatPodWinIsRunning()
+    {
+        var model = new VolumesViewModel(LocalizationTests.English);
+        model.CanRefresh = true;
+        Assert.False(model.CanCreate);
+        Assert.Equal("", model.CreateUnavailableReason);
+
+        model.SetSessionConnected(true, session);
+        Assert.False(model.CanCreate);
+        Assert.Equal("Read the volume inventory first, so PodWin can check the name.", model.CreateUnavailableReason);
+        Assert.Null(model.CreateForm());
+
+        model.Apply(Inventory("alpha"), capable);
+        Assert.True(model.CanCreate);
+        Assert.Equal("", model.CreateUnavailableReason);
+        Assert.Equal(session, Assert.IsType<VolumeCreateViewModel>(model.CreateForm()).Session);
+
+        var changed = new List<string?>();
+        ((INotifyPropertyChanged)model).PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        model.CanRefresh = false;
+        Assert.False(model.CanCreate);
+        Assert.Equal("", model.CreateUnavailableReason);
+        Assert.Contains(nameof(VolumesViewModel.CanCreate), changed);
+        Assert.Contains(nameof(VolumesViewModel.CreateUnavailableReason), changed);
+        Assert.Null(model.CreateForm());
+        model.CanRefresh = true;
+
+        model.Apply(Inventory("alpha"), older);
+        Assert.False(model.CanCreate);
+        Assert.Equal("Creating volumes needs WSLc 3.1.0 or later.", model.CreateUnavailableReason);
+
+        model.Apply(Inventory("alpha"), capable);
+        model.SetSessionConnected(false);
+        Assert.False(model.CanCreate);
+        Assert.Equal("", model.CreateUnavailableReason);
+    }
+
+    [Fact]
+    public async Task AStaleListTurnsCreateOffWithAReasonAndAReadTurnsItBackOn()
+    {
+        var model = ReadyModel("alpha");
+        var changed = new List<string?>();
+        ((INotifyPropertyChanged)model).PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        await Assert.ThrowsAsync<IOException>(() => RunOperationAsync(model, () => model.ReadMutationInventoryAsync(
+            _ => Task.FromException<VolumeInventory>(new IOException()), capable, default)));
+
+        Assert.False(model.CanCreate);
+        Assert.Equal("Read the volume inventory first, so PodWin can check the name.", model.CreateUnavailableReason);
+        Assert.Contains(nameof(VolumesViewModel.CanCreate), changed);
+
+        await RunOperationAsync(model, () => model.ReadMutationInventoryAsync(
+            _ => Task.FromResult(Inventory("alpha")), capable, default));
+        Assert.True(model.CanCreate);
+    }
+
+    [Fact]
+    public async Task ACreatedVolumeIsReviewedCreatedOnceAndTheListIsReadOnceThenSelected()
+    {
+        var model = ReadyModel("alpha");
+        var events = new List<string>();
+        VolumeCreatePlan? planned = null;
+        VolumeCreateConsent? consented = null;
+        ConsentContent? reviewed = null;
+        model.CreatedRowSelected += (_, row) => events.Add("selected:" + row.Name);
+
+        var created = await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta", VolumeType.Vhd, 5),
+            (content, _) =>
+            {
+                events.Add("review");
+                reviewed = content;
+                return Task.FromResult(true);
+            },
+            (plan, consent, _) =>
+            {
+                events.Add("create");
+                planned = plan;
+                consented = consent;
+                return Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.Succeeded, false, "beta"));
+            },
+            _ =>
+            {
+                events.Add("read");
+                return Task.FromResult(Inventory("alpha", "beta"));
+            },
+            capable, default));
+
+        Assert.True(created);
+        Assert.Equal(["review", "create", "read", "selected:beta"], events);
+        Assert.Equal(session, planned!.Session);
+        Assert.Equal(new("beta", VolumeType.Vhd, 5), consented!.Request);
+        Assert.Equal(session, consented.Session);
+        Assert.Equal("Create volume beta?", reviewed!.Title);
+        Assert.Equal(new(OutcomeSeverity.Success, "Volume beta created", "Inventory refreshed.", false),
+            model.Outcome.Current);
+        Assert.Equal("beta", model.SelectedVolume?.Name);
+        Assert.Equal(2, model.Items.Count);
+    }
+
+    [Fact]
+    public async Task ACreatedVolumeThatAFilterHidesClearsTheFilterAndIsSelected()
+    {
+        var model = ReadyModel("alpha");
+        model.SearchText = "alpha";
+        Assert.Single(model.Items);
+
+        var created = await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.Succeeded, false, "beta")),
+            _ => Task.FromResult(Inventory("alpha", "beta")),
+            capable, default));
+
+        Assert.True(created);
+        Assert.Equal("", model.SearchText);
+        Assert.Equal(2, model.Items.Count);
+        Assert.Equal("beta", model.SelectedVolume?.Name);
+    }
+
+    [Fact]
+    public async Task CancelInTheReviewChangesNothingReadsNothingAndLeavesNoResult()
+    {
+        var model = ReadyModel("alpha");
+        var reads = 0;
+
+        var created = await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(false),
+            (_, _, _) => throw new InvalidOperationException("Nothing may run after Cancel."),
+            _ =>
+            {
+                reads++;
+                return Task.FromResult(Inventory("alpha"));
+            },
+            capable, default));
+
+        Assert.False(created);
+        Assert.Equal(0, reads);
+        Assert.False(model.Outcome.IsOpen);
+        Assert.Null(model.SelectedVolume);
+    }
+
+    [Theory]
+    [InlineData("alpha", "A volume named alpha already exists. PodWin changed nothing.")]
+    [InlineData("ALPHA", "A volume with this name in other capitalization already exists. PodWin changed nothing.")]
+    [InlineData("-bad", "Nothing was changed.")]
+    public async Task ARequestThatTheListRefusesIsRefusedBeforeAnyReviewOrCommand(string name, string detail)
+    {
+        var model = ReadyModel("alpha");
+
+        var created = await RunOperationAsync(model, () => model.CreateAsync(
+            new(name),
+            (_, _) => throw new InvalidOperationException("The review must not open."),
+            (_, _, _) => throw new InvalidOperationException("Nothing may run."),
+            _ => throw new InvalidOperationException("Nothing may be read."),
+            capable, default));
+
+        Assert.False(created);
+        Assert.Equal(new(OutcomeSeverity.Informational, "Volume not created", detail, false), model.Outcome.Current);
+    }
+
+    [Fact]
+    public async Task AnOlderClientIsRefusedBeforeAnyReviewOrCommand()
+    {
+        var model = ReadyModel("alpha");
+
+        var created = await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => throw new InvalidOperationException("The review must not open."),
+            (_, _, _) => throw new InvalidOperationException("Nothing may run."),
+            _ => throw new InvalidOperationException("Nothing may be read."),
+            older, default));
+
+        Assert.False(created);
+        Assert.Equal(new(OutcomeSeverity.Informational, "Volume not created",
+            "Creating volumes needs WSLc 3.1.0 or later.", false), model.Outcome.Current);
+    }
+
+    [Fact]
+    public async Task AStaleListIsRefusedBeforeAnyReviewOrCommand()
+    {
+        var model = ReadyModel("alpha");
+        await Assert.ThrowsAsync<IOException>(() => RunOperationAsync(model, () => model.ReadMutationInventoryAsync(
+            _ => Task.FromException<VolumeInventory>(new IOException()), capable, default)));
+
+        var created = await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => throw new InvalidOperationException("The review must not open."),
+            (_, _, _) => throw new InvalidOperationException("Nothing may run."),
+            _ => throw new InvalidOperationException("Nothing may be read."),
+            capable, default));
+
+        Assert.False(created);
+        Assert.Equal("Volume not created", model.Outcome.Title);
+        Assert.Equal("The volume list isn't current. Nothing was changed.", model.Outcome.Message);
+    }
+
+    [Fact]
+    public async Task ASessionSwitchedAfterTheReviewStopsTheCommand()
+    {
+        var model = ReadyModel("alpha");
+
+        var created = await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) =>
+            {
+                model.SetSessionConnected(true, new RuntimeSession(70, "Other"));
+                return Task.FromResult(true);
+            },
+            (_, _, _) => throw new InvalidOperationException("The other session must not get the command."),
+            _ => throw new InvalidOperationException("Nothing may be read."),
+            capable, default));
+
+        Assert.False(created);
+        Assert.Equal("Volume not created", model.Outcome.Title);
+        Assert.Equal("The volume list isn't current. Nothing was changed.", model.Outcome.Message);
+    }
+
+    [Fact]
+    public async Task WslcSayingItExistsIsReportedAsNothingChangedAndNotAsSuccess()
+    {
+        var model = ReadyModel("alpha");
+        var reads = 0;
+
+        var created = await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.AlreadyExists, false, "")),
+            _ =>
+            {
+                reads++;
+                return Task.FromResult(Inventory("alpha", "beta"));
+            },
+            capable, default));
+
+        Assert.False(created);
+        Assert.Equal(1, reads);
+        Assert.Equal(new(OutcomeSeverity.Error, "Volume not created",
+            "A volume named beta already exists. PodWin changed nothing.", false), model.Outcome.Current);
+        Assert.Null(model.SelectedVolume);
+    }
+
+    [Fact]
+    public async Task AFailedCreateIsNeverReportedAsSuccess()
+    {
+        var model = ReadyModel("alpha");
+
+        var created = await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.Failed, false, "")),
+            _ => Task.FromResult(Inventory("alpha")),
+            capable, default));
+
+        Assert.False(created);
+        Assert.Equal(new(OutcomeSeverity.Error, "Volume not created",
+            "WSLc reported a failure for beta. Its state may have changed. Inventory refreshed.", false),
+            model.Outcome.Current);
+        Assert.Null(model.SelectedVolume);
+    }
+
+    [Fact]
+    public async Task AnExecutorThatThrowsLeavesTheResultUnknownAfterTheListIsRead()
+    {
+        var model = ReadyModel("alpha");
+        var reads = 0;
+
+        var created = await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => throw new InvalidOperationException("Executor failed."),
+            _ =>
+            {
+                reads++;
+                return Task.FromResult(Inventory("alpha"));
+            },
+            capable, default));
+
+        Assert.False(created);
+        Assert.Equal(1, reads);
+        Assert.Equal("Result unknown", model.Outcome.Title);
+        Assert.DoesNotContain("Executor failed", model.Outcome.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ACreateThatSucceededButWhoseListReadFailedNamesBothResultsAndSelectsNothing()
+    {
+        var model = ReadyModel("alpha");
+
+        var created = await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.Succeeded, false, "beta")),
+            _ => throw new IOException("Inventory refresh failed."),
+            capable, default));
+
+        Assert.False(created);
+        Assert.Equal(new(OutcomeSeverity.Warning, "Volume beta created. Inventory refresh failed.",
+            "Refresh inventory to see the current list.", true), model.Outcome.Current);
+        Assert.Null(model.SelectedVolume);
+        Assert.False(model.CanCreate);
+    }
+
+    [Fact]
+    public async Task ACanceledRunIsNotReportedAsAResult()
+    {
+        var model = ReadyModel("alpha");
+        using var source = new CancellationTokenSource();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, token) =>
+            {
+                source.Cancel();
+                token.ThrowIfCancellationRequested();
+                return Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.Succeeded, false, "beta"));
+            },
+            _ => Task.FromResult(Inventory("alpha", "beta")),
+            capable, source.Token)));
+
+        Assert.False(model.Outcome.IsOpen);
+    }
+
+    [Fact]
+    public async Task StartingAnotherCreateClosesThePreviousResult()
+    {
+        var model = ReadyModel("alpha");
+        await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.Succeeded, false, "beta")),
+            _ => Task.FromResult(Inventory("alpha", "beta")),
+            capable, default));
+        Assert.True(model.Outcome.IsOpen);
+
+        await RunOperationAsync(model, () => model.CreateAsync(
+            new("gamma"),
+            (_, _) => Task.FromResult(false),
+            (_, _, _) => throw new InvalidOperationException("Nothing may run."),
+            _ => throw new InvalidOperationException("Nothing may be read."),
+            capable, default));
+
+        Assert.False(model.Outcome.IsOpen);
+    }
+
+    private static VolumeCreateViewModel Form(params string[] names) => FormWithFree(null, names);
+
+    private static VolumeCreateViewModel FormWithFree(long? freeBytes, params string[] names) =>
+        new(LocalizationTests.English, Inventory(names), capable, freeBytes);
+
+    private static VolumesViewModel ReadyModel(params string[] names)
+    {
+        var model = new VolumesViewModel(LocalizationTests.English);
+        model.SetSessionConnected(true, session);
+        model.Apply(Inventory(names), capable);
+        model.CanRefresh = true;
+        return model;
+    }
+
+    private static VolumeInventory Inventory(params string[] names) =>
+        new(session, names.Select(name => new VolumeInventoryItem(new VolumeSummary
+        {
+            Availability = "N/A", Driver = "guest", Group = "N/A", Labels = "", Links = "N/A", Mountpoint = "/data",
+            Name = name, Scope = "local", Size = "1 GB", Status = "N/A"
+        }, 0)).ToArray(), DateTimeOffset.UtcNow, null);
+
+    // The app turns CanRefresh off for the length of every read and create, so each flow runs the way the app runs it.
+    private static async Task<T> RunOperationAsync<T>(VolumesViewModel model, Func<Task<T>> operation)
+    {
+        model.CanRefresh = false;
+        try
+        {
+            return await operation();
+        }
+        finally
+        {
+            model.CanRefresh = true;
+        }
+    }
+}

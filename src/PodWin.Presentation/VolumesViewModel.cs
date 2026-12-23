@@ -43,6 +43,8 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanUseRows))]
     [NotifyPropertyChangedFor(nameof(CanInspectSelected))]
+    [NotifyPropertyChangedFor(nameof(CanCreate))]
+    [NotifyPropertyChangedFor(nameof(CreateUnavailableReason))]
     public partial bool CanRefresh { get; set; }
 
     [ObservableProperty]
@@ -409,6 +411,8 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
         OnPropertyChanged(nameof(CanUseRows));
         OnPropertyChanged(nameof(CanInspectSelected));
         OnPropertyChanged(nameof(CanDeleteSelected));
+        OnPropertyChanged(nameof(CanCreate));
+        OnPropertyChanged(nameof(CreateUnavailableReason));
     }
 
     private void Filter()
@@ -507,6 +511,8 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
         OnPropertyChanged(nameof(InventoryCaption));
         OnPropertyChanged(nameof(CanInspectSelected));
         OnPropertyChanged(nameof(CanDeleteSelected));
+        OnPropertyChanged(nameof(CanCreate));
+        OnPropertyChanged(nameof(CreateUnavailableReason));
     }
 
     private void UpdateEmptyState()

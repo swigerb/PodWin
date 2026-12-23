@@ -233,6 +233,52 @@
   <data name="VolumesDeleteUnavailableCapability" xml:space="preserve"><value>Delete is unavailable for the current device or WSLc capability.</value></data>
   <data name="VolumesDeleteSucceeded" xml:space="preserve"><value>Volume deleted</value></data>
   <data name="VolumesDeleteFailed" xml:space="preserve"><value>Volume not deleted</value></data>
+  <data name="VolumesCreate.Content" xml:space="preserve"><value>Create volume…</value></data>
+  <data name="VolumesCreate.AutomationProperties.Name" xml:space="preserve"><value>Create volume</value></data>
+  <data name="VolumesCreate.AccessKey" xml:space="preserve"><value>L</value></data>
+  <data name="VolumesCreateUnavailableList" xml:space="preserve"><value>Read the volume inventory first, so PodWin can check the name.</value></data>
+  <data name="VolumesCreateUnavailableVersion" xml:space="preserve"><value>Creating volumes needs WSLc 3.1.0 or later.</value></data>
+  <data name="VolumesCreateUnavailableCapability" xml:space="preserve"><value>Create is unavailable for the current device or WSLc capability.</value></data>
+  <data name="VolumeCreateDialog.Title" xml:space="preserve"><value>Create volume</value></data>
+  <data name="VolumeCreateDialog.PrimaryButtonText" xml:space="preserve"><value>Review</value></data>
+  <data name="VolumeCreateDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
+  <data name="VolumeCreateDialog.AutomationProperties.Name" xml:space="preserve"><value>Create a volume</value></data>
+  <data name="VolumeCreateName.Header" xml:space="preserve"><value>Volume name</value></data>
+  <data name="VolumeCreateName.AutomationProperties.Name" xml:space="preserve"><value>Volume name</value></data>
+  <data name="VolumeCreateNameHelp.Text" xml:space="preserve"><value>Letters, digits, underscores (_), periods (.) and hyphens (-). Start with a letter or digit.</value></data>
+  <data name="VolumeCreateType.Header" xml:space="preserve"><value>Type</value></data>
+  <data name="VolumeCreateType.AutomationProperties.Name" xml:space="preserve"><value>Volume type</value></data>
+  <data name="VolumeCreateTypeGuest.Content" xml:space="preserve"><value>Guest (recommended)</value></data>
+  <data name="VolumeCreateTypeVhd.Content" xml:space="preserve"><value>VHD (separate virtual disk)</value></data>
+  <data name="VolumeCreateTypeGuestExplanation" xml:space="preserve"><value>Data lives inside the session's disk.</value></data>
+  <data name="VolumeCreateTypeVhdExplanation" xml:space="preserve"><value>A separate virtual disk on this PC with a fixed maximum size.</value></data>
+  <data name="VolumeCreateSize.Header" xml:space="preserve"><value>Maximum size (GB)</value></data>
+  <data name="VolumeCreateSize.AutomationProperties.Name" xml:space="preserve"><value>Maximum size (GB), from 1 to 1,024</value></data>
+  <data name="VolumeCreateErrorNameRequired" xml:space="preserve"><value>Enter a volume name.</value></data>
+  <data name="VolumeCreateErrorNameTooLong" xml:space="preserve"><value>Use at most 255 characters.</value></data>
+  <data name="VolumeCreateErrorNameInvalid" xml:space="preserve"><value>Start the name with a letter or digit. Use only the letters A to Z, digits, underscores (_), periods (.) or hyphens (-).</value></data>
+  <data name="VolumeCreateErrorNameExists" xml:space="preserve"><value>A volume named {0} already exists. Choose another name.</value></data>
+  <data name="VolumeCreateErrorNameExistsCase" xml:space="preserve"><value>A volume with this name in other capitalization already exists. Choose another name.</value></data>
+  <data name="VolumeCreateErrorSize" xml:space="preserve"><value>Enter a whole number from 1 to 1,024.</value></data>
+  <data name="VolumeCreateErrorGeneric" xml:space="preserve"><value>Check this setting and try again.</value></data>
+  <data name="VolumesCreateConsentTitle" xml:space="preserve"><value>Create volume {0}?</value></data>
+  <data name="VolumesCreateFieldVolume" xml:space="preserve"><value>Volume</value></data>
+  <data name="VolumesCreateFieldType" xml:space="preserve"><value>Type</value></data>
+  <data name="VolumesCreateFieldSize" xml:space="preserve"><value>Maximum size</value></data>
+  <data name="VolumesCreateFieldFree" xml:space="preserve"><value>Free space on this PC</value></data>
+  <data name="VolumesCreateTypeGuest" xml:space="preserve"><value>Guest volume</value></data>
+  <data name="VolumesCreateTypeVhd" xml:space="preserve"><value>VHD volume</value></data>
+  <data name="VolumesCreateSizeFormat" xml:space="preserve"><value>{0:N0} GB ({1:N0} bytes)</value></data>
+  <data name="VolumesCreateFreeUnknown" xml:space="preserve"><value>Not known</value></data>
+  <data name="VolumesCreateExplanationGuest" xml:space="preserve"><value>WSLc creates the volume inside the session's disk. Its data stays there until you delete the volume.</value></data>
+  <data name="VolumesCreateExplanationVhd" xml:space="preserve"><value>WSLc creates a separate virtual disk on this PC. The disk can grow to the maximum size on this PC's disk.</value></data>
+  <data name="VolumesCreateExplanationVhdLarge" xml:space="preserve"><value>The maximum size is larger than the free space on this PC's disk.</value></data>
+  <data name="VolumesCreateConfirm" xml:space="preserve"><value>Create volume</value></data>
+  <data name="VolumesCreateSucceeded" xml:space="preserve"><value>Volume {0} created</value></data>
+  <data name="VolumesCreateFailed" xml:space="preserve"><value>Volume not created</value></data>
+  <data name="VolumesCreateExistsDetail" xml:space="preserve"><value>A volume named {0} already exists. PodWin changed nothing.</value></data>
+  <data name="VolumesCreateExistsCaseDetail" xml:space="preserve"><value>A volume with this name in other capitalization already exists. PodWin changed nothing.</value></data>
+  <data name="VolumesCreateNotStartedDetail" xml:space="preserve"><value>The volume list isn't current. Nothing was changed.</value></data>
   <data name="VolumesNotConnected" xml:space="preserve"><value>Not connected. Volume inventory is unknown.</value></data>
   <data name="VolumesNotRead" xml:space="preserve"><value>Connected. Volume inventory hasn't been read.</value></data>
   <data name="VolumesLoadingInitial" xml:space="preserve"><value>Reading volume inventory...</value></data>
