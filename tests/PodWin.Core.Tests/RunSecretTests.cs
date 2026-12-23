@@ -27,7 +27,8 @@ public sealed class RunSecretTests : IDisposable
     private static readonly string[] revealCallers =
     [
         @"src\PodWin.App\SdkOrdinaryContainerSettings.cs",
-        @"src\PodWin.Core\RunEnvironmentFiles.cs"
+        @"src\PodWin.Core\RunEnvironmentFiles.cs",
+        @"src\PodWin.Presentation\RunPresetStore.cs"
     ];
 
     public void Dispose()
