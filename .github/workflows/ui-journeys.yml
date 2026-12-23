@@ -51,7 +51,8 @@ jobs:
             '-ContainerRun', '-ContainerStart', '-ContainerDetails', '-Events'
             '-ContainerActions', '-ContainerActions -PseudoLocale'
             '-AgentSandboxes', '-AgentSandboxMcpEnable', '-AgentSandboxKill', '-AgentOperationConsent'
-            '-HumanTrialFull', '-HumanTrialDecline', '-HumanTrialStop', '-CloseWithDialog'
+            '-HumanTrialFull', '-HumanTrialDecline', '-HumanTrialBusy', '-HumanTrialTimeout', '-HumanTrialStop'
+            '-HumanTrialListenerOff', '-HumanTrialProbes', '-CloseWithDialog'
           )
           $modes = @("$env:MODES" -split ',' | ForEach-Object Trim | Where-Object { $_ } | Select-Object -Unique)
           $scenarios = @("$env:SCENARIOS" -split ';' | ForEach-Object Trim | Where-Object { $_ })

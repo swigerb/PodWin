@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace PodWin.Core.Tests;
 
@@ -30,6 +31,28 @@ public sealed class NativeSmokeHumanTrialHarnessTests
             Argument = "--native-smoke-human-trial-probes" }
     ];
 
+    // The hosted journeys at 100%, 200% text and in High Contrast are the closing route of a UI change, so every trial scenario has
+    // to be in the list that they run. A scenario that is left out is never run there, and nothing says so.
+    [Fact]
+    public void TheHostedJourneysRunEveryHumanTrialScenarioOnce()
+    {
+        var workflow = WorkflowText.Load("ui-journeys.yml");
+        var list = Regex.Match(workflow, @"(?ms)\$all = @\(\r?\n(?<body>.*?)^\s*\)\r?$");
+        Assert.True(list.Success, "The list of the scenarios must be bounded.");
+        var entries = Regex
+            .Matches(list.Groups["body"].Value, "'(?<entry>[^']+)'")
+            .Select(match => match.Groups["entry"].Value)
+            .ToArray();
+
+        var switches = JsonSerializer.SerializeToElement(allCases).EnumerateArray()
+            .Select(item => $"-{item.GetProperty("Switch").GetString()}")
+            .ToArray();
+        Assert.Equal(7, switches.Length);
+        foreach (var trial in switches)
+            Assert.Single(entries, entry => entry == trial);
+        Assert.Equal(entries.Length, entries.Distinct(StringComparer.Ordinal).Count());
+    }
+
     [Fact]
     public async Task EveryHumanTrialSwitchMapsToOneArgumentAndRejectsInvalidCombinations()
     {
@@ -55,8 +78,10 @@ public sealed class NativeSmokeHumanTrialHarnessTests
 
             $resolver = Find-Definition 'Resolve-NativeSmokeScenario'
             $setter = Find-Definition 'Set-HumanTrialLaunchArgument'
+            $router = Find-Definition 'Test-HumanTrialScenario'
             . ([scriptblock]::Create($resolver.Extent.Text))
             . ([scriptblock]::Create($setter.Extent.Text))
+            . ([scriptblock]::Create($router.Extent.Text))
             $cases = ConvertFrom-Json $env:PODWIN_HUMAN_TRIAL_ALL_CASES
 
             foreach ($case in $cases) {
@@ -72,11 +97,21 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 if ($scenario -cne $case.Scenario) {
                     throw "-$($case.Switch) resolved to '$scenario', expected '$($case.Scenario)'."
                 }
+                # A scenario that the router does not know would launch and then run the next journey, and pass.
+                if (-not (Test-HumanTrialScenario $scenario)) {
+                    throw "-$($case.Switch) is not routed to the human sandbox trial journey."
+                }
                 $startInfo = [Diagnostics.ProcessStartInfo]::new()
                 Set-HumanTrialLaunchArgument $startInfo $scenario
                 $actual = @($startInfo.Arguments.Trim() -split '\s+')
                 if ($actual.Count -ne 1 -or $actual[0] -cne $case.Argument) {
                     throw "-$($case.Switch) mapped to '$($startInfo.Arguments)', expected '$($case.Argument)'."
+                }
+            }
+
+            foreach ($other in @('Default', 'OwnedSession', 'ImagePicker', 'ContainerActions')) {
+                if (Test-HumanTrialScenario $other) {
+                    throw "$other is routed to the human sandbox trial journey."
                 }
             }
 
