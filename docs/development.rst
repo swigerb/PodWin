@@ -246,8 +246,10 @@ late work (ContainerListPlace in src\PodWin.Presentation). A click that deselect
 a row leaves the focus on it, so that row holds the place and not the one that
 stays selected. A row that the person had scrolled out of view stays where it is.
 When the refresh check of the large inventory scenario times out, its message
-says whether the row is missing from the UI Automation tree, is not selected or
-focused, or is selected and focused but not visible.
+says whether the row is missing from the UI Automation tree or is not selected or
+focused. It then needs the row in view, selected and focused at the same moment,
+and when that times out it prints which of the three was missing at its last look
+(RefreshRetentionRowFailed).
 After the failing start, closing PodWin asks for explicit consent because the
 session outcome is unknown. Declining keeps PodWin open and releases nothing.
 Confirming releases only PodWin's retained owner handle for that exact request;
