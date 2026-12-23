@@ -11,8 +11,10 @@ public sealed class ShippedSafeStartersCatalogTests
     private static readonly string[] goTexts =
         ["golang-1-27", "Go 1.27 (Alpine)", "1.27-alpine", "Official Go 1.27 compiler and toolchain on Alpine Linux."];
 
+    // A reference names a pre-release when one of its parts, between the separators of a reference, is a marker such as rc,
+    // rc1, beta, preview or ea, or a number with a marker attached, such as 28rc1, 0a3, 0b2 or 19beta1.
     private static readonly Regex preRelease = new(
-        @"(?:^|[-._/:])(?:preview|alpha|beta|nightly|rc)[0-9]*(?:$|[-._/:])",
+        @"(?:^|[-._/:])(?:(?:preview|alpha|beta|nightly|rc|ea|snapshot|canary)[0-9]*|[0-9]+(?:alpha|beta|rc|a|b)[0-9]*)(?=$|[-._/:])",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
     [Fact]
@@ -97,6 +99,38 @@ public sealed class ShippedSafeStartersCatalogTests
 
         Assert.Empty(optional);
     }
+
+    [Theory]
+    [InlineData("docker.io/library/golang:1.28rc1-alpine")]
+    [InlineData("docker.io/library/python:3.15.0rc1-slim")]
+    [InlineData("docker.io/library/python:3.15.0a3")]
+    [InlineData("docker.io/library/python:3.15.0b2")]
+    [InlineData("docker.io/library/postgres:19beta1-alpine")]
+    [InlineData("docker.io/library/eclipse-temurin:27-ea-jre")]
+    [InlineData("docker.io/library/node:24.0.0-rc.1")]
+    [InlineData("docker.io/library/redis:8.0-RC1")]
+    [InlineData("docker.io/library/golang:1.28-beta2")]
+    [InlineData("mcr.microsoft.com/dotnet/sdk:11.0-preview")]
+    [InlineData("mcr.microsoft.com/dotnet/aspnet:10.0.0-alpha.1.25001.2")]
+    [InlineData("mcr.microsoft.com/dotnet/nightly/sdk:10.0")]
+    public void ThePreReleaseCheckFindsTheCommonFormsOfTags(string reference) =>
+        Assert.Matches(preRelease, reference);
+
+    [Theory]
+    [InlineData("docker.io/library/golang:1.27-alpine")]
+    [InlineData("docker.io/library/rabbitmq:4-management-alpine")]
+    [InlineData("docker.io/library/postgres:17-alpine")]
+    [InlineData("docker.io/library/postgres:16.4-alpine3.20")]
+    [InlineData("docker.io/library/python:3.13-slim")]
+    [InlineData("docker.io/library/eclipse-temurin:21-jre-alpine")]
+    [InlineData("docker.io/library/busybox:1.36.1-musl")]
+    [InlineData("docker.io/library/debian:trixie-slim")]
+    [InlineData("docker.io/library/ubuntu:24.04")]
+    [InlineData("mcr.microsoft.com/mssql/server:2022-latest")]
+    [InlineData("mcr.microsoft.com/devcontainers/base:ubuntu")]
+    [InlineData("quay.io/keycloak/keycloak:latest")]
+    public void ThePreReleaseCheckLeavesOrdinaryTagsAlone(string reference) =>
+        Assert.DoesNotMatch(preRelease, reference);
 
     // Reads the names of the reference only. A floating tag such as latest can still point to an old preview, which only
     // a look at the image shows.
