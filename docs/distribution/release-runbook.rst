@@ -151,13 +151,14 @@ Prepare localized screenshots
 Do this once per release on a build PC, not on every check. Use the release's
 app sources and approved language resources. Close PodWin first. The capture
 tool uses the native interface with fictional data, not a Store install or
-real WSLc. From the repository root, set the output folder to the one beside
+real WSLc. ``PodWinChannel=Store`` makes the pictures show the Store app. From the
+repository root, set the output folder to the one beside
 ``START-HERE.txt``. For example:
 
 .. code-block:: powershell
 
    $images = 'C:\PodWinRelease\1.6.0\Screenshots'
-   dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -r win-x64 -o artifacts\native-smoke
+   dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -p:PodWinChannel=Store -r win-x64 -o artifacts\native-smoke
    if ($LASTEXITCODE) { throw 'NativeSmoke publish failed.' }
    foreach ($language in 'en-US','de-DE','es-ES','fr-FR','ja-JP') {
        powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Capture-SyntheticScreenshots.ps1 `
