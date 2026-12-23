@@ -74,7 +74,7 @@ internal sealed partial class ImageArchiveResolver(ImageArchiveLimits limits, Ru
         if (root.GetArrayLength() > 1)
             throw Refuse(ImageArchiveRefusal.SeveralImages);
         var item = root[0];
-        if (item.ValueKind != JsonValueKind.Object || !HasUniqueNames(item))
+        if (item.ValueKind != JsonValueKind.Object || !HasUniqueAsciiNames(item))
             throw Refuse(ImageArchiveRefusal.ManifestInvalid);
 
         var configPath = RequiredString(item, "Config", ImageArchiveRefusal.ManifestInvalid);
@@ -239,7 +239,7 @@ internal sealed partial class ImageArchiveResolver(ImageArchiveLimits limits, Ru
     {
         using var document = Parse(member, ImageArchiveRefusal.ConfigInvalid);
         var root = document.RootElement;
-        if (root.ValueKind != JsonValueKind.Object || !HasUniqueNames(root))
+        if (root.ValueKind != JsonValueKind.Object || !HasUniqueAsciiNames(root))
             throw Refuse(ImageArchiveRefusal.ConfigInvalid);
         var system = RequiredString(root, "os", ImageArchiveRefusal.ConfigInvalid);
         var architecture = RequiredString(root, "architecture", ImageArchiveRefusal.ConfigInvalid);
@@ -257,7 +257,7 @@ internal sealed partial class ImageArchiveResolver(ImageArchiveLimits limits, Ru
                 variant = null;
         }
         if (!root.TryGetProperty("rootfs", out var rootfs) || rootfs.ValueKind != JsonValueKind.Object ||
-            !HasUniqueNames(rootfs) || RequiredString(rootfs, "type", ImageArchiveRefusal.ConfigInvalid) != "layers")
+            !HasUniqueAsciiNames(rootfs) || RequiredString(rootfs, "type", ImageArchiveRefusal.ConfigInvalid) != "layers")
             throw Refuse(ImageArchiveRefusal.ConfigInvalid);
         var diffIds = new List<string>();
         foreach (var text in RequiredStrings(rootfs, "diff_ids", ImageArchiveRefusal.ConfigInvalid))
@@ -372,7 +372,17 @@ internal sealed partial class ImageArchiveResolver(ImageArchiveLimits limits, Ru
         }
     }
 
-    // A reader that matches names without regard to case must see the same value as PodWin does.
+    // A reader that matches names without regard to case must see the same value as PodWin does. Go also folds U+017F (the long
+    // s) to s and U+212A (the Kelvin sign) to k, which the comparison here does not, so "diff_idſ" is "diff_ids" for Docker and
+    // another name for PodWin. A name that PodWin reads from an object therefore may not have a character outside ASCII.
+    private static bool HasUniqueAsciiNames(JsonElement obj)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return obj.EnumerateObject().All(property => System.Text.Ascii.IsValid(property.Name) && names.Add(property.Name));
+    }
+
+    // The names of a map, such as the annotations of a descriptor. Go reads a map by the exact name, so only a repeat that
+    // differs by case is refused.
     private static bool HasUniqueNames(JsonElement obj)
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

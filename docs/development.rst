@@ -1219,9 +1219,14 @@ the SHA-256 of the file as it is stored; the folder of a layer ``<id>/layer.tar`
 and not such a hash. In a layer, links, long names and device entries are normal, as in
 real images, and WSLc unpacks them inside the session as after a pull. PodWin checks
 structure, sizes and end markers of a layer, refuses a name with a ``..`` part and counts
-the entries. No JSON name is repeated, and in the objects that PodWin reads none differs
-from another only by letter case. The config lists the hash of every unpacked layer, and
-the reader compares it with the hash that it computed.
+the entries. In the objects that PodWin reads, no name is repeated, no two names differ
+only by letter case, and every name is plain ASCII: Go folds a few other letters (the
+long s and the Kelvin sign) to ASCII letters that .NET keeps apart, so a name like
+``digeſt`` could be read by WSLc as ``digest`` and not by PodWin. A map of text, such as
+the annotations of a descriptor, is read by the exact name, as Go does, so only a name
+that repeats by letter case is refused there.
+The config lists the hash of every unpacked layer, and the reader compares it with the
+hash that it computed.
 
 The limits are the values of ``ImageArchiveLimits``, which tests lower so that no test
 needs a big file:

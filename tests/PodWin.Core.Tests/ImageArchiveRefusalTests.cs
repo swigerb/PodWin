@@ -74,6 +74,14 @@ public sealed class ImageArchiveRefusalTests
     private static byte[] PaddedConfig(int length) =>
         TestArchive.Utf8("{\"os\":\"linux\",\"padding\":\"" + new string('x', length) + "\"}");
 
+    // The config of the image with one piece of its text replaced.
+    private static byte[] ConfigWith(TinyImage image, string from, string to)
+    {
+        var text = Encoding.UTF8.GetString(image.Config);
+        Assert.Contains(from, text, StringComparison.Ordinal);
+        return TestArchive.Utf8(text.Replace(from, to, StringComparison.Ordinal));
+    }
+
     private static Func<byte[], byte[]> Prefix(params byte[] head) => bytes => [.. head, .. bytes];
 
     // Puts one byte into a document right after the first appearance of a marker, which is where a string begins.
@@ -290,6 +298,12 @@ public sealed class ImageArchiveRefusalTests
             Model: Manifest(text => text.Replace("\"RepoTags\"", "\"Config\":\"other\",\"RepoTags\""))),
         new("manifest-repeats-a-key-by-case", ImageArchiveRefusal.ManifestInvalid, AppliesTo: ManifestJson,
             Model: Manifest(text => text.Replace("\"RepoTags\"", "\"config\":\"other\",\"RepoTags\""))),
+        new("manifest-has-a-twin-of-layers", ImageArchiveRefusal.ManifestInvalid, AppliesTo: ManifestJson,
+            Model: Manifest(text => text.Replace("\"Layers\":", "\"Layer\u017F\":[],\"Layers\":"))),
+        new("manifest-has-a-twin-of-repotags", ImageArchiveRefusal.ManifestInvalid, AppliesTo: ManifestJson,
+            Model: Manifest(text => text.Replace("\"RepoTags\":", "\"RepoTag\u017F\":[\"example.invalid/other:v1\"],\"RepoTags\":"))),
+        new("manifest-has-a-name-outside-ascii-that-nothing-reads", ImageArchiveRefusal.ManifestInvalid, AppliesTo: ManifestJson,
+            Model: Manifest(text => text.Replace("\"Layers\":", "\"\u00E9\":1,\"Layers\":"))),
         new("manifest-has-no-config", ImageArchiveRefusal.ManifestInvalid, AppliesTo: ManifestJson,
             Model: Manifest(text => text.Replace("\"Config\"", "\"Konfig\""))),
         new("manifest-has-no-layers", ImageArchiveRefusal.ManifestInvalid, AppliesTo: ManifestJson,
@@ -372,6 +386,19 @@ public sealed class ImageArchiveRefusalTests
             Image: Config(image => TestArchive.Utf8(Encoding.UTF8.GetString(image.Config).Replace("\"os\":", "\"os\":\"windows\",\"os\":")))),
         new("config-repeats-a-key-by-case", ImageArchiveRefusal.ConfigInvalid,
             Image: Config(image => TestArchive.Utf8(Encoding.UTF8.GetString(image.Config).Replace("\"os\":", "\"OS\":\"windows\",\"os\":")))),
+        // Go reads a name without regard to case and folds U+017F to s, so for Docker "diff_idſ" is "diff_ids". PodWin's own
+        // comparison does not, so it would read one value and Docker another. A name outside ASCII is refused instead.
+        new("config-has-a-twin-of-os", ImageArchiveRefusal.ConfigInvalid,
+            Image: Config(image => ConfigWith(image, "\"os\":\"linux\"", "\"os\":\"linux\",\"o\u017F\":\"windows\""))),
+        new("config-has-a-twin-of-rootfs", ImageArchiveRefusal.ConfigInvalid,
+            Image: Config(image => ConfigWith(image, "\"rootfs\":", "\"rootf\u017F\":{\"type\":\"scratch\"},\"rootfs\":"))),
+        new("config-has-a-name-outside-ascii-that-nothing-reads", ImageArchiveRefusal.ConfigInvalid,
+            Image: Config(image => ConfigWith(image, "\"os\":\"linux\"", "\"os\":\"linux\",\"\u00E9\":1"))),
+        new("rootfs-has-a-twin-of-diff-ids", ImageArchiveRefusal.ConfigInvalid,
+            Image: Config(image => ConfigWith(
+                image, "\"diff_ids\":[", "\"diff_id\u017F\":[\"sha256:" + new string('a', 64) + "\"],\"diff_ids\":["))),
+        new("rootfs-has-a-name-outside-ascii-that-nothing-reads", ImageArchiveRefusal.ConfigInvalid,
+            Image: Config(image => ConfigWith(image, "\"type\":\"layers\"", "\"type\":\"layers\",\"\u00E9\":1"))),
         new("config-has-no-os", ImageArchiveRefusal.ConfigInvalid,
             Image: Config(image => TestArchive.Utf8(Encoding.UTF8.GetString(image.Config).Replace("\"os\":", "\"system\":")))),
         new("config-has-no-architecture", ImageArchiveRefusal.ConfigInvalid,
@@ -530,6 +557,8 @@ public sealed class ImageArchiveRefusalTests
             Model: model => model.Find("oci-layout").Data = TestArchive.Utf8("[]")),
         new("oci-layout-repeats-a-key", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Oci,
             Model: model => model.Find("oci-layout").Data = TestArchive.Utf8("{\"imageLayoutVersion\":\"1.0.0\",\"imageLayoutVersion\":\"1.0.0\"}")),
+        new("oci-layout-has-a-twin-of-its-version", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Oci,
+            Model: model => model.Find("oci-layout").Data = TestArchive.Utf8("{\"imageLayoutVersion\":\"1.0.0\",\"imageLayoutVer\u017Fion\":\"2.0.0\"}")),
         new("oci-layout-has-bytes-that-are-not-utf-8", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Oci,
             Model: model => model.Find("oci-layout").Data = InsertAfter(model.Find("oci-layout").Data, "\":\"", 0xFF)),
         new("oci-layout-is-a-link", ImageArchiveRefusal.LinkNotAllowed, AppliesTo: Oci,
@@ -540,6 +569,10 @@ public sealed class ImageArchiveRefusalTests
         new("index-is-an-array", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci, Model: ManifestIs("[]")),
         new("index-repeats-a-key", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
             Model: ManifestIs("{\"schemaVersion\":2,\"schemaVersion\":2,\"manifests\":[]}")),
+        new("index-has-a-twin-of-manifests", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: Manifest(text => text.Replace("\"manifests\":", "\"manifest\u017F\":[],\"manifests\":"))),
+        new("index-has-a-name-outside-ascii-that-nothing-reads", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditIndex(root => root["\u00E9"] = 1)),
         new("index-has-bytes-that-are-not-utf-8", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
             Model: model => model.Manifest.Data = InsertAfter(model.Manifest.Data, "\":\"", 0xFF)),
         new("index-nests-too-deep", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
@@ -572,6 +605,8 @@ public sealed class ImageArchiveRefusalTests
             Model: EditIndex(root => root["manifests"]![0]!["size"] = -1)),
         new("descriptor-size-is-not-a-number", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
             Model: EditIndex(root => root["manifests"]![0]!["size"] = "12")),
+        new("descriptor-has-a-twin-of-digest", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditIndex(root => root["manifests"]![0]!["dige\u017Ft"] = "sha256:" + new string('0', 64))),
 
         // What an OCI layout says about the name of the image, and how many images it holds.
         new("image-has-no-name", ImageArchiveRefusal.NoImageName, AppliesTo: Oci,
@@ -634,6 +669,10 @@ public sealed class ImageArchiveRefusalTests
             Model: EditImageManifest(root => root["layers"]![1]!["size"] = 1)),
         new("image-manifest-layer-has-another-digest", ImageArchiveRefusal.MissingMember, AppliesTo: Oci, Layer: 2,
             Model: EditImageManifest(root => root["layers"]![1]!["digest"] = "sha256:" + new string('b', 64))),
+        new("image-manifest-has-a-twin-of-layers", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditImageManifest(root => root["layer\u017F"] = new JsonArray())),
+        new("image-manifest-layer-has-a-twin-of-size", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci, Layer: 2,
+            Model: EditImageManifest(root => root["layers"]![1]!["\u017Fize"] = 1)),
 
         // The index of platforms of an OCI layout, as BuildKit writes it.
         new("platform-index-is-missing", ImageArchiveRefusal.MissingMember, AppliesTo: OciBuildx,
@@ -664,6 +703,8 @@ public sealed class ImageArchiveRefusalTests
             Model: EditImageIndex(root => root["manifests"]!.AsArray().Add(Entry("application/vnd.oci.image.index.v1+json", "arm64")))),
         new("platform-has-a-name-that-is-not-plain", ImageArchiveRefusal.ManifestInvalid, AppliesTo: OciBuildx,
             Model: EditImageIndex(root => root["manifests"]![0]!["platform"]!["os"] = "Linux X")),
+        new("platform-has-a-twin-of-os", ImageArchiveRefusal.ManifestInvalid, AppliesTo: OciBuildx,
+            Model: EditImageIndex(root => root["manifests"]![0]!["platform"]!["o\u017F"] = "windows")),
 
         // The limits, lowered so that no test needs a big file.
         new("file-is-over-the-limit", ImageArchiveRefusal.FileTooLarge, Detail: "1000",

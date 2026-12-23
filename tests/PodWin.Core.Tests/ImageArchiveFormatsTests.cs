@@ -207,6 +207,34 @@ public sealed class ImageArchiveFormatsTests
     }
 
     [Theory]
+    [InlineData("z", true)]
+    [InlineData("\u007F", true)]
+    [InlineData("\u0080", false)]
+    [InlineData("\u00E9", false)]
+    public void APropertyNameInTheConfigIsAcceptedUpToTheLastCharacterOfAsciiAndNotBeyondIt(string name, bool accepted)
+    {
+        var text = System.Text.Encoding.UTF8.GetString(image.Config).Replace("\"os\":\"linux\"", $"\"os\":\"linux\",\"{name}\":1", StringComparison.Ordinal);
+        var archive = ArchiveLayouts.Build("flat", image with { ConfigOverride = TestArchive.Utf8(text) });
+
+        if (accepted)
+            AssertSameBytes(ArchiveRun.Expected(image with { ConfigOverride = TestArchive.Utf8(text) }), ArchiveRun.Output(archive));
+        else
+            Assert.Equal(ImageArchiveRefusal.ConfigInvalid, ArchiveRun.Refusal(archive).Reason);
+    }
+
+    [Theory]
+    [MemberData(nameof(Layouts))]
+    public void ANameOutsideAsciiInAMapThatPodWinDoesNotReadAsAnObjectIsAccepted(string layout)
+    {
+        // Go reads a map by the exact name, and PodWin reads no name of a map but two. Labels may hold any text.
+        var withLabel = System.Text.Encoding.UTF8.GetString(image.Config)
+            .Replace("\"config\":{", "\"config\":{\"Labels\":{\"caf\u00E9\":\"\u00FC\"},", StringComparison.Ordinal);
+        var labeled = image with { ConfigOverride = TestArchive.Utf8(withLabel) };
+
+        AssertSameBytes(ArchiveRun.Expected(labeled), ArchiveRun.Output(ArchiveLayouts.Build(layout, labeled)));
+    }
+
+    [Theory]
     [MemberData(nameof(Layouts))]
     public void GzipLayersAtEveryLevelAreRead(string layout)
     {

@@ -54,7 +54,7 @@ internal sealed partial class ImageArchiveResolver
         using (var layoutDocument = Parse(layout, ImageArchiveRefusal.UnsupportedLayout))
         {
             var root = layoutDocument.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || !HasUniqueNames(root) ||
+            if (root.ValueKind != JsonValueKind.Object || !HasUniqueAsciiNames(root) ||
                 RequiredString(root, "imageLayoutVersion", ImageArchiveRefusal.UnsupportedLayout) != "1.0.0")
                 throw Refuse(ImageArchiveRefusal.UnsupportedLayout);
         }
@@ -90,7 +90,7 @@ internal sealed partial class ImageArchiveResolver
     // The entries of an OCI index, after the checks that an index and an image manifest list share.
     private static JsonElement EntriesOf(JsonElement root, string[] mediaTypes, string? expectedMediaType = null)
     {
-        if (root.ValueKind != JsonValueKind.Object || !HasUniqueNames(root) || !IsSchemaTwo(root) ||
+        if (root.ValueKind != JsonValueKind.Object || !HasUniqueAsciiNames(root) || !IsSchemaTwo(root) ||
             !MediaTypeFits(root, mediaTypes, expectedMediaType) ||
             !root.TryGetProperty("manifests", out var list) || list.ValueKind != JsonValueKind.Array)
             throw Refuse(ImageArchiveRefusal.ManifestInvalid);
@@ -113,7 +113,7 @@ internal sealed partial class ImageArchiveResolver
     private static Descriptor ReadDescriptor(JsonElement element, int? layer = null)
     {
         var invalid = new ImageArchiveRefusedException(ImageArchiveRefusal.ManifestInvalid, layer);
-        if (element.ValueKind != JsonValueKind.Object || !HasUniqueNames(element))
+        if (element.ValueKind != JsonValueKind.Object || !HasUniqueAsciiNames(element))
             throw invalid;
         if (!TryString(element, "mediaType", out var mediaType) || !TryString(element, "digest", out var digest) ||
             !digest.StartsWith("sha256:", StringComparison.Ordinal) || !ImageArchiveNames.IsHex64(digest.AsSpan(7)))
@@ -206,7 +206,7 @@ internal sealed partial class ImageArchiveResolver
     {
         if (!entry.TryGetProperty("platform", out var platform) || platform.ValueKind == JsonValueKind.Null)
             return "unknown";
-        if (platform.ValueKind != JsonValueKind.Object || !HasUniqueNames(platform) ||
+        if (platform.ValueKind != JsonValueKind.Object || !HasUniqueAsciiNames(platform) ||
             !TryString(platform, "os", out var system) || !IsToken(system, 16) ||
             !TryString(platform, "architecture", out var architecture) || !IsToken(architecture, 32))
             throw Refuse(ImageArchiveRefusal.ManifestInvalid);
@@ -234,7 +234,7 @@ internal sealed partial class ImageArchiveResolver
         var manifestMember = BlobFor(scan, manifestDescriptor, null);
         using var document = Parse(manifestMember, ImageArchiveRefusal.ManifestInvalid);
         var root = document.RootElement;
-        if (root.ValueKind != JsonValueKind.Object || !HasUniqueNames(root) || !IsSchemaTwo(root) ||
+        if (root.ValueKind != JsonValueKind.Object || !HasUniqueAsciiNames(root) || !IsSchemaTwo(root) ||
             !MediaTypeFits(root, manifestTypes, manifestDescriptor.MediaType) ||
             !root.TryGetProperty("config", out var configElement) ||
             !root.TryGetProperty("layers", out var layerList) || layerList.ValueKind != JsonValueKind.Array)
