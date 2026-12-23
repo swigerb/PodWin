@@ -6427,7 +6427,6 @@ ID: {1}
   <data name="ContainerRunPortMovedReserved" xml:space="preserve"><value>Windows は PodWin によるポート {0} の使用を許可していません。PodWin はポート {1} を選びました。</value><comment>Under the host port of a starter's form. {0} is the port that the starter suggested, {1} the free port that PodWin put in its place.</comment></data>
   <data name="ContainerRunRowEnvironmentDerivedNote" xml:space="preserve"><value>ライセンスに同意すると、{0} は {1} に設定されます。</value><comment>Stands where the field of a value would be, when only accepting a license sets that value. {0} is the name of the environment value, {1} what it is set to.</comment></data>
   <data name="ContainerRunMountOptional" xml:space="preserve"><value>このフォルダーは省略できます。何も共有しない場合は空のままにしてください。</value></data>
-  <data name="ContainerRunMountOptionalPurpose" xml:space="preserve"><value>{0}。このフォルダーは省略できます。何も共有しない場合は空のままにしてください。</value><comment>{0} is what the starter says the folder holds, without a final period.</comment></data>
   <data name="StarterLaunchStep" xml:space="preserve"><value>ステップ {0}/{1}</value><comment>Which of the two steps of Pull and run a dialog or status line belongs to.</comment></data>
   <data name="StarterLaunchStepTitle" xml:space="preserve"><value>ステップ {0}/{1}: {2}</value><comment>Title of a dialog of Pull and run. {0} is the step, {1} the number of steps, {2} what the dialog asks.</comment></data>
   <data name="StarterLaunchRunFormTitle" xml:space="preserve"><value>イメージを実行</value><comment>Follows "Step 2 of 2:" in the title of the Run form of Pull and run.</comment></data>

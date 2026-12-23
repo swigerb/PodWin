@@ -397,18 +397,17 @@ public sealed partial class RunMountRow : ObservableObject
     /// </summary>
     public bool IsOptional { get; private set; }
 
-    /// <summary>What the folder holds, in the words of the starter that suggests it. Empty for a row that the person added.</summary>
+    /// <summary>
+    /// What the folder holds, in the words of the starter that suggests it. Empty for a row that the person added. The words of a
+    /// starter are not translated, so the form shows them on a line of their own and never inside a translated sentence.
+    /// </summary>
     public string Purpose { get; private set; } = "";
 
     /// <summary>True while the row is an optional suggestion that nothing has filled in.</summary>
     internal bool IsUnused => IsOptional && Source.Length == 0;
 
-    /// <summary>The line under an optional row: that it is optional, and what it holds.</summary>
-    public string OptionalNote => !IsOptional
-        ? ""
-        : Purpose.Length == 0
-            ? strings.GetString("ContainerRunMountOptional")
-            : string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainerRunMountOptionalPurpose"), Purpose.TrimEnd('.'));
+    /// <summary>The line under an optional row: that it is optional, in the words of the app.</summary>
+    public string OptionalNote => IsOptional ? strings.GetString("ContainerRunMountOptional") : "";
 
     /// <summary>What the container can do with a folder. The review says the same.</summary>
     public string AccessNote => !IsFolder

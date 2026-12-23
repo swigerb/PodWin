@@ -265,6 +265,19 @@ public sealed class StarterLaunchWiringTests
             "return readHere;");
     }
 
+    // The words of a starter are not translated, so the form shows what a folder holds on a line of its own, above the sentence of the app.
+    [Fact]
+    public void TheFormShowsWhatAFolderHoldsOnALineOfItsOwnAboveTheSentenceThatSaysItIsOptional()
+    {
+        var xaml = SourceTree.Read(@"src\PodWin.App\ContainerRunDialog.xaml").ReplaceLineEndings("\n");
+
+        AssertInOrder(xaml,
+            "Text=\"{x:Bind Purpose, Mode=OneWay}\"",
+            "ContainerRunDialog.RowId('MountPurpose', Number)",
+            "Text=\"{x:Bind OptionalNote, Mode=OneWay}\"");
+        Assert.Contains("VisibleWithText(Purpose)", xaml, StringComparison.Ordinal);
+    }
+
     private static void AssertInOrder(string text, params string[] parts)
     {
         var position = -1;

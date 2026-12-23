@@ -71,7 +71,10 @@ public sealed class ContainerRunStarterFormTests
         Assert.Equal("", row.Source);
         Assert.Equal("/usr/share/nginx/html", row.ContainerPath);
         Assert.True(row.ReadOnly);
-        Assert.Equal("Static site files. This folder is optional. Leave it empty to share nothing.", row.OptionalNote);
+        // The words of the starter are on a line of their own, and the sentence of the app does not hold them.
+        Assert.Equal("Static site files", row.Purpose);
+        Assert.Equal("This folder is optional. Leave it empty to share nothing.", row.OptionalNote);
+        Assert.DoesNotContain(row.Purpose, row.OptionalNote, StringComparison.Ordinal);
         Assert.Equal("", row.SourceMessage);
         Assert.True(model.IsRunEnabled);
         Assert.Empty(model.Plan!.Mounts);

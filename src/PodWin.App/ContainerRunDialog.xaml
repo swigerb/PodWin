@@ -197,6 +197,10 @@
                 <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center"
                            Style="{ThemeResource BodyStrongTextBlockStyle}" />
                 <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="{StaticResource PodWinSpaceXSmall}">
+                    <TextBlock Text="{x:Bind Purpose, Mode=OneWay}" TextWrapping="Wrap"
+                               Style="{StaticResource PodWinCaptionStyle}"
+                               AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountPurpose', Number), Mode=OneWay}"
+                               Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(Purpose), Mode=OneWay}" />
                     <TextBlock Text="{x:Bind OptionalNote, Mode=OneWay}" TextWrapping="Wrap"
                                Style="{StaticResource PodWinCaptionStyle}"
                                AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountOptional', Number), Mode=OneWay}"
