@@ -1108,6 +1108,24 @@ Copy and Save are available only after the user acknowledges that the output may
 contain secrets. Open in browser is limited to exact loopback URLs. Multi-select
 supports copying full container IDs.
 
+Live resource usage
+~~~~~~~~~~~~~~~~~~~
+
+``LiveStatsSession`` in ``PodWin.Presentation`` is the only timer of live usage. It
+takes a ``TimeProvider``, one read function and the stop signals, so the tests move
+time by hand and never sleep. The next reading starts one interval after the previous
+one ended, a turn that finds the owner busy is skipped, three failed readings in a row
+pause the run, and ten minutes without input stop it. A stop never cancels a reading
+in flight: Core drops its Running evidence for a failed or canceled admitted read, so
+the reading ends by itself and its result is dropped.
+``ContainerResourceUsageViewModel`` owns the decisions (the switch, Pause, the
+confirmation, the stop reasons and the one status line), and ``UsageSeries`` keeps the
+60 readings of each chart. ``-OwnedSession`` proves the journey against a scripted
+fake: run 1 has three busy turns, run 2 three failed readings, run 3 is stopped by a
+minimized window and run 4 by closing the dialog. The fake does not drop Running
+evidence after a failed reading, as Core does, so the real host decides what a failed
+reading does to the session.
+
 Images and pull
 ~~~~~~~~~~~~~~~
 
