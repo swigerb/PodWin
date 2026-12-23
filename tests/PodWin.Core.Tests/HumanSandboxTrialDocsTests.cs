@@ -36,6 +36,8 @@ public sealed class HumanSandboxTrialDocsTests
                      "stop was confirmed",
                      "does not delete retained sandbox storage",
                      "separate consent",
+                     "**Agent Sandboxes** > **Retained sandbox data**",
+                     "`Retained sandbox data`_",
                      "stays unavailable, with its reason shown, until PodWin observes a qualified native runtime on this PC. On other PCs it stays disabled."
                  })
         {

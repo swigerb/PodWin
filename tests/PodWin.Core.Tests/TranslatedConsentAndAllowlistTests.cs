@@ -29,6 +29,8 @@ public sealed class TranslatedConsentAndAllowlistTests
 
     public static TheoryData<string> Locales => ["de-DE", "es-ES", "fr-FR", "ja-JP"];
 
+    public static TheoryData<string> AllLocales => ["en-US", "de-DE", "es-ES", "fr-FR", "ja-JP"];
+
     // Negation or limiting words each safety string keeps, per locale (de, es, fr, ja). A reviewed
     // translation that legitimately changes the count must update this table deliberately.
     private static readonly (string Key, int De, int Es, int Fr, int Ja)[] negationCounts =
@@ -167,6 +169,20 @@ public sealed class TranslatedConsentAndAllowlistTests
     [MemberData(nameof(ExactTexts))]
     public void ConsentControlsKeepTheirReviewedText(string locale, string key, string expected) =>
         Assert.Equal(expected, Load(locale)[key]);
+
+    // A text that says the storage of a trial stays on this PC has to say where it can be removed, in the names that the page and
+    // its section have in the same language. A rename of either one breaks this test, so a text can't send a person to a place
+    // that is gone.
+    [Theory]
+    [MemberData(nameof(AllLocales))]
+    public void TheTextsThatSayTheStorageStaysNameWhereToRemoveIt(string locale)
+    {
+        var resources = Load(locale);
+        var path = $"{resources["AgentSandboxesNavigation.Content"]} > {resources["AgentSandboxesRetainedHeading.Text"]}";
+
+        foreach (var key in new[] { "HumanSandboxTrialStorageRetained", "HumanSandboxTrialSlotHeld" })
+            Assert.True(resources[key].Contains(path, StringComparison.Ordinal), $"{locale} {key} lacks '{path}': {resources[key]}");
+    }
 
     private static string[] ScopeKeys(Dictionary<string, string> english) =>
         english.Keys

@@ -614,7 +614,10 @@ PodWin that a stopped sandbox has ended, so there the stop stays requested and
 **Stop sandbox** stays available.
 
 Stopping the sandbox, or reaching its lifetime, does not delete retained sandbox storage.
-Cleaning it up needs its own separate consent.
+Cleaning it up needs its own separate consent. Every trial pulls the image again into a new
+sandbox disk, so the storage of each trial stays on this PC and adds up. After you close and
+reopen PodWin, you can remove that storage under **Agent Sandboxes** >
+**Retained sandbox data**. See `Retained sandbox data`_.
 
 An image that does not have the program, or whose engine can't start it, gives a plain
 result, for example "This image doesn't have df." or "This image couldn't start df. It may

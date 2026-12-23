@@ -7028,7 +7028,7 @@ ID: {1}
   <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>プル可能なイメージのリポジトリ タグまたはリポジトリ ダイジェストを選択してください。ローカル イメージ ID はプル参照ではありません。</value></data>
   <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>サンドボックス試行はキャンセルされました。何も作成または実行されていません。</value></data>
   <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>別のサンドボックス操作または保持データのクリーンアップが、1 つしかないサンドボックス枠をまだ使用しています。後でもう一度お試しください。</value></data>
-  <data name="HumanSandboxTrialSlotHeld" xml:space="preserve"><value>前回の試行のサンドボックスが、1 つしかないサンドボックス枠をまだ使用しています。PodWin を閉じて枠を解放してから、もう一度試行してください。サンドボックスのストレージはこの PC に残ります。</value></data>
+  <data name="HumanSandboxTrialSlotHeld" xml:space="preserve"><value>前回の試行のサンドボックスが、1 つしかないサンドボックス枠をまだ使用しています。PodWin を閉じて枠を解放してから、もう一度試行してください。サンドボックスのストレージはこの PC に残ります。PodWin を閉じてもう一度開くと、エージェント サンドボックス &gt; サンドボックスの保持データ からこのストレージを削除できます。</value></data>
   <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>必要なランタイム機能またはネットワーク制御機能が検証されていないため、サンドボックス試行は利用できません。</value></data>
   <data name="HumanSandboxTrialHostNotChecked" xml:space="preserve"><value>この PC ではサンドボックス試行は無効です。PodWin は {0} 上の Windows ビルド {1} ではまだ確認されていません。</value><comment>{0} is the processor type, x64 or ARM64. {1} is the Windows build number.</comment></data>
   <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>サンドボックスの有効期間が終了しました。</value></data>
@@ -7064,7 +7064,7 @@ ID: {1}
   <data name="HumanSandboxTrialCanceledAfterExecute" xml:space="preserve"><value>コマンドは送信後にキャンセルされました。実行された可能性があります。</value></data>
   <data name="HumanSandboxTrialCanceledDuringCreate" xml:space="preserve"><value>サンドボックスの作成はキャンセルされました。作成の成功は報告されておらず、PodWin は部分的なストレージが残っていないことを証明できません。</value></data>
   <data name="HumanSandboxTrialCanceledBeforeCreate" xml:space="preserve"><value>試行は作成前にキャンセルされました。何も作成または実行されていません。</value></data>
-  <data name="HumanSandboxTrialStorageRetained" xml:space="preserve"><value>停止またはキャンセルしても、保持されたサンドボックスのストレージは削除されません。クリーンアップには別途同意が必要です。</value></data>
+  <data name="HumanSandboxTrialStorageRetained" xml:space="preserve"><value>停止またはキャンセルしても、保持されたサンドボックスのストレージは削除されません。クリーンアップには別途同意が必要です。PodWin を閉じてもう一度開くと、エージェント サンドボックス &gt; サンドボックスの保持データ からこのストレージを削除できます。</value></data>
   <data name="HumanSandboxTrialStopRequested" xml:space="preserve"><value>サンドボックスの停止を要求しましたが、停止はまだ確認されていません。</value></data>
   <data name="HumanSandboxTrialStopped" xml:space="preserve"><value>サンドボックスの停止を確認しました。</value></data>
   <data name="HumanSandboxTrialStopCanceled" xml:space="preserve"><value>停止操作は、結果を確認する前にキャンセルされました。</value></data>
