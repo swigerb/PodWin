@@ -34,7 +34,9 @@ public enum HostPortState
 /// <summary>
 /// The TCP ports that Windows reports as in use on this PC, or nothing when it couldn't report them. A failed read is
 /// never an empty list. The table of Windows comes first. For a port that it doesn't list, a probe may answer by trying to
-/// bind the port on 127.0.0.1 without listening, which tells a port that is in use from one that Windows reserves.
+/// bind the port on 127.0.0.1 without listening, which tells a port that is in use from one that Windows reserves. A probe
+/// answers once for each port: the snapshot remembers the answer, so the form can validate as often as it likes without
+/// binding the port each time. A new read asks again.
 /// </summary>
 public sealed class HostPortSnapshot
 {
@@ -42,6 +44,7 @@ public sealed class HostPortSnapshot
 
     private readonly ImmutableHashSet<int>? inUse;
     private readonly Func<int, HostPortState>? probe;
+    private readonly Dictionary<int, HostPortState> answers = [];
 
     public HostPortSnapshot(IEnumerable<int>? inUse, Func<int, HostPortState>? probe = null)
     {
@@ -59,7 +62,8 @@ public sealed class HostPortSnapshot
 
     /// <summary>
     /// Unknown when Windows couldn't list its ports, whatever a probe could say. In use when the table lists the port.
-    /// Otherwise the answer of the probe, or free when there is none. A probe that fails leaves the port unknown.
+    /// Otherwise the answer of the probe, or free when there is none. A probe that fails leaves the port unknown. The
+    /// probe is asked once for each port, and its answer, a failure too, is kept for the life of the snapshot.
     /// </summary>
     public HostPortState StateOf(int port)
     {
@@ -70,6 +74,16 @@ public sealed class HostPortSnapshot
         if (probe is null)
             return HostPortState.Free;
 
+        lock (answers)
+        {
+            if (!answers.TryGetValue(port, out var state))
+                answers[port] = state = Ask(probe, port);
+            return state;
+        }
+    }
+
+    private static HostPortState Ask(Func<int, HostPortState> probe, int port)
+    {
         try
         {
             return probe(port);

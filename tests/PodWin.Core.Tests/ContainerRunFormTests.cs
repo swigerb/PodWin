@@ -227,6 +227,40 @@ public sealed class ContainerRunFormTests
         Assert.Equal([8080, 8081], model.Plan!.Ports.Select(port => port.HostPort));
     }
 
+    // Trying a port binds it for a moment. Typing in Name validates the form at every keystroke, so it must not try a port at
+    // every keystroke: 12 characters and two ports made 24 tries. A port edit reads the ports again, and that is when they
+    // are tried again.
+    [Fact]
+    public void TypingInAnotherFieldNeverTriesThePortsAgainAndAPortEditDoes()
+    {
+        var tried = new List<int>();
+        var ports = new RunFormFixtures.FakePorts([], port =>
+        {
+            tried.Add(port);
+            return HostPortState.Free;
+        });
+        var model = Named(new RunFormServices { Ports = ports });
+        model.PublishPort = true;
+        model.HostPort = 8080;
+        model.ContainerPort = 80;
+        var row = model.AddPort()!;
+        row.HostPort = 8081;
+        row.ContainerPort = 81;
+        Assert.Contains(8080, tried);
+        Assert.Contains(8081, tried);
+        var triedBeforeTyping = tried.Count;
+
+        foreach (var length in Enumerable.Range(1, 12))
+            model.Name = new string('a', length);
+
+        Assert.Equal(triedBeforeTyping, tried.Count);
+        Assert.True(model.IsRunEnabled);
+
+        row.HostPort = 8082;
+
+        Assert.Contains(8082, tried.Skip(triedBeforeTyping));
+    }
+
     [Fact]
     public void ThePortsInUseAreReadAtOpenOnAHostPortEditAndAgainWhenReviewIsChosen()
     {

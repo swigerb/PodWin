@@ -135,6 +135,100 @@ public sealed class HostPortTests
         Assert.False(snapshot.IsInUse(8080));
     }
 
+    // Trying a port binds it for a moment, and another program that wants the port for itself fails in that moment. So a
+    // snapshot asks the probe once for each port, however often the form validates.
+    [Fact]
+    public void ThePortThatTheProbeAnsweredForIsNotTriedAgainInTheSameSnapshot()
+    {
+        var tried = new List<int>();
+        var snapshot = new HostPortSnapshot([8080], port =>
+        {
+            tried.Add(port);
+            return port == 50001 ? HostPortState.Reserved : HostPortState.Free;
+        });
+
+        for (var ask = 0; ask < 5; ask++)
+        {
+            Assert.Equal(HostPortState.Reserved, snapshot.StateOf(50001));
+            Assert.Equal(HostPortState.Free, snapshot.StateOf(7000));
+            Assert.Equal(HostPortState.InUse, snapshot.StateOf(8080));
+            Assert.False(snapshot.IsInUse(50001));
+        }
+
+        Assert.Equal([50001, 7000], tried);
+    }
+
+    [Fact]
+    public void AFailedAnswerIsKeptTooSoABrokenProbeIsNotHammered()
+    {
+        var tries = 0;
+        var snapshot = new HostPortSnapshot([], _ =>
+        {
+            tries++;
+            throw new InvalidOperationException("the probe broke");
+        });
+
+        Assert.Equal(HostPortState.Unknown, snapshot.StateOf(8080));
+        Assert.Equal(HostPortState.Unknown, snapshot.StateOf(8080));
+        Assert.Equal(1, tries);
+    }
+
+    [Fact]
+    public void ANewSnapshotAsksAgainBecauseThePortMayHaveChangedSinceTheLastRead()
+    {
+        var states = new Queue<HostPortState>([HostPortState.Free, HostPortState.InUse]);
+        var tries = 0;
+        HostPortSnapshot Read() => new([], _ =>
+        {
+            tries++;
+            return states.Dequeue();
+        });
+        var first = Read();
+        var second = Read();
+
+        Assert.Equal(HostPortState.Free, first.StateOf(8080));
+        Assert.Equal(HostPortState.Free, first.StateOf(8080));
+        Assert.Equal(HostPortState.InUse, second.StateOf(8080));
+        Assert.Equal(2, tries);
+    }
+
+    [Fact]
+    public void TheSearchForAFreePortAndTheValidationShareTheAnswersOfOneSnapshot()
+    {
+        var tried = new List<int>();
+        var snapshot = new HostPortSnapshot([], port =>
+        {
+            tried.Add(port);
+            return port <= 50001 ? HostPortState.Reserved : HostPortState.Free;
+        });
+
+        var first = snapshot.Choose(50000);
+        var triedBySearch = tried.Count;
+        var second = snapshot.Choose(50000);
+
+        Assert.Equal(new HostPortChoice(HostPortChoiceKind.Moved, 50002), first);
+        Assert.Equal(first, second);
+        Assert.Equal(triedBySearch, tried.Count);
+        Assert.Equal([50000, 50001, 50002], tried);
+    }
+
+    [Fact]
+    public async Task SeveralThreadsAskingForTheSamePortTryItOnce()
+    {
+        var tries = 0;
+        var snapshot = new HostPortSnapshot([], _ =>
+        {
+            Interlocked.Increment(ref tries);
+            Thread.Sleep(20);
+            return HostPortState.Free;
+        });
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => Task.Run(() => snapshot.StateOf(8080))));
+
+        Assert.All(answers, answer => Assert.Equal(HostPortState.Free, answer));
+        Assert.Equal(1, tries);
+    }
+
     [Fact]
     public void TheSearchForTheNextFreePortUsesTheSameAnswerAndSkipsReservedAndUnknownPorts()
     {
