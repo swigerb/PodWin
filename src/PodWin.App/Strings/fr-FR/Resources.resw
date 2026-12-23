@@ -4842,6 +4842,12 @@ Ports : {5}</value>
   <data name="ImagePickerTakenBack" xml:space="preserve">
     <value>PodWin demandera de nouveau avant de contacter {0}.</value>
   </data>
+  <data name="ImagePickerTakeBackNotSaved" xml:space="preserve">
+    <value>PodWin n'a pas pu enregistrer ce choix. Il demandera de nouveau jusqu'à la fermeture de PodWin. Choisissez « Retirer » une nouvelle fois pour l'enregistrer.</value>
+  </data>
+  <data name="ImagePickerAllowedNotSaved" xml:space="preserve">
+    <value>PodWin peut contacter {0} jusqu'à la fermeture de PodWin. Il n'a pas pu enregistrer votre choix et vous le demandera de nouveau la prochaine fois.</value>
+  </data>
   <data name="ImagePickerFirstUseTitle" xml:space="preserve">
     <value>Contacter {0} ?</value>
   </data>

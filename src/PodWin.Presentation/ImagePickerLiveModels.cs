@@ -74,7 +74,15 @@ public sealed record ImagePickerLiveView
     public string BlockedText { get; init; } = "";
 
     public bool IsAllowed { get; init; }
-    public string AllowedText { get; init; } = "";
+
+    /// <summary>
+    /// Whether the row with Take back shows. It shows while PodWin may contact the registry without asking, and while a take-back
+    /// is not in the file yet, so the person can choose it again. Both are not the same as <see cref="IsAllowed"/>.
+    /// </summary>
+    public bool CanTakeBack { get; init; }
+
+    /// <summary>What the row beside Take back says, and it says what is true of the file as well: not saved is not called saved.</summary>
+    public string PermissionText { get; init; } = "";
     public string TakeBackText { get; init; } = "";
     public string TakeBackName { get; init; } = "";
 

@@ -131,6 +131,11 @@ it to **Search** or **Look up**. **Type a reference** works whatever a registry 
   that keeps them. It leaves the file as it is and saves nothing until you choose **Start a new
   list**, which also forgets the registries that you allowed. If PodWin couldn't save, your lists
   and your choices stay until you close PodWin.
+* **PodWin couldn't save this. It will ask again until you close PodWin:** You took a permission
+  back, and PodWin couldn't write its list file, for example because another copy of PodWin was
+  writing it. PodWin asks again in this run, but the file still allows the registry, so a
+  restart would search without asking. Choose **Take back** again to save it. The row beside
+  **Take back** stays until the save works.
 * **PodWin asks before it contacts a registry again:** You took the permission back, started a
   new list, or reset PodWin. Choose **Allow** in the notice to continue.
 

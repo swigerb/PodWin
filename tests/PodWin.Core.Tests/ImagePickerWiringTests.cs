@@ -96,6 +96,39 @@ public sealed class ImagePickerWiringTests
         Assert.True(File.Exists(Path.Combine(SourceTree.Root(), "src", "PodWin.App", "Assets", "Catalog", "safe-starters.json")));
     }
 
+    // Closing PodWin disposes the services of the app. A save of the lists that runs at that moment ends first, so what the person
+    // just pinned or took back is in the file.
+    [Fact]
+    public async Task ClosingTheAppLetsARunningSaveOfTheListsEndBeforeTheServicesGo()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "PodWinPickerClose-" + Guid.NewGuid().ToString("N"));
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var store = new FakeShortListsStore
+        {
+            OnSave = async _ =>
+            {
+                started.TrySetResult();
+                await release.Task;
+            }
+        };
+        var collection = new ServiceCollection().AddImagePickerServices(new ChannelStoragePaths(directory, "", "", "", ""));
+        // The last registration wins, so the app's own keeper gets a file whose save waits for the test.
+        collection.AddSingleton<IImageShortListsStore>(store);
+        var provider = collection.BuildServiceProvider();
+        var pinning = provider.GetRequiredService<ImageShortListsKeeper>().PinAsync("alpine:latest", CancellationToken.None);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        var closing = provider.DisposeAsync().AsTask();
+        Assert.False(closing.IsCompleted);
+        release.SetResult();
+        await closing.WaitAsync(TimeSpan.FromSeconds(10));
+        await pinning.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal<string>(["alpine:latest"], Assert.Single(store.Saved).Pinned);
+        Assert.False(Directory.Exists(directory));
+    }
+
     [Fact]
     public async Task NativeSmokeAnswersEverythingFromMemoryAndAnOrdinaryRunSeesWhatImagePullNeeds()
     {

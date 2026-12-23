@@ -4841,6 +4841,12 @@ ID: {1}
   <data name="ImagePickerTakenBack" xml:space="preserve">
     <value>PodWin は、{0} に接続する前に、もう一度確認します。</value>
   </data>
+  <data name="ImagePickerTakeBackNotSaved" xml:space="preserve">
+    <value>PodWin はこれを保存できませんでした。PodWin を閉じるまでは、もう一度確認します。保存するには、もう一度 [取り消す] を選んでください。</value>
+  </data>
+  <data name="ImagePickerAllowedNotSaved" xml:space="preserve">
+    <value>PodWin を閉じるまで、PodWin は {0} に接続できます。この選択は保存できなかったため、次回、もう一度確認します。</value>
+  </data>
   <data name="ImagePickerFirstUseTitle" xml:space="preserve">
     <value>{0} に接続しますか?</value>
   </data>

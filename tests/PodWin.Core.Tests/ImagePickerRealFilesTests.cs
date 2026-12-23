@@ -179,6 +179,10 @@ public sealed class ImagePickerRealFilesTests : IDisposable
 
             Assert.Equal(["search:prom:1"], registry.Calls);
             Assert.True(picker.Live.IsAllowed);
+            // The registry view says it as well: a choice that is not in the file is not called saved.
+            Assert.Equal(
+                "PodWin may contact Quay.io until you close PodWin. It couldn't save your choice, so it will ask again next time.",
+                picker.Live.PermissionText);
             Assert.Equal(
                 "PodWin couldn't save your recent and pinned images or the registries that you allowed. They stay until you close PodWin.",
                 picker.ListsNotice);
@@ -195,6 +199,117 @@ public sealed class ImagePickerRealFilesTests : IDisposable
         await restart.SearchAsync();
         Assert.True(restart.Live.IsFirstUseVisible);
         Assert.Equal(["search:prom:1"], registry.Calls);
+    }
+
+    [Fact]
+    public async Task ATakeBackThatTheLockKeptFromTheFileSaysSoAsksAgainInThisRunAndIsSavedWhenThePersonTakesBackAgain()
+    {
+        const string notSaved = "PodWin couldn't save this. It will ask again until you close PodWin. Choose Take back again to save it.";
+        var registry = QuayThatFindsOneRepository();
+        var keeper = NewKeeper();
+        // The person allowed Quay.io on another day, so the file holds the permission.
+        await keeper.AllowLookupAsync(quay, CancellationToken.None);
+        await keeper.WhenSavedAsync();
+        var picker = await OpenPickerAsync(keeper, registry);
+        SelectQuay(picker);
+        picker.LiveQuery = "prom";
+        Assert.True(picker.Live.IsAllowed);
+        Assert.Equal("You allowed PodWin to contact Quay.io.", picker.Live.PermissionText);
+
+        // Another PodWin is saving, so it holds the lock for as long as it takes.
+        using (new FileStream(LockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            await picker.TakeBackAsync();
+            await keeper.WhenSavedAsync();
+
+            // The file keeps the permission, so a restart would search without asking. The registry view says what is true.
+            Assert.Contains("\"quay.io\"", await File.ReadAllTextAsync(ListPath), StringComparison.Ordinal);
+            Assert.False(picker.Live.IsAllowed);
+            Assert.True(picker.Live.CanTakeBack);
+            Assert.Equal(notSaved, picker.Live.PermissionText);
+            Assert.Equal("", picker.Live.Status);
+            Assert.Equal(notSaved, picker.LiveAnnouncement);
+
+            // PodWin asks again in this run, whatever the file says, and Take back stays for the person to choose again.
+            await picker.SearchAsync();
+            Assert.True(picker.Live.IsFirstUseVisible);
+            Assert.True(picker.Live.CanTakeBack);
+            Assert.Empty(registry.Calls);
+        }
+
+        // Choosing Take back again saves it, although PodWin already asks again. Then the view says that it did.
+        await picker.TakeBackAsync();
+        await keeper.WhenSavedAsync();
+
+        Assert.False(picker.Live.CanTakeBack);
+        Assert.Equal("", picker.Live.PermissionText);
+        Assert.Equal("PodWin will ask before it contacts Quay.io again.", picker.Live.Status);
+        Assert.DoesNotContain("\"quay.io\"", await File.ReadAllTextAsync(ListPath), StringComparison.Ordinal);
+        Assert.Equal(ImageShortListsNotice.None, keeper.Notice);
+
+        var restart = await OpenPickerAsync(NewKeeper(), registry);
+        SelectQuay(restart);
+        restart.LiveQuery = "prom";
+        await restart.SearchAsync();
+        Assert.True(restart.Live.IsFirstUseVisible);
+        Assert.Empty(registry.Calls);
+    }
+
+    [Fact]
+    public async Task ATakeBackThatIsNotSavedStaysInTheViewOfTheNextDialogAndAnyLaterSaveEndsIt()
+    {
+        var registry = QuayThatFindsOneRepository();
+        var keeper = NewKeeper();
+        await keeper.AllowLookupAsync(quay, CancellationToken.None);
+        await keeper.WhenSavedAsync();
+        var picker = await OpenPickerAsync(keeper, registry);
+        SelectQuay(picker);
+        using (new FileStream(LockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            await picker.TakeBackAsync();
+            await keeper.WhenSavedAsync();
+        }
+        picker.Dispose();
+
+        // A new dialog over the same keeper: the file still allows the registry, and the view says so before anything is typed.
+        var next = await OpenPickerAsync(keeper, registry);
+        SelectQuay(next);
+        Assert.True(next.Live.CanTakeBack);
+        Assert.StartsWith("PodWin couldn't save this.", next.Live.PermissionText, StringComparison.Ordinal);
+
+        // Pinning an image saves every list, so the file no longer allows the registry, and the row goes.
+        await keeper.PinAsync("alpine:latest", CancellationToken.None);
+        await keeper.WhenSavedAsync();
+
+        Assert.False(next.Live.CanTakeBack);
+        Assert.DoesNotContain("\"quay.io\"", await File.ReadAllTextAsync(ListPath), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ClosingLetsASaveThatRunsEndSoTheFileHoldsWhatThePersonJustDid()
+    {
+        var committing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var store = new JsonImageShortListsStore(directory, async (staging, target, cancellationToken) =>
+        {
+            committing.TrySetResult();
+            await release.Task;
+            await JsonSettingsStore.CommitAsync(staging, target, cancellationToken);
+        });
+        var keeper = new ImageShortListsKeeper(store);
+        var pinning = keeper.PinAsync("alpine:latest", CancellationToken.None);
+        await committing.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.False(File.Exists(ListPath));
+
+        // The window closes while the file is being written.
+        var closing = keeper.DisposeAsync().AsTask();
+        Assert.False(closing.IsCompleted);
+        release.SetResult();
+        await closing.WaitAsync(TimeSpan.FromSeconds(10));
+        await pinning.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal<string>(["alpine:latest"], (await new JsonImageShortListsStore(directory).LoadAsync(CancellationToken.None)).Lists.Pinned);
+        Assert.Empty(Directory.GetFiles(directory, "*.tmp"));
     }
 
     [Fact]

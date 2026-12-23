@@ -22,15 +22,22 @@ public enum ImageShortListsNotice
 /// The one owner of the recent and pinned images and of the registries that the person allowed. It keeps them in memory,
 /// changes them at once, and saves all of them through the store, one save at a time. A change made before the file was
 /// read waits for that read, so it can't replace what the file holds. A file that could not be read is never written until
-/// the person asks for a new list, and a failed save never undoes a change: the lists stay until PodWin closes.
+/// the person asks for a new list, and a failed save never undoes a change: the lists stay until PodWin closes. What the
+/// file holds is known too (<see cref="OnDisk"/>), so a screen can say that a change is not in it yet, and the next thing the
+/// person does saves it again, even when that changes nothing in memory. Closing PodWin gives a save that runs a moment to end
+/// (<see cref="DisposeAsync"/>).
 /// </summary>
-public sealed class ImageShortListsKeeper(IImageShortListsStore store, TimeProvider? timeProvider = null) : IDisposable
+public sealed class ImageShortListsKeeper(IImageShortListsStore store, TimeProvider? timeProvider = null) : IDisposable, IAsyncDisposable
 {
+    /// <summary>How long closing PodWin waits for a save that is running. It never waits longer, and it never fails.</summary>
+    public static readonly TimeSpan ShutdownWait = TimeSpan.FromSeconds(2);
+
     private readonly TimeProvider time = timeProvider ?? TimeProvider.System;
     private readonly SemaphoreSlim reading = new(1, 1);
     private readonly SemaphoreSlim writing = new(1, 1);
     private readonly Lock gate = new();
     private ImageShortLists lists = ImageShortLists.Empty;
+    private ImageShortLists onDisk = ImageShortLists.Empty;
     private ImageShortListsNotice notice;
     private bool canSave = true;
     private bool readCompleted;
@@ -45,6 +52,15 @@ public sealed class ImageShortListsKeeper(IImageShortListsStore store, TimeProvi
     public ImageShortLists Lists
     {
         get { lock (gate) return lists; }
+    }
+
+    /// <summary>
+    /// What the file holds, as far as PodWin knows: what it read, or what the last save wrote. It is empty while the file can't
+    /// be used. After a save failed it differs from <see cref="Lists"/>, which is what the person did.
+    /// </summary>
+    public ImageShortLists OnDisk
+    {
+        get { lock (gate) return onDisk; }
     }
 
     public ImageShortListsNotice Notice
@@ -76,6 +92,7 @@ public sealed class ImageShortListsKeeper(IImageShortListsStore store, TimeProvi
             lock (gate)
             {
                 lists = result.Lists;
+                onDisk = result.Lists;
                 canSave = result.CanSave;
                 unreadable = !result.CanSave;
                 readCompleted = true;
@@ -92,15 +109,13 @@ public sealed class ImageShortListsKeeper(IImageShortListsStore store, TimeProvi
     public async Task PinAsync(string reference, CancellationToken cancellationToken)
     {
         await LoadAsync(cancellationToken).ConfigureAwait(false);
-        if (Change(current => current.CanPin ? current.Pin(reference) : current))
-            await RequestSave().ConfigureAwait(false);
+        await SaveAsync(Change(current => current.CanPin ? current.Pin(reference) : current)).ConfigureAwait(false);
     }
 
     public async Task UnpinAsync(string reference, CancellationToken cancellationToken)
     {
         await LoadAsync(cancellationToken).ConfigureAwait(false);
-        if (Change(current => current.Unpin(reference)))
-            await RequestSave().ConfigureAwait(false);
+        await SaveAsync(Change(current => current.Unpin(reference))).ConfigureAwait(false);
     }
 
     /// <summary>A pull that WSLc reported as finished goes first in the recent list. A reference that fails the pull validator is never listed.</summary>
@@ -110,22 +125,23 @@ public sealed class ImageShortListsKeeper(IImageShortListsStore store, TimeProvi
             return;
         await LoadAsync(cancellationToken).ConfigureAwait(false);
         var now = time.GetUtcNow();
-        if (Change(current => current.AddRecent(reference, now)))
-            await RequestSave().ConfigureAwait(false);
+        await SaveAsync(Change(current => current.AddRecent(reference, now))).ConfigureAwait(false);
     }
 
     public async Task AllowLookupAsync(string host, CancellationToken cancellationToken)
     {
         await LoadAsync(cancellationToken).ConfigureAwait(false);
-        if (Change(current => current.AllowLookup(host)))
-            await RequestSave().ConfigureAwait(false);
+        await SaveAsync(Change(current => current.AllowLookup(host))).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Takes a permission back. When an earlier save failed, asking again saves it, although nothing changes in memory: the
+    /// file still allows the registry until a save succeeds.
+    /// </summary>
     public async Task RevokeLookupAsync(string host, CancellationToken cancellationToken)
     {
         await LoadAsync(cancellationToken).ConfigureAwait(false);
-        if (Change(current => current.RevokeLookup(host)))
-            await RequestSave().ConfigureAwait(false);
+        await SaveAsync(Change(current => current.RevokeLookup(host))).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -153,6 +169,7 @@ public sealed class ImageShortListsKeeper(IImageShortListsStore store, TimeProvi
         lock (gate)
         {
             lists = ImageShortLists.Empty;
+            onDisk = ImageShortLists.Empty;
             canSave = true;
             unreadable = false;
             readCompleted = true;
@@ -175,6 +192,23 @@ public sealed class ImageShortListsKeeper(IImageShortListsStore store, TimeProvi
         writing.Dispose();
     }
 
+    /// <summary>
+    /// Closing PodWin: a save that runs gets up to <see cref="ShutdownWait"/> to end, so what the person just did is in the file.
+    /// It never waits longer, and whatever happens to that save, closing goes on.
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await WhenSavedAsync().WaitAsync(ShutdownWait, time).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Too long, or a save that failed: the person's lists are still in memory, and the screen already said so.
+        }
+        Dispose();
+    }
+
     // Applies a change in memory. Nothing changes, and nothing is saved, while the file can't be written.
     private bool Change(Func<ImageShortLists, ImageShortLists> change)
     {
@@ -189,6 +223,18 @@ public sealed class ImageShortListsKeeper(IImageShortListsStore store, TimeProvi
         }
         RaiseChanged();
         return true;
+    }
+
+    // What every action of the person ends with. A change is saved. A person who asks again after a save failed is asking for
+    // that save too, so it is tried again whenever the file does not hold what the person sees and no save is running.
+    private Task SaveAsync(bool changed)
+    {
+        lock (gate)
+        {
+            if (!canSave || !changed && (saving || Same(lists, onDisk)))
+                return Task.CompletedTask;
+        }
+        return RequestSave();
     }
 
     // One worker saves at a time. A change that arrives while it saves marks the lists dirty, and the worker saves the latest
@@ -208,6 +254,18 @@ public sealed class ImageShortListsKeeper(IImageShortListsStore store, TimeProvi
     }
 
     private async Task SaveWorkerAsync()
+    {
+        try
+        {
+            await SaveUntilCleanAsync().ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException)
+        {
+            // PodWin closed while the save waited for its turn. Nobody is left to tell.
+        }
+    }
+
+    private async Task SaveUntilCleanAsync()
     {
         while (true)
         {
@@ -244,8 +302,12 @@ public sealed class ImageShortListsKeeper(IImageShortListsStore store, TimeProvi
             {
                 if (failed)
                     notice = ImageShortListsNotice.SaveFailed;
-                else if (notice == ImageShortListsNotice.SaveFailed)
-                    notice = ImageShortListsNotice.None;
+                else
+                {
+                    onDisk = snapshot;
+                    if (notice == ImageShortListsNotice.SaveFailed)
+                        notice = ImageShortListsNotice.None;
+                }
             }
             RaiseChanged();
         }

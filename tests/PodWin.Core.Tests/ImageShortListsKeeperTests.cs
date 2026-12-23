@@ -1,3 +1,4 @@
+using PodWin.Core.Tests.RegistryLookup;
 using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
@@ -272,6 +273,186 @@ public sealed class ImageShortListsKeeperTests
         await keeper.WhenSavedAsync();
         Assert.False(store.Saved[^1].IsLookupAllowed(LookupHosts.Quay));
         Assert.Equal<string>(["nginx:alpine"], store.Saved[^1].Pinned);
+    }
+
+    [Fact]
+    public async Task OnDiskIsWhatTheFileHoldsAndAFailedSaveLeavesItAloneUntilASaveSucceeds()
+    {
+        var store = new FakeShortListsStore { LoadResult = new(ImageShortLists.Empty.Pin("a:1").AllowLookup(LookupHosts.Quay)) };
+        var keeper = Keeper(store);
+        Assert.Empty(keeper.OnDisk.Pinned);
+
+        await keeper.LoadAsync(CancellationToken.None);
+
+        Assert.Equal<string>(["a:1"], keeper.OnDisk.Pinned);
+        Assert.True(keeper.OnDisk.IsLookupAllowed(LookupHosts.Quay));
+
+        store.OnSave = _ => throw new IOException("Another PodWin holds the lock.");
+        await keeper.RevokeLookupAsync(LookupHosts.Quay, CancellationToken.None);
+        await keeper.WhenSavedAsync();
+
+        Assert.False(keeper.Lists.IsLookupAllowed(LookupHosts.Quay));
+        Assert.True(keeper.OnDisk.IsLookupAllowed(LookupHosts.Quay));
+        Assert.Equal(ImageShortListsNotice.SaveFailed, keeper.Notice);
+
+        store.OnSave = null;
+        await keeper.UnpinAsync("a:1", CancellationToken.None);
+        await keeper.WhenSavedAsync();
+
+        Assert.Empty(keeper.OnDisk.Pinned);
+        Assert.False(keeper.OnDisk.IsLookupAllowed(LookupHosts.Quay));
+        Assert.Equal(ImageShortListsNotice.None, keeper.Notice);
+    }
+
+    [Theory]
+    [InlineData(ImageShortListsLoadNotice.Damaged)]
+    [InlineData(ImageShortListsLoadNotice.NewerVersion)]
+    [InlineData(ImageShortListsLoadNotice.Unreadable)]
+    public async Task AFileThatCannotBeUsedHoldsNothingForPodWinAndAStartedNewListIsTheFileNow(ImageShortListsLoadNotice loaded)
+    {
+        var store = new FakeShortListsStore { LoadResult = Unreadable(loaded) };
+        var keeper = Keeper(store);
+        await keeper.LoadAsync(CancellationToken.None);
+
+        Assert.Equal(ImageShortLists.Empty.Pinned, keeper.OnDisk.Pinned);
+        Assert.Empty(keeper.OnDisk.AllowedLookups);
+
+        await keeper.StartNewListAsync(CancellationToken.None);
+        await keeper.PinAsync("a:1", CancellationToken.None);
+        await keeper.WhenSavedAsync();
+
+        Assert.Equal<string>(["a:1"], keeper.OnDisk.Pinned);
+    }
+
+    // A person who does the same again after a save failed is asking for that save. Nothing changes in memory then, so only the
+    // difference between the lists and the file says that a save is due.
+    [Theory]
+    [InlineData("pin")]
+    [InlineData("unpin")]
+    [InlineData("allow")]
+    [InlineData("revoke")]
+    [InlineData("pulled")]
+    public async Task DoingTheSameAgainAfterAFailedSaveSavesItAndAnActionThatChangesNothingElseSavesNothing(string action)
+    {
+        var store = new FakeShortListsStore
+        {
+            LoadResult = new(ImageShortLists.Empty.Pin("a:1").AllowLookup(LookupHosts.Quay))
+        };
+        var keeper = Keeper(store);
+        Task Do() => action switch
+        {
+            "pin" => keeper.PinAsync("b:1", CancellationToken.None),
+            "unpin" => keeper.UnpinAsync("a:1", CancellationToken.None),
+            "allow" => keeper.AllowLookupAsync(LookupHosts.DockerHub, CancellationToken.None),
+            "revoke" => keeper.RevokeLookupAsync(LookupHosts.Quay, CancellationToken.None),
+            _ => keeper.RecordPulledAsync("c:1", CancellationToken.None)
+        };
+        store.OnSave = _ => throw new IOException("Another PodWin holds the lock.");
+
+        await Do();
+        await keeper.WhenSavedAsync();
+
+        Assert.Single(store.Saved);
+        Assert.Equal(ImageShortListsNotice.SaveFailed, keeper.Notice);
+        Assert.False(Same(keeper.Lists, keeper.OnDisk));
+
+        store.OnSave = null;
+        await Do();
+        await keeper.WhenSavedAsync();
+
+        Assert.Equal(2, store.Saved.Count);
+        Assert.True(Same(store.Saved[^1], keeper.Lists));
+        Assert.True(Same(keeper.OnDisk, keeper.Lists));
+        Assert.Equal(ImageShortListsNotice.None, keeper.Notice);
+
+        // The file holds what the person sees now, so doing the same once more saves nothing.
+        await Do();
+        await keeper.WhenSavedAsync();
+
+        Assert.Equal(2, store.Saved.Count);
+    }
+
+    [Fact]
+    public async Task DoingTheSameAgainWhileASaveRunsStartsNoSecondSave()
+    {
+        var store = new FakeShortListsStore();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.OnSave = async _ =>
+        {
+            started.TrySetResult();
+            await release.Task;
+        };
+        var keeper = Keeper(store);
+
+        var first = keeper.PinAsync("a:1", CancellationToken.None);
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            // Asking again does not wait for the running save, and it does not start another one.
+            await keeper.PinAsync("a:1", CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally
+        {
+            release.SetResult();
+        }
+        await first.WaitAsync(TimeSpan.FromSeconds(10));
+        await keeper.WhenSavedAsync();
+
+        Assert.Single(store.Saved);
+    }
+
+    private static bool Same(ImageShortLists first, ImageShortLists second) =>
+        first.Recent.SequenceEqual(second.Recent) && first.Pinned.SequenceEqual(second.Pinned) &&
+        first.AllowedLookups.SequenceEqual(second.AllowedLookups);
+
+    // Closing PodWin must not lose what the person just did, and must not wait for a disk for long.
+    [Fact]
+    public async Task ClosingWaitsForASaveThatRunsAndNeverForLongerThanTwoSecondsAndNeverFails()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(2), ImageShortListsKeeper.ShutdownWait);
+        var clock = new ManualTimeProvider(now);
+        var store = new FakeShortListsStore();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stuck = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.OnSave = async _ =>
+        {
+            started.TrySetResult();
+            await stuck.Task;
+        };
+        var keeper = new ImageShortListsKeeper(store, clock);
+        var pinning = keeper.PinAsync("a:1", CancellationToken.None);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        var closing = keeper.DisposeAsync().AsTask();
+        clock.Advance(ImageShortListsKeeper.ShutdownWait - TimeSpan.FromMilliseconds(1));
+        await Task.Delay(50);
+
+        Assert.False(closing.IsCompleted);
+
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        await closing.WaitAsync(TimeSpan.FromSeconds(10));
+
+        // The save that never ends did not hold the exit, and it does not fail the exit when it ends later.
+        Assert.False(keeper.WhenSavedAsync().IsCompleted);
+        stuck.SetResult();
+        await pinning.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
+    public async Task ClosingGoesOnAtOnceWhenNothingRunsAndWhenTheLastSaveFailed()
+    {
+        var clock = new ManualTimeProvider(now);
+        var idle = new ImageShortListsKeeper(new FakeShortListsStore(), clock);
+        await idle.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+
+        var failing = new FakeShortListsStore { OnSave = _ => throw new IOException("The disk is full.") };
+        var keeper = new ImageShortListsKeeper(failing, clock);
+        await keeper.PinAsync("a:1", CancellationToken.None);
+
+        await keeper.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(ImageShortListsNotice.SaveFailed, keeper.Notice);
     }
 
     private sealed class FixedTime(DateTimeOffset value) : TimeProvider

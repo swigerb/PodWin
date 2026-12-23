@@ -176,7 +176,11 @@ public sealed partial class ImagePickerViewModel
         SyncLive();
     }
 
-    /// <summary>The person takes the permission back. What the registry showed is forgotten, and the next lookup asks again.</summary>
+    /// <summary>
+    /// The person takes the permission back. What the registry showed is forgotten, and the next lookup asks again, in any case.
+    /// When the file can't be saved, it still allows the registry, so PodWin would search without asking after a restart: the
+    /// row beside Take back says so and stays until a save succeeds, and choosing Take back again tries the save again.
+    /// </summary>
     public async Task TakeBackAsync()
     {
         if (current is not { } registry)
@@ -192,7 +196,13 @@ public sealed partial class ImagePickerViewModel
         allowedForNow.Remove(registry.Host);
         StopRunning();
         registry.Clear();
-        Say(registry, Format("ImagePickerTakenBack", registry.Name), error: false);
+        if (IsTakeBackUnsaved(registry))
+        {
+            SyncLive();
+            Announce(strings.GetString("ImagePickerTakeBackNotSaved"));
+        }
+        else
+            Say(registry, Format("ImagePickerTakenBack", registry.Name), error: false);
     }
 
     /// <summary>Cancel: stops waiting for the running lookup. It never starts another, and nothing is repeated.</summary>
@@ -535,6 +545,25 @@ public sealed partial class ImagePickerViewModel
     private bool IsAllowed(LiveRegistry registry) =>
         lists.Lists.IsLookupAllowed(registry.Host) || !lists.CanSave && allowedForNow.Contains(registry.Host);
 
+    // The person took the permission back, so PodWin asks again in this run, but the file still allows the registry: the save
+    // failed, and a restart would search without asking.
+    private bool IsTakeBackUnsaved(LiveRegistry registry) =>
+        !lists.Lists.IsLookupAllowed(registry.Host) && lists.OnDisk.IsLookupAllowed(registry.Host);
+
+    // What the row beside Take back says. The file is what makes a choice last, so the row says when it does not hold the last
+    // one: a permission that is not saved and a take-back that is not saved. What can't be saved at all holds for this dialog.
+    private string PermissionTextFor(LiveRegistry registry, bool allowed, bool takeBackUnsaved)
+    {
+        if (takeBackUnsaved)
+            return strings.GetString("ImagePickerTakeBackNotSaved");
+        if (!allowed)
+            return "";
+        var key = !lists.Lists.IsLookupAllowed(registry.Host) ? "ImagePickerAllowedForNow"
+            : lists.OnDisk.IsLookupAllowed(registry.Host) ? "ImagePickerAllowedStatus"
+            : "ImagePickerAllowedNotSaved";
+        return Format(key, registry.Name);
+    }
+
     private bool IsBlockedServer(string server) =>
         policy is not null && policy.EvaluateRegistry(server) == RegistryAccess.Blocked;
 
@@ -563,6 +592,7 @@ public sealed partial class ImagePickerViewModel
         }
         var blocked = IsBlockedServer(registry.Server);
         var allowed = IsAllowed(registry);
+        var takeBackUnsaved = IsTakeBackUnsaved(registry);
         var firstUse = registry.AskingFirstUse && !blocked && !allowed;
         var search = registry.CanSearch;
         var working = registry.Working.Length > 0;
@@ -579,9 +609,8 @@ public sealed partial class ImagePickerViewModel
             IsBlocked = blocked,
             BlockedText = blocked ? Format("ImagePickerLiveBlockedReason", registry.Server) : "",
             IsAllowed = allowed && !blocked,
-            AllowedText = allowed && !blocked
-                ? Format(lists.Lists.IsLookupAllowed(registry.Host) ? "ImagePickerAllowedStatus" : "ImagePickerAllowedForNow", registry.Name)
-                : "",
+            CanTakeBack = (allowed || takeBackUnsaved) && !blocked,
+            PermissionText = blocked ? "" : PermissionTextFor(registry, allowed, takeBackUnsaved),
             TakeBackText = strings.GetString("ImagePickerTakeBackText"),
             TakeBackName = Format("ImagePickerTakeBackName", registry.Name),
             IsFirstUseVisible = firstUse,

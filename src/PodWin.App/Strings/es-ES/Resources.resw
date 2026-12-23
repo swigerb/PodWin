@@ -4842,6 +4842,12 @@ Puertos: {5}</value>
   <data name="ImagePickerTakenBack" xml:space="preserve">
     <value>PodWin volverá a preguntar antes de conectarse con {0}.</value>
   </data>
+  <data name="ImagePickerTakeBackNotSaved" xml:space="preserve">
+    <value>PodWin no pudo guardar esto. Volverá a preguntar hasta que cierre PodWin. Elija «Retirar permiso» otra vez para guardarlo.</value>
+  </data>
+  <data name="ImagePickerAllowedNotSaved" xml:space="preserve">
+    <value>PodWin puede conectarse con {0} hasta que cierre PodWin. No pudo guardar su elección, así que volverá a preguntar la próxima vez.</value>
+  </data>
   <data name="ImagePickerFirstUseTitle" xml:space="preserve">
     <value>¿Conectarse con {0}?</value>
   </data>

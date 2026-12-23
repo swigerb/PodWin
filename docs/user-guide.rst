@@ -409,7 +409,14 @@ PodWin. It follows no redirect, and it writes no search text and no list of resu
 a file. Results stay in memory for a short time and are never saved.
 **Allowed** and **Take back** appear under **From**. PodWin keeps your answer in the file of
 the **Recent** and **Pinned** lists, so **Start a new list** and a Microsoft Store **Reset**
-forget it. If that file can't be used, your answer holds only until you close the dialog.
+forget it. If that file can't be used at all, your answer holds only until you close the
+dialog. If a save fails, for example while another copy of PodWin writes the file, PodWin
+keeps your choice in memory, and the row beside **Take back** says that it is not saved. An
+answer that is not saved lasts until you close PodWin, and PodWin asks again after that. A
+**Take back** that is not saved is the one to watch: the file still allows the registry, so a
+restart would search without asking. PodWin asks again until you close it, and the row keeps
+**Take back**, so you can choose it again to try the save again. When you close PodWin, it
+waits up to 2 seconds for a save that is running, and no longer.
 Registry text is untrusted: PodWin shows it as one short line, and shows hidden characters as
 codes. A failed lookup says so in plain words, says what to do next, and is never repeated by
 itself, and **Cancel search** or Escape stops a running one.

@@ -182,6 +182,11 @@ stay visible. An authorized owner records, for the Store build:
   and Narrator says the notice once. A result count, a failure, a canceled lookup, and a new
   list are each said once, and pressing the same button again says the same words again.
 * [ ] Escape stops a running lookup, and closes the dialog only when nothing runs.
+* [ ] While another program holds ``image-lists.json.lock`` in the settings folder, **Take back**
+  on a registry that you allowed says that PodWin couldn't save it, keeps **Take back** beside
+  that text, and makes PodWin ask again. Narrator says it once. After the other program lets
+  go, choosing **Take back** again says that PodWin will ask before it contacts the registry
+  again.
 * [ ] At 200 percent text scale, at the 900 by 640 minimum window, and in high contrast, the
   line above the buttons and both buttons stay visible, and the list shows at least one whole
   row. A notice does not rely on its caution glyph alone.

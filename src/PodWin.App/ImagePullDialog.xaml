@@ -308,10 +308,10 @@
                     </Border>
                     <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceMedium}"
                                       RowSpacing="{StaticResource PodWinSpaceXSmall}"
-                                      Visibility="{x:Bind Picker.Live.IsAllowed, Mode=OneWay}">
+                                      Visibility="{x:Bind Picker.Live.CanTakeBack, Mode=OneWay}">
                         <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"
                                    AutomationProperties.AutomationId="ImagePickerLiveAllowed"
-                                   Text="{x:Bind Picker.Live.AllowedText, Mode=OneWay}" />
+                                   Text="{x:Bind Picker.Live.PermissionText, Mode=OneWay}" />
                         <Button x:Name="TakeBackButton"
                                 AutomationProperties.AutomationId="ImagePickerTakeBack"
                                 Content="{x:Bind Picker.Live.TakeBackText, Mode=OneWay}"

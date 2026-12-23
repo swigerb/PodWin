@@ -209,7 +209,7 @@ public sealed class ImagePickerLookupTests
         Assert.Equal("Repositories found: 2", live.Picker.Live.Status);
         Assert.Equal(["prometheus/prometheus", "prometheus/alertmanager"], live.Picker.Live.Repositories.Select(row => row.Name));
         Assert.True(live.Picker.Live.IsAllowed);
-        Assert.Equal("You allowed PodWin to contact Quay.io.", live.Picker.Live.AllowedText);
+        Assert.Equal("You allowed PodWin to contact Quay.io.", live.Picker.Live.PermissionText);
 
         live.Select(ImagePickerSource.MicrosoftArtifactRegistry);
         live.Picker.LiveQuery = "dotnet";
@@ -794,7 +794,7 @@ public sealed class ImagePickerLookupTests
         Assert.Empty(live.Fixture.Store.Saved);
         Assert.Equal(
             "PodWin may contact Microsoft Artifact Registry until you close this dialog. It can't save your choice.",
-            live.Picker.Live.AllowedText);
+            live.Picker.Live.PermissionText);
 
         await live.Picker.StartNewListAsync();
         await live.Picker.SearchAsync();
