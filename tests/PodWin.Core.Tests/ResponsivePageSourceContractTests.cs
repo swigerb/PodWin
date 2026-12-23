@@ -130,11 +130,13 @@ public sealed class ResponsivePageSourceContractTests
                 code, StringComparison.Ordinal);
         }
         else if (pageName == "Images")
-            Assert.Contains(
-                "hostHeight => imagesControlsCap.TryApply(\n" +
-                "                hostHeight, uiSettings.TextScaleFactor, rows.IsStacked)",
-                code.ReplaceLineEndings("\n"),
+        {
+            var images = code.ReplaceLineEndings("\n");
+            Assert.Contains("ImagesLayout.SizeChanged += (_, _) => UpdateImagesControlsCap();", images,
                 StringComparison.Ordinal);
+            Assert.Contains("ImagesLayout.ActualHeight, uiSettings.TextScaleFactor, rows.IsStacked, ImagesOutcomeBar.MeasureSpace()",
+                images, StringComparison.Ordinal);
+        }
         else
             Assert.Contains($"BoundedViewport.Attach({viewportName}, {layoutName});", code,
                 StringComparison.Ordinal);

@@ -56,10 +56,10 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         rows = new(ImageInventoryHeader, ImageList, InventoryRowLayout.ImagesColumnsWidth,
             item => InventoryRowIdentity.For((ImageListItem)item, pages.Strings));
         // Rows settle first, because stacked rows leave more of the page to the controls.
-        ImagesLayout.SizeChanged += (_, _) => UpdateRows();
-        BoundedViewport.Attach(ImagesControlsViewport, ImagesLayout,
-            hostHeight => imagesControlsCap.TryApply(
-                hostHeight, uiSettings.TextScaleFactor, rows.IsStacked));
+        ImagesLayout.SizeChanged += (_, _) => UpdateImagesControlsCap();
+        // An open result takes the room that it needs, so the cap follows it as it opens, closes and wraps.
+        ImagesOutcomeBar.RevealWith = ImagesToolbar;
+        ImagesOutcomeBar.SizeChanged += (_, _) => UpdateImagesControlsCap();
     }
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -100,9 +100,11 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
     {
         UpdateRows();
         var cap = imagesControlsCap.TryApply(
-            ImagesLayout.ActualHeight, uiSettings.TextScaleFactor, rows.IsStacked);
-        if (cap is { } appliedCap)
-            ImagesControlsViewport.MaxHeight = appliedCap;
+            ImagesLayout.ActualHeight, uiSettings.TextScaleFactor, rows.IsStacked, ImagesOutcomeBar.MeasureSpace());
+        if (cap is not { } appliedCap || Math.Abs(ImagesControlsViewport.MaxHeight - appliedCap) < 0.5)
+            return;
+        // The list changes height with the controls. The person's place in it stays.
+        rows.KeepPlace(() => ImagesControlsViewport.MaxHeight = appliedCap);
     }
 
     public static string EmptyStateActionAutomationId(EmptyStateActionKind action) => action switch

@@ -369,6 +369,8 @@ public sealed class OperationOutcomeTests
         Assert.DoesNotContain("StartBringIntoView", code, StringComparison.Ordinal);
         Assert.Contains("ScrollRevealOffset.CalculateWhole(", once, StringComparison.Ordinal);
         Assert.Contains("viewer.ChangeView(null, requested, null, disableAnimation: true);", once, StringComparison.Ordinal);
+        // The buttons that made the result are shown with it when both fit.
+        Assert.Contains("ButtonsTop(content));", once, StringComparison.Ordinal);
 
         // It checks from the first layout on and every few frames after, for a bounded time. A change to the result right
         // after it opened gets a fresh window.
@@ -621,7 +623,7 @@ public sealed class OperationOutcomeTests
             throw new NotSupportedException();
     }
 
-    private static Dictionary<string, string> Resources(string locale) =>
+    internal static Dictionary<string, string> Resources(string locale) =>
         XDocument.Load(Path.Combine(SourceTree.Root(), "src", "PodWin.App", "Strings", locale, "Resources.resw"))
             .Root!.Elements("data")
             .ToDictionary(data => (string)data.Attribute("name")!, data => (string)data.Element("value")!, StringComparer.Ordinal);

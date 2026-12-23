@@ -20,6 +20,9 @@ public sealed partial class WrapRow : Panel
     public double ColumnSpacing { get => (double)GetValue(ColumnSpacingProperty); set => SetValue(ColumnSpacingProperty, value); }
     public double RowSpacing { get => (double)GetValue(RowSpacingProperty); set => SetValue(RowSpacingProperty, value); }
 
+    /// <summary>Where the last line starts, or null while nothing is arranged.</summary>
+    public double? LastLineTop { get; private set; }
+
     public static double GetFillFrom(DependencyObject element) => (double)element.GetValue(FillFromProperty);
     public static void SetFillFrom(DependencyObject element, double value) => element.SetValue(FillFromProperty, value);
 
@@ -59,6 +62,7 @@ public sealed partial class WrapRow : Panel
     protected override Size ArrangeOverride(Size finalSize)
     {
         var top = 0.0;
+        double? lastLine = null;
         foreach (var line in items.GroupBy(item => item.Line))
         {
             var height = line.Max(item => item.Element.DesiredSize.Height);
@@ -68,8 +72,10 @@ public sealed partial class WrapRow : Panel
                 item.Element.Arrange(new Rect(left, top, Math.Min(item.Width, Math.Max(0, finalSize.Width - left)), height));
                 left += item.Width + ColumnSpacing;
             }
+            lastLine = top;
             top += height + RowSpacing;
         }
+        LastLineTop = lastLine;
         return finalSize;
     }
 

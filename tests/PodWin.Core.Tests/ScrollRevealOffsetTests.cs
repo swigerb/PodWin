@@ -116,4 +116,54 @@ public sealed class ScrollRevealOffsetTests
     {
         Assert.Null(ScrollRevealOffset.CalculateWhole(top, bottom, offset, viewportHeight, scrollableHeight));
     }
+
+    // The failed pull at 1200 x 800 and 200% text: the toolbar's last line starts at 54, the result runs from 112.5 to
+    // 374, and everything below it is 68 more.
+    [Theory]
+    // Both fit in 320.5: the smallest scroll that shows the buttons and the whole result.
+    [InlineData(320.5, 0, 53.5)]
+    [InlineData(320.5, 100, 54)]
+    // They don't fit in 279: the result comes first and starts at the top, however far the view was.
+    [InlineData(279, 0, 112.5)]
+    [InlineData(279, 54, 112.5)]
+    [InlineData(279, 160, 112.5)]
+    public void TheButtonsComeWithTheResultOnlyWhenBothFit(double viewportHeight, double offset, double expected)
+    {
+        Assert.Equal(expected, ScrollRevealOffset.CalculateWhole(
+            112.5, 374, offset, viewportHeight, 442 - viewportHeight, withTop: 54));
+    }
+
+    // Offsets 53.5 to 54 show the buttons from the top of their line and the whole result in a viewport of 320.5.
+    [Fact]
+    public void AViewThatShowsTheButtonsAndTheWholeResultIsLeftAlone()
+    {
+        Assert.Null(ScrollRevealOffset.CalculateWhole(112.5, 374, 53.5, 320.5, 121.5, withTop: 54));
+        Assert.Null(ScrollRevealOffset.CalculateWhole(112.5, 374, 54, 320.5, 121.5, withTop: 54));
+    }
+
+    [Fact]
+    public void AViewThatStartsAtTheResultIsLeftAloneWhenTheButtonsCannotFit()
+    {
+        Assert.Null(ScrollRevealOffset.CalculateWhole(112.5, 374, 112.5, 279, 163, withTop: 54));
+    }
+
+    // At 900 x 640 the completed pull is 162.4 high and the buttons don't fit with it. Spare room goes below the result,
+    // not above it, where a sliver of the Pull image button would show.
+    [Fact]
+    public void AResultWithoutRoomForItsButtonsLeavesNoSliverOfThemAboveIt()
+    {
+        Assert.Equal(112.5, ScrollRevealOffset.CalculateWhole(112.5, 274.9, 0, 190, 150, withTop: 54));
+        Assert.Equal(84.9, ScrollRevealOffset.CalculateWhole(112.5, 274.9, 0, 190, 150)!.Value, 0.01);
+    }
+
+    [Theory]
+    [InlineData(112.5)]
+    [InlineData(150)]
+    [InlineData(double.NaN)]
+    public void ButtonsBelowTheResultOrNotMeasuredAreIgnored(double withTop)
+    {
+        Assert.Equal(
+            ScrollRevealOffset.CalculateWhole(111.5, 367.5, 0, 276, 224),
+            ScrollRevealOffset.CalculateWhole(111.5, 367.5, 0, 276, 224, withTop));
+    }
 }

@@ -565,12 +565,14 @@ public sealed class AccessibilityPageSourceContractTests
     {
         var code = SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs");
 
-        Assert.Contains(
-            "BoundedViewport.Attach(ImagesControlsViewport, ImagesLayout,\n" +
-            "            hostHeight => imagesControlsCap.TryApply(\n" +
-            "                hostHeight, uiSettings.TextScaleFactor, rows.IsStacked));",
-            code.ReplaceLineEndings("\n"),
-            StringComparison.Ordinal);
+        // The cap follows the page, and an open result that opens, closes or wraps differently. The bar is told which
+        // toolbar holds the buttons that made the result.
+        Assert.Contains("ImagesLayout.SizeChanged += (_, _) => UpdateImagesControlsCap();",
+            code, StringComparison.Ordinal);
+        Assert.Contains("ImagesOutcomeBar.RevealWith = ImagesToolbar;", code, StringComparison.Ordinal);
+        Assert.Contains("ImagesOutcomeBar.SizeChanged += (_, _) => UpdateImagesControlsCap();",
+            code, StringComparison.Ordinal);
+        Assert.DoesNotContain("BoundedViewport", code, StringComparison.Ordinal);
         Assert.Contains(
             "uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;",
             code, StringComparison.Ordinal);
@@ -597,25 +599,17 @@ public sealed class AccessibilityPageSourceContractTests
             {
                 UpdateRows();
                 var cap = imagesControlsCap.TryApply(
-                    ImagesLayout.ActualHeight, uiSettings.TextScaleFactor, rows.IsStacked);
-                if (cap is { } appliedCap)
-                    ImagesControlsViewport.MaxHeight = appliedCap;
+                    ImagesLayout.ActualHeight, uiSettings.TextScaleFactor, rows.IsStacked, ImagesOutcomeBar.MeasureSpace());
+                if (cap is not { } appliedCap || Math.Abs(ImagesControlsViewport.MaxHeight - appliedCap) < 0.5)
+                    return;
+                // The list changes height with the controls. The person's place in it stays.
+                rows.KeepPlace(() => ImagesControlsViewport.MaxHeight = appliedCap);
             }
             """;
         Assert.Equal(
             NormalizeMethodBody(expectedUpdate),
             NormalizeMethodBody(update));
 
-        var boundedViewport = SourceTree.Read(@"src\PodWin.App\BoundedViewport.cs")
-            .ReplaceLineEndings("\n");
-        Assert.Contains(
-            "host.SizeChanged += (_, args) =>\n" +
-            "        {\n" +
-            "            if (maximumHeight(args.NewSize.Height) is { } cap)\n" +
-            "                viewport.MaxHeight = cap;\n" +
-            "        };",
-            boundedViewport,
-            StringComparison.Ordinal);
         var navigation = Regex.Match(code,
             @"(?ms)^    protected override void OnNavigatedTo\(.*?^    \}").Value;
         Assert.Contains("UpdateImagesControlsCap();", navigation, StringComparison.Ordinal);

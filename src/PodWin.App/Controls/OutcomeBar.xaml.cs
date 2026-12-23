@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using PodWin.Presentation;
+using Windows.Foundation;
 
 namespace PodWin.App.Controls;
 
@@ -104,6 +105,25 @@ public sealed partial class OutcomeBar : UserControl
 
     /// <summary>False when the owner already shows the title, such as a dialog.</summary>
     public bool ShowsTitle { get; set; } = true;
+
+    /// <summary>
+    /// The toolbar whose last line holds the buttons that made the result. They are shown with the result when both
+    /// fit in the scroll viewer. When they don't, the result comes first.
+    /// </summary>
+    public WrapRow? RevealWith { get; set; }
+
+    /// <summary>
+    /// What the open result needs in its scroll viewer, with the buttons that made it and alone. Null while the
+    /// result is closed or not laid out.
+    /// </summary>
+    public ResultSpace? MeasureSpace()
+    {
+        if (!IsLoaded || Visibility != Visibility.Visible || !Bar.IsOpen || Bar.ActualHeight <= 0 ||
+            FindViewer() is not { Content: UIElement content })
+            return null;
+        var top = Bar.TransformToVisual(content).TransformPoint(default).Y;
+        return new(top + Bar.ActualHeight - Math.Min(top, ButtonsTop(content) ?? top), Bar.ActualHeight);
+    }
 
     /// <summary>
     /// For a page whose list closed with the focused row. Focus would land on the search box above and scroll this
@@ -226,11 +246,18 @@ public sealed partial class OutcomeBar : UserControl
         }
         var top = Bar.TransformToVisual(content).TransformPoint(default).Y;
         var offset = ScrollRevealOffset.CalculateWhole(
-            top, top + Bar.ActualHeight, viewer.VerticalOffset, viewer.ViewportHeight, viewer.ScrollableHeight);
+            top, top + Bar.ActualHeight, viewer.VerticalOffset, viewer.ViewportHeight, viewer.ScrollableHeight,
+            ButtonsTop(content));
         if (offset is { } requested)
             viewer.ChangeView(null, requested, null, disableAnimation: true);
         revealLook = new(viewer.VerticalOffset, offset, viewer.ExtentHeight, viewer.ViewportHeight, focus);
     }
+
+    // Where the toolbar line with the buttons that made the result starts, in the content of the viewer.
+    private double? ButtonsTop(UIElement content) =>
+        RevealWith is { IsLoaded: true, Visibility: Visibility.Visible, LastLineTop: { } line } toolbar
+            ? toolbar.TransformToVisual(content).TransformPoint(new Point(0, line)).Y
+            : null;
 
     private ScrollViewer? FindViewer()
     {
