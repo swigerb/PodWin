@@ -440,13 +440,21 @@ public sealed class NetworkAttachUiContractTests
         {
             var body = Method(connection, $"public async Task<NetworkMutationExecutionResult> {method}(");
 
-            Assert.Contains("RequireConnection(plan.Session)", body, StringComparison.Ordinal);
-            Assert.Contains("plan.Session, RuntimeOperation.NetworkRemove, cancellationToken, currentGeneration", body,
+            Assert.Contains("ConfirmBeforeChangeAsync(plan.Session, RuntimeOperation.NetworkRemove, cancellationToken)", body,
                 StringComparison.Ordinal);
-            var confirm = body.IndexOf("ConfirmSessionAsync(", StringComparison.Ordinal);
+            var confirm = body.IndexOf("ConfirmBeforeChangeAsync(", StringComparison.Ordinal);
             var run = body.IndexOf($"new NetworkMutationService(client).{command}(", StringComparison.Ordinal);
             Assert.True(confirm > 0 && run > confirm);
         }
+
+        // The one step that every change runs first: the connection, then the gate and the identity of the session, then
+        // the connection again. ConnectionServiceTests runs it on the real service.
+        var step = Method(connection, "private async Task ConfirmBeforeChangeAsync(");
+        var first = step.IndexOf("RequireConnection(session)", StringComparison.Ordinal);
+        var identity = step.IndexOf("ConfirmSessionAsync(session, operation, cancellationToken, currentGeneration)",
+            StringComparison.Ordinal);
+        var again = step.IndexOf("RequireConnection(session, currentGeneration)", StringComparison.Ordinal);
+        Assert.True(first > 0 && identity > first && again > identity);
     }
 
     [Fact]

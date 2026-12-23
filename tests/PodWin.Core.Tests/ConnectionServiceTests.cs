@@ -761,6 +761,27 @@ public sealed class ConnectionServiceTests
     }
 
     [Theory]
+    [MemberData(nameof(Changes))]
+    public async Task AChangeChecksTheGateOfItsRouteAndTheSessionBeforeAnyCommand(string change)
+    {
+        var runner = new FakeRunner(discovery);
+        var prerequisites = new FakeRuntimePrerequisites();
+        var service = new ConnectionService(
+            new(runner), new FakeDialogs((_, _) => Task.FromResult(true)), prerequisites);
+        await service.ConnectAsync(session, default);
+        runner.Calls.Clear();
+        prerequisites.Calls.Clear();
+
+        // What the fake answers after the checks doesn't matter here; a stop in the checks is the only thing to rule out.
+        var failure = await Record.ExceptionAsync(() => RunChange(service, change));
+
+        Assert.IsNotType<CommandNotStartedException>(failure);
+        Assert.Equal(change == "create volume" ? RuntimeOperation.VolumeRemove : RuntimeOperation.NetworkRemove,
+            Assert.Single(prerequisites.Calls));
+        Assert.Equal(["info", "--format", "json"], runner.Calls[0]);
+    }
+
+    [Theory]
     [InlineData(CommandNotStartedReason.Requirements)]
     [InlineData(CommandNotStartedReason.Session)]
     [InlineData(CommandNotStartedReason.Unchecked)]
