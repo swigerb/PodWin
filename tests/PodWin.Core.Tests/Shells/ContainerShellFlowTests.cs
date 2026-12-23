@@ -195,6 +195,25 @@ public sealed class ContainerShellFlowTests
         Assert.False(model.TakeRequestedShell(row));
     }
 
+    [Fact]
+    public void TheShellItemAndItsReasonHaveIdsThatTheCodeBehindCanTellApartFromEveryOtherAction()
+    {
+        var shell = ContainersViewModel.RowShellAutomationId(ShellUiKit.RunningId);
+        var reason = ContainersViewModel.RowShellReasonAutomationId(ShellUiKit.RunningId);
+
+        Assert.Equal("ContainerShellAction_" + ShellUiKit.RunningId, shell);
+        Assert.Equal("ContainerShellReason_" + ShellUiKit.RunningId, reason);
+        Assert.True(ContainersViewModel.IsRowShell(shell));
+        Assert.False(ContainersViewModel.IsRowShell(reason));
+        Assert.True(ContainersViewModel.IsRowShellReason(reason));
+        Assert.False(ContainersViewModel.IsRowShellReason(shell));
+        Assert.Null(ContainersViewModel.RowMutationAction(shell));
+        Assert.False(ContainersViewModel.IsRowActionReason(reason));
+        Assert.Equal(shell, PodWin.App.ContainerRowText.ShellActionId(ShellUiKit.RunningId));
+        Assert.Equal(reason, PodWin.App.ContainerRowText.ShellReasonId(ShellUiKit.RunningId));
+        Assert.NotEqual(shell, ContainersViewModel.RowShellAutomationId(ShellUiKit.OtherId));
+    }
+
     // ---- The review
 
     [Fact]
