@@ -142,6 +142,16 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("PASS: qps-ploc Image details opened from the row menu, closed, and restored focus to its row menu button.",
             pseudo, StringComparison.Ordinal);
 
+        // The row itself is checked with the long text once its details are closed: name, identifier and actions whole and
+        // in reading order, no squeezed cell, no overlap. A call that is only commented out doesn't count.
+        var code = FunctionBody(HarnessSource.ReadOutputCode().ReplaceLineEndings("\n"),
+            "function Assert-PseudoLocaleImageEnvironmentFit {");
+        var detailsClosed = code.IndexOf("Close-Dialog 'pseudo image details'", StringComparison.Ordinal);
+        var rowChecked = code.IndexOf(
+            "Assert-InventoryHeaderColumnsAligned 'ImageInventoryHeader' $imageList $cellRow", StringComparison.Ordinal);
+        Assert.True(detailsClosed > 0 && rowChecked > detailsClosed,
+            "The pseudo-locale Images check looks at the row's own cells after the details dialog closed.");
+
         var headers = FunctionBody(source, "function Assert-ImageHeaderSingleLine(");
         Assert.Contains("$singleLineMaxDip = 24 * $HeaderScale.Text", headers,
             StringComparison.Ordinal);
