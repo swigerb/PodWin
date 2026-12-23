@@ -296,35 +296,106 @@ public sealed class ContainerLogsFilterTests
         Assert.Contains("ViewModel.ShowStderr = StderrToggle.IsChecked == true;", code, StringComparison.Ordinal);
         Assert.Contains("StdoutToggle.IsChecked = ViewModel.ShowStdout;", code, StringComparison.Ordinal);
         Assert.Contains("StderrToggle.IsChecked = ViewModel.ShowStderr;", code, StringComparison.Ordinal);
-        // The explanation of an empty view is a live region that holds no changing numbers.
+        // The note that explains an empty view is announced by the view when it appears or changes, and it holds
+        // no changing numbers. It has no fixed name that would hide its text.
         var note = ById("ContainerLogsFilterNote");
         Assert.Equal("Polite", (string?)note.Attribute("AutomationProperties.LiveSetting"));
-        Assert.Equal("{x:Bind FilterNoteText, Mode=OneWay}", (string?)note.Attribute("Text"));
-        Assert.Equal("{x:Bind FilterNoteVisibility, Mode=OneWay}", (string?)note.Attribute("Visibility"));
+        Assert.Equal("Collapsed", (string?)note.Attribute("Visibility"));
+        Assert.Null(note.Attribute("Text"));
+        Assert.Null(note.Attribute(x + "Uid"));
+        Assert.Null(note.Attribute("AutomationProperties.Name"));
+        Assert.Contains("SetStatus(FilterNote, FilterNote, text);", code, StringComparison.Ordinal);
+        Assert.Contains("if (string.Equals(text, filterNote, StringComparison.Ordinal))", code,
+            StringComparison.Ordinal);
     }
 
     [Fact]
-    public void CopyAndSaveNameTheFilterWhileOneIsOnAndGoBackWhenItIsOff()
+    public async Task CopyAndSaveTextAndNamesChangeOnlyWhileAStreamIsHidden()
     {
-        var code = SourceTree.Read(@"src\PodWin.App\ContainerLogsView.xaml.cs").Replace("\r\n", "\n");
-        int start = code.IndexOf("private void UpdateExportLabels()", StringComparison.Ordinal);
-        Assert.True(start > 0);
-        string body = code[start..code.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+        var strings = new ResourceStrings(key => key switch
+        {
+            "ContainerLogsCopyFilteredText" => "Copy filtered",
+            "ContainerLogsSaveFilteredText" => "Save filtered",
+            "ContainerLogsCopyFilteredName" => "Copy filtered logs",
+            "ContainerLogsSaveFilteredName" => "Save filtered logs to a file",
+            _ => throw new InvalidOperationException(key)
+        });
+        await using var model = await CompletedModel((stdout, "a"), (stderr, "b"));
 
-        Assert.Contains("var filtered = ViewModel.IsFiltered;", body, StringComparison.Ordinal);
-        Assert.Contains(
-            "CopyLabel.Text = filtered ? strings.GetString(\"ContainerLogsCopyFilteredText\") : copyLabelText;", body,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "SaveLabel.Text = filtered ? strings.GetString(\"ContainerLogsSaveFilteredText\") : saveLabelText;", body,
-            StringComparison.Ordinal);
-        Assert.Contains("\"ContainerLogsCopyFilteredName\"", body, StringComparison.Ordinal);
-        Assert.Contains("\"ContainerLogsSaveFilteredName\"", body, StringComparison.Ordinal);
-        Assert.Contains(": copyButtonName", body, StringComparison.Ordinal);
-        Assert.Contains(": saveButtonName", body, StringComparison.Ordinal);
-        // The labels are read from the x:Uid resources before anything changes them.
-        Assert.Contains("copyLabelText = CopyLabel.Text;", code, StringComparison.Ordinal);
-        Assert.Contains("saveLabelText = SaveLabel.Text;", code, StringComparison.Ordinal);
+        // Without a filter the view gets back exactly what it passed in, odd characters included.
+        Assert.Equal("Kopieren %{0}", model.CopyActionText(strings, "Kopieren %{0}"));
+        Assert.Equal("Speichern", model.SaveActionText(strings, "Speichern"));
+        Assert.Equal("Copy displayed logs", model.CopyActionName(strings, "Copy displayed logs"));
+        Assert.Equal("Save displayed logs to a file", model.SaveActionName(strings, "Save displayed logs to a file"));
+        // Nothing asked the resources, so a view that is not initialized yet can still call these.
+        Assert.Equal("Copy", model.CopyActionText(null!, "Copy"));
+
+        model.ShowStdout = false;
+        Assert.Equal("Copy filtered", model.CopyActionText(strings, "Copy"));
+        Assert.Equal("Save filtered", model.SaveActionText(strings, "Save"));
+        Assert.Equal("Copy filtered logs", model.CopyActionName(strings, "Copy displayed logs"));
+        Assert.Equal("Save filtered logs to a file", model.SaveActionName(strings, "Save displayed logs to a file"));
+
+        model.ShowStdout = true;
+        Assert.Equal("Copy", model.CopyActionText(strings, "Copy"));
+        Assert.Equal("Save displayed logs to a file", model.SaveActionName(strings, "Save displayed logs to a file"));
+        Assert.Throws<ArgumentNullException>(() =>
+        {
+            model.ShowStderr = false;
+            model.CopyActionText(null!, "Copy");
+        });
+    }
+
+    [Fact]
+    public async Task TheStreamDecidesWhichLinesShowNotTheTextOfTheLine()
+    {
+        // A stdout line that reads like the prefix of an error line, and an error line that reads like stdout.
+        await using var model = await CompletedModel(
+            (stdout, "[stderr] this is not an error line"), (stderr, "[stdout] this is not output"),
+            (stdout, "100% [done] {0}"), (stderr, "]"));
+
+        model.ShowStdout = false;
+        Assert.Equal(["[stdout] this is not output", "]"], Texts(model));
+        Assert.Equal(string.Join(Environment.NewLine, "[stderr] [stdout] this is not output", "[stderr] ]"),
+            model.BuildCopyText(true));
+
+        model.ShowStdout = true;
+        model.ShowStderr = false;
+        Assert.Equal(["[stderr] this is not an error line", "100% [done] {0}"], Texts(model));
+        Assert.Equal(string.Join(Environment.NewLine,
+            "[stdout] [stderr] this is not an error line", "[stdout] 100% [done] {0}"), model.BuildSaveText(true));
+    }
+
+    [Fact]
+    public async Task SavingTheShownLinesWritesExactlyThemToARealFile()
+    {
+        string folder = Directory.CreateTempSubdirectory("podwin-log-filter-").FullName;
+        try
+        {
+            await using var model = await CompletedModel(
+                (stdout, "one"), (stderr, "two: ünï"), (stdout, "three"), (stderr, "four"));
+            model.ShowStdout = false;
+            string path = Path.Combine(folder, "container-logs.txt");
+
+            var outcome = await ContainerLogSave.TrySaveAsync(path, model.BuildSaveText(true));
+
+            Assert.Equal(ContainerLogSaveOutcome.Saved, outcome);
+            byte[] bytes = await File.ReadAllBytesAsync(path);
+            Assert.Equal([0xEF, 0xBB, 0xBF], bytes[..3]);
+            Assert.Equal(
+                string.Join(Environment.NewLine, "[stderr] two: ünï", "[stderr] four"),
+                new UTF8Encoding(true).GetString(bytes, 3, bytes.Length - 3));
+            Assert.Equal([path], Directory.GetFileSystemEntries(folder));
+
+            // The same view, shown in full, writes every line to the same place.
+            model.ShowStdout = true;
+            Assert.Equal(ContainerLogSaveOutcome.Saved, await ContainerLogSave.TrySaveAsync(path, model.BuildSaveText(true)));
+            Assert.Equal(4, (await File.ReadAllLinesAsync(path)).Length);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Theory]
@@ -357,9 +428,14 @@ public sealed class ContainerLogsFilterTests
             Assert.Contains(values[filtered], values[name], StringComparison.OrdinalIgnoreCase);
         }
         Assert.NotEmpty(values["ContainerLogsStreamLastNote"]);
-        Assert.Contains(values["ContainerLogsStderrLabel"], values["ContainerLogsFilterEmptyStderr"],
-            StringComparison.OrdinalIgnoreCase);
+        // Each note names the stream that shows nothing and the stream to show instead, with the toggles' own words.
+        string stdoutLabel = values["ContainerLogsStdoutLabel"], stderrLabel = values["ContainerLogsStderrLabel"];
+        foreach (var label in new[] { stderrLabel, stdoutLabel })
+            Assert.Contains(label, values["ContainerLogsFilterEmptyStderr"], StringComparison.OrdinalIgnoreCase);
+        foreach (var label in new[] { stdoutLabel, stderrLabel })
+            Assert.Contains(label, values["ContainerLogsFilterEmptyStdout"], StringComparison.OrdinalIgnoreCase);
         Assert.Contains("TTY", values["ContainerLogsFilterEmptyStderr"], StringComparison.Ordinal);
+        Assert.DoesNotContain("TTY", values["ContainerLogsFilterEmptyStdout"], StringComparison.Ordinal);
         Assert.DoesNotContain("{", values["ContainerLogsFilterEmptyStderr"], StringComparison.Ordinal);
         Assert.DoesNotContain("{", values["ContainerLogsFilterEmptyStdout"], StringComparison.Ordinal);
     }

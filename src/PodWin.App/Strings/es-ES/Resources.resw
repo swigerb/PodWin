@@ -3174,10 +3174,10 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
     <value>Siempre queda activado un flujo.</value>
   </data>
   <data name="ContainerLogsFilterEmptyStdout" xml:space="preserve">
-    <value>Aún no hay líneas de salida estándar.</value>
+    <value>Aún no hay líneas de salida estándar. Muestre el error estándar para ver las demás líneas.</value>
   </data>
   <data name="ContainerLogsFilterEmptyStderr" xml:space="preserve">
-    <value>Aún no hay líneas de error estándar. Un contenedor que se ejecuta con terminal (TTY) envía todo a la salida estándar.</value>
+    <value>Aún no hay líneas de error estándar. Un contenedor que se ejecuta con terminal (TTY) envía todo a la salida estándar. Muestre la salida estándar para ver esas líneas.</value>
   </data>
   <data name="ContainerLogsCopyFilteredText" xml:space="preserve">
     <value>Copiar líneas filtradas</value>

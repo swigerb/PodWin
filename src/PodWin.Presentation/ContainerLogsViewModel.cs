@@ -160,6 +160,23 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
             : "";
     }
 
+    // Copy and Save use the lines that are shown, so their text and names say so while a stream is hidden.
+    // Without a filter they return what the view passes in, which is the text its resources gave.
+    public string CopyActionText(IUiStrings strings, string unfiltered) =>
+        IsFiltered ? Required(strings).GetString("ContainerLogsCopyFilteredText") : unfiltered;
+
+    public string SaveActionText(IUiStrings strings, string unfiltered) =>
+        IsFiltered ? Required(strings).GetString("ContainerLogsSaveFilteredText") : unfiltered;
+
+    public string CopyActionName(IUiStrings strings, string unfiltered) =>
+        IsFiltered ? Required(strings).GetString("ContainerLogsCopyFilteredName") : unfiltered;
+
+    public string SaveActionName(IUiStrings strings, string unfiltered) =>
+        IsFiltered ? Required(strings).GetString("ContainerLogsSaveFilteredName") : unfiltered;
+
+    private static IUiStrings Required(IUiStrings strings) =>
+        strings ?? throw new ArgumentNullException(nameof(strings));
+
     private void SetStream(ref bool field, bool value, string name, bool otherStream)
     {
         if (!value && !otherStream)

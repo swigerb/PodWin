@@ -29,6 +29,7 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
     private string saveLabelText = "";
     private string copyButtonName = "";
     private string saveButtonName = "";
+    private string filterNote = "";
     private Func<ContainerLogOptions, CancellationToken, Task<IContainerLogSource>>? sourceFactory;
 #if PODWIN_UI_SMOKE
     private FrameworkElement? nativeSmokeTimerStatusTarget;
@@ -82,9 +83,6 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
     public string StdoutToggleName => ToggleName(StdoutToggleText);
     public string StderrToggleName => ToggleName(StderrToggleText);
     public string LastStreamNote => strings is null ? "" : strings.GetString("ContainerLogsStreamLastNote");
-    public string FilterNoteText => strings is null ? "" : ViewModel.FilterNote(strings);
-    public Visibility FilterNoteVisibility =>
-        ViewModel.FilterHidesAllLines ? Visibility.Visible : Visibility.Collapsed;
 
     private string ToggleName(string label) => strings is null
         ? ""
@@ -116,8 +114,8 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
         OnPropertyChanged(nameof(StdoutToggleName));
         OnPropertyChanged(nameof(StderrToggleName));
         OnPropertyChanged(nameof(LastStreamNote));
-        OnPropertyChanged(nameof(FilterNoteText));
         UpdateExportLabels();
+        UpdateFilterNote();
         UpdateExportTooltips();
         UpdateExportLayout(ExportGroup.ActualWidth);
     }
@@ -180,10 +178,7 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
             nameof(ViewModel.IsFiltered))
             UpdateExportLabels();
         if (args.PropertyName is nameof(ViewModel.FilterHidesAllLines) or nameof(ViewModel.ShowsTerminalHint))
-        {
-            OnPropertyChanged(nameof(FilterNoteText));
-            OnPropertyChanged(nameof(FilterNoteVisibility));
-        }
+            UpdateFilterNote();
         if (args.PropertyName is nameof(ViewModel.Lines) or nameof(ViewModel.Search))
             RefreshOutput();
         if (args.PropertyName == nameof(ViewModel.ExportErrorMessage))
@@ -457,13 +452,22 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
     {
         if (strings is null)
             return;
-        var filtered = ViewModel.IsFiltered;
-        CopyLabel.Text = filtered ? strings.GetString("ContainerLogsCopyFilteredText") : copyLabelText;
-        SaveLabel.Text = filtered ? strings.GetString("ContainerLogsSaveFilteredText") : saveLabelText;
-        AutomationProperties.SetName(CopyLogsButton,
-            filtered ? strings.GetString("ContainerLogsCopyFilteredName") : copyButtonName);
-        AutomationProperties.SetName(SaveLogsButton,
-            filtered ? strings.GetString("ContainerLogsSaveFilteredName") : saveButtonName);
+        CopyLabel.Text = ViewModel.CopyActionText(strings, copyLabelText);
+        SaveLabel.Text = ViewModel.SaveActionText(strings, saveLabelText);
+        AutomationProperties.SetName(CopyLogsButton, ViewModel.CopyActionName(strings, copyButtonName));
+        AutomationProperties.SetName(SaveLogsButton, ViewModel.SaveActionName(strings, saveButtonName));
+    }
+
+    // The note appears and disappears with the filter. It is announced once, when it appears or changes.
+    private void UpdateFilterNote()
+    {
+        if (strings is null)
+            return;
+        var text = ViewModel.FilterNote(strings);
+        if (string.Equals(text, filterNote, StringComparison.Ordinal))
+            return;
+        filterNote = text;
+        SetStatus(FilterNote, FilterNote, text);
     }
 
     private void SetStatus(TextBlock status, FrameworkElement bringTarget, string text)

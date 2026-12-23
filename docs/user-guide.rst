@@ -489,8 +489,9 @@ The **stdout** and **stderr** buttons next to **Search logs** choose which lines
 viewer shows. Both start on, and one always stays on. They filter only the lines the
 viewer already holds, so they read nothing from the container and never change what
 PodWin keeps or the dropped and truncated counts. Search counts and marks only the lines
-that are shown. If stderr alone shows nothing while other lines exist, the viewer says so.
-A container that runs with a terminal (TTY) sends everything to stdout.
+that are shown. If a stream alone shows nothing while other lines exist, the viewer says so
+and names the stream to show. A container that runs with a terminal (TTY) sends
+everything to stdout, so stderr alone shows nothing for it.
 
 PodWin never reconnects automatically. If the log process exits with a nonzero
 code or the stream fails, the status reads **Log following failed. No automatic

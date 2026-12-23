@@ -3138,10 +3138,10 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
     <value>Ein Datenstrom bleibt immer eingeschaltet.</value>
   </data>
   <data name="ContainerLogsFilterEmptyStdout" xml:space="preserve">
-    <value>Bisher keine Stdout-Zeilen.</value>
+    <value>Bisher keine Stdout-Zeilen. Zeigen Sie Stderr an, um die übrigen Zeilen zu sehen.</value>
   </data>
   <data name="ContainerLogsFilterEmptyStderr" xml:space="preserve">
-    <value>Bisher keine Stderr-Zeilen. Ein Container mit Terminal (TTY) sendet alles an Stdout.</value>
+    <value>Bisher keine Stderr-Zeilen. Ein Container mit Terminal (TTY) sendet alles an Stdout. Zeigen Sie Stdout an, um diese Zeilen zu sehen.</value>
   </data>
   <data name="ContainerLogsCopyFilteredText" xml:space="preserve">
     <value>Gefilterte Zeilen kopieren</value>

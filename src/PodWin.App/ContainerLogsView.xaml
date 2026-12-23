@@ -140,8 +140,7 @@
                            Text="{x:Bind BufferText, Mode=OneWay}"
                            TextWrapping="Wrap" Visibility="{x:Bind BufferVisibility, Mode=OneWay}"
                            AutomationProperties.LiveSetting="Polite" />
-                <TextBlock x:Name="FilterNote" Text="{x:Bind FilterNoteText, Mode=OneWay}"
-                           TextWrapping="Wrap" Visibility="{x:Bind FilterNoteVisibility, Mode=OneWay}"
+                <TextBlock x:Name="FilterNote" Visibility="Collapsed" TextWrapping="Wrap"
                            AutomationProperties.AutomationId="ContainerLogsFilterNote"
                            AutomationProperties.LiveSetting="Polite" />
             </StackPanel>

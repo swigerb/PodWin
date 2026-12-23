@@ -3173,10 +3173,10 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>いずれか 1 つのストリームは常にオンのままです。</value>
   </data>
   <data name="ContainerLogsFilterEmptyStdout" xml:space="preserve">
-    <value>stdout の行はまだありません。</value>
+    <value>stdout の行はまだありません。他の行を見るには stderr を表示してください。</value>
   </data>
   <data name="ContainerLogsFilterEmptyStderr" xml:space="preserve">
-    <value>stderr の行はまだありません。ターミナル (TTY) 付きで実行されるコンテナーは、すべてを stdout に出力します。</value>
+    <value>stderr の行はまだありません。ターミナル (TTY) 付きで実行されるコンテナーは、すべてを stdout に出力します。それらの行を見るには stdout を表示してください。</value>
   </data>
   <data name="ContainerLogsCopyFilteredText" xml:space="preserve">
     <value>フィルター結果をコピー</value>

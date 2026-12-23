@@ -3174,10 +3174,10 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>Un flux reste toujours activé.</value>
   </data>
   <data name="ContainerLogsFilterEmptyStdout" xml:space="preserve">
-    <value>Aucune ligne stdout pour l’instant.</value>
+    <value>Aucune ligne stdout pour l’instant. Affichez stderr pour voir les autres lignes.</value>
   </data>
   <data name="ContainerLogsFilterEmptyStderr" xml:space="preserve">
-    <value>Aucune ligne stderr pour l’instant. Un conteneur exécuté avec un terminal (TTY) envoie tout sur stdout.</value>
+    <value>Aucune ligne stderr pour l’instant. Un conteneur exécuté avec un terminal (TTY) envoie tout sur stdout. Affichez stdout pour voir ces lignes.</value>
   </data>
   <data name="ContainerLogsCopyFilteredText" xml:space="preserve">
     <value>Copier les lignes filtrées</value>

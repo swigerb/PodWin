@@ -771,7 +771,7 @@ function Assert-ContainerDetails {
             if ($element -and -not $element.Current.IsOffscreen) { $element }
         } "the empty stderr view note ($opening)"
         $terminalNoteText = (Read-ElementText $terminalNote).Trim()
-        if ($terminalNoteText -cne 'No stderr lines so far. A container that runs with a terminal (TTY) sends everything to stdout.') {
+        if ($terminalNoteText -cne 'No stderr lines so far. A container that runs with a terminal (TTY) sends everything to stdout. Show stdout to see those lines.') {
             throw "The empty stderr view note read '$terminalNoteText'."
         }
         Save-DetailsScreenshot "details-logs-terminal-hint-$opening"
