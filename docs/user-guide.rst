@@ -38,8 +38,9 @@ Then run your first container:
    **Reconnect & connect**.
 3. On **Images**, select **Pull image…**. Pick an image under **Safe starters**, or
    choose **Type a reference** in **From** and enter a public image, such as
-   ``docker.io/library/nginx:alpine``. Select **Review pull…**, then **Pull image**. When
-   the pull finishes, select **Refresh inventory**.
+   ``docker.io/library/nginx:alpine``. Select **Review pull…** (for a starter that keeps
+   running, **Pull only…**), then **Pull image**. When the pull finishes, select
+   **Refresh inventory**.
 4. Open the image's menu, select **Run…**, and enter a container name. To open this example
    in your browser, turn on **Publish one port to this PC only**, and set host port 8080
    and container port 80. Select **Review**, then **Run**, then **Open in browser**.
@@ -413,8 +414,8 @@ runtime can't run a container.
 
 1. **Step 1 of 2: Pull this image?** names the exact reference and your session, and says
    that PodWin asks again before it creates or starts anything. **Cancel** is the default.
-   Confirm it, and PodWin pulls the image and reads the list of images once. Nothing is created
-   or started in this step.
+   Confirm it, and PodWin pulls the image and reads the list of images once. No container is
+   created or started in this step.
 2. PodWin looks for the row that the pull made, by repository and tag, and uses its full
    image ID. If it finds no such row, more than one, or no list because the read failed, it
    stops here, starts nothing, and says what happened to the image.

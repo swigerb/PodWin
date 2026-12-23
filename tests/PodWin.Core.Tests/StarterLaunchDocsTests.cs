@@ -37,7 +37,7 @@ public sealed class StarterLaunchDocsTests
         {
             "each step asks for its own confirmation",
             "**Cancel** is the default",
-            "Nothing is created or started in this step.",
+            "No container is created or started in this step.",
             "PodWin never makes up a password.",
             "A license, such as the one of SQL Server, is accepted only when you select its check box.",
             "it never starts a container before you confirmed step 2",
@@ -47,6 +47,62 @@ public sealed class StarterLaunchDocsTests
         })
             Assert.Contains(promise, guide, StringComparison.Ordinal);
         Assert.Contains("Pull & run is offered only for a starter of **Safe starters** that keeps running.", guide, StringComparison.Ordinal);
+    }
+
+    // Step 1 downloads an image, which is a change, so the text must not say that nothing is created: it says that no container is.
+    // Japanese already did.
+    [Theory]
+    [InlineData("en-US", "No container is created or started in this step.")]
+    [InlineData("de-DE", "In diesem Schritt wird kein Container erstellt oder gestartet.")]
+    [InlineData("es-ES", "En este paso no se crea ni se inicia ningún contenedor.")]
+    [InlineData("fr-FR", "Aucun conteneur n’est créé ni démarré à cette étape.")]
+    [InlineData("ja-JP", "このステップでは、コンテナーの作成も起動も行われません。")]
+    public void StepOneSaysThatNoContainerIsCreatedAndNeverThatNothingIs(string language, string sentence)
+    {
+        var resources = System.Xml.Linq.XDocument.Load(
+            Path.Combine(SourceTree.Root(), "src", "PodWin.App", "Strings", language, "Resources.resw"));
+        var message = resources.Root!.Elements("data")
+            .Single(element => (string?)element.Attribute("name") == "StarterLaunchPullMessage").Element("value")!.Value;
+
+        Assert.EndsWith(sentence, message, StringComparison.Ordinal);
+    }
+
+    // The first steps of the README and of the guide pick a Safe starter. For one that keeps running the button of the review is Pull
+    // only…, and the way to one flow is Pull & run…, so a person who follows them does not look for a button that is not there.
+    [Fact]
+    public void TheFirstStepsOfTheReadmeAndTheGuideNameTheButtonsThatAStarterThatKeepsRunningHas()
+    {
+        var strings = LocalizationTests.English;
+        var only = $"**{strings.GetString("StarterLaunchPullOnlyText")}**";
+        var run = $"**{strings.GetString("StarterLaunchPullAndRunText")}**";
+        var review = $"**{strings.GetString("ImagePullDialog.PrimaryButtonText")}** (for a starter that keeps running, {only})";
+        var readme = Regex.Replace(SourceTree.Read("README.rst"), @"\s+", " ");
+
+        Assert.Contains(review, readme, StringComparison.Ordinal);
+        Assert.Contains(review, Guide(), StringComparison.Ordinal);
+        Assert.Contains(run, readme, StringComparison.Ordinal);
+        Assert.Contains(run, Guide(), StringComparison.Ordinal);
+        Assert.Contains("docs/user-guide.rst#start-an-app-from-a-starter", readme, StringComparison.Ordinal);
+    }
+
+    // The button that starts the flow and the title of its second step name the same action, so they use one word for it in every
+    // language. German said "starten" on the button and "ausführen" in step 2.
+    [Theory]
+    [InlineData("en-US", "run")]
+    [InlineData("de-DE", "ausführen")]
+    [InlineData("es-ES", "jecut")]
+    [InlineData("fr-FR", "xécut")]
+    [InlineData("ja-JP", "実行")]
+    public void TheButtonAndTheTitleOfStepTwoUseOneWordForRun(string language, string word)
+    {
+        var resources = System.Xml.Linq.XDocument.Load(
+            Path.Combine(SourceTree.Root(), "src", "PodWin.App", "Strings", language, "Resources.resw"));
+        string Text(string key) => resources.Root!.Elements("data")
+            .Single(element => (string?)element.Attribute("name") == key).Element("value")!.Value;
+
+        Assert.Contains(word, Text("StarterLaunchPullAndRunText"), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(word, Text("StarterLaunchRunFormTitle"), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(word, Text("ContainerRunConsentTitle"), StringComparison.OrdinalIgnoreCase);
     }
 
     // A person who sees a result with one of these titles looks for it in the troubleshooting page.
