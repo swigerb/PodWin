@@ -98,8 +98,11 @@ To remove your PodWin session's data:
 2. Run ``wslc info`` in a terminal. It lists the registered WSLc sessions and changes
    nothing. Confirm that your session is not in the list. Its name is ``PodWin`` unless you
    chose another one. A session from an early version is named ``PodWinStore``. If it is
-   still registered, do not remove any files. Restart Windows and check again.
-3. After your session is absent, remove only the
+   still registered, do not remove any files. Restart Windows and run ``wslc info`` again.
+   A restart clears the list, because WSLc keeps it in memory.
+3. If your session is still listed after the restart, keep the folder and `ask for help
+   <https://podwin.app/privacy#support>`_. Keeping it costs only disk space.
+4. After your session is absent, remove only the
    ``%USERPROFILE%\.podwin\PodWin.Sessions.Store`` folder.
 
 Never remove the whole ``.podwin`` directory. It also holds your sandboxes.
@@ -819,8 +822,11 @@ If PodWin can't verify an item, you can remove its folder yourself:
 1. Close or uninstall PodWin.
 2. Run ``wslc info`` in a terminal. It lists the registered WSLc sessions and changes
    nothing. Confirm that the sandbox's exact ``<32-hex ID>`` is not in the list. If it is
-   still registered, do not remove any files. Restart Windows and check again.
-3. After that exact ID is absent, remove only the exact
+   still registered, do not remove any files. Restart Windows and run ``wslc info`` again.
+   A restart clears the list, because WSLc keeps it in memory.
+3. If the ID is still listed after the restart, keep the folder and `ask for help
+   <https://podwin.app/privacy#support>`_. Keeping it costs only disk space.
+4. After that exact ID is absent, remove only the exact
    ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store\<32-hex ID>`` folder. If the folder is a
    link, don't follow it. Never remove the whole ``.podwin`` directory.
 

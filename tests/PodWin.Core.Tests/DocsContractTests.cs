@@ -332,6 +332,8 @@ public sealed class DocsContractTests
             "1. Close or uninstall PodWin.",
             "Run ``wslc info`` in a terminal.",
             "If it is still registered, do not remove any files.",
+            "Restart Windows and run ``wslc info`` again.",
+            "If your session is still listed after the restart, keep the folder and",
             @"remove only the ``%USERPROFILE%\.podwin\PodWin.Sessions.Store`` folder.",
             "Never remove the whole ``.podwin`` directory.");
 
@@ -428,9 +430,52 @@ public sealed class DocsContractTests
             "Run ``wslc info`` in a terminal.",
             "Confirm that the sandbox's exact ``<32-hex ID>`` is not in the list.",
             "If it is still registered, do not remove any files.",
+            "Restart Windows and run ``wslc info`` again.",
+            "If the ID is still listed after the restart, keep the folder and",
             @"remove only the exact ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store\<32-hex ID>`` folder.",
             "Never remove the whole ``.podwin`` directory.");
         Assert.Equal(1, Regex.Count(guide, Regex.Escape("``<32-hex ID>`` is not in the list")));
+    }
+
+    // One procedure everywhere: look with wslc info, restart Windows if the session is listed, and keep the folder
+    // and ask for help if the restart does not clear it. WSLc keeps its session list in memory, so a restart does clear it.
+    [Fact]
+    public void EveryRemovalProcedureGivesTheSameSafeSteps()
+    {
+        var guide = Flat(Read("docs", "user-guide.rst"));
+        string Between(string text, string start, string end)
+        {
+            var from = text.IndexOf(start, StringComparison.Ordinal);
+            Assert.True(from >= 0, $"Missing: {start}");
+            var to = text.IndexOf(end, from, StringComparison.Ordinal);
+            Assert.True(to > from, $"Missing: {end}");
+            return text[from..to];
+        }
+
+        var procedures = new Dictionary<string, string>
+        {
+            ["the guide's session steps"] = Between(guide, "To remove your PodWin session's data:", "Never remove the whole"),
+            ["the guide's sandbox steps"] = Between(
+                guide, "If PodWin can't verify an item, you can remove its folder yourself:", "Never remove the whole"),
+            ["troubleshooting"] = Flat(Read("docs", "troubleshooting.rst")),
+            ["the installer lifecycle"] = Flat(Read("docs", "distribution", "installer-lifecycle.rst")),
+        };
+        foreach (var (name, text) in procedures)
+        {
+            Assert.True(text.Contains("``wslc info``", StringComparison.Ordinal), $"{name} must name wslc info.");
+            Assert.True(text.Contains("restart Windows", StringComparison.OrdinalIgnoreCase),
+                $"{name} must say to restart Windows.");
+            Assert.True(
+                text.Contains("still listed after the restart, keep the folder and", StringComparison.OrdinalIgnoreCase),
+                $"{name} must say what to do when the restart does not help.");
+            Assert.True(text.Contains("ask for help", StringComparison.OrdinalIgnoreCase),
+                $"{name} must say where to get help.");
+            Assert.DoesNotMatch(@"(?i)supported (?:WSLc )?process|read-only WSLc session list|remove (?:only )?that (?:exact )?(?:sandbox )?registration", text);
+        }
+
+        // Nobody removes anything before the restart step and the way out.
+        foreach (var name in new[] { "the guide's session steps", "the guide's sandbox steps" })
+            AssertOrdered(procedures[name], "Restart Windows", "still listed after the restart", "remove only the");
     }
 
     [Fact]

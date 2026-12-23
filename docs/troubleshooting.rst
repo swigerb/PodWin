@@ -267,11 +267,12 @@ or other exclusive lock. Close other PodWin windows and programs that may hold
 the sandbox open, wait for antivirus or backup scans to finish, and retry.
 Do not copy or rename the VHDX while this result is shown.
 
-**WSLc still lists sandbox** means the registration is still present. Wait a
-moment and retry. If it remains listed after PodWin restarts, close PodWin and
-use a read-only WSLc session list. Remove only that exact sandbox registration
-through the supported process, then repeat the read-only list before using the
-manual folder fallback.
+**WSLc still lists sandbox** means WSLc still has that sandbox registered, so PodWin removed
+nothing. Wait a moment and retry. If it stays listed, close PodWin and run ``wslc info``. It
+lists the registered WSLc sessions and changes nothing. If the sandbox's ID is listed, restart
+Windows and run ``wslc info`` again. If it is still listed after the restart, keep the folder
+and ask for help (see `Support <../SUPPORT.rst>`_). Remove the folder only when ``wslc info``
+no longer lists the ID.
 
 **PodWin couldn't confirm with WSLc** means discovery prerequisites or runtime
 output could not prove that the exact registration is absent. Check that WSLc
@@ -343,12 +344,13 @@ and retry. If the result remains, use the manual fallback.
 the dialog, or canceled before deletion started. It changes nothing. Cancel is
 available from the card's **Cancel** button while **Checking…** is active.
 
-For the manual fallback, close PodWin, verify the exact GUID-named directory
-and its ``owner-v2.json``, and use the supported WSLc process to remove only
-that sandbox registration. Then remove only that one verified directory. Never
-remove the whole ``.podwin`` directory, the
-``PodWin.Sessions.Store`` owned-session root, or another sandbox directory as a
-troubleshooting shortcut.
+For the manual fallback, close PodWin and verify the exact GUID-named directory and its
+``owner-v2.json``. Then follow the removal steps in `Retained sandbox data
+<user-guide.rst#retained-sandbox-data>`_: run ``wslc info``, restart Windows if it lists the
+sandbox, and remove only that one verified directory once ``wslc info`` no longer lists it. If it
+is still listed after the restart, keep the folder and ask for help. Never remove the whole
+``.podwin`` directory, the ``PodWin.Sessions.Store`` owned-session root, or another sandbox
+directory as a troubleshooting shortcut.
 
 Settings and local diagnostics
 ------------------------------

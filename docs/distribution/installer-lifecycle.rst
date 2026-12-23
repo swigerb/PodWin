@@ -164,17 +164,20 @@ The eventual flow must require specific confirmation and tell the user which
 exact session and associated disk data are affected, that removal is
 destructive, and that uninstall itself does not perform that action. Until
 that flow exists, do not treat session removal through PodWin as an available
-step. If managing a session outside the app is necessary, use the
-WSLc-supported process for that exact session and remove remaining PodWin
-files only after verifying they belong to it. For Store, remove only
-``%USERPROFILE%\.podwin\PodWin.Sessions.Store`` after its exact session has been
-removed through the supported WSLc process. The session is named ``PodWin`` unless
-the user chose another name; early versions used ``PodWinStore``. Prefer the in-app
-**Remove retained data** action for a stopped sandbox. Keep the manual fallback
-for a folder PodWin cannot verify: close PodWin, verify its full GUID and
-ownership record, remove only that exact sandbox WSLc registration through the
-supported process, and then remove only the exact folder. In Direct, use
-``%LOCALAPPDATA%\PodWin.Sandboxes.Direct\<32-hex ID>``. In Store, use
+step. If managing a session outside the app is necessary, give the user one
+procedure that cannot delete data. Close PodWin and run ``wslc info``, which
+lists the registered WSLc sessions and changes nothing. If it lists the exact
+session, restart Windows and run it again. WSLc keeps its session list in memory,
+so a restart clears it. If the session is still listed after the restart, keep
+the folder and ask for help. Remove remaining PodWin files only after ``wslc info``
+no longer lists the session and after verifying they belong to it. For Store,
+remove only ``%USERPROFILE%\.podwin\PodWin.Sessions.Store``. The session is named
+``PodWin`` unless the user chose another name; early versions used ``PodWinStore``.
+Prefer the in-app **Remove retained data** action for a stopped sandbox. Keep the
+manual fallback for a folder PodWin cannot verify: close PodWin, verify its full
+GUID and ownership record, check with ``wslc info`` that the sandbox is no longer
+listed (restart Windows if it is), and then remove only the exact folder. In Direct,
+use ``%LOCALAPPDATA%\PodWin.Sandboxes.Direct\<32-hex ID>``. In Store, use
 ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store\<32-hex ID>``. Do not remove
 the whole ``%USERPROFILE%\.podwin`` directory or the Direct/Store owned-session
 root. Do not recommend
