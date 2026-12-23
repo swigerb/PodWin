@@ -1937,6 +1937,10 @@ Metadata:
   <data name="OperationFailedPullRefused" xml:space="preserve"><value>The image pull was refused. Use a specific public image tag, confirm the exact running PodWin-owned environment, and review runtime availability before trying again.</value></data>
   <data name="OperationFailedImagePull" xml:space="preserve"><value>Image pull failed. Check the repository and tag, registry access, network connection, and available disk space. Private registry sign-in is not available in PodWin yet. Refresh inventory before retrying; partial layers may remain.</value></data>
   <data name="OperationFailedUnknown" xml:space="preserve"><value>PodWin could not complete the operation. Its outcome is unknown. Choose Discover and reconnect to the exact session before trying again.</value></data>
+  <data name="WslcFailurePodWinUpdateNeeded" xml:space="preserve"><value>This version of PodWin does not support the installed version of WSL. Check the Microsoft Store for a PodWin update.</value></data>
+  <data name="WslcFailureWslUpdateNeeded" xml:space="preserve"><value>The installed version of WSL is too old for this action. Run wsl --update in a terminal, then try again.</value></data>
+  <data name="WslcFailureContainersBlocked" xml:space="preserve"><value>Your organization has turned off WSL containers on this PC. Contact your administrator.</value></data>
+  <data name="WslcFailureRegistryBlocked" xml:space="preserve"><value>Your organization does not allow images from this registry. Use an allowed registry, or contact your administrator.</value></data>
   <data name="AgentSandboxSettingsScopeHeader.Text" xml:space="preserve"><value>Listener and network</value></data>
   <data name="AgentSandboxSettingsCpuHeader.Text" xml:space="preserve"><value>Sandbox CPUs</value></data>
   <data name="AgentSandboxSettingsCpuDescription.Text" xml:space="preserve"><value>Virtual processors for each new agent sandbox.</value></data>

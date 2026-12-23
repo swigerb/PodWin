@@ -226,7 +226,7 @@ public sealed partial class HumanSandboxTrialViewModel(
             SetError(HumanSandboxTrialText.WithRetainedStorage(strings, "HumanSandboxTrialStopUnconfirmed")); }
         catch (Exception ex)
         {
-            var status = HumanSandboxTrialText.Unexpected(strings, ex.HResult);
+            var status = HumanSandboxTrialText.Unexpected(strings, ex);
             SetError(createDispatched
                 ? status + " " + strings.GetString("HumanSandboxTrialStorageRetained")
                 : status);
@@ -312,7 +312,7 @@ public sealed partial class HumanSandboxTrialViewModel(
                 strings, "HumanSandboxTrialNotFound")); }
         catch (Exception ex)
         {
-            SetError(HumanSandboxTrialText.Unexpected(strings, ex.HResult) + " " +
+            SetError(HumanSandboxTrialText.Unexpected(strings, ex) + " " +
                 strings.GetString("HumanSandboxTrialStorageRetained"));
         }
         finally { IsBusy = false; }

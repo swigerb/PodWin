@@ -72,6 +72,8 @@ public static class ContainerRunOutcomePresenter
                 strings.GetString(messageKey),
                 exitCode)
             : strings.GetString(messageKey);
+        if (WslcSdkFailureText.MessageKey(WslcSdkFailures.Classify(result.NativeHResult)) is { } reasonKey)
+            message = string.Concat(message, " ", strings.GetString(reasonKey));
         if (!string.IsNullOrEmpty(result.ContainerId))
             message = string.Concat(
                 message,

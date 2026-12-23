@@ -13,7 +13,7 @@ internal static class OperationErrorBoundary
     public static (string Title, string Message) OperationFailureNotice(
         Exception failure, IUiStrings strings, bool imagePullValidation = false)
     {
-        var key = failure switch
+        var key = WslcSdkFailureText.MessageKey(WslcSdkFailures.Classify(failure)) ?? failure switch
         {
             FileNotFoundException or DirectoryNotFoundException or Win32Exception { NativeErrorCode: 2 or 3 } =>
                 "OperationFailedUnavailable",

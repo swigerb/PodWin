@@ -126,7 +126,11 @@ public sealed record DiscoveryNotice(string Title, string Message, bool IsError,
                 ? Format(strings, "DiscoveryNoticeConfigurationDetail", configuration)
                 : guidance.Message;
             if (issue.HResult is { } code)
+            {
+                if (WslcSdkFailureText.MessageKey(WslcSdkFailures.Classify(code)) is { } known)
+                    detail = string.Concat(strings.GetString(known), " ", detail);
                 detail = Format(strings, "DiscoveryNoticeWithHResult", detail, code);
+            }
             var reportedMissing = !IsNotVerified(issue.Failure);
             occurrences[issue.Failure] = occurrences.GetValueOrDefault(issue.Failure) + 1;
             var statusKey = issue.Failure == PrerequisiteFailure.UnsupportedArchitecture

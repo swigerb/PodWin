@@ -4965,6 +4965,18 @@ ID: {1}
   <data name="OperationFailedUnknown" xml:space="preserve">
     <value>PodWin は操作を完了できませんでした。結果は不明です。[検出] を選択して対象のセッションに再接続してから、もう一度お試しください。</value>
   </data>
+  <data name="WslcFailurePodWinUpdateNeeded" xml:space="preserve">
+    <value>このバージョンの PodWin は、インストールされている WSL のバージョンに対応していません。Microsoft Store で PodWin の更新プログラムを確認してください。</value>
+  </data>
+  <data name="WslcFailureWslUpdateNeeded" xml:space="preserve">
+    <value>インストールされている WSL のバージョンが古いため、この操作を実行できません。ターミナルで wsl --update を実行してから、もう一度お試しください。</value>
+  </data>
+  <data name="WslcFailureContainersBlocked" xml:space="preserve">
+    <value>組織の設定により、この PC では WSL コンテナーが無効になっています。管理者に問い合わせてください。</value>
+  </data>
+  <data name="WslcFailureRegistryBlocked" xml:space="preserve">
+    <value>組織の設定により、このレジストリのイメージは使用できません。許可されているレジストリを使用するか、管理者に問い合わせてください。</value>
+  </data>
   <data name="AgentSandboxSettingsScopeHeader.Text" xml:space="preserve">
     <value>リスナーとネットワーク</value>
   </data>

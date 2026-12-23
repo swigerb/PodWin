@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using PodWin.Core;
 using PodWin.Core.Contracts;
 
 namespace PodWin.Presentation;
@@ -67,8 +68,10 @@ public static class HumanSandboxTrialText
     }
     internal static string WithRetainedStorage(IUiStrings strings, string key) =>
         strings.GetString(key) + " " + strings.GetString("HumanSandboxTrialStorageRetained");
-    internal static string Unexpected(IUiStrings strings, int hresult) =>
-        Format(strings, "HumanSandboxTrialUnexpected", hresult);
+    internal static string Unexpected(IUiStrings strings, Exception failure) =>
+        WslcSdkFailureText.MessageKey(WslcSdkFailures.Classify(failure)) is { } known
+            ? strings.GetString(known)
+            : Format(strings, "HumanSandboxTrialUnexpected", failure.HResult);
     // Reasons are English evaluator text; only the base sentence is localized.
     internal static string CapabilityRefusal(IUiStrings strings, IReadOnlyList<string>? reasons)
     {

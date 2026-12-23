@@ -4966,6 +4966,18 @@ Puertos: {5}</value>
   <data name="OperationFailedUnknown" xml:space="preserve">
     <value>PodWin no pudo completar la operación. Se desconoce su resultado. Elija Detectar y vuelva a conectarse a la sesión exacta antes de volver a intentarlo.</value>
   </data>
+  <data name="WslcFailurePodWinUpdateNeeded" xml:space="preserve">
+    <value>Esta versión de PodWin no es compatible con la versión de WSL instalada. Busque una actualización de PodWin en Microsoft Store.</value>
+  </data>
+  <data name="WslcFailureWslUpdateNeeded" xml:space="preserve">
+    <value>La versión de WSL instalada es demasiado antigua para esta acción. Ejecute wsl --update en un terminal y vuelva a intentarlo.</value>
+  </data>
+  <data name="WslcFailureContainersBlocked" xml:space="preserve">
+    <value>Su organización ha desactivado los contenedores de WSL en este equipo. Póngase en contacto con su administrador.</value>
+  </data>
+  <data name="WslcFailureRegistryBlocked" xml:space="preserve">
+    <value>Su organización no permite imágenes de este registro. Use un registro permitido o póngase en contacto con su administrador.</value>
+  </data>
   <data name="AgentSandboxSettingsScopeHeader.Text" xml:space="preserve">
     <value>Agente de escucha y red</value>
   </data>

@@ -105,7 +105,7 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings) : ObservableO
         }
         catch (Exception ex)
         {
-            Status = string.Format(CultureInfo.CurrentCulture, strings.GetString("ImageLoadFailed"), HResultText(ex.HResult));
+            Status = FailedText(ex.HResult);
             Outcome = ImageLoadViewOutcome.Failed;
         }
         finally
@@ -143,10 +143,14 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings) : ObservableO
     {
         string key = FailureMessageKey(result);
         return key == "ImageLoadFailed"
-            ? string.Format(CultureInfo.CurrentCulture, strings.GetString(key),
-                HResultText(result.HResult ?? unchecked((int)0x80004005)))
+            ? FailedText(result.HResult ?? unchecked((int)0x80004005))
             : strings.GetString(key);
     }
+
+    private string FailedText(int hresult) =>
+        WslcSdkFailureText.MessageKey(WslcSdkFailures.Classify(hresult)) is { } known
+            ? strings.GetString(known)
+            : string.Format(CultureInfo.CurrentCulture, strings.GetString("ImageLoadFailed"), HResultText(hresult));
 
     // A finished result belongs to one session; a disconnect or session change drops it unless a load is in flight.
     public void ResetIfIdle()

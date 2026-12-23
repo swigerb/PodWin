@@ -199,7 +199,8 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, TimeProvider?
         }
     }
 
-    private static string FailureMessageKey(Exception failure) => failure switch
+    private static string FailureMessageKey(Exception failure) =>
+        WslcSdkFailureText.MessageKey(WslcSdkFailures.Classify(failure)) ?? failure switch
     {
         FileNotFoundException or DirectoryNotFoundException => "OperationFailedUnavailable",
         UnauthorizedAccessException => "OperationFailedAccessDenied",
