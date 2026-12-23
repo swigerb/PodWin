@@ -276,9 +276,13 @@ public sealed partial class AgentSandboxesPage : Page
             RetainedStorageList.UpdateLayout();
             var removeId = RetainedSandboxStorageItemViewModel.RemoveAutomationId(id);
             var remove = FindButton(RetainedStorageList, removeId);
+            // A review of several sandboxes that was canceled leaves them selected, so the focus goes back to the button
+            // that opened it. Once they were removed nothing is selected, and Refresh is the nearest control.
             var target = remove is not null &&
                 remove.IsEnabled && remove.Visibility == Visibility.Visible
-                    ? remove : RetainedStorageRefresh;
+                    ? remove
+                    : id == Guid.Empty && RetainedStorageRemoveSelected.IsEnabled ? RetainedStorageRemoveSelected
+                    : RetainedStorageRefresh;
             FocusRestorer.Restore(retainedFocus, target);
         });
     }
