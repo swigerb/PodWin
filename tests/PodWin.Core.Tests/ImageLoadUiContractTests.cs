@@ -217,6 +217,51 @@ public sealed class ImageLoadUiContractTests
     }
 
     [Fact]
+    public async Task TheStatusNamesItsPhaseSoAGrowingByteCountIsNotAnnouncedEachTime()
+    {
+        var model = Create();
+        var gate = new TaskCompletionSource<ImageLoadResult>();
+        IProgress<ImageLoadProgress>? reporter = null;
+        var run = model.RunAsync(session, (progress, _) => { reporter = progress; return gate.Task; }, NoRead, default);
+        Assert.Equal("Copying", model.StatusPhase);
+
+        reporter!.Report(new(ImageLoadPhase.Staging, 1024, 4096, null));
+        model.UpdateProgress();
+        var copyingSoon = model.Status;
+        reporter.Report(new(ImageLoadPhase.Staging, 3072, 4096, null));
+        model.UpdateProgress();
+        Assert.NotEqual(copyingSoon, model.Status);
+        Assert.Equal("Copying", model.StatusPhase);
+
+        reporter.Report(new(ImageLoadPhase.Loading, 4096, 4096, null));
+        model.UpdateProgress();
+        Assert.Equal("Loading", model.StatusPhase);
+
+        model.CancelCommand.Execute(null);
+        Assert.Equal("Canceling", model.StatusPhase);
+
+        gate.SetResult(Result(ImageLoadOutcome.Canceled));
+        await run;
+        Assert.Equal("", model.StatusPhase);
+    }
+
+    [Fact]
+    public async Task TheListReadThatFollowsALoadIsItsOwnPhase()
+    {
+        var model = Create();
+        var read = new TaskCompletionSource<ImageLoadRefresh>();
+        var run = model.RunAsync(session,
+            (_, _) => Task.FromResult(Result(ImageLoadOutcome.Succeeded) with { Dispatched = true }),
+            _ => read.Task, default);
+
+        Assert.Equal("Refreshing", model.StatusPhase);
+
+        read.SetResult(new ImageLoadRefresh(InventoryRefresh.Succeeded));
+        await run;
+        Assert.Equal("", model.StatusPhase);
+    }
+
+    [Fact]
     public async Task StagingCancellationDoesNotSuggestAnImageWasAdded()
     {
         var model = Create();

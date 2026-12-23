@@ -214,12 +214,17 @@ public sealed class LateWorkTests
     public void TheResultBarStartsARevealThatItOwesOnLoadAsLateWorkAndNotOnceTheWindowIsClosing()
     {
         var code = SourceTree.Read(Path.Combine("src", "PodWin.App", "Controls", "OutcomeBar.xaml.cs")).ReplaceLineEndings("\n");
-        var resume = code[code.IndexOf("    private void ResumeReveal()", StringComparison.Ordinal)..];
-        resume = resume[..resume.IndexOf("\n    }\n", StringComparison.Ordinal)];
-        var start = code[code.IndexOf("    private void StartReveal()", StringComparison.Ordinal)..];
-        start = start[..start.IndexOf("\n    }\n", StringComparison.Ordinal)];
+        string Method(string signature)
+        {
+            var body = code[code.IndexOf(signature, StringComparison.Ordinal)..];
+            return body[..body.IndexOf("\n    }\n", StringComparison.Ordinal)];
+        }
+        var back = Method("    private void Resume()");
+        var resume = Method("    private void ResumeReveal()");
+        var start = Method("    private void StartReveal()");
 
-        Assert.Contains("Loaded += (_, _) => AppShutdown.Run(this, ResumeReveal);", code, StringComparison.Ordinal);
+        Assert.Contains("Loaded += (_, _) => AppShutdown.Run(this, Resume);", code, StringComparison.Ordinal);
+        Assert.Contains("ResumeReveal();", back, StringComparison.Ordinal);
         Assert.Contains("pendingReveal.StartsOnReturn(Bar.IsOpen, AppShutdown.HasBegun)", resume, StringComparison.Ordinal);
         Assert.True(start.IndexOf("if (AppShutdown.HasBegun)", StringComparison.Ordinal) < start.IndexOf("CreateTimer()", StringComparison.Ordinal));
         // No timer or callback of the reveal is started anywhere else.

@@ -70,9 +70,13 @@ function Save-AboutScreenshotAtHead([string] $Name) {
 
 function Assert-AboutPublisherAttributionVisible(
     [Diagnostics.Stopwatch] $ExpandedObserved,
-    [int] $MaximumMilliseconds = 1000) {
+    [int] $MaximumMilliseconds = 2000) {
+    # The attribution is looked for after the setup link, on the clock that began when About opened, so it gets as long
+    # as the step with Release notes open has. A slow runner took 1,007 ms of the 1,000 that it had.
+    $limit = "limit $MaximumMilliseconds ms"
     $attribution = if ((Get-NativeScale).Text -gt 1) {
         # At larger text sizes the setup link and this line don't fit in one small window, so people scroll to it.
+        $limit = 'scrolled to, no time limit'
         Wait-InViewport { By-Id 'AboutPublisherAttribution' } 'About MightyB publisher attribution' -PreserveFocus
     }
     else {
@@ -93,7 +97,7 @@ function Assert-AboutPublisherAttributionVisible(
         throw "About publisher attribution text was '$actualText'; expected '$expectedText'."
     }
     Write-Host ("PASS: AboutPublisherAttribution is visible within the Settings viewport: " +
-        "'$actualText' ($($ExpandedObserved.ElapsedMilliseconds) ms after Expanded observed).")
+        "'$actualText' (measured $($ExpandedObserved.ElapsedMilliseconds) ms after Expanded observed; $limit).")
 }
 
 function Assert-AboutSetupVisibleWithoutScroll(

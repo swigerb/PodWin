@@ -1,6 +1,7 @@
 <Page x:Class="PodWin.App.SettingsPage"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:controls="using:PodWin.App.Controls"
       xmlns:presentation="using:PodWin.Presentation"
       xmlns:local="using:PodWin.App"
       Style="{StaticResource PodWinPageStyle}">
@@ -174,14 +175,14 @@
                                            Text="{x:Bind Destinations.InputError, Mode=OneWay}"
                                            Visibility="{x:Bind Destinations.HasInputError, Mode=OneWay}"
                                            Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                                           AutomationProperties.LiveSetting="Assertive"
+                                           controls:LiveText.Announces="Assertive"
                                            AutomationProperties.AutomationId="SettingsSandboxDestinationInputError"
                                            Style="{StaticResource PodWinCaptionStyle}"
                                            TextWrapping="Wrap" />
                                 <TextBlock x:Uid="SandboxDestinationStatus"
                                            Text="{x:Bind Destinations.Status, Mode=OneWay}"
                                            Visibility="{x:Bind Destinations.HasStatus, Mode=OneWay}"
-                                           AutomationProperties.LiveSetting="Polite"
+                                           controls:LiveText.Announces="Polite"
                                            AutomationProperties.AutomationId="SettingsSandboxDestinationStatus"
                                            Style="{StaticResource PodWinCaptionStyle}"
                                            TextWrapping="Wrap" />

@@ -99,6 +99,91 @@ any runtime operation. Verify in the native app that the dialog, resulting
 state text, focus order, access keys, Narrator announcements, theme variants,
 and 200 percent text scaling remain usable.
 
+Status lines are announced through one helper, ``controls:LiveText.Announces``.
+A ``TextBlock`` never raises the live-region event, so ``AutomationProperties.LiveSetting``
+alone says how to announce but announces nothing. The helper reads a line once
+when it has been still for 400 ms, is shown, and has text that differs from the
+last text it read. Text that is already there when a page or dialog opens is not
+read, and clearing or hiding a line makes its next text new again. A pull or load
+status with a moving byte count names its step in ``controls:LiveText.Phase``
+and is read when the phase changes, not for each count. The counts, which arrive
+every 200 ms, never move the pause, so "Starting" and then "Pulling" are each
+read once while the bytes move. Lines that change by themselves, such as
+container state labels, the log match count and the buffer size, are not live
+regions. A timer or a callback of a status line that comes after the window began
+to close does nothing and stops its timer (``LateWork``, see ``development.rst``).
+
+One voice speaks at each moment. In this order: an open dialog, then a result
+banner, then a status line, then the footer. A voice that sits below one that
+already says the same thing stays silent, and what it shows then counts as read,
+so it does not speak when the louder voice is gone. ``VoiceOrder`` in
+``PodWin.Presentation`` holds this rule, and every place that speaks asks it:
+
+* A line behind an open dialog waits and is said when the dialog closes, with the
+  text that the page shows then. It speaks only after no dialog has been open for
+  400 ms, the pause that every line waits. A dialog that opens another one, such
+  as the user guide that the command palette opens, leaves a moment with none
+  open, and the line must not talk into the second dialog. The footer and the
+  lines that the Containers page raises wait the same way. A line inside the
+  dialog speaks. A dialog that gives the result of what finished behind it, the
+  result of a **Run** or of **Try in sandbox**, says what the page shows for it,
+  so those lines stay silent.
+  The dialog loads its data after its content has loaded, because a line takes the
+  text it finds at load for old news (``ContentLoadedGate``); the platform raises
+  ``ContentDialog.Opened`` first and the content's ``Loaded`` event on the next
+  frame, and the dialog does not depend on that order.
+* A result banner is the one exception to "dialog first". It speaks at once, also
+  while a dialog is open: a person who waits for the result of a pull hears it while
+  the user guide is open. Nothing that speaks for the banner asks whether a dialog
+  is open (``OutcomeBar``, ``InfoBarVoice``). The lines that the banner covers stay
+  silent behind the dialog, and do not say the result again when the dialog closes.
+* A result banner covers the status and count lines of its page while it says that
+  the list was read again or that it must be read. A pull or load covers them
+  while it runs. A read that fails after the banner confirmed the list is news
+  again, and the status line says it. So is a read that is newer than the one the
+  banner reported: an error or a warning stays open after it, and a pressed
+  **Refresh** under it is confirmed by the line that reports the read, or by the
+  footer on Containers, until the next result. A count that the person's filter
+  changed is no read, so its line says it, also while a result is open. Lines bind
+  ``controls:LiveText.Page`` and name their kind in ``controls:LiveText.Subject``
+  (``Read`` or ``Count``) for this.
+* The footer waits while a dialog is open and is silent when that dialog gives the
+  result or when the page under it shows its own read line, a transfer or a result
+  that reports the read. The footer waits until no operation runs and then for the
+  same pause, so a dialog or a result that the operation ends in speaks first. The
+  count caption of the Containers page is a live line that the page raises from
+  code: the footer says a read of that page, and the page says only the count that
+  filtering changed.
+* A pressed **Refresh** or **Read** is confirmed once by whichever voice reports
+  the read, also when the read looks the same as the last one: the page asks its
+  read line to confirm for as long as the request lasts, and the shell does the
+  same for the footer. A request that ran no read, because the person refused it
+  or the app was busy, leaves nothing behind. A read that nobody pressed and that
+  looks the same says nothing.
+* A result that a dialog already gave, such as the result of **Try in sandbox**,
+  is shown on the page without being said again.
+
+Every press of a copy button is confirmed, also a second press for the same
+item: the status line is cleared first and then set, because the same text again
+is not a change. Three bars show a result that can change while they are open: the
+result banner, the result of an Agent Sandboxes action and the retained-storage
+notice. Their ``InfoBar`` gets its automation peer when it has loaded
+(``InfoBarVoice``), so a result that opens it is read. A result that the page still
+holds when it is visited again is not read again: the bar opens while the page is
+built, and WinUI says that a bar opened when it applies its template if the peer
+exists by then. A result that replaces an open one is said through the peer as a
+notification, also when the text is the same, and the bar stays open, so WinUI
+does not say that it was dismissed in between.
+
+A contract test pins the list of lines that announce, with the mode, the phase
+and the subject of each. It reads the C# without comments and string literals, so
+a call that is commented out does not count, and it checks that a line which
+raises the event from code is reached by a real call and that a line which code
+creates is listed. It fails when a ``TextBlock`` sets ``LiveSetting`` and neither
+uses the helper nor raises the event itself, and when code raises the event for an
+element that sets no ``LiveSetting``, because a screen reader does not treat that
+element as a live region.
+
 Contributor review checklist
 ----------------------------
 
@@ -120,7 +205,10 @@ For each changed page, review the following:
   When a name adds context, start it with the visible label, or at least keep
   every word of that label in order, so the name contains what users see.
   Ensure dynamic row actions identify the affected item; keep status updates
-  understandable without relying on color.
+  understandable without relying on color. Do not give a status line that
+  announces a fixed ``AutomationProperties.Name`` or ``x:Uid`` name. Narrator
+  reads a live region by its name, so a fixed label would be read instead of the
+  new text.
 * **Theme and high contrast:** Use semantic theme brushes and native control
   states. Check light, dark, and Windows high-contrast themes, including status,
   disabled, selected, and focus states.

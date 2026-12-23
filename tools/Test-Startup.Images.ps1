@@ -600,6 +600,22 @@ function Assert-ImagePullJourney {
     $script:phase = 'owned image pull cancellation'
     Set-DialogAppearance 'Dark'
     Select-Navigation 'NavigateImages' 'Images navigation for Dark pull consent'
+    # The failed pull result stayed open while Images was away. A page that comes back lays itself out before its result bar
+    # has loaded, and the bar tells the page that it can be measured when it loads. Without that, the controls keep only the
+    # usual split and the result is cut off. So the result is checked as it was before the trip: in view as the room allows,
+    # with the split that gave it that room.
+    $afterTheTrip = 'failed pull (after Settings)'
+    $framingBack = Get-OutcomeFramingNow $failedPullFraming
+    if ($framingBack -ne 'Legacy') {
+        Assert-OutcomeFraming $framingBack 'ImagesOutcome' $operationFailedTitle $failedNotice $afterTheTrip $failedPullFraming $true
+    }
+    elseif (-not $PseudoLocale) {
+        Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' $afterTheTrip $failedNotice
+    }
+    if ($failedPullNeededRoom -and -not (Assert-ImagesSplitGivesTheResultRoom $afterTheTrip)) {
+        [Console]::Error.WriteLine("ImagesResultLostItsRoom; Label=$afterTheTrip")
+        throw "The $afterTheTrip result lost the room that it had before the trip."
+    }
     $darkAccentFill = Measure-CommandPaletteAccentFill 'Dark'
     $null = Open-ImagePullDialog 'example.invalid/podwin/cancelable:fixture'
     Invoke-Button 'ImagePullStart'

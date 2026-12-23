@@ -304,7 +304,7 @@ function Invoke-CompiledMutation(
         -Expected 'Production adapter found in native smoke: WslcSandboxManager'
     Invoke-CompiledMutation `
         -RelativePath 'src\PodWin.App\PodWin.App.csproj' `
-        -OldText '<Compile Remove="SdkOrdinaryContainerRunner.cs" />' `
+        -OldText '<Compile Remove="SdkOrdinaryContainerRunner.cs;SdkOrdinaryContainerSettings.cs;SdkOrdinaryContainerObservation.cs" />' `
         -NewText '' `
         -Expected 'Production adapter found in native smoke: SdkOrdinaryRunNativeSession'
     Invoke-CompiledMutation `
