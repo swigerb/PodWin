@@ -322,7 +322,7 @@ health.
   rows to copy their full IDs. Copy writes to the Windows clipboard, so review IDs before
   you share them. A successful refresh keeps unchanged rows selected and drops changed or
   removed rows. A failed or stale read, or a connection change, clears the selection.
-* Choose **Read resource usage** on the Containers page. The action asks for consent for the exact PodWin-owned session and defaults to **Cancel**. One confirmed read lists CPU and memory for every running container in the PodWin-owned session; the dialog does not live-update or stream stats. Choose **Refresh** only to prompt for consent again and take another snapshot. If the runtime does not report CPU or memory, PodWin shows **Not reported**. A stale banner and stale status mean the displayed snapshot is no longer current for the session context.
+* Choose **Read resource usage** on the Containers page. The action asks for consent for the exact PodWin session and defaults to **Cancel**. One confirmed read lists CPU and memory for every running container in the PodWin session; the dialog does not live-update or stream stats. Choose **Refresh** only to prompt for consent again and take another snapshot. If the runtime does not report CPU or memory, PodWin shows **Not reported**. A stale banner and stale status mean the displayed snapshot is no longer current for the session context.
 
 Rows are point-in-time results. After a failed refresh, retained rows are labeled last known
 or **Stale**. Copy and log actions need a current successful snapshot.
@@ -631,7 +631,7 @@ keyboard-accessible sections:
   and **Sandbox output budget (MiB)** for each new agent sandbox. The output budget is
   a cumulative output allowance in MiB. It accepts whole-number values from 1 through
   64 MiB. These defaults apply to new agent sandboxes only; changes do not resize or
-  alter running sandboxes or the PodWin-owned session. Saved preferences do not enable
+  alter running sandboxes or the PodWin session. Saved preferences do not enable
   an MCP server, start a sandbox runtime, or authorize agent actions.
 * **Privacy and diagnostics**: diagnostics logs and privacy. See `Settings and local
   diagnostics <troubleshooting.rst#settings-and-local-diagnostics>`_ for storage warnings
@@ -848,7 +848,7 @@ For a removable item, PodWin shows a confirmation dialog with the full sandbox I
 **Cancel** is the default. Pressing Enter or Escape cancels. Choose **Remove permanently** to continue.
 
 After confirmation, PodWin deletes only the listed record and disk files, then
-the exact sandbox folder. The files don't go to the Recycle Bin, and this can't be undone. It does not change your PodWin-owned session, another sandbox, or
+the exact sandbox folder. The files don't go to the Recycle Bin, and this can't be undone. It does not change your PodWin session, another sandbox, or
 the sandbox storage folder itself. Agents can't request this action, and no MCP tool removes retained data.
 
 While checking, the card shows **Checking…** and offers **Cancel**. Once deletion
