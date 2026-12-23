@@ -97,7 +97,7 @@ public sealed class NetworkAttachmentPlan
 {
     internal NetworkAttachmentPlan(
         RuntimeSession session, NetworkAttachmentRequest request, string networkName, string containerName,
-        string containerState, bool isLastNetwork, IReadOnlyList<NetworkPublishedPort> publishedPorts,
+        string containerState, bool isInternal, bool isLastNetwork, IReadOnlyList<NetworkPublishedPort> publishedPorts,
         IReadOnlyList<NetworkAttachmentBlock> blocks)
     {
         Session = session;
@@ -105,6 +105,7 @@ public sealed class NetworkAttachmentPlan
         NetworkName = networkName;
         ContainerName = containerName;
         ContainerState = containerState;
+        IsInternal = isInternal;
         IsLastNetwork = isLastNetwork;
         PublishedPorts = Array.AsReadOnly(publishedPorts.ToArray());
         Blocks = Array.AsReadOnly(blocks.ToArray());
@@ -115,6 +116,13 @@ public sealed class NetworkAttachmentPlan
     public string NetworkName { get; }
     public string ContainerName { get; }
     public string ContainerState { get; }
+
+    /// <summary>
+    /// The network is internal only: containers on it can't reach other networks. The review of a connect says what the
+    /// network opens up, so the plan keeps what the list reported. The inspect of a network always reports it, and a list
+    /// that lacks it, or holds anything but a boolean, is a failed read that never reaches a plan.
+    /// </summary>
+    public bool IsInternal { get; }
 
     /// <summary>Disconnect only: the network is the only one that the container is on.</summary>
     public bool IsLastNetwork { get; }
@@ -136,6 +144,7 @@ public sealed class NetworkAttachmentPlan
             string.Equals(NetworkName, other.NetworkName, StringComparison.Ordinal) &&
             string.Equals(ContainerName, other.ContainerName, StringComparison.Ordinal) &&
             string.Equals(ContainerState, other.ContainerState, StringComparison.Ordinal) &&
+            IsInternal == other.IsInternal &&
             IsLastNetwork == other.IsLastNetwork && PublishedPorts.SequenceEqual(other.PublishedPorts);
     }
 }
@@ -234,7 +243,8 @@ public static class NetworkAttachmentPlanner
         else if (request.Alias.Length > 0 && network is { Name: "bridge" })
             Block(NetworkAttachmentBlockCode.AliasNotAllowed);
 
-        return new(inventory.Session, request, network?.Name ?? "", container?.Name ?? "", container?.State ?? "", isLast,
+        return new(inventory.Session, request, network?.Name ?? "", container?.Name ?? "", container?.State ?? "",
+            network?.Internal == true, isLast,
             request.Action == NetworkAttachmentAction.Disconnect ? container?.PublishedPorts ?? [] : [], blocks);
     }
 

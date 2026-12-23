@@ -677,6 +677,9 @@ Choose **Review** to see **Connect container {container} to network {network}?**
 {container} from network {network}?** with the session, the network and its full ID, the container and its full ID,
 its state, and the alias (connect) or the published ports (disconnect). It says what the change does: a connected
 container can reach the other containers on the network, and they can reach it, and a disconnected container can't.
+A connect also says what the network opens up: containers on a network that isn't internal can reach your network and
+the internet, and containers on an internal network can't reach other networks. A container that is only on an
+internal network can reach your network and the internet once it joins an open one.
 When PodWin knows that the network is the only one of the container, the review says that the container loses all
 network access. When the container publishes ports, it names those that may stop answering. **Cancel** is the
 default button, and it changes nothing and leaves no result.

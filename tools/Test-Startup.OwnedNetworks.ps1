@@ -948,6 +948,9 @@ function Assert-NetworkAttachJourney([string] $TraceAfterCreate) {
     $none = Get-NetworkCreateText 'NetworksAttachNone'
     $port = Get-NetworkCreateText 'NetworksAttachPortFormat' @('127.0.0.1:8081', '80/tcp')
     $connectExplanation = Get-NetworkCreateText 'NetworksConnectExplanation'
+    # What the network opens up: zz-net is internal only, podwin-smoke is not.
+    $internalSentence = Get-NetworkCreateText 'NetworksCreateExplanationInternal'
+    $openSentence = Get-NetworkCreateText 'NetworksCreateExplanationOpen'
     $disconnectExplanation = Get-NetworkCreateText 'NetworksDisconnectExplanation'
     $lastNetwork = Get-NetworkCreateText 'NetworksDisconnectLastNetwork'
     $portsSentence = Get-NetworkCreateText 'NetworksDisconnectPorts' @($port)
@@ -957,7 +960,7 @@ function Assert-NetworkAttachJourney([string] $TraceAfterCreate) {
 
     $script:phase = 'Connect and Disconnect: reviews'
     Assert-NetworkAttachCanceled $net 'Connect' 'smoke-web' 'web-1' @($session, $net, $netId, 'smoke-web', $webId, $stateRunning, 'web-1') `
-        @($connectExplanation) @() $TraceAfterCreate 'connect'
+        @($connectExplanation, $internalSentence) @($openSentence) $TraceAfterCreate 'connect'
     # smoke-web is on the bridge as well, so leaving zz-net is not its last network, but its published port may stop answering.
     $script:phase = 'Connect and Disconnect: connect'
     Confirm-NetworkAttach $net 'Connect' 'smoke-web' 'web-1'
@@ -1050,6 +1053,10 @@ function Assert-NetworkAttachJourney([string] $TraceAfterCreate) {
     Assert-NetworkCreateOutcome 'Success' (Get-NetworkCreateText 'NetworksDisconnectSucceeded' @('smoke-endpoint', 'podwin-smoke')) `
         (Get-NetworkCreateText 'OutcomeRefreshed') 'Disconnect from the network that the container was made on'
     Assert-Calls 0 $leftTrace
+    # podwin-smoke is not internal only, so its review says that the container can reach your network and the internet.
+    Assert-NetworkAttachCanceled 'podwin-smoke' 'Connect' 'smoke-endpoint' '' `
+        @($session, 'podwin-smoke', '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef', 'smoke-endpoint', (Get-AttachContainerId 'smoke-endpoint'), $stateRunning, $none) `
+        @($connectExplanation, $openSentence) @($internalSentence) $leftTrace 'connect-open'
     Confirm-NetworkAttach 'podwin-smoke' 'Connect' 'smoke-endpoint'
     $backTrace = "$leftTrace,gate:NetworkRemove,info,$read,owned:network-connect:podwin-smoke:smoke-endpoint,gate:NetworkInspect,info,$read"
     Assert-NetworkCreateOutcome 'Success' (Get-NetworkCreateText 'NetworksConnectSucceeded' @('smoke-endpoint', 'podwin-smoke')) `

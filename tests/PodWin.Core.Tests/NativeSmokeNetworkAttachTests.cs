@@ -186,7 +186,8 @@ public sealed class NativeSmokeNetworkAttachTests
         var review = picker.ReviewContent!;
         Assert.Equal("Connect container smoke-web to network zz-net?", review.Title);
         Assert.Equal(connectValues, Values(review));
-        Assert.Equal("The container can reach the other containers on this network, and they can reach it.", review.Explanation);
+        Assert.Equal("The container can reach the other containers on this network, and they can reach it.\n" +
+            "Internal only is on. Containers on this network can't reach other networks.", review.Explanation);
         Assert.Equal(ConsentTone.Informational, review.Tone);
         Assert.Equal("Cancel", review.CloseButton);
         Assert.False(await ChangeAsync(connection, model, picker.Request, _ => false));
@@ -330,9 +331,20 @@ public sealed class NativeSmokeNetworkAttachTests
         Assert.Equal(new(OutcomeSeverity.Success, "Container smoke-endpoint disconnected from podwin-smoke", "Inventory refreshed.", false),
             model.Outcome.Current);
         AssertHarnessHas("Assert-Calls 0 $leftTrace");
+        // podwin-smoke is not internal only, so the review says what it opens up, and Cancel dispatches nothing.
+        var rejoin = model.AttachmentPicker(model.Items.Single(item => item.Name == "podwin-smoke"), NetworkAttachmentAction.Connect)!;
+        rejoin.SelectedCandidate = rejoin.Candidates.Single(candidate => candidate.Name == "smoke-endpoint");
+        var openReview = rejoin.ReviewContent!;
+        Assert.Equal(["PodWin", "podwin-smoke", NativeSmokeRuntime.OwnedNetworkId, "smoke-endpoint",
+            NativeSmokeRuntime.OwnedNetworkEndpointContainerId, "running", "None"], Values(openReview));
+        Assert.Equal("The container can reach the other containers on this network, and they can reach it.\n" +
+            "Containers on this network can reach your network and the internet.", openReview.Explanation);
+        Assert.False(await ChangeAsync(connection, model, rejoin.Request, _ => false));
+        Assert.Equal("", Delta(fake, ref trace));
+        AssertHarnessHas("@($connectExplanation, $openSentence) @($internalSentence) $leftTrace 'connect-open'");
+        AssertHarnessHas("@($connectExplanation, $internalSentence) @($openSentence) $TraceAfterCreate 'connect'");
         clock.Advance();
-        Assert.True(await ChangeAsync(connection, model, new(NetworkAttachmentAction.Connect, NativeSmokeRuntime.OwnedNetworkId,
-            NativeSmokeRuntime.OwnedNetworkEndpointContainerId)));
+        Assert.True(await ChangeAsync(connection, model, rejoin.Request));
         var back = Delta(fake, ref trace);
         Assert.Equal($"gate:NetworkRemove,info,{Read(4)},owned:network-connect:podwin-smoke:smoke-endpoint,gate:NetworkInspect,info,{Read(4)}", back);
         AssertHarnessHas($"$backTrace = \"$leftTrace,{Script(back)}\"");

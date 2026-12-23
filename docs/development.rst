@@ -268,7 +268,8 @@ disconnect from one that it is not on. The journey opens the Connect dialog of `
 can't be chosen, with **Review** off. It requires an alias of ``-bad``, ``bad-`` or ``a b`` to be refused beside its
 field and next to **Review**, and it puts the window at 900 x 640 to require the reason, **Review** and **Cancel**
 inside it. Cancel is the focused default in each review, dispatches nothing and leaves no result: the Connect review of
-``smoke-web`` with the alias ``web-1``, the Disconnect review from the endpoint list, which names the published port and
+``smoke-web`` with the alias ``web-1``, which says that ``zz-net`` is internal only, the Disconnect review from the
+endpoint list, which names the published port and
 does not say that this is the container's last network, and the Disconnect review of the endpoint container of
 ``podwin-smoke``, which does. Then it connects ``smoke-web`` (one ``owned:network-connect:zz-net:smoke-web`` dispatch,
 one list read and the success result) and disconnects it from the endpoint list (one
@@ -277,7 +278,9 @@ reported a failure), ``smoke-unknown`` (unknown), ``smoke-lag`` (the warning tha
 **Refresh inventory** settles it) and ``smoke-refresh-fails`` (the failed-refresh warning, which is also checked at
 900 x 640, and one **Refresh inventory** settles it). The journey ends with ``smoke-endpoint``, which was made on
 ``podwin-smoke``: it disconnects it from that network and requires the success result (the list shows it off the
-network, although its mode still names ``podwin-smoke``), then connects it to ``podwin-smoke`` again, with one
+network, although its mode still names ``podwin-smoke``), requires the Connect review of ``podwin-smoke``, which is not
+internal only, to say that the container can reach your network and the internet (Cancel dispatches nothing), then
+connects it to ``podwin-smoke`` again, with one
 ``owned:network-disconnect:podwin-smoke:smoke-endpoint`` and one ``owned:network-connect:podwin-smoke:smoke-endpoint``
 dispatch. ``NativeSmokeNetworkAttachTests`` runs the same services on the
 same fake and pins each trace, read count and argument list in the script. The old-client state (WSLc older than

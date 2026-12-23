@@ -371,6 +371,21 @@ public sealed class NetworkAttachmentTests
         Assert.False(reviewed.Matches(Reviewed(container => container with { Networks = ["data", "other"] })));
     }
 
+    [Fact]
+    public void ThePlanKeepsWhetherTheNetworkIsInternalAndAChangeOfItEndsTheSecondCheck()
+    {
+        var open = NetworkAttachmentPlanner.Plan(Inventory(), Connect(webId), capable);
+        var internalOnly = NetworkAttachmentPlanner.Plan(
+            InventoryOf([InternalNet("data", dataId)]), Connect(webId), capable);
+
+        Assert.False(open.IsInternal);
+        Assert.True(internalOnly.IsInternal);
+        Assert.False(open.Matches(internalOnly));
+        Assert.False(internalOnly.Matches(open));
+        Assert.True(internalOnly.Matches(NetworkAttachmentPlanner.Plan(
+            InventoryOf([InternalNet("data", dataId)]), Connect(webId), capable)));
+    }
+
     // ---- the service ----
 
     [Fact]
@@ -629,10 +644,16 @@ public sealed class NetworkAttachmentTests
         new(id, name, state, mode, networks ?? ["bridge"], ports ?? []);
 
     private static NetworkMutationInventoryItem Net(string name, string id, params string[] endpoints) =>
+        Network(name, id, false, endpoints);
+
+    private static NetworkMutationInventoryItem InternalNet(string name, string id, params string[] endpoints) =>
+        Network(name, id, true, endpoints);
+
+    private static NetworkMutationInventoryItem Network(string name, string id, bool internalOnly, string[] endpoints) =>
         new(new NetworkInspect
         {
             Id = id, Name = name, Created = "", Driver = "bridge", Scope = "local", EnableIPv4 = true,
-            EnableIPv6 = false, Internal = false, Attachable = false, Ingress = false, ConfigOnly = false,
+            EnableIPv6 = false, Internal = internalOnly, Attachable = false, Ingress = false, ConfigOnly = false,
             ConfigFrom = new() { Network = "" }, IPAM = new() { Driver = "default", Options = [] },
             Options = [], Labels = [],
             Containers = endpoints.ToDictionary(endpoint => endpoint, endpoint => new NetworkContainer

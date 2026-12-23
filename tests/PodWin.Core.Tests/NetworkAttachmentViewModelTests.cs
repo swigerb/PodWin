@@ -17,10 +17,16 @@ public sealed class NetworkAttachmentViewModelTests
     private static readonly string dbId = new('2', 64);
 
     private static NetworkMutationInventoryItem Net(string name, string id, params string[] endpoints) =>
+        Network(name, id, false, endpoints);
+
+    private static NetworkMutationInventoryItem InternalNet(string name, string id, params string[] endpoints) =>
+        Network(name, id, true, endpoints);
+
+    private static NetworkMutationInventoryItem Network(string name, string id, bool internalOnly, string[] endpoints) =>
         new(new NetworkInspect
         {
             Id = id, Name = name, Created = "", Driver = "bridge", Scope = "local", EnableIPv4 = true,
-            EnableIPv6 = false, Internal = false, Attachable = false, Ingress = false, ConfigOnly = false,
+            EnableIPv6 = false, Internal = internalOnly, Attachable = false, Ingress = false, ConfigOnly = false,
             ConfigFrom = new() { Network = "" }, IPAM = new() { Driver = "default", Options = [] },
             Options = [], Labels = [],
             Containers = endpoints.ToDictionary(endpoint => endpoint, endpoint => new NetworkContainer
@@ -488,12 +494,37 @@ public sealed class NetworkAttachmentViewModelTests
         Assert.Equal([("Session", "PodWin", false), ("Network", "data", false), ("Network ID", dataId, true),
             ("Container", "web", false), ("Container ID", webId, true), ("State", "running", false), ("Alias", "front", false)],
             review.Fields.Select(field => (field.Label, field.Value, field.Monospace)));
-        Assert.Equal("The container can reach the other containers on this network, and they can reach it.", review.Explanation);
+        Assert.Equal("The container can reach the other containers on this network, and they can reach it.\n" +
+            "Containers on this network can reach your network and the internet.", review.Explanation);
         Assert.Equal("Connect container", review.PrimaryButton);
         Assert.Equal("Cancel", review.CloseButton);
         Assert.Equal(ConsentTone.Informational, review.Tone);
         picker.Alias = "";
         Assert.Equal("None", picker.ReviewContent!.Fields[^1].Value);
+    }
+
+    // A container that is only on an internal network reaches your network and the internet once it joins an open one, so
+    // the review of a connect says which of the two the network is. A disconnect says neither.
+    [Fact]
+    public void TheReviewOfAConnectSaysWhatTheNetworkOpensUpAndADisconnectSaysNothingOfIt()
+    {
+        var model = Model(Inv([InternalNet("data", dataId), Net("other", otherId, dbId)],
+            Ctr(webId, "web"), Ctr(dbId, "db", mode: "other", networks: ["other"])));
+        string Explanation(string network, NetworkAttachmentAction action, string container)
+        {
+            var picker = model.AttachmentPicker(Row(model, network), action)!;
+            picker.SelectedCandidate = picker.Candidates.Single(candidate => candidate.Name == container);
+            return picker.ReviewContent!.Explanation;
+        }
+
+        const string connectSentence = "The container can reach the other containers on this network, and they can reach it.";
+        Assert.Equal(connectSentence + "\nInternal only is on. Containers on this network can't reach other networks.",
+            Explanation("data", NetworkAttachmentAction.Connect, "web"));
+        Assert.Equal(connectSentence + "\nContainers on this network can reach your network and the internet.",
+            Explanation("other", NetworkAttachmentAction.Connect, "web"));
+        var leaving = Explanation("other", NetworkAttachmentAction.Disconnect, "db");
+        Assert.DoesNotContain("your network and the internet", leaving, StringComparison.Ordinal);
+        Assert.DoesNotContain("Internal only", leaving, StringComparison.Ordinal);
     }
 
     [Fact]

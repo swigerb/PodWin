@@ -51,8 +51,9 @@ public static class NetworkConsentText
 
     /// <summary>
     /// The review of one container to connect to a network, or to disconnect from it: the session, both exact names and
-    /// full IDs, the state, and the alias that is sent. It says what changes for the container, for a disconnect that
-    /// it loses its last network, and which published ports may stop answering.
+    /// full IDs, the state, and the alias that is sent. It says what changes for the container: for a connect, what the
+    /// network opens up (your network and the internet, or nothing beyond the network), for a disconnect that it loses
+    /// its last network, and which published ports may stop answering.
     /// </summary>
     public static ConsentContent Attachment(IUiStrings strings, NetworkAttachmentPlan plan)
     {
@@ -70,7 +71,11 @@ public static class NetworkConsentText
         ];
         List<string> explanation = [strings.GetString(connect ? "NetworksConnectExplanation" : "NetworksDisconnectExplanation")];
         if (connect)
+        {
             fields.Add(new(strings.GetString("NetworksAttachFieldAlias"), request.Alias.Length > 0 ? request.Alias : none));
+            // A container that is only on an internal network reaches your network and the internet once it joins an open one.
+            explanation.Add(strings.GetString(plan.IsInternal ? "NetworksCreateExplanationInternal" : "NetworksCreateExplanationOpen"));
+        }
         else
         {
             var ports = plan.PublishedPorts.Select(port => PortText(strings, port)).ToArray();
