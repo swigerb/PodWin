@@ -153,6 +153,32 @@ public sealed class ContainerResourceUsageLiveUiContractTests
     }
 
     [Fact]
+    public void ReadingsStayInMemoryBecauseNoFileOnTheirWayCanLogOrSaveThem()
+    {
+        // The readings flow from the runtime to the dialog through these files and no others.
+        foreach (var file in new[]
+                 {
+                     new[] { "PodWin.Core", "OwnedRuntimeTelemetry.cs" },
+                     ["PodWin.Presentation", "LiveStatsSession.cs"],
+                     ["PodWin.Presentation", "ContainerResourceUsageViewModel.cs"],
+                     ["PodWin.Presentation", "ContainerResourceUsageViewModel.Live.cs"],
+                     ["PodWin.Presentation", "UsageSeries.cs"],
+                     ["PodWin.Presentation", "LiveUsageRow.cs"],
+                     ["PodWin.App", "ContainerResourceUsageDialog.xaml.cs"],
+                     ["PodWin.App", "Controls", "UsageChart.xaml.cs"]
+                 })
+        {
+            var text = Source(file);
+            foreach (var sink in new[]
+                     {
+                         "ILogger", "LocalDiagnostics", "Console.", "Debug.", "Trace.", "Debugger.", "File.", "FileStream",
+                         "StreamWriter", "ApplicationData", "SettingsStore", "[EventSource("
+                     })
+                Assert.False(text.Contains(sink, StringComparison.Ordinal), $"{string.Join('/', file)} uses {sink}.");
+        }
+    }
+
+    [Fact]
     public void TheWindowPutsTheConfirmationOnScreenAndNeverStartsLiveUsageItself()
     {
         var window = Source("PodWin.App", "MainWindow.xaml.cs");
