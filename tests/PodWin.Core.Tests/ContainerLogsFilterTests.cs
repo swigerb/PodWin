@@ -443,6 +443,8 @@ public sealed class ContainerLogsFilterTests
             StringComparison.OrdinalIgnoreCase);
         Assert.Contains(stderrLabel, LastSentence(values["ContainerLogsFilterEmptyStdout"]),
             StringComparison.OrdinalIgnoreCase);
+        // The explanation and the way forward are two sentences.
+        Assert.DoesNotContain("TTY", LastSentence(values["ContainerLogsFilterEmptyStderr"]), StringComparison.Ordinal);
         Assert.DoesNotContain("{", values["ContainerLogsFilterEmptyStderr"], StringComparison.Ordinal);
         Assert.DoesNotContain("{", values["ContainerLogsFilterEmptyStdout"], StringComparison.Ordinal);
     }
