@@ -304,11 +304,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         var focus = ImagesPullOpenButton.FocusState;
         ImagesPullOpenButton.Style = style;
         if (focus != FocusState.Unfocused)
-        {
-            // The same state again, which may be a keyboard or pointer one: the app's own move, not a person's.
-            using var moving = AppFocus.Moving();
             ImagesPullOpenButton.Focus(focus);
-        }
     }
 
     // Replacing ItemsSource can clear the native selection; the view model decides what survives.

@@ -803,23 +803,21 @@ seconds in any case (RevealWindow in src\PodWin.Presentation). When a native
 smoke scenario times out waiting for a result to be in view, it prints what its
 last reading saw and where the viewer was scrolled to.
 
-A person who takes over ends the window. So does a key, a click or the wheel in
-the viewer, and so does a focus move into it that an input device makes, such as
-Tab or Shift+Tab from the navigation pane or an access key: WinUI scrolls the
-element that gets the focus into view, and the bar must not scroll it away again.
-The bar listens to GettingFocus on the viewer, which bubbles, and asks
-ScrollRevealGuard.IsPersonsFocusMove (src\PodWin.Presentation) with what the event
-says. A programmatic move is never the person's. The app's own moves that ask for
-a keyboard or pointer state report an input device too, such as the focus that
-FocusRestorer.Restore gives back to the opener of a dialog, which keeps the
-keyboard state. They run inside AppFocus.Moving (AppFocusMoves in
-src\PodWin.Presentation), so a result that opens while the focus returns is still
-revealed, and a test fails when other code moves the focus with such a state
-outside it. Focus that Narrator, Voice Access or another tool moves through UI
-Automation is programmatic and reports no input device, like the Focus() calls
-that the app makes with FocusState.Programmatic. Nothing in the event tells the two
-apart, so those moves keep the reveal until the window runs out
-(``docs\accessibility.rst``).
+A person who takes over ends the window: a key or a click anywhere in the window,
+or the wheel in the viewer. The bar listens for the key and the click at the root of
+the window (XamlRoot.Content), also after a control handled them, the way
+NetworksPage counts the input of a person. So Tab or Shift+Tab from the navigation
+pane or the list, an access key and a click end it before WinUI scrolls the element
+that gets the focus into view, which the bar must not scroll away again. The bar
+does not listen to GettingFocus. Its InputDevice is the last input device that a
+person used, not the device of that move, and WinUI's own moves keep the focus state
+of the old focus when the focused element is collapsed, disabled or removed, so a
+rule built on it ended the reveal of a result that a refresh had just changed. A
+dialog is a popup outside the root and has a viewer of its own. Focus that Narrator,
+Voice Access or another tool moves through UI Automation is a programmatic move,
+like the Focus() calls that the app makes with FocusState.Programmatic, and it
+raises no key or click. Nothing tells the two apart, so those moves keep the reveal
+until the window runs out (``docs\accessibility.rst``).
 
 A page that comes back lays itself out before its result bar has loaded, and a
 bar that has not loaded can't be measured. So a bar that loads with a result

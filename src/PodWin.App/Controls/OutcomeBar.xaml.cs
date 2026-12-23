@@ -25,21 +25,21 @@ public sealed partial class OutcomeBar : UserControl
 
     // A result opens while the page around it still changes: panels close, the viewport gets its cap and focus returns.
     // So the scroll that shows the result is checked again for a moment, and for as long as the layout still changes on a
-    // PC that lays it out late (RevealWindow). It ends at once when the person takes over, by a key, a click or the wheel in
-    // the viewer, or by a focus move that an input device makes into it, such as Tab from the navigation pane or an access
-    // key (WinUI scrolls the element that gets the focus into view, and the bar must not scroll it away again). A pan or
-    // assistive technology that scrolls leaves only a view that moved. Focus that assistive technology moves through UI
-    // Automation reports no input device, like the app's own Focus() calls, and nothing tells the two apart, so it keeps
-    // the reveal until the window runs out.
+    // PC that lays it out late (RevealWindow). It ends at once when the person takes over: a key or a click anywhere in the
+    // window, or the wheel in the viewer. Tab from the navigation pane, an access key and a click put the focus into the
+    // viewer without a key that the viewer sees, and WinUI scrolls the element that gets the focus into view, which the bar
+    // must not scroll away again. A pan or an assistive technology that scrolls leaves only a view that moved. Focus that
+    // assistive technology moves through UI Automation is programmatic, like the app's own Focus() calls, and raises no key
+    // or click, so nothing tells the two apart and it keeps the reveal until the window runs out.
     private static readonly TimeSpan revealInterval = TimeSpan.FromMilliseconds(50);
     // WinUI removes a routed handler by the COM object that it was given, and every new delegate is a new COM object.
     // So the delegates that were added are the ones that are removed.
     private readonly PointerEventHandler revealPointerInput;
     private readonly KeyEventHandler revealKeyInput;
-    private readonly TypedEventHandler<UIElement, GettingFocusEventArgs> revealFocusInput;
     private DispatcherQueueTimer? revealTimer;
     private RevealWindow? revealWindow;
     private ScrollViewer? revealViewer;
+    private UIElement? revealRoot;
     // What the page was last told that the result needs (MeasureSpace, or the ResultChanged that the reveal raised).
     private ResultSpace? reportedSpace;
     private RevealLook? revealLook;
@@ -54,7 +54,6 @@ public sealed partial class OutcomeBar : UserControl
 
     public OutcomeBar()
     {
-        revealFocusInput = RevealFocusInput;
         revealPointerInput = RevealInput;
         revealKeyInput = RevealInput;
         InitializeComponent();
@@ -398,8 +397,9 @@ public sealed partial class OutcomeBar : UserControl
         return null;
     }
 
-    // Whoever scrolls or types in the viewer has taken over, so the bar stops helping. So does whoever moves the focus into
-    // it with an input device.
+    // Whoever scrolls or types in the viewer has taken over, so the bar stops helping. So does whoever presses a key or a
+    // pointer anywhere in the window: the root hears them all, also the ones that a control handled (handledEventsToo), the
+    // way a page counts the input of the person (NetworksPage). A dialog is a popup, outside the root, and has its own viewer.
     private void WatchInput(ScrollViewer viewer)
     {
         if (ReferenceEquals(revealViewer, viewer))
@@ -409,35 +409,37 @@ public sealed partial class OutcomeBar : UserControl
         viewer.AddHandler(PointerPressedEvent, revealPointerInput, true);
         viewer.AddHandler(PointerWheelChangedEvent, revealPointerInput, true);
         viewer.AddHandler(KeyDownEvent, revealKeyInput, true);
-        viewer.GettingFocus += revealFocusInput;
+        if (XamlRoot?.Content is { } root)
+        {
+            revealRoot = root;
+            root.AddHandler(PointerPressedEvent, revealPointerInput, true);
+            root.AddHandler(KeyDownEvent, revealKeyInput, true);
+        }
     }
 
     private void UnwatchInput()
     {
-        if (revealViewer is not { } viewer)
-            return;
+        var viewer = revealViewer;
+        var root = revealRoot;
         revealViewer = null;
+        revealRoot = null;
         // The window that closes takes its handlers with it, and its elements answer nothing.
         if (AppShutdown.HasBegun)
             return;
-        viewer.RemoveHandler(PointerPressedEvent, revealPointerInput);
-        viewer.RemoveHandler(PointerWheelChangedEvent, revealPointerInput);
-        viewer.RemoveHandler(KeyDownEvent, revealKeyInput);
-        viewer.GettingFocus -= revealFocusInput;
+        if (viewer is not null)
+        {
+            viewer.RemoveHandler(PointerPressedEvent, revealPointerInput);
+            viewer.RemoveHandler(PointerWheelChangedEvent, revealPointerInput);
+            viewer.RemoveHandler(KeyDownEvent, revealKeyInput);
+        }
+        if (root is not null)
+        {
+            root.RemoveHandler(PointerPressedEvent, revealPointerInput);
+            root.RemoveHandler(KeyDownEvent, revealKeyInput);
+        }
     }
 
     private void RevealInput(object sender, RoutedEventArgs e) => EndReveal();
-
-    // GettingFocus bubbles, so the viewer hears every focus move into its content, before WinUI scrolls the element into
-    // view. Tab from outside the viewer reaches it without a key that the viewer sees.
-    private void RevealFocusInput(UIElement sender, GettingFocusEventArgs args)
-    {
-        if (ScrollRevealGuard.IsPersonsFocusMove(
-                hasInputDevice: args.InputDevice != FocusInputDeviceKind.None,
-                isProgrammatic: args.FocusState == FocusState.Programmatic,
-                appIsMovingFocus: AppFocus.IsMoving))
-            EndReveal();
-    }
 
     // InfoBar breaks its title and message only between words, so a container ID or a long image reference is cut off at
     // the edge. Both let a word that doesn't fit wrap anywhere. The text parts exist once the template is applied.
