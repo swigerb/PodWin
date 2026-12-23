@@ -346,6 +346,7 @@ is open, and the window that began returns the columns. At 150% text and above
 no window that the display holds changes the layout, so the step checks the
 resize within the stacked rows and prints a note; at smaller text a layout that
 never changes fails the step. A maximized window skips it.
+Before the layout checks, ``Assert-PinnedInventory`` scrolls the inventory list to its midpoint and takes the row nearest the middle. In a list that shows hardly more than one row, as at 200% text in the smallest window, the edge of the list can cut that row, and UI Automation reports only the part that shows, so the harness scrolls the row into view, as a person does, before it asks for the cells of the row.
 It verifies that Delete is disabled with an in-use reason for the referenced
 volume. In Dark it opens Delete for an unused volume, verifies the localized
 title, exact volume, driver, session, zero container count, and Cancel as the

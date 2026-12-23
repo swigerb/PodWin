@@ -789,6 +789,15 @@ function Assert-H2cSelectedContainerHeaderAlignment([string] $Context) {
     Write-Host "PASS: $Context selected container row headers align within 2 DIP."
 }
 
+# A list that shows hardly more than one row, as at 200% text in the smallest window, can cut every row at its midpoint. UI
+# Automation reports only the part of a row that shows, so the row nearest the middle can pass for whole while a cell of it
+# is out of view. A person scrolls the row into view before they read it, and so does this. The result is the row, found
+# again after the scroll.
+function Show-InventoryRowWhole($Row, [string] $Label) {
+    $rowId = [string] $Row.Current.AutomationId
+    Wait-InViewport { if ($rowId) { By-Id $rowId } else { $Row } } "$Label row nearest the midpoint of the list" -PreserveFocus
+}
+
 function Assert-PinnedInventory([string] $Label, [string] $HeaderId, [string] $ListId) {
     $list = Wait-ForUi { By-Id $ListId } "$Label inventory list"
     $stacked = Test-StackedRowsExpected $HeaderId $list
@@ -830,7 +839,7 @@ function Assert-PinnedInventory([string] $Label, [string] $HeaderId, [string] $L
     } "$Label fully visible row after scrolling to its midpoint"
     $list = $midpoint.List
     $viewport = $midpoint.Viewport
-    $row = $midpoint.Row
+    $row = Show-InventoryRowWhole $midpoint.Row $Label
     if ($stacked) {
         Assert-StackedRow $HeaderId $list $row
         Write-Host "PASS: $Label stacked rows hold their layout at the midpoint of the virtualized list."
