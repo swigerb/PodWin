@@ -692,6 +692,20 @@ public sealed class AgentSandboxesConnectTests
         Assert.Contains("PodWin never writes into another app's files.", limits, StringComparison.Ordinal);
     }
 
+    // The guide and the integration page are for people who connect a client. How the page speaks to a screen reader is for
+    // contributors, in docs\accessibility.rst.
+    [Theory]
+    [InlineData("user-guide.rst")]
+    [InlineData("mcp-integration.rst")]
+    public void TheGuideAndTheIntegrationPageLeaveLiveRegionsToTheAccessibilityPage(string file)
+    {
+        static string OneLine(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+        Assert.DoesNotContain("live region", OneLine(SourceTree.Read(Path.Combine("docs", file))),
+            StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("sets no live region", OneLine(SourceTree.Read(@"docs\accessibility.rst")), StringComparison.Ordinal);
+    }
+
     // A paragraph that starts right after a list item belongs to that item, or the docs fail to build.
     [Theory]
     [InlineData("user-guide.rst")]
