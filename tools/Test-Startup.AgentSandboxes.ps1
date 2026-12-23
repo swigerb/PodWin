@@ -676,13 +676,81 @@ function Read-ConsentTextWithKeyboard([string] $Label) {
     Write-Host "PASS: $Label was read to its end with the keyboard."
 }
 
+# A Create dialog that lists hosts keeps its primary button off until the end of its text was in view. The hint above the list
+# says why. When the text fits there is nothing to read, so the button is on at once and there is no hint.
+function Wait-ConsentReadGate([string] $Label, [string] $Primary) {
+    $hint = (Get-ResourceValue 'ConsentReadToEndHint') -f $Primary
+    Wait-ForUi {
+        $button = By-Id 'PrimaryButton'
+        if (-not $button) { return }
+        $shown = By-Id 'ConsentReadToEnd'
+        if (Get-ConsentScroll) {
+            if (-not $button.Current.IsEnabled -and $shown -and $shown.Current.Name -ceq $hint) { return 'gated' }
+        }
+        elseif ($button.Current.IsEnabled -and -not $shown) { return 'fits' }
+    } "$Label read-to-end state"
+}
+
+function Assert-ConsentReadGateOpen([string] $Label, [string] $State, [string] $Primary) {
+    $done = (Get-ResourceValue 'ConsentReadToEndDone') -f $Primary
+    $null = Wait-ForUi {
+        $button = By-Id 'PrimaryButton'
+        if (-not $button -or -not $button.Current.IsEnabled) { return }
+        $shown = By-Id 'ConsentReadToEnd'
+        if ($State -ceq 'gated') {
+            if ($shown -and $shown.Current.Name -ceq $done) { return $true }
+        }
+        elseif (-not $shown) { return $true }
+    } "$Label primary action to turn on after the text was read to its end"
+}
+
+# The requested hosts come first, each with words (and an icon that has no name of its own), in the order of the request.
+function Assert-ConsentHostList([string] $Label, [object[]] $Hosts) {
+    $heading = Wait-ForUi { By-Id 'ConsentHostsHeading' } "$Label destinations heading"
+    if ($heading.Current.Name -cne (Get-ResourceValue 'AgentSandboxHostsHeading')) {
+        throw "$Label destinations heading was '$($heading.Current.Name)'."
+    }
+    $notAllowed = $false
+    if ($Hosts.Count -eq 0) {
+        $none = Wait-ForUi { By-Id 'ConsentHostsNone' } "$Label no-network text"
+        if ($none.Current.Name -cne (Get-ResourceValue 'AgentSandboxHostsNone')) {
+            throw "$Label no-network text was '$($none.Current.Name)'."
+        }
+    }
+    for ($index = 0; $index -lt $Hosts.Count; $index++) {
+        $mark = Get-ResourceValue $(if ($Hosts[$index].Allowed) { 'AgentSandboxHostAllowed' } else { 'AgentSandboxHostNotAllowed' })
+        if (-not $Hosts[$index].Allowed) { $notAllowed = $true }
+        $expectedName = (Get-ResourceValue 'AgentSandboxHostRowName') -f $Hosts[$index].Host, $mark
+        $row = Wait-ForUi { By-Id "ConsentHost$index" } "$Label destination $index"
+        if ($row.Current.Name -cne $expectedName) {
+            [Console]::Error.WriteLine(
+                "AgentOperationConsentHostsFailed; Title=$Label; Row=$index; Expected=$expectedName; Actual=$($row.Current.Name)")
+            throw "$Label destination $index did not read '$expectedName'."
+        }
+    }
+    if (By-Id "ConsentHost$($Hosts.Count)") { throw "$Label listed more destinations than were requested." }
+    $note = By-Id 'ConsentHostsNote'
+    if ($notAllowed) {
+        if (-not $note -or $note.Current.Name -cne (Get-ResourceValue 'AgentSandboxHostsNotAllowedNote')) {
+            throw "$Label did not say that the sandbox starts without the hosts that are not allowed."
+        }
+    }
+    elseif ($note) { throw "$Label said that hosts are not allowed although every requested host is allowed." }
+    if (By-Id 'ConsentFieldLabel8') { throw "$Label showed more fields than the destinations layout has." }
+}
+
+# Hosts is $null for the 1.6.0 layout, an empty array for a request without hosts, and one entry per requested host otherwise.
 function Assert-AgentOperationDialog(
     [string] $Title, [string] $Id, [string] $ContainerId, [string] $Primary,
-    [string] $Command = '', [switch] $ReadWithKeyboard, [string] $Consequence = '') {
+    [string] $Command = '', [switch] $ReadWithKeyboard, [string] $Consequence = '', [object[]] $Hosts = $null) {
     $null = Wait-ForUi { Visible-Name $Title } "$Title consent"
     Assert-ConsentFocusedId 'CloseButton' "$Title Close button before scrolling consent"
+    $listsHosts = $null -ne $Hosts
+    $gate = if ($listsHosts -and $Hosts.Count -gt 0) { Wait-ConsentReadGate $Title $Primary } else { '' }
     Scroll-ConsentTextWithWheel "$Title consent"
     Assert-ConsentFocusedId 'CloseButton' "$Title Close button after scrolling consent"
+    if ($gate) { Assert-ConsentReadGateOpen $Title $gate $Primary }
+    if ($listsHosts) { Assert-ConsentHostList $Title $Hosts }
     $resources = (Get-ResourceValue 'AgentSandboxValueResources') -f `
         '2', (Get-ResourceValue 'ConsentFieldCpus'), ((Get-ResourceValue 'ConsentValueMemory') -f '1024')
     $allowedHost = (Get-ResourceValue 'AgentSandboxValueAllowedHost') -f 'api.github.com'
@@ -695,8 +763,11 @@ function Assert-AgentOperationDialog(
         $Id,
         $ContainerId,
         'ubuntu:24.04',
-        $resources,
-        $allowedHost,
+        $resources
+    )
+    # The destinations layout lists the hosts first and has no field for them.
+    if (-not $listsHosts) { $expected += $allowedHost }
+    $expected += @(
         $timeouts,
         $output,
         (Get-ResourceValue 'AgentSandboxTokenBudgetDisabled')
@@ -752,9 +823,15 @@ function Assert-AgentOperationConsentJourney {
     $existingId = '95a95a95-0000-0000-0000-000000000002'
     $containerId = [string]::new([char] 'd', 64)
     $argv = '["/usr/bin/printf","%s","native-smoke-execute"]'
+    # The scenario asks for a mixed request, Execute, Destroy, a request for a host that is not allowed, a request without
+    # hosts, and last the allowed request that this journey accepts. Destinations are available in this scenario, so every
+    # Create dialog lists its hosts first.
+    $allowedRequest = @(@{ Host = 'api.github.com'; Allowed = $true })
+    $notAllowedRequest = @(@{ Host = 'internal.example.com'; Allowed = $false })
+    $mixedRequest = @($allowedRequest[0], $notAllowedRequest[0])
     Assert-AgentOperationDialog `
         (Get-ResourceValue 'AgentSandboxAuthorizeCreateTitle') $createId 'not created' `
-        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary')
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts $mixedRequest
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
 
     Assert-AgentOperationDialog `
@@ -770,7 +847,17 @@ function Assert-AgentOperationConsentJourney {
 
     Assert-AgentOperationDialog `
         (Get-ResourceValue 'AgentSandboxAuthorizeCreateTitle') $createId 'not created' `
-        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary')
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts $notAllowedRequest
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+
+    Assert-AgentOperationDialog `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreateTitle') $createId 'not created' `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts @()
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+
+    Assert-AgentOperationDialog `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreateTitle') $createId 'not created' `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts $allowedRequest
     if ((Get-AgentOperationCount) -ne 0) {
         throw 'A canceled synthetic agent operation was recorded.'
     }

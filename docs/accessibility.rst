@@ -76,6 +76,30 @@ line and which button carries the text. The VM scenarios
 ``-AgentOperationConsent`` and ``-RetainedStorage`` check that the dialog found
 its primary button in the visual tree.
 
+Where destinations are available (``SandboxEgressFeature.IsEnabled``, which is
+off), the approval dialog for a new sandbox lists the requested hosts before
+every other detail. The accessible name of ``ConsentHost<n>`` is the host and its
+mark in words, ``<host>, Allowed by you`` or ``<host>, Not allowed``, and the
+icon and the mark text are not read a second time. ``ConsentHostsHeading``,
+``ConsentHostsNote`` and ``ConsentHostsNone`` name the heading, the note that the
+sandbox starts without the hosts that are not allowed, and the text of a request
+without hosts. The primary action of that dialog stays off until the end of the
+text was in view in every scroll viewer around it, or the text fits. The hint
+(``ConsentReadToEnd``) sits above the list, is a polite live region that says when
+the primary action turns on, and is also the description of the primary action.
+Cancel keeps its default focus and is never turned off. The code sets no timer and
+moves no focus, so the person can read with the wheel, with touch, or with the
+keyboard (Tab to the text, then End). The Settings presets use
+``SettingsSandboxPresetsList``, ``SettingsSandboxPreset_<name>``,
+``SettingsSandboxPresetState_<name>`` and ``SettingsSandboxPresetChoose_<name>``;
+the notice that a list changed is ``SettingsSandboxPresetUpdate`` with the action
+``SettingsSandboxPresetUpdateReview``. The card of a sandbox uses
+``AgentSandboxNetwork_<id>`` for its network row and
+``AgentSandboxDestinations_<id>`` for the expander with the full list. Verify in
+the native app, with Narrator, that each host is read once with its mark, that the
+primary action turns on when the end is reached, and that the dialog, the presets
+and the card stay usable at 200 percent text and in high contrast.
+
 Container rows use the ``ContainerDetails_``, ``ContainerActions_``,
 ``ContainerCopyIdAction_`` and ``ContainerLogsAction_`` prefixes followed by the
 full container ID, not the 12-character short ID shown in the row, so two

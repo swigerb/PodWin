@@ -44,8 +44,9 @@ public static class SandboxDestinationText
         var name = PresetName(strings, preset.Name);
         var update = current.Kind == SandboxDestinationChoiceKind.PresetChanged && current.Preset?.Name == preset.Name;
         var added = update ? current.Added : [];
+        var markNew = strings.GetString("SandboxPresetMarkNew");
         var hosts = preset.Hosts.Select(host => update && added.Contains(host, StringComparer.Ordinal)
-            ? new ConsentHost(host, ConsentHostMark.New, strings.GetString("SandboxPresetMarkNew"))
+            ? new ConsentHost(host, ConsentHostMark.New, markNew, Format(strings, "AgentSandboxHostRowName", host, markNew))
             : new ConsentHost(host, ConsentHostMark.None, "")).ToImmutableArray();
 
         var fields = ImmutableArray.CreateBuilder<ConsentField>();

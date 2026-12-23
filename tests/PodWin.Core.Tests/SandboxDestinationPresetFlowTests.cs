@@ -192,6 +192,12 @@ public sealed class SandboxDestinationPresetFlowTests
         Assert.Equal(
             ["sum.golang.org"],
             shown.HostList!.Hosts.Where(host => host.Mark == ConsentHostMark.New).Select(host => host.Host));
+        // The mark is part of the accessible name, because the mark's own text is not read a second time.
+        Assert.Equal(
+            "sum.golang.org, New in this list",
+            Assert.Single(shown.HostList.Hosts, host => host.Mark == ConsentHostMark.New).AccessibleName);
+        Assert.All(shown.HostList.Hosts.Where(host => host.Mark == ConsentHostMark.None),
+            host => Assert.Equal("", host.AccessibleName));
         Assert.Equal(Registries.Hosts.ToArray(), shown.HostList.Hosts.Select(host => host.Host).ToArray());
         Assert.Contains(shown.Fields, field => field.Label == "No longer listed" && field.Value == "old.example.com");
         Assert.Contains(shown.Fields, field => field.Label == "Saved list" && field.Value.StartsWith("Your saved destinations (9).", StringComparison.Ordinal));

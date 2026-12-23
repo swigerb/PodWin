@@ -180,4 +180,17 @@ public sealed class SandboxDestinationPresetsTests
         Assert.Equal(["crates.io", "index.crates.io", "static.crates.io"], choice.Added.Order(StringComparer.Ordinal));
         Assert.Equal(["old.example.com"], choice.Removed.ToArray());
     }
+
+    [Fact]
+    public void TheHarnessListsTheSameRegistryHostsInTheSameOrderAsThePreset()
+    {
+        var script = SourceTree.Read(@"tools\Test-Startup.SandboxDestinations.ps1");
+        var function = System.Text.RegularExpressions.Regex.Match(script,
+            @"function Get-SandboxRegistryHosts \{\s*@\((?<hosts>[^)]*)\)\s*\}");
+
+        Assert.True(function.Success, "The harness does not list the registry hosts.");
+        var hosts = System.Text.RegularExpressions.Regex.Matches(function.Groups["hosts"].Value, @"'([^']+)'")
+            .Select(match => match.Groups[1].Value).ToArray();
+        Assert.Equal(SandboxDestinationPresets.PackageRegistries.Hosts.ToArray(), hosts);
+    }
 }

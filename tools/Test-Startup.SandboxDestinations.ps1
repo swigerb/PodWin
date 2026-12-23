@@ -139,6 +139,8 @@ function Assert-SandboxDestinationsJourney {
         throw 'The exact destination pypi.org showed a wildcard pill.'
     }
 
+    Assert-SandboxPresetUpdateNotice
+
     Assert-SandboxDestinationRejected 'https://pypi.org/simple' 'SandboxDestinationErrorUrl'
     Assert-SandboxDestinationRejected '192.0.2.1' 'SandboxDestinationErrorIpAddress'
     Assert-SandboxDestinationRejected '2001:db8::1' 'SandboxDestinationErrorIpAddress'
@@ -182,4 +184,193 @@ function Assert-SandboxDestinationsJourney {
 
     Assert-SandboxDestinationsIdle 'settings:destinations:3,settings:destinations:2' 'the completed add and remove journey'
     Write-Host "PASS: seeded two destinations; invalid input, wildcard Escape and default Enter saved nothing; Tab order held; added and removed $entry; the smoke trace records only the counts 3 then 2."
+
+    Assert-SandboxPresetsJourney
+    Assert-SandboxCardNetworkRow
+}
+
+# The hosts of Package Registries Only in the order that the dialog lists them. SandboxDestinationPresetsTests holds this list
+# to the one in PodWin.Core.
+function Get-SandboxRegistryHosts {
+    @('registry.npmjs.org', 'pypi.org', 'files.pythonhosted.org', 'api.nuget.org', 'crates.io', 'index.crates.io',
+        'static.crates.io', 'proxy.golang.org', 'sum.golang.org')
+}
+
+function Assert-ConsentHostNames([string] $Label, [string[]] $Names) {
+    for ($index = 0; $index -lt $Names.Count; $index++) {
+        $row = Wait-ForUi { By-Id "ConsentHost$index" } "$Label destination $index"
+        if ($row.Current.Name -cne $Names[$index]) {
+            throw "$Label destination $index read '$($row.Current.Name)', not '$($Names[$index])'."
+        }
+    }
+    if (By-Id "ConsentHost$($Names.Count)") { throw "$Label listed more destinations than the preset has." }
+}
+
+function Assert-ConsentFieldValues([string] $Label, [string[]] $Values) {
+    for ($index = 0; $index -lt $Values.Count; $index++) {
+        $field = Wait-ForUi { By-Id "ConsentFieldValue$index" } "$Label field $index"
+        if ($field.Current.Name -cne $Values[$index]) {
+            throw "$Label field $index read '$($field.Current.Name)', not '$($Values[$index])'."
+        }
+    }
+}
+
+# Reads the whole list with the mouse wheel and turns the primary action on. Cancel keeps its default focus all the time.
+function Read-SandboxPresetConfirmation([string] $Label, [string] $Primary) {
+    Assert-FocusedId 'CloseButton' "$Label default focus"
+    $gate = Wait-ConsentReadGate $Label $Primary
+    Scroll-ConsentTextWithWheel $Label
+    Assert-FocusedId 'CloseButton' "$Label default focus after reading"
+    Assert-ConsentReadGateOpen $Label $gate $Primary
+}
+
+# Settings opens on a saved Package Registries Only list from before an update: the saved hosts stay in force, and a
+# notice offers the new list. Canceling the review saves nothing.
+function Assert-SandboxPresetUpdateNotice {
+    Initialize-PointerInput
+    $registries = Get-SandboxRegistryHosts
+    $name = Get-ResourceValue 'SandboxPresetNamePackageRegistries'
+    foreach ($key in 'DenyAll', 'PackageRegistries', 'Custom') {
+        $null = Wait-ForUi { By-Id "SettingsSandboxPreset_$key" } "the $key preset row"
+    }
+    if (By-Id 'SettingsSandboxPreset_GitHubDocs') { throw 'The GitHub + Docs preset was listed before the owner agreed to its hosts.' }
+    $state = Wait-ForUi { By-Id 'SettingsSandboxPresetState_PackageRegistries' } 'the state of Package Registries Only'
+    if ($state.Current.Name -cne (Get-ResourceValue 'SandboxPresetStateChanged')) {
+        throw "Package Registries Only read '$($state.Current.Name)' instead of saying that a new list is available."
+    }
+    foreach ($key in 'DenyAll', 'Custom') {
+        if (By-Id "SettingsSandboxPresetState_$key") { throw "The $key preset showed a state although the saved list belongs to Package Registries Only." }
+    }
+    $review = Wait-ForUi { By-Id 'SettingsSandboxPresetUpdateReview' } 'the Review new list action'
+    $reviewName = (Get-ResourceValue 'SandboxPresetUpdateReviewName') -f $name
+    if ($review.Current.Name -cne $reviewName) { throw "The Review new list action read '$($review.Current.Name)'." }
+
+    Invoke-Button 'SettingsSandboxPresetUpdateReview'
+    $title = (Get-ResourceValue 'SandboxPresetUpdateTitle') -f $name
+    $null = Wait-ForUi { Visible-Name $title } 'the changed-list confirmation'
+    $primary = Get-ResourceValue 'SandboxPresetUpdatePrimary'
+    $newMark = Get-ResourceValue 'SandboxPresetMarkNew'
+    $names = @($registries | ForEach-Object {
+        if ($_ -ceq 'pypi.org') { $_ } else { (Get-ResourceValue 'AgentSandboxHostRowName') -f $_, $newMark }
+    })
+    Assert-ConsentHostNames 'the changed-list confirmation' $names
+    Assert-ConsentFieldValues 'the changed-list confirmation' @(
+        $name,
+        ((Get-ResourceValue 'SandboxPresetValueSaved') -f 2),
+        '*.githubusercontent.com')
+    Read-SandboxPresetConfirmation 'the changed-list confirmation' $primary
+    Send-Chord @() ([uint16] 0x0D)
+    $null = Wait-ForUi { -not (Visible-Name $title) } 'the changed-list confirmation to close'
+    Assert-SandboxDestinationsIdle '' 'canceling the changed-list review'
+    $null = Wait-ForUi { By-Id 'SettingsSandboxPresetUpdateReview' } 'the notice after canceling the review'
+    Write-Host 'PASS: the changed Package Registries Only list kept the 2 saved hosts, showed its new hosts with words, and saved nothing when canceled.'
+}
+
+function Assert-SandboxPresetsIdle([int] $Count, [string] $ExpectedTrace, [string] $Description) {
+    Start-Sleep -Milliseconds 500
+    if ((By-Id 'CloseButton') -or (By-Id 'PrimaryButton')) { throw "A dialog was open after $Description." }
+    Wait-SandboxDestinationCount $Count
+    $trace = (@(Get-SandboxDestinationsTrace)) -join ','
+    if ($trace -cne $ExpectedTrace) { throw "$Description changed the destinations trace to '$trace'." }
+}
+
+function Open-SandboxRegistriesConfirmation {
+    Invoke-Button 'SettingsSandboxPresetChoose_PackageRegistries'
+    $name = Get-ResourceValue 'SandboxPresetNamePackageRegistries'
+    $title = (Get-ResourceValue 'SandboxPresetConsentTitle') -f $name
+    $null = Wait-ForUi { Visible-Name $title } 'the Package Registries Only confirmation'
+    Assert-ConsentHostNames 'the Package Registries Only confirmation' (Get-SandboxRegistryHosts)
+    Read-SandboxPresetConfirmation 'the Package Registries Only confirmation' (Get-ResourceValue 'SandboxPresetConsentPrimary')
+    $title
+}
+
+# The presets after the add and remove journey, which cleared the saved choice: Custom Approved Hosts is current. Choosing a
+# preset shows its whole list and asks once, Escape saves nothing, adding one host makes the choice Custom again, and Deny All
+# needs no dialog.
+function Assert-SandboxPresetsJourney {
+    $name = Get-ResourceValue 'SandboxPresetNamePackageRegistries'
+    $current = Get-ResourceValue 'SandboxPresetStateCurrent'
+    $baseTrace = 'settings:destinations:3,settings:destinations:2'
+    $custom = Wait-ForUi { By-Id 'SettingsSandboxPresetState_Custom' } 'the Custom Approved Hosts state'
+    if ($custom.Current.Name -cne $current) { throw "Custom Approved Hosts read '$($custom.Current.Name)'." }
+    $null = Wait-ForUi { -not (By-Id 'SettingsSandboxPresetUpdateReview') } 'the changed-list notice to go after the choice was cleared'
+
+    $title = Open-SandboxRegistriesConfirmation
+    Assert-ConsentFieldValues 'the Package Registries Only confirmation' @(
+        $name, ((Get-ResourceValue 'SandboxPresetValueReplaces') -f 2))
+    Send-Chord @() ([uint16] 0x1B)
+    $null = Wait-ForUi { -not (Visible-Name $title) } 'the Package Registries Only confirmation to close'
+    Assert-SandboxPresetsIdle 2 $baseTrace 'canceling Package Registries Only'
+
+    $title = Open-SandboxRegistriesConfirmation
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi { -not (Visible-Name $title) } 'the accepted Package Registries Only confirmation to close'
+    Wait-SandboxDestinationCount 9
+    $trace = "$baseTrace,settings:destinations:9"
+    $null = Wait-ForUi { if ((@(Get-SandboxDestinationsTrace) -join ',') -ceq $trace) { $true } } 'the trace of the chosen preset'
+    $state = Wait-ForUi { By-Id 'SettingsSandboxPresetState_PackageRegistries' } 'the chosen preset state'
+    if ($state.Current.Name -cne $current) { throw "Package Registries Only read '$($state.Current.Name)' after it was chosen." }
+    if (By-Id 'SettingsSandboxPresetChoose_PackageRegistries') { throw 'The current preset still offered a button to choose it.' }
+    $expectedNames = @((Get-SandboxRegistryHosts) | ForEach-Object { (Get-ResourceValue 'SandboxDestinationName') -f $_ })
+    $null = Wait-ForUi {
+        $names = @(Get-SandboxDestinationEntryNames)
+        if ($names.Count -eq 9 -and -not (Compare-Object $names $expectedNames -CaseSensitive)) { $true }
+    } 'the nine hosts of the chosen preset in the destination list'
+    Assert-SandboxPresetsIdle 9 $trace 'choosing Package Registries Only'
+
+    Add-SandboxDestinationViaUi 'example.com'
+    Wait-SandboxDestinationCount 10
+    $trace = "$trace,settings:destinations:10"
+    $null = Wait-ForUi { if ((@(Get-SandboxDestinationsTrace) -join ',') -ceq $trace) { $true } } 'the trace of the added host'
+    $null = Wait-ForUi { By-Id 'SettingsSandboxPresetChoose_PackageRegistries' } 'the preset to be offered again after one host was added'
+    $custom = Wait-ForUi { By-Id 'SettingsSandboxPresetState_Custom' } 'Custom Approved Hosts after one host was added'
+    if ($custom.Current.Name -cne $current) { throw "Custom Approved Hosts read '$($custom.Current.Name)' after one host was added." }
+    if (By-Id 'SettingsSandboxPresetState_PackageRegistries') { throw 'Package Registries Only stayed current after a host was added.' }
+
+    Invoke-Button 'SettingsSandboxPresetChoose_DenyAll'
+    Wait-SandboxDestinationCount 0
+    $trace = "$trace,settings:destinations:0"
+    $null = Wait-ForUi { if ((@(Get-SandboxDestinationsTrace) -join ',') -ceq $trace) { $true } } 'the trace of Deny All'
+    $denyAll = Wait-ForUi { By-Id 'SettingsSandboxPresetState_DenyAll' } 'the Deny All state'
+    if ($denyAll.Current.Name -cne $current) { throw "Deny All read '$($denyAll.Current.Name)'." }
+    Assert-SandboxPresetsIdle 0 $trace 'choosing Deny All'
+    Write-Host 'PASS: Package Registries Only showed its nine hosts and was saved only after the list was read to its end; Escape saved nothing; adding one host made the choice Custom; Deny All needed no dialog; the trace records only the counts.'
+}
+
+# The Agent Sandboxes page shows one network row per sandbox, with only words and counts, and opens the full list on request.
+function Assert-SandboxCardNetworkRow {
+    Select-Navigation 'NavigateAgentSandboxes' 'Agent Sandboxes for the network rows'
+    $first = '12345678000000000000000000000001'
+    $second = '12345678000000000000000000000002'
+    $third = '9abcdef0000000000000000000000003'
+    $separator = Get-ResourceValue 'AgentSandboxCaptionSeparator'
+    $registries = (Get-ResourceValue 'AgentSandboxNetworkHostsPlural') -f (Get-ResourceValue 'SandboxPresetNamePackageRegistries'), 9
+    $custom = (Get-ResourceValue 'AgentSandboxNetworkHostsPlural') -f (Get-ResourceValue 'SandboxPresetNameCustom'), 2
+    $expectedFirst = $registries + $separator + ((Get-ResourceValue 'AgentSandboxNetworkRefusedPlural') -f 3)
+    $expectedSecond = ((Get-ResourceValue 'AgentSandboxNetworkStopped') -f $custom) + $separator +
+        (Get-ResourceValue 'AgentSandboxNetworkRefusedSingular')
+    $expected = [ordered]@{
+        $first = $expectedFirst
+        $second = $expectedSecond
+        $third = (Get-ResourceValue 'AgentSandboxNetworkUnknown')
+    }
+    foreach ($id in $expected.Keys) {
+        $row = Wait-ForUi { By-Id "AgentSandboxNetwork_$id" } "the network row of sandbox $id"
+        if ($row.Current.Name -cne $expected[$id]) {
+            [Console]::Error.WriteLine("AgentSandboxNetworkRowFailed; Sandbox=$id; Expected=$($expected[$id]); Actual=$($row.Current.Name)")
+            throw "The network row of sandbox $id did not read '$($expected[$id])'."
+        }
+    }
+    if (By-Id "AgentSandboxDestinations_$third") { throw 'A sandbox without a known configuration offered a list of destinations.' }
+    $list = Wait-ForUi { By-Id "AgentSandboxDestinations_$first" } 'the destinations of the first sandbox'
+    $pattern = $list.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+    if ($pattern.Current.ExpandCollapseState -ne [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
+        throw 'The destinations of the first sandbox were open before anyone asked for them.'
+    }
+    $pattern.Expand()
+    foreach ($hostName in Get-SandboxRegistryHosts) {
+        $null = Wait-ForUi { By-Name $hostName } "the destination $hostName of the first sandbox"
+    }
+    $null = Wait-ForUi { By-Name (Get-ResourceValue 'AgentSandboxNetworkListNote') } 'the note that the list stays fixed while the sandbox runs'
+    Write-Host 'PASS: the sandbox cards showed a network row with the preset or Custom Approved Hosts, the number of destinations, the state and the refused count; the full list opened on request.'
 }
