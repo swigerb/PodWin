@@ -170,6 +170,23 @@ public sealed class ShellSourceContractTests
         Assert.Equal(["state", "reason"], ShellSourceScan.InvocationArguments(coordinator, "launchLog.Record").Select(Compact));
     }
 
+    [Theory]
+    [InlineData("Opened", "Shell opened for {name}.", "Windows Terminal")]
+    [InlineData("ElevationDiffers", "does not say which side is elevated", "Nothing was sent")]
+    [InlineData("Declined", "couldn't confirm within 15 seconds", "Nothing was sent")]
+    [InlineData("Cancelled", "before the request was sent", "Nothing was started")]
+    [InlineData("Abandoned", "after the request was sent", "may have started")]
+    public void TheCommentOfAStateSaysWhatPodWinCanAndCannotTellFromIt(string state, string first, string second)
+    {
+        var source = SourceTree.Read(shellsFolder + @"\ShellLaunch.cs");
+        var match = Regex.Match(source, @"((?:^[ \t]*///.*\r?\n)+)[ \t]*" + state + @"\b", RegexOptions.Multiline);
+
+        Assert.True(match.Success, $"{state} has no XML comment.");
+        var comment = Regex.Replace(match.Groups[1].Value, @"\s*///\s*", " ");
+        Assert.Contains(first, comment, StringComparison.Ordinal);
+        Assert.Contains(second, comment, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void NoCodeThatTheSmokeBuildsCompileReferencesTheShellLaunch()
     {

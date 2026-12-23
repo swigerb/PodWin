@@ -22,7 +22,10 @@ public sealed class ShellLaunchCoordinator(
     /// <summary>
     /// Runs the launch and returns how it ended. <paramref name="progress"/> gets every state on the way, so the
     /// interface can list <see cref="ShellLaunchState.Pending"/>, <see cref="ShellLaunchState.Running"/> and
-    /// <see cref="ShellLaunchState.Opened"/> shells as open.
+    /// <see cref="ShellLaunchState.Opened"/> shells as open. Whatever goes wrong, the launch ends with one end state, and
+    /// that state is the result and the last state that <paramref name="progress"/> gets. After the request was sent, a
+    /// cancellation ends as <see cref="ShellLaunchState.Abandoned"/> and a failure as
+    /// <see cref="ShellLaunchState.ConnectionLost"/>, because the broker may have started <c>wslc</c>.
     /// </summary>
     public async Task<ShellLaunchResult> RunAsync(
         ShellLaunchRequest request, IShellLaunchGuard guard, IProgress<ShellLaunchState>? progress,
@@ -37,7 +40,14 @@ public sealed class ShellLaunchCoordinator(
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            // Nothing was sent. Once the request is sent, ServeAsync ends a cancellation as Abandoned.
             result = new(ShellLaunchState.Cancelled);
+        }
+        catch (Exception)
+        {
+            // Nothing was sent either: ServeAsync ends every failure after the request as ConnectionLost. The caller
+            // always gets an end state, so it never keeps a pending shell that does not exist.
+            result = new(ShellLaunchState.Refused, ShellLaunchReason.UnexpectedFailure);
         }
         Report(progress, result.State, result.Reason);
         return result;
@@ -96,9 +106,9 @@ public sealed class ShellLaunchCoordinator(
                 return await ServeAsync(connection, expected, token, request, guard, progress, cancellationToken)
                     .ConfigureAwait(false);
             }
-            finally { await connection.DisposeAsync().ConfigureAwait(false); }
+            finally { await CloseAsync(connection).ConfigureAwait(false); }
         }
-        finally { await server.DisposeAsync().ConfigureAwait(false); }
+        finally { await CloseAsync(server).ConfigureAwait(false); }
     }
 
     private async Task<ShellLaunchResult> ServeAsync(
@@ -136,37 +146,46 @@ public sealed class ShellLaunchCoordinator(
                 return new(ShellLaunchState.Refused, ShellLaunchReason.ProtocolError);
 
             // Between the review and now, the session or the container may have changed.
-            bool stillValid;
-            using (var deadline = new Deadline(settings.GuardTimeout, time, cancellationToken))
-            {
-                try { stillValid = await guard.IsStillValidAsync(deadline.Token).ConfigureAwait(false); }
-                catch (OperationCanceledException) when (deadline.Expired && !cancellationToken.IsCancellationRequested)
-                {
-                    stillValid = false;
-                }
-            }
-            if (!stillValid)
+            var confirmed = await ConfirmAsync(guard, cancellationToken).ConfigureAwait(false);
+            if (confirmed != ShellLaunchReason.None)
             {
                 await TrySendAsync(
                     connection.Stream, new ShellDeclinedMessage(request.DeclinedText, request.Texts.PressEnter),
                     cancellationToken).ConfigureAwait(false);
-                return new(ShellLaunchState.Declined, ShellLaunchReason.ContainerChanged);
+                return new(ShellLaunchState.Declined, confirmed);
             }
             if (!peer.IsStillRunning())
                 return new(ShellLaunchState.Refused, ShellLaunchReason.PeerNotRunning);
 
+            // A cancellation up to here has sent nothing.
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
+                // At most 16 KB go into an empty pipe buffer, so the request goes whole or not at all. That gives one clear
+                // moment after which a cancellation is Abandoned and not Cancelled.
                 await ShellMessageCodec.WriteAsync(
                     connection.Stream,
                     new ShellStartMessage(request.SessionName, request.ContainerId, request.ShellPath, request.Texts),
-                    cancellationToken).ConfigureAwait(false);
+                    CancellationToken.None).ConfigureAwait(false);
             }
             catch (Exception exception) when (exception is IOException or ObjectDisposedException)
             {
                 return new(ShellLaunchState.Refused, ShellLaunchReason.PeerClosedEarly);
             }
-            return await FollowAsync(connection.Stream, progress, cancellationToken).ConfigureAwait(false);
+
+            // From here the broker has the request and may start wslc, whatever happens on PodWin's side.
+            try
+            {
+                return await FollowAsync(connection.Stream, progress, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return new(ShellLaunchState.Abandoned);
+            }
+            catch (Exception)
+            {
+                return new(ShellLaunchState.ConnectionLost);
+            }
         }
     }
 
@@ -223,6 +242,23 @@ public sealed class ShellLaunchCoordinator(
         return new(state, ShellLaunchReason.None, ended.ExitCode);
     }
 
+    // None when the guard confirms. Otherwise the reason to decline: it said no, or it failed or did not answer in time.
+    private async Task<ShellLaunchReason> ConfirmAsync(IShellLaunchGuard guard, CancellationToken cancellationToken)
+    {
+        using var deadline = new Deadline(settings.GuardTimeout, time, cancellationToken);
+        try
+        {
+            return await guard.IsStillValidAsync(deadline.Token).ConfigureAwait(false)
+                ? ShellLaunchReason.None
+                : ShellLaunchReason.ContainerChanged;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            // A check that fails or does not answer in time confirms nothing. Only the caller's cancellation gets through.
+            return ShellLaunchReason.NotConfirmed;
+        }
+    }
+
     private async Task<ShellMessage?> ReadAsync(Stream stream, TimeSpan timeout, CancellationToken cancellationToken)
     {
         using var deadline = new Deadline(timeout, time, cancellationToken);
@@ -259,10 +295,21 @@ public sealed class ShellLaunchCoordinator(
         _ => new(ShellLaunchState.Refused, ShellLaunchReason.PeerUnverifiable)
     };
 
+    // The result is known when the pipe is closed. A close that fails, for example on a pipe that the other end closed
+    // first, must not replace it.
+    private static async ValueTask CloseAsync(IAsyncDisposable resource)
+    {
+        try { await resource.DisposeAsync().ConfigureAwait(false); }
+        catch (Exception) { }
+    }
+
+    // A log or a progress handler that fails must not end a launch or keep its end state from the caller.
     private void Report(IProgress<ShellLaunchState>? progress, ShellLaunchState state, ShellLaunchReason reason)
     {
-        launchLog.Record(state, reason);
-        progress?.Report(state);
+        try { launchLog.Record(state, reason); }
+        catch (Exception) { }
+        try { progress?.Report(state); }
+        catch (Exception) { }
     }
 
     private sealed class Deadline : IDisposable

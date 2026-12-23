@@ -10,13 +10,15 @@ internal sealed class FakePeerInspector(ShellPeerIdentity self, ShellPeerIdentit
 
     public ShellPeerIdentity Peer { get; set; } = peer;
 
-    public ShellPeerException? OpenFailure { get; set; }
+    public Exception? SelfFailure { get; set; }
+
+    public Exception? OpenFailure { get; set; }
 
     public FakePeer? LastPeer { get; private set; }
 
     public int OpenCount { get; private set; }
 
-    public ShellPeerIdentity InspectSelf() => Self;
+    public ShellPeerIdentity InspectSelf() => SelfFailure is null ? Self : throw SelfFailure;
 
     public IShellPeer Open(int processId)
     {
@@ -46,6 +48,11 @@ internal sealed class FakeTerminal : IWindowsTerminalLauncher
 
     public WindowsTerminalStartResult Result { get; set; } = WindowsTerminalStartResult.Started;
 
+    /// <summary>A failure that nobody expects, from the check or from the start.</summary>
+    public Exception? ProbeFailure { get; set; }
+
+    public Exception? StartFailure { get; set; }
+
     /// <summary>What Windows Terminal would do: start the broker in its window.</summary>
     public Func<string, ShellLaunchToken, Task>? Broker { get; set; }
 
@@ -57,13 +64,15 @@ internal sealed class FakeTerminal : IWindowsTerminalLauncher
 
     public Task? BrokerTask { get; private set; }
 
-    public WindowsTerminalAvailability Probe() => Availability;
+    public WindowsTerminalAvailability Probe() => ProbeFailure is null ? Availability : throw ProbeFailure;
 
     public WindowsTerminalStartResult Start(string brokerPath, ShellLaunchToken token)
     {
         StartCount++;
         BrokerPath = brokerPath;
         Token = token;
+        if (StartFailure is not null)
+            throw StartFailure;
         if (Result == WindowsTerminalStartResult.Started && Broker is { } broker)
             BrokerTask = Task.Run(() => broker(brokerPath, token));
         return Result;
@@ -311,6 +320,215 @@ internal sealed class FixedConnectionServerFactory(IShellPipeConnection connecti
     }
 }
 
+/// <summary>A pipe that fails in a way that nobody expects, when it is created or while PodWin waits for the broker.</summary>
+internal sealed class FaultyServerFactory(Exception? onCreate = null, Exception? onAccept = null) : IShellPipeServerFactory
+{
+    public IShellPipeServer Create(ShellLaunchToken token, TimeSpan lifetime) =>
+        onCreate is null ? new Server(onAccept) : throw onCreate;
+
+    private sealed class Server(Exception? onAccept) : IShellPipeServer
+    {
+        public Task<IShellPipeConnection?> AcceptAsync(CancellationToken cancellationToken) =>
+            onAccept is null ? Task.FromResult<IShellPipeConnection?>(null) : throw onAccept;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+}
+
+/// <summary>
+/// A pipe with a scripted broker: it says hello with the token of the launch, takes what PodWin writes and keeps it, and
+/// then every read fails with the given failure. Closing the pipe fails too, when a failure for that is given.
+/// </summary>
+internal sealed class ScriptedServerFactory(Exception failureAfterTheHello, Exception? failureOnClose = null)
+    : IShellPipeServerFactory
+{
+    public ScriptedStream? Stream { get; private set; }
+
+    public IShellPipeServer Create(ShellLaunchToken token, TimeSpan lifetime)
+    {
+        Stream = new ScriptedStream(ShellMessageCodec.Encode(new ShellBrokerHello(token.Value)), failureAfterTheHello);
+        return new Server(new Connection(Stream, failureOnClose), failureOnClose);
+    }
+
+    private sealed class Server(IShellPipeConnection connection, Exception? failureOnClose) : IShellPipeServer
+    {
+        public Task<IShellPipeConnection?> AcceptAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IShellPipeConnection?>(connection);
+
+        public ValueTask DisposeAsync() => failureOnClose is null ? ValueTask.CompletedTask : throw failureOnClose;
+    }
+
+    private sealed class Connection(Stream stream, Exception? failureOnClose) : IShellPipeConnection
+    {
+        public Stream Stream => stream;
+
+        public int PeerProcessId => 4242;
+
+        public DateTimeOffset ConnectedAt { get; } = new(2026, 12, 23, 12, 0, 0, TimeSpan.Zero);
+
+        public ValueTask DisposeAsync() => failureOnClose is null ? ValueTask.CompletedTask : throw failureOnClose;
+    }
+}
+
+internal sealed class ScriptedStream(byte[] incoming, Exception failureAfterwards) : Stream
+{
+    private int position;
+
+    /// <summary>Everything that PodWin wrote, frame by frame as on the wire.</summary>
+    public MemoryStream Written { get; } = new();
+
+    /// <summary>The cancellation token of every write, in order.</summary>
+    public List<CancellationToken> WriteTokens { get; } = [];
+
+    public override bool CanRead => true;
+
+    public override bool CanSeek => false;
+
+    public override bool CanWrite => true;
+
+    public override long Length => throw new NotSupportedException();
+
+    public override long Position
+    {
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
+    }
+
+    public override void Flush()
+    {
+    }
+
+    public override int Read(byte[] buffer, int offset, int count) => Take(buffer.AsSpan(offset, count));
+
+    public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+        ValueTask.FromResult(Take(buffer.Span));
+
+    public override void Write(byte[] buffer, int offset, int count) => Written.Write(buffer, offset, count);
+
+    public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        WriteTokens.Add(cancellationToken);
+        Written.Write(buffer.Span);
+        return ValueTask.CompletedTask;
+    }
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    private int Take(Span<byte> destination)
+    {
+        var count = Math.Min(destination.Length, incoming.Length - position);
+        if (count == 0)
+            throw failureAfterwards;
+        incoming.AsSpan(position, count).CopyTo(destination);
+        position += count;
+        return count;
+    }
+}
+
+/// <summary>Stands in for wslc and holds the broker inside <c>Start</c> until the test lets it go.</summary>
+internal sealed class BlockingProcessLauncher : IShellProcessLauncher
+{
+    private readonly TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int started;
+
+    public Task Entered => entered.Task;
+
+    /// <summary>How many times <c>Start</c> returned a process, which is how many times wslc started.</summary>
+    public int Started => Volatile.Read(ref started);
+
+    public TaskCompletionSource<int> Exit { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public void Release() => release.TrySetResult();
+
+    public IShellProcess Start(IReadOnlyList<string> arguments)
+    {
+        entered.TrySetResult();
+        if (!release.Task.Wait(TimeSpan.FromSeconds(30)))
+            throw new ShellProcessStartException("The test never let the launcher go.");
+        Interlocked.Increment(ref started);
+        return new Process(Exit.Task);
+    }
+
+    private sealed class Process(Task<int> exit) : IShellProcess
+    {
+        public Task<int> WaitForExitAsync(CancellationToken cancellationToken) => exit.WaitAsync(cancellationToken);
+
+        public void Dispose()
+        {
+        }
+    }
+}
+
+internal sealed class ThrowingLocator : IShellBrokerLocator
+{
+    public ShellBrokerLocation Locate() => throw new InvalidOperationException("The locator failed.");
+}
+
+internal sealed class ThrowingLog : IShellLaunchLog
+{
+    public void Record(ShellLaunchState state, ShellLaunchReason reason) => throw new InvalidOperationException("The log failed.");
+}
+
+internal sealed class ThrowingProgress : IProgress<ShellLaunchState>
+{
+    private readonly TaskCompletionSource called = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Completes when the launch reported to this handler for the first time.</summary>
+    public Task Called => called.Task;
+
+    public void Report(ShellLaunchState value)
+    {
+        called.TrySetResult();
+        throw new InvalidOperationException("The progress handler failed.");
+    }
+}
+
+/// <summary>A guard that never answers, and tells the test when it was asked.</summary>
+internal sealed class HangingGuard : IShellLaunchGuard
+{
+    private readonly TaskCompletionSource asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public Task Asked => asked.Task;
+
+    public async ValueTask<bool> IsStillValidAsync(CancellationToken cancellationToken)
+    {
+        asked.TrySetResult();
+        await Task.Delay(Timeout.Infinite, cancellationToken);
+        return true;
+    }
+}
+
+/// <summary>A guard that does not look at its cancellation token and answers when the test says so.</summary>
+internal sealed class StubbornGuard : IShellLaunchGuard
+{
+    private readonly TaskCompletionSource asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<bool> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public Task Asked => asked.Task;
+
+    public void Answer(bool stillValid) => answer.TrySetResult(stillValid);
+
+    public async ValueTask<bool> IsStillValidAsync(CancellationToken cancellationToken)
+    {
+        asked.TrySetResult();
+        return await answer.Task.ConfigureAwait(false);
+    }
+}
+
+/// <summary>A guard that fails, at once or after it was awaited.</summary>
+internal sealed class ThrowingGuard(Exception failure, bool afterAwait) : IShellLaunchGuard
+{
+    public async ValueTask<bool> IsStillValidAsync(CancellationToken cancellationToken)
+    {
+        if (afterAwait)
+            await Task.Yield();
+        throw failure;
+    }
+}
+
 /// <summary>A pipe whose peer connected and closed it before the coordinator waited for a connection.</summary>
 internal sealed class ClosedBeforeAcceptServerFactory : IShellPipeServerFactory
 {
@@ -371,8 +589,10 @@ internal sealed class ShellHarness : IAsyncDisposable
         };
     }
 
+    public IShellBrokerLocator? Locator { get; set; }
+
     public ShellLaunchCoordinator Coordinator() => new(
-        Pipes, Terminal, new ShellBrokerLocator(Environment), AppInspector, Log, Time, Options);
+        Pipes, Terminal, Locator ?? new ShellBrokerLocator(Environment), AppInspector, Log, Time, Options);
 
     public Task<ShellLaunchResult> RunAsync(
         ShellLaunchRequest? request = null, IShellLaunchGuard? guard = null, CancellationToken cancellationToken = default) =>

@@ -332,7 +332,7 @@ public sealed class ShellLaunchCoordinatorTests
 
         await AdvanceUntilAsync(harness, () => run.IsCompleted, TimeSpan.FromSeconds(1));
 
-        Assert.Equal(new ShellLaunchResult(ShellLaunchState.Declined, ShellLaunchReason.ContainerChanged), await run);
+        Assert.Equal(new ShellLaunchResult(ShellLaunchState.Declined, ShellLaunchReason.NotConfirmed), await run);
         Assert.Equal(0, harness.Wslc.StartCount);
     }
 
@@ -365,20 +365,6 @@ public sealed class ShellLaunchCoordinatorTests
         ], harness.Log.Entries);
         var logMethod = Assert.Single(typeof(IShellLaunchLog).GetMethods());
         Assert.Equal([typeof(ShellLaunchState), typeof(ShellLaunchReason)], logMethod.GetParameters().Select(p => p.ParameterType));
-    }
-
-    private sealed class HangingGuard : IShellLaunchGuard
-    {
-        private readonly TaskCompletionSource asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public Task Asked => asked.Task;
-
-        public async ValueTask<bool> IsStillValidAsync(CancellationToken cancellationToken)
-        {
-            asked.TrySetResult();
-            await Task.Delay(Timeout.Infinite, cancellationToken);
-            return true;
-        }
     }
 
     private sealed class CallbackGuard(Action callback) : IShellLaunchGuard
