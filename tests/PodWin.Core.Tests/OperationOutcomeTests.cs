@@ -383,9 +383,10 @@ public sealed class OperationOutcomeTests
         var inventory = new VolumeInventory(session, [new(volume, 0)], DateTimeOffset.UtcNow, null);
         var model = new VolumesViewModel(strings);
         model.SetSessionConnected(true, session);
-        model.CanRefresh = true;
+        // The app builds the rows during a read, so CanRefresh is off, and it stays off for the whole deletion.
+        model.CanRefresh = false;
         model.Apply(inventory, capabilities);
-        await model.DeleteAsync(
+        var deleted = await model.DeleteAsync(
             Assert.Single(model.Items), (_, _) => Task.FromResult(true),
             (_, _, _) => Task.FromResult(new VolumeMutationExecutionResult([new("data", result switch
             {
@@ -396,6 +397,8 @@ public sealed class OperationOutcomeTests
             }, runtimeText)], false)),
             _ => refresh == InventoryRefresh.Failed ? throw new IOException(runtimeText) : Task.FromResult(inventory),
             capabilities, default);
+        model.CanRefresh = true;
+        Assert.Equal(result == OperationResult.Succeeded && refresh == InventoryRefresh.Succeeded, deleted);
         return model.Outcome;
     }
 

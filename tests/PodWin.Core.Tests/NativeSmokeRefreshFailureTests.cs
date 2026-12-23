@@ -134,25 +134,39 @@ public sealed class NativeSmokeRefreshFailureTests
         var (fake, connection, _) = await ConnectAsync(NativeSmokeRuntime.VolumesArgument);
         var model = new VolumesViewModel(LocalizationTests.English);
         model.SetSessionConnected(true, external);
-        model.CanRefresh = true;
         Task<VolumeInventory> ReadAsync(CancellationToken token) =>
             connection.ReadVolumeInventoryAsync(external, capabilities, token);
         var trace = fake.Trace;
-        await model.ReadMutationInventoryAsync(ReadAsync, capabilities, default);
+        await WhileBusy(model, () => model.ReadMutationInventoryAsync(ReadAsync, capabilities, default));
         Assert.Contains($"$rereadTrace = \"$reconnectedTrace,{Delta(fake, ref trace)}\"", harness, StringComparison.Ordinal);
 
-        await model.DeleteAsync(Assert.Single(model.Items, item => item.Name == NativeSmokeRuntime.SmokeVolumeName),
+        await WhileBusy(model, () => model.DeleteAsync(
+            Assert.Single(model.Items, item => item.Name == NativeSmokeRuntime.SmokeVolumeName),
             (_, _) => Task.FromResult(true),
             (plan, consent, token) => connection.RemoveVolumeAsync(plan, consent, capabilities, token),
-            ReadAsync, capabilities, default);
+            ReadAsync, capabilities, default));
         AssertWarning(model.Outcome, "Volume deleted");
         Assert.Contains($"$failedRefreshTrace = \"$rereadTrace,{Delta(fake, ref trace)}\"", harness, StringComparison.Ordinal);
 
-        await model.ReadMutationInventoryAsync(ReadAsync, capabilities, default);
+        await WhileBusy(model, () => model.ReadMutationInventoryAsync(ReadAsync, capabilities, default));
         AssertConfirmed(model.Outcome, "Volume deleted");
         Assert.Contains($"$deletedTrace = \"$failedRefreshTrace,{Delta(fake, ref trace)}\"", harness, StringComparison.Ordinal);
         Assert.DoesNotContain(model.Items, item => item.Name == NativeSmokeRuntime.SmokeVolumeName);
         Assert.Equal(1, fake.VolumeMutations);
+    }
+
+    // The app turns CanRefresh off for the length of every read and operation, so a deletion starts and ends with it off.
+    private static async Task WhileBusy(VolumesViewModel model, Func<Task> operation)
+    {
+        model.CanRefresh = false;
+        try
+        {
+            await operation();
+        }
+        finally
+        {
+            model.CanRefresh = true;
+        }
     }
 
     [Fact]
