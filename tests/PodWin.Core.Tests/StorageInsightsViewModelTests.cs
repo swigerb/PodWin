@@ -16,6 +16,7 @@ public sealed class StorageInsightsViewModelTests
         public StorageFakeStore Store { get; } = new();
         public StorageFakeManager Manager { get; } = new();
         public StorageFakeRunner Runner { get; } = new();
+        public StorageOperationGate Gate { get; } = new();
         public StorageInsightsViewModel View { get; }
 
         public Harness(IUiStrings? strings = null)
@@ -23,7 +24,7 @@ public sealed class StorageInsightsViewModelTests
             var sandboxes = new RetainedSandboxStorageService(
                 Store, Manager, new WslcClient(Runner), new StorageFakePrerequisites());
             View = new(new StorageInsightsService(Meter, sandboxes, new ZoneClock(measuredAt)),
-                strings ?? LocalizationTests.English, new ZoneClock(measuredAt));
+                strings ?? LocalizationTests.English, new ZoneClock(measuredAt), Gate);
         }
 
         public void Dispose() => View.Dispose();
@@ -117,6 +118,94 @@ public sealed class StorageInsightsViewModelTests
         Assert.False(h.View.CancelMeasureCommand.CanExecute(null));
         Assert.True(changes >= 2);
         Assert.Equal(1, h.Meter.Calls);
+    }
+
+    [Fact]
+    public async Task AnotherStorageOperationTurnsMeasureAgainOffAndTheCardSaysWhy()
+    {
+        using var h = new Harness();
+        await h.View.ActivateAsync();
+        Assert.False(h.View.IsWaitingForOther);
+        List<string?> changes = [];
+        h.View.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
+
+        var hold = h.Gate.TryEnter();
+
+        Assert.NotNull(hold);
+        Assert.True(h.View.IsBusy);
+        Assert.True(h.View.IsWaitingForOther);
+        Assert.False(h.View.MeasureCommand.CanExecute(null));
+        Assert.Equal("Another storage operation is running. Measure again is off until it ends.", h.View.WaitingText);
+        Assert.Contains(nameof(StorageInsightsViewModel.IsWaitingForOther), changes);
+        await h.View.MeasureAsync();
+        Assert.Equal(1, h.Meter.Calls);
+
+        hold.Dispose();
+
+        Assert.False(h.View.IsBusy);
+        Assert.False(h.View.IsWaitingForOther);
+        Assert.True(h.View.MeasureCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task ACardThatOpenedWhileAnotherOperationRanMeasuresOnceTheGateIsFreeAndNeverLoops()
+    {
+        using var h = new Harness();
+        var hold = h.Gate.TryEnter();
+
+        await h.View.ActivateAsync();
+        Assert.Equal(0, h.Meter.Calls);
+        Assert.False(h.View.HasMeasurement);
+
+        hold!.Dispose();
+        await Task.Delay(100);
+        for (var attempt = 0; attempt < 100 && h.Meter.Calls == 0; attempt++)
+            await Task.Delay(50);
+
+        Assert.Equal(1, h.Meter.Calls);
+        Assert.True(h.View.HasMeasurement);
+        Assert.False(h.Gate.IsBusy);
+        await Task.Delay(200);
+        Assert.Equal(1, h.Meter.Calls);
+    }
+
+    [Fact]
+    public async Task LeavingTheCardWhileItWaitsForAnotherOperationCancelsTheLaterMeasurement()
+    {
+        using var h = new Harness();
+        var hold = h.Gate.TryEnter();
+        await h.View.ActivateAsync();
+
+        h.View.Deactivate();
+        hold!.Dispose();
+        await Task.Delay(300);
+
+        Assert.Equal(0, h.Meter.Calls);
+    }
+
+    [Fact]
+    public async Task AMeasurementHoldsTheGateSoNoRemovalCanStartOnAnotherPage()
+    {
+        using var h = new Harness();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        h.Meter.Action = _ =>
+        {
+            entered.TrySetResult();
+            release.Task.GetAwaiter().GetResult();
+            return StorageFakeMeter.Measured(10);
+        };
+
+        var read = h.View.ActivateAsync();
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(h.Gate.IsBusy);
+        Assert.Null(h.Gate.TryEnter());
+        Assert.False(h.View.IsWaitingForOther);
+
+        release.SetResult();
+        await read.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.False(h.Gate.IsBusy);
     }
 
     [Fact]

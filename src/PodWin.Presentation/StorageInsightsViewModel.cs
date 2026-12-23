@@ -15,17 +15,23 @@ public sealed partial class StorageInsightsViewModel : ObservableObject, IDispos
     private readonly StorageInsightsService service;
     private readonly IUiStrings strings;
     private readonly TimeProvider clock;
+    private readonly StorageOperationGate gate;
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource? measuring;
     private bool canceledByPerson;
+    private bool measureWhenFree;
     private BannerOrigin bannerOrigin;
     private volatile bool disposed;
 
-    public StorageInsightsViewModel(StorageInsightsService service, IUiStrings strings, TimeProvider? timeProvider = null)
+    public StorageInsightsViewModel(
+        StorageInsightsService service, IUiStrings strings, TimeProvider? timeProvider = null,
+        StorageOperationGate? operationGate = null)
     {
         this.service = service;
         this.strings = strings;
         clock = timeProvider ?? TimeProvider.System;
+        gate = operationGate ?? new();
+        gate.Changed += GateChanged;
         Outcome = new(strings);
     }
 
@@ -59,19 +65,52 @@ public sealed partial class StorageInsightsViewModel : ObservableObject, IDispos
     public string NotMeasuredText => strings.GetString("StorageNotMeasuredYet");
     public string MeasuringText => strings.GetString("StorageMeasuring");
 
-    /// <summary>Nothing else may read or change storage while one operation runs, so every command waits for it.</summary>
-    public bool IsBusy => IsMeasuring;
+    /// <summary>Nothing else may read or change storage while one operation runs, on this page or on another one.</summary>
+    public bool IsBusy => gate.IsBusy;
 
-    partial void OnIsMeasuringChanged(bool value) => OnPropertyChanged(nameof(IsBusy));
+    /// <summary>Another storage operation runs, so Measure again is off, and the card says why.</summary>
+    public bool IsWaitingForOther => gate.IsBusy && !IsMeasuring;
+    public string WaitingText => strings.GetString("StorageBusyElsewhere");
+
+    partial void OnIsMeasuringChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsBusy));
+        OnPropertyChanged(nameof(IsWaitingForOther));
+    }
     partial void OnHasMeasurementChanged(bool value) => OnPropertyChanged(nameof(ShowsNotMeasured));
     partial void OnSandboxNoteChanged(string value) => OnPropertyChanged(nameof(HasSandboxNote));
 
+    private void GateChanged(object? sender, EventArgs args)
+    {
+        OnPropertyChanged(nameof(IsBusy));
+        OnPropertyChanged(nameof(IsWaitingForOther));
+        MeasureCommand.NotifyCanExecuteChanged();
+        CancelMeasureCommand.NotifyCanExecuteChanged();
+        // A card that opened while another operation ran has measured nothing yet, so it measures once the gate is free.
+        if (measureWhenFree && !gate.IsBusy && !disposed)
+        {
+            measureWhenFree = false;
+            _ = MeasureAsync();
+        }
+    }
+
     /// <summary>Opening the page measures. The read starts nothing and opens no virtual disk.</summary>
-    public Task ActivateAsync() => IsMeasuring || disposed ? Task.CompletedTask : MeasureAsync();
+    public Task ActivateAsync()
+    {
+        if (disposed || IsMeasuring)
+            return Task.CompletedTask;
+        if (gate.IsBusy)
+        {
+            measureWhenFree = true;
+            return Task.CompletedTask;
+        }
+        return MeasureAsync();
+    }
 
     /// <summary>Leaving the page ends a read that is still running, without a word.</summary>
     public void Deactivate()
     {
+        measureWhenFree = false;
         canceledByPerson = false;
         CancelCurrent();
     }
@@ -83,6 +122,9 @@ public sealed partial class StorageInsightsViewModel : ObservableObject, IDispos
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         if (IsBusy)
+            return;
+        using var hold = gate.TryEnter();
+        if (hold is null)
             return;
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         measuring = request;
@@ -173,6 +215,7 @@ public sealed partial class StorageInsightsViewModel : ObservableObject, IDispos
         if (disposed)
             return;
         disposed = true;
+        gate.Changed -= GateChanged;
         CancelCurrent();
         lifetime.Cancel();
         lifetime.Dispose();

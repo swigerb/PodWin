@@ -99,6 +99,8 @@ internal sealed class StorageFakeManager : ISandboxManager
 internal sealed class StorageFakeRunner : ICommandRunner
 {
     public HashSet<string> RegisteredSessions { get; } = new(StringComparer.OrdinalIgnoreCase);
+    // WSLc could list the same name twice. A set can't hold that, so a test names the duplicates here.
+    public List<string> Duplicates { get; } = [];
     public Func<CancellationToken, Task>? Action { get; set; }
     public Exception? Failure { get; set; }
     public List<string> Commands { get; } = [];
@@ -112,7 +114,8 @@ internal sealed class StorageFakeRunner : ICommandRunner
         if (Failure is not null)
             throw Failure;
         Assert.Equal(["info", "--format", "json"], arguments);
-        var sessions = string.Join(",", RegisteredSessions.Select((name, index) => $"{{\"ID\":{index + 17},\"Name\":\"{name}\"}}"));
+        var sessions = string.Join(",", RegisteredSessions.Concat(Duplicates)
+            .Select((name, index) => $"{{\"ID\":{index + 17},\"Name\":\"{name}\"}}"));
         return new(0, "{\"Client\":{\"Version\":\"3.0.4\"},\"Server\":{\"SessionManagerVersion\":\"3.0.4\"," +
             "\"Sessions\":[" + sessions + "]}}", "");
     }

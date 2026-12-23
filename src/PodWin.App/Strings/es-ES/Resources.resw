@@ -570,6 +570,7 @@
   <data name="StorageMeasured" xml:space="preserve"><value>Medido: {0}</value></data>
   <data name="StorageNotMeasuredYet" xml:space="preserve"><value>Aún sin medir.</value></data>
   <data name="StorageMeasuring" xml:space="preserve"><value>Midiendo…</value></data>
+  <data name="StorageBusyElsewhere" xml:space="preserve"><value>Se está ejecutando otra operación de almacenamiento. «Medir de nuevo» está desactivado hasta que termine.</value></data>
   <data name="StorageSandboxesNone" xml:space="preserve"><value>No hay datos de espacios aislados conservados en este equipo.</value></data>
   <data name="StorageSandboxStorageUnavailable" xml:space="preserve"><value>La carpeta de almacenamiento de espacios aislados de PodWin no está disponible en este inicio, por lo que no se pueden enumerar los espacios aislados conservados.</value></data>
   <data name="StorageReadFailedTitle" xml:space="preserve"><value>No se pudo medir el almacenamiento</value></data>
@@ -2370,6 +2371,39 @@ Si un paso falla, PodWin detiene la secuencia y usted sigue conectado.</value>
   <data name="AgentSandboxesRetainedList.AutomationProperties.Name" xml:space="preserve">
     <value>Datos conservados de espacios aislados</value>
   </data>
+  <data name="AgentSandboxesRetainedSelectAll.Content" xml:space="preserve">
+    <value>Seleccionar todo</value>
+  </data>
+  <data name="AgentSandboxesRetainedSelectAll.AutomationProperties.Name" xml:space="preserve">
+    <value>Seleccionar todo: datos conservados de espacios aislados que PodWin puede quitar</value>
+  </data>
+  <data name="AgentSandboxesRetainedClearSelection.Content" xml:space="preserve">
+    <value>Borrar selección</value>
+  </data>
+  <data name="AgentSandboxesRetainedClearSelection.AutomationProperties.Name" xml:space="preserve">
+    <value>Borrar selección de datos conservados de espacios aislados</value>
+  </data>
+  <data name="AgentSandboxesRetainedRemoveSelected.Content" xml:space="preserve">
+    <value>Quitar seleccionados…</value>
+  </data>
+  <data name="AgentSandboxesRetainedRemoveSelected.AutomationProperties.Name" xml:space="preserve">
+    <value>Quitar seleccionados (datos conservados de espacios aislados)</value>
+  </data>
+  <data name="AgentSandboxesRetainedRemoveSelected.AutomationProperties.HelpText" xml:space="preserve">
+    <value>Elimina los archivos de forma permanente. PodWin le pide confirmación antes. Los agentes no pueden solicitarlo.</value>
+  </data>
+  <data name="AgentSandboxesRetainedBatchCancel.Content" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="AgentSandboxesRetainedBatchCancel.AutomationProperties.Name" xml:space="preserve">
+    <value>Cancelar la eliminación de los datos conservados seleccionados de espacios aislados</value>
+  </data>
+  <data name="AgentSandboxesRetainedResultsHeading.Text" xml:space="preserve">
+    <value>Resultados de la eliminación</value>
+  </data>
+  <data name="AgentSandboxesRetainedResults.AutomationProperties.Name" xml:space="preserve">
+    <value>Resultados de quitar datos conservados de espacios aislados</value>
+  </data>
   <data name="RetainedSandboxRemoveLabel.Text" xml:space="preserve">
     <value>Quitar datos conservados</value>
   </data>
@@ -2577,6 +2611,88 @@ Si un paso falla, PodWin detiene la secuencia y usted sigue conectado.</value>
   </data>
   <data name="RetainedSandboxRefusedStorageUnavailable" xml:space="preserve">
     <value>La carpeta de almacenamiento de espacios aislados de PodWin no está disponible en esta ejecución, por lo que no se quitó nada.</value>
+  </data>
+  <data name="RetainedSandboxSelectName" xml:space="preserve">
+    <value>Seleccionar los datos conservados del espacio aislado {0}</value>
+    <comment>Accessible name of the check box on a retained sandbox card. {0} is the full sandbox GUID in D format.</comment>
+  </data>
+  <data name="RetainedSandboxSelectedNone" xml:space="preserve">
+    <value>Ningún espacio aislado seleccionado.</value>
+  </data>
+  <data name="RetainedSandboxSelectedOne" xml:space="preserve">
+    <value>1 espacio aislado seleccionado.</value>
+  </data>
+  <data name="RetainedSandboxSelectedMany" xml:space="preserve">
+    <value>{0} espacios aislados seleccionados.</value>
+    <comment>{0} is the number of selected sandboxes.</comment>
+  </data>
+  <data name="RetainedSandboxLeftOutOne" xml:space="preserve">
+    <value>Se omitió 1 espacio aislado. PodWin no puede quitarlo ahora.</value>
+  </data>
+  <data name="RetainedSandboxLeftOutMany" xml:space="preserve">
+    <value>Se omitieron {0} espacios aislados. PodWin no puede quitarlos ahora.</value>
+    <comment>{0} is the number of sandboxes that Select all left out.</comment>
+  </data>
+  <data name="RetainedSandboxBatchChecking" xml:space="preserve">
+    <value>Comprobando los espacios aislados seleccionados…</value>
+  </data>
+  <data name="RetainedSandboxBatchProgress" xml:space="preserve">
+    <value>Quitando el espacio aislado {0} de {1}.</value>
+    <comment>{0} is the position of the sandbox that is being removed; {1} is how many PodWin removes.</comment>
+  </data>
+  <data name="RetainedSandboxBatchStopping" xml:space="preserve">
+    <value>Se detendrá después del espacio aislado que se está quitando…</value>
+  </data>
+  <data name="RetainedSandboxBatchTitleOne" xml:space="preserve">
+    <value>¿Quitar permanentemente los datos conservados de 1 espacio aislado?</value>
+  </data>
+  <data name="RetainedSandboxBatchTitleMany" xml:space="preserve">
+    <value>¿Quitar permanentemente los datos conservados de {0} espacios aislados?</value>
+    <comment>{0} is the number of sandboxes in the review.</comment>
+  </data>
+  <data name="RetainedSandboxBatchFieldSandbox" xml:space="preserve">
+    <value>Espacio aislado {0}</value>
+    <comment>{0} is the first eight hexadecimal characters of the compact sandbox ID.</comment>
+  </data>
+  <data name="RetainedSandboxBatchFieldTotal" xml:space="preserve">
+    <value>Espacio en disco total</value>
+  </data>
+  <data name="RetainedSandboxBatchItemDetail" xml:space="preserve">
+    <value>Espacio en disco {0}. Último uso: {1}.</value>
+    <comment>{0} is the formatted disk space with its exact byte count; {1} is the localized local date and time, or "Not recorded".</comment>
+  </data>
+  <data name="RetainedSandboxBatchExplanation" xml:space="preserve">
+    <value>PodWin eliminará permanentemente solo los archivos enumerados anteriormente y, después, la carpeta de cada espacio aislado, uno tras otro. No se envían a la Papelera de reciclaje y esta acción no se puede deshacer. Justo antes de eliminar cada uno, PodWin vuelve a comprobar que creó estos datos, que nada los está usando y que WSLc ya no enumera el espacio aislado. Un espacio aislado que no supere una comprobación se omite y PodWin continúa con los demás. Su sesión de PodWin, los demás espacios aislados y la propia carpeta de almacenamiento de espacios aislados no se modifican. Los agentes no pueden solicitar esta acción. Mientras PodWin quita los datos, puede cancelar. PodWin se detiene entonces después del espacio aislado que se está quitando.</value>
+  </data>
+  <data name="RetainedSandboxBatchNothingToRemove" xml:space="preserve">
+    <value>Ninguno de los espacios aislados seleccionados se puede quitar ahora. Consulte los resultados más abajo.</value>
+  </data>
+  <data name="RetainedSandboxBatchFailed" xml:space="preserve">
+    <value>La eliminación de los espacios aislados seleccionados se detuvo con un error (0x{0:X8}). Actualice los datos conservados para ver qué queda.</value>
+    <comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment>
+  </data>
+  <data name="RetainedSandboxBatchResultSkipped" xml:space="preserve">
+    <value>El espacio aislado {0} no se quitó porque canceló la operación.</value>
+    <comment>{0} is the short sandbox ID.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedAllOne" xml:space="preserve">
+    <value>Se quitó 1 espacio aislado. PodWin verificó que se quitaron {0}.</value>
+    <comment>{0} is the verified size that was removed.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedAllMany" xml:space="preserve">
+    <value>Se quitaron {0} espacios aislados. PodWin verificó que se quitaron {1}.</value>
+    <comment>{0} is the number of removed sandboxes; {1} is the verified size that was removed.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedSome" xml:space="preserve">
+    <value>Se quitaron {0} de {1} espacios aislados. PodWin verificó que se quitaron {2} en total. Los demás no se quitaron por completo. Consulte los resultados más abajo.</value>
+    <comment>{0} is the number of removed sandboxes; {1} is the number that was selected; {2} is the verified size that was removed.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedPartialOnly" xml:space="preserve">
+    <value>Ningún espacio aislado se quitó por completo. PodWin verificó que se quitaron {0}. Consulte los resultados más abajo.</value>
+    <comment>{0} is the verified size that was removed.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedNothing" xml:space="preserve">
+    <value>No se quitó nada. Consulte los resultados más abajo.</value>
   </data>
   <data name="RetainedSandboxCheckFailed" xml:space="preserve">
     <value>PodWin no pudo comprobar los datos conservados del espacio aislado {0} (0x{1:X8}). No se quitó nada.</value>

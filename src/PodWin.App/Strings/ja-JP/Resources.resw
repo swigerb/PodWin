@@ -569,6 +569,7 @@
   <data name="StorageMeasured" xml:space="preserve"><value>測定日時: {0}</value></data>
   <data name="StorageNotMeasuredYet" xml:space="preserve"><value>まだ測定していません。</value></data>
   <data name="StorageMeasuring" xml:space="preserve"><value>測定中…</value></data>
+  <data name="StorageBusyElsewhere" xml:space="preserve"><value>別のストレージ操作を実行中です。終了するまで「もう一度測定」は使用できません。</value></data>
   <data name="StorageSandboxesNone" xml:space="preserve"><value>この PC に保持されているサンドボックスのデータはありません。</value></data>
   <data name="StorageSandboxStorageUnavailable" xml:space="preserve"><value>今回の起動では PodWin のサンドボックス ストレージ フォルダーを利用できないため、保持されているサンドボックスを一覧表示できません。</value></data>
   <data name="StorageReadFailedTitle" xml:space="preserve"><value>ストレージを測定できませんでした</value></data>
@@ -2369,6 +2370,39 @@
   <data name="AgentSandboxesRetainedList.AutomationProperties.Name" xml:space="preserve">
     <value>サンドボックスの保持データ</value>
   </data>
+  <data name="AgentSandboxesRetainedSelectAll.Content" xml:space="preserve">
+    <value>すべて選択</value>
+  </data>
+  <data name="AgentSandboxesRetainedSelectAll.AutomationProperties.Name" xml:space="preserve">
+    <value>すべて選択 (PodWin が削除できるサンドボックスの保持データ)</value>
+  </data>
+  <data name="AgentSandboxesRetainedClearSelection.Content" xml:space="preserve">
+    <value>選択を解除</value>
+  </data>
+  <data name="AgentSandboxesRetainedClearSelection.AutomationProperties.Name" xml:space="preserve">
+    <value>選択を解除 (サンドボックスの保持データ)</value>
+  </data>
+  <data name="AgentSandboxesRetainedRemoveSelected.Content" xml:space="preserve">
+    <value>選択項目を削除…</value>
+  </data>
+  <data name="AgentSandboxesRetainedRemoveSelected.AutomationProperties.Name" xml:space="preserve">
+    <value>選択項目を削除 (サンドボックスの保持データ)</value>
+  </data>
+  <data name="AgentSandboxesRetainedRemoveSelected.AutomationProperties.HelpText" xml:space="preserve">
+    <value>ファイルを完全に削除します。PodWin は先に確認を求めます。エージェントはこの操作を要求できません。</value>
+  </data>
+  <data name="AgentSandboxesRetainedBatchCancel.Content" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="AgentSandboxesRetainedBatchCancel.AutomationProperties.Name" xml:space="preserve">
+    <value>キャンセル (選択したサンドボックスの保持データの削除)</value>
+  </data>
+  <data name="AgentSandboxesRetainedResultsHeading.Text" xml:space="preserve">
+    <value>削除の結果</value>
+  </data>
+  <data name="AgentSandboxesRetainedResults.AutomationProperties.Name" xml:space="preserve">
+    <value>サンドボックスの保持データの削除結果</value>
+  </data>
   <data name="RetainedSandboxRemoveLabel.Text" xml:space="preserve">
     <value>保持データの削除</value>
   </data>
@@ -2576,6 +2610,88 @@
   </data>
   <data name="RetainedSandboxRefusedStorageUnavailable" xml:space="preserve">
     <value>今回の起動では PodWin のサンドボックス ストレージ フォルダーを使用できないため、何も削除されませんでした。</value>
+  </data>
+  <data name="RetainedSandboxSelectName" xml:space="preserve">
+    <value>サンドボックス {0} の保持データを選択</value>
+    <comment>Accessible name of the check box on a retained sandbox card. {0} is the full sandbox GUID in D format.</comment>
+  </data>
+  <data name="RetainedSandboxSelectedNone" xml:space="preserve">
+    <value>サンドボックスが選択されていません。</value>
+  </data>
+  <data name="RetainedSandboxSelectedOne" xml:space="preserve">
+    <value>1 件のサンドボックスを選択しました。</value>
+  </data>
+  <data name="RetainedSandboxSelectedMany" xml:space="preserve">
+    <value>{0} 件のサンドボックスを選択しました。</value>
+    <comment>{0} is the number of selected sandboxes.</comment>
+  </data>
+  <data name="RetainedSandboxLeftOutOne" xml:space="preserve">
+    <value>1 件のサンドボックスは対象外です。PodWin は現在これを削除できません。</value>
+  </data>
+  <data name="RetainedSandboxLeftOutMany" xml:space="preserve">
+    <value>{0} 件のサンドボックスは対象外です。PodWin は現在これらを削除できません。</value>
+    <comment>{0} is the number of sandboxes that Select all left out.</comment>
+  </data>
+  <data name="RetainedSandboxBatchChecking" xml:space="preserve">
+    <value>選択したサンドボックスを確認中…</value>
+  </data>
+  <data name="RetainedSandboxBatchProgress" xml:space="preserve">
+    <value>サンドボックス {1} 件中 {0} 件目を削除中。</value>
+    <comment>{0} is the position of the sandbox that is being removed; {1} is how many PodWin removes.</comment>
+  </data>
+  <data name="RetainedSandboxBatchStopping" xml:space="preserve">
+    <value>削除中のサンドボックスの完了後に停止します…</value>
+  </data>
+  <data name="RetainedSandboxBatchTitleOne" xml:space="preserve">
+    <value>1 件のサンドボックスの保持データを完全に削除しますか？</value>
+  </data>
+  <data name="RetainedSandboxBatchTitleMany" xml:space="preserve">
+    <value>{0} 件のサンドボックスの保持データを完全に削除しますか？</value>
+    <comment>{0} is the number of sandboxes in the review.</comment>
+  </data>
+  <data name="RetainedSandboxBatchFieldSandbox" xml:space="preserve">
+    <value>サンドボックス {0}</value>
+    <comment>{0} is the first eight hexadecimal characters of the compact sandbox ID.</comment>
+  </data>
+  <data name="RetainedSandboxBatchFieldTotal" xml:space="preserve">
+    <value>ディスク領域の合計</value>
+  </data>
+  <data name="RetainedSandboxBatchItemDetail" xml:space="preserve">
+    <value>ディスク領域: {0}。最終使用日時: {1}。</value>
+    <comment>{0} is the formatted disk space with its exact byte count; {1} is the localized local date and time, or "Not recorded".</comment>
+  </data>
+  <data name="RetainedSandboxBatchExplanation" xml:space="preserve">
+    <value>PodWin は、上記のファイルだけを完全に削除してから、各サンドボックスのフォルダーを 1 つずつ削除します。ファイルやフォルダーはごみ箱に移動されず、この操作は元に戻せません。各サンドボックスを削除する直前に、PodWin が作成したデータであること、使用中でないこと、サンドボックスが WSLc の一覧からなくなっていることを再確認します。確認に失敗したサンドボックスはスキップされ、PodWin は残りの処理を続けます。PodWin のセッション、ほかのサンドボックス、サンドボックス ストレージ フォルダー自体には変更を加えません。エージェントはこの操作を要求できません。削除中はキャンセルできます。その場合、PodWin は削除中のサンドボックスの後で停止します。</value>
+  </data>
+  <data name="RetainedSandboxBatchNothingToRemove" xml:space="preserve">
+    <value>選択したサンドボックスはどれも現在削除できません。下の結果をご覧ください。</value>
+  </data>
+  <data name="RetainedSandboxBatchFailed" xml:space="preserve">
+    <value>選択したサンドボックスの削除がエラー (0x{0:X8}) で停止しました。保持データを更新して、残っているものを確認してください。</value>
+    <comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment>
+  </data>
+  <data name="RetainedSandboxBatchResultSkipped" xml:space="preserve">
+    <value>サンドボックス {0} は、キャンセルしたため削除されませんでした。</value>
+    <comment>{0} is the short sandbox ID.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedAllOne" xml:space="preserve">
+    <value>1 件のサンドボックスを削除しました。PodWin は {0} の削除を確認しました。</value>
+    <comment>{0} is the verified size that was removed.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedAllMany" xml:space="preserve">
+    <value>{0} 件のサンドボックスを削除しました。PodWin は {1} の削除を確認しました。</value>
+    <comment>{0} is the number of removed sandboxes; {1} is the verified size that was removed.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedSome" xml:space="preserve">
+    <value>{1} 件中 {0} 件のサンドボックスを削除しました。PodWin は合計 {2} の削除を確認しました。残りは完全には削除されていません。下の結果をご覧ください。</value>
+    <comment>{0} is the number of removed sandboxes; {1} is the number that was selected; {2} is the verified size that was removed.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedPartialOnly" xml:space="preserve">
+    <value>完全に削除されたサンドボックスはありません。PodWin は {0} の削除を確認しました。下の結果をご覧ください。</value>
+    <comment>{0} is the verified size that was removed.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedNothing" xml:space="preserve">
+    <value>何も削除されませんでした。下の結果をご覧ください。</value>
   </data>
   <data name="RetainedSandboxCheckFailed" xml:space="preserve">
     <value>PodWin はサンドボックス {0} の保持データを確認できませんでした (0x{1:X8})。何も削除されませんでした。</value>

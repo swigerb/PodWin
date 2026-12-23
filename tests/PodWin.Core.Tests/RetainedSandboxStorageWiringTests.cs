@@ -51,9 +51,11 @@ public sealed class RetainedSandboxStorageWiringTests
             .Select(path => (Path: path, Text: File.ReadAllText(path)))
             .Where(file => file.Text.Contains("RemoveConfirmedAsync(", StringComparison.Ordinal))
             .ToArray();
-        Assert.Equal(2, callers.Length);
+        Assert.Equal(3, callers.Length);
         Assert.Contains(callers, caller => caller.Path.EndsWith(
             @"src\PodWin.Presentation\RetainedSandboxStorageViewModel.cs", StringComparison.Ordinal));
+        Assert.Contains(callers, caller => caller.Path.EndsWith(
+            @"src\PodWin.Presentation\RetainedSandboxStorageViewModel.Selection.cs", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -210,6 +210,7 @@
   <data name="StorageMeasured" xml:space="preserve"><value>Measured {0}</value><comment>{0} is the localized local date and time of the measurement.</comment></data>
   <data name="StorageNotMeasuredYet" xml:space="preserve"><value>Not measured yet.</value></data>
   <data name="StorageMeasuring" xml:space="preserve"><value>Measuring…</value></data>
+  <data name="StorageBusyElsewhere" xml:space="preserve"><value>Another storage operation is running. Measure again is off until it ends.</value></data>
   <data name="StorageSandboxesNone" xml:space="preserve"><value>No retained sandbox data on this PC.</value></data>
   <data name="StorageSandboxStorageUnavailable" xml:space="preserve"><value>PodWin's sandbox storage folder is unavailable on this launch, so retained sandboxes can't be listed.</value></data>
   <data name="StorageReadFailedTitle" xml:space="preserve"><value>Storage couldn't be measured</value></data>
@@ -843,6 +844,17 @@ If a step fails, PodWin stops the sequence and you stay connected.</value></data
   <data name="AgentSandboxesRetainedRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh retained sandbox data</value></data>
   <data name="AgentSandboxesRetainedRefresh.AccessKey" xml:space="preserve"><value>6</value></data>
   <data name="AgentSandboxesRetainedList.AutomationProperties.Name" xml:space="preserve"><value>Retained sandbox data</value></data>
+  <data name="AgentSandboxesRetainedSelectAll.Content" xml:space="preserve"><value>Select all</value></data>
+  <data name="AgentSandboxesRetainedSelectAll.AutomationProperties.Name" xml:space="preserve"><value>Select all retained sandbox data that PodWin can remove</value></data>
+  <data name="AgentSandboxesRetainedClearSelection.Content" xml:space="preserve"><value>Clear selection</value></data>
+  <data name="AgentSandboxesRetainedClearSelection.AutomationProperties.Name" xml:space="preserve"><value>Clear selection of retained sandbox data</value></data>
+  <data name="AgentSandboxesRetainedRemoveSelected.Content" xml:space="preserve"><value>Remove selected…</value></data>
+  <data name="AgentSandboxesRetainedRemoveSelected.AutomationProperties.Name" xml:space="preserve"><value>Remove selected retained sandbox data</value></data>
+  <data name="AgentSandboxesRetainedRemoveSelected.AutomationProperties.HelpText" xml:space="preserve"><value>Deletes files for good. PodWin asks you to confirm first. Agents can't request this.</value></data>
+  <data name="AgentSandboxesRetainedBatchCancel.Content" xml:space="preserve"><value>Cancel</value></data>
+  <data name="AgentSandboxesRetainedBatchCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancel removing the selected retained sandbox data</value></data>
+  <data name="AgentSandboxesRetainedResultsHeading.Text" xml:space="preserve"><value>Removal results</value></data>
+  <data name="AgentSandboxesRetainedResults.AutomationProperties.Name" xml:space="preserve"><value>Results of removing retained sandbox data</value></data>
   <data name="RetainedSandboxRemoveLabel.Text" xml:space="preserve"><value>Remove retained data</value></data>
   <data name="RetainedSandboxRemoveTag" xml:space="preserve"><value>Deletes files for good.</value></data>
   <data name="RetainedSandboxRemoveHelp" xml:space="preserve"><value>{0} PodWin asks you to confirm first. Agents can't request this.</value><comment>{0} is the Remove retained data tag.</comment></data>
@@ -903,6 +915,29 @@ If a step fails, PodWin stops the sequence and you stay connected.</value></data
   <data name="RetainedSandboxRefusedChanged" xml:space="preserve"><value>Retained data for sandbox {0} changed after PodWin measured it, so nothing was removed. Review it and try again.</value><comment>{0} is the short sandbox ID.</comment></data>
   <data name="RetainedSandboxRefusedNotFound" xml:space="preserve"><value>Retained data for sandbox {0} is no longer on this PC. Nothing was removed.</value><comment>{0} is the short sandbox ID.</comment></data>
   <data name="RetainedSandboxRefusedStorageUnavailable" xml:space="preserve"><value>PodWin's sandbox storage folder is unavailable on this launch, so nothing was removed.</value></data>
+  <data name="RetainedSandboxSelectName" xml:space="preserve"><value>Select retained data for sandbox {0}</value><comment>Accessible name of the check box on a retained sandbox card. {0} is the full sandbox GUID in D format.</comment></data>
+  <data name="RetainedSandboxSelectedNone" xml:space="preserve"><value>No sandbox selected.</value></data>
+  <data name="RetainedSandboxSelectedOne" xml:space="preserve"><value>1 sandbox selected.</value></data>
+  <data name="RetainedSandboxSelectedMany" xml:space="preserve"><value>{0} sandboxes selected.</value><comment>{0} is the number of selected sandboxes.</comment></data>
+  <data name="RetainedSandboxLeftOutOne" xml:space="preserve"><value>1 sandbox was left out. PodWin can't remove it now.</value></data>
+  <data name="RetainedSandboxLeftOutMany" xml:space="preserve"><value>{0} sandboxes were left out. PodWin can't remove them now.</value><comment>{0} is the number of sandboxes that Select all left out.</comment></data>
+  <data name="RetainedSandboxBatchChecking" xml:space="preserve"><value>Checking the selected sandboxes…</value></data>
+  <data name="RetainedSandboxBatchProgress" xml:space="preserve"><value>Removing sandbox {0} of {1}.</value><comment>{0} is the position of the sandbox that is being removed; {1} is how many PodWin removes.</comment></data>
+  <data name="RetainedSandboxBatchStopping" xml:space="preserve"><value>Stopping after the sandbox that is being removed…</value></data>
+  <data name="RetainedSandboxBatchTitleOne" xml:space="preserve"><value>Permanently remove retained data for 1 sandbox?</value></data>
+  <data name="RetainedSandboxBatchTitleMany" xml:space="preserve"><value>Permanently remove retained data for {0} sandboxes?</value><comment>{0} is the number of sandboxes in the review.</comment></data>
+  <data name="RetainedSandboxBatchFieldSandbox" xml:space="preserve"><value>Sandbox {0}</value><comment>{0} is the first eight hexadecimal characters of the compact sandbox ID.</comment></data>
+  <data name="RetainedSandboxBatchFieldTotal" xml:space="preserve"><value>Total disk space</value></data>
+  <data name="RetainedSandboxBatchItemDetail" xml:space="preserve"><value>Disk space {0}. Last used {1}.</value><comment>{0} is the formatted disk space with its exact byte count; {1} is the localized local date and time, or "Not recorded".</comment></data>
+  <data name="RetainedSandboxBatchExplanation" xml:space="preserve"><value>PodWin will permanently delete only the files listed above, then each sandbox's folder, one after the other. They don't go to the Recycle Bin, and this can't be undone. Just before deleting each one, PodWin checks again that it created this data, that nothing is using it, and that WSLc no longer lists the sandbox. A sandbox that fails a check is skipped, and PodWin goes on with the others. Your PodWin session, other sandboxes, and the sandbox storage folder itself aren't changed. Agents can't request this action. While PodWin removes them, you can cancel. PodWin then stops after the sandbox that is being removed.</value></data>
+  <data name="RetainedSandboxBatchNothingToRemove" xml:space="preserve"><value>None of the selected sandboxes can be removed now. See the results below.</value></data>
+  <data name="RetainedSandboxBatchFailed" xml:space="preserve"><value>Removing the selected sandboxes stopped with an error (0x{0:X8}). Refresh retained data to see what remains.</value><comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment></data>
+  <data name="RetainedSandboxBatchResultSkipped" xml:space="preserve"><value>Sandbox {0} wasn't removed because you canceled.</value><comment>{0} is the short sandbox ID.</comment></data>
+  <data name="RetainedSandboxBatchRemovedAllOne" xml:space="preserve"><value>Removed 1 sandbox. PodWin verified {0} removed.</value><comment>{0} is the verified size that was removed.</comment></data>
+  <data name="RetainedSandboxBatchRemovedAllMany" xml:space="preserve"><value>Removed {0} sandboxes. PodWin verified {1} removed.</value><comment>{0} is the number of removed sandboxes; {1} is the verified size that was removed.</comment></data>
+  <data name="RetainedSandboxBatchRemovedSome" xml:space="preserve"><value>Removed {0} of {1} sandboxes. PodWin verified {2} removed in total. The others weren't fully removed. See the results below.</value><comment>{0} is the number of removed sandboxes; {1} is the number that was selected; {2} is the verified size that was removed.</comment></data>
+  <data name="RetainedSandboxBatchRemovedPartialOnly" xml:space="preserve"><value>No sandbox was fully removed. PodWin verified {0} removed. See the results below.</value><comment>{0} is the verified size that was removed.</comment></data>
+  <data name="RetainedSandboxBatchRemovedNothing" xml:space="preserve"><value>Nothing was removed. See the results below.</value></data>
   <data name="RetainedSandboxCheckFailed" xml:space="preserve"><value>PodWin couldn't check retained data for sandbox {0} (0x{1:X8}). Nothing was removed.</value><comment>{0} is the short sandbox ID; {1} is the HRESULT as hexadecimal.</comment></data>
   <data name="AgentSandboxIdName" xml:space="preserve"><value>Sandbox ID {0}</value></data>
   <data name="AgentSandboxContainerIdName" xml:space="preserve"><value>Container ID {0}</value></data>

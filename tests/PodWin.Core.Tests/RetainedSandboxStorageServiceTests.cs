@@ -441,7 +441,10 @@ public sealed class RetainedSandboxStorageServiceTests
             .ToArray();
         Assert.Contains(calls, path => path.EndsWith(
             @"src\PodWin.Presentation\RetainedSandboxStorageViewModel.cs", StringComparison.Ordinal));
-        Assert.Equal(2, calls.Length); // declaration and the one consent-owning presentation caller
+        Assert.Contains(calls, path => path.EndsWith(
+            @"src\PodWin.Presentation\RetainedSandboxStorageViewModel.Selection.cs", StringComparison.Ordinal));
+        // The declaration and the two consent-owning presentation callers: one sandbox, and one review for several.
+        Assert.Equal(3, calls.Length);
     }
 
     private static RetainedSandboxStorageService Service(
