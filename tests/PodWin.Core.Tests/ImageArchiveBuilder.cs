@@ -117,7 +117,7 @@ internal sealed class RawTar
         return this;
     }
 
-    private RawTar Entry(
+    public RawTar Entry(
         string name, long size, char type, string link, byte[] data, Action<byte[]>? patch = null, Action<byte[]>? corrupt = null)
     {
         string prefix = "";
@@ -172,7 +172,7 @@ internal sealed class Member
     public static Member Bytes(byte[] raw) => new() { Name = "", Raw = raw };
 }
 
-internal enum ArchiveKind { Flat, FlatBareConfig }
+internal enum ArchiveKind { Flat, FlatBareConfig, DockerBlobs }
 
 /// <summary>The outer archive of one image in one layout, before it is written. A test can change it first.</summary>
 internal sealed class ArchiveModel
@@ -197,34 +197,9 @@ internal sealed class ArchiveModel
         foreach (var member in Members)
         {
             if (member.Raw is { } raw)
-            {
                 tar.HeaderOnly(raw);
-                continue;
-            }
-            switch (member.Type)
-            {
-                case '5':
-                    tar.Dir(member.Name);
-                    break;
-                case '2':
-                    tar.Symlink(member.Name, member.Link);
-                    break;
-                case '1':
-                    tar.Hardlink(member.Name, member.Link);
-                    break;
-                case '3':
-                    tar.CharDevice(member.Name);
-                    break;
-                case '4':
-                    tar.BlockDevice(member.Name);
-                    break;
-                case '6':
-                    tar.Fifo(member.Name);
-                    break;
-                default:
-                    tar.File(member.Name, member.Data, member.Patch, member.Corrupt);
-                    break;
-            }
+            else
+                tar.Entry(member.Name, member.Data.Length, member.Type, member.Link, member.Data, member.Patch, member.Corrupt);
         }
         return tar.ToArray(endBlocks);
     }
@@ -304,8 +279,11 @@ internal static class TestArchive
 
     /// <summary>The <c>manifest.json</c> that go-containerregistry, Docker and Podman write.</summary>
     public static byte[] DockerManifest(string config, IEnumerable<string> tags, IEnumerable<string> layers) =>
-        Utf8("[{\"Config\":\"" + config + "\",\"RepoTags\":[" + string.Join(",", tags.Select(tag => $"\"{tag}\"")) +
-            "],\"Layers\":[" + string.Join(",", layers.Select(layer => $"\"{layer}\"")) + "]}]");
+        Utf8(DockerManifestText(config, tags, layers));
+
+    public static string DockerManifestText(string config, IEnumerable<string> tags, IEnumerable<string> layers) =>
+        "[{\"Config\":\"" + config + "\",\"RepoTags\":[" + string.Join(",", tags.Select(tag => $"\"{tag}\"")) +
+        "],\"Layers\":[" + string.Join(",", layers.Select(layer => $"\"{layer}\"")) + "]}]";
 }
 
 /// <summary>Builds the archive of a <see cref="TinyImage"/> in each layout that PodWin reads.</summary>
@@ -343,12 +321,81 @@ internal static class ImageArchiveBuilder
         model.Members.Add(manifest);
         return model;
     }
+
+    private static string BlobName(byte[] bytes) => "blobs/sha256/" + TestArchive.Sha256(bytes);
+
+    /// <summary>
+    /// What <c>docker save</c> writes since Docker 25 and <c>docker buildx build --output type=docker</c> writes: every file
+    /// is a blob under <c>blobs/sha256/</c> named by the hash of its bytes, and <c>manifest.json</c> names them. Next to
+    /// them are an OCI <c>index.json</c> with a manifest that Docker makes up, <c>oci-layout</c> and <c>repositories</c>,
+    /// all of which Docker's own loader does not use here. The members come in the sorted order of Docker's folder walk.
+    /// </summary>
+    public static ArchiveModel DockerBlobs(TinyImage image)
+    {
+        var config = image.Config;
+        var configHash = TestArchive.Sha256(config);
+        var configMember = Member.File(BlobName(config), config);
+        var blobs = new SortedDictionary<string, Member>(StringComparer.Ordinal) { [configMember.Name] = configMember };
+        var layerMembers = new List<Member>();
+        var sizes = new Dictionary<string, int>();
+        foreach (var layer in image.Layers)
+        {
+            var name = BlobName(layer);
+            if (!blobs.TryGetValue(name, out var member))
+                blobs[name] = member = Member.File(name, layer);
+            sizes[TestArchive.Sha256(layer)] = layer.Length;
+            layerMembers.Add(member);
+        }
+
+        // A config in the old v1 format for each layer, and a manifest of Docker's own making. Nothing uses them.
+        for (var i = 0; i < image.Layers.Count; i++)
+        {
+            var legacy = TestArchive.Utf8(
+                $"{{\"id\":\"{TestArchive.Sha256(TestArchive.Utf8("v1-" + i))}\",\"created\":\"1970-01-01T00:00:00Z\"," +
+                "\"container_config\":{\"Cmd\":null},\"os\":\"linux\"}");
+            blobs[BlobName(legacy)] = Member.File(BlobName(legacy), legacy);
+        }
+        var platform = $"{{\"architecture\":\"{image.Architecture}\",\"os\":\"{image.Os}\"}}";
+        var made = TestArchive.Utf8(
+            "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"config\":" +
+            $"{{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:{configHash}\"," +
+            $"\"size\":{config.Length},\"platform\":{platform}}},\"layers\":null}}");
+        blobs[BlobName(made)] = Member.File(BlobName(made), made);
+
+        var descriptors = string.Join(",", image.Tags.Select(tag =>
+            "{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha256:" + TestArchive.Sha256(made) +
+            $"\",\"size\":{made.Length},\"platform\":{platform},\"annotations\":{{\"io.containerd.image.name\":\"{tag}\"," +
+            $"\"org.opencontainers.image.ref.name\":\"{tag[(tag.LastIndexOf(':') + 1)..]}\"}}}}"));
+        var index = Member.File("index.json", TestArchive.Utf8(
+            "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.index.v1+json\",\"manifests\":[" + descriptors + "]}"));
+        var layerSources = string.Join(",", sizes.Select(pair =>
+            $"\"sha256:{pair.Key}\":{{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar\",\"size\":{pair.Value}," +
+            $"\"digest\":\"sha256:{pair.Key}\"}}"));
+        var plainManifest = TestArchive.DockerManifestText(
+            configMember.Name, image.Tags, layerMembers.Select(member => member.Name));
+        var manifest = Member.File("manifest.json",
+            TestArchive.Utf8(plainManifest[..^2] + ",\"LayerSources\":{" + layerSources + "}}]"));
+        var repositories = Member.File("repositories", TestArchive.Utf8(
+            "{" + string.Join(",", image.Tags.GroupBy(tag => tag[..tag.LastIndexOf(':')]).Select(group =>
+                $"\"{group.Key}\":{{" + string.Join(",", group.Select(tag =>
+                    $"\"{tag[(tag.LastIndexOf(':') + 1)..]}\":\"{TestArchive.Sha256(image.Layers[^1])}\"")) + "}")) + "}\n"));
+
+        var model = new ArchiveModel { Kind = ArchiveKind.DockerBlobs, Config = configMember, Layers = layerMembers, Manifest = manifest };
+        model.Members.Add(Member.Dir("blobs"));
+        model.Members.Add(Member.Dir("blobs/sha256"));
+        model.Members.AddRange(blobs.Values);
+        model.Members.Add(index);
+        model.Members.Add(manifest);
+        model.Members.Add(Member.File("oci-layout", TestArchive.Utf8("{\"imageLayoutVersion\": \"1.0.0\"}")));
+        model.Members.Add(repositories);
+        return model;
+    }
 }
 
 /// <summary>The layouts that the tests run every accepted-input check and every hostile fixture against.</summary>
 internal static class ArchiveLayouts
 {
-    private static readonly string[] all = ["flat", "flat-bare"];
+    private static readonly string[] all = ["flat", "flat-bare", "docker-blobs"];
 
     public static IReadOnlyList<string> All => all;
 
@@ -364,6 +411,7 @@ internal static class ArchiveLayouts
     {
         "flat" => ImageArchiveBuilder.Flat(image),
         "flat-bare" => ImageArchiveBuilder.Flat(image, bareConfigName: true),
+        "docker-blobs" => ImageArchiveBuilder.DockerBlobs(image),
         _ => throw new ArgumentOutOfRangeException(nameof(layout), layout, null)
     };
 
@@ -372,6 +420,7 @@ internal static class ArchiveLayouts
     public static ImageArchiveFormat FormatOf(string layout) => layout switch
     {
         "flat" or "flat-bare" => ImageArchiveFormat.Flat,
+        "docker-blobs" => ImageArchiveFormat.DockerBlobs,
         _ => throw new ArgumentOutOfRangeException(nameof(layout), layout, null)
     };
 

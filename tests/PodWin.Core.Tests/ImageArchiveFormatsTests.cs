@@ -1,4 +1,5 @@
 using System.Formats.Tar;
+using System.Text.Json.Nodes;
 using PodWin.Core.Archives;
 
 namespace PodWin.Core.Tests;
@@ -79,20 +80,23 @@ public sealed class ImageArchiveFormatsTests
             Assert.Equal(layerBytes, contents[TestArchive.Sha256(layerBytes) + ".tar"]);
     }
 
-    [Fact]
-    public void TheOrderOfTheMembersInTheInputDoesNotChangeTheOutput()
+    [Theory]
+    [MemberData(nameof(Layouts))]
+    public void TheOrderOfTheMembersInTheInputDoesNotChangeTheOutput(string layout)
     {
-        var model = ImageArchiveBuilder.Flat(image);
+        var model = ArchiveLayouts.Model(layout, image);
         model.Members.Reverse();
         AssertSameBytes(ArchiveRun.Expected(image), ArchiveRun.Output(model.ToTar()));
     }
 
-    [Fact]
-    public void ALayerThatAppearsTwiceIsWrittenOnce()
+    [Theory]
+    [MemberData(nameof(Layouts))]
+    public void ALayerThatAppearsTwiceIsWrittenOnce(string layout)
     {
         var layers = image.Layers;
         var repeated = new TinyImage { Layers = [layers[0], layers[1], layers[0]] };
-        var output = ArchiveRun.Output(ImageArchiveBuilder.Flat(repeated).ToTar());
+        var archive = ArchiveLayouts.Build(layout, repeated);
+        var output = ArchiveRun.Output(archive);
 
         AssertSameBytes(ArchiveRun.Expected(repeated), output);
         using var reader = new TarReader(new MemoryStream(output));
@@ -100,15 +104,16 @@ public sealed class ImageArchiveFormatsTests
         while (reader.GetNextEntry() is { } entry)
             names.Add(entry.Name);
         Assert.Equal(4, names.Count);
-        Assert.Equal(3, ArchiveRun.Plan(ImageArchiveBuilder.Flat(repeated).ToTar()).Facts.LayerCount);
+        Assert.Equal(3, ArchiveRun.Plan(archive).Facts.LayerCount);
     }
 
-    [Fact]
-    public void AnEmptyLayerIsAValidLayer()
+    [Theory]
+    [MemberData(nameof(Layouts))]
+    public void AnEmptyLayerIsAValidLayer(string layout)
     {
         var empty = new byte[1024];
         var plain = new TinyImage { Layers = [image.Layers[0], empty] };
-        AssertSameBytes(ArchiveRun.Expected(plain), ArchiveRun.Output(ImageArchiveBuilder.Flat(plain).ToTar()));
+        AssertSameBytes(ArchiveRun.Expected(plain), ArchiveRun.Output(ArchiveLayouts.Build(layout, plain)));
     }
 
     [Theory]
@@ -127,15 +132,54 @@ public sealed class ImageArchiveFormatsTests
         Assert.Equal((architecture, variant, expected), (facts.Architecture, facts.Variant, facts.ThisPc));
     }
 
-    [Fact]
-    public void MembersThatTheManifestDoesNotUseAreIgnored()
+    [Theory]
+    [MemberData(nameof(Layouts))]
+    public void MembersThatTheManifestDoesNotUseAreIgnored(string layout)
     {
-        var model = ImageArchiveBuilder.Flat(image);
+        var model = ArchiveLayouts.Model(layout, image);
         model.Members.Insert(0, Member.Dir("docs"));
         model.Members.Insert(1, Member.File("docs/README", [1, 2, 3]));
         // Nothing reads this link, so where it points does not matter.
         model.Members.Insert(2, Member.Symlink("shortcut", "../../etc/passwd"));
-        model.Members.Add(Member.File("repositories", TestArchive.Utf8("{}")));
+        model.Members.Add(Member.File("notes.txt", TestArchive.Utf8("{}")));
+        AssertSameBytes(ArchiveRun.Expected(image), ArchiveRun.Output(model.ToTar()));
+    }
+
+    [Fact]
+    public void WhatDockerWritesNextToTheBlobsIsNotRead()
+    {
+        // index.json, oci-layout and repositories are for other readers: Docker's own loader reads manifest.json.
+        var model = ImageArchiveBuilder.DockerBlobs(image);
+        model.Find("index.json").Data = TestArchive.Utf8("{\"manifests\": this is not even json");
+        model.Find("oci-layout").Data = [0xFF, 0xFE];
+        model.Members.Remove(model.Find("repositories"));
+        model.Members.Remove(model.Find("blobs/"));
+        model.Members.Remove(model.Find("blobs/sha256/"));
+        AssertSameBytes(ArchiveRun.Expected(image), ArchiveRun.Output(model.ToTar()));
+    }
+
+    [Fact]
+    public void ABlobThatNothingUsesIsNotJudgedEvenWhenItIsADamagedLayer()
+    {
+        var model = ImageArchiveBuilder.DockerBlobs(image);
+        // A layer of another platform that was cut short, and a blob that is not a layer at all.
+        var cut = image.Layers[1][..2000];
+        model.Members.Insert(2, Member.File("blobs/sha256/" + TestArchive.Sha256(cut), cut));
+        var junk = new byte[3000];
+        junk[0] = 7;
+        model.Members.Insert(3, Member.File("blobs/sha256/" + TestArchive.Sha256(junk), junk));
+        AssertSameBytes(ArchiveRun.Expected(image), ArchiveRun.Output(model.ToTar()));
+    }
+
+    [Fact]
+    public void ALayerSourcesEntryWithoutUrlsDoesNotMakeALayerForeign()
+    {
+        // Docker lists every layer in LayerSources, with an empty list of URLs when it has none.
+        var model = ImageArchiveBuilder.DockerBlobs(image);
+        var manifest = JsonNode.Parse(model.Manifest.Data)!.AsArray();
+        foreach (var source in manifest[0]!["LayerSources"]!.AsObject())
+            source.Value!["urls"] = new JsonArray();
+        model.Manifest.Data = TestArchive.Utf8(manifest.ToJsonString());
         AssertSameBytes(ArchiveRun.Expected(image), ArchiveRun.Output(model.ToTar()));
     }
 

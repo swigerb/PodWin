@@ -27,8 +27,14 @@ internal sealed record PlannedLayer(
 /// </summary>
 internal sealed class ImageArchiveResolver(ImageArchiveLimits limits, RuntimeArchitecture host)
 {
-    private static readonly NameForm[] configForms = [NameForm.PrefixedHash, NameForm.BareHash];
-    private static readonly NameForm[] layerForms = [NameForm.HashTar];
+    /// <summary>The names that one layout of a <c>manifest.json</c> uses: the config decides which layout it is.</summary>
+    private sealed record Layout(ImageArchiveFormat Format, NameForm[] Config, NameForm[] Layers);
+
+    private static readonly Layout[] layouts =
+    [
+        new(ImageArchiveFormat.Flat, [NameForm.PrefixedHash, NameForm.BareHash], [NameForm.HashTar]),
+        new(ImageArchiveFormat.DockerBlobs, [NameForm.BlobPath], [NameForm.BlobPath])
+    ];
 
     private readonly JsonDocumentOptions jsonOptions = new()
     {
@@ -71,7 +77,8 @@ internal sealed class ImageArchiveResolver(ImageArchiveLimits limits, RuntimeArc
         RejectLayersFromUrls(item);
         var tags = ReadRepoTags(item);
 
-        var configMember = FindNamed(scan, configPath, configForms, out var configHex, layer: null);
+        var layout = LayoutOf(configPath);
+        var configMember = FindNamed(scan, configPath, layout.Config, out var configHex, layer: null);
         RequireRegularFile(configMember);
         if (configHex.Length != 0 && configMember.StoredSha256 != configHex)
             throw Refuse(ImageArchiveRefusal.HashMismatch);
@@ -81,13 +88,23 @@ internal sealed class ImageArchiveResolver(ImageArchiveLimits limits, RuntimeArc
         for (var i = 0; i < layerPaths.Count; i++)
         {
             var layerNumber = i + 1;
-            var member = FindNamed(scan, layerPaths[i], layerForms, out var hex, layerNumber);
+            var member = FindNamed(scan, layerPaths[i], layout.Layers, out var hex, layerNumber);
             if (member.Kind != TarKind.Regular)
                 throw LinkOrOther(member, layerNumber);
             planned.Add(PlanLayer(member, hex, layerNumber));
         }
 
-        return Build(scan, ImageArchiveFormat.Flat, config, configMember, tags, planned, sourceBytes);
+        return Build(scan, layout.Format, config, configMember, tags, planned, sourceBytes);
+    }
+
+    // The config names the layout. A name that no layout uses is not an image that PodWin can read.
+    private static Layout LayoutOf(string configPath)
+    {
+        if (!ImageArchiveScanner.IsSafeOuterName(configPath, directory: false))
+            throw new ImageArchiveRefusedException(ImageArchiveRefusal.UnsafeName);
+        var form = ImageArchiveNames.Classify(configPath, out _);
+        return layouts.FirstOrDefault(layout => Array.IndexOf(layout.Config, form) >= 0) ??
+            throw new ImageArchiveRefusedException(ImageArchiveRefusal.UnsupportedLayout);
     }
 
     private ImageArchivePlan Build(

@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Nodes;
 using PodWin.Core.Archives;
 
 namespace PodWin.Core.Tests;
@@ -54,6 +55,17 @@ public sealed class ImageArchiveRefusalTests
 
     private static Action<ArchiveModel> ManifestIs(string json) => model => model.Manifest.Data = TestArchive.Utf8(json);
 
+    // Changes the one image of the manifest and writes the manifest again.
+    private static Action<ArchiveModel> EditItem(Action<JsonObject> edit) => model =>
+    {
+        var array = JsonNode.Parse(model.Manifest.Data)!.AsArray();
+        edit(array[0]!.AsObject());
+        model.Manifest.Data = TestArchive.Utf8(array.ToJsonString());
+    };
+
+    private static byte[] PaddedConfig(int length) =>
+        TestArchive.Utf8("{\"os\":\"linux\",\"padding\":\"" + new string('x', length) + "\"}");
+
     private static Func<byte[], byte[]> Prefix(params byte[] head) => bytes => [.. head, .. bytes];
 
     private static Func<byte[], byte[]> Cut(int length) => bytes => bytes[..length];
@@ -70,6 +82,8 @@ public sealed class ImageArchiveRefusalTests
         change(ImageArchiveLimits.Default);
 
     private static bool Flat(string layout) => layout.StartsWith("flat", StringComparison.Ordinal);
+
+    private static bool Blobs(string layout) => layout == "docker-blobs";
 
     internal static readonly IReadOnlyList<Defect> Defects =
     [
@@ -137,62 +151,70 @@ public sealed class ImageArchiveRefusalTests
         new("pipe-in-the-outer-archive", ImageArchiveRefusal.UnsupportedMemberType, Model: model => model.Members.Add(Member.Of("fifo", '6'))),
 
         // Links in the outer archive that the manifest uses.
-        new("config-is-a-link", ImageArchiveRefusal.LinkNotAllowed, AppliesTo: Flat,
+        new("config-is-a-link", ImageArchiveRefusal.LinkNotAllowed,
             Model: model => ReplaceWithLink(model.Config, "../../etc/passwd")),
         new("manifest-is-a-link", ImageArchiveRefusal.LinkNotAllowed, Model: model => ReplaceWithLink(model.Manifest, "elsewhere")),
-        new("layer-is-a-link", ImageArchiveRefusal.LinkNotAllowed, AppliesTo: Flat, Layer: 2,
+        new("layer-is-a-link", ImageArchiveRefusal.LinkNotAllowed, Layer: 2,
             Model: model => ReplaceWithLink(model.Layers[1], "../" + model.Layers[0].Name)),
-        new("layer-is-a-hard-link", ImageArchiveRefusal.LinkNotAllowed, AppliesTo: Flat, Layer: 2,
+        new("layer-is-a-hard-link", ImageArchiveRefusal.LinkNotAllowed, Layer: 2,
             Model: model => { var member = model.Layers[1]; member.Type = '1'; member.Link = model.Layers[0].Name; member.Data = []; }),
 
         // The manifest.
-        new("manifest-is-not-json", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Flat, Model: ManifestIs("this is not json")),
-        new("manifest-is-not-an-array", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Flat, Model: ManifestIs("{}")),
-        new("manifest-is-an-empty-array", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Flat, Model: ManifestIs("[]")),
-        new("manifest-has-two-images", ImageArchiveRefusal.SeveralImages, AppliesTo: Flat,
+        new("manifest-is-not-json", ImageArchiveRefusal.ManifestInvalid, Model: ManifestIs("this is not json")),
+        new("manifest-is-not-an-array", ImageArchiveRefusal.ManifestInvalid, Model: ManifestIs("{}")),
+        new("manifest-is-an-empty-array", ImageArchiveRefusal.ManifestInvalid, Model: ManifestIs("[]")),
+        new("manifest-has-two-images", ImageArchiveRefusal.SeveralImages,
             Model: Manifest(text => "[" + text.TrimStart('[').TrimEnd(']') + "," + text.TrimStart('[').TrimEnd(']') + "]")),
-        new("manifest-repeats-a-key", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Flat,
+        new("manifest-repeats-a-key", ImageArchiveRefusal.ManifestInvalid,
             Model: Manifest(text => text.Replace("\"RepoTags\"", "\"Config\":\"other\",\"RepoTags\""))),
-        new("manifest-repeats-a-key-by-case", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Flat,
+        new("manifest-repeats-a-key-by-case", ImageArchiveRefusal.ManifestInvalid,
             Model: Manifest(text => text.Replace("\"RepoTags\"", "\"config\":\"other\",\"RepoTags\""))),
-        new("manifest-has-no-config", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Flat,
+        new("manifest-has-no-config", ImageArchiveRefusal.ManifestInvalid,
             Model: Manifest(text => text.Replace("\"Config\"", "\"Konfig\""))),
-        new("manifest-has-no-layers", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Flat,
+        new("manifest-has-no-layers", ImageArchiveRefusal.ManifestInvalid,
             Model: Manifest(text => text[..text.IndexOf("\"Layers\"", StringComparison.Ordinal)] + "\"Layers\":[]}]")),
-        new("manifest-layer-is-not-a-string", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Flat,
+        new("manifest-layer-is-not-a-string", ImageArchiveRefusal.ManifestInvalid,
             Model: Manifest(text => text.Replace("\"Layers\":[", "\"Layers\":[7,"))),
-        new("manifest-nests-too-deep", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Flat,
+        new("manifest-nests-too-deep", ImageArchiveRefusal.ManifestInvalid,
             Model: Manifest(text => text.Replace("\"Layers\"", "\"Extra\":" + new string('[', 40) + new string(']', 40) + ",\"Layers\""))),
-        new("manifest-is-over-the-json-limit", ImageArchiveRefusal.JsonTooLarge, AppliesTo: Flat,
+        new("manifest-is-over-the-json-limit", ImageArchiveRefusal.JsonTooLarge,
             Limits: model => Lower(limits => limits with { MaxJsonBytes = model.Manifest.Data.Length - 1 })),
-        new("config-is-over-the-json-limit", ImageArchiveRefusal.JsonTooLarge, AppliesTo: Flat,
-            Limits: model => Lower(limits => limits with { MaxJsonBytes = model.Config.Data.Length - 1 })),
-        new("config-name-is-not-a-known-form", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Flat,
+        new("config-is-over-the-json-limit", ImageArchiveRefusal.JsonTooLarge,
+            Image: _ => new() { ConfigOverride = PaddedConfig(4096) },
+            Limits: _ => Lower(limits => limits with { MaxJsonBytes = 3000 })),
+        new("config-name-is-not-a-known-form", ImageArchiveRefusal.UnsupportedLayout,
             Model: Manifest(text => System.Text.RegularExpressions.Regex.Replace(text, "\"Config\":\"[^\"]*\"", "\"Config\":\"config.json\""))),
         new("layer-name-is-not-a-known-form", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Flat, Layer: 1,
             Model: Manifest(text => text.Replace(".tar\"", ".layer\""))),
-        new("manifest-names-a-parent-folder", ImageArchiveRefusal.UnsafeName, AppliesTo: Flat, Layer: 1,
+        new("manifest-names-a-parent-folder", ImageArchiveRefusal.UnsafeName, Layer: 1,
             Model: Manifest(text => text.Replace("\"Layers\":[\"", "\"Layers\":[\"../"))),
-        new("manifest-uses-a-layer-from-a-url", ImageArchiveRefusal.ForeignLayer, AppliesTo: Flat,
-            Model: Manifest(text => text[..^2] + ",\"LayerSources\":{\"sha256:" + new string('a', 64) +
-                "\":{\"mediaType\":\"application/vnd.docker.image.rootfs.foreign.diff.tar.gzip\",\"size\":1,\"digest\":\"sha256:" +
-                new string('b', 64) + "\",\"urls\":[\"https://example.invalid/layer\"]}}}]")),
+        new("manifest-uses-a-layer-from-a-url", ImageArchiveRefusal.ForeignLayer,
+            Model: EditItem(item => item["LayerSources"] = new JsonObject
+            {
+                ["sha256:" + new string('a', 64)] = new JsonObject
+                {
+                    ["mediaType"] = "application/vnd.docker.image.rootfs.foreign.diff.tar.gzip",
+                    ["size"] = 1,
+                    ["digest"] = "sha256:" + new string('b', 64),
+                    ["urls"] = new JsonArray("https://example.invalid/layer")
+                }
+            })),
 
         // The names of the image.
-        new("no-tags", ImageArchiveRefusal.NoImageName, AppliesTo: Flat, Model: Manifest(text => text.Replace("\"RepoTags\":[", "\"RepoTags\":[],\"X\":["))),
-        new("tags-are-null", ImageArchiveRefusal.NoImageName, AppliesTo: Flat,
+        new("no-tags", ImageArchiveRefusal.NoImageName, Model: Manifest(text => text.Replace("\"RepoTags\":[", "\"RepoTags\":[],\"X\":["))),
+        new("tags-are-null", ImageArchiveRefusal.NoImageName,
             Model: Manifest(text => System.Text.RegularExpressions.Regex.Replace(text, "\"RepoTags\":\\[[^\\]]*\\]", "\"RepoTags\":null"))),
-        new("tag-has-upper-case", ImageArchiveRefusal.InvalidTag, AppliesTo: Flat, Model: Manifest(text => text.Replace("base:v2", "Base:v2"))),
-        new("tag-without-a-tag", ImageArchiveRefusal.InvalidTag, AppliesTo: Flat, Model: Manifest(text => text.Replace("base:v2", "base"))),
-        new("tag-is-a-digest", ImageArchiveRefusal.InvalidTag, AppliesTo: Flat,
+        new("tag-has-upper-case", ImageArchiveRefusal.InvalidTag, Model: Manifest(text => text.Replace("base:v2", "Base:v2"))),
+        new("tag-without-a-tag", ImageArchiveRefusal.InvalidTag, Model: Manifest(text => text.Replace("base:v2", "base"))),
+        new("tag-is-a-digest", ImageArchiveRefusal.InvalidTag,
             Model: Manifest(text => text.Replace("example.invalid/base:v2", "example.invalid/base@sha256:" + new string('c', 64)))),
-        new("nine-tags", ImageArchiveRefusal.TooManyTags, AppliesTo: Flat, Detail: "8",
+        new("nine-tags", ImageArchiveRefusal.TooManyTags, Detail: "8",
             Image: _ => new() { Tags = [.. Enumerable.Range(1, 9).Select(i => $"example.invalid/base:t{i}")] }),
 
         // The config.
-        new("config-is-swapped", ImageArchiveRefusal.HashMismatch, AppliesTo: Flat,
+        new("config-is-swapped", ImageArchiveRefusal.HashMismatch,
             Model: model => model.Config.Data = TestArchive.Utf8("{\"os\":\"linux\"}")),
-        new("config-is-missing", ImageArchiveRefusal.MissingMember, AppliesTo: Flat, Model: model => model.Members.Remove(model.Config)),
+        new("config-is-missing", ImageArchiveRefusal.MissingMember, Model: model => model.Members.Remove(model.Config)),
         new("config-is-not-json", ImageArchiveRefusal.ConfigInvalid, Image: Config("this is not json")),
         new("config-is-not-an-object", ImageArchiveRefusal.ConfigInvalid, Image: Config("[]")),
         new("config-has-a-byte-order-mark", ImageArchiveRefusal.ConfigInvalid,
@@ -227,9 +249,9 @@ public sealed class ImageArchiveRefusalTests
             Image: Config(image => image.ConfigFor([image.DiffIds[0], new string('e', 64), image.DiffIds[2]]))),
 
         // The layers of the archive.
-        new("layer-is-missing", ImageArchiveRefusal.MissingMember, AppliesTo: Flat, Layer: 2,
+        new("layer-is-missing", ImageArchiveRefusal.MissingMember, Layer: 2,
             Model: model => model.Members.Remove(model.Layers[1])),
-        new("layer-is-swapped", ImageArchiveRefusal.HashMismatch, AppliesTo: Flat, Layer: 2,
+        new("layer-is-swapped", ImageArchiveRefusal.HashMismatch, Layer: 2,
             Model: model => model.Layers[1].Data = [.. model.Layers[1].Data[..^1024], .. new byte[2048]]),
         new("layer-is-not-a-tar", ImageArchiveRefusal.NotAnArchive, Layer: 2, Image: ReplaceLayer(1, Fill(2048))),
         new("layer-is-empty", ImageArchiveRefusal.NotAnArchive, Layer: 2, Image: ReplaceLayer(1, [])),
@@ -253,6 +275,23 @@ public sealed class ImageArchiveRefusalTests
             Image: ReplaceLayer(1, new RawTar().File("sparse", [], patch: h => h[156] = (byte)'S').ToArray())),
         new("layer-has-an-unknown-kind-of-entry", ImageArchiveRefusal.UnsupportedMemberType, Layer: 2,
             Image: ReplaceLayer(1, new RawTar().File("odd", [], patch: h => h[156] = (byte)'Z').ToArray())),
+
+        // Names in the layout of Docker 25, where every file is a blob named by its hash.
+        new("blob-folder-has-another-hash-algorithm", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Blobs, Layer: 1,
+            Model: EditItem(item =>
+            {
+                var layers = item["Layers"]!.AsArray();
+                layers[0] = layers[0]!.GetValue<string>().Replace("sha256", "sha512", StringComparison.Ordinal);
+            })),
+        new("config-blob-is-in-another-folder", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Blobs,
+            Model: EditItem(item => item["Config"] = item["Config"]!.GetValue<string>().Replace("blobs/sha256/", "images/", StringComparison.Ordinal))),
+        new("layer-name-is-from-another-layout", ImageArchiveRefusal.UnsupportedLayout, Layer: 1,
+            Model: EditItem(item =>
+            {
+                var layers = item["Layers"]!.AsArray();
+                var name = layers[0]!.GetValue<string>();
+                layers[0] = name.StartsWith("blobs/", StringComparison.Ordinal) ? name[^64..] + ".tar" : "blobs/sha256/" + name[..64];
+            })),
 
         // The limits, lowered so that no test needs a big file.
         new("file-is-over-the-limit", ImageArchiveRefusal.FileTooLarge, Detail: "1000",
