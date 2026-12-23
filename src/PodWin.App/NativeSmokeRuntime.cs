@@ -146,7 +146,7 @@ internal sealed partial class NativeSmokeRuntime(
     bool newerWslc = false,
     bool containerRun = false, bool sandboxDestinations = false,
     TimeProvider? containerRunTimeProvider = null, bool imageLoad = false,
-    RuntimeChannel channel = RuntimeChannel.Direct)
+    RuntimeChannel channel = RuntimeChannel.Direct, bool pullAndRun = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -158,6 +158,7 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string NewerWslcArgument = "--native-smoke-newer-wslc";
     internal const string UnknownArchitectureArgument = "--native-smoke-unknown-architecture";
     internal const string ContainerRunArgument = "--native-smoke-container-run";
+    internal const string PullAndRunArgument = "--native-smoke-pull-and-run";
     internal const string OwnedSessionArgument = "--native-smoke-owned-session";
     internal const string OwnedStartFailureArgument = "--native-smoke-owned-start-failure";
     internal const string LateTerminationArgument = "--native-smoke-late-termination";
@@ -305,6 +306,9 @@ internal sealed partial class NativeSmokeRuntime(
     private int agentSandboxOperations;
     private readonly bool unknownArchitectureMode = unknownArchitecture;
     private readonly bool containerRunMode = containerRun;
+    private readonly bool pullAndRunMode = pullAndRun;
+    // The scenarios that run an image through the real executor against the fake session.
+    private bool RunFakeMode => containerRunMode || pullAndRunMode;
     private readonly bool sandboxDestinationsMode = sandboxDestinations;
     private readonly TimeProvider runTimeProvider = containerRunTimeProvider ?? TimeProvider.System;
     private readonly Dictionary<string, RunRow> runRows = [];
@@ -478,6 +482,10 @@ internal sealed partial class NativeSmokeRuntime(
         if (containerRunScenario && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The container-run native smoke scenario runs alone.", nameof(arguments));
+        var pullAndRunScenario = arguments.Contains(PullAndRunArgument, StringComparer.Ordinal);
+        if (pullAndRunScenario && arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
+            throw new ArgumentException("The pull-and-run native smoke scenario runs alone.", nameof(arguments));
         var sandboxDestinationsScenario = arguments.Contains(SandboxDestinationsArgument, StringComparer.Ordinal);
         if (sandboxDestinationsScenario && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
@@ -507,7 +515,8 @@ internal sealed partial class NativeSmokeRuntime(
             throw new ArgumentException("The human sandbox trial native smoke scenario runs alone.",
                 nameof(arguments));
         return new(retry,
-            succeed || events || imageTag || imageLoad || containerRunScenario ? NativeSmokeOwnedScenario.Succeed
+            succeed || events || imageTag || imageLoad || containerRunScenario || pullAndRunScenario
+                ? NativeSmokeOwnedScenario.Succeed
             : fail ? NativeSmokeOwnedScenario.StartFails
             : late ? NativeSmokeOwnedScenario.LateTermination : NativeSmokeOwnedScenario.Refuse,
             large, volumes, offscreen, longName,
@@ -527,7 +536,8 @@ internal sealed partial class NativeSmokeRuntime(
             imageTag: imageTag, emptyPicker: emptyPicker,
             humanSandboxTrialScenario: selectedHumanTrial.SingleOrDefault().Item2,
             newerWslc: newerWslcScenario, containerRun: containerRunScenario,
-            sandboxDestinations: sandboxDestinationsScenario, imageLoad: imageLoad, channel: channel);
+            sandboxDestinations: sandboxDestinationsScenario, imageLoad: imageLoad, channel: channel,
+            pullAndRun: pullAndRunScenario);
     }
 
     internal IRuntimeEventSource CreateEventSource()
@@ -1203,8 +1213,8 @@ internal sealed partial class NativeSmokeRuntime(
         "sha256:" + (Array.IndexOf(runReferences, reference) + 1).ToString("x64", System.Globalization.CultureInfo.InvariantCulture);
 
     internal RuntimeCapabilityContext ContainerRunCapabilityContext(RuntimeChannel channel) =>
-        new(containerRunMode ? RunSmokeWslcVersion : smokeClientVersion,
-            containerRunMode ? RunSmokeWslcVersion : smokeClientVersion, WslcSdk.PackageVersion, 26300,
+        new(RunFakeMode ? RunSmokeWslcVersion : smokeClientVersion,
+            RunFakeMode ? RunSmokeWslcVersion : smokeClientVersion, WslcSdk.PackageVersion, 26300,
             unknownArchitectureMode ? RuntimeArchitecture.Unknown : RuntimeArchitecture.X64, channel);
 
     // The Run form's reads of this PC, as fakes. The folder checker, the picker and the ports never touch the disk or the
@@ -1222,7 +1232,8 @@ internal sealed partial class NativeSmokeRuntime(
 
     internal IRunFolderChecker RunFolderChecker { get; } = new SmokeRunFolderChecker();
 
-    internal IHostPortReader RunPortReader { get; } = new SmokeRunPortReader();
+    internal IHostPortReader RunPortReader { get; } =
+        pullAndRun ? new SmokePullAndRunPortReader() : new SmokeRunPortReader();
 
     internal IRunFolderPicker RunFolderPicker { get; } = new SmokeRunFolderPicker();
 
@@ -1345,11 +1356,14 @@ internal sealed partial class NativeSmokeRuntime(
 
     private sealed class RunSession(NativeSmokeRuntime fixture, string reference) : IOrdinaryRunNativeSession
     {
-        public bool IsCapabilityAvailable() => fixture.containerRunMode && runReferences.Contains(reference);
+        public bool IsCapabilityAvailable() =>
+            fixture.RunFakeMode && (runReferences.Contains(reference) || PullAndRunRunOf(reference) is not null);
 
         public IReadOnlyList<OrdinaryNativeImage> ListImages()
         {
             fixture.Record("owned:run-list");
+            if (fixture.pullAndRunMode)
+                return fixture.PullAndRunNativeImages();
             if (reference == RunListFailureReference)
                 throw new IOException("Synthetic image list failure.", unchecked((int)0x80131620));
             return
@@ -1388,6 +1402,8 @@ internal sealed partial class NativeSmokeRuntime(
                 RunPortConflictReference => (OrdinaryContainerRunFailure.PortConflict, unchecked((int)0x80072740)),
                 RunStartFailureReference => (OrdinaryContainerRunFailure.Unclassified, unchecked((int)0x80004005)),
                 RunSessionLostReference => (OrdinaryContainerRunFailure.SessionLost, unchecked((int)0x800706BA)),
+                _ when PullAndRunRunOf(reference) == PullAndRunRun.StartFails =>
+                    (OrdinaryContainerRunFailure.PortConflict, unchecked((int)0x80072740)),
                 _ => null
             };
             if (failure is { } known)
@@ -1396,21 +1412,134 @@ internal sealed partial class NativeSmokeRuntime(
             {
                 fixture.runRows[id] = fixture.runRows[id] with
                 {
-                    State = reference == RunQuickExitReference ? "exited" : "running"
+                    State = reference == RunQuickExitReference || PullAndRunRunOf(reference) == PullAndRunRun.ExitsQuickly
+                        ? "exited" : "running"
                 };
                 if (reference == RunRefreshFailedReference)
                     fixture.failingRead = "owned:containers";
             }
         }
 
-        public OrdinaryNativeObservation Observe() => reference == RunQuickExitReference
-            ? new(OrdinaryNativeState.Exited, 3)
-            : new(OrdinaryNativeState.Running, null);
+        public OrdinaryNativeObservation Observe() =>
+            reference == RunQuickExitReference || PullAndRunRunOf(reference) == PullAndRunRun.ExitsQuickly
+                ? new(OrdinaryNativeState.Exited, 3)
+                : new(OrdinaryNativeState.Running, null);
 
         public void Dispose()
         {
         }
     }
+    // "Pull & run": starters of the shipped catalog that each end in their own way. The references are the pull references of the
+    // catalog, and Docker lists them by their short names. Every ID is a full digest. Nothing here uses the network or a real runtime.
+    internal enum PullAndRunPull { Succeeds, Fails, ListFails, NotListed }
+
+    internal enum PullAndRunRun { Runs, ExitsQuickly, StartFails, ImageChanges }
+
+    private sealed record PullAndRunStarter(string Reference, PullAndRunPull Pull, PullAndRunRun Run);
+
+    // NGINX is the whole journey. Caddy exits at once, Apache is created and can't start, Prometheus can't be pulled, Redis is pulled and
+    // its list can't be read, Valkey is pulled and is not in the list, Memcached changes its ID before it is created, and PostgreSQL
+    // needs a password.
+    private static readonly PullAndRunStarter[] pullAndRunStarters =
+    [
+        new("docker.io/library/nginx:alpine", PullAndRunPull.Succeeds, PullAndRunRun.Runs),
+        new("docker.io/library/caddy:alpine", PullAndRunPull.Succeeds, PullAndRunRun.ExitsQuickly),
+        new("docker.io/library/httpd:alpine", PullAndRunPull.Succeeds, PullAndRunRun.StartFails),
+        new("quay.io/prometheus/prometheus:latest", PullAndRunPull.Fails, PullAndRunRun.Runs),
+        new("docker.io/library/redis:7-alpine", PullAndRunPull.ListFails, PullAndRunRun.Runs),
+        new("docker.io/valkey/valkey:8-alpine", PullAndRunPull.NotListed, PullAndRunRun.Runs),
+        new("docker.io/library/memcached:alpine", PullAndRunPull.Succeeds, PullAndRunRun.ImageChanges),
+        new("docker.io/library/postgres:17-alpine", PullAndRunPull.Succeeds, PullAndRunRun.Runs)
+    ];
+
+    // The port that the web starters suggest is in use on this PC, so their forms move to the next one.
+    internal const int PullAndRunPortInUse = 8080;
+    // A container that exists once a starter was pulled: the name of the form of NGINX is taken, so the form numbers it.
+    private const string pullAndRunSeedContainerId = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
+
+    private readonly HashSet<string> pulledStarters = [];
+
+    private sealed class SmokePullAndRunPortReader : IHostPortReader
+    {
+        public HostPortSnapshot Read() => new([PullAndRunPortInUse], _ => HostPortState.Free);
+    }
+
+    // The way that Docker, inside WSLc, lists an image: an official image of Docker Hub by its short name, and every other one in full.
+    private static string PullAndRunListedName(string reference)
+    {
+        const string official = "docker.io/library/";
+        const string hub = "docker.io/";
+        return reference.StartsWith(official, StringComparison.Ordinal) ? reference[official.Length..]
+            : reference.StartsWith(hub, StringComparison.Ordinal) ? reference[hub.Length..]
+            : reference;
+    }
+
+    private static string PullAndRunImageId(PullAndRunStarter starter) =>
+        "sha256:" + (Array.IndexOf(pullAndRunStarters, starter) + 1).ToString("x64", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static PullAndRunStarter? PullAndRunOf(string imageName) =>
+        pullAndRunStarters.FirstOrDefault(starter => PullAndRunListedName(starter.Reference) == imageName);
+
+    private static PullAndRunRun? PullAndRunRunOf(string imageName) => PullAndRunOf(imageName)?.Run;
+
+    private void PullStarter(ImagePullRequest request, IProgress<ImagePullProgress> progress)
+    {
+        var starter = pullAndRunStarters.SingleOrDefault(candidate => request == new ImagePullRequest(candidate.Reference))
+            ?? throw new InvalidOperationException("Native smoke accepts only the starters of its pull-and-run scenario.");
+        progress.Report(new(ImagePullStage.Downloading, 1024, 2048));
+        if (starter.Pull == PullAndRunPull.Fails)
+        {
+            Record("owned:image-pull-fail");
+            throw new ImagePullException(unchecked((int)0x80070057));
+        }
+        progress.Report(new(ImagePullStage.Complete, 2048, 2048));
+        lock (gate)
+        {
+            pulledStarters.Add(starter.Reference);
+            runRows.TryAdd(pullAndRunSeedContainerId, new("nginx-web", "nginx:1.0", "exited", null, "127.0.0.1"));
+            // The pull worked; the read of the list that follows it fails once.
+            if (starter.Pull == PullAndRunPull.ListFails)
+                failingRead = "owned:images";
+        }
+        Record("owned:image-pull");
+    }
+
+    // What the pulled starters are called in the list, with two rows that are not the image of a starter: a tag of the same repository
+    // and a base image.
+    private string PullAndRunImageList()
+    {
+        lock (gate)
+            return string.Join('\n', new[]
+            {
+                new JsonObject { ["ID"] = "sha256:" + new string('a', 64), ["Repository"] = "alpine", ["Tag"] = "3", ["Size"] = "8 MB" }.ToJsonString(),
+                new JsonObject { ["ID"] = "sha256:" + new string('b', 64), ["Repository"] = "nginx", ["Tag"] = "stable", ["Size"] = "9 MB" }.ToJsonString()
+            }.Concat(PullAndRunListed().Select(starter =>
+            {
+                var name = PullAndRunListedName(starter.Reference);
+                var split = name.LastIndexOf(':');
+                return new JsonObject
+                {
+                    ["ID"] = PullAndRunImageId(starter), ["Repository"] = name[..split],
+                    ["Tag"] = name[(split + 1)..], ["Size"] = "2 MB"
+                }.ToJsonString();
+            })));
+    }
+
+    // The images that the executor of the fake session finds: the same as the list, except that one starter changes its ID.
+    private IReadOnlyList<OrdinaryNativeImage> PullAndRunNativeImages()
+    {
+        lock (gate)
+            return [.. PullAndRunListed().Select(starter => new OrdinaryNativeImage(
+                PullAndRunListedName(starter.Reference),
+                starter.Run == PullAndRunRun.ImageChanges
+                    ? new string('e', 64)
+                    : PullAndRunImageId(starter)["sha256:".Length..]))];
+    }
+
+    // Call this while holding the gate.
+    private IEnumerable<PullAndRunStarter> PullAndRunListed() => pullAndRunStarters.Where(starter =>
+        pulledStarters.Contains(starter.Reference) && starter.Pull != PullAndRunPull.NotListed);
+
     // Exact reads of the registered synthetic owner; its inventories are empty until the synthetic pull succeeds.
     private (string Entry, string Output)? OwnedRead(IReadOnlyList<string> arguments)
     {
@@ -1421,14 +1550,15 @@ internal sealed partial class NativeSmokeRuntime(
             ["container", "list", "--all", "--no-trunc", "--format", "json"] =>
                 ("owned:containers", ownedScenarioMode == NativeSmokeOwnedScenario.LateTermination
                     ? lateTerminationContainers
-                    : containerRunMode ? RunContainerList() : ownedNetworkContainers),
+                    : RunFakeMode ? RunContainerList() : ownedNetworkContainers),
             ["container", "inspect", "--format", "json", OwnedNetworkEndpointContainerId] =>
                 ("owned:container-inspect", ownedNetworkContainerInspect),
-            ["container", "inspect", "--format", "json", .. var ids] when containerRunMode && ids.Length > 0 &&
+            ["container", "inspect", "--format", "json", .. var ids] when RunFakeMode && ids.Length > 0 &&
                 ids.All(id => { lock (gate) return id == OwnedNetworkEndpointContainerId || runRows.ContainsKey(id); }) =>
                 ("owned:container-inspect", RunContainerInspect(ids)),
             ["image", "list", "--all", "--no-trunc", "--format", "json"] =>
-                ("owned:images", containerRunMode ? RunImageList()
+                ("owned:images", pullAndRunMode ? PullAndRunImageList()
+                    : containerRunMode ? RunImageList()
                     : imageTagScenario ? OwnedTagImageList() : ownedImagePulled ? pulledImageList : ""),
             ["network", "list", "--no-trunc", "--format", "json"] => ("owned:networks", networkRemoved
                 ? ownedNetworkList[..ownedNetworkList.IndexOf('\n')] : ownedNetworkList),
@@ -1788,6 +1918,12 @@ internal sealed partial class NativeSmokeRuntime(
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            // The starters of the pull-and-run scenario each end in their own way, and nothing else is accepted.
+            if (fixture.pullAndRunMode)
+            {
+                fixture.PullStarter(request, progress);
+                return;
+            }
             // Failing and cancellable references never mutate fixture state.
             if (request == new ImagePullRequest(FailingPullReference))
             {
