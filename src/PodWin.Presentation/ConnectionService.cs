@@ -138,6 +138,19 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
             plan, consent, context, cancellationToken);
     }
 
+    // Creation uses the host gates and the CLI route of removal; the service adds the WSLc 3.1.0 floor.
+    public async Task<ResourceCreateExecutionResult> CreateVolumeAsync(
+        VolumeCreatePlan plan, VolumeCreateConsent consent, RuntimeCapabilityContext context,
+        CancellationToken cancellationToken)
+    {
+        var currentGeneration = RequireConnection(plan.Session);
+        await ConfirmSessionAsync(
+            plan.Session, RuntimeOperation.VolumeRemove, cancellationToken, currentGeneration);
+        RequireConnection(plan.Session, currentGeneration);
+        return await new VolumeMutationService(client).CreateAsync(
+            plan, consent, context, cancellationToken);
+    }
+
     public async Task<NetworkMutationInventory> ReadNetworkInventoryAsync(
         RuntimeSession session, RuntimeCapabilityContext context, CancellationToken cancellationToken)
     {
