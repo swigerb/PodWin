@@ -134,6 +134,55 @@ public sealed partial class ContainerResourceUsageViewModel
 
     public void ResumeLive() => live?.Resume();
 
+    /// <summary>The Pause button of a run: it pauses a running run and resumes a paused one.</summary>
+    public void TogglePauseLive()
+    {
+        if (IsLivePaused)
+            ResumeLive();
+        else
+            PauseLive();
+    }
+
+    /// <summary>
+    /// The person moved the live switch. Turning it on needs a confirmation, so this returns true and starts nothing.
+    /// Turning it off stops the run. The window also sets the switch when a run starts or ends, and that is not a request.
+    /// </summary>
+    public bool SwitchMoved(bool isOn)
+    {
+        if (isOn == IsLive)
+            return false;
+        if (isOn)
+            return true;
+        StopLive(LiveStopReason.Person);
+        return false;
+    }
+
+    /// <summary>
+    /// The dialog closed. A run ends with it, unless the dialog only stepped aside for the confirmation of a run or a
+    /// refresh and opens again.
+    /// </summary>
+    public void DialogClosed(bool steppedAside)
+    {
+        if (!steppedAside)
+            StopLive(LiveStopReason.DialogClosed);
+    }
+
+    /// <summary>
+    /// Asks for the confirmation of live usage and starts it. Cancel starts nothing, and what starts is what the person
+    /// read: the exact session and the interval of the confirmation. Nothing is read before the person confirms.
+    /// </summary>
+    public async Task<bool> StartLiveWithConsentAsync(
+        Func<ConsentContent, CancellationToken, Task<bool>> confirm, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (LiveTarget is not { } target)
+            return false;
+        if (!await confirm(LiveConsent(target), cancellationToken))
+            return false;
+        cancellationToken.ThrowIfCancellationRequested();
+        return StartLive(target);
+    }
+
     /// <summary>Ends live usage and says why. The last values stay on screen until the person reads again.</summary>
     public void StopLive(LiveStopReason reason) => live?.Stop(reason);
 

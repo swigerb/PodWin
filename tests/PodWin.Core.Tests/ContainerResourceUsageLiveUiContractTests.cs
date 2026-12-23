@@ -29,10 +29,11 @@ public sealed class ContainerResourceUsageLiveUiContractTests
         Assert.Equal("{x:Bind ViewModel.CanToggleLive, Mode=OneWay}", (string?)toggle.Attribute("IsEnabled"));
         Assert.Equal("LiveToggle_Toggled", (string?)toggle.Attribute("Toggled"));
         var code = Source("PodWin.App", "ContainerResourceUsageDialog.xaml.cs");
-        // The switch asks for a confirmation and steps aside; only a change of the person is a request.
-        Assert.Contains("if (isOn == ViewModel.IsLive)", code);
+        // The decisions are the view model's and are tested there: the dialog only passes the switch on and steps aside.
+        Assert.Contains("ViewModel.SwitchMoved(((ToggleSwitch)sender).IsOn)", code);
         Assert.Contains("LiveRequested = true;", code);
-        Assert.Contains("ViewModel.StopLive(LiveStopReason.Person)", code);
+        Assert.DoesNotContain("StartLive(", code);
+        Assert.DoesNotContain("StopLive(", code);
     }
 
     [Fact]
@@ -152,16 +153,16 @@ public sealed class ContainerResourceUsageLiveUiContractTests
     }
 
     [Fact]
-    public void TheWindowAsksForTheConfirmationBeforeItStartsLiveUsageAndStopsItOnMinimizeAndClose()
+    public void TheWindowPutsTheConfirmationOnScreenAndNeverStartsLiveUsageItself()
     {
         var window = Source("PodWin.App", "MainWindow.xaml.cs");
 
+        // Cancel starts nothing, and what starts is what was confirmed: the view model decides, and its tests prove it.
         var start = window[window.IndexOf("private async Task StartLiveUsageAsync()", StringComparison.Ordinal)..];
         start = start[..start.IndexOf("private void AppWindow_Changed", StringComparison.Ordinal)];
-        Assert.True(start.IndexOf("ContentDialogPresenter.ConfirmAsync", StringComparison.Ordinal) <
-            start.IndexOf("resourceUsage.StartLive(target)", StringComparison.Ordinal));
-        Assert.Contains("resourceUsage.LiveConsent(target)", start);
-        Assert.Contains("resourceUsage.LiveTarget is not { } target", start);
+        Assert.Contains("resourceUsage.StartLiveWithConsentAsync(ConfirmLiveUsageAsync, lifetime.Token)", start);
+        Assert.Contains("ContentDialogPresenter.ConfirmAsync", start);
+        Assert.DoesNotContain("resourceUsage.StartLive(", window);
         Assert.Contains("AppWindow.Changed += AppWindow_Changed;", window);
         Assert.Contains("resourceUsage.StopLive(LiveStopReason.WindowMinimized)", window);
         Assert.Contains("resourceUsage.StopLive(LiveStopReason.DialogClosed)", window);
@@ -174,8 +175,8 @@ public sealed class ContainerResourceUsageLiveUiContractTests
         reading = reading[..reading.IndexOf("private async Task StartLiveUsageAsync()", StringComparison.Ordinal)];
         Assert.Matches(@"finally\s*\{[^}]*resourceUsage\.StopLive\(LiveStopReason\.DialogClosed\);", reading);
         var dialog = Source("PodWin.App", "ContainerResourceUsageDialog.xaml.cs");
-        Assert.Contains("ViewModel.StopLive(LiveStopReason.DialogClosed)", dialog);
-        Assert.Contains("if (!RefreshRequested && !LiveRequested)", dialog);
+        Assert.Contains("ViewModel.DialogClosed(steppedAside: RefreshRequested || LiveRequested)", dialog);
+        Assert.Contains("ViewModel.TogglePauseLive()", dialog);
         Assert.Equal(4, dialog.Split("ViewModel.NoteLiveInput()").Length - 1);
     }
 }

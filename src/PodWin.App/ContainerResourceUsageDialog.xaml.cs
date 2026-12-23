@@ -30,11 +30,7 @@ public sealed partial class ContainerResourceUsageDialog : ContentDialog, IAsync
         DialogBody.AddHandler(PointerMovedEvent, new PointerEventHandler((_, _) => ViewModel.NoteLiveInput()), true);
         DialogBody.AddHandler(PointerWheelChangedEvent, new PointerEventHandler((_, _) => ViewModel.NoteLiveInput()), true);
         // A live run ends with the dialog, unless the dialog is only out of the way for a confirmation or a refresh.
-        Closed += (_, _) =>
-        {
-            if (!RefreshRequested && !LiveRequested)
-                ViewModel.StopLive(LiveStopReason.DialogClosed);
-        };
+        Closed += (_, _) => ViewModel.DialogClosed(steppedAside: RefreshRequested || LiveRequested);
     }
 
     public ContainerResourceUsageViewModel ViewModel { get; }
@@ -64,19 +60,11 @@ public sealed partial class ContainerResourceUsageDialog : ContentDialog, IAsync
 
     private void LiveToggle_Toggled(object sender, RoutedEventArgs e)
     {
-        // The binding also sets the switch when a run starts or ends. Only a change of the person is a request.
-        var isOn = ((ToggleSwitch)sender).IsOn;
-        if (isOn == ViewModel.IsLive)
+        // The binding also sets the switch when a run starts or ends. Only a move of the person is a request.
+        if (!ViewModel.SwitchMoved(((ToggleSwitch)sender).IsOn))
             return;
-        if (isOn)
-        {
-            LiveRequested = true;
-            Hide();
-        }
-        else
-        {
-            ViewModel.StopLive(LiveStopReason.Person);
-        }
+        LiveRequested = true;
+        Hide();
     }
 
     private void IntervalBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -85,13 +73,7 @@ public sealed partial class ContainerResourceUsageDialog : ContentDialog, IAsync
             ViewModel.LiveIntervalSeconds = intervalSeconds[index];
     }
 
-    private void LivePause_Click(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel.IsLivePaused)
-            ViewModel.ResumeLive();
-        else
-            ViewModel.PauseLive();
-    }
+    private void LivePause_Click(object sender, RoutedEventArgs e) => ViewModel.TogglePauseLive();
 
     private void CopySnapshot_Click(object sender, RoutedEventArgs e)
     {

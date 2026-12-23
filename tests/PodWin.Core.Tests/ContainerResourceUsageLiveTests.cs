@@ -142,6 +142,172 @@ public sealed class ContainerResourceUsageLiveTests
     }
 
     [Fact]
+    public async Task CancelStartsNothingAndConfirmStartsTheExactSessionAtTheConfirmedInterval()
+    {
+        var clock = new LiveClock(start);
+        var reads = new CountingReads();
+        var model = Create(reads, clock);
+        Eligible(model);
+        model.LiveIntervalSeconds = 5;
+        ConsentContent? shown = null;
+
+        // Cancel: the confirmation is on screen before any reading, and nothing reads after it.
+        Assert.False(await model.StartLiveWithConsentAsync((content, _) =>
+        {
+            shown = content;
+            Assert.Equal(0, reads.Calls);
+            return Task.FromResult(false);
+        }, default));
+        Assert.Equal("Turn on live usage for 'PodWin' (ID 70)?", shown!.Title);
+        Assert.False(model.IsLive);
+        Assert.Equal(0, reads.Calls);
+        Assert.Equal(0, clock.PendingTimers);
+
+        // Confirm: it starts at the interval the confirmation named, and the first reading comes at once.
+        Assert.True(await model.StartLiveWithConsentAsync((content, _) =>
+        {
+            Assert.Equal(0, reads.Calls);
+            Assert.Contains("every 5 seconds", content.Explanation);
+            return Task.FromResult(true);
+        }, default));
+        Assert.True(model.IsLive);
+        Assert.Equal(1, reads.Calls);
+        await clock.WhenPendingAsync(1);
+        clock.Advance(TimeSpan.FromMilliseconds(4_900));
+        Assert.Equal(1, reads.Calls);
+        model.StopLive(LiveStopReason.Person);
+    }
+
+    [Fact]
+    public async Task NothingIsAskedWhereNothingCanStart()
+    {
+        var model = Create(new CountingReads(), new LiveClock(start));
+        var asked = false;
+
+        Assert.False(await model.StartLiveWithConsentAsync((_, _) =>
+        {
+            asked = true;
+            return Task.FromResult(true);
+        }, default));
+
+        Assert.False(asked);
+        Assert.False(model.IsLive);
+    }
+
+    [Fact]
+    public async Task ASessionOrAnIntervalThatChangedWhileTheConfirmationWasOpenStartsNothing()
+    {
+        var clock = new LiveClock(start);
+        var reads = new CountingReads();
+        var model = Create(reads, clock);
+        Eligible(model);
+
+        Assert.False(await model.StartLiveWithConsentAsync((_, _) =>
+        {
+            model.UpdateContext(new(target, target, SessionState.Stopped, true));
+            return Task.FromResult(true);
+        }, default));
+        Eligible(model);
+        Assert.False(await model.StartLiveWithConsentAsync((_, _) =>
+        {
+            model.LiveIntervalSeconds = 5;
+            return Task.FromResult(true);
+        }, default));
+
+        Assert.False(model.IsLive);
+        Assert.Equal(0, reads.Calls);
+        Assert.Equal(0, clock.PendingTimers);
+    }
+
+    [Fact]
+    public async Task AClosingWindowStartsNothingBeforeOrAfterTheConfirmation()
+    {
+        var reads = new CountingReads();
+        var model = Create(reads, new LiveClock(start));
+        Eligible(model);
+        using var before = new CancellationTokenSource();
+        before.Cancel();
+        using var during = new CancellationTokenSource();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => model.StartLiveWithConsentAsync(
+            (_, _) => throw new InvalidOperationException("Nothing is asked of a closing window."), before.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => model.StartLiveWithConsentAsync(
+            (_, _) =>
+            {
+                during.Cancel();
+                return Task.FromResult(true);
+            }, during.Token));
+
+        Assert.False(model.IsLive);
+        Assert.Equal(0, reads.Calls);
+    }
+
+    [Fact]
+    public async Task OnlyAMoveOfThePersonIsARequestAndTurningTheSwitchOffStopsTheRun()
+    {
+        var clock = new LiveClock(start);
+        var reads = new CountingReads();
+        var model = Create(reads, clock);
+        Eligible(model);
+
+        // The window sets the switch to what the run already is. That is not a request.
+        Assert.False(model.SwitchMoved(false));
+        // Turning it on asks for a confirmation and starts nothing.
+        Assert.True(model.SwitchMoved(true));
+        Assert.False(model.IsLive);
+        Assert.Equal(0, reads.Calls);
+
+        Assert.True(model.StartLive(target));
+        await clock.WhenPendingAsync(1);
+        Assert.False(model.SwitchMoved(true));
+        Assert.True(model.IsLive);
+        Assert.False(model.SwitchMoved(false));
+        Assert.False(model.IsLive);
+        Assert.Equal(english.GetString("ResourceUsageLiveStoppedPerson"), model.Status);
+    }
+
+    [Fact]
+    public async Task ThePauseButtonPausesARunningRunAndResumesAPausedOne()
+    {
+        var clock = new LiveClock(start);
+        var reads = new CountingReads();
+        var model = Create(reads, clock);
+        Eligible(model);
+        model.StartLive(target);
+        await clock.WhenPendingAsync(1);
+
+        model.TogglePauseLive();
+        Assert.True(model.IsLivePaused);
+        model.TogglePauseLive();
+        Assert.False(model.IsLivePaused);
+        await reads.CalledAsync(2);
+        await clock.WhenPendingAsync(1);
+        model.StopLive(LiveStopReason.Person);
+
+        model.TogglePauseLive();
+        Assert.False(model.IsLive);
+        Assert.False(model.IsLivePaused);
+    }
+
+    [Fact]
+    public async Task ClosingTheDialogEndsTheRunUnlessItOnlySteppedAside()
+    {
+        var clock = new LiveClock(start);
+        var reads = new CountingReads();
+        var model = Create(reads, clock);
+        Eligible(model);
+        model.StartLive(target);
+        await clock.WhenPendingAsync(1);
+
+        model.DialogClosed(steppedAside: true);
+        Assert.True(model.IsLive);
+
+        model.DialogClosed(steppedAside: false);
+        Assert.False(model.IsLive);
+        Assert.Equal(Format("ResourceUsageLiveStoppedDialogClosed", 10), model.Status);
+    }
+
+    [Fact]
     public async Task TheIntervalIsRememberedButCannotChangeWhileLiveIsOn()
     {
         var clock = new LiveClock(start);

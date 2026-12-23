@@ -1486,27 +1486,32 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         }
     }
 
-    // Live usage asks its own confirmation after the dialog stepped aside, and starts only for the exact session that
-    // the confirmation named. The dialog reopens with the run going, or without one when the person said no.
+    // Live usage asks its own confirmation after the dialog stepped aside, and starts only for the exact session and
+    // interval that the confirmation named. The dialog reopens with the run going, or without one when the person said no.
     private async Task StartLiveUsageAsync()
     {
         UpdateResourceUsageContext();
-        if (resourceUsage.LiveTarget is not { } target)
-            return;
+#if PODWIN_UI_SMOKE
+        if (!await resourceUsage.StartLiveWithConsentAsync(ConfirmLiveUsageAsync, lifetime.Token))
+            NativeSmokeRuntime.Instance.NoteLiveUsageEnded();
+#else
+        await resourceUsage.StartLiveWithConsentAsync(ConfirmLiveUsageAsync, lifetime.Token);
+#endif
+    }
+
+    private async Task<bool> ConfirmLiveUsageAsync(ConsentContent content, CancellationToken token)
+    {
         if (!await ContentDialogPresenter.ConfirmAsync(
-                Root.XamlRoot, resourceUsage.LiveConsent(target), lifetime.Token, dialog =>
+                Root.XamlRoot, content, token, dialog =>
                     Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(
                         dialog, ContainerResourceUsageDialog.LiveConsentAutomationId)))
-            return;
-        lifetime.Token.ThrowIfCancellationRequested();
+            return false;
+        // The session may have changed while the confirmation was open. The run starts only if it still matches.
         UpdateResourceUsageContext();
 #if PODWIN_UI_SMOKE
         NativeSmokeRuntime.Instance.NoteLiveUsageStarting();
-        if (!resourceUsage.StartLive(target))
-            NativeSmokeRuntime.Instance.NoteLiveUsageEnded();
-#else
-        resourceUsage.StartLive(target);
 #endif
+        return true;
     }
 
     private void AppWindow_Changed(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowChangedEventArgs args)
