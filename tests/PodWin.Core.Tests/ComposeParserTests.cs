@@ -94,6 +94,7 @@ public sealed class ComposeParserTests
     [InlineData("[]", "ExpectedMapping", 1, 1)]
     [InlineData("name: sample", "MissingServices", 1, 1)]
     [InlineData("services: {}\n---\nservices: {}", "ExpectedSingleDocument", 3, 1)]
+    [InlineData("services:\n  web:\n:\n...\nservices: private-value", "ExpectedSingleDocument", 5, 1)]
     [InlineData("services: {}\nservices: {}", "InvalidYaml", 2, 1)]
     [InlineData("services:\n  web:\n    image: private-value\n    ports: ]", "InvalidYaml", 4, 12)]
     public void ShapeErrorsHavePreciseLocations(string yaml, string code, long line, long column)
@@ -132,7 +133,7 @@ public sealed class ComposeParserTests
     [InlineData("services:\n  web: [private-value\n", 3, 1)]
     [InlineData("services: {}\n{\nservices: private-value", 3, 1)]
     [InlineData(":\n[\nprivate-value", 3, 1)]
-    [InlineData("services:\n  web:\n:\n...\nservices: private-value", 4, 1)]
+    [InlineData("services: {}*private-value", 2, 1)]
     public void MalformedDocumentFramingAndCollectionsHaveSanitizedLocations(
         string yaml, long line, long column)
     {
@@ -173,6 +174,17 @@ public sealed class ComposeParserTests
         Assert.Null(result.Error);
         // NEL is a YAML line break; other allowed scalars remain unchanged.
         Assert.Equal(text.Replace('\u0085', ' '), result.Document!.Services["web"].Image);
+    }
+
+    // GHSA-r5w3-c3gf-w53h: hashing a self-referencing key ended the process before YamlDotNet 18.1.2.
+    [Theory]
+    [InlineData("services: {}\n? &loop [*loop]\n: private-value", 2, 3)]
+    [InlineData("services: {web: {? &loop {*loop : a} : private-value}}", 1, 20)]
+    public void SelfReferencingMappingKeysReturnADiagnostic(string yaml, long line, long column)
+    {
+        var result = ComposeParser.Parse(yaml);
+        Assert.Null(result.Document);
+        Assert.Equal(new ComposeDiagnostic("ExpectedNonemptyText", line, column), result.Error);
     }
 
     [Theory]

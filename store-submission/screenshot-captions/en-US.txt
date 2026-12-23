@@ -1,0 +1,17 @@
+01-containers-light.png
+See which containers are running, which have stopped, and which image each one uses.
+
+02-container-logs-dark.png
+Choose when to start following container logs, then search the output.
+
+03-session-flyout-light.png
+Check the WSLc version and see whether the connected session is read-only.
+
+04-images-light.png
+Find an image by repository, tag, or ID and check its size.
+
+05-networks-light.png
+Open session controls to connect to a running PodWin-owned session and inspect its networks.
+
+06-agentsandboxes-dark.png
+See how much time each agent sandbox has left. Use Kill Switch to stop its container without deleting stored data.

@@ -182,11 +182,15 @@ Check-Stop 'stale-notes' 'Release body differs'
 $mock.body = Get-Content -Raw -LiteralPath "$work\notes.md"
 $attested.Clear()
 $message = (Invoke-StoreReleaseCheck 6>&1) -join "`n"
-if (!$message.Contains('DRAFT ONLY') -or $attested.Count -ne 3 -or (Compare-Object $storeNames $attested) -or
+if (!$message.Contains('DRAFT ONLY') -or !$message.Contains("$cache\Evidence") -or $message.Contains('public\PodWin.msixupload') -or
+    $message.Contains('git tag -a') -or $attested.Count -ne 3 -or (Compare-Object $storeNames $attested) -or
     (Get-ChildItem -LiteralPath $cache -Recurse -Filter 'issue-317.txt')) { throw 'Incorrect draft handoff.' }
 $mock.draft = $false
 $mock.published_at = '2020-01-01T11:00:00Z'
 Check-Stop 'public-mismatch' 'Download SHA-256 mismatch'
+if (Get-ChildItem -LiteralPath $cache -Recurse -File | Where-Object Name -in 'START-HERE.txt','PARTNER-CENTER.txt','RELEASE-NOTES.md') {
+    throw 'A draft or failed download must not produce submission instructions or public notes.'
+}
 
 $artifact.expired = $true
 $artifact.id = 64
@@ -198,17 +202,77 @@ if (!$beforeExport.Contains('export.csv') -or !$beforeExport.Contains('previousl
 }
 $prior = Get-ChildItem -LiteralPath $cache -Recurse -Filter 'issue-317.txt'
 if (!$prior -or (Get-Content $prior.FullName -Raw).Contains('listing CSV')) { throw 'Missing or premature receipt.' }
+$lines = $beforeExport -split '\r?\n'
+if ($lines -cnotcontains $prior.DirectoryName -or $prior.DirectoryName -cne $cache -or
+    @($lines | Where-Object { $_.Contains($cache) }).Count -ne 1) {
+    throw 'Print the stable release folder once, on its own line.'
+}
+if ($lines | Where-Object { $_ -cne $prior.DirectoryName -and $_.Length -gt 80 }) {
+    throw 'Release instructions wrap in an 80-column command window.'
+}
+foreach ($path in 'public\PodWin.msixupload','START-HERE.txt','Phase-A','Phase-B') {
+    if (!$beforeExport.Contains($path) -or !(Test-Path -LiteralPath (Join-Path $prior.DirectoryName $path))) {
+        throw "Missing or incorrect path in the release instructions: $path"
+    }
+}
+if ($beforeExport -notmatch '(?s)Phase-A.*[Uu]pload only.*public\\PodWin\.msixupload' -or
+    $beforeExport -match 'Test MSIX|\.\.\\export|results folder') { throw 'Missing upload gate or misleading directions.' }
+$first = $prior.DirectoryName
+if ((Get-Sha256 "$first\public\RELEASE-NOTES.md") -cne (Get-Sha256 "$work\notes.md")) {
+    throw 'Public release notes must match the verified release body, including WACK.'
+}
+function Read-Guide([string]$Folder) {
+    $private = Get-Content -LiteralPath "$Folder\START-HERE.txt" -Raw
+    $public = Get-Content -LiteralPath "$Folder\public\PARTNER-CENTER.txt" -Raw
+    if ($public.Contains($work) -or [Environment]::ExpandEnvironmentVariables($public) -cne $private) {
+        throw 'The public guide must resolve to the same paths without embedding the private cache path.'
+    }
+    $lines = $private -split '\r?\n'
+    foreach ($path in "$Folder\Phase-A", "$Folder\public\PodWin.msixupload", "$Folder\export.csv", "$root\tools\Check-StoreRelease.cmd") {
+        if ($lines -cnotcontains $path) { throw "Missing copyable path in START-HERE.txt: $path" }
+    }
+    if ($private -match '\bresults\b|test MSIX|one level|one folder up' -or
+        $private -notmatch '(?s)Phase A.*Start update.*only upload the file ending in "\.msixupload" from the public folder.*9\.4\.2\.0.*Submit for certification.*Phase-B') {
+        throw 'The guide must give direct upload instructions and retain the physical checks.'
+    }
+    $private
+}
+$guide = Read-Guide $first
+if ($guide -notmatch '(?s)Export listing.*export\.csv.*press O.*Check-StoreRelease\.cmd.*Screenshots > Desktop' -or
+    $guide.Contains('listing-import.csv')) { throw 'Missing export or launch directions before a CSV exists.' }
+$report = "$first\Phase-A\scout-x64-9.4.2-report.md"
+Add-Content -LiteralPath $report -Value 'Watcher notes'
+$reportHash = Get-Sha256 $report
+[void][IO.Directory]::CreateDirectory("$first\Screenshots\de-DE")
+'Local image' | Set-Content "$first\Screenshots\de-DE\01.png"
 $scenario = 'gone'
 $rows = @('Field,ID,Type (Type),default,en-us,de,es-ES,fr-FR,ja'; 'Description,2,Text,,a,b,c,d,e'
+    'DesktopScreenshot1,41,Image,,en.png,,,,'
+    'DesktopScreenshotCaption1,42,Text,,,caption,,,'
     'ReleaseNotes,3,Text,,a,b,c,d,e'; 1..20 | ForEach-Object { "Feature$_,$(699+$_),Text,,a,b,c,d,e" })
 $rows -replace 'fr-FR,ja','fr-FR,en' | Set-Content "$cache\export.csv"
 Check-Stop 'locale-alias' 'exactly one column'
+if ($guide -cne (Get-Content -LiteralPath "$first\START-HERE.txt" -Raw)) {
+    throw 'A failed listing export changed the last successful handoff.'
+}
 $rows | Set-Content "$cache\export.csv"
-Invoke-StoreReleaseCheck
-$result = @(Get-ChildItem -LiteralPath $cache -Recurse -Filter 'issue-317.txt' | Where-Object FullName -ne $prior.FullName)
-if ($result.Count -ne 1) { throw 'Only the completed public check may generate an issue draft.' }
+$afterExport = (Invoke-StoreReleaseCheck 6>&1) -join "`n"
+$result = @(Get-ChildItem -LiteralPath $cache -Recurse -Filter 'issue-317.txt')
+if ($result.Count -ne 1) { throw 'Keep one current issue draft.' }
 $dir = $result[0].DirectoryName
-$listing = Get-ChildItem -LiteralPath "$dir\store-submission" -Recurse -Filter '*.csv'
+$listing = Get-Item -LiteralPath "$dir\PodWin-9.4.2-listing-import.csv"
+$updated = Read-Guide $dir
+if ($dir -cne $first -or
+    ($updated -split '\r?\n') -cnotcontains $listing.FullName -or
+    $updated -notmatch '(?s)Import listings > Import \.csv.*listing-import\.csv' -or
+    !$updated.Contains('No Desktop screenshots in the export: de-DE, es-ES, fr-FR, ja-JP.') -or
+    ($updated -split '\r?\n') -cnotcontains "$dir\Screenshots\de-DE" -or $updated.Contains('Screenshots\en-US') -or
+    $updated.Contains('Export listing')) {
+    throw 'Use the same folder and show only the missing Desktop listings, ignoring captions and local PNGs.'
+}
+if (!$afterExport.Contains($dir) -or !$afterExport.Contains($listing.Name) -or $afterExport.Contains('export.csv')) {
+    throw 'The command window must identify the generated import, not the export.'
+}
 if (!(Get-Content -LiteralPath $result[0].FullName -Raw).Contains((Get-Sha256 $listing.FullName)) -or
     (Get-Sha256 "$dir\public\PodWin.msixupload") -ne $summary.upload.sha256) { throw 'Wrong handoff hashes.' }
 foreach ($arch in 'x64','arm64') {
@@ -216,6 +280,107 @@ foreach ($arch in 'x64','arm64') {
     $b = Get-Content -LiteralPath "$dir\Phase-B\scout-$arch-9.4.2-report.md" -Raw
     $digest = Get-Sha256 "$files\PodWin.App_9.4.2.0_$arch.msix"
     if (!$a.Contains($digest) -or $b.Contains($digest) -or !$b.Contains('Not run')) { throw 'Physical evidence conflated.' }
+}
+$priorImport = Get-Sha256 $listing.FullName
+Copy-Item -LiteralPath $listing.FullName -Destination "$cache\export.csv"
+Add-Content -LiteralPath "$cache\export.csv" -Value 'DesktopScreenshot2,44,Image,,,de.png,,,ja.png'
+$exportHash = Get-Sha256 "$cache\export.csv"
+$current = (Invoke-StoreReleaseCheck 6>&1) -join "`n"
+$currentDir = ($current -split '\r?\n') | Where-Object { $_ -ceq $first }
+$currentGuide = Read-Guide $currentDir
+if (!$current.Contains('No import needed') -or !$currentGuide.Contains('No import needed') -or
+    !$current.Contains('No Desktop screenshots in export: es-ES, fr-FR') -or
+    "$current`n$currentGuide" -match 'Import listings|listing-import\.csv' -or
+    (Test-Path -LiteralPath $listing.FullName) -or
+    (Get-Sha256 "$cache\History\$priorImport-$($listing.Name)") -cne $priorImport -or
+    (Get-Sha256 "$currentDir\export.csv") -cne $exportHash -or
+    (Get-Content -LiteralPath "$currentDir\issue-317.txt" -Raw).Contains('Prepared listing CSV')) {
+    throw 'Do not suggest reimporting a CSV when all five listing texts already match.'
+}
+Invoke-StoreReleaseCheck 6>$null
+if ((Get-Sha256 $report) -cne $reportHash -or (Get-Content "$first\Screenshots\de-DE\01.png") -cne 'Local image' -or
+    (Compare-Object @('assets','Evidence','History','public','Phase-A','Phase-B','Screenshots') @(Get-ChildItem $cache -Directory -Name))) {
+    throw 'Repeat checks must not reset reports, replace screenshots or leave new check folders.'
+}
+Add-Content -LiteralPath "$cache\export.csv" -Value 'DesktopScreenshot3,45,Image,,,,es.png,fr.png,'
+$complete = (Invoke-StoreReleaseCheck 6>&1) -join "`n"
+if ($complete.Contains('No Desktop screenshots') -or (Read-Guide $first).Contains('No Desktop screenshots')) {
+    throw 'Every language has a Desktop screenshot, including languages using short column names.'
+}
+
+# Exercise a fresh export with the real slot IDs, mixed language aliases and existing assets.
+$export = "$first\export.csv"
+$folder = "$first\ListingImport"
+$rows = @($rows | Where-Object { $_ -notmatch '^DesktopScreenshot' })
+$rows += 'Trailer1,1000,Relative path (or URL to file in Partner Center),,https://example.org/trailer,,,,'
+foreach ($slot in 1..6) {
+    $rows += "DesktopScreenshot$slot,$(99+$slot),Relative path (or URL to file in Partner Center),,https://example.org/old$slot,,,,"
+    $rows += "DesktopScreenshotCaption$slot,$(149+$slot),Text,Default,Old caption,,,,"
+}
+$rows | Set-Content -LiteralPath $export -Encoding utf8BOM
+$exportHash = Get-Sha256 $export
+$bitmap = [Drawing.Bitmap]::new(1366,768)
+try {
+    foreach ($locale in $locales) {
+        $inputDir = [IO.Directory]::CreateDirectory("$first\Screenshots\$locale").FullName
+        Copy-Item -LiteralPath "$root\store-submission\screenshot-captions\$locale.txt" -Destination "$inputDir\CAPTIONS.txt"
+        foreach ($line in Get-Content "$inputDir\CAPTIONS.txt" | Where-Object { $_ -like '*.png' }) {
+            $bitmap.SetPixel(0, 0, [Drawing.Color]::FromArgb(255, $locale[0], $line[1], 0))
+            $bitmap.Save("$inputDir\$line", [Drawing.Imaging.ImageFormat]::Png)
+        }
+    }
+}
+finally { $bitmap.Dispose() }
+$bulk = (Invoke-StoreReleaseCheck 6>&1) -join "`n"
+$guide = Read-Guide $first
+$csv = "$folder\$($listing.Name)"
+$import = @(Import-Csv -LiteralPath $csv)
+if ($bulk -notmatch 'Import listings > Import folder' -or !$bulk.Contains($folder) -or !$guide.Contains($folder) -or
+    "$bulk`n$guide" -match 'Import \.csv|No import needed|Add PNGs' -or (Test-Path -LiteralPath $listing.FullName) -or
+    @(Get-ChildItem -LiteralPath $folder -Force).Count -ne 31 -or (Get-Sha256 $export) -cne $exportHash -or
+    ($import | Where-Object Field -eq 'Trailer1').'en-us' -cne 'https://example.org/trailer' -or
+    ($import | Where-Object Field -eq 'Description').'en-us' -ceq 'a') {
+    throw 'Offer one folder with the updated text, preserved trailer and exactly 30 PNGs and one CSV.'
+}
+$columns = @{'en-US'='en-us';'de-DE'='de';'es-ES'='es-ES';'fr-FR'='fr-FR';'ja-JP'='ja'}
+foreach ($locale in $columns.Keys) {
+    $column = $columns[$locale]
+    $lines = @(Get-Content "$first\Screenshots\$locale\CAPTIONS.txt" | Where-Object { $_ })
+    foreach ($slot in 1..6) {
+        $image = $import | Where-Object Field -ceq "DesktopScreenshot$slot"
+        $caption = $import | Where-Object Field -ceq "DesktopScreenshotCaption$slot"
+        $png = $lines[2*$slot-2]
+        if ($image.$column -cne "ListingImport/$locale-$png" -or $caption.$column -cne $lines[2*$slot-1] -or
+            $caption.default -cne 'Default' -or
+            (Get-Sha256 "$folder\$locale-$png") -cne (Get-Sha256 "$first\Screenshots\$locale\$png")) {
+            throw "Wrong folder, image or caption for $locale slot $slot."
+        }
+        $image.$column = "https://example.org/$locale/$slot"
+    }
+}
+$priorCsv = Get-Sha256 $csv
+$small = "$first\Screenshots\en-US\01-containers-light.png"
+$icon = [Drawing.Bitmap]::new(32,32)
+try { $icon.Save($small, [Drawing.Imaging.ImageFormat]::Png) }
+finally { $icon.Dispose() }
+Check-Stop 'small-image' 'at least 1366 x 768'
+Copy-Item -LiteralPath "$folder\en-US-01-containers-light.png" -Destination $small -Force
+$bad = "$first\Screenshots\ja-JP\CAPTIONS.txt"
+$original = [IO.File]::ReadAllText($bad)
+[IO.File]::WriteAllText($bad, $original.Replace($original.Split("`n")[1].Trim(), ('x' * 201)))
+Check-Stop 'long-caption' '1-200 characters'
+[IO.File]::WriteAllText($bad, $original)
+$rows[0..($rows.Count-2)] | Set-Content -LiteralPath $export
+Check-Stop 'missing-row' 'DesktopScreenshotCaption6'
+if ((Get-Sha256 $csv) -cne $priorCsv -or (Read-Guide $first) -cne $guide) { throw 'Bad inputs replaced the valid folder.' }
+($import | ConvertTo-Csv -UseQuotes AsNeeded) | Set-Content -LiteralPath $export
+'Do not upload' | Set-Content -LiteralPath "$folder\notes.txt"
+Check-Stop 'extra-file' 'unexpected item'
+[IO.File]::Delete("$folder\notes.txt")
+$again = (Invoke-StoreReleaseCheck 6>&1) -join "`n"
+if (!$again.Contains('Skip the import') -or !(Read-Guide $first).Contains('Skip the import') -or
+    (Get-Sha256 $csv) -cne $priorCsv -or (Get-Sha256 $report) -cne $reportHash) {
+    throw 'Re-exported URLs and matching captions should prompt preview, not another upload.'
 }
 Add-Content -LiteralPath "$cache\wack-evidence.zip" -Value 'changed'
 Check-Stop 'gone' 'Existing file differs'

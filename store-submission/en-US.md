@@ -3,68 +3,78 @@
 ## Short description
 
 ```text
-PodWin is a free Windows 11 app for Microsoft WSLc containers. Use owned sessions; browse, filter, sort and inspect containers, images and read-only inventories; review logs; and run consent-gated local MCP Agent Sandboxes with zero telemetry.
+Run and manage Linux containers on Windows 11 without typing commands. Pull images, follow logs, and open web apps in your browser, or give a local AI coding agent a sandbox you control. Free, native, and no telemetry. Requires WSL.
 ```
 
 ## Description
 
 ```text
-Requirements: PodWin requires Microsoft WSLc client 3.0.3 or later. Tested versions: 3.0.3, 3.0.4, 3.0.5 and 3.1.0. Newer WSLc versions are not blocked. After successful discovery, PodWin shows the informational "Newer than tested" notice when the WSLc client is newer than 3.1.0 or the Windows build is unreviewed. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin runs on x64 and Arm64 PCs with Windows 11 24H2 (build 26100) or later. Install Microsoft WSL 2.9.3 or later and the WSLc client and installed runtime separately. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require Windows 11 build 26100 or later, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300 and later, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. Agent Sandbox streaming also requires installed WSLc runtime 3.0.5 or later on every build. CLI-route reads and image, network and volume removal require Windows 11 24H2 (build 26100) or later, and WSLc client 3.0.3 or later.
+PodWin is a free, native Windows 11 app for running and managing Linux containers with WSLc, the container feature in Windows Subsystem for Linux (WSL). WSL comes from Microsoft and is installed separately.
 
-PodWin is a free, native Windows 11 desktop app with Fluent 2 design for Microsoft WSLc containers.
+Pull an image, run it, follow its logs, and open it in your browser without typing a command. PodWin shows you exactly what it will do and asks before it downloads, runs, changes, or deletes anything.
 
-STARTUP AND OWNED SESSIONS
-At startup, PodWin checks the WSLc prerequisite and provides setup guidance if WSLc is missing. It discovers existing WSLc sessions and connects only after confirmation.
+RUN AND MANAGE CONTAINERS
+• Pull public images and run them with a name, arguments, and a local port
+• Start, stop, restart, and delete containers
+• Open a container's web page in your browser
+• Try an image in a sandbox with networking off (supported x64 PCs only)
+• Remove images, volumes, and networks you no longer need
 
-With consent, PodWin can create, reconnect to, check state for, and terminate a dedicated PodWin-owned WSLc session.
+FIND PROBLEMS FASTER
+• Follow, search, and save container logs
+• See a snapshot of CPU and memory use
+• Watch session events as they happen
+• Check ports, mounts, and networks. Environment values stay hidden until you reveal them
 
-CONTAINERS AND IMAGES
-Browse, filter, and sort containers, inspect container details, and view bounded logs with Follow, including WSLc 3.0.5. Open published loopback ports in the default browser.
+SANDBOXES FOR AI CODING AGENTS
+• Connect a local coding agent through the Model Context Protocol (MCP)
+• Each sandbox is a separate Linux container with networking turned off
+• You approve every sandbox and every command. An agent's request never counts as your consent
+• Stop a sandbox with one click, with no extra prompt
+• Agent access is off by default, and you turn it on for one launch at a time
 
-Browse the local image inventory and image details. Pull an image into the PodWin-owned session only after explicit consent.
+Sandbox isolation has not been independently verified.
 
-From the Images page, start a container from a local image. Run opens a form, then asks you to review and confirm before anything starts.
+PRIVATE BY DEFAULT
+PodWin has no account, sends no telemetry, and does not watch your containers in the background. Its diagnostic logs stay on your PC and never contain container output.
 
-NETWORKS AND VOLUMES
-Browse networks and delete unused networks in a running PodWin-owned session with consent. Browse volume inventory and details, and delete unused volumes, with values redacted by default. Volume Delete uses the CLI route and requires Windows 11 24H2 (build 26100) or later, and WSLc client 3.0.3 or later. PodWin cannot create volumes, remove in-use volumes, force-remove volumes, prune volumes, or reclaim VHDX or disk space.
+MADE FOR WINDOWS 11
+Fluent design in light, dark, or high contrast. Keyboard shortcuts, a command palette (Ctrl+K), and screen reader support. Available in English, German, Spanish, French, and Japanese.
 
-AGENT SANDBOXES
-A built-in local MCP server exposes four tools for local AI coding agents. Agent Sandboxes use private WSLc session containers with networking disabled. The MCP listener is off by default. Select Enable MCP for this launch; PodWin then asks "Enable agent MCP for this launch?" and requires "Enable for this launch"; enablement applies only to that launch. Each create, execute, and destroy request requires fresh confirmation. PodWin never treats an agent request as user consent and performs no background polling. A sidecar running under a different Windows account or elevation is refused with "PodWin refused this MCP sidecar." Kill Switch stops one exact sandbox with one click and no confirmation dialog. Isolation has not been independently qualified; no secure isolation or reclaimed bytes are claimed.
+GOOD TO KNOW
+• Your session and sandbox disks stay on your PC if you uninstall or reset PodWin. The built-in User Guide and the PodWin website explain how to remove them.
+• PodWin is not a Docker client. It does not support the Docker API or Kubernetes.
 
-INTERFACE AND PRIVACY
-Ctrl+K opens the Command Palette from anywhere in the main window. Use Ctrl+1 through Ctrl+6 for page navigation and Ctrl+, for Settings; Ctrl+7 and Ctrl+8 are unassigned. Keyboard navigation and screen-reader support are included. Choose Light, Dark, or Use Windows setting; the interface uses Fluent 2 and Mica. Turn Start at sign-in on or off in Settings > Updates and startup.
+SYSTEM REQUIREMENTS
+• Windows 11 24H2 (build 26100) or later, on x64 or Arm64
+• WSL 3.0.5 or later. To get it, run "wsl --update" in a terminal. WSL 3.0.3 and 3.0.4 work with limits.
 
-PodWin sends zero telemetry. Diagnostics remain local, redacted, and size-bounded. The owned-session disk and ownership record and Agent Sandboxes disks and ownership records are kept outside the package. Owned-session data survives session termination, uninstall, and Reset; sandbox data survives Destroy, uninstall, and Reset. PodWin never deletes them, and WSLc registrations can remain. The removal steps are in the app's User Guide and on the PodWin website.
-
-ABOUT AND COMPATIBILITY
-PodWin is developed by Brian Swiger and published by MightyB. This is not a Docker client: PodWin makes no Docker API, Kubernetes, or Docker compatibility claims.
-
-Microsoft Store manages updates.
+PodWin is developed by Brian Swiger and published by MightyB.
 ```
 
 ## Feature bullets
 
 ```text
-Discover WSLc prerequisites and existing sessions; connect only after explicit confirmation
-Create, reconnect to, check state and terminate a dedicated owned WSLc session with consent
-Retain owned-session and sandbox disks and ownership records after termination or Destroy, uninstall and Reset
-Filter, sort and inspect containers and container details
-View bounded container logs with Follow, including WSLc 3.0.5
-Open published loopback ports in the default browser
-Browse local OCI image inventories and details, pull with consent, or start a local image with review and confirmation
-Browse networks and delete unused networks in a running PodWin-owned session with consent
-Browse volume inventory and details, and delete unused volumes with consent
-Keep volume creation, in-use removal, force removal, pruning and reclamation unavailable
-Expose four MCP tools for private, network-disabled Agent Sandboxes
-Keep the MCP listener off by default and require consent
-Require fresh confirmation for MCP create, execute and destroy; agent requests never grant permission
-Navigate with Ctrl+K, Ctrl+1 through Ctrl+6, and Ctrl+,
-Support keyboard and screen-reader use with Light, Dark and Windows setting themes
-Use Fluent 2 and Mica in a Windows UI
-Send zero telemetry and keep diagnostics local, redacted and size-bounded
-Open the built-in User Guide
-Find retained-data removal steps in the User Guide and on the PodWin website
-Use clear, WSLc-focused session, inventory and container workflows
+Pull public container images
+Run an image with a name, arguments, and a local port
+Start, stop, restart, and delete containers
+Open a container's web page in your browser
+Follow, search, and save container logs
+See a snapshot of CPU and memory use
+Watch session events as they happen
+Check ports, mounts, and networks
+Environment values stay hidden until you reveal them
+Remove unused images, volumes, and networks
+Try an image in a sandbox with networking off (supported x64 PCs)
+Give a local AI coding agent a sandbox through MCP
+Approve every agent sandbox and command yourself
+Stop an agent sandbox with one click
+Review the exact change before you confirm it
+No account and no telemetry
+Native Windows 11 design in light, dark, or high contrast
+Keyboard shortcuts and a command palette (Ctrl+K)
+Available in English, German, Spanish, French, and Japanese
+Built-in User Guide that works offline
 ```
 
 ## What's new

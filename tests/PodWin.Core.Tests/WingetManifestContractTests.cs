@@ -62,19 +62,16 @@ public sealed class WingetManifestContractTests
     }
 
     [Fact]
-    public void ReadmePublishesOfficialStoreAndDirectInstallRoutes()
+    public void ReadmePublishesTheStoreAsTheOnlyInstallRoute()
     {
         var readme = SourceTree.Read("README.rst");
         Assert.Contains(
             "https://apps.microsoft.com/detail/9P48Q1CXZ8KH", readme);
         Assert.Contains(
-            "ms-windows-store://pdp/?productid=9P48Q1CXZ8KH", readme);
-        Assert.Contains(
             "winget install --id 9P48Q1CXZ8KH --source msstore", readme);
-        Assert.Contains("optional unsigned Velopack", readme,
-            StringComparison.Ordinal);
-        Assert.Contains("Windows SmartScreen may warn", readme,
-            StringComparison.Ordinal);
+        // GitHub removes ms-windows-store links, so the web listing is the only link that works there.
+        Assert.DoesNotContain("ms-windows-store:", readme, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Velopack", readme, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("winget-pkgs pull request", readme,
             StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("winget install MightyB.PodWin", readme,

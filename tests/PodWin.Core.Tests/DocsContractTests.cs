@@ -995,10 +995,8 @@ public sealed class DocsContractTests
     }
 
     [Fact]
-    public void ReadmeDistinguishesReadOnlyAndStateChangingAgentRequests()
+    public void McpGuideDistinguishesReadOnlyAndStateChangingAgentRequests()
     {
-        var readme = Flat(Read("README.rst"));
-
         var listTool = SourceTree.Read(@"src\PodWin.McpServer\SandboxMcpTools.cs");
         var consent = SourceTree.Read(@"src\PodWin.App\AgentSandboxes\WinUiSandboxConsent.cs");
         Assert.Contains("case \"list_sandboxes\":", listTool, StringComparison.Ordinal);
@@ -1010,18 +1008,13 @@ public sealed class DocsContractTests
         Assert.Contains("session.Revision", SourceTree.Read(@"src\PodWin.Presentation\AgentSandboxConsent.cs"),
             StringComparison.Ordinal);
 
-        Assert.Contains(
-            "State-changing agent requests (create, exec, and destroy) need confirmation.",
-            readme,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "The read-only list_sandboxes request does not need confirmation.",
-            readme,
-            StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "You confirm every agent request.",
-            readme,
-            StringComparison.Ordinal);
+        var guide = Flat(Read("docs", "mcp-integration.rst"));
+        Assert.Contains("* ``list_sandboxes``", guide, StringComparison.Ordinal);
+        Assert.Contains("Create, execute, and destroy each need UI confirmation.", guide, StringComparison.Ordinal);
+
+        var readme = Flat(Read("README.rst"));
+        Assert.Contains("You approve each sandbox and every command", readme, StringComparison.Ordinal);
+        Assert.DoesNotContain("You confirm every agent request.", readme, StringComparison.Ordinal);
 
         Assert.Contains(
             "case \"list_sandboxes\":",
@@ -1240,8 +1233,7 @@ public sealed class DocsContractTests
             Assert.Contains(consentFocusFact, whatsNew, StringComparison.Ordinal);
             Assert.Contains(closeFocusFact, whatsNew, StringComparison.Ordinal);
             Assert.DoesNotContain(staleLabel, whatsNew, StringComparison.Ordinal);
-            foreach (var fact in new[] { "x64", "Arm64", "24H2", "26100", "26200", "26300",
-                         "3.0.3", "3.0.4", "3.0.5", "3.1.0" })
+            foreach (var fact in new[] { "x64", "Arm64", "24H2", "26100", "3.0.3", "3.0.4", "3.0.5" })
             {
                 Assert.Contains(fact, description);
             }
@@ -1271,273 +1263,173 @@ public sealed class DocsContractTests
         Assert.Contains("10.0.26100.0", project, StringComparison.Ordinal);
     }
 
+    // Each language states these facts in this order: networking is off, every sandbox and command is approved, an
+    // agent request is not consent, agent access is off by default, isolation is unverified, disks stay after uninstall
+    // or Reset, no telemetry, not a Docker client.
+    private static readonly (string Locale, string RequirementsHeading, string[] Facts)[] storeSafetyFacts =
+    [
+        ("en-US", "SYSTEM REQUIREMENTS",
+        [
+            "with networking turned off", "You approve every sandbox and every command",
+            "never counts as your consent", "Agent access is off by default",
+            "Sandbox isolation has not been independently verified.",
+            "stay on your PC if you uninstall or reset PodWin", "sends no telemetry", "PodWin is not a Docker client."
+        ]),
+        ("de-DE", "SYSTEMANFORDERUNGEN",
+        [
+            "mit deaktiviertem Netzwerk", "Sie genehmigen jede Sandbox und jeden Befehl",
+            "gilt nie als Ihre Zustimmung", "Der Agentenzugriff ist standardmäßig ausgeschaltet",
+            "Die Isolation der Sandboxes wurde nicht unabhängig geprüft.",
+            "bleiben auf Ihrem PC, wenn Sie PodWin deinstallieren oder zurücksetzen", "sendet keine Telemetrie",
+            "PodWin ist kein Docker-Client."
+        ]),
+        ("es-ES", "REQUISITOS DEL SISTEMA",
+        [
+            "con la red desactivada", "Usted aprueba cada espacio aislado y cada comando",
+            "nunca cuenta como su consentimiento",
+            "El acceso de los agentes está desactivado de forma predeterminada",
+            "El aislamiento de estos espacios no se ha verificado de forma independiente.",
+            "permanecen en su equipo si desinstala o restablece PodWin", "no envía telemetría",
+            "PodWin no es un cliente de Docker."
+        ]),
+        ("fr-FR", "CONFIGURATION SYSTÈME REQUISE",
+        [
+            "dont le réseau est désactivé", "Vous approuvez chaque bac à sable et chaque commande",
+            "ne vaut jamais consentement de votre part", "L'accès des agents est désactivé par défaut",
+            "L'isolement des bacs à sable n'a pas été vérifié de manière indépendante.",
+            "restent sur votre PC si vous désinstallez ou réinitialisez PodWin", "n'envoie aucune télémétrie",
+            "PodWin n'est pas un client Docker."
+        ]),
+        ("ja-JP", "システム要件",
+        [
+            "ネットワークを無効にした独立したLinuxコンテナー",
+            "サンドボックスの作成もコマンドの実行も、毎回ユーザーが承認します",
+            "ユーザーの同意とみなされることはありません", "エージェントのアクセスは既定でオフです",
+            "サンドボックスの分離は、独立した検証を受けていません。",
+            "アンインストールまたはリセットしても、セッションとサンドボックスのディスクはPCに残ります",
+            "テレメトリを送信せず", "PodWinはDockerクライアントではありません。"
+        ]),
+    ];
+
     [Fact]
-    public void StoreNetworkDeleteAndUnassignedShortcutTextMatchesAllLocales()
+    public void StoreDescriptionsLeadWithThePurposeAndEndWithRequirements()
     {
-        AssertNetworkDeleteAndShortcutFacts();
+        foreach (var (locale, requirementsHeading, _) in storeSafetyFacts)
+            AssertStoreDescriptionShape(StoreDescription(locale), requirementsHeading, locale);
+    }
 
-        AssertNetworkTextMutationRejected(
-            "English network read-only copy",
-            Read("store-submission", "en-US.md"),
-            Read("store-submission", "en-US.md").Replace(
-                "Browse networks and delete unused networks in a running PodWin-owned session with consent",
-                "List and inspect networks read-only in a running PodWin-owned session",
-                StringComparison.Ordinal));
-        AssertNetworkTextMutationRejected(
-            "English network unused wording dropped",
-            Read("store-submission", "en-US.md"),
-            Read("store-submission", "en-US.md").Replace(
-                "Browse networks and delete unused networks",
-                "Browse networks and delete networks",
-                StringComparison.Ordinal));
-        AssertNetworkTextMutationRejected(
-            "German missing Ctrl+7 and Ctrl+8 sentence",
-            Read("store-submission", "de-DE.md"),
-            Read("store-submission", "de-DE.md").Replace(
-                "Ctrl+7 und Ctrl+8 sind nicht zugewiesen.",
-                "Ctrl+7 and Ctrl+8 are unassigned.",
-                StringComparison.Ordinal));
-        AssertNetworkTextMutationRejected(
-            "Spanish read-only network copy",
-            Read("store-submission", "es-ES.md"),
-            Read("store-submission", "es-ES.md").Replace(
-                "Examina y elimina redes no utilizadas",
-                "Lista e inspecciona redes de solo lectura",
-                StringComparison.Ordinal));
-        AssertNetworkTextMutationRejected(
-            "Spanish description unused wording dropped",
-            Read("store-submission", "es-ES.md"),
-            Read("store-submission", "es-ES.md").Replace(
-                "Examina y elimina redes no utilizadas",
-                "Examina y elimina redes",
-                StringComparison.Ordinal));
-        AssertNetworkTextMutationRejected(
-            "French description unused wording dropped",
-            Read("store-submission", "fr-FR.md"),
-            Read("store-submission", "fr-FR.md").Replace(
-                "Parcourez et supprimez les réseaux inutilisés",
-                "Parcourez et supprimez les réseaux",
-                StringComparison.Ordinal));
-        AssertNetworkTextMutationRejected(
-            "Japanese description unused wording dropped",
-            Read("store-submission", "ja-JP.md"),
-            Read("store-submission", "ja-JP.md").Replace(
-                "未使用のネットワーク",
-                "ネットワーク",
-                StringComparison.Ordinal));
-        AssertNetworkTextMutationRejected(
-            "Spanish consent wording dropped",
-            Read("store-submission", "es-ES.md"),
-            Read("store-submission", "es-ES.md").Replace(
-                "con consentimiento",
-                "sin consentimiento",
-                StringComparison.Ordinal));
-        AssertNetworkTextMutationRejected(
-            "French consent wording dropped",
-            Read("store-submission", "fr-FR.md"),
-            Read("store-submission", "fr-FR.md").Replace(
-                "avec consentement",
-                "sans consentement",
-                StringComparison.Ordinal));
-        AssertNetworkTextMutationRejected(
-            "README missing network Delete",
-            Read("README.rst"),
-            Read("README.rst").Replace(
-                "Read networks and delete unused networks for the PodWin-owned session with consent.",
-                "Read networks for the PodWin-owned session.",
-                StringComparison.Ordinal));
-
-        static void AssertNetworkTextMutationRejected(string name, string original, string mutated)
+    [Fact]
+    public void StoreListingsKeepTheSameFactsAndStructureInEveryLanguage()
+    {
+        var outline = Outline(StoreDescription("en-US"));
+        foreach (var (locale, _, facts) in storeSafetyFacts)
         {
-            Assert.NotEqual(original, mutated);
-            try
-            {
-                var readme = mutated == Read("README.rst") ? mutated : Read("README.rst");
-                if (name is "English network read-only copy" or "English network unused wording dropped")
-                {
-                    AssertNetworkDeleteAndShortcutFacts(
-                        mutated,
-                        Read("store-submission", "de-DE.md"),
-                        Read("store-submission", "es-ES.md"),
-                        Read("store-submission", "fr-FR.md"),
-                        Read("store-submission", "ja-JP.md"),
-                        readme);
-                }
-                else if (name == "German missing Ctrl+7 and Ctrl+8 sentence")
-                {
-                    AssertNetworkDeleteAndShortcutFacts(
-                        Read("store-submission", "en-US.md"),
-                        mutated,
-                        Read("store-submission", "es-ES.md"),
-                        Read("store-submission", "fr-FR.md"),
-                        Read("store-submission", "ja-JP.md"),
-                        readme);
-                }
-                else if (name == "Spanish read-only network copy")
-                {
-                    AssertNetworkDeleteAndShortcutFacts(
-                        Read("store-submission", "en-US.md"),
-                        Read("store-submission", "de-DE.md"),
-                        mutated,
-                        Read("store-submission", "fr-FR.md"),
-                        Read("store-submission", "ja-JP.md"),
-                        readme);
-                }
-                else if (name.StartsWith("Spanish ", StringComparison.Ordinal))
-                {
-                    AssertNetworkDeleteAndShortcutFacts(
-                        Read("store-submission", "en-US.md"),
-                        Read("store-submission", "de-DE.md"),
-                        mutated,
-                        Read("store-submission", "fr-FR.md"),
-                        Read("store-submission", "ja-JP.md"),
-                        readme);
-                }
-                else if (name.StartsWith("French ", StringComparison.Ordinal))
-                {
-                    AssertNetworkDeleteAndShortcutFacts(
-                        Read("store-submission", "en-US.md"),
-                        Read("store-submission", "de-DE.md"),
-                        Read("store-submission", "es-ES.md"),
-                        mutated,
-                        Read("store-submission", "ja-JP.md"),
-                        readme);
-                }
-                else if (name.StartsWith("Japanese ", StringComparison.Ordinal))
-                {
-                    AssertNetworkDeleteAndShortcutFacts(
-                        Read("store-submission", "en-US.md"),
-                        Read("store-submission", "de-DE.md"),
-                        Read("store-submission", "es-ES.md"),
-                        Read("store-submission", "fr-FR.md"),
-                        mutated,
-                        readme);
-                }
-                else
-                {
-                    AssertNetworkDeleteAndShortcutFacts(
-                        Read("store-submission", "en-US.md"),
-                        Read("store-submission", "de-DE.md"),
-                        Read("store-submission", "es-ES.md"),
-                        Read("store-submission", "fr-FR.md"),
-                        Read("store-submission", "ja-JP.md"),
-                        mutated);
-                }
-            }
-            catch (Xunit.Sdk.XunitException)
-            {
-                return;
-            }
-            Assert.Fail($"{name} mutation was accepted.");
+            var description = StoreDescription(locale);
+            foreach (var fact in facts)
+                Assert.True(description.Contains(fact, StringComparison.Ordinal), $"{locale}: missing '{fact}'.");
+            // The same paragraphs and bullets in the same places, so a translation can't fall behind the English text.
+            Assert.Equal(outline, Outline(description));
+
+            var features = TextLines(FirstTextBlock(Read("store-submission", $"{locale}.md"), "## Feature bullets"));
+            // tools\New-StoreListingImport.ps1 requires exactly 20.
+            Assert.Equal(20, features.Count);
+            foreach (var feature in features)
+                Assert.True(feature.Length <= 100, $"{locale}: keep features to a few words: {feature}");
         }
     }
 
     [Fact]
-    public void LocalizedStoreVolumeTextMatchesDeleteContract()
+    public void StoreDescriptionShapeRejectsRequirementsFirstAndInternalDetail()
     {
-        var locales = new[]
+        const string heading = "SYSTEM REQUIREMENTS";
+        const string dependency = " WSL comes from Microsoft and is installed separately.";
+        var description = StoreDescription("en-US");
+        AssertStoreDescriptionShape(description, heading, "en-US");
+
+        foreach (var (name, mutant) in new[]
+                 {
+                     ("requirements first",
+                         "Requirements: Windows 11 24H2 (build 26100) or later.\n\n" + description),
+                     ("opening without the WSL dependency",
+                         "PodWin is a free, native Windows 11 app for Linux containers.\n\n" + description),
+                     ("version rules in the opening",
+                         description.Replace(dependency, dependency + " Tested with 3.0.3 and 3.0.4.",
+                             StringComparison.Ordinal)),
+                     ("requirements before the features",
+                         description.Replace("RUN AND MANAGE CONTAINERS", "WINDOWS 11 24H2",
+                             StringComparison.Ordinal)),
+                     ("internal terms",
+                         description.Replace("a local port", "a loopback port", StringComparison.Ordinal)),
+                     ("a tested version that reads as a ceiling", description + " Tested with 3.1.0."),
+                     ("bullets merged into a wall of text",
+                         description.Replace("\n• ", " ", StringComparison.Ordinal)),
+                 })
         {
-            new
-            {
-                File = "en-US.md",
-                DeletePhrase = "unused volumes",
-                FeatureDelete = "Browse volume inventory and details, and delete unused volumes with consent",
-                FeatureLimits = "Keep volume creation",
-                FeatureLimitsFull = "Keep volume creation, in-use removal, force removal, pruning and reclamation unavailable",
-                CannotSentence = "PodWin cannot create volumes, remove in-use volumes, force-remove volumes, prune volumes, or reclaim VHDX or disk space.",
-                RequirementSentence = "Volume Delete uses the CLI route and requires Windows 11 24H2 (build 26100) or later, and WSLc client 3.0.3 or later.",
-                StaleDescription = "PodWin cannot create volumes, remove or reclaim volumes",
-                StaleFeature = "Keep the volume inventory read-only",
-                StaleVolumePhrase = "read-only volume inventory"
-            },
-            new
-            {
-                File = "de-DE.md",
-                DeletePhrase = "ungenutzte Volumes",
-                FeatureDelete = "Durchsuche Volumeinventare und -details und lösche ungenutzte Volumes mit Zustimmung",
-                FeatureLimits = "Biete keine Volume-Erstellung",
-                FeatureLimitsFull = "Biete keine Volume-Erstellung, kein Entfernen verwendeter Volumes, kein erzwungenes Entfernen, keine Bereinigung und keine Rückgewinnung an",
-                CannotSentence = "PodWin kann keine Volumes erstellen, verwendete Volumes entfernen, Volumes erzwungen entfernen, Volumes bereinigen oder VHDX- bzw. Datenträgerspeicherplatz zurückfordern.",
-                RequirementSentence = "Volume Delete verwendet die CLI-Route und erfordert Windows 11 24H2 (Build 26100) oder höher sowie den WSLc-Client 3.0.3 oder höher.",
-                StaleDescription = "PodWin kann keine Volumes erstellen, entfernen oder zurückfordern.",
-                StaleFeature = "Halte das Volumeinventar schreibgeschützt und unverändert",
-                StaleVolumePhrase = "schreibgeschützte Volume"
-            },
-            new
-            {
-                File = "es-ES.md",
-                DeletePhrase = "volúmenes no utilizados",
-                FeatureDelete = "Examina inventarios y detalles de volúmenes y elimina volúmenes no utilizados con consentimiento",
-                FeatureLimits = "No permite crear volúmenes",
-                FeatureLimitsFull = "No permite crear volúmenes, quitar volúmenes en uso, forzar su eliminación, limpiar ni reclamar espacio",
-                CannotSentence = "PodWin no puede crear volúmenes, quitar volúmenes en uso, forzar la eliminación de volúmenes, limpiar volúmenes ni reclamar espacio en VHDX o del disco.",
-                RequirementSentence = "Volume Delete utiliza la ruta de la CLI y requiere Windows 11 24H2 (compilación 26100) o posterior, y el cliente WSLc 3.0.3 o posterior.",
-                StaleDescription = "PodWin no puede crear, quitar ni reclamar volúmenes",
-                StaleFeature = "Mantiene intacto el inventario de volúmenes en solo lectura",
-                StaleVolumePhrase = "volúmenes de solo lectura"
-            },
-            new
-            {
-                File = "fr-FR.md",
-                DeletePhrase = "volumes inutilisés",
-                FeatureDelete = "Parcourir les inventaires et détails des volumes et supprimer les volumes inutilisés avec consentement",
-                FeatureLimits = "Ne pas proposer la création de volumes",
-                FeatureLimitsFull = "Ne pas proposer la création de volumes, la suppression de volumes en cours d'utilisation, la suppression forcée, le nettoyage ni la récupération d'espace",
-                CannotSentence = "PodWin ne peut pas créer de volumes, supprimer des volumes en cours d'utilisation, supprimer de force des volumes, nettoyer les volumes ni récupérer l'espace VHDX ou disque.",
-                RequirementSentence = "Volume Delete utilise la route CLI et nécessite Windows 11 24H2 (build 26100) ou ultérieur, ainsi que le client WSLc 3.0.3 ou ultérieur.",
-                StaleDescription = "PodWin ne peut pas créer, supprimer ou récupérer des volumes",
-                StaleFeature = "Conserver l'inventaire des volumes en lecture seule et intact",
-                StaleVolumePhrase = "volumes en lecture seule"
-            },
-            new
-            {
-                File = "ja-JP.md",
-                DeletePhrase = "未使用のボリューム",
-                FeatureDelete = "ボリュームのインベントリと詳細を参照し、同意を得て未使用のボリュームを削除",
-                FeatureLimits = "ボリュームの作成",
-                FeatureLimitsFull = "ボリュームの作成、使用中のボリュームの削除、強制削除、クリーンアップ、領域の回収は提供しない",
-                CannotSentence = "PodWinはボリュームの作成、使用中のボリュームの削除、ボリュームの強制削除、ボリュームのクリーンアップ、VHDXまたはディスク領域の回収を行えません。",
-                RequirementSentence = "Volume DeleteはCLIルートを使用し、Windows 11 24H2（ビルド26100）以降およびWSLcクライアント3.0.3以降が必要です。",
-                StaleDescription = "PodWinはボリュームを作成、削除、再利用できません",
-                StaleFeature = "ボリュームインベントリを読み取り専用かつ完全な状態で維持",
-                StaleVolumePhrase = "ボリュームのインベントリと詳細は読み取り専用"
-            }
-        };
-
-        foreach (var locale in locales)
-        {
-            var raw = Read("store-submission", locale.File);
-            var description = FirstTextBlock(raw, "## Description");
-            var features = TextLines(FirstTextBlock(raw, "## Feature bullets"));
-
-            Assert.Contains(locale.DeletePhrase, description);
-            Assert.Contains(locale.FeatureDelete, features);
-            Assert.Contains(features, feature =>
-                feature.Contains(locale.FeatureLimits, StringComparison.Ordinal));
-            Assert.True(features.Any(feature =>
-                feature.Equals(locale.FeatureLimitsFull, StringComparison.Ordinal)),
-                $"{locale.File}: Product-features limits bullet");
-            Assert.True(description.Contains(locale.CannotSentence, StringComparison.Ordinal),
-                $"{locale.File}: full cannot sentence");
-            Assert.True(description.Contains(locale.RequirementSentence, StringComparison.Ordinal),
-                $"{locale.File}: requirement wording");
-            var volumeDescriptionLine = description
-                .Split('\n')
-                .Single(line => line.Contains(locale.DeletePhrase, StringComparison.Ordinal));
-            Assert.Contains("Volume Delete", volumeDescriptionLine);
-            Assert.Contains("24H2", volumeDescriptionLine);
-            Assert.Contains("26100", volumeDescriptionLine);
-            Assert.Contains("3.0.3", volumeDescriptionLine);
-            Assert.DoesNotContain(locale.StaleDescription, description);
-            Assert.DoesNotContain(locale.StaleFeature, features);
-            Assert.DoesNotContain(locale.StaleVolumePhrase, description);
-
-            Assert.True(description.Length <= 10_000,
-                $"{locale.File} Description has {description.Length} characters.");
-            foreach (var feature in features)
-                Assert.True(feature.Length <= 200,
-                    $"{locale.File} feature exceeds 200 characters: {feature}");
+            Assert.NotEqual(description, mutant);
+            Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertStoreDescriptionShape(mutant, heading, name));
         }
+    }
+
+    private static void AssertStoreDescriptionShape(string description, string requirementsHeading, string name)
+    {
+        var opening = description.Split("\n\n", 2)[0];
+        Assert.StartsWith("PodWin", opening, StringComparison.Ordinal);
+        // Store policy 10.2.4: disclose the separately installed dependency at the beginning of the description.
+        Assert.Contains("WSL", opening, StringComparison.Ordinal);
+        // The Store can show up to 500 characters of this paragraph on its own.
+        Assert.True(opening.Length <= 500, $"{name}: the opening has {opening.Length} characters.");
+        Assert.DoesNotMatch(@"\d+\.\d", opening);
+
+        var requirements = description.IndexOf($"\n{requirementsHeading}\n", StringComparison.Ordinal);
+        Assert.True(requirements > description.Length / 2, $"{name}: put '{requirementsHeading}' near the end.");
+        Assert.True(description.Length - requirements <= 450, $"{name}: keep the requirements to a few lines.");
+        foreach (var fact in new[] { "24H2", "26100", "Arm64", "3.0.3", "3.0.5" })
+        {
+            Assert.True(description.IndexOf(fact, StringComparison.OrdinalIgnoreCase) > requirements,
+                $"{name}: '{fact}' belongs under '{requirementsHeading}'.");
+        }
+
+        // Naming the newest tested version reads like a ceiling. PodWin never blocks newer versions.
+        Assert.DoesNotContain("3.1.0", description, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"\b(?:SDK|CLI|VHDX|OCI|HRESULT)\b|loopback|sidecar|PodWin-owned|malformed", description);
+        foreach (var line in description.Split('\n'))
+            Assert.True(line.Length <= 300, $"{name}: split this paragraph: {line}");
+    }
+
+    private static string StoreDescription(string locale) =>
+        FirstTextBlock(Read("store-submission", $"{locale}.md"), "## Description");
+
+    private static string Outline(string description) => string.Concat(description.Split('\n').Select(line =>
+        line.Length == 0 ? '_' : line.StartsWith("• ", StringComparison.Ordinal) ? '*' : 'P'));
+
+    // The README and the listing each name one WSL version: the first that enables every general feature on every
+    // reviewed Windows build. They also name the two older versions that still work with limits.
+    private static void AssertWslVersionMatchesTheCode(string text)
+    {
+        var match = Regex.Match(text, @"WSL (?<minor>\d+\.\d+)\.(?<patch>\d+) or later");
+        Assert.True(match.Success, "Name the version as 'WSL x.y.z or later'.");
+        var minor = match.Groups["minor"].Value;
+        var patch = int.Parse(match.Groups["patch"].Value, System.Globalization.CultureInfo.InvariantCulture);
+        foreach (var build in new[] { 26100, 26200, 26300, 28000 })
+        {
+            foreach (var operation in new[]
+                     {
+                         RuntimeOperation.Inventory, RuntimeOperation.Logs, RuntimeOperation.PullImage,
+                         RuntimeOperation.ContainerCreateStartStopDelete, RuntimeOperation.ImageRemove,
+                         RuntimeOperation.NetworkRemove, RuntimeOperation.VolumeRemove,
+                         RuntimeOperation.SandboxStreamProcess
+                     })
+                Assert.True(Available($"{minor}.{patch}", build, operation), $"{operation} on build {build}");
+            Assert.False(Available($"{minor}.{patch - 1}", build, RuntimeOperation.SandboxStreamProcess));
+        }
+
+        Assert.Contains("WSL 3.0.3 and 3.0.4", text, StringComparison.Ordinal);
+        Assert.True(Available("3.0.3", 26100, RuntimeOperation.Inventory));
+        Assert.False(Available("3.0.2", 26100, RuntimeOperation.Inventory));
+
+        static bool Available(string version, int build, RuntimeOperation operation) =>
+            RuntimeCapabilities.Evaluate(new RuntimeCapabilityContext(
+                version, version, "3.0.3", build, RuntimeArchitecture.X64, RuntimeChannel.Store), operation).IsAvailable;
     }
 
     [Fact]
@@ -1660,7 +1552,7 @@ public sealed class DocsContractTests
             StringComparison.Ordinal);
         Assert.Contains("The owner clicks Submit", checklist,
             StringComparison.Ordinal);
-        Assert.Contains("The removal steps are in the app's User Guide and on the PodWin website.",
+        Assert.Contains("The built-in User Guide and the PodWin website explain how to remove them.",
             Flat(FirstTextBlock(raw, "### Description")), StringComparison.Ordinal);
     }
 
@@ -1794,36 +1686,41 @@ public sealed class DocsContractTests
 
         AssertMutationRejected("URL in short description", raw,
             ReplaceBlock(raw, shortDescription,
-                shortDescription.Replace("review logs;", "review logs https://x.co;",
+                shortDescription.Replace("follow logs,", "follow logs https://x.co,",
                     StringComparison.Ordinal)));
         AssertMutationRejected("URL in feature bullet", raw,
             ReplaceBlock(raw, features,
-                features.Replace("Open the built-in User Guide",
-                    "Open the built-in User Guide at https://example.invalid",
+                features.Replace("Built-in User Guide that works offline",
+                    "Built-in User Guide at https://example.invalid",
                     StringComparison.Ordinal)));
 
-        const string dockerDisclaimer =
-            "This is not a Docker client: PodWin makes no Docker API, Kubernetes, or Docker compatibility claims.";
-        const string flippedDisclaimer =
-            "This is a Docker client: PodWin provides Docker API, Kubernetes, and Docker compatibility.";
-        AssertMutationRejected("flipped Docker disclaimer", raw,
-            ReplaceBlock(raw, description,
-                description.Replace(dockerDisclaimer, flippedDisclaimer, StringComparison.Ordinal)));
+        // Equal-length edits, so the content checks have to reject them and not the character counts.
+        foreach (var (name, original, flipped) in new[]
+                 {
+                     ("flipped Docker disclaimer", "is not a Docker client", "is now a Docker client"),
+                     ("agent access on by default", "access is off by default", "access is on  by default"),
+                     ("agent request treated as consent", "never counts as your consent",
+                         "often counts as your consent"),
+                     ("unapproved commands", "every sandbox and every command", "every sandbox but never command"),
+                     ("sandbox networking on", "with networking turned off", "with networking turned on "),
+                     ("PodWin deletes retained data", "stay on your PC if", "go from your PC if"),
+                     ("website removal steps omitted", "the PodWin website explain", "no external source explain"),
+                 })
+        {
+            Assert.Equal(original.Length, flipped.Length);
+            AssertMutationRejected(name, raw, ReplaceBlock(raw, description,
+                description.Replace(original, flipped, StringComparison.Ordinal)));
+        }
 
         AssertMutationRejected("Docker replacement feature", raw,
             ReplaceBlock(raw, features,
                 features + "\nUse PodWin as a Docker replacement"));
 
-        AssertMutationRejected("URL-prefixed requirements", raw,
-            ReplaceBlock(raw, description,
-                description.Replace("Requirements:", "PodWin overview:", StringComparison.Ordinal)
-                    .Insert(0, "https://example.invalid ")));
+        AssertMutationRejected("URL-prefixed description", raw,
+            ReplaceBlock(raw, description, "https://example.invalid " + description));
         AssertMutationRejected("email in description", raw,
             ReplaceBlock(raw, description,
                 description + "\nContact broken@example.invalid"));
-        AssertMutationRejected("requirements not first", raw,
-            ReplaceBlock(raw, description,
-                "PodWin is ready.\n\n" + description.Replace("Requirements:", "", StringComparison.Ordinal)));
         AssertMutationRejected("Compose claim", raw,
             ReplaceBlock(raw, description,
                 description + "\nPodWin supports Compose files."));
@@ -1837,54 +1734,21 @@ public sealed class DocsContractTests
             ReplaceBlock(raw, certification,
                 certification.Replace("PodWin does not block newer WSLc versions.",
                     "PodWin blocks newer WSLc versions.", StringComparison.Ordinal)));
-        AssertMutationRejected("listener on by default", raw,
-            ReplaceBlock(raw, description,
-                description.Replace("The MCP listener is off by default.",
-                    "The MCP listener is on by default.", StringComparison.Ordinal)));
-        AssertMutationRejected("agent request treated as consent", raw,
-            ReplaceBlock(raw, description,
-                description.Replace("never treats an agent request as user consent",
-                    "often treats an agent request as user consent", StringComparison.Ordinal)));
-        AssertMutationRejected("internet-enabled sandbox feature", raw,
-            ReplaceBlock(raw, features,
-                features.Replace("network-disabled Agent Sandboxes",
-                    "internet-enabled Agent Sandboxes", StringComparison.Ordinal)));
-        AssertMutationRejected("PodWin deletes retained data", raw,
-            ReplaceBlock(raw, description,
-                description.Replace("PodWin never deletes them",
-                    "PodWin often deletes them", StringComparison.Ordinal)));
-        AssertMutationRejected("five MCP tools", raw,
-            ReplaceBlock(raw, description,
-                description.Replace("exposes four tools", "exposes five tools",
-                    StringComparison.Ordinal)));
         AssertMutationRejected("reviewed build scope changed to later", raw,
             ReplaceBlock(raw, certification,
                 certification.Replace(
                     "Windows 11 24H2 (build 26100) or later",
                     "Windows 11 24H2 (build 26400) or later", StringComparison.Ordinal)));
-        AssertMutationRejected("website removal steps omitted", raw,
-            ReplaceBlock(raw, description,
-                description.Replace("and on the PodWin website", "only in the app",
-                    StringComparison.Ordinal)));
-
-        const string agentPermissionFeature =
-            "Require fresh confirmation for MCP create, execute and destroy; agent requests never grant permission";
-        var flippedAgentPermissionFeature =
-            agentPermissionFeature.Replace("never", "often", StringComparison.Ordinal);
-        Assert.Equal(agentPermissionFeature.Length, flippedAgentPermissionFeature.Length);
-        AssertMutationRejected("feature agent requests often grant permission", raw,
-            ReplaceBlock(raw, features,
-                features.Replace(agentPermissionFeature, flippedAgentPermissionFeature,
-                    StringComparison.Ordinal)));
-
-        const string listenerFeature = "Keep the MCP listener off by default and require consent";
-        var flippedListenerFeature =
-            listenerFeature.Replace("off by", "on  by", StringComparison.Ordinal);
-        Assert.Equal(listenerFeature.Length, flippedListenerFeature.Length);
-        AssertMutationRejected("feature listener on by default", raw,
-            ReplaceBlock(raw, features,
-                features.Replace(listenerFeature, flippedListenerFeature,
-                    StringComparison.Ordinal)));
+        foreach (var (name, original, flipped) in new[]
+                 {
+                     ("feature without approval", "Approve every agent sandbox", "Approve never agent sandbox"),
+                     ("feature with networking on", "with networking off", "with networking on "),
+                 })
+        {
+            Assert.Equal(original.Length, flipped.Length);
+            AssertMutationRejected(name, raw, ReplaceBlock(raw, features,
+                features.Replace(original, flipped, StringComparison.Ordinal)));
+        }
 
         var privacy = HeadingSection(raw,
             "## Privacy facts the published policy must match (Store build)");
@@ -2062,13 +1926,13 @@ public sealed class DocsContractTests
             ],
             summaryLabels);
         Assert.Contains(
-            "| Short description | 243 | 270 recommended; 1,000 allowed |",
+            $"| Short description | {shortDescription.Length} | 270 recommended; 1,000 allowed |",
             summary,
             StringComparison.Ordinal);
-        Assert.Contains("| Description | 4497 | 10,000 |", summary,
+        Assert.Contains($"| Description | {description.Length} | 10,000 |", summary,
             StringComparison.Ordinal);
         Assert.Contains(
-            "| Product features | 20 entries; 1,473 characters without newlines |",
+            $"| Product features | {features.Count} entries; {featureCharacterCount} characters without newlines | 20 entries; 200 per entry |",
             summary,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -2130,11 +1994,11 @@ public sealed class DocsContractTests
                 "AI agent sandbox", "container logs", "OCI containers"],
             TextLines(keywords));
 
-        var firstParagraph = description.Split("\n\n", 2)[0];
-        const string requirements = "Requirements: PodWin requires Microsoft WSLc client 3.0.3 or later. Tested versions: 3.0.3, 3.0.4, 3.0.5 and 3.1.0. Newer WSLc versions are not blocked. After successful discovery, PodWin shows the informational \"Newer than tested\" notice when the WSLc client is newer than 3.1.0 or the Windows build is unreviewed. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin runs on x64 and Arm64 PCs with Windows 11 24H2 (build 26100) or later. Install Microsoft WSL 2.9.3 or later and the WSLc client and installed runtime separately. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require Windows 11 build 26100 or later, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300 and later, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. Agent Sandbox streaming also requires installed WSLc runtime 3.0.5 or later on every build. CLI-route reads and image, network and volume removal require Windows 11 24H2 (build 26100) or later, and WSLc client 3.0.3 or later.";
-        Assert.Equal(requirements, firstParagraph);
-        Assert.Contains("wslVersion < new Version(2, 9, 3)",
-            Read("src", "PodWin.Core", "RuntimePrerequisites.cs"), StringComparison.Ordinal);
+        AssertStoreDescriptionShape(description, "SYSTEM REQUIREMENTS", "store-listing.md");
+        AssertWslVersionMatchesTheCode(description);
+        Assert.StartsWith("PodWin is a free, native Windows 11 app", description, StringComparison.Ordinal);
+        Assert.Contains("installed separately", description.Split("\n\n", 2)[0], StringComparison.Ordinal);
+        Assert.Contains("Requires WSL", shortDescription, StringComparison.Ordinal);
         var nativeArm64 = HostArchitecture.Map(Architecture.Arm64, Architecture.Arm64);
         Assert.Equal(RuntimeArchitecture.Arm64, nativeArm64);
         var armCapabilities = RuntimeCapabilities.Evaluate(new RuntimeCapabilityContext(
@@ -2163,7 +2027,7 @@ public sealed class DocsContractTests
         Assert.Contains(minVersion, raw, StringComparison.Ordinal);
         var minVersionParts = minVersion.Split('.');
         Assert.True(minVersionParts.Length >= 3, $"Unexpected Store MinVersion: {minVersion}");
-        Assert.Contains($"build {minVersionParts[2]}", firstParagraph, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains($"(build {minVersionParts[2]}) or later", description, StringComparison.Ordinal);
 
         Assert.DoesNotContain("http", description, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("www.", description, StringComparison.OrdinalIgnoreCase);
@@ -2188,35 +2052,8 @@ public sealed class DocsContractTests
             originalCopy, StringComparison.Ordinal);
         Assert.Contains("podwin-mcp.exe", FirstTextBlock(raw, "### Notes for certification"),
             StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("PodWin refused this MCP sidecar", description,
-            StringComparison.Ordinal);
-        Assert.Contains("Ctrl+K opens the Command Palette from anywhere in the main window",
-            description, StringComparison.Ordinal);
-        Assert.Contains(
-            "Use Ctrl+1 through Ctrl+6 for page navigation and Ctrl+, for Settings; Ctrl+7 and Ctrl+8 are unassigned.",
-            description,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "Navigate with Ctrl+K, Ctrl+1 through Ctrl+6, and Ctrl+,",
-            features,
-            StringComparison.Ordinal);
-        Assert.DoesNotContain("Ctrl+1 through Ctrl+8", defaultCopy, StringComparison.Ordinal);
-        Assert.Contains("Turn Start at sign-in on or off in Settings > Updates and startup",
-            description, StringComparison.Ordinal);
-        Assert.Contains("Microsoft Store manages updates", description,
-            StringComparison.Ordinal);
-        Assert.Contains("Ctrl+1", description, StringComparison.Ordinal);
-        Assert.Contains("Ctrl+6", description, StringComparison.Ordinal);
-        Assert.Contains("Ctrl+,", description, StringComparison.Ordinal);
-        Assert.Contains("WSLc 3.0.5", description, StringComparison.Ordinal);
-        Assert.Contains(
-            "From the Images page, start a container from a local image.",
-            description,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "start a local image with review and confirmation",
-            features,
-            StringComparison.Ordinal);
+        Assert.Contains("(Ctrl+K)", description, StringComparison.Ordinal);
+        Assert.Contains("(Ctrl+K)", features, StringComparison.Ordinal);
         Assert.Contains(
             "Consent dialogs stop moving focus to Cancel three seconds after first focusing it",
             whatsNew,
@@ -2225,49 +2062,20 @@ public sealed class DocsContractTests
             "From Images, run a local image. Review and confirm in the dialog; nothing starts before confirmation, with no elevation.",
             certification,
             StringComparison.Ordinal);
-        var toolCountWord = CountWord(SandboxToolSchemas.CreateTools().Count);
-        Assert.Contains($"exposes {toolCountWord} tools", description, StringComparison.Ordinal);
-        Assert.Contains($"Expose {toolCountWord} MCP tools", features, StringComparison.Ordinal);
-        Assert.Contains("The MCP listener is off by default", description, StringComparison.Ordinal);
-        Assert.Contains("PodWin never treats an agent request as user consent", description,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            $"asks \"{LocalizationTests.English.GetString("AgentSandboxesEnableDialogTitle")}\" and requires " +
-            $"\"{LocalizationTests.English.GetString("AgentSandboxesEnableDialogPrimary")}\"",
-            description, StringComparison.Ordinal);
-        Assert.Contains("never deletes them", description, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("networking disabled", description, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("network-disabled Agent Sandboxes", features, StringComparison.Ordinal);
+        foreach (var fact in storeSafetyFacts.Single(entry => entry.Locale == "en-US").Facts)
+            Assert.Contains(fact, description, StringComparison.Ordinal);
+        Assert.Contains("Approve every agent sandbox and command yourself", features, StringComparison.Ordinal);
+        Assert.Contains("in a sandbox with networking off", features, StringComparison.Ordinal);
         Assert.DoesNotContain("internet-enabled", defaultCopy, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("no background polling", description, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("zero telemetry", Flat(raw), StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("private WSLc session containers", description, StringComparison.Ordinal);
-        Assert.Contains("Kill Switch stops one exact sandbox with one click and no confirmation dialog",
-            description, StringComparison.Ordinal);
-        Assert.Contains(
-            "Keep the MCP listener off by default and require consent",
-            features, StringComparison.Ordinal);
-        Assert.Contains(
-            "Require fresh confirmation for MCP create, execute and destroy; agent requests never grant permission",
-            features, StringComparison.Ordinal);
-        var sandboxCapability = LocalizationTests.English.GetString("AgentSandboxesCapability");
-        var isolationCaveat = sandboxCapability.Substring(
-            sandboxCapability.IndexOf("Isolation has not been independently qualified",
-                StringComparison.Ordinal));
-        Assert.Contains(isolationCaveat, description, StringComparison.Ordinal);
-        Assert.Contains(
-            "This is not a Docker client: PodWin makes no Docker API, Kubernetes, or Docker compatibility claims.",
-            description, StringComparison.Ordinal);
+        // The listing repeats the app's own caveat in plain words. Review both if the app's statement changes.
+        Assert.Contains("Isolation has not been independently qualified",
+            LocalizationTests.English.GetString("AgentSandboxesCapability"), StringComparison.Ordinal);
         Assert.DoesNotContain("Docker", features, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("WinUI 3", defaultCopy, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotMatch(@"(?i)\bmanage(?:s|d)?\s+(?:WSLc\s+)?containers\b", defaultCopy);
-        Assert.Contains("browse, filter, sort and inspect containers", shortDescription,
-            StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("View bounded container logs", features, StringComparison.Ordinal);
-        Assert.Contains("Open published loopback ports", features, StringComparison.Ordinal);
         Assert.Contains(
             "| Container logs and Follow | Available on Windows 11 build 26100 or later; newer WSLc versions are not blocked, and a client newer than 3.1.0 or an unreviewed Windows build shows the informational " +
-            "notice after successful discovery | Describe bounded logs and Follow |",
+            "notice after successful discovery | Describe following, searching and saving logs |",
             Flat(HeadingSection(raw, "## Accuracy review")), StringComparison.Ordinal);
         Assert.Contains(
             "| Compose files | No top-level destination; not loaded or run | " +
@@ -2275,11 +2083,11 @@ public sealed class DocsContractTests
             Flat(HeadingSection(raw, "## Accuracy review")), StringComparison.Ordinal);
         Assert.Contains(
             "| Page shortcuts | Ctrl+1 through Ctrl+6 and Ctrl+, are assigned; Ctrl+7 and Ctrl+8 are unassigned | " +
-            "List Ctrl+K, the assigned shortcuts, and the two inert keys in the paste copy and shortcut map |",
+            "Name Ctrl+K only. The shortcut map has the rest |",
             Flat(HeadingSection(raw, "## Accuracy review")), StringComparison.Ordinal);
         Assert.Contains(
-            "| Volume inventory and Delete | Reads and Delete use WSLc 3.0.3 or later with Windows 11 24H2 (build 26100) or later | State " +
-            "redacted values, unused-volume consent and confirmation, and no create, in-use removal, force removal, pruning or reclamation |",
+            "| Volume inventory and Delete | Reads and Delete use WSLc 3.0.3 or later with Windows 11 24H2 (build 26100) or later | Say " +
+            "that unused volumes can be removed. Keep the unavailable operations in the user guide |",
             Flat(HeadingSection(raw, "## Accuracy review")), StringComparison.Ordinal);
 
         Assert.Contains("consent", Flat(defaultCopy), StringComparison.OrdinalIgnoreCase);
@@ -2312,13 +2120,10 @@ public sealed class DocsContractTests
             @"%LOCALAPPDATA%\PodWin.Sandboxes.Direct"
         };
 
-        Assert.Contains("kept outside the package", description, StringComparison.Ordinal);
-        Assert.Contains("Owned-session data survives session termination, uninstall, and Reset",
+        Assert.Contains("Your session and sandbox disks stay on your PC if you uninstall or reset PodWin.",
             description, StringComparison.Ordinal);
-        Assert.Contains("sandbox data survives Destroy, uninstall, and Reset", description,
-            StringComparison.Ordinal);
-        Assert.Contains("PodWin never deletes them", description, StringComparison.Ordinal);
-        Assert.Contains(removal, description, StringComparison.Ordinal);
+        Assert.Contains("The built-in User Guide and the PodWin website explain how to remove them.",
+            description, StringComparison.Ordinal);
         foreach (var section in new[] { privacy, certification })
         {
             Assert.Contains("outside the package", section, StringComparison.OrdinalIgnoreCase);
@@ -2345,8 +2150,6 @@ public sealed class DocsContractTests
             Assert.Contains(path, privacy, StringComparison.Ordinal);
         foreach (var path in directPaths)
             Assert.DoesNotContain(path, certification, StringComparison.Ordinal);
-        Assert.DoesNotContain("owned-session data survives Destroy", description,
-            StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("owned-session disk and ownership record survive Destroy", certification,
             StringComparison.OrdinalIgnoreCase);
     }
@@ -3033,63 +2836,6 @@ public sealed class DocsContractTests
         Assert.Fail($"{name} mutation was accepted.");
     }
 
-    private static void AssertNetworkDeleteAndShortcutFacts(
-        string? en = null,
-        string? de = null,
-        string? es = null,
-        string? fr = null,
-        string? ja = null,
-        string? readme = null)
-    {
-        en ??= Read("store-submission", "en-US.md");
-        de ??= Read("store-submission", "de-DE.md");
-        es ??= Read("store-submission", "es-ES.md");
-        fr ??= Read("store-submission", "fr-FR.md");
-        ja ??= Read("store-submission", "ja-JP.md");
-        readme ??= Read("README.rst");
-
-        Assert.Contains("Browse networks and delete unused networks in a running PodWin-owned session with consent",
-            en, StringComparison.Ordinal);
-        Assert.Contains("Durchsuche Netzwerke und lösche ungenutzte Netzwerke in einer aktiven eigenen PodWin-Sitzung mit Zustimmung.",
-            de, StringComparison.Ordinal);
-        Assert.Contains("Examina y elimina redes no utilizadas en una sesión propia de PodWin en ejecución, con consentimiento",
-            es, StringComparison.Ordinal);
-        Assert.Contains("Parcourez et supprimez les réseaux inutilisés dans une session détenue par PodWin en cours d'exécution, avec consentement",
-            fr, StringComparison.Ordinal);
-        Assert.Contains("実行中のPodWin所有セッションでネットワークを一覧表示・検査し、同意を得て未使用のネットワークを削除",
-            ja, StringComparison.Ordinal);
-
-        Assert.Equal(2, Regex.Count(es,
-            Regex.Escape("Examina y elimina redes no utilizadas"),
-            RegexOptions.CultureInvariant));
-        Assert.Equal(2, Regex.Count(fr,
-            Regex.Escape("Parcourez et supprimez les réseaux inutilisés"),
-            RegexOptions.CultureInvariant));
-        Assert.Equal(2, Regex.Count(ja,
-            Regex.Escape("未使用のネットワーク"),
-            RegexOptions.CultureInvariant));
-        Assert.Equal(2, Regex.Count(es,
-            Regex.Escape("en una sesión propia de PodWin en ejecución, con consentimiento"),
-            RegexOptions.CultureInvariant));
-        Assert.Equal(2, Regex.Count(fr,
-            Regex.Escape("dans une session détenue par PodWin en cours d'exécution, avec consentement"),
-            RegexOptions.CultureInvariant));
-
-        Assert.Contains("Ctrl+7 and Ctrl+8 are unassigned.", en, StringComparison.Ordinal);
-        Assert.Contains("Ctrl+7 und Ctrl+8 sind nicht zugewiesen.", de, StringComparison.Ordinal);
-        Assert.Contains("Ctrl+7 y Ctrl+8 no están asignados.", es, StringComparison.Ordinal);
-        Assert.Contains("Ctrl+7 et Ctrl+8 ne sont pas attribués.", fr, StringComparison.Ordinal);
-        Assert.Contains("Ctrl+7とCtrl+8は割り当てられていません。", ja, StringComparison.Ordinal);
-        Assert.Contains("Read networks and delete unused networks for the PodWin-owned session with consent.",
-            readme, StringComparison.Ordinal);
-
-        Assert.DoesNotContain("List and inspect networks read-only", en, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Liste und prüfe Netzwerke nur lesend", de, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Lista e inspecciona redes de solo lectura", es, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("réseaux en lecture seule", fr, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("読み取り専用で一覧表示", ja, StringComparison.OrdinalIgnoreCase);
-    }
-
     private static void AssertMutationRejected(string name, string original, string mutated)
     {
         Assert.NotEqual(original, mutated);
@@ -3187,52 +2933,33 @@ public sealed class DocsContractTests
     public void ReadmeIsAConciseOverviewWithoutDecisionHistory()
     {
         var readme = Read("README.rst");
-        var lines = readme.Split('\n');
-        Assert.True(lines.Length <= 250, $"README.rst has {lines.Length} lines.");
-
-        var headings = new List<string>();
-        for (var index = 1; index < lines.Length; index++)
-        {
-            if (lines[index].Length >= 3 && lines[index].All(c => c == '-') && lines[index - 1].Trim().Length > 0)
-                headings.Add(lines[index - 1].Trim());
-        }
-        var expectedHeadings = new[]
-        {
-            "What is PodWin", "Features", "Get started", "Safety and privacy", "Documentation",
-            "Roadmap", "Contributing", "Acknowledgments", "License"
-        };
-        Assert.Equal(expectedHeadings, headings);
+        AssertReadmeShape(readme);
+        AssertWslVersionMatchesTheCode(Flat(readme));
 
         Assert.Contains("PodWin is not a Docker Engine client", readme);
-        Assert.Contains("PodWin does not load or run Compose files", readme);
-        Assert.Contains("Ctrl+7 and Ctrl+8 are unassigned", readme);
-        Assert.Contains("Ctrl+1 through Ctrl+6", readme);
-        Assert.Contains("Ctrl+, for Settings", readme);
-        Assert.Contains("docs/README.rst", readme);
-        Assert.Contains("docs/user-guide.rst", readme);
-        Assert.Contains("docs/development.rst", readme);
-        Assert.Contains("Each sandbox has a cumulative output budget counted in bytes of returned", readme);
-        Assert.Contains("* Network allowlisting beyond deny-all, token metering, and owned VHDX disk", readme);
-        Assert.Contains("  reclamation for agent sandboxes.", readme);
-        Assert.Contains("* Completed accessibility qualification.", readme);
-        Assert.DoesNotContain("Direct lifecycle qualification", readme);
-        Assert.DoesNotContain("ARM64 Direct lifecycle", readme);
-        Assert.DoesNotContain("* Signed Direct releases.", readme);
-        Assert.DoesNotContain("Signed releases and a Microsoft Store listing.", readme);
-        Assert.DoesNotContain("Arm64 runtime support", readme);
-        Assert.DoesNotContain("Native ARM64 support", readme);
-        Assert.DoesNotContain("* Container start, stop, restart, and remove.", readme);
-        Assert.DoesNotContain("* A terminal and resource-statistics screens.", readme);
-        Assert.DoesNotContain("* Volume and network management.", readme);
-        Assert.DoesNotContain("* Private registry credentials.", readme);
-        Assert.DoesNotContain("* Compose execution.", readme);
-        Assert.Contains("docs/user-guide.rst#settings-navigation-and-keyboard", readme);
-        Assert.Contains("keyboard shortcuts, navigation, and display settings", readme);
-        Assert.DoesNotContain("screen reader", readme);
-        Assert.False(Regex.IsMatch(readme, @"(?<![\w/&])#\d+\b"), "README.rst must not reference issues or PRs.");
-        Assert.False(Regex.IsMatch(readme, @"\b[0-9a-f]{40}\b"), "README.rst must not contain commit SHAs.");
-        foreach (var term in new[] { "first slice", "Remaining:", @".github\agents", "Claude", "Squad" })
-            Assert.DoesNotContain(term, readme);
+        Assert.Contains("Kubernetes, or Compose files", readme);
+        foreach (var link in new[]
+                 {
+                     "docs/README.rst", "docs/user-guide.rst#getting-started", "docs/troubleshooting.rst",
+                     "docs/mcp-integration.rst", "docs/development.rst", "CONTRIBUTING.rst", "SUPPORT.rst", "SECURITY.md",
+                     "docs/user-guide.rst#settings-navigation-and-keyboard"
+                 })
+            Assert.Contains($"<{link}>`_", readme);
+
+        foreach (var (name, mutant) in new[]
+                 {
+                     ("version matrix in the requirements",
+                         readme.Replace("\nWSL 3.0.3 and", "\n" + new string('x', 400) + " WSL 3.0.3 and",
+                             StringComparison.Ordinal)),
+                     ("internal terms", readme + "\nOrdinary actions use the SDK-owner route.\n"),
+                     ("retired channel", readme + "\nUnsigned Velopack packages are optional.\n"),
+                     ("issue reference", readme + "\nSee #123.\n"),
+                 })
+        {
+            Assert.NotEqual(readme, mutant);
+            Assert.True(Record.Exception(() => AssertReadmeShape(mutant)) is Xunit.Sdk.XunitException,
+                $"{name} was accepted.");
+        }
 
         var docsIndex = Read("docs", "README.rst");
         var usingIndex = docsIndex.IndexOf("Using PodWin", StringComparison.Ordinal);
@@ -3244,6 +2971,35 @@ public sealed class DocsContractTests
         Assert.Contains("accessibility.rst", contributorSection);
     }
 
+    private static void AssertReadmeShape(string readme)
+    {
+        var lines = readme.Split('\n');
+        Assert.True(lines.Length <= 130, $"README.rst has {lines.Length} lines.");
+
+        var headings = new List<string>();
+        for (var index = 1; index < lines.Length; index++)
+        {
+            if (lines[index].Length >= 3 && lines[index].All(c => c == '-') && lines[index - 1].Trim().Length > 0)
+                headings.Add(lines[index - 1].Trim());
+        }
+        Assert.Equal(
+            [
+                "What you can do", "Requirements", "Get started", "Privacy and safety", "Documentation", "Roadmap",
+                "Help and contributing", "License and credits"
+            ],
+            headings);
+
+        // A long paragraph or list item means that detail is moving here from the user guide.
+        foreach (var block in Regex.Split(readme, @"\n\s*\n|\n(?=(?:\*|\d+\.) )"))
+            Assert.True(Flat(block).Trim().Length <= 320, $"Shorten this README paragraph: {Flat(block).Trim()}");
+
+        Assert.DoesNotMatch(
+            @"\b(?:SDK|CLI|VHDX|OCI|Direct|Velopack|SmartScreen|Claude|Squad)\b|loopback|sidecar|PodWin-owned|malformed",
+            readme);
+        Assert.False(Regex.IsMatch(readme, @"(?<![\w/&])#\d+\b"), "README.rst must not reference issues or PRs.");
+        Assert.False(Regex.IsMatch(readme, @"\b[0-9a-f]{40}\b"), "README.rst must not contain commit SHAs.");
+    }
+
     [Fact]
     public void PublicDocsStateTheClient305Scope()
     {
@@ -3252,7 +3008,6 @@ public sealed class DocsContractTests
         const string ownership = "After successful discovery, PodWin shows the informational";
         const string unavailable = "PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions";
         foreach (var text in new[] {
-                     Flat(Read("README.rst")),
                      Flat(Read("docs", "troubleshooting.rst")),
                      Flat(Read("docs", "development.rst"))
                  })
@@ -3262,13 +3017,12 @@ public sealed class DocsContractTests
             Assert.Contains(ownership, text);
             Assert.Contains(unavailable, text);
         }
-        var readme = Flat(Read("README.rst"));
         var troubleshooting = Flat(Read("docs", "troubleshooting.rst"));
         var guide = Flat(Read("docs", "user-guide.rst"));
         var runbook = Flat(Read("docs", "distribution", "installer-lifecycle.rst"));
         var about = Flat(LocalizationTests.English.GetString("AboutNotesQualifiedBody.Text"));
         var architecture = Flat(LocalizationTests.English.GetString("AboutNotesArchitectureBody.Text"));
-        foreach (var text in new[] { readme, troubleshooting, guide, about })
+        foreach (var text in new[] { troubleshooting, guide, about })
         {
             Assert.Contains(
                 "owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later",
@@ -3277,9 +3031,6 @@ public sealed class DocsContractTests
                 "On build 26300 and later, installed runtimes 3.0.3 or later work for those routes",
                 text);
         }
-        Assert.Contains("The Store bundle contains native x64 and Arm64 packages", readme);
-        Assert.Contains("PodWin runs natively on both", readme);
-        Assert.DoesNotContain("through emulation", readme, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("The Store bundle contains native x64 and Arm64 packages", guide);
         Assert.Contains("PodWin runs on x64 and Arm64. Hands-on verification covers x64", guide);
         Assert.DoesNotContain("every WSLc operation remains unavailable", guide);
@@ -3308,7 +3059,6 @@ public sealed class DocsContractTests
         ];
         (string Name, string Text)[] releaseNotes =
         [
-            ("README", Read("README.rst")),
             ("user guide", Read("docs", "user-guide.rst")),
             ("troubleshooting", Read("docs", "troubleshooting.rst")),
             ("session lifecycle verification", Read("docs", "session-lifecycle-verification.rst")),
@@ -3398,7 +3148,6 @@ public sealed class DocsContractTests
         foreach (var text in new[]
                  {
                      Read("src", "PodWin.Presentation", "CrashGuidance.cs"),
-                     Flat(Read("README.rst")),
                      Flat(Read("docs", "troubleshooting.rst")),
                  })
         {
@@ -3409,7 +3158,6 @@ public sealed class DocsContractTests
         var startupPath = $"Settings > {SectionOf(Named("StartupContent"))} > {strings["LaunchAtSignInHeading"]}";
         foreach (var text in new[]
                  {
-                     Flat(Read("README.rst")),
                      Flat(Read("docs", "user-guide.rst")),
                      Flat(Read("docs", "troubleshooting.rst")),
                      Flat(Read("docs", "distribution", "store-listing.md")),

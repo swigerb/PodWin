@@ -209,6 +209,12 @@ listing text remains in ``store-submission\<locale>.md``. The recorded import
 CSV is a historical artifact; do not edit it when a later version changes the
 listing.
 
+For screenshots and captions, use the `release checker <release-runbook.rst#what-you-do-next>`_
+with a fresh export and select **Import listings > Import folder > ListingImport**.
+It includes the listing text, all 30 PNGs and their captions. Keep the exact
+CSV from inside that folder for step 4 after acceptance and privacy review.
+Steps 1-3 below are the alternative for **text only**.
+
 1. In Partner Center, open the submission's Store listings and choose
    **Export listings**. Save the download outside the repository.
 2. Generate the import CSV from that export:

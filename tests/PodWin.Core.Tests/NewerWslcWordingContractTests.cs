@@ -15,7 +15,6 @@ public sealed class NewerWslcWordingContractTests
 
     private static readonly string[] englishFiles =
     [
-        "README.rst",
         "docs/development.rst",
         "docs/runtime-architecture.rst",
         "docs/session-lifecycle-verification.rst",
@@ -24,12 +23,13 @@ public sealed class NewerWslcWordingContractTests
         "docs/distribution/store-listing.md",
     ];
 
-    private static readonly (string File, string Overclaim, string Accepting)[] localizedDrafts =
+    // Localized listings say "WSL 3.0.5 or later" and leave the newer-version rules to the user guide.
+    private static readonly (string File, string Overclaim)[] localizedDrafts =
     [
-        ("store-submission/de-DE.md", "Neuere WSLc-Versionen funktionieren", "Neuere WSLc-Versionen werden nicht blockiert"),
-        ("store-submission/es-ES.md", "Las versiones más recientes de WSLc funcionan", "Las versiones más recientes de WSLc no se bloquean"),
-        ("store-submission/fr-FR.md", "Les versions WSLc plus récentes fonctionnent", "Les versions WSLc plus récentes ne sont pas bloquées"),
-        ("store-submission/ja-JP.md", "新しいWSLcバージョンは動作します", "新しいWSLcバージョンはブロックされません"),
+        ("store-submission/de-DE.md", "Neuere WSLc-Versionen funktionieren"),
+        ("store-submission/es-ES.md", "Las versiones más recientes de WSLc funcionan"),
+        ("store-submission/fr-FR.md", "Les versions WSLc plus récentes fonctionnent"),
+        ("store-submission/ja-JP.md", "新しいWSLcバージョンは動作します"),
     ];
 
     // Store listings describe the notice without quoting a localized title.
@@ -64,17 +64,13 @@ public sealed class NewerWslcWordingContractTests
             Assert.DoesNotContain("WSLc is newer than tested", text, StringComparison.Ordinal);
         }
 
-        foreach (var (file, overclaim, accepting) in localizedDrafts)
-        {
-            var text = SourceTree.Read(file);
-            Assert.DoesNotContain(overclaim, text, StringComparison.Ordinal);
-            Assert.Contains(accepting, text, StringComparison.Ordinal);
-        }
+        foreach (var (file, overclaim) in localizedDrafts)
+            Assert.DoesNotContain(overclaim, SourceTree.Read(file), StringComparison.Ordinal);
 
         foreach (var (file, quotedTitle) in unpackagedTitles)
             Assert.DoesNotContain(quotedTitle, SourceTree.Read(file), StringComparison.Ordinal);
 
-        foreach (var (file, _, _) in localizedDrafts)
+        foreach (var (file, _) in localizedDrafts)
         {
             var text = SourceTree.Read(file);
             var lines = text.ReplaceLineEndings("\n").Split('\n');

@@ -1,0 +1,17 @@
+01-containers-light.png
+Repérez les conteneurs en cours d’exécution et ceux qui sont arrêtés, puis identifiez l’image utilisée par chacun.
+
+02-container-logs-dark.png
+Choisissez quand commencer à suivre les journaux du conteneur, puis recherchez du texte dans les résultats.
+
+03-session-flyout-light.png
+Vérifiez la version de WSLc et voyez si la session active est en lecture seule.
+
+04-images-light.png
+Recherchez une image par référentiel, balise ou identifiant et vérifiez sa taille.
+
+05-networks-light.png
+Ouvrez les contrôles de session et connectez-vous à une session active appartenant à PodWin pour inspecter ses réseaux.
+
+06-agentsandboxes-dark.png
+Consultez le temps restant pour chaque bac à sable d’agent. L’arrêt d’urgence permet de stopper son conteneur sans supprimer les données stockées.

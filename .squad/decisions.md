@@ -1010,6 +1010,51 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Rule (8).** The ARM64 native-smoke failures of the previous dispatch, 50458796421, were explained in writing by an independent reviewer: three external foreground steals and one harness probe race, none in `src`. The next dispatch passed.
 - **Release order for five languages.** Tag and run `release.yml`, which includes WACK, then publish. In Partner Center, upload `PodWin.msixupload` first so that the package languages appear, and add German, Spanish, French and Japanese listings. Then export the listings, generate the import CSV with `tools\New-StoreListingImport.ps1`, import it, and commit the imported CSV under `store-submission\listing-imports\1.6.0\` with its SHA-256.
 - **Evidence boundary.** No agent used real WSLc, installed or launched a package, or ran Narrator, high contrast, 200% text, VM lanes, physical x64 or ARM64, WACK, Partner Center or Store certification. The German, Spanish, French and Japanese text is agent-reviewed, not native-speaker reviewed (#57).
+
+### 2026-12-22: PodWin 2.0.0 vision, backlog and architecture decisions
+
+**By:** Owner (Brian Swiger), recorded by the Copilot session that created the backlog
+**Status:** Direction accepted. Planning only: no implementation starts before the owner's "Go". Items under "Owner decisions still open" are not decided.
+
+- **Vision.** 2.0.0 makes running containers simple on Windows for people who don't know image references or the CLI, and keeps PodWin native, private and explicit about every change. Order: accessibility and foundation first, then discovery and launch, then WSLc 3.1.0 operations, then agent sandboxes and enterprise readiness.
+- **Backlog.** Milestone `2.0.0` holds four epics and 19 issues. Each issue separates unit and fake-journey criteria from real-host x64 and ARM64 criteria.
+
+  | Wave | Epic | Issues | Suggested order |
+  |---|---|---|---|
+  | 1 | #325 | #329 to #333 | #333 (`YamlDotNet` fix first), the harness slice of #330, #329, the rest of #330, #331, #332 |
+  | 2 | #328 | #334 to #338 | #336, #334, #337, #335, #338 |
+  | 3 | #327 | #339 to #343 | #340, #339, #341, #342, #343 |
+  | 4 | #326 | #344 to #347 | #346, #344, #345, #347 |
+  | 5 | No issue yet | Release candidate | WACK, physical x64 and ARM64 validation, Narrator, Accessibility Insights FastPass and the `podwin.app` update |
+
+- **Registry discovery (#334): no SQLite mirror.** Three tiers. A vetted JSON catalog ships inside the signed Store package, and opening the dialog makes no network request. Live lookups run only on an explicit action and are cached in memory for a short time. Recent pulls (20 at most) and pinned images are a JSON file in the Store `LocalFolder`, removed by Reset. The exact-reference review stays in front of every pull. The catalog contract requires full registry names, honest architectures, no default value for a secret, host ports on `127.0.0.1` only, and arguments as a list, never as shell text. A mirror was rejected because it would go stale, grow and need background network traffic.
+- **Store only.** 2.0.0 has no Direct, Velopack or community WinGet scope. For 2.0.0 this replaces "2026-12-16: Keep unsigned Velopack GitHub releases beside the Store-only support lock". `release.yml` stopped building Direct packages in `15dd52c4`, and `v1.6.0` contains only Store files. Removing the Direct application code is not decided.
+- **Terminal (#338).** Windows Terminal becomes the first interactive route. This changes only the priority ("optional later") in "2026-11-03: Conditional exact-owner exec and separately gated terminals". Its safety rules stay: a fixed trusted broker, a one-time token, exact session and container, no workload arguments through `wt`, `cmd` or PowerShell, and no automatic fallback.
+- **Sandbox destinations (#344).** Continues #19. Deny-all stays the default. Presets are visible lists of exact hosts. Private, loopback, link-local and metadata addresses stay blocked. `SandboxEgressFeature.IsEnabled` stays `false` until Phase R passes, a security review approves the exact head and the owner turns it on.
+- **SDK and CLI routes.** `Microsoft.WSL.Containers` 3.1.0 adds network management but still has no restart policy, health check, file copy, usage, events or TTY call. Its network creation is bridge-only and its volume creation is VHD-only. #337 and #340 must each record a route before code, and no field is ever dropped silently.
+- **Compose.** WSLc 3.1.0 has no `compose` command. #347 documents the boundary for 2.1 or later and changes no code.
+- **Evidence.** Raw audit and qualification logs go under root `evidence/`, redacted, never under `docs/`. `Text200` and `HighContrastText200` run in the QA VM. Hosted native smoke runs at 100% text and doesn't meet that gate.
+- **Corrections to the brief** are explained in the issues. The maximized title gap (P0346) is a harness fault, not an app regression (#330). `dev` CI has been red since 2026-12-22 because of a `YamlDotNet` advisory, and **Load archive** would turn itself off on the next WSLc update (#333). Nine points in the supplied catalog need correction before it ships (#334). One-consent setup already ships, so #336 finishes it instead of starting it.
+- **Owner decisions still open.**
+  1. Does WSL 3.1.0 count as stable? NuGet lists 3.1.0 as a stable version, but GitHub marked the WSL release as a pre-release on 2026-12-22 (#333).
+  2. What is the minimum installed WSLc runtime with SDK 3.1.0 (#333)?
+  3. Keep or remove the Direct application code (#332)?
+  4. Which documentation hosts belong in the **GitHub + Docs** preset, and does 2.0.0 include a `request_destination` MCP tool (#344)?
+  5. Is a temporary sandbox shell acceptable when PodWin can't enforce an output limit on it (#345)?
+- **Evidence boundary.** Based on repository source at `dev` `593fd59b`, the 1.6.0 audit set, `wslc` 3.1.0.0 help text on one x64 PC, SDK package metadata, and public registry metadata and documentation. No WSLc session, container, image or network was read or changed. No product code, XAML or test changed.
+
+### 2026-12-22: README and Store description lead with what PodWin does
+
+**By:** Owner (Brian Swiger), recorded by the Copilot session that made the change
+**Status:** Accepted
+
+- **Owner direction.** "This is a mess and the README should be clear, concise, and straightforward. The store package description was also poorly written with requirements being the first item which is poor."
+- **Rule.** Both open with what PodWin does for people. Requirements are a few lines: near the top of the README, at the end of the Store description. Version rules, internal names, unavailable operations and test evidence stay in the user guide and the certification notes. `docs/distribution/store-listing.md` has the writing rules.
+- **Store policy 10.2.4** requires the WSL dependency to be disclosed at the beginning of the description. One sentence in the opening paragraph does that. The policy asks for no version details there.
+- **One version.** Both texts say "WSL 3.0.5 or later". WSL and WSLc share one version number, and 3.0.5 is the first version that enables every general feature on every reviewed Windows build. A test ties the number to `RuntimeCapabilities`.
+- **Tests.** Sentence-by-sentence pins became checks on structure, length and safety facts in all five languages. They fail on the old text.
+- **Evidence boundary.** Core 9,125/9,125 locally. The German, Spanish, French and Japanese text has no native-speaker review. The live Store listing changes only when the owner submits it.
+
 ## Governance
 
 - All meaningful changes require team consensus
