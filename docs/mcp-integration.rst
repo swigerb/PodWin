@@ -126,11 +126,15 @@ GitHub's CLI command reference and the Visual Studio Code page both say that
 the file is in the folder that ``COPILOT_HOME`` names when that variable is set.
 So for GitHub Copilot and Visual Studio Code, PodWin names
 ``<COPILOT_HOME>\mcp-config.json`` when ``COPILOT_HOME`` is set in PodWin's own
-environment, and the first path in the table when it isn't. PodWin reads the
-variable when it builds the message and only shows the path. It never opens,
-checks or writes it. If you set the variable only in a terminal or only for the
-client, PodWin can't see it and names the default path, so use the folder that
-your client reads.
+environment to a full path, such as ``D:\Tools\Copilot`` or
+``\\server\share\copilot``. One pair of quotes around the value doesn't matter.
+If the variable holds anything else, such as a name with no drive or ``C:``
+alone, PodWin can't tell which folder it means, so it names
+``%COPILOT_HOME%\mcp-config.json`` instead. When the variable isn't set, PodWin
+names the first path in the table. PodWin reads the variable when it builds the
+message and only shows the path. It never opens, checks or writes it. If you set
+the variable only in a terminal or only for the client, PodWin can't see it and
+names the default path, so use the folder that your client reads.
 
 GitHub Copilot and Visual Studio Code get the same text, because both pages name
 the same user file. It has a top-level ``mcpServers`` object::

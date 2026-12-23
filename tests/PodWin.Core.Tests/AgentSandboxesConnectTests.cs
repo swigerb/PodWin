@@ -245,6 +245,30 @@ public sealed class AgentSandboxesConnectTests
         Assert.Equal("COPILOT_HOME", Assert.Single(asked.Distinct()));
     }
 
+    // A value that is not a full path is shown as the variable. The folder of this process is not the folder of the client,
+    // so nothing here resolves it.
+    [Fact]
+    public async Task ACopilotHomeThatIsNotAFullPathIsShownAsTheVariableAndNeverResolved()
+    {
+        await using var h = new SandboxUiHarness();
+        using var view = Build(h, new LaunchController(h.Session), out _,
+            name => name == "COPILOT_HOME" ? ".copilot-alt" : null);
+        await EnableAsync(view);
+        const string file = @"%COPILOT_HOME%\mcp-config.json";
+
+        foreach (var (format, client) in new[]
+            { (McpClientFormat.GitHubCopilot, "GitHub Copilot"), (McpClientFormat.VisualStudioCode, "Visual Studio Code") })
+        {
+            var message = view.CopyClientConfiguration(format, new RecordingClipboard());
+            Assert.EndsWith(
+                $" Add it to {file}. If that file already lists other servers, add only the podwin entry to them.",
+                message, StringComparison.Ordinal);
+            Assert.Equal($"Preview of the {client} configuration. It belongs in {file}.", view.McpPreviewCaption);
+        }
+        Assert.Contains($"It belongs in {file}.", view.CopyForGitHubCopilotHelp, StringComparison.Ordinal);
+        Assert.Contains($"It belongs in {file}.", view.CopyForVisualStudioCodeHelp, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task WithoutAnInjectedFunctionTheMessageNamesTheFileThatThisProcessEnvironmentSelects()
     {
@@ -603,7 +627,13 @@ public sealed class AgentSandboxesConnectTests
             @"``%COPILOT_HOME%\mcp-config.json`` when ``COPILOT_HOME`` is set")));
         Assert.Contains("``$COPILOT_HOME/mcp-config.json``", integration, StringComparison.Ordinal);
         Assert.Contains("It never opens, checks or writes it.", integration, StringComparison.Ordinal);
+        Assert.Contains("when ``COPILOT_HOME`` is set in PodWin's own environment to a full path", integration,
+            StringComparison.Ordinal);
+        Assert.Contains("PodWin can't tell which folder it means, so it names ``%COPILOT_HOME%\\mcp-config.json`` instead.",
+            integration, StringComparison.Ordinal);
         Assert.Contains("``COPILOT_HOME`` names when that variable is set", guide, StringComparison.Ordinal);
+        Assert.Contains("If the variable doesn't hold a full path, PodWin shows ``%COPILOT_HOME%\\mcp-config.json`` instead.",
+            guide, StringComparison.Ordinal);
     }
 
     [Fact]

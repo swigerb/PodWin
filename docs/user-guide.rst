@@ -674,8 +674,9 @@ Agent Sandboxes and opt-in MCP
   Desktop, and the message says which file it belongs in. If that file already lists other
   servers, add only the ``podwin`` entry to them. For GitHub Copilot and Visual Studio Code, that
   file is ``mcp-config.json`` in the folder that ``COPILOT_HOME`` names when that variable is set
-  in PodWin's environment, and in ``%USERPROFILE%\.copilot`` when it isn't. PodWin only shows the
-  path. It never opens it, and it never writes to another app's files.
+  in PodWin's environment, and in ``%USERPROFILE%\.copilot`` when it isn't. If the variable
+  doesn't hold a full path, PodWin shows ``%COPILOT_HOME%\mcp-config.json`` instead. PodWin only
+  shows the path. It never opens it, and it never writes to another app's files.
 * The copy buttons are off while MCP is off, and say why. Copying changes nothing: it doesn't
   turn MCP on, and PodWin saves nothing about it.
 * A copied configuration is valid until you turn off MCP or close PodWin. Each time MCP starts,
