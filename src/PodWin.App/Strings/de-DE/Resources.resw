@@ -2090,7 +2090,7 @@
     <value>MCP ist wieder eingeschaltet, mit einer neuen Verbindung. Eine zuvor kopierte Konfiguration funktioniert nicht. Kopieren Sie eine neue und ersetzen Sie die alte in Ihrem Client.</value>
   </data>
   <data name="McpEarlierConfigurationsLaunch" xml:space="preserve">
-    <value>Eine Konfiguration, die Sie bei einem früheren Start kopiert haben, funktioniert nicht mehr. Kopieren Sie eine neue und ersetzen Sie die alte in Ihrem Client.</value>
+    <value>Wenn Sie bei einem früheren Start eine Konfiguration kopiert haben, funktioniert sie nicht mehr. Kopieren Sie eine neue und ersetzen Sie die alte in Ihrem Client.</value>
   </data>
   <data name="AgentSandboxesCopyConfigFailed" xml:space="preserve">
     <value>Die Zwischenablage ist nicht verfügbar. Nichts wurde kopiert.</value>

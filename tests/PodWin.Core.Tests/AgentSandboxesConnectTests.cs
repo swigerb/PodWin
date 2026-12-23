@@ -404,7 +404,7 @@ public sealed class AgentSandboxesConnectTests
         await view.RefreshAsync(CancellationToken.None);
         Assert.False(view.IsEarlierConfigurationsVisible);
         const string message =
-            "A configuration you copied in an earlier launch no longer works. Copy a new one and replace the old one in your client.";
+            "If you copied a configuration in an earlier launch, it no longer works. Copy a new one and replace the old one in your client.";
 
         await view.SetMcpEnabledAsync(true, CancellationToken.None);
         await view.RefreshAsync(CancellationToken.None);
@@ -471,7 +471,7 @@ public sealed class AgentSandboxesConnectTests
 
         await view.SetMcpEnabledAsync(true, CancellationToken.None);
         Assert.Equal(
-            saved + " A configuration you copied in an earlier launch no longer works. Copy a new one and replace the old one in your client.",
+            saved + " If you copied a configuration in an earlier launch, it no longer works. Copy a new one and replace the old one in your client.",
             view.LastAction);
 
         // Turning MCP off says nothing about it. After a copy, turning MCP on again says that this launch's configuration

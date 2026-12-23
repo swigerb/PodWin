@@ -733,7 +733,7 @@
   <data name="McpEarlierConfigurationsTitle" xml:space="preserve"><value>Earlier configurations no longer work</value></data>
   <data name="McpEarlierConfigurationsOff" xml:space="preserve"><value>MCP was on in an earlier launch of PodWin and is off now. Each time MCP starts, PodWin issues a new connection, so a configuration you copied before doesn't work. Turn on MCP, then copy a new one.</value></data>
   <data name="McpEarlierConfigurationsOn" xml:space="preserve"><value>MCP is on again with a new connection. A configuration you copied before doesn't work. Copy a new one and replace the old one in your client.</value></data>
-  <data name="McpEarlierConfigurationsLaunch" xml:space="preserve"><value>A configuration you copied in an earlier launch no longer works. Copy a new one and replace the old one in your client.</value></data>
+  <data name="McpEarlierConfigurationsLaunch" xml:space="preserve"><value>If you copied a configuration in an earlier launch, it no longer works. Copy a new one and replace the old one in your client.</value></data>
   <data name="AgentSandboxesCopyConfigFailed" xml:space="preserve"><value>The clipboard is unavailable. Nothing was copied.</value></data>
   <data name="AgentSandboxesMcpStateServing" xml:space="preserve"><value>MCP is on for this launch</value></data>
   <data name="AgentSandboxesMcpStateDisabled" xml:space="preserve"><value>MCP is off</value></data>

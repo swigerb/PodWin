@@ -2126,7 +2126,7 @@
     <value>MCP est de nouveau activé avec une nouvelle connexion. Une configuration copiée auparavant ne fonctionne pas. Copiez-en une nouvelle et remplacez l'ancienne dans votre client.</value>
   </data>
   <data name="McpEarlierConfigurationsLaunch" xml:space="preserve">
-    <value>Une configuration copiée lors d'un lancement précédent ne fonctionne plus. Copiez-en une nouvelle et remplacez l'ancienne dans votre client.</value>
+    <value>Si vous avez copié une configuration lors d'un lancement précédent, elle ne fonctionne plus. Copiez-en une nouvelle et remplacez l'ancienne dans votre client.</value>
   </data>
   <data name="AgentSandboxesCopyConfigFailed" xml:space="preserve">
     <value>Le Presse-papiers n'est pas disponible. Rien n'a été copié.</value>
