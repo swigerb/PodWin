@@ -201,6 +201,403 @@ function Connect-ContainerRunOwnedSession {
     Close-SessionFlyout
 }
 
+# ---- The groups of the Run form: more ports, environment values, folders and volumes, the advanced fields and presets ----
+
+# The controls of a row have the id ContainerRun<Part><Number>, and a row's number starts at 1 (RunRowIds in PodWin.Presentation).
+function Get-ContainerRunRowId([string] $Part, [int] $Number) { "ContainerRun$Part$Number" }
+
+# Next to Review, the message of a row names its row first (RunFormMessages).
+function Get-ContainerRunRowLine([string] $LabelKey, [int] $Number, [string] $Text) {
+    (Get-ResourceValue 'ContainerRunRowMessage') -f ((Get-ResourceValue $LabelKey) -f $Number), $Text
+}
+
+# Like a person, works in the focused box, so the form scrolls to keep that box's message in view.
+function Set-ContainerRunField([string] $Id, [string] $Text) {
+    $box = Wait-ForUi { By-Id $Id } "the $Id box"
+    $box.SetFocus()
+    $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Text)
+}
+
+function Set-ContainerRunNumber([string] $Id, [int] $Number) {
+    $box = Wait-ForUi { By-Id $Id } "the $Id box"
+    $box.SetFocus()
+    $box.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue($Number)
+}
+
+function Get-ContainerRunField([string] $Id) {
+    $box = Wait-ForUi { By-Id $Id } "the $Id box"
+    $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+}
+
+function Get-ContainerRunNumber([string] $Id) {
+    $box = Wait-ForUi { By-Id $Id } "the $Id box"
+    [int] $box.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).Current.Value
+}
+
+function Test-ContainerRunToggle([string] $Id, [bool] $On) {
+    $box = Wait-ForUi { By-Id $Id } "the $Id check box"
+    $wanted = if ($On) { [System.Windows.Automation.ToggleState]::On } else { [System.Windows.Automation.ToggleState]::Off }
+    $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq $wanted
+}
+
+function Set-ContainerRunToggle([string] $Id, [bool] $On) {
+    $box = Wait-ForUi { By-Id $Id } "the $Id check box"
+    $toggle = $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+    $wanted = if ($On) { [System.Windows.Automation.ToggleState]::On } else { [System.Windows.Automation.ToggleState]::Off }
+    if ($toggle.Current.ToggleState -ne $wanted) { $toggle.Toggle() }
+    $null = Wait-ForUi { $toggle.Current.ToggleState -eq $wanted } "$Id to be $wanted"
+}
+
+function Get-ContainerRunGroupPattern([string] $Id) {
+    $group = Wait-ForUi { By-Id $Id } "the $Id group"
+    $group.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+}
+
+function Open-ContainerRunGroup([string] $Id) {
+    $pattern = Get-ContainerRunGroupPattern $Id
+    if ($pattern.Current.ExpandCollapseState -ne [System.Windows.Automation.ExpandCollapseState]::Expanded) { $pattern.Expand() }
+    $null = Wait-ForUi {
+        $pattern.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Expanded
+    } "the $Id group to open"
+}
+
+# A new form shows every group closed, so the person sees name, command and the first port, as before.
+function Assert-ContainerRunGroupsClosed {
+    foreach ($id in 'ContainerRunGroupMorePorts', 'ContainerRunGroupEnvironment', 'ContainerRunGroupMounts', 'ContainerRunGroupAdvanced', 'ContainerRunGroupPresets') {
+        $state = (Get-ContainerRunGroupPattern $id).Current.ExpandCollapseState
+        if ($state -ne [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
+            throw "A new Run form opened with its $id group $state."
+        }
+    }
+}
+
+function Find-ContainerRunListItem([string] $Name) {
+    $condition = [System.Windows.Automation.AndCondition]::new(
+        [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::NameProperty, $Name),
+        [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem))
+    # The window first, then the popups that PodWin owns, because a list may open outside the window's own tree.
+    Find-SessionFlyoutCondition $condition
+}
+
+# Opens a list and chooses one item by its name. A popup that closes before the item is found is opened again.
+function Select-ContainerRunListItem([string] $Id, [string] $Name) {
+    $list = Wait-ForUi { By-Id $Id } "the $Id list"
+    $list.SetFocus()
+    $expand = $list.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+    $item = $null
+    for ($attempt = 1; $attempt -le 3 -and -not $item; $attempt++) {
+        if ($expand.Current.ExpandCollapseState -ne [System.Windows.Automation.ExpandCollapseState]::Expanded) { $expand.Expand() }
+        $item = Wait-ForUiOptional { Find-ContainerRunListItem $Name } 3000
+    }
+    if (-not $item) { throw "The $Id list did not offer '$Name'." }
+    $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $null = Wait-ForUi {
+        $expand.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Collapsed
+    } "the $Id list to close after choosing '$Name'"
+}
+
+# A note that stays on the form says what it should, and is brought into view to be read.
+function Assert-ContainerRunNote([string] $Id, [string] $Text, [string] $What) {
+    $note = Wait-InViewport { By-Id $Id } $What -PreserveFocus
+    if ($note.Current.Name -cne $Text) { throw "$What said '$($note.Current.Name)' instead of '$Text'." }
+}
+
+# One refusal, as a person meets it: the field says what is wrong beside itself, the same words stand next to Review, and
+# Review is off. What stands next to Review is the first message of the form, so only one problem may exist at a time.
+function Assert-ContainerRunRefusal([string] $MessageId, [string] $BesideField, [string] $NextToReview, [string] $What) {
+    $null = Wait-ForUi { $review = By-Id 'ContainerRunReview'; if ($review -and -not $review.Current.IsEnabled) { $review } } "Review disabled for $What"
+    $null = Wait-ForUi { Test-ContainerRunText $MessageId $BesideField } "the $What message beside its field"
+    $null = Wait-ForUi { Test-ContainerRunText 'ContainerRunReviewHint' $NextToReview } "the $What message next to Review"
+}
+
+function Assert-ContainerRunFixed([string] $MessageId, [string] $BesideField, [string] $NextToReview, [string] $What) {
+    $null = Wait-ForUi { $review = By-Id 'ContainerRunReview'; if ($review -and $review.Current.IsEnabled) { $review } } "Review enabled after $What was fixed"
+    $null = Wait-ForUi { -not (Test-ContainerRunText $MessageId $BesideField) } "the $What message beside its field to clear"
+    $null = Wait-ForUi { -not (Test-ContainerRunText 'ContainerRunReviewHint' $NextToReview) } "the $What message next to Review to clear"
+}
+
+# Whether the keyboard focus is in the element with this id. Only a yes or no leaves this function, so nothing that another
+# program shows can be printed.
+function Test-ContainerRunFocusedId([string] $Id) {
+    try {
+        $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+        if (-not $focused -or -not (Test-PodWinOwnedElement $focused)) { return $false }
+        if ($focused.Current.AutomationId -ceq $Id) { return $true }
+        $false
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        $false
+    }
+}
+
+# A hidden value is typed in a password box, which UI Automation can't fill in, so it goes in with the keyboard. The focus has
+# to be in the box first, or the text would land in another field.
+function Send-ContainerRunHiddenValue([string] $Id, [string] $Secret) {
+    $box = Wait-ForUi { $element = By-Id $Id; if ($element -and $element.Current.IsPassword) { $element } } "the hidden value box $Id"
+    $box.SetFocus()
+    $null = Wait-ForUi { Test-ContainerRunFocusedId $Id } "the focus in the hidden value box $Id"
+    Send-Text $Secret
+}
+
+# A hidden value must not be readable from the window: not in a name, an id, a help text, a status or a text value. A password
+# box has no readable value. The failure names the element, and never the secret.
+function Assert-NoSecretInWindow([string] $Secret, [string] $Where) {
+    $hit = $false
+    $hitId = ''
+    foreach ($element in @($window.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.Condition]::TrueCondition))) {
+        try {
+            $current = $element.Current
+            $texts = @($current.Name, $current.AutomationId, $current.HelpText, $current.ItemStatus)
+            if (-not $current.IsPassword) {
+                $pattern = $null
+                if ($element.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref] $pattern)) {
+                    $texts += $pattern.Current.Value
+                }
+            }
+            foreach ($text in $texts) {
+                if ($text -and $text.Contains($Secret)) { $hit = $true; $hitId = $current.AutomationId }
+            }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+        if ($hit) { break }
+    }
+    if ($hit) { throw "A hidden value was readable from the window $Where, in the element '$hitId'." }
+}
+
+# Every name that the window shows, with the line breaks made alike, so that a text can be looked for as a whole.
+function Get-ContainerRunWindowNames {
+    $names = [System.Collections.Generic.List[string]]::new()
+    foreach ($element in @($window.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.Condition]::TrueCondition))) {
+        try {
+            $name = $element.Current.Name
+            if ($name) { $names.Add(($name -replace "`r`n", "`n")) }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    }
+    $names.ToArray()
+}
+
+function Assert-ContainerRunReviewTexts([string[]] $Texts, [string] $What) {
+    foreach ($text in $Texts) {
+        $wanted = $text -replace "`r`n", "`n"
+        $null = Wait-ForUi { @(Get-ContainerRunWindowNames) -ccontains $wanted } "$What to show '$wanted'"
+    }
+}
+
+# The review of the form that Assert-ContainerRunFormGroups fills in: every group is in it, and the hidden value is only named.
+function Assert-ContainerRunFormReview([string] $Name) {
+    $null = Wait-ForUi { By-Id 'ContainerRunReviewDialog' } 'the Run review of a form with every group'
+    $port = Get-ResourceValue 'ContainerRunPortExplicit'
+    $readWrite = Get-ResourceValue 'ContainerRunAccessReadWrite'
+    $explanation = (Get-ResourceValue 'ContainerRunConsentExplanation'),
+        (Get-ResourceValue 'ContainerRunReviewWarnFolderWrite'),
+        (Get-ResourceValue 'ContainerRunReviewRestartNote'),
+        (Get-ResourceValue 'ContainerRunReviewCliRoute')
+    Assert-ContainerRunReviewTexts @(
+        $Name,
+        (Get-ResourceValue 'ContainerRunFieldPorts'),
+        (($port -f 8085, 8085) + "`r`n" + ($port -f 8086, 8086)),
+        (Get-ResourceValue 'ContainerRunFieldWorkingDirectory'),
+        '/app',
+        (Get-ResourceValue 'ContainerRunFieldEnvironment'),
+        (((Get-ResourceValue 'ContainerRunReviewEnvironmentVisible') -f 'MODE', 'smoke') + "`r`n" +
+            ((Get-ResourceValue 'ContainerRunReviewEnvironmentHidden') -f 'API_TOKEN')),
+        (Get-ResourceValue 'ContainerRunFieldMounts'),
+        (((Get-ResourceValue 'ContainerRunReviewMountFolder') -f 'C:\SmokeData', '/data', $readWrite) + "`r`n" +
+            ((Get-ResourceValue 'ContainerRunReviewMountVolume') -f 'smoke-volume', '/vol', $readWrite)),
+        (Get-ResourceValue 'ContainerRunFieldRestart'),
+        (Get-ResourceValue 'ContainerRunRestartLabelAlways'),
+        ($explanation -join "`r`n`r`n")
+    ) 'the Run review'
+}
+
+# Every group, one refusal in each, one preset, and the review of all of it. Runs a form that the fixture accepts, so the
+# last step is a real Run of the fixture, and the hidden value is looked for wherever UI Automation can read.
+function Assert-ContainerRunFormGroups($Form, [int] $Baseline) {
+    $secret = 'smoke-secret-9c41f7'
+    $name = $Form.Name
+
+    # A volume can be chosen only from a Volumes list that was read, and this run of the app has not read one yet.
+    Initialize-ContainerRunForm $Form $name
+    Assert-ContainerRunGroupsClosed
+    Open-ContainerRunGroup 'ContainerRunGroupMounts'
+    Assert-ContainerRunNote 'ContainerRunVolumesNote' (Get-ResourceValue 'ContainerRunVolumesUnavailable') 'the note that a volume needs the Volumes list'
+    if ((Wait-ForUi { By-Id 'ContainerRunAddVolume' } 'the Add a volume button').Current.IsEnabled) {
+        throw 'Add a volume was enabled before the Volumes list was read.'
+    }
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'ContainerRunDialog') } 'the form to close before the Volumes list is read'
+    Assert-ContainerRunCalls $Baseline 'Closing the form before the Volumes list was read'
+    Select-Navigation 'NavigateVolumes' 'Volumes for the Run form'
+    Invoke-Button 'VolumesRefreshButton'
+    $null = Wait-ForUi {
+        $list = By-Id 'VolumeInventory'
+        if ($list) { Find-RowByText $list 'smoke-volume' }
+    } 'the smoke volume in the Volumes list'
+    Select-Navigation 'NavigateImages' 'Images after the Volumes list'
+    Initialize-ContainerRunForm $Form $name
+
+    # More ports: not before the first port is published, and not a host port that another program uses.
+    Open-ContainerRunGroup 'ContainerRunGroupMorePorts'
+    Assert-ContainerRunNote 'ContainerRunMorePortsNote' (Get-ResourceValue 'ContainerRunMorePortsNeedPublish') 'the note that more ports need the first port'
+    if ((Wait-ForUi { By-Id 'ContainerRunAddPort' } 'the Add a port button').Current.IsEnabled) {
+        throw 'Add a port was enabled before the first port was published.'
+    }
+    Set-ContainerRunPort 8085
+    Invoke-Button 'ContainerRunAddPort'
+    Set-ContainerRunNumber (Get-ContainerRunRowId 'PortContainer' 1) 8086
+    Set-ContainerRunNumber (Get-ContainerRunRowId 'PortHost' 1) 8090
+    $inUse = Get-ResourceValue 'ContainerRunErrorPortHostPortInUse'
+    $inUseLine = Get-ContainerRunRowLine 'ContainerRunRowLabelPort' 1 $inUse
+    Assert-ContainerRunRefusal (Get-ContainerRunRowId 'PortHostError' 1) $inUse $inUseLine 'the host port that another program uses'
+    Set-ContainerRunNumber (Get-ContainerRunRowId 'PortHost' 1) 8086
+    Assert-ContainerRunFixed (Get-ContainerRunRowId 'PortHostError' 1) $inUse $inUseLine 'the host port that another program uses'
+
+    # Environment values: a name that is not one, then a plain value and a hidden one.
+    Open-ContainerRunGroup 'ContainerRunGroupEnvironment'
+    Invoke-Button 'ContainerRunAddEnvironment'
+    Set-ContainerRunField (Get-ContainerRunRowId 'EnvName' 1) '1BAD'
+    $badName = Get-ResourceValue 'ContainerRunErrorEnvironmentNameInvalid'
+    $badNameLine = Get-ContainerRunRowLine 'ContainerRunRowLabelEnvironment' 1 $badName
+    Assert-ContainerRunRefusal (Get-ContainerRunRowId 'EnvNameError' 1) $badName $badNameLine 'the environment name that starts with a digit'
+    Set-ContainerRunField (Get-ContainerRunRowId 'EnvName' 1) 'MODE'
+    Assert-ContainerRunFixed (Get-ContainerRunRowId 'EnvNameError' 1) $badName $badNameLine 'the environment name that starts with a digit'
+    Set-ContainerRunField (Get-ContainerRunRowId 'EnvValue' 1) 'smoke'
+    Invoke-Button 'ContainerRunAddEnvironment'
+    Set-ContainerRunField (Get-ContainerRunRowId 'EnvName' 2) 'API_TOKEN'
+    $null = Wait-ForUi { Test-ContainerRunToggle (Get-ContainerRunRowId 'EnvHidden' 2) $true } 'the value of API_TOKEN to start hidden'
+    Send-ContainerRunHiddenValue (Get-ContainerRunRowId 'EnvValue' 2) $secret
+    Assert-NoSecretInWindow $secret 'after the hidden value was typed'
+
+    # Folders and volumes: a folder starts read-only, and a folder that does not exist is refused.
+    Open-ContainerRunGroup 'ContainerRunGroupMounts'
+    Invoke-Button 'ContainerRunAddFolder'
+    Invoke-Button (Get-ContainerRunRowId 'MountBrowse' 1)
+    $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'MountSource' 1)) -ceq 'C:\SmokeData' } 'the folder that the picker chose'
+    if (-not (Test-ContainerRunToggle (Get-ContainerRunRowId 'MountReadOnly' 1) $true)) { throw 'A new folder was not read-only.' }
+    Set-ContainerRunField (Get-ContainerRunRowId 'MountTarget' 1) '/data'
+    Set-ContainerRunField (Get-ContainerRunRowId 'MountSource' 1) 'C:\SmokeMissing'
+    $missing = Get-ResourceValue 'ContainerRunErrorMountFolderMissing'
+    $missingLine = Get-ContainerRunRowLine 'ContainerRunRowLabelMount' 1 $missing
+    Assert-ContainerRunRefusal (Get-ContainerRunRowId 'MountSourceError' 1) $missing $missingLine 'the folder that does not exist'
+    Set-ContainerRunField (Get-ContainerRunRowId 'MountSource' 1) 'C:\SmokeData'
+    Assert-ContainerRunFixed (Get-ContainerRunRowId 'MountSourceError' 1) $missing $missingLine 'the folder that does not exist'
+    Set-ContainerRunToggle (Get-ContainerRunRowId 'MountReadOnly' 1) $false
+    Invoke-Button 'ContainerRunAddVolume'
+    Select-ContainerRunListItem (Get-ContainerRunRowId 'MountSource' 2) 'smoke-volume'
+    Set-ContainerRunField (Get-ContainerRunRowId 'MountTarget' 2) '/vol'
+
+    # Advanced: a relative working directory is refused, and a restart policy says that it can't be changed afterwards.
+    Open-ContainerRunGroup 'ContainerRunGroupAdvanced'
+    Set-ContainerRunField 'ContainerRunWorkingDirectory' 'app'
+    $relative = Get-ResourceValue 'ContainerRunErrorWorkingDirectoryInvalid'
+    Assert-ContainerRunRefusal 'ContainerRunWorkingDirectoryError' $relative $relative 'the relative working directory'
+    Set-ContainerRunField 'ContainerRunWorkingDirectory' '/app'
+    Assert-ContainerRunFixed 'ContainerRunWorkingDirectoryError' $relative $relative 'the relative working directory'
+    Assert-ContainerRunNote 'ContainerRunRestartNote' (Get-ResourceValue 'ContainerRunRestartNoteNo') 'the note of No restart'
+    Select-ContainerRunListItem 'ContainerRunRestart' (Get-ResourceValue 'ContainerRunRestartLabelAlways')
+    Assert-ContainerRunNote 'ContainerRunRestartNote' (Get-ResourceValue 'ContainerRunRestartNote') 'the note of a restart policy'
+    if (By-Id 'ContainerRunRestartUnavailable') { throw 'The restart policies were unavailable on a runtime that has them.' }
+
+    # One preset. The result of saving it comes into view, because it appears below its buttons.
+    Open-ContainerRunGroup 'ContainerRunGroupPresets'
+    Set-ContainerRunField 'ContainerRunPresetName' 'smoke-preset'
+    Invoke-Button 'ContainerRunPresetSave'
+    $saved = (Get-ResourceValue 'ContainerRunPresetSaved') -f 'smoke-preset'
+    $null = Wait-ForUi { Test-ContainerRunText 'ContainerRunPresetMessage' $saved } 'the message that the preset was saved'
+    Save-DetailsScreenshot 'container-run-form-groups'
+
+    # The review lists every group and only names the hidden value. The Run then goes to the fixture.
+    Invoke-Button 'ContainerRunReview'
+    Assert-ContainerRunFormReview $name
+    Assert-NoSecretInWindow $secret 'in the review'
+    Save-DetailsScreenshot 'container-run-form-review'
+    Invoke-Button 'PrimaryButton'
+    Assert-ContainerRunOutcome $Form
+    Assert-NoSecretInWindow $secret 'after the Run'
+    Write-Host 'PASS: the Run form carried ports, environment values, a folder, a volume, a working directory and a restart policy through its review to the fixture, and no UI Automation text held the hidden value.'
+}
+
+# The preset fills in a new form, leaves the hidden value for the person, and runs nothing.
+function Assert-ContainerRunFormPreset($Form, [int] $Baseline) {
+    $secret = 'smoke-secret-9c41f7'
+    $name = $Form.Name
+    Initialize-ContainerRunForm $Form $name
+    Open-ContainerRunGroup 'ContainerRunGroupPresets'
+    Select-ContainerRunListItem 'ContainerRunPresetPick' 'smoke-preset'
+    Invoke-Button 'ContainerRunPresetApply'
+    $applied = (Get-ResourceValue 'ContainerRunPresetApplied') -f 'smoke-preset'
+    $null = Wait-ForUi { Test-ContainerRunText 'ContainerRunPresetMessage' $applied } 'the message that the preset was applied'
+    $null = Wait-ForUi { (Get-ContainerRunField 'ContainerRunWorkingDirectory') -ceq '/app' } 'the working directory of the preset'
+    $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'EnvName' 1)) -ceq 'MODE' } 'the first environment name of the preset'
+    $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'EnvValue' 1)) -ceq 'smoke' } 'the first environment value of the preset'
+    $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'EnvName' 2)) -ceq 'API_TOKEN' } 'the hidden environment name of the preset'
+    $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'MountSource' 1)) -ceq 'C:\SmokeData' } 'the folder of the preset'
+    $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'MountTarget' 2)) -ceq '/vol' } 'the volume path of the preset'
+    if ((Get-ContainerRunNumber 'ContainerRunHostPort') -ne 8085 -or (Get-ContainerRunNumber (Get-ContainerRunRowId 'PortHost' 1)) -ne 8086) {
+        throw 'The preset did not restore its published ports.'
+    }
+    if (-not (Test-ContainerRunToggle (Get-ContainerRunRowId 'MountReadOnly' 1) $false)) { throw 'The preset did not restore a read-write folder.' }
+    Assert-ContainerRunNote 'ContainerRunRestartNote' (Get-ResourceValue 'ContainerRunRestartNote') 'the restart note of the preset'
+
+    # The preset left the hidden value out, so Review stays off and says which value is needed again.
+    $required = Get-ContainerRunRowLine 'ContainerRunRowLabelEnvironment' 2 ((Get-ResourceValue 'ContainerRunErrorEnvironmentValueRequired') -f 'API_TOKEN')
+    $null = Wait-ForUi { Test-ContainerRunText 'ContainerRunReviewHint' $required } 'the message that the hidden value is needed again'
+    $null = Wait-ForUi { $review = By-Id 'ContainerRunReview'; if ($review -and -not $review.Current.IsEnabled) { $review } } 'Review disabled until the hidden value is entered again'
+    Save-DetailsScreenshot 'container-run-form-preset'
+    Send-ContainerRunHiddenValue (Get-ContainerRunRowId 'EnvValue' 2) $secret
+    $null = Wait-ForUi { $review = By-Id 'ContainerRunReview'; if ($review -and $review.Current.IsEnabled) { $review } } 'Review enabled after the hidden value was entered'
+    $null = Wait-ForUi { -not (Test-ContainerRunText 'ContainerRunReviewHint' $required) } 'the message about the hidden value to clear'
+    Invoke-Button 'ContainerRunReview'
+    Assert-ContainerRunReviewTexts @($name, ((Get-ResourceValue 'ContainerRunReviewEnvironmentHidden') -f 'API_TOKEN')) 'the review of the applied preset'
+    Assert-NoSecretInWindow $secret 'in the review of the applied preset'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'ContainerRunReviewDialog') } 'Cancel to close the review of the applied preset without effect'
+    Assert-ContainerRunCalls $Baseline 'Cancel on the review of the applied preset'
+    Write-Host 'PASS: a preset filled in the form, left the hidden value to be entered again, and ran nothing.'
+}
+
+# At the app's minimum size, with every group open and the form scrolled to its end, the reason why Review is off and the
+# two buttons stay on screen, because they are outside the part of the form that scrolls.
+function Assert-ContainerRunFormMinimum($Form, [int] $Baseline) {
+    Set-MinimumWindow
+    Initialize-ContainerRunForm $Form $Form.Name
+    foreach ($id in 'ContainerRunGroupMorePorts', 'ContainerRunGroupEnvironment', 'ContainerRunGroupMounts', 'ContainerRunGroupAdvanced', 'ContainerRunGroupPresets') {
+        Open-ContainerRunGroup $id
+    }
+    Set-ContainerRunPort 8085
+    Invoke-Button 'ContainerRunAddPort'
+    Invoke-Button 'ContainerRunAddEnvironment'
+    Invoke-Button 'ContainerRunAddFolder'
+    Set-ContainerRunField 'ContainerRunName' ''
+    $needsName = Get-ResourceValue 'ContainerRunErrorNameRequired'
+    $null = Wait-ForUi { Test-ContainerRunText 'ContainerRunReviewHint' $needsName } 'the reason that Review is off at the minimum window size'
+    $scroll = Wait-ForUi { By-Id 'ContainerRunScroll' } 'the scrolling part of the form'
+    $range = $scroll.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+    if ($range.Current.VerticallyScrollable) {
+        $range.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 100)
+    }
+    $null = Wait-ForUi { Test-ContainerRunText 'ContainerRunReviewHint' $needsName } 'the reason that Review is off after scrolling to the end'
+    foreach ($id in 'ContainerRunReviewHint', 'ContainerRunReview', 'CloseButton') {
+        $element = Wait-ForUi { By-Id $id } "the $id element at the minimum window size"
+        Assert-VisibleBounds $element $window.Current.BoundingRectangle "the $id element at the minimum window size" -UseRoundingTolerance
+    }
+    Save-DetailsScreenshot 'container-run-form-minimum'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'ContainerRunDialog') } 'the form to close at the minimum window size'
+    Assert-ContainerRunCalls $Baseline 'Cancel on the form at the minimum window size'
+    Write-Host 'PASS: at the minimum window size the Run form kept the reason that Review is off, Review and Cancel on screen.'
+}
+
 function Assert-ContainerRun {
     $prefix = 'example.invalid/podwin/'
     $scenarios = @(
@@ -257,4 +654,12 @@ function Assert-ContainerRun {
         $baseline = Assert-ContainerRunDispatched $confirmed "Confirm of the $($scenario.Name) scenario"
     }
     Write-Host "PASS: Run review, Cancel and Esc, and $($scenarios.Count) honest outcomes completed against synthetic images."
+    # The form's groups come last: they read the Volumes list, resize the window to its minimum, and run one more fixture.
+    $form = @{ Name = 'smoke-groups'; Image = "${prefix}run-running:fixture"; Id = $true; Link = $true
+               Texts = 'ContainerRunOutcomeRunningTitle', 'ContainerRunOutcomeRunningMessage' }
+    Assert-ContainerRunFormGroups $form $baseline
+    $confirmed++
+    $baseline = Assert-ContainerRunDispatched $confirmed 'Confirm of the form with every group'
+    Assert-ContainerRunFormPreset $form $baseline
+    Assert-ContainerRunFormMinimum $form $baseline
 }

@@ -303,6 +303,79 @@ public sealed partial class NativeSmokeRuntimeTests
         var result = await owner.RunContainerAsync(model.Plan, default);
         Assert.Equal(OrdinaryContainerRunOutcome.Running, result.Outcome);
     }
+    // The Volumes list reads every container in one call, and the fixed endpoint container is one of them. Without it the list
+    // would say that it can't tell what uses a volume, and a Run form that opens a volume row needs the list.
+    [Fact]
+    public async Task TheVolumesListOfTheRunScenarioNamesTheSmokeVolumeAndKnowsItsUsage()
+    {
+        var (fake, owner) = RunFixture();
+        await RunSyntheticAsync(owner, NativeSmokeRuntime.RunRunningReference);
+
+        var inventory = await new WslcClient(fake).ReadVolumeInventoryAsync(
+            runTarget, fake.ContainerRunCapabilityContext(RuntimeChannel.Direct), default);
+
+        var volume = Assert.Single(inventory.Items);
+        Assert.Equal(NativeSmokeRuntime.SmokeVolumeName, volume.Volume.Name);
+        Assert.Null(inventory.UsageUnavailableReason);
+        Assert.Equal(0, volume.ReferencingContainerCount);
+    }
+
+    // What the journey's form holds when it is reviewed: it must run against the fixture, and the review must name the hidden
+    // value without ever showing it.
+    [Fact]
+    public async Task ARunFormWithEveryGroupRunsAgainstTheFixtureAndItsReviewNeverShowsTheHiddenValue()
+    {
+        var (fake, owner) = RunFixture();
+        var image = new ImageSummary(
+            NativeSmokeRuntime.RunImageId(NativeSmokeRuntime.RunRunningReference),
+            "example.invalid/podwin/run-running", "fixture", "2 MB");
+        var services = new PodWin.Presentation.RunFormServices
+        {
+            Ports = fake.RunPortReader,
+            Folders = fake.RunFolderChecker,
+            FolderPicker = fake.RunFolderPicker,
+            CurrentVolumeNames = () => [NativeSmokeRuntime.SmokeVolumeName]
+        };
+        var model = new PodWin.Presentation.ContainerRunViewModel(
+            LocalizationTests.English, image, runTarget, fake.ContainerRunCapabilityContext(RuntimeChannel.Direct),
+            services: services);
+        const string secret = "smoke-secret-9c41f7";
+
+        var applied = model.Apply(new RunFormValues
+        {
+            Name = "smoke-groups",
+            Ports = [new("8085", "8085"), new("8086", "8086")],
+            WorkingDirectory = "/app",
+            Restart = OrdinaryRestartPolicy.Always,
+            Environment =
+            [
+                new("MODE", new RunSecretText("smoke")),
+                new("API_TOKEN", new RunSecretText(secret), Hidden: true)
+            ],
+            Mounts =
+            [
+                new(OrdinaryRunMountKind.WindowsFolder, NativeSmokeRuntime.RunSmokeFolder, "/data", false),
+                new(OrdinaryRunMountKind.Volume, NativeSmokeRuntime.SmokeVolumeName, "/vol", false)
+            ]
+        });
+
+        Assert.True(applied.Applied, applied.Problem);
+        Assert.True(model.IsRunEnabled, model.ReviewHint);
+        var plan = model.Plan!;
+        Assert.Equal(OrdinaryRunRoute.Cli, plan.Route);
+        var review = PodWin.Presentation.ContainerRunConsentText.Review(LocalizationTests.English, plan);
+        string shown = string.Join('\n', review.Fields.Select(field => field.Value).Append(review.Explanation));
+        Assert.Contains("API_TOKEN: hidden", shown, StringComparison.Ordinal);
+        Assert.Contains("MODE=smoke", shown, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, shown, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, model.ReviewHint, StringComparison.Ordinal);
+
+        var result = await owner.RunContainerAsync(plan, default);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Running, result.Outcome);
+        Assert.Equal(1, fake.ContainerRunCreates);
+    }
+
     // Advances its own clock by each requested delay so the executor's observation window completes instantly.
     private sealed class InstantRunTimeProvider : TimeProvider
     {

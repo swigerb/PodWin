@@ -102,7 +102,7 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
             announceTimer.Start();
         }
         else if (e.PropertyName == nameof(ContainerRunViewModel.PresetMessage))
-            Announce(ViewModel.PresetMessage, "ContainerRunPresetMessage");
+            AnnouncePresetMessage();
         else if (e.PropertyName == nameof(ContainerRunViewModel.HasPresetPrompt) && ViewModel.HasPresetPrompt)
             // A question about a preset starts on Cancel.
             DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => PresetPromptCancelButton.Focus(FocusState.Programmatic));
@@ -134,6 +134,16 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
             ?? FrameworkElementAutomationPeer.CreatePeerForElement(ReviewHint);
         peer?.RaiseNotificationEvent(
             AutomationNotificationKind.Other, AutomationNotificationProcessing.MostRecent, text, activityId);
+    }
+
+    // What a preset action did appears below its buttons, which can be at the bottom of the form, so it is brought into view too.
+    private void AnnouncePresetMessage()
+    {
+        Announce(ViewModel.PresetMessage, "ContainerRunPresetMessage");
+        if (ViewModel.PresetMessage.Length > 0)
+            DispatcherQueue.TryEnqueue(
+                DispatcherQueuePriority.Low,
+                () => PresetMessage.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false }));
     }
 
     // A message can appear below the visible part of the form. Follow it only while the user is in that field.

@@ -1298,12 +1298,19 @@ internal sealed partial class NativeSmokeRuntime(
             }.ToJsonString())));
     }
 
+    // The Volumes list reads every container in one call, and the fixed endpoint container is one of them.
     private string RunContainerInspect(IEnumerable<string> ids)
     {
         var array = new JsonArray();
         lock (gate)
             foreach (var id in ids)
             {
+                if (id == OwnedNetworkEndpointContainerId)
+                {
+                    array.Add(JsonNode.Parse(ownedNetworkContainerInspect)!.AsArray()[0]!.DeepClone());
+                    continue;
+                }
+
                 var row = runRows[id];
                 var node = JsonNode.Parse(ownedNetworkContainerInspect)!.AsArray()[0]!.DeepClone();
                 node["Id"] = id;
@@ -1410,7 +1417,7 @@ internal sealed partial class NativeSmokeRuntime(
             ["container", "inspect", "--format", "json", OwnedNetworkEndpointContainerId] =>
                 ("owned:container-inspect", ownedNetworkContainerInspect),
             ["container", "inspect", "--format", "json", .. var ids] when containerRunMode && ids.Length > 0 &&
-                ids.All(id => { lock (gate) return runRows.ContainsKey(id); }) =>
+                ids.All(id => { lock (gate) return id == OwnedNetworkEndpointContainerId || runRows.ContainsKey(id); }) =>
                 ("owned:container-inspect", RunContainerInspect(ids)),
             ["image", "list", "--all", "--no-trunc", "--format", "json"] =>
                 ("owned:images", containerRunMode ? RunImageList()

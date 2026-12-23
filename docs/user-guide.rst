@@ -77,7 +77,9 @@ Stored data
 PodWin keeps its data on this PC, in three places:
 
 * **Settings and diagnostics** are in the app's package folder. Windows removes them when
-  you uninstall or reset PodWin.
+  you uninstall or reset PodWin. Your saved Run presets are there too, in
+  ``run-presets.json``. A preset holds a hidden value only if you chose to save it, and the
+  file isn't encrypted.
 * **Your PodWin session** is in ``%USERPROFILE%\.podwin\PodWin.Sessions.Store``. It has a
   virtual disk (VHDX) and an ownership record, ``owner-v2.json``. Both stay when you
   uninstall or reset PodWin, so you can use **Reconnect** later. PodWin never deletes them.
@@ -525,17 +527,49 @@ image, it hides the action or says why.
 
 Run creates and starts one container from an image that is already in the connected
 session, after an exact-target review. The review names the image and its ID, the session,
-the container name, the arguments, the network, and the published port. PodWin never
-downloads images for Run, and never deletes or retries when something fails.
+the container name, the arguments, the network, the published ports, and every other setting
+you chose. PodWin never downloads images for Run, and never deletes or retries when
+something fails.
 
-Arguments are one per line, with no shell. V1 supports the container name, optional
-command arguments, and one optional TCP port bound to ``127.0.0.1``. It does not expose
-mounts, environment variables, TTY, Compose, network allowlisting, or disk reclamation.
-Every result is reported honestly: running, exited quickly, not created, created but
-not started (the container ID is shown and the container is left in place), or outcome
-unknown when PodWin lost contact with the operation. If the Containers list could not be
-read after the run, the result says so and offers **Refresh inventory**. Check
-**Containers** before you try again.
+The form starts with the container name, the arguments and one published port. Arguments are
+one per line, with no shell. A published port is TCP and bound to ``127.0.0.1``, so only this
+PC can reach it. Everything else is in groups that stay closed until you open them. A group
+that has a problem opens by itself. Each problem is written beside its field, and the first
+one is also written next to **Review**, which stays off until the form is valid.
+
+* **More ports:** Publish up to ten ports in all. PodWin reads the ports that other programs
+  use from Windows and refuses one that is taken. It never opens a port to find out.
+* **Environment values:** Set up to 50 names and values. A value is masked when you turn on
+  **Keep this value hidden**, and PodWin turns it on by itself for a name that contains
+  password, secret, token, key or credential. The review shows only the name of a hidden
+  value. PodWin does not put a hidden value in a message, a log or a preset unless you ask.
+* **Folders and volumes:** Share up to ten Windows folders and named volumes with the
+  container. A folder starts read-only. If you let the container change a folder, the review
+  warns that it can change and delete files there. PodWin refuses a folder on a network or
+  device path, a whole drive, a link (a symbolic link or a junction), a folder that belongs to
+  Windows, and PodWin's own data. It checks each folder again right before the run, and
+  refuses the run if one changed. To choose a volume, open **Volumes** and refresh the list
+  first.
+* **Advanced:** Set the working directory, an absolute Linux path such as ``/app``, and the
+  restart policy: no restart, on failure, always or unless stopped. A restart policy needs
+  WSLc 3.1.0 or later in PodWin and in the installed runtime, and it can't be changed after
+  the container is created. PodWin then creates the container through the WSLc command line.
+  While that command runs, other programs on this PC can see its arguments and folder paths.
+  Environment values go in a private file that PodWin deletes afterwards, so a value can't
+  have a line break.
+* **Presets:** Save what is in the form under a name, and apply it later. You can keep up to
+  50. Applying a preset fills in the form and runs nothing. A preset leaves out hidden values,
+  so you enter them again, unless you choose **Also save hidden values**. Then they are
+  written as plain text to a file that isn't encrypted. If PodWin can't use the presets file,
+  it keeps the file as it is and says so. **Start a new list** moves it aside.
+
+Run has no TTY, standard input, entry point, user, label, CPU or memory limit, health check,
+environment file, UDP port, port range, or network choice, and it does not run Compose files.
+Every result is reported honestly: running, exited quickly, not created, refused because a
+shared folder changed, created but not started (the container ID is shown and the container is
+left in place), or outcome unknown when PodWin lost contact with the operation. If the
+Containers list could not be read after the run, the result says so and offers **Refresh
+inventory**. Check **Containers** before you try again.
 
 Container logs
 --------------
@@ -1010,6 +1044,9 @@ feature needs. PodWin is built with WSLc SDK 3.1.0.
   later.
 * **WSLc 3.0.3 and 3.0.4 on build 26300 or later:** Only streaming output from agent sandboxes
   is missing. It needs 3.0.5 or later.
+* **WSLc 3.1.0 or later:** A restart policy for Run needs it on the WSLc client and in the
+  installed runtime. Without it, the other Run settings work, and the restart choices are off
+  with the reason.
 * **Newer versions:** PodWin does not block newer WSLc versions or newer Windows builds. After
   discovery, a "Newer than tested" notice appears when the WSLc client is newer than 3.1.0, or
   when the Windows build is 26100 or later and not one of the tested ones.
@@ -1032,6 +1069,12 @@ Limits
   Docker Hub has no search for apps, so you type the exact repository name, and its tag list
   ends after 1,000 tags. A digest that PodWin shows is what the registry reported when you
   looked: PodWin pulls the tag, and a tag can move.
+* Run has no TTY, standard input, entry point, user, label, CPU or memory limit, health check,
+  environment file, UDP port, port range, or network choice.
+* Run can share a Windows folder only on a local drive, and never through a link, a whole
+  drive, a folder that belongs to Windows, or PodWin's own data. A restart policy can't be
+  changed after the container is created, and a preset can't hold a hidden value unless you
+  choose to save it as plain text.
 * MCP is opt-in for each launch and uses only a local named pipe.
 * A copied MCP configuration works for one launch at most: it stops when you turn off MCP or
   close PodWin. PodWin never writes into another app's files. You paste the configuration

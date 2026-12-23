@@ -1191,6 +1191,7 @@ try {
     if ($DialogGeometry -and $Maximize) { throw 'DialogGeometry cannot be combined with Maximize.' }
     if ($AccessKeyTips -and $Maximize) { throw 'AccessKeyTips cannot be combined with Maximize.' }
     if ($LongSessionName -and $Maximize) { throw 'LongSessionName cannot be combined with Maximize.' }
+    if ($ContainerRun -and $Maximize) { throw 'ContainerRun cannot be combined with Maximize.' }
     if ($PseudoLocale -and $Maximize) { throw 'PseudoLocale cannot be combined with Maximize.' }
     if ($PseudoLocale -and $Language -and $Language -ine 'qps-ploc') {
         throw 'PseudoLocale cannot be combined with a non-qps-ploc -Language override.'
