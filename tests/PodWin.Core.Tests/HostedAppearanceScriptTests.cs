@@ -56,13 +56,16 @@ public sealed class HostedAppearanceScriptTests
             $"$ast = [System.Management.Automation.Language.Parser]::ParseFile('{script}', [ref]$null, [ref]$null); " +
             "$other = @($ast.FindAll({ $args[0] -is [System.Management.Automation.Language.CommandAst] }, $true) | " +
             "ForEach-Object { $_.GetCommandName() } | Where-Object { $_ -notin 'Set-StrictMode', 'Out-Null', " +
-            "'Write-Output', 'Start-Sleep', 'New-Item', " +
-            "'Test-Path', 'Set-ItemProperty', 'Add-Type' }); " +
+            "'Write-Output', 'ForEach-Object', 'Start-Sleep', 'New-Item', " +
+            "'Test-Path', 'Set-ItemProperty', 'Add-Type', 'Start-Process', 'Get-Process', 'Stop-Process' }); " +
             "if ($other.Count -gt 0) { Write-Output \"UNKNOWN COMMAND $other\"; exit 97 }; " +
             "function New-Item { Write-Output 'CHANGE New-Item' }; " +
             "function Test-Path { $true }; " +
             "function Set-ItemProperty($LiteralPath, $Name, $Type, $Value) { Write-Output \"CHANGE Set-ItemProperty $Name $Value\" }; " +
             "function Add-Type { Write-Output 'CHANGE Add-Type' }; " +
+            "function Start-Process { Write-Output 'CHANGE Start-Process' }; " +
+            "function Get-Process { Write-Output 'CHANGE Get-Process' }; " +
+            "function Stop-Process { Write-Output 'CHANGE Stop-Process' }; " +
             $"try {{ & '{script}' -Mode {mode} }} catch {{ Write-Output $_.Exception.Message; exit 1 }}";
         var start = new ProcessStartInfo("powershell.exe")
         {

@@ -61,8 +61,17 @@ namespace PodWinHostedAppearance
             return value;
         }
 
-        // The flag changes at once; the black window color shows that the theme really arrived.
-        public static bool IsBlackThemeOn() { return (Read().Flags & 1) != 0 && GetSysColor(5) == 0; }
+        public static uint Flags() { return Read().Flags; }
+
+        // 5 is the window background, 8 the text on it. The order of the bytes is blue, green, red.
+        public static uint Color(int index) { return GetSysColor(index) & 0xFFFFFF; }
+
+        // The flag changes at once; the colors show that the theme really arrived. Its window is black in Windows 10 and
+        // dark gray (32, 32, 32) in Windows 11, with white text in both.
+        public static bool IsDarkThemeOn()
+        {
+            return (Flags() & 1) != 0 && Color(8) == 0xFFFFFF && (Color(5) & 0xC0C0C0) == 0;
+        }
 
         public static void TurnOn()
         {
@@ -79,11 +88,28 @@ namespace PodWinHostedAppearance
     }
 }
 '@
-    [PodWinHostedAppearance.NativeMethods]::TurnOn()
-    $deadline = [DateTime]::UtcNow.AddSeconds(60)
-    while (-not [PodWinHostedAppearance.NativeMethods]::IsBlackThemeOn()) {
-        if ([DateTime]::UtcNow -gt $deadline) { throw 'High Contrast Black did not turn on within 60 seconds.' }
-        Start-Sleep -Milliseconds 500
+    # The call first. Where it changes only the flag, the theme file does the rest, as in the test VM.
+    $theme = "$env:WINDIR\Resources\Ease of Access Themes\hcblack.theme"
+    foreach ($route in 'call', 'theme file') {
+        if ($route -eq 'call') { [PodWinHostedAppearance.NativeMethods]::TurnOn() } else { Start-Process -FilePath $theme }
+        $deadline = [DateTime]::UtcNow.AddSeconds(30)
+        do {
+            Start-Sleep -Milliseconds 500
+            $on = [PodWinHostedAppearance.NativeMethods]::IsDarkThemeOn()
+        } until ($on -or [DateTime]::UtcNow -gt $deadline)
+        $state = 'flags {0}, window {1:X6}, text {2:X6}' -f [PodWinHostedAppearance.NativeMethods]::Flags(),
+            [PodWinHostedAppearance.NativeMethods]::Color(5), [PodWinHostedAppearance.NativeMethods]::Color(8)
+        Write-Output "High Contrast Black through the ${route}: on=$on; $state"
+        if ($on) { break }
     }
-    Write-Output 'High Contrast Black is on.'
+    if (-not $on) { throw "High Contrast Black did not turn on: $state." }
+    if ($route -eq 'theme file') {
+        # The theme file opens Settings, sometimes after the colors have changed. The window would lie over PodWin.
+        $deadline = [DateTime]::UtcNow.AddSeconds(15)
+        do {
+            Start-Sleep -Milliseconds 500
+            $settings = @(Get-Process -Name SystemSettings -ErrorAction SilentlyContinue)
+        } until ($settings.Count -gt 0 -or [DateTime]::UtcNow -gt $deadline)
+        $settings | ForEach-Object { Stop-Process -Id $_.Id -Force }
+    }
 }

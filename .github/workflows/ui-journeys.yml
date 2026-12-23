@@ -114,6 +114,10 @@ jobs:
           $expect = @('-ExpectDisplayScale', '1')
           $expect += '-ExpectTextScale', $(if ($env:MODE -like '*Text200') { '2' } else { '1' })
           if ($env:MODE -like 'HighContrast*') { $expect += '-ExpectHighContrast' }
+          # Start-Process would hand on the module path of pwsh, where Windows PowerShell can't load its own commands.
+          $windowsPowerShell = @{
+            PSModulePath = "$env:ProgramFiles\WindowsPowerShell\Modules;$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules"
+          }
           $sweep = (Resolve-Path .\tools\Stop-HostedForegroundIntruders.ps1).Path
           $startedWsl = $false
           @("| $env:MODE | Result | Seconds |", '|---|---|---|') >> $env:GITHUB_STEP_SUMMARY
@@ -133,7 +137,8 @@ jobs:
                 '-EvidenceDirectory', $evidence, '-FailureRecordPath', "$evidence\failure.json"
               )
               $clock = [Diagnostics.Stopwatch]::StartNew()
-              $journey = Start-Process -FilePath powershell.exe -ArgumentList $arguments -NoNewWindow -PassThru
+              $journey = Start-Process -FilePath powershell.exe -ArgumentList $arguments -Environment $windowsPowerShell `
+                -NoNewWindow -PassThru
               $null = $journey.Handle  # keeps the exit code readable
               if (-not $journey.WaitForExit($minutes * 60000)) {
                 $journey.Kill($true)
