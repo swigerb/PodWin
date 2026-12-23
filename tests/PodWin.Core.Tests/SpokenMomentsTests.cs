@@ -251,6 +251,29 @@ public sealed class SpokenMomentsTests
         Assert.Empty(stage.Heard);
     }
 
+    // The filter that the person typed changed the count under the open result, and then they pressed Refresh. The read
+    // takes longer than the pause. A state that is not the one that the filter was typed in is a read in progress: the
+    // count no longer follows the filter, the result still reports reads, and the line that says "loading" stays silent.
+    // Only the count that the new read brings is said.
+    [Fact]
+    public async Task APressedRefreshAfterAFilterWasTypedUnderAnOpenVolumesResultDoesNotSpeakTheLoadingLine()
+    {
+        var (model, stage) = Volumes();
+        await Delete(model, stage, TimeSpan.Zero, _ => Task.FromResult(VolumeInventory(0, volumes: ["cache", "logs"])));
+        stage.Advance(second);
+        model.SearchText = "cac";
+        stage.Advance(second);
+        Assert.Equal(["Banner", "VolumesInventoryCount"], stage.HeardLines);
+        Assert.True(model.Outcome.ReportsRead);
+
+        await Pressed(stage, ["VolumesInventoryCount"], () => Read(
+            model, stage, longRead, VolumeInventory(0, volumes: ["cache", "logs"], offset: 2)));
+        stage.Advance(second);
+
+        Assert.Equal(["Banner", "VolumesInventoryCount", "VolumesInventoryCount"], stage.HeardLines);
+        Assert.Equal(model.InventoryCaption, stage.Heard[2].Text);
+    }
+
     // ---- Networks ----
 
     [Fact]
@@ -319,6 +342,39 @@ public sealed class SpokenMomentsTests
         Assert.False(model.Outcome.ReportsRead);
         Assert.Equal(["Banner", "NetworksStatus"], stage.HeardLines);
         Assert.Equal(model.Status, stage.Heard[1].Text);
+    }
+
+    // The person typed a filter while the list was out of date (a failed read leaves no snapshot, before and after), then
+    // pressed Refresh in the result, and the read takes longer than the pause. Only the state tells that this is a read and
+    // not the filter. The result still reports reads, so the line that says "loading" stays silent, and the result says the
+    // end of the read.
+    [Fact]
+    public async Task APressedRefreshAfterAFilterOnAnOutOfDateNetworksListLeavesTheLoadingLineToTheResult()
+    {
+        var time = new ManualClock();
+        var (model, stage, _) = Networks(names: ["alpha", "beta"], utcNow: time.GetUtcNow);
+        time.Advance(second);
+        await DeleteNetwork(model, stage, _ => throw new IOException("Inventory refresh failed."));
+        stage.Advance(second);
+        model.SearchText = "alp";
+        stage.Advance(second);
+        Assert.Equal(["Banner"], stage.HeardLines);
+        Assert.True(model.Outcome.OffersRefresh);
+        Assert.True(model.Outcome.ReportsRead);
+
+        time.Advance(second);
+        await Pressed(stage, ["NetworksStatus"], () => model.RefreshAsync(
+            networkCapability, new ApprovingConsent(),
+            (_, _, _) =>
+            {
+                stage.Advance(longRead);
+                return Task.FromResult(NetworkInventory(names: ["alpha", "beta"]));
+            },
+            default));
+        stage.Advance(second);
+
+        Assert.Equal(["Banner", "Banner"], stage.HeardLines);
+        Assert.True(model.Outcome.ReportsRead);
     }
 
     // After a Delete whose read worked, the banner stays open until the next read. It reports that read and not the filter
