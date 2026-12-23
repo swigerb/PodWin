@@ -665,7 +665,8 @@ function Assert-VolumesJourney {
         # The result says that the Delete worked and the list was not read again. The stale line and the count line say the
         # same, so they stay silent, and the check waits out their pause before the button below can cancel it.
         Assert-FailedRefreshRecovery 'VolumesOutcome' 'VolumesDeleteSucceeded' '' 'volume Delete' `
-            'volume-delete-refresh-failed' $failedRefreshTrace $deletedTrace 7 8 -AtMinimumSize -BeforeRefresh {
+            'volume-delete-refresh-failed' $failedRefreshTrace $deletedTrace 7 8 -AtMinimumSize `
+            -Framing (New-OutcomeFramingWithoutButtons) -BeforeRefresh {
                 Assert-VolumesResultSpeaksAlone 'the Volumes lines while the result reports the failed refresh' -Since $readMark
             }
         Assert-VolumesResultSpeaksAlone 'the Volumes lines after the result refreshed the list' -Since $readMark

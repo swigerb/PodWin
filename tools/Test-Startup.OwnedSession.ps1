@@ -705,7 +705,7 @@ function Assert-OwnedSessionJourney {
             # A network read always asks first, from the result as well as from the toolbar.
             $null = Wait-ForUi { Visible-Name (Get-OutcomeText 'NetworksConfirmTitle') } 'the network read consent from the result'
             Invoke-Button 'PrimaryButton'
-        }
+        } -Framing (New-OutcomeFramingWithoutButtons)
     if (By-Name 'podwin-empty') { throw 'The deleted network is still listed after the refresh.' }
 
     $script:phase = 'network filter while the result is open'

@@ -20,6 +20,10 @@ function Test-OutcomeSeverity($Bar, [string] $Severity) { Test-ElementText $Bar 
 #   First:  the pair, or else the result from the top of the view, with its action within reach. For a result that the
 #           page can't show whole, and only at the smallest window: the default window has the room in every language.
 #   Legacy: the text of the result and its action are in view together. Below 200% text nothing more is asked.
+#   Top:    for a page that has no buttons to keep with its result (Volumes, Containers, Networks): the whole result with
+#           its action, or else its text from the top of the view with its action within reach. Their controls get a share
+#           of the page, so at the smallest window at 200% text a long result, in a language with long words, can be taller
+#           than the room. In English the result fits there, and the Legacy check stands.
 function Get-OutcomeFramingMode(
     [double] $TextScale, [double] $WindowWidthDip, [bool] $English, [bool] $Short) {
     $smallest = $WindowWidthDip -lt 1000
@@ -35,17 +39,31 @@ function Get-OutcomeFramingMode(
     'First'
 }
 
+function Get-OutcomeFramingModeWithoutButtons(
+    [double] $TextScale, [double] $WindowWidthDip, [bool] $English, [bool] $Short) {
+    if ($WindowWidthDip -ge 1000 -or $TextScale -lt 2 -or ($English -and $Short)) { return 'Legacy' }
+    'Top'
+}
+
 # The buttons that a result of this operation is shown with, and the height that one of them has when it is whole.
-# Short is a result that the smallest window still shows whole in English: every one but a failed pull.
+# Short is a result that the smallest window still shows whole in English: every one but a failed pull. A page whose
+# result has no buttons to keep with it passes none (see Top above).
 function New-OutcomeFraming([string[]] $ButtonIds, [double] $WholeButtonHeight, [switch] $Short) {
     [pscustomobject]@{ ButtonIds = $ButtonIds; WholeButtonHeight = $WholeButtonHeight; Short = [bool] $Short }
 }
+
+# The framing of a result on a page that has no buttons to keep with it: Volumes, Containers and Networks. Every result
+# there fits whole at the smallest window in English.
+function New-OutcomeFramingWithoutButtons { New-OutcomeFraming @() 0 -Short }
 
 function Get-OutcomeFramingNow($Framing) {
     if (-not $Framing) { return 'Legacy' }
     $scale = Get-NativeScale
     $widthDip = $window.Current.BoundingRectangle.Width / $scale.Rasterization
     $english = -not $PseudoLocale -and ((-not $Language) -or $Language -like 'en*')
+    if (@($Framing.ButtonIds).Count -eq 0) {
+        return Get-OutcomeFramingModeWithoutButtons $scale.Text $widthDip $english $Framing.Short
+    }
     Get-OutcomeFramingMode $scale.Text $widthDip $english $Framing.Short
 }
 
@@ -218,6 +236,7 @@ function Test-OutcomeFramingMet([string] $Mode, $Reading) {
         'Pair' { $pair }
         'Whole' { $whole }
         'First' { $pair -or $fromTheTop }
+        'Top' { $whole -or $fromTheTop }
         default { throw "Unknown result framing '$Mode'." }
     }
 }
@@ -266,7 +285,7 @@ function Assert-OutcomeFraming(
             $reading.BottomEdgeShown
         Assert-ImagesListKeepsItsRow $Label $(if ($whole) { $reading.BarHeightDip } else { [double]::NaN })
     }
-    if ($Mode -eq 'First' -and $OffersRefresh -and -not $reading.RefreshWhole) { Assert-OutcomeRefreshReachable $Id $Label }
+    if (($Mode -in 'First', 'Top') -and $OffersRefresh -and -not $reading.RefreshWhole) { Assert-OutcomeRefreshReachable $Id $Label }
 }
 
 # A result that is longer than the room is read from the top. Its button is reached by scrolling and with the keyboard.
@@ -541,11 +560,11 @@ function Assert-OperationOutcomeAtMinimumSize(
         if ([Math]::Abs(($smallest.Width / $smallest.Height) / (900 / 640) - 1) -gt 0.03) {
             throw "The $Label check needs a 900 x 640 window, but the window is $smallest."
         }
-        if ((Get-OutcomeFramingNow $Framing) -ne 'First') {
+        if ((Get-OutcomeFramingNow $Framing) -notin 'First', 'Top') {
             $null = Wait-InViewport { By-Id $Id } "the $Label result at 900 x 640" -PreserveFocus
         }
         Assert-OperationOutcome $Id $Severity $Title $Message "$Label at 900 x 640" -OffersRefresh -Framing $Framing
-        if ($Framing) { Assert-OutcomeButtonsReachable $Framing "$Label at 900 x 640" }
+        if ($Framing -and @($Framing.ButtonIds).Count -gt 0) { Assert-OutcomeButtonsReachable $Framing "$Label at 900 x 640" }
     }
     finally {
         $transform.Resize($original.Width, $original.Height)
