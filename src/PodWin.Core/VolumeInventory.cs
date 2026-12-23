@@ -38,7 +38,7 @@ public sealed partial class WslcClient
 
         Dictionary<string, HashSet<string>> references = names.ToDictionary(
             name => name, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.Ordinal);
-        var complete = volumes.All(volume => volume.Driver == "local" && volume.Scope == "local");
+        var complete = volumes.All(volume => IsReferenceResolvable(volume.Driver) && volume.Scope == "local");
         try
         {
             var result = await RunVolumeReadAsync(
@@ -79,4 +79,8 @@ public sealed partial class WslcClient
             volume, complete ? references[volume.Name].Count : null)).ToArray()), DateTimeOffset.UtcNow,
             complete ? null : "Volume usage is unknown: a driver, scope, or mount reference could not be resolved.");
     }
+
+    // A container refers to every one of these volumes as a named volume. WSLc 3.1.0 lists its own volumes as "guest" or
+    // "vhd" (WSLCVolumeMetadata.h#L24-L28); "local" is what earlier fixtures and the Docker driver call them.
+    private static bool IsReferenceResolvable(string driver) => driver is "local" or "guest" or "vhd";
 }

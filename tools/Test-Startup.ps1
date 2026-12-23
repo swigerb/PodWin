@@ -1727,7 +1727,7 @@ try {
             $disconnectedToolbarIds = switch ($destination) {
                 'Containers' { @('ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') }
                 'Images' { @('ImagesSearch', 'ImagesRefreshButton', 'ImagesSort', 'ImagesDangling') }
-                'Volumes' { @('VolumesSearch', 'VolumesSort', 'VolumesRefreshButton', 'VolumesDetails') }
+                'Volumes' { @('VolumesSearch', 'VolumesSort', 'VolumesRefreshButton', 'VolumesCreateButton', 'VolumesDetails') }
                 'Networks' { @('NetworksSearch', 'NetworksSort', 'NetworksRead') }
                 default { @() }
             }

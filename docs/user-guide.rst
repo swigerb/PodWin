@@ -713,7 +713,8 @@ to the location you choose. Canceling the picker writes nothing.
 Volumes and networks
 --------------------
 
-**Volumes** is an inventory for the connected WSLc session. Visiting the page does
+**Volumes** is an inventory for the connected WSLc session. In your PodWin session it is also the place to create a
+volume. Visiting the page does
 not read the runtime. Choose **Read volume inventory** from the empty state to list volumes
 after connecting; later reads use **Refresh**. PodWin shows the name, driver, scope,
 mountpoint, and reported size with filter, sort, and a single snapshot caption. Choose a
@@ -732,6 +733,46 @@ Refresh and inspect errors are shown as failures, never as successful empty inve
 If a refresh fails after a successful read, PodWin keeps the last snapshot visibly marked as
 stale and disables details until another successful refresh.
 
+**Create a volume**
+
+Choose **Create volume…** next to **Refresh**. PodWin creates a volume only in your PodWin session, the session that it
+created, and only while that session runs and is connected. In any other session the button is off, and the page says
+why: **Creating a volume needs a running session that PodWin created. Create or connect it in session controls.**
+Reading the list doesn't change that. In your PodWin session the button is on while the volume list is
+current and PodWin isn't busy, because PodWin checks the name against that list. It needs
+WSLc 3.1.0 or later. With an older version the button is off, and the page says why.
+
+The form asks for:
+
+* **Volume name**: 1 to 255 letters (a to z and A to Z), digits, underscores, periods and hyphens,
+  starting with a letter or digit. PodWin checks the name as you type. It refuses a name that the list
+  already holds, including one that differs only by capital letters.
+* **Type**: **Guest (recommended)** keeps the data inside the session's disk. **VHD** makes a separate
+  virtual disk on this PC.
+* **Maximum size (GB)**, for a VHD volume only: a whole number from 1 to 1,024. The disk can grow
+  up to this size.
+
+When **Review** is off, the reason is shown beside the field and next to the buttons. Choose **Review**
+to see **Create volume {name}?** with the session, the exact name, the type and, for a VHD volume, the maximum
+size in GB and in bytes. It also shows the free space on the session's drive, and it says so when the size is
+larger. When PodWin can't read the free space it shows **Not known**. **Cancel**
+is the default button.
+
+After you confirm, PodWin reads the volume list again and checks the name once more. If the name is still free,
+it runs one command, ``wslc --session <exact session> volume create --driver guest <name>``, or for a VHD volume
+``wslc --session <exact session> volume create --driver vhd --opt SizeBytes=<bytes> <name>``. PodWin never
+repeats it by itself. Then it reads the list once and shows one result:
+
+* **Volume {name} created**, with the new row selected and in view.
+* **Volume not created**, because a program was faster and the name exists now. Nothing changed.
+* When PodWin ran no command because a check just before it stopped it, the result is also **Volume not created**: the
+  connection or the session changed, this PC or WSLc no longer meets a requirement, or PodWin couldn't check the
+  session. The text says which, and that nothing was changed. PodWin doesn't read the list again, because nothing ran.
+* When WSLc didn't answer or the answer wasn't clear, the result is **Result unknown**, and it says whether the
+  refreshed list shows the volume.
+* **Volume {name} created. The list doesn't show it yet.** Choose **Refresh inventory** to read the list again.
+* **Volume {name} created. Inventory refresh failed.** Choose **Refresh inventory** to read the list again.
+
 **Delete an unused volume**
 
 Each volume row has an actions menu with **Delete**, and the volume details dialog
@@ -747,8 +788,11 @@ button. Right before removal, PodWin re-reads a fresh volume inventory and refus
 to remove the volume if it is now in use or usage cannot be verified. It then runs
 ``wslc --session <exact session> volume remove <name>`` without force removal. After
 removal, PodWin refreshes the inventory. The result is deleted, not deleted, unknown,
-or deleted with a failed refresh. PodWin never creates volumes or removes
-in-use volumes. Force removal, pruning, and VHDX or disk reclamation are unavailable.
+or deleted with a failed refresh. When a check just before the command stops it (the connection or the session
+changed, this PC or WSLc no longer meets a requirement, or PodWin couldn't check the session), the result is
+**Volume not deleted**. Its text says which, and that PodWin ran no command and nothing was changed, and PodWin
+doesn't read the list again, because nothing ran. PodWin never removes in-use volumes. Force removal,
+pruning, and VHDX or disk reclamation are unavailable.
 Stopping a sandbox does not delete its disk or prove that a volume is unused or safe
 to remove.
 
@@ -756,12 +800,17 @@ to remove.
 each read. If another session is connected, **Networks** says that it needs the PodWin session
 and offers **Switch to PodWin session**. If PodWin can't offer the switch, it offers **Open
 session controls** instead. After a read, **Delete** is available
-for an unused, non-reserved network. PodWin shows
+for an unused, non-reserved network. A container uses a network when the network lists its endpoint or the
+container lists the network, whether the container runs or not. A container that was disconnected from the
+network no longer uses it, although WSLc keeps the network mode that the container was made with. PodWin shows
 **Delete network {name}?** with the exact network name, short ID, driver, and session, and
 makes **Cancel** the default. PodWin must re-read the network inventory and confirm the exact
 name immediately before removal; no force option is used. **Refresh inventory** in a network
-result asks for the same read confirmation first. Bridge creation, including an
-optional subnet, and network prune are not available. Host
+result asks for the same read confirmation first. When a check just before the command stops the removal, the result is
+**Network not deleted**: its text says that PodWin ran no command, why (the reasons that **Delete an unused volume**
+lists), and that nothing was changed, and PodWin doesn't read the list again, because nothing ran. The actions menu of a
+network also has **Connect container…** and
+**Disconnect container…**; see **Connect or disconnect a container** below. Network prune is not available. Host
 networking and other host modes are unsupported, and PodWin changes no host configuration.
 Filter an observed inventory by network name, driver, scope, or ID and sort by name, driver,
 or endpoint count; filtering and sorting never reread the session. When there is room, the
@@ -776,6 +825,121 @@ or safe to delete. Visiting these pages performs no runtime operation.
 .. figure:: images/synthetic/networks-light.png
    :alt: PodWin title bar reading "WSLc container manager"; Networks page in light theme showing the centered Switch to PodWin session action and the PodWin session required state with guidance that Network reads need the PodWin session.
    :width: 100%
+
+**Create a network**
+
+Choose **Create network…** next to **Refresh**. PodWin creates networks only in the session that it created.
+The button is on while PodWin has a current list of that session's networks and isn't busy, because PodWin
+checks the name against that list. It needs WSLc 3.1.0 or later. With an older version the button is off, and
+the page says why. While another session is connected, or none is, the button is off and the page tells you to connect your
+PodWin session instead.
+
+The form asks for:
+
+* **Network name**: 1 to 255 letters (a to z and A to Z), digits, underscores, periods and hyphens,
+  starting with a letter or digit. PodWin checks the name as you type. It refuses ``bridge``, ``host``, ``none`` and
+  ``default``, which WSLc and Docker keep for their own use, and a name that the list already holds. Capital letters
+  count, so ``Web`` and ``web`` are two names, and ``Default`` is not ``default``.
+* **Driver**: always ``bridge``. WSLc accepts no other driver for a new network, so there is nothing to choose.
+* **Advanced settings**, closed until you open them or until a message needs them:
+  **Internal only** (containers on the network can't reach other networks), **Subnet (optional)**, **Gateway
+  (optional)**, **Enable IPv6** and **Driver options (optional)**.
+
+The subnet is an IPv4 or IPv6 address with a prefix length, such as ``10.20.0.0/24`` or ``fd00:1::/64``,
+and must name the network itself, with no host bits set. The gateway is an address inside that subnet,
+so it needs a subnet. A subnet that is IPv6 needs **Enable IPv6**. Driver options are one ``key=value`` per
+line, at most 10. PodWin removes the white space at the start and end of each line, skips empty lines and passes the rest
+to WSLc unchanged. It trims the subnet and the gateway the same way, and never the name. When you leave the subnet
+empty, WSLc chooses
+one. Each message appears right beside the field it describes and names the line of a driver option. When **Review**
+is off, the reason is also shown next to the buttons.
+
+PodWin checks only what the form shows: the name, the shape of the subnet and of the gateway, that the gateway lies
+inside the subnet, and the shape of each option. PodWin refuses ``bridge``, ``host``, ``none`` and ``default`` itself:
+WSLc reserves the first three, and Docker under it predefines all four, so that the form can say so before the review.
+WSLc, and Docker under it, make the other checks,
+and PodWin doesn't repeat them: a gateway that is the network address or the broadcast address, a subnet that is too
+small for a gateway and a container, a subnet that another network already uses, and what an option means. If one of
+them fails, WSLc refuses the command, and the result says **Network not created** and that WSLc reported a failure.
+
+Choose **Review** to see **Create network {name}?** with the session, the exact name, the driver, the subnet and
+gateway (or **Chosen by WSLc**), **Internal only**, **IPv6** and every driver option. It says what a network that
+isn't internal can reach: your network and the internet. **Cancel** is the default button.
+
+After you confirm, PodWin reads the network list again and checks the name once more. If the name is still free,
+it runs one command, ``wslc --session <exact session> network create`` followed by only the settings that you
+chose (``--subnet``, ``--gateway``, ``--internal``, ``--ipv6`` and one ``--opt key=value`` for each driver option)
+and the name. PodWin never repeats it by itself. Then it reads the list once and shows one result:
+
+* **Network {name} created**, with the new row in view.
+* **Network not created**, because a program was faster and the name exists now. Nothing changed.
+* When PodWin ran no command because a check just before it stopped it, the result is also **Network not created**, for
+  the reasons that **Create a volume** lists. The text says which, and that nothing was changed.
+* When WSLc didn't answer or the answer wasn't clear, the result is **Result unknown**, and it says whether the
+  refreshed list shows the network.
+* **Network {name} created. The list doesn't show it yet.** Choose **Refresh inventory** to read the list again.
+* **Network {name} created. Inventory refresh failed.** Choose **Refresh inventory** to read the list again.
+
+**Connect or disconnect a container**
+
+Each network row has an actions menu with **Connect container…** and **Disconnect container…**. The list that
+opens from the endpoint-count button of a network has a **Disconnect…** button for each container, with the
+container already chosen. PodWin changes networks only in the session that it created, one container at a time.
+A network read lists and inspects the containers of that session as well, so that PodWin knows which containers
+are on which network. A container is on a network when the network lists its endpoint or the container lists the
+network. The network mode that a container was made with doesn't count: WSLc keeps it when the container is
+disconnected, so a container can leave the network that it was made on and join it again. These actions are on while
+PodWin has a current list of the session's networks and containers
+and isn't busy, and they need WSLc 3.1.0 or later. When one is off, the reason is shown beside it, in the menu or in
+the endpoint list. They are off for the ``host`` and ``none`` networks, which WSLc keeps for its own use. While
+another operation of the window runs, they are off without a reason of their own, because the whole window waits.
+
+**Connect container…** opens a list of the containers of the session that aren't on the network yet, each with its
+state. A container that can't join another network stays in the list with its reason, and **Review** stays off for
+it: it uses the host network, no network, or the network of another container. The dialog asks for:
+
+* **Container**: the one to connect. The list shows its name, the first 12 characters of its ID and its state.
+* **Network alias (optional)**: 1 to 63 letters (a to z and A to Z), digits and hyphens, starting and ending with a
+  letter or digit. Other containers on the network can use it as a name for this container. The default ``bridge``
+  network takes no alias, so the dialog says so there instead of showing the field.
+
+**Disconnect container…** in the menu opens a list of the containers that are on the network. In the endpoint list
+the container is already chosen, and the list closes before the review opens.
+
+Both dialogs have the same title for every network, **Connect container** or **Disconnect container**. Their first line
+says which network they change (**Network: {name}**). A long name wraps there, so it never pushes **Review**, **Cancel**
+or the reason that **Review** is off out of view.
+
+Choose **Review** to see **Connect container {container} to network {network}?** or **Disconnect container
+{container} from network {network}?** with the session, the network and its full ID, the container and its full ID,
+its state, and the alias (connect) or the published ports (disconnect). It says what the change does: a connected
+container can reach the other containers on the network, and they can reach it, and a disconnected container can't.
+A connect also says what the network opens up: containers on a network that isn't internal can reach your network and
+the internet, and containers on an internal network can't reach other networks. A container that is only on an
+internal network can reach your network and the internet once it joins an open one.
+When PodWin knows that the network is the only one of the container, the review says that the container loses all
+network access. When the container publishes ports, it names those that may stop answering. **Cancel** is the
+default button, and it changes nothing and leaves no result.
+
+After you confirm, PodWin reads the networks and the containers again and compares the session, both IDs, both names,
+the state of the container and what the review said. If anything differs, nothing runs and the result says so.
+Otherwise it runs one command, ``wslc --session <exact session> network connect`` followed by ``--network-alias
+<alias>`` when you gave one, the full network ID and the full container ID, or ``wslc --session <exact session>
+network disconnect <network ID> <container ID>``. PodWin never repeats it by itself, sets no IP address or link, and
+never forces a disconnect. Then it reads the list once and shows one result:
+
+* **Container {container} connected to {network}** or **Container {container} disconnected from {network}**, when
+  the refreshed list shows the change.
+* **Container not connected** or **Container not disconnected**, when WSLc reported a failure, or when PodWin ran no
+  command because the network list wasn't current, a list had changed, or a check just before the command stopped it
+  (the connection or the session changed, this PC or WSLc no longer meets a requirement, or PodWin couldn't check the
+  session). Its text says which.
+* **Container {container} connected to {network}. The list doesn't show it yet.** or **Container {container}
+  disconnected from {network}. The list still shows it.** Choose **Refresh inventory** to read the list again.
+* **Container {container} connected to {network}. Inventory refresh failed.** or the same for a disconnect. Choose
+  **Refresh inventory** to read the list again.
+* When WSLc didn't answer or the answer wasn't clear, the result is **Result unknown**. It says whether the refreshed
+  list shows the container on the network. If the list could not be read, the next read of it says that.
 
 Settings, navigation and keyboard
 ---------------------------------
@@ -1123,6 +1287,10 @@ feature needs. PodWin is built with WSLc SDK 3.1.0.
   Sandbox. Start, Restart and Run were not.
 * **WSLc 3.0.5 or later:** Every feature is available on every supported Windows build, unless
   this guide names another limit.
+* **WSLc 3.1.0 or later for volumes and networks:** Creating a volume or a network, and connecting or disconnecting a
+  container, need it. With
+  an older version the **Create volume…**, **Create network…**, **Connect container…** and **Disconnect container…**
+  actions are off, and the page says so.
 * **WSLc 3.0.3 and 3.0.4 on builds 26100 and 26200:** You can connect to existing sessions, read
   their containers, images, volumes and logs, and remove images and volumes. Your PodWin
   session, image pull, networks, Run, container actions and agent sandboxes need 3.0.5 or
@@ -1144,9 +1312,16 @@ Limits
 
 * PodWin is not a Docker Engine client and provides no Docker API, Kubernetes, or Compose
   compatibility. It does not load or run Compose files.
-* Volumes and networks can be listed, inspected, and deleted when they are unused. Creating
-  them, removing one that is in use, force removal, pruning, and VHDX or disk reclamation
-  are unavailable.
+* Volumes can be listed, inspected, created and deleted when they are unused. Networks can be
+  listed, inspected, created and deleted when they are unused. Removing a volume or
+  network that is in use, force removal, pruning, and VHDX or disk reclamation are unavailable.
+  Creating a volume or a network needs WSLc 3.1.0 or later. PodWin creates a volume or a network only in your
+  PodWin session, and it creates networks only with the
+  ``bridge`` driver.
+* A container can be connected to a network, with an optional alias, and disconnected from it, one container at a
+  time, in your PodWin session only. It needs WSLc 3.1.0 or later. PodWin sets no IP address, link or driver option
+  for a connection, never forces a disconnect, and offers neither for the ``host`` and ``none`` networks or for a
+  container that uses the host network, no network, or the network of another container.
 * PodWin has no live statistics. **Read resource usage** takes one snapshot of the running
   containers when you ask for it.
 * Registry sign-in and pulls from private registries are not available. Search covers the

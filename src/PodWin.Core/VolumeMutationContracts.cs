@@ -57,6 +57,10 @@ public interface IVolumeMutationPort
     Task<bool> RemoveVolumeAsync(
         RuntimeSession session, string exactVolumeName, RuntimeCapabilityContext context,
         CancellationToken cancellationToken);
+
+    Task<ResourceCreatePortStatus> CreateVolumeAsync(
+        RuntimeSession session, VolumeCreateRequest request, RuntimeCapabilityContext context,
+        CancellationToken cancellationToken);
 }
 
 public sealed class VolumeMutationConsentRequiredException()
