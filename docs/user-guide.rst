@@ -1012,9 +1012,10 @@ Limits
   yourself.
 * Network allowlisting is deny-all only: any listed host is refused.
 * Token metering and VHDX compaction are unavailable.
-* After a setup request fails, PodWin keeps the attempt until you close it, because it can't
-  prove that WSLc has finished with the disk. Closing and reopening PodWin is the only way
-  to check what the attempt kept.
+* If a setup request fails after PodWin took its session folder, PodWin keeps the attempt
+  until you close it, because it can't prove that WSLc has finished with the disk. Closing and
+  reopening PodWin is the only way to check what the attempt kept. A request that fails before
+  PodWin took the folder holds nothing.
 * PodWin runs on x64 and Arm64. If PodWin cannot recognize the processor architecture,
   every WSLc runtime operation is unavailable. `Compatibility`_ lists what was tested.
 

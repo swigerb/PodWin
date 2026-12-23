@@ -289,6 +289,32 @@ public sealed class SessionSwitchRulesTests
     }
 
     [Fact]
+    public void AConnectThatArrivesWhileAnOperationRunsChangesNothingAndSaysSoInsteadOfReportingAFailure()
+    {
+        var window = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+
+        var method = window.IndexOf("private async Task ConnectSessionAsync()", StringComparison.Ordinal);
+        var busy = window.IndexOf("if (busy)", method, StringComparison.Ordinal);
+        var notice = window.IndexOf("strings.GetString(\"ShellBusyTitle\")", busy, StringComparison.Ordinal);
+        var target = window.IndexOf("if (!HasConnectTarget)", busy, StringComparison.Ordinal);
+        Assert.True(method >= 0 && busy > method && notice > busy && target > notice,
+            "The busy check comes first, and it says that nothing was changed.");
+        var refusal = window[busy..target];
+        Assert.DoesNotContain("ShowOperationFailureNotice", refusal, StringComparison.Ordinal);
+
+        foreach (var locale in locales)
+        {
+            var strings = StringsFor(locale);
+            Assert.True(strings.GetString("ShellBusyTitle").Length > 3, locale);
+            Assert.True(strings.GetString("ShellBusyMessage").Length > 20, locale);
+        }
+
+        Assert.Equal("PodWin is busy", english.GetString("ShellBusyTitle"));
+        Assert.Equal("Another operation is running, so PodWin changed nothing. Try again when it finishes.",
+            english.GetString("ShellBusyMessage"));
+    }
+
+    [Fact]
     public void TheShellReportsTheSwitchThroughThePureMappingWithTheConnectionThatExistsNow()
     {
         var window = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
