@@ -9,8 +9,8 @@ public sealed partial class NativeSmokeRuntimeTests
 {
     private static string[] OutcomeFramingFunctions =>
     [
-        "Get-OutcomeFramingMode", "New-OutcomeFraming", "Read-OutcomeFraming", "Test-OutcomeFramingMet",
-        "Assert-OutcomeFraming", "Assert-OutcomeRefreshReachable"
+        "Get-OutcomeFramingMode", "New-OutcomeFraming", "Test-OutcomeLastLineWhole", "Read-OutcomeFraming",
+        "Test-OutcomeFramingMet", "Assert-OutcomeFraming", "Assert-OutcomeRefreshReachable"
     ];
 
     // Physical pixels at 2x display scale and 2x text scale, as the VM runs measure them. Test-VisibleBounds takes only
@@ -37,9 +37,30 @@ public sealed partial class NativeSmokeRuntimeTests
                 $bounds.Bottom -le $ViewportRect.Bottom
         }
         function New-Element([double] $Top, [double] $Bottom, [bool] $Offscreen = $false) {
-            [pscustomobject]@{ Current = [pscustomobject]@{
+            $element = [pscustomobject]@{ Current = [pscustomobject]@{
                 IsOffscreen = $Offscreen; IsEnabled = $true; IsKeyboardFocusable = $true
                 BoundingRectangle = [System.Windows.Rect]::new(0, $Top, 400, $Bottom - $Top) } }
+            # No text pattern: the bounds are all there is.
+            $element | Add-Member -MemberType ScriptMethod -Name TryGetCurrentPattern -Value { param($Pattern, [ref] $Out) $false }
+            $element
+        }
+        function Test-RectInside($Inner, $Outer) {
+            $Inner.Left -ge $Outer.Left - 1 -and $Inner.Top -ge $Outer.Top - 1 -and
+                $Inner.Right -le $Outer.Right + 1 -and $Inner.Bottom -le $Outer.Bottom + 1
+        }
+        # The text of a message, with the areas of its lines and of its last character.
+        function Get-TextCharacterRange($Document, [int] $Index) { $Document.LastCharacter }
+        function New-TextElement([double] $Top, [double] $Bottom, [string] $Text, $LineAreas, $LastCharacterAreas) {
+            $element = New-Element $Top $Bottom
+            $last = [pscustomobject]@{ Areas = $LastCharacterAreas }
+            $last | Add-Member -MemberType ScriptMethod -Name GetBoundingRectangles -Value { $this.Areas }
+            $document = [pscustomobject]@{ Text = $Text; Lines = $LineAreas; LastCharacter = $last }
+            $document | Add-Member -MemberType ScriptMethod -Name GetText -Value { param($Length) $this.Text }
+            $document | Add-Member -MemberType ScriptMethod -Name GetBoundingRectangles -Value { $this.Lines }
+            $textPattern = [pscustomobject]@{ DocumentRange = $document }
+            $element | Add-Member -Force -MemberType ScriptMethod -Name TryGetCurrentPattern -Value ({
+                param($Pattern, [ref] $Out) $Out.Value = $textPattern; $true }.GetNewClosure())
+            $element
         }
         $script:view = [System.Windows.Rect]::new(0, 0, 1500, 500)
         $script:viewers = @()
@@ -126,6 +147,77 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal("First", modes.GetProperty("OtherLanguageSmallest200").GetString());
         Assert.Equal("Legacy", modes.GetProperty("OtherLanguageDefault100").GetString());
         Assert.Equal("Legacy", modes.GetProperty("OtherLanguageSmallest100").GetString());
+    }
+
+    // A result without a button ends 14 DIP below its last line, and the check lets 6 of them be cut. That is padding. The
+    // text is never cut, so a last line that is cut fails whatever the bar's edge says, in every mode that asks for the
+    // whole result, and a result that is read from the top doesn't need it.
+    [Fact]
+    public async Task TheLastLineOfTheTextIsNeverCutWhateverThePaddingBelowItIs()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            OutcomeFramingFunctions,
+            outcomeFramingFakes + """
+
+            # A line is 66 px high at 2x display and 2x text. The message ends at 341, and the view at 500.
+            $line = [System.Windows.Rect]::new(0, 275, 400, 66)
+            function Message([hashtable] $Overrides = @{}) {
+                $options = @{ Last = @($line) }
+                foreach ($key in $Overrides.Keys) { $options[$key] = $Overrides[$key] }
+                $script:byName['M'] = New-TextElement 275 341 'Refresh inventory to see the current list.' @($line) $options.Last
+            }
+            function WithoutButton { Set-Page @{ Bar = @(170, 360); Refresh = @(0, 0, $true) } }
+
+            # The whole last line, a bar that ends 19 px below it: nothing is cut.
+            WithoutButton
+            Message
+            $whole = Try-Framing 'Pair' $false
+
+            # The bar ends 16 px (8 DIP) below the message, as far as the padding may be cut, and the line is whole.
+            Set-Page @{ ViewBottom = 357; Bar = @(170, 357); Refresh = @(0, 0, $true) }
+            Message
+            $paddingCut = Try-Framing 'Pair' $false
+
+            # The same edge, but the area of the last character says that the line is cut: no area at all, below the
+            # view, or shorter than the lines above it.
+            WithoutButton
+            Message @{ Last = @() }
+            $noArea = Try-Framing 'Pair' $false
+            WithoutButton
+            Message @{ Last = @([System.Windows.Rect]::new(0, 460, 400, 66)) }
+            $outside = Try-Framing 'Whole' $false
+            WithoutButton
+            Message @{ Last = @([System.Windows.Rect]::new(0, 275, 400, 30)) }
+            $clipped = Try-Framing 'Pair' $false
+
+            # A message with a button above the view that can't show its text whole is read from the top: the last line
+            # doesn't come into it.
+            $viewer = [pscustomobject]@{}
+            $viewer | Add-Member -MemberType ScriptMethod -Name TryGetCurrentPattern -Value { param($Pattern, [ref] $Out) $false }
+            $script:viewers = @($viewer)
+            Set-Page @{ ViewBottom = 300; Button = @(-100, -7, $true); Bar = @(0, 300); Title = @(37, 103)
+                Message = @(105, 171); Refresh = @(330, 418, $true) }
+            $script:byName['M'] = New-TextElement 105 171 'Refresh inventory to see the current list.' @($line) @()
+            $fromTheTop = Try-Framing 'First'
+
+            [pscustomobject]@{
+                Whole = $whole; PaddingCut = $paddingCut; NoArea = $noArea; Outside = $outside; Clipped = $clipped
+                FromTheTop = $fromTheTop
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Last line run failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var result = document.RootElement;
+        Assert.Equal("passed", result.GetProperty("Whole").GetString());
+        Assert.Equal("passed", result.GetProperty("PaddingCut").GetString());
+        Assert.Equal(
+            "Timed out waiting for the completed pull result in view as 'Pair' requires.", result.GetProperty("NoArea").GetString());
+        Assert.Equal(
+            "Timed out waiting for the completed pull result in view as 'Whole' requires.", result.GetProperty("Outside").GetString());
+        Assert.Equal(
+            "Timed out waiting for the completed pull result in view as 'Pair' requires.", result.GetProperty("Clipped").GetString());
+        Assert.Equal("passed", result.GetProperty("FromTheTop").GetString());
     }
 
     [Fact]

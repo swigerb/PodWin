@@ -41,10 +41,31 @@ function Get-OutcomeFramingNow($Framing) {
     Get-OutcomeFramingMode $scale.Text $widthDip $english $Framing.Short
 }
 
+# The last line of the text of a result is never cut off, whatever the padding below it is. UI Automation reports a
+# character's area as far as it is drawn, so the area of the last character is whole only if its line is: a line that
+# is cut off gives no area, an area outside the view, or one that is shorter than the lines above it. An element without
+# a text pattern has only its bounds, which the caller checks.
+function Test-OutcomeLastLineWhole($TextElement, $View) {
+    if (-not $TextElement) { return $false }
+    $pattern = $null
+    if (-not $TextElement.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref] $pattern)) {
+        return $true
+    }
+    $document = $pattern.DocumentRange
+    $length = $document.GetText(-1).TrimEnd().Length
+    if ($length -eq 0) { return $false }
+    $areas = @((Get-TextCharacterRange $document ($length - 1)).GetBoundingRectangles() | Where-Object { -not $_.IsEmpty })
+    if ($areas.Count -eq 0) { return $false }
+    $lineHeight = (@($document.GetBoundingRectangles() | Where-Object { -not $_.IsEmpty } | ForEach-Object { $_.Height }) |
+        Measure-Object -Maximum).Maximum
+    @($areas | Where-Object { -not (Test-RectInside $_ $View) -or $_.Height -lt 0.8 * $lineHeight }).Count -eq 0
+}
+
 # Where a result and the buttons of its operation are right now. Nothing is scrolled. UI Automation reports only the
 # visible part of an element, so a part that is cut off is shorter than a whole one. InfoBar leaves 18 DIP between its
 # action button and its bottom edge, and 14 DIP below its last line of text when it has no button. A bar that ends
-# less than 12 or 8 DIP below them is cut off.
+# less than 12 or 8 DIP below them is cut off. Those 6 DIP are padding, never text: a result without a button may lose
+# 6 of its 14 DIP of padding, and the last line of its text has to be whole whatever the padding is (LastLineWhole).
 function Read-OutcomeFraming([string] $Id, [string] $Title, [string] $Message, $Framing, [bool] $OffersRefresh) {
     try {
         $bar = By-Id $Id
@@ -72,6 +93,7 @@ function Read-OutcomeFraming([string] $Id, [string] $Title, [string] $Message, $
                 $titleElement.Current.BoundingRectangle.Height -ge $lineHeight)
             MessageWhole = [bool] ((Test-VisibleBounds $messageElement $view) -and
                 $messageElement.Current.BoundingRectangle.Height -ge $lineHeight)
+            LastLineWhole = [bool] (Test-OutcomeLastLineWhole $messageElement $view)
             RefreshWhole = [bool] ((-not $OffersRefresh) -or ((Test-VisibleBounds $refresh $view) -and
                 $refresh.Current.BoundingRectangle.Height -ge 30 * $raster))
             BottomGapDip = $gapDip
@@ -91,7 +113,8 @@ function Read-OutcomeFraming([string] $Id, [string] $Title, [string] $Message, $
 
 function Test-OutcomeFramingMet([string] $Mode, $Reading) {
     if (-not $Reading) { return $false }
-    $whole = $Reading.TitleWhole -and $Reading.MessageWhole -and $Reading.RefreshWhole -and $Reading.BottomEdgeShown
+    $whole = $Reading.TitleWhole -and $Reading.MessageWhole -and $Reading.LastLineWhole -and $Reading.RefreshWhole -and
+        $Reading.BottomEdgeShown
     $pair = $whole -and $Reading.ButtonsWhole
     # The result's text starts at the top when the page has no room for more. 48 DIP is less than the room for a row of
     # buttons above the result, and more than the 18 DIP that InfoBar leaves above its title.
@@ -114,9 +137,9 @@ function Assert-OutcomeFraming(
     $reading = Read-OutcomeFraming $Id $Title $Message $Framing $OffersRefresh
     if (-not (Test-OutcomeFramingMet $Mode $reading)) {
         $detail = if ($reading) {
-            'View={0}; TitleWhole={1}; MessageWhole={2}; RefreshWhole={3}; BottomGapDip={4:F1}; BottomEdgeShown={5}; ButtonsWhole={6}; TitleTopDip={7:F1}' -f
-                $reading.View, $reading.TitleWhole, $reading.MessageWhole, $reading.RefreshWhole, $reading.BottomGapDip,
-                $reading.BottomEdgeShown, $reading.ButtonsWhole, $reading.TitleTopDip
+            'View={0}; TitleWhole={1}; MessageWhole={2}; LastLineWhole={3}; RefreshWhole={4}; BottomGapDip={5:F1}; BottomEdgeShown={6}; ButtonsWhole={7}; TitleTopDip={8:F1}' -f
+                $reading.View, $reading.TitleWhole, $reading.MessageWhole, $reading.LastLineWhole, $reading.RefreshWhole,
+                $reading.BottomGapDip, $reading.BottomEdgeShown, $reading.ButtonsWhole, $reading.TitleTopDip
         } else { 'the result is gone' }
         [Console]::Error.WriteLine("OutcomeFramingFailed; Label=$Label; Mode=$Mode; $detail")
         throw "The $Label result did not stay in view as '$Mode' requires after the page settled."
@@ -125,7 +148,8 @@ function Assert-OutcomeFraming(
         $Label, $Mode, $reading.View, $reading.TitleTopDip, $reading.BottomGapDip, $reading.ButtonsWhole)
     if ($Id -eq 'ImagesOutcome') {
         # The list keeps its row too (ImagesVerticalBudget). A result that is shown whole says how much room it leaves.
-        $whole = $reading.TitleWhole -and $reading.MessageWhole -and $reading.RefreshWhole -and $reading.BottomEdgeShown
+        $whole = $reading.TitleWhole -and $reading.MessageWhole -and $reading.LastLineWhole -and $reading.RefreshWhole -and
+            $reading.BottomEdgeShown
         Assert-ImagesListKeepsItsRow $Label $(if ($whole) { $reading.BarHeightDip } else { [double]::NaN })
     }
     if ($Mode -eq 'First' -and $OffersRefresh -and -not $reading.RefreshWhole) { Assert-OutcomeRefreshReachable $Id $Label }
