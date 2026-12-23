@@ -1717,6 +1717,12 @@ Schlägt ein Schritt fehl, beendet PodWin die Abfolge, und Sie bleiben verbunden
   <data name="ShellUpdateBusyMessage" xml:space="preserve">
     <value>Beenden oder stornieren Sie die Aktualisierungsaktion, bevor Sie WSLc verwenden.</value>
   </data>
+  <data name="ShellBusyTitle" xml:space="preserve">
+    <value>PodWin ist beschäftigt</value>
+  </data>
+  <data name="ShellBusyMessage" xml:space="preserve">
+    <value>Es läuft noch ein anderer Vorgang, deshalb hat PodWin nichts geändert. Versuchen Sie es erneut, sobald er abgeschlossen ist.</value>
+  </data>
   <data name="ShellSnapshotStale" xml:space="preserve">
     <value>Zuletzt bekannter Snapshot: {0:g}. Die letzte Aktualisierung ist fehlgeschlagen.</value>
   </data>

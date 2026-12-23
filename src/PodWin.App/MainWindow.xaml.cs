@@ -887,6 +887,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private async Task ConnectSessionAsync()
     {
         sessionFlyout.Dismiss();
+        // Another operation owns the connection right now, for example a switch that closed one and opens the next. A
+        // click then changes nothing, and the notice says so instead of reporting a failure that never happened.
+        if (busy)
+        {
+            SetNotice(InfoBarSeverity.Informational, strings.GetString("ShellBusyTitle"),
+                strings.GetString("ShellBusyMessage"));
+            Notice.IsOpen = true;
+            return;
+        }
         if (!HasConnectTarget)
         {
             ShowOperationFailureNotice(new InvalidOperationException());

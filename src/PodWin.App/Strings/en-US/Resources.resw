@@ -616,6 +616,8 @@ If a step fails, PodWin stops the sequence and you stay connected.</value></data
   <data name="ShellDialogCancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="ShellUpdateBusyTitle" xml:space="preserve"><value>Update in progress</value></data>
   <data name="ShellUpdateBusyMessage" xml:space="preserve"><value>Finish or cancel the update action before using WSLc.</value></data>
+  <data name="ShellBusyTitle" xml:space="preserve"><value>PodWin is busy</value></data>
+  <data name="ShellBusyMessage" xml:space="preserve"><value>Another operation is running, so PodWin changed nothing. Try again when it finishes.</value></data>
   <data name="ShellSnapshotStale" xml:space="preserve"><value>Last known snapshot: {0:g}. The last refresh failed.</value></data>
   <data name="ShellSnapshotContainersOne" xml:space="preserve"><value>1 container</value></data>
   <data name="ShellSnapshotContainersMany" xml:space="preserve"><value>{0:N0} containers</value></data>

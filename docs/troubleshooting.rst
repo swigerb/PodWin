@@ -174,6 +174,10 @@ keeps running. Select **Connect** to try the PodWin session again.
 connection or the PodWin session changed while you reviewed. PodWin stopped before it changed
 anything. Open the session controls in the title bar to see what is offered now.
 
+**PodWin is busy** means that you chose **Connect** while another operation was still running,
+for example while a switch closed one connection and opened the next. PodWin changed nothing.
+Try again when that operation finishes.
+
 Log and inventory failures
 --------------------------
 

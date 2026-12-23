@@ -1752,6 +1752,12 @@
   <data name="ShellUpdateBusyMessage" xml:space="preserve">
     <value>WSLc を使用するには、先に更新操作を完了するか、キャンセルしてください。</value>
   </data>
+  <data name="ShellBusyTitle" xml:space="preserve">
+    <value>PodWin は処理中です</value>
+  </data>
+  <data name="ShellBusyMessage" xml:space="preserve">
+    <value>別の操作を実行中のため、PodWin は何も変更しませんでした。その操作が終わってからもう一度お試しください。</value>
+  </data>
   <data name="ShellSnapshotStale" xml:space="preserve">
     <value>前回取得したスナップショット: {0:g}。最後の更新に失敗しました。</value>
   </data>
