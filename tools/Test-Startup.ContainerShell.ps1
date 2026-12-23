@@ -83,10 +83,11 @@ function Assert-ContainerShellMenu([string] $ContainerId, [bool] $Enabled, [stri
         throw "Open shell was named '$($item.Current.Name)', expected '$expectedName'."
     }
     $accessKey = Get-ResourceValue 'ContainerShellAction.AccessKey'
-    if ($item.Current.AccessKey -and $item.Current.AccessKey -cne $accessKey) {
-        throw "Open shell had access key '$($item.Current.AccessKey)', expected '$accessKey'."
+    $exposedKey = $item.Current.AccessKey
+    if ($exposedKey -and $exposedKey -cne $accessKey) {
+        throw "Open shell had access key '$exposedKey', expected '$accessKey'."
     }
-    if (-not $item.Current.AccessKey) { Write-Host 'NOTE: the Open shell item exposed no UIA access key; the resource defines it.' }
+    if (-not $exposedKey) { Write-Host 'NOTE: the Open shell item exposed no UIA access key; the resource defines it.' }
     if ($item.Current.IsEnabled -ne $Enabled) {
         throw "Open shell enabled=$($item.Current.IsEnabled) for $($ContainerId.Substring(0, 12)), expected $Enabled."
     }
