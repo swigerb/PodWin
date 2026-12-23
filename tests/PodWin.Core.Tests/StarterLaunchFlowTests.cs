@@ -78,6 +78,8 @@ public sealed class StarterLaunchFlowTests
             _ => new(OrdinaryContainerRunOutcome.Running, OrdinaryContainerRunFailure.None, "c1", null, null);
         public bool ListReadAfterRunFails { get; set; }
         public Func<ContainerRunFlowResult>? RunFlowAnswer { get; set; }
+        // Acts as a run flow that reaches the runtime without a confirmed review, through the ports that the flow handed it.
+        public Func<ContainerRunHostPorts, Task>? RunHook { get; set; }
 
         // What the fakes saw.
         public int PullReviews { get; private set; }
@@ -164,11 +166,11 @@ public sealed class StarterLaunchFlowTests
             return Task.FromResult(AcceptForm && model.IsRunEnabled);
         }
 
-        private Task<ContainerRunFlowResult> RunContainerAsync(
+        private async Task<ContainerRunFlowResult> RunContainerAsync(
             ContainerRunViewModel model, Func<ContainerRunHostPorts, ContainerRunHostPorts> observe, CancellationToken token)
         {
             if (RunFlowAnswer is { } answer)
-                return Task.FromResult(answer());
+                return answer();
             var host = new ContainerRunHostPorts(
                 IsOwnerReady: () => OwnerReady(),
                 Confirm: (content, _) =>
@@ -189,7 +191,14 @@ public sealed class StarterLaunchFlowTests
                     ? Task.FromException<Inventory>(new InvalidOperationException("The list could not be read."))
                     : Task.FromResult(new Inventory([], ImagesAtCreate(), Clock.GetUtcNow())),
                 InspectContainer: (_, _) => Task.FromResult<ContainerInspect?>(Inspect(Created!)));
-            return ContainerRunComposition.RunAsync(new ContainerRunFlow(), model, observe(host), new ImmediateUi(), token);
+            if (RunHook is { } hook)
+            {
+                await hook(observe(host));
+                return new(ContainerRunFlowStatus.Completed,
+                    new(OrdinaryContainerRunOutcome.NotStarted, OrdinaryContainerRunFailure.None, null, null, null),
+                    null, ContainerRunPostRun.NotAttempted);
+            }
+            return await ContainerRunComposition.RunAsync(new ContainerRunFlow(), model, observe(host), new ImmediateUi(), token);
         }
 
         // What the runtime reports about the container that the reviewed plan created.
@@ -701,6 +710,33 @@ public sealed class StarterLaunchFlowTests
             Assert.True(journey.Created is null, name);
             Assert.True(journey.Form?.ConfirmedPlan is null, $"{name}: a plan was confirmed.");
         }
+    }
+
+    // The run flow only dispatches after its review was confirmed. The flow does not rely on that: a dispatch that no confirmation
+    // preceded is refused by the flow itself, before it reaches the runtime, and a dispatch after a declined review as well.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ADispatchThatNoConfirmedReviewPrecededIsRefusedByTheFlowBeforeItReachesTheRuntime(bool afterADeclinedReview)
+    {
+        InvalidOperationException? refused = null;
+        var journey = new Journey
+        {
+            ConfirmRun = false,
+            RunHook = async host =>
+            {
+                var plan = new OrdinaryContainerRunPlan(Target, "nginx:alpine", Journey.PulledId, "nginx-web", ImmutableArray<string>.Empty, null);
+                if (afterADeclinedReview)
+                    Assert.False(await host.Confirm(ContainerRunConsentText.Review(LocalizationTests.English, plan, afterPull: true), default));
+                refused = await Assert.ThrowsAsync<InvalidOperationException>(() => host.Run(plan, plan, Target, default));
+            }
+        };
+
+        await journey.RunAsync();
+
+        Assert.NotNull(refused);
+        Assert.Equal(0, journey.Dispatches);
+        Assert.Null(journey.Created);
     }
 
     [Fact]
