@@ -18,6 +18,7 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
     private readonly DispatcherQueueTimer announceTimer;
     private readonly SettledAnnouncement announcement;
     private readonly ScrollReveal reveal;
+    private readonly FormDialogViewport viewport;
     private readonly CancellationTokenSource closing = new();
 
     public ContainerRunDialog(ContainerRunViewModel viewModel)
@@ -25,6 +26,7 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
         ViewModel = viewModel;
         InitializeComponent();
         Bindings.Update();
+        viewport = new(this, DialogBody);
         fieldMessages =
         [
             (NameBox, NameError), (ArgumentsBox, ArgumentsError),
@@ -59,6 +61,7 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
         closing.Cancel();
         closing.Dispose();
         reveal.Stop();
+        viewport.Dispose();
         announceTimer.Stop();
         announceTimer.Tick -= AnnounceTimer_Tick;
         return ValueTask.CompletedTask;

@@ -243,6 +243,22 @@ public sealed class ContainerRunUiContractTests
         Assert.All(Interactive(doc), control => Assert.Contains(control.Ancestors(), a => a == scroll));
     }
 
+    // At the smallest window and 200% text a body of 560 DIP is taller than the window leaves room for, and the reason that
+    // Review is off and the buttons would be pushed out of the window. The body follows the window, as in the other form dialogs.
+    [Fact]
+    public void TheBodyIsKeptInsideTheWindowSoTheReasonAndTheButtonsStayInView()
+    {
+        var doc = Dialog();
+        var body = Assert.Single(doc.Descendants(), e => (string?)e.Attribute(xaml + "Name") == "DialogBody");
+        var code = DialogCode();
+
+        Assert.Equal("560", (string?)body.Attribute("MaxHeight"));
+        Assert.Same(body, Assert.Single(doc.Descendants(), e => e.Name.LocalName == "ScrollViewer").Parent);
+        Assert.Same(body, ById(doc, "ContainerRunReviewHint").Parent);
+        Assert.Contains("viewport = new(this, DialogBody);", code, StringComparison.Ordinal);
+        Assert.Contains("viewport.Dispose();", Method(code, "public ValueTask DisposeAsync()"), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void EveryInteractiveControlHasAnIdAnAccessibleNameAndTabOrder()
     {

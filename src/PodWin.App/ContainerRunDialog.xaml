@@ -240,7 +240,7 @@
             </Grid>
         </DataTemplate>
     </ContentDialog.Resources>
-    <Grid MaxHeight="560" RowSpacing="{StaticResource PodWinSpaceMedium}">
+    <Grid x:Name="DialogBody" MaxHeight="560" RowSpacing="{StaticResource PodWinSpaceMedium}">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
