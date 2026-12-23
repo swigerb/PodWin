@@ -41,11 +41,11 @@ Prerequisites
   shows the informational "Newer than tested" notice when the WSLc
   client is newer than 3.1.0 or the Windows build is 26100 or later and not reviewed.
   Missing, malformed or older-than-3.0.3 versions fail closed. The SDK is pinned
-  at 3.0.3. On builds 26100 and 26200, SDK routes require installed runtime
+  at 3.1.0. On builds 26100 and 26200, SDK routes require installed runtime
   3.0.5 or later; on build 26300, installed runtimes 3.0.3 or later work.
   Qualified hosts can discover sessions and read inventories and details in both
   Direct and Store builds. Ordinary container actions use the SDK-owner route and
-  keep every SDK gate: Direct or Store channel, Windows build 26100 or later, exact SDK 3.0.3, runtime
+  keep every SDK gate: Direct or Store channel, Windows build 26100 or later, exact SDK 3.1.0, runtime
   3.0.5 or later on 26100/26200, runtime 3.0.3 or later on 26300 and later, and WSLc client
   3.0.3 or later. CLI-route reads and removals require Windows 11 build
   22621 or later, Direct or Store, and WSLc client 3.0.3 or later. Consent and

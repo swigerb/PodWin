@@ -253,7 +253,7 @@ malformed or older-than-3.0.3 versions fail closed with the reason shown.
 The executable location remains the Microsoft WSL installation under Program
 Files; PodWin does not search arbitrary PATH entries or other runtimes.
 
-The pinned SDK 3.0.3 bridge reads ``GetMissingComponents()`` as a collection
+The SDK bridge reads ``GetMissingComponents()`` as a collection
 of ``Component`` values, not newer documentation's flags API. Missing Virtual
 Machine Platform, WSL package and SDK update requirements receive distinct
 help. Unknown components and failed activation/component queries block SDK-owner operations;
@@ -266,7 +266,7 @@ The host architecture, channel and Windows build gates remain unchanged. CLI rea
 never activate the SDK. A missing runtime component surfaces through a typed CLI
 error, never an empty successful inventory.
 
-SDK-owner operations retain the exact pinned SDK 3.0.3, Windows build 26100 or later and Direct/Store channel gates. On builds 26100/26200, installed
+SDK-owner operations require the exact SDK 3.1.0 that PodWin is built with, Windows build 26100 or later and Direct/Store channel gates. On builds 26100/26200, installed
 runtime 3.0.5 or later is required; on build 26300 and later, 3.0.3 or later is required.
 Agent Sandbox streaming requires installed runtime 3.0.5 or later on every build.
 Ordinary container actions use ``ContainerCreateStartStopDelete`` and keep every

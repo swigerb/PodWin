@@ -167,7 +167,7 @@ selection. This is source-backed framing, not installed-output equivalence.
 The installed-help observation above is retained provenance, not rerun here.
 NetworkInventory/NetworkInspect are explicit CLI capabilities requiring reviewed
 client/OS/architecture/channel gates before invocation. SDK package/runtime gates
-are independent: SdkNetworkInventory remains unavailable on SDK 3.0.3.
+are independent: SdkNetworkInventory stays unavailable because PodWin reads networks with the client.
 No SDK APIs, dependency, live probe, ownership, or automatic connection is added.
 
 Telemetry contracts (issue #28, contract-first slice)

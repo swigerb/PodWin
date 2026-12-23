@@ -34,11 +34,11 @@ Getting started
   A separate message appears in the same notice for Windows builds at or above 26100 outside the reviewed set (26100, 26200, 26300 and 28000).
 * **Qualified WSLc versions:** PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network and volume data, and manage a PodWin-owned session on qualified hosts in both Direct and Store builds. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.
 * **PodWin-owned sessions and SDK routes:** Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running.
-* **Ordinary container actions:** Ordinary container actions use the SDK-owner route and keep every SDK gate: a recognized architecture, Direct or Store channel, Windows 11 build 26100 or later, the exact SDK package 3.0.3, and the installed-runtime floor.
-* **SDK route requirements:** On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300 and later, installed runtimes 3.0.3 or later work for those routes. Agent Sandbox streaming also requires installed WSLc runtime 3.0.5 or later on every build. The exact SDK package remains pinned to 3.0.3.
+* **Ordinary container actions:** Ordinary container actions use the SDK-owner route and keep every SDK gate: a recognized architecture, Direct or Store channel, Windows 11 build 26100 or later, the exact SDK package 3.1.0, and the installed-runtime floor.
+* **SDK route requirements:** On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300 and later, installed runtimes 3.0.3 or later work for those routes. Agent Sandbox streaming also requires installed WSLc runtime 3.0.5 or later on every build. PodWin is built with WSLc SDK 3.1.0.
 * **CLI-route actions:** CLI reads and image, network and volume removal require Windows 11 build 22621 or later and WSLc client 3.0.3 or later. Direct and Store channel gates apply, and CLI reads remain independent of the installed runtime.
 * **Missing, malformed or older WSLc versions:** Only missing, malformed or older-than-3.0.3 client and runtime versions are refused, with the reason shown. SDK routes on builds 26100 and 26200 additionally require installed runtime 3.0.5 or later. The host and channel gates apply.
-* **Runtime requirements:** Read-only discovery and inventory use the supported WSLc client. Owned-session operations (create, reconnect, check state, and terminate) also require the pinned SDK 3.0.3. Microsoft WSL 2.9.3 or later is a separate minimum. A supported environment is not proof that the runtime is healthy.
+* **Runtime requirements:** Read-only discovery and inventory use the supported WSLc client. Owned-session operations (create, reconnect, check state, and terminate) also require the SDK that PodWin is built with (3.1.0). Microsoft WSL 2.9.3 or later is a separate minimum. A supported environment is not proof that the runtime is healthy.
 
 * **Discovery starts:** Open PodWin to start discovery. Before it runs, **Discovery only** explains that no session has been opened and no inventory has been read. **Checking WSLc** replaces it while discovery runs, including retries.
 * **Discovery failures:** Each failure has a title and a next step. Checklist rows for fixable prerequisites normally link to Microsoft documentation.
@@ -407,7 +407,7 @@ Load a saved image
 ~~~~~~~~~~~~~~~~~~
 
 **Load archive…** is available in the Microsoft Store app on native x64 PCs with
-Windows 11 build 26300 and WSLc client and runtime 3.1.0 (including 3.1.0.0).
+Windows 11 build 26300 and WSLc client and runtime 3.1.0 or later.
 Other builds, versions and Arm64 PCs are not yet supported for Load. Connect to
 your running PodWin-owned session. If needed, use **Check state** to confirm it
 is running. An external session cannot receive a load.

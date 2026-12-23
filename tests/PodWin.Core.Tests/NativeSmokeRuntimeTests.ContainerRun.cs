@@ -257,7 +257,7 @@ public sealed partial class NativeSmokeRuntimeTests
         var x64 = new NativeSmokeRuntime(containerRun: true)
             .ContainerRunCapabilityContext(RuntimeChannel.Direct);
         Assert.Equal(
-            new RuntimeCapabilityContext("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct),
+            new RuntimeCapabilityContext("3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct),
             x64);
         Assert.True(RuntimeCapabilities.Evaluate(x64, RuntimeOperation.ContainerCreateStartStopDelete).IsAvailable);
 

@@ -1147,7 +1147,7 @@ internal sealed class NativeSmokeRuntime(
         "sha256:" + (Array.IndexOf(runReferences, reference) + 1).ToString("x64", System.Globalization.CultureInfo.InvariantCulture);
 
     internal RuntimeCapabilityContext ContainerRunCapabilityContext(RuntimeChannel channel) =>
-        new(smokeClientVersion, smokeClientVersion, "3.0.3", 26300,
+        new(smokeClientVersion, smokeClientVersion, WslcSdk.PackageVersion, 26300,
             unknownArchitectureMode ? RuntimeArchitecture.Unknown : RuntimeArchitecture.X64, channel);
 
     internal RuntimeCapabilityContext ContainerActionsCapabilityContext(RuntimeChannel channel) =>

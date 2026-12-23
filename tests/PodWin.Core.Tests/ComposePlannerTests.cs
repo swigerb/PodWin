@@ -6,7 +6,7 @@ namespace PodWin.Core.Tests;
 public sealed class ComposePlannerTests
 {
     private static readonly RuntimeCapabilityContext capabilities =
-        new("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        new("3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
     private static readonly RuntimeSession session = new(7, "exact existing session");
     private const string service = "{image: alpine, container_name: sample, network_mode: none}";
 

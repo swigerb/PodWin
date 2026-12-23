@@ -8,7 +8,7 @@ public sealed class ContainerRunFlowTests
     internal static readonly RuntimeSession target = new(7, "owned");
     internal static readonly ImageSummary image = new(imageId, "synthetic/run", "latest", "1");
     private static readonly RuntimeCapabilityContext capabilities = new(
-        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
     [Fact]
     public async Task ReviewShowsOnlyThePlanSnapshot()
     {

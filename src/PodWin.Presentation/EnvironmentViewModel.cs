@@ -24,7 +24,7 @@ public sealed partial class EnvironmentViewModel : ObservableObject
     private bool runtimeUnavailableOnThisPc;
     private string? nativeRuntimeVersion;
     private RuntimeCapabilityContext capabilityContext = new(
-        null, null, "3.0.3", System.Environment.OSVersion.Version.Build,
+        null, null, WslcSdk.PackageVersion, System.Environment.OSVersion.Version.Build,
         HostArchitecture.Current(),
         RuntimeChannel.Unknown);
 

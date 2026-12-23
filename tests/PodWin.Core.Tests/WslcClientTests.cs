@@ -143,7 +143,7 @@ public sealed class WslcClientTests
         var client = new WslcClient(runner);
         var session = new RuntimeSession(4, "Dev & Test");
         var capabilities = new RuntimeCapabilityContext(
-            "3.0.3", "3.0.3", "3.0.3", 22621, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+            "3.0.3", "3.0.3", WslcSdk.PackageVersion, 22621, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
         var succeeded = await client.RemoveVolumeAsync(
             session, "data", capabilities, CancellationToken.None);
@@ -163,7 +163,7 @@ public sealed class WslcClientTests
         var runner = new FakeRunner(new CommandResult(0, id + "\n", ""));
         var session = new RuntimeSession(4, "Dev & Test");
         var capabilities = new RuntimeCapabilityContext(
-            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+            "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
         var status = await new WslcClient(runner).RemoveContainerAsync(
             session, id, capabilities, force, removeVolumes, CancellationToken.None);
@@ -192,7 +192,7 @@ public sealed class WslcClientTests
         var runner = new FakeRunner(new CommandResult(exitCode, output, error));
         var session = new RuntimeSession(4, "Dev & Test");
         var capabilities = new RuntimeCapabilityContext(
-            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+            "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
         var status = await new WslcClient(runner).RemoveContainerAsync(
             session, id, capabilities, false, false, CancellationToken.None);

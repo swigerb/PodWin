@@ -39,7 +39,7 @@ public sealed record RuntimeCapability(
 /// <summary>API compatibility, a minimum WSLc version floor and host qualification only; never consent, ownership, or runtime health.</summary>
 public static class RuntimeCapabilities
 {
-    private static readonly Version reviewedSdkPackageVersion = new(3, 0, 3, 0);
+    private static readonly Version reviewedSdkPackageVersion = Normalize(Version.Parse(WslcSdk.PackageVersion));
     private static readonly Version minimumWslcVersion = new(3, 0, 3, 0);
     private static readonly Version streamAndSdkBuildMinimumVersion = new(3, 0, 5, 0);
     private static readonly Version newestTestedWslcVersion = new(3, 1, 0, 0);
@@ -147,15 +147,14 @@ public static class RuntimeCapabilities
                 RuntimeOperation.ContainerCreateStartStopDelete or RuntimeOperation.NonTtyProcess or
                 RuntimeOperation.SandboxStreamProcess or
                 RuntimeOperation.Gpu or RuntimeOperation.VhdVolumes => (RuntimeRoute.SdkOwner, null),
-            RuntimeOperation.RestartPolicies => (RuntimeRoute.None, "Restart policies are not exposed by the reviewed create contract."),
-            RuntimeOperation.HostLoopback => (RuntimeRoute.None, "HostLoopback is absent from SDK 3.0.3."),
-            RuntimeOperation.SdkNetworkInventory => (RuntimeRoute.None, "Network inventory is absent from SDK 3.0.3."),
-            RuntimeOperation.SdkTty => (RuntimeRoute.None, "SDK 3.0.3 has no public TTY allocation or resize API."),
+            RuntimeOperation.RestartPolicies => (RuntimeRoute.None, "The WSLc SDK has no restart policy setting."),
+            RuntimeOperation.HostLoopback => (RuntimeRoute.None, "PodWin does not turn on container access to this PC's localhost."),
+            RuntimeOperation.SdkNetworkInventory => (RuntimeRoute.None, "PodWin reads networks with the WSLc client, not the SDK."),
+            RuntimeOperation.SdkTty => (RuntimeRoute.None, "The WSLc SDK has no terminal (TTY) support."),
             RuntimeOperation.ExternalTerminal => (RuntimeRoute.None, "External Windows Terminal integration is not implemented."),
             RuntimeOperation.LoadImage when ImageLoadQualification.IsQualified(context, evaluateInstalledRuntime) =>
                 (RuntimeRoute.SdkOwner, null),
-            RuntimeOperation.LoadImage => (RuntimeRoute.None,
-                "Loading saved images requires Store on native x64, Windows build 26300 and WSLc client and runtime 3.1.0."),
+            RuntimeOperation.LoadImage => (RuntimeRoute.None, ImageLoadQualification.UnavailableReason(context)),
             _ => throw new ArgumentOutOfRangeException(nameof(operation))
         };
         List<string> reasons = [];
@@ -225,12 +224,14 @@ public static class RuntimeCapabilities
     internal static bool IsWslc305OnlySdkWindowsBuild(int? value) =>
         value is int build && wslc305OnlySdkWindowsBuilds.Contains(build);
 
-    private static bool IsAtLeast305(string? value) =>
-        TryNormalize(value, out var version) && version >= streamAndSdkBuildMinimumVersion;
+    private static bool IsAtLeast305(string? value) => IsAtLeast(value, streamAndSdkBuildMinimumVersion);
 
     /// <summary>Informational only; never a gate.</summary>
     public static bool IsNewerThanTested(string? version) =>
         TryNormalize(version, out var normalized) && normalized > newestTestedWslcVersion;
+
+    internal static bool IsAtLeast(string? value, Version minimum) =>
+        TryNormalize(value, out var version) && version >= minimum;
 
     private static bool TryNormalize(string? value, out Version version)
     {
@@ -239,10 +240,12 @@ public static class RuntimeCapabilities
             version = new();
             return false;
         }
-        var parsed = Version.Parse(value!);
-        version = new(parsed.Major, parsed.Minor, parsed.Build, Math.Max(parsed.Revision, 0));
+        version = Normalize(Version.Parse(value!));
         return true;
     }
+
+    private static Version Normalize(Version version) =>
+        new(version.Major, version.Minor, version.Build, Math.Max(version.Revision, 0));
 
     private static string? WslcVersionUnavailableReason(string? value, string axis) =>
         !TryNormalize(value, out var version) ? $"{axis} version is missing or malformed."

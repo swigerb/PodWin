@@ -7,7 +7,7 @@ public sealed class Wslc305FixtureTests
 {
     private static readonly RuntimeSession session = new(4, "synthetic-session");
     private static readonly RuntimeCapabilityContext storeContext = new(
-        "3.0.5", "3.0.5", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Store);
+        "3.0.5", "3.0.5", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Store);
 
     [Theory]
     [InlineData(RuntimeChannel.Direct, 26100)]

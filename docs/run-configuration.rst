@@ -40,7 +40,7 @@ requires an observed WSLc client 3.0.3 or later. The production flow turns that
 validated plan into an SDK-owned operation only after specific consent and
 exact-session revalidation. The runtime capability gate requires a recognized x64 or
 Arm64 architecture, a Direct or Store channel, Windows 11 build 26100 or later, exact
-SDK 3.0.3, and an installed WSLc runtime at version 3.0.3 or later. On Windows builds
+SDK 3.1.0, and an installed WSLc runtime at version 3.0.3 or later. On Windows builds
 26100 and 26200, that gate requires installed runtime 3.0.5 or later. Newer client and
 Windows versions do not block this policy check. A capability refusal produces
 ``CapabilityUnavailable`` before any native create call.
@@ -144,20 +144,21 @@ Health ``Command`` remains an explicitly unsupported exec-form vector.
 ``ShellCommand`` deliberately requests WSLc's shell health-check semantics;
 it is one literal ``--health-cmd`` argument, never inferred by joining argv.
 Neither it nor timing overrides can be combined with ``Disable``.
-Restart policies, privileged, and capability add/drop requests fail explicitly:
-CLI commands do not expose those flags, even though the newer reference pin
-adds restart and capabilities. Runtime 3.0.3 or later does not bypass these
-flag or route limitations.
+Restart policies, privileged, and capability add/drop requests fail explicitly,
+because PodWin does not map them. The WSLc 3.1.0 client has ``--restart``,
+``--cap-add`` and ``--cap-drop``. Earlier clients do not, and none has
+``--privileged``.
 
 SDK mapping is not CLI mapping
 ------------------------------
 
-The stable 3.0.3 SDK ContainerSettings subset has image/name, auto-remove/GPU,
-a privileged flag, hostname/domainname, bridged/none networking, port mappings
-and bind/named volumes. The privileged flag is not reachable through the
-allowlisted CLI, so Core still rejects it. ProcessSettings has command argv,
-working directory, environment map, stdin and output mode. A future executor
-must reject or explicitly translate
+SDK 3.1.0 ContainerSettings has image/name, auto-remove/GPU, a privileged flag,
+hostname/domainname, bridged or no networking, named networks with aliases,
+capability additions and drops, port mappings and bind/named volumes. It has no
+restart policy, health check, entrypoint, user, label or CPU/memory setting. The
+privileged flag is not reachable through the allowlisted CLI, so Core still
+rejects it. ProcessSettings has command argv, working directory, environment map,
+stdin and output mode. A future executor must reject or explicitly translate
 every other field through reviewed exact-session CLI support under a held owner.
 In particular, never silently drop entrypoint, user, labels, CPU/memory, DNS,
 named networks/aliases/static IP, anonymous/tmpfs, health, TTY, pull/CID-file,
@@ -200,7 +201,9 @@ Source reviewed at Microsoft WSL commits
 ``src/windows/wslc/tasks/ContainerTasks.cpp``; ``arguments/SpecParsing.cpp``
 (signal, pull, ulimit conversions), ``arguments/ArgumentDefinitions.h``, and
 ``src/windows/wslc/services/ContainerService.cpp`` (option translation);
-``src/windows/WslcSDK/winrt/wslcsdk.idl`` (3.0.3 SDK subset).
+``src/windows/WslcSDK/winrt/wslcsdk.idl`` (SDK 3.0.3). The SDK 3.1.0 settings come
+from the ``Microsoft.WSL.Containers`` 3.1.0 package, and the 3.1.0 client options
+from ``arguments/ArgumentDefinitions.h`` at the WSL ``3.1.0`` tag.
 Port range/IPv6 syntax comes from
 ``src/windows/common/wslc/models/ContainerModel.{h,cpp}``; ``--mount`` field
 quoting comes from ``SplitCsvFields`` in ``src/shared/inc/stringshared.h``; and the

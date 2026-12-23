@@ -11,7 +11,7 @@ public sealed class NetworkMutationTests
         "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
     private static readonly RuntimeSession session = new(7, "Dev & Test");
     private static readonly RuntimeCapabilityContext capable = new(
-        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
     [Fact]
     public void BuilderUsesExactSessionOneTargetInFixedOrderAndNeverForce()

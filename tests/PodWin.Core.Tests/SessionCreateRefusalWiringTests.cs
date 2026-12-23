@@ -123,7 +123,7 @@ public class SessionCreateRefusalWiringTests
         int build, RuntimeArchitecture architecture, RuntimeChannel channel, bool expected)
     {
         var capability = RuntimeCapabilities.EvaluateBeforeRuntimeRead(
-            new RuntimeCapabilityContext(null, null, "3.0.3", build, architecture, channel),
+            new RuntimeCapabilityContext(null, null, WslcSdk.PackageVersion, build, architecture, channel),
             RuntimeOperation.CreateStartEnvironment);
 
         Assert.Equal(expected, capability.IsAvailable);

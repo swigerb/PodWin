@@ -159,7 +159,7 @@ public sealed class HumanSandboxTrialRetainedRecoveryTests
         state.Accept(new(NativeRuntimeObservationStatus.Observed, state.Generation, new NativeRuntimeObservation(
             clientVersion, DateTimeOffset.UnixEpoch, RuntimeChannel.Direct, state.Generation, clientVersion)));
         var provider = new DiscoveredHumanSandboxTrialAvailability(
-            () => environment, state, "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct, true);
+            () => environment, state, WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct, true);
         var manager = new Manager();
         var confirmation = new Confirmation();
         var trial = new HumanSandboxTrialViewModel(
@@ -286,7 +286,7 @@ public sealed class HumanSandboxTrialRetainedRecoveryTests
 
     private static DiscoveredHumanSandboxTrialAvailability Provider(
         Func<RuntimeEnvironment?> environment, NativeRuntimeObservationState state) =>
-        new(environment, state, "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct, true);
+        new(environment, state, WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct, true);
 
     private static void AcceptObserved(NativeRuntimeObservationState state, string client = clientVersion) =>
         state.Accept(new(NativeRuntimeObservationStatus.Observed, state.Generation,

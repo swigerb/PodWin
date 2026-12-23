@@ -20,7 +20,7 @@ public sealed class HostArchitectureTests
     public void EmulatedX64OnArm64IsTheArm64HostAndIsNotRefused()
     {
         var context = new RuntimeCapabilityContext(
-            "3.0.4", "3.0.4", "3.0.3", 26300,
+            "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300,
             HostArchitecture.Map(Architecture.Arm64, Architecture.X64), RuntimeChannel.Direct);
         Assert.Equal(RuntimeArchitecture.Arm64, context.Architecture);
         Assert.All(new[] { RuntimeOperation.Inventory, RuntimeOperation.CreateStartEnvironment },

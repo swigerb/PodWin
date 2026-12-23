@@ -65,7 +65,7 @@ internal sealed class SdkSandboxOwnerFactory : ISessionOwnerFactory
 
     private RuntimeCapabilityContext CapabilityContext() =>
         new(
-            null, null, "3.0.3",
+            null, null, WslcSdk.PackageVersion,
             Environment.OSVersion.Version.Build,
             HostArchitecture.Current(),
             channelCapabilities.Channel);

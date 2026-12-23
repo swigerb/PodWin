@@ -206,7 +206,7 @@ public sealed class ConsentToneTests
                             0)]),
                     "data",
                     new RuntimeCapabilityContext(
-                        "3.0.4", "3.0.4", "3.0.3", 26300,
+                        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300,
                         RuntimeArchitecture.X64, RuntimeChannel.Direct))),
             "VolumeRemove" => VolumeConsentText.Remove(
                 strings,
@@ -231,7 +231,7 @@ public sealed class ConsentToneTests
                         null),
                     ["data"],
                     new RuntimeCapabilityContext(
-                        "3.0.4", "3.0.4", "3.0.3", 26300,
+                        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300,
                         RuntimeArchitecture.X64, RuntimeChannel.Direct))),
             "ContainerStart" => ContainerMutationConsentText.Start(strings, session, Container()).Content,
             "ContainerStop" => ContainerMutationConsentText.Stop(strings, session, Container()).Content,

@@ -8,7 +8,7 @@ public sealed class RunConfigurationErrorCodeTests
     private static readonly ImageSummary image = new(imageId, "synthetic/run", "latest", "1");
     private static readonly RuntimeSession target = new(7, "owned");
     private static readonly RuntimeCapabilityContext known = new(
-        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
     private const string imageField = "Image";
     private const string portField = "Ports[0]";

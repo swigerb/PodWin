@@ -22,10 +22,10 @@ PodWin shows the same notice, with a separate Windows-build sentence, when the W
 PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions,
 with the reason shown. Host and Direct/Store channel gates apply. PodWin runs on x64 and Arm64. Hands-on verification covers x64 on Windows 11 builds 26100, 26200 and 26300 and one Arm64 device (a Snapdragon X2 Elite PC on build 28000 with WSLc 3.1.0, container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and Agent Sandbox). Newer Windows builds run with an informational notice. The human sandbox trial stays x64-only.
 
-The SDK package remains pinned to 3.0.3. On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300 and later, installed runtimes 3.0.3 or later work for those routes.
+PodWin is built with WSLc SDK 3.1.0. On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300 and later, installed runtimes 3.0.3 or later work for those routes.
 Agent Sandbox streaming requires installed WSLc runtime 3.0.5 or later on every build.
 Ordinary container actions use ``ContainerCreateStartStopDelete`` and keep every SDK gate:
-a recognized architecture, Direct or Store channel, Windows build 26100 or later, the exact SDK package 3.0.3, and the runtime and client floors.
+a recognized architecture, Direct or Store channel, Windows build 26100 or later, the exact SDK package 3.1.0, and the runtime and client floors.
 CLI-route reads and image, network and volume removal require Windows 11 build 22621 or later,
 and WSLc client 3.0.3 or later.
 The route table also lists GPU and VHD volumes as SdkOwner operations, but neither
@@ -49,7 +49,7 @@ including zero-revision forms. Only missing, malformed, prerelease-shaped or
 older-than-3.0.3 versions fail closed. Newer client versions do not block CLI reads,
 mutations or discovery. On builds 26100 and 26200, SDK-owner operations require
 installed runtime 3.0.5 or later; on build 26300 and later, installed runtime 3.0.3 or later
-works for those routes. The exact SDK package pin remains 3.0.3. Ordinary container
+works for those routes. The exact SDK package pin is 3.1.0. Ordinary container
 actions use ``ContainerCreateStartStopDelete`` and keep every SDK gate, plus the
 WSLc client 3.0.3 or later floor. CLI-route reads and image, network and volume
 removal require Windows 11 build 22621 or later and WSLc client 3.0.3 or later.
@@ -973,7 +973,7 @@ To validate the existing contracts and the direct publish asset layout::
         }
     }
 
-Microsoft.WSL.Containers 3.0.3 is an App dependency. Its full MIT license text
+Microsoft.WSL.Containers 3.1.0 is an App dependency. Its full MIT license text
 and package ``NOTICE.txt`` are included from the restored package. The pinned
 version is checked by the generator; a version change requires a new legal-text
 review and notice update before publishing.
@@ -1042,10 +1042,13 @@ credentials are unavailable.
 The SDK cancellation source evidence is microsoft/WSL commit
 ``42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0``, in ``src/windows/WslcSDK/winrt/Session.cpp``
 and ``Helpers.h``: `commit 42efa52 <https://github.com/microsoft/WSL/commit/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0>`_.
-SDK 3.0.3 does not establish prompt remote cancellation.
+SDK 3.1.0 does not establish prompt remote cancellation.
 
 Saved-image Load is a separate Store SDK-owner operation. It requires native
-x64, Windows build 26300, SDK 3.0.3 and both WSLc versions at 3.1.0 or 3.1.0.0.
+x64, Windows build 26300 and WSLc client and runtime 3.1.0 or later. Load is
+proven per SDK version: ``ImageLoadQualification.QualifiedSdkVersion`` names the
+last SDK that passed on a real host, and Load stays off with any other SDK. It is
+off with SDK 3.1.0 until that check is repeated.
 Discovery controls visibility. The SDK adapter checks the versions again and
 rechecks the exact running owner immediately before dispatch. The owner and
 the private archive lease stay held through native settlement, even on cancel.
@@ -1057,8 +1060,9 @@ The manifest (at most 64 KiB) must reference the SHA-256-named image config
 (at most 1 MiB) and the single uncompressed layer. The config must identify
 Linux/amd64 and its root filesystem digest must match the layer. Only plain
 USTAR regular files and directories are supported in the layer (at most 32,768
-entries). A format check is not a trust check. New formats, hosts or runtime
-versions need separate disposable qualification before enabling them.
+entries). A format check is not a trust check. New formats, hosts or SDK
+versions need separate disposable qualification before enabling them. A newer
+WSLc version does not turn Load off.
 
 Networks
 ~~~~~~~~

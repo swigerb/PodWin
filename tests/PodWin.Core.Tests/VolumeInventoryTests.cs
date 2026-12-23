@@ -8,7 +8,7 @@ public sealed class VolumeInventoryTests
 {
     private static readonly RuntimeSession session = new(7, "Dev & Test");
     private static readonly RuntimeCapabilityContext context = new(
-        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
     [Theory]
     [InlineData(RuntimeChannel.Direct)]
@@ -228,7 +228,7 @@ public sealed class VolumeInventoryTests
         };
         var client = new WslcClient(runner);
         var capable = new RuntimeCapabilityContext(
-            "3.0.3", "3.0.3", "3.0.3", 22621, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+            "3.0.3", "3.0.3", WslcSdk.PackageVersion, 22621, RuntimeArchitecture.X64, RuntimeChannel.Direct);
         var plan = VolumeMutationPlanner.CreateRemovePlan(
             await client.ReadVolumeInventoryAsync(session, capable, CancellationToken.None), names, capable);
         runner.Calls.Clear();

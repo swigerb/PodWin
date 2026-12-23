@@ -7,7 +7,7 @@ public sealed class ContainerMutationViewModelTests
 {
     private static readonly RuntimeSession session = new(51, "Dev exact");
     private static readonly RuntimeCapabilityContext capable = new(
-        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
     private static readonly string containerId =
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 

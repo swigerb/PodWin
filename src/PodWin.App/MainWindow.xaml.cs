@@ -1082,7 +1082,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             viewModel.Environment?.ClientVersion,
             viewModel.NativeRuntime.VersionFor(
                 viewModel.Environment, AppServices.DistributionChannel),
-            "3.0.3",
+            WslcSdk.PackageVersion,
             Environment.OSVersion.Version.Build,
             HostArchitecture.Current(),
             AppServices.DistributionChannel);

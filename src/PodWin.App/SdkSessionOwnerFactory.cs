@@ -63,7 +63,7 @@ internal sealed class SdkSessionOwnerFactory(PodWinChannelCapabilities channelCa
     private static RuntimeCapabilityContext CapabilityContext(
         PodWinChannelCapabilities channelCapabilities) =>
         new(
-            null, null, "3.0.3",
+            null, null, WslcSdk.PackageVersion,
             Environment.OSVersion.Version.Build,
             HostArchitecture.Current(),
             channelCapabilities.Channel);

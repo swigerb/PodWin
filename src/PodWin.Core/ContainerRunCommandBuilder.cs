@@ -12,8 +12,8 @@ namespace PodWin.Core;
 /// health shell behavior: src/windows/wslcsession/WSLCContainer.cpp.
 /// Also reviewed at stable 3.0.3 (15ea3b3846c5f18318722d1381186b2ff6ed72eb) and
 /// 3.0.4 (ce886386d3093e339593e2729a0721972546fa69).
-/// CLI preview is not an SDK mapping: SDK 3.0.3 lacks entrypoint, user, labels,
-/// CPU/memory, named networks/aliases and health settings. Do not silently drop them in a future adapter.
+/// CLI preview is not an SDK mapping: SDK 3.1.0 lacks entrypoint, user, labels, CPU/memory, restart policy and
+/// health settings. Do not silently drop them in a future adapter.
 /// </summary>
 public static partial class ContainerRunCommandBuilder
 {

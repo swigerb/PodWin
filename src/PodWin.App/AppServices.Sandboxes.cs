@@ -57,7 +57,7 @@ internal static partial class AppServices
         services.AddTransient<HumanSandboxTrialViewModel>();
         services.AddHumanSandboxTrialFactory();
         services.AddHumanSandboxTrialAvailability(
-            "3.0.3", Environment.OSVersion.Version.Build, HostArchitecture.Current(), DistributionChannel);
+            WslcSdk.PackageVersion, Environment.OSVersion.Version.Build, HostArchitecture.Current(), DistributionChannel);
         services.AddSingleton(provider => new AgentMcpHost(
             provider.GetRequiredService<ISandboxManager>(),
             provider.GetRequiredService<PodWinChannelCapabilities>()));

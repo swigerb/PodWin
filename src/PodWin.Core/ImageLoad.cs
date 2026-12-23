@@ -59,14 +59,36 @@ public static class ImageLoadLimits
 
 public static class ImageLoadQualification
 {
-    public static bool IsHostQualified(RuntimeChannel channel, RuntimeArchitecture architecture, int? build) =>
-        channel == RuntimeChannel.Store && architecture == RuntimeArchitecture.X64 &&
-        build == RuntimeCapabilities.ImageLoadWindowsBuild;
+    /// <summary>
+    /// The SDK that Load was last proven with on a real x64 host. Load stays off with any other SDK, so change this
+    /// only after the same check passes with the SDK in <see cref="WslcSdk"/>.
+    /// </summary>
+    internal const string QualifiedSdkVersion = "3.0.3";
+
+    // A minimum, not an exact match: a newer WSLc never turns a feature off.
+    private static readonly Version minimumWslcVersion = new(3, 1, 0, 0);
+
+    public static bool IsHostQualified(
+        RuntimeChannel channel, RuntimeArchitecture architecture, int? build, string? sdkVersion) =>
+        IsHostQualified(channel, architecture, build) && sdkVersion == QualifiedSdkVersion;
 
     internal static bool IsQualified(RuntimeCapabilityContext context, bool evaluateInstalledRuntime) =>
+        IsHostQualified(context.Channel, context.Architecture, context.WindowsBuild, context.SdkPackageVersion) &&
+        IsWslcQualified(context.ClientVersion) &&
+        (!evaluateInstalledRuntime || IsWslcQualified(context.InstalledRuntimeVersion));
+
+    internal static bool IsWslcQualified(string? version) => RuntimeCapabilities.IsAtLeast(version, minimumWslcVersion);
+
+    internal static string UnavailableReason(RuntimeCapabilityContext context) =>
         IsHostQualified(context.Channel, context.Architecture, context.WindowsBuild) &&
-        context.ClientVersion is "3.1.0" or "3.1.0.0" &&
-        (!evaluateInstalledRuntime || context.InstalledRuntimeVersion is "3.1.0" or "3.1.0.0");
+        context.SdkPackageVersion != QualifiedSdkVersion
+            ? $"Loading saved images is off until it is qualified with WSLc SDK {WslcSdk.PackageVersion}."
+            : "Loading saved images requires Store on native x64, Windows build 26300 and WSLc client and runtime " +
+              "3.1.0 or later.";
+
+    private static bool IsHostQualified(RuntimeChannel channel, RuntimeArchitecture architecture, int? build) =>
+        channel == RuntimeChannel.Store && architecture == RuntimeArchitecture.X64 &&
+        build == RuntimeCapabilities.ImageLoadWindowsBuild;
 }
 
 /// <summary>Cancellation is a request; a known native success is never downgraded by a late cancel.</summary>

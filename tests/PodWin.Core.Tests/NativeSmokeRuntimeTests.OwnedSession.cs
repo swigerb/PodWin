@@ -128,7 +128,7 @@ public sealed partial class NativeSmokeRuntimeTests
         foreach (var build in new[] { 26100, 26200, 26300 })
         {
             var context = new RuntimeCapabilityContext(
-                "3.0.4", "3.0.4", "3.0.3", build,
+                "3.0.4", "3.0.4", WslcSdk.PackageVersion, build,
                 RuntimeArchitecture.X64, RuntimeChannel.Direct);
             if (operations.Any(operation => !RuntimeCapabilities.Evaluate(context, operation).IsAvailable))
                 actualBuilds.Add(build);

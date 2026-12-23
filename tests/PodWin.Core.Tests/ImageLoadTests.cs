@@ -360,38 +360,56 @@ public sealed class ImageLoadTests
     }
 
     [Fact]
-    public void OnlyQualifiedStoreCellAllowsImageLoad()
+    public void LoadNeedsTheQualifiedStoreHostAndWslc310OrLater()
     {
-        var cell = new RuntimeCapabilityContext("3.1.0.0", "3.1.0", "3.0.3", 26300,
+        var cell = new RuntimeCapabilityContext("3.1.0.0", "3.1.0", ImageLoadQualification.QualifiedSdkVersion, 26300,
             HostArchitecture.Map(Architecture.X64, Architecture.X64), RuntimeChannel.Store);
-        const RuntimeOperation load = RuntimeOperation.LoadImage;
-        Assert.True(RuntimeCapabilities.EvaluateBeforeRuntimeRead(cell with { InstalledRuntimeVersion = null }, load).IsAvailable);
-        foreach (var client in new[] { "3.1.0", "3.1.0.0" })
-        foreach (var runtime in new[] { "3.1.0", "3.1.0.0" })
-        {
-            var available = RuntimeCapabilities.Evaluate(
-                cell with { ClientVersion = client, InstalledRuntimeVersion = runtime }, load);
-            Assert.Equal(RuntimeRoute.SdkOwner, available.Route);
-            Assert.True(available.IsAvailable);
-        }
+        Assert.True(ImageLoadQualification.IsQualified(cell with { InstalledRuntimeVersion = null }, false));
+        string[] accepted = ["3.1.0", "3.1.0.0", "3.1.0.1", "3.1.1", "4.0.0"];
+        foreach (var client in accepted)
+        foreach (var runtime in accepted)
+            Assert.True(ImageLoadQualification.IsQualified(
+                cell with { ClientVersion = client, InstalledRuntimeVersion = runtime }, true), $"{client} {runtime}");
         foreach (var unsupported in new[]
         {
             cell with { Architecture = HostArchitecture.Map(Architecture.Arm64, Architecture.X64) },
             cell with { Architecture = RuntimeArchitecture.Unknown }, cell with { Architecture = RuntimeArchitecture.Arm64 },
             cell with { Channel = RuntimeChannel.Unknown }, cell with { WindowsBuild = null },
             cell with { WindowsBuild = 26200 }, cell with { WindowsBuild = 26301 }, cell with { WindowsBuild = 28000 },
-            cell with { SdkPackageVersion = "3.0.4" }, cell with { SdkPackageVersion = null }
+            cell with { SdkPackageVersion = "4.0.0" }, cell with { SdkPackageVersion = null },
+            cell with { Channel = RuntimeChannel.Direct }
         })
         {
-            Assert.False(RuntimeCapabilities.EvaluateBeforeRuntimeRead(unsupported, load).IsAvailable);
-            Assert.False(RuntimeCapabilities.Evaluate(unsupported, load).IsAvailable);
+            Assert.False(ImageLoadQualification.IsQualified(unsupported, false));
+            Assert.False(ImageLoadQualification.IsQualified(unsupported, true));
         }
-        foreach (var bad in new string?[] { null, "", "3.0.5", "3.1.0.1", "3.1.1", "3.1.0-preview", "4.0.0" })
+        foreach (var bad in new string?[] { null, "", "3.0.5", "3.1.0-preview" })
         {
-            Assert.False(RuntimeCapabilities.EvaluateBeforeRuntimeRead(cell with { ClientVersion = bad }, load).IsAvailable);
-            Assert.False(RuntimeCapabilities.Evaluate(cell with { ClientVersion = bad }, load).IsAvailable);
-            Assert.False(RuntimeCapabilities.Evaluate(cell with { InstalledRuntimeVersion = bad }, load).IsAvailable);
+            Assert.False(ImageLoadQualification.IsQualified(cell with { ClientVersion = bad }, false));
+            Assert.False(ImageLoadQualification.IsQualified(cell with { ClientVersion = bad }, true));
+            Assert.False(ImageLoadQualification.IsQualified(cell with { InstalledRuntimeVersion = bad }, true));
         }
+    }
+
+    [Fact]
+    public void LoadIsAvailableOnlyWhenItWasProvenWithTheBundledSdk()
+    {
+        const bool proven = ImageLoadQualification.QualifiedSdkVersion == WslcSdk.PackageVersion;
+        var store = new RuntimeCapabilityContext(
+            "3.1.0", "3.1.0", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Store);
+
+        var capability = RuntimeCapabilities.Evaluate(store, RuntimeOperation.LoadImage);
+        Assert.Equal(proven, capability.IsAvailable);
+        Assert.Equal(proven ? RuntimeRoute.SdkOwner : RuntimeRoute.None, capability.Route);
+        Assert.Equal(proven,
+            RuntimeCapabilities.EvaluateBeforeRuntimeRead(store, RuntimeOperation.LoadImage).IsAvailable);
+        Assert.Equal(proven, ImageLoadQualification.IsHostQualified(
+            RuntimeChannel.Store, RuntimeArchitecture.X64, 26300, WslcSdk.PackageVersion));
+
+        Assert.Equal($"Loading saved images is off until it is qualified with WSLc SDK {WslcSdk.PackageVersion}.",
+            ImageLoadQualification.UnavailableReason(store with { SdkPackageVersion = "4.0.0" }));
+        Assert.Contains("requires Store on native x64",
+            ImageLoadQualification.UnavailableReason(store with { WindowsBuild = 26200 }), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -417,7 +435,7 @@ public sealed class ImageLoadTests
         Assert.Matches(new Regex(
             @"SupportsImageLoad =>\s*#if PODWIN_UI_SMOKE\s*true;\s*#else\s*" +
             @"ImageLoadQualification\.IsHostQualified\(DistributionChannel, HostArchitecture\.Current\(\),\s*" +
-            @"Environment\.OSVersion\.Version\.Build\);\s*#endif"), services);
+            @"Environment\.OSVersion\.Version\.Build, WslcSdk\.PackageVersion\);\s*#endif"), services);
         Assert.Contains("if (SupportsImageLoad)", services, StringComparison.Ordinal);
         Assert.Contains("new StoreImageLoadStaging(", services, StringComparison.Ordinal);
         Assert.Contains("() => Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path", services, StringComparison.Ordinal);

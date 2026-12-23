@@ -9,7 +9,7 @@ public sealed class WslcImageMutationPortTests
         "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private static readonly RuntimeSession session = new(7, "Dev");
     private static readonly RuntimeCapabilityContext capabilities = new(
-        "3.0.4", "3.0.4", "3.0.3", 26300,
+        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300,
         RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
     [Fact]

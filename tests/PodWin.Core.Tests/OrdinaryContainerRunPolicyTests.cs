@@ -32,7 +32,7 @@ public sealed class OrdinaryContainerRunPolicyTests
         nameof(ContainerRunConfiguration.CapabilitiesToAdd), nameof(ContainerRunConfiguration.CapabilitiesToDrop)
     ];
     private static RuntimeCapabilityContext Known => new(
-        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
     private static ImageSummary Image => new(imageId, "synthetic/run", "latest", "1");
     private static RuntimeSession Target => new(7, "owned");
 

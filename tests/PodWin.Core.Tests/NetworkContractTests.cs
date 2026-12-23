@@ -6,7 +6,7 @@ namespace PodWin.Core.Tests;
 public sealed class NetworkContractTests
 {
     private static RuntimeCapabilityContext Known => new(
-        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
     private static string Fixture(bool inspect) => File.ReadAllText(Path.Combine(
         AppContext.BaseDirectory, "Fixtures", inspect ? "network-inspect.json" : "network-list.json"));
     private static string Wrap(bool inspect, string row) => inspect ? $"[{row}]" : row;

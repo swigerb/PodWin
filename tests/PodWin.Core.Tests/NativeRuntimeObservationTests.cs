@@ -10,7 +10,7 @@ public sealed class NativeRuntimeObservationTests
     // Real-time bound, well under the observer's real 15 s timeout, so a real-clock timeout or a second hung read cannot pass.
     private static readonly TimeSpan bound = TimeSpan.FromSeconds(5);
     private static readonly RuntimeEnvironment env = new("3.0.3", "3.0.3", []);
-    private static readonly NativeRuntimeHostFacts qualified = new(26300, RuntimeArchitecture.X64, "3.0.3");
+    private static readonly NativeRuntimeHostFacts qualified = new(26300, RuntimeArchitecture.X64, WslcSdk.PackageVersion);
 
     private static NativeRuntimeObserver Observer(FakeProbe probe, ManualTime time, NativeRuntimeHostFacts? facts = null) =>
         new(probe, PodWinChannelCapabilities.Direct, facts ?? qualified, time, timeout);

@@ -6,7 +6,7 @@ namespace PodWin.Core.Tests;
 public sealed class ContainerRunOptionTests
 {
     private static RuntimeCapabilityContext Known => new(
-        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
     private static ContainerRunConfiguration FullOptions() => new()
     {
@@ -162,7 +162,7 @@ public sealed class ContainerRunOptionTests
         const string noFlag = "Unsupported by this runtime: no reviewed 3.0.3/3.0.4 CLI flag exists.";
         (string Field, string Message, ContainerRunConfiguration Configuration)[] unsupported =
         [
-            ("RestartPolicy", "Unsupported by this runtime: Restart policies are not exposed by the reviewed create contract.",
+            ("RestartPolicy", "Unsupported by this runtime: The WSLc SDK has no restart policy setting.",
                 new() { Image = "alpine", RestartPolicy = "always" }),
             ("Privileged", noFlag, new() { Image = "alpine", Privileged = true }),
             ("CapabilitiesToAdd", noFlag, new() { Image = "alpine", CapabilitiesToAdd = ["NET_ADMIN"] }),

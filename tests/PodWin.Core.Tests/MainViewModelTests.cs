@@ -199,7 +199,7 @@ public sealed class MainViewModelTests
         var wsl = new FakeRunner(_ => Task.FromResult(
             new CommandResult(0, "WSL version: 3.1.0.0\r\nKernel version: 6.6.0", "")));
         var prerequisites = new RuntimePrerequisites(
-            () => new(clientVersion, "3.1.0", "3.0.3", 26300,
+            () => new(clientVersion, "3.1.0", WslcSdk.PackageVersion, 26300,
                 RuntimeArchitecture.X64, RuntimeChannel.Store),
             wsl, new ForbiddenSdkProbe());
         var report = await prerequisites.CheckAsync(RuntimeOperation.Discover, default);

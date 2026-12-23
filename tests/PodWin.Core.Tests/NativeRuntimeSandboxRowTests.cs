@@ -6,7 +6,7 @@ namespace PodWin.Core.Tests;
 public sealed class NativeRuntimeSandboxRowTests
 {
     private static readonly RuntimeCapabilityContext qualifiedHost =
-        new(null, null, "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        new(null, null, WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
     private static EnvironmentViewModel Model(RuntimeChannel channel, string clientVersion = "3.0.4")
     {
@@ -202,7 +202,7 @@ public sealed class NativeRuntimeSandboxRowTests
         var state = new NativeRuntimeObservationState();
         state.AdvanceNativeObservationGeneration();
         var observer = new NativeRuntimeObserver(new HangingProbe(), new PodWinChannelCapabilities(channel),
-            new(26300, RuntimeArchitecture.X64, "3.0.3"), TimeProvider.System, TimeSpan.FromSeconds(5));
+            new(26300, RuntimeArchitecture.X64, WslcSdk.PackageVersion), TimeProvider.System, TimeSpan.FromSeconds(5));
         using var canceled = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
         var environment = new PodWin.Core.RuntimeEnvironment("3.0.4", "3.0.4", []);
 
@@ -231,7 +231,7 @@ public sealed class NativeRuntimeSandboxRowTests
         var release = method[releaseStart..releaseEnd];
 
         Assert.Equal(
-            "return new( viewModel.Environment?.ClientVersion, viewModel.NativeRuntime.VersionFor( viewModel.Environment, AppServices.DistributionChannel), \"3.0.3\", Environment.OSVersion.Version.Build, HostArchitecture.Current(), AppServices.DistributionChannel);",
+            "return new( viewModel.Environment?.ClientVersion, viewModel.NativeRuntime.VersionFor( viewModel.Environment, AppServices.DistributionChannel), WslcSdk.PackageVersion, Environment.OSVersion.Version.Build, HostArchitecture.Current(), AppServices.DistributionChannel);",
             Regex.Replace(release, @"\s+", " ").Trim());
     }
 

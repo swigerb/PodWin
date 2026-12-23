@@ -729,7 +729,7 @@ public sealed class OwnedSessionTests
             return null;
         };
         var read = new OwnedNetworkReader(service).ReadAsync(
-            lifecycle.Target, new("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct),
+            lifecycle.Target, new("3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct),
             default);
 
         var inspects = factory.Discovery.Arguments
@@ -2252,7 +2252,7 @@ public sealed class OwnedSessionTests
         var calls = factory.Discovery.Calls;
         var ownerCalls = factory.Owner.Calls.ToArray();
         RuntimeCapabilityContext context = new(
-            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+            "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
         Func<Task>[] reads =
         [
             () => helper.ReadInventoryAsync(CancellationToken.None),

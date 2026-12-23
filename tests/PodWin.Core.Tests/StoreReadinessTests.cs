@@ -224,7 +224,7 @@ public sealed class StoreReadinessTests
     public void StoreNetworkReadsRemainAvailableWithoutSessionMutations()
     {
         var context = new RuntimeCapabilityContext(
-            "3.0.5", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Store);
+            "3.0.5", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Store);
         Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.NetworkInventory).IsAvailable);
         Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.NetworkInspect).IsAvailable);
     }
@@ -312,9 +312,9 @@ public sealed class StoreReadinessTests
             "context with { InstalledRuntimeVersion = installedRuntimeVersion }",
             sessionFactory,
             StringComparison.Ordinal);
-        Assert.Contains("new(\n            null, null, \"3.0.3\",", sessionFactory, StringComparison.Ordinal);
+        Assert.Contains("new(\n            null, null, WslcSdk.PackageVersion,", sessionFactory, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"CapabilityContext\s*\(\s*""", sessionFactory);
-        Assert.DoesNotMatch(@"InstalledRuntimeVersion\s*=\s*""3\.0\.", sessionFactory);
+        Assert.DoesNotMatch(@"InstalledRuntimeVersion\s*=\s*""\d", sessionFactory);
     }
 
     [Fact]
@@ -348,9 +348,9 @@ public sealed class StoreReadinessTests
             "context with { InstalledRuntimeVersion = installedRuntimeVersion }",
             sandboxFactory,
             StringComparison.Ordinal);
-        Assert.Contains("new(\n            null, null, \"3.0.3\",", sandboxFactory, StringComparison.Ordinal);
-        Assert.DoesNotMatch(@"RequireCapabilities\s*\(\s*""3\.0\.", sandboxFactory);
-        Assert.DoesNotMatch(@"InstalledRuntimeVersion\s*=\s*""3\.0\.", sandboxFactory);
+        Assert.Contains("new(\n            null, null, WslcSdk.PackageVersion,", sandboxFactory, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"RequireCapabilities\s*\(\s*""\d", sandboxFactory);
+        Assert.DoesNotMatch(@"InstalledRuntimeVersion\s*=\s*""\d", sandboxFactory);
         Assert.Contains(
             "var rootPath = Path.Combine(sandboxDirectory, sandboxId.ToString(\"N\"));",
             sandboxFactory,

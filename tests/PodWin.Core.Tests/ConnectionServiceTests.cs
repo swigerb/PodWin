@@ -23,7 +23,7 @@ public sealed class ConnectionServiceTests
         await service.ConnectAsync(session, default);
         runner.Calls.Clear();
         var context = new RuntimeCapabilityContext(
-            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+            "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
         var id = new string('a', 64);
 
         var result = await service.MutateContainerAsync(
@@ -675,7 +675,7 @@ public sealed class ConnectionServiceTests
             new(runner), new FakeDialogs((_, _) => Task.FromResult(true)), prerequisites);
         await service.ConnectAsync(session, default);
         var context = new RuntimeCapabilityContext(
-            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+            "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
         var id = new string('a', 64);
         runner.Calls.Clear();
         prerequisites.Calls.Clear();

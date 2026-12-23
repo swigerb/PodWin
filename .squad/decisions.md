@@ -1055,6 +1055,16 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Tests.** Sentence-by-sentence pins became checks on structure, length and safety facts in all five languages. They fail on the old text.
 - **Evidence boundary.** Core 9,125/9,125 locally. The German, Spanish, French and Japanese text has no native-speaker review. The live Store listing changes only when the owner submits it.
 
+### 2026-12-22: WSLc SDK 3.1.0 is bundled and its version lives in one place
+
+**By:** Copilot session working #333
+**Status:** Accepted, pending the real-host checks in #333
+
+- **One source.** `WslcSdk.PackageVersion` is the only SDK version in code. Tests keep it equal to `Directory.Packages.props` and reject a second literal. The exact SDK gate stays, because PodWin ships the SDK.
+- **WSLc minimums are unchanged.** 3.0.3, or 3.0.5 for SDK routes on Windows builds 26100 and 26200. Newer WSLc versions are never blocked.
+- **Load archive is off with SDK 3.1.0.** Its x64 proof used SDK 3.0.3. `ImageLoadQualification.QualifiedSdkVersion` records that. Repeating the check and changing that one line turns Load back on. 2.0.0 must not ship before that.
+- **Load now accepts WSLc 3.1.0 or later** instead of exactly 3.1.0, to follow the rule that newer versions are not blocked.
+- **No new SDK capability is switched on.** Host loopback, named networks and capability settings stay unused until their own issues.
 ## Governance
 
 - All meaningful changes require team consensus

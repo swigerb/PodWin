@@ -24,7 +24,7 @@ internal static partial class AppServices
         true;
 #else
         ImageLoadQualification.IsHostQualified(DistributionChannel, HostArchitecture.Current(),
-            Environment.OSVersion.Version.Build);
+            Environment.OSVersion.Version.Build, WslcSdk.PackageVersion);
 #endif
     internal static string WslcExecutable { get; } =
 #if PODWIN_UI_SMOKE
@@ -97,7 +97,8 @@ internal static partial class AppServices
         services.AddSingleton(provider => new NativeRuntimeObserver(
             provider.GetRequiredService<ISdkPrerequisiteProbe>(),
             provider.GetRequiredService<PodWinChannelCapabilities>(),
-            new NativeRuntimeHostFacts(Environment.OSVersion.Version.Build, HostArchitecture.Current(), "3.0.3"),
+            new NativeRuntimeHostFacts(Environment.OSVersion.Version.Build, HostArchitecture.Current(),
+                WslcSdk.PackageVersion),
             TimeProvider.System, TimeSpan.FromSeconds(15)));
         services.AddSingleton<IRuntimePrerequisites>(provider => new RuntimePrerequisites(ReadRuntimeContext,
             new CommandRunner(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "wsl.exe"),
@@ -213,7 +214,7 @@ internal static partial class AppServices
 
 #if !PODWIN_UI_SMOKE
     internal static RuntimeCapabilityContext ReadRuntimeContext() => new(
-        FileVersionInfo.GetVersionInfo(WslcExecutable).FileVersion, null, "3.0.3",
+        FileVersionInfo.GetVersionInfo(WslcExecutable).FileVersion, null, WslcSdk.PackageVersion,
         Environment.OSVersion.Version.Build,
         HostArchitecture.Current(),
         DistributionChannel);

@@ -331,7 +331,7 @@ public sealed class RunFieldErrorTextTests
         "synthetic/run", "latest", "1");
     private static readonly RuntimeSession target = new(7, "owned");
     private static readonly RuntimeCapabilityContext capabilities = new(
-        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
     private static ContainerRunViewModel Create(
         IUiStrings strings, ImageSummary? row = null, RuntimeCapabilityContext? context = null) =>

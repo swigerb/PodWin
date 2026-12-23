@@ -32,7 +32,7 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal(0, fake.ContainerMutations);
 
         var context = new RuntimeCapabilityContext(
-            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+            "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
         foreach (var arguments in new[]
         {
             ContainerLifecycleCommandBuilder.BuildStop(
@@ -60,14 +60,14 @@ public sealed partial class NativeSmokeRuntimeTests
 
         Assert.Equal(
             new RuntimeCapabilityContext(
-                "3.0.4", "3.0.4", "3.0.3", 26300,
+                "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300,
                 RuntimeArchitecture.X64, RuntimeChannel.Direct),
             context);
         Assert.True(RuntimeCapabilities.Evaluate(
             context, RuntimeOperation.ContainerCreateStartStopDelete).IsAvailable);
 
         var hosted = new RuntimeCapabilityContext(
-            "3.0.4", "3.0.4", "3.0.3", 26100,
+            "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26100,
             RuntimeArchitecture.X64, RuntimeChannel.Direct);
         Assert.False(RuntimeCapabilities.Evaluate(
             hosted, RuntimeOperation.ContainerCreateStartStopDelete).IsAvailable);
@@ -142,7 +142,7 @@ public sealed partial class NativeSmokeRuntimeTests
             [NativeSmokeRuntime.ContainerStartArgument]);
         var session = new RuntimeSession(69, "UI smoke");
         var context = new RuntimeCapabilityContext(
-            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+            "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
         var stopped = await fake.RunAsync(
             ["--session", session.Name, "container", "list", "--all", "--no-trunc", "--format", "json"],
             default);

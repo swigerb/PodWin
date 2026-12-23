@@ -6,7 +6,7 @@ namespace PodWin.Core.Tests;
 public sealed class ContainerMountOptionTests
 {
     private static RuntimeCapabilityContext Known => new(
-        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
     [Theory]
     [InlineData(ContainerCreationMode.Create, "3.0.3")]

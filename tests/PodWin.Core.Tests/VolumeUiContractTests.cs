@@ -381,7 +381,7 @@ public sealed class VolumeUiContractTests
                 null),
             ["data"],
             new RuntimeCapabilityContext(
-                "3.0.4", "3.0.4", "3.0.3", 26300,
+                "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300,
                 RuntimeArchitecture.X64, RuntimeChannel.Direct));
         var consent = VolumeConsentText.Remove(LocalizationTests.English, summary, plan);
         Assert.DoesNotContain(consent.Title, consent.Explanation);

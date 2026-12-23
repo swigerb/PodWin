@@ -178,7 +178,7 @@ public sealed class NativeSmokeRunJourneyContractTests
             "WSLc client 3.0.3 or later. The production flow turns that validated plan into an SDK-owned operation " +
             "only after specific consent and exact-session revalidation. The runtime capability gate requires a " +
             "recognized x64 or Arm64 architecture, a Direct or Store channel, Windows 11 build 26100 or later, " +
-            "exact SDK 3.0.3, and an installed WSLc runtime at version 3.0.3 or later. On Windows builds 26100 and " +
+            $"exact SDK {WslcSdk.PackageVersion}, and an installed WSLc runtime at version 3.0.3 or later. On Windows builds 26100 and " +
             "26200, that gate requires installed runtime 3.0.5 or later. Newer client and Windows versions do not " +
             "block this policy check. A capability refusal produces ``CapabilityUnavailable`` before any native " +
             "create call.",

@@ -24,12 +24,12 @@
     "sha256": "0095404331c48fd992bcd3e5e4b3c4a3504c87cef38cff35fa6d9f41432c00d3",
     "conversion": "License text section only; UTF-8 without BOM; LF newlines; trailing spaces removed",
     "package": "Microsoft.WSL.Containers",
-    "version": "3.0.3",
+    "version": "3.1.0",
     "licenseExpression": "MIT",
     "licenseExpressionSource": "microsoft.wsl.containers.nuspec",
-    "packageUrl": "https://www.nuget.org/api/v2/package/Microsoft.WSL.Containers/3.0.3",
-    "packageSha256": "95a1e606bc15f363f85128b19a6befcda0e4aaf770fc6b4ba2004ef275a03f1b",
-    "noticeSha256": "576461e303d0c245365d288412b7290680ca1054a5213a8bce1fd6f9e3707f5b"
+    "packageUrl": "https://www.nuget.org/api/v2/package/Microsoft.WSL.Containers/3.1.0",
+    "packageSha256": "ae033a824fbabc0e21c0cf2575bb536042f0f384b8dcf36ac38f5f00c5ee3c40",
+    "noticeSha256": "a57ea6cfd6a9bc2dd690fee70ddc2a861ba34ebd78c3c43f6eb205a09b52178b"
   },
   "WindowsSDK.txt": {
     "url": "https://download.microsoft.com/download/0/F/F/0FF2B061-47DD-4F55-89B6-FD1D8C44F14D/sdk_license.rtf",

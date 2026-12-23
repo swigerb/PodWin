@@ -1429,7 +1429,7 @@ public sealed class DocsContractTests
 
         static bool Available(string version, int build, RuntimeOperation operation) =>
             RuntimeCapabilities.Evaluate(new RuntimeCapabilityContext(
-                version, version, "3.0.3", build, RuntimeArchitecture.X64, RuntimeChannel.Store), operation).IsAvailable;
+                version, version, WslcSdk.PackageVersion, build, RuntimeArchitecture.X64, RuntimeChannel.Store), operation).IsAvailable;
     }
 
     [Fact]
@@ -2002,12 +2002,12 @@ public sealed class DocsContractTests
         var nativeArm64 = HostArchitecture.Map(Architecture.Arm64, Architecture.Arm64);
         Assert.Equal(RuntimeArchitecture.Arm64, nativeArm64);
         var armCapabilities = RuntimeCapabilities.Evaluate(new RuntimeCapabilityContext(
-            "3.0.4", "3.0.4", "3.0.3", 26300, nativeArm64, RuntimeChannel.Store));
+            "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, nativeArm64, RuntimeChannel.Store));
         Assert.All(armCapabilities, capability =>
             Assert.DoesNotContain("architecture",
                 string.Join(" ", capability.UnavailableReasons), StringComparison.OrdinalIgnoreCase));
         var unknownCapabilities = RuntimeCapabilities.Evaluate(new RuntimeCapabilityContext(
-            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.Unknown, RuntimeChannel.Store));
+            "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.Unknown, RuntimeChannel.Store));
         Assert.All(unknownCapabilities, capability => Assert.False(capability.IsAvailable));
         var fieldMap = Flat(HeadingSection(raw, "## Partner Center field map"));
         Assert.Contains(
@@ -2158,7 +2158,7 @@ public sealed class DocsContractTests
     {
         var notes = FirstTextBlock(raw, "### Notes for certification");
         var firstParagraph = notes.Split("\n\n", 2)[0];
-        const string scope = "The x64 and Arm64 packages require Windows 11 24H2 (build 26100) or later. Hands-on verification covers x64 and one Arm64 device (build 28000, WSLc 3.1.0). PodWin requires WSLc 3.0.3 or later. Tested versions: 3.0.3, 3.0.4, 3.0.5 and 3.1.0. PodWin does not block newer WSLc versions. After successful discovery, it shows the informational \"Newer than tested\" notice when the WSLc client is newer than 3.1.0 or the Windows build is unreviewed; it never blocks. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin-owned sessions, image pull, Run and Agent Sandboxes are SDK-owner routes that require Windows 11 build 26100 or later, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300 and later, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. PodWin never installs WSL or WSLc and never changes Windows features.";
+        const string scope = $"The x64 and Arm64 packages require Windows 11 24H2 (build 26100) or later. Hands-on verification covers x64 and one Arm64 device (build 28000, WSLc 3.1.0). PodWin requires WSLc 3.0.3 or later. Tested versions: 3.0.3, 3.0.4, 3.0.5 and 3.1.0. PodWin does not block newer WSLc versions. After successful discovery, it shows the informational \"Newer than tested\" notice when the WSLc client is newer than 3.1.0 or the Windows build is unreviewed; it never blocks. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin-owned sessions, image pull, Run and Agent Sandboxes are SDK-owner routes that require Windows 11 build 26100 or later, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300 and later, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to {WslcSdk.PackageVersion}. PodWin never installs WSL or WSLc and never changes Windows features.";
         Assert.Equal(scope, firstParagraph);
         Assert.Contains(
             "On a host without a qualified WSLc runtime, launch PodWin",
@@ -2384,8 +2384,8 @@ public sealed class DocsContractTests
             "SDK-gate client floor restored",
             Read("docs", "README.rst"),
             Read("docs", "user-guide.rst").Replace(
-                "a recognized architecture, Direct or Store channel, Windows 11 build 26100 or later, the exact SDK package 3.0.3, and the installed-runtime floor",
-                "a recognized architecture, Direct or Store channel, Windows 11 build 26100 or later, the exact SDK package 3.0.3, the installed-runtime floor, and the WSLc client 3.0.3 or later floor",
+                $"a recognized architecture, Direct or Store channel, Windows 11 build 26100 or later, the exact SDK package {WslcSdk.PackageVersion}, and the installed-runtime floor",
+                $"a recognized architecture, Direct or Store channel, Windows 11 build 26100 or later, the exact SDK package {WslcSdk.PackageVersion}, the installed-runtime floor, and the WSLc client 3.0.3 or later floor",
                 StringComparison.Ordinal),
             Read("docs", "distribution", "signing-design.rst"));
         AssertS311aMutationRejected(
@@ -2782,7 +2782,7 @@ public sealed class DocsContractTests
             Flat(design),
             StringComparison.Ordinal);
         Assert.DoesNotContain(
-            "keep every SDK gate: a recognized architecture, Direct or Store channel, Windows 11 build 26100 or later, the exact SDK package 3.0.3, the installed-runtime floor, and the WSLc client 3.0.3 or later floor.",
+            $"keep every SDK gate: a recognized architecture, Direct or Store channel, Windows 11 build 26100 or later, the exact SDK package {WslcSdk.PackageVersion}, the installed-runtime floor, and the WSLc client 3.0.3 or later floor.",
             Flat(guide),
             StringComparison.Ordinal);
         Assert.Contains(

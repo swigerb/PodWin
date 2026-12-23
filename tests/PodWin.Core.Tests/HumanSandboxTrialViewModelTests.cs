@@ -1370,7 +1370,7 @@ public sealed class HumanSandboxTrialViewModelTests
 
         public LiveAvailability()
         {
-            Provider = new(() => environment, state, "3.0.3", 26300,
+            Provider = new(() => environment, state, WslcSdk.PackageVersion, 26300,
                 RuntimeArchitecture.X64, RuntimeChannel.Direct, true);
             Observe(state.Generation);
         }

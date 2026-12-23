@@ -224,7 +224,7 @@ public sealed class RefusingSandboxAuthorizer : ISandboxAuthorizer
     }
 }
 
-// Production default network enforcer: the pinned SDK 3.0.3 cannot qualify
+// Production default network enforcer: the SDK alone cannot qualify
 // network allowlisting, so enforcement is refused explicitly before native work.
 public sealed class RefusingSandboxNetworkEnforcer : ISandboxNetworkEnforcer
 {

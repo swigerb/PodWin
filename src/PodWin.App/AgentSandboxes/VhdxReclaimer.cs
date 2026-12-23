@@ -3,7 +3,7 @@ using PodWin.Core.Contracts;
 
 namespace PodWin.App.AgentSandboxes;
 
-// The App-level VHDX reclaimer. The pinned SDK 3.0.3 cannot prove exclusive,
+// The App-level VHDX reclaimer. The SDK cannot prove exclusive,
 // verified owned-disk compaction safety, so it returns an explicit
 // CapabilityUnavailable, never fake bytes.
 internal sealed class VhdxReclaimer : ISandboxReclaimer

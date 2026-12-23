@@ -429,7 +429,7 @@ public sealed class EnvironmentViewModelTests
     {
         var model = NewModel();
         model.ConfigureDiagnostics("1.2.3", channel,
-            new(null, null, "3.0.3", 26300, RuntimeArchitecture.X64, channel));
+            new(null, null, WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, channel));
         Assert.All(model.Capabilities, row =>
             Assert.Equal(EnvironmentCapabilityStatus.NotChecked, row.Summary.Status));
 
@@ -451,7 +451,7 @@ public sealed class EnvironmentViewModelTests
     {
         var model = NewModel();
         model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
-            new(null, null, "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+            new(null, null, WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
         model.ApplyDiscovery(new("3.0.4", "3.0.4", []));
         Assert.Contains(model.Capabilities,
             row => row.Summary.Status == EnvironmentCapabilityStatus.Supported);
@@ -469,7 +469,7 @@ public sealed class EnvironmentViewModelTests
         SessionState ownerState, SessionStatusOperation operation)
     {
         var model = ProjectedModel(
-            new("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+            new("3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
         var owner = new RuntimeSession(70, "PodWin");
         model.ApplyDiscovery(new("3.0.4", "3.0.4", [owner]));
         model.ApplyNativeRuntime("3.0.4");
@@ -488,7 +488,7 @@ public sealed class EnvironmentViewModelTests
     {
         var model = NewModel();
         model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
-            new(null, null, "3.0.3", 26100, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+            new(null, null, WslcSdk.PackageVersion, 26100, RuntimeArchitecture.X64, RuntimeChannel.Direct));
 
         model.ApplyDiscovery(new("3.0.5", "3.0.4", []));
         Assert.Equal(EnvironmentCapabilityStatus.NotChecked,
@@ -504,14 +504,14 @@ public sealed class EnvironmentViewModelTests
     {
         var arm64 = NewModel();
         arm64.ConfigureDiagnostics("1.2.3", RuntimeChannel.Store,
-            new("3.0.5", "3.0.5", "3.0.3", 26100, RuntimeArchitecture.Unknown, RuntimeChannel.Store));
+            new("3.0.5", "3.0.5", WslcSdk.PackageVersion, 26100, RuntimeArchitecture.Unknown, RuntimeChannel.Store));
         arm64.ApplyDiscovery(new("3.0.5", "3.0.5", []));
         Assert.All(arm64.Capabilities, row =>
             Assert.Equal(EnvironmentCapabilityStatus.NotQualified, row.Summary.Status));
 
         var unknown = NewModel();
         unknown.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
-            new(null, null, "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+            new(null, null, WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
         unknown.ApplyDiscovery(new("invalid", "", []));
         Assert.All(unknown.Capabilities, row =>
             Assert.NotEqual(EnvironmentCapabilityStatus.Supported, row.Summary.Status));
@@ -522,7 +522,7 @@ public sealed class EnvironmentViewModelTests
     {
         var model = NewModel();
         model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
-            new(null, null, "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+            new(null, null, WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
         model.ApplyDiscovery(new("3.0.5", "3.0.5", []));
         model.ApplyNativeRuntime("3.0.5");
 
@@ -545,7 +545,7 @@ public sealed class EnvironmentViewModelTests
         {
             var model = NewModel();
             model.ConfigureDiagnostics("1.2.3", channel,
-                new(version, version, "3.0.3", 26300, RuntimeArchitecture.X64, channel));
+                new(version, version, WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, channel));
             model.ApplyDiscovery(new(version, version, []));
             model.ApplyNativeRuntime(version);
 
@@ -557,7 +557,7 @@ public sealed class EnvironmentViewModelTests
 
         var belowFloor = NewModel();
         belowFloor.ConfigureDiagnostics("1.2.3", channel,
-            new("3.0.2", "3.0.2", "3.0.3", 26300, RuntimeArchitecture.X64, channel));
+            new("3.0.2", "3.0.2", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, channel));
         belowFloor.ApplyDiscovery(new("3.0.2", "3.0.2", []));
         belowFloor.ApplyNativeRuntime("3.0.2");
         Assert.All(belowFloor.Capabilities, row =>
@@ -574,7 +574,7 @@ public sealed class EnvironmentViewModelTests
     {
         var model = NewModel();
         model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
-            new(clientVersion, "3.0.5", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+            new(clientVersion, "3.0.5", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
         model.ApplyDiscovery(new(clientVersion, "3.0.5", []));
         model.ApplyNativeRuntime("3.0.5");
 
@@ -586,24 +586,24 @@ public sealed class EnvironmentViewModelTests
     public void CapabilityReasonsUseTypedHostAndVersionChecks()
     {
         var arm64 = ProjectedModel(
-            new("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.Unknown, RuntimeChannel.Direct));
+            new("3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.Unknown, RuntimeChannel.Direct));
         Assert.Equal(EnvironmentCapabilityReason.HostNotQualified,
             Capability(arm64, EnvironmentCapabilityAction.DiscoveryInventory).Reason);
 
         var oldWindows = ProjectedModel(
-            new("3.0.4", "3.0.4", "3.0.3", 22631, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+            new("3.0.4", "3.0.4", WslcSdk.PackageVersion, 22631, RuntimeArchitecture.X64, RuntimeChannel.Direct));
         Assert.Equal(EnvironmentCapabilityReason.HostNotQualified,
             Capability(oldWindows, EnvironmentCapabilityAction.OrdinaryContainerActions).Reason);
         Assert.Equal(EnvironmentCapabilityReason.HostNotQualified,
             Capability(oldWindows, EnvironmentCapabilityAction.AgentSandboxCreation).Reason);
 
         var unreviewed = ProjectedModel(
-            new("3.0.2", "3.0.2", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+            new("3.0.2", "3.0.2", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
         Assert.Equal(EnvironmentCapabilityReason.VersionNotQualified,
             Capability(unreviewed, EnvironmentCapabilityAction.DiscoveryInventory).Reason);
 
         var missing = ProjectedModel(
-            new(null, null, "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+            new(null, null, WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
         Assert.Equal(EnvironmentCapabilityReason.RuntimeNotObserved,
             Capability(missing, EnvironmentCapabilityAction.DiscoveryInventory).Reason);
     }
@@ -615,9 +615,9 @@ public sealed class EnvironmentViewModelTests
     public void Arm64ProjectsEveryEnvironmentCapabilityExactlyLikeX64(int build)
     {
         var arm64 = ProjectedModel(
-            new("3.0.4", "3.0.4", "3.0.3", build, RuntimeArchitecture.Arm64, RuntimeChannel.Direct));
+            new("3.0.4", "3.0.4", WslcSdk.PackageVersion, build, RuntimeArchitecture.Arm64, RuntimeChannel.Direct));
         var x64 = ProjectedModel(
-            new("3.0.4", "3.0.4", "3.0.3", build, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+            new("3.0.4", "3.0.4", WslcSdk.PackageVersion, build, RuntimeArchitecture.X64, RuntimeChannel.Direct));
 
         Assert.Equal(
             x64.Capabilities.Select(row => (row.Summary.Status, row.Summary.Reason)),
@@ -634,7 +634,7 @@ public sealed class EnvironmentViewModelTests
     public void UnknownArchitectureProjectsEveryEnvironmentCapabilityAsHostNotQualified(int build)
     {
         var model = ProjectedModel(
-            new("3.0.4", "3.0.4", "3.0.3", build, RuntimeArchitecture.Unknown, RuntimeChannel.Direct));
+            new("3.0.4", "3.0.4", WslcSdk.PackageVersion, build, RuntimeArchitecture.Unknown, RuntimeChannel.Direct));
 
         Assert.All(model.Capabilities, row =>
         {
@@ -662,7 +662,7 @@ public sealed class EnvironmentViewModelTests
     public void CapabilityAccessibleNamesIncludeStatus()
     {
         var model = ProjectedModel(
-            new("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+            new("3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
 
         Assert.All(model.Capabilities, row =>
         {
@@ -677,7 +677,7 @@ public sealed class EnvironmentViewModelTests
     {
         var model = NewModel();
         model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
-            new(null, null, "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+            new(null, null, WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
         var owner = new RuntimeSession(70, "PodWin");
         var external = new RuntimeSession(69, "external");
         model.ApplyDiscovery(new("3.0.4", "3.0.4", [owner, external]));
@@ -701,7 +701,7 @@ public sealed class EnvironmentViewModelTests
     {
         var model = NewModel();
         model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
-            new("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+            new("3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
         model.ApplyDiscovery(new("3.0.4", "3.0.4", []));
         var capabilities = model.Capabilities;
         var diagnostics = model.BuildDiagnosticsText();
