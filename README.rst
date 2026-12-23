@@ -70,6 +70,9 @@ Privacy and safety
 
 * PodWin has no account and sends no telemetry. Its own logs stay on your PC and
   never contain container output.
+* PodWin looks up images at a public registry only when you ask it to, and only
+  after you allow that registry. See `what PodWin sends
+  <docs/user-guide.rst#what-podwin-sends>`_.
 * PodWin asks before it downloads an image, or runs, changes, or deletes a
   container, image, volume, or network. The only exception is stopping a
   sandbox: **Kill Switch** and **Stop sandbox** act at once.

@@ -149,7 +149,7 @@ guide's section list and text are checked for keyboard navigation by the
 dialog-geometry journey (Down arrow moves to the next section; Tab moves into the
 text), which does not prove Narrator or theme rendering.
 An authorized owner records, for
-each dialog (user guide, command palette, connect confirmation, image pull
+each dialog (user guide, command palette, connect confirmation, Pull image, image pull
 confirmation, owned-session confirmation, container details, container logs,
 image details, network read confirmation, agent sandbox consent,
 launch-at-sign-in confirmation):
@@ -157,6 +157,34 @@ launch-at-sign-in confirmation):
 * no clipped title, body, or buttons at 100 percent and 200 percent text scale;
 * no clipped or unreachable controls at the 900 by 640 minimum window;
 * correct System, Light, and Dark Appearance and high-contrast rendering.
+
+These checks stay unchecked until that evidence exists.
+
+Pull image dialog verification (owner-gated)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Unit tests pin what the Pull image dialog decides: which key does what in each part
+(``ImagePickerKeyboard``), which pill an arrow key reaches, what is said out loud and when
+(``ImagePickerAnnouncer`` and the announcement properties of the picker), how tall the body is
+(``DialogBodyLayout.Fit``), and that no lookup starts before the person allowed that registry.
+They do not prove focus, speech, or rendering. The ``-ImagePicker`` journey checks the visible
+texts, names, and focus that UI Automation reports, and ``-ImagePicker -MinimumSize`` with
+``-ExpectTextScale 2`` checks that the line above the buttons, both buttons, and one whole row
+stay visible. An authorized owner records, for the Store build:
+
+* [ ] Tab reaches **From**, the filter box, the category buttons as one group, the first row,
+  and each pin button. The arrow keys, Home, and End move between the category buttons, and
+  Enter on a row chooses it and never starts the review.
+* [ ] Narrator reads a starter row as name, publisher, architectures, and reference, and a tag
+  row as tag, architectures, size, date, and whether it is chosen. Badges, architectures, and a
+  blocked row are said in words.
+* [ ] **Search** or **Look up** shows the first-use notice and moves the focus to **Not now**,
+  and Narrator says the notice once. A result count, a failure, a canceled lookup, and a new
+  list are each said once, and pressing the same button again says the same words again.
+* [ ] Escape stops a running lookup, and closes the dialog only when nothing runs.
+* [ ] At 200 percent text scale, at the 900 by 640 minimum window, and in high contrast, the
+  line above the buttons and both buttons stay visible, and the list shows at least one whole
+  row. A notice does not rely on its caution glyph alone.
 
 These checks stay unchecked until that evidence exists.
 

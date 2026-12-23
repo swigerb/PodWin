@@ -36,7 +36,7 @@ SANDBOXES FOR AI CODING AGENTS
 Sandbox isolation has not been independently verified.
 
 PRIVATE BY DEFAULT
-PodWin has no account, sends no telemetry, and does not watch your containers in the background. It contacts a registry only when you search for an image, and only after you allow it. Its diagnostic logs stay on your PC and never contain container output.
+PodWin has no account, sends no telemetry, and does not watch your containers in the background. It looks up images at a registry only when you ask, and only after you allow it. Its diagnostic logs stay on your PC and never contain container output.
 
 MADE FOR WINDOWS 11
 Fluent design in light, dark, or high contrast. Keyboard shortcuts, a command palette (Ctrl+K), and screen reader support. Available in English, German, Spanish, French, and Japanese.
