@@ -33,7 +33,8 @@ internal sealed class ImageArchiveResolver(ImageArchiveLimits limits, RuntimeArc
     private static readonly Layout[] layouts =
     [
         new(ImageArchiveFormat.Flat, [NameForm.PrefixedHash, NameForm.BareHash], [NameForm.HashTar]),
-        new(ImageArchiveFormat.DockerBlobs, [NameForm.BlobPath], [NameForm.BlobPath])
+        new(ImageArchiveFormat.DockerBlobs, [NameForm.BlobPath], [NameForm.BlobPath]),
+        new(ImageArchiveFormat.DockerLegacy, [NameForm.HashJson], [NameForm.LegacyLayer, NameForm.HashTar])
     ];
 
     private readonly JsonDocumentOptions jsonOptions = new()
@@ -78,7 +79,7 @@ internal sealed class ImageArchiveResolver(ImageArchiveLimits limits, RuntimeArc
         var tags = ReadRepoTags(item);
 
         var layout = LayoutOf(configPath);
-        var configMember = FindNamed(scan, configPath, layout.Config, out var configHex, layer: null);
+        var configMember = FindNamed(scan, configPath, layout.Config, out _, out var configHex, layer: null);
         RequireRegularFile(configMember);
         if (configHex.Length != 0 && configMember.StoredSha256 != configHex)
             throw Refuse(ImageArchiveRefusal.HashMismatch);
@@ -88,13 +89,62 @@ internal sealed class ImageArchiveResolver(ImageArchiveLimits limits, RuntimeArc
         for (var i = 0; i < layerPaths.Count; i++)
         {
             var layerNumber = i + 1;
-            var member = FindNamed(scan, layerPaths[i], layout.Layers, out var hex, layerNumber);
-            if (member.Kind != TarKind.Regular)
+            var member = FindNamed(scan, layerPaths[i], layout.Layers, out var form, out var hex, layerNumber);
+            if (member.Kind is TarKind.Symlink or TarKind.Hardlink && form == NameForm.LegacyLayer)
+                member = FollowLayerLink(scan, member, layerNumber);
+            else if (member.Kind != TarKind.Regular)
                 throw LinkOrOther(member, layerNumber);
             planned.Add(PlanLayer(member, hex, layerNumber));
         }
 
         return Build(scan, layout.Format, config, configMember, tags, planned, sourceBytes);
+    }
+
+    // Docker before version 25 saves a layer that it saved already as a link to the layer file of the other folder.
+    // The link must point, in one step, to a regular layer file of this archive.
+    private static OuterMember FollowLayerLink(ArchiveScan scan, OuterMember link, int layerNumber)
+    {
+        if (LinkTarget(link) is { } name && scan.Find(name) is { Kind: TarKind.Regular } target &&
+            ImageArchiveNames.Classify(name, out _) is NameForm.LegacyLayer or NameForm.HashTar)
+            return target;
+        throw new ImageArchiveRefusedException(ImageArchiveRefusal.LinkOutsideArchive, layerNumber);
+    }
+
+    // The member that a link names, as an archive path, or null when the link leaves the archive or is not plain.
+    private static string? LinkTarget(OuterMember link)
+    {
+        var text = link.LinkName;
+        if (string.IsNullOrEmpty(text) || text.Length > 4096 || text[0] == '/')
+            return null;
+        foreach (var character in text)
+        {
+            if (character < ' ' || character == '\u007f' || character == '\\' || character == ':')
+                return null;
+        }
+
+        // A symbolic link is relative to its own folder, a hard link to the root of the archive.
+        var parts = new List<string>();
+        if (link.Kind == TarKind.Symlink && link.Name.LastIndexOf('/') is var slash and >= 0)
+            parts.AddRange(link.Name[..slash].Split('/'));
+        foreach (var part in text.Split('/'))
+        {
+            switch (part)
+            {
+                case "":
+                    return null;
+                case ".":
+                    break;
+                case "..":
+                    if (parts.Count == 0)
+                        return null;
+                    parts.RemoveAt(parts.Count - 1);
+                    break;
+                default:
+                    parts.Add(part);
+                    break;
+            }
+        }
+        return parts.Count == 0 ? null : string.Join('/', parts);
     }
 
     // The config names the layout. A name that no layout uses is not an image that PodWin can read.
@@ -155,11 +205,13 @@ internal sealed class ImageArchiveResolver(ImageArchiveLimits limits, RuntimeArc
         return new(layer.DiffId, layer.UnpackedBytes, member.Index, member.Name, member.Size, layer.Compression);
     }
 
-    private static OuterMember FindNamed(ArchiveScan scan, string path, NameForm[] allowed, out string hex, int? layer)
+    private static OuterMember FindNamed(
+        ArchiveScan scan, string path, NameForm[] allowed, out NameForm form, out string hex, int? layer)
     {
         if (!ImageArchiveScanner.IsSafeOuterName(path, directory: false))
             throw new ImageArchiveRefusedException(ImageArchiveRefusal.UnsafeName, layer);
-        if (Array.IndexOf(allowed, ImageArchiveNames.Classify(path, out hex)) < 0)
+        form = ImageArchiveNames.Classify(path, out hex);
+        if (Array.IndexOf(allowed, form) < 0)
             throw new ImageArchiveRefusedException(ImageArchiveRefusal.UnsupportedLayout, layer);
         return scan.Find(path) ?? throw new ImageArchiveRefusedException(ImageArchiveRefusal.MissingMember, layer);
     }

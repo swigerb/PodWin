@@ -85,6 +85,14 @@ public sealed class ImageArchiveRefusalTests
 
     private static bool Blobs(string layout) => layout == "docker-blobs";
 
+    // The folders of Docker before 25, whose layer names are IDs of the old format and not hashes.
+    private static bool Legacy(string layout) => layout == "docker-legacy";
+
+    private static bool NotLegacy(string layout) => !Legacy(layout);
+
+    // Layers in files that are named by the hash of their bytes.
+    private static bool HashNamedFiles(string layout) => Flat(layout) || layout == "podman";
+
     internal static readonly IReadOnlyList<Defect> Defects =
     [
         // The bytes are not a tar archive, or the tar is damaged or cut.
@@ -154,10 +162,10 @@ public sealed class ImageArchiveRefusalTests
         new("config-is-a-link", ImageArchiveRefusal.LinkNotAllowed,
             Model: model => ReplaceWithLink(model.Config, "../../etc/passwd")),
         new("manifest-is-a-link", ImageArchiveRefusal.LinkNotAllowed, Model: model => ReplaceWithLink(model.Manifest, "elsewhere")),
-        new("layer-is-a-link", ImageArchiveRefusal.LinkNotAllowed, Layer: 2,
+        new("layer-is-a-link", ImageArchiveRefusal.LinkNotAllowed, AppliesTo: NotLegacy, Layer: 2,
             Model: model => ReplaceWithLink(model.Layers[1], "../" + model.Layers[0].Name)),
-        new("layer-is-a-hard-link", ImageArchiveRefusal.LinkNotAllowed, Layer: 2,
-            Model: model => { var member = model.Layers[1]; member.Type = '1'; member.Link = model.Layers[0].Name; member.Data = []; }),
+        new("layer-is-a-hard-link", ImageArchiveRefusal.LinkNotAllowed, AppliesTo: NotLegacy, Layer: 2,
+            Model: model => ReplaceWithHardLink(model.Layers[1], model.Layers[0].Name)),
 
         // The manifest.
         new("manifest-is-not-json", ImageArchiveRefusal.ManifestInvalid, Model: ManifestIs("this is not json")),
@@ -184,7 +192,7 @@ public sealed class ImageArchiveRefusalTests
             Limits: _ => Lower(limits => limits with { MaxJsonBytes = 3000 })),
         new("config-name-is-not-a-known-form", ImageArchiveRefusal.UnsupportedLayout,
             Model: Manifest(text => System.Text.RegularExpressions.Regex.Replace(text, "\"Config\":\"[^\"]*\"", "\"Config\":\"config.json\""))),
-        new("layer-name-is-not-a-known-form", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Flat, Layer: 1,
+        new("layer-name-is-not-a-known-form", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: HashNamedFiles, Layer: 1,
             Model: Manifest(text => text.Replace(".tar\"", ".layer\""))),
         new("manifest-names-a-parent-folder", ImageArchiveRefusal.UnsafeName, Layer: 1,
             Model: Manifest(text => text.Replace("\"Layers\":[\"", "\"Layers\":[\"../"))),
@@ -251,7 +259,7 @@ public sealed class ImageArchiveRefusalTests
         // The layers of the archive.
         new("layer-is-missing", ImageArchiveRefusal.MissingMember, Layer: 2,
             Model: model => model.Members.Remove(model.Layers[1])),
-        new("layer-is-swapped", ImageArchiveRefusal.HashMismatch, Layer: 2,
+        new("layer-is-swapped", ImageArchiveRefusal.HashMismatch, AppliesTo: NotLegacy, Layer: 2,
             Model: model => model.Layers[1].Data = [.. model.Layers[1].Data[..^1024], .. new byte[2048]]),
         new("layer-is-not-a-tar", ImageArchiveRefusal.NotAnArchive, Layer: 2, Image: ReplaceLayer(1, Fill(2048))),
         new("layer-is-empty", ImageArchiveRefusal.NotAnArchive, Layer: 2, Image: ReplaceLayer(1, [])),
@@ -293,6 +301,49 @@ public sealed class ImageArchiveRefusalTests
                 layers[0] = name.StartsWith("blobs/", StringComparison.Ordinal) ? name[^64..] + ".tar" : "blobs/sha256/" + name[..64];
             })),
 
+        // Links in the folders of the old format. A layer may be a link to the layer file of another folder, and no more.
+        new("legacy-link-points-to-a-missing-folder", ImageArchiveRefusal.LinkOutsideArchive, AppliesTo: Legacy, Layer: 2,
+            Model: model => ReplaceWithLink(model.Layers[1], "../" + new string('0', 64) + "/layer.tar")),
+        new("legacy-link-leaves-the-archive", ImageArchiveRefusal.LinkOutsideArchive, AppliesTo: Legacy, Layer: 2,
+            Model: model => ReplaceWithLink(model.Layers[1], "../../../etc/passwd")),
+        new("legacy-link-climbs-above-the-root-and-comes-back", ImageArchiveRefusal.LinkOutsideArchive, AppliesTo: Legacy, Layer: 2,
+            Model: model => ReplaceWithLink(model.Layers[1], "../../" + model.Layers[0].Name)),
+        new("legacy-link-is-absolute", ImageArchiveRefusal.LinkOutsideArchive, AppliesTo: Legacy, Layer: 2,
+            Model: model => ReplaceWithLink(model.Layers[1], "/etc/passwd")),
+        new("legacy-link-has-a-backslash", ImageArchiveRefusal.LinkOutsideArchive, AppliesTo: Legacy, Layer: 2,
+            Model: model => ReplaceWithLink(model.Layers[1], @"..\" + model.Layers[0].Name)),
+        new("legacy-link-has-an-empty-part", ImageArchiveRefusal.LinkOutsideArchive, AppliesTo: Legacy, Layer: 2,
+            Model: model => ReplaceWithLink(model.Layers[1], "..//" + model.Layers[0].Name)),
+        new("legacy-link-has-no-target", ImageArchiveRefusal.LinkOutsideArchive, AppliesTo: Legacy, Layer: 2,
+            Model: model => ReplaceWithLink(model.Layers[1], "")),
+        new("legacy-link-points-to-a-folder", ImageArchiveRefusal.LinkOutsideArchive, AppliesTo: Legacy, Layer: 2,
+            Model: model => ReplaceWithLink(model.Layers[1], ".")),
+        new("legacy-link-points-to-a-folder-with-the-name-of-a-layer", ImageArchiveRefusal.LinkOutsideArchive, AppliesTo: Legacy, Layer: 2,
+            Model: model =>
+            {
+                var folder = new string('7', 64) + "/layer.tar";
+                model.Members.Add(Member.Dir(folder));
+                ReplaceWithLink(model.Layers[1], "../" + folder);
+            }),
+        new("legacy-link-points-to-a-file-that-is-no-layer", ImageArchiveRefusal.LinkOutsideArchive, AppliesTo: Legacy, Layer: 2,
+            Model: model => ReplaceWithLink(model.Layers[1], "../" + model.Config.Name)),
+        new("legacy-link-points-to-another-link", ImageArchiveRefusal.LinkOutsideArchive, AppliesTo: Legacy, Layer: 3,
+            Model: model =>
+            {
+                ReplaceWithLink(model.Layers[1], "../" + model.Layers[0].Name);
+                ReplaceWithLink(model.Layers[2], "../" + model.Layers[1].Name);
+            }),
+        new("legacy-hard-link-leaves-the-archive", ImageArchiveRefusal.LinkOutsideArchive, AppliesTo: Legacy, Layer: 2,
+            Model: model => ReplaceWithHardLink(model.Layers[1], "../" + model.Layers[0].Name)),
+        new("legacy-link-points-to-another-layer", ImageArchiveRefusal.DiffIdMismatch, AppliesTo: Legacy, Layer: 2,
+            Model: model => ReplaceWithLink(model.Layers[1], "../" + model.Layers[0].Name)),
+        new("legacy-hard-link-points-to-another-layer", ImageArchiveRefusal.DiffIdMismatch, AppliesTo: Legacy, Layer: 2,
+            Model: model => ReplaceWithHardLink(model.Layers[1], model.Layers[0].Name)),
+        new("legacy-layer-is-swapped", ImageArchiveRefusal.DiffIdMismatch, AppliesTo: Legacy, Layer: 2,
+            Model: model => model.Layers[1].Data = [.. model.Layers[1].Data[..^1024], .. new byte[2048]]),
+        new("legacy-layer-name-is-not-a-hash-folder", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Legacy, Layer: 1,
+            Model: Manifest(text => System.Text.RegularExpressions.Regex.Replace(text, "\"Layers\":\\[\"[0-9a-f]{64}/", "\"Layers\":[\"layer1/"))),
+
         // The limits, lowered so that no test needs a big file.
         new("file-is-over-the-limit", ImageArchiveRefusal.FileTooLarge, Detail: "1000",
             Limits: _ => Lower(limits => limits with { MaxFileBytes = 1000 })),
@@ -312,6 +363,13 @@ public sealed class ImageArchiveRefusalTests
     private static void ReplaceWithLink(Member member, string target)
     {
         member.Type = '2';
+        member.Link = target;
+        member.Data = [];
+    }
+
+    private static void ReplaceWithHardLink(Member member, string target)
+    {
+        member.Type = '1';
         member.Link = target;
         member.Data = [];
     }

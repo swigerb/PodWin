@@ -9,7 +9,7 @@ public enum ImageArchiveFormat
     /// <summary>A <c>manifest.json</c> that names files under <c>blobs/sha256/</c>: Docker 25 and later, buildx with <c>type=docker</c>.</summary>
     DockerBlobs,
 
-    /// <summary>A <c>manifest.json</c> with one folder per layer: older Docker, Podman.</summary>
+    /// <summary>A <c>manifest.json</c> with a <c>&lt;hash&gt;.json</c> config: Docker before 25, Podman and skopeo.</summary>
     DockerLegacy,
 
     /// <summary>An OCI image layout without a <c>manifest.json</c>: <c>podman save --format oci-archive</c>, buildx with <c>type=oci</c>.</summary>

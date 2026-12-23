@@ -172,7 +172,7 @@ internal sealed class Member
     public static Member Bytes(byte[] raw) => new() { Name = "", Raw = raw };
 }
 
-internal enum ArchiveKind { Flat, FlatBareConfig, DockerBlobs }
+internal enum ArchiveKind { Flat, FlatBareConfig, DockerBlobs, DockerLegacy, Podman }
 
 /// <summary>The outer archive of one image in one layout, before it is written. A test can change it first.</summary>
 internal sealed class ArchiveModel
@@ -375,10 +375,7 @@ internal static class ImageArchiveBuilder
             configMember.Name, image.Tags, layerMembers.Select(member => member.Name));
         var manifest = Member.File("manifest.json",
             TestArchive.Utf8(plainManifest[..^2] + ",\"LayerSources\":{" + layerSources + "}}]"));
-        var repositories = Member.File("repositories", TestArchive.Utf8(
-            "{" + string.Join(",", image.Tags.GroupBy(tag => tag[..tag.LastIndexOf(':')]).Select(group =>
-                $"\"{group.Key}\":{{" + string.Join(",", group.Select(tag =>
-                    $"\"{tag[(tag.LastIndexOf(':') + 1)..]}\":\"{TestArchive.Sha256(image.Layers[^1])}\"")) + "}")) + "}\n"));
+        var repositories = Repositories(image, TestArchive.Sha256(image.Layers[^1]));
 
         var model = new ArchiveModel { Kind = ArchiveKind.DockerBlobs, Config = configMember, Layers = layerMembers, Manifest = manifest };
         model.Members.Add(Member.Dir("blobs"));
@@ -390,12 +387,108 @@ internal static class ImageArchiveBuilder
         model.Members.Add(repositories);
         return model;
     }
+
+    private static Member Repositories(TinyImage image, string topLayer) =>
+        Member.File("repositories", TestArchive.Utf8(
+            "{" + string.Join(",", image.Tags.GroupBy(tag => tag[..tag.LastIndexOf(':')]).Select(group =>
+                $"\"{group.Key}\":{{" + string.Join(",", group.Select(tag =>
+                    $"\"{tag[(tag.LastIndexOf(':') + 1)..]}\":\"{topLayer}\"")) + "}")) + "}\n"));
+
+    private static byte[] LegacyLayerJson(string id, string parent) =>
+        TestArchive.Utf8(
+            $"{{\"id\":\"{id}\"" + (parent.Length == 0 ? "" : $",\"parent\":\"{parent}\"") +
+            ",\"created\":\"1970-01-01T00:00:00Z\",\"container_config\":{\"Cmd\":null},\"os\":\"linux\"}");
+
+    /// <summary>
+    /// What <c>docker save</c> wrote before Docker 25: a folder for each layer with <c>VERSION</c>, <c>json</c> and
+    /// <c>layer.tar</c>, the config as <c>&lt;hash&gt;.json</c>, <c>manifest.json</c> and <c>repositories</c>. A layer that
+    /// the image has twice is a symbolic link to the file in the folder that has it first.
+    /// </summary>
+    public static ArchiveModel DockerLegacy(TinyImage image)
+    {
+        var config = image.Config;
+        var configMember = Member.File(TestArchive.Sha256(config) + ".json", config);
+        var members = new List<Member> { configMember };
+        var layerMembers = new List<Member>();
+        var folderOf = new Dictionary<string, string>();
+        var parent = "";
+        for (var i = 0; i < image.Layers.Count; i++)
+        {
+            var hash = TestArchive.Sha256(image.Layers[i]);
+            var id = TestArchive.Sha256(TestArchive.Utf8($"v1 {i} {hash}"));
+            members.Add(Member.Dir(id));
+            members.Add(Member.File(id + "/VERSION", TestArchive.Utf8("1.0")));
+            members.Add(Member.File(id + "/json", LegacyLayerJson(id, parent)));
+            Member layer;
+            if (folderOf.TryGetValue(hash, out var first))
+                layer = Member.Symlink(id + "/layer.tar", "../" + first + "/layer.tar");
+            else
+            {
+                folderOf[hash] = id;
+                layer = Member.File(id + "/layer.tar", image.Layers[i]);
+            }
+            members.Add(layer);
+            layerMembers.Add(layer);
+            parent = id;
+        }
+        var manifest = Member.File("manifest.json",
+            TestArchive.DockerManifest(configMember.Name, image.Tags, layerMembers.Select(member => member.Name)));
+        members.Add(manifest);
+        members.Add(Repositories(image, parent));
+
+        var model = new ArchiveModel { Kind = ArchiveKind.DockerLegacy, Config = configMember, Layers = layerMembers, Manifest = manifest };
+        model.Members.AddRange(members.OrderBy(member => member.Name, StringComparer.Ordinal));
+        return model;
+    }
+
+    /// <summary>
+    /// What <c>podman save</c> and <c>skopeo copy</c> write as a docker-archive: the layers as <c>&lt;hash&gt;.tar</c> and the
+    /// config as <c>&lt;hash&gt;.json</c> in the root; then for each layer a folder of the old format whose
+    /// <c>layer.tar</c> is a link to the file in the root; then <c>manifest.json</c> and <c>repositories</c>. The manifest does
+    /// not use the folders.
+    /// </summary>
+    public static ArchiveModel Podman(TinyImage image)
+    {
+        var config = image.Config;
+        var configMember = Member.File(TestArchive.Sha256(config) + ".json", config);
+        var members = new List<Member>();
+        var layerMembers = new List<Member>();
+        var byHash = new Dictionary<string, Member>();
+        foreach (var layer in image.Layers)
+        {
+            var hash = TestArchive.Sha256(layer);
+            if (!byHash.TryGetValue(hash, out var member))
+            {
+                byHash[hash] = member = Member.File(hash + ".tar", layer);
+                members.Add(member);
+            }
+            layerMembers.Add(member);
+        }
+        members.Add(configMember);
+        var parent = "";
+        for (var i = 0; i < layerMembers.Count; i++)
+        {
+            var id = TestArchive.Sha256(TestArchive.Utf8($"podman {i} {layerMembers[i].Name}"));
+            members.Add(Member.Symlink(id + "/layer.tar", "../" + layerMembers[i].Name));
+            members.Add(Member.File(id + "/VERSION", TestArchive.Utf8("1.0")));
+            members.Add(Member.File(id + "/json", LegacyLayerJson(id, parent)));
+            parent = id;
+        }
+        var manifest = Member.File("manifest.json",
+            TestArchive.DockerManifest(configMember.Name, image.Tags, layerMembers.Select(member => member.Name)));
+        members.Add(manifest);
+        members.Add(Repositories(image, parent));
+
+        var model = new ArchiveModel { Kind = ArchiveKind.Podman, Config = configMember, Layers = layerMembers, Manifest = manifest };
+        model.Members.AddRange(members);
+        return model;
+    }
 }
 
 /// <summary>The layouts that the tests run every accepted-input check and every hostile fixture against.</summary>
 internal static class ArchiveLayouts
 {
-    private static readonly string[] all = ["flat", "flat-bare", "docker-blobs"];
+    private static readonly string[] all = ["flat", "flat-bare", "docker-blobs", "docker-legacy", "podman"];
 
     public static IReadOnlyList<string> All => all;
 
@@ -412,6 +505,8 @@ internal static class ArchiveLayouts
         "flat" => ImageArchiveBuilder.Flat(image),
         "flat-bare" => ImageArchiveBuilder.Flat(image, bareConfigName: true),
         "docker-blobs" => ImageArchiveBuilder.DockerBlobs(image),
+        "docker-legacy" => ImageArchiveBuilder.DockerLegacy(image),
+        "podman" => ImageArchiveBuilder.Podman(image),
         _ => throw new ArgumentOutOfRangeException(nameof(layout), layout, null)
     };
 
@@ -421,6 +516,7 @@ internal static class ArchiveLayouts
     {
         "flat" or "flat-bare" => ImageArchiveFormat.Flat,
         "docker-blobs" => ImageArchiveFormat.DockerBlobs,
+        "docker-legacy" or "podman" => ImageArchiveFormat.DockerLegacy,
         _ => throw new ArgumentOutOfRangeException(nameof(layout), layout, null)
     };
 

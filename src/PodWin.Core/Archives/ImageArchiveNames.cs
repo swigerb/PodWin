@@ -47,8 +47,8 @@ internal static class ImageArchiveNames
         name.Length == 71 && name.StartsWith("sha256:", StringComparison.Ordinal) && IsHex64(name.AsSpan(7));
 
     /// <summary>
-    /// Tells which layout a name belongs to. <paramref name="hex"/> is the hash in the name, or the layer folder for a
-    /// legacy layer, and is empty when the name has none.
+    /// Tells which layout a name belongs to. <paramref name="hex"/> is the hash of the bytes that the name claims, and is
+    /// empty when the name has none: the folder of a legacy layer is an ID of the old format, not a hash of its content.
     /// </summary>
     public static NameForm Classify(string name, out string hex)
     {
@@ -75,7 +75,7 @@ internal static class ImageArchiveNames
                 "/layer.tar" => NameForm.LegacyLayer,
                 _ => NameForm.None
             };
-            if (form != NameForm.None)
+            if (form is not (NameForm.None or NameForm.LegacyLayer))
                 hex = name[..64];
             return form;
         }
@@ -83,5 +83,6 @@ internal static class ImageArchiveNames
     }
 
     /// <summary>A member whose name makes it worth reading as a layer, before any manifest says which members are layers.</summary>
-    public static bool IsLayerCandidate(string name) => Classify(name, out _) is NameForm.HashTar or NameForm.BlobPath;
+    public static bool IsLayerCandidate(string name) =>
+        Classify(name, out _) is NameForm.HashTar or NameForm.BlobPath or NameForm.LegacyLayer;
 }

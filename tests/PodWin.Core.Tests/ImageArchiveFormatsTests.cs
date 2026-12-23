@@ -145,6 +145,37 @@ public sealed class ImageArchiveFormatsTests
         AssertSameBytes(ArchiveRun.Expected(image), ArchiveRun.Output(model.ToTar()));
     }
 
+    [Theory]
+    [InlineData("symbolic")]
+    [InlineData("hard")]
+    [InlineData("dots-in-the-target")]
+    [InlineData("link-before-its-target")]
+    public void ALayerThatIsALinkToAnotherLayerFileIsFollowed(string kind)
+    {
+        // Docker before 25 saves a layer that the image has twice as a link to the file of the first folder.
+        var repeated = new TinyImage { Layers = [image.Layers[0], image.Layers[1], image.Layers[0]] };
+        var model = ImageArchiveBuilder.DockerLegacy(repeated);
+        var link = model.Layers[2];
+        Assert.Equal('2', link.Type);
+        switch (kind)
+        {
+            case "hard":
+                link.Type = '1';
+                link.Link = model.Layers[0].Name;
+                break;
+            case "dots-in-the-target":
+                link.Link = "../" + model.Layers[0].Name.Replace("/", "/./", StringComparison.Ordinal);
+                break;
+            case "link-before-its-target":
+                model.Members.Remove(link);
+                model.Members.Insert(0, link);
+                break;
+        }
+
+        AssertSameBytes(ArchiveRun.Expected(repeated), ArchiveRun.Output(model.ToTar()));
+        Assert.Equal(3, ArchiveRun.Plan(model.ToTar()).Facts.LayerCount);
+    }
+
     [Fact]
     public void WhatDockerWritesNextToTheBlobsIsNotRead()
     {
