@@ -294,6 +294,9 @@ function Assert-ImagePullJourney {
     } "the Pull image button named '$idlePullName' while idle"
     $idlePull = Wait-InViewport { By-Id 'ImagesPullOpenButton' } 'the whole idle Pull image button' -PreserveFocus
     $wholePullHeight = $idlePull.Current.BoundingRectangle.Height
+    # A failed pull is the longest result. Every other one is short enough for the smallest window.
+    $pullFraming = New-OutcomeFraming @('ImagesPullOpenButton') $wholePullHeight -Short
+    $failedPullFraming = New-OutcomeFraming @('ImagesPullOpenButton') $wholePullHeight
     $lightAccentFill = Measure-CommandPaletteAccentFill 'Light'
     if (By-Id 'ImagePullReference') {
         throw 'The Pull image dialog must stay closed until the Pull image button is invoked.'
@@ -376,7 +379,7 @@ function Assert-ImagePullJourney {
     # The confirmed pull must leave the unrelated owned-session state message intact; close the flyout so it cannot obscure later checks.
     $null = Read-OwnedStatus $declinedMessage 'after the confirmed pull'
     Close-SessionFlyout
-    Assert-OperationOutcome 'ImagesOutcome' 'Success' $pullCompleted $refreshNeeded 'completed pull' -OffersRefresh
+    Assert-OperationOutcome 'ImagesOutcome' 'Success' $pullCompleted $refreshNeeded 'completed pull' -OffersRefresh -Framing $pullFraming
     $null = Wait-ForUi {
         $status = By-Id 'ImagesInventoryStatus'
         -not $status -or $status.Current.IsOffscreen
@@ -396,17 +399,20 @@ function Assert-ImagePullJourney {
     if (Test-ShellNotice (Get-ExpectedUiText (Get-ResourceValue 'OwnedSessionStateNotice')) $pullCompleted) {
         throw 'The shell notice matcher accepted the pull status text from outside the notice.'
     }
-    $null = Wait-InViewport { By-Id 'ImagesPullOpenButton' } 'the Pull image button in the completed framing'
-    $null = Wait-InViewport { By-Id 'ImagesOutcome' } 'the pull completed result notice in the completed framing'
-    $null = Wait-ForUi {
-        $chain = Get-ViewportChain (By-Id 'ImagesOutcome')
-        $inside = @('ImagesPullOpenButton', 'ImagesOutcome') |
-            Where-Object { Test-VisibleBounds (By-Id $_) $chain.Rect }
-        # UI Automation reports only the visible part of an element, so a clipped button looks shorter.
-        $pull = By-Id 'ImagesPullOpenButton'
-        @($inside).Count -eq 2 -and $pull -and
-            $pull.Current.BoundingRectangle.Height -ge $wholePullHeight - 2
-    } 'the Pull image button and result notice share one viewport'
+    # Without a framing of its own (an unusual window below 200% text) the old check applies: the harness brings both into view.
+    if ((Get-OutcomeFramingNow $pullFraming) -eq 'Legacy') {
+        $null = Wait-InViewport { By-Id 'ImagesPullOpenButton' } 'the Pull image button in the completed framing'
+        $null = Wait-InViewport { By-Id 'ImagesOutcome' } 'the pull completed result notice in the completed framing'
+        $null = Wait-ForUi {
+            $chain = Get-ViewportChain (By-Id 'ImagesOutcome')
+            $inside = @('ImagesPullOpenButton', 'ImagesOutcome') |
+                Where-Object { Test-VisibleBounds (By-Id $_) $chain.Rect }
+            # UI Automation reports only the visible part of an element, so a clipped button looks shorter.
+            $pull = By-Id 'ImagesPullOpenButton'
+            @($inside).Count -eq 2 -and $pull -and
+                $pull.Current.BoundingRectangle.Height -ge $wholePullHeight - 2
+        } 'the Pull image button and result notice share one viewport'
+    }
     Save-DetailsScreenshot 'image-pull-completed'
     Assert-Calls 2 $pullTrace
     if (By-Name 'example.invalid/podwin/pulled') { throw 'The pulled image appeared before inventory was refreshed.' }
@@ -434,7 +440,7 @@ function Assert-ImagePullJourney {
     # The result refresh is explicit and uses the same one-read path as the Images toolbar.
     Invoke-Button 'ImagesOutcomeRefresh'
     Assert-Calls 2 $refreshTrace
-    Assert-OperationOutcome 'ImagesOutcome' 'Success' $pullCompleted (Get-OutcomeText 'OutcomeRefreshed') 'pull after Refresh inventory'
+    Assert-OperationOutcome 'ImagesOutcome' 'Success' $pullCompleted (Get-OutcomeText 'OutcomeRefreshed') 'pull after Refresh inventory' -Framing $pullFraming
     $imageList = Assert-InventoryViewport 'ImageInventory'
     $row = Wait-ForUi {
         $element = By-Name 'example.invalid/podwin/pulled'
@@ -448,13 +454,13 @@ function Assert-ImagePullJourney {
     Invoke-Button 'ImagePullStart'
     $null = Wait-ForUi { Visible-Name $pullConsentTitle } 'pull consent title (failed refresh)'
     Invoke-Button 'PrimaryButton'
-    Assert-OperationOutcome 'ImagesOutcome' 'Success' $pullCompleted $refreshNeeded 'pull before its failed refresh' -OffersRefresh
+    Assert-OperationOutcome 'ImagesOutcome' 'Success' $pullCompleted $refreshNeeded 'pull before its failed refresh' -OffersRefresh -Framing $pullFraming
     Invoke-Button 'ImagesOutcomeRefresh'
     $failedRefreshTrace = "$refreshTrace,owned:image-pull,gate:Inventory,info,owned:containers,owned:images-fail"
     $refreshTrace = "$failedRefreshTrace,gate:Inventory,info,owned:containers,owned:images"
     Assert-FooterReportsFailedRefresh 'pull'
     Assert-FailedRefreshRecovery 'ImagesOutcome' 'ImagePullOutcomeSucceededTitle' '' 'pull' 'image-pull-refresh-failed' `
-        $failedRefreshTrace $refreshTrace 2 2
+        $failedRefreshTrace $refreshTrace 2 2 -Framing $pullFraming
 
     $completed = $pullCompleted
     $failTrace = "$refreshTrace,owned:image-pull-fail"
@@ -469,9 +475,12 @@ function Assert-ImagePullJourney {
     $null = Wait-ForUi { Visible-Name $pullConsentTitle } 'pull consent title (failure)'
     Invoke-Button 'PrimaryButton'
     $operationFailedTitle = Get-OutcomeText 'ImagePullOutcomeFailedTitle'
-    Assert-OperationOutcome 'ImagesOutcome' 'Error' $operationFailedTitle $failedNotice 'failed pull' -OffersRefresh
-    # This is the longest result of the page. At large text it has to be scrolled into view, and all of it fits.
-    if (-not $PseudoLocale) { Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull' }
+    Assert-OperationOutcome 'ImagesOutcome' 'Error' $operationFailedTitle $failedNotice 'failed pull' -OffersRefresh -Framing $failedPullFraming
+    # This is the longest result of the page. The framing checked it as the room allows. Where the harness checks no
+    # framing, all of it has to show.
+    if ((Get-OutcomeFramingNow $failedPullFraming) -eq 'Legacy' -and -not $PseudoLocale) {
+        Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull'
+    }
     $null = Wait-ForUi {
         $status = By-Id 'ImagesInventoryStatus'
         -not $status -or $status.Current.IsOffscreen
@@ -515,7 +524,7 @@ function Assert-ImagePullJourney {
     # one-request waiting state is pinned by unit tests rather than polled here.
     $null = Wait-ForUi { By-Name $canceledStatus } 'the shipped cancellation status'
     Assert-OperationOutcome 'ImagesOutcome' 'Warning' (Get-OutcomeText 'ImagePullOutcomeCanceledTitle') `
-        $canceledStatus 'canceled pull' -OffersRefresh
+        $canceledStatus 'canceled pull' -OffersRefresh -Framing $pullFraming
     $null = Wait-ForUi {
         $status = By-Id 'ImagesInventoryStatus'
         -not $status -or $status.Current.IsOffscreen

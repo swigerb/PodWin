@@ -9,29 +9,170 @@ function Get-OutcomeText([string] $Key) { Get-ExpectedUiText (Get-ResourceValue 
 # WinUI names the severity icon of an InfoBar for people who can't see it, for example "Warning icon".
 function Test-OutcomeSeverity($Bar, [string] $Severity) { Test-ElementText $Bar "$Severity icon" }
 
+# What a result on the Images page has to show depends on the room it has (ImagesVerticalBudget).
+#   Pair:   the button of the operation and the whole result are in view together. In English, the default window has
+#           the room for that at every text size.
+#   Whole:  the whole result is in view with its button. The smallest window at 200% text has no room for the button
+#           as well, but a short English result still fits.
+#   First:  the pair, or else the result from the top of the view, with its button within reach.
+#   Legacy: the text of the result and its button are in view together. Below 200% text nothing more is asked.
+function Get-OutcomeFramingMode(
+    [double] $TextScale, [double] $WindowWidthDip, [bool] $English, [bool] $Short) {
+    if ($English -and $WindowWidthDip -ge 1000) { return 'Pair' }
+    if ($TextScale -lt 2) { return 'Legacy' }
+    if ($English -and $Short) { return 'Whole' }
+    'First'
+}
+
+# The buttons that a result of this operation is shown with, and the height that one of them has when it is whole.
+# Short is a result that the smallest window still shows whole in English: every one but a failed pull.
+function New-OutcomeFraming([string[]] $ButtonIds, [double] $WholeButtonHeight, [switch] $Short) {
+    [pscustomobject]@{ ButtonIds = $ButtonIds; WholeButtonHeight = $WholeButtonHeight; Short = [bool] $Short }
+}
+
+function Get-OutcomeFramingNow($Framing) {
+    if (-not $Framing) { return 'Legacy' }
+    $scale = Get-NativeScale
+    $widthDip = $window.Current.BoundingRectangle.Width / $scale.Rasterization
+    $english = -not $PseudoLocale -and ((-not $Language) -or $Language -like 'en*')
+    Get-OutcomeFramingMode $scale.Text $widthDip $english $Framing.Short
+}
+
+# Where a result and the buttons of its operation are right now. Nothing is scrolled. UI Automation reports only the
+# visible part of an element, so a part that is cut off is shorter than a whole one. InfoBar leaves 18 DIP between its
+# action button and its bottom edge, and 14 DIP below its last line of text when it has no button. A bar that ends
+# less than 12 or 8 DIP below them is cut off.
+function Read-OutcomeFraming([string] $Id, [string] $Title, [string] $Message, $Framing, [bool] $OffersRefresh) {
+    try {
+        $bar = By-Id $Id
+        if (-not $bar) { return $null }
+        $scale = Get-NativeScale
+        $raster = $scale.Rasterization
+        $lineHeight = 14 * [Math]::Max(1, $scale.Text) * $raster
+        $view = (Get-ViewportChain $bar { By-Id $Id } "the $Id result").Rect
+        $titleElement = Find-DescendantByExactName $bar $Title
+        $messageElement = Find-DescendantByExactName $bar $Message
+        $refresh = if ($OffersRefresh) { By-Id "${Id}Refresh" } else { $null }
+        $last = if ($OffersRefresh) { $refresh } else { $messageElement }
+        $leastGapDip = if ($OffersRefresh) { 12 } else { 8 }
+        $gapDip = if ($last) {
+            ($bar.Current.BoundingRectangle.Bottom - $last.Current.BoundingRectangle.Bottom) / $raster
+        } else { -1.0 }
+        $buttons = @($Framing.ButtonIds | ForEach-Object {
+            $button = By-Id $_
+            [bool] ($button -and (Test-VisibleBounds $button $view) -and
+                $button.Current.BoundingRectangle.Height -ge $Framing.WholeButtonHeight - 2)
+        })
+        [pscustomobject]@{
+            View = $view
+            TitleWhole = [bool] ((Test-VisibleBounds $titleElement $view) -and
+                $titleElement.Current.BoundingRectangle.Height -ge $lineHeight)
+            MessageWhole = [bool] ((Test-VisibleBounds $messageElement $view) -and
+                $messageElement.Current.BoundingRectangle.Height -ge $lineHeight)
+            RefreshWhole = [bool] ((-not $OffersRefresh) -or ((Test-VisibleBounds $refresh $view) -and
+                $refresh.Current.BoundingRectangle.Height -ge 30 * $raster))
+            BottomGapDip = $gapDip
+            BottomEdgeShown = $gapDip -ge $leastGapDip
+            ButtonsWhole = $buttons.Count -gt 0 -and @($buttons | Where-Object { -not $_ }).Count -eq 0
+            TitleTopDip = if ($titleElement) {
+                ($titleElement.Current.BoundingRectangle.Top - $view.Top) / $raster
+            } else { [double]::NaN }
+        }
+    }
+    catch {
+        if (Test-UiElementUnavailable $_.Exception) { return $null }
+        throw
+    }
+}
+
+function Test-OutcomeFramingMet([string] $Mode, $Reading) {
+    if (-not $Reading) { return $false }
+    $whole = $Reading.TitleWhole -and $Reading.MessageWhole -and $Reading.RefreshWhole -and $Reading.BottomEdgeShown
+    $pair = $whole -and $Reading.ButtonsWhole
+    # The result's text starts at the top when the page has no room for more. 48 DIP is less than the room for a row of
+    # buttons above the result, and more than the 18 DIP that InfoBar leaves above its title.
+    $fromTheTop = $Reading.TitleWhole -and $Reading.TitleTopDip -ge -1 -and $Reading.TitleTopDip -le 48
+    switch ($Mode) {
+        'Pair' { $pair }
+        'Whole' { $whole }
+        'First' { $pair -or $fromTheTop }
+        default { throw "Unknown result framing '$Mode'." }
+    }
+}
+
+# The page corrects the place of a new result for 1.5 seconds. Only where it settles counts, and nothing here scrolls it.
+function Assert-OutcomeFraming(
+    [string] $Mode, [string] $Id, [string] $Title, [string] $Message, [string] $Label, $Framing, [bool] $OffersRefresh) {
+    $null = Wait-ForUi {
+        Test-OutcomeFramingMet $Mode (Read-OutcomeFraming $Id $Title $Message $Framing $OffersRefresh)
+    } "the $Label result in view as '$Mode' requires"
+    Start-Sleep -Milliseconds 1700
+    $reading = Read-OutcomeFraming $Id $Title $Message $Framing $OffersRefresh
+    if (-not (Test-OutcomeFramingMet $Mode $reading)) {
+        $detail = if ($reading) {
+            'View={0}; TitleWhole={1}; MessageWhole={2}; RefreshWhole={3}; BottomGapDip={4:F1}; BottomEdgeShown={5}; ButtonsWhole={6}; TitleTopDip={7:F1}' -f
+                $reading.View, $reading.TitleWhole, $reading.MessageWhole, $reading.RefreshWhole, $reading.BottomGapDip,
+                $reading.BottomEdgeShown, $reading.ButtonsWhole, $reading.TitleTopDip
+        } else { 'the result is gone' }
+        [Console]::Error.WriteLine("OutcomeFramingFailed; Label=$Label; Mode=$Mode; $detail")
+        throw "The $Label result did not stay in view as '$Mode' requires after the page settled."
+    }
+    Write-Host ('MEASURED: the {0} result, framing {1}: view={2}; title {3:F0} DIP from the top; bottom edge {4:F0} DIP below its last line; buttons whole={5}.' -f
+        $Label, $Mode, $reading.View, $reading.TitleTopDip, $reading.BottomGapDip, $reading.ButtonsWhole)
+    if ($Mode -eq 'First' -and $OffersRefresh -and -not $reading.RefreshWhole) { Assert-OutcomeRefreshReachable $Id $Label }
+}
+
+# A result that is longer than the room is read from the top. Its button is reached by scrolling and with the keyboard.
+# The scroll offset goes back afterwards, so that whatever comes next sees what the page showed.
+function Assert-OutcomeRefreshReachable([string] $Id, [string] $Label) {
+    $bar = Wait-ForUi { By-Id $Id } "the $Label result"
+    $viewer = @((Get-ViewportChain $bar { By-Id $Id } "the $Label result").Viewers) | Select-Object -First 1
+    $scroll = $null
+    $percent = 0.0
+    if ($viewer -and $viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll)) {
+        $percent = $scroll.Current.VerticalScrollPercent
+    }
+    try {
+        $refresh = Wait-InViewport { By-Id "${Id}Refresh" } "the Refresh inventory button of the $Label result, reached by scrolling and focus"
+        if (-not ($refresh.Current.IsEnabled -and $refresh.Current.IsKeyboardFocusable)) {
+            throw "The Refresh inventory button of the $Label result can't be reached with the keyboard."
+        }
+    }
+    finally {
+        if ($scroll) { $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, $percent) }
+    }
+    Write-Host "PASS: the Refresh inventory button of the $Label result is reached by scrolling and by keyboard focus."
+}
+
 # A result says what the operation did, then whether the list was read again. The text and the refresh button must be
-# on screen together without scrolling.
+# on screen together without scrolling. With a framing, the Images page has to show the result as its room allows.
 function Assert-OperationOutcome(
-    [string] $Id, [string] $Severity, [string] $Title, [string] $Message, [string] $Label, [switch] $OffersRefresh) {
+    [string] $Id, [string] $Severity, [string] $Title, [string] $Message, [string] $Label, [switch] $OffersRefresh,
+    $Framing = $null) {
     $refreshId = "${Id}Refresh"
     $null = Wait-ForUi {
         $bar = By-Id $Id
         (Test-ElementText $bar $Title) -and (Test-ElementText $bar $Message) -and (Test-OutcomeSeverity $bar $Severity)
     } "the $Label result: $Severity, '$Title', '$Message'"
-    $scale = Get-NativeScale
-    $lineHeight = 14 * [Math]::Max(1, $scale.Text) * $scale.Rasterization
-    $null = Wait-ForUi {
-        $bar = By-Id $Id
-        $view = if ($bar) { (Get-ViewportChain $bar { By-Id $Id } "$Label result").Rect }
-        $parts = @(
-            @{ Element = Find-DescendantByExactName $bar $Title; Height = $lineHeight }
-            @{ Element = Find-DescendantByExactName $bar $Message; Height = $lineHeight }
-            if ($OffersRefresh) { @{ Element = By-Id $refreshId; Height = 30 * $scale.Rasterization } })
-        @($parts | Where-Object {
-            -not (Test-VisibleBounds $_.Element $view) -or
-                $_.Element.Current.BoundingRectangle.Height -lt $_.Height
-        }).Count -eq 0
-    } "the $Label result text and its refresh button on screen together"
+    $mode = Get-OutcomeFramingNow $Framing
+    if ($mode -ne 'Legacy') {
+        Assert-OutcomeFraming $mode $Id $Title $Message $Label $Framing ([bool] $OffersRefresh)
+    } else {
+        $scale = Get-NativeScale
+        $lineHeight = 14 * [Math]::Max(1, $scale.Text) * $scale.Rasterization
+        $null = Wait-ForUi {
+            $bar = By-Id $Id
+            $view = if ($bar) { (Get-ViewportChain $bar { By-Id $Id } "$Label result").Rect }
+            $parts = @(
+                @{ Element = Find-DescendantByExactName $bar $Title; Height = $lineHeight }
+                @{ Element = Find-DescendantByExactName $bar $Message; Height = $lineHeight }
+                if ($OffersRefresh) { @{ Element = By-Id $refreshId; Height = 30 * $scale.Rasterization } })
+            @($parts | Where-Object {
+                -not (Test-VisibleBounds $_.Element $view) -or
+                    $_.Element.Current.BoundingRectangle.Height -lt $_.Height
+            }).Count -eq 0
+        } "the $Label result text and its refresh button on screen together"
+    }
     if (-not $OffersRefresh -and (By-Id $refreshId)) { throw "The $Label result still offers to refresh the inventory." }
     Write-Host "PASS: the $Label result shows $Severity, '$Title' and '$Message'; refresh offered=$OffersRefresh."
 }
@@ -53,12 +194,12 @@ function Assert-OutcomeBottomEdgeOnScreen([string] $Id, [string] $Label) {
 function Assert-FailedRefreshRecovery(
     [string] $Id, [string] $TitleKey, [string] $Detail, [string] $Label, [string] $Screenshot,
     [string] $FailedTrace, [string] $RecoveredTrace, [int] $FailedReads, [int] $RecoveredReads, [scriptblock] $Confirm,
-    [switch] $AtMinimumSize) {
+    [switch] $AtMinimumSize, $Framing = $null) {
     $title = Get-OutcomeText $TitleKey
     $prefix = if ($Detail) { "$Detail " } else { '' }
     $warningTitle = (Get-OutcomeText 'OutcomeRefreshFailedTitle') -f $title
     $warningMessage = $prefix + (Get-OutcomeText 'OutcomeRefreshNeeded')
-    Assert-OperationOutcome $Id 'Warning' $warningTitle $warningMessage "$Label with a failed refresh" -OffersRefresh
+    Assert-OperationOutcome $Id 'Warning' $warningTitle $warningMessage "$Label with a failed refresh" -OffersRefresh -Framing $Framing
     Assert-Calls $FailedReads $FailedTrace
     Save-DetailsScreenshot $Screenshot
     if ($AtMinimumSize) {
@@ -66,7 +207,7 @@ function Assert-FailedRefreshRecovery(
     }
     Invoke-Button "${Id}Refresh"
     if ($Confirm) { & $Confirm }
-    Assert-OperationOutcome $Id 'Success' $title ($prefix + (Get-OutcomeText 'OutcomeRefreshed')) "$Label after Refresh inventory"
+    Assert-OperationOutcome $Id 'Success' $title ($prefix + (Get-OutcomeText 'OutcomeRefreshed')) "$Label after Refresh inventory" -Framing $Framing
     Assert-Calls $RecoveredReads $RecoveredTrace
 }
 

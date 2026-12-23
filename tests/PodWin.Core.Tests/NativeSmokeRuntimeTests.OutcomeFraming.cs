@@ -1,0 +1,365 @@
+using System.Text.Json;
+
+namespace PodWin.Core.Tests;
+
+// How the harness reads a result on the Images page. The page shows the result as its room allows (ImagesVerticalBudget):
+// with the buttons of its operation, or else from the top. These tests run the real harness functions against fake
+// UI Automation elements, so that a result that is cut off, or a button that is gone, fails them.
+public sealed partial class NativeSmokeRuntimeTests
+{
+    private static string[] OutcomeFramingFunctions =>
+    [
+        "Get-OutcomeFramingMode", "New-OutcomeFraming", "Read-OutcomeFraming", "Test-OutcomeFramingMet",
+        "Assert-OutcomeFraming", "Assert-OutcomeRefreshReachable"
+    ];
+
+    // Physical pixels at 2x display scale and 2x text scale, as the VM runs measure them. Test-VisibleBounds takes only
+    // real automation elements, so the fake page brings the same rule for its own elements.
+    private const string outcomeFramingFakes = """
+        Add-Type -AssemblyName WindowsBase
+        $script:log = [System.Collections.Generic.List[string]]::new()
+        function Write-Host { $script:log.Add(($args -join ' ')) }
+        function Get-NativeScale { [pscustomobject]@{ Text = 2.0; Rasterization = 2.0 } }
+        function Test-UiElementUnavailable($Exception) { $false }
+        $script:slept = 0
+        $script:afterSleep = $null
+        function Start-Sleep { param([int] $Milliseconds) $script:slept += $Milliseconds; if ($script:afterSleep) { & $script:afterSleep } }
+        function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+            $result = & $Condition
+            if (-not $result) { throw "Timed out waiting for $Description." }
+            $result
+        }
+        function Test-VisibleBounds($Element, $ViewportRect, [switch] $UseRoundingTolerance) {
+            if (-not $Element -or $Element.Current.IsOffscreen -or $ViewportRect.IsEmpty) { return $false }
+            $bounds = $Element.Current.BoundingRectangle
+            $bounds.Width -gt 0 -and $bounds.Height -gt 0 -and $bounds.Left -ge $ViewportRect.Left -and
+                $bounds.Top -ge $ViewportRect.Top -and $bounds.Right -le $ViewportRect.Right -and
+                $bounds.Bottom -le $ViewportRect.Bottom
+        }
+        function New-Element([double] $Top, [double] $Bottom, [bool] $Offscreen = $false) {
+            [pscustomobject]@{ Current = [pscustomobject]@{
+                IsOffscreen = $Offscreen; IsEnabled = $true; IsKeyboardFocusable = $true
+                BoundingRectangle = [System.Windows.Rect]::new(0, $Top, 400, $Bottom - $Top) } }
+        }
+        $script:view = [System.Windows.Rect]::new(0, 0, 1500, 500)
+        $script:viewers = @()
+        $script:byId = @{}
+        $script:byName = @{}
+        $script:reached = @()
+        function By-Id([string] $Id) { $script:byId[$Id] }
+        function Find-DescendantByExactName($Bar, [string] $Name) { $script:byName[$Name] }
+        function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Label) {
+            [pscustomobject]@{ Element = $Element; Rect = $script:view; Viewers = $script:viewers }
+        }
+        function Wait-InViewport([scriptblock] $Find, [string] $Description) { $script:reached += $Description; & $Find }
+        # A whole completed pull at 1200 x 800 DIP: the button row, then the result with its Refresh inventory button.
+        function Set-Page([hashtable] $Overrides = @{}) {
+            $page = @{
+                ViewBottom = 500; NoButton = $false
+                Button = @(40, 133, $false); Bar = @(170, 495); Title = @(207, 273); Message = @(275, 341)
+                Refresh = @(360, 448, $false)
+            }
+            foreach ($key in $Overrides.Keys) { $page[$key] = $Overrides[$key] }
+            $script:view = [System.Windows.Rect]::new(0, 0, 1500, $page.ViewBottom)
+            $script:byId = @{
+                ImagesOutcome = New-Element $page.Bar[0] $page.Bar[1]
+                ImagesOutcomeRefresh = New-Element $page.Refresh[0] $page.Refresh[1] $page.Refresh[2]
+                ImagesPullOpenButton = New-Element $page.Button[0] $page.Button[1] $page.Button[2]
+            }
+            if ($page.NoButton) { $script:byId.Remove('ImagesPullOpenButton') }
+            $script:byName = @{ T = New-Element $page.Title[0] $page.Title[1]; M = New-Element $page.Message[0] $page.Message[1] }
+            $script:slept = 0
+            $script:afterSleep = $null
+            $script:reached = @()
+        }
+        function Try-Framing([string] $Mode, [bool] $OffersRefresh = $true) {
+            $framing = New-OutcomeFraming @('ImagesPullOpenButton') 93 -Short
+            try { Assert-OutcomeFraming $Mode 'ImagesOutcome' 'T' 'M' 'completed pull' $framing $OffersRefresh; 'passed' }
+            catch { $_.Exception.Message }
+        }
+        """;
+
+    [Fact]
+    public async Task TheFramingModeFollowsTheRoomThatTheWindowAndTheTextLeave()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-OutcomeFramingMode"],
+            """
+            function Mode($text, $width, $english, $short) { Get-OutcomeFramingMode $text $width $english $short }
+            [pscustomobject]@{
+                DefaultWindow200 = Mode 2.0 1200 $true $true
+                DefaultWindow200Long = Mode 2.0 1200 $true $false
+                DefaultWindow100 = Mode 1.0 1200 $true $false
+                LeastDefaultWidth = Mode 2.0 1000 $true $true
+                BelowDefaultWidth = Mode 2.0 999 $true $true
+                Smallest200Short = Mode 2.0 900 $true $true
+                Smallest200Long = Mode 2.0 900 $true $false
+                Smallest100 = Mode 1.0 900 $true $true
+                Smallest150 = Mode 1.5 900 $true $true
+                OtherLanguageDefault200 = Mode 2.0 1200 $false $true
+                OtherLanguageSmallest200 = Mode 2.0 900 $false $true
+                OtherLanguageDefault100 = Mode 1.0 1200 $false $true
+                OtherLanguageSmallest100 = Mode 1.0 900 $false $false
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Framing mode run failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var modes = document.RootElement;
+        // English at the default window: the buttons and the result together, at every text size.
+        Assert.Equal("Pair", modes.GetProperty("DefaultWindow200").GetString());
+        Assert.Equal("Pair", modes.GetProperty("DefaultWindow200Long").GetString());
+        Assert.Equal("Pair", modes.GetProperty("DefaultWindow100").GetString());
+        Assert.Equal("Pair", modes.GetProperty("LeastDefaultWidth").GetString());
+        Assert.Equal("Whole", modes.GetProperty("BelowDefaultWidth").GetString());
+        // The smallest window at 200% text: a short English result whole, any other result from the top.
+        Assert.Equal("Whole", modes.GetProperty("Smallest200Short").GetString());
+        Assert.Equal("First", modes.GetProperty("Smallest200Long").GetString());
+        // Below 200% text nothing more is asked than before.
+        Assert.Equal("Legacy", modes.GetProperty("Smallest100").GetString());
+        Assert.Equal("Legacy", modes.GetProperty("Smallest150").GetString());
+        Assert.Equal("First", modes.GetProperty("OtherLanguageDefault200").GetString());
+        Assert.Equal("First", modes.GetProperty("OtherLanguageSmallest200").GetString());
+        Assert.Equal("Legacy", modes.GetProperty("OtherLanguageDefault100").GetString());
+        Assert.Equal("Legacy", modes.GetProperty("OtherLanguageSmallest100").GetString());
+    }
+
+    [Fact]
+    public async Task AResultIsInViewOnlyWhenTheButtonAndTheWholeBarAreThereWithoutAnyScrolling()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            OutcomeFramingFunctions,
+            outcomeFramingFakes + """
+
+            Set-Page
+            $whole = Try-Framing 'Pair'
+            $measured = @($script:log | Where-Object { $_ -like 'MEASURED: the completed pull result, framing Pair*' }).Count
+            $scrolled = $script:reached.Count
+            $waited = $script:slept
+
+            # UI Automation reports the visible part: the view ends at 456 px, and the bar ends 8 px below its button.
+            Set-Page @{ ViewBottom = 456; Bar = @(170, 456) }
+            $cut = Try-Framing 'Pair'
+            Set-Page @{ ViewBottom = 456; Bar = @(170, 456) }
+            $cutForWhole = Try-Framing 'Whole'
+
+            # A button that is only partly in view is shorter than its 93 px.
+            Set-Page @{ Button = @(90, 133, $false) }
+            $clippedButton = Try-Framing 'Pair'
+            Set-Page @{ Button = @(-100, -7, $true) }
+            $buttonAbove = Try-Framing 'Pair'
+            $buttonNotRequiredForWhole = Try-Framing 'Whole'
+            Set-Page @{ NoButton = $true }
+            $noButton = Try-Framing 'Pair'
+
+            # The page may still correct the place of the result after it first looks right.
+            Set-Page
+            $script:afterSleep = { $script:byId['ImagesPullOpenButton'] = New-Element -200 -107 $true }
+            $movesAway = Try-Framing 'Pair'
+
+            # A result without a button ends 14 DIP below its message. A bar cut inside that padding still shows it all.
+            Set-Page @{ Bar = @(170, 360); Refresh = @(0, 0, $true) }
+            $withoutRefresh = Try-Framing 'Pair' $false
+            Set-Page @{ ViewBottom = 350; Bar = @(170, 350) }
+            $withoutRefreshCut = Try-Framing 'Pair' $false
+
+            [pscustomobject]@{
+                Whole = $whole; Measured = $measured; Scrolled = $scrolled; Waited = $waited
+                Cut = $cut; CutForWhole = $cutForWhole
+                ClippedButton = $clippedButton; ButtonAbove = $buttonAbove
+                ButtonNotRequiredForWhole = $buttonNotRequiredForWhole; NoButton = $noButton
+                MovesAway = $movesAway; WithoutRefresh = $withoutRefresh; WithoutRefreshCut = $withoutRefreshCut
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Framing run failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var result = document.RootElement;
+        const string unmet = "Timed out waiting for the completed pull result in view as 'Pair' requires.";
+        Assert.Equal("passed", result.GetProperty("Whole").GetString());
+        Assert.Equal(1, result.GetProperty("Measured").GetInt32());
+        // Nothing is scrolled, and the page gets its 1.5 seconds to correct the place before it is read again.
+        Assert.Equal(0, result.GetProperty("Scrolled").GetInt32());
+        Assert.Equal(1700, result.GetProperty("Waited").GetInt32());
+        Assert.Equal(unmet, result.GetProperty("Cut").GetString());
+        Assert.Equal(
+            "Timed out waiting for the completed pull result in view as 'Whole' requires.",
+            result.GetProperty("CutForWhole").GetString());
+        Assert.Equal(unmet, result.GetProperty("ClippedButton").GetString());
+        Assert.Equal(unmet, result.GetProperty("ButtonAbove").GetString());
+        Assert.Equal("passed", result.GetProperty("ButtonNotRequiredForWhole").GetString());
+        Assert.Equal(unmet, result.GetProperty("NoButton").GetString());
+        Assert.Equal(
+            "The completed pull result did not stay in view as 'Pair' requires after the page settled.",
+            result.GetProperty("MovesAway").GetString());
+        Assert.Equal("passed", result.GetProperty("WithoutRefresh").GetString());
+        Assert.Equal(unmet, result.GetProperty("WithoutRefreshCut").GetString());
+    }
+
+    [Fact]
+    public async Task AResultThatNeedsMoreRoomThanThePageHasIsReadFromTheTopAndItsButtonIsReached()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            OutcomeFramingFunctions,
+            outcomeFramingFakes + """
+
+            # The result starts at the top of a 150 DIP view, and its button is 118 px below the view.
+            $viewer = [pscustomobject]@{}
+            $script:setPercents = @()
+            $scroll = [pscustomobject]@{ Current = [pscustomobject]@{ VerticalScrollPercent = 37.5 } }
+            $scroll | Add-Member -MemberType ScriptMethod -Name SetScrollPercent -Value {
+                param($Horizontal, $Vertical) $script:setPercents += ,@($Horizontal, $Vertical) }
+            $viewer | Add-Member -MemberType ScriptMethod -Name TryGetCurrentPattern -Value ({
+                param($Pattern, [ref] $Out) $Out.Value = $scroll; $true }.GetNewClosure())
+            $script:viewers = @($viewer)
+            function FromTheTop {
+                Set-Page @{ ViewBottom = 300; Button = @(-100, -7, $true); Bar = @(0, 300); Title = @(37, 103)
+                    Message = @(105, 171); Refresh = @(330, 418, $true) }
+            }
+
+            FromTheTop
+            $fromTheTop = Try-Framing 'First'
+            $reached = @($script:reached)
+            $restored = @($script:setPercents | ForEach-Object { "$($_[0]),$($_[1])" })
+            $passes = @($script:log | Where-Object { $_ -like 'PASS: the Refresh inventory button*' }).Count
+
+            # Whole and in view already: nothing needs to be reached.
+            $script:setPercents = @()
+            Set-Page
+            $fits = Try-Framing 'First'
+            $fitsReached = $script:reached.Count
+
+            # The title is 103 DIP below the top of the view and the buttons are not in view: neither shows.
+            FromTheTop
+            $script:byName = @{ T = New-Element 207 273; M = New-Element 275 341 }
+            $lowTitle = Try-Framing 'First'
+
+            # A button that can't take the keyboard is not reached.
+            FromTheTop
+            $script:byId['ImagesOutcomeRefresh'].Current.IsKeyboardFocusable = $false
+            $noKeyboard = Try-Framing 'First'
+            $restoredAfterFailure = @($script:setPercents).Count
+
+            [pscustomobject]@{
+                FromTheTop = $fromTheTop; Reached = $reached; Restored = $restored; Passes = $passes
+                Fits = $fits; FitsReached = $fitsReached; LowTitle = $lowTitle; NoKeyboard = $noKeyboard
+                RestoredAfterFailure = $restoredAfterFailure
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Reading from the top failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var result = document.RootElement;
+        Assert.Equal("passed", result.GetProperty("FromTheTop").GetString());
+        Assert.Equal(
+            "the Refresh inventory button of the completed pull result, reached by scrolling and focus",
+            Assert.Single(result.GetProperty("Reached").EnumerateArray()).GetString());
+        // The offset goes back to where the page had left it: no horizontal scroll, 37.5 percent down.
+        Assert.Equal("-1,37.5", Assert.Single(result.GetProperty("Restored").EnumerateArray()).GetString());
+        Assert.Equal(1, result.GetProperty("Passes").GetInt32());
+        Assert.Equal("passed", result.GetProperty("Fits").GetString());
+        Assert.Equal(0, result.GetProperty("FitsReached").GetInt32());
+        Assert.Equal(
+            "Timed out waiting for the completed pull result in view as 'First' requires.",
+            result.GetProperty("LowTitle").GetString());
+        Assert.Equal(
+            "The Refresh inventory button of the completed pull result can't be reached with the keyboard.",
+            result.GetProperty("NoKeyboard").GetString());
+        Assert.Equal(1, result.GetProperty("RestoredAfterFailure").GetInt32());
+    }
+
+    [Fact]
+    public async Task AFramedResultTakesTheFramingPathAndAnUnframedOneKeepsTheOldCheck()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-OperationOutcome"],
+            outcomeFramingFakes + """
+
+            function Test-ElementText($Element, [string] $Text) { $true }
+            function Test-OutcomeSeverity($Bar, [string] $Severity) { $true }
+            $script:framed = @()
+            function Assert-OutcomeFraming([string] $Mode, [string] $Id, [string] $Title, [string] $Message, [string] $Label, $Framing, [bool] $OffersRefresh) {
+                $script:framed += "$Mode|$Label|$OffersRefresh"
+            }
+            $script:mode = 'Pair'
+            function Get-OutcomeFramingNow($Framing) { if ($Framing) { $script:mode } else { 'Legacy' } }
+            $framing = [pscustomobject]@{ ButtonIds = @('ImagesPullOpenButton'); WholeButtonHeight = 93; Short = $true }
+
+            Set-Page @{ ViewBottom = 456; Bar = @(170, 456) }
+            $script:byId.Remove('ImagesOutcomeRefresh')
+            Assert-OperationOutcome 'ImagesOutcome' 'Success' 'T' 'M' 'load' -Framing $framing
+            $framedPair = @($script:framed)
+            $script:mode = 'First'
+            Assert-OperationOutcome 'ImagesOutcome' 'Success' 'T' 'M' 'load' -Framing $framing
+            $framedFirst = @($script:framed)
+
+            # Without a framing the old check stays: the text and the refresh button on screen together.
+            Set-Page
+            $script:framed = @()
+            Assert-OperationOutcome 'ImagesOutcome' 'Success' 'T' 'M' 'completed pull' -OffersRefresh
+            $unframed = @($script:framed).Count
+            Set-Page @{ ViewBottom = 400 }
+            $legacyCut = try { Assert-OperationOutcome 'ImagesOutcome' 'Success' 'T' 'M' 'completed pull' -OffersRefresh; 'passed' } catch { $_.Exception.Message }
+
+            [pscustomobject]@{
+                FramedPair = $framedPair; FramedFirst = $framedFirst; Unframed = $unframed; LegacyCut = $legacyCut
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Outcome routing failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var result = document.RootElement;
+        Assert.Equal("Pair|load|False",
+            Assert.Single(result.GetProperty("FramedPair").EnumerateArray()).GetString());
+        Assert.Equal("Pair|load|False,First|load|False",
+            string.Join(',', result.GetProperty("FramedFirst").EnumerateArray().Select(e => e.GetString())));
+        Assert.Equal(0, result.GetProperty("Unframed").GetInt32());
+        Assert.Equal(
+            "Timed out waiting for the completed pull result text and its refresh button on screen together.",
+            result.GetProperty("LegacyCut").GetString());
+    }
+
+    [Fact]
+    public void TheImagesJourneysPassTheirButtonsAndTheLegacyChecksAreOnlyForTheOldCases()
+    {
+        var source = File.ReadAllText(HarnessSource.ExpandedOutputPath()).ReplaceLineEndings("\n");
+        var pull = FunctionBody(source, "function Assert-ImagePullJourney {");
+        Assert.Contains(
+            "$pullFraming = New-OutcomeFraming @('ImagesPullOpenButton') $wholePullHeight -Short", pull, StringComparison.Ordinal);
+        Assert.Contains(
+            "$failedPullFraming = New-OutcomeFraming @('ImagesPullOpenButton') $wholePullHeight\n", pull, StringComparison.Ordinal);
+        foreach (var call in new[]
+        {
+            "'completed pull' -OffersRefresh -Framing $pullFraming",
+            "'pull after Refresh inventory' -Framing $pullFraming",
+            "'pull before its failed refresh' -OffersRefresh -Framing $pullFraming",
+            "$failedRefreshTrace $refreshTrace 2 2 -Framing $pullFraming",
+            "'failed pull' -OffersRefresh -Framing $failedPullFraming",
+            "$canceledStatus 'canceled pull' -OffersRefresh -Framing $pullFraming"
+        })
+            Assert.Contains(call, pull, StringComparison.Ordinal);
+
+        // The harness scrolls the button and the result into view itself only where no framing is asked for.
+        var legacyBlock = pull.IndexOf("if ((Get-OutcomeFramingNow $pullFraming) -eq 'Legacy') {", StringComparison.Ordinal);
+        var firstScroll = pull.IndexOf(
+            "Wait-InViewport { By-Id 'ImagesPullOpenButton' } 'the Pull image button in the completed framing'", StringComparison.Ordinal);
+        var shared = pull.IndexOf("'the Pull image button and result notice share one viewport'", StringComparison.Ordinal);
+        Assert.True(legacyBlock > 0 && firstScroll > legacyBlock && shared > firstScroll,
+            "the harness' own scrolling of the completed pull must sit inside the Legacy case");
+        Assert.True(pull.IndexOf("Save-DetailsScreenshot 'image-pull-completed'", shared, StringComparison.Ordinal) > shared);
+        Assert.Contains(
+            "if ((Get-OutcomeFramingNow $failedPullFraming) -eq 'Legacy' -and -not $PseudoLocale) {\n        Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull'\n    }",
+            pull, StringComparison.Ordinal);
+
+        var load = FunctionBody(source, "function Assert-ImageLoadJourney {");
+        Assert.Contains(
+            "$loadFraming = New-OutcomeFraming @('ImagesLoadOpenButton') $loadButton.Current.BoundingRectangle.Height -Short",
+            load, StringComparison.Ordinal);
+        Assert.Equal(5, System.Text.RegularExpressions.Regex.Count(load, @"Assert-OperationOutcome 'ImagesOutcome'"));
+        Assert.Equal(5, System.Text.RegularExpressions.Regex.Count(load, @"-Framing \$loadFraming"));
+
+        var recovery = FunctionBody(source, "function Assert-FailedRefreshRecovery(");
+        Assert.Contains("\"$Label with a failed refresh\" -OffersRefresh -Framing $Framing", recovery, StringComparison.Ordinal);
+        Assert.Contains("\"$Label after Refresh inventory\" -Framing $Framing", recovery, StringComparison.Ordinal);
+    }
+}

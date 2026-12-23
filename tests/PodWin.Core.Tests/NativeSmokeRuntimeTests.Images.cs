@@ -738,7 +738,7 @@ public sealed partial class NativeSmokeRuntimeTests
             "Assert-OperationOutcome 'ImagesOutcome' 'Error' $operationFailedTitle $failedNotice 'failed pull' -OffersRefresh",
             failConsent);
         var failEdge = Step(
-            "if (-not $PseudoLocale) { Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull' }", failNotice);
+            "if ((Get-OutcomeFramingNow $failedPullFraming) -eq 'Legacy' -and -not $PseudoLocale) {", failNotice);
         var failStatus = Step("'the duplicate stale inventory sentence hidden behind the failed pull outcome'", failEdge);
         var failCalls = Step("Assert-Calls 2 $failTrace", failStatus);
         var failNoCompletion = Step("if (By-Name $completed) { throw 'A failed pull reported completion.' }", failCalls);

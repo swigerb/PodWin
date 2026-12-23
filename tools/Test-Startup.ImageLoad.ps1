@@ -49,7 +49,9 @@ function Assert-ImageLoadJourney {
     Close-SessionFlyout
     Select-Navigation 'NavigateImages' 'Images for image load journey'
     $null = Wait-ForUi { By-Id 'ImagesEmptyStateTitle' } 'initially empty owned image inventory'
-    $null = Wait-InViewport { By-Id 'ImagesLoadOpenButton' } 'Load archive button'
+    $loadButton = Wait-InViewport { By-Id 'ImagesLoadOpenButton' } 'Load archive button'
+    # Every load result is short enough for the smallest window.
+    $loadFraming = New-OutcomeFraming @('ImagesLoadOpenButton') $loadButton.Current.BoundingRectangle.Height -Short
 
     # Decline: the first fake pick is the OK archive, but Close must dispatch nothing.
     $loads = Get-ImageLoadTraceCount 'owned:image-load'
@@ -68,7 +70,7 @@ function Assert-ImageLoadJourney {
     Invoke-Button 'PrimaryButton'
     Assert-OperationOutcome 'ImagesOutcome' 'Error' (Get-OutcomeText 'ImageLoadFailedTitle') (
         ((Get-OutcomeText 'ImageLoadFailed') -f '0x80004005') + ' ' +
-        (Get-OutcomeText 'ImageLoadRefreshedNoChange')) 'failed load with automatic refresh'
+        (Get-OutcomeText 'ImageLoadRefreshedNoChange')) 'failed load with automatic refresh' -Framing $loadFraming
     Assert-ImageLoadTraceDelta 'owned:image-load' $loads 1 'failed load'
     Assert-ImageLoadTraceDelta 'owned:image-load-fail' 0 1 'failed load'
     Assert-ImageLoadTraceDelta 'owned:image-load-cleanup' $cleanups 1 'failed load'
@@ -84,7 +86,7 @@ function Assert-ImageLoadJourney {
     Invoke-Button 'ImageLoadCancel'
     Assert-OperationOutcome 'ImagesOutcome' 'Warning' (Get-OutcomeText 'ImageLoadCanceledTitle') (
         (Get-OutcomeText 'ImageLoadCanceled') + ' ' +
-        (Get-OutcomeText 'ImageLoadRefreshedNoChange')) 'canceled load with automatic refresh'
+        (Get-OutcomeText 'ImageLoadRefreshedNoChange')) 'canceled load with automatic refresh' -Framing $loadFraming
     Assert-ImageLoadTraceDelta 'owned:image-load' $loads 1 'canceled load'
     Assert-ImageLoadTraceDelta 'owned:image-load-cancel' 0 1 'canceled load'
     Assert-ImageLoadTraceDelta 'owned:image-load-cleanup' $cleanups 1 'canceled load'
@@ -97,7 +99,7 @@ function Assert-ImageLoadJourney {
     Open-ImageLoadConsent 'smoke-load-ok.tar'
     Invoke-Button 'PrimaryButton'
     Assert-OperationOutcome 'ImagesOutcome' 'Success' (Get-OutcomeText 'ImageLoadSucceeded') (
-        (Get-OutcomeText 'ImageLoadRefreshedChanged') -f 1) 'successful load with automatic refresh'
+        (Get-OutcomeText 'ImageLoadRefreshedChanged') -f 1) 'successful load with automatic refresh' -Framing $loadFraming
     Assert-ImageLoadTraceDelta 'owned:image-load' $loads 1 'successful load'
     Assert-ImageLoadTraceDelta 'owned:image-load-cleanup' $cleanups 1 'successful load'
     Assert-ImageLoadTraceDelta 'owned:images' $imageReads 1 'successful load refresh'
@@ -118,7 +120,7 @@ function Assert-ImageLoadJourney {
     Invoke-Button 'PrimaryButton'
     Assert-OperationOutcome 'ImagesOutcome' 'Warning' (
         (Get-OutcomeText 'OutcomeRefreshFailedTitle') -f (Get-OutcomeText 'ImageLoadSucceeded')) `
-        (Get-OutcomeText 'OutcomeRefreshNeeded') 'successful load with failed refresh' -OffersRefresh
+        (Get-OutcomeText 'OutcomeRefreshNeeded') 'successful load with failed refresh' -OffersRefresh -Framing $loadFraming
     Assert-FooterReportsFailedRefresh 'load'
     Assert-ImageLoadTraceDelta 'owned:image-load' $loads 1 'read-failure load'
     Assert-ImageLoadTraceDelta 'owned:image-load-cleanup' $cleanups 1 'read-failure load'
@@ -127,7 +129,7 @@ function Assert-ImageLoadJourney {
     $imageReads = Get-ImageLoadTraceCount 'owned:images'
     Invoke-Button 'ImagesOutcomeRefresh'
     Assert-OperationOutcome 'ImagesOutcome' 'Success' (Get-OutcomeText 'ImageLoadSucceeded') `
-        (Get-OutcomeText 'OutcomeRefreshed') 'load after Refresh inventory'
+        (Get-OutcomeText 'OutcomeRefreshed') 'load after Refresh inventory' -Framing $loadFraming
     Assert-ImageLoadTraceDelta 'owned:images' $imageReads 1 'Refresh inventory after the load'
     Assert-ImageLoadTraceDelta 'owned:image-load' $loads 1 'Refresh inventory after the load'
     Write-Host 'PASS: image load decline, failure, cancellation, success, and failed refresh with one cleanup per dispatch, one automatic inventory read per settled dispatch, and honest separate refresh status.'
