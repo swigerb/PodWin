@@ -1158,7 +1158,8 @@ The ``-ContainerCopy`` harness scenario runs alone. It launches the NativeSmoke 
 folder>``. ``NativeSmokeRuntime.ContainerCopy.cs`` provides a fake ``wslc`` that accepts only the
 two exact argument lists, a fake picker that reads its choices from files under the scenario
 folder, and two disk hooks: a target folder named ``full`` reports 4 MiB free, and removing the
-staging folder fails in a folder named ``locked``. The scenario covers the review, a name that
+staging folder fails in a folder named ``locked``. The scenario covers the review (also with a
+path of about 290 characters that must wrap inside the dialog), a name that
 exists (Esc, **Keep both** and **Replace**), Cancel in the middle of a copy, a path that doesn't
 exist, a link from the container, the size limit, a full drive, a folder that vanishes after the
 review, a folder that can't be cleaned, and the same for a copy into the container.

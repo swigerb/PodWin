@@ -47,6 +47,11 @@ function Get-ContainerCopyText([string] $Key, [object[]] $Values = @()) {
 
 function Get-ContainerCopyFolder([string] $Name) { Join-Path $script:ContainerCopyRoot "targets\$Name" }
 
+# A path that needs several lines in the review: one long name without a break, then many short folders.
+function Get-ContainerCopyLongPath {
+    '/data/' + ('unbroken-folder-name-' * 7).TrimEnd('-') + '/' + ((1..8 | ForEach-Object { "nested-folder-$_" }) -join '/') + '/report.txt'
+}
+
 # Every file and folder below a folder with its size, so that a step can prove that nothing changed.
 function Get-ContainerCopySnapshot([string] $Folder) {
     $prefix = $Folder.TrimEnd('\').Length
@@ -167,6 +172,18 @@ function Assert-ContainerCopyFrom {
     if (By-Id 'ContainersOutcome') { throw 'A declined copy from the container must not show a result.' }
     Assert-ContainerCopyNoStaging $out
     Write-Host 'PASS: a declined review of a copy from the container started nothing, and Cancel was its default.'
+
+    # A long path wraps inside the review and stays fully readable and inside the dialog.
+    $script:phase = 'copy from the container: long path in the review'
+    $longPath = Get-ContainerCopyLongPath
+    Open-ContainerCopyFromDialog $longPath 'out'
+    Invoke-Button 'ContainerCopyFromReview'
+    Assert-ContainerCopyReview 'From' (Get-ContainerCopyFromReviewValues $longPath 'out' '1 GB') $reviewExplanation
+    Assert-DialogGeometry 'Copy from review with a long path' 'Light' -Ids @('ConsentFieldValue3', 'ConsentExplanation') `
+        -Buttons @('PrimaryButton', 'CloseButton')
+    Close-ContainerCopyReview 'From'
+    Assert-ContainerCopyDeclined 'copy:from' $starts 'declined copy of a long path'
+    Write-Host 'PASS: a long path wrapped in the review, which stayed fully inside the dialog.'
 
     # A file: saved, marked as downloaded, and the staging folder is gone.
     $script:phase = 'copy from the container: file'
@@ -394,6 +411,18 @@ function Assert-ContainerCopyTo {
     Assert-ConsentTone 'Copy to the container review' -Caution
     Close-ContainerCopyReview 'To'
     Assert-ContainerCopyDeclined 'copy:to' $starts 'declined copy to the container'
+
+    # A long folder of the container wraps inside the review, too.
+    $script:phase = 'copy to the container: long folder in the review'
+    $longFolder = Get-ContainerCopyLongPath
+    Open-ContainerCopyToDialog 'notes.txt' $longFolder
+    Invoke-Button 'ContainerCopyToReview'
+    Assert-ContainerCopyReview 'To' @($notes, $contents, 'smoke-files', ('c' * 64), 'PodWin', $longFolder) $toExplanation
+    Assert-DialogGeometry 'Copy to review with a long folder' 'Light' -Ids @('ConsentFieldValue5', 'ConsentExplanation') `
+        -Buttons @('PrimaryButton', 'CloseButton')
+    Close-ContainerCopyReview 'To'
+    Assert-ContainerCopyDeclined 'copy:to' $starts 'declined copy to a long folder'
+    Write-Host 'PASS: a long folder wrapped in the review, which stayed fully inside the dialog.'
     Open-ContainerCopyToDialog 'notes.txt' '/srv/inbox'
     Invoke-Button 'ContainerCopyToReview'
     Assert-ContainerCopyReview 'To' $values $toExplanation
