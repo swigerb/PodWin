@@ -74,6 +74,19 @@ public sealed partial class NativeSmokeRuntimeTests
         var alone = FunctionBody(SessionSwitchHarness(), "function Assert-SwitchLeftEverythingAlone(");
         Assert.Contains("Assert-Calls 2 $connectedTrace", alone, StringComparison.Ordinal);
         Assert.Contains("Assert-SessionStatusName 'Connected · UI smoke'", alone, StringComparison.Ordinal);
+
+        // Load and Run explain the cause and offer the same action as Pull, and starting nothing is proven the same way.
+        var load = journey.IndexOf("Assert-SessionNeedExplanation 'Load' 'ImagesLoadOpenButton' 'SessionNeedLoadTitle'",
+            pullAlone, StringComparison.Ordinal);
+        var run = journey.IndexOf("Assert-SessionNeedExplanation 'Run' $null 'SessionNeedRunTitle'", load,
+            StringComparison.Ordinal);
+        Assert.True(load > pullAlone && run > load, "Load and Run are exercised after the Pull dialog.");
+        var explanation = FunctionBody(SessionSwitchHarness(), "function Assert-SessionNeedExplanation(");
+        Assert.Contains("Get-ResourceValue 'SessionNeedAnotherProgram'", explanation, StringComparison.Ordinal);
+        Assert.Contains("Assert-ConsentFocusedId 'CloseButton'", explanation, StringComparison.Ordinal);
+        Assert.Contains("Assert-SwitchLeftEverythingAlone \"Cancel at the $Entry explanation\"", explanation,
+            StringComparison.Ordinal);
+        Assert.Contains("Wait-SwitchSettingsForm \"$Entry entry\"", explanation, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -218,11 +231,31 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("The first-run card scroll bar can cover the Create session button.", source,
             StringComparison.Ordinal);
 
-        // -EmptyPicker with -OwnedSession: the PodWin session is the one entry of a disabled picker.
+        // -EmptyPicker with -OwnedSession: the PodWin session is the one entry of a disabled picker, and the picker keeps
+        // every check of the empty picker: its help text, one visible copy, the header above the box, and the Dark theme.
         var owned = FunctionBody(source, "function Assert-OwnedSessionJourney {");
-        Assert.Contains("Assert-EmptyPickerKeepsOnlyThePodWinSession", owned, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-EmptyPickerKeepsOnlyThePodWinSession 'Connected owned session with no external sessions' -CaptureDarkTheme",
+            owned, StringComparison.Ordinal);
         Assert.Contains("Assert-SessionPickerShowsThePodWinSession", owned, StringComparison.Ordinal);
-        Assert.DoesNotContain("-CaptureDarkTheme", owned, StringComparison.Ordinal);
+        var empty = FunctionBody(source, "function Assert-EmptyPickerKeepsOnlyThePodWinSession(");
+        Assert.Contains("$picker.Current.HelpText -cne $expectedName", empty, StringComparison.Ordinal);
+        Assert.Contains("visible copies of '$expectedName', expected exactly one", empty, StringComparison.Ordinal);
+        Assert.Contains("$pickerRect.IntersectsWith($headerRect) -or $pickerRect.Top -lt $headerRect.Bottom", empty,
+            StringComparison.Ordinal);
+        Assert.Contains("SessionPickerHeaderText", empty, StringComparison.Ordinal);
+        var dark = empty.IndexOf("Set-DialogAppearance 'Dark'", StringComparison.Ordinal);
+        var darkAgain = empty.IndexOf("Assert-EmptyPickerKeepsOnlyThePodWinSession \"$Description Dark\"", dark,
+            StringComparison.Ordinal);
+        var restored = empty.IndexOf("Assert-EmptyPickerKeepsOnlyThePodWinSession \"$Description $appearance restored\"",
+            darkAgain, StringComparison.Ordinal);
+        Assert.True(dark >= 0 && darkAgain > dark && restored > darkAgain, "Dark is checked and the appearance restored.");
+
+        // The selection names the item that the person sees, so it is read before the value.
+        var selection = FunctionBody(source, "function Get-SessionPickerSelectionText {");
+        var bySelection = selection.IndexOf("[System.Windows.Automation.SelectionPattern]::Pattern", StringComparison.Ordinal);
+        var byValue = selection.IndexOf("[System.Windows.Automation.ValuePattern]::Pattern", StringComparison.Ordinal);
+        Assert.True(bySelection >= 0 && byValue > bySelection, "The selection pattern comes before the value pattern.");
 
         // The flyout controls that the switch and the hold add are found inside the flyout popup.
         Assert.Matches(

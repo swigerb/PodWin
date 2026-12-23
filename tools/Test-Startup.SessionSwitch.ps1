@@ -18,15 +18,19 @@ function Get-SmokeCallTrace {
 
 function Get-SessionPickerSelectionText {
     $picker = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionPicker' } 'the session picker for its selection'
-    $valuePattern = $null
-    if ($picker.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref] $valuePattern)) {
-        return [string] $valuePattern.Current.Value
-    }
+    # A WinUI ComboBox may report its value as empty, or as the record's ToString(). The selection names the item that
+    # the person sees, so it comes first, like in the other scripts. The value is only the fallback.
     $selectionPattern = $null
     if ($picker.TryGetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern, [ref] $selectionPattern)) {
-        return (@($selectionPattern.Current.GetSelection() | ForEach-Object { $_.Current.Name }) -join '')
+        $selected = (@($selectionPattern.Current.GetSelection() | ForEach-Object { $_.Current.Name }) -join '')
+        if ($selected) { return $selected }
     }
-    throw 'The session picker exposes neither a value nor a selection.'
+    $valuePattern = $null
+    if ($picker.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref] $valuePattern)) {
+        $value = [string] $valuePattern.Current.Value
+        if ($value) { return $value }
+    }
+    throw 'The session picker exposes neither a selection nor a value that names the item shown.'
 }
 
 # Finds a text inside the shell notice that ends with the fixed part of a message, whose first part says what failed.
@@ -110,6 +114,64 @@ function Assert-SwitchLeftEverythingAlone([string] $Description) {
     Write-Host "PASS: $Description dispatched nothing and PodWin stayed connected to UI smoke; $connectedTrace"
 }
 
+# Opens the More menu of the first image row until its Run item shows. Returns $false when no row offers Run.
+function Open-FirstImageRowRunMenu {
+    $imageList = By-Id 'ImageInventory'
+    if (-not $imageList) { return $false }
+    $row = @(Get-RealizedListItems $imageList)[0]
+    if (-not $row) { return $false }
+    $more = @($row.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.Condition]::TrueCondition) | Where-Object {
+        $_.Current.AutomationId.StartsWith('ImagesRowActions_', [StringComparison]::Ordinal)
+    })[0]
+    if (-not $more) { return $false }
+    $runItem = $null
+    for ($attempt = 1; $attempt -le 3 -and -not $runItem; $attempt++) {
+        $more.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        $menuDeadline = [DateTime]::UtcNow.AddSeconds(5)
+        do {
+            $runItem = By-IdPrefix 'ImageRunAction_'
+            if (-not $runItem) { Start-Sleep -Milliseconds 200 }
+        } while (-not $runItem -and [DateTime]::UtcNow -lt $menuDeadline)
+    }
+    [bool] $runItem
+}
+
+# Load and Run explain the same cause and offer the same action as Pull while another program's session is the
+# connection. Cancel is the default and changes nothing. The action leads to the settings form, and Cancel there changes
+# nothing either. No file is picked and no Run form opens.
+function Assert-SessionNeedExplanation(
+    [string] $Entry, [string] $OpenButtonId, [string] $TitleKey, [string] $SwitchName, [switch] $OpenRun) {
+    $title = Get-ExpectedUiText (Get-ResourceValue $TitleKey)
+    $reason = Get-ExpectedUiText (Get-ResourceValue 'SessionNeedAnotherProgram')
+    foreach ($round in 'cancel', 'accept') {
+        if ($OpenRun) {
+            if (-not (Open-FirstImageRowRunMenu)) { throw "$Entry lost its menu item before the $round round." }
+            Invoke-Button 'ImageRunAction_' -Prefix -Popup
+        }
+        else {
+            Invoke-Button $OpenButtonId
+        }
+        $null = Wait-ForUi { Visible-Name $title } "the $Entry explanation ($round)"
+        $null = Wait-ForUi { Visible-Name $reason } "the $Entry explanation of the real cause ($round)"
+        Assert-ConsentFocusedId 'CloseButton' "the $Entry explanation opens on Cancel ($round)"
+        $action = Wait-ForUi { By-Id 'PrimaryButton' } "the $Entry explanation action ($round)"
+        if ($action.Current.Name -cne $SwitchName) {
+            throw "The $Entry explanation action is named '$($action.Current.Name)', expected '$SwitchName'."
+        }
+        if ($round -eq 'cancel') {
+            Invoke-Button 'CloseButton'
+            Assert-SwitchLeftEverythingAlone "Cancel at the $Entry explanation"
+        }
+        else {
+            Invoke-Button 'PrimaryButton'
+            Wait-SwitchSettingsForm "$Entry entry"
+            Invoke-Button 'CloseButton'
+            Assert-SwitchLeftEverythingAlone "Cancel at the settings form from $Entry"
+        }
+    }
+}
+
 function Assert-SessionPickerShowsThePodWinSession {
     Open-SessionFlyout
     $selected = Get-SessionPickerSelectionText
@@ -134,25 +196,81 @@ function Assert-SessionPickerShowsThePodWinSession {
     Write-Host "PASS: the picker shows '$expectedItem' as the connection and lists UI smoke after it; the placeholder is gone."
 }
 
-# With no external session, the picker has nothing to choose, so it stays disabled. It still names the connection.
-function Assert-EmptyPickerKeepsOnlyThePodWinSession([string] $Description) {
+# With no external session, the picker has nothing to choose, so it stays disabled. It still names the connection. It
+# keeps every check of the empty picker: its name and help text, one visible copy of the text, the header above the box
+# (which matters at 200% text), no other session in the list, and the Dark theme.
+function Assert-EmptyPickerKeepsOnlyThePodWinSession([string] $Description, [switch] $CaptureDarkTheme) {
     Open-SessionFlyout
-    $expectedName = Get-ExpectedUiText (Get-ResourceValue 'SessionPickerNoExternalSessions')
+    $resourceLanguage = if ($Language -and $Language -ine 'qps-ploc') { $Language } else { 'en-US' }
+    $expectedName = Get-ExpectedUiText (Get-ResourceValue 'SessionPickerNoExternalSessions' -Language $resourceLanguage)
+    $expectedHeader = Get-ExpectedUiText (Get-ResourceValue 'SessionPickerHeaderText' -Language $resourceLanguage)
     $picker = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionPicker' } "$Description SessionPicker"
     if ($picker.Current.IsEnabled) { throw "$Description SessionPicker must be disabled: nothing else can be chosen." }
     if ($picker.Current.Name -cne $expectedName) {
         throw "$Description SessionPicker name was '$($picker.Current.Name)', expected '$expectedName'."
+    }
+    if ($picker.Current.HelpText -cne $expectedName) {
+        throw "$Description SessionPicker help was '$($picker.Current.HelpText)', expected '$expectedName'."
+    }
+    $pickerRect = $picker.Current.BoundingRectangle
+    if ($pickerRect.IsEmpty) { throw "$Description SessionPicker is not visibly rendered." }
+    $flyout = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionFlyout' } "$Description SessionFlyout"
+    $textCondition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::NameProperty, $expectedName)
+    $pickerIdentity = $picker.GetRuntimeId() -join ','
+    $visibleText = @($picker)
+    $visibleText += @($flyout.FindAll(
+        [System.Windows.Automation.TreeScope]::Descendants, $textCondition) | Where-Object {
+            -not $_.Current.IsOffscreen -and
+            -not $_.Current.BoundingRectangle.IsEmpty -and
+            (($_.GetRuntimeId() -join ',') -ne $pickerIdentity)
+        })
+    if ($visibleText.Count -ne 1) {
+        throw "$Description SessionPicker renders $($visibleText.Count) visible copies of '$expectedName', expected exactly one."
+    }
+    $header = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionPickerHeader' } "$Description SessionPicker header"
+    if ($header.Current.Name -cne $expectedHeader -or $header.Current.BoundingRectangle.IsEmpty) {
+        throw "$Description SessionPicker header is not visibly rendered."
+    }
+    $headerRect = $header.Current.BoundingRectangle
+    if ($pickerRect.IntersectsWith($headerRect) -or $pickerRect.Top -lt $headerRect.Bottom) {
+        throw "$Description SessionPicker box intersects its header."
     }
     $selected = Get-SessionPickerSelectionText
     $expectedItem = Get-ExpectedUiText ((Get-ResourceValue 'SessionPickerPodWinItem') -f 'PodWin')
     if ($selected -cne $expectedItem) {
         throw "$Description SessionPicker shows '$selected', expected '$expectedItem'."
     }
-    if ($EvidenceDirectory) {
-        $flyout = Wait-ForSessionFlyoutToSettle "$Description SessionFlyout"
-        Save-HoverTooltipScreenshot 'session-picker-podwin-only-light' ($flyout.Current.BoundingRectangle)
+    # The PodWin session may be the one item that the collapsed box exposes. Any other session would be wrong.
+    $others = @($picker.FindAll(
+        [System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::ListItem)) |
+        Where-Object { -not $_.Current.Name.StartsWith('PodWin', [StringComparison]::Ordinal) })
+    if ($others.Count -gt 0) {
+        throw "$Description SessionPicker unexpectedly lists $($others.Count) other sessions."
     }
-    Write-Host "PASS: $Description SessionPicker is disabled and shows '$expectedItem'."
+    $appearance = if ((Test-Path variable:script:dialogAppearance) -and $script:dialogAppearance) {
+        $script:dialogAppearance
+    } else {
+        'Light'
+    }
+    if ($EvidenceDirectory) {
+        $flyoutSettled = Wait-ForSessionFlyoutToSettle "$Description SessionFlyout"
+        Save-HoverTooltipScreenshot "session-picker-podwin-only-$($appearance.ToLowerInvariant())" `
+            ($flyoutSettled.Current.BoundingRectangle)
+    }
+    Write-Host "PASS: $Description SessionPicker is disabled, shows '$expectedItem' once, and lists no other session."
+
+    if ($CaptureDarkTheme -and $EvidenceDirectory) {
+        Close-SessionFlyout
+        Set-DialogAppearance 'Dark'
+        Assert-EmptyPickerKeepsOnlyThePodWinSession "$Description Dark"
+        Close-SessionFlyout
+        Set-DialogAppearance $appearance
+        Assert-EmptyPickerKeepsOnlyThePodWinSession "$Description $appearance restored"
+    }
 }
 
 function Restart-SessionSwitchProcess([string] $Arguments, [switch] $ReleaseOwner) {
@@ -264,6 +382,25 @@ function Assert-SessionSwitchAcceptAndCancel {
     Wait-SwitchSettingsForm 'Pull dialog entry'
     Invoke-Button 'CloseButton'
     Assert-SwitchLeftEverythingAlone 'Cancel at the settings form from the Pull dialog'
+
+    # Load and Run explain the same cause and offer the same action as Pull. They start nothing: no file is picked and
+    # no form opens, and Cancel changes nothing.
+    $script:phase = 'Load entry point'
+    $loadButton = By-Id 'ImagesLoadOpenButton'
+    if ($loadButton -and -not $loadButton.Current.IsOffscreen -and $loadButton.Current.IsEnabled) {
+        Assert-SessionNeedExplanation 'Load' 'ImagesLoadOpenButton' 'SessionNeedLoadTitle' $switchName
+    }
+    else {
+        Write-Host 'SKIP: this channel does not show Load, so its explanation was not exercised.'
+    }
+    $script:phase = 'Run entry point'
+    if (Open-FirstImageRowRunMenu) {
+        Send-Chord @() ([uint16] 0x1B)
+        Assert-SessionNeedExplanation 'Run' $null 'SessionNeedRunTitle' $switchName -OpenRun
+    }
+    else {
+        Write-Host 'SKIP: no image row offers Run here, so its explanation was not exercised.'
+    }
 
     $script:phase = 'accepting the switch from the flyout'
     Select-Navigation 'NavigateContainers' 'Containers navigation before accepting the session switch'
