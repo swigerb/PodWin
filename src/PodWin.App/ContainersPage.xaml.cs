@@ -437,7 +437,8 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         if (place is { Anchor: not null, AnchorWasWhollyVisible: true })
             DispatcherQueue.TryEnqueue(
                 DispatcherQueuePriority.Low, () => AppShutdown.Run(this, () => BringSelectedRowBack(place)));
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        // The window can be closing by the time that this runs, and the page may already be out of it.
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Run(this, () =>
         {
             if (!InventoryRefreshRestore.ShouldBringSelectionIntoView(IsLoaded, ViewModel.HasSingleSelection))
                 return;
@@ -448,7 +449,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
                 AnimationDesired = false,
                 VerticalAlignmentRatio = 0
             });
-        });
+        }));
     }
 
     // The row that holds the person's place: the one selected row, or among several the selected row that has the focus.

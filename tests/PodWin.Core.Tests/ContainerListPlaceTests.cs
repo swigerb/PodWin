@@ -69,6 +69,12 @@ public sealed class ContainerListPlaceTests
         Assert.Matches(
             @"DispatcherQueue\.TryEnqueue\(\s*DispatcherQueuePriority\.Low, \(\) => AppShutdown\.Run\(this, \(\) => BringSelectedRowBack\(place\)\)\);",
             changed);
+        // The pane scroll that follows is late work too, and so is every other callback that this handler queues.
+        Assert.Matches(
+            @"DispatcherQueue\.TryEnqueue\(DispatcherQueuePriority\.Low, \(\) => AppShutdown\.Run\(this, \(\) =>\s*\{\s*if \(!InventoryRefreshRestore\.ShouldBringSelectionIntoView\(",
+            changed);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(changed, @"DispatcherQueue\.TryEnqueue\("));
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(changed, @"AppShutdown\.Run\(this, "));
 
         var capturing = Member("    private ListPlace CaptureListPlace()");
         Assert.Contains("var anchor = focused ?? (selected.Length == 1 ? selected[0] : null);", capturing, StringComparison.Ordinal);
