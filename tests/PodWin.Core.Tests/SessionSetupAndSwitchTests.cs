@@ -371,7 +371,10 @@ public sealed class SessionSetupAndSwitchTests
     [Fact]
     public void WslcRefusingATakenNameIsClassifiedOnlyFromTheCallThatStartsTheSession()
     {
+#pragma warning disable CA2201 // The WinRT projection raises COMException for a failed HRESULT.
         var alreadyExists = new COMException("exists", unchecked((int)0x800700B7));
+        var otherFailure = new COMException("other", unchecked((int)0x80004005));
+#pragma warning restore CA2201
 
         Assert.Equal(WslcSdkFailure.SessionNameInUse, WslcSdkFailures.Classify(
             new SessionOwnerException("start", alreadyExists, startingSession: true)));
@@ -381,8 +384,7 @@ public sealed class SessionSetupAndSwitchTests
         Assert.Equal(WslcSdkFailure.None, WslcSdkFailures.Classify(
             new SessionOwnerException("create", alreadyExists)));
         Assert.Equal(WslcSdkFailure.None, WslcSdkFailures.Classify(
-            new SessionOwnerException("start", new COMException("other", unchecked((int)0x80004005)),
-                startingSession: true)));
+            new SessionOwnerException("start", otherFailure, startingSession: true)));
         Assert.Equal(WslcSdkFailure.None, WslcSdkFailures.Classify((int?)unchecked((int)0x800700B7)));
         Assert.Null(WslcSdkFailureText.MessageKey(WslcSdkFailure.SessionNameInUse));
     }
@@ -639,7 +641,7 @@ public sealed class SessionSetupAndSwitchTests
             .Where(path => Regex.IsMatch(
                 SourceTree.ReadCode(Path.GetRelativePath(SourceTree.Root(), path)),
                 @"\bTask\s+SwitchToPodWinSessionAsync\s*\("))
-            .Select(Path.GetFileName)
+            .Select(path => Path.GetFileName(path) ?? string.Empty)
             .ToArray();
         Assert.Equal(["SessionFlyoutPresenter.cs"], definitions);
         Assert.DoesNotContain("SessionSwitchFlow.RunAsync", window + networks + images + pulls);
