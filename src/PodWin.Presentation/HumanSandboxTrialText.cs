@@ -30,21 +30,23 @@ public static class HumanSandboxTrialText
         _ => throw new ArgumentOutOfRangeException(nameof(holder), holder, null)
     };
     // The notice for an image that is not built for this PC, or null when it is or when nothing is known. It names the
-    // processors only when the image says one that PodWin names.
+    // processors only when the image says one that PodWin names. The first sentence is the one that the Pull dialog says for the
+    // same image, with the same processor names, so that the two places never say it differently. The trial adds that it offers
+    // none.
     internal static string? ArchitectureNotice(
         IUiStrings strings, HumanSandboxTrialImage image, RuntimeArchitecture host)
     {
         ArgumentNullException.ThrowIfNull(image);
         if (ImageHostSupport.For(image.Os, image.Architecture, host) != ArchitectureSupport.NotSupported)
             return null;
-        var thisPc = ArchitectureName(host);
-        return ImageHostSupport.BuiltFor(image.Os, image.Architecture) is var built && built != RuntimeArchitecture.Unknown
-            ? Format(strings, "ImagesTrialArchitectureNotice", ArchitectureName(built), thisPc)
-            : Format(strings, "ImagesTrialArchitectureNoticeNone", thisPc);
+        var thisPc = ArchitectureName(strings, host);
+        var reason = ImageHostSupport.BuiltFor(image.Os, image.Architecture) is var built && built != RuntimeArchitecture.Unknown
+            ? Format(strings, "ImagePickerArchitectureNotice", ArchitectureName(strings, built), thisPc)
+            : Format(strings, "ImagePickerArchitectureNoticeNone", thisPc);
+        return reason + " " + strings.GetString("ImagesTrialArchitectureNoTrial");
     }
-    // The names of the processors are the same in every language.
-    private static string ArchitectureName(RuntimeArchitecture architecture) =>
-        architecture == RuntimeArchitecture.Arm64 ? "ARM64" : "x64";
+    private static string ArchitectureName(IUiStrings strings, RuntimeArchitecture architecture) =>
+        strings.GetString(architecture == RuntimeArchitecture.Arm64 ? "ImagePickerArchNameArm64" : "ImagePickerArchNameX64");
     internal static ConsentContent Consent(
         IUiStrings strings, SandboxConfig config, ImmutableArray<string> argv)
     {

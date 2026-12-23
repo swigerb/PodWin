@@ -1130,7 +1130,12 @@ public sealed class HumanSandboxTrialViewModelTests
             Assert.Equal(choice.Probe!.Argv.ToArray(), choice.Argv.ToArray());
             Assert.Equal(choice.Probe.Command,
                 choice.Confirmation.Fields.Single(field => field.Label == "Fixed command").Value);
-            Assert.Contains("only the command shown here", choice.Confirmation.Explanation, StringComparison.Ordinal);
+            // The review says what PodWin runs, the helper included, and what the workload can't do. Each sentence is a promise.
+            Assert.Contains("PodWin runs the command shown here, and a small helper that tracks it.",
+                choice.Confirmation.Explanation, StringComparison.Ordinal);
+            Assert.Contains("gives the workload no network access", choice.Confirmation.Explanation, StringComparison.Ordinal);
+            Assert.Contains("stores output in memory only", choice.Confirmation.Explanation, StringComparison.Ordinal);
+            Assert.DoesNotContain("only the command", choice.Confirmation.Explanation, StringComparison.Ordinal);
         });
         Assert.Equal(0, h.Manager.CreateCalls);
     }

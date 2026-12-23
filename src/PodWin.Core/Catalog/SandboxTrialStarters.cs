@@ -17,8 +17,10 @@ public enum SandboxTrialOffer
 }
 
 /// <summary>
-/// The starters of the catalog that are marked <c>sandboxFriendly</c>, found by the reference of an image. The Images list and
-/// the starters list use this one rule, so that a starter and the row of its image agree.
+/// The starters of the catalog that are marked <c>sandboxFriendly</c>, found by the reference of an image, and what a starter
+/// shows for the trial. The Images page doesn't use this class: its menu starts the trial from the row's own image and refuses
+/// an image that is built for another processor (<see cref="ImageHostSupport"/>), which is the same fact that
+/// <see cref="OfferFor"/> reads for a starter.
 /// </summary>
 public sealed class SandboxTrialStarters
 {

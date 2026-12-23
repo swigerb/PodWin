@@ -212,7 +212,27 @@ function Assert-HumanTrialProbeReview([string] $Command, [string] $Description) 
         if ($close -and $close.Current.HasKeyboardFocus) { $close }
     } "$Description Cancel focus"
     Wait-HumanTrialCommand $Command "$Description command"
+    $probe = @(Get-HumanTrialProbeList | Where-Object { $_.Command -ceq $Command })[0]
+    Assert-HumanTrialProbeFits $combo (Get-HumanTrialProbeChoice $probe.Id $probe.Command) $Description
     Assert-ConsentReadable "Sandbox trial $Description" 'smoke:latest'
+}
+
+# The choice on screen is its name and its exact command, which is long next to a review of about 500 px at 200% text. The text
+# wraps, so the list grows to hold it: the text has to lie inside the list, whatever the size of the text. A text that the list
+# clips would lie beyond it.
+function Assert-HumanTrialProbeFits($Combo, [string] $Choice, [string] $Description) {
+    $text = Wait-ForUi {
+        $Combo.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::NameProperty, $Choice))
+    } "the choice '$Choice' on screen in the list of the $Description"
+    $outer = $Combo.Current.BoundingRectangle
+    $inner = $text.Current.BoundingRectangle
+    if ($inner.Left -lt $outer.Left - $dialogTolerance -or $inner.Right -gt $outer.Right + $dialogTolerance -or
+        $inner.Top -lt $outer.Top - $dialogTolerance -or $inner.Bottom -gt $outer.Bottom + $dialogTolerance) {
+        [Console]::Error.WriteLine("HumanTrialProbeCutOffFailed; $Description; Choice=$Choice; Text=$inner; List=$outer; Tolerance=$dialogTolerance")
+        throw "The choice on screen in the list of the $Description is cut off."
+    }
 }
 
 function Select-HumanTrialProbe([string] $Id, [string] $Command) {

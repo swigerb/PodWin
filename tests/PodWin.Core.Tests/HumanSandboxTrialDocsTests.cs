@@ -42,6 +42,9 @@ public sealed class HumanSandboxTrialDocsTests
                      "newer than 26300",
                      "\"The sandbox trial hasn't been checked on ARM64 with Windows build 28000 yet.\"",
                      "an Arm64-only image on an x64 PC",
+                     "PodWin also runs a small helper with the image's shell to track the command.",
+                     "``/tmp/.podwin-command-pids``",
+                     "The five commands only read, and the sandbox has no network.",
                      "stays unavailable, with its reason shown, until PodWin observes a qualified native runtime on this PC. On other PCs it stays disabled."
                  })
         {

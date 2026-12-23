@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
 
@@ -80,7 +82,7 @@ public sealed class TranslatedConsentAndAllowlistTests
         var english = Load("en-US");
         var translated = Load(locale);
         var keys = ScopeKeys(english);
-        Assert.Equal(134, keys.Length);
+        Assert.Equal(133, keys.Length);
 
         var missing = keys.Where(key => !translated.ContainsKey(key)).ToArray();
         Assert.True(missing.Length == 0, $"{locale} lacks: {string.Join(", ", missing)}");
@@ -163,6 +165,30 @@ public sealed class TranslatedConsentAndAllowlistTests
                 errors.Add($"{key}: {count} negation markers, expected {expected}: {translated[key]}");
         }
         Assert.True(errors.Count == 0, $"{locale}:{Environment.NewLine}{string.Join(Environment.NewLine, errors)}");
+    }
+
+    // The notice for an image that is not built for this PC is the Pull dialog's own sentence, with the processor names of the same
+    // language, and one sentence that says that there is no trial. The trial keeps no second copy of the first sentence, so the
+    // two places can't say it differently.
+    [Theory]
+    [MemberData(nameof(AllLocales))]
+    public void TheTrialNoticeIsTheSentenceOfThePullDialogAndTheSentenceThatThereIsNoTrial(string locale)
+    {
+        var resources = Load(locale);
+        var strings = new ResourceStrings(key => resources.TryGetValue(key, out var value) ? value : "");
+        string Notice(string os, string architecture, RuntimeArchitecture host) => HumanSandboxTrialText.ArchitectureNotice(
+            strings, new HumanSandboxTrialImage("sha256:" + new string('a', 64), "registry.example/pod", "latest", [])
+            { Os = os, Architecture = architecture }, host)!;
+
+        Assert.Equal(
+            string.Format(CultureInfo.CurrentCulture, resources["ImagePickerArchitectureNotice"],
+                resources["ImagePickerArchNameX64"], resources["ImagePickerArchNameArm64"]) + " " +
+            resources["ImagesTrialArchitectureNoTrial"],
+            Notice("linux", "amd64", RuntimeArchitecture.Arm64));
+        Assert.Equal(
+            string.Format(CultureInfo.CurrentCulture, resources["ImagePickerArchitectureNoticeNone"],
+                resources["ImagePickerArchNameArm64"]) + " " + resources["ImagesTrialArchitectureNoTrial"],
+            Notice("linux", "386", RuntimeArchitecture.Arm64));
     }
 
     [Theory]

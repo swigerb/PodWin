@@ -94,6 +94,8 @@ public sealed class HumanSandboxTrialProbeReviewTests
                      "AutomationProperties.SetAutomationId(probes, ProbeAutomationId);",
                      "AutomationProperties.SetName(probes, header);", "\"HumanSandboxTrialProbe\"",
                      "HumanSandboxTrialText.ProbeChoice(strings, option.Probe!)",
+                     // A choice is long at 200 percent text, so it wraps: neither the choice on screen nor one in the list is cut off.
+                     "ItemTemplate = (DataTemplate)XamlReader.Load(WrappingChoiceXaml),", "TextWrapping=\"Wrap\"",
                      "if (choice.TrySelect(probes.SelectedIndex))",
                      "panel.Show(choice.Current.Confirmation);", "dialog.Content = panel;"
                  })

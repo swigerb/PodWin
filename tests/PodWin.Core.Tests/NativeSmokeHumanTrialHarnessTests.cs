@@ -665,8 +665,8 @@ public sealed class NativeSmokeHumanTrialHarnessTests
             $functionNames = @(
                 'Test-HumanTrialScenario', 'Wait-HumanTrialAppearance', 'Assert-HumanTrialStatus', 'Get-HumanTrialText',
                 'Assert-HumanTrialExitCode', 'Get-HumanTrialProbeList', 'Get-HumanTrialProbeChoice',
-                'Wait-HumanTrialCommand', 'Assert-HumanTrialProbeReview', 'Select-HumanTrialProbe',
-                'Assert-HumanSandboxTrialProbesJourney', 'Assert-HumanSandboxTrialJourney')
+                'Wait-HumanTrialCommand', 'Assert-HumanTrialProbeFits', 'Assert-HumanTrialProbeReview',
+                'Select-HumanTrialProbe', 'Assert-HumanSandboxTrialProbesJourney', 'Assert-HumanSandboxTrialJourney')
             foreach ($functionName in $functionNames) {
                 $definition = @($ast.FindAll({
                     param($node)
@@ -679,6 +679,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 . ([scriptblock]::Create($definition[0].Extent.Text))
             }
 
+            $dialogTolerance = 4.0
             $script:probeData = @(
                 @{ Id = 'LinuxRelease'; Name = 'Linux release'; Command = 'cat /etc/os-release' },
                 @{ Id = 'KernelAndArchitecture'; Name = 'Kernel and architecture'; Command = 'uname -a' },
@@ -700,7 +701,8 @@ public sealed class NativeSmokeHumanTrialHarnessTests
 
             function New-Element(
                 [string] $Id, [string] $Name = $Id, [string] $Text = '', [bool] $Enabled = $true,
-                [bool] $Focused = $false, [double] $Top = 0, [double] $Bottom = 0) {
+                [bool] $Focused = $false, [double] $Top = 0, [double] $Bottom = 0,
+                [double] $Left = 0, [double] $Right = 0) {
                 $element = [pscustomobject]@{
                     Id = $Id
                     Current = [pscustomobject]@{
@@ -708,8 +710,19 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                         Name = $Name
                         IsEnabled = $Enabled
                         HasKeyboardFocus = $Focused
-                        BoundingRectangle = [pscustomobject]@{ Top = $Top; Bottom = $Bottom }
+                        BoundingRectangle = [pscustomobject]@{ Top = $Top; Bottom = $Bottom; Left = $Left; Right = $Right }
                     }
+                }
+                # The list holds the text of the choice on screen. A fault moves it beyond the list, as a clipped text would be.
+                $element | Add-Member ScriptMethod FindFirst {
+                    param($Scope, $Condition)
+                    if ($script:fault -ceq 'NoSelectedText') { return $null }
+                    $selected = @($script:probeData | Where-Object { $_.Id -ceq $script:selected })[0]
+                    $choice = '{0}: {1}' -f $selected.Name, $selected.Command
+                    if ($Condition.Value -cne $choice) { return $null }
+                    $limit = if ($script:fault -ceq 'CutOffRight') { 700 } else { 380 }
+                    $bottom = if ($script:fault -ceq 'CutOffBottom') { 90 } else { 35 }
+                    return (New-Element 'ChoiceText' $choice '' $true $false 5 $bottom 10 $limit)
                 }
                 $range = [pscustomobject]@{ Text = $Text }
                 $range | Add-Member ScriptMethod GetText {
@@ -817,7 +830,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                         if ($review -and $script:fault -cne 'NoChoice') {
                             $label = if ($script:fault -ceq 'ChoiceNotNamed') { 'Choice' } else { 'What to run' }
                             $bottom = if ($script:fault -ceq 'ChoiceBelow') { 200 } else { 40 }
-                            return (New-Element $Id $label '' $true $false 0 $bottom)
+                            return (New-Element $Id $label '' $true $false 0 $bottom 0 400)
                         }
                     }
                     'ConsentFieldLabel0' { if ($review) { return (New-Element $Id 'Image pull reference' '' $true $false 50 70) } }
@@ -869,7 +882,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
             foreach ($fault in @(
                     'NoChoice', 'ChoiceNotNamed', 'ChoiceBelow', 'NoCancelFocus', 'CommandStuck', 'NoMemory',
                     'MissingAsError', 'ExitZero', 'StopDisabled', 'ListIncomplete', 'Unreadable', 'WrongWords',
-                    'OutputHidden')) {
+                    'OutputHidden', 'NoSelectedText', 'CutOffRight', 'CutOffBottom')) {
                 Reset-Probes $fault
                 try { Assert-HumanSandboxTrialJourney 'HumanTrialProbes' }
                 catch { continue }

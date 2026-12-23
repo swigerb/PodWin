@@ -602,8 +602,11 @@ your choice:
 
 PodWin keeps your last choice only while it runs. Each command is a fixed list of arguments
 in PodWin. It is never built from text, and nothing that you or the image provides can
-change it. None of them writes, installs or uses the network. The limits are the same for
-every choice.
+change it. The five commands only read, and the sandbox has no network. PodWin also runs a
+small helper with the image's shell to track the command. The helper uses ``sh``, ``mkdir``,
+``chmod``, ``mv`` and ``rm`` from the image, keeps a file with the command's process number
+under ``/tmp/.podwin-command-pids`` in the sandbox, and removes the file when the command
+ends. The limits are the same for every choice.
 
 Choose **Run trial** to confirm. **Cancel** creates nothing and runs nothing.
 
