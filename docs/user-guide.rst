@@ -576,9 +576,10 @@ the flow shows when the action is available.
 
 PodWin turns the action on from a short list of PC types and Windows builds that have a
 recorded result. The list holds x64 PCs with Windows 11 builds 26100, 26200 and 26300. An
-x64 PC with a newer build is allowed too. An Arm64 PC has no entry yet, so the action stays
-off there until a result from a real Arm64 PC is recorded. The reason names the PC, for
-example "PodWin hasn't been checked on ARM64 with Windows build 28000 yet."
+x64 PC with any build from 26100 on is allowed too, a build between those and a build newer
+than 26300. An Arm64 PC has no entry yet, so the action stays off there until a result from
+a real Arm64 PC is recorded. The reason names the PC, for example "The sandbox trial hasn't
+been checked on ARM64 with Windows build 28000 yet."
 
 Before anything is created, a consent dialog names:
 
@@ -633,7 +634,7 @@ before it shows any review, and it tells you to close PodWin. While that sandbox
 runs, the new trial tells you to stop it first.
 
 If PodWin can read that an image is built for a different processor than this PC, for
-example an x64-only image on an Arm64 PC, it shows a notice before the review and offers no
+example an Arm64-only image on an x64 PC, it shows a notice before the review and offers no
 trial for that image.
 
 Run an image as a container
@@ -1348,9 +1349,9 @@ feature needs. PodWin is built with WSLc SDK 3.1.0.
   when the Windows build is 26100 or later and not one of the tested ones.
 * **Older or unreadable versions:** PodWin refuses a WSLc version that is older than 3.0.3,
   missing, or malformed, and shows the reason.
-* **Sandbox trial:** It is on for x64 PCs with Windows 11 builds 26100, 26200 and 26300, and
-  for x64 PCs with a newer build. It stays off on Arm64 until a result from a real Arm64 PC
-  is recorded, and the reason names the PC and its build.
+* **Sandbox trial:** It is on for x64 PCs with Windows 11 build 26100 or later. Results are
+  recorded for builds 26100, 26200 and 26300. It stays off on Arm64 until a result from a
+  real Arm64 PC is recorded, and the reason names the PC and its build.
 
 Limits
 ------

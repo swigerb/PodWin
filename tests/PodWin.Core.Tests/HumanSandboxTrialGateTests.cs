@@ -8,7 +8,7 @@ namespace PodWin.Core.Tests;
 public sealed class HumanSandboxTrialGateTests
 {
     private const string armOffText =
-        "The sandbox trial is off on this PC. PodWin hasn't been checked on ARM64 with Windows build 28000 yet.";
+        "The sandbox trial hasn't been checked on ARM64 with Windows build 28000 yet.";
 
     public static TheoryData<RuntimeArchitecture, int, QualifiedPcReason> ProductionRows()
     {
@@ -16,11 +16,11 @@ public sealed class HumanSandboxTrialGateTests
         foreach (var (build, expected) in new[]
                  {
                      (22621, QualifiedPcReason.WindowsBuildNotQualified), (26099, QualifiedPcReason.WindowsBuildNotQualified),
-                     (26100, QualifiedPcReason.None), (26101, QualifiedPcReason.WindowsBuildNotQualified),
-                     (26199, QualifiedPcReason.WindowsBuildNotQualified), (26200, QualifiedPcReason.None),
-                     (26201, QualifiedPcReason.WindowsBuildNotQualified), (26299, QualifiedPcReason.WindowsBuildNotQualified),
+                     // From the oldest row on, every build is on: the rows, the builds between them and the newer ones.
+                     (26100, QualifiedPcReason.None), (26101, QualifiedPcReason.None),
+                     (26199, QualifiedPcReason.None), (26200, QualifiedPcReason.None),
+                     (26201, QualifiedPcReason.None), (26299, QualifiedPcReason.None),
                      (26300, QualifiedPcReason.None),
-                     // Newer than the newest x64 row.
                      (26301, QualifiedPcReason.None), (26400, QualifiedPcReason.None), (28000, QualifiedPcReason.None),
                      (28100, QualifiedPcReason.None)
                  })
@@ -51,8 +51,8 @@ public sealed class HumanSandboxTrialGateTests
         ];
         Assert.Equal<QualifiedPc>(expectedRows, RuntimeCapabilities.HumanSandboxTrialPcs);
         Assert.DoesNotContain(RuntimeCapabilities.HumanSandboxTrialPcs, row => row.Architecture != RuntimeArchitecture.X64);
-        Assert.Null(QualifiedPcTable.NewestBuild(RuntimeCapabilities.HumanSandboxTrialPcs, RuntimeArchitecture.Arm64));
-        Assert.Equal(26300, QualifiedPcTable.NewestBuild(RuntimeCapabilities.HumanSandboxTrialPcs, RuntimeArchitecture.X64));
+        Assert.Null(QualifiedPcTable.OldestBuild(RuntimeCapabilities.HumanSandboxTrialPcs, RuntimeArchitecture.Arm64));
+        Assert.Equal(26100, QualifiedPcTable.OldestBuild(RuntimeCapabilities.HumanSandboxTrialPcs, RuntimeArchitecture.X64));
     }
 
     [Theory]
@@ -106,7 +106,9 @@ public sealed class HumanSandboxTrialGateTests
         ];
 
         Assert.Equal(QualifiedPcReason.None, QualifiedPcTable.Why(table, RuntimeArchitecture.X64, 28500));
-        Assert.Equal(QualifiedPcReason.WindowsBuildNotQualified, QualifiedPcTable.Why(table, RuntimeArchitecture.X64, 26200));
+        // A build between two rows is not older than the oldest one, so it is on.
+        Assert.Equal(QualifiedPcReason.None, QualifiedPcTable.Why(table, RuntimeArchitecture.X64, 26200));
+        Assert.Equal(QualifiedPcReason.WindowsBuildNotQualified, QualifiedPcTable.Why(table, RuntimeArchitecture.X64, 26099));
         Assert.Equal(QualifiedPcReason.WindowsBuildNotQualified, QualifiedPcTable.Why(table, RuntimeArchitecture.Arm64, 26300));
         Assert.Equal(QualifiedPcReason.None, QualifiedPcTable.Why(table, RuntimeArchitecture.Arm64, 28000));
         Assert.Equal(QualifiedPcReason.PcTypeNotQualified,
@@ -118,10 +120,13 @@ public sealed class HumanSandboxTrialGateTests
     {
         var strings = LocalizationTests.English;
 
-        Assert.Equal(armOffText, HumanSandboxTrialQualification.UnavailableText(strings, Provider(RuntimeArchitecture.Arm64, 28000)));
+        var armText = HumanSandboxTrialQualification.UnavailableText(strings, Provider(RuntimeArchitecture.Arm64, 28000));
+        Assert.Equal(armOffText, armText);
         Assert.Equal(
-            "The sandbox trial is off on this PC. PodWin hasn't been checked on x64 with Windows build 22621 yet.",
+            "The sandbox trial hasn't been checked on x64 with Windows build 22621 yet.",
             HumanSandboxTrialQualification.UnavailableText(strings, Provider(RuntimeArchitecture.X64, 22621)));
+        // PodWin has been checked on that PC, and so have its other features. Only the trial hasn't, and the text says so.
+        Assert.DoesNotContain("PodWin", armText, StringComparison.Ordinal);
         Assert.Equal(new HumanSandboxTrialPc(RuntimeArchitecture.Arm64, 28000), Provider(RuntimeArchitecture.Arm64, 28000).Pc);
     }
 

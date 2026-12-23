@@ -17,39 +17,38 @@ public enum QualifiedPcReason
     /// <summary>No row has this type of processor.</summary>
     PcTypeNotQualified,
 
-    /// <summary>A row has this type of processor. None has this build of Windows, and no row of this type is older than it.</summary>
+    /// <summary>A row has this type of processor, and this build of Windows is older than the oldest of them.</summary>
     WindowsBuildNotQualified
 }
 
 public static class QualifiedPcTable
 {
     /// <summary>
-    /// Whether a PC is in a table of real-host results. A PC is in it when a row has the same processor and the same build.
-    /// A build that is newer than the newest row of the same processor is in it too, as a newer WSLc version is. The newer
-    /// build never carries over to another processor, so a table without an ARM64 row keeps ARM64 off for every build.
-    /// A build between two rows, or older than every row, is not in it.
+    /// Whether a PC is in a table of real-host results. A PC is in it when a row has the same processor and the build is not
+    /// older than the oldest of those rows: the rows record what was run on a real host, and a newer build of Windows is not
+    /// blocked, as a newer WSLc version is not. That includes a build between two rows, which a person with an Insider build
+    /// can have. The floor never carries over to another processor, so a table without an ARM64 row keeps ARM64 off for every
+    /// build.
     /// </summary>
     public static QualifiedPcReason Why(IReadOnlyList<QualifiedPc> table, RuntimeArchitecture architecture, int? build)
     {
         ArgumentNullException.ThrowIfNull(table);
         if (architecture == RuntimeArchitecture.Unknown || build is not { } value)
             return QualifiedPcReason.Unknown;
-        var newest = NewestBuild(table, architecture);
-        if (newest is null)
+        var oldest = OldestBuild(table, architecture);
+        if (oldest is null)
             return QualifiedPcReason.PcTypeNotQualified;
-        return value > newest || table.Any(row => row.Architecture == architecture && row.WindowsBuild == value)
-            ? QualifiedPcReason.None
-            : QualifiedPcReason.WindowsBuildNotQualified;
+        return value >= oldest ? QualifiedPcReason.None : QualifiedPcReason.WindowsBuildNotQualified;
     }
 
     public static bool Includes(IReadOnlyList<QualifiedPc> table, RuntimeArchitecture architecture, int? build) =>
         Why(table, architecture, build) == QualifiedPcReason.None;
 
-    /// <summary>The newest build with a row for this processor, or null when no row has it.</summary>
-    public static int? NewestBuild(IReadOnlyList<QualifiedPc> table, RuntimeArchitecture architecture)
+    /// <summary>The oldest build with a row for this processor, or null when no row has it.</summary>
+    public static int? OldestBuild(IReadOnlyList<QualifiedPc> table, RuntimeArchitecture architecture)
     {
         ArgumentNullException.ThrowIfNull(table);
         var builds = table.Where(row => row.Architecture == architecture).Select(row => row.WindowsBuild).ToArray();
-        return builds.Length == 0 ? null : builds.Max();
+        return builds.Length == 0 ? null : builds.Min();
     }
 }

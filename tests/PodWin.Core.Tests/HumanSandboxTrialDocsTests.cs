@@ -38,6 +38,10 @@ public sealed class HumanSandboxTrialDocsTests
                      "separate consent",
                      "**Agent Sandboxes** > **Retained sandbox data**",
                      "`Retained sandbox data`_",
+                     "any build from 26100 on",
+                     "newer than 26300",
+                     "\"The sandbox trial hasn't been checked on ARM64 with Windows build 28000 yet.\"",
+                     "an Arm64-only image on an x64 PC",
                      "stays unavailable, with its reason shown, until PodWin observes a qualified native runtime on this PC. On other PCs it stays disabled."
                  })
         {

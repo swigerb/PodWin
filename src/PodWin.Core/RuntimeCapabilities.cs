@@ -49,9 +49,10 @@ public static class RuntimeCapabilities
         new HashSet<int> { 26100, 26200, 26300, 28000 };
     private static readonly HashSet<int> wslc305OnlySdkWindowsBuilds =
         new HashSet<int> { 26100, 26200 };
-    // The PCs on which the human sandbox trial passed on a real host. A row is a type of PC and a build of Windows. A build that
-    // is newer than the newest row of the same type is allowed too, as a newer WSLc version is. ARM64 has no row, so the trial
-    // stays off there for every build until the owner records a result on an ARM64 PC. That row is the one change that turns it on.
+    // The PCs on which the human sandbox trial passed on a real host. A row is a type of PC and a build of Windows. The oldest row
+    // of a type is the floor: a build that is not older than it is allowed too, as a newer WSLc version is, also between two
+    // rows. ARM64 has no row, so the trial stays off there for every build until the owner records a result on an ARM64 PC.
+    // That row is the one change that turns it on.
     private static readonly QualifiedPc[] humanSandboxTrialPcs =
     [
         new(RuntimeArchitecture.X64, 26100),
