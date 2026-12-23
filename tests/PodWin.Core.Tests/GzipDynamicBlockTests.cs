@@ -168,6 +168,33 @@ public sealed class GzipDynamicBlockTests
         Assert.Equal(1 << 5, table.Size);
     }
 
+    [Theory]
+    // Complete.
+    [InlineData(new byte[] { 1, 1 }, false, true)]
+    [InlineData(new byte[] { 1, 1 }, true, true)]
+    // One code of one bit may be alone, but not in the code of the code lengths.
+    [InlineData(new byte[] { 1 }, false, true)]
+    [InlineData(new byte[] { 1 }, true, false)]
+    // Every other code that is not complete is refused: one code of two bits, three of two bits, and a code of 15 bits that lacks
+    // only the last of its codes.
+    [InlineData(new byte[] { 2 }, false, false)]
+    [InlineData(new byte[] { 2, 2, 2 }, false, false)]
+    [InlineData(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 }, false, false)]
+    // More codes than the bits can tell apart.
+    [InlineData(new byte[] { 1, 1, 1 }, false, false)]
+    public void ACodeHasToBeCompleteExceptOneCodeOfOneBitAlone(byte[] lengths, bool mustBeComplete, bool accepted)
+    {
+        var table = new GzipHuffmanTable();
+
+        if (accepted)
+        {
+            table.Build(lengths, mustBeComplete);
+            return;
+        }
+        var refusal = Assert.Throws<ImageArchiveRefusedException>(() => table.Build(lengths, mustBeComplete));
+        Assert.Equal(ImageArchiveRefusal.GzipDamaged, refusal.Reason);
+    }
+
     [Fact]
     public void ACodeWithManyLongCodesNeedsAboutOneEntryAfterTheRootForEach()
     {

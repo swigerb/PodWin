@@ -879,6 +879,25 @@ public sealed class ImageArchiveRefusalTests
         Assert.Equal(ImageArchiveRefusal.RootFilesystemExport, ArchiveRun.Refusal(tar.ToArray(), limits).Reason);
     }
 
+    [Theory]
+    [InlineData(3, true)]
+    [InlineData(2, false)]
+    public void TheLimitOnEntriesAllowsExactlyThatManyInAllLayersTogether(int limit, bool accepted)
+    {
+        // Two layers with three entries together.
+        var counted = new TinyImage
+        {
+            Layers = [new RawTar().Dir("a").File("a/b", [1]).ToArray(), new RawTar().File("c", [2]).ToArray()]
+        };
+        var archive = ArchiveLayouts.Build("flat", counted);
+        var limits = Lower(l => l with { MaxLayerEntries = limit });
+
+        if (accepted)
+            ImageArchiveFormatsTests.AssertSameBytes(ArchiveRun.Expected(counted), ArchiveRun.Output(archive, limits));
+        else
+            Assert.Equal(ImageArchiveRefusal.TooManyEntries, ArchiveRun.Refusal(archive, limits).Reason);
+    }
+
     [Fact]
     public void ALayerThatNothingUsesAndThatFailsIsIgnoredButWhatItUnpackedCounts()
     {

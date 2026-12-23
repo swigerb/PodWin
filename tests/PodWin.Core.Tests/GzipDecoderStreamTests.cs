@@ -486,6 +486,82 @@ public sealed class GzipDecoderStreamTests
         Assert.Empty(Decode(Member(bits.ToArray(), [])));
     }
 
+    [Theory]
+    [InlineData(3, 3, true)]
+    [InlineData(3, 4, false)]
+    [InlineData(0, 1, false)]
+    public void AMatchMayReachBackToTheFirstByteAndNotOneByteFurther(int literals, int distance, bool accepted)
+    {
+        var bits = new DeflateBits().BlockHeader(true, 1);
+        var content = new List<byte>();
+        for (var i = 0; i < literals; i++)
+        {
+            bits.FixedSymbol('a' + i);
+            content.Add((byte)('a' + i));
+        }
+        DeflateBlocks.FixedMatch(bits, 3, distance);
+        bits.FixedSymbol(256);
+
+        if (accepted)
+        {
+            for (var i = 0; i < 3; i++)
+                content.Add(content[^distance]);
+            Assert.Equal(content.ToArray(), Decode(Member(bits.ToArray(), [.. content])));
+        }
+        else
+        {
+            Assert.Equal(ImageArchiveRefusal.GzipDamaged, Refusal(Member(bits.ToArray(), [1, 2, 3])).Reason);
+        }
+    }
+
+    [Fact]
+    public void AfterTheWindowMovesAMatchReadsTheRightByteAtEveryDistanceFromOneToTheLongest()
+    {
+        // Two stored blocks of 65,535 bytes fill the buffer to the point where it moves its last 32 KiB to the front. The first
+        // match is the first thing after the move. A byte differs from its neighbors, so a window that is one byte off, or one
+        // byte short, gives out another byte.
+        var content = Enumerable.Range(0, 2 * 65_535).Select(i => (byte)(i % 251)).ToList();
+        var bits = new DeflateBits();
+        DeflateBlocks.StoredBlocks(bits, [.. content], final: false);
+        bits.BlockHeader(true, 1);
+        foreach (var distance in new[] { 32_768, 1, 32_767, 2, 16_384 })
+        {
+            DeflateBlocks.FixedMatch(bits, 20, distance);
+            for (var i = 0; i < 20; i++)
+                content.Add(content[^distance]);
+        }
+        bits.FixedSymbol(256);
+
+        Assert.Equal(content.ToArray(), Decode(Member(bits.ToArray(), content.ToArray())));
+    }
+
+    [Theory]
+    [InlineData(100, true)]
+    [InlineData(200, false)]
+    public void AStreamIsStoppedWhenItsRatioIsOverTheLimitAndNotOnlyWhenItIsFarOverIt(int ratio, bool stopped)
+    {
+        // A literal and a thousand matches of 258 bytes at distance 1. A match takes 13 bits, so the ratio is about 157.
+        var bits = new DeflateBits().BlockHeader(true, 1).FixedSymbol('a');
+        for (var i = 0; i < 1000; i++)
+            DeflateBlocks.FixedMatch(bits, 258, 1);
+        bits.FixedSymbol(256);
+        var content = Enumerable.Repeat((byte)'a', 1 + 258 * 1000).ToArray();
+        var gzip = Member(bits.ToArray(), content);
+        var limits = ImageArchiveLimits.Default with { GzipRatioFloorBytes = 100_000, GzipRatio = ratio };
+        Assert.InRange(content.Length / (double)gzip.Length, 150, 160);
+
+        if (stopped)
+        {
+            var exception = Refusal(gzip, limits);
+            Assert.Equal(ImageArchiveRefusal.ExpansionTooLarge, exception.Reason);
+            Assert.Equal("100", exception.Detail);
+        }
+        else
+        {
+            Assert.Equal(content, Decode(gzip, limits));
+        }
+    }
+
     [Fact]
     public void AStreamThatExpandsFarMoreThanItsSizeIsStopped()
     {

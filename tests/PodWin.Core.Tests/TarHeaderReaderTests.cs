@@ -172,6 +172,25 @@ public sealed class TarHeaderReaderTests
     }
 
     [Theory]
+    [InlineData("00000000007", 7)]
+    [InlineData("00000000010", 8)]
+    [InlineData("00000000008", -1)]
+    [InlineData("00000000009", -1)]
+    [InlineData("0000000000/", -1)]
+    public void OnlyTheDigitsZeroToSevenMakeAnOctalSize(string digits, long expected)
+    {
+        var header = RawTar.Header("n", 0);
+        Encoding.ASCII.GetBytes(digits + "\0").CopyTo(header, 124);
+        RawTar.Checksum(header);
+        var tar = new RawTar().Raw(header, new byte[Math.Max(expected, 0)]).ToArray();
+
+        if (expected < 0)
+            Assert.Equal(ImageArchiveRefusal.TarDamaged, Refusal(tar));
+        else
+            Assert.Equal(expected, Assert.Single(ReadAll(tar)).Size);
+    }
+
+    [Theory]
     [InlineData("negative")]
     [InlineData("not-octal")]
     [InlineData("overflow")]
