@@ -56,7 +56,10 @@ internal sealed class FakeCopyProcess : IContainerCopyProcess
 
     public bool InputEndsEarly { get; set; }
 
-    /// <summary>What the input callback wrote.</summary>
+    /// <summary>What the input callback writes to, when a test needs more than a memory stream, for example one that cancels.</summary>
+    public Func<Stream>? InputFactory { get; set; }
+
+    /// <summary>What the input callback wrote, when it wrote to a memory stream.</summary>
     public byte[] Input { get; private set; } = [];
 
     /// <summary>Runs on the process's thread after the streams are done, for a test that must act in the middle.</summary>
@@ -74,15 +77,58 @@ internal sealed class FakeCopyProcess : IContainerCopyProcess
 
         if (streams.WriteInput is { } write)
         {
-            await using var input = new MemoryStream();
+            await using var input = InputFactory?.Invoke() ?? new MemoryStream();
             await write(input, cancellationToken);
-            Input = input.ToArray();
+            if (input is MemoryStream memory)
+                Input = memory.ToArray();
         }
 
         if (AfterStreams is { } after)
             await after();
         return new ContainerCopyProcessResult(ExitCode, Failure, InputEndsEarly);
     }
+}
+
+/// <summary>A stream that cancels a token once it has been given some bytes, like a person pressing Cancel mid-copy.</summary>
+internal sealed class CancelingSink(CancellationTokenSource cancellation, long afterBytes) : Stream
+{
+    private long written;
+
+    public override bool CanRead => false;
+    public override bool CanSeek => false;
+    public override bool CanWrite => true;
+    public override long Length => written;
+    public override long Position
+    {
+        get => written;
+        set => throw new NotSupportedException();
+    }
+
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+
+    public override void Write(ReadOnlySpan<byte> buffer)
+    {
+        written += buffer.Length;
+        if (written >= afterBytes)
+            cancellation.Cancel();
+    }
+
+    public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Write(buffer.Span);
+        return ValueTask.CompletedTask;
+    }
+
+    public override void Flush()
+    {
+    }
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
 }
 
 /// <summary>Delivers some bytes and then waits until the read is canceled, like a container that stops sending.</summary>
