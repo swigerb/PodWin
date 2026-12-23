@@ -2660,6 +2660,16 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunGroupHeaderAttention" xml:space="preserve"><value>{0} (needs attention)</value></data>
   <data name="ContainerRunMorePortsNeedPublish" xml:space="preserve"><value>Turn on “Publish one port to this PC only” first. Then you can add more ports.</value></data>
   <data name="ContainerRunPortsUnknown" xml:space="preserve"><value>PodWin couldn't read which ports this PC uses, so it can't tell whether this port is free.</value></data>
+  <data name="ContainerRunPortMovedInUse" xml:space="preserve"><value>Port {0} is in use. PodWin chose {1}.</value><comment>Under the host port of a starter's form. {0} is the port that the starter suggested, {1} the free port that PodWin put in its place.</comment></data>
+  <data name="ContainerRunPortMovedReserved" xml:space="preserve"><value>Windows doesn't let PodWin use port {0}. PodWin chose {1}.</value><comment>Under the host port of a starter's form. {0} is the port that the starter suggested, {1} the free port that PodWin put in its place.</comment></data>
+  <data name="ContainerRunRowEnvironmentDerivedNote" xml:space="preserve"><value>{0} is set to {1} when you accept the license.</value><comment>Stands where the field of a value would be, when only accepting a license sets that value. {0} is the name of the environment value, {1} what it is set to.</comment></data>
+  <data name="ContainerRunMountOptional" xml:space="preserve"><value>This folder is optional. Leave it empty to share nothing.</value></data>
+  <data name="ContainerRunMountOptionalPurpose" xml:space="preserve"><value>{0}. This folder is optional. Leave it empty to share nothing.</value><comment>{0} is what the starter says the folder holds, without a final period.</comment></data>
+  <data name="StarterLaunchStep" xml:space="preserve"><value>Step {0} of {1}</value><comment>Which of the two steps of Pull and run a dialog or status line belongs to.</comment></data>
+  <data name="StarterLaunchStepTitle" xml:space="preserve"><value>Step {0} of {1}: {2}</value><comment>Title of a dialog of Pull and run. {0} is the step, {1} the number of steps, {2} what the dialog asks.</comment></data>
+  <data name="StarterLaunchRunFormTitle" xml:space="preserve"><value>Run image</value><comment>Follows "Step 2 of 2:" in the title of the Run form of Pull and run.</comment></data>
+  <data name="StarterLaunchRunFormName" xml:space="preserve"><value>Run an image as a container</value><comment>Follows "Step 2 of 2:" in the accessible name of the Run form of Pull and run.</comment></data>
+  <data name="StarterLaunchReviewImage" xml:space="preserve"><value>PodWin pulled this image in step 1. The container starts from exactly that image ID.</value></data>
   <data name="ContainerRunVolumesUnavailable" xml:space="preserve"><value>You can't choose a volume now, because the list of volumes isn't current. Open Volumes and refresh it.</value></data>
   <data name="ContainerRunRestartUnavailable" xml:space="preserve"><value>Restart policies need WSLc 3.1.0 or later in PodWin and in the installed runtime.</value></data>
   <data name="ContainerRunRestartNote" xml:space="preserve"><value>The restart policy can't be changed after the container is created. To change it, create the container again.</value></data>

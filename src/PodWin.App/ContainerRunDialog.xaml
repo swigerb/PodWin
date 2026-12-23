@@ -57,6 +57,10 @@
                                AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('PortContainerError', Number), Mode=OneWay}"
                                Text="{x:Bind ContainerPortMessage, Mode=OneWay}"
                                Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(ContainerPortMessage), Mode=OneWay}" />
+                    <TextBlock x:Name="RowHostPortNote" Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
+                               AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('PortHostNote', Number), Mode=OneWay}"
+                               Text="{x:Bind HostPortNote, Mode=OneWay}"
+                               Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(HostPortNote), Mode=OneWay}" />
                 </StackPanel>
                 <Button Grid.Column="1" Click="RemovePort_Click"
                         AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('PortRemove', Number), Mode=OneWay}"
@@ -132,8 +136,19 @@
                                AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvValueError', Number), Mode=OneWay}"
                                Text="{x:Bind ValueMessage, Mode=OneWay}"
                                Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(ValueMessage), Mode=OneWay}" />
+                    <!-- What a starter says the value is for, and what accepting a license sets. A value that a license sets has no
+                         field: nobody types it. -->
+                    <TextBlock Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
+                               AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvDescription', Number), Mode=OneWay}"
+                               Text="{x:Bind Description, Mode=OneWay}"
+                               Visibility="{x:Bind local:ContainerRunDialog.VisibleWhen(HasDescription), Mode=OneWay}" />
+                    <TextBlock TextWrapping="Wrap"
+                               AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvDerived', Number), Mode=OneWay}"
+                               Text="{x:Bind DerivedValueNote, Mode=OneWay}"
+                               Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(DerivedValueNote), Mode=OneWay}" />
                     <CheckBox x:Name="VariableHiddenBox" Content="{x:Bind HiddenText}"
                               IsChecked="{x:Bind IsHidden, Mode=TwoWay}"
+                              Visibility="{x:Bind local:ContainerRunDialog.VisibleWhen(ShowsHiddenChoice), Mode=OneWay}"
                               AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvHidden', Number), Mode=OneWay}"
                               AutomationProperties.Name="{x:Bind HiddenLabel, Mode=OneWay}" />
                     <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}"
@@ -182,6 +197,10 @@
                 <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center"
                            Style="{ThemeResource BodyStrongTextBlockStyle}" />
                 <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="{StaticResource PodWinSpaceXSmall}">
+                    <TextBlock Text="{x:Bind OptionalNote, Mode=OneWay}" TextWrapping="Wrap"
+                               Style="{StaticResource PodWinCaptionStyle}"
+                               AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountOptional', Number), Mode=OneWay}"
+                               Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(OptionalNote), Mode=OneWay}" />
                     <Grid x:Name="MountFolderPanel" x:Load="{x:Bind IsFolder}" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -320,6 +339,11 @@
                                AutomationProperties.AutomationId="ContainerRunContainerPortError"
                                Text="{x:Bind ViewModel.Messages.ContainerPort, Mode=OneWay}"
                                Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(ViewModel.Messages.ContainerPort), Mode=OneWay}" />
+                    <!-- What PodWin did to the host port that a starter suggested. It goes when the person types another port. -->
+                    <TextBlock x:Name="HostPortNoteText" Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
+                               AutomationProperties.AutomationId="ContainerRunHostPortNote"
+                               Text="{x:Bind ViewModel.HostPortNote, Mode=OneWay}"
+                               Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(ViewModel.HostPortNote), Mode=OneWay}" />
                     <TextBlock x:Name="PortsNote" Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
                                AutomationProperties.AutomationId="ContainerRunPortsNote"
                                Text="{x:Bind ViewModel.PortsNote, Mode=OneWay}"

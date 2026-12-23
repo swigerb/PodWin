@@ -6,9 +6,14 @@ namespace PodWin.Presentation;
 
 public static class ContainerRunConsentText
 {
+    /// <param name="afterPull">
+    /// True for the review of step 2 of "Pull &amp; run": its title says so, and its explanation says that the image is the one that
+    /// step 1 pulled.
+    /// </param>
     public static ConsentContent Review(
         IUiStrings strings,
-        OrdinaryContainerRunPlan plan)
+        OrdinaryContainerRunPlan plan,
+        bool afterPull = false)
     {
         ArgumentNullException.ThrowIfNull(strings);
         ArgumentNullException.ThrowIfNull(plan);
@@ -44,13 +49,14 @@ public static class ContainerRunConsentText
         if (plan.Restart != OrdinaryRestartPolicy.No)
             fields.Add(new(strings.GetString("ContainerRunFieldRestart"), RunRestartText.Label(strings, plan.Restart)));
 
+        var title = string.Format(
+            CultureInfo.CurrentCulture,
+            strings.GetString("ContainerRunConsentTitle"),
+            plan.Name);
         return new(
-            string.Format(
-                CultureInfo.CurrentCulture,
-                strings.GetString("ContainerRunConsentTitle"),
-                plan.Name),
+            afterPull ? StarterLaunchText.WithStep(strings, 2, title) : title,
             fields.ToImmutable(),
-            Explanation(strings, plan),
+            Explanation(strings, plan, afterPull),
             strings.GetString("ContainerRunConsentPrimary"),
             strings.GetString("ShellDialogCancel"),
             ConsentTone.Caution);
@@ -83,9 +89,11 @@ public static class ContainerRunConsentText
         strings.GetString(mount.ReadOnly ? "ContainerRunAccessReadOnly" : "ContainerRunAccessReadWrite"));
 
     // The warnings are in the explanation: what a shared folder lets the container do, and what the command line route shows.
-    private static string Explanation(IUiStrings strings, OrdinaryContainerRunPlan plan)
+    private static string Explanation(IUiStrings strings, OrdinaryContainerRunPlan plan, bool afterPull)
     {
         List<string> paragraphs = [strings.GetString("ContainerRunConsentExplanation")];
+        if (afterPull)
+            paragraphs.Add(strings.GetString("StarterLaunchReviewImage"));
         var folders = plan.Mounts.Where(mount => mount.Kind == OrdinaryRunMountKind.WindowsFolder).ToArray();
         if (folders.Any(mount => mount.ReadOnly))
             paragraphs.Add(strings.GetString("ContainerRunReviewWarnFolderRead"));
