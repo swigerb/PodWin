@@ -176,6 +176,8 @@ the second attempt and requires the completion status, the exact fake dispatch (
 on screen inside the inventory list. It then pulls a synthetic failing reference (owned:image-pull-fail) and requires the single shell Operation failed notice with the exact failure message, no page failure banner, and no completion text, then pulls a synthetic cancelable reference, invokes Cancel pull, and requires the exact cancellation status (owned:image-pull-cancel). After a final Refresh neither reference may be listed. The owner is released by the normal-close consent. Fake-only; it never touches real WSL or a registry.
 .PARAMETER ImagePicker
 Drives the Pull image dialog against the owned-session fixture. The launch starts the dialog's lists file damaged, lets policy block Quay.io and makes this PC ARM64, all from memory: no file, registry key or network is touched, and the three registries answer from memory. It opens the dialog and checks the Safe starters list, its pills, the filter, the reading order of a row, the damaged-file notice with Start a new list, and that every one of these dispatches nothing (the exact fake trace stays as it was). It chooses a starter with Down and Enter, reviews it and declines the confirmation with no dispatch, then chooses an x64-only starter and requires the short architecture notice in the line above the buttons, not the sentence in full, and the sentence in full in the confirmation. Under Type a reference it requires the reason for an empty, an invalid and a blocked reference and the notice for a typed starter. It requires a blocked row that cannot be chosen. Under Microsoft Artifact Registry it requires that choosing it and typing ask nothing, that Search shows the first-use notice with Not now focused, that Not now asks nothing, and that Allow asks once; then it opens a repository with Enter, filters and looks up a tag, chooses one, and requires that the line above the buttons does not carry the digest, and that the review does, with the sentence of the architecture notice for a tag of another architecture. It requires the answers for no results, offline, a rate limit with the time to try again, a canceled search (Cancel search and Escape, with no retry) and a second page. Under Docker Hub it requires Look up instead of Search, the three hosts in the notice, the remaining anonymous pulls, a permission that is remembered, Take back, and a tag of another architecture. It requires that policy disables Quay.io and that leaving the choice cancels a running search. Every lookup is a lookup: entry in the exact fake trace, so the run proves that nothing asked a registry before Allow. After Start a new list it requires the focus back in the filter box, pins and unpins, confirms one synthetic pull (owned:image-pull) and requires it under Recent. In Light and Dark it requires the line above the buttons and both buttons fully visible and at least one whole row. The short notice about the architecture is in the line above the buttons, or at the top of the list when the window leaves the list less than one whole row, and it is in the line at the default window with the usual text size. Add -MinimumSize, and run it at 200 percent text size with -ExpectTextScale 2, for the 900 x 640 requirement. Fake-only.
+.PARAMETER ManagedPolicy
+Launches --native-smoke-managed-policy, a NativeSmoke-only fixture of an organization that turned off WSL containers. The policy key is a fake in memory (containers Blocked, the privileged policy a text value, 200 allowed registries and the first of them 253 characters long), and the fake WSLc accepts the first discovery and refuses every later one with WSLC_E_CONTAINER_DISABLED, as WSLc refuses once the policy took effect. Nothing real is read, asked or changed. The harness requires that the setup card offers Create session while WSLc accepts, although the policy says Blocked. It opens Environment and requires Managed by your organization with the exact name of each row (Blocked, Couldn't read and Allowed), a list of 200 registries that scrolls inside the page, the longest name wrapped inside the list, and that Copy list and Refresh say what they did and dispatch nothing, in Light and Dark. Reading the policy again must leave Create session in place. An explicit discovery is then refused: the notice names the policy plainly, the first step of the setup card says first that containers are turned off, no session or storage action remains and Check again is the one action, and Check again is refused again with the same result. It needs English and runs alone or with -MinimumSize. Run it at 200 percent text size with -ExpectTextScale 2 and with -ExpectHighContrast. Fake-only.
 .PARAMETER ImageLoad
 Drives the dark image archive load journey against the owned-session fixture with a fake file picker and fake staging (no real picker, disk copy or WSLc). On Images it declines the load confirmation (no owned:image-load), then loads a synthetic archive that fails (owned:image-load-fail), one that is canceled with Cancel load (owned:image-load-cancel), and one that succeeds (owned:image-load), requiring the exact outcome text each time and one owned:image-load-cleanup per dispatched load.
 It checks the after-load snapshot message and verifies that the synthetic image appears only after Refresh. Fake-only.
@@ -355,6 +357,7 @@ param(
     [switch] $CloseDialogFast,
     [switch] $ImagePull,
     [switch] $ImagePicker,
+    [switch] $ManagedPolicy,
     [switch] $ImageTag,
     [switch] $ImageLoad,
     [switch] $Volumes,
@@ -475,6 +478,7 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
         'EmptyPicker+OwnedSession' = 'OwnedSessionEmptyPicker'
         'ImagePull+PseudoLocale' = 'ImagePull'
         'ImagePicker+MinimumSize' = 'ImagePicker'
+        'ManagedPolicy+MinimumSize' = 'ManagedPolicy'
         'MinimumSize+Volumes' = 'Volumes'
         'PseudoLocale+Volumes' = 'Volumes'
     }
@@ -1017,6 +1021,8 @@ function Stop-CloseWithDialogWatchdog {
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ImagePicker.ps1')
 
+. (Join-Path $PSScriptRoot 'Test-Startup.ManagedPolicy.ps1')
+
 . (Join-Path $PSScriptRoot 'Test-Startup.ImageLoad.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.WindowPointer.ps1')
@@ -1239,6 +1245,7 @@ try {
     if ($Events) { $startInfo.Arguments = '--native-smoke-events' }
     if ($ImagePull) { $startInfo.Arguments = '--native-smoke-owned-session' }
     if ($ImagePicker) { $startInfo.Arguments = '--native-smoke-owned-session --native-smoke-image-picker' }
+    if ($ManagedPolicy) { $startInfo.Arguments = '--native-smoke-managed-policy' }
     if ($resolvedScenario -eq 'ImageTag') { $startInfo.Arguments = '--native-smoke-image-tag' }
     if ($resolvedScenario -eq 'ImageLoad') { $startInfo.Arguments = '--native-smoke-image-load' }
     if ($AgentSandboxes) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-populated' }
@@ -1468,6 +1475,12 @@ try {
     if ($ImagePicker) {
         $phase = 'pull image dialog journey'
         Assert-ImagePickerJourney
+        return
+    }
+
+    if ($ManagedPolicy) {
+        $phase = 'managed by your organization journey'
+        Assert-ManagedPolicyJourney
         return
     }
 

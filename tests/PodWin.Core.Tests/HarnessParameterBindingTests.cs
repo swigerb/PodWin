@@ -48,6 +48,8 @@ public sealed class HarnessParameterBindingTests
             Case("-ImagePull", "ImagePull"),
             Case("-ImagePicker", "ImagePicker"),
             Case("-ImagePicker -MinimumSize", "ImagePicker"),
+            Case("-ManagedPolicy", "ManagedPolicy"),
+            Case("-ManagedPolicy -MinimumSize", "ManagedPolicy"),
             Case("-ImageTag", "ImageTag"),
             Case("-ImageLoad", "ImageLoad"),
             Case("-ImageRemove", "ImageRemove"),
@@ -108,6 +110,8 @@ public sealed class HarnessParameterBindingTests
             Invalid("-ContainerRun -ImagePull"),
             Invalid("-ImagePicker -ImagePull"),
             Invalid("-ImagePicker -PseudoLocale"),
+            Invalid("-ManagedPolicy -ImagePicker"),
+            Invalid("-ManagedPolicy -PseudoLocale"),
             Invalid("-ContainerRun -Volumes")
         };
 

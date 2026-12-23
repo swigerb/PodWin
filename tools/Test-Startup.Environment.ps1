@@ -13,6 +13,11 @@
 }
 
 function Assert-EnvironmentActions {
+    # No policy is set in this scenario, so Managed by your organization is not on the page at all.
+    if ((By-Id 'EnvironmentManagedRefresh') -or (By-Id 'EnvironmentManagedRows')) {
+        throw 'Environment showed Managed by your organization although no policy is set.'
+    }
+    Write-Host 'PASS: Environment has no Managed by your organization section when no policy is set.'
     $hostBuild = [Environment]::OSVersion.Version.Build
     $hostArchitecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
     $capabilityExpectations = Get-EnvironmentCapabilityExpectations $hostBuild $hostArchitecture
