@@ -534,6 +534,38 @@ public sealed class AgentSandboxesConnectTests
         Assert.Single(said);
     }
 
+    // Both bars say that they opened under the same id, and a screen reader keeps only the newest of them. The result of the
+    // request that turns MCP on therefore opens first, and the notice after it, so that the result does not replace the
+    // notice before it is read. That holds for a notice that opens and for one that is open and says something new.
+    [Theory]
+    [InlineData(false, "notice opens")]
+    [InlineData(true, "notice says its new message")]
+    public async Task TheNoticeOpensOrSaysItsNewMessageAfterTheResultOfTheRequestThatTurnsMcpOn(bool openAtStart, string notice)
+    {
+        await using var h = new SandboxUiHarness();
+        h.Store.Settings = new(Appearance.Dark, null, new(openAtStart, new NetworkPolicy([]), new SandboxLimits(), 2, 2048));
+        using var view = Build(h, new LaunchController(h.Session), out var settings);
+        await settings.LoadAsync(CancellationToken.None);
+        view.Activate();
+        await view.RefreshAsync(CancellationToken.None);
+        Assert.Equal(openAtStart, view.IsEarlierConfigurationsVisible);
+        var order = new List<string>();
+        view.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(AgentSandboxesViewModel.HasLastAction) && view.HasLastAction)
+                order.Add("result opens");
+            if (args.PropertyName == nameof(AgentSandboxesViewModel.IsEarlierConfigurationsVisible) &&
+                view.IsEarlierConfigurationsVisible)
+                order.Add("notice opens");
+        };
+        view.OpenEarlierConfigurationsChanged += (_, _) => order.Add("notice says its new message");
+
+        await view.SetMcpEnabledAsync(true, CancellationToken.None);
+
+        Assert.Equal(["result opens", notice], order);
+        Assert.True(view.IsEarlierConfigurationsVisible);
+    }
+
     // The name is a bound property. It is raised together with the message, or a screen reader would read the name that
     // belonged to the last cause.
     [Fact]

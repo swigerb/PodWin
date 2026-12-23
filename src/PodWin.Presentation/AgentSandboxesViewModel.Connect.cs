@@ -189,6 +189,11 @@ public sealed partial class AgentSandboxesViewModel
     // when it stays open and says something else.
     private void TrackEarlierConfigurations()
     {
+        // The result of the request that turns MCP on opens first, and the notice opens after it, from the UpdateHost that
+        // ends the request. Both bars say that they opened under the same id, and a screen reader keeps only the newest, so
+        // the notice has to come last or the result would replace it before it is read.
+        if (enablePending)
+            return;
         var wasOpen = IsEarlierConfigurationsVisible;
         var previousKey = earlierConfigurationsKey;
         var serving = McpState == AgentMcpState.Serving;
@@ -201,7 +206,7 @@ public sealed partial class AgentSandboxesViewModel
         else if (!serving && wasServing)
             IsEarlierConfigurationsVisible = false;
         wasServing = serving;
-        if (!launchNoticeChecked && settings.IsLoaded && !enablePending)
+        if (!launchNoticeChecked && settings.IsLoaded)
         {
             launchNoticeChecked = true;
             if (!serving && !servedInThisLaunch && settings.CurrentAgentSandboxes.Enabled)

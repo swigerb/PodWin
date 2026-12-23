@@ -67,8 +67,10 @@ and their description says why. The notice about earlier configurations
 it opens, and through the shared voice when it stays open and says something else
 (MCP turns on while the notice from the start of the launch shows). The result line
 (``AgentSandboxesLastAction``) says only that the preference was saved and never
-repeats the sentence. The notice's accessible name is its title and its message,
-with a sentence end after the title so that a screen reader pauses before the
+repeats the sentence, and the notice opens or says its new message after the result
+line, because the two bars announce that they opened under the same id and a screen
+reader keeps only the newest. The notice's accessible name is its title and its
+message, with a sentence end after the title so that a screen reader pauses before the
 message.
 
 In the Destroy approval and in the retained-data dialog, the tag is also a line
