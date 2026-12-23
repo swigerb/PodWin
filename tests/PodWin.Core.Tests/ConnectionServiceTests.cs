@@ -268,6 +268,47 @@ public sealed class ConnectionServiceTests
     }
 
     [Fact]
+    public async Task InspectByFullIdReadsOnlyThatContainerOfTheExactConnectedSession()
+    {
+        var inspect = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "container-inspect.json"));
+        var runner = new FakeRunner(discovery) { InspectOutput = inspect };
+        var prerequisites = new FakeRuntimePrerequisites();
+        var service = new ConnectionService(new(runner), new FakeDialogs((_, _) => Task.FromResult(true)), prerequisites);
+        await service.ConnectAsync(session, default);
+        runner.Calls.Clear();
+        prerequisites.Calls.Clear();
+
+        var result = await service.ReadInspectJsonAsync(session, "synthetic-container", default);
+
+        Assert.Equal(inspect, result);
+        Assert.Equal(RuntimeOperation.Inspect, Assert.Single(prerequisites.Calls));
+        Assert.Equal(["info", "--format", "json"], runner.Calls[0]);
+        Assert.Equal(
+            ["--session", session.Name, "container", "inspect", "--format", "json", "synthetic-container"], runner.Calls[1]);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.ReadInspectJsonAsync(session with { Id = 5 }, "synthetic-container", default));
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => service.ReadInspectJsonAsync(session, "--all", default));
+        Assert.Equal(3, runner.Calls.Count);
+    }
+
+    [Fact]
+    public async Task TheGenerationChangesWithEveryConnectAndDisconnectAndNeverReturnsToAnOldValue()
+    {
+        var service = new ConnectionService(
+            new(new FakeRunner(discovery)), new FakeDialogs((_, _) => Task.FromResult(true)), new FakeRuntimePrerequisites());
+        var start = service.Generation;
+
+        await service.ConnectAsync(session, default);
+        var connected = service.Generation;
+        service.Disconnect();
+        var disconnected = service.Generation;
+        await service.ConnectAsync(session, default);
+        var reconnected = service.Generation;
+
+        Assert.True(connected > start && disconnected > connected && reconnected > disconnected);
+    }
+
+    [Fact]
     public async Task RemoveImagesChecksTheImageRemovePrerequisiteGate()
     {
         var imageId =

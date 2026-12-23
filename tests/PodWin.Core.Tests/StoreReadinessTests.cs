@@ -278,7 +278,7 @@ public sealed class StoreReadinessTests
             SourceTree.Read(@"src\PodWin.App\AppServices.cs"), "PODWIN_STORE");
 
         Assert.Contains(
-            "services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag, SupportsContainerRun, SupportsImageLoad));",
+            "services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag, SupportsContainerRun, SupportsImageLoad, SupportsOpenShell));",
             storeServices,
             StringComparison.Ordinal);
         Assert.DoesNotContain(
@@ -415,7 +415,8 @@ public sealed class StoreReadinessTests
             "provider.GetRequiredService<IUiStrings>()," +
             "provider.GetRequiredService<PodWinChannelCapabilities>()," +
             "provider.GetService<LocalDiagnostics>()," +
-            "provider.GetRequiredService<ISessionOwnerFactory>().IsCreateQualifiedOnHost))",
+            "provider.GetRequiredService<ISessionOwnerFactory>().IsCreateQualifiedOnHost," +
+            "provider.GetService<OpenShellList>()))",
             string.Concat(sessions.Where(character => !char.IsWhiteSpace(character))),
             StringComparison.Ordinal);
         Assert.Contains(

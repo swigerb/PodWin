@@ -14,7 +14,7 @@ public sealed class ShellSourceContractTests
 
     // The pure data types of the shell launch. Presentation and the interface-test build may use these and nothing
     // else from PodWin.Core.Shells: every other type touches Windows or belongs to the broker.
-    private static readonly string[] pureShellTypes =
+    internal static readonly string[] PureShellTypes =
     [
         "ShellLaunchState", "ShellLaunchReason", "ShellLaunchResult", "ShellLaunchRequest", "IShellLaunchGuard",
         "IShellLaunchLog", "NullShellLaunchLog", "ShellBrokerTexts", "ShellInput", "ShellLimits", "ShellQualification"
@@ -25,9 +25,9 @@ public sealed class ShellSourceContractTests
         "ShellLaunch.cs", "ShellInput.cs", "ShellMessages.cs", "ShellLimits.cs", "ShellQualification.cs"
     ];
 
-    private static readonly Regex smokeForbidden = new(
+    internal static readonly Regex SmokeForbidden = new(
         @"\b(" + string.Join("|", typeof(ShellInput).Assembly.GetTypes()
-            .Where(type => type.Namespace == "PodWin.Core.Shells" && !type.IsNested && !pureShellTypes.Contains(type.Name))
+            .Where(type => type.Namespace == "PodWin.Core.Shells" && !type.IsNested && !PureShellTypes.Contains(type.Name))
             .Select(type => Regex.Escape(type.Name))
             .Order(StringComparer.Ordinal)) + @")\b",
         RegexOptions.CultureInvariant);
@@ -269,7 +269,7 @@ public sealed class ShellSourceContractTests
             if (removed.Any(pattern => Matches(pattern, inApp)) && !included.Any(pattern => Matches(pattern, inApp)))
                 continue;
             var text = File.ReadAllText(Path.Combine(SourceTree.Root(), relative));
-            if (smokeForbidden.IsMatch(SmokeVisible(text)))
+            if (SmokeForbidden.IsMatch(SmokeVisible(text)))
                 offenders.Add(relative);
         }
 
@@ -278,7 +278,7 @@ public sealed class ShellSourceContractTests
 
     [Fact]
     public void PresentationUsesOnlyThePureShellTypes() =>
-        Assert.Empty(ShellSourceScan.FilesWhere(@"src\PodWin.Presentation", text => smokeForbidden.IsMatch(text)));
+        Assert.Empty(ShellSourceScan.FilesWhere(@"src\PodWin.Presentation", text => SmokeForbidden.IsMatch(text)));
 
     [Fact]
     public void ThePureShellTypesExistAndTouchNoWindowsApi()
@@ -288,7 +288,7 @@ public sealed class ShellSourceContractTests
             .Select(type => type.Name)
             .ToHashSet(StringComparer.Ordinal);
 
-        Assert.All(pureShellTypes, name => Assert.Contains(name, existing));
+        Assert.All(PureShellTypes, name => Assert.Contains(name, existing));
         foreach (var file in pureShellFiles)
             Assert.DoesNotMatch(
                 @"DllImport|LibraryImport|SupportedOSPlatform|ProcessStartInfo|NamedPipe|Process\.Start|\bShellNative\b",
@@ -309,7 +309,7 @@ public sealed class ShellSourceContractTests
     [InlineData("var c = ShellLaunchState.Opened; var d = new ShellLaunchRequest(a, b, c, d, e);", false)]
     [InlineData("using PodWin.Core.Shells;\nvar t = new ShellBrokerTexts(a, b, c, d, e);", false)]
     public void TheSmokeScannerSeesWhatTheSmokeCompilerSees(string source, bool visibleInSmoke) =>
-        Assert.Equal(visibleInSmoke, smokeForbidden.IsMatch(SmokeVisible(source)));
+        Assert.Equal(visibleInSmoke, SmokeForbidden.IsMatch(SmokeVisible(source)));
 
     // The Store and the Direct smoke builds each see their own branches.
     private static string SmokeVisible(string text) => string.Concat(
