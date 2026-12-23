@@ -1753,6 +1753,12 @@ Si un paso falla, PodWin detiene la secuencia y usted sigue conectado.</value>
   <data name="ShellUpdateBusyMessage" xml:space="preserve">
     <value>Complete o cancele la acción de actualización antes de usar WSLc.</value>
   </data>
+  <data name="ShellBusyTitle" xml:space="preserve">
+    <value>PodWin está ocupado</value>
+  </data>
+  <data name="ShellBusyMessage" xml:space="preserve">
+    <value>Hay otra operación en curso, así que PodWin no cambió nada. Inténtelo de nuevo cuando termine.</value>
+  </data>
   <data name="ShellSnapshotStale" xml:space="preserve">
     <value>Última instantánea conocida: {0:g}. No se pudo realizar la última actualización.</value>
   </data>
