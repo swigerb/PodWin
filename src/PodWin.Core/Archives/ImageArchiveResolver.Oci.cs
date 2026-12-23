@@ -87,13 +87,17 @@ internal sealed partial class ImageArchiveResolver
         return ReadImage(scan, chosen, tags, sourceBytes);
     }
 
-    // The entries of an OCI index, after the checks that an index and an image manifest list share.
-    private static JsonElement EntriesOf(JsonElement root, string[] mediaTypes, string? expectedMediaType = null)
+    // The entries of an OCI index, after the checks that an index and an image manifest list share. An index cannot name more
+    // images than the archive has files, so a list that is longer is refused before one entry is read, and the loops that read
+    // the entries have at most that many to go through.
+    private JsonElement EntriesOf(JsonElement root, string[] mediaTypes, string? expectedMediaType = null)
     {
         if (root.ValueKind != JsonValueKind.Object || !HasUniqueAsciiNames(root) || !IsSchemaTwo(root) ||
             !MediaTypeFits(root, mediaTypes, expectedMediaType) ||
             !root.TryGetProperty("manifests", out var list) || list.ValueKind != JsonValueKind.Array)
             throw Refuse(ImageArchiveRefusal.ManifestInvalid);
+        if (list.GetArrayLength() > limits.MaxOuterMembers)
+            throw new ImageArchiveRefusedException(ImageArchiveRefusal.TooManyMembers, detail: ScanBudget.Digits(limits.MaxOuterMembers));
         return list;
     }
 
@@ -156,13 +160,19 @@ internal sealed partial class ImageArchiveResolver
         return [];
     }
 
-    private string[] TagsOf(IEnumerable<string> names)
+    // The tags of the names that an OCI layout gives its image. Test seam: the loop stops at the first name over the limit.
+    internal string[] TagsOf(IEnumerable<string> names)
     {
-        var tags = new SortedSet<string>(names, StringComparer.Ordinal);
+        // The loop stops at the first name over the limit and does not go through the rest.
+        var tags = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var name in names)
+        {
+            tags.Add(name);
+            if (tags.Count > limits.MaxTags)
+                throw new ImageArchiveRefusedException(ImageArchiveRefusal.TooManyTags, detail: ScanBudget.Digits(limits.MaxTags));
+        }
         if (tags.Count == 0)
             throw Refuse(ImageArchiveRefusal.NoImageName);
-        if (tags.Count > limits.MaxTags)
-            throw new ImageArchiveRefusedException(ImageArchiveRefusal.TooManyTags, detail: ScanBudget.Digits(limits.MaxTags));
         return tags.ToArray();
     }
 

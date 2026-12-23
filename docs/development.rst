@@ -1320,6 +1320,13 @@ needs a big file:
   kept, because nothing can follow it;
 * JSON: 1 MiB for one document, 8 MiB for all documents held in memory together, and
   32 levels;
+* lists in a JSON document: the parser knows how long an array is before it reads an
+  element, so a list of layers of more than 128 names (in a ``manifest.json``, a config
+  or an OCI manifest) and a list of entries of an OCI index of more than 4,096 (the
+  limit of members of the outer archive) are refused by their length, before one element
+  is read or kept, with ``TooManyLayers`` and ``TooManyMembers``. A list of tags may
+  repeat a tag, so its length proves nothing: the loop stops at the ninth different tag
+  and does not check or keep the rest;
 * gzip: a stream is stopped when it gave out more than 1 GiB and that is more than 200
   times its input, so that a layer with a file of 300 MiB of zeros is read. A gzip file
   may unpack to at most 33 GiB. A stream may have 1,024

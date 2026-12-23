@@ -128,6 +128,12 @@ internal sealed class ScanBudget(ImageArchiveLimits limits)
 /// powers of two, which is 8 MiB for a document of 1 MiB; three documents are open at once in an OCI layout; and the check for
 /// repeated property names holds up to 10 MiB of names. That is 34 MiB for 20 MiB that stay, so 54 MiB.
 /// </para>
+/// <para>
+/// A list in a document does not grow with the size of the document. The parser knows how long an array is before one element
+/// of it is read, so the resolver refuses a list of layers of more than 128 names, and a list of entries of an index of more
+/// than 4,096 entries, without reading them, and the loop over the tags stops at the ninth different one. What it keeps of them
+/// is a few thousand small objects at the most.
+/// </para>
 /// </remarks>
 internal sealed class ImageArchiveScanner(
     ImageArchiveLimits limits, IProgress<ArchiveCopyProgress>? progress, CancellationToken token, TimeProvider? clock = null)

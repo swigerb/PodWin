@@ -402,6 +402,10 @@ public sealed class ImageArchiveRefusalTests
             Model: Manifest(text => text.Replace("base:v2", "base:v2" + new string('x', 600)))),
         new("nine-tags", ImageArchiveRefusal.TooManyTags, Detail: "8",
             Image: _ => new() { Tags = [.. Enumerable.Range(1, 9).Select(i => $"example.invalid/base:t{i}")] }),
+        // A list is refused by its length, or cut at the limit, before the rest of it is read. Each of these has an element behind
+        // the limit that would be refused for another reason if it were read, so a reader that reads first says that reason.
+        new("tag-list-is-cut-at-the-first-tag-over-the-limit", ImageArchiveRefusal.TooManyTags, AppliesTo: ManifestJson, Detail: "8",
+            Image: _ => new() { Tags = [.. Enumerable.Range(1, 9).Select(i => $"example.invalid/base:t{i}"), "example.invalid/Base:t10"] }),
 
         // The config.
         new("config-is-swapped", ImageArchiveRefusal.HashMismatch,
@@ -764,6 +768,17 @@ public sealed class ImageArchiveRefusalTests
             Limits: _ => Lower(limits => limits with { MaxLayerBytes = layers[0].Length - 1 })),
         new("too-many-layers", ImageArchiveRefusal.TooManyLayers, Detail: "2",
             Limits: _ => Lower(limits => limits with { MaxLayers = 2 })),
+        new("manifest-lists-more-layers-than-the-limit-and-one-is-not-a-string", ImageArchiveRefusal.TooManyLayers,
+            AppliesTo: ManifestJson, Detail: "2", Model: Manifest(text => text.Replace("\"Layers\":[", "\"Layers\":[7,")),
+            Limits: _ => Lower(limits => limits with { MaxLayers = 2 })),
+        new("config-lists-more-layers-than-the-limit-and-one-is-not-a-string", ImageArchiveRefusal.TooManyLayers, Detail: "2",
+            Image: _ => PoisonedDiffIds(), Limits: _ => Lower(limits => limits with { MaxLayers = 2 })),
+        new("index-lists-more-entries-than-the-archive-has-files-and-one-is-no-descriptor", ImageArchiveRefusal.TooManyMembers,
+            AppliesTo: Oci, Detail: Defect.AnyDetail, Model: model => EditIndex(root => MoreEntriesThanFiles(root, model))(model),
+            Limits: model => Lower(limits => limits with { MaxOuterMembers = model.Members.Count })),
+        new("platform-index-lists-more-entries-than-the-archive-has-files-and-one-is-no-descriptor", ImageArchiveRefusal.TooManyMembers,
+            AppliesTo: OciBuildx, Detail: Defect.AnyDetail, Model: model => EditImageIndex(root => MoreEntriesThanFiles(root, model))(model),
+            Limits: model => Lower(limits => limits with { MaxOuterMembers = model.Members.Count })),
         new("too-many-entries", ImageArchiveRefusal.TooManyEntries, Detail: Defect.AnyDetail,
             Limits: _ => Lower(limits => limits with { MaxLayerEntries = 5 })),
 
@@ -778,6 +793,23 @@ public sealed class ImageArchiveRefusalTests
 
     // The first platform has the first and the last layer, and the second has the one between them.
     private static TinyImage FirstPlatform(TinyImage _) => new() { Layers = [layers[0], layers[2]] };
+
+    // An image of two layers whose config lists three entries for them, and the first of them is not a hash.
+    private static TinyImage PoisonedDiffIds()
+    {
+        var image = new TinyImage { Layers = [layers[0], layers[1]] };
+        return image with { ConfigOverride = ConfigWith(image, "\"diff_ids\":[", "\"diff_ids\":[7,") };
+    }
+
+    // A list of entries with more of them than the archive has members. The first is no descriptor, and the others are the entry
+    // that was there.
+    private static void MoreEntriesThanFiles(JsonObject index, ArchiveModel model)
+    {
+        var entries = index["manifests"]!.AsArray();
+        entries.Insert(0, 7);
+        while (entries.Count <= model.Members.Count)
+            entries.Add(entries[1]!.DeepClone());
+    }
 
     private static void AddSecondPlatform(ArchiveModel model) =>
         OciEdit.AddPlatform(model, new TinyImage { Architecture = "arm64", Variant = "v8", Layers = [layers[1]] });
@@ -877,6 +909,23 @@ public sealed class ImageArchiveRefusalTests
         Assert.Equal(atProductValue.Keys.Order(), unlowered.Where(name => name != "EqualityContract").Order());
         foreach (var fixture in atProductValue.Values)
             Assert.Contains(Defects, defect => defect.Name == fixture);
+    }
+
+    [Fact]
+    public void TheNamesOfAnOciImageAreCheckedOnlyUpToTheFirstOneOverTheLimit()
+    {
+        // The ninth different name is the first over the limit. A loop that goes on after it reads the one that throws.
+        static IEnumerable<string> Names()
+        {
+            for (var i = 1; i <= 9; i++)
+                yield return $"example.invalid/base:t{i}";
+            throw new InvalidOperationException("The loop went on after the first name over the limit.");
+        }
+
+        var refusal = Assert.Throws<ImageArchiveRefusedException>(
+            () => new ImageArchiveResolver(ImageArchiveLimits.Default, RuntimeArchitecture.X64).TagsOf(Names()));
+
+        Assert.Equal((ImageArchiveRefusal.TooManyTags, "8"), (refusal.Reason, refusal.Detail));
     }
 
     [Fact]

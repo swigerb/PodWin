@@ -81,11 +81,9 @@ internal sealed partial class ImageArchiveResolver(ImageArchiveLimits limits, Ru
             throw Refuse(ImageArchiveRefusal.ManifestInvalid);
 
         var configPath = RequiredString(item, "Config", ImageArchiveRefusal.ManifestInvalid);
-        var layerPaths = RequiredStrings(item, "Layers", ImageArchiveRefusal.ManifestInvalid);
+        var layerPaths = RequiredLayerList(item, "Layers", ImageArchiveRefusal.ManifestInvalid);
         if (layerPaths.Count == 0)
             throw Refuse(ImageArchiveRefusal.ManifestInvalid);
-        if (layerPaths.Count > limits.MaxLayers)
-            throw new ImageArchiveRefusedException(ImageArchiveRefusal.TooManyLayers, detail: ScanBudget.Digits(limits.MaxLayers));
         RejectLayersFromUrls(item);
         var tags = ReadRepoTags(item);
 
@@ -263,7 +261,7 @@ internal sealed partial class ImageArchiveResolver(ImageArchiveLimits limits, Ru
             !HasUniqueAsciiNames(rootfs) || RequiredString(rootfs, "type", ImageArchiveRefusal.ConfigInvalid) != "layers")
             throw Refuse(ImageArchiveRefusal.ConfigInvalid);
         var diffIds = new List<string>();
-        foreach (var text in RequiredStrings(rootfs, "diff_ids", ImageArchiveRefusal.ConfigInvalid))
+        foreach (var text in RequiredLayerList(rootfs, "diff_ids", ImageArchiveRefusal.ConfigInvalid))
         {
             if (!text.StartsWith("sha256:", StringComparison.Ordinal) || !ImageArchiveNames.IsHex64(text.AsSpan(7)))
                 throw Refuse(ImageArchiveRefusal.ConfigInvalid);
@@ -271,8 +269,6 @@ internal sealed partial class ImageArchiveResolver(ImageArchiveLimits limits, Ru
         }
         if (diffIds.Count == 0)
             throw Refuse(ImageArchiveRefusal.ConfigInvalid);
-        if (diffIds.Count > limits.MaxLayers)
-            throw new ImageArchiveRefusedException(ImageArchiveRefusal.TooManyLayers, detail: ScanBudget.Digits(limits.MaxLayers));
         if (system == "windows")
             throw Refuse(ImageArchiveRefusal.WindowsImage);
         if (system != "linux")
@@ -295,12 +291,14 @@ internal sealed partial class ImageArchiveResolver(ImageArchiveLimits limits, Ru
                 if (!IsTagReference(tag))
                     throw Refuse(ImageArchiveRefusal.InvalidTag);
                 tags.Add(tag);
+                // A list may repeat a tag, so its length says nothing about how many tags there are. The set does, and the loop
+                // stops at the first one over the limit and does not check or keep the rest.
+                if (tags.Count > limits.MaxTags)
+                    throw new ImageArchiveRefusedException(ImageArchiveRefusal.TooManyTags, detail: ScanBudget.Digits(limits.MaxTags));
             }
         }
         if (tags.Count == 0)
             throw Refuse(ImageArchiveRefusal.NoImageName);
-        if (tags.Count > limits.MaxTags)
-            throw new ImageArchiveRefusedException(ImageArchiveRefusal.TooManyTags, detail: ScanBudget.Digits(limits.MaxTags));
         return tags.ToArray();
     }
 
@@ -397,10 +395,14 @@ internal sealed partial class ImageArchiveResolver(ImageArchiveLimits limits, Ru
             ? value.GetString()!
             : throw Refuse(invalid);
 
-    private static List<string> RequiredStrings(JsonElement obj, string name, ImageArchiveRefusal invalid)
+    // The names of the layers in one list, as the manifest.json and the config of an image list them. The parser knows how long an
+    // array is before it reads one element of it, so a list over the limit is refused without one name being read or kept.
+    private List<string> RequiredLayerList(JsonElement obj, string name, ImageArchiveRefusal invalid)
     {
         if (!obj.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.Array)
             throw Refuse(invalid);
+        if (value.GetArrayLength() > limits.MaxLayers)
+            throw new ImageArchiveRefusedException(ImageArchiveRefusal.TooManyLayers, detail: ScanBudget.Digits(limits.MaxLayers));
         var result = new List<string>(value.GetArrayLength());
         foreach (var element in value.EnumerateArray())
         {
