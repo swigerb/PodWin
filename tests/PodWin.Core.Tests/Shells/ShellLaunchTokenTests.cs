@@ -32,6 +32,23 @@ public sealed class ShellLaunchTokenTests
     }
 
     [Fact]
+    public void ManyTokensDifferInEveryByteBecauseTheyAreRandomAndNotTheClock()
+    {
+        const int count = 256;
+        var tokens = Enumerable.Range(0, count)
+            .Select(_ => Convert.FromHexString(ShellLaunchToken.Create().Value))
+            .ToArray();
+
+        Assert.Equal(count, tokens.Select(Convert.ToHexString).Distinct().Count());
+        for (var position = 0; position < ShellLaunchToken.ByteLength; position++)
+        {
+            // 256 random bytes take about 160 of the 256 possible values. A clock or a counter leaves most positions fixed.
+            var values = tokens.Select(bytes => bytes[position]).Distinct().Count();
+            Assert.True(values >= 100, $"Byte {position} of {count} tokens took only {values} different values.");
+        }
+    }
+
+    [Fact]
     public void ATokenParsedFromItsTextIsEqualToTheOriginal()
     {
         var original = ShellLaunchToken.Create();

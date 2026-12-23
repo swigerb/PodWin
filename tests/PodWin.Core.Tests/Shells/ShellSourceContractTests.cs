@@ -150,7 +150,7 @@ public sealed class ShellSourceContractTests
     {
         var ports = SourceTree.ReadCode(shellsFolder + @"\WindowsBrokerPorts.cs");
 
-        Assert.Contains("Console.CancelKeyPress+=ignoreInterrupt;", Compact(ports), StringComparison.Ordinal);
+        Assert.Contains("Console.CancelKeyPress+=IgnoreInterrupt;", Compact(ports), StringComparison.Ordinal);
         Assert.DoesNotMatch(
             @"SetConsoleCtrlHandler|TreatControlCAsInput|OutputEncoding|InputEncoding|SetConsoleOutputCP|SetConsoleCP|AllocConsole|FreeConsole|AttachConsole",
             ports);
@@ -168,6 +168,40 @@ public sealed class ShellSourceContractTests
 
         var coordinator = SourceTree.ReadCode(shellsFolder + @"\ShellLaunchCoordinator.cs");
         Assert.Equal(["state", "reason"], ShellSourceScan.InvocationArguments(coordinator, "launchLog.Record").Select(Compact));
+    }
+
+    [Fact]
+    public void TheBytesOfATokenComeOnlyFromTheSecureRandomGenerator()
+    {
+        var token = SourceTree.ReadCode(shellsFolder + @"\ShellLaunchToken.cs");
+
+        Assert.Single(Regex.Matches(token, @"RandomNumberGenerator\.GetBytes\("));
+        // No clock, counter, GUID or seeded generator may take part: each of them can be guessed.
+        Assert.DoesNotMatch(
+            @"DateTime|Stopwatch|TickCount|TimeProvider|GetTimestamp|\bTicks\b|\bRandom\b|\bGuid\b|Interlocked|Environment\.", token);
+    }
+
+    [Fact]
+    public void TheProgramOfAProcessIsReadFromItsHandleAndNeverFromItsModules()
+    {
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(SourceTree.Root(), shellsFolder), "*.cs"))
+        {
+            // Process.MainModule reads the memory of the other process, which that process can change.
+            var code = SourceTree.StripCommentsAndLiterals(File.ReadAllText(file));
+            Assert.DoesNotMatch(@"MainModule|ProcessModule|\.Modules\b|GetProcessById|GetProcessesByName|GetProcesses\b", code);
+        }
+
+        var inspector = Compact(SourceTree.ReadCode(shellsFolder + @"\WindowsShellPeerInspector.cs"));
+        Assert.Contains("ShellNative.QueryFullProcessImageNameW(handle,", inspector, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ThePipeClientDoesNotAllowTheServerToActAsTheBroker()
+    {
+        var source = Compact(SourceTree.ReadCode(shellsFolder + @"\ShellPipe.cs"));
+
+        Assert.Contains("PipeOptions.Asynchronous,TokenImpersonationLevel.Anonymous);", source, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"TokenImpersonationLevel\.(Impersonation|Delegation|Identification|None)", source);
     }
 
     [Theory]

@@ -75,6 +75,74 @@ public sealed class ShellPipeTests
     }
 
     [Fact]
+    public async Task AConnectionThatArrivesAsTheTokenEndsDoesNotCount()
+    {
+        var time = new ManualTimeProvider();
+        var token = ShellLaunchToken.Create();
+        await using var server = new WindowsShellPipeServer(token, TimeSpan.FromSeconds(30), time);
+        await using var client = await new WindowsShellPipeClient().ConnectAsync(token, patience, CancellationToken.None);
+        // The token ends at the moment when the server notes the time of the connection.
+        time.BeforeNextGetUtcNow(() => time.Advance(TimeSpan.FromSeconds(31)));
+
+        var accepted = await server.AcceptAsync(CancellationToken.None).WaitAsync(patience);
+
+        Assert.Null(accepted);
+        Assert.False(PipeExists(token));
+    }
+
+    // The account that the server has while it acts as the program at the other end of the pipe. Windows allows that only
+    // after the server read from the pipe. A client that does not allow impersonation leaves the server with the anonymous
+    // account, or with nothing at all.
+    private static async Task<string?> AccountWhileActingAsTheClientAsync(Stream serverEnd, Stream clientEnd)
+    {
+        await clientEnd.WriteAsync(new byte[] { 1 });
+        await clientEnd.FlushAsync();
+        await serverEnd.ReadExactlyAsync(new byte[1]);
+        string? account = null;
+        try
+        {
+            ((NamedPipeServerStream)serverEnd).RunAsClient(() =>
+            {
+                using var identity = WindowsIdentity.GetCurrent(ifImpersonating: true);
+                account = identity?.User?.Value;
+            });
+        }
+        catch (Exception)
+        {
+            // Nothing to act as. The control below shows that this check does see a client that allows impersonation.
+        }
+        return account;
+    }
+
+    [Fact]
+    public async Task TheServerCannotActAsTheProgramThatConnects()
+    {
+        using var current = WindowsIdentity.GetCurrent();
+        var user = current.User!.Value;
+
+        // The control: a client that allows impersonation lets the server act as the user, so the check can tell the two apart.
+        var controlToken = ShellLaunchToken.Create();
+        await using (var controlServer = new WindowsShellPipeServer(controlToken, TimeSpan.FromSeconds(30)))
+        {
+            var accepting = controlServer.AcceptAsync(CancellationToken.None);
+            await using var permissive = new NamedPipeClientStream(
+                ".", controlToken.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Impersonation);
+            await permissive.ConnectAsync((int)patience.TotalMilliseconds);
+            await using var controlEnd = await accepting.WaitAsync(patience) ??
+                throw new InvalidOperationException("The server did not accept.");
+            Assert.Equal(user, await AccountWhileActingAsTheClientAsync(controlEnd.Stream, permissive));
+        }
+
+        var token = ShellLaunchToken.Create();
+        await using var server = new WindowsShellPipeServer(token, TimeSpan.FromSeconds(30));
+        var (accepted, client) = await ConnectAsync(server, token);
+        await using var serverEnd = accepted;
+        await using var clientEnd = client;
+
+        Assert.NotEqual(user, await AccountWhileActingAsTheClientAsync(serverEnd.Stream, clientEnd.Stream));
+    }
+
+    [Fact]
     public async Task AnExpiredTokenRemovesTheNameEvenWhenNobodyIsWaitingOnIt()
     {
         var time = new ManualTimeProvider();

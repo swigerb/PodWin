@@ -69,6 +69,12 @@ internal sealed class WindowsBrokerConsole : IShellBrokerConsole
         handle != IntPtr.Zero && handle != -1 && ShellNative.GetConsoleMode(handle, out _);
 
     /// <summary>
+    /// Ctrl+C and Ctrl+Break go to every program of the console, and <c>wslc</c> is one of them. The broker handles them
+    /// and does not end, so that they reach the shell.
+    /// </summary>
+    internal static void IgnoreInterrupt(object? sender, ConsoleCancelEventArgs e) => e.Cancel = true;
+
+    /// <summary>
     /// While <c>wslc</c> runs, a Ctrl+C or Ctrl+Break that Windows sends to every program of the console does not end the
     /// broker. The managed handler is not inherited. <c>SetConsoleCtrlHandler(NULL, TRUE)</c> would be, and it would stop
     /// the signal reaching <c>wslc</c>. The broker does not set <c>TreatControlCAsInput</c>, which would change the input
@@ -76,7 +82,6 @@ internal sealed class WindowsBrokerConsole : IShellBrokerConsole
     /// </summary>
     private sealed class ChildConsoleGuard : IDisposable
     {
-        private readonly ConsoleCancelEventHandler ignoreInterrupt = static (_, e) => e.Cancel = true;
         private readonly (IntPtr Handle, uint Mode)[] savedModes;
 
         public ChildConsoleGuard()
@@ -89,12 +94,12 @@ internal sealed class WindowsBrokerConsole : IShellBrokerConsole
                     saved.Add((handle, mode));
             }
             savedModes = [.. saved];
-            Console.CancelKeyPress += ignoreInterrupt;
+            Console.CancelKeyPress += IgnoreInterrupt;
         }
 
         public void Dispose()
         {
-            Console.CancelKeyPress -= ignoreInterrupt;
+            Console.CancelKeyPress -= IgnoreInterrupt;
             // A child that was killed cannot put the console back by itself.
             foreach (var (handle, mode) in savedModes)
                 ShellNative.SetConsoleMode(handle, mode);

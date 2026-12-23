@@ -11,9 +11,14 @@ internal sealed class ManualTimeProvider : TimeProvider
     private readonly List<ManualTimer> timers = [];
     private long timestamp;
     private DateTimeOffset utc = new(2026, 12, 23, 12, 0, 0, TimeSpan.Zero);
+    private Action? beforeNextRead;
+
+    /// <summary>Runs once, just before the next read of the clock, so that a test lets time pass at one exact point.</summary>
+    public void BeforeNextGetUtcNow(Action action) => Volatile.Write(ref beforeNextRead, action);
 
     public override DateTimeOffset GetUtcNow()
     {
+        Interlocked.Exchange(ref beforeNextRead, null)?.Invoke();
         lock (gate) return utc;
     }
 
