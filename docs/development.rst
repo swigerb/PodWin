@@ -1165,7 +1165,11 @@ first.
 
 ``ContainerFileUploader`` plans the source once (``ContainerUploadPlanner``
 and ``ContainerUploadRefusal``) and checks the identity and size of every file again when it
-opens it. ``PodWinStorageGuard`` keeps copies out of PodWin's own storage.
+opens it. The walk holds each folder open from its check until the folder has been listed and its
+items have been opened, and so every folder above it. An item has to be at exactly the place of the
+folder that is held and its name, and a folder that is exchanged meanwhile ends the plan
+(``ContainerUploadRefusal.SourceChanged``). ``PodWinStorageGuard`` keeps copies out of PodWin's own
+storage.
 
 ``RuntimeOperation.ContainerCopy`` is a CLI operation, and
 ``ContainerCopyCommandBuilder.CanCopyWhileStopped`` adds one rule. WSLc 3.0.3 doesn't mount the

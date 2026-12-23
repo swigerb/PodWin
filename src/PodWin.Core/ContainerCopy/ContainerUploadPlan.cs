@@ -68,7 +68,17 @@ public static class ContainerUploadPlanner
 
     public static ContainerUploadPlan Plan(
         string sourcePath, PodWinStorageGuard storage, ContainerUploadLimits? limits = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        Plan(sourcePath, storage, limits, afterChildOpened: null, cancellationToken);
+
+    /// <summary>
+    /// The walk with a hook that runs after a name has been opened and checked, with its full path, and before a folder
+    /// is held. It is the one moment where the walk holds a folder only by a handle that anyone may move. A test uses it
+    /// to change the folder right there, as a program that writes in the source could.
+    /// </summary>
+    internal static ContainerUploadPlan Plan(
+        string sourcePath, PodWinStorageGuard storage, ContainerUploadLimits? limits, Action<string>? afterChildOpened,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(storage);
         var rule = limits ?? new ContainerUploadLimits();
@@ -110,48 +120,124 @@ public static class ContainerUploadPlanner
             return new ContainerUploadPlan(full, name, false, entries);
         }
 
-        var pending = new Stack<(string Path, string Name)>();
-        pending.Push((full, name));
-        while (pending.Count > 0)
+        // The folder that is walked is held open, and so is every folder above it, from its check until it has been
+        // listed and its children have been opened. A folder that is exchanged meanwhile ends the plan.
+        var frames = new Stack<WalkFrame>();
+        try
         {
-            var (folder, relative) = pending.Pop();
-            foreach (var child in Children(folder))
+            frames.Push(WalkFrame.OpenRoot(full, rootInfo.Identity, name));
+            while (frames.Count > 0)
             {
+                var frame = frames.Peek();
+                if (!frame.TryNext(out var childName))
+                {
+                    frames.Pop().Dispose();
+                    continue;
+                }
+
                 cancellationToken.ThrowIfCancellationRequested();
-                var childName = Path.GetFileName(child);
                 if (!IsRepresentable(childName))
                     throw new ContainerUploadRefusedException(ContainerUploadRefusal.NameNotRepresentable);
+                var child = frame.Pin.ChildPath(childName);
                 using var handle = LocalSources.Open(child, forRead: false, out var info);
+                // The handle says where the child really is. It has to be in the folder that is held.
+                if (!frame.Pin.IsChildPath(NativeFiles.FinalPath(handle), childName))
+                    throw new ContainerUploadRefusedException(ContainerUploadRefusal.SourceChanged);
                 if (entries.Count >= rule.MaxEntries)
                     throw new ContainerUploadRefusedException(ContainerUploadRefusal.TooManyEntries);
                 if (!info.IsFolder && info.Size > rule.MaxFileBytes)
                     throw new ContainerUploadRefusedException(ContainerUploadRefusal.FileTooLarge);
 
-                var childRelative = relative + "/" + childName;
+                var childRelative = frame.Relative + "/" + childName;
                 entries.Add(new ContainerUploadEntry(
                     childRelative, info.IsFolder, info.IsFolder ? 0 : info.Size, info.ModifiedUnixSeconds)
                 {
-                    FullPath = child,
+                    FullPath = NativeFiles.ToDisplayPath(child),
                     Identity = info.Identity
                 });
+                afterChildOpened?.Invoke(child);
                 if (info.IsFolder)
-                    pending.Push((child, childRelative));
+                    frames.Push(WalkFrame.OpenChild(frame.Pin, childName, info.Identity, childRelative));
             }
         }
-        return new ContainerUploadPlan(full, name, true, entries);
-    }
-
-    private static string[] Children(string folder)
-    {
-        try
+        catch (PinnedFolderException)
         {
-            var children = Directory.GetFileSystemEntries(folder);
-            Array.Sort(children, StringComparer.Ordinal);
-            return children;
+            throw new ContainerUploadRefusedException(ContainerUploadRefusal.SourceChanged);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             throw new ContainerUploadRefusedException(ContainerUploadRefusal.SourceUnreadable);
+        }
+        finally
+        {
+            while (frames.TryPop(out var open))
+                open.Dispose();
+        }
+        return new ContainerUploadPlan(full, name, true, entries);
+    }
+
+    // A folder of the walk: held open, with the names that it has, in the order that they are visited.
+    private sealed class WalkFrame : IDisposable
+    {
+        private readonly string[] names;
+        private int next;
+
+        private WalkFrame(PinnedFolder pin, string relative)
+        {
+            Pin = pin;
+            Relative = relative;
+            names = Children(pin);
+        }
+
+        public PinnedFolder Pin { get; }
+
+        public string Relative { get; }
+
+        public static WalkFrame OpenRoot(string path, SourceIdentity expected, string relative)
+        {
+            var pin = PinnedFolder.OpenOwn(path);
+            if (!pin.Identity.SameFileAs(expected))
+            {
+                pin.Dispose();
+                throw new PinnedFolderException(PinProblem.Changed);
+            }
+            return Frame(pin, relative);
+        }
+
+        public static WalkFrame OpenChild(PinnedFolder parent, string name, SourceIdentity expected, string relative) =>
+            Frame(parent.OpenChild(name, expected), relative);
+
+        public bool TryNext(out string name)
+        {
+            if (next < names.Length)
+            {
+                name = names[next++];
+                return true;
+            }
+            name = "";
+            return false;
+        }
+
+        public void Dispose() => Pin.Dispose();
+
+        private static WalkFrame Frame(PinnedFolder pin, string relative)
+        {
+            try
+            {
+                return new WalkFrame(pin, relative);
+            }
+            catch
+            {
+                pin.Dispose();
+                throw;
+            }
+        }
+
+        private static string[] Children(PinnedFolder pin)
+        {
+            var children = pin.ListNames().ToArray();
+            Array.Sort(children, StringComparer.Ordinal);
+            return children;
         }
     }
 
