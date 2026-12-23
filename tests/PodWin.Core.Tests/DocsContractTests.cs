@@ -2891,18 +2891,29 @@ public sealed class DocsContractTests
         foreach (var mutant in new[]
                  {
                      "Optional unsigned Velopack Direct Setup and Portable assets are published for x64 and Arm64.",
+                     "Optional unsigned Direct Setup and Portable packages are published for x64 and Arm64 on GitHub Releases.",
                      "In the Direct build, use ``PodWin.McpServer.exe`` from the Direct distribution.",
+                     "Direct start at sign-in",
+                     "Optional Setup assets are published on the releases page.",
                      @"The disk is under ``%LOCALAPPDATA%\PodWin.Sessions.Direct``.",
+                     @"PodWin writes its logs to ``%LOCALAPPDATA%\PodWin\logs``.",
                      "Or run ``winget install PodWin``.",
+                     "WinGet install PodWin",
+                     "The community WinGet package updates PodWin.",
                  })
             Assert.True(Record.Exception(() => AssertStoreOnly(text + "\n" + mutant)) is Xunit.Sdk.XunitException, mutant);
     }
 
+    // The word Direct names the unpublished channel. Everything else here is something only that channel had.
+    // The one WinGet command a Store user may see installs from the Store source.
     private static void AssertStoreOnly(string text)
     {
-        Assert.DoesNotMatch(@"(?i)velopack|portable (?:asset|zip|build)|\bSetup\.exe\b|\bPodWin\.\w+\.Direct\b", text);
-        Assert.DoesNotMatch(@"\bDirect(?: or Store| and Store| channel| build| update| distribution| install| version)", text);
-        Assert.DoesNotMatch(@"winget install (?!--id 9P48Q1CXZ8KH --source msstore)", text);
+        var direct = Regex.Match(
+            text,
+            @"\bDirect\b|(?i:velopack|\bportable\b|\bsetup\.exe\b|\bsetup (?:assets?|packages?|installers?)\b|\bGitHub Releases\b|%LOCALAPPDATA%\\PodWin\b)");
+        Assert.False(direct.Success, $"This text describes the Direct distribution: '{direct.Value}'.");
+        var winget = Regex.Match(text, @"(?i)\bwinget\b(?! install --id 9P48Q1CXZ8KH --source msstore)");
+        Assert.False(winget.Success, $"This text names WinGet outside the Store command: '{winget.Value}'.");
     }
 
     [Fact]
