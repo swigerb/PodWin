@@ -1125,7 +1125,7 @@ Limits
   only when **Environment** opens, when you select **Refresh** in **Managed by your
   organization**, and when it checks for sessions. If your administrator turns off WSL
   containers while PodWin is open, an action on a list that PodWin read earlier can fail with a
-  general message instead of the reason. Select **Check again** to see the reason.
+  general message instead of the reason. Select **Retry discovery** to see the reason.
 * Run has no TTY, standard input, entry point, user, label, CPU or memory limit, health check,
   environment file, UDP port, port range, or network choice.
 * Run can share a Windows folder only on a local drive, and never through a link, a whole
