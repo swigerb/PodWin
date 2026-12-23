@@ -683,6 +683,7 @@ public sealed partial class NativeSmokeRuntimeTests
         foreach (var fake in new[]
         {
             "NativeSmokeRuntime.cs", "NativeSmokeSandboxServices.cs", "NativeSmokePseudoLocale.cs",
+            "NativeSmokeShellLauncher.cs",
             @"DirectStartup\NativeSmokeStartup.cs", @"DirectUpdates\NativeSmokeUpdateBackend.cs",
             @"StoreStartup\NativeSmokeStartupTask.cs"
         })

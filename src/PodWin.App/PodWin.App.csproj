@@ -68,6 +68,7 @@
     <Compile Remove="StoreStartup\NativeSmokeStartupTask.cs" />
     <Compile Remove="NativeSmokePseudoLocale.cs" />
     <Compile Remove="NativeSmokeCrashPreview.cs" />
+    <Compile Remove="NativeSmokeShellLauncher.cs" />
   </ItemGroup>
   <PropertyGroup>
     <DefaultItemExcludes>$(DefaultItemExcludes);Strings\qps-ploc\**;Strings\**\*.resw</DefaultItemExcludes>
@@ -80,6 +81,7 @@
     <Compile Remove="SdkOrdinaryContainerRunner.cs" />
     <Compile Remove="StoreStartup\WindowsStartupTask.cs" />
     <Compile Remove="WindowImageArchivePicker.cs" />
+    <Compile Remove="ContainerShells\**\*.cs" />
     <Compile Remove="AgentSandboxes\*.cs" />
     <Compile Include="AgentSandboxes\WinUiSandboxConsent.cs" />
   </ItemGroup>
