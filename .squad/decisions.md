@@ -1095,7 +1095,7 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 
 - **Hosted workflow.** The GitHub workflow `ui-journeys.yml` runs PodWin's UI journeys with the fake runtime on hosted x64 Windows runners at 100% text, at 200% text and at 200% text in High Contrast. Every push to `dev` starts it, except pushes that change only `.squad`, `store-submission` or Markdown files in the root; it can be started by hand only once the file is on `main`. It was added because the test VM runs one journey at a time and blocks all builds on the owner's PC.
 - **Closing rule.** For closing a 2.0.0 feature issue, a green hosted run of its UI journeys in `Text200` and `HighContrastText200` replaces their run in the test VM.
-- **Lower evidence.** The hosted run proves less than the test VM: 100% display scale instead of 200%, Windows Server instead of Windows 11, and High Contrast switched on through the API, without the theme file or a restart.
+- **Lower evidence.** The hosted run proves less than the test VM: 100% display scale instead of 200%, Windows Server instead of Windows 11, and High Contrast switched on without a restart: through the API, or through the theme file when the API doesn't bring the colors within 30 seconds.
 - **Release gate.** For closing only, this changes the 2026-12-22 rule that `Text200` and `HighContrastText200` run in the QA VM. #351 still requires every UI scenario to pass in the test VM at 100% text, at 200% text and at 200% text in High Contrast before the release.
 
 ## Governance
