@@ -5953,6 +5953,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ImagesStaleAfterLoad" xml:space="preserve"><value>Una carga de imágenes puede haber cambiado este inventario. Actualice para ver las imágenes actuales.</value></data>
   <data name="ContainersStaleSnapshotAfterLoad" xml:space="preserve"><value>Una carga de imágenes puede haber cambiado este inventario; se muestra la última instantánea conocida de {0}. Actualice para ver el estado actual de los contenedores.</value></data>
   <data name="ShellSnapshotStaleAfterLoad" xml:space="preserve"><value>Última instantánea conocida: {0:g}. Actualice para incluir los cambios de la carga de imágenes.</value></data>
+  <data name="ImageLoadProgressChecking" xml:space="preserve"><value>Comprobando archivo… {0} leídos</value></data>
   <data name="ImageLoadProgressCopying" xml:space="preserve"><value>Preparando archivo… {0} copiados</value></data>
   <data name="ImageLoadProgressLoading" xml:space="preserve"><value>Cargando imágenes en la sesión…</value></data>
   <data name="InventoryRowMore" xml:space="preserve"><value>Más información sobre {0}</value><comment>Name of the button that opens a stacked image, network or volume row to show its other fields. {0} is the item's name. UI Automation reports expanded or collapsed separately.</comment></data>

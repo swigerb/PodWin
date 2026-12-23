@@ -83,7 +83,7 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
         IsCancelRequested = false;
         IsRefreshing = false;
         IsLoading = true;
-        Status = CopyingText(0);
+        Status = CheckingText(0);
         // Callbacks only replace one slot; the UI samples it so a fast native reporter cannot flood the dispatcher.
         var progress = new LatestProgress(value => Interlocked.Exchange(ref latestProgress, value));
         OperationReport report;
@@ -220,10 +220,14 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
         if (!IsLoading || IsRefreshing || cancellation?.IsCancellationRequested == true ||
             Interlocked.Exchange(ref latestProgress, null) is not { } update)
             return;
-        // Reading and writing the archive is preparation. Only the phase of WSLc says that images are loading.
-        Status = update.Phase == ImageLoadPhase.Loading
-            ? strings.GetString("ImageLoadProgressLoading")
-            : CopyingText(update.CopiedBytes);
+        // Reading and writing the archive is preparation. Only the phase of WSLc says that images are loading. The check only
+        // reads, so it does not say copied, and none of the texts says how large the file is.
+        Status = update.Phase switch
+        {
+            ImageLoadPhase.Loading => strings.GetString("ImageLoadProgressLoading"),
+            ImageLoadPhase.Checking => CheckingText(update.CopiedBytes),
+            _ => CopyingText(update.CopiedBytes)
+        };
     }
 
     [RelayCommand]
@@ -235,6 +239,10 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
         Status = strings.GetString("ImageLoadCanceling");
         cancellation.Cancel();
     }
+
+    private string CheckingText(long read) =>
+        string.Format(CultureInfo.CurrentCulture, strings.GetString("ImageLoadProgressChecking"),
+            BinarySizeFormatter.Format(read, CultureInfo.CurrentCulture));
 
     private string CopyingText(long copied) =>
         string.Format(CultureInfo.CurrentCulture, strings.GetString("ImageLoadProgressCopying"),

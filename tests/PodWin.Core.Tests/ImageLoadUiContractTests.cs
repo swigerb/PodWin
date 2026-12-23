@@ -237,22 +237,25 @@ public sealed class ImageLoadUiContractTests
     }
 
     [Theory]
-    [InlineData(ImageLoadPhase.Checking)]
-    [InlineData(ImageLoadPhase.Staging)]
-    public async Task WhilePodWinReadsTheArchiveTheStatusDoesNotSayThatImagesAreLoading(ImageLoadPhase phase)
+    [InlineData(ImageLoadPhase.Checking, "ImageLoadProgressChecking")]
+    [InlineData(ImageLoadPhase.Staging, "ImageLoadProgressCopying")]
+    public async Task WhilePodWinReadsTheArchiveTheStatusSaysWhatItDoesAndNeverThatImagesAreLoading(ImageLoadPhase phase, string key)
     {
         var model = Create();
         var gate = new TaskCompletionSource<ImageLoadResult>();
         IProgress<ImageLoadProgress>? reporter = null;
         var run = model.RunAsync(session, (progress, _) => { reporter = progress; return gate.Task; }, NoRead, default);
         Assert.NotNull(reporter);
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        // The first step of a load is the check, which only reads.
+        Assert.Equal(
+            string.Format(culture, Strings("en-US")["ImageLoadProgressChecking"], BinarySizeFormatter.Format(0, culture)), model.Status);
 
         reporter.Report(new(phase, 1024, 4096, null));
         model.UpdateProgress();
-        var culture = System.Globalization.CultureInfo.CurrentCulture;
-        Assert.Equal(
-            string.Format(culture, Strings("en-US")["ImageLoadProgressCopying"], BinarySizeFormatter.Format(1024, culture)),
-            model.Status);
+        Assert.Equal(string.Format(culture, Strings("en-US")[key], BinarySizeFormatter.Format(1024, culture)), model.Status);
+        // The size of the file is not shown: it is the total, and not what was read.
+        Assert.DoesNotContain(BinarySizeFormatter.Format(4096, culture), model.Status, StringComparison.Ordinal);
 
         reporter.Report(new(ImageLoadPhase.Loading, 0, 0, null));
         model.UpdateProgress();
@@ -260,6 +263,19 @@ public sealed class ImageLoadUiContractTests
 
         gate.SetResult(Result(ImageLoadOutcome.Succeeded));
         await run;
+    }
+
+    [Fact]
+    public void TheTextOfTheCheckDoesNotSayThatAnythingIsCopiedAndKeepsItsPlaceholderInEveryLocale()
+    {
+        Assert.DoesNotContain("copied", Strings("en-US")["ImageLoadProgressChecking"], StringComparison.OrdinalIgnoreCase);
+        foreach (var locale in locales)
+        {
+            var text = Strings(locale)["ImageLoadProgressChecking"];
+            Assert.False(string.IsNullOrWhiteSpace(text), locale);
+            Assert.Contains("{0}", text, StringComparison.Ordinal);
+            Assert.NotEqual(Strings(locale)["ImageLoadProgressCopying"], text);
+        }
     }
 
     [Fact]

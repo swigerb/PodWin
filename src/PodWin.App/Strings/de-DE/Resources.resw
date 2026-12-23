@@ -5919,6 +5919,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ImagesStaleAfterLoad" xml:space="preserve"><value>Ein Image-Ladevorgang hat dieses Inventar möglicherweise geändert. Aktualisieren Sie, um die aktuellen Images anzuzeigen.</value></data>
   <data name="ContainersStaleSnapshotAfterLoad" xml:space="preserve"><value>Ein Image-Ladevorgang hat dieses Inventar möglicherweise geändert — der zuletzt bekannte Snapshot von {0} wird angezeigt. Aktualisieren Sie die Ansicht, um die aktuellen Containerzustände zu sehen.</value></data>
   <data name="ShellSnapshotStaleAfterLoad" xml:space="preserve"><value>Zuletzt bekannter Snapshot: {0:g}. Aktualisieren Sie die Ansicht, um Änderungen durch das Laden von Images zu sehen.</value></data>
+  <data name="ImageLoadProgressChecking" xml:space="preserve"><value>Archiv wird geprüft… {0} gelesen</value></data>
   <data name="ImageLoadProgressCopying" xml:space="preserve"><value>Archiv wird vorbereitet… {0} kopiert</value></data>
   <data name="ImageLoadProgressLoading" xml:space="preserve"><value>Images werden in die Sitzung geladen…</value></data>
   <data name="InventoryRowMore" xml:space="preserve"><value>Mehr zu {0}</value><comment>Name of the button that opens a stacked image, network or volume row to show its other fields. {0} is the item's name. UI Automation reports expanded or collapsed separately.</comment></data>
