@@ -34,8 +34,8 @@ function Select-ImagePickerSource([string] $ResourceKey) {
     } "From showing $name"
 }
 
-function Get-ImagePickerRows {
-    $list = By-Id 'ImagePickerList'
+function Get-ImagePickerRows([string] $ListId = 'ImagePickerList') {
+    $list = By-Id $ListId
     if (-not $list) { return @() }
     @($list.FindAll([System.Windows.Automation.TreeScope]::Descendants,
         [System.Windows.Automation.AndCondition]::new(
@@ -124,6 +124,90 @@ function Assert-ImagePickerNoDispatch([string] $Trace, [string] $Description) {
     Write-Host "PASS: $Description dispatched nothing; $Trace"
 }
 
+# A registry text box takes its value through UI Automation, as a person types it. Typing sends nothing: only Search or Look up, or Enter, does.
+function Set-ImagePickerLiveText([string] $Id, [string] $Text, [string] $Description) {
+    $box = Wait-ForUi { By-Id $Id } $Description
+    $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Text)
+}
+
+function Set-ImagePickerLiveQuery([string] $Text) {
+    Set-ImagePickerLiveText 'ImagePickerLiveQuery' $Text 'the search box of the registry'
+}
+
+# The status line of the registry says what is running, what it found, or why it failed. Each answer is one plain message.
+function Wait-ImagePickerLiveStatus([string] $Expected, [string] $Description) {
+    Wait-ImagePickerText 'ImagePickerLiveStatus' $Expected $Description
+}
+
+function Wait-ImagePickerLiveStatusStarting([string] $Prefix, [string] $Description) {
+    $null = Wait-ForUi {
+        $element = By-Id 'ImagePickerLiveStatus'
+        if ($element -and $element.Current.Name.StartsWith($Prefix, [StringComparison]::Ordinal)) { $element }
+    } $Description
+}
+
+function Find-ImagePickerListRow([string] $ListId, [string] $Name, [switch] $Prefix) {
+    foreach ($row in @(Get-ImagePickerRows $ListId)) {
+        try {
+            $rowName = $row.Current.Name
+            if ($Prefix) { if ($rowName.StartsWith($Name, [StringComparison]::Ordinal)) { return $row } }
+            elseif ($rowName -ceq $Name) { return $row }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    }
+}
+
+# Enter on a repository opens its tags, and Enter on a tag chooses it: the path of a person without a mouse.
+function Open-ImagePickerRepository([string] $Name) {
+    $row = Wait-ForUi { Find-ImagePickerListRow 'ImagePickerRepositoryList' $Name } "the $Name repository row"
+    Show-Element $row
+    Assert-FocusedId 'ImagePickerRepository_' "the $Name repository row before Enter" -Prefix
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+}
+
+function Find-ImagePickerTagRow([string] $Tag) {
+    Find-ImagePickerListRow 'ImagePickerTagList' "$Tag, " -Prefix
+}
+
+function Choose-ImagePickerTag([string] $Tag) {
+    $row = Wait-ForUi { Find-ImagePickerTagRow $Tag } "the $Tag tag row"
+    Show-Element $row
+    Assert-FocusedId 'ImagePickerTag_' "the $Tag tag row before Enter" -Prefix
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+}
+
+function Wait-ImagePickerTagNames([string[]] $Names, [string] $Description) {
+    $expected = $Names -join '|'
+    $null = Wait-ForUi {
+        $actual = @(Get-ImagePickerRows 'ImagePickerTagList' | ForEach-Object { $_.Current.Name.Split(',')[0] }) -join '|'
+        if ($actual -ceq $expected) { $true }
+    } $Description
+}
+
+function Wait-ImagePickerTagRowName([string] $Tag, [string] $Expected, [string] $Description) {
+    $null = Wait-ForUi {
+        $row = Find-ImagePickerTagRow $Tag
+        if ($row -and $row.Current.Name -ceq $Expected) { $row }
+    } $Description
+}
+
+# The review of a tag that a registry reported repeats what the dialog knew: the architecture notice and the digest. Cancel is the default.
+function Assert-ImagePickerTagReview([string[]] $Fragments, [string] $Trace, [string] $Description) {
+    $consentTitle = Get-ResourceValue 'ImagePullConfirmationTitle'
+    $null = Restore-PodWinForegroundForUiCheck "open image pull consent: $Description"
+    Invoke-Button 'ImagePullStart'
+    $null = Wait-ForUi { Visible-Name $consentTitle } "pull consent title ($Description)"
+    foreach ($fragment in $Fragments) {
+        $null = Wait-ForUi { Find-ImagePickerTextContaining $fragment } "the review repeating '$fragment' ($Description)"
+    }
+    Assert-ConsentFocusedId 'CloseButton' "initial keyboard focus on Cancel ($Description)"
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (Visible-Name $consentTitle) } "pull consent closed ($Description)"
+    Assert-ImagePickerNoDispatch $Trace "Cancel on the review ($Description)"
+}
+
 # The pull confirmation is the only place a pull is authorized. Reviewing shows the exact reference, and Cancel is the default.
 function Assert-ImagePickerReviewOpensConsent([string] $Reference, [string] $Notice, [string] $Trace, [string] $Description) {
     $consentTitle = Get-ResourceValue 'ImagePullConfirmationTitle'
@@ -174,14 +258,14 @@ function Assert-ImagePickerLayout([string] $Label) {
 }
 
 # At least one whole row: its first and last line are on screen inside the scrolling area after it is scrolled into view.
-function Assert-ImagePickerOneWholeRow([string] $Label) {
+function Assert-ImagePickerOneWholeRow([string] $Label, [string] $ListId = 'ImagePickerList') {
     $scroll = Wait-ForUi { By-Id 'ImagePickerScroll' } "the $Label scrolling area"
     $viewport = $scroll.Current.BoundingRectangle
     $textCondition = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
         [System.Windows.Automation.ControlType]::Text)
     $null = Wait-ForUi {
-        foreach ($row in @(Get-ImagePickerRows)) {
+        foreach ($row in @(Get-ImagePickerRows $ListId)) {
             Scroll-ElementIntoView $row "a $Label row"
             $lines = @($row.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition))
             if ($lines.Count -lt 2) { continue }
@@ -204,7 +288,6 @@ function Assert-ImagePickerJourney {
     $databases = @($items | Where-Object { $_.categoryId -ceq 'databases-caches' } | ForEach-Object { $_.id })
     $allIds = @($items | ForEach-Object { $_.id })
     $observeTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images"
-    $pullTrace = "$observeTrace,owned:image-pull"
     $archNotice = (Get-ResourceValue 'ImagePickerArchitectureNotice') -f
         (Get-ResourceValue 'ImagePickerArchNameX64'), (Get-ResourceValue 'ImagePickerArchNameArm64')
     $pulled = 'example.invalid/podwin/pulled:fixture'
@@ -325,7 +408,147 @@ function Assert-ImagePickerJourney {
     Assert-ImagePickerNoDispatch $observeTrace 'Enter on a blocked row'
     Set-ImagePickerFilter ''
 
+    $script:phase = 'registries: first use, both answers and the way from a search to a tag'
+    $mcr = Get-ResourceValue 'ImagePickerSourceMcr'
+    $notReported = Get-ResourceValue 'ImagePickerNotReported'
+    $digest = 'sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+    $liveTrace = $observeTrace
+    Select-ImagePickerSource 'ImagePickerSourceMcr'
+    Wait-ImagePickerText 'ImagePickerLiveIntro' ((Get-ResourceValue 'ImagePickerLiveIntroSearch') -f $mcr) "the introduction of $mcr"
+    if (By-Id 'ImagePickerFilter') { throw 'The filter box showed under a registry.' }
+    if (By-Id 'ImagePickerFirstUse') { throw 'The first-use notice showed before anything was searched.' }
+    Set-ImagePickerLiveQuery 'dotnet'
+    Assert-ImagePickerNoDispatch $liveTrace 'choosing a registry and typing in its search box'
+    Invoke-Button 'ImagePickerLiveSearch'
+    $null = Wait-ForUi { By-Id 'ImagePickerFirstUse' } 'the first-use notice'
+    Assert-FocusedId 'ImagePickerNotNow' 'Not now takes the first focus in the notice'
+    Wait-ImagePickerText 'ImagePickerFirstUseTitle' ((Get-ResourceValue 'ImagePickerFirstUseTitle') -f $mcr) 'the notice naming the registry'
+    Wait-ImagePickerText 'ImagePickerFirstUseBody' (Get-ResourceValue 'ImagePickerFirstUseMcr') 'the notice saying what the registry receives'
+    Wait-ImagePickerText 'ImagePickerFirstUseSaveNote' (Get-ResourceValue 'ImagePickerFirstUseNotSaved') 'the notice that a damaged file cannot keep the choice'
+    if (By-Id 'ImagePickerLiveQuery') { throw 'The search box showed beside the first-use notice.' }
+    Assert-ImagePickerLayout 'first-use notice'
+    Save-DetailsScreenshot 'image-picker-registry-notice'
+    Assert-ImagePickerNoDispatch $liveTrace 'the first-use notice'
+    Invoke-Button 'ImagePickerNotNow'
+    $null = Wait-ForUi { -not (By-Id 'ImagePickerFirstUse') } 'the notice gone after Not now'
+    Assert-FocusedId 'ImagePickerLiveQuery' 'the search box takes the focus back after Not now'
+    Assert-ImagePickerNoDispatch $liveTrace 'Not now'
+    Invoke-Button 'ImagePickerLiveSearch'
+    $null = Wait-ForUi { By-Id 'ImagePickerFirstUse' } 'the notice again for a registry that is still not allowed'
+    Invoke-Button 'ImagePickerAllow'
+    Wait-ImagePickerLiveStatus ((Get-ResourceValue 'ImagePickerRepositoriesFound') -f 3) 'three repositories for dotnet'
+    Wait-ImagePickerText 'ImagePickerLiveAllowed' ((Get-ResourceValue 'ImagePickerAllowedForNow') -f $mcr) 'the allowed line that holds for this dialog only'
+    $liveTrace += ',lookup:mcr:search:dotnet:1'
+    Assert-ImagePickerNoDispatch $liveTrace 'the first search after Allow'
+
+    Open-ImagePickerRepository 'dotnet/aspnet'
+    Wait-ImagePickerText 'ImagePickerTagsHeading' ((Get-ResourceValue 'ImagePickerTagsHeading') -f 'dotnet/aspnet') 'the heading of the tags'
+    Wait-ImagePickerTagNames @('latest', '10.0', '9.0', '8.0', '6.0') 'the tags of dotnet/aspnet'
+    $latestName = @('latest', ((Get-ResourceValue 'ImagePickerArchitectures') -f $notReported),
+        ((Get-ResourceValue 'ImagePickerTagSize') -f $notReported), ((Get-ResourceValue 'ImagePickerTagUpdated') -f $notReported)) -join ', '
+    Wait-ImagePickerTagRowName 'latest' $latestName 'the latest row reading tag, architectures, size and date in that order'
+    $liveTrace += ',lookup:mcr:tags:dotnet/aspnet::1'
+    Assert-ImagePickerNoDispatch $liveTrace 'opening a repository'
+    Save-DetailsScreenshot 'image-picker-registry-tags'
+    Set-ImagePickerLiveText 'ImagePickerTagFilter' '10' 'the tag filter box'
+    Assert-ImagePickerNoDispatch $liveTrace 'typing in the tag filter'
+    Invoke-Button 'ImagePickerApplyFilter'
+    Wait-ImagePickerTagNames @('10.0') 'only 10.0 for the tag filter'
+    $liveTrace += ',lookup:mcr:tags:dotnet/aspnet:10:1'
+    Set-ImagePickerLiveText 'ImagePickerExactTag' '10.0' 'the exact tag box'
+    Invoke-Button 'ImagePickerLookUpTag'
+    Wait-ImagePickerLiveStatus ((Get-ResourceValue 'ImagePickerTagFound') -f '10.0') 'the tag found by its exact name'
+    $both = (Get-ResourceValue 'ImagePickerArchitectures') -f (Get-ResourceValue 'ImagePickerArchBoth')
+    $null = Wait-ForUi {
+        $row = Find-ImagePickerTagRow '10.0'
+        if ($row -and $row.Current.Name.StartsWith("10.0, $both", [StringComparison]::Ordinal)) { $row }
+    } 'the exact tag reporting x64 and ARM64'
+    $liveTrace += ',lookup:mcr:tag:dotnet/aspnet:10.0'
+    Choose-ImagePickerTag '10.0'
+    Wait-ImagePickerChosen 'mcr.microsoft.com/dotnet/aspnet:10.0'
+    $null = Wait-ForUi { By-Name ((Get-ResourceValue 'ImagePickerDigestNotice') -f $digest) } 'the digest in the line above the buttons'
+    Assert-ImagePickerReviewState $true 'after a tag is chosen'
+    Assert-ImagePickerNoDispatch $liveTrace 'Enter on a tag'
+    Invoke-Button 'ImagePickerLiveBack'
+    Wait-ImagePickerLiveStatus ((Get-ResourceValue 'ImagePickerRepositoriesFound') -f 3) 'the repositories again after Back'
+    Assert-ImagePickerNoDispatch $liveTrace 'Back to results'
+
+    $script:phase = 'registries: no results, offline, rate limit, cancel and more'
+    foreach ($case in @(
+            @{ Text = 'none'; Expected = (Get-ResourceValue 'ImagePickerNoRepositories') },
+            @{ Text = 'offline'; Expected = ((Get-ResourceValue 'ImagePickerFailOffline') -f $mcr) })) {
+        Set-ImagePickerLiveQuery $case.Text
+        Invoke-Button 'ImagePickerLiveSearch'
+        Wait-ImagePickerLiveStatus $case.Expected "the answer for '$($case.Text)'"
+        if (@(Get-ImagePickerRows 'ImagePickerRepositoryList').Count -ne 0) { throw "Rows showed for the answer '$($case.Text)'." }
+        $liveTrace += ",lookup:mcr:search:$($case.Text):1"
+        Assert-ImagePickerNoDispatch $liveTrace "the search for '$($case.Text)'"
+    }
+    Save-DetailsScreenshot 'image-picker-registry-error'
+    Set-ImagePickerLiveQuery 'limit'
+    Invoke-Button 'ImagePickerLiveSearch'
+    $rateLimitedFormat = Get-ResourceValue 'ImagePickerFailRateLimitedAt'
+    $rateLimitedStart = $rateLimitedFormat.Substring(0, $rateLimitedFormat.IndexOf('{1}', [StringComparison]::Ordinal)) -f $mcr
+    Wait-ImagePickerLiveStatusStarting $rateLimitedStart 'the rate limit with the time to try again'
+    $liveTrace += ',lookup:mcr:search:limit:1'
+    Assert-ImagePickerNoDispatch $liveTrace 'the rate-limited search'
+
+    $working = (Get-ResourceValue 'ImagePickerWorkingSearch') -f $mcr
+    $canceled = (Get-ResourceValue 'ImagePickerLookupCanceled') -f $mcr
+    Set-ImagePickerLiveQuery 'slow'
+    Invoke-Button 'ImagePickerLiveSearch'
+    Wait-ImagePickerLiveStatus $working 'the search that waits for an answer'
+    $null = Wait-ForUi { By-Id 'ImagePickerLiveCancel' } 'Cancel search while a search runs'
+    Invoke-Button 'ImagePickerLiveCancel'
+    Wait-ImagePickerLiveStatus $canceled 'the search canceled'
+    $null = Wait-ForUi { -not (By-Id 'ImagePickerLiveCancel') } 'Cancel search gone once nothing runs'
+    $liveTrace += ',lookup:mcr:search:slow:1'
+    Assert-ImagePickerNoDispatch $liveTrace 'Cancel search, and no retry afterwards'
+    Invoke-Button 'ImagePickerLiveSearch'
+    Wait-ImagePickerLiveStatus $working 'the search that waits again'
+    (By-Id 'ImagePickerLiveQuery').SetFocus()
+    Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
+    Wait-ImagePickerLiveStatus $canceled 'Escape canceling the search'
+    if (-not (By-Id 'ImagePullDialog')) { throw 'Escape closed the dialog instead of canceling the search.' }
+    $liveTrace += ',lookup:mcr:search:slow:1'
+    Assert-ImagePickerNoDispatch $liveTrace 'Escape on a running search'
+
+    Set-ImagePickerLiveQuery 'many'
+    Invoke-Button 'ImagePickerLiveSearch'
+    Wait-ImagePickerLiveStatus (((Get-ResourceValue 'ImagePickerRepositoriesFound') -f 100) + ' ' + (Get-ResourceValue 'ImagePickerMoreAvailable')) 'the first 100 repositories and a way to show more'
+    $liveTrace += ',lookup:mcr:search:many:1'
+    Invoke-Button 'ImagePickerRepositoriesMore'
+    Wait-ImagePickerLiveStatus ((Get-ResourceValue 'ImagePickerRepositoriesFound') -f 120) 'all 120 repositories after Show more'
+    $null = Wait-ForUi { -not (By-Id 'ImagePickerRepositoriesMore') } 'Show more gone when nothing more is left'
+    $liveTrace += ',lookup:mcr:search:many:2'
+    Assert-ImagePickerNoDispatch $liveTrace 'Show more'
+
+    $script:phase = 'registries: a tag with no build for this PC'
+    Set-ImagePickerLiveQuery 'mssql'
+    Invoke-Button 'ImagePickerLiveSearch'
+    Wait-ImagePickerLiveStatus ((Get-ResourceValue 'ImagePickerRepositoriesFound') -f 1) 'one repository for mssql'
+    Open-ImagePickerRepository 'mssql/server'
+    Wait-ImagePickerTagNames @('2022-latest', '2019-latest') 'the tags of mssql/server'
+    Set-ImagePickerLiveText 'ImagePickerExactTag' '2022-latest' 'the exact tag box'
+    Invoke-Button 'ImagePickerLookUpTag'
+    $x64Only = (Get-ResourceValue 'ImagePickerArchitectures') -f (Get-ResourceValue 'ImagePickerArchX64Only')
+    $null = Wait-ForUi {
+        $row = Find-ImagePickerTagRow '2022-latest'
+        if ($row -and $row.Current.Name.StartsWith("2022-latest, $x64Only", [StringComparison]::Ordinal)) { $row }
+    } 'the exact tag reporting x64 only'
+    Choose-ImagePickerTag '2022-latest'
+    Wait-ImagePickerChosen 'mcr.microsoft.com/mssql/server:2022-latest'
+    $null = Wait-ForUi { By-Name $archNotice } 'the architecture notice for a tag that the registry reported'
+    $null = Wait-ForUi { By-Name ((Get-ResourceValue 'ImagePickerDigestNotice') -f $digest) } 'the digest beside the notice'
+    $liveTrace += ',lookup:mcr:search:mssql:1,lookup:mcr:tags:mssql/server::1,lookup:mcr:tag:mssql/server:2022-latest'
+    Assert-ImagePickerNoDispatch $liveTrace 'a tag that the registry reported'
+    Assert-ImagePickerLayout "$mcr tags"
+    Assert-ImagePickerOneWholeRow "$mcr tags" 'ImagePickerTagList'
+    Save-DetailsScreenshot 'image-picker-registry-results'
+    Assert-ImagePickerTagReview @($archNotice, ((Get-ResourceValue 'ImagePullConfirmationDigest') -f $digest)) $liveTrace 'a tag that has no build for this PC'
+
     $script:phase = 'start a new list, pin and unpin'
+    Open-ImagePickerDialog
     Invoke-Button 'ImagePickerStartNewList'
     $null = Wait-ForUi { -not (By-Id 'ImagePickerListsNotice') } 'the lists notice gone after Start a new list'
     $pinName = (Get-ResourceValue 'ImagePickerPinName') -f $nginx.displayName
@@ -346,9 +569,97 @@ function Assert-ImagePickerJourney {
     $pin.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $null = Wait-ForUi { -not (By-Id 'ImagePickerPill_pinned') } 'the Pinned pill gone after the last unpin'
     Wait-ImagePickerRows $allIds 'every starter again once Pinned is gone'
-    Assert-ImagePickerNoDispatch $observeTrace 'pinning'
+    Assert-ImagePickerNoDispatch $liveTrace 'pinning'
     Close-ImagePickerDialog
-    Assert-ImagePickerNoDispatch $observeTrace 'Cancel on the dialog'
+    Assert-ImagePickerNoDispatch $liveTrace 'Cancel on the dialog'
+
+    $script:phase = 'registries: Docker Hub, take back, a blocked registry and leaving the choice'
+    $hub = Get-ResourceValue 'ImagePickerSourceDockerHub'
+    Open-ImagePickerDialog
+    # The new list forgot what the damaged file let the last dialog use, so the registry asks again, and now it can keep the answer.
+    Select-ImagePickerSource 'ImagePickerSourceMcr'
+    Set-ImagePickerLiveQuery 'dotnet'
+    Invoke-Button 'ImagePickerLiveSearch'
+    $null = Wait-ForUi { By-Id 'ImagePickerFirstUse' } 'the first-use notice again after the new list'
+    if (By-Id 'ImagePickerFirstUseSaveNote') { throw 'The notice said that the choice could not be saved after a new list was started.' }
+    Invoke-Button 'ImagePickerNotNow'
+    Assert-ImagePickerNoDispatch $liveTrace 'the notice after a new list'
+
+    Select-ImagePickerSource 'ImagePickerSourceDockerHub'
+    Wait-ImagePickerText 'ImagePickerLiveIntro' ((Get-ResourceValue 'ImagePickerLiveIntroLookUp') -f $hub) 'the introduction saying that Docker Hub has no search'
+    $lookUp = Wait-ForUi { By-Id 'ImagePickerLiveSearch' } 'the Look up button'
+    if ($lookUp.Current.Name -cne (Get-ResourceValue 'ImagePickerActionLookUp')) { throw 'Docker Hub offered Search instead of Look up.' }
+    Set-ImagePickerLiveQuery 'nginx'
+    Invoke-Button 'ImagePickerLiveSearch'
+    $null = Wait-ForUi { By-Id 'ImagePickerFirstUse' } 'the first-use notice for Docker Hub'
+    Wait-ImagePickerText 'ImagePickerFirstUseBody' (Get-ResourceValue 'ImagePickerFirstUseDockerHub') 'the notice naming the three hosts of Docker Hub'
+    $allow = Wait-ForUi { By-Id 'ImagePickerAllow' } 'Allow and look up'
+    if ($allow.Current.Name -cne (Get-ResourceValue 'ImagePickerAllowLookUp')) { throw 'The notice of Docker Hub offered Allow and search instead of Allow and look up.' }
+    Assert-ImagePickerNoDispatch $liveTrace 'the notice of Docker Hub'
+    Invoke-Button 'ImagePickerAllow'
+    Wait-ImagePickerLiveStatus ((Get-ResourceValue 'ImagePickerTagsFound') -f 3) 'three tags for nginx'
+    Wait-ImagePickerText 'ImagePickerAllowance' ((Get-ResourceValue 'ImagePickerAllowanceLeft') -f 87, 100) 'the remaining anonymous pulls'
+    Wait-ImagePickerText 'ImagePickerLiveAllowed' ((Get-ResourceValue 'ImagePickerAllowedStatus') -f $hub) 'Docker Hub allowed, and kept in the lists'
+    if (By-Id 'ImagePickerTagFilter') { throw 'Docker Hub offered a tag filter that it does not have.' }
+    if (By-Id 'ImagePickerLiveBack') { throw 'Docker Hub offered Back to results for a search that it does not have.' }
+    $liveTrace += ',lookup:hub:tags:nginx::1,lookup:hub:allowance'
+    Assert-ImagePickerNoDispatch $liveTrace 'the first Look up after Allow'
+    Set-ImagePickerLiveText 'ImagePickerExactTag' 'alpine' 'the exact tag box'
+    Invoke-Button 'ImagePickerLookUpTag'
+    Wait-ImagePickerLiveStatus ((Get-ResourceValue 'ImagePickerTagFound') -f 'alpine') 'the tag of Docker Hub found by its exact name'
+    $liveTrace += ',lookup:hub:tag:nginx:alpine'
+    Choose-ImagePickerTag 'legacy-amd64'
+    Wait-ImagePickerChosen 'docker.io/library/nginx:legacy-amd64'
+    $null = Wait-ForUi { By-Name $archNotice } 'the notice for the x64-only tag of Docker Hub'
+    Assert-ImagePickerNoDispatch $liveTrace 'a tag of Docker Hub'
+    Set-ImagePickerLiveQuery 'nothing'
+    Invoke-Button 'ImagePickerLiveSearch'
+    Wait-ImagePickerLiveStatus ((Get-ResourceValue 'ImagePickerFailNotFoundRepository') -f $hub) 'the answer for an unknown repository'
+    if (By-Id 'ImagePickerTagList') { throw 'The tags of the last repository stayed after an unknown repository was looked up.' }
+    $liveTrace += ',lookup:hub:tags:nothing::1'
+    Assert-ImagePickerNoDispatch $liveTrace 'an unknown repository'
+
+    Close-ImagePickerDialog
+    Open-ImagePickerDialog
+    Select-ImagePickerSource 'ImagePickerSourceDockerHub'
+    Wait-ImagePickerText 'ImagePickerLiveAllowed' ((Get-ResourceValue 'ImagePickerAllowedStatus') -f $hub) 'the permission remembered when the dialog opens again'
+    Set-ImagePickerLiveQuery 'nginx'
+    Invoke-Button 'ImagePickerLiveSearch'
+    Wait-ImagePickerLiveStatus ((Get-ResourceValue 'ImagePickerTagsFound') -f 3) 'the tags with no notice for a registry that was allowed'
+    if (By-Id 'ImagePickerFirstUse') { throw 'The first-use notice showed again for a registry that was allowed.' }
+    $liveTrace += ',lookup:hub:tags:nginx::1,lookup:hub:allowance'
+    Invoke-Button 'ImagePickerTakeBack'
+    Wait-ImagePickerLiveStatus ((Get-ResourceValue 'ImagePickerTakenBack') -f $hub) 'the status after the permission is taken back'
+    $null = Wait-ForUi { -not (By-Id 'ImagePickerLiveAllowed') } 'the allowed line gone after Take back'
+    if (By-Id 'ImagePickerTagList') { throw 'The tags stayed after the permission was taken back.' }
+    Invoke-Button 'ImagePickerLiveSearch'
+    $null = Wait-ForUi { By-Id 'ImagePickerFirstUse' } 'the first-use notice again after Take back'
+    Invoke-Button 'ImagePickerNotNow'
+    Assert-ImagePickerNoDispatch $liveTrace 'taking the permission back'
+
+    Select-ImagePickerSource 'ImagePickerSourceQuay'
+    $null = Wait-ForUi { By-Id 'ImagePickerLiveBlocked' } 'the notice that policy blocks quay.io'
+    $null = Wait-ForUi { Find-ImagePickerTextContaining ((Get-ResourceValue 'ImagePickerBlockedReason') -f 'quay.io') } 'the reason that quay.io is blocked'
+    if ((By-Id 'ImagePickerLiveQuery') -or (By-Id 'ImagePickerLiveSearch')) { throw 'A registry that policy blocks offered a search.' }
+    Assert-ImagePickerNoDispatch $liveTrace 'a registry that policy blocks'
+
+    Select-ImagePickerSource 'ImagePickerSourceMcr'
+    Set-ImagePickerLiveQuery 'slow'
+    Invoke-Button 'ImagePickerLiveSearch'
+    $null = Wait-ForUi { By-Id 'ImagePickerFirstUse' } 'the notice for the registry that was not allowed yet'
+    Invoke-Button 'ImagePickerAllow'
+    Wait-ImagePickerLiveStatus ((Get-ResourceValue 'ImagePickerWorkingSearch') -f $mcr) 'the search that waits'
+    Select-ImagePickerSource 'ImagePickerSourceStarters'
+    $null = Wait-ForUi { By-Id 'ImagePickerList' } 'Safe starters after the person left the registry'
+    Select-ImagePickerSource 'ImagePickerSourceMcr'
+    $null = Wait-ForUi { By-Id 'ImagePickerLiveQuery' } 'the search box of the registry once more'
+    if (By-Id 'ImagePickerLiveStatus') { throw 'A search that leaving the choice canceled still had a status when the person came back.' }
+    if (By-Id 'ImagePickerLiveCancel') { throw 'Cancel search showed for a search that leaving the choice had canceled.' }
+    $liveTrace += ',lookup:mcr:search:slow:1'
+    Assert-ImagePickerNoDispatch $liveTrace 'leaving the choice while a search waits'
+    Close-ImagePickerDialog
+    Assert-ImagePickerNoDispatch $liveTrace 'closing the dialog'
+    $pullTrace = "$liveTrace,owned:image-pull"
 
     $script:phase = 'a pull is remembered as recent'
     Open-ImagePickerDialog
