@@ -1,0 +1,319 @@
+using System.Text.Json;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed class ImageShortListsTests
+{
+    private static readonly DateTimeOffset start = new(2026, 12, 23, 5, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void RecentKeepsTheLastTwentyNewestFirst()
+    {
+        var lists = ImageShortLists.Empty;
+        for (var number = 1; number <= 25; number++)
+            lists = lists.AddRecent($"docker.io/library/image{number}:latest", start.AddMinutes(number));
+
+        Assert.Equal(20, lists.Recent.Length);
+        Assert.Equal("docker.io/library/image25:latest", lists.Recent[0].Reference);
+        Assert.Equal("docker.io/library/image6:latest", lists.Recent[^1].Reference);
+        Assert.Equal(lists.Recent.OrderByDescending(item => item.PulledAt), lists.Recent);
+    }
+
+    [Fact]
+    public void PullingAReferenceAgainMovesItToTheFrontWithoutADuplicate()
+    {
+        var lists = ImageShortLists.Empty
+            .AddRecent("alpine:latest", start)
+            .AddRecent("busybox:latest", start.AddMinutes(1))
+            .AddRecent("alpine:latest", start.AddMinutes(2));
+
+        Assert.Equal(["alpine:latest", "busybox:latest"], lists.Recent.Select(item => item.Reference));
+        Assert.Equal(start.AddMinutes(2), lists.Recent[0].PulledAt);
+    }
+
+    [Fact]
+    public void PinsKeepThePersonsOrderAndPinningAgainChangesNothing()
+    {
+        var lists = ImageShortLists.Empty.Pin("nginx:alpine").Pin("alpine:latest").Pin("busybox:latest").Pin("alpine:latest");
+
+        Assert.Equal<string>(["nginx:alpine", "alpine:latest", "busybox:latest"], lists.Pinned);
+        Assert.Equal<string>(["nginx:alpine", "busybox:latest"], lists.Unpin("alpine:latest").Pinned);
+    }
+
+    [Fact]
+    public void AtMostFiftyReferencesCanBePinned()
+    {
+        var lists = ImageShortLists.Empty;
+        for (var number = 1; number <= ImageShortLists.MaximumPinned; number++)
+            lists = lists.Pin($"image{number}:latest");
+
+        Assert.False(lists.CanPin);
+        Assert.Throws<InvalidOperationException>(() => lists.Pin("one-more:latest"));
+        Assert.Same(lists, lists.Pin("image1:latest"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Upper/Case")]
+    [InlineData("repo//double")]
+    [InlineData("https://docker.io/library/alpine")]
+    public void ADraftThatFailsThePullValidatorIsNeverListed(string reference)
+    {
+        Assert.Throws<ArgumentException>(() => ImageShortLists.Empty.AddRecent(reference, start));
+        Assert.Throws<ArgumentException>(() => ImageShortLists.Empty.Pin(reference));
+    }
+}
+
+public sealed class JsonImageShortListsStoreTests : IDisposable
+{
+    private static readonly DateTimeOffset start = new(2026, 12, 23, 5, 0, 0, TimeSpan.Zero);
+    private readonly string directory = Path.Combine(Path.GetTempPath(), "image-lists-test-" + Guid.NewGuid().ToString("N"));
+    private string ListPath => Path.Combine(directory, JsonImageShortListsStore.FileName);
+    private JsonImageShortListsStore Store => new(directory);
+
+    [Fact]
+    public async Task ListsSurviveAFreshStoreBesideTheSettingsFileWithoutTouchingIt()
+    {
+        var lists = ImageShortLists.Empty
+            .AddRecent("docker.io/library/alpine:latest", start)
+            .AddRecent("mcr.microsoft.com/dotnet/aspnet:10.0", start.AddMinutes(5))
+            .Pin("quay.io/fedora/fedora:latest")
+            .Pin("alpine:latest");
+
+        await Store.SaveAsync(lists, CancellationToken.None);
+        await Store.SaveAsync(lists, CancellationToken.None); // Exercise replacement, not just creation.
+        var loaded = await Store.LoadAsync(CancellationToken.None);
+
+        Assert.Equal(ImageShortListsLoadNotice.None, loaded.Notice);
+        Assert.True(loaded.CanSave);
+        Assert.Equal<RecentImage>(lists.Recent, loaded.Lists.Recent);
+        Assert.Equal<string>(lists.Pinned, loaded.Lists.Pinned);
+        using var json = JsonDocument.Parse(await File.ReadAllTextAsync(ListPath));
+        Assert.Equal(1, json.RootElement.GetProperty("SchemaVersion").GetInt32());
+        Assert.Equal(["image-lists.json", "image-lists.json.lock"], Directory.GetFiles(directory).Select(file => Path.GetFileName(file)!).Order().ToArray());
+        Assert.False(File.Exists(Path.Combine(directory, "settings.json")));
+    }
+
+    [Fact]
+    public async Task WithoutAFileTheListsAreEmptyAndNothingIsReported()
+    {
+        var loaded = await Store.LoadAsync(CancellationToken.None);
+
+        Assert.Empty(loaded.Lists.Recent);
+        Assert.Empty(loaded.Lists.Pinned);
+        Assert.Equal(ImageShortListsLoadNotice.None, loaded.Notice);
+        Assert.True(loaded.CanSave);
+    }
+
+    [Fact]
+    public async Task WithTheFolderButWithoutTheFileTheListsAreEmptyAndNothingIsReported()
+    {
+        Directory.CreateDirectory(directory);
+
+        var loaded = await Store.LoadAsync(CancellationToken.None);
+
+        Assert.Empty(loaded.Lists.Recent);
+        Assert.Empty(loaded.Lists.Pinned);
+        Assert.Equal(ImageShortListsLoadNotice.None, loaded.Notice);
+        Assert.True(loaded.CanSave);
+    }
+
+    [Fact]
+    public async Task ACanceledOrBlockedSaveKeepsTheCommittedFileAndLeavesNoStagingFile()
+    {
+        var first = ImageShortLists.Empty.Pin("alpine:latest");
+        await Store.SaveAsync(first, CancellationToken.None);
+        var committed = await File.ReadAllTextAsync(ListPath);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Store.SaveAsync(first.Pin("busybox:latest"), new CancellationToken(true)));
+        using (new FileStream(ListPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            await Assert.ThrowsAnyAsync<IOException>(() => Store.SaveAsync(first.Pin("busybox:latest"), CancellationToken.None));
+
+        Assert.Equal(committed, await File.ReadAllTextAsync(ListPath));
+        Assert.Empty(Directory.GetFiles(directory, "*.tmp"));
+    }
+
+    [Theory]
+    [InlineData("{broken")]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("""{"SchemaVersion":"1","Recent":[],"Pinned":[]}""")]
+    [InlineData("""{"SchemaVersion":0,"Recent":[],"Pinned":[]}""")]
+    [InlineData("""{"SchemaVersion":1,"Pinned":[]}""")]
+    [InlineData("""{"SchemaVersion":1,"Recent":[]}""")]
+    [InlineData("""{"SchemaVersion":1,"Recent":[{"Reference":1,"PulledAt":"2026-12-23T05:00:00+00:00"}],"Pinned":[]}""")]
+    [InlineData("""{"SchemaVersion":1,"Recent":[{"Reference":"alpine","PulledAt":"yesterday"}],"Pinned":[]}""")]
+    [InlineData("""{"SchemaVersion":1,"Recent":[],"Pinned":[3]}""")]
+    [InlineData("""{"SchemaVersion":1,"Recent":{},"Pinned":[]}""")]
+    public async Task ADamagedFileIsReportedNeverOverwrittenAndSavingIsRefusedUntilANewListIsStarted(string contents)
+    {
+        await WriteAsync(contents);
+
+        var loaded = await Store.LoadAsync(CancellationToken.None);
+        await Assert.ThrowsAsync<IOException>(() => Store.SaveAsync(ImageShortLists.Empty.Pin("alpine:latest"), CancellationToken.None));
+
+        Assert.Equal(ImageShortListsLoadNotice.Damaged, loaded.Notice);
+        Assert.False(loaded.CanSave);
+        Assert.Empty(loaded.Lists.Pinned);
+        Assert.Equal(contents, await File.ReadAllTextAsync(ListPath));
+
+        await Store.StartNewListAsync(CancellationToken.None);
+        var fresh = await Store.LoadAsync(CancellationToken.None);
+        Assert.Equal(ImageShortListsLoadNotice.None, fresh.Notice);
+        Assert.True(fresh.CanSave);
+        await Store.SaveAsync(ImageShortLists.Empty.Pin("alpine:latest"), CancellationToken.None);
+        Assert.Equal<string>(["alpine:latest"], (await Store.LoadAsync(CancellationToken.None)).Lists.Pinned);
+    }
+
+    [Theory]
+    [InlineData("2")]
+    [InlineData("99")]
+    [InlineData("2147483647")]
+    [InlineData("2147483648")]
+    [InlineData("1e20")]
+    public async Task ANewerFileIsPreservedEvenWhenItArrivesAfterTheLoad(string version)
+    {
+        var store = Store;
+        Assert.True((await store.LoadAsync(CancellationToken.None)).CanSave);
+        var future = $$"""{"SchemaVersion":{{version}},"Recent":[],"Pinned":["alpine:latest"],"SecretNewField":"preserve"}""";
+        await WriteAsync(future);
+
+        var loaded = await store.LoadAsync(CancellationToken.None);
+        await Assert.ThrowsAsync<IOException>(() => store.SaveAsync(ImageShortLists.Empty.Pin("busybox:latest"), CancellationToken.None));
+
+        Assert.Equal(ImageShortListsLoadNotice.NewerVersion, loaded.Notice);
+        Assert.False(loaded.CanSave);
+        Assert.Empty(loaded.Lists.Pinned);
+        Assert.Equal(future, await File.ReadAllTextAsync(ListPath));
+    }
+
+    [Fact]
+    public async Task AFileOverTheSizeLimitIsDamagedAndLeftAlone()
+    {
+        var padding = new string('x', JsonImageShortListsStore.MaximumBytes);
+        await WriteAsync($$"""{"SchemaVersion":1,"Recent":[],"Pinned":[],"Padding":"{{padding}}"}""");
+
+        var loaded = await Store.LoadAsync(CancellationToken.None);
+        await Assert.ThrowsAsync<IOException>(() => Store.SaveAsync(ImageShortLists.Empty.Pin("alpine:latest"), CancellationToken.None));
+
+        Assert.Equal(ImageShortListsLoadNotice.Damaged, loaded.Notice);
+        Assert.False(loaded.CanSave);
+        Assert.True(new FileInfo(ListPath).Length > JsonImageShortListsStore.MaximumBytes);
+    }
+
+    [Fact]
+    public async Task AFileThatCannotBeReadIsReportedAndLeftAlone()
+    {
+        Directory.CreateDirectory(ListPath); // A folder where the file belongs cannot be read as a file.
+
+        var loaded = await Store.LoadAsync(CancellationToken.None);
+        await Assert.ThrowsAsync<IOException>(() => Store.SaveAsync(ImageShortLists.Empty, CancellationToken.None));
+
+        Assert.Equal(ImageShortListsLoadNotice.Unreadable, loaded.Notice);
+        Assert.False(loaded.CanSave);
+        Assert.True(Directory.Exists(ListPath));
+    }
+
+    [Fact]
+    public async Task AReferenceThatNoLongerPassesTheValidatorIsLeftOutAndTheRestIsKept()
+    {
+        await WriteAsync("""
+            {"SchemaVersion":1,
+             "Recent":[{"Reference":"Alpine:LATEST","PulledAt":"2026-12-23T05:00:00+00:00"},
+                       {"Reference":"docker.io/library/alpine:latest","PulledAt":"2026-12-23T04:00:00+00:00"}],
+             "Pinned":["","nginx:alpine","repo//double"]}
+            """);
+
+        var loaded = await Store.LoadAsync(CancellationToken.None);
+
+        Assert.Equal(ImageShortListsLoadNotice.ReferencesIgnored, loaded.Notice);
+        Assert.True(loaded.CanSave);
+        Assert.Equal(["docker.io/library/alpine:latest"], loaded.Lists.Recent.Select(item => item.Reference));
+        Assert.Equal<string>(["nginx:alpine"], loaded.Lists.Pinned);
+    }
+
+    [Fact]
+    public async Task RecentReferencesLoadNewestFirstWhateverTheOrderOfTheFile()
+    {
+        await WriteAsync($$"""{"SchemaVersion":1,"Recent":[{{RecentEntry(1, 1)}},{{RecentEntry(3, 3)}},{{RecentEntry(2, 2)}}],"Pinned":[]}""");
+
+        var loaded = (await Store.LoadAsync(CancellationToken.None)).Lists;
+
+        Assert.Equal(["image3:latest", "image2:latest", "image1:latest"], loaded.Recent.Select(item => item.Reference));
+    }
+
+    [Fact]
+    public async Task ARecentReferenceThatIsInTheFileTwiceLoadsOnceWithItsNewestTime()
+    {
+        await WriteAsync($$"""{"SchemaVersion":1,"Recent":[{{RecentEntry(1, 1)}},{{RecentEntry(2, 3)}},{{RecentEntry(1, 5)}}],"Pinned":[]}""");
+
+        var loaded = (await Store.LoadAsync(CancellationToken.None)).Lists;
+
+        Assert.Equal(["image1:latest", "image2:latest"], loaded.Recent.Select(item => item.Reference));
+        Assert.Equal(start.AddMinutes(5), loaded.Recent[0].PulledAt);
+    }
+
+    [Fact]
+    public async Task AtMostTwentyRecentReferencesLoadAndTheyAreTheNewest()
+    {
+        var entries = Enumerable.Range(1, 30).Select(number => RecentEntry(number, number));
+        await WriteAsync($$"""{"SchemaVersion":1,"Recent":[{{string.Join(',', entries)}}],"Pinned":[]}""");
+
+        var loaded = (await Store.LoadAsync(CancellationToken.None)).Lists;
+
+        Assert.Equal(20, loaded.Recent.Length);
+        Assert.Equal("image30:latest", loaded.Recent[0].Reference);
+        Assert.Equal("image11:latest", loaded.Recent[^1].Reference);
+    }
+
+    [Fact]
+    public async Task PinnedReferencesLoadInTheOrderOfTheFileWithoutDuplicates()
+    {
+        await WriteAsync("""{"SchemaVersion":1,"Recent":[],"Pinned":["image2:latest","image1:latest","image2:latest","image3:latest"]}""");
+
+        var loaded = (await Store.LoadAsync(CancellationToken.None)).Lists;
+
+        Assert.Equal<string>(["image2:latest", "image1:latest", "image3:latest"], loaded.Pinned);
+    }
+
+    [Fact]
+    public async Task AtMostFiftyPinnedReferencesLoadAndTheyAreTheFirstOnes()
+    {
+        var pinned = Enumerable.Range(1, 60).Select(number => $"\"image{number}:latest\"");
+        await WriteAsync($$"""{"SchemaVersion":1,"Recent":[],"Pinned":[{{string.Join(',', pinned)}}]}""");
+
+        var loaded = (await Store.LoadAsync(CancellationToken.None)).Lists;
+
+        Assert.Equal(50, loaded.Pinned.Length);
+        Assert.Equal("image1:latest", loaded.Pinned[0]);
+        Assert.Equal("image50:latest", loaded.Pinned[^1]);
+    }
+
+    private static string RecentEntry(int number, int minute) =>
+        $$"""{"Reference":"image{{number}}:latest","PulledAt":"{{start.AddMinutes(minute):o}}"}""";
+
+    [Fact]
+    public async Task ASaveRefusesWhatCouldNeverBeLoaded()
+    {
+        var tooMany = ImageShortLists.Empty with { Pinned = [.. Enumerable.Range(1, 51).Select(number => $"image{number}:latest")] };
+        var invalid = ImageShortLists.Empty with { Pinned = ["Upper/Case"] };
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Store.SaveAsync(tooMany, CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Store.SaveAsync(invalid, CancellationToken.None));
+        Assert.False(File.Exists(ListPath));
+    }
+
+    private async Task WriteAsync(string contents)
+    {
+        Directory.CreateDirectory(directory);
+        await File.WriteAllTextAsync(ListPath, contents);
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(directory))
+            Directory.Delete(directory, recursive: true);
+    }
+}
