@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:PodWin.App"
+    xmlns:controls="using:PodWin.App.Controls"
     AutomationProperties.AutomationId="VolumeCreateDialog"
     DefaultButton="Close"
     IsPrimaryButtonEnabled="{x:Bind ViewModel.IsReviewEnabled, Mode=OneWay}"
@@ -63,7 +64,7 @@
         <!-- Outside the scroll area, so the reason is visible whenever Review is disabled. -->
         <TextBlock x:Name="ReviewHint" Grid.Row="1" Style="{StaticResource PodWinCaptionStyle}"
                    AutomationProperties.AutomationId="VolumeCreateReviewHint"
-                   AutomationProperties.LiveSetting="Polite"
+                   controls:LiveText.Announces="Polite"
                    Text="{x:Bind ViewModel.ReviewHint, Mode=OneWay}"
                    Visibility="{x:Bind local:VolumeCreateDialog.VisibleWithText(ViewModel.ReviewHint), Mode=OneWay}" />
     </Grid>

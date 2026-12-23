@@ -79,6 +79,8 @@ public sealed class LiveRegionContractTests
         Code("MainWindow.xaml", "OwnedSessionRecoveryText"),
         Code("MainWindow.xaml", "OwnedSessionStatusText"),
         Code("MainWindow.xaml", "SnapshotText"),
+        new("NetworkAttachDialog.xaml", "NetworkAttachReviewHint"),
+        new("NetworkCreateDialog.xaml", "NetworkCreateReviewHint"),
         new("NetworksPage.xaml", "NetworksCopyStatus"),
         new("NetworksPage.xaml", "NetworksDeleteStatus"),
         new("NetworksPage.xaml", "NetworksStatus", Subject: "Read", Page: "ViewModel"),
@@ -89,6 +91,7 @@ public sealed class LiveRegionContractTests
         new("StartupSection.xaml", "DirectStartupStatus"),
         new("UpdatesSection.xaml", "UpdatesStatus"),
         new("UserGuideDialog.xaml", "UserGuideStatusText"),
+        new("VolumeCreateDialog.xaml", "VolumeCreateReviewHint"),
         new("VolumeDetailsDialog.xaml", "VolumeDetailsStatus"),
         new("VolumesPage.xaml", "VolumesDeleteStatus"),
         new("VolumesPage.xaml", "VolumesInventoryCount", Subject: "Count", Page: "ViewModel"),
@@ -583,9 +586,10 @@ public sealed class LiveRegionContractTests
             .Select(path => Path.GetRelativePath(root, path))
             .Order(StringComparer.Ordinal)
             .ToArray();
-        // The Run form and Pull image say their own messages in an open dialog. Neither of them speaks for a bar.
+        // The Run form, Pull image and the forms that Create and Connect use say their own messages in an open dialog.
+        // None of them speaks for a bar.
         Assert.Equal(
-            ["ContainerRunDialog.xaml.cs", @"Controls\InfoBarVoice.cs", "ImagePullDialog.xaml.cs", "MainWindow.xaml.cs"],
+            ["ContainerRunDialog.xaml.cs", @"Controls\InfoBarVoice.cs", "FormMessageAnnouncer.cs", "ImagePullDialog.xaml.cs", "MainWindow.xaml.cs"],
             raisers);
     }
 

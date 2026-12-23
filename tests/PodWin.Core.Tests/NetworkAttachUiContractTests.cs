@@ -141,8 +141,10 @@ public sealed class NetworkAttachUiContractTests
 
         Assert.DoesNotContain(hint.Ancestors(), e => e.Name.LocalName == "ScrollViewer");
         Assert.Equal("{x:Bind ViewModel.ReviewHint, Mode=OneWay}", (string?)hint.Attribute("Text"));
-        Assert.Equal("Polite", (string?)hint.Attribute("AutomationProperties.LiveSetting"));
-        Assert.Same(hint, Assert.Single(doc.Descendants(), e => e.Attribute("AutomationProperties.LiveSetting") is not null));
+        // The helper makes the hint speak, and nothing else in the dialog does: a second voice would read each message twice.
+        Assert.Equal("Polite", LiveRegionSource.Announces(hint));
+        Assert.Null(hint.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Same(hint, Assert.Single(doc.Descendants(), e => LiveRegionSource.Announces(e) is not null));
     }
 
     [Fact]

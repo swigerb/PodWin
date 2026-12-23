@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:PodWin.App"
+    xmlns:controls="using:PodWin.App.Controls"
     xmlns:presentation="using:PodWin.Presentation"
     AutomationProperties.AutomationId="NetworkAttachDialog"
     AutomationProperties.Name="{x:Bind ViewModel.AccessibleName}"
@@ -75,7 +76,7 @@
         <!-- Outside the scroll area, so the reason is visible whenever Review is disabled. -->
         <TextBlock x:Name="ReviewHint" Grid.Row="1" Style="{StaticResource PodWinCaptionStyle}"
                    AutomationProperties.AutomationId="NetworkAttachReviewHint"
-                   AutomationProperties.LiveSetting="Polite"
+                   controls:LiveText.Announces="Polite"
                    Text="{x:Bind ViewModel.ReviewHint, Mode=OneWay}"
                    Visibility="{x:Bind local:NetworkAttachDialog.VisibleWithText(ViewModel.ReviewHint), Mode=OneWay}" />
     </Grid>

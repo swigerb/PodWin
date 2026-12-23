@@ -136,8 +136,10 @@ public sealed class VolumeCreateUiContractTests
 
         Assert.DoesNotContain(hint.Ancestors(), e => e.Name.LocalName == "ScrollViewer");
         Assert.Equal("{x:Bind ViewModel.ReviewHint, Mode=OneWay}", (string?)hint.Attribute("Text"));
-        Assert.Equal("Polite", (string?)hint.Attribute("AutomationProperties.LiveSetting"));
-        Assert.Same(hint, Assert.Single(doc.Descendants(), e => e.Attribute("AutomationProperties.LiveSetting") is not null));
+        // The helper makes the hint speak, and nothing else in the dialog does: a second voice would read each message twice.
+        Assert.Equal("Polite", LiveRegionSource.Announces(hint));
+        Assert.Null(hint.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Same(hint, Assert.Single(doc.Descendants(), e => LiveRegionSource.Announces(e) is not null));
     }
 
     [Fact]
@@ -157,8 +159,9 @@ public sealed class VolumeCreateUiContractTests
         Assert.Contains("timer.IsRepeating = false;", announcer, StringComparison.Ordinal);
         Assert.Contains("timer.Tick -= Timer_Tick;", announcer, StringComparison.Ordinal);
         Assert.Contains("announcement.NewAmong(currentMessages())", announcer, StringComparison.Ordinal);
-        Assert.Contains("fresh.Where(message => !isInReviewHint(message))", announcer, StringComparison.Ordinal);
-        Assert.Contains("RaiseAutomationEvent(AutomationEvents.LiveRegionChanged)", announcer, StringComparison.Ordinal);
+        Assert.Contains(".Where(message => !isInReviewHint(message))", announcer, StringComparison.Ordinal);
+        // The hint reads its own message through LiveText. The announcer says only what is beside the fields.
+        Assert.DoesNotContain("LiveRegionChanged", announcer, StringComparison.Ordinal);
         Assert.Contains("AutomationNotificationKind.Other, AutomationNotificationProcessing.MostRecent,", announcer,
             StringComparison.Ordinal);
         Assert.DoesNotContain("Important", announcer, StringComparison.Ordinal);

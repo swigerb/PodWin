@@ -107,8 +107,9 @@ can't reach a disabled button. The form (``VolumeCreateDialog``) follows the pat
 It opens with **Cancel** as the default and the focus in **Volume name**. Each message is a text block right
 after its field (``VolumeCreateNameError``, ``VolumeCreateSizeError``) and describes that field. The
 reason that **Review** (``VolumeCreateReview``) is off is the form's one live region
-(``VolumeCreateReviewHint``), outside the scroll area so that it stays in view, and a message is
-announced once, after typing pauses. The body is kept inside the window at any text size
+(``VolumeCreateReviewHint``, announced by ``controls:LiveText``), outside the scroll area so that it stays in view, and
+a message is announced once, after typing pauses. The messages beside the fields are said as one notification, without
+the one that the hint says (``FormMessageAnnouncer``). The body is kept inside the window at any text size
 (``FormDialogViewport``). Verify in the native app, at 200 percent text and 900 x 640, that Narrator reads each
 message once and that the reason, **Review** and **Cancel** stay in view.
 
@@ -120,7 +121,8 @@ an update of WSLc or a connection to the PodWin session fixes). The form (``Netw
 a message needs it, so a message is never hidden in a closed section. Each message is a text block right after its
 field (``NetworkCreateNameError``, ``NetworkCreateSubnetError``, ``NetworkCreateGatewayError``,
 ``NetworkCreateOptionsError``) and a driver option message names its line. The reason that **Review**
-(``NetworkCreateReview``) is off is the form's one live region (``NetworkCreateReviewHint``), outside the scroll
+(``NetworkCreateReview``) is off is the form's one live region (``NetworkCreateReviewHint``, announced by
+``controls:LiveText``), outside the scroll
 area, and a message is announced once, after typing pauses. Verify in the native app, at 200 percent text and
 900 x 640, that Narrator reads each message once, that **Advanced settings** reads as expanded after a message
 opens it, and that the reason, **Review** and **Cancel** stay in view.
@@ -139,7 +141,8 @@ characters and a title that wraps takes room from the buttons and the reason. Th
 the network (``NetworkAttachNetwork``, **Network: {name}**), and so does the dialog's accessible name. Each row's name says
 the container, its short ID, its state and, for a container that can't be chosen, why (``NetworkAttachCandidate_<id>``).
 **Network alias (optional)** (``NetworkAttachAlias``) has its message right after it (``NetworkAttachAliasError``). The
-reason that **Review** (``NetworkAttachReview``) is off is the dialog's one live region (``NetworkAttachReviewHint``),
+reason that **Review** (``NetworkAttachReview``) is off is the dialog's one live region (``NetworkAttachReviewHint``,
+announced by ``controls:LiveText``),
 outside the scroll area, and a message is announced once, after typing pauses. Verify in the native app, at 200 percent
 text and 900 x 640, that Narrator reads each container with its state and reason, that it reads each message once, that
 the reason, **Review** and **Cancel** stay in view (also for a network with a name of 255 characters), and that an open

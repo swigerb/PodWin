@@ -9,8 +9,9 @@ using PodWin.Presentation;
 namespace PodWin.App;
 
 /// <summary>
-/// Reads a form's messages out once, after the person stops typing. The Review hint is the form's one live region and
-/// reads its own messages. The messages beside the fields are announced as one notification, so nothing is read twice.
+/// Reads a form's messages beside its fields out once, after the person stops typing. The Review hint is the form's one
+/// live region and reads its own message through <c>controls:LiveText</c>. The messages beside the fields are announced as
+/// one notification, without the one that the hint says, so nothing is read twice.
 /// </summary>
 internal sealed class FormMessageAnnouncer : IDisposable
 {
@@ -64,17 +65,14 @@ internal sealed class FormMessageAnnouncer : IDisposable
 
     private void Timer_Tick(DispatcherQueueTimer sender, object args)
     {
-        var fresh = announcement.NewAmong(currentMessages());
-        if (fresh.Count == 0)
+        // A message that the hint shows is read by the hint, so it is counted as read here and never said again.
+        var beside = announcement.NewAmong(currentMessages()).Where(message => !isInReviewHint(message)).ToArray();
+        if (beside.Length == 0)
             return;
         var peer = FrameworkElementAutomationPeer.FromElement(reviewHint)
             ?? FrameworkElementAutomationPeer.CreatePeerForElement(reviewHint);
-        var beside = fresh.Where(message => !isInReviewHint(message)).ToArray();
-        if (beside.Length < fresh.Count)
-            peer?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-        if (beside.Length > 0)
-            peer?.RaiseNotificationEvent(
-                AutomationNotificationKind.Other, AutomationNotificationProcessing.MostRecent,
-                string.Join(" ", beside), activityId);
+        peer?.RaiseNotificationEvent(
+            AutomationNotificationKind.Other, AutomationNotificationProcessing.MostRecent,
+            string.Join(" ", beside), activityId);
     }
 }
