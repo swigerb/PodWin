@@ -717,7 +717,10 @@ button. Right before removal, PodWin re-reads a fresh volume inventory and refus
 to remove the volume if it is now in use or usage cannot be verified. It then runs
 ``wslc --session <exact session> volume remove <name>`` without force removal. After
 removal, PodWin refreshes the inventory. The result is deleted, not deleted, unknown,
-or deleted with a failed refresh. PodWin never removes in-use volumes. Force removal,
+or deleted with a failed refresh. When a check just before the command stops it (the connection or the session
+changed, this PC or WSLc no longer meets a requirement, or PodWin couldn't check the session), the result is
+**Volume not deleted**. Its text says which, and that PodWin ran no command and nothing was changed, and PodWin
+doesn't read the list again, because nothing ran. PodWin never removes in-use volumes. Force removal,
 pruning, and VHDX or disk reclamation are unavailable.
 Stopping a sandbox does not delete its disk or prove that a volume is unused or safe
 to remove.
@@ -731,7 +734,10 @@ network no longer uses it, although WSLc keeps the network mode that the contain
 **Delete network {name}?** with the exact network name, short ID, driver, and session, and
 makes **Cancel** the default. PodWin must re-read the network inventory and confirm the exact
 name immediately before removal; no force option is used. **Refresh inventory** in a network
-result asks for the same read confirmation first. The same menu has **Connect container…** and
+result asks for the same read confirmation first. When a check just before the command stops the removal, the result is
+**Network not deleted**: its text says that PodWin ran no command, why (the reasons that **Delete an unused volume**
+lists), and that nothing was changed, and PodWin doesn't read the list again, because nothing ran. The actions menu of a
+network also has **Connect container…** and
 **Disconnect container…**; see **Connect or disconnect a container** below. Network prune is not available. Host
 networking and other host modes are unsupported, and PodWin changes no host configuration.
 Filter an observed inventory by network name, driver, scope, or ID and sort by name, driver,

@@ -618,9 +618,10 @@ public sealed class ConnectionServiceTests
         prerequisites.Calls.Clear();
         runner.Environment = discovery.Replace("\"ID\":4", "\"ID\":5", StringComparison.Ordinal);
 
-        await Assert.ThrowsAsync<IOException>(() => service.RemoveVolumeAsync(
+        var stopped = await Assert.ThrowsAsync<CommandNotStartedException>(() => service.RemoveVolumeAsync(
             plan, new(session, [volume.Name]), context, default));
 
+        Assert.Equal(CommandNotStartedReason.Session, stopped.Reason);
         Assert.Equal(RuntimeOperation.VolumeRemove, Assert.Single(prerequisites.Calls));
         Assert.Equal(["info", "--format", "json"], Assert.Single(runner.Calls));
         Assert.DoesNotContain(runner.Calls, call =>
@@ -652,9 +653,10 @@ public sealed class ConnectionServiceTests
         prerequisites.Calls.Clear();
         runner.Environment = discovery.Replace("\"ID\":4", "\"ID\":5", StringComparison.Ordinal);
 
-        await Assert.ThrowsAsync<IOException>(() => service.RemoveNetworkAsync(
+        var stopped = await Assert.ThrowsAsync<CommandNotStartedException>(() => service.RemoveNetworkAsync(
             plan, new(session, id), context, default));
 
+        Assert.Equal(CommandNotStartedReason.Session, stopped.Reason);
         Assert.Equal(RuntimeOperation.NetworkRemove, Assert.Single(prerequisites.Calls));
         Assert.Equal(["info", "--format", "json"], Assert.Single(runner.Calls));
         Assert.DoesNotContain(runner.Calls, call =>
@@ -703,9 +705,34 @@ public sealed class ConnectionServiceTests
     private static readonly RuntimeCapabilityContext creating = new(
         "3.1.0", "3.1.0", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
-    public static TheoryData<string> Changes => new() { "create volume", "create network", "connect", "disconnect" };
+    private static readonly string[] changeNames =
+        ["create volume", "create network", "connect", "disconnect", "delete volume", "delete network"];
 
-    // One of the four changes of the session, with real plans. Only the checks before the command matter to these tests.
+    public static TheoryData<string> Changes
+    {
+        get
+        {
+            var data = new TheoryData<string>();
+            foreach (var change in changeNames)
+                data.Add(change);
+            return data;
+        }
+    }
+
+    public static TheoryData<string, CommandNotStartedReason> FailedChecks
+    {
+        get
+        {
+            var data = new TheoryData<string, CommandNotStartedReason>();
+            foreach (var change in changeNames)
+                foreach (var reason in new[]
+                         { CommandNotStartedReason.Requirements, CommandNotStartedReason.Session, CommandNotStartedReason.Unchecked })
+                    data.Add(change, reason);
+            return data;
+        }
+    }
+
+    // One of the six changes of the session, with real plans. Only the checks before the command matter to these tests.
     private static Task RunChange(ConnectionService service, string change, CancellationToken cancellationToken = default)
     {
         var networkId = new string('a', 64);
@@ -732,6 +759,20 @@ public sealed class ConnectionServiceTests
                 var connect = NetworkAttachmentPlanner.Plan(
                     Networks("bridge"), new(NetworkAttachmentAction.Connect, networkId, containerId), creating);
                 return service.ConnectNetworkAsync(connect, new(connect.Session, connect.Request), creating, cancellationToken);
+            case "delete volume":
+                var existing = new VolumeSummary
+                {
+                    Availability = "N/A", Driver = "local", Group = "N/A", Labels = "", Links = "N/A",
+                    Mountpoint = "/data", Name = "data", Scope = "local", Size = "1 GB", Status = "N/A"
+                };
+                var removeVolume = VolumeMutationPlanner.CreateRemovePlan(
+                    new(session, [new(existing, 0)], DateTimeOffset.UtcNow, null), [existing.Name], creating);
+                return service.RemoveVolumeAsync(
+                    removeVolume, new(removeVolume.Session, [existing.Name]), creating, cancellationToken);
+            case "delete network":
+                var removeNetwork = NetworkMutationPlanner.CreateRemovePlan(new(session, [network]), networkId, creating);
+                return service.RemoveNetworkAsync(
+                    removeNetwork, new(removeNetwork.Session, networkId), creating, cancellationToken);
             default:
                 var disconnect = NetworkAttachmentPlanner.Plan(
                     Networks("data"), new(NetworkAttachmentAction.Disconnect, networkId, containerId), creating);
@@ -776,16 +817,14 @@ public sealed class ConnectionServiceTests
         var failure = await Record.ExceptionAsync(() => RunChange(service, change));
 
         Assert.IsNotType<CommandNotStartedException>(failure);
-        Assert.Equal(change == "create volume" ? RuntimeOperation.VolumeRemove : RuntimeOperation.NetworkRemove,
+        Assert.Equal(change is "create volume" or "delete volume" ? RuntimeOperation.VolumeRemove : RuntimeOperation.NetworkRemove,
             Assert.Single(prerequisites.Calls));
         Assert.Equal(["info", "--format", "json"], runner.Calls[0]);
     }
 
     [Theory]
-    [InlineData(CommandNotStartedReason.Requirements)]
-    [InlineData(CommandNotStartedReason.Session)]
-    [InlineData(CommandNotStartedReason.Unchecked)]
-    public async Task AChangeWhoseChecksFailStopsBeforeAnyCommandAndNamesWhy(CommandNotStartedReason reason)
+    [MemberData(nameof(FailedChecks))]
+    public async Task AChangeWhoseChecksFailStopsBeforeAnyCommandAndNamesWhy(string change, CommandNotStartedReason reason)
     {
         var runner = new FakeRunner(discovery);
         var prerequisites = new FakeRuntimePrerequisites();
@@ -807,14 +846,16 @@ public sealed class ConnectionServiceTests
                 break;
         }
 
-        var stopped = await Assert.ThrowsAsync<CommandNotStartedException>(() => RunChange(service, "create volume"));
+        var stopped = await Assert.ThrowsAsync<CommandNotStartedException>(() => RunChange(service, change));
 
         Assert.Equal(reason, stopped.Reason);
-        Assert.DoesNotContain(runner.Calls, call => call.Contains("create", StringComparer.Ordinal));
+        // Only the question to the runtime ran. A command of the change would be another call.
+        Assert.All(runner.Calls, call => Assert.Equal(["info", "--format", "json"], call));
     }
 
-    [Fact]
-    public async Task ACanceledChangeIsACancelAndNeverAStopThatRanNoCommand()
+    [Theory]
+    [MemberData(nameof(Changes))]
+    public async Task ACanceledChangeIsACancelAndNeverAStopThatRanNoCommand(string change)
     {
         var service = new ConnectionService(
             new(new FakeRunner(discovery)), new FakeDialogs((_, _) => Task.FromResult(true)), new FakeRuntimePrerequisites());
@@ -822,7 +863,7 @@ public sealed class ConnectionServiceTests
         using var canceled = new CancellationTokenSource();
         await canceled.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RunChange(service, "create volume", canceled.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RunChange(service, change, canceled.Token));
     }
 
     private sealed class FakeDialogs(Func<RuntimeSession, CancellationToken, Task<bool>> confirm) : IConnectionDialogs

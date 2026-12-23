@@ -801,6 +801,38 @@ public sealed class NetworksViewModelTests
         Assert.Equal(title, model.Outcome.Title);
     }
 
+    [Theory]
+    [InlineData(CommandNotStartedReason.Connection,
+        "PodWin ran no command, because the connection to the session changed. Nothing was changed.")]
+    [InlineData(CommandNotStartedReason.Session,
+        "PodWin ran no command, because the session changed or is gone. Nothing was changed. Choose Discover and connect to the exact session again.")]
+    [InlineData(CommandNotStartedReason.Requirements,
+        "PodWin ran no command, because this PC or WSLc no longer meets a requirement. Nothing was changed.")]
+    [InlineData(CommandNotStartedReason.Unchecked,
+        "PodWin ran no command, because it couldn't check the session first. Nothing was changed.")]
+    public async Task ACheckThatStopsTheDeleteBeforeItsCommandSaysThatNothingRanAndWhyAndReadsNothing(
+        CommandNotStartedReason reason, string message)
+    {
+        var (model, row) = await DeleteModelAsync();
+        var reads = 0;
+
+        var deleted = await model.DeleteAsync(
+            row, (_, _) => Task.FromResult(true),
+            (_, _, _) => throw new CommandNotStartedException(reason, new IOException()),
+            _ =>
+            {
+                reads++;
+                return Task.FromResult(DeleteInventory());
+            },
+            context, default);
+
+        Assert.False(deleted);
+        Assert.Equal(0, reads);
+        Assert.Equal(new(OutcomeSeverity.Informational, "Network not deleted", message, false), model.Outcome.Current);
+        Assert.Equal(NetworkInventoryState.Ready, model.State);
+        Assert.Equal("prod-net", Assert.Single(model.Items).Name);
+    }
+
     [Fact]
     public async Task NetworkDeleteExecutorExceptionLeavesOutcomeUnknownAfterRefresh()
     {

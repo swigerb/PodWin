@@ -322,6 +322,13 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
         {
             throw;
         }
+        catch (CommandNotStartedException stopped)
+        {
+            // A check ended it before the command, so nothing was changed and there is no list to read again.
+            Outcome.Show(new OperationReport(OperationResult.NotStarted, strings.GetString("VolumesDeleteFailed"),
+                CommandNotStartedText.For(strings, stopped.Reason)), connectedSession);
+            return false;
+        }
         catch
         {
             result = new([new(target.Name, VolumeMutationItemStatus.Unknown,

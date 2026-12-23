@@ -260,9 +260,9 @@ still shows it, choose **Refresh inventory**. If a
 result says **Result unknown**, PodWin has read the list once and says whether it shows the container on the network.
 It never runs the command again by itself, so check the list before you try again.
 
-**Volume not created**, **Network not created**, **Container not connected** and **Container not disconnected** say that
-PodWin ran no command when a check just before the command stopped it. Nothing was changed, and PodWin doesn't read the
-list again, because nothing ran. The text names the reason:
+**Volume not created**, **Network not created**, **Container not connected**, **Container not disconnected**, **Volume not
+deleted** and **Network not deleted** say that PodWin ran no command when a check just before the command stopped it.
+Nothing was changed, and PodWin doesn't read the list again, because nothing ran. The text names the reason:
 
 * The connection to the session changed: connect to the exact session again.
 * The session changed or is gone: choose **Discover**, then connect to the exact session again.

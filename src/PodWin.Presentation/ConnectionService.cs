@@ -130,10 +130,7 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
         VolumeMutationPlan plan, VolumeMutationConsent consent, RuntimeCapabilityContext context,
         CancellationToken cancellationToken)
     {
-        var currentGeneration = RequireConnection(plan.Session);
-        await ConfirmSessionAsync(
-            plan.Session, RuntimeOperation.VolumeRemove, cancellationToken, currentGeneration);
-        RequireConnection(plan.Session, currentGeneration);
+        await ConfirmBeforeChangeAsync(plan.Session, RuntimeOperation.VolumeRemove, cancellationToken);
         return await new VolumeMutationService(client).ExecuteAsync(
             plan, consent, context, cancellationToken);
     }
@@ -162,10 +159,7 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
         NetworkMutationPlan plan, NetworkMutationConsent consent, RuntimeCapabilityContext context,
         CancellationToken cancellationToken)
     {
-        var currentGeneration = RequireConnection(plan.Session);
-        await ConfirmSessionAsync(
-            plan.Session, RuntimeOperation.NetworkRemove, cancellationToken, currentGeneration);
-        RequireConnection(plan.Session, currentGeneration);
+        await ConfirmBeforeChangeAsync(plan.Session, RuntimeOperation.NetworkRemove, cancellationToken);
         return await new NetworkMutationService(client).ExecuteAsync(
             plan, consent, context, cancellationToken);
     }
