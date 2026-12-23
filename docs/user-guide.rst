@@ -369,9 +369,10 @@ your PodWin session first. A session that PodWin didn't create cannot receive a 
 In **Images**, select **Load archive…** and pick one trusted local ``.tar`` file.
 Check the file name, size and destination session before selecting **Load**.
 Canceling the picker or declining the confirmation does not read the archive
-contents. After confirmation, PodWin checks the file, writes its own copy of the
-image to a private cache and asks WSLc to load that copy. Allow disk space for both the copy
-and the image. A load can add or replace a tag. PodWin deletes the copy after
+contents. After confirmation, PodWin checks the file, measures the free disk space on the
+drives that the load uses, writes its own copy of the image to a private cache and asks
+WSLc to load that copy. If a drive does not have the space, PodWin names the drive and what
+it needs, and loads nothing. A load can add or replace a tag. PodWin deletes the copy after
 the operation finishes and warns you if cleanup fails.
 
 PodWin accepts the archive layouts that ``docker save`` (before and since Docker 25),

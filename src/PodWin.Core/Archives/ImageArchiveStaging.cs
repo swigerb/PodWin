@@ -6,15 +6,35 @@ namespace PodWin.Core.Archives;
 [SupportedOSPlatform("windows")]
 internal static class ImageArchiveStaging
 {
-    public static async Task<ImageLoadStageResult> StageAsync(
-        string stagingRoot, bool provisionPrivateCache, IImageArchiveCheck check, Func<PinnedArchiveSource, Stream> openSource,
-        IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken)
+    /// <summary>
+    /// The space that loading the checked archive needs, measured on the drive of the private folder and on the drive of the
+    /// session's data. Throws <see cref="IOException"/> when Windows cannot say which drive a folder is on.
+    /// </summary>
+    public static Task<ImageLoadDiskSpace> MeasureDiskSpaceAsync(
+        string stagingRoot, IImageArchiveCheck check, string sessionDataFolder, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(check);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionDataFolder);
+        return Task.Run(
+            () => ImageLoadDiskSpace.Calculate(
+                check.Facts.UnpackedBytes, VolumeProbe.Measure(stagingRoot), VolumeProbe.Measure(sessionDataFolder)),
+            cancellationToken);
+    }
+
+    public static async Task<ImageLoadStageResult> StageAsync(
+        string stagingRoot, bool provisionPrivateCache, IImageArchiveCheck check, ImageLoadDiskSpace diskSpace,
+        Func<PinnedArchiveSource, Stream> openSource, IProgress<ArchiveCopyProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        ArgumentNullException.ThrowIfNull(diskSpace);
         if (check is not ImageArchiveCheck accepted)
             throw new ArgumentException("The check did not come from this staging.", nameof(check));
         if (cancellationToken.IsCancellationRequested)
             return new(ArchiveStageFailure.Canceled);
+        // Nothing is written before the drives are known to hold the load, and the result has to be for this archive.
+        if (!diskSpace.IsEnough || diskSpace.UnpackedBytes != accepted.Facts.UnpackedBytes)
+            return new(ArchiveStageFailure.NotEnoughSpace);
 
         var layout = OutputLayout.Create(accepted.Plan);
         var guarded = progress is null ? null : new GuardedProgress(progress);

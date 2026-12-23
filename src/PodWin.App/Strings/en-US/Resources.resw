@@ -2531,6 +2531,9 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ImageLoadCanceledTitle" xml:space="preserve"><value>Load canceled</value></data>
   <data name="ImageLoadNothingLoaded" xml:space="preserve"><value>Nothing was loaded.</value></data>
   <data name="ImageLoadCopyFailed" xml:space="preserve"><value>PodWin couldn't copy the archive. Check the free space on this PC. Nothing was loaded.</value></data>
+  <data name="ImageLoadNotEnoughSpace" xml:space="preserve"><value>There isn't enough free disk space to load this archive. Free up space and try again. Nothing was loaded.</value></data>
+  <data name="ImageLoadNotEnoughSpaceDrive" xml:space="preserve"><value>{0} needs {1} free and has {2}.</value></data>
+  <data name="ImageLoadSpaceUnknown" xml:space="preserve"><value>PodWin couldn't tell how much disk space is free. Nothing was loaded.</value></data>
   <data name="ImagePullOutcomeFailedTitle" xml:space="preserve"><value>Image not pulled</value></data>
   <data name="ImagePullFailed" xml:space="preserve"><value>Check the image name and tag, your network connection, and free disk space. Private registries aren't supported yet. Partial layers may remain.</value></data>
   <data name="ContainersStartFailed" xml:space="preserve"><value>Container not started</value></data>

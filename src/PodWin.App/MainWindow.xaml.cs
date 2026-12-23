@@ -1305,7 +1305,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         {
             var model = viewModel.Images.Load;
             var picker = imageArchivePicker;
-            if (!ImageLoadAvailable() || imageLoadStaging is null || picker is null)
+            if (!ImageLoadAvailable() || imageLoadStaging is not { } staging || picker is null)
                 return;
             var lifecycle = ownedSession.Lifecycle;
             if (lifecycle?.State != SessionState.Running || lifecycle.Target != connectedSession)
@@ -1352,7 +1352,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             await model.RunAsync(
                 target,
                 (progress, cancellation) =>
-                    ownedSession.LoadImageAsync(request, request, target, imageLoadStaging, progress, cancellation),
+                    ImageLoadFlow.RunAsync(ownedSession, staging, request, target, progress, cancellation),
                 cancellation => RefreshAfterLoadAsync(confirmed, target, before, cancellation),
                 token);
         }, validation: false);

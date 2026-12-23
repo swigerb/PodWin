@@ -56,7 +56,7 @@ public sealed partial class NativeSmokeRuntimeTests
             var pick = (await picker.PickAsync(default))!;
             var checkResult = await staging.CheckAsync(new(pick.Path, pick.FileName, pick.Length), null, default);
             using var check = checkResult.Check!;
-            var staged = await staging.StageAsync(check, null, default);
+            var staged = await staging.StageAsync(check, ArchiveRun.PlentyOfSpace(check), null, default);
             var pending = load.LoadImageAsync(staged.Staged!.Path, new Progress<ImagePullProgress>(), () => true, cancel.Token);
             if (expected == ImageLoadOutcome.Canceled)
             {

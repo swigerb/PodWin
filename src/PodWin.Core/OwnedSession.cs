@@ -346,34 +346,47 @@ public sealed class OwnedSessionService(
     private static ImageLoadResult Refused(ImageLoadRefusal refusal) =>
         new(ImageLoadOutcome.Refused, refusal, ArchiveStageFailure.None, null, new(ArchiveCleanupState.NotNeeded));
 
-    public Task<ImageLoadResult> LoadImageAsync(ImageLoadRequest request, ImageLoadRequest? confirmedRequest,
-        RuntimeSession? confirmedTarget, IImageLoadStaging? staging, IProgress<ImageLoadProgress> progress,
-        CancellationToken cancellationToken) =>
-        LoadCoreAsync(request, confirmedRequest, confirmedTarget, staging, null, progress, cancellationToken);
+    /// <summary>The folder that holds the data of the session that PodWin owns, or null while PodWin owns none.</summary>
+    public string? SessionDataFolder => lease?.StoragePath;
 
     /// <summary>
-    /// Loads an archive that was already checked. The caller keeps the check, and with it the open source file, and disposes
-    /// it when the load is over.
+    /// Refuses. A request alone is not a way to load an archive: PodWin checks the file first and measures the disk space, and
+    /// loads only with both results, through the call that takes them. Nothing is checked, written or loaded here.
     /// </summary>
-    public Task<ImageLoadResult> LoadImageAsync(IImageArchiveCheck check, ImageLoadRequest? confirmedRequest,
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822:Mark members as static",
+        Justification = "It is the call of a caller that has only a request, and it sits beside the call that loads.")]
+    public Task<ImageLoadResult> LoadImageAsync(ImageLoadRequest request, ImageLoadRequest? confirmedRequest,
         RuntimeSession? confirmedTarget, IImageLoadStaging? staging, IProgress<ImageLoadProgress> progress,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(check);
-        return LoadCoreAsync(check.Request, confirmedRequest, confirmedTarget, staging, check, progress, cancellationToken);
-    }
-
-    private async Task<ImageLoadResult> LoadCoreAsync(ImageLoadRequest request, ImageLoadRequest? confirmedRequest,
-        RuntimeSession? confirmedTarget, IImageLoadStaging? staging, IImageArchiveCheck? acceptedCheck,
-        IProgress<ImageLoadProgress> progress, CancellationToken cancellationToken)
-    {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(progress);
+        return Task.FromResult(Refused(ImageLoadRefusal.NotChecked));
+    }
+
+    /// <summary>
+    /// The only way to write PodWin's copy of an archive and to load it: with the check of the file and the disk-space result
+    /// that was measured for that check (see <see cref="ImageLoadFlow"/>). The caller keeps the check, and with it the open
+    /// source file, and disposes it when the load is over. Nothing is written unless the result is for this check and says that
+    /// every drive has what the load needs.
+    /// </summary>
+    public async Task<ImageLoadResult> LoadImageAsync(IImageArchiveCheck check, ImageLoadDiskSpace diskSpace,
+        ImageLoadRequest? confirmedRequest, RuntimeSession? confirmedTarget, IImageLoadStaging? staging,
+        IProgress<ImageLoadProgress> progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        ArgumentNullException.ThrowIfNull(diskSpace);
+        ArgumentNullException.ThrowIfNull(progress);
+        var request = check.Request;
         if (staging is null)
             return Refused(ImageLoadRefusal.Unavailable);
         var lifecycle = Lifecycle;
         if (request != confirmedRequest || confirmedTarget is null || lifecycle?.Target != confirmedTarget)
             return Refused(ImageLoadRefusal.StalePlan);
+        if (diskSpace.UnpackedBytes != check.Facts.UnpackedBytes)
+            return Refused(ImageLoadRefusal.NotChecked);
+        if (!diskSpace.IsEnough)
+            return Refused(ImageLoadRefusal.NotEnoughSpace) with { Space = diskSpace };
         if (cancellationToken.IsCancellationRequested)
             return new(ImageLoadOutcome.Canceled, ImageLoadRefusal.None, ArchiveStageFailure.Canceled, null,
                 new(ArchiveCleanupState.NotNeeded));
@@ -388,7 +401,10 @@ public sealed class OwnedSessionService(
                 return Refused(ImageLoadRefusal.StalePlan);
             if (owner is not IImageLoadOwner loadOwner)
                 return Refused(ImageLoadRefusal.Unavailable);
-            var stage = await CheckAndStageAsync(request, staging, acceptedCheck, progress, cancellationToken)
+            // The copy is made from the same open file that the check read, so the file cannot change in between.
+            var stage = await staging.StageAsync(check, diskSpace,
+                new InlineProgress<ArchiveCopyProgress>(p => progress.Report(
+                    new(ImageLoadPhase.Staging, p.BytesCopied, p.TotalBytes, null))), cancellationToken)
                 .ConfigureAwait(false);
             var notNeeded = new ArchiveCleanupResult(ArchiveCleanupState.NotNeeded);
             if (stage.StalePlan)
@@ -428,45 +444,6 @@ public sealed class OwnedSessionService(
                 native.Dispatched);
         }
         finally { gate.Release(); }
-    }
-
-    // The check reads the person's file once. The copy is made from the same open file, so the file cannot change in between.
-    private static async Task<ImageLoadStageResult> CheckAndStageAsync(ImageLoadRequest request, IImageLoadStaging staging,
-        IImageArchiveCheck? acceptedCheck, IProgress<ImageLoadProgress> progress, CancellationToken cancellationToken)
-    {
-        var check = acceptedCheck;
-        var ownsCheck = false;
-        try
-        {
-            if (check is null)
-            {
-                var checkResult = await staging.CheckAsync(request,
-                    new InlineProgress<ArchiveCopyProgress>(p => progress.Report(
-                        new(ImageLoadPhase.Checking, p.BytesCopied, p.TotalBytes, null))), cancellationToken)
-                    .ConfigureAwait(false);
-                if (checkResult.StalePlan)
-                    return new(ArchiveStageFailure.None, StalePlan: true);
-                if (checkResult.Check is not { } accepted)
-                    return new(checkResult.Failure == ArchiveStageFailure.None ? ArchiveStageFailure.Failed : checkResult.Failure,
-                        Refusal: checkResult.Refusal);
-                check = accepted;
-                ownsCheck = true;
-            }
-            return await staging.StageAsync(check,
-                new InlineProgress<ArchiveCopyProgress>(p => progress.Report(
-                    new(ImageLoadPhase.Staging, p.BytesCopied, p.TotalBytes, null))), cancellationToken)
-                .ConfigureAwait(false);
-        }
-        finally
-        {
-            if (ownsCheck)
-                check?.Dispose();
-        }
-    }
-
-    private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
-    {
-        public void Report(T value) => report(value);
     }
 
     public async Task<OrdinaryContainerRunResult> RunContainerAsync(

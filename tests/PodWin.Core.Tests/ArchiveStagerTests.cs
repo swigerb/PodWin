@@ -341,7 +341,7 @@ public sealed class ArchiveStagerTests
         if (checkResult.Check is not { } check)
             return new(checkResult.Failure, StalePlan: checkResult.StalePlan, Refusal: checkResult.Refusal);
         using (check)
-            return await staging.StageAsync(check, progress, token);
+            return await staging.StageAsync(check, ArchiveRun.PlentyOfSpace(check), progress, token);
     }
 
     private static void AddFamilyAces(string path, SecurityIdentifier sid, bool observedShape)

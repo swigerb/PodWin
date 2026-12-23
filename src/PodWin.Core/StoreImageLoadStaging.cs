@@ -45,14 +45,20 @@ public sealed class StoreImageLoadStaging(Func<string> localCacheFolder) : IImag
         return ImageArchiveChecker.CheckAsync(request, Limits, Host, progress, cancellationToken);
     }
 
+    public Task<ImageLoadDiskSpace> MeasureDiskSpaceAsync(
+        IImageArchiveCheck check, string sessionDataFolder, CancellationToken cancellationToken) =>
+        ImageArchiveStaging.MeasureDiskSpaceAsync(
+            PinnedImageLoadStaging.StoreRoot(localCacheFolder()), check, sessionDataFolder, cancellationToken);
+
     public Task<ImageLoadStageResult> StageAsync(
-        IImageArchiveCheck check, IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken)
+        IImageArchiveCheck check, ImageLoadDiskSpace diskSpace, IProgress<ArchiveCopyProgress>? progress,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(check);
         if (cancellationToken.IsCancellationRequested)
             return Task.FromResult(new ImageLoadStageResult(ArchiveStageFailure.Canceled));
         return ImageArchiveStaging.StageAsync(
-            PinnedImageLoadStaging.StoreRoot(localCacheFolder()), provisionPrivateCache: true, check, OpenSource, progress,
-            cancellationToken);
+            PinnedImageLoadStaging.StoreRoot(localCacheFolder()), provisionPrivateCache: true, check, diskSpace, OpenSource,
+            progress, cancellationToken);
     }
 }

@@ -1142,16 +1142,30 @@ counts as proven. The tag action has a second switch, ``WslcImageTagQualificatio
 and the production action makes its port without an SDK owner. A test fails when a row
 is added before both are wired.
 
-**Check and stage.** ``IImageLoadStaging`` has two calls. *Check* reads the file that
-the person chose, from its first byte to its last, and returns what the archive holds:
+**Check, measure and stage.** ``IImageLoadStaging`` has three calls. *Check* reads the file
+that the person chose, from its first byte to its last, and returns what the archive holds:
 the layout, the tags, the system and the architecture, the number of layers and their
 unpacked size. An accepted check keeps the source file open, with a sharing mode that
 lets others read it and stops them from changing, renaming or deleting it, until the
-check is disposed. *Stage* writes PodWin's own archive from that same handle into
-``LocalCacheFolder\cache\ImageLoadStaging``, not the settings folder, and does not open
-the person's path again. Checking reads only the person's file; the cache folder is
-resolved when staging starts. The reader and the writer are in ``PodWin.Core\Archives``
-and work on streams, so they are tested without WinUI and without a real WSLc session.
+check is disposed. *Measure* asks Windows how much space is free on the drive of PodWin's
+private folder and on the drive of the data of the session (the storage folder of the
+owned session), and returns what the load needs on each (*Disk space*, below). *Stage*
+writes PodWin's own archive from that same handle into ``LocalCacheFolder\cache\ImageLoadStaging``,
+not the settings folder, and does not open the person's path again. Checking reads only the
+person's file; the cache folder is resolved when the space is measured or staging starts.
+
+Nothing is written without the result of the measuring. ``Stage`` asks for it as a
+parameter, so that a caller cannot forget it, and writes nothing, not even the private
+folder, unless the result was measured for this check and every drive has what it needs.
+``OwnedSessionService.LoadImageAsync`` with a check and that result is the only call that
+stages. The call that has only a request refuses (``NotChecked``) and checks, writes and
+loads nothing. ``ImageLoadFlow`` runs the three steps in this order for a screen that asks
+the person once; a screen that shows the facts in between calls the same steps one by
+one. The caller keeps the check and releases it when the load is over, so that the person's
+file stays held from the first read to the end. When Windows cannot say how much space is
+free, nothing is written and the result says so (``SpaceUnknown``), and never that the
+disk is full. The reader and the writer are in ``PodWin.Core\Archives`` and work on streams,
+so they are tested without WinUI and without a real WSLc session.
 
 **What PodWin accepts.** Four layouts, each as a plain tar file or as a ``.tar.gz`` or
 ``.tgz`` of itself:
@@ -1269,7 +1283,10 @@ several layers and several tags, because the private archive can hold both.
 two volumes with their free bytes. PodWin's private copy needs the unpacked size on the
 volume of the private folder, and the session needs the same again on the volume of its
 data. When both are on one volume that volume needs both. Each volume also needs 2 GiB
-that the load does not use. The function returns what each volume needs and has.
+that the load does not use. The function returns what each volume needs and has, and
+remembers the unpacked size that it was calculated for. Only ``Calculate`` makes one, so
+there is no result without a drive, and the load compares the size with that of its own
+check: a result for another archive is not used, also when it says that there is room.
 ``VolumeProbe.Measure`` measures the volume that holds a folder: its root, the bytes free
 for the person, and its identity. It asks Windows, so a junction that leads to another
 drive gives that drive, and the spellings of one path that a test tries (letter case, a

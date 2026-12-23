@@ -58,5 +58,11 @@ public enum ArchiveStageFailure
     UnsupportedFormat,
 
     /// <summary>The bytes of the source were not the same on the second read as on the first.</summary>
-    SourceChanged
+    SourceChanged,
+
+    /// <summary>The disk space result did not pass for this archive, so nothing was written.</summary>
+    NotEnoughSpace,
+
+    /// <summary>Windows could not say how much space is free, so nothing was written.</summary>
+    SpaceUnknown
 }

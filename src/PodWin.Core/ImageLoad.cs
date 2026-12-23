@@ -12,7 +12,19 @@ public sealed record ImageLoadProgress(
 
 public enum ImageLoadOutcome { Succeeded, Failed, Canceled, Refused }
 
-public enum ImageLoadRefusal { None, StalePlan, OwnerBusy, Unavailable }
+public enum ImageLoadRefusal
+{
+    None,
+    StalePlan,
+    OwnerBusy,
+    Unavailable,
+
+    /// <summary>The load came without a check of the archive and a disk-space result that was measured for it.</summary>
+    NotChecked,
+
+    /// <summary>The disk-space result says that a drive does not have what the load needs. Nothing was written.</summary>
+    NotEnoughSpace
+}
 
 public sealed record ImageLoadResult(
     ImageLoadOutcome Outcome,
@@ -21,7 +33,8 @@ public sealed record ImageLoadResult(
     int? HResult,
     ArchiveCleanupResult Cleanup,
     bool Dispatched = false,
-    ImageArchiveRefusalInfo? Archive = null);
+    ImageArchiveRefusalInfo? Archive = null,
+    ImageLoadDiskSpace? Space = null);
 
 /// <summary>Dispatched is true only once the native load call returned an operation; pre-dispatch results are false.</summary>
 public sealed record ImageLoadNativeResult(ImageLoadOutcome Outcome, int? HResult = null, bool Dispatched = true)
@@ -49,7 +62,8 @@ public sealed record ImageLoadStageResult(
     ImageArchiveRefusalInfo? Refusal = null);
 
 /// <summary>
-/// Two calls, so that nothing is read before the person agrees and nothing is loaded before the person knows what it is.
+/// Three calls, so that nothing is read before the person agrees, nothing is written before the disk space is known to be
+/// enough, and nothing is loaded before the person knows what it is.
 /// </summary>
 public interface IImageLoadStaging
 {
@@ -61,11 +75,20 @@ public interface IImageLoadStaging
         ImageLoadRequest request, IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Writes PodWin's own archive into the private folder from an accepted check. The unpacked bytes are hashed again while
-    /// they are written, and the file is deleted at the first difference to the check.
+    /// Measures the free space of the drive of PodWin's private folder and of the drive of the data of the session, and says
+    /// what loading this archive needs on each. Throws <see cref="IOException"/> when Windows cannot say.
+    /// </summary>
+    Task<ImageLoadDiskSpace> MeasureDiskSpaceAsync(
+        IImageArchiveCheck check, string sessionDataFolder, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Writes PodWin's own archive into the private folder from an accepted check. It asks for the disk-space result so that a
+    /// caller cannot forget it: nothing is written unless the result was measured for this check and is enough. The unpacked
+    /// bytes are hashed again while they are written, and the file is deleted at the first difference to the check.
     /// </summary>
     Task<ImageLoadStageResult> StageAsync(
-        IImageArchiveCheck check, IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken);
+        IImageArchiveCheck check, ImageLoadDiskSpace diskSpace, IProgress<ArchiveCopyProgress>? progress,
+        CancellationToken cancellationToken);
 }
 
 public static class ImageLoadLimits
@@ -250,7 +273,13 @@ public sealed class PinnedImageLoadStaging(string stagingRoot) : IImageLoadStagi
         ImageLoadRequest request, IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken) =>
         ImageArchiveChecker.CheckAsync(request, Limits, Host, progress, cancellationToken);
 
+    public Task<ImageLoadDiskSpace> MeasureDiskSpaceAsync(
+        IImageArchiveCheck check, string sessionDataFolder, CancellationToken cancellationToken) =>
+        ImageArchiveStaging.MeasureDiskSpaceAsync(stagingRoot, check, sessionDataFolder, cancellationToken);
+
     public Task<ImageLoadStageResult> StageAsync(
-        IImageArchiveCheck check, IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken) =>
-        ImageArchiveStaging.StageAsync(stagingRoot, IsStoreCache, check, OpenSource, progress, cancellationToken);
+        IImageArchiveCheck check, ImageLoadDiskSpace diskSpace, IProgress<ArchiveCopyProgress>? progress,
+        CancellationToken cancellationToken) =>
+        ImageArchiveStaging.StageAsync(
+            stagingRoot, IsStoreCache, check, diskSpace, OpenSource, progress, cancellationToken);
 }

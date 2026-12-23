@@ -5937,6 +5937,9 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ImageLoadCanceledTitle" xml:space="preserve"><value>Laden abgebrochen</value></data>
   <data name="ImageLoadNothingLoaded" xml:space="preserve"><value>Es wurde nichts geladen.</value></data>
   <data name="ImageLoadCopyFailed" xml:space="preserve"><value>PodWin konnte das Archiv nicht kopieren. Prüfen Sie den freien Speicherplatz auf diesem PC. Es wurde nichts geladen.</value></data>
+  <data name="ImageLoadNotEnoughSpace" xml:space="preserve"><value>Es ist nicht genügend freier Speicherplatz vorhanden, um dieses Archiv zu laden. Schaffen Sie Platz, und versuchen Sie es erneut. Es wurde nichts geladen.</value></data>
+  <data name="ImageLoadNotEnoughSpaceDrive" xml:space="preserve"><value>{0} benötigt {1} freien Speicherplatz, verfügbar sind {2}.</value></data>
+  <data name="ImageLoadSpaceUnknown" xml:space="preserve"><value>PodWin konnte den freien Speicherplatz nicht ermitteln. Es wurde nichts geladen.</value></data>
   <data name="ImagePullOutcomeFailedTitle" xml:space="preserve"><value>Image nicht abgerufen</value></data>
   <data name="ImagePullFailed" xml:space="preserve"><value>Prüfen Sie den Image-Namen und das Tag, die Netzwerkverbindung und den freien Speicherplatz. Private Registrierungen werden noch nicht unterstützt. Teilschichten können verbleiben.</value></data>
   <data name="ContainersStartFailed" xml:space="preserve"><value>Container nicht gestartet</value></data>

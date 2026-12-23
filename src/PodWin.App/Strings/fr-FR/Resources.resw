@@ -5971,6 +5971,9 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ImageLoadCanceledTitle" xml:space="preserve"><value>Chargement annulé</value></data>
   <data name="ImageLoadNothingLoaded" xml:space="preserve"><value>Rien n’a été chargé.</value></data>
   <data name="ImageLoadCopyFailed" xml:space="preserve"><value>PodWin n’a pas pu copier l’archive. Vérifiez l’espace libre sur ce PC. Rien n’a été chargé.</value></data>
+  <data name="ImageLoadNotEnoughSpace" xml:space="preserve"><value>L’espace disque libre est insuffisant pour charger cette archive. Libérez de l’espace, puis réessayez. Rien n’a été chargé.</value></data>
+  <data name="ImageLoadNotEnoughSpaceDrive" xml:space="preserve"><value>{0} nécessite {1} d’espace libre et en dispose de {2}.</value></data>
+  <data name="ImageLoadSpaceUnknown" xml:space="preserve"><value>PodWin n’a pas pu déterminer l’espace disque libre. Rien n’a été chargé.</value></data>
   <data name="ImagePullOutcomeFailedTitle" xml:space="preserve"><value>Image non extraite</value></data>
   <data name="ImagePullFailed" xml:space="preserve"><value>Vérifiez le nom et la balise de l’image, la connexion réseau et l’espace disque libre. Les registres privés ne sont pas encore pris en charge. Des couches partielles peuvent subsister.</value></data>
   <data name="ContainersStartFailed" xml:space="preserve"><value>Conteneur non démarré</value></data>

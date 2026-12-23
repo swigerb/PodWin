@@ -31,6 +31,10 @@ internal static class ArchiveRun
         byte[] archive, ImageArchiveLimits? limits = null, RuntimeArchitecture host = RuntimeArchitecture.X64) =>
         Assert.Throws<ImageArchiveRefusedException>(() => Plan(archive, limits, host));
 
+    /// <summary>A disk-space result that says that two drives have room for anything, for tests that are not about disk space.</summary>
+    public static ImageLoadDiskSpace PlentyOfSpace(IImageArchiveCheck check) =>
+        ImageLoadDiskSpace.Calculate(check.Facts.UnpackedBytes, new(@"C:\", long.MaxValue / 4), new(@"D:\", long.MaxValue / 4));
+
     /// <summary>The one layout that PodWin writes for an image, built by the test and not by the writer.</summary>
     public static byte[] Expected(TinyImage image)
     {

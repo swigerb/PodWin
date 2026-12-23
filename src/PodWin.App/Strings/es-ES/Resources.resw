@@ -5971,6 +5971,9 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ImageLoadCanceledTitle" xml:space="preserve"><value>Carga cancelada</value></data>
   <data name="ImageLoadNothingLoaded" xml:space="preserve"><value>No se cargó nada.</value></data>
   <data name="ImageLoadCopyFailed" xml:space="preserve"><value>PodWin no pudo copiar el archivo. Compruebe el espacio libre de este PC. No se cargó nada.</value></data>
+  <data name="ImageLoadNotEnoughSpace" xml:space="preserve"><value>No hay suficiente espacio libre en disco para cargar este archivo. Libere espacio e inténtelo de nuevo. No se cargó nada.</value></data>
+  <data name="ImageLoadNotEnoughSpaceDrive" xml:space="preserve"><value>{0} necesita {1} libres y tiene {2}.</value></data>
+  <data name="ImageLoadSpaceUnknown" xml:space="preserve"><value>PodWin no pudo averiguar cuánto espacio libre hay en disco. No se cargó nada.</value></data>
   <data name="ImagePullOutcomeFailedTitle" xml:space="preserve"><value>Imagen no extraída</value></data>
   <data name="ImagePullFailed" xml:space="preserve"><value>Compruebe el nombre y la etiqueta de la imagen, la conexión de red y el espacio libre en disco. Aún no se admiten registros privados. Pueden quedar capas parciales.</value></data>
   <data name="ContainersStartFailed" xml:space="preserve"><value>Contenedor no iniciado</value></data>

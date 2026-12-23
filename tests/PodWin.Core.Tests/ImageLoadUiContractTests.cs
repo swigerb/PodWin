@@ -92,6 +92,8 @@ public sealed class ImageLoadUiContractTests
                 or ArchiveStageFailure.NotDisk => "ImageLoadSourceRejected",
             ArchiveStageFailure.TooLarge => "ImageLoadTooLarge",
             ArchiveStageFailure.UnsupportedFormat => "ImageLoadUnsupportedFormat",
+            ArchiveStageFailure.NotEnoughSpace => "ImageLoadNotEnoughSpace",
+            ArchiveStageFailure.SpaceUnknown => "ImageLoadSpaceUnknown",
             ArchiveStageFailure.Canceled => "ImageLoadNothingLoaded",
             _ => "ImageLoadCopyFailed",
         };
@@ -99,6 +101,7 @@ public sealed class ImageLoadUiContractTests
         AssertNothingLoaded("ImageLoadRefusedBusy", Result(ImageLoadOutcome.Refused, ImageLoadRefusal.OwnerBusy));
         AssertNothingLoaded("ImageLoadRefusedStale", Result(ImageLoadOutcome.Refused, ImageLoadRefusal.StalePlan));
         AssertNothingLoaded("ImageLoadUnavailable", Result(ImageLoadOutcome.Refused, ImageLoadRefusal.Unavailable));
+        AssertNothingLoaded("ImageLoadUnavailable", Result(ImageLoadOutcome.Refused, ImageLoadRefusal.NotChecked));
 
         // None of these reached WSLc, so the session can't have changed.
         void AssertNothingLoaded(string key, ImageLoadResult result)
@@ -106,6 +109,41 @@ public sealed class ImageLoadUiContractTests
             var report = Create().Report(result);
             Assert.Equal(Strings("en-US")[key], report.Detail);
             Assert.False(report.MayHaveChanged);
+        }
+    }
+
+    [Fact]
+    public void AnArchiveThatDoesNotFitNamesEachDriveThatIsShortWithWhatItNeedsAndHas()
+    {
+        const long gib = 1024L * 1024 * 1024;
+        var space = ImageLoadDiskSpace.Calculate(10 * gib, new(@"C:\", 3 * gib), new(@"D:\", 100 * gib));
+        var result = Result(ImageLoadOutcome.Refused, ImageLoadRefusal.NotEnoughSpace) with { Space = space };
+
+        var report = Create().Report(result);
+
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        Assert.Equal(
+            Strings("en-US")["ImageLoadNotEnoughSpace"] + " " + string.Format(
+                culture, Strings("en-US")["ImageLoadNotEnoughSpaceDrive"], @"C:\", "12 GB", "3 GB"),
+            report.Detail);
+        // D:\ has enough, so it is not named.
+        Assert.DoesNotContain(@"D:\", report.Detail, StringComparison.Ordinal);
+        Assert.False(report.MayHaveChanged);
+    }
+
+    [Fact]
+    public void TheTextsAboutDiskSpaceExistInEveryLocaleAndKeepTheirPlaceholders()
+    {
+        foreach (var locale in locales)
+        {
+            var table = Strings(locale);
+            Assert.All(["ImageLoadNotEnoughSpace", "ImageLoadSpaceUnknown"], key =>
+            {
+                Assert.False(string.IsNullOrWhiteSpace(table[key]), $"{locale} {key}");
+                Assert.DoesNotContain("{", table[key], StringComparison.Ordinal);
+            });
+            Assert.All(placeholders, placeholder =>
+                Assert.Contains(placeholder, table["ImageLoadNotEnoughSpaceDrive"], StringComparison.Ordinal));
         }
     }
 
@@ -313,7 +351,7 @@ public sealed class ImageLoadUiContractTests
             @"(?ms)^    private async Task LoadImageAsync\(\).*?^    \}")).Value);
         string[] steps =
         [
-            "if (!ImageLoadAvailable() || imageLoadStaging is null || picker is null) return;",
+            "if (!ImageLoadAvailable() || imageLoadStaging is not { } staging || picker is null) return;",
             "var lifecycle = ownedSession.Lifecycle; " +
             "if (lifecycle?.State != SessionState.Running || lifecycle.Target != connectedSession) " +
             "{ model.ShowRefusal(model.UnavailableMessage, connectedSession); return; }",
@@ -328,7 +366,7 @@ public sealed class ImageLoadUiContractTests
             "!ReferenceEquals(confirmed, lifecycle) || confirmed.Target != target || target != connectedSession || !ImageLoadAvailable()) " +
             "{ model.ShowRefusal(model.StaleMessage, connectedSession); return; }",
             "var before = viewModel.Containers.InventoryState == ContainerInventoryState.Ready ? inventory : null;",
-            "await model.RunAsync( target, (progress, cancellation) => ownedSession.LoadImageAsync(request, request, target, imageLoadStaging, progress, cancellation), " +
+            "await model.RunAsync( target, (progress, cancellation) => ImageLoadFlow.RunAsync(ownedSession, staging, request, target, progress, cancellation), " +
             "cancellation => RefreshAfterLoadAsync(confirmed, target, before, cancellation), token); }, validation: false);"
         ];
         AssertInOrder(source, steps);

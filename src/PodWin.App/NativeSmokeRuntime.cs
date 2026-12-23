@@ -1642,7 +1642,13 @@ internal sealed partial class NativeSmokeRuntime(
             return Task.FromResult(new ImageArchiveCheckResult(ArchiveStageFailure.None, new CheckFake(request)));
         }
 
-        public Task<ImageLoadStageResult> StageAsync(IImageArchiveCheck check,
+        // The synthetic session has no data folder on a disk, and the fake never writes one: the drives have room.
+        public Task<ImageLoadDiskSpace> MeasureDiskSpaceAsync(IImageArchiveCheck check, string sessionDataFolder,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(ImageLoadDiskSpace.Calculate(
+                check.Facts.UnpackedBytes, new(@"C:\", long.MaxValue / 4), new(@"C:\", long.MaxValue / 4)));
+
+        public Task<ImageLoadStageResult> StageAsync(IImageArchiveCheck check, ImageLoadDiskSpace diskSpace,
             IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken)
         {
             progress?.Report(new(check.Request.Length, check.Request.Length));

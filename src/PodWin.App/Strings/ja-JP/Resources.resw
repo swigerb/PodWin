@@ -5970,6 +5970,9 @@ ID: {1}
   <data name="ImageLoadCanceledTitle" xml:space="preserve"><value>読み込みをキャンセルしました</value></data>
   <data name="ImageLoadNothingLoaded" xml:space="preserve"><value>何も読み込まれていません。</value></data>
   <data name="ImageLoadCopyFailed" xml:space="preserve"><value>PodWin はアーカイブをコピーできませんでした。この PC の空き領域を確認してください。何も読み込まれていません。</value></data>
+  <data name="ImageLoadNotEnoughSpace" xml:space="preserve"><value>このアーカイブを読み込むための空きディスク領域が足りません。空き領域を増やしてから、もう一度お試しください。何も読み込まれていません。</value></data>
+  <data name="ImageLoadNotEnoughSpaceDrive" xml:space="preserve"><value>{0} には {1} の空き領域が必要ですが、空きは {2} です。</value></data>
+  <data name="ImageLoadSpaceUnknown" xml:space="preserve"><value>PodWin は空きディスク領域を確認できませんでした。何も読み込まれていません。</value></data>
   <data name="ImagePullOutcomeFailedTitle" xml:space="preserve"><value>イメージをプルできませんでした</value></data>
   <data name="ImagePullFailed" xml:space="preserve"><value>イメージ名とタグ、ネットワーク接続、ディスクの空き領域を確認してください。プライベート レジストリにはまだ対応していません。一部のレイヤーが残っている可能性があります。</value></data>
   <data name="ContainersStartFailed" xml:space="preserve"><value>コンテナーを開始できませんでした</value></data>

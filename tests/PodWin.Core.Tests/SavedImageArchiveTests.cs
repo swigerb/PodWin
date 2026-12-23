@@ -27,7 +27,7 @@ public sealed class SavedImageArchiveTests
             // Checking reads the person's file and nothing else. The package cache is not even resolved.
             Assert.False(Directory.Exists(Path.Combine(workspace, "cache")));
 
-            var result = await staging.StageAsync(check, null, default);
+            var result = await staging.StageAsync(check, ArchiveRun.PlentyOfSpace(check), null, default);
             Assert.Equal(ArchiveStageFailure.None, result.Failure);
             using var archive = Assert.IsAssignableFrom<IStagedArchive>(result.Staged);
             Assert.NotEqual(source, archive.Path);
@@ -66,7 +66,7 @@ public sealed class SavedImageArchiveTests
                 // Reading stays possible, and the file is as it was.
                 Assert.Equal(bytes, await File.ReadAllBytesAsync(source));
 
-                var result = await staging.StageAsync(check, null, default);
+                var result = await staging.StageAsync(check, ArchiveRun.PlentyOfSpace(check), null, default);
                 using var archive = Assert.IsAssignableFrom<IStagedArchive>(result.Staged);
                 ImageArchiveFormatsTests.AssertSameBytes(ArchiveRun.Expected(image), await File.ReadAllBytesAsync(archive.Path));
                 // The copy is made, and the check still holds the file until it is let go.
@@ -111,7 +111,7 @@ public sealed class SavedImageArchiveTests
             Assert.Equal(bytes.Length, reports[^1].BytesCopied);
             Assert.All(reports, report => Assert.Equal((long)bytes.Length, report.TotalBytes));
 
-            var result = await staging.StageAsync(check, null, default);
+            var result = await staging.StageAsync(check, ArchiveRun.PlentyOfSpace(check), null, default);
             using var archive = Assert.IsAssignableFrom<IStagedArchive>(result.Staged);
             ImageArchiveFormatsTests.AssertSameBytes(ArchiveRun.Expected(large), await File.ReadAllBytesAsync(archive.Path));
             // The file stays held, and stays as it was.
@@ -146,7 +146,7 @@ public sealed class SavedImageArchiveTests
             Assert.Equal(reports.Select(r => r.BytesCopied).Order(), reports.Select(r => r.BytesCopied));
 
             reports.Clear();
-            var result = await staging.StageAsync(check, new ImmediateProgress(reports.Add), default);
+            var result = await staging.StageAsync(check, ArchiveRun.PlentyOfSpace(check), new ImmediateProgress(reports.Add), default);
             using var archive = Assert.IsAssignableFrom<IStagedArchive>(result.Staged);
             ImageArchiveFormatsTests.AssertSameBytes(ArchiveRun.Expected(large), await File.ReadAllBytesAsync(archive.Path));
             Assert.Equal(reports.Select(r => r.BytesCopied).Order(), reports.Select(r => r.BytesCopied));
@@ -175,7 +175,7 @@ public sealed class SavedImageArchiveTests
 
             var checkResult = await staging.CheckAsync(new(source, "saved.tar", bytes.Length), null, default);
             using var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
-            var result = await staging.StageAsync(check, null, default);
+            var result = await staging.StageAsync(check, ArchiveRun.PlentyOfSpace(check), null, default);
 
             Assert.Equal(ArchiveStageFailure.SourceChanged, result.Failure);
             Assert.Equal(new ImageArchiveRefusalInfo(ImageArchiveRefusal.SourceChanged), result.Refusal);
@@ -205,6 +205,7 @@ public sealed class SavedImageArchiveTests
             // Stops when the copy has written about a megabyte.
             var result = await staging.StageAsync(
                 check,
+                ArchiveRun.PlentyOfSpace(check),
                 new ImmediateProgress(report => { if (report.BytesCopied > 1_000_000) stop.Cancel(); }),
                 stop.Token);
 

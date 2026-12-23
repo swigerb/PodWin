@@ -156,7 +156,7 @@ public sealed class ImageLoadTests
     }
 
     [Fact]
-    public async Task TheFileIsCheckedFirstThenCopiedFromThatCheckAndTheCheckIsReleasedBeforeWslcIsAsked()
+    public async Task TheFileIsCheckedThenTheSpaceIsMeasuredThenTheCopyIsMadeFromThatCheckAndTheFileIsHeldUntilTheLoadIsOver()
     {
         await using var rig = await Rig.CreateAsync();
         var releasedWhenWslcWasAsked = new List<bool>();
@@ -169,9 +169,10 @@ public sealed class ImageLoadTests
         var result = await rig.LoadAsync();
 
         Assert.Equal(ImageLoadOutcome.Succeeded, result.Outcome);
-        Assert.Equal(["check", "stage", "dispose"], rig.Staging.Order);
+        Assert.Equal(["check", "space", "stage", "dispose"], rig.Staging.Order);
         Assert.Equal(request, rig.Staging.CheckedRequest);
-        Assert.Equal([true], releasedWhenWslcWasAsked);
+        // The check holds the person's file from the first read to the end of the load.
+        Assert.Equal([false], releasedWhenWslcWasAsked);
     }
 
     [Fact]
@@ -181,7 +182,7 @@ public sealed class ImageLoadTests
         var seen = new List<(ImageLoadPhase Phase, long Done, long Total)>();
         var progress = new ImmediateProgress<ImageLoadProgress>(p => seen.Add((p.Phase, p.CopiedBytes, p.TotalBytes)));
 
-        await rig.Service.LoadImageAsync(request, request, rig.Target, rig.Staging, progress, CancellationToken.None);
+        await ImageLoadFlow.RunAsync(rig.Service, rig.Staging, request, rig.Target, progress, CancellationToken.None);
 
         Assert.Equal([(ImageLoadPhase.Checking, 5L, 10L), (ImageLoadPhase.Staging, 7L, 10L)], seen);
     }
@@ -250,7 +251,7 @@ public sealed class ImageLoadTests
         var result = await rig.LoadAsync();
 
         Assert.Equal((ImageLoadOutcome.Failed, ArchiveStageFailure.Failed), (result.Outcome, result.StageFailure));
-        Assert.Equal(["check", "stage", "dispose"], rig.Staging.Order);
+        Assert.Equal(["check", "space", "stage", "dispose"], rig.Staging.Order);
         Assert.Empty(rig.Owner.Paths);
     }
 
@@ -262,7 +263,7 @@ public sealed class ImageLoadTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => rig.LoadAsync());
 
-        Assert.Equal(["check", "stage", "dispose"], rig.Staging.Order);
+        Assert.Equal(["check", "space", "stage", "dispose"], rig.Staging.Order);
     }
 
     [Fact]
@@ -272,7 +273,8 @@ public sealed class ImageLoadTests
         var checkResult = await rig.Staging.CheckAsync(request, null, CancellationToken.None);
         using var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
 
-        var result = await rig.Service.LoadImageAsync(check, request, rig.Target, rig.Staging, noProgress, CancellationToken.None);
+        var result = await rig.Service.LoadImageAsync(
+            check, ArchiveRun.PlentyOfSpace(check), request, rig.Target, rig.Staging, noProgress, CancellationToken.None);
 
         Assert.Equal(ImageLoadOutcome.Succeeded, result.Outcome);
         Assert.Equal(["check", "stage"], rig.Staging.Order);
@@ -286,7 +288,8 @@ public sealed class ImageLoadTests
         var checkResult = await rig.Staging.CheckAsync(request with { Length = 11 }, null, CancellationToken.None);
         using var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
 
-        var result = await rig.Service.LoadImageAsync(check, request, rig.Target, rig.Staging, noProgress, CancellationToken.None);
+        var result = await rig.Service.LoadImageAsync(
+            check, ArchiveRun.PlentyOfSpace(check), request, rig.Target, rig.Staging, noProgress, CancellationToken.None);
 
         Assert.Equal(ImageLoadRefusal.StalePlan, result.Refusal);
         Assert.Equal(0, rig.Staging.Calls);
@@ -421,7 +424,7 @@ public sealed class ImageLoadTests
     public async Task RequestMismatchRefusesStalePlan()
     {
         await using var rig = await Rig.CreateAsync();
-        var result = await rig.LoadAsync(confirmed: request with { Length = 11 });
+        var result = await rig.LoadCheckedAsync(confirmed: request with { Length = 11 });
         Assert.Equal(ImageLoadRefusal.StalePlan, result.Refusal);
         Assert.Equal(0, rig.Staging.Calls);
     }
@@ -430,8 +433,10 @@ public sealed class ImageLoadTests
     public async Task NullStagingRefusesUnavailableAndNeverCallsOwner()
     {
         await using var rig = await Rig.CreateAsync();
+        var checkResult = await rig.Staging.CheckAsync(request, null, CancellationToken.None);
+        using var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
         var result = await rig.Service.LoadImageAsync(
-            request, request, rig.Target, null, noProgress, CancellationToken.None);
+            check, ArchiveRun.PlentyOfSpace(check), request, rig.Target, null, noProgress, CancellationToken.None);
         Assert.Equal((ImageLoadOutcome.Refused, ImageLoadRefusal.Unavailable), (result.Outcome, result.Refusal));
         Assert.Empty(rig.Owner.Paths);
     }
@@ -461,6 +466,115 @@ public sealed class ImageLoadTests
         Assert.Equal(new ArchiveCleanupResult(ArchiveCleanupState.Failed, 32), result.Cleanup);
     }
 
+    private const long gib = 1024L * 1024 * 1024;
+
+    [Fact]
+    public async Task AnImageThatNeedsMoreDiskSpaceThanThereIsIsRefusedBeforeAByteIsWritten()
+    {
+        // The attack: a tar of 32 MB that unpacks to 32 GiB, on a drive with 1 GiB free. It was copied without a look at the disk.
+        await using var rig = await Rig.CreateAsync();
+        rig.Staging.UnpackedBytes = 32 * gib;
+        rig.Staging.FreeBytes = 1 * gib;
+
+        var result = await rig.LoadAsync();
+
+        Assert.Equal((ImageLoadOutcome.Refused, ImageLoadRefusal.NotEnoughSpace, false),
+            (result.Outcome, result.Refusal, result.Dispatched));
+        Assert.False(result.Space!.IsEnough);
+        Assert.All(result.Space.Volumes, volume => Assert.Equal(1 * gib, volume.FreeBytes));
+        Assert.Equal(["check", "space", "dispose"], rig.Staging.Order);
+        Assert.Equal(0, rig.Staging.Calls);
+        Assert.Empty(rig.Owner.Paths);
+    }
+
+    [Fact]
+    public async Task ARequestAloneIsNotAWayToLoadAndNothingIsCheckedStagedOrLoaded()
+    {
+        await using var rig = await Rig.CreateAsync();
+
+        var result = await rig.Service.LoadImageAsync(request, request, rig.Target, rig.Staging, noProgress, CancellationToken.None);
+
+        Assert.Equal((ImageLoadOutcome.Refused, ImageLoadRefusal.NotChecked, false), (result.Outcome, result.Refusal, result.Dispatched));
+        Assert.Empty(rig.Staging.Order);
+        Assert.Empty(rig.Owner.Paths);
+    }
+
+    [Fact]
+    public async Task ALoadWithADiskSpaceResultThatIsNotEnoughIsRefusedWithoutStaging()
+    {
+        await using var rig = await Rig.CreateAsync();
+
+        var result = await rig.LoadCheckedAsync(space: check =>
+            ImageLoadDiskSpace.Calculate(check.Facts.UnpackedBytes, new(@"C:\", 1 * gib), new(@"D:\", 100 * gib)));
+
+        Assert.Equal((ImageLoadOutcome.Refused, ImageLoadRefusal.NotEnoughSpace), (result.Outcome, result.Refusal));
+        Assert.Equal([false, true], result.Space!.Volumes.Select(volume => volume.IsEnough));
+        Assert.Equal(0, rig.Staging.Calls);
+        Assert.Empty(rig.Owner.Paths);
+    }
+
+    [Fact]
+    public async Task ALoadWithADiskSpaceResultForAnotherArchiveIsRefusedEvenWhenItIsEnough()
+    {
+        // The result that fits a small archive cannot stand for the one that is checked.
+        await using var rig = await Rig.CreateAsync();
+
+        var result = await rig.LoadCheckedAsync(space: check => ImageLoadDiskSpace.Calculate(
+            check.Facts.UnpackedBytes - 1, new(@"C:\", 100 * gib), new(@"D:\", 100 * gib)));
+
+        Assert.Equal((ImageLoadOutcome.Refused, ImageLoadRefusal.NotChecked), (result.Outcome, result.Refusal));
+        Assert.Equal(0, rig.Staging.Calls);
+        Assert.Empty(rig.Owner.Paths);
+    }
+
+    [Fact]
+    public void OnlyCalculateMakesADiskSpaceResultSoThereIsNoResultWithoutADriveToBeShortOn()
+    {
+        Assert.Empty(typeof(ImageLoadDiskSpace).GetConstructors());
+        Assert.NotEmpty(ImageLoadDiskSpace.Calculate(0, new(@"C:\", 100 * gib), new(@"C:\", 100 * gib)).Volumes);
+    }
+
+    [Fact]
+    public async Task WhenWindowsCannotSayHowMuchSpaceIsFreeNothingIsWrittenAndTheResultSaysSo()
+    {
+        await using var rig = await Rig.CreateAsync();
+        rig.Staging.SpaceFailure = new IOException("Windows could not say which volume holds the folder.");
+
+        var result = await rig.LoadAsync();
+
+        Assert.Equal((ImageLoadOutcome.Failed, ArchiveStageFailure.SpaceUnknown, false),
+            (result.Outcome, result.StageFailure, result.Dispatched));
+        Assert.Null(result.Space);
+        Assert.Equal(["check", "space", "dispose"], rig.Staging.Order);
+        Assert.Equal(0, rig.Staging.Calls);
+    }
+
+    [Fact]
+    public async Task TheSpaceIsMeasuredForTheFolderOfTheDataOfTheOwnedSession()
+    {
+        await using var rig = await Rig.CreateAsync();
+
+        await rig.LoadAsync();
+
+        Assert.Equal("private-storage", rig.Staging.MeasuredFor);
+        Assert.Equal("private-storage", rig.Service.SessionDataFolder);
+    }
+
+    [Fact]
+    public void EveryWayToWriteTheCopyAsksForTheDiskSpaceResult()
+    {
+        // A caller cannot forget the result if there is no call without it.
+        var stage = typeof(IImageLoadStaging).GetMethods().Where(method => method.Name == "StageAsync").ToList();
+        Assert.NotEmpty(stage);
+        Assert.All(stage, method => Assert.Contains(method.GetParameters(), parameter => parameter.ParameterType == typeof(ImageLoadDiskSpace)));
+
+        var load = typeof(OwnedSessionService).GetMethods().Where(method => method.Name == "LoadImageAsync").ToList();
+        Assert.All(load.Where(method => method.GetParameters().Any(parameter => parameter.ParameterType == typeof(IImageArchiveCheck))),
+            method => Assert.Contains(method.GetParameters(), parameter => parameter.ParameterType == typeof(ImageLoadDiskSpace)));
+        // The only other call takes a request, and it refuses (the test above).
+        Assert.Single(load, method => !method.GetParameters().Any(parameter => parameter.ParameterType == typeof(IImageArchiveCheck)));
+    }
+
     [Fact]
     public async Task PinnedStagingRefusesWhenLengthChangedAfterConsent()
     {
@@ -484,7 +598,7 @@ public sealed class ImageLoadTests
         var source = temp.WriteBytes("source.tar", fixture);
         var checkResult = await staging.CheckAsync(new(source, "source.tar", fixture.Length), null, CancellationToken.None);
         using var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
-        var staged = await staging.StageAsync(check, null, CancellationToken.None);
+        var staged = await staging.StageAsync(check, ArchiveRun.PlentyOfSpace(check), null, CancellationToken.None);
         Assert.Equal((ArchiveStageFailure.None, false), (staged.Failure, staged.StalePlan));
         using (var archive = Assert.IsAssignableFrom<IStagedArchive>(staged.Staged))
         {
@@ -503,6 +617,57 @@ public sealed class ImageLoadTests
         }
         var rejected = await staging.CheckAsync(new(junction, "junction", 10), null, CancellationToken.None);
         Assert.Equal(ArchiveStageFailure.ReparsePoint, rejected.Failure);
+    }
+
+    [Fact]
+    public async Task PinnedStagingWritesNothingWhenTheResultSaysThereIsNoRoomOrIsForAnotherArchive()
+    {
+        using var temp = new TempDir();
+        var root = Path.Combine(temp.Path, "stage");
+        var staging = new PinnedImageLoadStaging(root);
+        var fixture = ImageArchiveBuilder.Flat(new TinyImage()).ToTar();
+        var source = temp.WriteBytes("source.tar", fixture);
+        var checkResult = await staging.CheckAsync(new(source, "source.tar", fixture.Length), null, CancellationToken.None);
+        using var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
+        var unpacked = check.Facts.UnpackedBytes;
+
+        var noRoom = ImageLoadDiskSpace.Calculate(unpacked, new(@"C:\", 1), new(@"D:\", 1));
+        var otherArchive = ImageLoadDiskSpace.Calculate(unpacked + 1, new(@"C:\", 100 * gib), new(@"D:\", 100 * gib));
+        foreach (var space in new[] { noRoom, otherArchive })
+        {
+            var refused = await staging.StageAsync(check, space, null, CancellationToken.None);
+
+            Assert.Equal(ArchiveStageFailure.NotEnoughSpace, refused.Failure);
+            Assert.Null(refused.Staged);
+            // Not even the private folder was made.
+            Assert.False(Directory.Exists(root));
+        }
+    }
+
+    [Fact]
+    public async Task PinnedStagingMeasuresTheRealDriveOfItsPrivateFolderAndTheRealDriveOfTheSessionData()
+    {
+        using var temp = new TempDir();
+        var fixture = ImageArchiveBuilder.Flat(new TinyImage()).ToTar();
+        var source = temp.WriteBytes("source.tar", fixture);
+        var request = new ImageLoadRequest(source, "source.tar", fixture.Length);
+        var staging = new PinnedImageLoadStaging(Path.Combine(temp.Path, "stage"));
+        var checkResult = await staging.CheckAsync(request, null, CancellationToken.None);
+        using var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
+
+        // The private folder does not exist yet, and the session data is on the same drive: one drive with both copies.
+        var space = await staging.MeasureDiskSpaceAsync(check, Path.Combine(temp.Path, "session"), CancellationToken.None);
+        Assert.Equal(check.Facts.UnpackedBytes, space.UnpackedBytes);
+        var volume = Assert.Single(space.Volumes);
+        Assert.True(volume.FreeBytes > 0);
+
+        // A folder on a drive that does not exist cannot be measured, so Windows could not say: an error, never an empty drive.
+        var missing = Enumerable.Range('A', 26).Select(letter => $@"{(char)letter}:\").FirstOrDefault(drive => !Directory.Exists(drive));
+        if (missing is null)
+            return;
+        await Assert.ThrowsAnyAsync<IOException>(() => staging.MeasureDiskSpaceAsync(check, missing + "data", CancellationToken.None));
+        var elsewhere = new PinnedImageLoadStaging(missing + "stage");
+        await Assert.ThrowsAnyAsync<IOException>(() => elsewhere.MeasureDiskSpaceAsync(check, temp.Path, CancellationToken.None));
     }
 
     [Fact]
@@ -665,9 +830,21 @@ public sealed class ImageLoadTests
             return new() { Service = service, Target = lifecycle.Target, Owner = owner };
         }
 
-        public Task<ImageLoadResult> LoadAsync(
-            RuntimeSession? target = null, ImageLoadRequest? confirmed = null, CancellationToken token = default) =>
-            Service.LoadImageAsync(request, confirmed ?? request, target ?? Target, Staging, noProgress, token);
+        // The three steps of a screen that asks once, the way the app runs them.
+        public Task<ImageLoadResult> LoadAsync(RuntimeSession? target = null, CancellationToken token = default) =>
+            ImageLoadFlow.RunAsync(Service, Staging, request, target ?? Target, noProgress, token);
+
+        // The call that loads, with a check and a disk-space result that the test made.
+        public async Task<ImageLoadResult> LoadCheckedAsync(
+            ImageLoadRequest? confirmed = null, Func<IImageArchiveCheck, ImageLoadDiskSpace>? space = null,
+            RuntimeSession? target = null)
+        {
+            var checkResult = await Staging.CheckAsync(request, null, CancellationToken.None);
+            using var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
+            return await Service.LoadImageAsync(
+                check, space?.Invoke(check) ?? ArchiveRun.PlentyOfSpace(check), confirmed ?? request, target ?? Target,
+                Staging, noProgress, CancellationToken.None);
+        }
 
         public ValueTask DisposeAsync() => Service.DisposeAsync();
     }
@@ -717,6 +894,17 @@ public sealed class ImageLoadTests
         /// <summary>The number of times a private archive was asked for.</summary>
         public int Calls { get; private set; }
 
+        /// <summary>The size of the layers unpacked that the next check says, and the free bytes of each of the two drives.</summary>
+        public long UnpackedBytes { get; set; } = 10;
+
+        public long FreeBytes { get; set; } = long.MaxValue / 4;
+
+        /// <summary>Set to make the measuring of the drives fail, as it does when Windows cannot say which drive a folder is on.</summary>
+        public Exception? SpaceFailure { get; set; }
+
+        /// <summary>The folder of the session's data that the last measuring was asked for.</summary>
+        public string? MeasuredFor { get; private set; }
+
         public int Checks { get; private set; }
         public List<string> Log { get; } = [];
 
@@ -751,12 +939,27 @@ public sealed class ImageLoadTests
             return Task.FromResult(new ImageArchiveCheckResult(ArchiveStageFailure.None, LastCheck));
         }
 
+        public Task<ImageLoadDiskSpace> MeasureDiskSpaceAsync(
+            IImageArchiveCheck check, string sessionDataFolder, CancellationToken token)
+        {
+            Order.Add("space");
+            MeasuredFor = sessionDataFolder;
+            if (SpaceFailure is not null)
+                throw SpaceFailure;
+            return Task.FromResult(ImageLoadDiskSpace.Calculate(
+                check.Facts.UnpackedBytes, new(@"C:\", FreeBytes), new(@"D:\", FreeBytes)));
+        }
+
+        // As strict as the real one: nothing is written unless the result is for this check and says that there is room.
         public Task<ImageLoadStageResult> StageAsync(
-            IImageArchiveCheck check, IProgress<ArchiveCopyProgress>? progress, CancellationToken token)
+            IImageArchiveCheck check, ImageLoadDiskSpace diskSpace, IProgress<ArchiveCopyProgress>? progress,
+            CancellationToken token)
         {
             if (!ReferenceEquals(check, LastCheck))
                 throw new ArgumentException("The check did not come from this staging.", nameof(check));
             ObjectDisposedException.ThrowIf(LastCheck!.IsDisposed, check);
+            if (!diskSpace.IsEnough || diskSpace.UnpackedBytes != check.Facts.UnpackedBytes)
+                return Task.FromResult(new ImageLoadStageResult(ArchiveStageFailure.NotEnoughSpace));
             Calls++;
             Order.Add("stage");
             progress?.Report(new(7, 10));
@@ -772,7 +975,7 @@ public sealed class ImageLoadTests
 
             public ImageArchiveFacts Facts { get; } = new(
                 ImageArchiveFormat.Flat, ImageArchiveCompression.None, ["example.invalid/base:local"], "linux", "amd64", null,
-                ArchitectureSupport.Supported, 1, 10, 10);
+                ArchitectureSupport.Supported, 1, owner.UnpackedBytes, 10);
 
             public void Dispose()
             {

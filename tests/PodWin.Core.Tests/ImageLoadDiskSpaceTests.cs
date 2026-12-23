@@ -5,6 +5,15 @@ public sealed class ImageLoadDiskSpaceTests
     private const long gib = 1024L * 1024 * 1024;
 
     [Fact]
+    public void TheResultRemembersTheSizeThatItWasCalculatedFor()
+    {
+        // The load compares it with the size of the archive that it checked, so that a result for another archive is not used.
+        var space = ImageLoadDiskSpace.Calculate(10 * gib, new(@"C:\", 100 * gib), new(@"D:\", 50 * gib));
+
+        Assert.Equal(10 * gib, space.UnpackedBytes);
+    }
+
+    [Fact]
     public void TwoVolumesEachNeedTheUnpackedSizeAndTheHeadroom()
     {
         var space = ImageLoadDiskSpace.Calculate(10 * gib, new(@"C:\", 100 * gib), new(@"D:\", 50 * gib));

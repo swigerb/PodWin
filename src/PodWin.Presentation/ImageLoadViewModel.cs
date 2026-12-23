@@ -153,12 +153,16 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
             { StageFailure: ArchiveStageFailure.Canceled } => Canceled("ImageLoadNothingLoaded", nothingChanged: true),
             { Outcome: ImageLoadOutcome.Canceled } =>
                 Canceled(result.Dispatched ? "ImageLoadCanceled" : "ImageLoadCanceledBeforeDispatch"),
+            { Outcome: ImageLoadOutcome.Refused, Refusal: ImageLoadRefusal.NotEnoughSpace } =>
+                NotLoaded(NotEnoughSpaceText(result.Space)),
             { Outcome: ImageLoadOutcome.Refused } => NotLoaded(strings.GetString(result.Refusal switch
             {
                 ImageLoadRefusal.OwnerBusy => "ImageLoadRefusedBusy",
                 ImageLoadRefusal.StalePlan => "ImageLoadRefusedStale",
                 _ => "ImageLoadUnavailable"
             })),
+            { StageFailure: ArchiveStageFailure.NotEnoughSpace } => NotLoaded(NotEnoughSpaceText(null)),
+            { StageFailure: ArchiveStageFailure.SpaceUnknown } => NotLoaded(strings.GetString("ImageLoadSpaceUnknown")),
             { StageFailure: not ArchiveStageFailure.None } => NotLoaded(strings.GetString(result.StageFailure switch
             {
                 ArchiveStageFailure.Missing or ArchiveStageFailure.AccessDenied or
@@ -176,6 +180,19 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
     // Before WSLc is asked, the session can't have changed.
     private OperationReport NotLoaded(string message) =>
         new(OperationResult.Failed, strings.GetString("ImageLoadFailedTitle"), message, NothingChanged: true);
+
+    // What each drive that is short needs and has, so that a person knows how much to free up and where.
+    private string NotEnoughSpaceText(ImageLoadDiskSpace? space)
+    {
+        var text = strings.GetString("ImageLoadNotEnoughSpace");
+        if (space is null)
+            return text;
+        var culture = CultureInfo.CurrentCulture;
+        var drives = space.Volumes.Where(volume => !volume.IsEnough).Select(volume => string.Format(
+            culture, strings.GetString("ImageLoadNotEnoughSpaceDrive"), volume.Root,
+            BinarySizeFormatter.Format(volume.NeededBytes, culture), BinarySizeFormatter.Format(volume.FreeBytes, culture)));
+        return string.Join(" ", [text, .. drives]);
+    }
 
     private OperationReport LoadFailed(int hresult) =>
         WslcSdkFailureText.MessageKey(WslcSdkFailures.Classify(hresult)) is { } known
