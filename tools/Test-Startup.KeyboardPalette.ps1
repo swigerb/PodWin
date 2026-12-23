@@ -795,7 +795,7 @@ function Assert-CommandPalette {
             $rows = @(Get-PaletteResults)
             if ($rows.Count -ne 1) { return $null }
             $name = $rows[0].Current.Name
-            if ($name.StartsWith('Volumes', [StringComparison]::Ordinal)) { [pscustomobject]@{ Name = $name } }
+            if ($name -and $name.StartsWith('Volumes', [StringComparison]::Ordinal)) { [pscustomobject]@{ Name = $name } }
         } catch [System.Windows.Automation.ElementNotAvailableException] { $null }
     } 'the palette filtered to the single Volumes result'
     if (-not $volumesResult.Name.Contains('Ctrl+3')) { throw 'The filtered Volumes result should show Ctrl+3.' }
