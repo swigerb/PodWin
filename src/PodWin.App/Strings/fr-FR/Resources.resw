@@ -5454,7 +5454,7 @@ Ports : {5}</value>
     <value>Géré par votre organisation</value>
   </data>
   <data name="ManagedPolicyCaption" xml:space="preserve">
-    <value>Votre organisation définit ces stratégies WSL. PodWin les lit à l'ouverture de cette page, quand vous choisissez Actualiser et quand il recherche des sessions. Il ne les modifie jamais.</value>
+    <value>Votre organisation définit ces stratégies WSL. PodWin les lit à l'ouverture de cette page, quand vous choisissez Actualiser, quand vous ouvrez Extraire l'image et quand il recherche des sessions. Il ne les modifie jamais.</value>
   </data>
   <data name="ManagedPolicyContainersLabel" xml:space="preserve">
     <value>Conteneurs WSL</value>

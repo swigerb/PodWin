@@ -2092,7 +2092,7 @@ Metadata:
   <data name="WslcFailureContainersBlocked" xml:space="preserve"><value>Your organization has turned off WSL containers on this PC. Contact your administrator.</value></data>
   <data name="WslcFailureRegistryBlocked" xml:space="preserve"><value>Your organization does not allow images from this registry. Use an allowed registry, or contact your administrator.</value></data>
   <data name="ManagedPolicyHeading" xml:space="preserve"><value>Managed by your organization</value></data>
-  <data name="ManagedPolicyCaption" xml:space="preserve"><value>Your organization sets these WSL policies. PodWin reads them when this page opens, when you choose Refresh, and when it checks for sessions. It never changes them.</value></data>
+  <data name="ManagedPolicyCaption" xml:space="preserve"><value>Your organization sets these WSL policies. PodWin reads them when this page opens, when you choose Refresh, when you open Pull image, and when it checks for sessions. It never changes them.</value></data>
   <data name="ManagedPolicyContainersLabel" xml:space="preserve"><value>WSL containers</value></data>
   <data name="ManagedPolicyPrivilegedLabel" xml:space="preserve"><value>Privileged containers</value></data>
   <data name="ManagedPolicyRegistriesLabel" xml:space="preserve"><value>Allowed registries</value></data>

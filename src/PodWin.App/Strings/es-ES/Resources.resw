@@ -5454,7 +5454,7 @@ Puertos: {5}</value>
     <value>Administrado por su organización</value>
   </data>
   <data name="ManagedPolicyCaption" xml:space="preserve">
-    <value>Su organización establece estas directivas de WSL. PodWin las lee cuando se abre esta página, cuando elige Actualizar y cuando busca sesiones. Nunca las cambia.</value>
+    <value>Su organización establece estas directivas de WSL. PodWin las lee cuando se abre esta página, cuando elige Actualizar, cuando abre Extraer imagen y cuando busca sesiones. Nunca las cambia.</value>
   </data>
   <data name="ManagedPolicyContainersLabel" xml:space="preserve">
     <value>Contenedores de WSL</value>

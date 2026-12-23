@@ -276,20 +276,23 @@ PodWin never merges them:
 The section isn't on the page when no policy is set.
 
 PodWin never starts a privileged container, whatever that policy says. **Allowed registries**
-lists the registries that your organization allows, one on each line. A long list scrolls
-inside the page, long names wrap, and **Copy list** puts the list on the clipboard without the
-clipboard history and your other devices.
+lists the registries that your organization allows, one on each line. A long list continues
+down the page and long names wrap. **Copy list**, below the list, puts the list on the
+clipboard without the clipboard history and your other devices.
 
 If **WSL containers** is **Blocked**, WSLc refuses everything. **Set up PodWin** says so first,
 names the policy and offers no **Create session**. Contact your administrator, then select
-**Check again**. WSLc has the last word: if it refuses a pull or a run because of policy,
-PodWin shows that refusal in plain words and suggests your administrator, even where its own
-reading said allowed.
+**Check again**. WSLc has the last word: if it refuses an action because of policy, PodWin
+shows that refusal in plain words and suggests your administrator, even where its own reading
+said allowed. This holds for a pull and a run, for starting, stopping, restarting and deleting
+a container, for removing an image and deleting a volume or a network, and for the details,
+logs, networks and resource usage views, also when your administrator turns off WSL
+containers while PodWin is open.
 
 PodWin reads the policy when **Environment** opens, when you select **Refresh** in the
-section, and when it checks for sessions. It never watches for changes, so select **Refresh**
-after your administrator changes a policy. Diagnostics record only whether each policy is set,
-never a registry name.
+section, when you open **Pull image**, and when it checks for sessions. It never watches for
+changes, so select **Refresh** after your administrator changes a policy. Diagnostics record
+only the state of each policy, never a registry name.
 
 Containers
 ----------
@@ -1123,9 +1126,7 @@ Limits
   looked: PodWin pulls the tag, and a tag can move.
 * PodWin shows three of your organization's WSL policies and can't change them. It reads them
   only when **Environment** opens, when you select **Refresh** in **Managed by your
-  organization**, and when it checks for sessions. If your administrator turns off WSL
-  containers while PodWin is open, an action on a list that PodWin read earlier can fail with a
-  general message instead of the reason. Select **Retry discovery** to see the reason.
+  organization**, when you open **Pull image**, and when it checks for sessions.
 * Run has no TTY, standard input, entry point, user, label, CPU or memory limit, health check,
   environment file, UDP port, port range, or network choice.
 * Run can share a Windows folder only on a local drive, and never through a link, a whole

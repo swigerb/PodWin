@@ -104,8 +104,9 @@ The Environment section **Managed by your organization** has two buttons, **Refr
 (``EnvironmentManagedCopyList``, name "Copy list of allowed registries"). Each name starts
 with its visible label, and neither button has an access key. The three policy rows are
 list items whose accessible name is one sentence, such as "WSL containers: Blocked."
-followed by the row's explanation. The list of allowed registries scrolls inside the page,
-wraps long names and keeps its text selectable. The status line under the section
+followed by the row's explanation. The list of allowed registries has no scroll bar of its
+own: it continues down the page, which is the one place that scrolls. It wraps long names
+and keeps its text selectable. The status line under the section
 (``EnvironmentManagedStatus``) announces through the shared helper like the other copy status
 lines: it says when the policy was read and whether **Copy list** worked, once for each press,
 and it is empty when the page opens. The section is hidden when no policy is set. On the

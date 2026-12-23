@@ -5453,7 +5453,7 @@ ID: {1}
     <value>組織による管理</value>
   </data>
   <data name="ManagedPolicyCaption" xml:space="preserve">
-    <value>これらの WSL ポリシーは組織が設定します。PodWin は、このページを開いたとき、[更新] を選んだとき、セッションを確認するときに読み取ります。PodWin がポリシーを変更することはありません。</value>
+    <value>これらの WSL ポリシーは組織が設定します。PodWin は、このページを開いたとき、[更新] を選んだとき、[イメージをプル] を開いたとき、セッションを確認するときに読み取ります。PodWin がポリシーを変更することはありません。</value>
   </data>
   <data name="ManagedPolicyContainersLabel" xml:space="preserve">
     <value>WSL コンテナー</value>

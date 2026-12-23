@@ -69,7 +69,10 @@ again**. If you don't manage this PC, ask your administrator.
   updates WSL for you.
 * **WSL containers are turned off:** A Windows policy (``AllowWSLContainer``) turns
   off WSL containers on this PC, so the WSLc client stops before it lists anything.
-  **Create session** and **Reconnect** show the same reason. **Set up PodWin** says so
+  **Create session** and **Reconnect** show the same reason. So do a container action, the
+  removal of an image, a volume or a network, and the details, logs, networks and resource
+  usage views, when your administrator turns containers off while PodWin is open: nothing
+  changed, and the result names the policy and your administrator. **Set up PodWin** says so
   first and offers no **Create session**, and **Environment** shows **WSL containers** as
   **Blocked** under **Managed by your organization**. PodWin cannot change the
   policy. Ask your administrator, then choose **Retry discovery** or, on **Set up PodWin**,

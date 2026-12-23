@@ -5423,7 +5423,7 @@ Ports: {5}</value>
     <value>Von Ihrer Organisation verwaltet</value>
   </data>
   <data name="ManagedPolicyCaption" xml:space="preserve">
-    <value>Ihre Organisation legt diese WSL-Richtlinien fest. PodWin liest sie, wenn diese Seite geöffnet wird, wenn Sie „Aktualisieren“ wählen und wenn PodWin nach Sitzungen sucht. PodWin ändert sie nie.</value>
+    <value>Ihre Organisation legt diese WSL-Richtlinien fest. PodWin liest sie, wenn diese Seite geöffnet wird, wenn Sie „Aktualisieren“ wählen, wenn Sie „Image abrufen“ öffnen und wenn PodWin nach Sitzungen sucht. PodWin ändert sie nie.</value>
   </data>
   <data name="ManagedPolicyContainersLabel" xml:space="preserve">
     <value>WSL-Container</value>
