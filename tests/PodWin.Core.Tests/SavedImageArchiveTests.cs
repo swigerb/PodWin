@@ -1,31 +1,39 @@
-using System.Formats.Tar;
 using System.Runtime.Versioning;
-using System.Security.Cryptography;
-using System.Text;
 using PodWin.Core.Archives;
 using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
 
+/// <summary>The check and the copy with real files in a temporary folder, as the app runs them.</summary>
 [SupportedOSPlatform("windows")]
 public sealed class SavedImageArchiveTests
 {
+    private static readonly TinyImage image = new();
+
     [Fact]
-    public async Task StoreAcceptsOneTaggedImageAndHoldsValidatedBytesUntilCleanup()
+    public async Task StoreAcceptsAnImageArchiveAndHoldsTheValidatedBytesUntilCleanup()
     {
         var workspace = ArchiveStagerTests.NewWorkspace();
         try
         {
             var source = Path.Combine(workspace, "saved.TAR");
-            var bytes = MakeArchive();
+            var bytes = ImageArchiveBuilder.Flat(image).ToTar();
             await File.WriteAllBytesAsync(source, bytes);
             var staging = new StoreImageLoadStaging(() => workspace);
-            var result = await staging.StageAsync(new(source, "saved.TAR", bytes.Length), null, default);
+
+            var checkResult = await staging.CheckAsync(new(source, "saved.TAR", bytes.Length), null, default);
+            using var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
+            Assert.Equal(["example.invalid/base:local", "example.invalid/base:v2"], check.Facts.Tags);
+            // Checking reads the person's file and nothing else. The package cache is not even resolved.
+            Assert.False(Directory.Exists(Path.Combine(workspace, "cache")));
+
+            var result = await staging.StageAsync(check, null, default);
             Assert.Equal(ArchiveStageFailure.None, result.Failure);
             using var archive = Assert.IsAssignableFrom<IStagedArchive>(result.Staged);
             Assert.NotEqual(source, archive.Path);
-            Assert.Equal(bytes, await File.ReadAllBytesAsync(archive.Path));
+            ImageArchiveFormatsTests.AssertSameBytes(ArchiveRun.Expected(image), await File.ReadAllBytesAsync(archive.Path));
             Assert.Throws<IOException>(() => File.OpenWrite(archive.Path).Dispose());
+            Assert.Throws<IOException>(() => File.Delete(archive.Path));
             Assert.Equal(ArchiveCleanupState.Succeeded, archive.Cleanup().State);
             Assert.Empty(Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(Path.GetDirectoryName(archive.Path))!));
             Assert.Equal(bytes, await File.ReadAllBytesAsync(source));
@@ -33,44 +41,231 @@ public sealed class SavedImageArchiveTests
         finally { ArchiveStagerTests.DeleteWorkspace(workspace); }
     }
 
-    [Theory]
-    [InlineData("rootfs")]
-    [InlineData("bad-tar")]
-    [InlineData("bad-header")]
-    [InlineData("truncated")]
-    [InlineData("trailing-data")]
-    [InlineData("pax")]
-    [InlineData("gnu")]
-    [InlineData("duplicate")]
-    [InlineData("bad-manifest")]
-    [InlineData("duplicate-key")]
-    [InlineData("oversize")]
-    [InlineData("unreferenced")]
-    [InlineData("missing-tag")]
-    [InlineData("multiple-tags")]
-    [InlineData("platform")]
-    [InlineData("ambiguous-platform")]
-    [InlineData("config-digest")]
-    [InlineData("not-a-layer")]
-    [InlineData("layer-digest")]
-    [InlineData("traversal")]
-    [InlineData("link")]
-    [InlineData("unsafe-reference")]
-    public async Task StoreRejectsUnsupportedBytesWithoutReturningALease(string defect)
+    [Fact]
+    public async Task NoOneCanWriteMoveOrDeleteTheSourceBetweenTheCheckAndTheCopyAndTheCopyStillMatches()
     {
         var workspace = ArchiveStagerTests.NewWorkspace();
         try
         {
-            var source = Path.Combine(workspace, "bad.tar");
-            var bytes = MakeArchive(defect);
+            var source = Path.Combine(workspace, "saved.tar");
+            var bytes = ImageArchiveBuilder.Flat(image).ToTar();
             await File.WriteAllBytesAsync(source, bytes);
-            var result = await new StoreImageLoadStaging(() => workspace).StageAsync(
-                new(source, "bad.tar", bytes.Length), null, default);
+            var staging = new StoreImageLoadStaging(() => workspace);
+            var checkResult = await staging.CheckAsync(new(source, "saved.tar", bytes.Length), null, default);
+            var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
+            try
+            {
+                var elsewhere = Path.Combine(workspace, "moved.tar");
+                Assert.Throws<IOException>(() => File.WriteAllBytes(source, [1, 2, 3]));
+                Assert.Throws<IOException>(() => File.AppendAllText(source, "more"));
+                Assert.Throws<IOException>(() => File.OpenWrite(source).Dispose());
+                Assert.Throws<IOException>(() => new FileStream(source, FileMode.Truncate).Dispose());
+                Assert.Throws<IOException>(() => File.Move(source, elsewhere));
+                Assert.Throws<IOException>(() => File.Delete(source));
+                Assert.False(File.Exists(elsewhere));
+                // Reading stays possible, and the file is as it was.
+                Assert.Equal(bytes, await File.ReadAllBytesAsync(source));
+
+                var result = await staging.StageAsync(check, null, default);
+                using var archive = Assert.IsAssignableFrom<IStagedArchive>(result.Staged);
+                ImageArchiveFormatsTests.AssertSameBytes(ArchiveRun.Expected(image), await File.ReadAllBytesAsync(archive.Path));
+                // The copy is made, and the check still holds the file until it is let go.
+                Assert.Throws<IOException>(() => File.Delete(source));
+            }
+            finally { check.Dispose(); }
+
+            // Once the check is let go, nothing holds the file.
+            File.Delete(source);
+            Assert.False(File.Exists(source));
+        }
+        finally { ArchiveStagerTests.DeleteWorkspace(workspace); }
+    }
+
+    [Fact]
+    public async Task ALayerThatIsLargerThanTheCopyBufferIsCopiedWithoutALoss()
+    {
+        var workspace = ArchiveStagerTests.NewWorkspace();
+        try
+        {
+            // 700,001 bytes: more than two copy buffers, and not a multiple of a block.
+            var big = new RawTar().File("data/big", Enumerable.Range(0, 700_001).Select(i => (byte)(i * 31 % 251)).ToArray()).ToArray();
+            var large = new TinyImage { Layers = [TinyImage.DefaultLayers()[0], big, TinyImage.DefaultLayers()[2]] };
+            var source = Path.Combine(workspace, "large.tar");
+            var bytes = ImageArchiveBuilder.Flat(large).ToTar();
+            await File.WriteAllBytesAsync(source, bytes);
+            var staging = new StoreImageLoadStaging(() => workspace);
+            var reports = new List<ArchiveCopyProgress>();
+
+            var checkResult = await staging.CheckAsync(
+                new(source, "large.tar", bytes.Length), new ImmediateProgress(reports.Add), default);
+            using var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
+            Assert.Equal(large.Layers.Sum(layer => (long)layer.Length), check.Facts.UnpackedBytes);
+            // Checking reports how far it got in the file, never past its end, and ends at the end.
+            Assert.Equal(bytes.Length, reports[^1].BytesCopied);
+            Assert.All(reports, report => Assert.Equal((long)bytes.Length, report.TotalBytes));
+            Assert.Equal(reports.Select(r => r.BytesCopied).Order(), reports.Select(r => r.BytesCopied));
+
+            reports.Clear();
+            var result = await staging.StageAsync(check, new ImmediateProgress(reports.Add), default);
+            using var archive = Assert.IsAssignableFrom<IStagedArchive>(result.Staged);
+            ImageArchiveFormatsTests.AssertSameBytes(ArchiveRun.Expected(large), await File.ReadAllBytesAsync(archive.Path));
+            Assert.Equal(reports.Select(r => r.BytesCopied).Order(), reports.Select(r => r.BytesCopied));
+            Assert.All(reports, report => Assert.True(report.BytesCopied <= report.TotalBytes));
+            Assert.Equal(reports[^1].TotalBytes, reports[^1].BytesCopied);
+        }
+        finally { ArchiveStagerTests.DeleteWorkspace(workspace); }
+    }
+
+    [Fact]
+    public async Task ACopyWhoseSourceReadsDifferentlyTheSecondTimeIsStoppedAndNothingIsLeftBehind()
+    {
+        var workspace = ArchiveStagerTests.NewWorkspace();
+        try
+        {
+            var source = Path.Combine(workspace, "saved.tar");
+            var bytes = ImageArchiveBuilder.Flat(image).ToTar();
+            await File.WriteAllBytesAsync(source, bytes);
+            // The source cannot change while the check holds it. This reads the second time from other bytes, as if it had:
+            // one byte of the second layer is different, and the layer keeps its name and its size.
+            var tampered = ImageArchiveBuilder.Flat(image);
+            tampered.Layers[1].Data = [.. tampered.Layers[1].Data[..1100], 9, .. tampered.Layers[1].Data[1101..]];
+            var otherBytes = tampered.ToTar();
+            Assert.Equal(bytes.Length, otherBytes.Length);
+            var staging = new StoreImageLoadStaging(() => workspace) { OpenSource = _ => new MemoryStream(otherBytes) };
+
+            var checkResult = await staging.CheckAsync(new(source, "saved.tar", bytes.Length), null, default);
+            using var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
+            var result = await staging.StageAsync(check, null, default);
+
+            Assert.Equal(ArchiveStageFailure.SourceChanged, result.Failure);
+            Assert.Equal(new ImageArchiveRefusalInfo(ImageArchiveRefusal.SourceChanged), result.Refusal);
             Assert.Null(result.Staged);
-            Assert.Equal(ArchiveStageFailure.UnsupportedFormat, result.Failure);
             Assert.Equal(ArchiveCleanupState.Succeeded, result.Cleanup?.State);
             Assert.Empty(Directory.EnumerateFileSystemEntries(Path.Combine(workspace, "cache", "ImageLoadStaging")));
-            Assert.Equal(bytes, await File.ReadAllBytesAsync(source));
+        }
+        finally { ArchiveStagerTests.DeleteWorkspace(workspace); }
+    }
+
+    [Fact]
+    public async Task AStopDuringTheCopyDeletesThePrivateFile()
+    {
+        var workspace = ArchiveStagerTests.NewWorkspace();
+        try
+        {
+            var big = new RawTar().File("data/big", new byte[2_000_000]).ToArray();
+            var large = new TinyImage { Layers = [big] };
+            var source = Path.Combine(workspace, "large.tar");
+            var bytes = ImageArchiveBuilder.Flat(large).ToTar();
+            await File.WriteAllBytesAsync(source, bytes);
+            var staging = new StoreImageLoadStaging(() => workspace);
+            var checkResult = await staging.CheckAsync(new(source, "large.tar", bytes.Length), null, default);
+            using var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
+            using var stop = new CancellationTokenSource();
+
+            // Stops when the copy has written about a megabyte.
+            var result = await staging.StageAsync(
+                check,
+                new ImmediateProgress(report => { if (report.BytesCopied > 1_000_000) stop.Cancel(); }),
+                stop.Token);
+
+            Assert.Equal(ArchiveStageFailure.Canceled, result.Failure);
+            Assert.Null(result.Staged);
+            Assert.Empty(Directory.EnumerateFileSystemEntries(Path.Combine(workspace, "cache", "ImageLoadStaging")));
+        }
+        finally { ArchiveStagerTests.DeleteWorkspace(workspace); }
+    }
+
+    [Fact]
+    public async Task AStopDuringTheCheckReleasesTheFileAndReturnsCanceled()
+    {
+        var workspace = ArchiveStagerTests.NewWorkspace();
+        try
+        {
+            var big = new RawTar().File("data/big", new byte[3_000_000]).ToArray();
+            var large = new TinyImage { Layers = [big] };
+            var source = Path.Combine(workspace, "large.tar");
+            var bytes = ImageArchiveBuilder.Flat(large).ToTar();
+            await File.WriteAllBytesAsync(source, bytes);
+            var staging = new StoreImageLoadStaging(() => workspace);
+            using var stop = new CancellationTokenSource();
+
+            var result = await staging.CheckAsync(
+                new(source, "large.tar", bytes.Length),
+                new ImmediateProgress(report => { if (report.BytesCopied > 1_000_000) stop.Cancel(); }),
+                stop.Token);
+
+            Assert.Equal(ArchiveStageFailure.Canceled, result.Failure);
+            Assert.Null(result.Check);
+            File.Delete(source);
+        }
+        finally { ArchiveStagerTests.DeleteWorkspace(workspace); }
+    }
+
+    [Fact]
+    public async Task ACheckThatWasCanceledBeforeItStartedNeverOpensTheFile()
+    {
+        var workspace = ArchiveStagerTests.NewWorkspace();
+        try
+        {
+            using var stop = new CancellationTokenSource();
+            await stop.CancelAsync();
+            var staging = new StoreImageLoadStaging(() => workspace);
+
+            var result = await staging.CheckAsync(
+                new(Path.Combine(workspace, "missing.tar"), "missing.tar", 5), null, stop.Token);
+
+            Assert.Equal(ArchiveStageFailure.Canceled, result.Failure);
+        }
+        finally { ArchiveStagerTests.DeleteWorkspace(workspace); }
+    }
+
+    [Fact]
+    public void ACanceledScanStopsInsteadOfAcceptingTheArchive()
+    {
+        using var stop = new CancellationTokenSource();
+        stop.Cancel();
+        using var input = new MemoryStream(ImageArchiveBuilder.Flat(image).ToTar());
+        Assert.ThrowsAny<OperationCanceledException>(
+            () => new ImageArchiveScanner(ImageArchiveLimits.Default, null, stop.Token).Scan(input));
+    }
+
+    // One refusal of each name, through the same calls and a real file as the app uses. Every other defect is run in memory.
+    public static TheoryData<string, string> OneRefusalOfEachName()
+    {
+        var data = new TheoryData<string, string>();
+        foreach (var group in ImageArchiveRefusalTests.Defects.GroupBy(defect => defect.Expected))
+        {
+            var defect = group.First();
+            data.Add(ArchiveLayouts.All.First(defect.Applies), defect.Name);
+        }
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(OneRefusalOfEachName))]
+    public async Task EveryNamedRefusalReachesTheCallerThroughARealFileAndTheFileIsLetGo(string layout, string name)
+    {
+        var defect = ImageArchiveRefusalTests.Defects.Single(item => item.Name == name);
+        var (bytes, limits) = defect.Build(layout);
+        var workspace = ArchiveStagerTests.NewWorkspace();
+        try
+        {
+            var source = Path.Combine(workspace, "bad.tar");
+            await File.WriteAllBytesAsync(source, bytes);
+            var staging = new StoreImageLoadStaging(
+                () => throw new InvalidOperationException("A check must not resolve the package cache.")) { Limits = limits };
+
+            var result = await staging.CheckAsync(new(source, "bad.tar", bytes.Length), null, default);
+
+            Assert.Null(result.Check);
+            Assert.Equal(
+                defect.Expected == ImageArchiveRefusal.FileTooLarge ? ArchiveStageFailure.TooLarge : ArchiveStageFailure.UnsupportedFormat,
+                result.Failure);
+            var refusal = Assert.IsType<ImageArchiveRefusalInfo>(result.Refusal);
+            Assert.Equal(defect.Expected, refusal.Reason);
+            Assert.Equal(defect.Layer, refusal.Layer);
+            // A refused file is not held.
+            File.Delete(source);
         }
         finally { ArchiveStagerTests.DeleteWorkspace(workspace); }
     }
@@ -89,19 +284,9 @@ public sealed class SavedImageArchiveTests
     {
         var staging = new StoreImageLoadStaging(() => throw new InvalidOperationException("Unexpected cache request"));
         var remote = new ImageLoadRequest(@"\\server\share\saved.tar", "saved.tar", 123);
-        Assert.Equal(ArchiveStageFailure.InvalidPath, (await staging.StageAsync(remote, null, default)).Failure);
+        Assert.Equal(ArchiveStageFailure.InvalidPath, (await staging.CheckAsync(remote, null, default)).Failure);
         var different = remote with { SourcePath = Path.Combine(Path.GetTempPath(), "different.tar") };
-        Assert.Equal(ArchiveStageFailure.InvalidPath, (await staging.StageAsync(different, null, default)).Failure);
-    }
-
-    [Fact]
-    public async Task CanceledVerificationNeverAcceptsTheArchive()
-    {
-        using var canceled = new CancellationTokenSource();
-        using var input = new MemoryStream(MakeArchive());
-        await canceled.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => SavedImageArchive.IsSupportedAsync(input, canceled.Token));
+        Assert.Equal(ArchiveStageFailure.InvalidPath, (await staging.CheckAsync(different, null, default)).Failure);
     }
 
     [Fact]
@@ -115,83 +300,8 @@ public sealed class SavedImageArchiveTests
         Assert.DoesNotContain("0x", message, StringComparison.Ordinal);
     }
 
-    private static byte[] MakeArchive(string? defect = null)
+    private sealed class ImmediateProgress(Action<ArchiveCopyProgress> report) : IProgress<ArchiveCopyProgress>
     {
-        byte[] layer = Tar(writer =>
-        {
-            if (defect == "link")
-                writer.WriteEntry(new UstarTarEntry(TarEntryType.SymbolicLink, "alias") { LinkName = "data" });
-            AddFile(writer, defect == "traversal" ? "../data" : "data", [1, 2, 3]);
-        });
-        if (defect == "rootfs")
-            return layer;
-        if (defect == "bad-tar")
-            return [1, 2, 3];
-        if (defect == "not-a-layer")
-            layer = new byte[1024];
-
-        var layerId = Convert.ToHexStringLower(SHA256.HashData(layer));
-        var diffId = defect == "layer-digest" ? new string('0', 64) : layerId;
-        var arch = defect == "platform" ? "arm64" : "amd64";
-        var alias = defect == "ambiguous-platform" ? "\"OS\":\"windows\"," : "";
-        var config = Encoding.UTF8.GetBytes($$$"""
-            {"os":"linux",{{{alias}}}"architecture":"{{{arch}}}","rootfs":{"type":"layers","diff_ids":["sha256:{{{diffId}}}"]},"config":{}}
-            """);
-        var configName = "sha256:" + (defect == "config-digest" ? new string('0', 64) :
-            Convert.ToHexStringLower(SHA256.HashData(config)));
-        var tag = defect switch
-        {
-            "missing-tag" => "\"example.invalid:1234/base\"",
-            "multiple-tags" => "\"image:a\",\"image:b\"",
-            _ => "\"example.invalid/base:local\""
-        };
-        var path = defect switch
-        {
-            "unsafe-reference" => "../" + layerId + ".tar",
-            "unreferenced" => "other.tar",
-            _ => layerId + ".tar"
-        };
-        var duplicate = defect == "duplicate-key" ? "\"Config\":\"other\"," : "";
-        var manifest = $$$"""
-            [{ {{{duplicate}}}"Config":"{{{configName}}}","RepoTags":[{{{tag}}}],"Layers":["{{{path}}}"]}]
-            """;
-        if (defect == "oversize")
-            manifest += new string(' ', 65536);
-        if (defect == "bad-manifest")
-            manifest = "[";
-        var bytes = Tar(writer =>
-        {
-            AddFile(writer, configName, config);
-            AddFile(writer, layerId + ".tar", layer);
-            AddFile(writer, "manifest.json", Encoding.UTF8.GetBytes(manifest));
-            if (defect == "duplicate")
-                AddFile(writer, "manifest.json", Encoding.UTF8.GetBytes(manifest));
-        });
-        if (defect == "bad-header")
-            bytes[103] ^= 1;
-        if (defect is "pax" or "gnu")
-        {
-            bytes[156] = defect == "pax" ? (byte)'x' : (byte)'L';
-            bytes.AsSpan(148, 8).Fill((byte)' ');
-            var checksum = bytes.Take(512).Sum(b => (int)b);
-            Encoding.ASCII.GetBytes(Convert.ToString(checksum, 8).PadLeft(6, '0') + "\0 ").CopyTo(bytes, 148);
-        }
-        if (defect == "trailing-data")
-            bytes[^1] = 1;
-        return defect == "truncated" ? bytes[..^512] : bytes;
-    }
-
-    private static void AddFile(TarWriter writer, string name, byte[] bytes)
-    {
-        using var contents = new MemoryStream(bytes);
-        writer.WriteEntry(new UstarTarEntry(TarEntryType.RegularFile, name) { DataStream = contents });
-    }
-
-    private static byte[] Tar(Action<TarWriter> write)
-    {
-        using var output = new MemoryStream();
-        using (var writer = new TarWriter(output, TarEntryFormat.Ustar, leaveOpen: true))
-            write(writer);
-        return output.ToArray();
+        public void Report(ArchiveCopyProgress value) => report(value);
     }
 }

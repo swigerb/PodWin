@@ -64,7 +64,32 @@ public sealed class ArchiveStager : IArchiveStager
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
+        return await RunOperationAsync(
+                (operationPath, ownsOperation) => StageIntoAsync(source, operationPath, ownsOperation, cancellationToken),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
 
+    /// <summary>
+    /// Stages a file that PodWin writes itself. <paramref name="write"/> gets the new private file and returns None, or the
+    /// reason why it could not write the file. Anything but None deletes the file again.
+    /// </summary>
+    internal async Task<ArchiveStageResult> StageAsync(
+        Func<FileStream, CancellationToken, Task<ArchiveStageFailure>> write,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(write);
+        return await RunOperationAsync(
+                (operationPath, ownsOperation) =>
+                    StageWriteIntoAsync(write, operationPath, ownsOperation, cancellationToken),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<ArchiveStageResult> RunOperationAsync(
+        Func<string, bool, Task<ArchiveStageResult>> stageInto,
+        CancellationToken cancellationToken)
+    {
         string operationPath = string.Empty;
         bool ownsOperation = false;
         bool acquiredGate = false;
@@ -85,9 +110,7 @@ public sealed class ArchiveStager : IArchiveStager
 
             Directory.CreateDirectory(operationPath);
             ownsOperation = true;
-            return await StageIntoAsync(
-                    source, operationPath, ownsOperation, cancellationToken)
-                .ConfigureAwait(false);
+            return await stageInto(operationPath, ownsOperation).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -250,6 +273,92 @@ public sealed class ArchiveStager : IArchiveStager
         }
 
     Complete:
+        return success ?? new(failure, CleanupResult: cleanup);
+    }
+
+    private static async Task<ArchiveStageResult> StageWriteIntoAsync(
+        Func<FileStream, CancellationToken, Task<ArchiveStageFailure>> write,
+        string operationPath,
+        bool ownsOperation,
+        CancellationToken cancellationToken)
+    {
+        FileStream? activeLock = null;
+        bool ownsStagedFile = false;
+        string stagedPath = Path.Combine(operationPath, StagedFileName);
+        ArchiveStageResult? success = null;
+        ArchiveStageFailure failure = ArchiveStageFailure.Failed;
+        ArchiveCleanupResult cleanup = new(ArchiveCleanupState.NotNeeded);
+        bool transferredOwnership = false;
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureOperationDirectory(operationPath);
+            activeLock = new FileStream(
+                Path.Combine(operationPath, ActiveLockName),
+                FileMode.CreateNew,
+                FileAccess.ReadWrite,
+                FileShare.None,
+                1,
+                FileOptions.Asynchronous);
+
+            await using (var output = new FileStream(
+                       stagedPath,
+                       FileMode.CreateNew,
+                       FileAccess.Write,
+                       FileShare.None,
+                       81_920,
+                       FileOptions.None))
+            {
+                ownsStagedFile = true;
+                failure = await write(output, cancellationToken).ConfigureAwait(false);
+                if (failure == ArchiveStageFailure.None)
+                    await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            if (failure == ArchiveStageFailure.None)
+            {
+                var staged = new StagedArchive(operationPath, stagedPath, activeLock);
+                activeLock = null;
+                success = new(
+                    ArchiveStageFailure.None,
+                    stagedPath,
+                    staged,
+                    new(ArchiveCleanupState.NotNeeded));
+                transferredOwnership = true;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            failure = ArchiveStageFailure.Canceled;
+        }
+        catch (Exception exception) when (
+            exception is IOException
+            or UnauthorizedAccessException
+            or System.Security.SecurityException
+            or Win32Exception
+            or ObjectDisposedException)
+        {
+            failure = ArchiveStageFailure.Failed;
+        }
+        finally
+        {
+            if (!transferredOwnership)
+            {
+                bool ownsActiveLock = activeLock is not null;
+                if (ownsOperation)
+                {
+                    cleanup = CleanupOperation(operationPath, activeLock, ownsStagedFile);
+                    activeLock = null;
+                }
+                else if (ownsActiveLock || ownsStagedFile)
+                {
+                    cleanup = CleanupOwnedArtifacts(
+                        operationPath, activeLock, ownsActiveLock, ownsStagedFile);
+                    activeLock = null;
+                }
+            }
+        }
+
         return success ?? new(failure, CleanupResult: cleanup);
     }
 

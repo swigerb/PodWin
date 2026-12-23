@@ -1,0 +1,369 @@
+using System.Security.Cryptography;
+using System.Text;
+
+namespace PodWin.Core.Archives;
+
+internal enum StoredCompression { None, Gzip, Zstd, Bzip2, Xz }
+
+/// <summary>What the check learned about one layer: its size and hash as stored, and unpacked.</summary>
+internal sealed class LayerScan
+{
+    public StoredCompression Compression { get; init; }
+
+    /// <summary>The hash of the unpacked bytes. It is what the image config lists as the layer.</summary>
+    public string DiffId { get; set; } = "";
+
+    public long UnpackedBytes { get; init; }
+    public long Entries { get; init; }
+}
+
+/// <summary>One member of the outer archive as the first pass saw it.</summary>
+internal sealed class OuterMember
+{
+    /// <summary>0 for the first entry of the archive.</summary>
+    public int Index { get; init; }
+
+    public required string Name { get; init; }
+    public TarKind Kind { get; init; }
+    public long Size { get; init; }
+    public string? LinkName { get; init; }
+
+    /// <summary>The hash of the bytes as they are stored in the archive.</summary>
+    public string? StoredSha256 { get; set; }
+
+    /// <summary>A JSON document that is small enough to be held in memory.</summary>
+    public byte[]? Json { get; set; }
+
+    /// <summary>The member looks like JSON but was not held in memory.</summary>
+    public bool JsonSkipped { get; set; }
+
+    public StoredCompression Compression { get; set; }
+    public LayerScan? Layer { get; set; }
+
+    /// <summary>Why the member is not a usable layer. Kept until a manifest names the member.</summary>
+    public ImageArchiveRefusedException? LayerFailure { get; set; }
+}
+
+internal sealed class ArchiveScan
+{
+    private readonly Dictionary<string, OuterMember> byName = new(StringComparer.Ordinal);
+
+    public List<OuterMember> Members { get; } = [];
+    public bool OuterGzip { get; init; }
+
+    /// <summary>Names that look like a root file system, such as <c>etc/</c> or <c>usr/bin</c>.</summary>
+    public bool LooksLikeRootFilesystem { get; set; }
+
+    public void Add(OuterMember member)
+    {
+        Members.Add(member);
+        byName[member.Name] = member;
+    }
+
+    public OuterMember? Find(string name) => byName.GetValueOrDefault(name);
+}
+
+/// <summary>The sums that all layers of one archive share, so that many small layers cannot get around a limit.</summary>
+internal sealed class ScanBudget(ImageArchiveLimits limits)
+{
+    private long unpacked;
+    private long entries;
+
+    public void AddEntry()
+    {
+        if (++entries > limits.MaxLayerEntries)
+            throw new ImageArchiveRefusedException(ImageArchiveRefusal.TooManyEntries, detail: Digits(limits.MaxLayerEntries));
+    }
+
+    public void AddUnpacked(long bytes)
+    {
+        unpacked += bytes;
+        if (unpacked > limits.MaxUnpackedBytes)
+            throw new ImageArchiveRefusedException(ImageArchiveRefusal.UnpackedTooLarge, detail: Digits(limits.MaxUnpackedBytes));
+    }
+
+    internal static string Digits(long value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
+
+/// <summary>
+/// The first pass. It reads the whole archive once, keeps only small JSON documents in memory, and records the name, size
+/// and hash of every member. A member that looks like a layer is also read as a tar archive to count its entries and to
+/// hash the unpacked bytes.
+/// </summary>
+internal sealed class ImageArchiveScanner(
+    ImageArchiveLimits limits, IProgress<ArchiveCopyProgress>? progress, CancellationToken token)
+{
+    private static readonly UTF8Encoding strictUtf8 = new(false, true);
+
+    private static readonly HashSet<string> rootFilesystemNames = new(StringComparer.Ordinal)
+    {
+        "bin", "boot", "dev", "etc", "home", "lib", "lib32", "lib64", "media", "mnt", "opt", "proc", "root", "run", "sbin",
+        "srv", "sys", "tmp", "usr", "var"
+    };
+
+    private readonly ScanBudget budget = new(limits);
+    private long jsonBuffered;
+    private long lastReported = -1;
+
+    public ArchiveScan Scan(Stream source)
+    {
+        var length = source.Length;
+        if (length > limits.MaxFileBytes)
+            throw new ImageArchiveRefusedException(ImageArchiveRefusal.FileTooLarge, detail: ScanBudget.Digits(limits.MaxFileBytes));
+        source.Position = 0;
+        var (outer, gzip) = ImageArchiveInput.OpenOuter(source, limits, token);
+        var scan = new ArchiveScan { OuterGzip = gzip };
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        ImageArchiveRefusedException? deferredName = null;
+        var reader = new TarHeaderReader(outer, limits, token);
+        while (reader.ReadNext() is { } entry)
+        {
+            Report(source, length);
+            if (entry.Number > limits.MaxOuterMembers)
+            {
+                if (scan.LooksLikeRootFilesystem || deferredName is not null)
+                    throw new ImageArchiveRefusedException(ImageArchiveRefusal.RootFilesystemExport);
+                throw new ImageArchiveRefusedException(ImageArchiveRefusal.TooManyMembers, detail: ScanBudget.Digits(limits.MaxOuterMembers));
+            }
+
+            var name = DecodeName(entry.Name, out var nameProblem);
+            if (name is not null)
+                NoteRootFilesystem(scan, name);
+            if (name is null || !IsSafeOuterName(name, entry.Kind == TarKind.Directory))
+            {
+                // A tar of a folder often starts every name with "./". Judge those at the end, when the manifest is known.
+                if (name is not null && name.StartsWith("./", StringComparison.Ordinal))
+                {
+                    NoteRootFilesystem(scan, name[2..]);
+                    deferredName ??= new ImageArchiveRefusedException(ImageArchiveRefusal.UnsafeName);
+                    continue;
+                }
+                throw nameProblem ?? new ImageArchiveRefusedException(ImageArchiveRefusal.UnsafeName);
+            }
+            if (entry.Kind == TarKind.Directory)
+                name = name.TrimEnd('/');
+            if (!names.Add(name))
+                throw new ImageArchiveRefusedException(ImageArchiveRefusal.DuplicateName);
+
+            string? linkName = null;
+            if (entry.Kind is TarKind.Symlink or TarKind.Hardlink)
+                linkName = TryDecode(entry.LinkName);
+            var member = new OuterMember
+            {
+                Index = (int)entry.Number - 1,
+                Name = name,
+                Kind = entry.Kind,
+                Size = entry.Size,
+                LinkName = linkName
+            };
+            if (entry.Kind == TarKind.Regular)
+                ReadRegular(reader, entry, member);
+            scan.Add(member);
+        }
+
+        if (deferredName is not null)
+        {
+            var hasManifest = scan.Find("manifest.json") is not null || scan.Find("index.json") is not null;
+            throw scan.LooksLikeRootFilesystem && !hasManifest
+                ? new ImageArchiveRefusedException(ImageArchiveRefusal.RootFilesystemExport)
+                : deferredName;
+        }
+        Report(source, length, force: true);
+        return scan;
+    }
+
+    private void ReadRegular(TarHeaderReader reader, TarHeader entry, OuterMember member)
+    {
+        using var data = reader.OpenData();
+        if (entry.Size == 0)
+        {
+            member.StoredSha256 = Convert.ToHexStringLower(SHA256.HashData([]));
+            return;
+        }
+
+        using var stored = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var hashing = new HashingReadStream(data, stored);
+        var prefix = new byte[(int)Math.Min(entry.Size, 512)];
+        var prefixLength = ReadUpTo(hashing, prefix);
+        member.Compression = ImageArchiveInput.DetectCompression(prefix.AsSpan(0, prefixLength));
+
+        if (TarLayerScanner.LooksLikeTar(prefix.AsSpan(0, prefixLength), entry.Size) && ImageArchiveNames.IsLayerCandidate(member.Name))
+        {
+            if (!ScanLayer(prefix.AsMemory(0, prefixLength), hashing, member))
+                return;
+        }
+        else if (IsJsonStart(prefix.AsSpan(0, prefixLength)))
+        {
+            if (entry.Size <= limits.MaxJsonBytes && jsonBuffered + entry.Size <= limits.MaxJsonBufferBytes)
+            {
+                var json = new byte[entry.Size];
+                prefix.AsSpan(0, prefixLength).CopyTo(json);
+                ReadExactly(hashing, json.AsSpan(prefixLength));
+                member.Json = json;
+                jsonBuffered += json.Length;
+            }
+            else
+                member.JsonSkipped = true;
+        }
+        else if (member.Compression == StoredCompression.Gzip && ImageArchiveNames.IsLayerCandidate(member.Name))
+        {
+            if (!ScanLayer(prefix.AsMemory(0, prefixLength), hashing, member))
+                return;
+        }
+
+        DrainThrough(hashing);
+        member.StoredSha256 = Convert.ToHexStringLower(stored.GetHashAndReset());
+        if (member.Layer is { Compression: StoredCompression.None } layer)
+            layer.DiffId = member.StoredSha256;
+    }
+
+    /// <summary>
+    /// Reads the member as a layer. A layer that is damaged is not a failure of the archive yet: only the member that a
+    /// manifest names has to be good. False when the rest of the member was left unread.
+    /// </summary>
+    private bool ScanLayer(ReadOnlyMemory<byte> prefix, Stream hashing, OuterMember member)
+    {
+        IncrementalHash? unpackedHash = null;
+        try
+        {
+            var input = new PrefixedStream(prefix, hashing);
+            Stream unpacked = input;
+            if (member.Compression == StoredCompression.Gzip)
+            {
+                unpacked = ImageArchiveInput.OpenGzip(input, limits, token);
+                unpackedHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            }
+            else if (member.Compression != StoredCompression.None)
+                return true;
+
+            var measuring = new MeasuringReadStream(unpacked, unpackedHash, limits.MaxLayerBytes, ImageArchiveRefusal.LayerTooLarge);
+            var entries = TarLayerScanner.Scan(measuring, limits, budget, token);
+            budget.AddUnpacked(measuring.BytesRead);
+            member.Layer = new LayerScan
+            {
+                Compression = member.Compression,
+                UnpackedBytes = measuring.BytesRead,
+                Entries = entries,
+                DiffId = unpackedHash is null ? "" : Convert.ToHexStringLower(unpackedHash.GetHashAndReset())
+            };
+            return true;
+        }
+        catch (ImageArchiveRefusedException exception) when (
+            exception.Reason is not (ImageArchiveRefusal.TooManyEntries or ImageArchiveRefusal.UnpackedTooLarge))
+        {
+            member.LayerFailure = exception;
+            // The rest of the member is skipped, so a damaged layer cannot have a hash.
+            return false;
+        }
+        finally { unpackedHash?.Dispose(); }
+    }
+
+    private static bool IsJsonStart(ReadOnlySpan<byte> prefix)
+    {
+        foreach (var value in prefix)
+        {
+            if (value is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n')
+                continue;
+            return value is (byte)'{' or (byte)'[';
+        }
+        return false;
+    }
+
+    private static string? DecodeName(ReadOnlySpan<byte> bytes, out ImageArchiveRefusedException? problem)
+    {
+        problem = null;
+        try { return strictUtf8.GetString(bytes); }
+        catch (DecoderFallbackException)
+        {
+            problem = new(ImageArchiveRefusal.UnsafeName);
+            return null;
+        }
+    }
+
+    private static string? TryDecode(ReadOnlySpan<byte> bytes)
+    {
+        try { return strictUtf8.GetString(bytes); }
+        catch (DecoderFallbackException) { return null; }
+    }
+
+    private static void NoteRootFilesystem(ArchiveScan scan, string name)
+    {
+        var slash = name.IndexOf('/');
+        var first = slash < 0 ? name : name[..slash];
+        if (rootFilesystemNames.Contains(first))
+            scan.LooksLikeRootFilesystem = true;
+    }
+
+    /// <summary>
+    /// A name that can be one part of an image archive: relative, with no empty, <c>.</c> or <c>..</c> part, with no
+    /// backslash, and with a colon only in the name <c>sha256:</c> plus 64 hex digits.
+    /// </summary>
+    internal static bool IsSafeOuterName(string name, bool directory)
+    {
+        if (name.Length is 0 or > 4096 || name[0] == '/')
+            return false;
+        foreach (var character in name)
+        {
+            if (character < ' ' || character == '\u007f' || character == '\\')
+                return false;
+        }
+        if (name.Contains(':') && !ImageArchiveNames.IsPrefixedHash(name))
+            return false;
+        var trimmed = name;
+        if (name[^1] == '/')
+        {
+            if (!directory)
+                return false;
+            trimmed = name[..^1];
+        }
+        foreach (var part in trimmed.Split('/'))
+        {
+            if (part is "" or "." or "..")
+                return false;
+        }
+        return true;
+    }
+
+    private void Report(Stream source, long length, bool force = false)
+    {
+        if (progress is null)
+            return;
+        var position = Math.Min(source.Position, length);
+        if (!force && position - lastReported < 1024 * 1024)
+            return;
+        lastReported = position;
+        progress.Report(new(position, length));
+    }
+
+    private static int ReadUpTo(Stream stream, byte[] buffer)
+    {
+        var filled = 0;
+        while (filled < buffer.Length)
+        {
+            var read = stream.Read(buffer, filled, buffer.Length - filled);
+            if (read == 0)
+                break;
+            filled += read;
+        }
+        return filled;
+    }
+
+    private static void ReadExactly(Stream stream, Span<byte> buffer)
+    {
+        var filled = 0;
+        while (filled < buffer.Length)
+        {
+            var read = stream.Read(buffer[filled..]);
+            if (read == 0)
+                throw new ImageArchiveRefusedException(ImageArchiveRefusal.TarTruncated);
+            filled += read;
+        }
+    }
+
+    private void DrainThrough(Stream stream)
+    {
+        var buffer = new byte[64 * 1024];
+        while (stream.Read(buffer, 0, buffer.Length) > 0)
+            token.ThrowIfCancellationRequested();
+    }
+}

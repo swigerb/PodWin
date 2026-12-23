@@ -5,7 +5,7 @@ namespace PodWin.Core;
 
 public sealed record ImageLoadRequest(string SourcePath, string FileName, long Length);
 
-public enum ImageLoadPhase { Staging, Loading }
+public enum ImageLoadPhase { Staging, Loading, Checking }
 
 public sealed record ImageLoadProgress(
     ImageLoadPhase Phase, long CopiedBytes, long TotalBytes, ImagePullProgress? Native);
@@ -20,7 +20,8 @@ public sealed record ImageLoadResult(
     ArchiveStageFailure StageFailure,
     int? HResult,
     ArchiveCleanupResult Cleanup,
-    bool Dispatched = false);
+    bool Dispatched = false,
+    ImageArchiveRefusalInfo? Archive = null);
 
 /// <summary>Dispatched is true only once the native load call returned an operation; pre-dispatch results are false.</summary>
 public sealed record ImageLoadNativeResult(ImageLoadOutcome Outcome, int? HResult = null, bool Dispatched = true)
@@ -44,12 +45,27 @@ public sealed record ImageLoadStageResult(
     ArchiveStageFailure Failure,
     IStagedArchive? Staged = null,
     bool StalePlan = false,
-    ArchiveCleanupResult? Cleanup = null);
+    ArchiveCleanupResult? Cleanup = null,
+    ImageArchiveRefusalInfo? Refusal = null);
 
+/// <summary>
+/// Two calls, so that nothing is read before the person agrees and nothing is loaded before the person knows what it is.
+/// </summary>
 public interface IImageLoadStaging
 {
-    Task<ImageLoadStageResult> StageAsync(
+    /// <summary>
+    /// Reads the archive once, in full, and says what image it holds. An accepted archive keeps the source file open with a
+    /// sharing mode that stops everyone else from writing, moving or deleting it until the check is disposed.
+    /// </summary>
+    Task<ImageArchiveCheckResult> CheckAsync(
         ImageLoadRequest request, IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Writes PodWin's own archive into the private folder from an accepted check. The unpacked bytes are hashed again while
+    /// they are written, and the file is deleted at the first difference to the check.
+    /// </summary>
+    Task<ImageLoadStageResult> StageAsync(
+        IImageArchiveCheck check, IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken);
 }
 
 public static class ImageLoadLimits
@@ -123,38 +139,38 @@ public static class ImageLoadCompletion
     }
 }
 
-/// <summary>Copies the user's picked archive into PodWin-owned private staging; WSLc never sees the source path.</summary>
+/// <summary>
+/// Writes PodWin's own archive for an accepted check into PodWin-owned private staging. WSLc never sees the source path and
+/// never gets the person's file.
+/// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class PinnedImageLoadStaging(string stagingRoot) : IImageLoadStaging
 {
     private bool IsStoreCache { get; init; }
 
-    public static PinnedImageLoadStaging ForStore(string localCacheFolder)
+    // Test seams: the limits are lowered in tests, the architecture of this PC decides which platform an OCI archive gives, and
+    // a test can read the source a second time from other bytes, which the open source handle does not allow.
+    internal ImageArchiveLimits Limits { get; init; } = ImageArchiveLimits.Default;
+    internal RuntimeArchitecture Host { get; init; } = HostArchitecture.Current();
+    internal Func<PinnedArchiveSource, Stream> OpenSource { get; init; } = source => source.OpenReadStream();
+
+    public static PinnedImageLoadStaging ForStore(string localCacheFolder) =>
+        new(StoreRoot(localCacheFolder)) { IsStoreCache = true };
+
+    /// <summary>The private folder of the Store package for the copies, below its local cache.</summary>
+    internal static string StoreRoot(string localCacheFolder)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(localCacheFolder);
         if (!Path.IsPathFullyQualified(localCacheFolder) || localCacheFolder.StartsWith(@"\\", StringComparison.Ordinal))
             throw new ArgumentException("The package cache must be a local absolute path.", nameof(localCacheFolder));
-        return new(Path.Combine(localCacheFolder, "cache", "ImageLoadStaging")) { IsStoreCache = true };
+        return Path.Combine(localCacheFolder, "cache", "ImageLoadStaging");
     }
 
-    public async Task<ImageLoadStageResult> StageAsync(
-        ImageLoadRequest request, IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        using var source = ArchiveSourceHandle.Open(request.SourcePath);
-        if (source.PinnedSource is not { } pinned)
-            return new(source.Failure);
-        long length;
-        using (var stream = pinned.OpenReadStream())
-            length = stream.Length;
-        if (length != request.Length)
-            return new(ArchiveStageFailure.None, StalePlan: true);
-        var stager = new ArchiveStager(stagingRoot, ImageLoadLimits.MaximumArchiveBytes, progress)
-        {
-            ProvisionPrivateCache = IsStoreCache
-        };
-        var result = await stager
-            .StageAsync(pinned, cancellationToken).ConfigureAwait(false);
-        return new(result.Failure, result.StagedArchive, Cleanup: result.CleanupResult);
-    }
+    public Task<ImageArchiveCheckResult> CheckAsync(
+        ImageLoadRequest request, IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken) =>
+        ImageArchiveChecker.CheckAsync(request, Limits, Host, progress, cancellationToken);
+
+    public Task<ImageLoadStageResult> StageAsync(
+        IImageArchiveCheck check, IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken) =>
+        ImageArchiveStaging.StageAsync(stagingRoot, IsStoreCache, check, OpenSource, progress, cancellationToken);
 }

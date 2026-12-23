@@ -346,9 +346,26 @@ public sealed class OwnedSessionService(
     private static ImageLoadResult Refused(ImageLoadRefusal refusal) =>
         new(ImageLoadOutcome.Refused, refusal, ArchiveStageFailure.None, null, new(ArchiveCleanupState.NotNeeded));
 
-    public async Task<ImageLoadResult> LoadImageAsync(ImageLoadRequest request, ImageLoadRequest? confirmedRequest,
+    public Task<ImageLoadResult> LoadImageAsync(ImageLoadRequest request, ImageLoadRequest? confirmedRequest,
+        RuntimeSession? confirmedTarget, IImageLoadStaging? staging, IProgress<ImageLoadProgress> progress,
+        CancellationToken cancellationToken) =>
+        LoadCoreAsync(request, confirmedRequest, confirmedTarget, staging, null, progress, cancellationToken);
+
+    /// <summary>
+    /// Loads an archive that was already checked. The caller keeps the check, and with it the open source file, and disposes
+    /// it when the load is over.
+    /// </summary>
+    public Task<ImageLoadResult> LoadImageAsync(IImageArchiveCheck check, ImageLoadRequest? confirmedRequest,
         RuntimeSession? confirmedTarget, IImageLoadStaging? staging, IProgress<ImageLoadProgress> progress,
         CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        return LoadCoreAsync(check.Request, confirmedRequest, confirmedTarget, staging, check, progress, cancellationToken);
+    }
+
+    private async Task<ImageLoadResult> LoadCoreAsync(ImageLoadRequest request, ImageLoadRequest? confirmedRequest,
+        RuntimeSession? confirmedTarget, IImageLoadStaging? staging, IImageArchiveCheck? acceptedCheck,
+        IProgress<ImageLoadProgress> progress, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(progress);
@@ -371,16 +388,14 @@ public sealed class OwnedSessionService(
                 return Refused(ImageLoadRefusal.StalePlan);
             if (owner is not IImageLoadOwner loadOwner)
                 return Refused(ImageLoadRefusal.Unavailable);
-            var stage = await staging.StageAsync(request,
-                new InlineProgress<ArchiveCopyProgress>(p => progress.Report(
-                    new(ImageLoadPhase.Staging, p.BytesCopied, p.TotalBytes, null))), cancellationToken)
+            var stage = await CheckAndStageAsync(request, staging, acceptedCheck, progress, cancellationToken)
                 .ConfigureAwait(false);
             var notNeeded = new ArchiveCleanupResult(ArchiveCleanupState.NotNeeded);
             if (stage.StalePlan)
                 return Refused(ImageLoadRefusal.StalePlan) with { Cleanup = stage.Cleanup ?? notNeeded };
             if (stage.Failure != ArchiveStageFailure.None || stage.Staged is not { } staged)
                 return new(stage.Failure == ArchiveStageFailure.Canceled ? ImageLoadOutcome.Canceled : ImageLoadOutcome.Failed,
-                    ImageLoadRefusal.None, stage.Failure, null, stage.Cleanup ?? notNeeded);
+                    ImageLoadRefusal.None, stage.Failure, null, stage.Cleanup ?? notNeeded, Archive: stage.Refusal);
             ArchiveCleanupResult cleanup;
             ImageLoadNativeResult native;
             try
@@ -413,6 +428,40 @@ public sealed class OwnedSessionService(
                 native.Dispatched);
         }
         finally { gate.Release(); }
+    }
+
+    // The check reads the person's file once. The copy is made from the same open file, so the file cannot change in between.
+    private static async Task<ImageLoadStageResult> CheckAndStageAsync(ImageLoadRequest request, IImageLoadStaging staging,
+        IImageArchiveCheck? acceptedCheck, IProgress<ImageLoadProgress> progress, CancellationToken cancellationToken)
+    {
+        var check = acceptedCheck;
+        var ownsCheck = false;
+        try
+        {
+            if (check is null)
+            {
+                var checkResult = await staging.CheckAsync(request,
+                    new InlineProgress<ArchiveCopyProgress>(p => progress.Report(
+                        new(ImageLoadPhase.Checking, p.BytesCopied, p.TotalBytes, null))), cancellationToken)
+                    .ConfigureAwait(false);
+                if (checkResult.StalePlan)
+                    return new(ArchiveStageFailure.None, StalePlan: true);
+                if (checkResult.Check is not { } accepted)
+                    return new(checkResult.Failure == ArchiveStageFailure.None ? ArchiveStageFailure.Failed : checkResult.Failure,
+                        Refusal: checkResult.Refusal);
+                check = accepted;
+                ownsCheck = true;
+            }
+            return await staging.StageAsync(check,
+                new InlineProgress<ArchiveCopyProgress>(p => progress.Report(
+                    new(ImageLoadPhase.Staging, p.BytesCopied, p.TotalBytes, null))), cancellationToken)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            if (ownsCheck)
+                check?.Dispose();
+        }
     }
 
     private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>

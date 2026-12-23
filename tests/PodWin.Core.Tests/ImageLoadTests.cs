@@ -141,15 +141,156 @@ public sealed class ImageLoadTests
     }
 
     [Fact]
-    public async Task StagingStalePlanRefusesWithoutDispatchAndReportsStagingCleanup()
+    public async Task AFileThatChangedAfterConsentRefusesWithoutStagingOrDispatch()
     {
         await using var rig = await Rig.CreateAsync();
         rig.Staging.StalePlan = true;
-        rig.Staging.StageCleanup = new(ArchiveCleanupState.Failed, 5);
+
         var result = await rig.LoadAsync();
-        Assert.Equal((ImageLoadOutcome.Refused, ImageLoadRefusal.StalePlan), (result.Outcome, result.Refusal));
-        Assert.Equal(new ArchiveCleanupResult(ArchiveCleanupState.Failed, 5), result.Cleanup);
+
+        Assert.Equal((ImageLoadOutcome.Refused, ImageLoadRefusal.StalePlan, false),
+            (result.Outcome, result.Refusal, result.Dispatched));
+        Assert.Equal(new ArchiveCleanupResult(ArchiveCleanupState.NotNeeded), result.Cleanup);
+        Assert.Equal(["check"], rig.Staging.Order);
         Assert.Empty(rig.Owner.Paths);
+    }
+
+    [Fact]
+    public async Task TheFileIsCheckedFirstThenCopiedFromThatCheckAndTheCheckIsReleasedBeforeWslcIsAsked()
+    {
+        await using var rig = await Rig.CreateAsync();
+        var releasedWhenWslcWasAsked = new List<bool>();
+        rig.Owner.OnLoad = (_, _) =>
+        {
+            releasedWhenWslcWasAsked.Add(rig.Staging.LastCheck!.IsDisposed);
+            return Task.FromResult(ImageLoadNativeResult.Succeeded());
+        };
+
+        var result = await rig.LoadAsync();
+
+        Assert.Equal(ImageLoadOutcome.Succeeded, result.Outcome);
+        Assert.Equal(["check", "stage", "dispose"], rig.Staging.Order);
+        Assert.Equal(request, rig.Staging.CheckedRequest);
+        Assert.Equal([true], releasedWhenWslcWasAsked);
+    }
+
+    [Fact]
+    public async Task ProgressNamesTheCheckThenTheCopyThenTheLoad()
+    {
+        await using var rig = await Rig.CreateAsync();
+        var seen = new List<(ImageLoadPhase Phase, long Done, long Total)>();
+        var progress = new ImmediateProgress<ImageLoadProgress>(p => seen.Add((p.Phase, p.CopiedBytes, p.TotalBytes)));
+
+        await rig.Service.LoadImageAsync(request, request, rig.Target, rig.Staging, progress, CancellationToken.None);
+
+        Assert.Equal([(ImageLoadPhase.Checking, 5L, 10L), (ImageLoadPhase.Staging, 7L, 10L)], seen);
+    }
+
+    [Theory]
+    [InlineData(ArchiveStageFailure.Missing)]
+    [InlineData(ArchiveStageFailure.AccessDenied)]
+    [InlineData(ArchiveStageFailure.SharingViolation)]
+    [InlineData(ArchiveStageFailure.InvalidPath)]
+    [InlineData(ArchiveStageFailure.ReparsePoint)]
+    [InlineData(ArchiveStageFailure.NotFile)]
+    [InlineData(ArchiveStageFailure.NotDisk)]
+    [InlineData(ArchiveStageFailure.TooLarge)]
+    [InlineData(ArchiveStageFailure.UnsupportedFormat)]
+    [InlineData(ArchiveStageFailure.Failed)]
+    public async Task AFileThatCannotBeCheckedFailsBeforeAnythingIsCopied(ArchiveStageFailure failure)
+    {
+        await using var rig = await Rig.CreateAsync();
+        rig.Staging.CheckFailure = failure;
+
+        var result = await rig.LoadAsync();
+
+        Assert.Equal((ImageLoadOutcome.Failed, failure, false), (result.Outcome, result.StageFailure, result.Dispatched));
+        Assert.Equal(new ArchiveCleanupResult(ArchiveCleanupState.NotNeeded), result.Cleanup);
+        Assert.Equal(["check"], rig.Staging.Order);
+        Assert.Equal(0, rig.Staging.Calls);
+        Assert.Empty(rig.Owner.Paths);
+    }
+
+    [Fact]
+    public async Task ARefusedArchiveCarriesItsNameAndDetailToTheResult()
+    {
+        await using var rig = await Rig.CreateAsync();
+        var refusal = new ImageArchiveRefusalInfo(ImageArchiveRefusal.NoPlatformForThisPc, null, "linux/arm64, linux/s390x");
+        rig.Staging.CheckFailure = ArchiveStageFailure.UnsupportedFormat;
+        rig.Staging.CheckRefusal = refusal;
+
+        var result = await rig.LoadAsync();
+
+        Assert.Equal(refusal, result.Archive);
+        Assert.Equal(ArchiveStageFailure.UnsupportedFormat, result.StageFailure);
+        Assert.Equal(0, rig.Staging.Calls);
+    }
+
+    [Fact]
+    public async Task AStopDuringTheCheckIsACancelAndNothingIsCopied()
+    {
+        await using var rig = await Rig.CreateAsync();
+        rig.Staging.CheckFailure = ArchiveStageFailure.Canceled;
+
+        var result = await rig.LoadAsync();
+
+        Assert.Equal((ImageLoadOutcome.Canceled, ArchiveStageFailure.Canceled, false),
+            (result.Outcome, result.StageFailure, result.Dispatched));
+        Assert.Equal(0, rig.Staging.Calls);
+        Assert.Empty(rig.Owner.Paths);
+    }
+
+    [Fact]
+    public async Task AFailedCopyStillReleasesTheCheck()
+    {
+        await using var rig = await Rig.CreateAsync();
+        rig.Staging.Failure = ArchiveStageFailure.Failed;
+        rig.Staging.StageCleanup = new(ArchiveCleanupState.Succeeded);
+
+        var result = await rig.LoadAsync();
+
+        Assert.Equal((ImageLoadOutcome.Failed, ArchiveStageFailure.Failed), (result.Outcome, result.StageFailure));
+        Assert.Equal(["check", "stage", "dispose"], rig.Staging.Order);
+        Assert.Empty(rig.Owner.Paths);
+    }
+
+    [Fact]
+    public async Task ACopyThatThrowsStillReleasesTheCheck()
+    {
+        await using var rig = await Rig.CreateAsync();
+        rig.Staging.AfterCopy = () => throw new InvalidOperationException("The copy failed in an unexpected way.");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => rig.LoadAsync());
+
+        Assert.Equal(["check", "stage", "dispose"], rig.Staging.Order);
+    }
+
+    [Fact]
+    public async Task ACheckThatTheCallerHoldsIsCopiedWithoutCheckingAgainAndStaysOpenForTheCaller()
+    {
+        await using var rig = await Rig.CreateAsync();
+        var checkResult = await rig.Staging.CheckAsync(request, null, CancellationToken.None);
+        using var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
+
+        var result = await rig.Service.LoadImageAsync(check, request, rig.Target, rig.Staging, noProgress, CancellationToken.None);
+
+        Assert.Equal(ImageLoadOutcome.Succeeded, result.Outcome);
+        Assert.Equal(["check", "stage"], rig.Staging.Order);
+        Assert.False(rig.Staging.LastCheck!.IsDisposed);
+    }
+
+    [Fact]
+    public async Task ACheckOfAnotherFileThanTheConfirmedOneIsRefusedWithoutCopying()
+    {
+        await using var rig = await Rig.CreateAsync();
+        var checkResult = await rig.Staging.CheckAsync(request with { Length = 11 }, null, CancellationToken.None);
+        using var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
+
+        var result = await rig.Service.LoadImageAsync(check, request, rig.Target, rig.Staging, noProgress, CancellationToken.None);
+
+        Assert.Equal(ImageLoadRefusal.StalePlan, result.Refusal);
+        Assert.Equal(0, rig.Staging.Calls);
+        Assert.False(rig.Staging.LastCheck!.IsDisposed);
     }
 
     [Fact]
@@ -324,27 +465,32 @@ public sealed class ImageLoadTests
     public async Task PinnedStagingRefusesWhenLengthChangedAfterConsent()
     {
         using var temp = new TempDir();
-        var source = temp.Write("source.tar", 10);
+        var fixture = ImageArchiveBuilder.Flat(new TinyImage()).ToTar();
+        var source = temp.WriteBytes("source.tar", fixture);
         var staging = new PinnedImageLoadStaging(Path.Combine(temp.Path, "stage"));
-        var result = await staging.StageAsync(new(source, "source.tar", 11), null, CancellationToken.None);
+        var result = await staging.CheckAsync(new(source, "source.tar", fixture.Length + 1), null, CancellationToken.None);
         Assert.True(result.StalePlan);
-        Assert.Null(result.Staged);
+        Assert.Null(result.Check);
     }
 
     [Fact]
-    public async Task PinnedStagingCopiesIntoPrivateRootAndRejectsJunctionSource()
+    public async Task PinnedStagingWritesItsOwnArchiveIntoThePrivateRootAndRejectsJunctionSource()
     {
         using var temp = new TempDir();
         var root = Path.Combine(temp.Path, "stage");
         var staging = new PinnedImageLoadStaging(root);
-        var source = temp.Write("source.tar", 10);
-        var staged = await staging.StageAsync(new(source, "source.tar", 10), null, CancellationToken.None);
+        var image = new TinyImage();
+        var fixture = ImageArchiveBuilder.Flat(image).ToTar();
+        var source = temp.WriteBytes("source.tar", fixture);
+        var checkResult = await staging.CheckAsync(new(source, "source.tar", fixture.Length), null, CancellationToken.None);
+        using var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
+        var staged = await staging.StageAsync(check, null, CancellationToken.None);
         Assert.Equal((ArchiveStageFailure.None, false), (staged.Failure, staged.StalePlan));
         using (var archive = Assert.IsAssignableFrom<IStagedArchive>(staged.Staged))
         {
             Assert.StartsWith(root, archive.Path, StringComparison.OrdinalIgnoreCase);
             Assert.NotEqual(source, archive.Path);
-            Assert.Equal(10, new FileInfo(archive.Path).Length);
+            Assert.Equal(ArchiveRun.Expected(image), await File.ReadAllBytesAsync(archive.Path));
         }
 
         var junction = Path.Combine(temp.Path, "junction");
@@ -355,7 +501,7 @@ public sealed class ImageLoadTests
             Console.WriteLine($"SKIPPED junction fixture unavailable: {ex.GetType().Name}: {ex.Message}");
             return;
         }
-        var rejected = await staging.StageAsync(new(junction, "junction", 10), null, CancellationToken.None);
+        var rejected = await staging.CheckAsync(new(junction, "junction", 10), null, CancellationToken.None);
         Assert.Equal(ArchiveStageFailure.ReparsePoint, rejected.Failure);
     }
 
@@ -528,6 +674,12 @@ public sealed class ImageLoadTests
         public HrException(int hr) : base("native") { HResult = hr; }
     }
 
+    // Progress that reports on the calling thread, so that a test sees the calls in the order they were made.
+    private sealed class ImmediateProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
+    }
+
     private sealed class FakeOwner : ISessionOwner, IImageLoadOwner
     {
         public event Action? Terminated;
@@ -553,23 +705,79 @@ public sealed class ImageLoadTests
         }
     }
 
+    // As strict as the real staging: only a check that it issued, and that is still open, can be staged. A failed stage
+    // leaves no private archive behind.
     private sealed class FakeStaging : IImageLoadStaging
     {
         public Action? AfterCopy { get; set; }
+
+        /// <summary>The number of times a private archive was asked for.</summary>
         public int Calls { get; private set; }
+
+        public int Checks { get; private set; }
         public List<string> Log { get; } = [];
+
+        /// <summary>The calls and the release of the check, in the order they happened.</summary>
+        public List<string> Order { get; } = [];
+
+        public List<(ImageLoadPhase Phase, long Done)> Progress { get; } = [];
         public ArchiveStageFailure Failure { get; set; }
+        public ArchiveStageFailure CheckFailure { get; set; }
+        public ImageArchiveRefusalInfo? CheckRefusal { get; set; }
+        public ImageLoadRequest? CheckedRequest { get; private set; }
+        public FakeCheck? LastCheck { get; private set; }
+
+        /// <summary>The file is not the one that was confirmed. The check says so.</summary>
         public bool StalePlan { get; set; }
+
         public ArchiveCleanupResult? StageCleanup { get; set; }
         public ArchiveCleanupResult CleanupResult { get; set; } = new(ArchiveCleanupState.Succeeded);
 
-        public Task<ImageLoadStageResult> StageAsync(
+        public Task<ImageArchiveCheckResult> CheckAsync(
             ImageLoadRequest request, IProgress<ArchiveCopyProgress>? progress, CancellationToken token)
         {
+            Checks++;
+            Order.Add("check");
+            CheckedRequest = request;
+            progress?.Report(new(5, 10));
+            if (StalePlan)
+                return Task.FromResult(new ImageArchiveCheckResult(ArchiveStageFailure.None, StalePlan: true));
+            if (CheckFailure != ArchiveStageFailure.None)
+                return Task.FromResult(new ImageArchiveCheckResult(CheckFailure, Refusal: CheckRefusal));
+            LastCheck = new FakeCheck(this, request);
+            return Task.FromResult(new ImageArchiveCheckResult(ArchiveStageFailure.None, LastCheck));
+        }
+
+        public Task<ImageLoadStageResult> StageAsync(
+            IImageArchiveCheck check, IProgress<ArchiveCopyProgress>? progress, CancellationToken token)
+        {
+            if (!ReferenceEquals(check, LastCheck))
+                throw new ArgumentException("The check did not come from this staging.", nameof(check));
+            ObjectDisposedException.ThrowIf(LastCheck!.IsDisposed, check);
             Calls++;
+            Order.Add("stage");
+            progress?.Report(new(7, 10));
             AfterCopy?.Invoke();
             return Task.FromResult(new ImageLoadStageResult(
-                Failure, StalePlan ? null : new Staged(this), StalePlan, StageCleanup));
+                Failure, Failure == ArchiveStageFailure.None ? new Staged(this) : null, Cleanup: StageCleanup));
+        }
+
+        internal sealed class FakeCheck(FakeStaging owner, ImageLoadRequest request) : IImageArchiveCheck
+        {
+            public bool IsDisposed { get; private set; }
+            public ImageLoadRequest Request => request;
+
+            public ImageArchiveFacts Facts { get; } = new(
+                ImageArchiveFormat.Flat, ImageArchiveCompression.None, ["example.invalid/base:local"], "linux", "amd64", null,
+                ArchitectureSupport.Supported, 1, 10, 10);
+
+            public void Dispose()
+            {
+                if (IsDisposed)
+                    return;
+                IsDisposed = true;
+                owner.Order.Add("dispose");
+            }
         }
 
         private sealed class Staged(FakeStaging owner) : IStagedArchive
@@ -619,6 +827,13 @@ public sealed class ImageLoadTests
         {
             var path = System.IO.Path.Combine(Path, name);
             File.WriteAllBytes(path, new byte[length]);
+            return path;
+        }
+
+        public string WriteBytes(string name, byte[] bytes)
+        {
+            var path = System.IO.Path.Combine(Path, name);
+            File.WriteAllBytes(path, bytes);
             return path;
         }
 

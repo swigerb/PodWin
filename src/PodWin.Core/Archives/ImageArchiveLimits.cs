@@ -1,0 +1,44 @@
+namespace PodWin.Core.Archives;
+
+/// <summary>
+/// The bounds for reading one image archive. Every value is an inclusive maximum. The defaults are the product
+/// limits; tests lower them so that no test needs a big file.
+/// </summary>
+internal sealed record ImageArchiveLimits
+{
+    public static ImageArchiveLimits Default { get; } = new();
+
+    /// <summary>The archive file as the person picked it.</summary>
+    public long MaxFileBytes { get; init; } = ImageLoadLimits.MaximumArchiveBytes;
+
+    /// <summary>All layers together, unpacked.</summary>
+    public long MaxUnpackedBytes { get; init; } = 32L * 1024 * 1024 * 1024;
+
+    /// <summary>One unpacked layer. PodWin writes USTAR headers, which cannot hold 8 GiB or more.</summary>
+    public long MaxLayerBytes { get; init; } = 8L * 1024 * 1024 * 1024 - 1;
+
+    public int MaxLayers { get; init; } = 128;
+
+    /// <summary>Entries in all layers together.</summary>
+    public long MaxLayerEntries { get; init; } = 1_000_000;
+
+    /// <summary>Members of the outer archive.</summary>
+    public int MaxOuterMembers { get; init; } = 4096;
+
+    public int MaxTags { get; init; } = 8;
+
+    public int MaxJsonBytes { get; init; } = 1024 * 1024;
+
+    public int MaxJsonDepth { get; init; } = 32;
+
+    /// <summary>One PAX or GNU extension record, checked before it is read.</summary>
+    public int MaxExtensionRecordBytes { get; init; } = 1024 * 1024;
+
+    /// <summary>A gzip stream is stopped when it gives out more than this and more than <see cref="GzipRatio"/> times its input.</summary>
+    public long GzipRatioFloorBytes { get; init; } = 256L * 1024 * 1024;
+
+    public int GzipRatio { get; init; } = 200;
+
+    /// <summary>All JSON documents of one archive that are held in memory at once.</summary>
+    public long MaxJsonBufferBytes { get; init; } = 32L * 1024 * 1024;
+}

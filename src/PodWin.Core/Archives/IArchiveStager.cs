@@ -55,5 +55,8 @@ public enum ArchiveStageFailure
     Canceled,
     TooLarge,
     Failed,
-    UnsupportedFormat
+    UnsupportedFormat,
+
+    /// <summary>The bytes of the source were not the same on the second read as on the first.</summary>
+    SourceChanged
 }

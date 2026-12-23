@@ -1,0 +1,291 @@
+using System.Text.Json;
+
+namespace PodWin.Core.Archives;
+
+/// <summary>Everything the second pass needs to write the private archive.</summary>
+internal sealed class ImageArchivePlan
+{
+    public required ImageArchiveFacts Facts { get; init; }
+
+    /// <summary>The exact bytes of the image config. They are copied unchanged.</summary>
+    public required byte[] ConfigBytes { get; init; }
+
+    public required string ConfigSha256 { get; init; }
+
+    /// <summary>The layers in image order. A layer can appear more than once.</summary>
+    public required IReadOnlyList<PlannedLayer> Layers { get; init; }
+}
+
+/// <param name="DiffId">The hash of the unpacked layer, 64 hex digits.</param>
+/// <param name="SourceIndex">The number of the member of the outer archive that holds the layer, 0 for the first.</param>
+internal sealed record PlannedLayer(
+    string DiffId, long UnpackedBytes, int SourceIndex, string SourceName, long SourceSize, StoredCompression Compression);
+
+/// <summary>
+/// Reads what the first pass found and decides what image the archive holds. It accepts only one image, with a name,
+/// for Linux, whose layers are all in the archive and match the hashes that the image config lists.
+/// </summary>
+internal sealed class ImageArchiveResolver(ImageArchiveLimits limits, RuntimeArchitecture host)
+{
+    private static readonly NameForm[] configForms = [NameForm.PrefixedHash, NameForm.BareHash];
+    private static readonly NameForm[] layerForms = [NameForm.HashTar];
+
+    private readonly JsonDocumentOptions jsonOptions = new()
+    {
+        AllowDuplicateProperties = false,
+        MaxDepth = limits.MaxJsonDepth
+    };
+
+    public ImageArchivePlan Resolve(ArchiveScan scan, long sourceBytes)
+    {
+        if (scan.Find("manifest.json") is { } manifest)
+            return ResolveManifestJson(scan, manifest, sourceBytes);
+        throw Refuse(scan.LooksLikeRootFilesystem ? ImageArchiveRefusal.RootFilesystemExport : ImageArchiveRefusal.NotAnImageArchive);
+    }
+
+    private ImageArchivePlan ResolveManifestJson(ArchiveScan scan, OuterMember manifest, long sourceBytes)
+    {
+        // The outer archive of an image holds regular files and folders, and links only where a layout allows them.
+        foreach (var member in scan.Members)
+        {
+            if (member.Kind is TarKind.CharDevice or TarKind.BlockDevice or TarKind.Fifo)
+                throw Refuse(ImageArchiveRefusal.UnsupportedMemberType);
+        }
+        RequireRegularFile(manifest);
+        using var document = Parse(manifest, ImageArchiveRefusal.ManifestInvalid);
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Array || root.GetArrayLength() == 0)
+            throw Refuse(ImageArchiveRefusal.ManifestInvalid);
+        if (root.GetArrayLength() > 1)
+            throw Refuse(ImageArchiveRefusal.SeveralImages);
+        var item = root[0];
+        if (item.ValueKind != JsonValueKind.Object || !HasUniqueNames(item))
+            throw Refuse(ImageArchiveRefusal.ManifestInvalid);
+
+        var configPath = RequiredString(item, "Config", ImageArchiveRefusal.ManifestInvalid);
+        var layerPaths = RequiredStrings(item, "Layers", ImageArchiveRefusal.ManifestInvalid);
+        if (layerPaths.Count == 0)
+            throw Refuse(ImageArchiveRefusal.ManifestInvalid);
+        if (layerPaths.Count > limits.MaxLayers)
+            throw new ImageArchiveRefusedException(ImageArchiveRefusal.TooManyLayers, detail: ScanBudget.Digits(limits.MaxLayers));
+        RejectLayersFromUrls(item);
+        var tags = ReadRepoTags(item);
+
+        var configMember = FindNamed(scan, configPath, configForms, out var configHex, layer: null);
+        RequireRegularFile(configMember);
+        if (configHex.Length != 0 && configMember.StoredSha256 != configHex)
+            throw Refuse(ImageArchiveRefusal.HashMismatch);
+        var config = ReadConfig(configMember);
+
+        var planned = new List<PlannedLayer>(layerPaths.Count);
+        for (var i = 0; i < layerPaths.Count; i++)
+        {
+            var layerNumber = i + 1;
+            var member = FindNamed(scan, layerPaths[i], layerForms, out var hex, layerNumber);
+            if (member.Kind != TarKind.Regular)
+                throw LinkOrOther(member, layerNumber);
+            planned.Add(PlanLayer(member, hex, layerNumber));
+        }
+
+        return Build(scan, ImageArchiveFormat.Flat, config, configMember, tags, planned, sourceBytes);
+    }
+
+    private ImageArchivePlan Build(
+        ArchiveScan scan, ImageArchiveFormat format, ImageConfig config, OuterMember configMember, IReadOnlyList<string> tags,
+        List<PlannedLayer> layers, long sourceBytes)
+    {
+        if (config.DiffIds.Count != layers.Count)
+            throw Refuse(ImageArchiveRefusal.LayerCountMismatch);
+        long unpacked = 0;
+        for (var i = 0; i < layers.Count; i++)
+        {
+            if (config.DiffIds[i] != layers[i].DiffId)
+                throw new ImageArchiveRefusedException(ImageArchiveRefusal.DiffIdMismatch, i + 1);
+            unpacked += layers[i].UnpackedBytes;
+            if (unpacked > limits.MaxUnpackedBytes)
+                throw new ImageArchiveRefusedException(ImageArchiveRefusal.UnpackedTooLarge, detail: ScanBudget.Digits(limits.MaxUnpackedBytes));
+        }
+
+        var compression = ImageArchiveCompression.None;
+        if (scan.OuterGzip)
+            compression |= ImageArchiveCompression.Archive;
+        if (layers.Any(layer => layer.Compression == StoredCompression.Gzip))
+            compression |= ImageArchiveCompression.Layers;
+        var facts = new ImageArchiveFacts(
+            format, compression, tags, "linux", config.Architecture, config.Variant, ThisPc(config.Architecture),
+            layers.Count, unpacked, sourceBytes);
+        return new()
+        {
+            Facts = facts,
+            ConfigBytes = configMember.Json!,
+            ConfigSha256 = configMember.StoredSha256!,
+            Layers = layers
+        };
+    }
+
+    private static PlannedLayer PlanLayer(OuterMember member, string hex, int layerNumber)
+    {
+        if (member.Layer is not { } layer)
+        {
+            if (member.LayerFailure is { } failure)
+                throw new ImageArchiveRefusedException(failure.Reason, layerNumber, failure.Detail);
+            if (member.Compression is StoredCompression.Zstd or StoredCompression.Bzip2 or StoredCompression.Xz)
+                throw ImageArchiveInput.Unsupported(member.Compression, layerNumber);
+            throw new ImageArchiveRefusedException(ImageArchiveRefusal.NotAnArchive, layerNumber);
+        }
+        if (hex.Length != 0 && member.StoredSha256 != hex)
+            throw new ImageArchiveRefusedException(ImageArchiveRefusal.HashMismatch, layerNumber);
+        return new(layer.DiffId, layer.UnpackedBytes, member.Index, member.Name, member.Size, layer.Compression);
+    }
+
+    private static OuterMember FindNamed(ArchiveScan scan, string path, NameForm[] allowed, out string hex, int? layer)
+    {
+        if (!ImageArchiveScanner.IsSafeOuterName(path, directory: false))
+            throw new ImageArchiveRefusedException(ImageArchiveRefusal.UnsafeName, layer);
+        if (Array.IndexOf(allowed, ImageArchiveNames.Classify(path, out hex)) < 0)
+            throw new ImageArchiveRefusedException(ImageArchiveRefusal.UnsupportedLayout, layer);
+        return scan.Find(path) ?? throw new ImageArchiveRefusedException(ImageArchiveRefusal.MissingMember, layer);
+    }
+
+    private static void RequireRegularFile(OuterMember member)
+    {
+        if (member.Kind != TarKind.Regular)
+            throw LinkOrOther(member, null);
+    }
+
+    private static ImageArchiveRefusedException LinkOrOther(OuterMember member, int? layer) =>
+        new(member.Kind is TarKind.Symlink or TarKind.Hardlink
+            ? ImageArchiveRefusal.LinkNotAllowed
+            : ImageArchiveRefusal.UnsupportedMemberType, layer);
+
+    private ImageConfig ReadConfig(OuterMember member)
+    {
+        using var document = Parse(member, ImageArchiveRefusal.ConfigInvalid);
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object || !HasUniqueNames(root))
+            throw Refuse(ImageArchiveRefusal.ConfigInvalid);
+        var system = RequiredString(root, "os", ImageArchiveRefusal.ConfigInvalid);
+        var architecture = RequiredString(root, "architecture", ImageArchiveRefusal.ConfigInvalid);
+        if (!IsToken(architecture, 32))
+            throw Refuse(ImageArchiveRefusal.ConfigInvalid);
+        string? variant = null;
+        if (root.TryGetProperty("variant", out var variantElement))
+        {
+            if (variantElement.ValueKind != JsonValueKind.String)
+                throw Refuse(ImageArchiveRefusal.ConfigInvalid);
+            variant = variantElement.GetString();
+            if (!string.IsNullOrEmpty(variant) && !IsToken(variant, 16))
+                throw Refuse(ImageArchiveRefusal.ConfigInvalid);
+            if (string.IsNullOrEmpty(variant))
+                variant = null;
+        }
+        if (!root.TryGetProperty("rootfs", out var rootfs) || rootfs.ValueKind != JsonValueKind.Object ||
+            !HasUniqueNames(rootfs) || RequiredString(rootfs, "type", ImageArchiveRefusal.ConfigInvalid) != "layers")
+            throw Refuse(ImageArchiveRefusal.ConfigInvalid);
+        var diffIds = new List<string>();
+        foreach (var text in RequiredStrings(rootfs, "diff_ids", ImageArchiveRefusal.ConfigInvalid))
+        {
+            if (!text.StartsWith("sha256:", StringComparison.Ordinal) || !ImageArchiveNames.IsHex64(text.AsSpan(7)))
+                throw Refuse(ImageArchiveRefusal.ConfigInvalid);
+            diffIds.Add(text[7..]);
+        }
+        if (diffIds.Count == 0)
+            throw Refuse(ImageArchiveRefusal.ConfigInvalid);
+        if (diffIds.Count > limits.MaxLayers)
+            throw new ImageArchiveRefusedException(ImageArchiveRefusal.TooManyLayers, detail: ScanBudget.Digits(limits.MaxLayers));
+        if (system == "windows")
+            throw Refuse(ImageArchiveRefusal.WindowsImage);
+        if (system != "linux")
+            throw Refuse(ImageArchiveRefusal.UnsupportedSystem);
+        return new(architecture, variant, diffIds);
+    }
+
+    private string[] ReadRepoTags(JsonElement item)
+    {
+        var tags = new SortedSet<string>(StringComparer.Ordinal);
+        if (item.TryGetProperty("RepoTags", out var list) && list.ValueKind != JsonValueKind.Null)
+        {
+            if (list.ValueKind != JsonValueKind.Array)
+                throw Refuse(ImageArchiveRefusal.ManifestInvalid);
+            foreach (var element in list.EnumerateArray())
+            {
+                if (element.ValueKind != JsonValueKind.String)
+                    throw Refuse(ImageArchiveRefusal.ManifestInvalid);
+                var tag = element.GetString()!;
+                if (!IsTagReference(tag))
+                    throw Refuse(ImageArchiveRefusal.InvalidTag);
+                tags.Add(tag);
+            }
+        }
+        if (tags.Count == 0)
+            throw Refuse(ImageArchiveRefusal.NoImageName);
+        if (tags.Count > limits.MaxTags)
+            throw new ImageArchiveRefusedException(ImageArchiveRefusal.TooManyTags, detail: ScanBudget.Digits(limits.MaxTags));
+        return tags.ToArray();
+    }
+
+    // A layer with a list of URLs is fetched from there. It is not in the archive.
+    private static void RejectLayersFromUrls(JsonElement item)
+    {
+        if (!item.TryGetProperty("LayerSources", out var sources) || sources.ValueKind == JsonValueKind.Null)
+            return;
+        if (sources.ValueKind != JsonValueKind.Object)
+            throw Refuse(ImageArchiveRefusal.ManifestInvalid);
+        foreach (var source in sources.EnumerateObject())
+        {
+            if (source.Value.ValueKind == JsonValueKind.Object && source.Value.TryGetProperty("urls", out var urls) &&
+                urls.ValueKind == JsonValueKind.Array && urls.GetArrayLength() > 0)
+                throw Refuse(ImageArchiveRefusal.ForeignLayer);
+        }
+    }
+
+    internal static bool IsTagReference(string value) =>
+        ImageReferenceValidator.IsValid(value) && !value.Contains('@') && value.LastIndexOf(':') > value.LastIndexOf('/');
+
+    private ArchitectureSupport ThisPc(string architecture) =>
+        ImagePlatform.For(host) is not { } platform
+            ? ArchitectureSupport.Unknown
+            : platform == "linux/" + architecture ? ArchitectureSupport.Supported : ArchitectureSupport.NotSupported;
+
+    private JsonDocument Parse(OuterMember member, ImageArchiveRefusal invalid)
+    {
+        if (member.Json is not { } json)
+            throw Refuse(member.JsonSkipped || member.Size > limits.MaxJsonBytes ? ImageArchiveRefusal.JsonTooLarge : invalid);
+        try { return JsonDocument.Parse(json, jsonOptions); }
+        catch (JsonException) { throw Refuse(invalid); }
+    }
+
+    // A reader that matches names without regard to case must see the same value as PodWin does.
+    private static bool HasUniqueNames(JsonElement obj)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return obj.EnumerateObject().All(property => names.Add(property.Name));
+    }
+
+    private static string RequiredString(JsonElement obj, string name, ImageArchiveRefusal invalid) =>
+        obj.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()!
+            : throw Refuse(invalid);
+
+    private static List<string> RequiredStrings(JsonElement obj, string name, ImageArchiveRefusal invalid)
+    {
+        if (!obj.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.Array)
+            throw Refuse(invalid);
+        var result = new List<string>(value.GetArrayLength());
+        foreach (var element in value.EnumerateArray())
+        {
+            if (element.ValueKind != JsonValueKind.String)
+                throw Refuse(invalid);
+            result.Add(element.GetString()!);
+        }
+        return result;
+    }
+
+    private static bool IsToken(string value, int maxLength) =>
+        value.Length is > 0 && value.Length <= maxLength &&
+        value.All(character => character is >= 'a' and <= 'z' or >= '0' and <= '9');
+
+    private static ImageArchiveRefusedException Refuse(ImageArchiveRefusal reason) => new(reason);
+
+    private sealed record ImageConfig(string Architecture, string? Variant, IReadOnlyList<string> DiffIds);
+}

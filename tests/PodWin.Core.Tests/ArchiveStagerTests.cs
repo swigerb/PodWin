@@ -43,23 +43,29 @@ public sealed class ArchiveStagerTests
             var cache = Path.Combine(workspace, "cache");
             var staging = PinnedImageLoadStaging.ForStore(workspace);
             var source = Path.Combine(workspace, "fixture.tar");
-            var request = new ImageLoadRequest(source, "fixture.tar", 3);
-            var missing = await staging.StageAsync(request, null, CancellationToken.None);
+            var image = new TinyImage();
+            var fixture = ImageFixture(image);
+            var request = new ImageLoadRequest(source, "fixture.tar", fixture.Length);
+            var missing = await CheckAndStageAsync(staging, request);
             Assert.Equal(ArchiveStageFailure.Missing, missing.Failure);
-            await File.WriteAllBytesAsync(source, [1, 2, 3]);
-            var changed = await staging.StageAsync(request with { Length = 4 }, null, CancellationToken.None);
+            await File.WriteAllBytesAsync(source, fixture);
+            var changed = await CheckAndStageAsync(staging, request with { Length = fixture.Length + 1 });
             Assert.True(changed.StalePlan);
             Assert.False(Directory.Exists(cache));
+            // The check reads only the person's file. Only the copy provisions the cache.
+            var checkResult = await staging.CheckAsync(request, null, CancellationToken.None);
+            using (var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check))
+                Assert.False(Directory.Exists(cache));
 
             var root = Path.Combine(cache, "ImageLoadStaging");
             for (int attempt = 0; attempt < 2; attempt++)
             {
-                var result = await staging.StageAsync(request, null, CancellationToken.None);
+                var result = await CheckAndStageAsync(staging, request);
                 using var archive = Assert.IsAssignableFrom<IStagedArchive>(result.Staged);
                 AssertPrivateRoot(cache);
                 AssertPrivateRoot(root);
                 Assert.StartsWith(root + Path.DirectorySeparatorChar, archive.Path, StringComparison.OrdinalIgnoreCase);
-                Assert.Equal(new byte[] { 1, 2, 3 }, await File.ReadAllBytesAsync(archive.Path));
+                Assert.Equal(ArchiveRun.Expected(image), await File.ReadAllBytesAsync(archive.Path));
                 Assert.Equal(ArchiveCleanupState.Succeeded, archive.Cleanup().State);
                 Assert.Empty(Directory.EnumerateFileSystemEntries(root));
             }
@@ -75,9 +81,10 @@ public sealed class ArchiveStagerTests
         {
             var staging = PinnedImageLoadStaging.ForStore(workspace);
             var source = Path.Combine(workspace, "fixture.tar");
-            await File.WriteAllBytesAsync(source, [1]);
-            var request = new ImageLoadRequest(source, "fixture.tar", 1);
-            var first = await staging.StageAsync(request, null, CancellationToken.None);
+            var fixture = ImageFixture();
+            await File.WriteAllBytesAsync(source, fixture);
+            var request = new ImageLoadRequest(source, "fixture.tar", fixture.Length);
+            var first = await CheckAndStageAsync(staging, request);
             using (var archive = Assert.IsAssignableFrom<IStagedArchive>(first.Staged))
                 Assert.Equal(ArchiveCleanupState.Succeeded, archive.Cleanup().State);
 
@@ -93,7 +100,7 @@ public sealed class ArchiveStagerTests
                     InheritanceFlags.None, PropagationFlags.None, AccessControlType.Allow));
             root.SetAccessControl(weak);
 
-            var second = await staging.StageAsync(request, null, CancellationToken.None);
+            var second = await CheckAndStageAsync(staging, request);
 
             Assert.Equal(ArchiveStageFailure.Failed, second.Failure);
             Assert.Empty(root.EnumerateFileSystemInfos());
@@ -131,10 +138,12 @@ public sealed class ArchiveStagerTests
             var inherited = localCache.GetAccessControl().GetAccessRules(false, true, typeof(SecurityIdentifier));
             Assert.Contains(inherited.Cast<FileSystemAccessRule>(), rule => other.Equals(rule.IdentityReference));
             var source = Path.Combine(workspace, "fixture.tar");
-            await File.WriteAllBytesAsync(source, [1]);
+            var fixture = ImageFixture();
+            await File.WriteAllBytesAsync(source, fixture);
 
-            var result = await PinnedImageLoadStaging.ForStore(localCache.FullName)
-                .StageAsync(new(source, "fixture.tar", 1), null, CancellationToken.None);
+            var result = await CheckAndStageAsync(
+                PinnedImageLoadStaging.ForStore(localCache.FullName),
+                new(source, "fixture.tar", fixture.Length));
 
             Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
             Assert.Empty(localCache.EnumerateFileSystemInfos());
@@ -159,10 +168,11 @@ public sealed class ArchiveStagerTests
         {
             AddFamilyAces(workspace, new SecurityIdentifier(familySid), observedShape: true);
             var source = Path.Combine(workspace, "fixture.tar");
-            await File.WriteAllBytesAsync(source, [1]);
+            var fixture = ImageFixture();
+            await File.WriteAllBytesAsync(source, fixture);
 
-            var result = await PinnedImageLoadStaging.ForStore(workspace)
-                .StageAsync(new(source, "fixture.tar", 1), null, CancellationToken.None);
+            var result = await CheckAndStageAsync(
+                PinnedImageLoadStaging.ForStore(workspace), new(source, "fixture.tar", fixture.Length));
             using var archive = Assert.IsAssignableFrom<IStagedArchive>(result.Staged);
 
             Assert.Equal(ArchiveStageFailure.None, result.Failure);
@@ -200,10 +210,11 @@ public sealed class ArchiveStagerTests
             }
             AddFamilyAces(localCache, sid, observedShape: !wrongShape);
             var source = Path.Combine(workspace, "fixture.tar");
-            await File.WriteAllBytesAsync(source, [1]);
+            var fixture = ImageFixture();
+            await File.WriteAllBytesAsync(source, fixture);
 
-            var result = await PinnedImageLoadStaging.ForStore(localCache)
-                .StageAsync(new(source, "fixture.tar", 1), null, CancellationToken.None);
+            var result = await CheckAndStageAsync(
+                PinnedImageLoadStaging.ForStore(localCache), new(source, "fixture.tar", fixture.Length));
 
             Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
             Assert.False(Directory.Exists(Path.Combine(localCache, "cache")));
@@ -238,9 +249,10 @@ public sealed class ArchiveStagerTests
         {
             var staging = PinnedImageLoadStaging.ForStore(workspace);
             var source = Path.Combine(workspace, "fixture.tar");
-            var request = new ImageLoadRequest(source, "fixture.tar", 3);
-            await File.WriteAllBytesAsync(source, [1, 2, 3]);
-            var first = await staging.StageAsync(request, null, CancellationToken.None);
+            var fixture = ImageFixture();
+            var request = new ImageLoadRequest(source, "fixture.tar", fixture.Length);
+            await File.WriteAllBytesAsync(source, fixture);
+            var first = await CheckAndStageAsync(staging, request);
             using (var archive = Assert.IsAssignableFrom<IStagedArchive>(first.Staged))
                 Assert.Equal(ArchiveCleanupState.Succeeded, archive.Cleanup().State);
 
@@ -256,7 +268,7 @@ public sealed class ArchiveStagerTests
                     propagation, AccessControlType.Allow));
             root.SetAccessControl(weak);
 
-            var second = await staging.StageAsync(request, null, CancellationToken.None);
+            var second = await CheckAndStageAsync(staging, request);
 
             Assert.Equal(ArchiveStageFailure.Failed, second.Failure);
         }
@@ -317,6 +329,21 @@ public sealed class ArchiveStagerTests
     private const string familySid =
         "S-1-15-3-4081533370-4280459025-3873091705-2967492570-4273976460-2122881566-668642536";
 
+    // Staging reads and checks the archive, so these tests need a real, small one.
+    private static byte[] ImageFixture(TinyImage? image = null) => ImageArchiveBuilder.Flat(image ?? new TinyImage()).ToTar();
+
+    // The two calls that the owner makes: check the person's file, then write the private archive from the same open file.
+    private static async Task<ImageLoadStageResult> CheckAndStageAsync(
+        PinnedImageLoadStaging staging, ImageLoadRequest request, IProgress<ArchiveCopyProgress>? progress = null,
+        CancellationToken token = default)
+    {
+        var checkResult = await staging.CheckAsync(request, progress, token);
+        if (checkResult.Check is not { } check)
+            return new(checkResult.Failure, StalePlan: checkResult.StalePlan, Refusal: checkResult.Refusal);
+        using (check)
+            return await staging.StageAsync(check, progress, token);
+    }
+
     private static void AddFamilyAces(string path, SecurityIdentifier sid, bool observedShape)
     {
         var directory = new DirectoryInfo(path);
@@ -348,10 +375,11 @@ public sealed class ArchiveStagerTests
             var before = target.GetAccessControl().GetSecurityDescriptorBinaryForm();
             PrivateSessionStorageTests.CreateJunction(link, target.FullName);
             var source = Path.Combine(workspace, "fixture.tar");
-            await File.WriteAllBytesAsync(source, [1]);
+            var fixture = ImageFixture();
+            await File.WriteAllBytesAsync(source, fixture);
 
-            var result = await PinnedImageLoadStaging.ForStore(localCache)
-                .StageAsync(new(source, "fixture.tar", 1), null, CancellationToken.None);
+            var result = await CheckAndStageAsync(
+                PinnedImageLoadStaging.ForStore(localCache), new(source, "fixture.tar", fixture.Length));
 
             Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
             Assert.Empty(target.EnumerateFileSystemInfos());

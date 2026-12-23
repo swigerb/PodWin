@@ -1635,12 +1635,33 @@ internal sealed partial class NativeSmokeRuntime(
 
     private sealed class ImageLoadStagingFake(NativeSmokeRuntime fixture) : IImageLoadStaging
     {
-        public Task<ImageLoadStageResult> StageAsync(ImageLoadRequest request,
+        public Task<ImageArchiveCheckResult> CheckAsync(ImageLoadRequest request,
             IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken)
         {
             progress?.Report(new(request.Length, request.Length));
+            return Task.FromResult(new ImageArchiveCheckResult(ArchiveStageFailure.None, new CheckFake(request)));
+        }
+
+        public Task<ImageLoadStageResult> StageAsync(IImageArchiveCheck check,
+            IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken)
+        {
+            progress?.Report(new(check.Request.Length, check.Request.Length));
             return Task.FromResult(new ImageLoadStageResult(
-                ArchiveStageFailure.None, new StagedFake("smoke://staged/" + request.FileName, fixture)));
+                ArchiveStageFailure.None, new StagedFake("smoke://staged/" + check.Request.FileName, fixture)));
+        }
+    }
+
+    // A synthetic archive with one image. It never touches a disk.
+    private sealed class CheckFake(ImageLoadRequest request) : IImageArchiveCheck
+    {
+        public ImageLoadRequest Request => request;
+
+        public ImageArchiveFacts Facts { get; } = new(
+            ImageArchiveFormat.Flat, ImageArchiveCompression.None, ["smoke/example:latest"], "linux", "amd64", null,
+            ArchitectureSupport.Supported, 1, request.Length, request.Length);
+
+        public void Dispose()
+        {
         }
     }
 
