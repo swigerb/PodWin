@@ -1067,7 +1067,7 @@
     <value>PodWin no pudo comprobar el almacenamiento privado de la sesión. Vuelva a comprobar la sesión.</value>
   </data>
   <data name="FirstRunSessionCreate" xml:space="preserve">
-    <value>PodWin creará una sesión privada para sus contenedores, la iniciará y se conectará a ella. Antes elige usted su nombre y su tamaño.</value>
+    <value>PodWin creará una sesión privada para sus contenedores, la iniciará y se conectará a ella. Antes, elija su nombre y su tamaño.</value>
   </data>
   <data name="FirstRunSessionChecking" xml:space="preserve">
     <value>Comprobando si hay una sesión de PodWin conservada...</value>

@@ -1115,22 +1115,22 @@
     <value>Schritt 3 von 3 fehlgeschlagen: PodWin konnte die Sitzung nicht lesen. Sie läuft, und PodWin behält sie.</value>
   </data>
   <data name="FirstRunSessionResultUnknown" xml:space="preserve">
-    <value>PodWin kann nicht sagen, ob eine Sitzung erstellt wurde. Prüfen Sie erneut, bevor Sie etwas anderes tun.</value>
+    <value>PodWin kann nicht feststellen, ob eine Sitzung erstellt wurde. Prüfen Sie erneut, bevor Sie etwas anderes tun.</value>
   </data>
   <data name="SessionNameInUse" xml:space="preserve">
-    <value>Die Sitzung {0} läuft noch, weil ein anderes Programm sie geöffnet hat. Schließen Sie dieses Programm, und verbinden Sie dann erneut.</value>
+    <value>Die Sitzung {0} läuft noch, weil ein anderes Programm sie geöffnet hat. Schließen Sie dieses Programm, und verbinden Sie sich dann erneut.</value>
   </data>
   <data name="SessionNameInUseHeld" xml:space="preserve">
     <value>Die Sitzung {0} läuft noch, weil ein anderes Programm sie geöffnet hat. PodWin hält diesen Versuch noch offen. Schließen Sie dieses Programm, schließen Sie PodWin, und öffnen Sie PodWin danach erneut.</value>
   </data>
   <data name="FirstRunSessionResultUnknownHeld" xml:space="preserve">
-    <value>PodWin kann nicht sagen, ob eine Sitzung erstellt wurde, und hält diesen Versuch noch offen. Schließen Sie PodWin, und öffnen Sie PodWin danach erneut.</value>
+    <value>PodWin kann nicht feststellen, ob eine Sitzung erstellt wurde, und hält diesen Versuch noch offen. Schließen Sie PodWin, und öffnen Sie PodWin danach erneut.</value>
   </data>
   <data name="SessionAttemptHeldHint" xml:space="preserve">
     <value>PodWin hält diesen Versuch noch offen. Schließen Sie PodWin, und öffnen Sie PodWin danach erneut.</value>
   </data>
   <data name="SessionLaunchOutcomeUnknownRecoveryHeld" xml:space="preserve">
-    <value>PodWin geht nicht davon aus, dass die Sitzung läuft oder beendet ist. Solange PodWin diesen Versuch offen hält, kann „Nochmals prüfen“ nicht sagen, was er hinterlassen hat. Wenn Sie PodWin erneut öffnen, prüft PodWin, was erhalten geblieben ist.</value>
+    <value>PodWin geht nicht davon aus, dass die Sitzung läuft oder beendet ist. Solange PodWin diesen Versuch offen hält, kann „Nochmals prüfen“ nicht feststellen, was davon zurückgeblieben ist. Wenn Sie PodWin erneut öffnen, prüft PodWin, was erhalten geblieben ist.</value>
   </data>
   <data name="SessionFlyoutGuidanceExternalHeld" xml:space="preserve">
     <value>Abrufen, Laden, Ausführen und Netzwerke benötigen die PodWin-Sitzung. PodWin hält noch einen Versuch offen, sie zu erstellen. Schließen Sie PodWin, und öffnen Sie PodWin danach erneut.</value>
@@ -1196,7 +1196,7 @@ Das belegt CPU und Arbeitsspeicher auf diesem PC. Die Standardsitzung und extern
     <value>Wechseln</value>
   </data>
   <data name="SessionSwitchLead" xml:space="preserve">
-    <value>PodWin schließt seine Verbindung zu {0} und verbindet sich dann mit der PodWin-Sitzung. {0} läuft mit seinen Containern weiter. PodWin beendet oder ändert sie nicht. Sie bleiben mit {0} verbunden, bis die PodWin-Sitzung läuft.</value>
+    <value>PodWin schließt seine Verbindung zur Sitzung {0} und verbindet sich dann mit der PodWin-Sitzung. Die Sitzung {0} läuft mit ihren Containern weiter, und PodWin beendet oder ändert sie nicht. Sie bleiben mit {0} verbunden, bis die PodWin-Sitzung läuft.</value>
   </data>
   <data name="SessionSwitchCheckExplanation" xml:space="preserve">
     <value>PodWin hält die PodWin-Sitzung, aber nichts belegt, dass sie läuft. PodWin führt der Reihe nach aus:
