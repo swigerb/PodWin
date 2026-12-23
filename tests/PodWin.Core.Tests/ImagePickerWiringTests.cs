@@ -335,6 +335,43 @@ public sealed class ImagePickerWiringTests
         });
     }
 
+    // An InfoBar says its own words when it opens, so a notice that can open while the dialog is open would be said twice: once by
+    // the InfoBar and once by the dialog. The one InfoBar that stays is open before the dialog shows and never changes.
+    [Fact]
+    public void NoNoticeThatCanOpenWhileTheDialogIsOpenIsAnInfoBar()
+    {
+        var dialog = XDocument.Load(Path.Combine(SourceTree.Root(), @"src\PodWin.App\ImagePullDialog.xaml"));
+
+        var infoBars = dialog.Descendants().Where(element => element.Name.LocalName == "InfoBar").ToArray();
+
+        Assert.Equal(["ImagePullUnavailable"], infoBars.Select(bar => (string?)bar.Attribute("AutomationProperties.AutomationId")));
+        Assert.DoesNotContain(dialog.Descendants(), element => element.Attributes().Any(attribute => attribute.Name.LocalName.EndsWith("LiveSetting", StringComparison.Ordinal)));
+    }
+
+    // A name that a resource fixes for a control that shows a changing text hides that text from a screen reader, which reads the
+    // name instead. A text box is different: its name is its label, and what it shows is its value.
+    [Fact]
+    public void NoControlThatShowsAChangingTextHasAFixedAccessibleName()
+    {
+        var dialog = XDocument.Load(Path.Combine(SourceTree.Root(), @"src\PodWin.App\ImagePullDialog.xaml"));
+        var resources = XDocument.Load(Path.Combine(SourceTree.Root(), @"src\PodWin.App\Strings\en-US\Resources.resw")).Root!.Elements("data")
+            .Select(data => (string)data.Attribute("name")!).ToHashSet(StringComparer.Ordinal);
+        string[] shownTexts = ["Text", "Content", "Message", "Title"];
+        string[] withChangingText = ["TextBlock", "Button", "InfoBar", "HyperlinkButton", "RadioButton"];
+
+        var changing = dialog.Descendants()
+            .Where(element => withChangingText.Contains(element.Name.LocalName))
+            .Where(element => shownTexts.Any(name => ((string?)element.Attribute(name))?.StartsWith("{x:Bind", StringComparison.Ordinal) == true))
+            .ToArray();
+
+        Assert.NotEmpty(changing);
+        Assert.All(changing, element =>
+        {
+            var uid = (string?)element.Attribute(xaml + "Uid");
+            Assert.True(uid is null || !resources.Contains($"{uid}.AutomationProperties.Name"), $"{uid} fixes the name of a changing text.");
+        });
+    }
+
     [Fact]
     public void TheDialogKeepsTheReviewLineAndTheButtonsOutsideTheScrollingAreaAndTheListInsideIt()
     {
