@@ -436,7 +436,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         ViewModel.SetSelection(ContainerList.SelectedItems.Cast<ContainerSummary>());
         if (place is { Anchor: not null, AnchorWasWhollyVisible: true })
             DispatcherQueue.TryEnqueue(
-                DispatcherQueuePriority.Low, () => AppShutdown.Run(this, () => BringSelectedRowBack(place)));
+                DispatcherQueuePriority.Low, () => AppShutdown.Run(this, () => BringAnchorRowBack(place)));
         // The window can be closing by the time that this runs, and the page may already be out of it.
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Run(this, () =>
         {
@@ -452,24 +452,33 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         }));
     }
 
-    // The row that holds the person's place: the one selected row, or among several the selected row that has the focus.
+    // The row that holds the person's place: the row that has the focus, selected or not, or else the one selected row.
     private ListPlace CaptureListPlace()
     {
         var selected = ContainerList.SelectedItems.OfType<ContainerSummary>().ToArray();
-        var focused = GetFocusedRow();
-        var anchor = focused ?? (selected.Length == 1 ? selected[0] : null);
-        return new(
-            ContainerList.ActualHeight, selected.Length, focused is not null, anchor,
-            anchor is not null && IsRowWhollyVisible(anchor));
+        var anchor = ContainerListPlace.ChooseAnchor(GetRowHoldingFocus(), selected);
+        return new(ContainerList.ActualHeight, anchor, anchor is not null && IsRowWhollyVisible(anchor));
+    }
+
+    // The row whose container, or an element in it such as its Details button, has the focus. A click that deselects a row
+    // leaves the focus on it, so the row is not always one that is selected.
+    private ContainerSummary? GetRowHoldingFocus()
+    {
+        if (XamlRoot is not { } root || FocusManager.GetFocusedElement(root) is not DependencyObject focused)
+            return null;
+        for (var node = focused; node is not null && !ReferenceEquals(node, ContainerList);
+             node = VisualTreeHelper.GetParent(node))
+            if (ContainerList.ItemFromContainer(node) is ContainerSummary row)
+                return row;
+        return null;
     }
 
     // The selection area took height from the list, which keeps its scroll offset, so a row that was in view can lie below
     // the visible part. It goes back to the top of the list. Scrolling into view doesn't animate, so the row is there with
     // the layout. A row that was not in view before is left alone: the person had scrolled it away.
-    private void BringSelectedRowBack(ListPlace place)
+    private void BringAnchorRowBack(ListPlace place)
     {
-        if (place.Anchor is not { } anchor || !ContainerList.SelectedItems.Contains(anchor) ||
-            !ViewModel.Items.Any(item => ReferenceEquals(item, anchor)))
+        if (place.Anchor is not { } anchor || !ViewModel.Items.Any(item => ReferenceEquals(item, anchor)))
             return;
         // Fitting the page to the selection area takes more than one layout pass, so the list is read when it holds still.
         var height = ContainerList.ActualHeight;
@@ -481,8 +490,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             height = ContainerList.ActualHeight;
         }
         if (ContainerListPlace.ShouldBringBack(
-                place.Height, ContainerList.ActualHeight, place.SelectedRows, place.FocusedRowIsSelected,
-                place.AnchorWasWhollyVisible, IsRowWhollyVisible(anchor)))
+                place.Height, ContainerList.ActualHeight, place.AnchorWasWhollyVisible, IsRowWhollyVisible(anchor)))
             ContainerList.ScrollIntoView(anchor, ScrollIntoViewAlignment.Leading);
     }
 
@@ -496,8 +504,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
     }
 
     // What the list looked like when the selection changed.
-    private sealed record ListPlace(
-        double Height, int SelectedRows, bool FocusedRowIsSelected, ContainerSummary? Anchor, bool AnchorWasWhollyVisible);
+    private sealed record ListPlace(double Height, ContainerSummary? Anchor, bool AnchorWasWhollyVisible);
 
     private void RowActions_Loading(FrameworkElement sender, object args) =>
         sender.SetBinding(IsEnabledProperty, new Binding

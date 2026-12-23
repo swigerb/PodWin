@@ -240,13 +240,14 @@ At the smallest window the selection area that opens under the Containers list
 makes the list lower and leaves its scroll offset, so the selected row could
 slide below the visible part. The page looks at the list before the selection
 changes. When the list got lower and the row that holds the person's place (the
-one selected row, or among several the selected row that has the focus) was
+row that has the focus, selected or not, or else the one selected row) was
 wholly in view and is not now, the page scrolls it back without animation, as
-late work (ContainerListPlace in src\PodWin.Presentation). A row that the person
-had scrolled out of view stays where it is. When the refresh check of the large
-inventory scenario times out, its message says whether the row is missing from
-the UI Automation tree, is not selected or focused, or is selected and focused
-but not visible.
+late work (ContainerListPlace in src\PodWin.Presentation). A click that deselects
+a row leaves the focus on it, so that row holds the place and not the one that
+stays selected. A row that the person had scrolled out of view stays where it is.
+When the refresh check of the large inventory scenario times out, its message
+says whether the row is missing from the UI Automation tree, is not selected or
+focused, or is selected and focused but not visible.
 After the failing start, closing PodWin asks for explicit consent because the
 session outcome is unknown. Declining keeps PodWin open and releases nothing.
 Confirming releases only PodWin's retained owner handle for that exact request;
