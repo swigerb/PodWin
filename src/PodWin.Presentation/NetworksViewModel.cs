@@ -241,7 +241,7 @@ public sealed partial class NetworksViewModel(
         ? strings.GetString("NetworksRefreshActionName")
         : strings.GetString("NetworksReadActionName");
 
-    public bool CanRead => !IsBusy && reader?.Target is not null;
+    public bool CanRead => !IsBusy && !IsOperationRunning && reader?.Target is not null;
     public string ReadActionAccessKey => strings.GetString("NetworksReadActionAccessKey");
 
     [RelayCommand]
@@ -303,6 +303,7 @@ public sealed partial class NetworksViewModel(
             mutationCapabilities = null;
             Filter();
         }
+        NotifyCreateChanged();
     }
 
     public void UpdateAvailability()
@@ -330,6 +331,7 @@ public sealed partial class NetworksViewModel(
         }
         OnPropertyChanged(nameof(CanRead));
         OnPropertyChanged(nameof(IsReadVisible));
+        NotifyCreateChanged();
     }
 
     internal static EmptyStateActionKind ResolveEmptyStateAction(
@@ -410,7 +412,7 @@ public sealed partial class NetworksViewModel(
             capturedAt = now();
             State = NetworkInventoryState.Ready;
             Status = SnapshotCaption();
-            Outcome.NoteRefreshed(target, capturedAt);
+            Outcome.NoteRefreshed(target, capturedAt, ObservedCreate(target));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -453,6 +455,7 @@ public sealed partial class NetworksViewModel(
     {
         DeleteStatus = "";
         Outcome.Dismiss();
+        unconfirmedCreate = null;
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(confirm);
         ArgumentNullException.ThrowIfNull(execute);
@@ -540,6 +543,7 @@ public sealed partial class NetworksViewModel(
         OnPropertyChanged(nameof(HasInventory));
         Items = [];
         NotifyReadActionChanged();
+        NotifyCreateChanged();
     }
 
     private void Filter()
@@ -589,6 +593,7 @@ public sealed partial class NetworksViewModel(
             Items = sorted;
         if (State == NetworkInventoryState.Ready && observedItems is not null)
             Status = SnapshotCaption();
+        NotifyCreateChanged();
     }
 
     private void NotifyReadActionChanged()

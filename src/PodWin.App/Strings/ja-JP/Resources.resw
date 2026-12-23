@@ -4872,6 +4872,225 @@ ID: {1}
   <data name="NetworksDeleteFailed" xml:space="preserve">
     <value>ネットワークを削除できませんでした</value>
   </data>
+  <data name="NetworksCreate.Content" xml:space="preserve">
+    <value>ネットワークを作成…</value>
+  </data>
+  <data name="NetworksCreate.AutomationProperties.Name" xml:space="preserve">
+    <value>ネットワークを作成</value>
+  </data>
+  <data name="NetworksCreate.AccessKey" xml:space="preserve">
+    <value>K</value>
+  </data>
+  <data name="NetworksCreateUnavailableList" xml:space="preserve">
+    <value>PodWin が名前を確認できるように、先にネットワークを読み取ってください。</value>
+  </data>
+  <data name="NetworksCreateUnavailableVersion" xml:space="preserve">
+    <value>ネットワークの作成には WSLc 3.1.0 以降が必要です。</value>
+  </data>
+  <data name="NetworksCreateUnavailableCapability" xml:space="preserve">
+    <value>現在のデバイスまたは WSLc の機能では、作成できません。</value>
+  </data>
+  <data name="NetworksCreateUnavailableOwner" xml:space="preserve">
+    <value>ネットワークを作成するには、PodWin が作成した実行中のセッションが必要です。</value>
+  </data>
+  <data name="NetworkCreateDialog.Title" xml:space="preserve">
+    <value>ネットワークを作成</value>
+  </data>
+  <data name="NetworkCreateDialog.PrimaryButtonText" xml:space="preserve">
+    <value>確認</value>
+  </data>
+  <data name="NetworkCreateDialog.CloseButtonText" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="NetworkCreateDialog.AutomationProperties.Name" xml:space="preserve">
+    <value>ネットワークを作成する</value>
+  </data>
+  <data name="NetworkCreateName.Header" xml:space="preserve">
+    <value>ネットワーク名</value>
+  </data>
+  <data name="NetworkCreateName.AutomationProperties.Name" xml:space="preserve">
+    <value>ネットワーク名</value>
+  </data>
+  <data name="NetworkCreateNameHelp.Text" xml:space="preserve">
+    <value>使用できるのは、文字、数字、アンダースコア (_)、ピリオド (.)、ハイフン (-) です。名前は文字または数字で始めてください。</value>
+  </data>
+  <data name="NetworkCreateDriver.Text" xml:space="preserve">
+    <value>ドライバー: bridge</value>
+  </data>
+  <data name="NetworkCreateDriverHelp.Text" xml:space="preserve">
+    <value>bridge は、WSLc が新しいネットワークに対して受け付ける唯一のドライバーです。</value>
+  </data>
+  <data name="NetworkCreateAdvanced.Header" xml:space="preserve">
+    <value>詳細設定</value>
+  </data>
+  <data name="NetworkCreateAdvanced.AutomationProperties.Name" xml:space="preserve">
+    <value>詳細設定</value>
+  </data>
+  <data name="NetworkCreateInternal.Content" xml:space="preserve">
+    <value>内部専用</value>
+  </data>
+  <data name="NetworkCreateInternal.AutomationProperties.Name" xml:space="preserve">
+    <value>内部専用</value>
+  </data>
+  <data name="NetworkCreateInternalHelp.Text" xml:space="preserve">
+    <value>内部ネットワーク上のコンテナーは、他のネットワークに接続できません。</value>
+  </data>
+  <data name="NetworkCreateSubnet.Header" xml:space="preserve">
+    <value>サブネット (省略可)</value>
+  </data>
+  <data name="NetworkCreateSubnet.PlaceholderText" xml:space="preserve">
+    <value>10.20.0.0/24</value>
+  </data>
+  <data name="NetworkCreateSubnet.AutomationProperties.Name" xml:space="preserve">
+    <value>サブネット (省略可)</value>
+  </data>
+  <data name="NetworkCreateSubnetHelp.Text" xml:space="preserve">
+    <value>アドレスとプレフィックス長で指定する IPv4 または IPv6 サブネットです。ホスト ビットは設定しないでください。</value>
+  </data>
+  <data name="NetworkCreateGateway.Header" xml:space="preserve">
+    <value>ゲートウェイ (省略可)</value>
+  </data>
+  <data name="NetworkCreateGateway.PlaceholderText" xml:space="preserve">
+    <value>10.20.0.1</value>
+  </data>
+  <data name="NetworkCreateGateway.AutomationProperties.Name" xml:space="preserve">
+    <value>ゲートウェイ (省略可)</value>
+  </data>
+  <data name="NetworkCreateGatewayHelp.Text" xml:space="preserve">
+    <value>サブネット内のアドレスです。ゲートウェイにはサブネットが必要です。</value>
+  </data>
+  <data name="NetworkCreateIpv6.Content" xml:space="preserve">
+    <value>IPv6 を有効にする</value>
+  </data>
+  <data name="NetworkCreateIpv6.AutomationProperties.Name" xml:space="preserve">
+    <value>IPv6 を有効にする</value>
+  </data>
+  <data name="NetworkCreateIpv6Help.Text" xml:space="preserve">
+    <value>IPv6 サブネットには、これが必要です。</value>
+  </data>
+  <data name="NetworkCreateOptions.Header" xml:space="preserve">
+    <value>ドライバー オプション (省略可)</value>
+  </data>
+  <data name="NetworkCreateOptions.PlaceholderText" xml:space="preserve">
+    <value>キー=値</value>
+  </data>
+  <data name="NetworkCreateOptions.AutomationProperties.Name" xml:space="preserve">
+    <value>ドライバー オプション (省略可)</value>
+  </data>
+  <data name="NetworkCreateOptionsHelp.Text" xml:space="preserve">
+    <value>1 行に 1 つ、キー=値 の形式で、最大 10 個まで指定できます。PodWin は入力されたとおりに WSLc へ渡します。</value>
+  </data>
+  <data name="NetworkCreateErrorNameRequired" xml:space="preserve">
+    <value>ネットワーク名を入力してください。</value>
+  </data>
+  <data name="NetworkCreateErrorNameTooLong" xml:space="preserve">
+    <value>255 文字以内にしてください。</value>
+  </data>
+  <data name="NetworkCreateErrorNameInvalid" xml:space="preserve">
+    <value>名前は文字または数字で始めてください。使用できるのは、半角の英字 (a～z、A～Z)、数字、アンダースコア (_)、ピリオド (.)、ハイフン (-) のみです。</value>
+  </data>
+  <data name="NetworkCreateErrorNameReserved" xml:space="preserve">
+    <value>{0} という名前は WSLc が自身のネットワーク用に予約しています。別の名前を指定してください。</value>
+  </data>
+  <data name="NetworkCreateErrorNameExists" xml:space="preserve">
+    <value>{0} という名前のネットワークは既に存在します。別の名前を指定してください。</value>
+  </data>
+  <data name="NetworkCreateErrorSubnetInvalid" xml:space="preserve">
+    <value>サブネットは、アドレスとプレフィックス長で入力してください。例: 10.20.0.0/24、fd00:1::/64</value>
+  </data>
+  <data name="NetworkCreateErrorSubnetHostBits" xml:space="preserve">
+    <value>サブネットにホスト ビットが設定されています。ネットワーク アドレスを使用してください。例: 10.20.0.5/24 ではなく 10.20.0.0/24</value>
+  </data>
+  <data name="NetworkCreateErrorIpv6Required" xml:space="preserve">
+    <value>IPv6 サブネットには IPv6 が必要です。[IPv6 を有効にする] を選ぶか、IPv4 サブネットを入力してください。</value>
+  </data>
+  <data name="NetworkCreateErrorGatewayInvalid" xml:space="preserve">
+    <value>IP アドレスを入力してください。例: 10.20.0.1</value>
+  </data>
+  <data name="NetworkCreateErrorGatewayOutside" xml:space="preserve">
+    <value>ゲートウェイは、サブネット {0} 内のアドレスにしてください。</value>
+  </data>
+  <data name="NetworkCreateErrorGatewayNeedsSubnet" xml:space="preserve">
+    <value>ゲートウェイにはサブネットが必要です。先にサブネットを入力してください。</value>
+  </data>
+  <data name="NetworkCreateErrorOptionInvalid" xml:space="preserve">
+    <value>{0} 行目: キー=値 の形式にしてください。キーは文字または数字で始め、文字、数字、記号 . _ : - のみ使用できます (128 文字まで)。値は 256 文字までで、制御文字は使用できません。</value>
+  </data>
+  <data name="NetworkCreateErrorOptionDuplicate" xml:space="preserve">
+    <value>{0} 行目: キー {1} は、前の行で既に使用されています。</value>
+  </data>
+  <data name="NetworkCreateErrorOptionsTooMany" xml:space="preserve">
+    <value>ドライバー オプションは最大 {0} 個までです。</value>
+  </data>
+  <data name="NetworkCreateErrorGeneric" xml:space="preserve">
+    <value>この設定を確認して、もう一度お試しください。</value>
+  </data>
+  <data name="NetworksCreateConsentTitle" xml:space="preserve">
+    <value>ネットワーク {0} を作成しますか？</value>
+  </data>
+  <data name="NetworksCreateFieldNetwork" xml:space="preserve">
+    <value>ネットワーク</value>
+  </data>
+  <data name="NetworksCreateFieldDriver" xml:space="preserve">
+    <value>ドライバー</value>
+  </data>
+  <data name="NetworksCreateFieldSubnet" xml:space="preserve">
+    <value>サブネット</value>
+  </data>
+  <data name="NetworksCreateFieldGateway" xml:space="preserve">
+    <value>ゲートウェイ</value>
+  </data>
+  <data name="NetworksCreateFieldInternal" xml:space="preserve">
+    <value>内部専用</value>
+  </data>
+  <data name="NetworksCreateFieldIpv6" xml:space="preserve">
+    <value>IPv6</value>
+  </data>
+  <data name="NetworksCreateFieldOptions" xml:space="preserve">
+    <value>ドライバー オプション</value>
+  </data>
+  <data name="NetworksCreateChosenByWslc" xml:space="preserve">
+    <value>WSLc が決定</value>
+  </data>
+  <data name="NetworksCreateNone" xml:space="preserve">
+    <value>なし</value>
+  </data>
+  <data name="NetworksCreateYes" xml:space="preserve">
+    <value>はい</value>
+  </data>
+  <data name="NetworksCreateNo" xml:space="preserve">
+    <value>いいえ</value>
+  </data>
+  <data name="NetworksCreateExplanationOpen" xml:space="preserve">
+    <value>このネットワーク上のコンテナーは、お使いのネットワークとインターネットに接続できます。</value>
+  </data>
+  <data name="NetworksCreateExplanationInternal" xml:space="preserve">
+    <value>[内部専用] はオンです。このネットワーク上のコンテナーは、他のネットワークに接続できません。</value>
+  </data>
+  <data name="NetworksCreateConfirm" xml:space="preserve">
+    <value>ネットワークを作成</value>
+  </data>
+  <data name="NetworksCreateSucceeded" xml:space="preserve">
+    <value>ネットワーク {0} を作成しました</value>
+  </data>
+  <data name="NetworksCreateFailed" xml:space="preserve">
+    <value>ネットワークを作成できませんでした</value>
+  </data>
+  <data name="NetworksCreateExistsDetail" xml:space="preserve">
+    <value>{0} という名前のネットワークは既に存在します。PodWin は何も変更していません。</value>
+  </data>
+  <data name="NetworksCreateNotListedTitle" xml:space="preserve">
+    <value>ネットワーク {0} を作成しました。一覧にはまだ表示されていません。</value>
+  </data>
+  <data name="NetworksCreateUnknownFound" xml:space="preserve">
+    <value>WSLc が {0} を作成したかどうか、PodWin は確認できませんでした。一覧には表示されています。</value>
+  </data>
+  <data name="NetworksCreateUnknownMissing" xml:space="preserve">
+    <value>WSLc が {0} を作成したかどうか、PodWin は確認できませんでした。一覧には表示されていません。</value>
+  </data>
+  <data name="NetworksCreateNotStartedDetail" xml:space="preserve">
+    <value>ネットワークの一覧は最新ではありません。何も変更されませんでした。</value>
+  </data>
   <data name="NetworksOwnerRequired" xml:space="preserve">
     <value>ネットワークを読み取るには、実行中の所有セッションに接続してください。</value>
   </data>

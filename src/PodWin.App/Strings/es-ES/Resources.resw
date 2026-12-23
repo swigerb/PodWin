@@ -4873,6 +4873,225 @@ Puertos: {5}</value>
   <data name="NetworksDeleteFailed" xml:space="preserve">
     <value>Red no eliminada</value>
   </data>
+  <data name="NetworksCreate.Content" xml:space="preserve">
+    <value>Crear red…</value>
+  </data>
+  <data name="NetworksCreate.AutomationProperties.Name" xml:space="preserve">
+    <value>Crear red</value>
+  </data>
+  <data name="NetworksCreate.AccessKey" xml:space="preserve">
+    <value>K</value>
+  </data>
+  <data name="NetworksCreateUnavailableList" xml:space="preserve">
+    <value>Lea primero las redes para que PodWin pueda comprobar el nombre.</value>
+  </data>
+  <data name="NetworksCreateUnavailableVersion" xml:space="preserve">
+    <value>Crear redes requiere WSLc 3.1.0 o posterior.</value>
+  </data>
+  <data name="NetworksCreateUnavailableCapability" xml:space="preserve">
+    <value>No se puede crear con el dispositivo actual o la capacidad actual de WSLc.</value>
+  </data>
+  <data name="NetworksCreateUnavailableOwner" xml:space="preserve">
+    <value>Crear una red requiere una sesión en ejecución creada por PodWin.</value>
+  </data>
+  <data name="NetworkCreateDialog.Title" xml:space="preserve">
+    <value>Crear red</value>
+  </data>
+  <data name="NetworkCreateDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Revisar</value>
+  </data>
+  <data name="NetworkCreateDialog.CloseButtonText" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="NetworkCreateDialog.AutomationProperties.Name" xml:space="preserve">
+    <value>Crear una red</value>
+  </data>
+  <data name="NetworkCreateName.Header" xml:space="preserve">
+    <value>Nombre de la red</value>
+  </data>
+  <data name="NetworkCreateName.AutomationProperties.Name" xml:space="preserve">
+    <value>Nombre de la red</value>
+  </data>
+  <data name="NetworkCreateNameHelp.Text" xml:space="preserve">
+    <value>Letras, dígitos, guiones bajos (_), puntos (.) y guiones (-). Empiece con una letra o un dígito.</value>
+  </data>
+  <data name="NetworkCreateDriver.Text" xml:space="preserve">
+    <value>Controlador: bridge</value>
+  </data>
+  <data name="NetworkCreateDriverHelp.Text" xml:space="preserve">
+    <value>Bridge es el único controlador que WSLc acepta para redes nuevas.</value>
+  </data>
+  <data name="NetworkCreateAdvanced.Header" xml:space="preserve">
+    <value>Configuración avanzada</value>
+  </data>
+  <data name="NetworkCreateAdvanced.AutomationProperties.Name" xml:space="preserve">
+    <value>Configuración avanzada</value>
+  </data>
+  <data name="NetworkCreateInternal.Content" xml:space="preserve">
+    <value>Solo interna</value>
+  </data>
+  <data name="NetworkCreateInternal.AutomationProperties.Name" xml:space="preserve">
+    <value>Solo interna</value>
+  </data>
+  <data name="NetworkCreateInternalHelp.Text" xml:space="preserve">
+    <value>Los contenedores de una red interna no pueden llegar a otras redes.</value>
+  </data>
+  <data name="NetworkCreateSubnet.Header" xml:space="preserve">
+    <value>Subred (opcional)</value>
+  </data>
+  <data name="NetworkCreateSubnet.PlaceholderText" xml:space="preserve">
+    <value>10.20.0.0/24</value>
+  </data>
+  <data name="NetworkCreateSubnet.AutomationProperties.Name" xml:space="preserve">
+    <value>Subred (opcional)</value>
+  </data>
+  <data name="NetworkCreateSubnetHelp.Text" xml:space="preserve">
+    <value>Una subred IPv4 o IPv6 como dirección y longitud de prefijo, sin bits de host activados.</value>
+  </data>
+  <data name="NetworkCreateGateway.Header" xml:space="preserve">
+    <value>Puerta de enlace (opcional)</value>
+  </data>
+  <data name="NetworkCreateGateway.PlaceholderText" xml:space="preserve">
+    <value>10.20.0.1</value>
+  </data>
+  <data name="NetworkCreateGateway.AutomationProperties.Name" xml:space="preserve">
+    <value>Puerta de enlace (opcional)</value>
+  </data>
+  <data name="NetworkCreateGatewayHelp.Text" xml:space="preserve">
+    <value>Una dirección dentro de la subred. Una puerta de enlace requiere una subred.</value>
+  </data>
+  <data name="NetworkCreateIpv6.Content" xml:space="preserve">
+    <value>Habilitar IPv6</value>
+  </data>
+  <data name="NetworkCreateIpv6.AutomationProperties.Name" xml:space="preserve">
+    <value>Habilitar IPv6</value>
+  </data>
+  <data name="NetworkCreateIpv6Help.Text" xml:space="preserve">
+    <value>Una subred IPv6 lo requiere.</value>
+  </data>
+  <data name="NetworkCreateOptions.Header" xml:space="preserve">
+    <value>Opciones del controlador (opcional)</value>
+  </data>
+  <data name="NetworkCreateOptions.PlaceholderText" xml:space="preserve">
+    <value>clave=valor</value>
+  </data>
+  <data name="NetworkCreateOptions.AutomationProperties.Name" xml:space="preserve">
+    <value>Opciones del controlador (opcional)</value>
+  </data>
+  <data name="NetworkCreateOptionsHelp.Text" xml:space="preserve">
+    <value>Una opción por línea con el formato clave=valor, como máximo 10. PodWin se las pasa a WSLc tal como están escritas.</value>
+  </data>
+  <data name="NetworkCreateErrorNameRequired" xml:space="preserve">
+    <value>Escriba un nombre de red.</value>
+  </data>
+  <data name="NetworkCreateErrorNameTooLong" xml:space="preserve">
+    <value>Use 255 caracteres como máximo.</value>
+  </data>
+  <data name="NetworkCreateErrorNameInvalid" xml:space="preserve">
+    <value>Empiece el nombre con una letra o un dígito. Use solo las letras de la a a la z y de la A a la Z, dígitos, guiones bajos (_), puntos (.) o guiones (-).</value>
+  </data>
+  <data name="NetworkCreateErrorNameReserved" xml:space="preserve">
+    <value>WSLc reserva el nombre {0} para sus propias redes. Elija otro nombre.</value>
+  </data>
+  <data name="NetworkCreateErrorNameExists" xml:space="preserve">
+    <value>Ya existe una red llamada {0}. Elija otro nombre.</value>
+  </data>
+  <data name="NetworkCreateErrorSubnetInvalid" xml:space="preserve">
+    <value>Escriba la subred como dirección y longitud de prefijo, por ejemplo 10.20.0.0/24 o fd00:1::/64.</value>
+  </data>
+  <data name="NetworkCreateErrorSubnetHostBits" xml:space="preserve">
+    <value>La subred tiene bits de host activados. Use la dirección de red, por ejemplo 10.20.0.0/24 en lugar de 10.20.0.5/24.</value>
+  </data>
+  <data name="NetworkCreateErrorIpv6Required" xml:space="preserve">
+    <value>Una subred IPv6 requiere IPv6. Seleccione Habilitar IPv6 o escriba una subred IPv4.</value>
+  </data>
+  <data name="NetworkCreateErrorGatewayInvalid" xml:space="preserve">
+    <value>Escriba una dirección IP, por ejemplo 10.20.0.1.</value>
+  </data>
+  <data name="NetworkCreateErrorGatewayOutside" xml:space="preserve">
+    <value>La puerta de enlace debe ser una dirección dentro de la subred {0}.</value>
+  </data>
+  <data name="NetworkCreateErrorGatewayNeedsSubnet" xml:space="preserve">
+    <value>Una puerta de enlace requiere una subred. Escriba primero la subred.</value>
+  </data>
+  <data name="NetworkCreateErrorOptionInvalid" xml:space="preserve">
+    <value>Línea {0}: use clave=valor. La clave empieza con una letra o un dígito y usa solo letras, dígitos y los caracteres . _ : - (hasta 128). El valor tiene hasta 256 caracteres y ningún carácter de control.</value>
+  </data>
+  <data name="NetworkCreateErrorOptionDuplicate" xml:space="preserve">
+    <value>Línea {0}: la clave {1} ya se usa en una línea anterior.</value>
+  </data>
+  <data name="NetworkCreateErrorOptionsTooMany" xml:space="preserve">
+    <value>Use como máximo {0} opciones del controlador.</value>
+  </data>
+  <data name="NetworkCreateErrorGeneric" xml:space="preserve">
+    <value>Compruebe esta configuración e inténtelo de nuevo.</value>
+  </data>
+  <data name="NetworksCreateConsentTitle" xml:space="preserve">
+    <value>¿Crear la red {0}?</value>
+  </data>
+  <data name="NetworksCreateFieldNetwork" xml:space="preserve">
+    <value>Red</value>
+  </data>
+  <data name="NetworksCreateFieldDriver" xml:space="preserve">
+    <value>Controlador</value>
+  </data>
+  <data name="NetworksCreateFieldSubnet" xml:space="preserve">
+    <value>Subred</value>
+  </data>
+  <data name="NetworksCreateFieldGateway" xml:space="preserve">
+    <value>Puerta de enlace</value>
+  </data>
+  <data name="NetworksCreateFieldInternal" xml:space="preserve">
+    <value>Solo interna</value>
+  </data>
+  <data name="NetworksCreateFieldIpv6" xml:space="preserve">
+    <value>IPv6</value>
+  </data>
+  <data name="NetworksCreateFieldOptions" xml:space="preserve">
+    <value>Opciones del controlador</value>
+  </data>
+  <data name="NetworksCreateChosenByWslc" xml:space="preserve">
+    <value>La elige WSLc</value>
+  </data>
+  <data name="NetworksCreateNone" xml:space="preserve">
+    <value>Ninguna</value>
+  </data>
+  <data name="NetworksCreateYes" xml:space="preserve">
+    <value>Sí</value>
+  </data>
+  <data name="NetworksCreateNo" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="NetworksCreateExplanationOpen" xml:space="preserve">
+    <value>Los contenedores de esta red pueden llegar a su red y a Internet.</value>
+  </data>
+  <data name="NetworksCreateExplanationInternal" xml:space="preserve">
+    <value>La opción Solo interna está activada. Los contenedores de esta red no pueden llegar a otras redes.</value>
+  </data>
+  <data name="NetworksCreateConfirm" xml:space="preserve">
+    <value>Crear red</value>
+  </data>
+  <data name="NetworksCreateSucceeded" xml:space="preserve">
+    <value>Red {0} creada</value>
+  </data>
+  <data name="NetworksCreateFailed" xml:space="preserve">
+    <value>Red no creada</value>
+  </data>
+  <data name="NetworksCreateExistsDetail" xml:space="preserve">
+    <value>Ya existe una red llamada {0}. PodWin no cambió nada.</value>
+  </data>
+  <data name="NetworksCreateNotListedTitle" xml:space="preserve">
+    <value>Red {0} creada. La lista aún no la muestra.</value>
+  </data>
+  <data name="NetworksCreateUnknownFound" xml:space="preserve">
+    <value>PodWin no pudo confirmar si WSLc creó {0}. La lista la muestra.</value>
+  </data>
+  <data name="NetworksCreateUnknownMissing" xml:space="preserve">
+    <value>PodWin no pudo confirmar si WSLc creó {0}. La lista no la muestra.</value>
+  </data>
+  <data name="NetworksCreateNotStartedDetail" xml:space="preserve">
+    <value>La lista de redes no está actualizada. No se cambió nada.</value>
+  </data>
   <data name="NetworksOwnerRequired" xml:space="preserve">
     <value>Conecte una sesión propia en ejecución para leer redes.</value>
   </data>

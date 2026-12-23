@@ -4873,6 +4873,225 @@ Ports : {5}</value>
   <data name="NetworksDeleteFailed" xml:space="preserve">
     <value>Réseau non supprimé</value>
   </data>
+  <data name="NetworksCreate.Content" xml:space="preserve">
+    <value>Créer un réseau…</value>
+  </data>
+  <data name="NetworksCreate.AutomationProperties.Name" xml:space="preserve">
+    <value>Créer un réseau</value>
+  </data>
+  <data name="NetworksCreate.AccessKey" xml:space="preserve">
+    <value>K</value>
+  </data>
+  <data name="NetworksCreateUnavailableList" xml:space="preserve">
+    <value>Lisez d'abord les réseaux pour que PodWin puisse vérifier le nom.</value>
+  </data>
+  <data name="NetworksCreateUnavailableVersion" xml:space="preserve">
+    <value>La création de réseaux nécessite WSLc 3.1.0 ou version ultérieure.</value>
+  </data>
+  <data name="NetworksCreateUnavailableCapability" xml:space="preserve">
+    <value>La création n'est pas disponible pour l'appareil actuel ou les capacités WSLc actuelles.</value>
+  </data>
+  <data name="NetworksCreateUnavailableOwner" xml:space="preserve">
+    <value>La création d'un réseau nécessite une session en cours d'exécution créée par PodWin.</value>
+  </data>
+  <data name="NetworkCreateDialog.Title" xml:space="preserve">
+    <value>Créer un réseau</value>
+  </data>
+  <data name="NetworkCreateDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Vérifier</value>
+  </data>
+  <data name="NetworkCreateDialog.CloseButtonText" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="NetworkCreateDialog.AutomationProperties.Name" xml:space="preserve">
+    <value>Créer un réseau</value>
+  </data>
+  <data name="NetworkCreateName.Header" xml:space="preserve">
+    <value>Nom du réseau</value>
+  </data>
+  <data name="NetworkCreateName.AutomationProperties.Name" xml:space="preserve">
+    <value>Nom du réseau</value>
+  </data>
+  <data name="NetworkCreateNameHelp.Text" xml:space="preserve">
+    <value>Lettres, chiffres, traits de soulignement (_), points (.) et tirets (-). Commencez par une lettre ou un chiffre.</value>
+  </data>
+  <data name="NetworkCreateDriver.Text" xml:space="preserve">
+    <value>Pilote : bridge</value>
+  </data>
+  <data name="NetworkCreateDriverHelp.Text" xml:space="preserve">
+    <value>Bridge est le seul pilote que WSLc accepte pour les nouveaux réseaux.</value>
+  </data>
+  <data name="NetworkCreateAdvanced.Header" xml:space="preserve">
+    <value>Paramètres avancés</value>
+  </data>
+  <data name="NetworkCreateAdvanced.AutomationProperties.Name" xml:space="preserve">
+    <value>Paramètres avancés</value>
+  </data>
+  <data name="NetworkCreateInternal.Content" xml:space="preserve">
+    <value>Interne uniquement</value>
+  </data>
+  <data name="NetworkCreateInternal.AutomationProperties.Name" xml:space="preserve">
+    <value>Interne uniquement</value>
+  </data>
+  <data name="NetworkCreateInternalHelp.Text" xml:space="preserve">
+    <value>Les conteneurs d'un réseau interne ne peuvent pas atteindre les autres réseaux.</value>
+  </data>
+  <data name="NetworkCreateSubnet.Header" xml:space="preserve">
+    <value>Sous-réseau (facultatif)</value>
+  </data>
+  <data name="NetworkCreateSubnet.PlaceholderText" xml:space="preserve">
+    <value>10.20.0.0/24</value>
+  </data>
+  <data name="NetworkCreateSubnet.AutomationProperties.Name" xml:space="preserve">
+    <value>Sous-réseau (facultatif)</value>
+  </data>
+  <data name="NetworkCreateSubnetHelp.Text" xml:space="preserve">
+    <value>Un sous-réseau IPv4 ou IPv6 sous la forme adresse et longueur de préfixe, sans bits d'hôte à 1.</value>
+  </data>
+  <data name="NetworkCreateGateway.Header" xml:space="preserve">
+    <value>Passerelle (facultative)</value>
+  </data>
+  <data name="NetworkCreateGateway.PlaceholderText" xml:space="preserve">
+    <value>10.20.0.1</value>
+  </data>
+  <data name="NetworkCreateGateway.AutomationProperties.Name" xml:space="preserve">
+    <value>Passerelle (facultative)</value>
+  </data>
+  <data name="NetworkCreateGatewayHelp.Text" xml:space="preserve">
+    <value>Une adresse dans le sous-réseau. Une passerelle nécessite un sous-réseau.</value>
+  </data>
+  <data name="NetworkCreateIpv6.Content" xml:space="preserve">
+    <value>Activer IPv6</value>
+  </data>
+  <data name="NetworkCreateIpv6.AutomationProperties.Name" xml:space="preserve">
+    <value>Activer IPv6</value>
+  </data>
+  <data name="NetworkCreateIpv6Help.Text" xml:space="preserve">
+    <value>Un sous-réseau IPv6 en a besoin.</value>
+  </data>
+  <data name="NetworkCreateOptions.Header" xml:space="preserve">
+    <value>Options du pilote (facultatives)</value>
+  </data>
+  <data name="NetworkCreateOptions.PlaceholderText" xml:space="preserve">
+    <value>clé=valeur</value>
+  </data>
+  <data name="NetworkCreateOptions.AutomationProperties.Name" xml:space="preserve">
+    <value>Options du pilote (facultatives)</value>
+  </data>
+  <data name="NetworkCreateOptionsHelp.Text" xml:space="preserve">
+    <value>Une option par ligne au format clé=valeur, 10 au maximum. PodWin les transmet à WSLc telles qu'elles sont écrites.</value>
+  </data>
+  <data name="NetworkCreateErrorNameRequired" xml:space="preserve">
+    <value>Saisissez un nom de réseau.</value>
+  </data>
+  <data name="NetworkCreateErrorNameTooLong" xml:space="preserve">
+    <value>Utilisez 255 caractères au maximum.</value>
+  </data>
+  <data name="NetworkCreateErrorNameInvalid" xml:space="preserve">
+    <value>Commencez le nom par une lettre ou un chiffre. Utilisez uniquement les lettres a à z et A à Z, des chiffres, des traits de soulignement (_), des points (.) ou des tirets (-).</value>
+  </data>
+  <data name="NetworkCreateErrorNameReserved" xml:space="preserve">
+    <value>WSLc se réserve le nom {0} pour ses propres réseaux. Choisissez un autre nom.</value>
+  </data>
+  <data name="NetworkCreateErrorNameExists" xml:space="preserve">
+    <value>Un réseau nommé {0} existe déjà. Choisissez un autre nom.</value>
+  </data>
+  <data name="NetworkCreateErrorSubnetInvalid" xml:space="preserve">
+    <value>Saisissez le sous-réseau sous la forme adresse et longueur de préfixe, par exemple 10.20.0.0/24 ou fd00:1::/64.</value>
+  </data>
+  <data name="NetworkCreateErrorSubnetHostBits" xml:space="preserve">
+    <value>Le sous-réseau a des bits d'hôte à 1. Utilisez l'adresse réseau, par exemple 10.20.0.0/24 au lieu de 10.20.0.5/24.</value>
+  </data>
+  <data name="NetworkCreateErrorIpv6Required" xml:space="preserve">
+    <value>Un sous-réseau IPv6 nécessite IPv6. Sélectionnez Activer IPv6 ou saisissez un sous-réseau IPv4.</value>
+  </data>
+  <data name="NetworkCreateErrorGatewayInvalid" xml:space="preserve">
+    <value>Saisissez une adresse IP, par exemple 10.20.0.1.</value>
+  </data>
+  <data name="NetworkCreateErrorGatewayOutside" xml:space="preserve">
+    <value>La passerelle doit être une adresse située dans le sous-réseau {0}.</value>
+  </data>
+  <data name="NetworkCreateErrorGatewayNeedsSubnet" xml:space="preserve">
+    <value>Une passerelle nécessite un sous-réseau. Saisissez d'abord le sous-réseau.</value>
+  </data>
+  <data name="NetworkCreateErrorOptionInvalid" xml:space="preserve">
+    <value>Ligne {0} : utilisez clé=valeur. La clé commence par une lettre ou un chiffre et n'utilise que des lettres, des chiffres et les caractères . _ : - (128 au maximum). La valeur compte 256 caractères au maximum et aucun caractère de contrôle.</value>
+  </data>
+  <data name="NetworkCreateErrorOptionDuplicate" xml:space="preserve">
+    <value>Ligne {0} : la clé {1} est déjà utilisée sur une ligne précédente.</value>
+  </data>
+  <data name="NetworkCreateErrorOptionsTooMany" xml:space="preserve">
+    <value>Utilisez {0} options de pilote au maximum.</value>
+  </data>
+  <data name="NetworkCreateErrorGeneric" xml:space="preserve">
+    <value>Vérifiez ce paramètre, puis réessayez.</value>
+  </data>
+  <data name="NetworksCreateConsentTitle" xml:space="preserve">
+    <value>Créer le réseau {0} ?</value>
+  </data>
+  <data name="NetworksCreateFieldNetwork" xml:space="preserve">
+    <value>Réseau</value>
+  </data>
+  <data name="NetworksCreateFieldDriver" xml:space="preserve">
+    <value>Pilote</value>
+  </data>
+  <data name="NetworksCreateFieldSubnet" xml:space="preserve">
+    <value>Sous-réseau</value>
+  </data>
+  <data name="NetworksCreateFieldGateway" xml:space="preserve">
+    <value>Passerelle</value>
+  </data>
+  <data name="NetworksCreateFieldInternal" xml:space="preserve">
+    <value>Interne uniquement</value>
+  </data>
+  <data name="NetworksCreateFieldIpv6" xml:space="preserve">
+    <value>IPv6</value>
+  </data>
+  <data name="NetworksCreateFieldOptions" xml:space="preserve">
+    <value>Options du pilote</value>
+  </data>
+  <data name="NetworksCreateChosenByWslc" xml:space="preserve">
+    <value>Défini par WSLc</value>
+  </data>
+  <data name="NetworksCreateNone" xml:space="preserve">
+    <value>Aucune</value>
+  </data>
+  <data name="NetworksCreateYes" xml:space="preserve">
+    <value>Oui</value>
+  </data>
+  <data name="NetworksCreateNo" xml:space="preserve">
+    <value>Non</value>
+  </data>
+  <data name="NetworksCreateExplanationOpen" xml:space="preserve">
+    <value>Les conteneurs de ce réseau peuvent atteindre votre réseau et Internet.</value>
+  </data>
+  <data name="NetworksCreateExplanationInternal" xml:space="preserve">
+    <value>L'option Interne uniquement est activée. Les conteneurs de ce réseau ne peuvent pas atteindre les autres réseaux.</value>
+  </data>
+  <data name="NetworksCreateConfirm" xml:space="preserve">
+    <value>Créer le réseau</value>
+  </data>
+  <data name="NetworksCreateSucceeded" xml:space="preserve">
+    <value>Réseau {0} créé</value>
+  </data>
+  <data name="NetworksCreateFailed" xml:space="preserve">
+    <value>Réseau non créé</value>
+  </data>
+  <data name="NetworksCreateExistsDetail" xml:space="preserve">
+    <value>Un réseau nommé {0} existe déjà. PodWin n'a rien modifié.</value>
+  </data>
+  <data name="NetworksCreateNotListedTitle" xml:space="preserve">
+    <value>Réseau {0} créé. La liste ne l'affiche pas encore.</value>
+  </data>
+  <data name="NetworksCreateUnknownFound" xml:space="preserve">
+    <value>PodWin n'a pas pu confirmer si WSLc a créé {0}. La liste l'affiche.</value>
+  </data>
+  <data name="NetworksCreateUnknownMissing" xml:space="preserve">
+    <value>PodWin n'a pas pu confirmer si WSLc a créé {0}. La liste ne l'affiche pas.</value>
+  </data>
+  <data name="NetworksCreateNotStartedDetail" xml:space="preserve">
+    <value>La liste des réseaux n'est pas à jour. Rien n'a été modifié.</value>
+  </data>
   <data name="NetworksOwnerRequired" xml:space="preserve">
     <value>Connectez une session appartenant à PodWin et en cours d'exécution pour lire les réseaux.</value>
   </data>
