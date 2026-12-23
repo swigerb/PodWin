@@ -227,6 +227,27 @@ public sealed class McpClientConfigurationsTests
             "podwin-mcp.exe --app-executable \"C:\\O\u2019Brien\\PodWin.exe\"",
             McpCommandShell.Both, false
         },
+        // A space next to the mark would force quotes anyway, so each mark also stands alone in a path.
+        {
+            "podwin-mcp.exe", ["--app-executable", @"C:\O'Brien\PodWin.exe"],
+            "podwin-mcp.exe --app-executable \"C:\\O'Brien\\PodWin.exe\"",
+            McpCommandShell.Both, false
+        },
+        {
+            "podwin-mcp.exe", ["--app-executable", @"C:\Tom&Jerry\PodWin.exe"],
+            "podwin-mcp.exe --app-executable \"C:\\Tom&Jerry\\PodWin.exe\"",
+            McpCommandShell.Both, false
+        },
+        {
+            "podwin-mcp.exe", ["--app-executable", @"C:\a(1)\PodWin.exe"],
+            "podwin-mcp.exe --app-executable \"C:\\a(1)\\PodWin.exe\"",
+            McpCommandShell.Both, false
+        },
+        {
+            @"C:\Tom&Jerry\podwin-mcp.exe", ["--pipe", pipe],
+            "\"C:\\Tom&Jerry\\podwin-mcp.exe\" --pipe PodWin.AgentMcp.Store.0f1e2d.4242.9a8b7c",
+            McpCommandShell.Cmd, true
+        },
         // A quoted program path runs in cmd. PowerShell needs & in front of it.
         {
             @"C:\Users\Jane Doe\podwin-mcp.exe", ["--pipe", pipe],
@@ -271,6 +292,11 @@ public sealed class McpClientConfigurationsTests
             "podwin-mcp.exe --app-executable \"C:\\\u201Csmart\u201D\\PodWin.exe\"",
             McpCommandShell.Cmd, false
         },
+        {
+            "podwin-mcp.exe", ["--app-executable", "C:\\low\u201Eq\\PodWin.exe"],
+            "podwin-mcp.exe --app-executable \"C:\\low\u201Eq\\PodWin.exe\"",
+            McpCommandShell.Cmd, false
+        },
         // A path with both kinds can only be written for PowerShell, in single quotes.
         {
             "podwin-mcp.exe", ["--app-executable", @"C:\100%\dollar$sign\PodWin.exe"],
@@ -290,6 +316,68 @@ public sealed class McpClientConfigurationsTests
         Assert.Equal(shell, raw.Shell);
         Assert.Equal(needsCallOperator, raw.PowerShellNeedsCallOperator);
         Assert.Equal(expected, McpClientConfigurations.Build(McpClientFormat.RawCommand, command, arguments));
+    }
+
+    // A space next to a mark would force the quotes by itself, so each mark that a shell reads also stands alone.
+    public static TheoryData<string, McpCommandShell> MarksInsideDoubleQuotes => new()
+    {
+        { "&", McpCommandShell.Both },
+        { "'", McpCommandShell.Both },
+        { "(", McpCommandShell.Both },
+        { ")", McpCommandShell.Both },
+        { "^", McpCommandShell.Both },
+        { "|", McpCommandShell.Both },
+        { "<", McpCommandShell.Both },
+        { ">", McpCommandShell.Both },
+        { ";", McpCommandShell.Both },
+        { ",", McpCommandShell.Both },
+        // PowerShell reads these as an expansion, an escape or a double quote, even inside double quotes.
+        { "$", McpCommandShell.Cmd },
+        { "`", McpCommandShell.Cmd },
+        { "\u201C", McpCommandShell.Cmd },
+        { "\u201D", McpCommandShell.Cmd },
+        { "\u201E", McpCommandShell.Cmd }
+    };
+
+    [Theory]
+    [MemberData(nameof(MarksInsideDoubleQuotes))]
+    public void AMarkThatAShellReadsIsDoubleQuotedWhenItStandsAlone(string mark, McpCommandShell shell)
+    {
+        var raw = McpClientConfigurations.BuildRawCommand(
+            "podwin-mcp.exe", ["--app-executable", $@"C:\a{mark}b\PodWin.exe"]);
+
+        Assert.Equal($"podwin-mcp.exe --app-executable \"C:\\a{mark}b\\PodWin.exe\"", raw.Text);
+        Assert.Equal(shell, raw.Shell);
+        Assert.False(raw.PowerShellNeedsCallOperator);
+    }
+
+    [Theory]
+    [InlineData("%")]
+    [InlineData("\"")]
+    public void AMarkThatCmdCannotQuoteMakesTheCommandPowerShellOnlyWhenItStandsAlone(string mark)
+    {
+        var raw = McpClientConfigurations.BuildRawCommand(
+            "podwin-mcp.exe", ["--app-executable", $@"C:\a{mark}b\PodWin.exe"]);
+
+        Assert.Equal($@"podwin-mcp.exe --app-executable 'C:\a{mark}b\PodWin.exe'", raw.Text);
+        Assert.Equal(McpCommandShell.PowerShell, raw.Shell);
+        Assert.False(raw.PowerShellNeedsCallOperator);
+    }
+
+    // A "%" in the path puts every mark into single quotes, where PowerShell reads each kind of single quote.
+    [Theory]
+    [InlineData("'")]
+    [InlineData("\u2018")]
+    [InlineData("\u2019")]
+    [InlineData("\u201A")]
+    [InlineData("\u201B")]
+    public void EachKindOfSingleQuoteIsDoubledInsideTheSingleQuotesOfAPowerShellCommand(string mark)
+    {
+        var raw = McpClientConfigurations.BuildRawCommand(
+            "podwin-mcp.exe", ["--app-executable", $@"C:\100%\a{mark}b\PodWin.exe"]);
+
+        Assert.Equal($@"podwin-mcp.exe --app-executable 'C:\100%\a{mark}{mark}b\PodWin.exe'", raw.Text);
+        Assert.Equal(McpCommandShell.PowerShell, raw.Shell);
     }
 
     [Theory]
