@@ -54,8 +54,9 @@ Get started
    containers. If the card shows **Reconnect** instead, select that, then
    **Reconnect & connect**. If the card stays open, use **Check state**, then
    **Connect**.
-3. On **Images**, select **Pull image…**. Enter a public image, such as
-   ``docker.io/library/nginx:alpine``, then select **Review pull…** and
+3. On **Images**, select **Pull image…**. Pick an image under **Safe starters**, or
+   choose **Type a reference** and enter a public image, such as
+   ``docker.io/library/nginx:alpine``. Then select **Review pull…** and
    **Pull image**. When the pull finishes, select **Refresh inventory**.
 4. Open the image's menu, select **Run…**, and enter a container name. To see
    this example in your browser, turn on **Publish one port to this PC only**

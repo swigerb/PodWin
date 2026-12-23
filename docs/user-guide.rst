@@ -36,7 +36,8 @@ Then run your first container:
    **Create & connect**. PodWin creates a private WSLc session for your containers, starts
    it, and connects to it. If the card offers **Reconnect** instead, select that, then
    **Reconnect & connect**.
-3. On **Images**, select **Pull image…** and enter a public image, such as
+3. On **Images**, select **Pull image…**. Pick an image under **Safe starters**, or
+   choose **Type a reference** in **From** and enter a public image, such as
    ``docker.io/library/nginx:alpine``. Select **Review pull…**, then **Pull image**. When
    the pull finishes, select **Refresh inventory**.
 4. Open the image's menu, select **Run…**, and enter a container name. To open this example
@@ -342,9 +343,32 @@ go into your PodWin session, so PodWin must know that it is running. **Create & 
 dialog shows a **Pull unavailable** warning. **Open session controls** in the warning takes you
 to the session flyout. Only public image references are supported.
 
-Select **Pull image…** to open the pull dialog, enter the image reference, and select
-**Review pull…**. A reference that is invalid, or an all-tags request, keeps the dialog open
-with an inline message and starts nothing. A valid reference opens a consent dialog that
+Select **Pull image…** to open the pull dialog. **From** chooses where the image comes from, and
+the dialog opens on **Safe starters**.
+
+* **Safe starters** lists a short set of public images that PodWin ships. Each row names the
+  image, who publishes it (**Microsoft**, **Docker Official Image**, **Docker-Sponsored Open
+  Source**, or **Published by** a project), whether it has builds for x64, ARM64 or both, and
+  its exact reference. Use the filter box and the category buttons to narrow the list. The
+  arrow keys move between the category buttons, and Enter on a row chooses it. A row can carry
+  a note: an image that starts a shell stops at once in PodWin's **Run**, which has no
+  terminal, and an image that needs your files or code can't run without them. Choosing a
+  row only fills in the reference. **Review pull…** is still what starts the review.
+* The pin button on a row adds the image to **Pinned**. **Recent** lists the images that
+  PodWin pulled for you, newest first. The two lists stay on this PC in a small file next to
+  your settings, and PodWin writes it only when you pin or unpin, or when a pull finishes. A
+  pull that you cancel, or that fails, is not listed. If PodWin can't read that file, a notice
+  offers **Start a new list**, and PodWin saves nothing until you select it.
+* **Type a reference** takes a reference that you type.
+
+The line above the buttons always says which image **Review pull…** will review, or why that
+button is off. If the image has no build for this PC, the line says so, and **Review pull…**
+stays on because you may want the image anyway. The review repeats that notice. If your
+organization blocks a registry through Windows policy, its rows say **Blocked by your
+organization** and can't be chosen, and **Review pull…** is off for a typed reference to it.
+Opening the dialog, filtering, choosing and pinning contact no registry and start nothing.
+
+**Review pull…** opens a consent dialog that
 names the exact image and your PodWin session. Select **Pull image** there to
 start the pull, or **Cancel** to stop without changes. If the image or the session changes while
 that dialog is open, PodWin starts nothing and asks again.
