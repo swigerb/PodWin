@@ -155,8 +155,9 @@ deletes anything. PodWin knows that it did not create a second session, so this 
 unknown result.
 
 **The session {name} is still running, because another program has it open. Close that program,
-then connect again.** A check shows this text when it finds the name taken while PodWin holds
-nothing. Close that program, then select **Check again**.
+then select Check again.** A check shows this text when it finds the name taken while PodWin
+holds nothing. Close that program, then select **Check again**. When the name is free, PodWin
+offers **Create session** again.
 
 **Couldn't switch to the PodWin session** means that **Switch to PodWin session** did not
 finish, and nothing closed. The message names the connection that PodWin has now. Usually that
