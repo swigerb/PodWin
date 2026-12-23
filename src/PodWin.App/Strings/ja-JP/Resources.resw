@@ -6034,6 +6034,7 @@ ID: {1}
   <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>サンドボックス試行はキャンセルされました。何も作成または実行されていません。</value></data>
   <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>別のサンドボックス操作または保持データのクリーンアップが、1 つしかないサンドボックス枠をまだ使用しています。後でもう一度お試しください。</value></data>
   <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>必要なランタイム機能またはネットワーク制御機能が検証されていないため、サンドボックス試行は利用できません。</value></data>
+  <data name="HumanSandboxTrialHostNotChecked" xml:space="preserve"><value>この PC ではサンドボックス試行は無効です。PodWin は {0} 上の Windows ビルド {1} ではまだ確認されていません。</value><comment>{0} is the processor type, x64 or ARM64. {1} is the Windows build number.</comment></data>
   <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>サンドボックスの有効期間が終了しました。</value></data>
   <data name="HumanSandboxTrialTimedOut" xml:space="preserve"><value>サンドボックスのコマンドは、送信後にタイムアウトしました。</value></data>
   <data name="HumanSandboxTrialStopUnconfirmed" xml:space="preserve"><value>サンドボックスのコマンドの停止を確認できませんでした。</value></data>

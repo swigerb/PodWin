@@ -2416,6 +2416,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>The sandbox trial was canceled. Nothing was created or run.</value></data>
   <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>Another sandbox operation or retained cleanup is still using the single sandbox slot. Try again later.</value></data>
   <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>The sandbox trial is unavailable because the required runtime or network-enforcement capability is not qualified.</value></data>
+  <data name="HumanSandboxTrialHostNotChecked" xml:space="preserve"><value>The sandbox trial is off on this PC. PodWin hasn't been checked on {0} with Windows build {1} yet.</value><comment>{0} is the processor type, x64 or ARM64. {1} is the Windows build number.</comment></data>
   <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>The sandbox lifetime expired.</value></data>
   <data name="HumanSandboxTrialTimedOut" xml:space="preserve"><value>The sandbox command timed out after dispatch.</value></data>
   <data name="HumanSandboxTrialStopUnconfirmed" xml:space="preserve"><value>The sandbox command stop could not be confirmed.</value></data>

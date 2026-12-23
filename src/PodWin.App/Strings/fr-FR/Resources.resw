@@ -6035,6 +6035,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>L'essai en bac à sable a été annulé. Rien n'a été créé ni exécuté.</value></data>
   <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>Une autre opération de bac à sable ou un nettoyage des données conservées utilise encore l'unique emplacement de bac à sable. Réessayez plus tard.</value></data>
   <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>L'essai en bac à sable n'est pas disponible, car la fonctionnalité d'exécution ou d'application des règles réseau requise n'est pas qualifiée.</value></data>
+  <data name="HumanSandboxTrialHostNotChecked" xml:space="preserve"><value>L'essai en bac à sable est désactivé sur ce PC. PodWin n'a pas encore été vérifié sur {0} avec Windows build {1}.</value><comment>{0} is the processor type, x64 or ARM64. {1} is the Windows build number.</comment></data>
   <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>La durée de vie du bac à sable a expiré.</value></data>
   <data name="HumanSandboxTrialTimedOut" xml:space="preserve"><value>Le délai de la commande du bac à sable a expiré après son envoi.</value></data>
   <data name="HumanSandboxTrialStopUnconfirmed" xml:space="preserve"><value>L'arrêt de la commande du bac à sable n'a pas pu être confirmé.</value></data>
