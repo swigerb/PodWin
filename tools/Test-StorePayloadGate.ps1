@@ -49,6 +49,9 @@ try {
         @{ Entry = 'PodWin.dll'; Mode = 'SmokeRuntime'; Expected = 'Test-only runtime found in Store payload' }
         @{ Entry = 'PodWin.dll'; Mode = 'SmokeType'; Text = 'NativeSmokeSandboxServices'; Expected = 'Test-only smoke type found in Store payload: NativeSmokeSandboxServices' }
         @{ Entry = 'PodWin.dll'; Mode = 'SmokeType'; Text = 'NativeSmokeStartup'; Expected = 'Test-only smoke type found in Store payload: NativeSmokeStartup' }
+        @{ Entry = 'PodWin.dll'; Mode = 'SmokeType'; Text = 'NativeSmokeStartupTaskSource'; Expected = 'Test-only smoke type found in Store payload: NativeSmokeStartup' }
+        @{ Entry = 'PodWin.dll'; Mode = 'SmokeArgument'; Expected = 'Test-only launch argument found in Store payload' }
+        @{ Entry = 'PodWin.dll'; Mode = 'SmokeArgumentOdd'; Expected = 'Test-only launch argument found in Store payload' }
         @{ Entry = 'AppxSignature.p7x'; Mode = 'Add'; Expected = 'Expected an unsigned' }
         @{ Entry = 'PodWin.exe'; Mode = 'Machine'; Expected = 'architecture mismatch.*PodWin.exe' }
         @{ Entry = 'Microsoft.ui.xaml.dll'; Mode = 'Machine'; Expected = 'architecture mismatch.*Microsoft.ui.xaml.dll' }
@@ -115,6 +118,10 @@ try {
             elseif ($case.Mode -eq 'UpdaterEndpoint') { $bytes = [Text.Encoding]::Unicode.GetBytes('https://github.com/swigerb/PodWin') }
             elseif ($case.Mode -eq 'SmokeRuntime') { $bytes = [Text.Encoding]::UTF8.GetBytes('NativeSmokeRuntime') }
             elseif ($case.Mode -eq 'SmokeType') { $bytes = [Text.Encoding]::UTF8.GetBytes($case.Text) }
+            elseif ($case.Mode -eq 'SmokeArgument') { $bytes = [Text.Encoding]::Unicode.GetBytes('--native-smoke-consent-preview') }
+            elseif ($case.Mode -eq 'SmokeArgumentOdd') {
+                $bytes = [byte[]] (@([byte] 0) + [Text.Encoding]::Unicode.GetBytes('--native-smoke-consent-preview'))
+            }
             elseif ($case.Mode -eq 'Empty') { $bytes = [byte[]]::new(0) }
             else { $bytes = [Text.Encoding]::Unicode.GetBytes('Velopack.VelopackApp SetAutoApplyOnStartup') }
             if ($entry) { $entry.Delete() }

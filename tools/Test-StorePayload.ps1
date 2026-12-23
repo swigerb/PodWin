@@ -116,13 +116,21 @@ try {
         throw "Store MCP execution alias must be 'podwin-mcp.exe'."
     }
     $null = Read-EntryBytes 'resources.pri'
-    $null = Read-EntryBytes 'PodWin.dll'
-    $appText = [Text.Encoding]::UTF8.GetString((Read-EntryBytes 'PodWin.dll'))
+    $appBytes = Read-EntryBytes 'PodWin.dll'
+    $appText = [Text.Encoding]::UTF8.GetString($appBytes)
     if ($appText.Contains('NativeSmokeRuntime')) {
         throw 'Test-only runtime found in Store payload.'
     }
     foreach ($type in 'NativeSmokeSandboxServices', 'NativeSmokeStartup') {
         if ($appText.Contains($type)) { throw "Test-only smoke type found in Store payload: $type" }
+    }
+    # User strings are UTF-16 and may start on an odd byte, so decode the assembly at both alignments.
+    foreach ($skip in 0, 1) {
+        $count = $appBytes.Length - $skip
+        $count -= $count % 2
+        if ([Text.Encoding]::Unicode.GetString($appBytes, $skip, $count).Contains('--native-smoke')) {
+            throw 'Test-only launch argument found in Store payload: --native-smoke'
+        }
     }
     $null = Read-EntryBytes 'PodWin.deps.json'
     $appRuntimeVersion = Get-BundledDotNetRuntimeVersion `

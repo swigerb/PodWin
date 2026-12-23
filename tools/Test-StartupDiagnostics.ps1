@@ -863,7 +863,17 @@ internal class NativeSmokeRuntime
     {
         return "NativeSmokeStartupFailure";
     }
+
+    public string Argument()
+    {
+        return "--native-smoke-consent-preview";
+    }
 }
+
+internal class StoreUpdatesCard { }
+internal class LaunchAtSignInViewModel { }
+internal class LaunchAtSignInSection { }
+internal class NativeSmokeStartupTaskSource { }
 '@ -OutputAssembly (Join-Path $scratch 'PodWin.dll')
 
     $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
