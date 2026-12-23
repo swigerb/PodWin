@@ -1223,4 +1223,26 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains($"'{NativeSmokeRuntime.UpdateApplyMarker}'", body, StringComparison.Ordinal);
         Assert.Contains("UpdateRestartFailureFailed;", body, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void AStackedRowIsDrawnClosedAgainBeforeTheScreenshotOfIt()
+    {
+        var source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
+        var row = FunctionBody(source, "function Assert-StackedRow(");
+
+        // The row reports closed before it is laid out and drawn closed, and the screenshot showed it open.
+        int Step(string needle, int from)
+        {
+            var index = row.IndexOf(needle, from, StringComparison.Ordinal);
+            Assert.True(index >= 0, $"Assert-StackedRow must still contain, in order: {needle}");
+            return index;
+        }
+        var measured = Step("$collapsedHeight = Wait-ForStableHeight $rowHeight \"$HeaderId stacked row closed\"", 0);
+        var opened = Step("Set-StackedRowExpanded $Row $map.More $true $HeaderId", measured);
+        var closed = Step("Set-StackedRowExpanded $Row $map.More $false $HeaderId", opened);
+        var drawn = Step("Wait-ForStableHeight $rowHeight \"$HeaderId stacked row to be drawn closed again\" {", closed);
+        var tolerance = Step("[Math]::Abs($height - $collapsedHeight) -lt 1", drawn);
+        var passed = Step("Write-Host \"PASS: $HeaderId rows are stacked", tolerance);
+        Assert.True(passed > tolerance);
+    }
 }

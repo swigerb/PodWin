@@ -578,6 +578,11 @@ function Assert-StackedRow([string] $HeaderId, $List, $Row) {
     foreach ($label in $labels) {
         if ($collapsedTexts -ccontains $label) { throw "$HeaderId stacked row showed '$label' before it was opened." }
     }
+    $rowHeight = {
+        try { $Row.Current.BoundingRectangle.Height }
+        catch { if (-not (Test-UiElementUnavailable $_.Exception)) { throw } }
+    }
+    $collapsedHeight = Wait-ForStableHeight $rowHeight "$HeaderId stacked row closed"
 
     Set-StackedRowExpanded $Row $map.More $true $HeaderId
     foreach ($label in $labels) {
@@ -586,6 +591,10 @@ function Assert-StackedRow([string] $HeaderId, $List, $Row) {
             "$HeaderId stacked row label '$label'" -PreserveFocus
     }
     Set-StackedRowExpanded $Row $map.More $false $HeaderId
+    # The row reports closed before it is laid out and drawn closed again, and a screenshot taken now shows it open.
+    $null = Wait-ForStableHeight $rowHeight "$HeaderId stacked row to be drawn closed again" {
+        param($height) [Math]::Abs($height - $collapsedHeight) -lt 1
+    }
     Write-Host "PASS: $HeaderId rows are stacked: name, identifier and actions are fully visible in reading order, and the other $($labels.Count) fields open and close with their labels. MEASURED: List=$viewport; Name=$nameBounds; Actions=$actionBounds"
 }
 
