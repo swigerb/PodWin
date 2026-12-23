@@ -180,7 +180,7 @@ public sealed class NetworkAttachmentViewModelTests
 
         Assert.False(row.CanConnect);
         Assert.False(row.CanDisconnect);
-        const string reason = "WSLc keeps the host and none networks for its own use. No container is connected to them or disconnected from them here.";
+        const string reason = "WSLc keeps the host and none networks for its own use.";
         Assert.Equal(reason, row.ConnectUnavailableReason);
         Assert.Equal(reason, row.DisconnectUnavailableReason);
         Assert.Null(model.AttachmentPicker(row, NetworkAttachmentAction.Connect));
@@ -249,7 +249,7 @@ public sealed class NetworkAttachmentViewModelTests
 
         Assert.False(row.CanDisconnect);
         Assert.Equal(
-            "PodWin can't find the containers of this network in the session's list, so it can't disconnect them. Refresh to read the list again.",
+            "The containers of this network aren't in the list. Refresh the list.",
             row.DisconnectUnavailableReason);
         Assert.Equal("No container is connected to this network.", Row(Model(Inv([Net("data", dataId)])), "data").DisconnectUnavailableReason);
     }

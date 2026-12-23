@@ -2045,10 +2045,10 @@
     <value>Inspectez les images dans la session connectée.</value>
   </data>
   <data name="ShellDescriptionVolumes" xml:space="preserve">
-    <value>Parcourez l'inventaire et les détails des volumes, et supprimez les volumes inutilisés dans la session connectée.</value>
+    <value>Parcourez l'inventaire et les détails des volumes, créez des volumes et supprimez les volumes inutilisés dans la session connectée.</value>
   </data>
   <data name="ShellDescriptionNetworks" xml:space="preserve">
-    <value>Inspectez les réseaux dans une session appartenant à PodWin.</value>
+    <value>Inspectez et créez des réseaux, supprimez ceux qui sont inutilisés et connectez-y des conteneurs, dans une session appartenant à PodWin.</value>
   </data>
   <data name="ShellDescriptionCompose" xml:space="preserve">
     <value>Consultez la prise en charge des fichiers Compose de PodWin.</value>
@@ -5136,7 +5136,7 @@ Ports : {5}</value>
     <value>Connectez-vous à la session exacte avant de modifier les conteneurs de ce réseau.</value>
   </data>
   <data name="NetworksAttachUnavailableBuiltIn" xml:space="preserve">
-    <value>WSLc réserve les réseaux host et none à son propre usage. Aucun conteneur n'y est connecté ni n'en est déconnecté ici.</value>
+    <value>WSLc réserve les réseaux host et none à son propre usage.</value>
     <comment>The words host and none are the names of two networks. Keep them as they are.</comment>
   </data>
   <data name="NetworksAttachUnavailableOther" xml:space="preserve">
@@ -5149,7 +5149,7 @@ Ports : {5}</value>
     <value>Aucun conteneur n'est connecté à ce réseau.</value>
   </data>
   <data name="NetworksDisconnectUnavailableUnlisted" xml:space="preserve">
-    <value>PodWin ne trouve pas les conteneurs de ce réseau dans la liste de la session et ne peut donc pas les déconnecter. Actualisez pour relire la liste.</value>
+    <value>Les conteneurs de ce réseau sont absents de la liste. Actualisez la liste.</value>
   </data>
   <data name="NetworksEndpointDisconnectUnavailableUnknown" xml:space="preserve">
     <value>PodWin ne trouve pas ce conteneur dans la liste de la session et ne peut donc pas le déconnecter. Actualisez pour relire la liste.</value>
@@ -5334,7 +5334,7 @@ Ports : {5}</value>
     <value>Lire les réseaux de la session appartenant à PodWin ?</value>
   </data>
   <data name="NetworksConfirmExplanation" xml:space="preserve">
-    <value>PodWin lit et inspecte les réseaux uniquement dans cette session exacte appartenant à PodWin. Les lectures peuvent activer sa VM. PodWin nécessite un propriétaire déjà confirmé en cours d'exécution et ne démarrera, n'adoptera ni ne sélectionnera aucune session par défaut.</value>
+    <value>PodWin lit et inspecte les réseaux uniquement dans cette session exacte appartenant à PodWin. Il liste et inspecte aussi les conteneurs de cette session pour voir lesquels sont sur chaque réseau. Les lectures peuvent activer sa VM. PodWin nécessite un propriétaire déjà confirmé en cours d'exécution et ne démarrera, n'adoptera ni ne sélectionnera aucune session par défaut.</value>
   </data>
   <data name="ConsentFieldSession" xml:space="preserve">
     <value>Session</value>

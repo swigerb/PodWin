@@ -2009,10 +2009,10 @@
     <value>Images in der verbundenen Sitzung untersuchen.</value>
   </data>
   <data name="ShellDescriptionVolumes" xml:space="preserve">
-    <value>Volumeinventar und -details durchsuchen und nicht verwendete Volumes in der verbundenen Sitzung löschen.</value>
+    <value>Volumeinventar und -details durchsuchen, Volumes erstellen und nicht verwendete Volumes in der verbundenen Sitzung löschen.</value>
   </data>
   <data name="ShellDescriptionNetworks" xml:space="preserve">
-    <value>Überprüfen Sie Netzwerke in einer eigenen Sitzung.</value>
+    <value>Überprüfen und erstellen Sie Netzwerke, löschen Sie nicht verwendete und verbinden Sie Container mit ihnen, in einer eigenen Sitzung.</value>
   </data>
   <data name="ShellDescriptionCompose" xml:space="preserve">
     <value>Compose-Dateiunterstützung in PodWin untersuchen.</value>
@@ -5105,7 +5105,7 @@ Ports: {5}</value>
     <value>Verbinden Sie sich mit der genauen Sitzung, bevor Sie die Container dieses Netzwerks ändern.</value>
   </data>
   <data name="NetworksAttachUnavailableBuiltIn" xml:space="preserve">
-    <value>WSLc hält die Netzwerke host und none für den eigenen Gebrauch vor. Container werden hier weder mit ihnen verbunden noch von ihnen getrennt.</value>
+    <value>WSLc hält die Netzwerke host und none für den eigenen Gebrauch vor.</value>
     <comment>The words host and none are the names of two networks. Keep them as they are.</comment>
   </data>
   <data name="NetworksAttachUnavailableOther" xml:space="preserve">
@@ -5118,7 +5118,7 @@ Ports: {5}</value>
     <value>Mit diesem Netzwerk ist kein Container verbunden.</value>
   </data>
   <data name="NetworksDisconnectUnavailableUnlisted" xml:space="preserve">
-    <value>PodWin findet die Container dieses Netzwerks nicht in der Liste der Sitzung und kann sie daher nicht trennen. Aktualisieren Sie, um die Liste erneut zu lesen.</value>
+    <value>Die Container dieses Netzwerks fehlen in der Liste. Aktualisieren Sie die Liste.</value>
   </data>
   <data name="NetworksEndpointDisconnectUnavailableUnknown" xml:space="preserve">
     <value>PodWin findet diesen Container nicht in der Liste der Sitzung und kann ihn daher nicht trennen. Aktualisieren Sie, um die Liste erneut zu lesen.</value>
@@ -5303,7 +5303,7 @@ Ports: {5}</value>
     <value>Netzwerke der eigenen Sitzung lesen?</value>
   </data>
   <data name="NetworksConfirmExplanation" xml:space="preserve">
-    <value>PodWin liest und untersucht Netzwerke nur in dieser exakten PodWin-eigenen Sitzung. Lesevorgänge können ihre VM aktivieren. PodWin erfordert eine bereits bestätigte, ausgeführte Besitzsitzung und startet, übernimmt oder wählt keine Standardsitzung.</value>
+    <value>PodWin liest und untersucht Netzwerke nur in dieser exakten PodWin-eigenen Sitzung. Außerdem listet und untersucht es die Container dieser Sitzung, um zu sehen, welche davon in welchem Netzwerk sind. Lesevorgänge können ihre VM aktivieren. PodWin erfordert eine bereits bestätigte, ausgeführte Besitzsitzung und startet, übernimmt oder wählt keine Standardsitzung.</value>
   </data>
   <data name="ConsentFieldSession" xml:space="preserve">
     <value>Sitzung</value>
