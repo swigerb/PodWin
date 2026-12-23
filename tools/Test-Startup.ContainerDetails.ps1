@@ -543,8 +543,8 @@ function Assert-ContainerDetails {
             $element -and $element.Current.HasKeyboardFocus
         } 'invalid Since must move focus to the Since box'
         $null = Wait-ForUi {
-            $status = Visible-Name 'Log action status'
-            if (-not $status) { return $null }
+            $status = By-Id 'ContainerLogsOptionsStatus'
+            if (-not $status -or $status.Current.IsOffscreen) { return $null }
             try {
                 $text = $status.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(-1)
             } catch {
@@ -596,15 +596,18 @@ function Assert-ContainerDetails {
         } 'enabled container logs Copy action after Follow'
         Invoke-Button 'ContainerLogsCopy'
         $null = Wait-ForUi {
-            $status = Visible-Name 'Log action status'
-            if (-not $status) { return $null }
+            $status = By-Id 'ContainerLogsActionStatus'
+            if (-not $status -or $status.Current.IsOffscreen) { return $null }
             if ((Read-ElementText $status).Trim() -eq 'Acknowledge the secrets warning before copying or saving logs.') {
                 $status
             }
         } 'secrets acknowledgment export warning'
         $acknowledgment = Wait-InViewport { By-Id 'ContainerLogsSecretsAcknowledgment' } 'logs export acknowledgment'
         $acknowledgment.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
-        $null = Wait-ForUi { -not (Visible-Name 'Log action status') } 'cleared secrets acknowledgment export warning'
+        $null = Wait-ForUi {
+            $status = By-Id 'ContainerLogsActionStatus'
+            -not ($status -and -not $status.Current.IsOffscreen)
+        } 'cleared secrets acknowledgment export warning'
         Assert-Calls 2 $trace
         $search = Wait-ForUi {
             $element = By-Id 'ContainerLogsSearch'

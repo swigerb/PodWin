@@ -3121,9 +3121,6 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerLogsPauseAutoScroll.AutomationProperties.Name" xml:space="preserve">
     <value>ログ出力の自動スクロールを一時停止</value>
   </data>
-  <data name="ContainerLogsActionStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>ログ操作の状態</value>
-  </data>
   <data name="ContainerLogsCopy.AutomationProperties.Name" xml:space="preserve">
     <value>表示中のログをコピー</value>
   </data>

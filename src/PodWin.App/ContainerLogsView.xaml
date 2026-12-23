@@ -106,7 +106,7 @@
                 </StackPanel>
                 <TextBlock x:Uid="ContainerLogsReadOptionsNextFollowNote"
                            Style="{StaticResource PodWinCaptionStyle}" />
-                <TextBlock x:Name="OptionsStatus" x:Uid="ContainerLogsActionStatus"
+                <TextBlock x:Name="OptionsStatus" AutomationProperties.AutomationId="ContainerLogsOptionsStatus"
                            TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                            Visibility="Collapsed" />
             </StackPanel>
@@ -177,7 +177,7 @@
                         </StackPanel>
                     </Grid>
                 </Border>
-                <TextBlock x:Name="ActionStatus" x:Uid="ContainerLogsActionStatus"
+                <TextBlock x:Name="ActionStatus" AutomationProperties.AutomationId="ContainerLogsActionStatus"
                            TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                            Visibility="Collapsed" />
             </StackPanel>

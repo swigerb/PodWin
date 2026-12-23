@@ -3086,9 +3086,6 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="ContainerLogsPauseAutoScroll.AutomationProperties.Name" xml:space="preserve">
     <value>Automatisches Scrollen der Protokollausgabe anhalten</value>
   </data>
-  <data name="ContainerLogsActionStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>Status der Log-Aktion</value>
-  </data>
   <data name="ContainerLogsCopy.AutomationProperties.Name" xml:space="preserve">
     <value>Angezeigte Protokolle kopieren</value>
   </data>

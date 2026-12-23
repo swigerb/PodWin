@@ -83,13 +83,14 @@ public sealed class LiveRegionContractTests
     }
 
     // A screen reader reads the accessible name when a live region changes. A fixed name, such as the label that an
-    // x:Uid resource gives, would be read in place of the new text.
+    // x:Uid resource gives, would be read in place of the new text. This holds for a line that raises the event itself too.
     [Fact]
-    public void ALineThatAnnouncesHasNoFixedAccessibleName()
+    public void ALineThatIsReadHasNoFixedAccessibleName()
     {
         var resources = EnglishResources();
         var offenders = TextBlocks()
-            .Where(line => LiveRegionSource.Announces(line.Element) is not null)
+            .Where(line => LiveRegionSource.Announces(line.Element) is not null ||
+                raisedByCode.Any(entry => entry.Xaml == line.File && entry.Name == line.Name))
             .Where(line => line.Element.Attribute("AutomationProperties.Name") is not null ||
                 resources.ContainsKey((string?)line.Element.Attribute(LiveRegionSource.Xaml + "Uid") +
                     ".AutomationProperties.Name"))
@@ -97,7 +98,7 @@ public sealed class LiveRegionContractTests
             .ToArray();
 
         Assert.True(offenders.Length == 0,
-            "These lines announce, so their text must be their name: " + string.Join(", ", offenders));
+            "These lines are read, so their text must be their name: " + string.Join(", ", offenders));
     }
 
     [Fact]
