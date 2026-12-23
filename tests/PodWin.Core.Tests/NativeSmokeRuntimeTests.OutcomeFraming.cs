@@ -9,7 +9,8 @@ public sealed partial class NativeSmokeRuntimeTests
 {
     private static string[] OutcomeFramingFunctions =>
     [
-        "Get-OutcomeFramingMode", "New-OutcomeFraming", "Test-OutcomeLastLineWhole", "Read-OutcomeFraming",
+        "Get-OutcomeFramingMode", "New-OutcomeFraming", "Test-OutcomeLastLineWhole", "Get-OutcomeBottomGap",
+        "Read-OutcomeFraming",
         "Test-OutcomeFramingMet", "Assert-OutcomeFraming", "Assert-OutcomeRefreshReachable"
     ];
 
@@ -306,6 +307,102 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal(unmet, result.GetProperty("WithoutRefreshCut").GetString());
     }
 
+    // At 100% text a short result has its title, message and button in one line: InfoBar puts the button beside the text
+    // and centers it in a bar that has 8 DIP below the button, where a button below the text has 18. The check asks for
+    // what the layout leaves, so that a result that is whole passes in both and a bar that is cut off fails in both.
+    [Fact]
+    public async Task AResultWithItsButtonBesideTheTextNeedsOnlyTheRoomThatInfoBarLeavesThereAndAStackedOneKeepsItsOwn()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            OutcomeFramingFunctions,
+            outcomeFramingFakes + """
+
+            # 100% text at 100% display scale: a pixel is a DIP. The button row is 32 high, the bar is 48.
+            function Get-NativeScale { [pscustomobject]@{ Text = 1.0; Rasterization = 1.0 } }
+            function Page100([hashtable] $Overrides = @{}) {
+                $page = @{
+                    ViewBottom = 500; Button = @(40, 72, $false); Bar = @(100, 148)
+                    Title = @(114, 134); Message = @(114, 134); Refresh = @(108, 140, $false)
+                }
+                foreach ($key in $Overrides.Keys) { $page[$key] = $Overrides[$key] }
+                Set-Page $page
+            }
+            # The title, the message and the button beside each other, the button centered: 8 DIP remain below it. A bar
+            # that is cut off ends where the view does, as UI Automation reports it.
+            function Beside([double] $BarBottom) { Page100 @{ ViewBottom = $BarBottom; Bar = @(100, $BarBottom) } }
+            # The text on two lines and the button below it: the bar leaves 18 DIP under the button.
+            function Stacked([double] $BarBottom) {
+                Page100 @{ ViewBottom = $BarBottom; Bar = @(100, $BarBottom); Title = @(118, 138)
+                           Message = @(138, 158); Refresh = @(162, 194, $false) }
+            }
+            function Try-100([string] $Mode = 'Pair') {
+                $framing = New-OutcomeFraming @('ImagesPullOpenButton') 32 -Short
+                try { Assert-OutcomeFraming $Mode 'ImagesOutcome' 'T' 'M' 'completed pull' $framing $true; 'passed' }
+                catch { $_.Exception.Message }
+            }
+
+            Page100
+            $beside = Try-100
+            $measured = @($script:log | Where-Object { $_ -like 'MEASURED: the completed pull result, framing Pair*' })
+            # 8 DIP below the button is whole. Down to 6 is padding that may be cut. Less is not.
+            Beside 148; $bottom8 = Try-100
+            Beside 146; $bottom6 = Try-100
+            Beside 145; $bottom5 = Try-100
+            Beside 143; $bottom3 = Try-100
+            Beside 140; $bottom0 = Try-100
+
+            # Below the text the bar leaves 18 DIP, and 12 are the least. The 8 that are whole beside the text are cut here.
+            Stacked 212; $stacked18 = Try-100
+            Stacked 206; $stacked12 = Try-100
+            Stacked 205; $stacked11 = Try-100
+            Stacked 202; $stacked8 = Try-100
+            Stacked 200; $stackedCut = Try-100
+
+            # A button that is cut off, or a message that is, fails beside the text too: the gap is not all that is asked.
+            Page100 @{ Refresh = @(120, 140, $false) }
+            $shortButton = Try-100
+            Page100 @{ Message = @(124, 134) }
+            $shortMessage = Try-100
+
+            # The page may still cut the bar after it first looks right. The failure says which layout was read.
+            Page100
+            $script:afterSleep = { Beside 143 }
+            $movesAway = Try-100
+
+            [pscustomobject]@{
+                Beside = $beside; Measured = $measured
+                Bottom8 = $bottom8; Bottom6 = $bottom6; Bottom5 = $bottom5; Bottom3 = $bottom3; Bottom0 = $bottom0
+                Stacked18 = $stacked18; Stacked12 = $stacked12; Stacked11 = $stacked11; Stacked8 = $stacked8
+                StackedCut = $stackedCut; ShortButton = $shortButton; ShortMessage = $shortMessage; MovesAway = $movesAway
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Beside layout run failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var result = document.RootElement;
+        const string unmet = "Timed out waiting for the completed pull result in view as 'Pair' requires.";
+        Assert.Equal("passed", result.GetProperty("Beside").GetString());
+        var measured = Assert.Single(result.GetProperty("Measured").EnumerateArray()).GetString()!;
+        Assert.Contains("bottom edge 8 DIP below its last line; buttons whole=True; button beside the text=True.", measured, StringComparison.Ordinal);
+        Assert.Equal("passed", result.GetProperty("Bottom8").GetString());
+        Assert.Equal("passed", result.GetProperty("Bottom6").GetString());
+        Assert.Equal(unmet, result.GetProperty("Bottom5").GetString());
+        Assert.Equal(unmet, result.GetProperty("Bottom3").GetString());
+        Assert.Equal(unmet, result.GetProperty("Bottom0").GetString());
+        Assert.Equal("passed", result.GetProperty("Stacked18").GetString());
+        Assert.Equal("passed", result.GetProperty("Stacked12").GetString());
+        Assert.Equal(unmet, result.GetProperty("Stacked11").GetString());
+        Assert.Equal(unmet, result.GetProperty("Stacked8").GetString());
+        Assert.Equal(unmet, result.GetProperty("StackedCut").GetString());
+        Assert.Equal(unmet, result.GetProperty("ShortButton").GetString());
+        Assert.Equal(unmet, result.GetProperty("ShortMessage").GetString());
+        Assert.Equal(
+            "The completed pull result did not stay in view as 'Pair' requires after the page settled.",
+            result.GetProperty("MovesAway").GetString());
+        Assert.Contains("BottomEdgeShown=False;", run.Error, StringComparison.Ordinal);
+        Assert.Contains("LeastGapDip=6; ButtonBeside=True", run.Error, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task AFramedImagesResultIsHeldToTheListRowWithItsHeightOnlyWhenItIsWhole()
     {
@@ -559,7 +656,7 @@ public sealed partial class NativeSmokeRuntimeTests
             "the harness' own scrolling of the completed pull must sit inside the Legacy case");
         Assert.True(pull.IndexOf("Save-DetailsScreenshot 'image-pull-completed'", shared, StringComparison.Ordinal) > shared);
         Assert.Contains(
-            "if ((Get-OutcomeFramingNow $failedPullFraming) -eq 'Legacy' -and -not $PseudoLocale) {\n        Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull'\n    }",
+            "if ((Get-OutcomeFramingNow $failedPullFraming) -eq 'Legacy' -and -not $PseudoLocale) {\n        Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull' $failedNotice\n    }",
             pull, StringComparison.Ordinal);
 
         var load = FunctionBody(source, "function Assert-ImageLoadJourney {");

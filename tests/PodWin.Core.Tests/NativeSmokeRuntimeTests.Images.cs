@@ -654,8 +654,10 @@ public sealed partial class NativeSmokeRuntimeTests
     {
         // wave1c-t200: the failed pull's refresh button ends at 918 px and the visible part of the bar at 922. A whole bar
         // ends 38 px below the button (18 DIP of padding and the border). Twelve DIP at 2x are the least that must show.
+        // A button beside the text, as InfoBar lays out a short result at 100% text, has 8 DIP under it, and 6 are the least
+        // there. The check knows which one it reads only from the text of the result.
         var run = await RunExtractedHarnessFunctionsAsync(
-            ["Assert-OutcomeBottomEdgeOnScreen"],
+            ["Assert-OutcomeBottomEdgeOnScreen", "Get-OutcomeBottomGap"],
             """
             Add-Type -AssemblyName WindowsBase
             function Write-Host { }
@@ -668,13 +670,23 @@ public sealed partial class NativeSmokeRuntimeTests
                     BoundingRectangle = [System.Windows.Rect]::new(0, $Top, 100, $Bottom - $Top) } }
             }
             $script:found = @{}
+            $script:text = $null
             function By-Id([string] $Id) { $script:found[$Id] }
-            function Try-Check($Bar, $Refresh) {
+            function Find-DescendantByExactName($Bar, [string] $Name) { $script:text }
+            function Try-Check($Bar, $Refresh, $Text = $null, [string] $Message = '') {
                 $script:found = @{ ImagesOutcome = $Bar; ImagesOutcomeRefresh = $Refresh }
-                try { Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull'; 'passed' }
+                $script:text = $Text
+                try {
+                    if ($Message) { Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull' $Message }
+                    else { Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull' }
+                    'passed'
+                }
                 catch { $_.Exception.Message }
             }
             $refresh = New-Element 830 918
+            # One line of text with the button beside it: the button starts above the end of the text.
+            $line = New-Element 700 740
+            $besideButton = New-Element 690 754
             [pscustomobject]@{
                 Cut = Try-Check (New-Element 443 922) $refresh
                 OneBelowTheLeastThatMustShow = Try-Check (New-Element 443 941) $refresh
@@ -682,6 +694,11 @@ public sealed partial class NativeSmokeRuntimeTests
                 Whole = Try-Check (New-Element 443 956) $refresh
                 NoBar = Try-Check $null $refresh
                 NoButton = Try-Check (New-Element 443 956) $null
+                BesideWhole = Try-Check (New-Element 640 770) $besideButton $line 'M'
+                BesideTheLeastThatMustShow = Try-Check (New-Element 640 766) $besideButton $line 'M'
+                BesideOneBelow = Try-Check (New-Element 640 765) $besideButton $line 'M'
+                BesideWithoutItsText = Try-Check (New-Element 640 770) $besideButton
+                BelowTheTextCutLikeBeside = Try-Check (New-Element 443 934) $refresh (New-Element 760 800) 'M'
             } | ConvertTo-Json -Compress
             """);
 
@@ -695,6 +712,14 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal("passed", result.GetProperty("Whole").GetString());
         Assert.Equal(timeout, result.GetProperty("NoBar").GetString());
         Assert.Equal(timeout, result.GetProperty("NoButton").GetString());
+        // Beside the text, 8 DIP (16 px) are whole, and 6 DIP (12 px) are the least. Without the text, the layout is not
+        // known, and the button is taken as below it.
+        Assert.Equal("passed", result.GetProperty("BesideWhole").GetString());
+        Assert.Equal("passed", result.GetProperty("BesideTheLeastThatMustShow").GetString());
+        Assert.Equal(timeout, result.GetProperty("BesideOneBelow").GetString());
+        Assert.Equal(timeout, result.GetProperty("BesideWithoutItsText").GetString());
+        // A button below its text still needs 12 DIP, with the text given.
+        Assert.Equal(timeout, result.GetProperty("BelowTheTextCutLikeBeside").GetString());
     }
 
     [Fact]

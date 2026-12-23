@@ -69,11 +69,29 @@ function Test-OutcomeLastLineWhole($TextElement, $View) {
     @($areas | Where-Object { -not (Test-RectInside $_ $View) -or $_.Height -lt 0.8 * $lineHeight }).Count -eq 0
 }
 
+# How far the bar ends below its last part, and the least of it that must show. InfoBar lays its title, message and
+# action button out in one line when they fit (a short result at 100% text), and the button then sits beside the text,
+# centered in a bar that has 8 DIP of padding above and below the button. When they don't fit, the button is below the
+# text, with 18 DIP left under it. A result without a button leaves 14 DIP under its last line of text. UI Automation
+# reports only the visible part of an element, so a bar that is cut off ends closer to its last part than that. A bar
+# that ends less than 6, 12 or 8 DIP below them is cut off. The rest is padding, never text or a button: a result may
+# lose 2 of the 8, 6 of the 18 and 6 of the 14 DIP of padding. The caller checks that the text and the button are whole.
+# The layouts are told apart by where the button is: beside the text it starts above the text's bottom, and below the
+# text it starts under it.
+function Get-OutcomeBottomGap($Bar, $Last, $Text, [bool] $LastIsButton, [double] $Raster) {
+    if (-not $Last) { return [pscustomobject]@{ Beside = $false; GapDip = -1.0; LeastDip = 8.0 } }
+    $beside = [bool] ($LastIsButton -and $Text -and
+        $Last.Current.BoundingRectangle.Top -lt $Text.Current.BoundingRectangle.Bottom)
+    [pscustomobject]@{
+        Beside = $beside
+        GapDip = ($Bar.Current.BoundingRectangle.Bottom - $Last.Current.BoundingRectangle.Bottom) / $Raster
+        LeastDip = if ($beside) { 6.0 } elseif ($LastIsButton) { 12.0 } else { 8.0 }
+    }
+}
+
 # Where a result and the buttons of its operation are right now. Nothing is scrolled. UI Automation reports only the
-# visible part of an element, so a part that is cut off is shorter than a whole one. InfoBar leaves 18 DIP between its
-# action button and its bottom edge, and 14 DIP below its last line of text when it has no button. A bar that ends
-# less than 12 or 8 DIP below them is cut off. Those 6 DIP are padding, never text: a result without a button may lose
-# 6 of its 14 DIP of padding, and the last line of its text has to be whole whatever the padding is (LastLineWhole).
+# visible part of an element, so a part that is cut off is shorter than a whole one. The bar's bottom edge is read as
+# Get-OutcomeBottomGap says, and the last line of the text has to be whole whatever the padding is (LastLineWhole).
 function Read-OutcomeFraming([string] $Id, [string] $Title, [string] $Message, $Framing, [bool] $OffersRefresh) {
     try {
         $bar = By-Id $Id
@@ -86,10 +104,7 @@ function Read-OutcomeFraming([string] $Id, [string] $Title, [string] $Message, $
         $messageElement = Find-DescendantByExactName $bar $Message
         $refresh = if ($OffersRefresh) { By-Id "${Id}Refresh" } else { $null }
         $last = if ($OffersRefresh) { $refresh } else { $messageElement }
-        $leastGapDip = if ($OffersRefresh) { 12 } else { 8 }
-        $gapDip = if ($last) {
-            ($bar.Current.BoundingRectangle.Bottom - $last.Current.BoundingRectangle.Bottom) / $raster
-        } else { -1.0 }
+        $gap = Get-OutcomeBottomGap $bar $last $messageElement ([bool] $OffersRefresh) $raster
         $buttons = @($Framing.ButtonIds | ForEach-Object {
             $button = By-Id $_
             [bool] ($button -and (Test-VisibleBounds $button $view) -and
@@ -104,8 +119,10 @@ function Read-OutcomeFraming([string] $Id, [string] $Title, [string] $Message, $
             LastLineWhole = [bool] (Test-OutcomeLastLineWhole $messageElement $view)
             RefreshWhole = [bool] ((-not $OffersRefresh) -or ((Test-VisibleBounds $refresh $view) -and
                 $refresh.Current.BoundingRectangle.Height -ge 30 * $raster))
-            BottomGapDip = $gapDip
-            BottomEdgeShown = $gapDip -ge $leastGapDip
+            BottomGapDip = $gap.GapDip
+            LeastGapDip = $gap.LeastDip
+            ButtonBeside = $gap.Beside
+            BottomEdgeShown = $gap.GapDip -ge $gap.LeastDip
             BarHeightDip = $bar.Current.BoundingRectangle.Height / $raster
             ButtonsWhole = $buttons.Count -gt 0 -and @($buttons | Where-Object { -not $_ }).Count -eq 0
             TitleTopDip = if ($titleElement) {
@@ -145,15 +162,16 @@ function Assert-OutcomeFraming(
     $reading = Read-OutcomeFraming $Id $Title $Message $Framing $OffersRefresh
     if (-not (Test-OutcomeFramingMet $Mode $reading)) {
         $detail = if ($reading) {
-            'View={0}; TitleWhole={1}; MessageWhole={2}; LastLineWhole={3}; RefreshWhole={4}; BottomGapDip={5:F1}; BottomEdgeShown={6}; ButtonsWhole={7}; TitleTopDip={8:F1}' -f
+            'View={0}; TitleWhole={1}; MessageWhole={2}; LastLineWhole={3}; RefreshWhole={4}; BottomGapDip={5:F1}; BottomEdgeShown={6}; ButtonsWhole={7}; TitleTopDip={8:F1}; LeastGapDip={9:F0}; ButtonBeside={10}' -f
                 $reading.View, $reading.TitleWhole, $reading.MessageWhole, $reading.LastLineWhole, $reading.RefreshWhole,
-                $reading.BottomGapDip, $reading.BottomEdgeShown, $reading.ButtonsWhole, $reading.TitleTopDip
+                $reading.BottomGapDip, $reading.BottomEdgeShown, $reading.ButtonsWhole, $reading.TitleTopDip,
+                $reading.LeastGapDip, $reading.ButtonBeside
         } else { 'the result is gone' }
         [Console]::Error.WriteLine("OutcomeFramingFailed; Label=$Label; Mode=$Mode; $detail")
         throw "The $Label result did not stay in view as '$Mode' requires after the page settled."
     }
-    Write-Host ('MEASURED: the {0} result, framing {1}: view={2}; title {3:F0} DIP from the top; bottom edge {4:F0} DIP below its last line; buttons whole={5}.' -f
-        $Label, $Mode, $reading.View, $reading.TitleTopDip, $reading.BottomGapDip, $reading.ButtonsWhole)
+    Write-Host ('MEASURED: the {0} result, framing {1}: view={2}; title {3:F0} DIP from the top; bottom edge {4:F0} DIP below its last line; buttons whole={5}; button beside the text={6}.' -f
+        $Label, $Mode, $reading.View, $reading.TitleTopDip, $reading.BottomGapDip, $reading.ButtonsWhole, $reading.ButtonBeside)
     if ($Id -eq 'ImagesOutcome') {
         # The list keeps its row too (ImagesVerticalBudget). A result that is shown whole says how much room it leaves.
         $whole = $reading.TitleWhole -and $reading.MessageWhole -and $reading.LastLineWhole -and $reading.RefreshWhole -and
@@ -318,15 +336,19 @@ function Show-ResultAgainBeforeTheClose([string] $Id, [scriptblock] $Show, [stri
     Write-Host "The $Label result is shown again. The scenario ends now, so that PodWin is closed while its reveal runs."
 }
 
-# InfoBar leaves 18 DIP between its action button and its bottom edge. UI Automation reports only the visible part of the
-# bar, so a bar that is cut off at the bottom ends closer to its button than that. Use it for a result that fits the page.
-function Assert-OutcomeBottomEdgeOnScreen([string] $Id, [string] $Label) {
+# The bar ends far enough below its refresh button (Get-OutcomeBottomGap tells how far that is). UI Automation reports only
+# the visible part of the bar, so a bar that is cut off at the bottom ends closer to its button. The text of the result
+# says where the button is: beside it or below it. Without the text the button is taken as below it. Use it for a result
+# that fits the page.
+function Assert-OutcomeBottomEdgeOnScreen([string] $Id, [string] $Label, [string] $Message = '') {
     $scale = Get-NativeScale
     $null = Wait-ForUi {
         $bar = By-Id $Id
         $refresh = By-Id "${Id}Refresh"
-        $bar -and $refresh -and
-            $bar.Current.BoundingRectangle.Bottom - $refresh.Current.BoundingRectangle.Bottom -ge 12 * $scale.Rasterization
+        if (-not ($bar -and $refresh)) { return $false }
+        $text = if ($Message) { Find-DescendantByExactName $bar $Message }
+        $gap = Get-OutcomeBottomGap $bar $refresh $text $true $scale.Rasterization
+        $gap.GapDip -ge $gap.LeastDip
     } "the bottom edge of the $Label result on screen below its refresh button"
     Write-Host "PASS: the $Label result shows its bottom edge below its refresh button."
 }

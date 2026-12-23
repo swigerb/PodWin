@@ -571,7 +571,7 @@ function Assert-ImagePullJourney {
     # all of it has to show.
     Assert-ImagesSplitGivesTheResultRoom 'failed pull'
     if ((Get-OutcomeFramingNow $failedPullFraming) -eq 'Legacy' -and -not $PseudoLocale) {
-        Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull'
+        Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull' $failedNotice
     }
     $null = Wait-ForUi {
         $status = By-Id 'ImagesInventoryStatus'
