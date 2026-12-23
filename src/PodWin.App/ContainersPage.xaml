@@ -125,6 +125,28 @@
                                  Outcome="{x:Bind ViewModel.Outcome, Mode=OneWay}"
                                  CanRead="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
                                  RefreshRequested="Outcome_RefreshRequested" />
+            <Button x:Name="ContainerCopyOpenFolder" x:Uid="ContainerCopyOpenFolder"
+                    HorizontalAlignment="Left" Click="CopyOpenFolder_Click"
+                    Visibility="{x:Bind ViewModel.IsOpenFolderVisible, Mode=OneWay}"
+                    AutomationProperties.AutomationId="ContainerCopyOpenFolder" />
+            <StackPanel x:Name="ContainerCopyProgressPanel" x:Uid="ContainerCopyProgressPanel"
+                        Spacing="{StaticResource PodWinSpaceSmall}"
+                        Visibility="{x:Bind ViewModel.CopyProgress.IsRunning, Mode=OneWay}"
+                        AutomationProperties.AutomationId="ContainerCopyProgress">
+                <TextBlock Text="{x:Bind ViewModel.CopyProgress.Title, Mode=OneWay}" TextWrapping="Wrap"
+                           Style="{StaticResource PodWinSectionTitleStyle}"
+                           AutomationProperties.AutomationId="ContainerCopyProgressTitle" />
+                <ProgressBar x:Uid="ContainerCopyProgressBar"
+                             Value="{x:Bind ViewModel.CopyProgress.Value, Mode=OneWay}"
+                             IsIndeterminate="{x:Bind ViewModel.CopyProgress.IsIndeterminate, Mode=OneWay}"
+                             AutomationProperties.AutomationId="ContainerCopyProgressBar" />
+                <TextBlock Text="{x:Bind ViewModel.CopyProgress.Detail, Mode=OneWay}" TextWrapping="Wrap"
+                           Style="{StaticResource PodWinCaptionStyle}"
+                           AutomationProperties.AutomationId="ContainerCopyProgressDetail" />
+                <Button x:Uid="ContainerCopyProgressCancel" Click="CopyCancel_Click"
+                        IsEnabled="{x:Bind ViewModel.CopyProgress.CanCancel, Mode=OneWay}"
+                        AutomationProperties.AutomationId="ContainerCopyCancel" />
+            </StackPanel>
             <InfoBar x:Name="ContainersStaleSnapshotWarning" Severity="Warning" IsClosable="False"
                      IsOpen="{x:Bind ViewModel.IsStaleNoticeVisible, Mode=OneWay}"
                      Message="{x:Bind ViewModel.StaleSnapshotMessage, Mode=OneWay}"
@@ -346,6 +368,12 @@
                                         <MenuFlyoutItem x:Uid="ContainerLogsAction" Tag="{x:Bind}"
                                                         AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.LogsActionId(Id)}"
                                                         Click="RowLogs_Click" />
+                                        <MenuFlyoutItem x:Uid="ContainerCopyFromAction" Tag="{x:Bind}"
+                                                        AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.CopyFromActionId(Id)}"
+                                                        Click="RowCopyFrom_Click" />
+                                        <MenuFlyoutItem x:Uid="ContainerCopyToAction" Tag="{x:Bind}"
+                                                        AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.CopyToActionId(Id)}"
+                                                        Click="RowCopyTo_Click" />
                                         <MenuFlyoutSeparator />
                                         <MenuFlyoutItem x:Uid="ContainerStartAction" Tag="{x:Bind}"
                                                         AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.StartActionId(Id)}"

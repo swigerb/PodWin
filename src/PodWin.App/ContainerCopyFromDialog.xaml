@@ -1,0 +1,47 @@
+<ContentDialog
+    x:Class="PodWin.App.ContainerCopyFromDialog"
+    x:Uid="ContainerCopyFromDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    AutomationProperties.AutomationId="ContainerCopyFromDialog"
+    DefaultButton="Close"
+    Opened="Dialog_Opened" PrimaryButtonClick="Dialog_PrimaryButtonClick">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+            <TextBlock Text="{x:Bind ViewModel.ContainerLabel}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                       Style="{StaticResource PodWinSectionTitleStyle}"
+                       AutomationProperties.AutomationId="ContainerCopyFromContainer" />
+            <TextBox x:Name="PathBox" x:Uid="ContainerCopyFromPath"
+                     AutomationProperties.AutomationId="ContainerCopyFromPath"
+                     IsSpellCheckEnabled="False"
+                     Text="{x:Bind ViewModel.Path, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                     TextChanged="Path_TextChanged" />
+            <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                <TextBlock x:Uid="ContainerCopyFromFolderLabel" TextWrapping="Wrap"
+                           Style="{StaticResource PodWinCaptionStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.FolderText, Mode=OneWay}" TextWrapping="Wrap"
+                           IsTextSelectionEnabled="True"
+                           AutomationProperties.AutomationId="ContainerCopyFromFolder" />
+                <Button x:Name="BrowseButton" x:Uid="ContainerCopyFromBrowse" Click="Browse_Click"
+                        AutomationProperties.AutomationId="ContainerCopyFromBrowse" />
+            </StackPanel>
+            <ComboBox x:Uid="ContainerCopyFromLimit" HorizontalAlignment="Stretch"
+                      SelectedIndex="{x:Bind ViewModel.LimitIndex, Mode=TwoWay}"
+                      AutomationProperties.AutomationId="ContainerCopyFromLimit">
+                <ComboBoxItem x:Uid="ContainerCopyLimit100MB" />
+                <ComboBoxItem x:Uid="ContainerCopyLimit1GB" />
+                <ComboBoxItem x:Uid="ContainerCopyLimit10GB" />
+                <ComboBoxItem x:Uid="ContainerCopyLimit100GB" />
+            </ComboBox>
+            <TextBlock x:Uid="ContainerCopyFromSignpost" TextWrapping="Wrap"
+                       AutomationProperties.AutomationId="ContainerCopyFromSignpost"
+                       Style="{StaticResource PodWinCaptionStyle}" />
+            <InfoBar x:Uid="ContainerCopyFromIssue"
+                     AutomationProperties.AutomationId="ContainerCopyFromIssue"
+                     AutomationProperties.LiveSetting="Assertive"
+                     Severity="Error" IsClosable="False"
+                     IsOpen="{x:Bind ViewModel.HasIssue, Mode=OneWay}"
+                     Message="{x:Bind ViewModel.Issue, Mode=OneWay}" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

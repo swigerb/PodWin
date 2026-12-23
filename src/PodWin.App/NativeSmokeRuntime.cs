@@ -146,7 +146,8 @@ internal sealed partial class NativeSmokeRuntime(
     bool newerWslc = false,
     bool containerRun = false, bool sandboxDestinations = false,
     TimeProvider? containerRunTimeProvider = null, bool imageLoad = false,
-    RuntimeChannel channel = RuntimeChannel.Direct, bool containerHealth = false)
+    RuntimeChannel channel = RuntimeChannel.Direct, bool containerHealth = false,
+    string? containerCopyRoot = null)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -302,6 +303,7 @@ internal sealed partial class NativeSmokeRuntime(
     private int agentSandboxOperations;
     private readonly bool unknownArchitectureMode = unknownArchitecture;
     private readonly bool containerRunMode = containerRun;
+    private readonly string? copyRoot = containerCopyRoot;
     private readonly bool sandboxDestinationsMode = sandboxDestinations;
     private readonly TimeProvider runTimeProvider = containerRunTimeProvider ?? TimeProvider.System;
     private readonly Dictionary<string, RunRow> runRows = [];
@@ -481,6 +483,19 @@ internal sealed partial class NativeSmokeRuntime(
         if (containerRunScenario && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The container-run native smoke scenario runs alone.", nameof(arguments));
+        var containerCopyScenario = arguments.Contains(ContainerCopyArgument, StringComparer.Ordinal);
+        var copyRoots = arguments.Where(argument =>
+            argument.StartsWith(CopyRootArgumentPrefix, StringComparison.Ordinal)).ToArray();
+        if (containerCopyScenario && (copyRoots.Length != 1 || arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 2))
+            throw new ArgumentException(
+                "The container-copy native smoke scenario runs alone with exactly one scenario folder.", nameof(arguments));
+        if (!containerCopyScenario && copyRoots.Length != 0)
+            throw new ArgumentException("A native smoke scenario folder needs the container-copy scenario.", nameof(arguments));
+        var copyRootPath = containerCopyScenario ? copyRoots[0][CopyRootArgumentPrefix.Length..] : null;
+        if (copyRootPath is not null && (!Path.IsPathFullyQualified(copyRootPath) || !Directory.Exists(copyRootPath)))
+            throw new ArgumentException(
+                "The container-copy native smoke scenario folder must be an existing absolute folder.", nameof(arguments));
         var sandboxDestinationsScenario = arguments.Contains(SandboxDestinationsArgument, StringComparer.Ordinal);
         if (sandboxDestinationsScenario && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
@@ -510,7 +525,8 @@ internal sealed partial class NativeSmokeRuntime(
             throw new ArgumentException("The human sandbox trial native smoke scenario runs alone.",
                 nameof(arguments));
         return new(retry,
-            succeed || events || imageTag || imageLoad || containerRunScenario ? NativeSmokeOwnedScenario.Succeed
+            succeed || events || imageTag || imageLoad || containerRunScenario || containerCopyScenario
+                ? NativeSmokeOwnedScenario.Succeed
             : fail ? NativeSmokeOwnedScenario.StartFails
             : late ? NativeSmokeOwnedScenario.LateTermination : NativeSmokeOwnedScenario.Refuse,
             large, volumes, offscreen, longName,
@@ -531,7 +547,7 @@ internal sealed partial class NativeSmokeRuntime(
             humanSandboxTrialScenario: selectedHumanTrial.SingleOrDefault().Item2,
             newerWslc: newerWslcScenario, containerRun: containerRunScenario,
             sandboxDestinations: sandboxDestinationsScenario, imageLoad: imageLoad, channel: channel,
-            containerHealth: containerHealth);
+            containerHealth: containerHealth, containerCopyRoot: copyRootPath);
     }
 
     internal IRuntimeEventSource CreateEventSource()
@@ -1411,6 +1427,7 @@ internal sealed partial class NativeSmokeRuntime(
             ["container", "list", "--all", "--no-trunc", "--format", "json"] =>
                 ("owned:containers", ownedScenarioMode == NativeSmokeOwnedScenario.LateTermination
                     ? lateTerminationContainers
+                    : copyRoot is not null ? CopyContainerList()
                     : containerRunMode ? RunContainerList() : ownedNetworkContainers),
             ["container", "inspect", "--format", "json", OwnedNetworkEndpointContainerId] =>
                 ("owned:container-inspect", ownedNetworkContainerInspect),

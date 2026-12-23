@@ -61,6 +61,7 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(Configuration)' != 'NativeSmoke'">
     <Compile Remove="NativeSmokeRuntime.cs" />
+    <Compile Remove="NativeSmokeRuntime.ContainerCopy.cs" />
     <Compile Remove="NativeSmokeSandboxServices.cs" />
     <Compile Remove="NativeSmokeSdkPrerequisiteProbe.cs" />
     <Compile Remove="DirectStartup\NativeSmokeStartup.cs" />
@@ -80,6 +81,7 @@
     <Compile Remove="SdkOrdinaryContainerRunner.cs" />
     <Compile Remove="StoreStartup\WindowsStartupTask.cs" />
     <Compile Remove="WindowImageArchivePicker.cs" />
+    <Compile Remove="WindowContainerCopyPicker.cs" />
     <Compile Remove="AgentSandboxes\*.cs" />
     <Compile Include="AgentSandboxes\WinUiSandboxConsent.cs" />
   </ItemGroup>

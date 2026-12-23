@@ -452,6 +452,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             return;
         ViewModel.SetManagedContainerIds(
             pages.AgentSandboxes.Items.Select(item => item.ContainerId));
+        ViewModel.SetCopyContext(pages.IsCopyOwnerReady());
         var row = menu.Items.OfType<MenuFlyoutItem>()
             .Select(item => item.Tag as ContainerSummary)
             .FirstOrDefault(item => item is not null);
@@ -460,6 +461,15 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         foreach (var item in menu.Items.OfType<MenuFlyoutItem>().Where(item => item.Tag is not null))
         {
             var id = AutomationProperties.GetAutomationId(item);
+            if (ContainersViewModel.IsRowCopyAction(id))
+            {
+                // A disabled copy item says why, to a screen reader and to a mouse.
+                var copyReason = ViewModel.CopyUnavailableReason(row);
+                item.IsEnabled = copyReason.Length == 0;
+                AutomationProperties.SetHelpText(item, copyReason);
+                ToolTipService.SetToolTip(item, copyReason.Length == 0 ? null : copyReason);
+                continue;
+            }
             var action = ContainersViewModel.RowMutationAction(id);
             if (action is null)
             {
@@ -659,6 +669,30 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             return;
         ViewModel.SelectedContainer = row;
         await pages.LogsAsync();
+    }
+
+    private async void RowCopyFrom_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: ContainerSummary row } || !ViewModel.CanCopy(row))
+            return;
+        await Task.Yield();
+        await pages.CopyFromContainerAsync(row);
+    }
+
+    private async void RowCopyTo_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: ContainerSummary row } || !ViewModel.CanCopy(row))
+            return;
+        await Task.Yield();
+        await pages.CopyToContainerAsync(row);
+    }
+
+    private void CopyCancel_Click(object sender, RoutedEventArgs e) => ViewModel.CopyProgress.Cancel();
+
+    private async void CopyOpenFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.CopiedFolderToOpen is { } folder)
+            await pages.OpenCopiedFolderAsync(folder);
     }
 
     public static string EmptyStateActionAutomationId(EmptyStateActionKind action) => action switch

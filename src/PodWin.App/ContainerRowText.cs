@@ -67,6 +67,8 @@ public static class ContainerRowText
     public static string CopyIdActionId(string? id) => ContainersViewModel.RowCopyIdAutomationId(id);
 
     public static string LogsActionId(string? id) => ContainersViewModel.RowLogsAutomationId(id);
+    public static string CopyFromActionId(string? id) => ContainersViewModel.RowCopyFromAutomationId(id);
+    public static string CopyToActionId(string? id) => ContainersViewModel.RowCopyToAutomationId(id);
     public static string StartActionId(string? id) => ContainersViewModel.RowStartAutomationId(id);
     public static string StopActionId(string? id) => ContainersViewModel.RowStopAutomationId(id);
     public static string RestartActionId(string? id) => ContainersViewModel.RowRestartAutomationId(id);
