@@ -170,7 +170,10 @@ function Assert-ContainerRunOutcome($Scenario) {
 function Assert-ContainerRunRefreshRecovery($Scenario) {
     $running = Get-ResourceValue 'ContainerRunOutcomeRunningTitle'
     $warning = (Get-ResourceValue 'OutcomeRefreshFailedTitle') -f $running
-    $null = Wait-ForUi { (Get-ContainerRunDialogText).Contains($warning) } 'the run result with a failed refresh in its title'
+    $null = Wait-ForUi {
+        $text = Get-ContainerRunDialogText
+        $text -and $text.Contains($warning)
+    } 'the run result with a failed refresh in its title'
     $null = Wait-ForUi { Test-OutcomeSeverity (By-Id 'ContainerRunOutcome') 'Warning' } 'the run result shown as a warning'
     $null = Wait-InViewport { By-Id 'ContainerRunOutcomeRefresh' } 'Refresh inventory in the run result' -PreserveFocus
     Save-DetailsScreenshot 'container-run-refresh-failed'

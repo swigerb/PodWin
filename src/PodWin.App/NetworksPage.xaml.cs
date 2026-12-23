@@ -146,6 +146,8 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             return;
         await Task.Yield();
         await pages.DeleteNetworkAsync(row, XamlRoot);
+        if (ViewModel.Outcome.OffersRefresh && !ViewModel.IsListVisible)
+            NetworksOutcomeBar.FocusRefresh();
     }
 
     private async void Read_Click(object sender, RoutedEventArgs e) => await ReadAsync();

@@ -79,6 +79,16 @@ public sealed partial class OutcomeBar : UserControl
     /// <summary>False when the owner already shows the title, such as a dialog.</summary>
     public bool ShowsTitle { get; set; } = true;
 
+    /// <summary>
+    /// For a page whose list closed with the focused row. Focus would land on the search box above and scroll this
+    /// result out of view, and its button is the only next step.
+    /// </summary>
+    public void FocusRefresh() => DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+    {
+        if (IsLoaded && RefreshButton is { Visibility: Visibility.Visible, IsEnabled: true })
+            RefreshButton.Focus(FocusState.Programmatic);
+    });
+
     private void Outcome_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(OutcomeBannerViewModel.Current))

@@ -689,6 +689,8 @@ function Assert-OwnedSessionJourney {
     Invoke-Button 'PrimaryButton'
     $failedRefreshTrace = "$networkTrace,$networkDeleteTrace"
     $networkTrace = "$failedRefreshTrace,$networkRereadTrace"
+    # The list closes with the focused row, and the search box above would scroll the result away.
+    Assert-FocusedId 'NetworksOutcomeRefresh' 'keyboard focus on Refresh inventory after the network list closed'
     Assert-FailedRefreshRecovery 'NetworksOutcome' 'NetworksDeleteSucceeded' '' 'network Delete' `
         'network-delete-refresh-failed' $failedRefreshTrace $networkTrace 0 0 {
             # A network read always asks first, from the result as well as from the toolbar.
