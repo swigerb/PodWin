@@ -12,6 +12,11 @@ namespace PodWin.App.Controls;
 /// </summary>
 internal static class InfoBarVoice
 {
+    // Narrator tells one kind of notification from another by this id, so each bar has its own.
+    public const string OperationOutcome = "PodWinOperationOutcome";
+    public const string AgentSandboxesAction = "PodWinAgentSandboxesAction";
+    public const string RetainedStorageNotice = "PodWinRetainedStorageNotice";
+
     /// <summary>Creates the peer of the bar before it first opens.</summary>
     public static void Prepare(InfoBar bar) => FrameworkElementAutomationPeer.CreatePeerForElement(bar);
 

@@ -82,11 +82,11 @@ public sealed partial class AgentSandboxesPage : Page
 
     private void LastAction_OpenResultChanged(object? sender, EventArgs e) =>
         InfoBarVoice.SayChange(
-            AgentSandboxesLastAction, ViewModel.LastActionTitle, ViewModel.LastAction, "PodWinAgentSandboxesAction");
+            AgentSandboxesLastAction, ViewModel.LastActionTitle, ViewModel.LastAction, InfoBarVoice.AgentSandboxesAction);
 
     private void RetainedStorage_OpenNoticeChanged(object? sender, EventArgs e) =>
         InfoBarVoice.SayChange(
-            RetainedNotice, "", ViewModel.RetainedStorage!.Notice, "PodWinRetainedStorageNotice");
+            RetainedNotice, "", ViewModel.RetainedStorage!.Notice, InfoBarVoice.RetainedStorageNotice);
 
     private async void RuntimeUnavailableGuide_Click(object sender, RoutedEventArgs e)
     {

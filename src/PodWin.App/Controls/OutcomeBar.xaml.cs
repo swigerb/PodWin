@@ -422,7 +422,7 @@ public sealed partial class OutcomeBar : UserControl
     private void Outcome_OpenResultChanged(object? sender, EventArgs e)
     {
         if (outcome?.Current is { } current)
-            InfoBarVoice.SayChange(Bar, current.Title, current.Message, "PodWinOperationOutcome");
+            InfoBarVoice.SayChange(Bar, current.Title, current.Message, InfoBarVoice.OperationOutcome);
     }
 
     // Outcome changes close the bar too. Only the close button is the user's own choice.
