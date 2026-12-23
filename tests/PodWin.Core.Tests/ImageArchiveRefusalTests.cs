@@ -115,6 +115,17 @@ public sealed class ImageArchiveRefusalTests
 
     private static bool NotGzipped(string layout) => !Gzipped(layout);
 
+    // The layers in the archive are gzip files.
+    private static bool GzipLayers(string layout) => ArchiveLayouts.HasGzipLayers(layout);
+
+    // The second layer is stored as the given bytes, and the others as they are.
+    private static Func<TinyImage, TinyImage> StoreSecond(byte[] bytes) =>
+        _ => new() { StoreLayer = (index, unpacked) => index == 1 ? bytes : unpacked };
+
+    // The second layer is stored as a gzip file that a change has damaged. The others are good gzip files.
+    private static Func<TinyImage, TinyImage> GzipSecond(Func<byte[], byte[]> damage) =>
+        _ => new() { StoreLayer = (index, unpacked) => index == 1 ? damage(TestArchive.Gzip(unpacked)) : TestArchive.Gzip(unpacked) };
+
     // Changes the index.json of an OCI layout. No hash covers it, so no other document changes.
     private static Action<ArchiveModel> EditIndex(Action<JsonObject> edit) => model =>
     {
@@ -284,7 +295,7 @@ public sealed class ImageArchiveRefusalTests
         new("config-name-is-not-a-known-form", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: ManifestJson,
             Model: Manifest(text => System.Text.RegularExpressions.Regex.Replace(text, "\"Config\":\"[^\"]*\"", "\"Config\":\"config.json\""))),
         new("layer-name-is-not-a-known-form", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: HashNamedFiles, Layer: 1,
-            Model: Manifest(text => text.Replace(".tar\"", ".layer\""))),
+            Model: Manifest(text => System.Text.RegularExpressions.Regex.Replace(text, "\\.tar(\\.gz)?\"", ".layer\""))),
         new("manifest-names-a-parent-folder", ImageArchiveRefusal.UnsafeName, AppliesTo: ManifestJson, Layer: 1,
             Model: Manifest(text => text.Replace("\"Layers\":[\"", "\"Layers\":[\"../"))),
         new("manifest-uses-a-layer-from-a-url", ImageArchiveRefusal.ForeignLayer, AppliesTo: ManifestJson,
@@ -354,7 +365,7 @@ public sealed class ImageArchiveRefusalTests
         new("layer-is-missing", ImageArchiveRefusal.MissingMember, Layer: 2,
             Model: model => model.Members.Remove(model.Layers[1])),
         new("layer-is-swapped", ImageArchiveRefusal.HashMismatch, AppliesTo: NotLegacy, Layer: 2,
-            Model: model => model.Layers[1].Data = [.. model.Layers[1].Data[..^1024], .. new byte[2048]]),
+            Model: model => Swap(model.Layers[1])),
         new("layer-is-not-a-tar", ImageArchiveRefusal.NotAnArchive, Layer: 2, Image: ReplaceLayer(1, Fill(2048))),
         new("layer-is-empty", ImageArchiveRefusal.NotAnArchive, Layer: 2, Image: ReplaceLayer(1, [])),
         new("layer-is-cut-inside-a-header", ImageArchiveRefusal.TarTruncated, Layer: 2, Image: ChangeLayer(1, bytes => bytes[..1300])),
@@ -377,6 +388,34 @@ public sealed class ImageArchiveRefusalTests
             Image: ReplaceLayer(1, new RawTar().File("sparse", [], patch: h => h[156] = (byte)'S').ToArray())),
         new("layer-has-an-unknown-kind-of-entry", ImageArchiveRefusal.UnsupportedMemberType, Layer: 2,
             Image: ReplaceLayer(1, new RawTar().File("odd", [], patch: h => h[156] = (byte)'Z').ToArray())),
+
+        // Layers that are not plain tar archives: other compression, and gzip that is damaged or gives out too much.
+        new("layer-is-zstd", ImageArchiveRefusal.UnsupportedCompression, Layer: 2, Detail: "zstd",
+            Image: StoreSecond([0x28, 0xB5, 0x2F, 0xFD, 1, 2, 3, 4])),
+        new("layer-is-bzip2", ImageArchiveRefusal.UnsupportedCompression, Layer: 2, Detail: "bzip2",
+            Image: StoreSecond([(byte)'B', (byte)'Z', (byte)'h', (byte)'9', 1, 2, 3, 4])),
+        new("layer-is-xz", ImageArchiveRefusal.UnsupportedCompression, Layer: 2, Detail: "xz",
+            Image: StoreSecond([0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00, 1, 2, 3])),
+        new("layer-gzip-method-is-not-deflate", ImageArchiveRefusal.GzipDamaged, AppliesTo: GzipLayers, Layer: 2, Detail: "header",
+            Image: GzipSecond(gzip => { gzip[2] = 7; return gzip; })),
+        new("layer-gzip-is-cut", ImageArchiveRefusal.GzipDamaged, AppliesTo: GzipLayers, Layer: 2, Detail: Defect.AnyDetail,
+            Image: GzipSecond(gzip => gzip[..(gzip.Length / 2)])),
+        new("layer-gzip-checksum-is-wrong", ImageArchiveRefusal.GzipDamaged, AppliesTo: GzipLayers, Layer: 2, Detail: "checksum",
+            Image: GzipSecond(gzip => { gzip[^8] ^= 1; return gzip; })),
+        new("layer-gzip-has-trailing-zeros", ImageArchiveRefusal.GzipTrailingData, AppliesTo: GzipLayers, Layer: 2,
+            Image: GzipSecond(gzip => [.. gzip, 0, 0, 0, 0])),
+        new("layer-gzip-has-a-second-member", ImageArchiveRefusal.GzipSeveralMembers, AppliesTo: GzipLayers, Layer: 2,
+            Image: GzipSecond(gzip => [.. gzip, .. TestArchive.Gzip([1])])),
+        new("layer-is-packed-twice", ImageArchiveRefusal.NotAnArchive, AppliesTo: GzipLayers, Layer: 2,
+            Image: GzipSecond(gzip => TestArchive.Gzip(gzip))),
+        new("layer-gzip-expands-far-more-than-its-size", ImageArchiveRefusal.ExpansionTooLarge, AppliesTo: GzipLayers, Layer: 2,
+            Detail: "20",
+            Image: _ => new()
+            {
+                Layers = [layers[0], [.. layers[1], .. new byte[3_000_000]], layers[2]],
+                StoreLayer = (_, unpacked) => TestArchive.Gzip(unpacked)
+            },
+            Limits: _ => Lower(limits => limits with { GzipRatioFloorBytes = 100_000, GzipRatio = 20 })),
 
         // Names in the layout of Docker 25, where every file is a blob named by its hash.
         new("blob-folder-has-another-hash-algorithm", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Blobs, Layer: 1,
@@ -434,7 +473,7 @@ public sealed class ImageArchiveRefusalTests
         new("legacy-hard-link-points-to-another-layer", ImageArchiveRefusal.DiffIdMismatch, AppliesTo: Legacy, Layer: 2,
             Model: model => ReplaceWithHardLink(model.Layers[1], model.Layers[0].Name)),
         new("legacy-layer-is-swapped", ImageArchiveRefusal.DiffIdMismatch, AppliesTo: Legacy, Layer: 2,
-            Model: model => model.Layers[1].Data = [.. model.Layers[1].Data[..^1024], .. new byte[2048]]),
+            Model: model => Swap(model.Layers[1])),
         new("legacy-layer-name-is-not-a-hash-folder", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Legacy, Layer: 1,
             Model: Manifest(text => System.Text.RegularExpressions.Regex.Replace(text, "\"Layers\":\\[\"[0-9a-f]{64}/", "\"Layers\":[\"layer1/"))),
 
@@ -607,6 +646,16 @@ public sealed class ImageArchiveRefusalTests
         member.Data = [];
     }
 
+    // A layer that is another layer than its name says, in the form that the archive stores it in: still a good tar, and
+    // still gzip when it was gzip.
+    private static void Swap(Member layer)
+    {
+        var gzip = TestArchive.IsGzip(layer.Data);
+        var bytes = gzip ? TestArchive.Gunzip(layer.Data) : layer.Data;
+        byte[] swapped = [.. bytes[..^1024], .. new byte[2048]];
+        layer.Data = gzip ? TestArchive.Gzip(swapped) : swapped;
+    }
+
     private static void ReplaceWithHardLink(Member member, string target)
     {
         member.Type = '1';
@@ -671,6 +720,28 @@ public sealed class ImageArchiveRefusalTests
             tar.File($"etc/file{i}", [1]);
         var limits = Lower(l => l with { MaxOuterMembers = 10 });
         Assert.Equal(ImageArchiveRefusal.RootFilesystemExport, ArchiveRun.Refusal(tar.ToArray(), limits).Reason);
+    }
+
+    [Fact]
+    public void ALayerThatNothingUsesAndThatFailsIsIgnoredButWhatItUnpackedCounts()
+    {
+        // Each of these is a gzip layer with more than the allowed zeros after its end marker. A manifest does not name it.
+        // It is not an error of the archive, but its unpacked bytes are work that PodWin did, and they add up to the limit.
+        var real = layers.Sum(layer => (long)layer.Length);
+        var limits = Lower(l => l with { MaxUnpackedBytes = real + 300_000 });
+        byte[] Archive(int unused)
+        {
+            var model = ImageArchiveBuilder.DockerBlobs(new TinyImage());
+            for (var i = 0; i < unused; i++)
+            {
+                var layer = TestArchive.Gzip([.. layers[2][..^1024], .. new byte[100_000 + i]]);
+                model.Members.Add(Member.File("blobs/sha256/" + TestArchive.Sha256(layer), layer));
+            }
+            return model.ToTar();
+        }
+
+        Assert.Equal(3, ArchiveRun.Plan(Archive(1), limits).Facts.LayerCount);
+        Assert.Equal(ImageArchiveRefusal.UnpackedTooLarge, ArchiveRun.Refusal(Archive(10), limits).Reason);
     }
 
     [Fact]

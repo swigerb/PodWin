@@ -217,7 +217,7 @@ internal sealed class ArchiveModel
 }
 
 /// <summary>A tiny Linux image, and the bytes that every layout of it is made from.</summary>
-internal sealed class TinyImage
+internal sealed record TinyImage
 {
     public IReadOnlyList<string> Tags { get; init; } = ["example.invalid/base:v2", "example.invalid/base:local"];
     public string Os { get; init; } = "linux";
@@ -226,6 +226,15 @@ internal sealed class TinyImage
 
     /// <summary>The unpacked layers, base first. Each is a tar archive with its end marker.</summary>
     public IReadOnlyList<byte[]> Layers { get; init; } = DefaultLayers();
+
+    /// <summary>
+    /// How an archive stores a layer, from the index of the layer and its unpacked bytes: unchanged when it is null, or
+    /// packed by gzip. Names and hashes in the archive are those of the stored bytes. The config always lists the hashes of
+    /// the unpacked layers.
+    /// </summary>
+    public Func<int, byte[], byte[]>? StoreLayer { get; init; }
+
+    public byte[] Stored(int index) => StoreLayer?.Invoke(index, Layers[index]) ?? Layers[index];
 
     /// <summary>Another config than the one built from the layers, for a config that does not match.</summary>
     public byte[]? ConfigOverride { get; init; }
@@ -284,6 +293,16 @@ internal static class TestArchive
         return output.ToArray();
     }
 
+    public static byte[] Gunzip(byte[] bytes)
+    {
+        using var gzip = new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress);
+        using var output = new MemoryStream();
+        gzip.CopyTo(output);
+        return output.ToArray();
+    }
+
+    public static bool IsGzip(byte[] bytes) => bytes.Length >= 2 && bytes[0] == 0x1F && bytes[1] == 0x8B;
+
     public static byte[] Utf8(string text) => Encoding.UTF8.GetBytes(text);
 
     private static readonly JsonSerializerOptions readableJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
@@ -314,11 +333,13 @@ internal static class ImageArchiveBuilder
         var configMember = Member.File(configName, config);
         var layerMembers = new List<Member>();
         var byHash = new Dictionary<string, Member>();
-        foreach (var layer in image.Layers)
+        for (var i = 0; i < image.Layers.Count; i++)
         {
-            var hash = TestArchive.Sha256(layer);
+            // go-containerregistry names a layer by the hash of the bytes that it stores, and ends the name in .tar.gz for gzip.
+            var stored = image.Stored(i);
+            var hash = TestArchive.Sha256(stored);
             if (!byHash.TryGetValue(hash, out var member))
-                byHash[hash] = member = Member.File(hash + ".tar", layer);
+                byHash[hash] = member = Member.File(hash + (TestArchive.IsGzip(stored) ? ".tar.gz" : ".tar"), stored);
             layerMembers.Add(member);
         }
         var manifest = Member.File("manifest.json",
@@ -351,13 +372,14 @@ internal static class ImageArchiveBuilder
         var configMember = Member.File(BlobName(config), config);
         var blobs = new SortedDictionary<string, Member>(StringComparer.Ordinal) { [configMember.Name] = configMember };
         var layerMembers = new List<Member>();
-        var sizes = new Dictionary<string, int>();
-        foreach (var layer in image.Layers)
+        var sizes = new Dictionary<string, (string Stored, int Size)>();
+        for (var i = 0; i < image.Layers.Count; i++)
         {
-            var name = BlobName(layer);
+            var stored = image.Stored(i);
+            var name = BlobName(stored);
             if (!blobs.TryGetValue(name, out var member))
-                blobs[name] = member = Member.File(name, layer);
-            sizes[TestArchive.Sha256(layer)] = layer.Length;
+                blobs[name] = member = Member.File(name, stored);
+            sizes[TestArchive.Sha256(image.Layers[i])] = (TestArchive.Sha256(stored), stored.Length);
             layerMembers.Add(member);
         }
 
@@ -383,8 +405,8 @@ internal static class ImageArchiveBuilder
         var index = Member.File("index.json", TestArchive.Utf8(
             "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.index.v1+json\",\"manifests\":[" + descriptors + "]}"));
         var layerSources = string.Join(",", sizes.Select(pair =>
-            $"\"sha256:{pair.Key}\":{{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar\",\"size\":{pair.Value}," +
-            $"\"digest\":\"sha256:{pair.Key}\"}}"));
+            $"\"sha256:{pair.Key}\":{{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar\",\"size\":{pair.Value.Size}," +
+            $"\"digest\":\"sha256:{pair.Value.Stored}\"}}"));
         var plainManifest = TestArchive.DockerManifestText(
             configMember.Name, image.Tags, layerMembers.Select(member => member.Name));
         var manifest = Member.File("manifest.json",
@@ -439,7 +461,7 @@ internal static class ImageArchiveBuilder
             else
             {
                 folderOf[hash] = id;
-                layer = Member.File(id + "/layer.tar", image.Layers[i]);
+                layer = Member.File(id + "/layer.tar", image.Stored(i));
             }
             members.Add(layer);
             layerMembers.Add(layer);
@@ -468,12 +490,13 @@ internal static class ImageArchiveBuilder
         var members = new List<Member>();
         var layerMembers = new List<Member>();
         var byHash = new Dictionary<string, Member>();
-        foreach (var layer in image.Layers)
+        for (var i = 0; i < image.Layers.Count; i++)
         {
-            var hash = TestArchive.Sha256(layer);
+            var stored = image.Stored(i);
+            var hash = TestArchive.Sha256(stored);
             if (!byHash.TryGetValue(hash, out var member))
             {
-                byHash[hash] = member = Member.File(hash + ".tar", layer);
+                byHash[hash] = member = Member.File(hash + ".tar", stored);
                 members.Add(member);
             }
             layerMembers.Add(member);
@@ -523,8 +546,13 @@ internal static class ImageArchiveBuilder
     private static JsonObject OciManifestJson(TinyImage image)
     {
         var layers = new JsonArray();
-        foreach (var layer in image.Layers)
-            layers.Add(OciDescriptor("application/vnd.oci.image.layer.v1.tar", layer));
+        for (var i = 0; i < image.Layers.Count; i++)
+        {
+            var stored = image.Stored(i);
+            layers.Add(OciDescriptor(
+                TestArchive.IsGzip(stored) ? "application/vnd.oci.image.layer.v1.tar+gzip" : "application/vnd.oci.image.layer.v1.tar",
+                stored));
+        }
         return new()
         {
             ["schemaVersion"] = 2,
@@ -583,7 +611,7 @@ internal static class ImageArchiveBuilder
     {
         var blobs = new OciBlobs();
         var config = blobs.Add(image.Config);
-        var layers = image.Layers.Select(blobs.Add).ToList();
+        var layers = Enumerable.Range(0, image.Layers.Count).Select(i => blobs.Add(image.Stored(i))).ToList();
         var manifest = blobs.Add(TestArchive.Json(OciManifestJson(image)));
         var descriptors = new JsonArray();
         foreach (var tag in image.Tags)
@@ -604,7 +632,7 @@ internal static class ImageArchiveBuilder
     {
         var blobs = new OciBlobs();
         var config = blobs.Add(image.Config);
-        var layers = image.Layers.Select(blobs.Add).ToList();
+        var layers = Enumerable.Range(0, image.Layers.Count).Select(i => blobs.Add(image.Stored(i))).ToList();
         var manifest = blobs.Add(TestArchive.Json(OciManifestJson(image)));
 
         var statement = TestArchive.Utf8(
@@ -662,19 +690,30 @@ internal static class ImageArchiveBuilder
 internal static class ArchiveLayouts
 {
     public const string GzipSuffix = "+gz";
+    public const string GzipLayersSuffix = "+gzl";
 
     private static readonly string[] plain =
         ["flat", "flat-bare", "docker-blobs", "docker-legacy", "podman", "oci-podman", "oci-buildx"];
 
-    // Every layout also comes as a .tar.gz of itself.
-    private static readonly string[] all = [.. plain, .. plain.Select(name => name + GzipSuffix)];
+    // Every layout also comes with gzip layers, and as a .tar.gz of itself, and both.
+    private static readonly string[] all =
+    [
+        .. plain,
+        .. plain.Select(name => name + GzipSuffix),
+        .. plain.Select(name => name + GzipLayersSuffix),
+        .. plain.Select(name => name + GzipLayersSuffix + GzipSuffix)
+    ];
 
     public static IReadOnlyList<string> All => all;
 
+    /// <summary>The whole archive is a gzip file.</summary>
     public static bool IsGzip(string layout) => layout.EndsWith(GzipSuffix, StringComparison.Ordinal);
 
-    /// <summary>The layout without the gzip around it.</summary>
-    public static string BaseOf(string layout) => IsGzip(layout) ? layout[..^GzipSuffix.Length] : layout;
+    /// <summary>The layers in the archive are gzip files.</summary>
+    public static bool HasGzipLayers(string layout) => layout.Contains(GzipLayersSuffix, StringComparison.Ordinal);
+
+    /// <summary>The layout without the gzip around the archive or around its layers.</summary>
+    public static string BaseOf(string layout) => layout.Contains('+', StringComparison.Ordinal) ? layout[..layout.IndexOf('+', StringComparison.Ordinal)] : layout;
 
     public static TheoryData<string> Names()
     {
@@ -684,17 +723,23 @@ internal static class ArchiveLayouts
         return data;
     }
 
-    public static ArchiveModel Model(string layout, TinyImage image) => BaseOf(layout) switch
+    public static ArchiveModel Model(string layout, TinyImage image)
     {
-        "flat" => ImageArchiveBuilder.Flat(image),
-        "flat-bare" => ImageArchiveBuilder.Flat(image, bareConfigName: true),
-        "docker-blobs" => ImageArchiveBuilder.DockerBlobs(image),
-        "docker-legacy" => ImageArchiveBuilder.DockerLegacy(image),
-        "podman" => ImageArchiveBuilder.Podman(image),
-        "oci-podman" => ImageArchiveBuilder.OciPodman(image),
-        "oci-buildx" => ImageArchiveBuilder.OciBuildx(image),
-        _ => throw new ArgumentOutOfRangeException(nameof(layout), layout, null)
-    };
+        // A fixture that says how a layer is stored keeps its say, whatever the layout.
+        if (HasGzipLayers(layout) && image.StoreLayer is null)
+            image = image with { StoreLayer = (_, bytes) => TestArchive.Gzip(bytes) };
+        return BaseOf(layout) switch
+        {
+            "flat" => ImageArchiveBuilder.Flat(image),
+            "flat-bare" => ImageArchiveBuilder.Flat(image, bareConfigName: true),
+            "docker-blobs" => ImageArchiveBuilder.DockerBlobs(image),
+            "docker-legacy" => ImageArchiveBuilder.DockerLegacy(image),
+            "podman" => ImageArchiveBuilder.Podman(image),
+            "oci-podman" => ImageArchiveBuilder.OciPodman(image),
+            "oci-buildx" => ImageArchiveBuilder.OciBuildx(image),
+            _ => throw new ArgumentOutOfRangeException(nameof(layout), layout, null)
+        };
+    }
 
     /// <summary>The bytes of a model in the transport of the layout: a tar, or a tar that gzip packed.</summary>
     public static byte[] Pack(string layout, ArchiveModel model) =>
@@ -712,5 +757,6 @@ internal static class ArchiveLayouts
     };
 
     public static ImageArchiveCompression CompressionOf(string layout) =>
-        IsGzip(layout) ? ImageArchiveCompression.Archive : ImageArchiveCompression.None;
+        (IsGzip(layout) ? ImageArchiveCompression.Archive : ImageArchiveCompression.None) |
+        (HasGzipLayers(layout) ? ImageArchiveCompression.Layers : ImageArchiveCompression.None);
 }

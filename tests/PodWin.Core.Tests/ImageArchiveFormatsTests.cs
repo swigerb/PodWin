@@ -1,4 +1,5 @@
 using System.Formats.Tar;
+using System.IO.Compression;
 using System.Text.Json.Nodes;
 using PodWin.Core.Archives;
 
@@ -174,6 +175,39 @@ public sealed class ImageArchiveFormatsTests
 
         AssertSameBytes(ArchiveRun.Expected(repeated), ArchiveRun.Output(model.ToTar()));
         Assert.Equal(3, ArchiveRun.Plan(model.ToTar()).Facts.LayerCount);
+    }
+
+    [Theory]
+    [MemberData(nameof(Layouts))]
+    public void GzipLayersAtEveryLevelAreRead(string layout)
+    {
+        var levels = new[] { CompressionLevel.Optimal, CompressionLevel.NoCompression, CompressionLevel.Fastest };
+        var packed = image with { StoreLayer = (index, bytes) => TestArchive.Gzip(bytes, levels[index % levels.Length]) };
+        var archive = ArchiveLayouts.Build(layout, packed);
+        AssertSameBytes(ArchiveRun.Expected(image), ArchiveRun.Output(archive));
+        Assert.True(ArchiveRun.Plan(archive).Facts.Compression.HasFlag(ImageArchiveCompression.Layers));
+    }
+
+    [Theory]
+    [InlineData("oci-podman", true)]
+    [InlineData("oci-buildx", true)]
+    [InlineData("oci-podman", false)]
+    [InlineData("oci-buildx", false)]
+    public void TheMediaTypeOfAnOciLayerDoesNotDecideHowItIsRead(string layout, bool gzipBlob)
+    {
+        // The descriptor says the other kind than what the blob is. What counts is the bytes, as for Docker's own loader.
+        var packed = image with { StoreLayer = gzipBlob ? new Func<int, byte[], byte[]>((_, bytes) => TestArchive.Gzip(bytes)) : null };
+        var model = ArchiveLayouts.Model(layout, packed);
+        OciEdit.EditBlob(model, model.ImageManifest!, root =>
+        {
+            foreach (var descriptor in root["layers"]!.AsArray())
+            {
+                descriptor!["mediaType"] = gzipBlob
+                    ? "application/vnd.oci.image.layer.v1.tar"
+                    : "application/vnd.oci.image.layer.v1.tar+gzip";
+            }
+        });
+        AssertSameBytes(ArchiveRun.Expected(image), ArchiveRun.Output(model.ToTar()));
     }
 
     private static JsonObject PlatformEntry(string architecture, string? variant = null, string fill = "c")

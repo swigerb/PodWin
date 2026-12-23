@@ -82,10 +82,12 @@ public sealed class SavedImageArchiveTests
     }
 
     [Theory]
-    [InlineData("saved.tar.gz")]
-    [InlineData("saved.tgz")]
-    [InlineData("SAVED.TAR.GZ")]
-    public async Task AnArchiveThatGzipPackedIsCheckedAndCopiedAsTheSameImage(string fileName)
+    [InlineData("docker-blobs+gz", "saved.tar.gz")]
+    [InlineData("docker-blobs+gz", "saved.tgz")]
+    [InlineData("oci-buildx+gzl+gz", "SAVED.TAR.GZ")]
+    [InlineData("flat+gzl", "saved.tar")]
+    [InlineData("oci-podman+gzl", "saved.tar")]
+    public async Task AnArchiveThatGzipPackedIsCheckedAndCopiedAsTheSameImage(string layout, string fileName)
     {
         var workspace = ArchiveStagerTests.NewWorkspace();
         try
@@ -94,7 +96,7 @@ public sealed class SavedImageArchiveTests
             var big = new RawTar().File("data/big", Enumerable.Range(0, 700_001).Select(i => (byte)(i * 31 % 251)).ToArray()).ToArray();
             var large = new TinyImage { Layers = [TinyImage.DefaultLayers()[0], big, TinyImage.DefaultLayers()[2]] };
             var source = Path.Combine(workspace, fileName);
-            var bytes = ArchiveLayouts.Build("docker-blobs+gz", large);
+            var bytes = ArchiveLayouts.Build(layout, large);
             await File.WriteAllBytesAsync(source, bytes);
             var staging = new StoreImageLoadStaging(() => workspace);
             var reports = new List<ArchiveCopyProgress>();
@@ -102,7 +104,7 @@ public sealed class SavedImageArchiveTests
             var checkResult = await staging.CheckAsync(
                 new(source, fileName, bytes.Length), new ImmediateProgress(reports.Add), default);
             using var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
-            Assert.Equal(ImageArchiveCompression.Archive, check.Facts.Compression);
+            Assert.Equal(ArchiveLayouts.CompressionOf(layout), check.Facts.Compression);
             Assert.Equal(large.Layers.Sum(layer => (long)layer.Length), check.Facts.UnpackedBytes);
             Assert.Equal(bytes.Length, check.Facts.SourceBytes);
             // The progress counts the bytes of the file, which are the packed bytes, up to the end of the file.

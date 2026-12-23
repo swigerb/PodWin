@@ -73,7 +73,7 @@ internal static class ImageArchiveInput
 
     /// <summary>Opens a gzip stream for a layer.</summary>
     public static Stream OpenGzip(Stream input, ImageArchiveLimits limits, CancellationToken token) =>
-        throw Unsupported(StoredCompression.Gzip);
+        new GzipDecoderStream(input, limits, token);
 
     // An empty archive starts with an empty block. A header with a tar magic but a wrong checksum is a damaged tar,
     // which the reader names; anything else is not an archive.

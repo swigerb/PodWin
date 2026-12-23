@@ -224,6 +224,7 @@ internal sealed class ImageArchiveScanner(
     private bool ScanLayer(ReadOnlyMemory<byte> prefix, Stream hashing, OuterMember member)
     {
         IncrementalHash? unpackedHash = null;
+        MeasuringReadStream? measuring = null;
         try
         {
             var input = new PrefixedStream(prefix, hashing);
@@ -232,11 +233,18 @@ internal sealed class ImageArchiveScanner(
             {
                 unpacked = ImageArchiveInput.OpenGzip(input, limits, token);
                 unpackedHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                // What comes out has to start like a tar archive, as a layer that is not packed has to.
+                var head = new byte[512];
+                var headLength = ReadUpTo(unpacked, head);
+                if (!TarLayerScanner.LooksLikeHeader(head.AsSpan(0, headLength)) &&
+                    !(headLength == head.Length && !head.AsSpan().ContainsAnyExcept((byte)0)))
+                    throw new ImageArchiveRefusedException(ImageArchiveRefusal.NotAnArchive);
+                unpacked = new PrefixedStream(head.AsMemory(0, headLength), unpacked);
             }
             else if (member.Compression != StoredCompression.None)
                 return true;
 
-            var measuring = new MeasuringReadStream(unpacked, unpackedHash, limits.MaxLayerBytes, ImageArchiveRefusal.LayerTooLarge);
+            measuring = new MeasuringReadStream(unpacked, unpackedHash, limits.MaxLayerBytes, ImageArchiveRefusal.LayerTooLarge);
             var entries = TarLayerScanner.Scan(measuring, limits, budget, token);
             budget.AddUnpacked(measuring.BytesRead);
             member.Layer = new LayerScan
@@ -252,6 +260,10 @@ internal sealed class ImageArchiveScanner(
             exception.Reason is not (ImageArchiveRefusal.TooManyEntries or ImageArchiveRefusal.UnpackedTooLarge))
         {
             member.LayerFailure = exception;
+            // What a damaged layer gave out before it failed was still unpacked, and counts against the total, so that many
+            // small streams that each expand far cannot be used to keep PodWin busy.
+            if (measuring is not null)
+                budget.AddUnpacked(measuring.BytesRead);
             // The rest of the member is skipped, so a damaged layer cannot have a hash.
             return false;
         }

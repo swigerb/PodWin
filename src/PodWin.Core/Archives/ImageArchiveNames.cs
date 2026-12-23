@@ -84,5 +84,5 @@ internal static class ImageArchiveNames
 
     /// <summary>A member whose name makes it worth reading as a layer, before any manifest says which members are layers.</summary>
     public static bool IsLayerCandidate(string name) =>
-        Classify(name, out _) is NameForm.HashTar or NameForm.BlobPath or NameForm.LegacyLayer;
+        Classify(name, out _) is NameForm.HashTar or NameForm.HashTarGz or NameForm.BlobPath or NameForm.LegacyLayer;
 }
