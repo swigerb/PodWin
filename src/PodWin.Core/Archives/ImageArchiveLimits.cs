@@ -46,8 +46,11 @@ internal sealed record ImageArchiveLimits
     /// </summary>
     public long MaxMemberTextBytes { get; init; } = 8L * 1024 * 1024;
 
-    /// <summary>A gzip stream is stopped when it gives out more than this and more than <see cref="GzipRatio"/> times its input.</summary>
-    public long GzipRatioFloorBytes { get; init; } = 256L * 1024 * 1024;
+    /// <summary>
+    /// A gzip stream is stopped when it gives out more than this and more than <see cref="GzipRatio"/> times its input. A layer
+    /// with a file of 300 MiB of zeros is real, so the ratio is not asked about anything smaller than 1 GiB.
+    /// </summary>
+    public long GzipRatioFloorBytes { get; init; } = 1024L * 1024 * 1024;
 
     public int GzipRatio { get; init; } = 200;
 

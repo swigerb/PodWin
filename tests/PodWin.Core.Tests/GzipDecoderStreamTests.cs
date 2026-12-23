@@ -584,6 +584,40 @@ public sealed class GzipDecoderStreamTests
     }
 
     [Fact]
+    public void AStreamIsNotStoppedBelowOneGibibyteWhateverItsRatioIs()
+    {
+        // About 280 MiB of one byte, which a layer can hold as a file of zeros, from about 300 KB: a ratio of 1,000, which is far
+        // over 200. The product limits used to ask about the ratio from 256 MiB, and now ask from 1 GiB. The test reads 270 MB.
+        var literalLengths = new byte[286];
+        literalLengths['a'] = 2;
+        literalLengths[256] = 2;
+        literalLengths[285] = 1;
+        var distanceLengths = new byte[30];
+        distanceLengths[0] = 1;
+        var literal = HuffmanCodes.From(literalLengths);
+        var distance = HuffmanCodes.From(distanceLengths);
+        var bits = new DeflateBits();
+        DeflateBlocks.Header(bits, true, literalLengths, distanceLengths);
+        literal.Write(bits, 'a');
+        for (var i = 0; i < 1_100_000; i++)
+            DeflateBlocks.Match(bits, literal, distance, 258, 1);
+        literal.Write(bits, 256);
+        var gzip = Member(bits.ToArray(), []);
+        const long wanted = 270_000_000;
+        Assert.True(wanted > 256L * 1024 * 1024 && wanted / (double)gzip.Length > 500);
+
+        using var decoder = new GzipDecoderStream(new MemoryStream(gzip), ImageArchiveLimits.Default, default);
+        var buffer = new byte[1 << 16];
+        long read = 0;
+        while (read < wanted)
+        {
+            var count = decoder.Read(buffer, 0, buffer.Length);
+            Assert.True(count > 0);
+            read += count;
+        }
+    }
+
+    [Fact]
     public void AStreamThatIsStoppedIsStoppedBeforeItIsReadToTheEnd()
     {
         var limits = ImageArchiveLimits.Default with { GzipRatioFloorBytes = 100_000, GzipRatio = 50 };

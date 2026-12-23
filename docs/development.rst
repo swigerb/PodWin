@@ -1253,8 +1253,9 @@ needs a big file:
   kept, because nothing can follow it;
 * JSON: 1 MiB for one document, 8 MiB for all documents held in memory together, and
   32 levels;
-* gzip: a stream is stopped when it gave out more than 256 MiB and that is more than 200
-  times its input. A gzip file may unpack to at most 33 GiB. A stream may have 1,024
+* gzip: a stream is stopped when it gave out more than 1 GiB and that is more than 200
+  times its input, so that a layer with a file of 300 MiB of zeros is read. A gzip file
+  may unpack to at most 33 GiB. A stream may have 1,024
   blocks of dynamic codes that give out nothing, and after that each further block has
   to bring 1 KiB of output on average. Such a block costs the work for its code tables,
   and without this rule a file of 16 GiB could keep a check busy for hours without giving
