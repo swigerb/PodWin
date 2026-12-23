@@ -43,7 +43,7 @@ jobs:
             'default', '-Maximize', '-MinimumSize', '-LargeInventory', '-LargeInventory -MinimumSize'
             '-PrerequisiteRetry', '-UnknownArchitecture', '-DialogGeometry', '-MissingGuide', '-ConsentPreview'
             '-OwnedSession', '-OwnedStartFailure', '-EmptyPicker', '-EmptyPicker -Language de-DE'
-            '-SandboxDestinations', '-RetainedStorage', '-CommandPalette -RightToLeft', '-AccessKeyTips'
+            '-SandboxDestinations', '-RetainedStorage', '-StorageInsights', '-CommandPalette -RightToLeft', '-AccessKeyTips'
             '-ImagePicker', '-ImagePicker -MinimumSize', '-ImagePull', '-ImagePull -PseudoLocale'
             '-ImageLoad', '-ImageRemove', '-ImagePrune', '-PseudoLocale'
             '-Volumes', '-Volumes -MinimumSize', '-Volumes -RightToLeft', '-Volumes -PseudoLocale'
