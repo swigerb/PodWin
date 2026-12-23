@@ -174,6 +174,13 @@ launch-at-sign-in confirmation):
 
 These checks stay unchecked until that evidence exists.
 
+The review of a sandbox trial has a **What to run** list as its first control, above the
+fields. The list stays out of the Tab order until the dialog is open, so the review opens
+on **Cancel**. The ``-HumanTrialProbes`` scenario drives the list with a fake runtime. An
+authorized owner also records that Narrator reads the list's name and the chosen command,
+and that the fields below the list show that command, at 100 percent and 200 percent text
+and in high contrast.
+
 Settings verification (owner-gated)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
