@@ -1443,6 +1443,11 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerDetailsPropertyImage" xml:space="preserve"><value>Image</value></data>
   <data name="ContainerDetailsPropertyCreated" xml:space="preserve"><value>Created</value></data>
   <data name="ContainerDetailsPropertyState" xml:space="preserve"><value>State</value></data>
+  <data name="ContainerDetailsPropertyHealth" xml:space="preserve"><value>Health</value></data>
+  <data name="ContainerDetailsPropertyHealthFailures" xml:space="preserve"><value>Failures in a row</value></data>
+  <data name="ContainerDetailsPropertyHealthLastCheck" xml:space="preserve"><value>Last health check</value></data>
+  <data name="ContainerDetailsHealthNoCheck" xml:space="preserve"><value>No health check</value></data>
+  <data name="ContainerDetailsHealthNotRunning" xml:space="preserve"><value>Not running</value></data>
   <data name="ContainerDetailsPropertyExitCode" xml:space="preserve"><value>Exit code</value></data>
   <data name="ContainerDetailsPropertyUser" xml:space="preserve"><value>User</value></data>
   <data name="ContainerDetailsPropertyWorkingDirectory" xml:space="preserve"><value>Working directory</value></data>
@@ -1744,6 +1749,10 @@ Metadata:
   <data name="ContainersStateRestarting" xml:space="preserve"><value>Restarting</value></data>
   <data name="ContainersStateCreated" xml:space="preserve"><value>Created</value></data>
   <data name="ContainersStateDead" xml:space="preserve"><value>Dead</value></data>
+  <data name="ContainersHealthHealthy" xml:space="preserve"><value>Healthy</value></data>
+  <data name="ContainersHealthUnhealthy" xml:space="preserve"><value>Unhealthy</value></data>
+  <data name="ContainersHealthStarting" xml:space="preserve"><value>Starting</value></data>
+  <data name="ContainersHealthName" xml:space="preserve"><value>Health: {0}</value><comment>Accessible name of a container's health. {0} is Healthy, Unhealthy or Starting.</comment></data>
   <data name="ContainersStateRemoving" xml:space="preserve"><value>Removing</value></data>
   <data name="ContainersInspectorLoadHint" xml:space="preserve"><value>Command and mounts load in Inspect.</value></data>
   <data name="ContainersInspectorMountLine" xml:space="preserve"><value>{0} → {1} ({2}, {3})</value><comment>{0} is the mount source, {1} the destination, {2} the mount type, {3} read-write or read-only.</comment></data>

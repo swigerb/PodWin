@@ -278,12 +278,20 @@ public sealed partial class ContainersViewModel : ObservableObject
         string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainersRowActionName"),
             Display(name, strings), Display(id, strings));
     public static string RowAccessibleName(
-        ContainerSummary item, IUiStrings strings, bool isSnapshotStale = false) =>
-        string.Format(CultureInfo.CurrentCulture, strings.GetString(isSnapshotStale
+        ContainerSummary item, IUiStrings strings, bool isSnapshotStale = false)
+    {
+        // The row shows the health word as an icon and a localized word, so the name carries that word once.
+        var health = ContainerHealth.FromListStatus(item.State, item.Status);
+        var status = health is { } word
+            ? Display(ContainerHealthText.WithoutHealthWord(item.State, item.Status), strings) + ", " +
+                ContainerHealthText.Name(word, strings)
+            : Display(item.Status, strings);
+        return string.Format(CultureInfo.CurrentCulture, strings.GetString(isSnapshotStale
                 ? "ContainersRowAccessibleNameStale"
                 : "ContainersRowAccessibleName"),
-            Display(item.Name, strings), StateLabel(item.State, strings), Display(item.Status, strings),
+            Display(item.Name, strings), StateLabel(item.State, strings), status,
             Display(item.Image, strings));
+    }
     public static string RowDetailsName(string? name, string? id, IUiStrings strings) =>
         string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainersRowDetailsName"),
             Display(name, strings), Display(id, strings));

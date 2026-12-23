@@ -381,7 +381,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
 
     public static Visibility StateStatusVisibility(string? state, string? status) =>
         ContainersViewModel.IsSecondaryStatusDistinct(
-            ContainerRowText.StateLabel(state), ContainerRowText.StateStatus(status))
+            ContainerRowText.StateLabel(state), ContainerRowText.StateStatus(state, status))
             ? Visibility.Visible
             : Visibility.Collapsed;
 

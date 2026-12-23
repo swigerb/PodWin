@@ -3621,6 +3621,21 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerDetailsPropertyState" xml:space="preserve">
     <value>状態</value>
   </data>
+  <data name="ContainerDetailsPropertyHealth" xml:space="preserve">
+    <value>正常性</value>
+  </data>
+  <data name="ContainerDetailsPropertyHealthFailures" xml:space="preserve">
+    <value>連続失敗数</value>
+  </data>
+  <data name="ContainerDetailsPropertyHealthLastCheck" xml:space="preserve">
+    <value>最後の正常性チェック</value>
+  </data>
+  <data name="ContainerDetailsHealthNoCheck" xml:space="preserve">
+    <value>正常性チェックなし</value>
+  </data>
+  <data name="ContainerDetailsHealthNotRunning" xml:space="preserve">
+    <value>実行されていません</value>
+  </data>
   <data name="ContainerDetailsPropertyExitCode" xml:space="preserve">
     <value>終了コード</value>
   </data>
@@ -4383,6 +4398,19 @@ ID: {1}
   </data>
   <data name="ContainersStateDead" xml:space="preserve">
     <value>使用不能</value>
+  </data>
+  <data name="ContainersHealthHealthy" xml:space="preserve">
+    <value>正常</value>
+  </data>
+  <data name="ContainersHealthUnhealthy" xml:space="preserve">
+    <value>異常</value>
+  </data>
+  <data name="ContainersHealthStarting" xml:space="preserve">
+    <value>開始中</value>
+  </data>
+  <data name="ContainersHealthName" xml:space="preserve">
+    <value>正常性: {0}</value>
+    <comment>Accessible name of a container's health. {0} is Healthy, Unhealthy or Starting.</comment>
   </data>
   <data name="ContainersStateRemoving" xml:space="preserve">
     <value>削除中</value>

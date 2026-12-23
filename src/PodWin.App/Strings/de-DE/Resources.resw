@@ -3475,6 +3475,21 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="ContainerDetailsPropertyState" xml:space="preserve">
     <value>Status</value>
   </data>
+  <data name="ContainerDetailsPropertyHealth" xml:space="preserve">
+    <value>Integrität</value>
+  </data>
+  <data name="ContainerDetailsPropertyHealthFailures" xml:space="preserve">
+    <value>Fehler in Folge</value>
+  </data>
+  <data name="ContainerDetailsPropertyHealthLastCheck" xml:space="preserve">
+    <value>Letzte Integritätsprüfung</value>
+  </data>
+  <data name="ContainerDetailsHealthNoCheck" xml:space="preserve">
+    <value>Keine Integritätsprüfung</value>
+  </data>
+  <data name="ContainerDetailsHealthNotRunning" xml:space="preserve">
+    <value>Wird nicht ausgeführt</value>
+  </data>
   <data name="ContainerDetailsPropertyExitCode" xml:space="preserve">
     <value>Exitcode</value>
   </data>
@@ -4353,6 +4368,19 @@ Ports: {5}</value>
   </data>
   <data name="ContainersStateDead" xml:space="preserve">
     <value>Tot</value>
+  </data>
+  <data name="ContainersHealthHealthy" xml:space="preserve">
+    <value>Fehlerfrei</value>
+  </data>
+  <data name="ContainersHealthUnhealthy" xml:space="preserve">
+    <value>Fehlerhaft</value>
+  </data>
+  <data name="ContainersHealthStarting" xml:space="preserve">
+    <value>Wird gestartet</value>
+  </data>
+  <data name="ContainersHealthName" xml:space="preserve">
+    <value>Integrität: {0}</value>
+    <comment>Accessible name of a container's health. {0} is Healthy, Unhealthy or Starting.</comment>
   </data>
   <data name="ContainersStateRemoving" xml:space="preserve">
     <value>Entfernen</value>

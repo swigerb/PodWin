@@ -86,6 +86,7 @@ public sealed partial class PropertyGridControl : UserControl
         value.Style = (Style)Resources[row.IsMonospace
             ? "PropertyGridMonospaceValueStyle"
             : "PropertyGridValueStyle"];
+        ApplyGlyph(root, value, row);
         AutomationProperties.SetName(value, row.Value);
         AutomationProperties.SetLabeledBy(value, label);
         AutomationProperties.SetAutomationId(label, AutomationIdPrefix + "Label_" + row.Key);
@@ -119,6 +120,28 @@ public sealed partial class PropertyGridControl : UserControl
         ToolTipService.SetToolTip(longCopy, row.CopyName);
         longCopy.Tag = row;
         longCopy.Visibility = copyVisible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // An icon and a word say the state together. Rows without a glyph, including recycled ones, keep the plain value.
+    private static void ApplyGlyph(FrameworkElement root, TextBlock value, PropertyRow row)
+    {
+        const double glyphInset = 24;
+        if (root.FindName("PropertyGlyphSuccess") is not FontIcon success ||
+            root.FindName("PropertyGlyphCaution") is not FontIcon caution ||
+            root.FindName("PropertyGlyphCritical") is not FontIcon critical)
+            return;
+        var shown = string.IsNullOrEmpty(row.Glyph) ? null : row.GlyphTone switch
+        {
+            PropertyRowTone.Success => success,
+            PropertyRowTone.Caution => caution,
+            PropertyRowTone.Critical => critical,
+            _ => null
+        };
+        foreach (var icon in new[] { success, caution, critical })
+            icon.Visibility = ReferenceEquals(icon, shown) ? Visibility.Visible : Visibility.Collapsed;
+        if (shown is not null)
+            shown.Glyph = row.Glyph;
+        value.Margin = shown is null ? new Thickness(0) : new Thickness(glyphInset, 0, 0, 0);
     }
 
     private void Copy_Click(object sender, RoutedEventArgs e)

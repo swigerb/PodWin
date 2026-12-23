@@ -283,11 +283,33 @@
                                            Style="{ThemeResource CaptionTextBlockStyle}" MaxLines="1"
                                            TextTrimming="CharacterEllipsis" />
                             </Border>
-                            <TextBlock Text="{x:Bind local:ContainerRowText.StateStatus(Status)}"
-                                       ToolTipService.ToolTip="{x:Bind local:ContainerRowText.StateStatus(Status)}"
+                            <TextBlock Text="{x:Bind local:ContainerRowText.StateStatus(State, Status)}"
+                                       ToolTipService.ToolTip="{x:Bind local:ContainerRowText.StateStatus(State, Status)}"
                                        Visibility="{x:Bind local:ContainersPage.StateStatusVisibility(State, Status)}"
                                        Style="{StaticResource PodWinCaptionStyle}" MaxLines="1"
                                        TextTrimming="CharacterEllipsis" />
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceXSmall}"
+                                        Visibility="{x:Bind local:ContainerStateVisibility.HealthChip(State, Status)}"
+                                        AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.HealthCellId(Id)}"
+                                        AutomationProperties.Name="{x:Bind local:ContainerRowText.HealthName(State, Status)}"
+                                        AutomationProperties.AccessibilityView="Content">
+                                <FontIcon Glyph="&#xE930;" FontFamily="Segoe Fluent Icons" FontSize="14"
+                                          Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                          Visibility="{x:Bind local:ContainerStateVisibility.Healthy(State, Status)}"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                                <FontIcon Glyph="&#xEA39;" FontFamily="Segoe Fluent Icons" FontSize="14"
+                                          Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                          Visibility="{x:Bind local:ContainerStateVisibility.Unhealthy(State, Status)}"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                                <FontIcon Glyph="&#xE823;" FontFamily="Segoe Fluent Icons" FontSize="14"
+                                          Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                          Visibility="{x:Bind local:ContainerStateVisibility.Starting(State, Status)}"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock Text="{x:Bind local:ContainerRowText.HealthLabel(State, Status)}"
+                                           ToolTipService.ToolTip="{x:Bind local:ContainerRowText.HealthName(State, Status)}"
+                                           Style="{StaticResource PodWinCaptionStyle}" MaxLines="1"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
                         </StackPanel>
                         <TextBlock Grid.Column="2" Text="{x:Bind local:ContainerRowText.Display(Ports)}"
                                    ToolTipService.ToolTip="{x:Bind local:ContainerRowText.Display(Ports)}"

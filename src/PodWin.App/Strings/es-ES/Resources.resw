@@ -3622,6 +3622,21 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerDetailsPropertyState" xml:space="preserve">
     <value>Estado</value>
   </data>
+  <data name="ContainerDetailsPropertyHealth" xml:space="preserve">
+    <value>Estado de salud</value>
+  </data>
+  <data name="ContainerDetailsPropertyHealthFailures" xml:space="preserve">
+    <value>Errores seguidos</value>
+  </data>
+  <data name="ContainerDetailsPropertyHealthLastCheck" xml:space="preserve">
+    <value>Última comprobación de estado</value>
+  </data>
+  <data name="ContainerDetailsHealthNoCheck" xml:space="preserve">
+    <value>Sin comprobación de estado</value>
+  </data>
+  <data name="ContainerDetailsHealthNotRunning" xml:space="preserve">
+    <value>No está en ejecución</value>
+  </data>
   <data name="ContainerDetailsPropertyExitCode" xml:space="preserve">
     <value>Código de salida</value>
   </data>
@@ -4384,6 +4399,19 @@ Puertos: {5}</value>
   </data>
   <data name="ContainersStateDead" xml:space="preserve">
     <value>Inactivo</value>
+  </data>
+  <data name="ContainersHealthHealthy" xml:space="preserve">
+    <value>Saludable</value>
+  </data>
+  <data name="ContainersHealthUnhealthy" xml:space="preserve">
+    <value>No saludable</value>
+  </data>
+  <data name="ContainersHealthStarting" xml:space="preserve">
+    <value>Iniciando</value>
+  </data>
+  <data name="ContainersHealthName" xml:space="preserve">
+    <value>Estado de salud: {0}</value>
+    <comment>Accessible name of a container's health. {0} is Healthy, Unhealthy or Starting.</comment>
   </data>
   <data name="ContainersStateRemoving" xml:space="preserve">
     <value>Quitando</value>

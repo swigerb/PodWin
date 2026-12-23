@@ -31,6 +31,18 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
+                        <FontIcon x:Name="PropertyGlyphSuccess" FontFamily="Segoe Fluent Icons" FontSize="16"
+                                  Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                  HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,2,0,0"
+                                  Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw" />
+                        <FontIcon x:Name="PropertyGlyphCaution" FontFamily="Segoe Fluent Icons" FontSize="16"
+                                  Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                  HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,2,0,0"
+                                  Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw" />
+                        <FontIcon x:Name="PropertyGlyphCritical" FontFamily="Segoe Fluent Icons" FontSize="16"
+                                  Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                  HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,2,0,0"
+                                  Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw" />
                         <TextBlock x:Name="PropertyValue" Style="{StaticResource PropertyGridValueStyle}"
                                    Text="{x:Bind Value}" AutomationProperties.Name="{x:Bind Value}"
                                    IsTextSelectionEnabled="True" TextWrapping="Wrap"
