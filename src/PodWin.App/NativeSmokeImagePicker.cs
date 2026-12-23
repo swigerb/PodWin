@@ -70,7 +70,8 @@ internal sealed class NativeSmokeImageListsStore(bool startDamaged) : IImageShor
     }
 }
 
-// The policy key, as a person's organization would leave it. Outside the scenario no key exists, so nothing is blocked.
+// The policy key, as a person's organization would leave it: an allowlist. Outside the scenario no key exists, so nothing is blocked.
+// The smoke runtime pulls one image, which lives at example.invalid, so the list lets that host through as well.
 internal sealed class NativeSmokePolicyRegistry(bool scenario) : IWslPolicyRegistry
 {
     public IReadOnlyList<PolicyRegistryValue>? ReadKey(string subKey) =>
@@ -78,7 +79,8 @@ internal sealed class NativeSmokePolicyRegistry(bool scenario) : IWslPolicyRegis
             ?
             [
                 new("AllowedRegistry1", PolicyValueKind.Text, Text: "mcr.microsoft.com"),
-                new("AllowedRegistry2", PolicyValueKind.Text, Text: "docker.io")
+                new("AllowedRegistry2", PolicyValueKind.Text, Text: "docker.io"),
+                new("AllowedRegistry3", PolicyValueKind.Text, Text: "example.invalid")
             ]
             : null;
 }
