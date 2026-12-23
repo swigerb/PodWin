@@ -9,7 +9,8 @@ namespace PodWin.App;
 internal static class FocusRestorer
 {
     // Keyboard focus shows the focus rectangle; the user reached the opener by keyboard and returns from a dialog.
-    public static void Restore(FocusRestoration state, Control target)
+    // A caller that knows how the opener had focus passes that state, so a mouse click does not leave a rectangle.
+    public static void Restore(FocusRestoration state, Control target, FocusState focus = FocusState.Keyboard)
     {
         var token = state.Begin();
         target.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
@@ -20,7 +21,7 @@ internal static class FocusRestorer
                 .Any(popup => popup.Child is ContentDialog);
             var usable = target.IsEnabled && target.IsTabStop && target.Visibility == Visibility.Visible;
             if (state.ShouldRestore(token, loaded, usable, dialogOpen))
-                target.Focus(FocusState.Keyboard);
+                target.Focus(focus);
         });
     }
 

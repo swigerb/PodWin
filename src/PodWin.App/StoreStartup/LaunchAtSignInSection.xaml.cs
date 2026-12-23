@@ -39,10 +39,12 @@ public sealed partial class LaunchAtSignInSection : UserControl
     {
         if (StartupToggle.IsOn == ViewModel.IsOn)
             return;
+        // A mouse click leaves no focus rectangle, so the switch gets back the focus it had. With no focus it gets Programmatic.
+        var focus = StartupToggle.FocusState == FocusState.Unfocused ? FocusState.Programmatic : StartupToggle.FocusState;
         await ViewModel.SetOnAsync(StartupToggle.IsOn);
         StartupToggle.IsOn = ViewModel.IsOn;
         // The switch is disabled while the change runs, so it lost the focus.
-        FocusRestorer.Restore(restoration, StartupToggle);
+        FocusRestorer.Restore(restoration, StartupToggle, focus);
     }
 }
 

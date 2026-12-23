@@ -220,21 +220,44 @@ public sealed class StoreStartupContractTests
         Assert.Equal("{x:Bind ViewModel.IsOn, Mode=OneWay}", (string?)toggle.Attribute("IsOn"));
         Assert.Equal("{x:Bind ViewModel.CanToggle, Mode=OneWay}", (string?)toggle.Attribute("IsEnabled"));
         Assert.Equal("OnToggled", (string?)toggle.Attribute("Toggled"));
-        // The switch is disabled during a change, so it loses the focus and has to get it back.
+        // The switch is disabled during a change, so it loses the focus and has to get it back. It gets back the focus
+        // it had before the change; a mouse click leaves pointer focus, which shows no focus rectangle.
         AssertToggleRequestsOnlyUnreportedPositions(Read("StoreStartup", "LaunchAtSignInSection.xaml.cs"),
-            " // The switch is disabled while the change runs, so it lost the focus. FocusRestorer.Restore(restoration, StartupToggle);");
+            "FocusRestorer.Restore(restoration, StartupToggle, focus);",
+            "var focus = StartupToggle.FocusState == FocusState.Unfocused ? FocusState.Programmatic : StartupToggle.FocusState;");
+    }
+
+    // The restore keeps keyboard focus for every other caller. Only a caller that passes a focus state gets that one.
+    [Fact]
+    public void FocusRestorerKeepsKeyboardFocusUnlessACallerPassesTheFocusItHad()
+    {
+        var restorer = SourceTree.Read(@"src\PodWin.App\FocusRestorer.cs");
+        var restore = Regex.Match(restorer, @"(?ms)^    public static void Restore\(.*?^    \}").Value;
+
+        Assert.NotEmpty(restore);
+        Assert.Contains("FocusRestoration state, Control target, FocusState focus = FocusState.Keyboard)", restore);
+        Assert.Contains("target.Focus(focus);", restore);
+        Assert.DoesNotContain("target.Focus(FocusState.Keyboard)", restore);
     }
 
     // Toggled also fires when x:Bind moves the switch, so the guard keeps that echo from becoming a request. Afterward
-    // the switch is set from the view model in case the binding does not re-apply an unchanged value.
-    internal static void AssertToggleRequestsOnlyUnreportedPositions(string source, string afterward = "")
+    // the switch is set from the view model in case the binding does not re-apply an unchanged value. Comments do not
+    // count. beforeChange and afterward are statements that the handler may add around the request.
+    internal static void AssertToggleRequestsOnlyUnreportedPositions(
+        string source, string afterward = "", string beforeChange = "")
     {
         var start = source.IndexOf("private async void OnToggled(object sender, RoutedEventArgs e)", StringComparison.Ordinal);
         Assert.True(start >= 0, "OnToggled");
         var end = source.IndexOf("\n    }", start, StringComparison.Ordinal) + "\n    }".Length;
-        Assert.Equal(
-            "{ if (StartupToggle.IsOn == ViewModel.IsOn) return; await ViewModel.SetOnAsync(StartupToggle.IsOn); StartupToggle.IsOn = ViewModel.IsOn;" + afterward + " }",
-            Regex.Replace(source[source.IndexOf('{', start)..end], @"\s+", " ").Trim());
+        var body = Regex.Replace(
+            Regex.Replace(source[source.IndexOf('{', start)..end], @"//[^\r\n]*", ""), @"\s+", " ").Trim();
+        var statements = new[]
+            {
+                "if (StartupToggle.IsOn == ViewModel.IsOn) return;", beforeChange,
+                "await ViewModel.SetOnAsync(StartupToggle.IsOn);", "StartupToggle.IsOn = ViewModel.IsOn;", afterward,
+            }
+            .Where(statement => statement.Length > 0);
+        Assert.Equal("{ " + string.Join(' ', statements) + " }", body);
     }
 
     [Fact]
