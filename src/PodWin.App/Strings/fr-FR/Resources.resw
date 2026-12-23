@@ -1916,10 +1916,10 @@ Si une étape échoue, PodWin arrête la séquence et vous restez connecté.</va
     <value>{0}. {1}</value>
   </data>
   <data name="SessionFlyoutGuidanceExternalCreate" xml:space="preserve">
-    <value>Extraire, Charger, Exécuter et les réseaux nécessitent la session PodWin. PodWin la créera quand vous changerez.</value>
+    <value>Extraire, Charger, Exécuter et les réseaux nécessitent la session PodWin. PodWin la créera quand vous passerez à cette session.</value>
   </data>
   <data name="SessionFlyoutGuidanceExternalReconnect" xml:space="preserve">
-    <value>Extraire, Charger, Exécuter et les réseaux nécessitent la session PodWin. PodWin la rouvrira quand vous changerez.</value>
+    <value>Extraire, Charger, Exécuter et les réseaux nécessitent la session PodWin. PodWin la rouvrira quand vous passerez à cette session.</value>
   </data>
   <data name="SessionFlyoutGuidanceExternalUnusable" xml:space="preserve">
     <value>Extraire, Charger, Exécuter et les réseaux nécessitent la session PodWin. PodWin ne peut pas réutiliser sa session conservée. Déconnectez-vous pour voir comment résoudre ce problème.</value>
@@ -4155,7 +4155,7 @@ Réseaux : {11}</value>
     <value>Étiquetage local indisponible</value>
   </data>
   <data name="ImageTagUnavailableReason" xml:space="preserve">
-    <value>L'étiquetage nécessite la session PodWin active et un adaptateur qualifié. Le chemin d'étiquetage WSLc de production n'est pas qualifié.</value>
+    <value>L'étiquetage nécessite la session PodWin actuellement en cours d'exécution et un adaptateur qualifié. Le chemin d'étiquetage WSLc de production n'est pas qualifié.</value>
   </data>
   <data name="ImageTagSourceLabel.Text" xml:space="preserve">
     <value>ID de l'image source</value>
