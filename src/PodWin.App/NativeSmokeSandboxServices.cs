@@ -177,11 +177,28 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
             throw new SandboxBusyException("The NativeSmoke human sandbox is stopped.");
         await using var lease = approval.Consume(
             SandboxOperation.Execute, approval.Config, approval.Id!.Value, approval.Argv, token);
+        // A list that is not one of the fixed ones is refused before anything counts as a dispatch.
+        var probeAnswer = runtime.HumanSandboxTrialScenario == NativeSmokeHumanSandboxTrialScenario.Probes
+            ? ProbeResult(approval.Argv) : null;
         Interlocked.Increment(ref humanExecuteDispatches);
         if (runtime.HumanSandboxTrialScenario == NativeSmokeHumanSandboxTrialScenario.Timeout)
             throw new TimeoutException("The NativeSmoke human sandbox command timed out.");
-        return new ExecResult(0, "NAME=NativeSmoke\n", "", false);
+        return probeAnswer ?? new ExecResult(0, "NAME=NativeSmoke\n", "", false);
     }
+    // One fixed answer for each fixed command. The image of this fake has no df, so a journey sees how a program that the
+    // image does not have comes back: as an ordinary result with exit code 127 and the message of the engine, never as a failure.
+    private static ExecResult ProbeResult(ImmutableArray<string> argv) => SandboxTrialProbes.Find(argv)?.Id switch
+    {
+        SandboxTrialProbeId.LinuxRelease => new(0, "NAME=NativeSmoke\n", "", false),
+        SandboxTrialProbeId.KernelAndArchitecture =>
+            new(0, "Linux native-smoke 6.6.0-smoke #1 SMP x86_64 GNU/Linux\n", "", false),
+        SandboxTrialProbeId.CurrentUser => new(0, "uid=0(root) gid=0(root) groups=0(root)\n", "", false),
+        SandboxTrialProbeId.DiskSpace => new(SandboxTrialProbes.ProgramNotFoundExitCode,
+            "OCI runtime exec failed: exec failed: unable to start container process: " +
+            "exec: \"df\": executable file not found in $PATH: unknown\r\n", "", false),
+        SandboxTrialProbeId.TopLevelFolders => new(0, "total 8\ndrwxr-xr-x 2 root root 4096 etc\n", "", false),
+        _ => throw Refused()
+    };
     async Task ISandboxUserOperations.DestroyAsync(
         SandboxUserApproval approval, CancellationToken token)
     {

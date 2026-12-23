@@ -381,6 +381,7 @@ param(
     [switch] $HumanTrialTimeout,
     [switch] $HumanTrialStop,
     [switch] $HumanTrialListenerOff,
+    [switch] $HumanTrialProbes,
     [switch] $OwnedStartFailure,
     [switch] $LateTermination,
     [switch] $RetainedReusablePlainClose,

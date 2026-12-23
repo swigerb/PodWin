@@ -1,7 +1,7 @@
 ﻿function Test-HumanTrialScenario([string] $Scenario) {
     $Scenario -in @(
         'HumanTrialFull', 'HumanTrialDecline', 'HumanTrialBusy',
-        'HumanTrialTimeout', 'HumanTrialStop', 'HumanTrialListenerOff')
+        'HumanTrialTimeout', 'HumanTrialStop', 'HumanTrialListenerOff', 'HumanTrialProbes')
 }
 
 function Set-HumanTrialLaunchArgument(
@@ -13,6 +13,7 @@ function Set-HumanTrialLaunchArgument(
         HumanTrialTimeout = '--native-smoke-human-trial-timeout'
         HumanTrialStop = '--native-smoke-human-trial-stop'
         HumanTrialListenerOff = '--native-smoke-human-trial-listener-off'
+        HumanTrialProbes = '--native-smoke-human-trial-probes'
     }
     if ($arguments.ContainsKey($Scenario)) {
         $StartInfo.Arguments = $arguments[$Scenario]
@@ -160,8 +161,109 @@ function Assert-HumanSandboxTrialResult([string] $Scenario) {
     }
 }
 
+function Assert-HumanTrialExitCode([string] $Expected) {
+    $null = Wait-ForUi {
+        $candidate = By-Id 'HumanSandboxTrialExitCode'
+        if ($candidate -and (Get-HumanTrialText $candidate).Trim() -ceq $Expected) { $candidate }
+    } "human trial exit code $Expected"
+}
+
+# The five fixed commands of the review, by the names of Core's probe ids. The harness repeats the commands on purpose: the
+# review has to show exactly these lists, and a change to one of them is a change that someone reviews.
+function Get-HumanTrialProbeList {
+    @(
+        @{ Id = 'LinuxRelease'; Command = 'cat /etc/os-release' },
+        @{ Id = 'KernelAndArchitecture'; Command = 'uname -a' },
+        @{ Id = 'CurrentUser'; Command = 'id' },
+        @{ Id = 'DiskSpace'; Command = 'df -h' },
+        @{ Id = 'TopLevelFolders'; Command = 'ls -la /' }
+    )
+}
+
+# What the review's list shows for one command: its name and the exact command, joined as the app joins them.
+function Get-HumanTrialProbeChoice([string] $Id, [string] $Command) {
+    (Get-ResourceValue 'HumanSandboxTrialProbeChoice') -f (Get-ResourceValue "HumanSandboxTrialProbe$Id"), $Command
+}
+
+# The third field of the review is the exact command. The review builds its fields again when the choice changes.
+function Wait-HumanTrialCommand([string] $Expected, [string] $Description) {
+    $null = Wait-ForUi {
+        $field = By-Id 'ConsentFieldValue2'
+        if ($field -and $field.Current.Name -ceq $Expected) { $field }
+    } $Description
+}
+
+# The choice of command is the first control of the review: named, above the first field, and Cancel keeps the focus.
+function Assert-HumanTrialProbeReview([string] $Command, [string] $Description) {
+    $combo = Wait-HumanTrialAppearance 'HumanSandboxTrialProbe' "$Description probe choice"
+    $header = Get-ResourceValue 'HumanSandboxTrialProbeHeader'
+    if ($combo.Current.Name -cne $header) {
+        throw "The probe choice of the $Description was named '$($combo.Current.Name)', not '$header'."
+    }
+    $firstField = Wait-HumanTrialAppearance 'ConsentFieldLabel0' "$Description first field"
+    if ($combo.Current.BoundingRectangle.Bottom -gt $firstField.Current.BoundingRectangle.Top) {
+        throw "The probe choice is not above the first field of the $Description."
+    }
+    $null = Wait-ForUi {
+        $close = By-Id 'CloseButton'
+        if ($close -and $close.Current.HasKeyboardFocus) { $close }
+    } "$Description Cancel focus"
+    Wait-HumanTrialCommand $Command "$Description command"
+}
+
+function Select-HumanTrialProbe([string] $Id, [string] $Command) {
+    $combo = Wait-HumanTrialAppearance 'HumanSandboxTrialProbe' 'human trial probe choice'
+    $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    foreach ($probe in Get-HumanTrialProbeList) {
+        $name = Get-HumanTrialProbeChoice $probe.Id $probe.Command
+        $null = Wait-ForUi { By-Name $name } "the list of the review offers '$name'"
+    }
+    $target = Get-HumanTrialProbeChoice $Id $Command
+    (Wait-ForUi { By-Name $target } "probe '$target'").
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Wait-HumanTrialCommand $Command "the exact command of '$target'"
+}
+
+# One launch has one sandbox, so the journey reaches both sides of the choice with two reviews. The first review offers the
+# default and the five commands, and the person picks Disk space and cancels. The second starts with that choice, and the
+# image of the fake has no df: that is a result, with exit code 127, that offers Stop and says nothing failed.
+function Assert-HumanSandboxTrialProbesJourney {
+    $probes = @(Get-HumanTrialProbeList)
+    $defaultProbe = $probes[0]
+    $diskProbe = @($probes | Where-Object { $_.Id -ceq 'DiskSpace' })[0]
+
+    Open-HumanSandboxTrialConsent
+    $null = Wait-HumanTrialAppearance 'IHumanSandboxTrialConfirmation' 'probes review'
+    Assert-HumanTrialProbeReview $defaultProbe.Command 'probes review'
+    Select-HumanTrialProbe $diskProbe.Id $diskProbe.Command
+    Invoke-Button 'CloseButton'
+    $null = Wait-HumanTrialAppearance 'HumanSandboxTrialDialog' 'probes canceled result dialog'
+    Assert-HumanTrialStatus (Get-ResourceValue 'HumanSandboxTrialCanceled') 'canceled probes result'
+    $stop = Wait-ForUi { By-Id 'HumanSandboxTrialStop' } 'canceled probes Stop action'
+    if ($stop.Current.IsEnabled) { throw 'A canceled probes review exposed an enabled Stop action.' }
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'HumanSandboxTrialDialog') } 'probes canceled result dialog to close'
+
+    Open-HumanSandboxTrialConsent
+    $null = Wait-HumanTrialAppearance 'IHumanSandboxTrialConfirmation' 'second probes review'
+    Assert-HumanTrialProbeReview $diskProbe.Command 'second probes review'
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-HumanTrialAppearance 'HumanSandboxTrialDialog' 'probes result dialog'
+    Assert-HumanTrialStatus ((Get-ResourceValue 'HumanSandboxTrialProbeMissing') -f 'df') 'missing program result'
+    Assert-HumanTrialExitCode '127'
+    $stop = Wait-ForUi { By-Id 'HumanSandboxTrialStop' } 'missing program Stop action'
+    if (-not $stop.Current.IsEnabled) { throw 'The result of a missing program did not keep an enabled Stop action.' }
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'HumanSandboxTrialDialog') } 'probes result dialog to close'
+    Write-Host 'PASS: HumanTrialProbes review, remembered choice and missing program journey.'
+}
+
 function Assert-HumanSandboxTrialJourney([string] $Scenario) {
     Connect-HumanSandboxTrialImages $Scenario
+    if ($Scenario -ceq 'HumanTrialProbes') {
+        Assert-HumanSandboxTrialProbesJourney
+        return
+    }
     Open-HumanSandboxTrialConsent
     $null = Wait-HumanTrialAppearance 'IHumanSandboxTrialConfirmation' `
         "$Scenario consent dialog"

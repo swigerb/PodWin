@@ -21,6 +21,15 @@ public sealed class NativeSmokeHumanTrialHarnessTests
             Argument = "--native-smoke-human-trial-listener-off" }
     ];
 
+    // The journeys of the six trials share one shape: a consent dialog, then a result dialog. The probes journey has its own
+    // test, and joins the others for the switch, the argument and the rejected combinations.
+    private static readonly object[] allCases =
+    [
+        .. cases,
+        new { Switch = "HumanTrialProbes", Scenario = "HumanTrialProbes",
+            Argument = "--native-smoke-human-trial-probes" }
+    ];
+
     [Fact]
     public async Task EveryHumanTrialSwitchMapsToOneArgumentAndRejectsInvalidCombinations()
     {
@@ -48,7 +57,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
             $setter = Find-Definition 'Set-HumanTrialLaunchArgument'
             . ([scriptblock]::Create($resolver.Extent.Text))
             . ([scriptblock]::Create($setter.Extent.Text))
-            $cases = ConvertFrom-Json $env:PODWIN_HUMAN_TRIAL_CASES
+            $cases = ConvertFrom-Json $env:PODWIN_HUMAN_TRIAL_ALL_CASES
 
             foreach ($case in $cases) {
                 $parameter = @($ast.ParamBlock.Parameters | Where-Object {
@@ -582,6 +591,220 @@ public sealed class NativeSmokeHumanTrialHarnessTests
         Assert.EndsWith("ok", result.Output.Trim(), StringComparison.Ordinal);
     }
 
+    // The probes journey in a stand-in for the app: a review that offers the five fixed commands, remembers the last choice, and
+    // answers a missing program as a result. Every fault of the app that the journey is meant to catch has to fail it.
+    [Fact]
+    public async Task HumanTrialProbesJourneyChecksTheReviewTheRememberedChoiceAndTheMissingProgramResult()
+    {
+        var result = await RunPowerShellAsync("""
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName UIAutomationClient
+            Add-Type -AssemblyName UIAutomationTypes
+            $tokens = $null
+            $errors = $null
+            $ast = [Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref] $tokens, [ref] $errors)
+            if ($errors.Count) { throw ($errors | Out-String) }
+            $functionNames = @(
+                'Test-HumanTrialScenario', 'Wait-HumanTrialAppearance', 'Assert-HumanTrialStatus', 'Get-HumanTrialText',
+                'Assert-HumanTrialExitCode', 'Get-HumanTrialProbeList', 'Get-HumanTrialProbeChoice',
+                'Wait-HumanTrialCommand', 'Assert-HumanTrialProbeReview', 'Select-HumanTrialProbe',
+                'Assert-HumanSandboxTrialProbesJourney', 'Assert-HumanSandboxTrialJourney')
+            foreach ($functionName in $functionNames) {
+                $definition = @($ast.FindAll({
+                    param($node)
+                    $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+                        $node.Name -ceq $functionName
+                }, $true))
+                if ($definition.Count -ne 1) {
+                    throw "Expected one $functionName definition; found $($definition.Count)."
+                }
+                . ([scriptblock]::Create($definition[0].Extent.Text))
+            }
+
+            $script:probeData = @(
+                @{ Id = 'LinuxRelease'; Name = 'Linux release'; Command = 'cat /etc/os-release' },
+                @{ Id = 'KernelAndArchitecture'; Name = 'Kernel and architecture'; Command = 'uname -a' },
+                @{ Id = 'CurrentUser'; Name = 'Current user'; Command = 'id' },
+                @{ Id = 'DiskSpace'; Name = 'Disk space'; Command = 'df -h' },
+                @{ Id = 'TopLevelFolders'; Name = 'Top-level folders'; Command = 'ls -la /' })
+            $script:resources = @{
+                HumanSandboxTrialProbeHeader = 'What to run'
+                HumanSandboxTrialProbeChoice = '{0}: {1}'
+                HumanSandboxTrialCanceled = 'Canceled'
+                HumanSandboxTrialProbeMissing = "This image doesn't have {0}."
+                HumanSandboxTrialProbeLinuxRelease = 'Linux release'
+                HumanSandboxTrialProbeKernelAndArchitecture = 'Kernel and architecture'
+                HumanSandboxTrialProbeCurrentUser = 'Current user'
+                HumanSandboxTrialProbeDiskSpace = 'Disk space'
+                HumanSandboxTrialProbeTopLevelFolders = 'Top-level folders'
+            }
+
+            function New-Element(
+                [string] $Id, [string] $Name = $Id, [string] $Text = '', [bool] $Enabled = $true,
+                [bool] $Focused = $false, [double] $Top = 0, [double] $Bottom = 0) {
+                $element = [pscustomobject]@{
+                    Id = $Id
+                    Current = [pscustomobject]@{
+                        AutomationId = $Id
+                        Name = $Name
+                        IsEnabled = $Enabled
+                        HasKeyboardFocus = $Focused
+                        BoundingRectangle = [pscustomobject]@{ Top = $Top; Bottom = $Bottom }
+                    }
+                }
+                $range = [pscustomobject]@{ Text = $Text }
+                $range | Add-Member ScriptMethod GetText {
+                    param($MaximumLength)
+                    $this.Text
+                }
+                $element | Add-Member NoteProperty TextPattern ([pscustomobject]@{ DocumentRange = $range })
+                $element | Add-Member ScriptMethod GetCurrentPattern {
+                    param($Pattern)
+                    if ($Pattern -eq [System.Windows.Automation.TextPattern]::Pattern) {
+                        return $this.TextPattern
+                    }
+                    if ($Pattern -eq [System.Windows.Automation.ExpandCollapsePattern]::Pattern) {
+                        return [pscustomobject]@{} | Add-Member ScriptMethod Expand {
+                            $script:expanded = $true
+                        } -PassThru
+                    }
+                    if ($Pattern -eq [System.Windows.Automation.SelectionItemPattern]::Pattern) {
+                        return [pscustomobject]@{ Choice = $this.Id } | Add-Member ScriptMethod Select {
+                            $script:selected = $this.Choice
+                            $script:memory = $this.Choice
+                            $script:expanded = $false
+                        } -PassThru
+                    }
+                    throw "Unsupported pattern request for $($this.Id)."
+                }
+                $element
+            }
+
+            function Reset-Probes([string] $Fault) {
+                $script:fault = $Fault
+                $script:memory = 'LinuxRelease'
+                $script:selected = 'LinuxRelease'
+                $script:expanded = $false
+                $script:screen = 'images'
+                $script:resultKind = ''
+                $script:reviewCount = 0
+                $script:stopEnabled = $false
+                $script:connected = 0
+                $script:buttonCalls = [Collections.Generic.List[string]]::new()
+            }
+
+            function Assert-Running { }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                $value = & $Condition
+                if ($value) { return $value }
+                throw "Timed out: $Description"
+            }
+            function Get-ResourceValue([string] $Name) { $script:resources[$Name] }
+            function Connect-HumanSandboxTrialImages([string] $Scenario) { $script:connected++ }
+            function Open-HumanSandboxTrialConsent {
+                $script:screen = 'review'
+                $script:reviewCount++
+                $script:selected = if ($script:fault -ceq 'NoMemory') { 'LinuxRelease' } else { $script:memory }
+                $script:expanded = $false
+            }
+            function Invoke-Button([string] $Id, [switch] $Prefix, [switch] $Popup) {
+                $script:buttonCalls.Add($Id)
+                if ($script:screen -ceq 'review' -and $Id -ceq 'CloseButton') {
+                    $script:screen = 'result'
+                    $script:resultKind = 'canceled'
+                    $script:stopEnabled = $false
+                    return
+                }
+                if ($script:screen -ceq 'review' -and $Id -ceq 'PrimaryButton') {
+                    $script:screen = 'result'
+                    $script:resultKind = if ($script:selected -ceq 'DiskSpace') { 'missing' } else { 'ok' }
+                    $script:stopEnabled = ($script:fault -cne 'StopDisabled')
+                    return
+                }
+                if ($script:screen -ceq 'result' -and $Id -ceq 'CloseButton') { $script:screen = 'images' }
+            }
+            function InfoBar-Message([string] $Id, [string] $Message) {
+                $expected = switch ($script:resultKind) {
+                    'canceled' { 'Canceled' }
+                    'missing' {
+                        if ($script:fault -ceq 'MissingAsError') { 'The command completed with observed exit code 127.' }
+                        else { "This image doesn't have df." }
+                    }
+                    default { 'Succeeded' }
+                }
+                if ($Id -ceq 'HumanSandboxTrialStatus' -and $Message -ceq $expected) { New-Element $Id $Message }
+            }
+            function By-Name([string] $Name) {
+                if ($script:screen -cne 'review' -or -not $script:expanded) { return }
+                foreach ($probe in $script:probeData) {
+                    if ($script:fault -ceq 'ListIncomplete' -and $probe.Id -ceq 'TopLevelFolders') { continue }
+                    $choice = '{0}: {1}' -f $probe.Name, $probe.Command
+                    if ($Name -ceq $choice) { return (New-Element $probe.Id $choice) }
+                }
+            }
+            function By-Id([string] $Id) {
+                $review = $script:screen -ceq 'review'
+                $resultShown = $script:screen -ceq 'result'
+                switch ($Id) {
+                    'IHumanSandboxTrialConfirmation' { if ($review) { return (New-Element $Id) } }
+                    'HumanSandboxTrialProbe' {
+                        if ($review -and $script:fault -cne 'NoChoice') {
+                            $label = if ($script:fault -ceq 'ChoiceNotNamed') { 'Choice' } else { 'What to run' }
+                            $bottom = if ($script:fault -ceq 'ChoiceBelow') { 200 } else { 40 }
+                            return (New-Element $Id $label '' $true $false 0 $bottom)
+                        }
+                    }
+                    'ConsentFieldLabel0' { if ($review) { return (New-Element $Id 'Image pull reference' '' $true $false 50 70) } }
+                    'CloseButton' {
+                        if ($review -or $resultShown) {
+                            return (New-Element $Id 'Cancel' '' $true ($review -and $script:fault -cne 'NoCancelFocus'))
+                        }
+                    }
+                    'ConsentFieldValue2' {
+                        if ($review) {
+                            $shown = if ($script:fault -ceq 'CommandStuck') { 'cat /etc/os-release' } else {
+                                @($script:probeData | Where-Object { $_.Id -ceq $script:selected })[0].Command }
+                            return (New-Element $Id $shown)
+                        }
+                    }
+                    'HumanSandboxTrialDialog' { if ($resultShown) { return (New-Element $Id) } }
+                    'HumanSandboxTrialExitCode' {
+                        if ($resultShown) {
+                            $code = if ($script:resultKind -ceq 'missing' -and $script:fault -cne 'ExitZero') { '127' } else { '0' }
+                            return (New-Element $Id 'Observed command exit code' $code)
+                        }
+                    }
+                    'HumanSandboxTrialStop' {
+                        if ($resultShown) { return (New-Element $Id 'Stop sandbox' '' $script:stopEnabled) }
+                    }
+                }
+            }
+
+            Reset-Probes ''
+            Assert-HumanSandboxTrialJourney 'HumanTrialProbes'
+            if ($script:connected -ne 1) { throw "The journey connected $($script:connected) times." }
+            if ($script:reviewCount -ne 2) { throw "The journey opened $($script:reviewCount) reviews, expected 2." }
+            if (($script:buttonCalls -join ',') -cne 'CloseButton,CloseButton,PrimaryButton,CloseButton') {
+                throw "The journey pressed '$($script:buttonCalls -join ',')'."
+            }
+            if ($script:memory -cne 'DiskSpace') { throw 'The journey did not choose Disk space.' }
+
+            foreach ($fault in @(
+                    'NoChoice', 'ChoiceNotNamed', 'ChoiceBelow', 'NoCancelFocus', 'CommandStuck', 'NoMemory',
+                    'MissingAsError', 'ExitZero', 'StopDisabled', 'ListIncomplete')) {
+                Reset-Probes $fault
+                try { Assert-HumanSandboxTrialJourney 'HumanTrialProbes' }
+                catch { continue }
+                throw "The probes journey accepted the fault '$fault'."
+            }
+            'ok'
+            """);
+
+        Assert.True(result.ExitCode == 0, result.Failure);
+        Assert.EndsWith("ok", result.Output.Trim(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task HumanTrialBranchReturnsAfterJourney()
     {
@@ -624,6 +847,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
         };
         start.Environment["PODWIN_HARNESS"] = HarnessSource.ExpandedSourcePath();
         start.Environment["PODWIN_HUMAN_TRIAL_CASES"] = JsonSerializer.Serialize(cases);
+        start.Environment["PODWIN_HUMAN_TRIAL_ALL_CASES"] = JsonSerializer.Serialize(allCases);
         foreach (var argument in new[]
         {
             "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script
