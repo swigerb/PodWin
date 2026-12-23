@@ -3168,6 +3168,23 @@ public sealed class DocsContractTests
         }
     }
 
+    [Fact]
+    public void RunConfigurationDatesTheClientRestartAndCapabilityFlagsTo305()
+    {
+        var text = Flat(Read("docs", "run-configuration.rst"));
+
+        Assert.Contains(
+            "The WSLc client has ``--restart``, ``--cap-add`` and ``--cap-drop`` on ``run`` and ``create`` from 3.0.5 on. " +
+            "3.0.3 and 3.0.4 do not have them, and none of 3.0.3 to 3.1.0 has ``--privileged``.",
+            text,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("The WSLc 3.1.0 client has", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Earlier clients do not", text, StringComparison.Ordinal);
+        // The evidence names the 3.0.5 and 3.1.0 tags that define the options.
+        Assert.Contains("e7ef9a88db1e5e5745ed93bdce3eb9d8ee5f8aee", text, StringComparison.Ordinal);
+        Assert.Contains("abb47e97b490c78ceefb931a824c52c3d0a47fb7", text, StringComparison.Ordinal);
+    }
+
     private static string Read(params string[] relative) =>
         File.ReadAllText(Path.Combine([Root(), .. relative])).Replace("\r\n", "\n");
 

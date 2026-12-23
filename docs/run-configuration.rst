@@ -145,9 +145,9 @@ Health ``Command`` remains an explicitly unsupported exec-form vector.
 it is one literal ``--health-cmd`` argument, never inferred by joining argv.
 Neither it nor timing overrides can be combined with ``Disable``.
 Restart policies, privileged, and capability add/drop requests fail explicitly,
-because PodWin does not map them. The WSLc 3.1.0 client has ``--restart``,
-``--cap-add`` and ``--cap-drop``. Earlier clients do not, and none has
-``--privileged``.
+because PodWin does not map them. The WSLc client has ``--restart``,
+``--cap-add`` and ``--cap-drop`` on ``run`` and ``create`` from 3.0.5 on. 3.0.3
+and 3.0.4 do not have them, and none of 3.0.3 to 3.1.0 has ``--privileged``.
 
 SDK mapping is not CLI mapping
 ------------------------------
@@ -201,9 +201,13 @@ Source reviewed at Microsoft WSL commits
 ``src/windows/wslc/tasks/ContainerTasks.cpp``; ``arguments/SpecParsing.cpp``
 (signal, pull, ulimit conversions), ``arguments/ArgumentDefinitions.h``, and
 ``src/windows/wslc/services/ContainerService.cpp`` (option translation);
-``src/windows/WslcSDK/winrt/wslcsdk.idl`` (SDK 3.0.3). The SDK 3.1.0 settings come
-from the ``Microsoft.WSL.Containers`` 3.1.0 package, and the 3.1.0 client options
-from ``arguments/ArgumentDefinitions.h`` at the WSL ``3.1.0`` tag.
+``src/windows/WslcSDK/winrt/wslcsdk.idl`` at the 3.0.3 tag. The SDK 3.1.0 settings
+come from the ``Microsoft.WSL.Containers`` 3.1.0 package. The ``--restart``,
+``--cap-add`` and ``--cap-drop`` options come from ``Container{Create,Run}Command.cpp``,
+``ContainerTasks.cpp`` and ``arguments/ArgumentDefinitions.h`` at the WSL 3.0.5 tag
+(``e7ef9a88db1e5e5745ed93bdce3eb9d8ee5f8aee``) and the 3.1.0 tag
+(``abb47e97b490c78ceefb931a824c52c3d0a47fb7``). Those files have none of the three at
+3.0.3 or 3.0.4, and no tag from 3.0.3 to 3.1.0 defines ``--privileged``.
 Port range/IPv6 syntax comes from
 ``src/windows/common/wslc/models/ContainerModel.{h,cpp}``; ``--mount`` field
 quoting comes from ``SplitCsvFields`` in ``src/shared/inc/stringshared.h``; and the
