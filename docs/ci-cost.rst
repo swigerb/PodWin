@@ -37,8 +37,8 @@ storage, updates, owned sessions, image pull, and unrecognized-architecture beha
 They do not touch real WSL, WSLc, registry data, or Docker Desktop.
 
 These runs use 100% text. The ``UI at large text`` workflow
-(``.github/workflows/ui-large-text.yml``) runs the same journeys at 200% text, in the
-light theme and in High Contrast, on ``windows-latest``. It starts only by hand and
+(``.github/workflows/ui-large-text.yml``) runs the journeys in its list at 200% text, in
+the light theme and in High Contrast, on ``windows-latest``. It starts only by hand and
 splits the journeys into parallel jobs of at most nine.
 
 Store artifacts are validated for each architecture and combined by MakeAppx

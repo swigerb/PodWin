@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       scenarios:
-        description: Scenarios separated by a semicolon. Empty runs all of them.
+        description: Scenarios separated by a semicolon. Empty runs all in the list.
         type: string
         default: ''
       modes:
@@ -38,14 +38,17 @@ jobs:
           $all = @(
             'default', '-Maximize', '-MinimumSize', '-LargeInventory', '-LargeInventory -MinimumSize'
             '-PrerequisiteRetry', '-UnknownArchitecture', '-DialogGeometry', '-MissingGuide', '-ConsentPreview'
-            '-OwnedSession', '-OwnedStartFailure', '-EmptyPicker', '-SandboxDestinations', '-RetainedStorage'
+            '-OwnedSession', '-OwnedStartFailure', '-EmptyPicker', '-EmptyPicker -Language de-DE'
+            '-SandboxDestinations', '-RetainedStorage'
             '-ImagePull', '-ImageLoad', '-ImageRemove', '-ImagePrune', '-PseudoLocale'
-            '-Volumes', '-Volumes -MinimumSize', '-ContainerRun', '-ContainerActions', '-ContainerStart'
+            '-Volumes', '-Volumes -MinimumSize', '-Volumes -RightToLeft', '-ContainerRun', '-ContainerStart'
+            '-ContainerActions', '-ContainerActions -PseudoLocale'
             '-AgentSandboxes', '-AgentSandboxMcpEnable', '-AgentSandboxKill', '-AgentOperationConsent'
             '-HumanTrialFull', '-HumanTrialDecline', '-HumanTrialStop', '-CloseWithDialog'
           )
-          $modes = @("$env:MODES" -split ',' | ForEach-Object Trim | Where-Object { $_ })
+          $modes = @("$env:MODES" -split ',' | ForEach-Object Trim | Where-Object { $_ } | Select-Object -Unique)
           $scenarios = @("$env:SCENARIOS" -split ';' | ForEach-Object Trim | Where-Object { $_ })
+          if ($modes.Count -eq 0) { throw 'Name at least one mode.' }
           if ($scenarios.Count -eq 0) { $scenarios = $all }
           foreach ($mode in $modes) {
             if ($mode -cnotin 'Light100', 'Text200', 'HighContrast', 'HighContrastText200') { throw "Unknown mode '$mode'." }
@@ -92,20 +95,24 @@ jobs:
           dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -p:PodWinChannel=Store -r win-x64 `
             --no-restore -o artifacts\ci\native-smoke
       - name: Set the display, text size and contrast
+        env:
+          MODE: ${{ matrix.mode }}
         run: |
           .\tools\Set-HostedDisplay.ps1 -Width 1920 -Height 1080
-          .\tools\Set-HostedAppearance.ps1 -Mode '${{ matrix.mode }}'
+          .\tools\Set-HostedAppearance.ps1 -Mode $env:MODE
       - name: Run the scenarios
         timeout-minutes: 38
         env:
           MODE: ${{ matrix.mode }}
           SCENARIOS: ${{ matrix.scenarios }}
         run: |
-          $expect = @()
+          $minutes = 10
+          $expect = @('-ExpectDisplayScale', '1')
           if ($env:MODE -like '*Text200') { $expect += '-ExpectTextScale', '2' }
           if ($env:MODE -like 'HighContrast*') { $expect += '-ExpectHighContrast' }
           $sweep = (Resolve-Path .\tools\Stop-HostedForegroundIntruders.ps1).Path
           $startedWsl = $false
+          @("| $env:MODE | Result | Seconds |", '|---|---|---|') >> $env:GITHUB_STEP_SUMMARY
           $watcher = Start-Job -ScriptBlock { param($Path) & $Path -WatchSeconds 2400 } -ArgumentList $sweep
           try {
             $results = foreach ($scenario in "$env:SCENARIOS" -split ';') {
@@ -115,20 +122,33 @@ jobs:
               $name = ($scenario -replace '[^A-Za-z0-9]+', '-').Trim('-')
               $evidence = "artifacts\ci\ui\$name"
               New-Item -ItemType Directory -Path $evidence -Force | Out-Null
+              $arguments = @(
+                '-NoProfile', '-NonInteractive', '-STA', '-File', '.\tools\Test-Startup.ps1'
+                '-Executable', '.\artifacts\ci\native-smoke\PodWin.exe'
+              ) + $switches + @('-ExpectChannel', 'Store') + $expect + @(
+                '-EvidenceDirectory', $evidence, '-FailureRecordPath', "$evidence\failure.json"
+              )
               $clock = [Diagnostics.Stopwatch]::StartNew()
-              & powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 `
-                -Executable .\artifacts\ci\native-smoke\PodWin.exe @switches -ExpectChannel Store @expect `
-                -EvidenceDirectory $evidence -FailureRecordPath "$evidence\failure.json" | Out-Host
-              [pscustomobject]@{
+              $journey = Start-Process -FilePath powershell.exe -ArgumentList $arguments -NoNewWindow -PassThru
+              $null = $journey.Handle  # keeps the exit code readable
+              if (-not $journey.WaitForExit($minutes * 60000)) {
+                $journey.Kill($true)
+                Write-Host "$scenario was stopped after $minutes minutes."
+              }
+              $journey.WaitForExit()
+              $result = [pscustomobject]@{
                 Scenario = $scenario
-                Result = if ($LASTEXITCODE -eq 0) { 'PASS' } else { 'FAIL' }
+                Result = if ($journey.ExitCode -eq 0) { 'PASS' } else { 'FAIL' }
                 Seconds = [int] $clock.Elapsed.TotalSeconds
               }
+              "| ``$($result.Scenario)`` | $($result.Result) | $($result.Seconds) |" >> $env:GITHUB_STEP_SUMMARY
+              $result
             }
           }
           finally {
             & $sweep -Once | Out-Host
             if ($LASTEXITCODE -ne 0) { $startedWsl = $true }
+            $watched = $watcher.State -in 'Running', 'Completed'
             Stop-Job -Job $watcher -ErrorAction SilentlyContinue
             $seen = @(Receive-Job -Job $watcher -ErrorAction SilentlyContinue)
             Remove-Job -Job $watcher -Force -ErrorAction SilentlyContinue
@@ -138,11 +158,10 @@ jobs:
           $results | ForEach-Object {
             "UiSummary; Mode=$env:MODE; Scenario=$($_.Scenario); Result=$($_.Result); Seconds=$($_.Seconds)"
           }
-          @("| $env:MODE | Result | Seconds |", '|---|---|---|') +
-            @($results | ForEach-Object { "| ``$($_.Scenario)`` | $($_.Result) | $($_.Seconds) |" }) >> $env:GITHUB_STEP_SUMMARY
           $failed = @($results | Where-Object Result -eq 'FAIL')
           if ($failed.Count -gt 0) { throw "Failed at $($env:MODE): $($failed.Scenario -join ', ')." }
           if ($startedWsl) { throw 'A wsl.exe that PodWin started, or that could not be traced, was seen.' }
+          if (-not $watched) { throw 'The watcher for foreign windows stopped by itself.' }
       - name: Upload captures and failure records
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

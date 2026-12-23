@@ -525,8 +525,11 @@ The job's time limit is 65 minutes; comments in the workflow show how the budget
 adds up.
 The manual ``UI at large text`` workflow runs the Store smoke build at 200% text, in the
 light theme and in High Contrast, on hosted x64 desktops of 1920 by 1080 at 100% display
-scale. That is the same layout space as the test VM's 3840 by 2160 at 200%. Without inputs
-it runs every journey in its list. To run some of them:
+scale. The layout has the same space as in the test VM with 3840 by 2160 at 200%, and every
+journey checks the text size, contrast and display scale that PodWin really uses. The run
+does not prove 200% display scale with its rounding and images, or Windows 11, because the
+runner is a Windows Server. The test VM proves those. Without inputs the workflow runs
+every journey in its list. To run some of them:
 
 .. code-block:: powershell
 

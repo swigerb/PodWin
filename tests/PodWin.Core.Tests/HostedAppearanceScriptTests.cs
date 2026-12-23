@@ -16,7 +16,7 @@ public sealed class HostedAppearanceScriptTests
         {
             var (exitCode, output) = await RunAsync(mode, actions, environment);
 
-            Assert.True(exitCode != 0, $"{mode} did not refuse: {output}");
+            Assert.True(exitCode == 1, $"{mode} did not refuse: exit {exitCode}, {output}");
             Assert.Contains("runs only on a GitHub-hosted runner", output, StringComparison.Ordinal);
             Assert.DoesNotContain("CHANGE", output, StringComparison.Ordinal);
         }
@@ -47,11 +47,18 @@ public sealed class HostedAppearanceScriptTests
     }
 
     // Every command of the script that can change something is replaced by one that only reports the call. The native
-    // class then doesn't exist, so High Contrast can't be turned on even if the guard were broken.
+    // class then doesn't exist, so High Contrast can't be turned on even if the guard were broken. A command that isn't
+    // in this list ends the test before the script runs, so a later change of the script can't reach a developer's PC.
     private static async Task<(int ExitCode, string Output)> RunAsync(string mode, string? actions, string? environment)
     {
         var script = Path.Combine(SourceTree.Root(), "tools", "Set-HostedAppearance.ps1").Replace("'", "''", StringComparison.Ordinal);
         var command =
+            $"$ast = [System.Management.Automation.Language.Parser]::ParseFile('{script}', [ref]$null, [ref]$null); " +
+            "$other = @($ast.FindAll({ $args[0] -is [System.Management.Automation.Language.CommandAst] }, $true) | " +
+            "ForEach-Object { $_.GetCommandName() } | Where-Object { $_ -notin 'Set-StrictMode', 'Out-Null', " +
+            "'Write-Output', 'Start-Sleep', 'New-Item', " +
+            "'Test-Path', 'Set-ItemProperty', 'Add-Type' }); " +
+            "if ($other.Count -gt 0) { Write-Output \"UNKNOWN COMMAND $other\"; exit 97 }; " +
             "function New-Item { Write-Output 'CHANGE New-Item' }; " +
             "function Test-Path { $true }; " +
             "function Set-ItemProperty($LiteralPath, $Name, $Type, $Value) { Write-Output \"CHANGE Set-ItemProperty $Name $Value\" }; " +
