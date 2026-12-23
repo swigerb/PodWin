@@ -6,14 +6,14 @@
 }
 
 # Where the Images page split its height between the controls and the list. The smoke build reports it on the page
-# (ImagesPage.PublishSplit): the cap that the controls got, the cap that they get at this height with no result open, and
-# whether a result is open.
+# (ImagesPage.PublishSplit): the cap that the controls got, the cap that they get at this height with no result open, the
+# page's height, what the list keeps (one whole stacked row and its gap, and half of that), and whether a result is open.
 function Get-ImagesSplit {
     try {
         $page = By-Id 'ImagesPageReady'
         if (-not $page) { return }
         $match = [regex]::Match([string] $page.Current.ItemStatus,
-            '^NativeSmokeImagesSplit;Cap=(?<Cap>[0-9.]+|Infinity);Usual=(?<Usual>[0-9.]+);Host=(?<Host>[0-9.]+);Result=(?<Result>open|closed)$',
+            '^NativeSmokeImagesSplit;Cap=(?<Cap>[0-9.]+|Infinity);Usual=(?<Usual>[0-9.]+);Host=(?<Host>[0-9.]+);Room=(?<Room>[0-9.]+);Floor=(?<Floor>[0-9.]+);Result=(?<Result>open|closed)$',
             [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
         if (-not $match.Success) { return }
         $invariant = [Globalization.CultureInfo]::InvariantCulture
@@ -22,6 +22,8 @@ function Get-ImagesSplit {
                 [double]::Parse($match.Groups['Cap'].Value, $invariant) }
             Usual = [double]::Parse($match.Groups['Usual'].Value, $invariant)
             Host = [double]::Parse($match.Groups['Host'].Value, $invariant)
+            Room = [double]::Parse($match.Groups['Room'].Value, $invariant)
+            Floor = [double]::Parse($match.Groups['Floor'].Value, $invariant)
             ResultOpen = $match.Groups['Result'].Value -ceq 'open'
         }
     }
@@ -42,6 +44,33 @@ function Assert-ImagesSplitGivesTheResultRoom([string] $Label) {
     }
     Write-Host ('MEASURED: the {0} result has {1:F1} DIP for the controls, which is {2:F1} more than the usual {3:F1}; the page is {4:F1} DIP high.' -f
         $Label, $split.Cap, ($split.Cap - $split.Usual), $split.Usual, $split.Host)
+}
+
+# The list keeps one whole stacked row wherever the open result leaves the room for it, and half a row at the least, by the
+# rule on ImagesVerticalBudget: the whole result wins over the second half of the row. The cap is an upper bound for the
+# controls, so what is left of the page is the least that the list has. A result that is shown whole tells how much room it
+# leaves, and its padding may be cut by 6 DIP, so only a result that clears that is held to a whole row. A result that is
+# cut off is held to half a row only.
+function Assert-ImagesListKeepsItsRow([string] $Label, [double] $ResultDip) {
+    $split = Wait-ForUi {
+        $reading = Get-ImagesSplit
+        if ($reading -and $reading.ResultOpen) { $reading }
+    } "the Images page to report its split while the $Label result is open"
+    $listDip = $split.Host - $split.Cap
+    $detail = 'the list has {0:F1} DIP of a {1:F1} DIP page; a whole row with its gap is {2:F1}, half of it {3:F1}.' -f
+        $listDip, $split.Host, $split.Room, $split.Floor
+    if ($listDip -lt $split.Floor - 0.6) {
+        [Console]::Error.WriteLine("ImagesListEmptied; Label=$Label; $detail")
+        throw "The $Label result left the list less than half a row: $detail"
+    }
+    $leavesARow = -not [double]::IsNaN($ResultDip) -and $ResultDip + 6 -le $split.Host - $split.Room
+    if ($leavesARow -and $listDip -lt $split.Room - 0.6) {
+        [Console]::Error.WriteLine("ImagesListLostItsRow; Label=$Label; ResultDip=$ResultDip; $detail")
+        throw "The $Label result is $([Math]::Round($ResultDip, 1)) DIP and leaves the room for a whole row, but $detail"
+    }
+    $kept = if ($listDip -ge $split.Room - 0.6) { 'a whole row' } else { 'at least half a row' }
+    Write-Host ('MEASURED: with the {0} result open the list keeps {1}: it has {2:F1} DIP of a {3:F1} DIP page.' -f
+        $Label, $kept, $listDip, $split.Host)
 }
 
 # A bar that closes is collapsed, and a collapsed element is not laid out, so it raises no SizeChanged and the page would
@@ -521,7 +550,7 @@ function Assert-ImagePullJourney {
     $refreshTrace = "$failedRefreshTrace,gate:Inventory,info,owned:containers,owned:images"
     Assert-FooterReportsFailedRefresh 'pull'
     Assert-FailedRefreshRecovery 'ImagesOutcome' 'ImagePullOutcomeSucceededTitle' '' 'pull' 'image-pull-refresh-failed' `
-        $failedRefreshTrace $refreshTrace 2 2 -Framing $pullFraming
+        $failedRefreshTrace $refreshTrace 2 2 -AtMinimumSize -Framing $pullFraming
 
     $completed = $pullCompleted
     $failTrace = "$refreshTrace,owned:image-pull-fail"

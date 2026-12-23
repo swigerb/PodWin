@@ -4,9 +4,10 @@ namespace PodWin.Core.Tests;
 
 /// <summary>
 /// What fits on the Images page while a pull or load result is open: every result, in every language, at both window
-/// sizes. The heights of the page and of the English results are measured at 200% text in the VM (wave1e-t200,
-/// captures at 2 pixels per DIP). The other languages are modeled from their real strings, with a text model that is
-/// checked against the measured English results, so their numbers say what to expect and the VM run says what is.
+/// sizes, by the rule on <see cref="ImagesVerticalBudget"/>. The heights of the page and of the English results are
+/// measured at 200% text in the VM (wave1e-t200, captures at 2 pixels per DIP). The other languages are modeled from
+/// their real strings, with a text model that is checked against the measured English results, so their numbers say what
+/// to expect and the VM run says what is.
 /// </summary>
 public sealed class ImagesResultFitTests
 {
@@ -262,6 +263,74 @@ public sealed class ImagesResultFitTests
             var space = SpaceOf(BarHeight(result, 790));
             Assert.True(ImagesVerticalBudget.TryControlCap(312, scale, rowsStacked: true, space, out var cap));
             Assert.True(cap + barBottomPadding >= space.Alone - 0.01, $"{locale}, {result.Name}: result {space.Alone}, cap {cap}");
+        }
+    }
+
+    // The rule on ImagesVerticalBudget at the smallest window, for every result in every language. No result is shown
+    // with its buttons. The whole result wins over the second half of the list's row. The list keeps one whole stacked
+    // row wherever the result leaves the room for it: with a page of 312 and a row and its gap of 100, that is a result up
+    // to 212 DIP. A taller one takes the list down to half a row, and one taller than 256 is cut off.
+    [Theory]
+    [MemberData(nameof(Locales))]
+    public void AtTheSmallestWindowTheWholeResultWinsAndTheListKeepsAWholeRowWhereTheResultLeavesRoomForIt(string locale)
+    {
+        const double host = 312;
+        var wholeRow = ImagesVerticalBudget.ListRoom(scale, rowsStacked: true);
+        var halfRow = ImagesVerticalBudget.ListRoomAtFloor(scale, rowsStacked: true);
+        Assert.Equal(100, wholeRow);
+        Assert.Equal(56, halfRow);
+
+        var keptAWholeRow = new List<string>();
+        foreach (var result in Results(locale))
+        {
+            var space = SpaceOf(BarHeight(result, 790));
+            Assert.True(ImagesVerticalBudget.TryControlCap(host, scale, rowsStacked: true, space, out var cap));
+            var fit = ImagesVerticalBudget.Fit(host, scale, rowsStacked: true, space);
+            var label = $"{locale}, {result.Name}: result {space.Alone}, cap {cap}, {fit}";
+            var listLeft = host - cap;
+
+            // Not even the shortest result leaves room for the button row as well.
+            Assert.NotEqual(ResultFit.ButtonsAndResult, fit);
+            if (space.Alone <= host - wholeRow)
+            {
+                Assert.Equal(ResultFit.ResultOnly, fit);
+                Assert.Equal(space.Alone, cap, 0.01);
+                Assert.True(listLeft >= wholeRow - 0.01, label);
+                keptAWholeRow.Add(result.Name);
+            }
+            else if (space.Alone <= host - halfRow)
+            {
+                Assert.Equal(ResultFit.ResultOnly, fit);
+                Assert.Equal(space.Alone, cap, 0.01);
+                Assert.True(listLeft >= halfRow - 0.01 && listLeft < wholeRow, label);
+            }
+            else
+            {
+                Assert.Equal(ResultFit.ResultCutOff, fit);
+                Assert.True(cap < space.Alone && listLeft >= halfRow - 0.01, label);
+            }
+        }
+
+        Assert.NotEmpty(keptAWholeRow);
+        if (locale == "en-US")
+        {
+            // The results that the harness shows whole at the smallest window, and that leave the list its row.
+            Assert.Contains("pull done", keptAWholeRow);
+            Assert.Contains("pull done, refresh failed", keptAWholeRow);
+        }
+    }
+
+    // At the default window every English result keeps the button row with it, and the list one whole row.
+    [Fact]
+    public void AtTheDefaultWindowEveryEnglishResultKeepsItsButtonsAndTheListAWholeRow()
+    {
+        foreach (var result in Results("en-US"))
+        {
+            var space = SpaceOf(BarHeight(result, 737));
+            Assert.True(ImagesVerticalBudget.TryControlCap(465, scale, rowsStacked: true, space, out var cap));
+            Assert.Equal(ResultFit.ButtonsAndResult, ImagesVerticalBudget.Fit(465, scale, rowsStacked: true, space));
+            Assert.True(cap >= space.WithButtons - 0.01, result.Name);
+            Assert.True(465 - cap >= ImagesVerticalBudget.ListRoom(scale, rowsStacked: true) - 0.01, result.Name);
         }
     }
 }

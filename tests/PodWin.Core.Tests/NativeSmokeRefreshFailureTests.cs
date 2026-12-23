@@ -256,12 +256,20 @@ public sealed class NativeSmokeRefreshFailureTests
         Assert.Contains("finally {", small[outcome..restore], StringComparison.Ordinal);
         Assert.Contains("if ($Maximize) {", small[..resize], StringComparison.Ordinal);
         Assert.DoesNotContain("Set-MinimumWindow", small, StringComparison.Ordinal);
+        // The pull's smallest-window check runs in the mode of the framing: the whole result is scrolled to unless the
+        // page can't show it whole, and the buttons that made it are only asked to be reachable.
+        Assert.Contains("\"$Label with a failed refresh\" -Framing $Framing", recovery[smallest..refresh], StringComparison.Ordinal);
+        Assert.Contains("if ((Get-OutcomeFramingNow $Framing) -ne 'First') {", small[settled..outcome], StringComparison.Ordinal);
+        Assert.Contains("-OffersRefresh -Framing $Framing", small[outcome..restore], StringComparison.Ordinal);
+        Assert.Contains("if ($Framing) { Assert-OutcomeButtonsReachable $Framing \"$Label at 900 x 640\" }", small[outcome..restore], StringComparison.Ordinal);
 
-        // Only the Volumes journey asks for it, which is where the delete result was never checked at this size.
+        // Only the Volumes and the pull journeys ask for it. The Volumes delete result was never checked at this size. The
+        // pull has no run at the smallest size of its own (-ImagePull -MinimumSize is not a combination), so the scenario
+        // resizes the window with the result open.
         foreach (var journey in new[] { "Assert-VolumesJourney", "Assert-ImagePullJourney", "Assert-ContainerActions", "Assert-ImagePruneJourney", "Assert-OwnedSessionJourney" })
         {
             var text = System.Text.RegularExpressions.Regex.Match(harness, $@"(?ms)^function {journey}\b.*?^}}").Value;
-            Assert.Equal(journey == "Assert-VolumesJourney", text.Contains("-AtMinimumSize", StringComparison.Ordinal));
+            Assert.Equal(journey is "Assert-VolumesJourney" or "Assert-ImagePullJourney", text.Contains("-AtMinimumSize", StringComparison.Ordinal));
         }
     }
 }

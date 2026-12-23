@@ -9,13 +9,16 @@ function Get-OutcomeText([string] $Key) { Get-ExpectedUiText (Get-ResourceValue 
 # WinUI names the severity icon of an InfoBar for people who can't see it, for example "Warning icon".
 function Test-OutcomeSeverity($Bar, [string] $Severity) { Test-ElementText $Bar "$Severity icon" }
 
-# What a result on the Images page has to show depends on the room it has (ImagesVerticalBudget).
-#   Pair:   the button of the operation and the whole result are in view together. In English, the default window has
-#           the room for that at every text size.
-#   Whole:  the whole result is in view with its button. The smallest window at 200% text has no room for the button
-#           as well, but a short English result still fits.
-#   First:  the pair, or else the result from the top of the view, with its button within reach.
-#   Legacy: the text of the result and its button are in view together. Below 200% text nothing more is asked.
+# What a result on the Images page has to show depends on the room it has. The rule is on ImagesVerticalBudget; these are
+# the modes that the harness checks it in.
+#   Pair:   the buttons that made the result and the whole result are in view together. In English, the default window
+#           has the room for that at every text size.
+#   Whole:  the whole result with its own action (Refresh inventory) is in view, and the buttons that made it may be
+#           scrolled out of view. The smallest window at 200% text has no room for them as well, but a short English
+#           result still fits whole.
+#   First:  the pair, or else the result from the top of the view, with its action within reach. For a result that the
+#           page can't show whole.
+#   Legacy: the text of the result and its action are in view together. Below 200% text nothing more is asked.
 function Get-OutcomeFramingMode(
     [double] $TextScale, [double] $WindowWidthDip, [bool] $English, [bool] $Short) {
     if ($English -and $WindowWidthDip -ge 1000) { return 'Pair' }
@@ -73,6 +76,7 @@ function Read-OutcomeFraming([string] $Id, [string] $Title, [string] $Message, $
                 $refresh.Current.BoundingRectangle.Height -ge 30 * $raster))
             BottomGapDip = $gapDip
             BottomEdgeShown = $gapDip -ge $leastGapDip
+            BarHeightDip = $bar.Current.BoundingRectangle.Height / $raster
             ButtonsWhole = $buttons.Count -gt 0 -and @($buttons | Where-Object { -not $_ }).Count -eq 0
             TitleTopDip = if ($titleElement) {
                 ($titleElement.Current.BoundingRectangle.Top - $view.Top) / $raster
@@ -119,6 +123,11 @@ function Assert-OutcomeFraming(
     }
     Write-Host ('MEASURED: the {0} result, framing {1}: view={2}; title {3:F0} DIP from the top; bottom edge {4:F0} DIP below its last line; buttons whole={5}.' -f
         $Label, $Mode, $reading.View, $reading.TitleTopDip, $reading.BottomGapDip, $reading.ButtonsWhole)
+    if ($Id -eq 'ImagesOutcome') {
+        # The list keeps its row too (ImagesVerticalBudget). A result that is shown whole says how much room it leaves.
+        $whole = $reading.TitleWhole -and $reading.MessageWhole -and $reading.RefreshWhole -and $reading.BottomEdgeShown
+        Assert-ImagesListKeepsItsRow $Label $(if ($whole) { $reading.BarHeightDip } else { [double]::NaN })
+    }
     if ($Mode -eq 'First' -and $OffersRefresh -and -not $reading.RefreshWhole) { Assert-OutcomeRefreshReachable $Id $Label }
 }
 
@@ -271,7 +280,7 @@ function Assert-FailedRefreshRecovery(
     Assert-Calls $FailedReads $FailedTrace
     Save-DetailsScreenshot $Screenshot
     if ($AtMinimumSize) {
-        Assert-OperationOutcomeAtMinimumSize $Id 'Warning' $warningTitle $warningMessage "$Label with a failed refresh"
+        Assert-OperationOutcomeAtMinimumSize $Id 'Warning' $warningTitle $warningMessage "$Label with a failed refresh" -Framing $Framing
     }
     Invoke-Button "${Id}Refresh"
     if ($Confirm) { & $Confirm }
@@ -279,11 +288,13 @@ function Assert-FailedRefreshRecovery(
     Assert-Calls $RecoveredReads $RecoveredTrace
 }
 
-# The smallest window leaves the page the least room. The result must still show its text and its refresh button on
-# screen together there, and the window must return to its size, because the scenario goes on from it. A scenario
-# that already runs at the smallest size has nothing left to shrink, and a maximized window is not resized at all.
+# The smallest window leaves the page the least room (see ImagesVerticalBudget). There the whole result with its own
+# action has to be in view, and the buttons that made it only have to be reachable. The window must return to its size,
+# because the scenario goes on from it. A scenario that already runs at the smallest size has nothing left to shrink, and
+# a maximized window is not resized at all. A person scrolls the whole result into view after the window shrank, so the
+# harness does too, except for a result that the page can't show whole (it reads it from the top).
 function Assert-OperationOutcomeAtMinimumSize(
-    [string] $Id, [string] $Severity, [string] $Title, [string] $Message, [string] $Label) {
+    [string] $Id, [string] $Severity, [string] $Title, [string] $Message, [string] $Label, $Framing = $null) {
     if ($Maximize) {
         Write-Host "SKIP: the $Label result is not checked at 900 x 640, because the window is maximized."
         return
@@ -303,8 +314,11 @@ function Assert-OperationOutcomeAtMinimumSize(
         if ([Math]::Abs(($smallest.Width / $smallest.Height) / (900 / 640) - 1) -gt 0.03) {
             throw "The $Label check needs a 900 x 640 window, but the window is $smallest."
         }
-        $null = Wait-InViewport { By-Id $Id } "the $Label result at 900 x 640" -PreserveFocus
-        Assert-OperationOutcome $Id $Severity $Title $Message "$Label at 900 x 640" -OffersRefresh
+        if ((Get-OutcomeFramingNow $Framing) -ne 'First') {
+            $null = Wait-InViewport { By-Id $Id } "the $Label result at 900 x 640" -PreserveFocus
+        }
+        Assert-OperationOutcome $Id $Severity $Title $Message "$Label at 900 x 640" -OffersRefresh -Framing $Framing
+        if ($Framing) { Assert-OutcomeButtonsReachable $Framing "$Label at 900 x 640" }
     }
     finally {
         $transform.Resize($original.Width, $original.Height)
@@ -315,6 +329,32 @@ function Assert-OperationOutcomeAtMinimumSize(
             $bounds
         }
     } "the window to return from 900 x 640 after the $Label"
+}
+
+# At the smallest window the buttons that made a result may be scrolled out of view. They have to be reachable by
+# scrolling and with the keyboard. The scroll offset goes back afterwards, so that whatever comes next sees what the page
+# showed.
+function Assert-OutcomeButtonsReachable($Framing, [string] $Label) {
+    foreach ($id in $Framing.ButtonIds) {
+        $button = Wait-ForUi { By-Id $id } "the $id button of the $Label result"
+        $viewer = @((Get-ViewportChain $button { By-Id $id } "the $id button of the $Label result").Viewers) |
+            Select-Object -First 1
+        $scroll = $null
+        $percent = 0.0
+        if ($viewer -and $viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll)) {
+            $percent = $scroll.Current.VerticalScrollPercent
+        }
+        try {
+            $reached = Wait-InViewport { By-Id $id } "the $id button of the $Label result, reached by scrolling and focus"
+            if (-not ($reached.Current.IsEnabled -and $reached.Current.IsKeyboardFocusable)) {
+                throw "The $id button of the $Label result can't be reached with the keyboard."
+            }
+        }
+        finally {
+            if ($scroll) { $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, $percent) }
+        }
+    }
+    Write-Host "PASS: the buttons of the $Label result are reached by scrolling and by keyboard focus."
 }
 
 # The footer reports the failed read. It must not say that an operation failed.

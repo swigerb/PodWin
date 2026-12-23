@@ -121,13 +121,16 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
 #if PODWIN_UI_SMOKE
     // For the smoke harness: where the page split its height between the controls and the list. Cap is what the controls
     // got, Usual what they get with no result open at this height, and Result whether one is open. After a result has
-    // closed the two have to be the same.
+    // closed the two have to be the same. Room is one whole stacked row with the gap above it, and Floor half of that: what
+    // the list keeps, by the rule on ImagesVerticalBudget.
     private void PublishSplit()
     {
         var usual = ImagesVerticalBudget.ControlCap(ImagesLayout.ActualHeight, uiSettings.TextScaleFactor, rows.IsStacked);
+        var room = ImagesVerticalBudget.ListRoom(uiSettings.TextScaleFactor, rows.IsStacked);
+        var floor = ImagesVerticalBudget.ListRoomAtFloor(uiSettings.TextScaleFactor, rows.IsStacked);
         var result = ImagesOutcomeBar.Visibility == Visibility.Visible ? "open" : "closed";
         AutomationProperties.SetItemStatus(ImagesLayout, FormattableString.Invariant(
-            $"NativeSmokeImagesSplit;Cap={ImagesControlsViewport.MaxHeight};Usual={usual};Host={ImagesLayout.ActualHeight};Result={result}"));
+            $"NativeSmokeImagesSplit;Cap={ImagesControlsViewport.MaxHeight};Usual={usual};Host={ImagesLayout.ActualHeight};Room={room};Floor={floor};Result={result}"));
     }
 #endif
 

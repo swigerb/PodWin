@@ -46,6 +46,9 @@ public sealed partial class NativeSmokeRuntimeTests
         $script:byId = @{}
         $script:byName = @{}
         $script:reached = @()
+        $script:listRows = @()
+        # What the page keeps for its list is read from the page's report, which the split tests cover.
+        function Assert-ImagesListKeepsItsRow([string] $Label, [double] $ResultDip) { $script:listRows += "$Label|$ResultDip" }
         function By-Id([string] $Id) { $script:byId[$Id] }
         function Find-DescendantByExactName($Bar, [string] $Name) { $script:byName[$Name] }
         function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Label) {
@@ -71,6 +74,7 @@ public sealed partial class NativeSmokeRuntimeTests
             $script:slept = 0
             $script:afterSleep = $null
             $script:reached = @()
+            $script:listRows = @()
         }
         function Try-Framing([string] $Mode, [bool] $OffersRefresh = $true) {
             $framing = New-OutcomeFraming @('ImagesPullOpenButton') 93 -Short
@@ -194,6 +198,107 @@ public sealed partial class NativeSmokeRuntimeTests
             result.GetProperty("MovesAway").GetString());
         Assert.Equal("passed", result.GetProperty("WithoutRefresh").GetString());
         Assert.Equal(unmet, result.GetProperty("WithoutRefreshCut").GetString());
+    }
+
+    [Fact]
+    public async Task AFramedImagesResultIsHeldToTheListRowWithItsHeightOnlyWhenItIsWhole()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            OutcomeFramingFunctions,
+            outcomeFramingFakes + """
+
+            # The completed pull is whole: its bar is 325 px, 162.5 DIP, and that is what the list check is given.
+            Set-Page
+            $null = Try-Framing 'Pair'
+            $whole = @($script:listRows)
+
+            # A result that is read from the top is cut off at its bottom. Nothing is known of its height.
+            $viewer = [pscustomobject]@{}
+            $viewer | Add-Member -MemberType ScriptMethod -Name TryGetCurrentPattern -Value { param($Pattern, [ref] $Out) $false }
+            $script:viewers = @($viewer)
+            Set-Page @{ ViewBottom = 300; Button = @(-100, -7, $true); Bar = @(0, 300); Title = @(37, 103)
+                Message = @(105, 171); Refresh = @(330, 418, $true) }
+            $null = Try-Framing 'First'
+            $cutOff = @($script:listRows)
+
+            # A result that failed its framing never gets to the list.
+            Set-Page @{ ViewBottom = 456; Bar = @(170, 456) }
+            $null = Try-Framing 'Pair'
+            $failed = @($script:listRows).Count
+
+            [pscustomobject]@{ Whole = $whole; CutOff = $cutOff; Failed = $failed } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"List room routing failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var result = document.RootElement;
+        Assert.Equal("completed pull|162.5", Assert.Single(result.GetProperty("Whole").EnumerateArray()).GetString());
+        Assert.Equal("completed pull|NaN", Assert.Single(result.GetProperty("CutOff").EnumerateArray()).GetString());
+        Assert.Equal(0, result.GetProperty("Failed").GetInt32());
+    }
+
+    [Fact]
+    public async Task TheButtonsThatMadeAResultAreReachedByScrollingAndFocusAndTheOffsetGoesBack()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            [.. OutcomeFramingFunctions, "Assert-OutcomeButtonsReachable"],
+            outcomeFramingFakes + """
+
+            $viewer = [pscustomobject]@{}
+            $script:setPercents = @()
+            $scroll = [pscustomobject]@{ Current = [pscustomobject]@{ VerticalScrollPercent = 62.5 } }
+            $scroll | Add-Member -MemberType ScriptMethod -Name SetScrollPercent -Value {
+                param($Horizontal, $Vertical) $script:setPercents += ,@($Horizontal, $Vertical) }
+            $viewer | Add-Member -MemberType ScriptMethod -Name TryGetCurrentPattern -Value ({
+                param($Pattern, [ref] $Out) $Out.Value = $scroll; $true }.GetNewClosure())
+            $script:viewers = @($viewer)
+            $framing = New-OutcomeFraming @('ImagesPullOpenButton', 'ImagesLoadOpenButton') 93
+            function Reach { try { Assert-OutcomeButtonsReachable $framing 'pull at 900 x 640'; 'passed' } catch { $_.Exception.Message } }
+
+            # Both buttons are scrolled out of view. Scrolling reaches each of them, and focus can go to it.
+            Set-Page @{ Button = @(-100, -7, $true) }
+            $script:byId['ImagesLoadOpenButton'] = New-Element -100 -7 $true
+            $reachable = Reach
+            $firstReach = @($script:reached)
+            $restored = @($script:setPercents | ForEach-Object { "$($_[0]),$($_[1])" })
+            $passes = @($script:log | Where-Object { $_ -like 'PASS: the buttons of the pull at 900 x 640 result*' }).Count
+
+            # A button that can't take the keyboard is not reached, and the offset still goes back.
+            $script:setPercents = @()
+            $script:byId['ImagesLoadOpenButton'].Current.IsKeyboardFocusable = $false
+            $noKeyboard = Reach
+            $restoredAfterFailure = @($script:setPercents).Count
+
+            # A button that is gone is not reached either.
+            $script:byId.Remove('ImagesLoadOpenButton')
+            $gone = Reach
+
+            [pscustomobject]@{
+                Reachable = $reachable; Reached = $firstReach; Restored = $restored; Passes = $passes
+                NoKeyboard = $noKeyboard; RestoredAfterFailure = $restoredAfterFailure; Gone = $gone
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Reaching the buttons failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var result = document.RootElement;
+        Assert.Equal("passed", result.GetProperty("Reachable").GetString());
+        Assert.Equal(
+            [
+                "the ImagesPullOpenButton button of the pull at 900 x 640 result, reached by scrolling and focus",
+                "the ImagesLoadOpenButton button of the pull at 900 x 640 result, reached by scrolling and focus"
+            ],
+            result.GetProperty("Reached").EnumerateArray().Select(e => e.GetString()!));
+        // The offset goes back after each button: no horizontal scroll, 62.5 percent down.
+        Assert.Equal(["-1,62.5", "-1,62.5"], result.GetProperty("Restored").EnumerateArray().Select(e => e.GetString()!));
+        Assert.Equal(1, result.GetProperty("Passes").GetInt32());
+        Assert.Equal(
+            "The ImagesLoadOpenButton button of the pull at 900 x 640 result can't be reached with the keyboard.",
+            result.GetProperty("NoKeyboard").GetString());
+        Assert.Equal(2, result.GetProperty("RestoredAfterFailure").GetInt32());
+        Assert.Equal(
+            "Timed out waiting for the ImagesLoadOpenButton button of the pull at 900 x 640 result.",
+            result.GetProperty("Gone").GetString());
     }
 
     [Fact]
@@ -333,7 +438,7 @@ public sealed partial class NativeSmokeRuntimeTests
             "'completed pull' -OffersRefresh -Framing $pullFraming",
             "'pull after Refresh inventory' -Framing $pullFraming",
             "'pull before its failed refresh' -OffersRefresh -Framing $pullFraming",
-            "$failedRefreshTrace $refreshTrace 2 2 -Framing $pullFraming",
+            "$failedRefreshTrace $refreshTrace 2 2 -AtMinimumSize -Framing $pullFraming",
             "'failed pull' -OffersRefresh -Framing $failedPullFraming",
             "$canceledStatus 'canceled pull' -OffersRefresh -Framing $pullFraming"
         })

@@ -6,7 +6,9 @@ namespace PodWin.Core.Tests;
 public sealed partial class NativeSmokeRuntimeTests
 {
     private static string[] ImagesSplitFunctions =>
-        ["Get-ImagesSplit", "Assert-ImagesSplitGivesTheResultRoom", "Assert-ImagesSplitReturns"];
+    [
+        "Get-ImagesSplit", "Assert-ImagesSplitGivesTheResultRoom", "Assert-ImagesListKeepsItsRow", "Assert-ImagesSplitReturns"
+    ];
 
     private const string imagesSplitFakes = """
         $script:log = [System.Collections.Generic.List[string]]::new()
@@ -26,8 +28,9 @@ public sealed partial class NativeSmokeRuntimeTests
             }
             throw "Timed out waiting for $Description."
         }
+        # A whole stacked row with its gap is 100 DIP at 200% text, and half of it 56.
         function Status([double] $Cap, [double] $Usual, [string] $Result, [double] $PageHeight = 465) {
-            "NativeSmokeImagesSplit;Cap=$Cap;Usual=$Usual;Host=$PageHeight;Result=$Result"
+            "NativeSmokeImagesSplit;Cap=$Cap;Usual=$Usual;Host=$PageHeight;Room=100;Floor=56;Result=$Result"
         }
         function Try-Run([string[]] $Statuses, [scriptblock] $Body) {
             $script:queue.Clear()
@@ -48,7 +51,7 @@ public sealed partial class NativeSmokeRuntimeTests
 
             $script:queue.Enqueue((Status 320.5 279 'open'))
             $open = Get-ImagesSplit
-            $script:queue.Clear(); $script:queue.Enqueue('NativeSmokeImagesSplit;Cap=Infinity;Usual=279;Host=465;Result=closed')
+            $script:queue.Clear(); $script:queue.Enqueue('NativeSmokeImagesSplit;Cap=Infinity;Usual=279;Host=465;Room=100;Floor=56;Result=closed')
             $unset = Get-ImagesSplit
             $script:queue.Clear(); $script:queue.Enqueue('NativeSmoke;Reads=2;Trace=x;Theme=Light')
             $other = Get-ImagesSplit
@@ -56,7 +59,7 @@ public sealed partial class NativeSmokeRuntimeTests
             $none = Get-ImagesSplit
 
             [pscustomobject]@{
-                Open = "$($open.Cap)|$($open.Usual)|$($open.Host)|$($open.ResultOpen)"
+                Open = "$($open.Cap)|$($open.Usual)|$($open.Host)|$($open.Room)|$($open.Floor)|$($open.ResultOpen)"
                 Unset = "$($unset.Cap)|$($unset.ResultOpen)"
                 Other = ($null -eq $other); None = ($null -eq $none)
 
@@ -79,7 +82,7 @@ public sealed partial class NativeSmokeRuntimeTests
         string Failure(string name) => result.GetProperty(name).GetProperty("Failure").GetString()!;
         string[] Log(string name) => result.GetProperty(name).GetProperty("Log").EnumerateArray().Select(e => e.GetString()!).ToArray();
 
-        Assert.Equal("320.5|279|465|True", result.GetProperty("Open").GetString());
+        Assert.Equal("320.5|279|465|100|56|True", result.GetProperty("Open").GetString());
         // A page that has applied no cap yet has an unlimited one, and a status of another kind is no reading.
         Assert.Equal("Infinity|False", result.GetProperty("Unset").GetString());
         Assert.True(result.GetProperty("Other").GetBoolean());
@@ -106,6 +109,58 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("ImagesSplitNotReturned; Label=failed pull; Last=Cap=320.5; Usual=279; Host=465; ResultOpen=True", run.Error, StringComparison.Ordinal);
         Assert.Contains("ImagesSplitNotReturned; Label=failed pull; Last=Cap=320.5; Usual=279; Host=465; ResultOpen=False", run.Error, StringComparison.Ordinal);
         Assert.Contains("ImagesSplitNotReturned; Label=failed pull; Last=no reading", run.Error, StringComparison.Ordinal);
+    }
+
+    // The rule on ImagesVerticalBudget, read from what the page reports: the list keeps one whole stacked row wherever the
+    // open result leaves the room for it, and half a row at the least. A page of 465 or 312 DIP, 100 for a whole row.
+    [Fact]
+    public async Task TheListKeepsAWholeRowWhereTheResultLeavesTheRoomAndHalfARowAtTheLeast()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ImagesSplitFunctions,
+            imagesSplitFakes + """
+
+            [pscustomobject]@{
+                # 1200 x 800: the completed pull and its buttons leave the list far more than a row.
+                Default = Try-Run @((Status 279 279 'open' 465)) { Assert-ImagesListKeepsItsRow 'completed pull' 162.5 }
+                # 900 x 640: a result of 162.4 takes that much, and the list keeps 149.6, a whole row.
+                SmallShort = Try-Run @((Status 162.4 152 'open' 312)) { Assert-ImagesListKeepsItsRow 'completed pull' 162.4 }
+                # A result of 228.8 is taller than 312 - 100, so the whole result wins and the list keeps 83.2.
+                SmallTall = Try-Run @((Status 228.8 152 'open' 312)) { Assert-ImagesListKeepsItsRow 'canceled pull' 228.8 }
+                # Cut off: the list keeps half a row, and no height is known.
+                SmallCutOff = Try-Run @((Status 256 152 'open' 312)) { Assert-ImagesListKeepsItsRow 'failed pull' ([double]::NaN) }
+                # The page gave the controls more than the result needed, and the list lost its row.
+                LostItsRow = Try-Run @((Status 250 152 'open' 312)) { Assert-ImagesListKeepsItsRow 'completed pull' 162.4 }
+                # The edge: the result's padding may be cut by 6 DIP, so a result of 207 is still held to a whole row.
+                Edge = Try-Run @((Status 250 152 'open' 312)) { Assert-ImagesListKeepsItsRow 'completed pull' 205 }
+                JustTooTall = Try-Run @((Status 250 152 'open' 312)) { Assert-ImagesListKeepsItsRow 'completed pull' 207 }
+                Emptied = Try-Run @((Status 270 152 'open' 312)) { Assert-ImagesListKeepsItsRow 'failed pull' ([double]::NaN) }
+                NotOpen = Try-Run @((Status 152 152 'closed' 312)) { Assert-ImagesListKeepsItsRow 'completed pull' 162.4 }
+            } | ConvertTo-Json -Depth 5 -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"List room run failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var result = document.RootElement;
+        string Failure(string name) => result.GetProperty(name).GetProperty("Failure").GetString()!;
+        string Line(string name) => Assert.Single(result.GetProperty(name).GetProperty("Log").EnumerateArray()).GetString()!;
+
+        Assert.Equal("", Failure("Default"));
+        Assert.Contains("the list keeps a whole row: it has 186", Line("Default"), StringComparison.Ordinal);
+        Assert.Equal("", Failure("SmallShort"));
+        Assert.Contains("the list keeps a whole row: it has 149", Line("SmallShort"), StringComparison.Ordinal);
+        Assert.Equal("", Failure("SmallTall"));
+        Assert.Contains("the list keeps at least half a row: it has 83", Line("SmallTall"), StringComparison.Ordinal);
+        Assert.Equal("", Failure("SmallCutOff"));
+        Assert.Contains("the list keeps at least half a row: it has 56", Line("SmallCutOff"), StringComparison.Ordinal);
+
+        Assert.Contains("is 162.4 DIP and leaves the room for a whole row, but the list has 62", Failure("LostItsRow"), StringComparison.Ordinal);
+        Assert.Contains("is 205 DIP and leaves the room for a whole row", Failure("Edge"), StringComparison.Ordinal);
+        Assert.Equal("", Failure("JustTooTall"));
+        Assert.Contains("left the list less than half a row: the list has 42", Failure("Emptied"), StringComparison.Ordinal);
+        Assert.Equal("Timed out waiting for the Images page to report its split while the completed pull result is open.", Failure("NotOpen"));
+        Assert.Contains("ImagesListLostItsRow; Label=completed pull; ResultDip=162.4;", run.Error, StringComparison.Ordinal);
+        Assert.Contains("ImagesListEmptied; Label=failed pull;", run.Error, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -152,9 +207,11 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("#if PODWIN_UI_SMOKE\n        PublishSplit();\n#endif", update, StringComparison.Ordinal);
         Assert.Contains("#if PODWIN_UI_SMOKE\n    // For the smoke harness:", update, StringComparison.Ordinal);
         Assert.Contains(
-            "$\"NativeSmokeImagesSplit;Cap={ImagesControlsViewport.MaxHeight};Usual={usual};Host={ImagesLayout.ActualHeight};Result={result}\"",
+            "$\"NativeSmokeImagesSplit;Cap={ImagesControlsViewport.MaxHeight};Usual={usual};Host={ImagesLayout.ActualHeight};Room={room};Floor={floor};Result={result}\"",
             update, StringComparison.Ordinal);
         Assert.Contains("var usual = ImagesVerticalBudget.ControlCap(ImagesLayout.ActualHeight, uiSettings.TextScaleFactor, rows.IsStacked);", update, StringComparison.Ordinal);
+        Assert.Contains("var room = ImagesVerticalBudget.ListRoom(uiSettings.TextScaleFactor, rows.IsStacked);", update, StringComparison.Ordinal);
+        Assert.Contains("var floor = ImagesVerticalBudget.ListRoomAtFloor(uiSettings.TextScaleFactor, rows.IsStacked);", update, StringComparison.Ordinal);
         Assert.Contains("var result = ImagesOutcomeBar.Visibility == Visibility.Visible ? \"open\" : \"closed\";", update, StringComparison.Ordinal);
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(page, "#if PODWIN_UI_SMOKE"));
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(page, "#endif"));
