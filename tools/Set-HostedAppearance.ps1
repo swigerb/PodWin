@@ -103,6 +103,13 @@ namespace PodWinHostedAppearance
         if ($on) { break }
     }
     if (-not $on) { throw "High Contrast Black did not turn on: $state." }
-    # The theme file opens Settings, which would lie over PodWin.
-    Get-Process -Name SystemSettings -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.Id -Force }
+    if ($route -eq 'theme file') {
+        # The theme file opens Settings, sometimes after the colors have changed. The window would lie over PodWin.
+        $deadline = [DateTime]::UtcNow.AddSeconds(15)
+        do {
+            Start-Sleep -Milliseconds 500
+            $settings = @(Get-Process -Name SystemSettings -ErrorAction SilentlyContinue)
+        } until ($settings.Count -gt 0 -or [DateTime]::UtcNow -gt $deadline)
+        $settings | ForEach-Object { Stop-Process -Id $_.Id -Force }
+    }
 }
