@@ -49,6 +49,7 @@ public sealed class LiveStatsSession : IAsyncDisposable
     public const int FailureLimit = 3;
     public static readonly TimeSpan InactivityLimit = TimeSpan.FromMinutes(10);
 
+    private static readonly TimeSpan minimumWait = TimeSpan.FromMilliseconds(1);
     private readonly TimeProvider time;
     private readonly TimeSpan interval;
     private readonly Func<CancellationToken, Task<LiveReadOutcome>> read;
@@ -226,9 +227,15 @@ public sealed class LiveStatsSession : IAsyncDisposable
                 try
                 {
                     if (running && now >= readAt)
+                    {
                         await TakeTurnAsync(token);
+                    }
                     else
-                        await Task.Delay((running && readAt < idleAt ? readAt : idleAt) - now, time, wake.Token);
+                    {
+                        // Never a wait shorter than a millisecond, so a rounding error cannot make a busy loop.
+                        var wait = (running && readAt < idleAt ? readAt : idleAt) - now;
+                        await Task.Delay(wait > minimumWait ? wait : minimumWait, time, wake.Token);
+                    }
                 }
                 catch (OperationCanceledException) when (!token.IsCancellationRequested)
                 {
