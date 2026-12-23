@@ -198,6 +198,32 @@ public sealed class ImageLoadUiContractTests
         Assert.Equal("Load canceled", outcome.Title);
     }
 
+    [Theory]
+    [InlineData(ImageLoadPhase.Checking)]
+    [InlineData(ImageLoadPhase.Staging)]
+    public async Task WhilePodWinReadsTheArchiveTheStatusDoesNotSayThatImagesAreLoading(ImageLoadPhase phase)
+    {
+        var model = Create();
+        var gate = new TaskCompletionSource<ImageLoadResult>();
+        IProgress<ImageLoadProgress>? reporter = null;
+        var run = model.RunAsync(session, (progress, _) => { reporter = progress; return gate.Task; }, NoRead, default);
+        Assert.NotNull(reporter);
+
+        reporter.Report(new(phase, 1024, 4096, null));
+        model.UpdateProgress();
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        Assert.Equal(
+            string.Format(culture, Strings("en-US")["ImageLoadProgressCopying"], BinarySizeFormatter.Format(1024, culture)),
+            model.Status);
+
+        reporter.Report(new(ImageLoadPhase.Loading, 0, 0, null));
+        model.UpdateProgress();
+        Assert.Equal(Strings("en-US")["ImageLoadProgressLoading"], model.Status);
+
+        gate.SetResult(Result(ImageLoadOutcome.Succeeded));
+        await run;
+    }
+
     [Fact]
     public async Task CancelingStatusStaysUntilTheOperationSettles()
     {

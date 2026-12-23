@@ -203,9 +203,10 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
         if (!IsLoading || IsRefreshing || cancellation?.IsCancellationRequested == true ||
             Interlocked.Exchange(ref latestProgress, null) is not { } update)
             return;
-        Status = update.Phase == ImageLoadPhase.Staging
-            ? CopyingText(update.CopiedBytes)
-            : strings.GetString("ImageLoadProgressLoading");
+        // Reading and writing the archive is preparation. Only the phase of WSLc says that images are loading.
+        Status = update.Phase == ImageLoadPhase.Loading
+            ? strings.GetString("ImageLoadProgressLoading")
+            : CopyingText(update.CopiedBytes);
     }
 
     [RelayCommand]
