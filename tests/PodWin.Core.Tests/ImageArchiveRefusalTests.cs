@@ -93,6 +93,51 @@ public sealed class ImageArchiveRefusalTests
     // Layers in files that are named by the hash of their bytes.
     private static bool HashNamedFiles(string layout) => Flat(layout) || layout == "podman";
 
+    private static bool Oci(string layout) => layout.StartsWith("oci", StringComparison.Ordinal);
+
+    private static bool OciPodman(string layout) => layout == "oci-podman";
+
+    private static bool OciBuildx(string layout) => layout == "oci-buildx";
+
+    // The layouts in which a manifest.json names the config and the layers.
+    private static bool ManifestJson(string layout) => !Oci(layout);
+
+    // Changes the index.json of an OCI layout. No hash covers it, so no other document changes.
+    private static Action<ArchiveModel> EditIndex(Action<JsonObject> edit) => model =>
+    {
+        var root = JsonNode.Parse(model.Manifest.Data)!.AsObject();
+        edit(root);
+        model.Manifest.Data = TestArchive.Json(root);
+    };
+
+    private static Action<ArchiveModel> EditImageManifest(Action<JsonObject> edit) =>
+        model => OciEdit.EditBlob(model, model.ImageManifest!, edit);
+
+    private static Action<ArchiveModel> EditImageIndex(Action<JsonObject> edit) =>
+        model => OciEdit.EditBlob(model, model.ImageIndex!, edit);
+
+    private static Action<ArchiveModel> EditDescriptorsOf(Func<ArchiveModel, Member> blob, Action<JsonObject> edit) =>
+        model => OciEdit.EditDescriptors(model, blob(model), edit);
+
+    private static JsonObject Entry(string mediaType, string architecture, string digestFill = "c") => new()
+    {
+        ["mediaType"] = mediaType,
+        ["digest"] = "sha256:" + new string(digestFill[0], 64),
+        ["size"] = 100,
+        ["platform"] = new JsonObject { ["architecture"] = architecture, ["os"] = "linux" }
+    };
+
+    private static void SetAnnotations(JsonObject index, params (string Key, JsonNode Value)[] annotations)
+    {
+        foreach (var descriptor in index["manifests"]!.AsArray())
+        {
+            var node = new JsonObject();
+            foreach (var (key, value) in annotations)
+                node[key] = value.DeepClone();
+            descriptor!["annotations"] = node;
+        }
+    }
+
     internal static readonly IReadOnlyList<Defect> Defects =
     [
         // The bytes are not a tar archive, or the tar is damaged or cut.
@@ -149,8 +194,9 @@ public sealed class ImageArchiveRefusalTests
             Model: model => model.Members.Insert(0, new Member { Name = "x", Data = [1], Patch = h => h[0] = 0xFF })),
         new("name-in-a-pax-record-has-a-parent", ImageArchiveRefusal.UnsafeName,
             Model: model => model.Members.Insert(0, Member.Bytes(Hostile(tar => tar.Pax(("path", "docs/../../evil")).File("notes", [1])).AsSpan(..^1024).ToArray()))),
-        new("same-name-twice", ImageArchiveRefusal.DuplicateName, Model: model => model.Members.Add(Member.File("manifest.json", [1]))),
-        new("same-name-by-case", ImageArchiveRefusal.DuplicateName, Model: model => model.Members.Add(Member.File("MANIFEST.json", [1]))),
+        new("same-name-twice", ImageArchiveRefusal.DuplicateName, Model: model => model.Members.Add(Member.File(model.Manifest.Name, [1]))),
+        new("same-name-by-case", ImageArchiveRefusal.DuplicateName,
+            Model: model => model.Members.Add(Member.File(model.Manifest.Name.ToUpperInvariant(), [1]))),
         new("file-and-folder-with-one-name", ImageArchiveRefusal.DuplicateName,
             Model: model => { model.Members.Add(Member.File("docs", [1])); model.Members.Add(Member.Dir("docs")); }),
         new("too-many-members", ImageArchiveRefusal.TooManyMembers,
@@ -168,35 +214,35 @@ public sealed class ImageArchiveRefusalTests
             Model: model => ReplaceWithHardLink(model.Layers[1], model.Layers[0].Name)),
 
         // The manifest.
-        new("manifest-is-not-json", ImageArchiveRefusal.ManifestInvalid, Model: ManifestIs("this is not json")),
-        new("manifest-is-not-an-array", ImageArchiveRefusal.ManifestInvalid, Model: ManifestIs("{}")),
-        new("manifest-is-an-empty-array", ImageArchiveRefusal.ManifestInvalid, Model: ManifestIs("[]")),
-        new("manifest-has-two-images", ImageArchiveRefusal.SeveralImages,
+        new("manifest-is-not-json", ImageArchiveRefusal.ManifestInvalid, AppliesTo: ManifestJson, Model: ManifestIs("this is not json")),
+        new("manifest-is-not-an-array", ImageArchiveRefusal.ManifestInvalid, AppliesTo: ManifestJson, Model: ManifestIs("{}")),
+        new("manifest-is-an-empty-array", ImageArchiveRefusal.ManifestInvalid, AppliesTo: ManifestJson, Model: ManifestIs("[]")),
+        new("manifest-has-two-images", ImageArchiveRefusal.SeveralImages, AppliesTo: ManifestJson,
             Model: Manifest(text => "[" + text.TrimStart('[').TrimEnd(']') + "," + text.TrimStart('[').TrimEnd(']') + "]")),
-        new("manifest-repeats-a-key", ImageArchiveRefusal.ManifestInvalid,
+        new("manifest-repeats-a-key", ImageArchiveRefusal.ManifestInvalid, AppliesTo: ManifestJson,
             Model: Manifest(text => text.Replace("\"RepoTags\"", "\"Config\":\"other\",\"RepoTags\""))),
-        new("manifest-repeats-a-key-by-case", ImageArchiveRefusal.ManifestInvalid,
+        new("manifest-repeats-a-key-by-case", ImageArchiveRefusal.ManifestInvalid, AppliesTo: ManifestJson,
             Model: Manifest(text => text.Replace("\"RepoTags\"", "\"config\":\"other\",\"RepoTags\""))),
-        new("manifest-has-no-config", ImageArchiveRefusal.ManifestInvalid,
+        new("manifest-has-no-config", ImageArchiveRefusal.ManifestInvalid, AppliesTo: ManifestJson,
             Model: Manifest(text => text.Replace("\"Config\"", "\"Konfig\""))),
-        new("manifest-has-no-layers", ImageArchiveRefusal.ManifestInvalid,
+        new("manifest-has-no-layers", ImageArchiveRefusal.ManifestInvalid, AppliesTo: ManifestJson,
             Model: Manifest(text => text[..text.IndexOf("\"Layers\"", StringComparison.Ordinal)] + "\"Layers\":[]}]")),
-        new("manifest-layer-is-not-a-string", ImageArchiveRefusal.ManifestInvalid,
+        new("manifest-layer-is-not-a-string", ImageArchiveRefusal.ManifestInvalid, AppliesTo: ManifestJson,
             Model: Manifest(text => text.Replace("\"Layers\":[", "\"Layers\":[7,"))),
-        new("manifest-nests-too-deep", ImageArchiveRefusal.ManifestInvalid,
+        new("manifest-nests-too-deep", ImageArchiveRefusal.ManifestInvalid, AppliesTo: ManifestJson,
             Model: Manifest(text => text.Replace("\"Layers\"", "\"Extra\":" + new string('[', 40) + new string(']', 40) + ",\"Layers\""))),
         new("manifest-is-over-the-json-limit", ImageArchiveRefusal.JsonTooLarge,
             Limits: model => Lower(limits => limits with { MaxJsonBytes = model.Manifest.Data.Length - 1 })),
         new("config-is-over-the-json-limit", ImageArchiveRefusal.JsonTooLarge,
             Image: _ => new() { ConfigOverride = PaddedConfig(4096) },
             Limits: _ => Lower(limits => limits with { MaxJsonBytes = 3000 })),
-        new("config-name-is-not-a-known-form", ImageArchiveRefusal.UnsupportedLayout,
+        new("config-name-is-not-a-known-form", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: ManifestJson,
             Model: Manifest(text => System.Text.RegularExpressions.Regex.Replace(text, "\"Config\":\"[^\"]*\"", "\"Config\":\"config.json\""))),
         new("layer-name-is-not-a-known-form", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: HashNamedFiles, Layer: 1,
             Model: Manifest(text => text.Replace(".tar\"", ".layer\""))),
-        new("manifest-names-a-parent-folder", ImageArchiveRefusal.UnsafeName, Layer: 1,
+        new("manifest-names-a-parent-folder", ImageArchiveRefusal.UnsafeName, AppliesTo: ManifestJson, Layer: 1,
             Model: Manifest(text => text.Replace("\"Layers\":[\"", "\"Layers\":[\"../"))),
-        new("manifest-uses-a-layer-from-a-url", ImageArchiveRefusal.ForeignLayer,
+        new("manifest-uses-a-layer-from-a-url", ImageArchiveRefusal.ForeignLayer, AppliesTo: ManifestJson,
             Model: EditItem(item => item["LayerSources"] = new JsonObject
             {
                 ["sha256:" + new string('a', 64)] = new JsonObject
@@ -209,12 +255,15 @@ public sealed class ImageArchiveRefusalTests
             })),
 
         // The names of the image.
-        new("no-tags", ImageArchiveRefusal.NoImageName, Model: Manifest(text => text.Replace("\"RepoTags\":[", "\"RepoTags\":[],\"X\":["))),
-        new("tags-are-null", ImageArchiveRefusal.NoImageName,
+        new("no-tags", ImageArchiveRefusal.NoImageName, AppliesTo: ManifestJson,
+            Model: Manifest(text => text.Replace("\"RepoTags\":[", "\"RepoTags\":[],\"X\":["))),
+        new("tags-are-null", ImageArchiveRefusal.NoImageName, AppliesTo: ManifestJson,
             Model: Manifest(text => System.Text.RegularExpressions.Regex.Replace(text, "\"RepoTags\":\\[[^\\]]*\\]", "\"RepoTags\":null"))),
-        new("tag-has-upper-case", ImageArchiveRefusal.InvalidTag, Model: Manifest(text => text.Replace("base:v2", "Base:v2"))),
-        new("tag-without-a-tag", ImageArchiveRefusal.InvalidTag, Model: Manifest(text => text.Replace("base:v2", "base"))),
-        new("tag-is-a-digest", ImageArchiveRefusal.InvalidTag,
+        new("tag-has-upper-case", ImageArchiveRefusal.InvalidTag, AppliesTo: ManifestJson,
+            Model: Manifest(text => text.Replace("base:v2", "Base:v2"))),
+        new("tag-without-a-tag", ImageArchiveRefusal.InvalidTag, AppliesTo: ManifestJson,
+            Model: Manifest(text => text.Replace("base:v2", "base"))),
+        new("tag-is-a-digest", ImageArchiveRefusal.InvalidTag, AppliesTo: ManifestJson,
             Model: Manifest(text => text.Replace("example.invalid/base:v2", "example.invalid/base@sha256:" + new string('c', 64)))),
         new("nine-tags", ImageArchiveRefusal.TooManyTags, Detail: "8",
             Image: _ => new() { Tags = [.. Enumerable.Range(1, 9).Select(i => $"example.invalid/base:t{i}")] }),
@@ -293,7 +342,7 @@ public sealed class ImageArchiveRefusalTests
             })),
         new("config-blob-is-in-another-folder", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Blobs,
             Model: EditItem(item => item["Config"] = item["Config"]!.GetValue<string>().Replace("blobs/sha256/", "images/", StringComparison.Ordinal))),
-        new("layer-name-is-from-another-layout", ImageArchiveRefusal.UnsupportedLayout, Layer: 1,
+        new("layer-name-is-from-another-layout", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: ManifestJson, Layer: 1,
             Model: EditItem(item =>
             {
                 var layers = item["Layers"]!.AsArray();
@@ -343,6 +392,152 @@ public sealed class ImageArchiveRefusalTests
             Model: model => model.Layers[1].Data = [.. model.Layers[1].Data[..^1024], .. new byte[2048]]),
         new("legacy-layer-name-is-not-a-hash-folder", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Legacy, Layer: 1,
             Model: Manifest(text => System.Text.RegularExpressions.Regex.Replace(text, "\"Layers\":\\[\"[0-9a-f]{64}/", "\"Layers\":[\"layer1/"))),
+
+        // The files of an OCI layout.
+        new("oci-layout-file-is-missing", ImageArchiveRefusal.NotAnImageArchive, AppliesTo: Oci,
+            Model: model => model.Members.Remove(model.Find("oci-layout"))),
+        new("oci-index-is-missing", ImageArchiveRefusal.NotAnImageArchive, AppliesTo: Oci,
+            Model: model => model.Members.Remove(model.Manifest)),
+        new("oci-layout-has-another-version", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Oci,
+            Model: model => model.Find("oci-layout").Data = TestArchive.Utf8("{\"imageLayoutVersion\":\"2.0.0\"}")),
+        new("oci-layout-has-no-version", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Oci,
+            Model: model => model.Find("oci-layout").Data = TestArchive.Utf8("{}")),
+        new("oci-layout-is-not-json", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Oci,
+            Model: model => model.Find("oci-layout").Data = TestArchive.Utf8("layout")),
+        new("oci-layout-is-an-array", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Oci,
+            Model: model => model.Find("oci-layout").Data = TestArchive.Utf8("[]")),
+        new("oci-layout-repeats-a-key", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Oci,
+            Model: model => model.Find("oci-layout").Data = TestArchive.Utf8("{\"imageLayoutVersion\":\"1.0.0\",\"imageLayoutVersion\":\"1.0.0\"}")),
+        new("oci-layout-is-a-link", ImageArchiveRefusal.LinkNotAllowed, AppliesTo: Oci,
+            Model: model => ReplaceWithLink(model.Find("oci-layout"), "elsewhere")),
+
+        // The index.json of an OCI layout, and the descriptors in it.
+        new("index-is-not-json", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci, Model: ManifestIs("this is not json")),
+        new("index-is-an-array", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci, Model: ManifestIs("[]")),
+        new("index-repeats-a-key", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: ManifestIs("{\"schemaVersion\":2,\"schemaVersion\":2,\"manifests\":[]}")),
+        new("index-nests-too-deep", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: ManifestIs("{\"schemaVersion\":2,\"manifests\":[],\"x\":" + new string('[', 40) + new string(']', 40) + "}")),
+        new("index-has-another-schema-version", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditIndex(root => root["schemaVersion"] = 1)),
+        new("index-has-no-schema-version", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditIndex(root => root.Remove("schemaVersion"))),
+        new("index-has-no-manifests", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditIndex(root => root.Remove("manifests"))),
+        new("index-manifests-is-not-a-list", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditIndex(root => root["manifests"] = "none")),
+        new("index-says-it-is-something-else", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditIndex(root => root["mediaType"] = "application/json")),
+        new("index-lists-no-images", ImageArchiveRefusal.NotAnImageArchive, AppliesTo: Oci,
+            Model: EditIndex(root => root["manifests"] = new JsonArray())),
+        new("index-lists-something-that-is-no-descriptor", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditIndex(root => root["manifests"] = new JsonArray(7))),
+        new("descriptor-has-no-media-type", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditIndex(root => root["manifests"]![0]!.AsObject().Remove("mediaType"))),
+        new("descriptor-digest-is-not-sha256", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditIndex(root => root["manifests"]![0]!["digest"] = "sha512:" + new string('a', 128))),
+        new("descriptor-digest-has-upper-case", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditIndex(root => root["manifests"]![0]!["digest"] = "sha256:" + new string('A', 64))),
+        new("descriptor-digest-is-short", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditIndex(root => root["manifests"]![0]!["digest"] = "sha256:abc")),
+        new("descriptor-has-no-size", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditIndex(root => root["manifests"]![0]!.AsObject().Remove("size"))),
+        new("descriptor-size-is-negative", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditIndex(root => root["manifests"]![0]!["size"] = -1)),
+        new("descriptor-size-is-not-a-number", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditIndex(root => root["manifests"]![0]!["size"] = "12")),
+
+        // What an OCI layout says about the name of the image, and how many images it holds.
+        new("image-has-no-name", ImageArchiveRefusal.NoImageName, AppliesTo: Oci,
+            Model: EditIndex(root => { foreach (var descriptor in root["manifests"]!.AsArray()) descriptor!.AsObject().Remove("annotations"); })),
+        new("image-name-is-only-a-tag", ImageArchiveRefusal.NoImageName, AppliesTo: Oci,
+            Model: EditIndex(root => SetAnnotations(root, ("org.opencontainers.image.ref.name", "v2")))),
+        new("image-name-is-a-digest-reference", ImageArchiveRefusal.NoImageName, AppliesTo: Oci,
+            Model: EditIndex(root => SetAnnotations(root, ("io.containerd.image.name", "example.invalid/base@sha256:" + new string('c', 64))))),
+        new("image-name-is-not-valid", ImageArchiveRefusal.InvalidTag, AppliesTo: Oci,
+            Model: EditIndex(root => SetAnnotations(root, ("io.containerd.image.name", "Example/Base:V2")))),
+        new("image-name-is-not-a-string", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditIndex(root => SetAnnotations(root, ("io.containerd.image.name", 7)))),
+        new("annotations-are-not-an-object", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditIndex(root => root["manifests"]![0]!["annotations"] = "none")),
+        new("annotations-repeat-a-key-by-case", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: Manifest(text => System.Text.RegularExpressions.Regex.Replace(text, "\"annotations\":\\{[^}]*\\}",
+                "\"annotations\":{\"io.containerd.image.name\":\"example.invalid/base:v2\",\"IO.CONTAINERD.IMAGE.NAME\":\"example.invalid/base:v3\"}"))),
+        new("two-images-in-the-index", ImageArchiveRefusal.SeveralImages, AppliesTo: Oci,
+            Model: EditIndex(root => root["manifests"]!.AsArray().Add(new JsonObject
+            {
+                ["mediaType"] = "application/vnd.oci.image.manifest.v1+json",
+                ["digest"] = "sha256:" + new string('9', 64),
+                ["size"] = 10,
+                ["annotations"] = new JsonObject { ["io.containerd.image.name"] = "example.invalid/other:v1" }
+            }))),
+
+        // The image manifest of an OCI layout, and the blobs that it names.
+        new("image-manifest-is-missing", ImageArchiveRefusal.MissingMember, AppliesTo: Oci,
+            Model: model => model.Members.Remove(model.ImageManifest!)),
+        new("image-manifest-is-swapped", ImageArchiveRefusal.HashMismatch, AppliesTo: Oci,
+            Model: model => model.ImageManifest!.Data = TestArchive.Utf8("{}")),
+        new("image-manifest-has-another-size-in-its-descriptor", ImageArchiveRefusal.HashMismatch, AppliesTo: Oci,
+            Model: EditDescriptorsOf(model => model.ImageManifest!, descriptor => descriptor["size"] = 1)),
+        new("image-manifest-has-another-digest-in-its-descriptor", ImageArchiveRefusal.MissingMember, AppliesTo: Oci,
+            Model: EditDescriptorsOf(model => model.ImageManifest!, descriptor => descriptor["digest"] = "sha256:" + new string('a', 64))),
+        new("image-manifest-is-an-artifact", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: OciPodman,
+            Model: EditDescriptorsOf(model => model.ImageManifest!,
+                descriptor => descriptor["mediaType"] = "application/vnd.oci.artifact.manifest.v1+json")),
+        new("image-manifest-has-another-schema-version", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditImageManifest(root => root["schemaVersion"] = 1)),
+        new("image-manifest-says-it-is-an-index", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditImageManifest(root => root["mediaType"] = "application/vnd.oci.image.index.v1+json")),
+        new("image-manifest-has-no-config", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditImageManifest(root => root.Remove("config"))),
+        new("image-manifest-config-is-not-an-image-config", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Oci,
+            Model: EditImageManifest(root => root["config"]!["mediaType"] = "application/vnd.cncf.helm.config.v1+json")),
+        new("image-manifest-config-has-another-size", ImageArchiveRefusal.HashMismatch, AppliesTo: Oci,
+            Model: EditImageManifest(root => root["config"]!["size"] = 1)),
+        new("image-manifest-config-has-another-digest", ImageArchiveRefusal.MissingMember, AppliesTo: Oci,
+            Model: EditImageManifest(root => root["config"]!["digest"] = "sha256:" + new string('b', 64))),
+        new("image-manifest-has-no-layers", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditImageManifest(root => root["layers"] = new JsonArray())),
+        new("image-manifest-layers-is-not-a-list", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: EditImageManifest(root => root["layers"] = "none")),
+        new("image-manifest-layer-has-an-unknown-media-type", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Oci, Layer: 2,
+            Model: EditImageManifest(root => root["layers"]![1]!["mediaType"] = "application/octet-stream")),
+        new("image-manifest-layer-comes-from-a-url", ImageArchiveRefusal.ForeignLayer, AppliesTo: Oci, Layer: 2,
+            Model: EditImageManifest(root => root["layers"]![1]!["urls"] = new JsonArray("https://example.invalid/layer"))),
+        new("image-manifest-layer-has-another-size", ImageArchiveRefusal.HashMismatch, AppliesTo: Oci, Layer: 2,
+            Model: EditImageManifest(root => root["layers"]![1]!["size"] = 1)),
+        new("image-manifest-layer-has-another-digest", ImageArchiveRefusal.MissingMember, AppliesTo: Oci, Layer: 2,
+            Model: EditImageManifest(root => root["layers"]![1]!["digest"] = "sha256:" + new string('b', 64))),
+
+        // The index of platforms of an OCI layout, as BuildKit writes it.
+        new("platform-index-is-missing", ImageArchiveRefusal.MissingMember, AppliesTo: OciBuildx,
+            Model: model => model.Members.Remove(model.ImageIndex!)),
+        new("platform-index-is-swapped", ImageArchiveRefusal.HashMismatch, AppliesTo: OciBuildx,
+            Model: model => model.ImageIndex!.Data = TestArchive.Utf8("{}")),
+        new("platform-index-has-another-schema-version", ImageArchiveRefusal.ManifestInvalid, AppliesTo: OciBuildx,
+            Model: EditImageIndex(root => root["schemaVersion"] = 1)),
+        new("platform-index-says-it-is-a-manifest", ImageArchiveRefusal.ManifestInvalid, AppliesTo: OciBuildx,
+            Model: EditImageIndex(root => root["mediaType"] = "application/vnd.oci.image.manifest.v1+json")),
+        new("platform-index-has-no-list", ImageArchiveRefusal.ManifestInvalid, AppliesTo: OciBuildx,
+            Model: EditImageIndex(root => root.Remove("manifests"))),
+        new("platform-index-lists-only-an-attestation", ImageArchiveRefusal.ManifestInvalid, AppliesTo: OciBuildx,
+            Model: EditImageIndex(root => root["manifests"]!.AsArray().RemoveAt(0))),
+        new("platform-index-lists-nothing", ImageArchiveRefusal.ManifestInvalid, AppliesTo: OciBuildx,
+            Model: EditImageIndex(root => root["manifests"] = new JsonArray())),
+        new("platform-index-has-no-image-for-this-pc", ImageArchiveRefusal.NoPlatformForThisPc, AppliesTo: OciBuildx,
+            Detail: "linux/arm64, linux/s390x",
+            Model: EditImageIndex(root =>
+            {
+                var entries = root["manifests"]!.AsArray();
+                entries[0]!["platform"]!["architecture"] = "s390x";
+                entries.Add(Entry("application/vnd.oci.image.manifest.v1+json", "arm64"));
+            })),
+        new("platform-index-has-two-images-for-this-pc", ImageArchiveRefusal.ManifestInvalid, AppliesTo: OciBuildx,
+            Model: EditImageIndex(root => root["manifests"]!.AsArray().Add(Entry("application/vnd.oci.image.manifest.v1+json", "amd64")))),
+        new("platform-index-lists-another-index", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: OciBuildx,
+            Model: EditImageIndex(root => root["manifests"]!.AsArray().Add(Entry("application/vnd.oci.image.index.v1+json", "arm64")))),
+        new("platform-has-a-name-that-is-not-plain", ImageArchiveRefusal.ManifestInvalid, AppliesTo: OciBuildx,
+            Model: EditImageIndex(root => root["manifests"]![0]!["platform"]!["os"] = "Linux X")),
 
         // The limits, lowered so that no test needs a big file.
         new("file-is-over-the-limit", ImageArchiveRefusal.FileTooLarge, Detail: "1000",
@@ -431,6 +626,15 @@ public sealed class ImageArchiveRefusalTests
             tar.File($"etc/file{i}", [1]);
         var limits = Lower(l => l with { MaxOuterMembers = 10 });
         Assert.Equal(ImageArchiveRefusal.RootFilesystemExport, ArchiveRun.Refusal(tar.ToArray(), limits).Reason);
+    }
+
+    [Fact]
+    public void ABrokenManifestJsonIsNotReplacedByAGoodOciIndex()
+    {
+        // Docker's loader reads manifest.json when it is there, so PodWin must not fall back to another reader's choice.
+        var model = ImageArchiveBuilder.OciPodman(new TinyImage());
+        model.Members.Add(Member.File("manifest.json", TestArchive.Utf8("[]")));
+        Assert.Equal(ImageArchiveRefusal.ManifestInvalid, ArchiveRun.Refusal(model.ToTar()).Reason);
     }
 
     [Fact]

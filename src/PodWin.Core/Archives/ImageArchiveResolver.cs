@@ -25,7 +25,7 @@ internal sealed record PlannedLayer(
 /// Reads what the first pass found and decides what image the archive holds. It accepts only one image, with a name,
 /// for Linux, whose layers are all in the archive and match the hashes that the image config lists.
 /// </summary>
-internal sealed class ImageArchiveResolver(ImageArchiveLimits limits, RuntimeArchitecture host)
+internal sealed partial class ImageArchiveResolver(ImageArchiveLimits limits, RuntimeArchitecture host)
 {
     /// <summary>The names that one layout of a <c>manifest.json</c> uses: the config decides which layout it is.</summary>
     private sealed record Layout(ImageArchiveFormat Format, NameForm[] Config, NameForm[] Layers);
@@ -43,21 +43,29 @@ internal sealed class ImageArchiveResolver(ImageArchiveLimits limits, RuntimeArc
         MaxDepth = limits.MaxJsonDepth
     };
 
+    // A manifest.json is what the loader of Docker reads, and so it decides, also when an OCI index is next to it.
     public ImageArchivePlan Resolve(ArchiveScan scan, long sourceBytes)
     {
         if (scan.Find("manifest.json") is { } manifest)
             return ResolveManifestJson(scan, manifest, sourceBytes);
+        if (scan.Find("oci-layout") is { } layout && scan.Find("index.json") is { } index)
+            return ResolveOciLayout(scan, layout, index, sourceBytes);
         throw Refuse(scan.LooksLikeRootFilesystem ? ImageArchiveRefusal.RootFilesystemExport : ImageArchiveRefusal.NotAnImageArchive);
     }
 
-    private ImageArchivePlan ResolveManifestJson(ArchiveScan scan, OuterMember manifest, long sourceBytes)
+    // The outer archive of an image holds regular files and folders, and links only where a layout allows them.
+    private static void RejectDevices(ArchiveScan scan)
     {
-        // The outer archive of an image holds regular files and folders, and links only where a layout allows them.
         foreach (var member in scan.Members)
         {
             if (member.Kind is TarKind.CharDevice or TarKind.BlockDevice or TarKind.Fifo)
                 throw Refuse(ImageArchiveRefusal.UnsupportedMemberType);
         }
+    }
+
+    private ImageArchivePlan ResolveManifestJson(ArchiveScan scan, OuterMember manifest, long sourceBytes)
+    {
+        RejectDevices(scan);
         RequireRegularFile(manifest);
         using var document = Parse(manifest, ImageArchiveRefusal.ManifestInvalid);
         var root = document.RootElement;

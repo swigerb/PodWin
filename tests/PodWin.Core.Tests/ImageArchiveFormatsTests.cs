@@ -176,6 +176,97 @@ public sealed class ImageArchiveFormatsTests
         Assert.Equal(3, ArchiveRun.Plan(model.ToTar()).Facts.LayerCount);
     }
 
+    private static JsonObject PlatformEntry(string architecture, string? variant = null, string fill = "c")
+    {
+        var platform = new JsonObject { ["architecture"] = architecture, ["os"] = "linux" };
+        if (variant is not null)
+            platform["variant"] = variant;
+        return new()
+        {
+            ["mediaType"] = "application/vnd.oci.image.manifest.v1+json",
+            ["digest"] = "sha256:" + new string(fill[0], 64),
+            ["size"] = 100,
+            ["platform"] = platform
+        };
+    }
+
+    [Theory]
+    [InlineData(RuntimeArchitecture.X64, "amd64")]
+    [InlineData(RuntimeArchitecture.Arm64, "arm64")]
+    public void TheImageForThisPcIsTakenFromAnIndexOfSeveralPlatforms(RuntimeArchitecture host, string wanted)
+    {
+        var amd64 = new TinyImage { Layers = [image.Layers[0], image.Layers[2]] };
+        var arm64 = new TinyImage { Architecture = "arm64", Variant = "v8", Layers = [image.Layers[1]] };
+        var model = ImageArchiveBuilder.OciBuildx(amd64);
+        var other = ImageArchiveBuilder.OciBuildx(arm64);
+        // The blobs of the second image are in the archive too, and its manifest is listed in the index of platforms.
+        foreach (var blob in other.Members.Where(member => member.Type == '0' && member.Name.StartsWith("blobs/", StringComparison.Ordinal)))
+        {
+            if (model.Members.All(member => member.Name != blob.Name))
+                model.Members.Add(blob);
+        }
+        var entry = PlatformEntry("arm64", "v8");
+        entry["digest"] = "sha256:" + TestArchive.Sha256(other.ImageManifest!.Data);
+        entry["size"] = other.ImageManifest.Data.Length;
+        OciEdit.EditBlob(model, model.ImageIndex!, root => root["manifests"]!.AsArray().Add(entry));
+
+        var archive = model.ToTar();
+        var expected = wanted == "amd64" ? amd64 : arm64;
+        AssertSameBytes(ArchiveRun.Expected(expected), ArchiveRun.Output(archive, host: host));
+        Assert.Equal(wanted, ArchiveRun.Plan(archive, host: host).Facts.Architecture);
+    }
+
+    [Fact]
+    public void AnImageForAnotherPlatformThatIsNotInTheArchiveIsNotNeeded()
+    {
+        // A store that holds one platform exports an index with more, and only this PC's image is in the archive.
+        var model = ImageArchiveBuilder.OciBuildx(image);
+        OciEdit.EditBlob(model, model.ImageIndex!, root => root["manifests"]!.AsArray().Add(PlatformEntry("arm64", "v8")));
+        AssertSameBytes(ArchiveRun.Expected(image), ArchiveRun.Output(model.ToTar()));
+    }
+
+    [Fact]
+    public void ASinglePlatformThatIsNotThisPcIsAcceptedAndSaysSo()
+    {
+        var arm = new TinyImage { Architecture = "arm64", Variant = "v8" };
+        var facts = ArchiveRun.Plan(ImageArchiveBuilder.OciBuildx(arm).ToTar()).Facts;
+        Assert.Equal(("arm64", "v8", ArchitectureSupport.NotSupported), (facts.Architecture, facts.Variant, facts.ThisPc));
+    }
+
+    [Fact]
+    public void TheNameOfContainerdWinsOverTheReferenceName()
+    {
+        var model = ImageArchiveBuilder.OciBuildx(image);
+        var index = JsonNode.Parse(model.Manifest.Data)!.AsObject();
+        foreach (var descriptor in index["manifests"]!.AsArray())
+            descriptor!["annotations"]!["org.opencontainers.image.ref.name"] = "other.invalid/elsewhere:v9";
+        model.Manifest.Data = TestArchive.Json(index);
+        AssertSameBytes(ArchiveRun.Expected(image), ArchiveRun.Output(model.ToTar()));
+    }
+
+    [Fact]
+    public void ADescriptorThatNamesADigestAddsNoTagAndAnotherUnnamedImageIsIgnored()
+    {
+        var model = ImageArchiveBuilder.OciPodman(image);
+        var index = JsonNode.Parse(model.Manifest.Data)!.AsObject();
+        var manifests = index["manifests"]!.AsArray();
+        manifests.Add(new JsonObject
+        {
+            ["mediaType"] = "application/vnd.oci.image.manifest.v1+json",
+            ["digest"] = "sha256:" + TestArchive.Sha256(model.ImageManifest!.Data),
+            ["size"] = model.ImageManifest.Data.Length,
+            ["annotations"] = new JsonObject { ["io.containerd.image.name"] = "example.invalid/base@sha256:" + new string('c', 64) }
+        });
+        manifests.Add(new JsonObject
+        {
+            ["mediaType"] = "application/vnd.oci.image.manifest.v1+json",
+            ["digest"] = "sha256:" + new string('9', 64),
+            ["size"] = 10
+        });
+        model.Manifest.Data = TestArchive.Json(index);
+        AssertSameBytes(ArchiveRun.Expected(image), ArchiveRun.Output(model.ToTar()));
+    }
+
     [Fact]
     public void WhatDockerWritesNextToTheBlobsIsNotRead()
     {

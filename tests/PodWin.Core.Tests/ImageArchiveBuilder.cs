@@ -2,6 +2,9 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using PodWin.Core.Archives;
 
 namespace PodWin.Core.Tests;
@@ -172,7 +175,7 @@ internal sealed class Member
     public static Member Bytes(byte[] raw) => new() { Name = "", Raw = raw };
 }
 
-internal enum ArchiveKind { Flat, FlatBareConfig, DockerBlobs, DockerLegacy, Podman }
+internal enum ArchiveKind { Flat, FlatBareConfig, DockerBlobs, DockerLegacy, Podman, OciPodman, OciBuildx }
 
 /// <summary>The outer archive of one image in one layout, before it is written. A test can change it first.</summary>
 internal sealed class ArchiveModel
@@ -188,6 +191,12 @@ internal sealed class ArchiveModel
 
     /// <summary>The <c>manifest.json</c>, or the <c>index.json</c> of a layout without a manifest.</summary>
     public required Member Manifest { get; init; }
+
+    /// <summary>The image manifest, in an OCI layout.</summary>
+    public Member? ImageManifest { get; init; }
+
+    /// <summary>The index of platforms that the image manifest is listed in, in an OCI layout that has one.</summary>
+    public Member? ImageIndex { get; init; }
 
     public Member Find(string name) => Members.Single(member => member.Name == name);
 
@@ -276,6 +285,11 @@ internal static class TestArchive
     }
 
     public static byte[] Utf8(string text) => Encoding.UTF8.GetBytes(text);
+
+    private static readonly JsonSerializerOptions readableJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    /// <summary>The compact JSON of a tree, with a plus sign written as a plus sign.</summary>
+    public static byte[] Json(JsonNode node) => Utf8(node.ToJsonString(readableJson));
 
     /// <summary>The <c>manifest.json</c> that go-containerregistry, Docker and Podman write.</summary>
     public static byte[] DockerManifest(string config, IEnumerable<string> tags, IEnumerable<string> layers) =>
@@ -483,12 +497,172 @@ internal static class ImageArchiveBuilder
         model.Members.AddRange(members);
         return model;
     }
+
+    private const string ociManifestType = "application/vnd.oci.image.manifest.v1+json";
+    private const string ociIndexType = "application/vnd.oci.image.index.v1+json";
+
+    private static JsonObject OciDescriptor(string mediaType, byte[] bytes) => new()
+    {
+        ["mediaType"] = mediaType,
+        ["digest"] = "sha256:" + TestArchive.Sha256(bytes),
+        ["size"] = bytes.Length
+    };
+
+    private static JsonObject WithAnnotations(JsonObject descriptor, params (string Key, string Value)[] annotations)
+    {
+        var node = new JsonObject();
+        foreach (var (key, value) in annotations)
+            node[key] = value;
+        descriptor["annotations"] = node;
+        return descriptor;
+    }
+
+    private static string PlainWord(string text) =>
+        new([.. text.ToLowerInvariant().Where(character => char.IsAsciiLetterOrDigit(character))]);
+
+    private static JsonObject OciManifestJson(TinyImage image)
+    {
+        var layers = new JsonArray();
+        foreach (var layer in image.Layers)
+            layers.Add(OciDescriptor("application/vnd.oci.image.layer.v1.tar", layer));
+        return new()
+        {
+            ["schemaVersion"] = 2,
+            ["mediaType"] = ociManifestType,
+            ["config"] = OciDescriptor("application/vnd.oci.image.config.v1+json", image.Config),
+            ["layers"] = layers
+        };
+    }
+
+    // The blobs of an OCI layout, by name. A blob that comes twice is stored once.
+    private sealed class OciBlobs
+    {
+        public SortedDictionary<string, Member> Members { get; } = new(StringComparer.Ordinal);
+
+        public Member Add(byte[] bytes)
+        {
+            var name = BlobName(bytes);
+            if (!Members.TryGetValue(name, out var member))
+                Members[name] = member = Member.File(name, bytes);
+            return member;
+        }
+    }
+
+    private static ArchiveModel OciModel(
+        ArchiveKind kind, OciBlobs blobs, Member config, List<Member> layers, Member imageManifest, Member? imageIndex,
+        JsonArray topDescriptors)
+    {
+        var index = Member.File("index.json", TestArchive.Json(new JsonObject
+        {
+            ["schemaVersion"] = 2,
+            ["manifests"] = topDescriptors
+        }));
+        var model = new ArchiveModel
+        {
+            Kind = kind,
+            Config = config,
+            Layers = layers,
+            Manifest = index,
+            ImageManifest = imageManifest,
+            ImageIndex = imageIndex
+        };
+        model.Members.Add(Member.Dir("blobs"));
+        model.Members.Add(Member.Dir("blobs/sha256"));
+        model.Members.AddRange(blobs.Members.Values);
+        model.Members.Add(index);
+        model.Members.Add(Member.File("oci-layout", TestArchive.Utf8("{\"imageLayoutVersion\":\"1.0.0\"}")));
+        return model;
+    }
+
+    /// <summary>
+    /// What <c>podman save --format oci-archive</c> and <c>skopeo copy</c> to an OCI archive write: an <c>index.json</c>
+    /// whose descriptors name the image manifest directly, with the name in the annotation
+    /// <c>org.opencontainers.image.ref.name</c> as a full reference, and the blobs. One descriptor for each tag.
+    /// </summary>
+    public static ArchiveModel OciPodman(TinyImage image)
+    {
+        var blobs = new OciBlobs();
+        var config = blobs.Add(image.Config);
+        var layers = image.Layers.Select(blobs.Add).ToList();
+        var manifest = blobs.Add(TestArchive.Json(OciManifestJson(image)));
+        var descriptors = new JsonArray();
+        foreach (var tag in image.Tags)
+        {
+            descriptors.Add(WithAnnotations(
+                OciDescriptor(ociManifestType, manifest.Data), ("org.opencontainers.image.ref.name", tag)));
+        }
+        return OciModel(ArchiveKind.OciPodman, blobs, config, layers, manifest, null, descriptors);
+    }
+
+    /// <summary>
+    /// What <c>docker buildx build --output type=oci</c> writes: the names are in the annotations of the descriptors of
+    /// <c>index.json</c>, <c>io.containerd.image.name</c> as a full reference and <c>org.opencontainers.image.ref.name</c>
+    /// as the tag alone. They point to an index of platforms with the image and an attestation, whose blobs nothing else
+    /// reads.
+    /// </summary>
+    public static ArchiveModel OciBuildx(TinyImage image)
+    {
+        var blobs = new OciBlobs();
+        var config = blobs.Add(image.Config);
+        var layers = image.Layers.Select(blobs.Add).ToList();
+        var manifest = blobs.Add(TestArchive.Json(OciManifestJson(image)));
+
+        var statement = TestArchive.Utf8(
+            "{\"_type\":\"https://in-toto.io/Statement/v0.1\",\"predicateType\":\"https://slsa.dev/provenance/v0.2\",\"subject\":[]}");
+        var attestationConfig = TestArchive.Utf8(
+            "{\"architecture\":\"unknown\",\"os\":\"unknown\",\"config\":{},\"rootfs\":{\"type\":\"layers\",\"diff_ids\":[\"sha256:" +
+            TestArchive.Sha256(statement) + "\"]}}");
+        blobs.Add(statement);
+        blobs.Add(attestationConfig);
+        var attestation = blobs.Add(TestArchive.Json(new JsonObject
+        {
+            ["schemaVersion"] = 2,
+            ["mediaType"] = ociManifestType,
+            ["config"] = OciDescriptor("application/vnd.oci.image.config.v1+json", attestationConfig),
+            ["layers"] = new JsonArray(WithAnnotations(
+                OciDescriptor("application/vnd.in-toto+json", statement),
+                ("in-toto.io/predicate-type", "https://slsa.dev/provenance/v0.2")))
+        }));
+
+        // A tool writes the platform from values that it knows are plain, whatever the config says.
+        var platform = new JsonObject
+        {
+            ["architecture"] = PlainWord(image.Architecture),
+            ["os"] = PlainWord(image.Os)
+        };
+        if (image.Variant is not null)
+            platform["variant"] = PlainWord(image.Variant);
+        var real = OciDescriptor(ociManifestType, manifest.Data);
+        real["platform"] = platform;
+        var attestationEntry = WithAnnotations(
+            OciDescriptor(ociManifestType, attestation.Data),
+            ("vnd.docker.reference.digest", "sha256:" + TestArchive.Sha256(manifest.Data)),
+            ("vnd.docker.reference.type", "attestation-manifest"));
+        attestationEntry["platform"] = new JsonObject { ["architecture"] = "unknown", ["os"] = "unknown" };
+        var imageIndex = blobs.Add(TestArchive.Json(new JsonObject
+        {
+            ["schemaVersion"] = 2,
+            ["mediaType"] = ociIndexType,
+            ["manifests"] = new JsonArray(real, attestationEntry)
+        }));
+
+        var descriptors = new JsonArray();
+        foreach (var tag in image.Tags)
+        {
+            descriptors.Add(WithAnnotations(
+                OciDescriptor(ociIndexType, imageIndex.Data),
+                ("io.containerd.image.name", tag),
+                ("org.opencontainers.image.ref.name", tag[(tag.LastIndexOf(':') + 1)..])));
+        }
+        return OciModel(ArchiveKind.OciBuildx, blobs, config, layers, manifest, imageIndex, descriptors);
+    }
 }
 
 /// <summary>The layouts that the tests run every accepted-input check and every hostile fixture against.</summary>
 internal static class ArchiveLayouts
 {
-    private static readonly string[] all = ["flat", "flat-bare", "docker-blobs", "docker-legacy", "podman"];
+    private static readonly string[] all =
+        ["flat", "flat-bare", "docker-blobs", "docker-legacy", "podman", "oci-podman", "oci-buildx"];
 
     public static IReadOnlyList<string> All => all;
 
@@ -507,6 +681,8 @@ internal static class ArchiveLayouts
         "docker-blobs" => ImageArchiveBuilder.DockerBlobs(image),
         "docker-legacy" => ImageArchiveBuilder.DockerLegacy(image),
         "podman" => ImageArchiveBuilder.Podman(image),
+        "oci-podman" => ImageArchiveBuilder.OciPodman(image),
+        "oci-buildx" => ImageArchiveBuilder.OciBuildx(image),
         _ => throw new ArgumentOutOfRangeException(nameof(layout), layout, null)
     };
 
@@ -517,6 +693,7 @@ internal static class ArchiveLayouts
         "flat" or "flat-bare" => ImageArchiveFormat.Flat,
         "docker-blobs" => ImageArchiveFormat.DockerBlobs,
         "docker-legacy" or "podman" => ImageArchiveFormat.DockerLegacy,
+        "oci-podman" or "oci-buildx" => ImageArchiveFormat.OciLayout,
         _ => throw new ArgumentOutOfRangeException(nameof(layout), layout, null)
     };
 
