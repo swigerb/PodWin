@@ -159,9 +159,19 @@ then connect again.** A check shows this text when it finds the name taken while
 nothing. Close that program, then select **Check again**.
 
 **Couldn't switch to the PodWin session** means that **Switch to PodWin session** did not
-finish. If the message ends with **You are still connected to** a name, nothing closed, and
-that session is untouched. If it says that PodWin closed its connection, the session you left
-was not stopped and keeps running. Select **Connect** to try the PodWin session again.
+finish, and nothing closed. The message names the connection that PodWin has now. Usually that
+is **You are still connected to** the session you were using, and that session is untouched.
+If the connection changed while PodWin prepared its session, the message says which
+connection exists now, or that PodWin isn't connected. On a PC that can't run a PodWin
+session, PodWin says so before it asks you anything.
+
+**Connection to {name} closed** means that PodWin closed its connection to the session you
+left, then couldn't connect to the PodWin session. The session you left was not stopped and
+keeps running. Select **Connect** to try the PodWin session again.
+
+**Nothing was switched** means that the switch wasn't offered when you chose it, or that the
+connection or the PodWin session changed while you reviewed. PodWin stopped before it changed
+anything. Open the session controls in the title bar to see what is offered now.
 
 Log and inventory failures
 --------------------------
