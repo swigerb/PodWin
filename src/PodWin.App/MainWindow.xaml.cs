@@ -155,6 +155,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             AppLifetimeToken = lifetime.Token,
             GetWindowId = () => AppWindow.Id,
             RefreshVolumesAsync = RefreshVolumesAsync,
+            RefreshResultAsync = RefreshResultAsync,
+            RefreshVolumesResultAsync = RefreshVolumesResultAsync,
+            IsConnectedTo = session => connectedSession == session,
             MutateContainerAsync = MutateContainerAsync,
             InspectVolumeAsync = InspectVolumeAsync,
             DeleteVolumeAsync = DeleteVolumeAsync,
@@ -958,13 +961,82 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ShowOperationFailureNotice(new InvalidOperationException());
             return;
         }
+        await RunOperationAsync(token => ReadVolumesAsync(session, token));
+    }
+
+    private Task<VolumeInventory> ReadVolumesAsync(RuntimeSession session, CancellationToken token)
+    {
+        var context = VolumeCapabilityContext();
+        return viewModel.Volumes.ReadMutationInventoryAsync(
+            readToken => connection.ReadVolumeInventoryAsync(session, context, readToken), context, token);
+    }
+
+    // "Refresh inventory" in a result banner. It reads the operation's own session once and never repeats the operation.
+    private async Task<InventoryRefresh> RefreshResultAsync(RuntimeSession session)
+    {
+        var refresh = InventoryRefresh.NotRun;
         await RunOperationAsync(async token =>
+            refresh = await TryReadResultInventoryAsync(session, () => connectedSession == session, token));
+        return refresh;
+    }
+
+    private Task RefreshVolumesResultAsync(RuntimeSession session) => RunOperationAsync(async token =>
+    {
+        if (connectedSession != session)
+            return;
+        try
         {
-            var context = VolumeCapabilityContext();
-            await viewModel.Volumes.ReadMutationInventoryAsync(
-                readToken => connection.ReadVolumeInventoryAsync(session, context, readToken),
-                context, token);
-        });
+            await ReadVolumesAsync(session, token);
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            // The view model marked the list and the result, so there is no second notice.
+        }
+    });
+
+    private async Task<InventoryRefresh> TryReadResultInventoryAsync(
+        RuntimeSession session, Func<bool> isCurrent, CancellationToken token)
+    {
+        if (!isCurrent())
+            return InventoryRefresh.NotRun;
+        try
+        {
+            await ReadResultInventoryAsync(session, isCurrent, token);
+            return InventoryRefresh.Succeeded;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return InventoryRefresh.NotRun;
+        }
+        catch
+        {
+            return InventoryRefresh.Failed;
+        }
+    }
+
+    // The read that belongs to a result. It is applied only while that session is still current. A failure marks every
+    // list as out of date, and the caller makes it part of the result.
+    private async Task<Inventory> ReadResultInventoryAsync(
+        RuntimeSession session, Func<bool> isCurrent, CancellationToken token)
+    {
+        try
+        {
+            var fresh = await viewModel.Containers.ReadInventoryAsync(async readToken =>
+            {
+                var read = await connection.RefreshAsync(session, readToken);
+                return isCurrent()
+                    ? read
+                    : throw new InvalidOperationException("The session changed while its inventory was read.");
+            }, token);
+            ApplyInventory(fresh);
+            return fresh;
+        }
+        catch
+        {
+            viewModel.EnvironmentPage.ApplyInventory(
+                connectedSession, inventory, viewModel.Containers.InventoryState);
+            throw;
+        }
     }
 
     private async Task<bool> MutateContainerAsync(
@@ -1001,6 +1073,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     if (connectedSession == session)
                         ApplyContainerMutationInventory(refreshed);
                 });
+            viewModel.EnvironmentPage.ApplyInventory(
+                connectedSession, inventory, viewModel.Containers.InventoryState);
         });
         return success;
     }
@@ -1056,12 +1130,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     ImageMutationDialog.ConfirmAsync(xamlRoot, prompt, strings, cancellation),
                 (plan, cancellation) =>
                     connection.RemoveImagesAsync(session, plan, context, cancellation),
-                async cancellation =>
-                {
-                    var fresh = await connection.RefreshAsync(session, cancellation);
-                    ApplyInventory(fresh);
-                    return fresh;
-                },
+                cancellation => ReadResultInventoryAsync(session, () => connectedSession == session, cancellation),
                 token);
         });
 
@@ -1203,12 +1272,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     dialog => AutomationProperties.SetAutomationId(dialog, "ContainerRunReviewDialog")),
                 ReadInventory: connection.RefreshAsync,
                 Run: ownedSession.RunContainerAsync,
-                RefreshContainers: async t =>
-                {
-                    var refreshed = await connection.RefreshAsync(model.Target, t);
-                    ApplyInventory(refreshed);
-                    return refreshed;
-                },
+                RefreshContainers: t => ReadResultInventoryAsync(
+                    model.Target, () => connectedSession == model.Target, t),
                 InspectContainer: async (id, t) =>
                 {
                     var summary = inventory?.Containers.FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.Ordinal));
@@ -1243,7 +1308,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             var lifecycle = ownedSession.Lifecycle;
             if (lifecycle?.State != SessionState.Running || lifecycle.Target != connectedSession)
             {
-                model.ShowRefusal(model.UnavailableMessage);
+                model.ShowRefusal(model.UnavailableMessage, connectedSession);
                 return;
             }
             var target = lifecycle.Target;
@@ -1251,12 +1316,12 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 return;
             if (pick.Length <= 0)
             {
-                model.ShowRefusal(strings.GetString("ImageLoadSourceRejected"));
+                model.ShowRefusal(strings.GetString("ImageLoadSourceRejected"), target);
                 return;
             }
             if (pick.Length > ImageLoadLimits.MaximumArchiveBytes)
             {
-                model.ShowRefusal(model.TooLargeMessage);
+                model.ShowRefusal(model.TooLargeMessage, target);
                 return;
             }
             var request = new ImageLoadRequest(pick.Path, pick.FileName, pick.Length);
@@ -1278,57 +1343,38 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 !ReferenceEquals(confirmed, lifecycle) || confirmed.Target != target || target != connectedSession ||
                 !ImageLoadAvailable())
             {
-                model.ShowRefusal(model.StaleMessage);
+                model.ShowRefusal(model.StaleMessage, connectedSession);
                 return;
             }
             var before = viewModel.Containers.InventoryState == ContainerInventoryState.Ready ? inventory : null;
-            await model.RunAsync((progress, cancellation) =>
-                ownedSession.LoadImageAsync(request, request, target, imageLoadStaging, progress, cancellation), token);
-            if (!model.DispatchSettled || connectedSession != target || !ReferenceEquals(confirmed, ownedSession.Lifecycle))
-                return;
-            viewModel.Containers.Invalidate(InventoryStaleReason.ImageLoad);
-            viewModel.EnvironmentPage.ApplyInventory(
-                connectedSession, inventory, viewModel.Containers.InventoryState);
-            await RefreshAfterLoadAsync(model, confirmed, target, before, token);
+            await model.RunAsync(
+                target,
+                (progress, cancellation) =>
+                    ownedSession.LoadImageAsync(request, request, target, imageLoadStaging, progress, cancellation),
+                cancellation => RefreshAfterLoadAsync(confirmed, target, before, cancellation),
+                token);
         }, validation: false);
     }
 
     // Runs inside the load operation (busy is still held) so it never re-enters RunOperationAsync. The read is only
-    // issued and applied while the same running owner is still connected; otherwise the stale state stays as is.
-    private async Task RefreshAfterLoadAsync(
-        ImageLoadViewModel model, SessionLifecycle confirmed, RuntimeSession target, Inventory? before,
-        CancellationToken token)
+    // issued and applied while the same running owner is still connected.
+    private async Task<ImageLoadRefresh> RefreshAfterLoadAsync(
+        SessionLifecycle confirmed, RuntimeSession target, Inventory? before, CancellationToken token)
     {
         bool SameOwner() =>
             !closing && !closePending && !token.IsCancellationRequested &&
             ReferenceEquals(ownedSession.Lifecycle, confirmed) && confirmed.State == SessionState.Running &&
             confirmed.Target == target && connectedSession == target;
-        if (!SameOwner())
-            return;
-        Inventory fresh;
-        try
+        if (connectedSession == target && ReferenceEquals(confirmed, ownedSession.Lifecycle))
         {
-            fresh = await connection.RefreshAsync(target, token);
+            viewModel.Containers.Invalidate(InventoryStaleReason.ImageLoad);
+            viewModel.EnvironmentPage.ApplyInventory(
+                connectedSession, inventory, viewModel.Containers.InventoryState);
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-            return;
-        }
-        catch
-        {
-            if (SameOwner())
-            {
-                viewModel.Containers.Invalidate(InventoryStaleReason.ReadFailed);
-                viewModel.EnvironmentPage.ApplyInventory(
-                    connectedSession, inventory, viewModel.Containers.InventoryState);
-                model.NoteRefreshFailed();
-            }
-            return;
-        }
-        if (!SameOwner())
-            return;
-        ApplyInventory(fresh);
-        model.NoteRefresh(ImageLoadInventoryComparison.Compare(before, fresh));
+        var refresh = await TryReadResultInventoryAsync(target, SameOwner, token);
+        return refresh == InventoryRefresh.Succeeded
+            ? new(refresh, ImageLoadInventoryComparison.Compare(before, inventory))
+            : new(refresh);
     }
 
     private async Task PullImageAsync()
@@ -1367,7 +1413,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             viewModel.Containers.Invalidate(InventoryStaleReason.ImagePull);
             viewModel.EnvironmentPage.ApplyInventory(
                 connectedSession, inventory, viewModel.Containers.InventoryState);
-            await model.RunAsync((progress, cancellation) =>
+            await model.RunAsync(target, (progress, cancellation) =>
                 ownedSession.PullImageAsync(current, request, target, progress, cancellation), token);
         }, validation: true);
     }
@@ -1539,12 +1585,13 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     {
         var previousSnapshotText = SnapshotText.Text;
         inventory = snapshot;
-        viewModel.Containers.Apply(snapshot.Containers, snapshot.CapturedAt);
+        // The session goes first, so a result that waits for this read can tell whose list it is.
         viewModel.Containers.SetMutationContext(
             connectedSession, connectedSession, ContainerCapabilityContext());
+        viewModel.Containers.Apply(snapshot.Containers, snapshot.CapturedAt);
         viewModel.Images.SetMutationContext(snapshot, connectedSession!, VolumeCapabilityContext());
         viewModel.Images.Apply(snapshot.Images, snapshot.Containers, snapshot.CapturedAt);
-        viewModel.Volumes.SetSessionConnected(true);
+        viewModel.Volumes.SetSessionConnected(true, connectedSession);
         viewModel.Networks.SetSessionConnected(connectedSession);
         viewModel.EnvironmentPage.ApplyInventory(
             connectedSession, snapshot, viewModel.Containers.InventoryState);

@@ -160,8 +160,29 @@ function Assert-ContainerRunOutcome($Scenario) {
     foreach ($forbidden in 'Delete', 'Retry', 'Run again') {
         if ($text.Contains($forbidden)) { throw "The $($Scenario.Name) outcome offered $forbidden." }
     }
+    if ($Scenario.ContainsKey('RefreshFails')) { Assert-ContainerRunRefreshRecovery $Scenario }
+    elseif (By-Id 'ContainerRunOutcomeRefresh') { throw "The $($Scenario.Name) outcome asked for a refresh that already worked." }
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id 'ContainerRunResultDialog') } "the $($Scenario.Name) outcome dialog to close"
+}
+
+# The container runs, but the list could not be read. The dialog says both and reads the list once on request.
+function Assert-ContainerRunRefreshRecovery($Scenario) {
+    $running = Get-ResourceValue 'ContainerRunOutcomeRunningTitle'
+    $warning = (Get-ResourceValue 'OutcomeRefreshFailedTitle') -f $running
+    $null = Wait-ForUi { (Get-ContainerRunDialogText).Contains($warning) } 'the run result with a failed refresh in its title'
+    $null = Wait-ForUi { Test-ElementText (By-Id 'ContainerRunOutcome') 'Warning' } 'the run result shown as a warning'
+    $null = Wait-InViewport { By-Id 'ContainerRunOutcomeRefresh' } 'Refresh inventory in the run result' -PreserveFocus
+    Save-DetailsScreenshot 'container-run-refresh-failed'
+    $calls = @(Get-ContainerRunCalls).Count
+    Invoke-Button 'ContainerRunOutcomeRefresh'
+    $null = Wait-ForUi {
+        $text = Get-ContainerRunDialogText
+        $text -and $text.Contains((Get-ResourceValue 'OutcomeRefreshed')) -and -not $text.Contains($warning) -and
+            (Test-ElementText (By-Id 'ContainerRunOutcome') 'Success') -and -not (By-Id 'ContainerRunOutcomeRefresh')
+    } 'the run result confirmed by Refresh inventory'
+    Assert-ContainerRunCalls $calls 'Refresh inventory in the run result'
+    Write-Host 'PASS: the run result named the failed refresh, then read the list once without another Run.'
 }
 
 function Connect-ContainerRunOwnedSession {
@@ -195,7 +216,9 @@ function Assert-ContainerRun {
         @{ Name = 'list images failure'; Image = "${prefix}run-list-failure:fixture"; Id = $false; Link = $false
            Texts = 'ContainerRunOutcomeRefusedTitle', 'ContainerRunOutcomeRefusedUnclassifiedMessage' },
         @{ Name = 'image changed'; Image = "${prefix}run-image-changed:fixture"; Id = $false; Link = $false
-           Texts = 'ContainerRunOutcomeImageChangedTitle', 'ContainerRunOutcomeImageChangedMessage' }
+           Texts = 'ContainerRunOutcomeImageChangedTitle', 'ContainerRunOutcomeImageChangedMessage' },
+        @{ Name = 'failed refresh'; Image = "${prefix}run-refresh-failed:fixture"; Id = $true; Link = $false; RefreshFails = $true
+           Texts = 'ContainerRunOutcomeRunningTitle', 'ContainerRunOutcomeRunningMessage', 'OutcomeRefreshNeeded' }
     )
     Connect-ContainerRunOwnedSession
     Select-Navigation 'NavigateImages' 'Images for the Run journey'

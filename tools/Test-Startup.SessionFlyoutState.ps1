@@ -4,12 +4,58 @@
     return $null -ne $element.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
 }
 
-# Asserts that the title and the full message are both descendants of the outcome element itself.
-function Assert-OutcomeText([string] $title, [string] $message, [string] $label) {
+function Get-OutcomeText([string] $Key) { Get-ExpectedUiText (Get-ResourceValue $Key) }
+
+# A result says what the operation did, then whether the list was read again. The severity is checked by its words,
+# and the text and the refresh button must be on screen together without scrolling.
+function Assert-OperationOutcome(
+    [string] $Id, [string] $Severity, [string] $Title, [string] $Message, [string] $Label, [switch] $OffersRefresh) {
+    $refreshId = "${Id}Refresh"
     $null = Wait-ForUi {
-        $outcome = By-Id 'ImagePullOutcome'
-        (Test-ElementText $outcome $title) -and (Test-ElementText $outcome $message)
-    } "the $label title and message inside ImagePullOutcome"
+        $bar = By-Id $Id
+        (Test-ElementText $bar $Title) -and (Test-ElementText $bar $Message) -and (Test-ElementText $bar $Severity)
+    } "the $Label result: $Severity, '$Title', '$Message'"
+    $scale = Get-NativeScale
+    $lineHeight = 14 * [Math]::Max(1, $scale.Text) * $scale.Rasterization
+    $null = Wait-ForUi {
+        $bar = By-Id $Id
+        $view = if ($bar) { (Get-ViewportChain $bar { By-Id $Id } "$Label result").Rect }
+        $parts = @(
+            @{ Element = Find-DescendantByExactName $bar $Title; Height = $lineHeight }
+            @{ Element = Find-DescendantByExactName $bar $Message; Height = $lineHeight }
+            if ($OffersRefresh) { @{ Element = By-Id $refreshId; Height = 30 * $scale.Rasterization } })
+        @($parts | Where-Object {
+            -not (Test-VisibleBounds $_.Element $view) -or
+                $_.Element.Current.BoundingRectangle.Height -lt $_.Height
+        }).Count -eq 0
+    } "the $Label result text and its refresh button on screen together"
+    if (-not $OffersRefresh -and (By-Id $refreshId)) { throw "The $Label result still offers to refresh the inventory." }
+    Write-Host "PASS: the $Label result shows $Severity, '$Title' and '$Message'; refresh offered=$OffersRefresh."
+}
+
+# The operation worked, but the list could not be read. The result says both, and its button reads the list once.
+function Assert-FailedRefreshRecovery(
+    [string] $Id, [string] $TitleKey, [string] $Detail, [string] $Label, [string] $Screenshot,
+    [string] $FailedTrace, [string] $RecoveredTrace, [int] $FailedReads, [int] $RecoveredReads, [scriptblock] $Confirm) {
+    $title = Get-OutcomeText $TitleKey
+    $prefix = if ($Detail) { "$Detail " } else { '' }
+    Assert-OperationOutcome $Id 'Warning' ((Get-OutcomeText 'OutcomeRefreshFailedTitle') -f $title) `
+        ($prefix + (Get-OutcomeText 'OutcomeRefreshNeeded')) "$Label with a failed refresh" -OffersRefresh
+    Assert-Calls $FailedReads $FailedTrace
+    Save-DetailsScreenshot $Screenshot
+    Invoke-Button "${Id}Refresh"
+    if ($Confirm) { & $Confirm }
+    Assert-OperationOutcome $Id 'Success' $title ($prefix + (Get-OutcomeText 'OutcomeRefreshed')) "$Label after Refresh inventory"
+    Assert-Calls $RecoveredReads $RecoveredTrace
+}
+
+# The footer reports the failed read. It must not say that an operation failed.
+function Assert-FooterReportsFailedRefresh([string] $Label) {
+    $expected = @((Get-OutcomeText 'ShellSnapshotStale') -split '\{0:g\}', 2)
+    $null = Wait-ForUi {
+        $snapshot = By-Id 'SnapshotText'
+        $snapshot -and $snapshot.Current.Name.Contains($expected[0]) -and $snapshot.Current.Name.Contains($expected[1])
+    } "the footer to report the failed refresh after the $Label"
 }
 
 # Search only inside the shell Notice InfoBar (UIA AutomationId from x:Name); StatusText elsewhere can repeat the message.

@@ -148,7 +148,16 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         await pages.DeleteNetworkAsync(row, XamlRoot);
     }
 
-    private async void Read_Click(object sender, RoutedEventArgs e)
+    private async void Read_Click(object sender, RoutedEventArgs e) => await ReadAsync();
+
+    // A network read always asks first, so the banner uses the same path as the toolbar.
+    private async void Outcome_RefreshRequested(object? sender, EventArgs e)
+    {
+        if (ViewModel.Outcome.CanReadSession)
+            await ReadAsync();
+    }
+
+    private async Task ReadAsync()
     {
         if (activeRead is not null)
             return;

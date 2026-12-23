@@ -271,6 +271,8 @@ function Assert-OwnedSessionJourney {
     $rediscoveredTrace = "$ownedConnectTrace,gate:Discover,info"
     $detachedNetworkTrace = "$rediscoveredTrace,owned:networks,owned:network-inspect"
     $ownedReconnectTrace = "$detachedNetworkTrace,gate:Inventory,info,owned:containers,owned:images"
+    $networkDeleteTrace = 'gate:NetworkRemove,info,owned:networks,owned:network-inspect,owned:network-inspect,owned:containers,owned:container-inspect,owned:network-remove,gate:NetworkInspect,info,owned:networks-fail'
+    $networkRereadTrace = 'gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:containers,owned:container-inspect'
     $networkTrace = "$ownedReconnectTrace,gate:NetworkInspect,info,owned:networks,owned:network-inspect,owned:network-inspect,owned:containers,owned:container-inspect"
     $terminateTrace = "$networkTrace,owner:terminate"
 
@@ -676,6 +678,24 @@ function Assert-OwnedSessionJourney {
     } 'endpoint-free network Delete confirmation to close after Cancel'
     Assert-Calls 0 $networkTrace
     Write-Host "PASS: endpoint-free owned network Delete confirmation named podwin-empty, cccccccccccc, bridge, and PodWin; Cancel was default and recorded zero mutations; $networkTrace"
+
+    $script:phase = 'endpoint-free network delete with a failed refresh'
+    $networkActions = Wait-ForUi { By-Id 'NetworkActions_cccccccccccc' } `
+        'the endpoint-free network Actions button before the confirmed Delete'
+    $networkActions.GetCurrentPattern(
+        [System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Invoke-Button 'NetworkDelete_cccccccccccc' -Popup
+    $null = Wait-ForUi { Visible-Name 'Delete network podwin-empty?' } 'the confirmed network Delete dialog'
+    Invoke-Button 'PrimaryButton'
+    $failedRefreshTrace = "$networkTrace,$networkDeleteTrace"
+    $networkTrace = "$failedRefreshTrace,$networkRereadTrace"
+    Assert-FailedRefreshRecovery 'NetworksOutcome' 'NetworksDeleteSucceeded' '' 'network Delete' `
+        'network-delete-refresh-failed' $failedRefreshTrace $networkTrace 0 0 {
+            # A network read always asks first, from the result as well as from the toolbar.
+            $null = Wait-ForUi { Visible-Name (Get-OutcomeText 'NetworksConfirmTitle') } 'the network read consent from the result'
+            Invoke-Button 'PrimaryButton'
+        }
+    if (By-Name 'podwin-empty') { throw 'The deleted network is still listed after the refresh.' }
 
     $script:phase = 'owned resource usage snapshot'
     (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers navigation for resource usage').`

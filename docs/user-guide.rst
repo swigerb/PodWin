@@ -343,6 +343,19 @@ health.
 Rows are point-in-time results. After a failed refresh, retained rows are labeled last known
 or **Stale**. Copy and log actions need a current successful snapshot.
 
+**Results of an action**
+
+After PodWin loads or pulls an image, runs a container, or starts, stops, restarts, deletes or
+removes something, one result says what happened and whether the list was read again.
+
+* If the action worked but the list could not be read, the result is a warning that names both,
+  for example **Archive loaded. Inventory refresh failed.** The action is done, so don't repeat it.
+* **Refresh inventory** in the result reads the list of the session that the action used. It never
+  repeats the action. If you disconnect first, the button stays disabled until you connect to that
+  session again.
+* **Result unknown** means that PodWin couldn't confirm what happened. Check the list before you
+  continue.
+
 Images
 ------
 
@@ -398,10 +411,8 @@ names the exact image and the PodWin-owned environment. Select **Pull image** th
 start the pull, or **Cancel** to stop without changes. Edits or owner changes made while
 the consent dialog is open are refused and need a new confirmation.
 While a pull runs, the pull status area below the toolbar shows a progress bar and the
-layer progress. The area stays visible after a completed or canceled pull and offers
-**Refresh inventory**. Pull failures use the shell's single **Operation failed** notice.
-Inventory is marked as last known after every pull; refresh it explicitly to see what
-changed.
+layer progress. A pull never reads the list on its own, so its result offers
+**Refresh inventory** and the list is marked as last known until you refresh it.
 
 **Cancel pull** (Alt+X) is disabled after one request. The pull continues until the native
 operation settles. Partial layers, or even a completed image, may remain, so refresh
@@ -443,7 +454,8 @@ access to that image in a separate sandbox.
 even a failed or canceled load can leave changes. PodWin waits for WSLc and
 refreshes the inventory if the same session is still connected and running.
 It reports new or changed tags when it can compare the two inventories. If
-the refresh fails, use **Refresh** and check the tags before retrying.
+the refresh fails, select **Refresh inventory** in the result and check the tags before
+you load anything again.
 
 Try an image in a sandbox
 ~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -494,8 +506,9 @@ command arguments, and one optional TCP port bound to ``127.0.0.1``. It does not
 mounts, environment variables, TTY, Compose, network allowlisting, or disk reclamation.
 Every result is reported honestly: running, exited quickly, not created, created but
 not started (the container ID is shown and the container is left in place), or outcome
-unknown when PodWin lost contact with the operation. Check **Containers** before you
-try again.
+unknown when PodWin lost contact with the operation. If the Containers list could not be
+read after the run, the result says so and offers **Refresh inventory**. Check
+**Containers** before you try again.
 
 Container logs
 --------------
@@ -592,8 +605,8 @@ will be permanently deleted and cannot be undone. **Cancel** is the default
 button. Right before removal, PodWin re-reads a fresh volume inventory and refuses
 to remove the volume if it is now in use or usage cannot be verified. It then runs
 ``wslc --session <exact session> volume remove <name>`` without force removal. After
-removal, PodWin refreshes the inventory. The result is deleted, failed, outcome
-unknown, or deleted but refresh failed. PodWin never creates volumes or removes
+removal, PodWin refreshes the inventory. The result is deleted, not deleted, unknown,
+or deleted with a failed refresh. PodWin never creates volumes or removes
 in-use volumes. Force removal, pruning, and VHDX or disk reclamation are unavailable.
 Stopping a sandbox does not delete its disk or prove that a volume is unused or safe
 to remove.
@@ -607,7 +620,8 @@ unused, non-reserved network, Windows 11 build 22621 or later, in Direct
 or Store, with WSLc client 3.0.3 or later. PodWin shows
 **Delete network {name}?** with the exact network name, short ID, driver, and session, and
 makes **Cancel** the default. PodWin must re-read the network inventory and confirm the exact
-name immediately before removal; no force option is used. Bridge creation, including an
+name immediately before removal; no force option is used. **Refresh inventory** in a network
+result asks for the same read confirmation first. Bridge creation, including an
 optional subnet, and network prune are not available. Host
 networking and other host modes are unsupported, and PodWin changes no host configuration.
 Filter an observed inventory by network name, driver, scope, or ID and sort by name, driver,

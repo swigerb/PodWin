@@ -25,20 +25,6 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
     public ImagesViewModel ViewModel { get; private set; } = null!;
     public bool ShowsImagePull { get; private set; }
     public bool ShowsImageLoad { get; private set; }
-    public static InfoBarSeverity LoadSeverity(ImageLoadViewOutcome outcome) => outcome switch
-    {
-        ImageLoadViewOutcome.Succeeded => InfoBarSeverity.Success,
-        ImageLoadViewOutcome.Canceled => InfoBarSeverity.Warning,
-        ImageLoadViewOutcome.Failed => InfoBarSeverity.Error,
-        _ => InfoBarSeverity.Informational,
-    };
-    public static InfoBarSeverity OutcomeSeverity(ImagePullOutcome outcome) => outcome switch
-    {
-        ImagePullOutcome.Succeeded => InfoBarSeverity.Success,
-        ImagePullOutcome.Canceled => InfoBarSeverity.Warning,
-        ImagePullOutcome.Failed => InfoBarSeverity.Error,
-        _ => InfoBarSeverity.Informational,
-    };
     public static bool Both(bool first, bool second) => first && second;
 
     public static Visibility KnownUsageVisibility(bool unknown) =>
@@ -66,7 +52,6 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         InitializeComponent();
         NavigationCacheMode = NavigationCacheMode.Required;
         RefreshFocusReturn.Attach(RefreshButton);
-        RefreshFocusReturn.Attach(ImagePullRefresh);
         InventoryColumnHeaders.Attach(ImageInventoryHeader, ImageList);
         rows = new(ImageInventoryHeader, ImageList, InventoryRowLayout.ImagesColumnsWidth,
             item => InventoryRowIdentity.For((ImageListItem)item, pages.Strings));
@@ -146,16 +131,17 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
     private void EmptyStateConnect_Click(object sender, RoutedEventArgs e) => pages.ConnectOrOpenSession();
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await ExecuteAsync();
 
-    private void ImagePullOutcome_Closed(InfoBar sender, InfoBarClosedEventArgs args)
+    private async void Outcome_RefreshRequested(object? sender, EventArgs e)
     {
-        // Only the close button dismisses; the binding also closes the bar when the outcome clears.
-        if (args.Reason == InfoBarCloseReason.CloseButton)
-            ViewModel.Pull.DismissOutcome();
+        if (ViewModel.Outcome.Session is { } session)
+            await pages.RefreshResultAsync(session);
     }
-    private void ImageLoadOutcome_Closed(InfoBar sender, InfoBarClosedEventArgs args)
+
+    private void ImageLoadCleanupWarning_Closed(InfoBar sender, InfoBarClosedEventArgs args)
     {
+        // Only the close button dismisses; the binding also closes the bar when the warning clears.
         if (args.Reason == InfoBarCloseReason.CloseButton)
-            ViewModel.Load.DismissOutcome();
+            ViewModel.Load.DismissCleanupWarning();
     }
 
     // The picker, consent dialog and dispatch all live in pages.LoadImageAsync; this only drives progress and focus.
@@ -362,8 +348,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
                 return;
             var flow = await pages.RunContainerAsync(model, XamlRoot);
             if (flow.Status == ContainerRunFlowStatus.Completed && !pages.AppLifetimeToken.IsCancellationRequested)
-                await ContainerRunResultDialog.PresentAsync(
-                    XamlRoot, pages.Strings, flow, pages.LaunchPortLinkAsync, pages.AppLifetimeToken);
+                await ContainerRunResultDialog.PresentAsync(XamlRoot, pages, model.Target, flow);
         }
         catch (OperationCanceledException) when (pages.AppLifetimeToken.IsCancellationRequested)
         {
@@ -520,7 +505,6 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             return;
         await Task.Yield();
         await pages.MutateImagesAsync(row, XamlRoot);
-        ImagesActionStatus.Text = ViewModel.MutationStatus;
     }
 
     private async void Prune_Click(object sender, RoutedEventArgs e)
@@ -528,7 +512,6 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         if (!ViewModel.CanPruneImages)
             return;
         await pages.MutateImagesAsync(null, XamlRoot);
-        ImagesActionStatus.Text = ViewModel.MutationStatus;
     }
 
     private void Copy(string text, string successKey)

@@ -79,8 +79,13 @@
                 <ProgressBar x:Uid="VolumesProgress" IsIndeterminate="True"
                              AutomationProperties.AutomationId="VolumesProgress"
                              Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+                <controls:OutcomeBar x:Name="VolumesOutcomeBar" OutcomeId="VolumesOutcome"
+                                     Outcome="{x:Bind ViewModel.Outcome, Mode=OneWay}"
+                                     CanRead="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
+                                     RefreshRequested="Outcome_RefreshRequested" />
                 <TextBlock Text="{x:Bind ViewModel.DeleteStatus, Mode=OneWay}" TextWrapping="Wrap"
                            Style="{StaticResource PodWinDescriptionStyle}"
+                           Visibility="{x:Bind ViewModel.IsDeleteStatusVisible, Mode=OneWay}"
                            AutomationProperties.AutomationId="VolumesDeleteStatus"
                            AutomationProperties.LiveSetting="Polite" />
                 <TextBlock Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"

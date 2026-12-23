@@ -49,19 +49,11 @@ public sealed partial class NativeSmokeRuntimeTests
             invokeButton, StringComparison.Ordinal);
 
         var ownedSession = FunctionBody(source, "function Assert-OwnedSessionJourney");
-        Assert.Contains(
-            "Invoke-Button 'NetworkDelete_cccccccccccc' -Popup",
-            ownedSession, StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "Invoke-Button 'NetworkDelete_cccccccccccc'\n",
-            source,
-            StringComparison.Ordinal);
-        Assert.Equal(
-            1,
-            Regex.Count(
-                ownedSession,
-                @"Invoke-Button\s+'NetworkDelete_cccccccccccc'",
-                RegexOptions.CultureInvariant));
+        // One Delete is canceled and one is confirmed. Both open from the popup menu.
+        var deletes = Regex.Matches(source, @"Invoke-Button\s+'NetworkDelete_cccccccccccc'[^\n]*");
+        Assert.Equal(2, deletes.Count);
+        Assert.All(deletes, delete => Assert.Equal("Invoke-Button 'NetworkDelete_cccccccccccc' -Popup", delete.Value));
+        Assert.All(deletes, delete => Assert.Contains(delete.Value, ownedSession, StringComparison.Ordinal));
     }
 
     [Fact]

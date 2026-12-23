@@ -675,16 +675,10 @@
     <value>現在のデバイスまたは WSLc の機能では、削除できません。</value>
   </data>
   <data name="VolumesDeleteSucceeded" xml:space="preserve">
-    <value>ボリュームを削除しました。インベントリを更新しました。</value>
+    <value>ボリュームを削除しました</value>
   </data>
   <data name="VolumesDeleteFailed" xml:space="preserve">
-    <value>ボリュームを削除できませんでした。インベントリを更新しました。</value>
-  </data>
-  <data name="VolumesDeleteOutcomeUnknown" xml:space="preserve">
-    <value>ボリュームの削除結果は不明です。更新されたインベントリを確認してから続行してください。</value>
-  </data>
-  <data name="VolumesDeleteRefreshUnknown" xml:space="preserve">
-    <value>ボリュームは削除されましたが、インベントリを更新できませんでした。現在のインベントリは不明です。</value>
+    <value>ボリュームを削除できませんでした</value>
   </data>
   <data name="VolumesNotConnected" xml:space="preserve">
     <value>未接続です。ボリュームのインベントリは不明です。</value>
@@ -1591,7 +1585,7 @@
     <value>WSLc を使用するには、先に更新操作を完了するか、キャンセルしてください。</value>
   </data>
   <data name="ShellSnapshotStale" xml:space="preserve">
-    <value>最新ではありません。前回正常に取得したスナップショット: {0:g}。操作に失敗したため、スナップショットは更新されていません。</value>
+    <value>前回取得したスナップショット: {0:g}。最後の更新に失敗しました。</value>
   </data>
   <data name="ShellSnapshotContainersOne" xml:space="preserve">
     <value>コンテナー 1 個</value>
@@ -3553,29 +3547,17 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainersActionUnavailableNotRunning" xml:space="preserve">
     <value>コンテナーが実行されていないため、停止できません。</value>
   </data>
-  <data name="ContainersActionFailed" xml:space="preserve">
-    <value>コンテナーの操作に失敗しました。</value>
-  </data>
-  <data name="ContainersActionOutcomeUnknown" xml:space="preserve">
-    <value>コンテナー操作の結果は不明です。インベントリを更新しましたが、成功したかどうかは確認できませんでした。</value>
-  </data>
-  <data name="ContainersActionRefreshUnknown" xml:space="preserve">
-    <value>コンテナー操作は成功しましたが、必要なインベントリの更新に失敗したため、現在の状態は不明です。</value>
-  </data>
   <data name="ContainersStartSucceeded" xml:space="preserve">
-    <value>コンテナーを開始し、インベントリで実行中であることを確認しました。</value>
-  </data>
-  <data name="ContainersStartAcceptedExited" xml:space="preserve">
-    <value>コンテナーは開始を受け付けましたが、インベントリでは終了したことが確認されました。自動的な再試行や削除は行われていません。</value>
+    <value>コンテナーを開始しました</value>
   </data>
   <data name="ContainersStopSucceeded" xml:space="preserve">
-    <value>コンテナーを停止し、インベントリを更新しました。</value>
+    <value>コンテナーを停止しました</value>
   </data>
   <data name="ContainersRestartSucceeded" xml:space="preserve">
-    <value>コンテナーを再起動し、インベントリを更新しました。</value>
+    <value>コンテナーを再起動しました</value>
   </data>
   <data name="ContainersDeleteSucceeded" xml:space="preserve">
-    <value>コンテナーを削除し、インベントリを更新しました。</value>
+    <value>コンテナーを削除しました</value>
   </data>
   <data name="ContainerDetailsDialog.Title" xml:space="preserve">
     <value>コンテナーの詳細</value>
@@ -4496,25 +4478,13 @@ ID: {1}
     <value>キャンセルを要求しました。ネイティブ操作の終了を待っています。結果はまだ不明です。</value>
   </data>
   <data name="ImagePullCanceled" xml:space="preserve">
-    <value>キャンセルを要求し、ネイティブ操作は終了しました。イメージがプルされている場合があり、不完全なレイヤーが残っている可能性もあります。再試行する前にインベントリを更新してください。</value>
+    <value>イメージがすでにプルされている場合があり、不完全なレイヤーが残っている可能性があります。</value>
   </data>
     <data name="ImagePullOutcomeSucceededTitle" xml:space="preserve">
-    <value>プルが完了しました</value>
+    <value>イメージをプルしました</value>
   </data>
   <data name="ImagePullOutcomeCanceledTitle" xml:space="preserve">
-    <value>キャンセル処理が完了しました</value>
-  </data>
-    <data name="ImagePullOutcome.AutomationProperties.Name" xml:space="preserve">
-    <value>イメージのプルの結果</value>
-  </data>
-  <data name="ImagePullRefresh.Content" xml:space="preserve">
-    <value>インベントリを更新</value>
-  </data>
-  <data name="ImagePullRefresh.AutomationProperties.Name" xml:space="preserve">
-    <value>このプルの結果からインベントリを更新</value>
-  </data>
-  <data name="ImagePullSucceeded" xml:space="preserve">
-    <value>イメージのプルが完了しました。最新のイメージを表示するには、インベントリを更新してください。</value>
+    <value>プルをキャンセルしました</value>
   </data>
       <data name="ImagePullStageUnknown" xml:space="preserve">
     <value>段階不明</value>
@@ -4741,16 +4711,10 @@ ID: {1}
     <value>対象のネットワークを確認できなかったため、削除できません。</value>
   </data>
   <data name="NetworksDeleteSucceeded" xml:space="preserve">
-    <value>ネットワークを削除しました。インベントリを更新しました。</value>
+    <value>ネットワークを削除しました</value>
   </data>
   <data name="NetworksDeleteFailed" xml:space="preserve">
-    <value>ネットワークを削除できませんでした。インベントリを更新しました。</value>
-  </data>
-  <data name="NetworksDeleteOutcomeUnknown" xml:space="preserve">
-    <value>ネットワークの削除結果は不明です。続行する前に、更新されたインベントリを確認してください。</value>
-  </data>
-  <data name="NetworksDeleteRefreshUnknown" xml:space="preserve">
-    <value>ネットワークは削除されましたが、インベントリを更新できませんでした。現在のインベントリは不明です。</value>
+    <value>ネットワークを削除できませんでした</value>
   </data>
   <data name="NetworksOwnerRequired" xml:space="preserve">
     <value>ネットワークを読み取るには、実行中の所有セッションに接続してください。</value>
@@ -5617,8 +5581,7 @@ ID: {1}
   <data name="ImagesPruneUnavailableUnknownUsage" xml:space="preserve"><value>正確な使用状況のプレビューを作成できないため、未使用のイメージを削除できません。</value></data>
   <data name="ImagesRemoveForceConfirm" xml:space="preserve"><value>強制的に削除</value></data>
   <data name="ImagesPruneConfirm" xml:space="preserve"><value>未使用のイメージを削除</value></data>
-  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>削除するものはありません。正確なプレビューに一致する未使用のイメージがありません。</value></data>
-  <data name="ImagesMutationRefreshUnknown" xml:space="preserve"><value>イメージ インベントリを更新できませんでした。現在のインベントリは不明です。</value></data>
+  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>正確なプレビューに一致する未使用のイメージがありません。</value></data>
   <data name="ImagesMutationItemSucceeded" xml:space="preserve"><value>{0}: 削除済み。</value></data>
   <data name="ImagesMutationItemFailed" xml:space="preserve"><value>{0}: 削除に失敗しました。</value></data>
   <data name="ImagesMutationItemNotAttempted" xml:space="preserve"><value>{0}: 実行されませんでした。</value></data>
@@ -5886,7 +5849,6 @@ ID: {1}
   <data name="ContainerRunOutcomeRefusedSessionUnavailableMessage" xml:space="preserve"><value>選択したターゲットで PodWin セッションが実行されていません。何も変更されませんでした。</value></data>
   <data name="ContainerRunOutcomeRefusedCapabilityUnavailableMessage" xml:space="preserve"><value>この PC またはビルドでは実行できません。何も変更されませんでした。</value></data>
   <data name="ContainerRunOutcomeRefusedUnclassifiedMessage" xml:space="preserve"><value>PodWin がイメージを確認できませんでした。何も変更されませんでした。</value></data>
-  <data name="ContainerRunPostRunRefreshFailed" xml:space="preserve"><value>コンテナーの一覧を更新できませんでした。</value></data>
   <data name="ContainerRunOutcomeNotQualifiedTitle" xml:space="preserve"><value>このビルドでは実行できません</value></data>
   <data name="ContainerRunOutcomeNotQualifiedMessage" xml:space="preserve"><value>このビルドは通常のコンテナーを作成して開始する資格がありません。何も変更されませんでした。</value></data>
   <data name="ContainerRunOutcomeImageChangedTitle" xml:space="preserve"><value>イメージが変更されました</value></data>
@@ -5960,20 +5922,18 @@ ID: {1}
   <data name="ImageLoadCancel.Content" xml:space="preserve"><value>読み込みをキャンセル</value></data>
   <data name="ImageLoadCancel.AutomationProperties.Name" xml:space="preserve"><value>読み込みをキャンセル: イメージの読み込みの取り消しを要求します</value></data>
   <data name="ImageLoadBusy.AutomationProperties.Name" xml:space="preserve"><value>イメージを読み込み中</value></data>
-  <data name="ImageLoadOutcome.AutomationProperties.Name" xml:space="preserve"><value>イメージ読み込みの結果</value></data>
   <data name="ImageLoadCleanupWarning.AutomationProperties.Name" xml:space="preserve"><value>一時コピーのクリーンアップに関する警告</value></data>
   <data name="ImageLoadConfirmTitle" xml:space="preserve"><value>イメージ アーカイブをセッションに読み込みますか?</value></data>
   <data name="ImageLoadConfirmMessage" xml:space="preserve"><value>PodWin は「{0}」({1}) をプライベートな一時フォルダーにコピーし、含まれるイメージを WSLc セッション「{2}」に読み込んでから、一時コピーを削除します。読み込みにより、そのセッションにイメージが追加されたり既存のタグが置き換えられたりすることがあり、セッションのディスク領域を使用します。信頼できるアーカイブのみを読み込んでください。</value></data>
   <data name="ImageLoadConfirmButton" xml:space="preserve"><value>読み込む</value></data>
   <data name="ImageLoadCancelButton" xml:space="preserve"><value>キャンセル</value></data>
-  <data name="ImageLoadSucceeded" xml:space="preserve"><value>イメージ アーカイブを読み込みました。</value></data>
+  <data name="ImageLoadSucceeded" xml:space="preserve"><value>アーカイブを読み込みました</value></data>
   <data name="ImageLoadRefreshedChanged" xml:space="preserve"><value>インベントリを更新しました。前回のインベントリから新規または変更されたイメージ タグ: {0}。</value></data>
   <data name="ImageLoadRefreshedNoChange" xml:space="preserve"><value>インベントリを更新しました。新規または変更されたイメージ タグは確認されませんでした。</value></data>
   <data name="ImageLoadRefreshedUnverified" xml:space="preserve"><value>インベントリを更新しました。イメージ タグの変更は比較できませんでした。</value></data>
-  <data name="ImageLoadRefreshFailed" xml:space="preserve"><value>インベントリを更新できなかったため、読み込んだイメージが表示されない可能性があります。インベントリを更新して確認してください。</value></data>
-  <data name="ImageLoadFailed" xml:space="preserve"><value>イメージ アーカイブを読み込めませんでした (エラー {0})。</value></data>
-  <data name="ImageLoadCanceled" xml:space="preserve"><value>読み込みをキャンセルしました。一部のイメージはすでに追加されている可能性があります。</value></data>
-  <data name="ImageLoadCanceledBeforeDispatch" xml:space="preserve"><value>WSLc が要求を確認する前に読み込みをキャンセルしました。</value></data>
+  <data name="ImageLoadFailed" xml:space="preserve"><value>WSLc がエラー {0} を返しました。一部のイメージはすでに追加されている可能性があります。</value></data>
+  <data name="ImageLoadCanceled" xml:space="preserve"><value>一部のイメージはすでに追加されている可能性があります。</value></data>
+  <data name="ImageLoadCanceledBeforeDispatch" xml:space="preserve"><value>WSLc はまだ読み込みを確認していませんでした。</value></data>
   <data name="ImageLoadCanceling" xml:space="preserve"><value>キャンセルしています… 読み込みの停止を待っています。</value></data>
   <data name="ImageLoadRefusedBusy" xml:space="preserve"><value>セッションは別の操作を実行中です。完了してからもう一度お試しください。</value></data>
   <data name="ImageLoadRefusedStale" xml:space="preserve"><value>確認後にファイルまたはセッションが変更されました。何も読み込まれていません。</value></data>
@@ -5989,4 +5949,33 @@ ID: {1}
   <data name="ImageLoadProgressCopying" xml:space="preserve"><value>アーカイブを準備中… {0} コピー済み</value></data>
   <data name="ImageLoadProgressLoading" xml:space="preserve"><value>イメージをセッションに読み込み中…</value></data>
   <data name="InventoryRowMore" xml:space="preserve"><value>{0} の詳細情報</value><comment>Name of the button that opens a stacked image, network or volume row to show its other fields. {0} is the item's name. UI Automation reports expanded or collapsed separately.</comment></data>
+  <data name="OutcomeBar.AutomationProperties.Name" xml:space="preserve"><value>操作の結果</value></data>
+  <data name="OutcomeRefresh.Content" xml:space="preserve"><value>インベントリを更新</value><comment>Button in a result banner. It reads the list again and never repeats the operation.</comment></data>
+  <data name="OutcomeRefreshFailedTitle" xml:space="preserve"><value>{0}。インベントリの更新に失敗しました。</value><comment>Banner title when the operation worked but the list could not be read again. {0} is the title of the successful operation without a final period, for example "Archive loaded".</comment></data>
+  <data name="OutcomeRefreshed" xml:space="preserve"><value>インベントリを更新しました。</value></data>
+  <data name="OutcomeRefreshFailed" xml:space="preserve"><value>インベントリの更新に失敗しました。</value></data>
+  <data name="OutcomeRefreshNeeded" xml:space="preserve"><value>現在の一覧を表示するには、インベントリを更新してください。</value></data>
+  <data name="OutcomeReconnectNeeded" xml:space="preserve"><value>現在の一覧を表示するには、{0} にもう一度接続してください。</value><comment>Says why the Refresh inventory button is disabled. {0} is a session name.</comment></data>
+  <data name="OutcomeNothingChanged" xml:space="preserve"><value>何も変更されませんでした。</value></data>
+  <data name="OutcomeUnknownTitle" xml:space="preserve"><value>結果は不明です</value></data>
+  <data name="OutcomeUnknownMessage" xml:space="preserve"><value>PodWin は {0} がどうなったかを確認できませんでした。続行する前に一覧を確認してください。</value><comment>{0} is the name of a container, image, volume or network. The text must not suggest repeating the operation.</comment></data>
+  <data name="OutcomeFailedMessage" xml:space="preserve"><value>WSLc が {0} のエラーを報告しました。状態が変わっている可能性があります。</value><comment>{0} is the name of a container, image, volume or network.</comment></data>
+  <data name="ImageLoadFailedTitle" xml:space="preserve"><value>アーカイブを読み込めませんでした</value></data>
+  <data name="ImageLoadCanceledTitle" xml:space="preserve"><value>読み込みをキャンセルしました</value></data>
+  <data name="ImageLoadNothingLoaded" xml:space="preserve"><value>何も読み込まれていません。</value></data>
+  <data name="ImageLoadCopyFailed" xml:space="preserve"><value>PodWin はアーカイブをコピーできませんでした。この PC の空き領域を確認してください。何も読み込まれていません。</value></data>
+  <data name="ImagePullOutcomeFailedTitle" xml:space="preserve"><value>イメージをプルできませんでした</value></data>
+  <data name="ImagePullFailed" xml:space="preserve"><value>イメージ名とタグ、ネットワーク接続、ディスクの空き領域を確認してください。プライベート レジストリにはまだ対応していません。一部のレイヤーが残っている可能性があります。</value></data>
+  <data name="ContainersStartFailed" xml:space="preserve"><value>コンテナーを開始できませんでした</value></data>
+  <data name="ContainersStopFailed" xml:space="preserve"><value>コンテナーを停止できませんでした</value></data>
+  <data name="ContainersRestartFailed" xml:space="preserve"><value>コンテナーを再起動できませんでした</value></data>
+  <data name="ContainersDeleteFailed" xml:space="preserve"><value>コンテナーを削除できませんでした</value></data>
+  <data name="ContainersStartExitedTitle" xml:space="preserve"><value>コンテナーは開始後に終了しました</value></data>
+  <data name="ContainersStartExited" xml:space="preserve"><value>PodWin は再起動も削除もしていません。</value></data>
+  <data name="ImagesRemoveSucceededOne" xml:space="preserve"><value>イメージを削除しました</value></data>
+  <data name="ImagesRemoveSucceeded" xml:space="preserve"><value>{0} 個のイメージを削除しました</value><comment>{0} is the number of images removed, two or more.</comment></data>
+  <data name="ImagesRemoveFailedOne" xml:space="preserve"><value>イメージを削除できませんでした</value></data>
+  <data name="ImagesRemoveFailed" xml:space="preserve"><value>どのイメージも削除できませんでした</value></data>
+  <data name="ImagesRemovePartial" xml:space="preserve"><value>{1} 個中 {0} 個のイメージを削除しました</value><comment>{0} is the number of images removed. {1} is the number of images in the request.</comment></data>
+  <data name="ImagesPruneNothingTitle" xml:space="preserve"><value>削除するものはありません</value></data>
 </root>

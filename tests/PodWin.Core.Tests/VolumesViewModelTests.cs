@@ -767,7 +767,8 @@ public sealed class VolumesViewModelTests
 
         Assert.False(deleted);
         Assert.Equal(1, reads);
-        Assert.Equal("Volume deletion failed. The inventory was refreshed.", model.DeleteStatus);
+        Assert.Equal(new(OutcomeSeverity.Error, "Volume not deleted",
+            "WSLc reported a failure for data. Its state may have changed. Inventory refreshed.", false), model.Outcome.Current);
     }
 
     [Fact]
@@ -789,9 +790,8 @@ public sealed class VolumesViewModelTests
 
         Assert.False(deleted);
         Assert.Equal(1, reads);
-        Assert.Equal(
-            "Volume deletion outcome is unknown. Review the refreshed inventory before continuing.",
-            model.DeleteStatus);
+        Assert.Equal("Result unknown", model.Outcome.Title);
+        Assert.DoesNotContain("Executor failed", model.Outcome.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -808,13 +808,11 @@ public sealed class VolumesViewModelTests
             capableVolumeDelete, default);
 
         Assert.False(deleted);
-        Assert.Equal(
-            "Volume deletion outcome is unknown. Review the refreshed inventory before continuing.",
-            model.DeleteStatus);
+        Assert.Equal("Result unknown", model.Outcome.Title);
     }
 
     [Fact]
-    public async Task SuccessfulDeleteWithFailedRefreshLeavesRefreshOutcomeUnknown()
+    public async Task SuccessfulDeleteWithFailedRefreshNamesBothResults()
     {
         var model = MutationModel(0);
 
@@ -827,9 +825,8 @@ public sealed class VolumesViewModelTests
             capableVolumeDelete, default);
 
         Assert.False(deleted);
-        Assert.Equal(
-            "Volume deletion succeeded, but the inventory refresh failed. Current inventory is unknown.",
-            model.DeleteStatus);
+        Assert.Equal(new(OutcomeSeverity.Warning, "Volume deleted. Inventory refresh failed.",
+            "Refresh inventory to see the current list.", true), model.Outcome.Current);
     }
 
     [Fact]
@@ -878,15 +875,15 @@ public sealed class VolumesViewModelTests
         Assert.True(deleted);
         Assert.Equal(1, reads);
         Assert.Empty(model.Items);
-        Assert.Equal("Volume deleted. The inventory was refreshed.", model.DeleteStatus);
+        Assert.Equal(new(OutcomeSeverity.Success, "Volume deleted", "Inventory refreshed.", false), model.Outcome.Current);
     }
 
     [Fact]
-    public async Task DeclineAfterSuccessfulDeleteClearsPreviousStatus()
+    public async Task StartingAnotherDeleteClosesThePreviousResult()
     {
         var model = MutationModel(0);
         await DeleteSuccessfullyAsync(model);
-        Assert.NotEmpty(model.DeleteStatus);
+        Assert.True(model.Outcome.IsOpen);
 
         await model.DeleteAsync(
             Assert.Single(model.Items),
@@ -895,19 +892,19 @@ public sealed class VolumesViewModelTests
             _ => Task.FromResult(MutationInventory(0)),
             capableVolumeDelete, default);
 
-        Assert.Equal("", model.DeleteStatus);
+        Assert.False(model.Outcome.IsOpen);
     }
 
     [Fact]
-    public async Task DisconnectAfterSuccessfulDeleteClearsPreviousStatus()
+    public async Task DisconnectAfterSuccessfulDeleteClosesTheResult()
     {
         var model = MutationModel(0);
         await DeleteSuccessfullyAsync(model);
-        Assert.NotEmpty(model.DeleteStatus);
+        Assert.True(model.Outcome.IsOpen);
 
         model.SetSessionConnected(false);
 
-        Assert.Equal("", model.DeleteStatus);
+        Assert.False(model.Outcome.IsOpen);
         Assert.Equal("Not connected. Volume inventory is unknown.", model.InventoryStatus);
     }
 
@@ -940,7 +937,7 @@ public sealed class VolumesViewModelTests
         int references, RuntimeCapabilityContext? capabilities = null)
     {
         var model = new VolumesViewModel(LocalizationTests.English);
-        model.SetSessionConnected(true);
+        model.SetSessionConnected(true, mutationSession);
         model.CanRefresh = true;
         model.Apply(MutationInventory(references), capabilities ?? capableVolumeDelete);
         return model;

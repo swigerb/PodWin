@@ -152,7 +152,7 @@ public sealed class XamlSharedStyleContractTests
         var warning = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") ==
                 "ContainersStaleSnapshotWarning");
-        Assert.Equal("{x:Bind ViewModel.IsSnapshotStale, Mode=OneWay}",
+        Assert.Equal("{x:Bind ViewModel.IsStaleNoticeVisible, Mode=OneWay}",
             (string?)warning.Attribute("IsOpen"));
         Assert.Equal("{x:Bind ViewModel.StaleSnapshotMessage, Mode=OneWay}",
             (string?)warning.Attribute("Message"));

@@ -280,9 +280,9 @@ public sealed class ImageListTests
         model.Pull.HasRunningOwner = true;
         var statusNotifications = new List<string?>();
         model.PropertyChanged += (_, args) => statusNotifications.Add(args.PropertyName);
-        await model.Pull.RunAsync((_, _) => Task.CompletedTask, CancellationToken.None);
+        await model.Pull.RunAsync(new(70, "PodWin"), (_, _) => Task.CompletedTask, CancellationToken.None);
 
-        Assert.True(model.Pull.IsOutcomeBannerVisible);
+        Assert.True(model.Outcome.IsOpen);
         Assert.False(model.IsStatusVisible);
         Assert.Contains(nameof(model.IsStatusVisible), statusNotifications);
     }
@@ -300,7 +300,7 @@ public sealed class ImageListTests
         Task? pending = null;
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         if (pulling)
-            pending = model.Pull.RunAsync((_, _) => completion.Task, CancellationToken.None);
+            pending = model.Pull.RunAsync(new(70, "PodWin"), (_, _) => completion.Task, CancellationToken.None);
 
         Assert.Equal(statusVisible, model.IsStatusVisible);
         Assert.Equal(toolbarVisible, model.IsToolbarStatusVisible);
@@ -323,7 +323,7 @@ public sealed class ImageListTests
         model.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        var pending = model.Pull.RunAsync((_, _) => completion.Task, CancellationToken.None);
+        var pending = model.Pull.RunAsync(new(70, "PodWin"), (_, _) => completion.Task, CancellationToken.None);
         Assert.Contains(nameof(model.IsToolbarStatusVisible), changed);
         Assert.Contains(nameof(model.IsPullInventoryStatusVisible), changed);
         changed.Clear();

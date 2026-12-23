@@ -41,6 +41,8 @@ public sealed partial class NativeSmokeRuntimeTests
         OrdinaryContainerRunFailure.None, true, null, null)]
     [InlineData(NativeSmokeRuntime.RunWildcardReference, OrdinaryContainerRunOutcome.Running,
         OrdinaryContainerRunFailure.None, true, null, null)]
+    [InlineData(NativeSmokeRuntime.RunRefreshFailedReference, OrdinaryContainerRunOutcome.Running,
+        OrdinaryContainerRunFailure.None, true, null, null)]
     [InlineData(NativeSmokeRuntime.RunQuickExitReference, OrdinaryContainerRunOutcome.ExitedQuickly,
         OrdinaryContainerRunFailure.None, true, 3, null)]
     [InlineData(NativeSmokeRuntime.RunNameConflictReference, OrdinaryContainerRunOutcome.CreateFailed,
@@ -101,6 +103,7 @@ public sealed partial class NativeSmokeRuntimeTests
     [InlineData(NativeSmokeRuntime.RunRunningReference)]
     [InlineData(NativeSmokeRuntime.RunLoopbackReference)]
     [InlineData(NativeSmokeRuntime.RunWildcardReference)]
+    [InlineData(NativeSmokeRuntime.RunRefreshFailedReference)]
     [InlineData(NativeSmokeRuntime.RunQuickExitReference)]
     [InlineData(NativeSmokeRuntime.RunNameConflictReference)]
     [InlineData(NativeSmokeRuntime.RunPortConflictReference)]

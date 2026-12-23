@@ -3,8 +3,12 @@ using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
 
+/// <summary>How long the Images banner keeps a result. Pull is the flow that never reads the list on its own.</summary>
 public sealed class ImagePullOutcomeLifetimeTests
 {
+    private static readonly RuntimeSession session = new(70, "PodWin");
+    private static readonly RuntimeCapabilityContext capabilities =
+        new("3.0.4", null, null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Store);
     private static readonly ImageSummary alpine = new("sha256:" + new string('a', 64), "alpine", "latest", "8 MB");
     private static readonly DateTimeOffset start = new(2026, 12, 16, 12, 0, 0, TimeSpan.Zero);
 
@@ -14,148 +18,159 @@ public sealed class ImagePullOutcomeLifetimeTests
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
+    private static void Apply(ImagesViewModel images, DateTimeOffset? capturedAt, params ImageSummary[] rows)
+    {
+        images.SetMutationContext(new([], rows, capturedAt ?? default), session, capabilities);
+        images.Apply(rows, [], capturedAt);
+    }
+
     private static async Task<(ImagesViewModel Images, ManualClock Clock)> SettledAsync(
         Func<IProgress<ImagePullProgress>, CancellationToken, Task>? operation = null)
     {
         var clock = new ManualClock(start);
         var images = new ImagesViewModel(LocalizationTests.English, null, clock);
         images.Pull.HasRunningOwner = true;
-        images.Apply([], [], start.AddSeconds(-5));
-        await images.Pull.RunAsync(operation ?? ((_, _) => Task.CompletedTask), CancellationToken.None);
+        Apply(images, start.AddSeconds(-5));
+        await images.Pull.RunAsync(session, operation ?? ((_, _) => Task.CompletedTask), CancellationToken.None);
         return (images, clock);
     }
 
     [Fact]
-    public async Task SucceededCardClosesWhenASnapshotCapturedAfterItSettledIsApplied()
+    public async Task ANewerSnapshotConfirmsTheSuccessAndTheNextOneClosesIt()
     {
         var (images, _) = await SettledAsync();
-        Assert.Equal(ImagePullOutcome.Succeeded, images.Pull.Outcome);
+        Assert.Equal(new(OutcomeSeverity.Success, "Image pulled", "Refresh inventory to see the current list.", true),
+            images.Outcome.Current);
+        Assert.True(images.Outcome.CanReadSession);
+        Assert.False(images.IsStatusVisible);
 
-        images.Apply([alpine], [], start.AddSeconds(1));
+        Apply(images, start.AddSeconds(1), alpine);
+        Assert.Equal(new(OutcomeSeverity.Success, "Image pulled", "Inventory refreshed.", false), images.Outcome.Current);
 
-        Assert.Equal(ImagePullOutcome.None, images.Pull.Outcome);
-        Assert.False(images.Pull.IsOutcomeBannerVisible);
-        Assert.False(images.Pull.IsActivityVisible);
-        Assert.Equal(images.Pull.UnavailableMessage, images.Pull.Status);
+        // The same snapshot can be applied twice in one refresh. Only a later read closes the banner.
+        Apply(images, start.AddSeconds(1), alpine);
+        Assert.True(images.Outcome.IsOpen);
+
+        Apply(images, start.AddSeconds(60));
+        Assert.False(images.Outcome.IsOpen);
+        Assert.True(images.IsStatusVisible || images.IsEmptyStateVisible);
     }
 
-    [Fact]
-    public async Task SucceededCardStaysForASnapshotCapturedBeforeItSettled()
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(null)]
+    public async Task ASnapshotThatIsNotNewerProvesNothing(int? seconds)
     {
         var (images, clock) = await SettledAsync();
         clock.Now = start.AddSeconds(30);
 
-        images.Apply([], [], start.AddSeconds(-1));
-        images.Apply([], []);
+        Apply(images, seconds is { } offset ? start.AddSeconds(offset) : null);
 
-        Assert.Equal(ImagePullOutcome.Succeeded, images.Pull.Outcome);
-        Assert.True(images.Pull.IsOutcomeBannerVisible);
-    }
-
-    [Fact]
-    public async Task SucceededCardStaysForASnapshotCapturedAtTheSettleInstant()
-    {
-        var (images, _) = await SettledAsync();
-
-        images.Apply([], [], start);
-
-        Assert.Equal(ImagePullOutcome.Succeeded, images.Pull.Outcome);
-        Assert.True(images.Pull.IsOutcomeBannerVisible);
-    }
-
-    [Fact]
-    public async Task RemovalThatEmptiesTheListLeavesNoSucceededCard()
-    {
-        var (images, _) = await SettledAsync();
-        images.Apply([alpine], [], start.AddSeconds(1));
-        images.Apply([], [], start.AddSeconds(60));
-
-        Assert.False(images.Pull.IsOutcomeBannerVisible);
-        Assert.Equal(ImagePullOutcome.None, images.Pull.Outcome);
+        Assert.True(images.Outcome.OffersRefresh);
+        Assert.Equal("Image pulled", images.Outcome.Title);
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task FailedAndCanceledOutcomesSurviveARefresh(bool cancel)
+    [InlineData(false, OutcomeSeverity.Error, "Image not pulled")]
+    [InlineData(true, OutcomeSeverity.Warning, "Pull canceled")]
+    public async Task FailedAndCanceledResultsSurviveEveryRefresh(bool cancel, OutcomeSeverity severity, string title)
     {
         var clock = new ManualClock(start);
         var images = new ImagesViewModel(LocalizationTests.English, null, clock);
         images.Pull.HasRunningOwner = true;
+        Apply(images, start.AddSeconds(-5));
         using var source = new CancellationTokenSource();
-        var expected = cancel ? ImagePullOutcome.Canceled : ImagePullOutcome.Failed;
-        var pending = images.Pull.RunAsync(async (_, token) =>
+        await images.Pull.RunAsync(session, async (_, token) =>
         {
             if (!cancel)
                 throw new InvalidOperationException("registry rejected the reference");
             images.Pull.CancelCommand.Execute(null);
             await Task.Delay(Timeout.Infinite, token);
         }, source.Token);
-        await pending;
-        Assert.Equal(expected, images.Pull.Outcome);
-        var status = images.Pull.Status;
 
-        images.Apply([alpine], [], start.AddMinutes(5));
-
-        Assert.Equal(expected, images.Pull.Outcome);
-        Assert.Equal(status, images.Pull.Status);
-        Assert.True(images.Pull.IsOutcomeBannerVisible);
+        for (var minute = 1; minute <= 3; minute++)
+        {
+            Apply(images, start.AddMinutes(minute), alpine);
+            Assert.Equal(severity, images.Outcome.Severity);
+            Assert.Equal(title, images.Outcome.Title);
+            Assert.EndsWith(" Inventory refreshed.", images.Outcome.Message, StringComparison.Ordinal);
+            Assert.False(images.Outcome.OffersRefresh);
+        }
+        images.Outcome.Dismiss();
+        Assert.False(images.Outcome.IsOpen);
     }
 
     [Fact]
-    public async Task DismissClearsAnIdleOutcomeAndRestoresTheIdleStatus()
-    {
-        var (images, _) = await SettledAsync();
-
-        images.Pull.DismissOutcome();
-
-        Assert.Equal(ImagePullOutcome.None, images.Pull.Outcome);
-        Assert.True(images.Pull.IsStatusVisible);
-        Assert.Equal(images.Pull.UnavailableMessage, images.Pull.Status);
-    }
-
-    [Fact]
-    public async Task DismissDuringAPullChangesNothing()
+    public async Task APullInProgressIgnoresOlderResultsAndSnapshots()
     {
         var (images, _) = await SettledAsync();
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var pending = images.Pull.RunAsync((_, token) =>
+        var pending = images.Pull.RunAsync(session, (_, token) =>
             ImagePullCompletion.WaitAsync(completion.Task, () => { }, token), CancellationToken.None);
         var status = images.Pull.Status;
+        Assert.False(images.Outcome.IsOpen);
 
-        images.Pull.DismissOutcome();
-        images.Apply([alpine], [], start.AddHours(1));
+        Apply(images, start.AddHours(1), alpine);
 
         Assert.True(images.Pull.IsPulling);
         Assert.Equal(status, images.Pull.Status);
         completion.SetResult();
         await pending;
-        Assert.Equal(ImagePullOutcome.Succeeded, images.Pull.Outcome);
+        Assert.Equal("Image pulled", images.Outcome.Title);
     }
 
     [Fact]
-    public async Task DismissKeepsAFailureOnlyUntilTheUserClosesIt()
+    public async Task DisconnectKeepsAnUnreadResultButItCanOnlyReadItsOwnSession()
     {
-        var (images, _) = await SettledAsync((_, _) => throw new IOException("disk"));
-        Assert.Equal(ImagePullOutcome.Failed, images.Pull.Outcome);
+        var (images, _) = await SettledAsync();
 
-        images.Pull.DismissOutcome();
+        images.Apply(null);
+        Assert.Equal("Connect to PodWin again to see the current list.", images.Outcome.Message);
+        Assert.False(images.Outcome.CanReadSession);
 
-        Assert.Equal(ImagePullOutcome.None, images.Pull.Outcome);
+        // Another session's list says nothing about this pull.
+        images.SetMutationContext(new([], [], start.AddSeconds(1)), new(71, "Other"), capabilities);
+        images.Apply([alpine], [], start.AddSeconds(1));
+        Assert.False(images.Outcome.IsOpen);
     }
 
     [Fact]
-    public void OutcomeBannerIsClosableAndClosingIsWiredToTheViewModel()
+    public async Task ReconnectingToTheSameSessionConfirmsTheResult()
     {
-        XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
-        var markup = XDocument.Load(Path.Combine(SourceTree.Root(), "src", "PodWin.App", "ImagesPage.xaml"));
-        var bar = Assert.Single(markup.Descendants(presentation + "InfoBar"),
-            element => (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagePullOutcome");
-        Assert.Equal("True", (string?)bar.Attribute("IsClosable"));
-        var handler = Assert.IsType<string>((string?)bar.Attribute("Closed"));
-        var code = SourceTree.Read(Path.Combine("src", "PodWin.App", "ImagesPage.xaml.cs"));
-        var start = code.IndexOf("void " + handler + "(", StringComparison.Ordinal);
-        Assert.True(start >= 0);
-        Assert.Contains("Pull.DismissOutcome()", code[start..], StringComparison.Ordinal);
+        var (images, _) = await SettledAsync();
+        images.Apply(null);
+
+        Apply(images, start.AddSeconds(1), alpine);
+
+        Assert.Equal(new(OutcomeSeverity.Success, "Image pulled", "Inventory refreshed.", false), images.Outcome.Current);
+    }
+
+    [Fact]
+    public async Task DisconnectClosesAResultThatNeedsNothing()
+    {
+        var (images, _) = await SettledAsync();
+        Apply(images, start.AddSeconds(1), alpine);
+
+        images.Apply(null);
+
+        Assert.False(images.Outcome.IsOpen);
+    }
+
+    [Fact]
+    public void EveryPageShowsItsResultInTheOneSharedBar()
+    {
+        XNamespace controls = "using:PodWin.App.Controls";
+        foreach (var page in new[] { "ContainersPage", "ImagesPage", "VolumesPage", "NetworksPage" })
+        {
+            var markup = XDocument.Load(Path.Combine(SourceTree.Root(), "src", "PodWin.App", page + ".xaml"));
+            var bar = Assert.Single(markup.Descendants(controls + "OutcomeBar"));
+            Assert.Equal("{x:Bind ViewModel.Outcome, Mode=OneWay}", (string?)bar.Attribute("Outcome"));
+            Assert.Equal("Outcome_RefreshRequested", (string?)bar.Attribute("RefreshRequested"));
+            Assert.Equal(page[..^4] + "Outcome", (string?)bar.Attribute("OutcomeId"));
+        }
+        var code = SourceTree.Read(Path.Combine("src", "PodWin.App", "Controls", "OutcomeBar.xaml.cs"));
+        Assert.Contains("args.Reason == InfoBarCloseReason.CloseButton", code, StringComparison.Ordinal);
+        Assert.Contains("outcome?.Dismiss();", code, StringComparison.Ordinal);
     }
 }

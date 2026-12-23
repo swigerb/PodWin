@@ -27,7 +27,7 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Equal("Auto", (string?)viewport.Attribute("VerticalScrollBarVisibility"));
         var controls = Assert.Single(viewport.Elements(ui + "StackPanel"));
         Assert.Equal("{StaticResource PodWinSpaceMedium}", (string?)controls.Attribute("Spacing"));
-        Assert.Equal(["ImagesToolbar", "ImagesActionStatus", "HumanSandboxTrialProgressHost",
+        Assert.Equal(["ImagesToolbar", "ImagesOutcomeBar", "ImagesActionStatus", "HumanSandboxTrialProgressHost",
                 "ImagesPullPanel", "ImagesLoadPanel", "ImagesInventoryToolbar"],
             controls.Elements().Select(Key));
         Assert.Equal("Collapsed", (string?)Named(page, "HumanSandboxTrialProgressHost").Attribute("Visibility"));
@@ -42,7 +42,7 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Equal(ui + "Border", pull.Name);
         Assert.Equal(controls, pull.Parent);
         Assert.Equal(
-            "{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImagePull, ViewModel.Pull.IsActivityVisible), Mode=OneWay}",
+            "{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImagePull, ViewModel.Pull.IsPulling), Mode=OneWay}",
             (string?)pull.Attribute("Visibility"));
         Assert.Empty(pull.Descendants(ui + "TextBox"));
         var toolbar = controls.Elements().Last();

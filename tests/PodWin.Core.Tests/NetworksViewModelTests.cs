@@ -757,12 +757,10 @@ public sealed class NetworksViewModelTests
     }
 
     [Theory]
-    [InlineData(NetworkMutationStatus.Failed,
-        "Network deletion failed. The inventory was refreshed.")]
-    [InlineData(NetworkMutationStatus.Unknown,
-        "Network deletion outcome is unknown. Review the refreshed inventory before continuing.")]
+    [InlineData(NetworkMutationStatus.Failed, OutcomeSeverity.Error, "Network not deleted")]
+    [InlineData(NetworkMutationStatus.Unknown, OutcomeSeverity.Warning, "Result unknown")]
     public async Task NetworkDeleteFailureOutcomesRemainHonest(
-        NetworkMutationStatus result, string expectedStatus)
+        NetworkMutationStatus result, OutcomeSeverity severity, string title)
     {
         var (model, row) = await DeleteModelAsync();
         var reads = 0;
@@ -779,7 +777,8 @@ public sealed class NetworksViewModelTests
 
         Assert.False(deleted);
         Assert.Equal(1, reads);
-        Assert.Equal(expectedStatus, model.DeleteStatus);
+        Assert.Equal(severity, model.Outcome.Severity);
+        Assert.Equal(title, model.Outcome.Title);
     }
 
     [Fact]
@@ -800,8 +799,8 @@ public sealed class NetworksViewModelTests
 
         Assert.False(deleted);
         Assert.Equal(1, reads);
-        Assert.Equal("Network deletion outcome is unknown. Review the refreshed inventory before continuing.",
-            model.DeleteStatus);
+        Assert.Equal("Result unknown", model.Outcome.Title);
+        Assert.DoesNotContain("executor failed", model.Outcome.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -824,11 +823,11 @@ public sealed class NetworksViewModelTests
         Assert.True(deleted);
         Assert.Equal(1, reads);
         Assert.Empty(model.Items);
-        Assert.Equal("Network deleted. The inventory was refreshed.", model.DeleteStatus);
+        Assert.Equal(new(OutcomeSeverity.Success, "Network deleted", "Inventory refreshed.", false), model.Outcome.Current);
     }
 
     [Fact]
-    public async Task SuccessfulNetworkDeleteWithFailedRefreshReportsUnknownInventory()
+    public async Task SuccessfulNetworkDeleteWithFailedRefreshNamesBothResults()
     {
         var (model, row) = await DeleteModelAsync();
 
@@ -840,9 +839,8 @@ public sealed class NetworksViewModelTests
             context, default);
 
         Assert.False(deleted);
-        Assert.Equal(
-            "Network deletion succeeded, but the inventory refresh failed. Current inventory is unknown.",
-            model.DeleteStatus);
+        Assert.Equal(new(OutcomeSeverity.Warning, "Network deleted. Inventory refresh failed.",
+            "Refresh inventory to see the current list.", true), model.Outcome.Current);
     }
 
     [Fact]

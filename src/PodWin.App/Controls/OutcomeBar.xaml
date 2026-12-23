@@ -1,0 +1,12 @@
+<UserControl
+    x:Class="PodWin.App.Controls.OutcomeBar"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsTabStop="False"
+    Visibility="Collapsed">
+    <InfoBar x:Name="Bar" x:Uid="OutcomeBar" Closed="Bar_Closed">
+        <InfoBar.ActionButton>
+            <Button x:Name="RefreshButton" x:Uid="OutcomeRefresh" Click="Refresh_Click" />
+        </InfoBar.ActionButton>
+    </InfoBar>
+</UserControl>

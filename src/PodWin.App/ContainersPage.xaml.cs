@@ -688,6 +688,12 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
 
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await ExecuteAsync();
 
+    private async void Outcome_RefreshRequested(object? sender, EventArgs e)
+    {
+        if (ViewModel.Outcome.Session is { } session)
+            await pages.RefreshResultAsync(session);
+    }
+
     public bool CanExecute => ViewModel?.CanRefresh == true;
 
     public async Task ExecuteAsync()

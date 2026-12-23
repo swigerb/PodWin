@@ -1851,11 +1851,9 @@ public sealed class LocalizationTests
         Assert.Equal("Pull unavailable", resources["ImagePullDialogUnavailable.Title"]);
         Assert.Equal(resources["ImagePullDialogUnavailable.AutomationProperties.Name"],
             resources["ImagePullDialogUnavailable.Title"]);
-        Assert.Contains("disabled", new ImagePullViewModel(English).Status);
-        Assert.False(new ImagePullViewModel(English).CanPull);
-        Assert.Equal("Refresh inventory", resources["ImagePullRefresh.Content"]);
-        Assert.Equal("Refresh inventory from this pull result",
-            resources["ImagePullRefresh.AutomationProperties.Name"]);
+        Assert.Contains("disabled", new ImagesViewModel(English).Pull.Status);
+        Assert.False(new ImagesViewModel(English).Pull.CanPull);
+        Assert.Equal("Refresh inventory", resources["OutcomeRefresh.Content"]);
         Assert.Equal("Pulling…", resources["ImagesPullOpenPullingLabel"]);
         Assert.Equal("{0}: latest layer {1} / {2} (not overall progress)",
             resources["ImagePullProgressKnownFormatted"]);
@@ -1892,22 +1890,21 @@ public sealed class LocalizationTests
     }
 
     [Fact]
-    public void ImagePullSectionOrdersStatusCancelProgressAndOutcome()
+    public void ImagePullSectionOrdersStatusCancelAndProgress()
     {
         var page = XDocument.Load(SourcePath("ImagesPage.xaml"));
         var section = Assert.Single(page.Descendants(), element => element.Name.LocalName == "Border" &&
             (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesPullSection");
         Assert.Equal(
-            "{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImagePull, ViewModel.Pull.IsActivityVisible), Mode=OneWay}",
+            "{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImagePull, ViewModel.Pull.IsPulling), Mode=OneWay}",
             (string?)section.Attribute("Visibility"));
         var panel = Assert.Single(section.Elements());
         var children = panel.Elements().ToList();
         var ids = children.Select(element => (string?)element.Attribute("AutomationProperties.AutomationId")).ToList();
-        Assert.Equal(new[] { null, "ImagesPullInventoryStatus", "ImagePullOutcome" }, ids);
+        Assert.Equal(new[] { null, "ImagesPullInventoryStatus" }, ids);
         Assert.DoesNotContain(page.Descendants(), element => (string?)element.Attribute(xaml + "Uid") == "ImagesPullPanelHeading");
 
         var running = children[0];
-        Assert.Equal("{x:Bind ViewModel.Pull.IsPulling, Mode=OneWay}", (string?)running.Attribute("Visibility"));
         var runningParts = Assert.Single(running.Elements()).Elements().ToArray();
         Assert.Equal(2, runningParts.Length);
         var statusRow = runningParts[0];
@@ -1932,19 +1929,8 @@ public sealed class LocalizationTests
         Assert.Equal("Wrap", (string?)inventoryStatus.Attribute("TextWrapping"));
         Assert.Equal("Polite", (string?)inventoryStatus.Attribute("AutomationProperties.LiveSetting"));
 
-        var outcome = children[2];
-        Assert.Equal("True", (string?)outcome.Attribute("IsClosable"));
-        Assert.Equal("ImagePullOutcome_Closed", (string?)outcome.Attribute("Closed"));
-        Assert.Equal("{x:Bind ViewModel.Pull.IsOutcomeBannerVisible, Mode=OneWay}", (string?)outcome.Attribute("IsOpen"));
-        Assert.Equal("{x:Bind ViewModel.Pull.Status, Mode=OneWay}", (string?)outcome.Attribute("Message"));
-        Assert.Equal("{x:Bind ViewModel.Pull.OutcomeTitle, Mode=OneWay}", (string?)outcome.Attribute("Title"));
-        Assert.Equal("{x:Bind local:ImagesPage.OutcomeSeverity(ViewModel.Pull.Outcome), Mode=OneWay}", (string?)outcome.Attribute("Severity"));
-        var action = Assert.Single(outcome.Descendants(), element => element.Name.LocalName == "Button");
-        Assert.Equal("ImagePullRefresh", (string?)action.Attribute("AutomationProperties.AutomationId"));
-        Assert.Equal("{x:Bind ViewModel.CanRefresh, Mode=OneWay}", (string?)action.Attribute("IsEnabled"));
-        Assert.Equal("Refresh_Click", (string?)action.Attribute("Click"));
         Assert.False(string.IsNullOrWhiteSpace(resources["ImagePullBusy.AutomationProperties.Name"]));
-        Assert.False(string.IsNullOrWhiteSpace(resources["ImagePullOutcome.AutomationProperties.Name"]));
+        Assert.False(string.IsNullOrWhiteSpace(resources["OutcomeBar.AutomationProperties.Name"]));
     }
 
     [Fact]
@@ -1978,7 +1964,7 @@ public sealed class LocalizationTests
         var pull = controls.Descendants(presentation + "Border").Single(element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesPullSection");
         Assert.Equal(
-            "{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImagePull, ViewModel.Pull.IsActivityVisible), Mode=OneWay}",
+            "{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImagePull, ViewModel.Pull.IsPulling), Mode=OneWay}",
             (string?)pull.Attribute("Visibility"));
         Assert.Equal("ImagesPullSection", (string?)pull.Attribute(xaml + "Uid"));
         Assert.Equal("Image pull status", resources["ImagesPullSection.AutomationProperties.Name"]);
@@ -2902,7 +2888,7 @@ public sealed class LocalizationTests
             ("ShellDialogCancel", "Cancel"),
             ("ShellUpdateBusyTitle", "Update in progress"),
             ("ShellUpdateBusyMessage", "Finish or cancel the update action before using WSLc."),
-            ("ShellSnapshotStale", "Stale - last successful snapshot: {0:g}. The failed operation did not replace it."),
+            ("ShellSnapshotStale", "Last known snapshot: {0:g}. The last refresh failed."),
             ("ShellSnapshotContainersOne", "1 container"),
             ("ShellSnapshotContainersMany", "{0:N0} containers"),
             ("ShellSnapshotImagesOne", "1 image"),

@@ -76,6 +76,10 @@
                             AutomationProperties.AutomationId="ImagesLoadOpenButton"
                             Click="Load_Click" />
                 </controls:WrapRow>
+                <controls:OutcomeBar x:Name="ImagesOutcomeBar" OutcomeId="ImagesOutcome"
+                                     Outcome="{x:Bind ViewModel.Outcome, Mode=OneWay}"
+                                     CanRead="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
+                                     RefreshRequested="Outcome_RefreshRequested" />
                 <TextBlock x:Name="ImagesActionStatus"
                            AutomationProperties.AutomationId="ImagesActionStatus"
                            AutomationProperties.LiveSetting="Polite"
@@ -97,10 +101,9 @@
                 <Border x:Name="ImagesPullPanel" x:Uid="ImagesPullSection"
                         AutomationProperties.AutomationId="ImagesPullSection"
                         HorizontalAlignment="Stretch"
-                        Visibility="{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImagePull, ViewModel.Pull.IsActivityVisible), Mode=OneWay}">
+                        Visibility="{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImagePull, ViewModel.Pull.IsPulling), Mode=OneWay}">
                     <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
-                        <Border Style="{StaticResource PodWinCardStyle}"
-                                Visibility="{x:Bind ViewModel.Pull.IsPulling, Mode=OneWay}">
+                        <Border Style="{StaticResource PodWinCardStyle}">
                             <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
                                 <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
                                     <Grid.ColumnDefinitions>
@@ -126,21 +129,6 @@
                                    AutomationProperties.AutomationId="ImagesPullInventoryStatus"
                                    AutomationProperties.LiveSetting="Polite"
                                    Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap" />
-                        <InfoBar x:Uid="ImagePullOutcome"
-                                 AutomationProperties.AutomationId="ImagePullOutcome"
-                                 IsClosable="True"
-                                 Closed="ImagePullOutcome_Closed"
-                                 IsOpen="{x:Bind ViewModel.Pull.IsOutcomeBannerVisible, Mode=OneWay}"
-                                 Title="{x:Bind ViewModel.Pull.OutcomeTitle, Mode=OneWay}"
-                                 Message="{x:Bind ViewModel.Pull.Status, Mode=OneWay}"
-                                 Severity="{x:Bind local:ImagesPage.OutcomeSeverity(ViewModel.Pull.Outcome), Mode=OneWay}">
-                            <InfoBar.ActionButton>
-                                <Button x:Name="ImagePullRefresh" x:Uid="ImagePullRefresh"
-                                        AutomationProperties.AutomationId="ImagePullRefresh"
-                                        IsEnabled="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
-                                        Click="Refresh_Click" />
-                            </InfoBar.ActionButton>
-                        </InfoBar>
                     </StackPanel>
                 </Border>
                 <Border x:Name="ImagesLoadPanel" x:Uid="ImagesLoadSection"
@@ -170,16 +158,9 @@
                                              IsIndeterminate="True" />
                             </StackPanel>
                         </Border>
-                        <InfoBar x:Uid="ImageLoadOutcome"
-                                 AutomationProperties.AutomationId="ImageLoadOutcome"
-                                 IsClosable="True"
-                                 Closed="ImageLoadOutcome_Closed"
-                                 IsOpen="{x:Bind ViewModel.Load.IsOutcomeBannerVisible, Mode=OneWay}"
-                                 Message="{x:Bind ViewModel.Load.Status, Mode=OneWay}"
-                                 Severity="{x:Bind local:ImagesPage.LoadSeverity(ViewModel.Load.Outcome), Mode=OneWay}" />
                         <InfoBar x:Uid="ImageLoadCleanupWarning"
                                  AutomationProperties.AutomationId="ImageLoadCleanupWarning"
-                                 IsClosable="False" Severity="Warning"
+                                 Closed="ImageLoadCleanupWarning_Closed" Severity="Warning"
                                  IsOpen="{x:Bind ViewModel.Load.CleanupWarningVisible, Mode=OneWay}"
                                  Message="{x:Bind ViewModel.Load.CleanupWarning, Mode=OneWay}" />
                     </StackPanel>

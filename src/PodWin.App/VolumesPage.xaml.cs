@@ -129,6 +129,12 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
         }
     }
 
+    private async void Outcome_RefreshRequested(object? sender, EventArgs e)
+    {
+        if (ViewModel.Outcome.Session is { } session)
+            await pages.RefreshVolumesResultAsync(session);
+    }
+
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await ExecuteAsync();
 
     public bool CanExecute => ViewModel?.CanRefresh == true;

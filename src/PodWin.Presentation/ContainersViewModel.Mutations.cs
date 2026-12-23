@@ -11,7 +11,10 @@ public sealed partial class ContainersViewModel
     private RuntimeCapabilityContext? mutationCapabilities;
     private HashSet<string> managedContainerIds = new(StringComparer.Ordinal);
     private (ContainerSummary Row, ContainerMutationAction Action)? requestedMutation;
+    // WSLc accepted this start, but no list has shown yet whether the container kept running.
+    private ContainerSummary? unconfirmedStart;
 
+    /// <summary>Why an action could not start. What an action did is in <see cref="Outcome"/>.</summary>
     [ObservableProperty]
     public partial string ContainerActionStatus { get; private set; } = "";
 
@@ -28,6 +31,7 @@ public sealed partial class ContainersViewModel
         mutationCapabilities = capabilities;
         if (changed)
             ContainerActionStatus = "";
+        Outcome.SetConnectedSession(connectedSession);
         OnPropertyChanged(nameof(CanUseRows));
     }
 
@@ -124,6 +128,8 @@ public sealed partial class ContainersViewModel
         ArgumentNullException.ThrowIfNull(execute);
         ArgumentNullException.ThrowIfNull(read);
         ContainerActionStatus = "";
+        unconfirmedStart = null;
+        Outcome.Dismiss();
         var matchingTargets = Items.Where(item =>
             ReferenceEquals(item, row) || string.Equals(item.Id, row.Id, StringComparison.Ordinal)).ToArray();
         var target = matchingTargets.Length == 1 ? matchingTargets[0] : null;
@@ -189,13 +195,15 @@ public sealed partial class ContainersViewModel
             status = ContainerLifecycleItemStatus.Unknown;
         }
 
-        Inventory? refreshed = null;
+        var report = MutationReport(action, status, target);
         try
         {
-            refreshed = await ReadInventoryAsync(read, cancellationToken);
+            var refreshed = await ReadInventoryAsync(read, cancellationToken);
             if (mutationSession != session || inventorySession != session)
                 throw new InvalidOperationException("The connected session changed during refresh.");
             publishRefreshedInventory?.Invoke(refreshed);
+            if (action == ContainerMutationAction.Start && report.Result == OperationResult.Succeeded)
+                report = StartReport(target, refreshed.Containers);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -203,43 +211,51 @@ public sealed partial class ContainersViewModel
         }
         catch
         {
-            ContainerActionStatus = strings.GetString(status switch
-            {
-                ContainerLifecycleItemStatus.Failed => "ContainersActionFailed",
-                ContainerLifecycleItemStatus.Succeeded => "ContainersActionRefreshUnknown",
-                _ => "ContainersActionOutcomeUnknown"
-            });
+            if (action == ContainerMutationAction.Start && report.Result == OperationResult.Succeeded)
+                unconfirmedStart = target;
+            Outcome.Show(report, session, InventoryRefresh.Failed);
             return false;
         }
 
-        if (action == ContainerMutationAction.Start &&
-            status == ContainerLifecycleItemStatus.Succeeded)
-        {
-            var observed = refreshed.Containers.Where(item =>
-                string.Equals(item.Id, target.Id, StringComparison.Ordinal)).ToArray();
-            if (observed.Length == 1 && ContainerMutationConsentText.IsRunning(observed[0]))
-            {
-                ContainerActionStatus = strings.GetString("ContainersStartSucceeded");
-                return true;
-            }
-            ContainerActionStatus = strings.GetString(
-                observed.Length == 1 && ContainerMutationConsentText.IsStopped(observed[0])
-                    ? "ContainersStartAcceptedExited"
-                    : "ContainersActionOutcomeUnknown");
-            return false;
-        }
-
-        ContainerActionStatus = strings.GetString(status switch
-        {
-            ContainerLifecycleItemStatus.Succeeded => action switch
-            {
-                ContainerMutationAction.Stop => "ContainersStopSucceeded",
-                ContainerMutationAction.Restart => "ContainersRestartSucceeded",
-                _ => "ContainersDeleteSucceeded"
-            },
-            ContainerLifecycleItemStatus.Unknown => "ContainersActionOutcomeUnknown",
-            _ => "ContainersActionFailed"
-        });
-        return status == ContainerLifecycleItemStatus.Succeeded;
+        Outcome.Show(report, session, InventoryRefresh.Succeeded);
+        return report.Result == OperationResult.Succeeded;
     }
+
+    private OperationReport MutationReport(
+        ContainerMutationAction action, ContainerLifecycleItemStatus status, ContainerSummary target)
+    {
+        var verb = action switch
+        {
+            ContainerMutationAction.Start => "ContainersStart",
+            ContainerMutationAction.Stop => "ContainersStop",
+            ContainerMutationAction.Restart => "ContainersRestart",
+            _ => "ContainersDelete"
+        };
+        return status switch
+        {
+            ContainerLifecycleItemStatus.Succeeded =>
+                new(OperationResult.Succeeded, strings.GetString(verb + "Succeeded")),
+            ContainerLifecycleItemStatus.Unknown => OperationReport.Unknown(strings, TargetName(target)),
+            ContainerLifecycleItemStatus.NotAttempted => new(
+                OperationResult.NotStarted, strings.GetString(verb + "Failed"), strings.GetString("OutcomeNothingChanged")),
+            _ => OperationReport.Failed(strings, verb + "Failed", TargetName(target))
+        };
+    }
+
+    // WSLc accepts a start before the container has proved that it can run, so only the list can confirm it.
+    private OperationReport StartReport(ContainerSummary target, IReadOnlyList<ContainerSummary> rows)
+    {
+        var observed = rows.Where(item => string.Equals(item.Id, target.Id, StringComparison.Ordinal)).ToArray();
+        if (observed.Length != 1)
+            return OperationReport.Unknown(strings, TargetName(target));
+        return ContainerMutationConsentText.IsRunning(observed[0])
+            ? new(OperationResult.Succeeded, strings.GetString("ContainersStartSucceeded"))
+            : ContainerMutationConsentText.IsStopped(observed[0])
+                ? new(OperationResult.NeedsAttention, strings.GetString("ContainersStartExitedTitle"),
+                    strings.GetString("ContainersStartExited"))
+                : OperationReport.Unknown(strings, TargetName(target));
+    }
+
+    private static string TargetName(ContainerSummary target) =>
+        string.IsNullOrWhiteSpace(target.Name) ? ShortId(target.Id) : target.Name;
 }

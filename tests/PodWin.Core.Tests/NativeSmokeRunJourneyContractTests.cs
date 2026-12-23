@@ -17,7 +17,7 @@ public sealed class NativeSmokeRunJourneyContractTests
         NativeSmokeRuntime.RunNameConflictReference, NativeSmokeRuntime.RunPortConflictReference,
         NativeSmokeRuntime.RunStartFailureReference, NativeSmokeRuntime.RunSessionLostReference,
         NativeSmokeRuntime.RunListFailureReference, NativeSmokeRuntime.RunImageChangedReference,
-        NativeSmokeRuntime.RunImageMissingReference
+        NativeSmokeRuntime.RunImageMissingReference, NativeSmokeRuntime.RunRefreshFailedReference
     ];
 
     // The honest-state list: one scenario image each, and the exact resource strings that state the outcome.
@@ -32,7 +32,8 @@ public sealed class NativeSmokeRunJourneyContractTests
             ["ContainerRunOutcomeCreatedStartFailedTitle", "ContainerRunOutcomeContainerId"]),
         (NativeSmokeRuntime.RunSessionLostReference, ["ContainerRunOutcomeUnknownTitle"]),
         (NativeSmokeRuntime.RunListFailureReference, ["ContainerRunOutcomeRefusedTitle"]),
-        (NativeSmokeRuntime.RunImageChangedReference, ["ContainerRunOutcomeImageChangedTitle"])
+        (NativeSmokeRuntime.RunImageChangedReference, ["ContainerRunOutcomeImageChangedTitle"]),
+        (NativeSmokeRuntime.RunRefreshFailedReference, ["ContainerRunOutcomeRunningTitle", "OutcomeRefreshNeeded"])
     ];
 
     [Fact]
@@ -61,7 +62,9 @@ public sealed class NativeSmokeRunJourneyContractTests
 
         Assert.Contains("ContainerRunReview", ids);
         Assert.Contains("ImageRunAction_", ids);
-        Assert.All(ids, id => Assert.True(
+        // OutcomeBar names its button after the banner.
+        Assert.Contains("SetAutomationId(RefreshButton, value + \"Refresh\")", app, StringComparison.Ordinal);
+        Assert.All(ids.Select(id => Regex.Replace(id, "(?<=Outcome)Refresh$", "")), id => Assert.True(
             app.Contains($"\"{id}\"", StringComparison.Ordinal) ||
             app.Contains($"AutomationId=\"{id}", StringComparison.Ordinal),
             $"Unknown AutomationId in the Run journey: {id}"));
@@ -207,7 +210,8 @@ public sealed class NativeSmokeRunJourneyContractTests
                 $"{scenario.Name}: Link expectation {scenario.Link} contradicts the S6a fixture.");
             Assert.True(scenario.Texts.Contains(title), $"{scenario.Name} must assert its outcome title {title}.");
             Assert.All(scenario.Texts.Where(text => text != title), text => Assert.True(
-                messages.Contains(text), $"{scenario.Name} asserts {text}, which is not its outcome message."));
+                messages.Contains(text) || reference == NativeSmokeRuntime.RunRefreshFailedReference && text == "OutcomeRefreshNeeded",
+                $"{scenario.Name} asserts {text}, which is not its outcome message."));
             Assert.True(
                 (scenario.Port is not null) == (reference is NativeSmokeRuntime.RunLoopbackReference or NativeSmokeRuntime.RunWildcardReference),
                 $"{scenario.Name}: only the loopback and wildcard scenarios publish a port.");

@@ -255,8 +255,8 @@ public sealed class ContainerRunFlowTests
         Assert.Equal(1, ports.CaptureCalls);
         Assert.Same(ownerResult, ports.Captured);
         Assert.Same(ownerResult, flow.Result);
-        Assert.Equal(ContainerRunOutcomePresenter.Present(LocalizationTests.English, ownerResult),
-            ContainerRunOutcomePresenter.Present(LocalizationTests.English, flow.Result!));
+        Assert.Equal(ContainerRunOutcomePresenter.Report(LocalizationTests.English, ownerResult),
+            ContainerRunOutcomePresenter.Report(LocalizationTests.English, flow.Result!));
     }
     [Theory]
     [InlineData(OrdinaryContainerRunOutcome.Running, "refresh")]
@@ -280,11 +280,11 @@ public sealed class ContainerRunFlowTests
             ports.Inspect = (_, _) => throw new InvalidOperationException();
         else
             ports.InspectResult = null;
-        var expected = ContainerRunOutcomePresenter.Present(LocalizationTests.English, ownerResult);
+        var expected = ContainerRunOutcomePresenter.Report(LocalizationTests.English, ownerResult);
         var flow = await new ContainerRunFlow().RunAsync(model, ports.AsRecord(), default);
         Assert.Same(ownerResult, flow.Result);
-        Assert.Equal(expected, ContainerRunOutcomePresenter.Present(LocalizationTests.English, flow.Result!));
-        Assert.True(ContainerRunOutcomePresenter.Present(LocalizationTests.English, flow.Result!).CanCopyContainerId);
+        Assert.Equal(expected, ContainerRunOutcomePresenter.Report(LocalizationTests.English, flow.Result!));
+        Assert.NotNull(flow.Result!.ContainerId);
         Assert.Null(flow.Link);
         Assert.Equal(failure.StartsWith("refresh", StringComparison.Ordinal)
             ? ContainerRunPostRun.RefreshFailed
@@ -345,8 +345,8 @@ public sealed class ContainerRunFlowTests
     public void NoDeleteOrRetryAffordanceExists()
     {
         Assert.Equal(
-            ["CanCopyContainerId", "ContainerId", "Message", "Severity", "Title"],
-            PublicProperties(typeof(ContainerRunOutcomePresentation)));
+            ["Message", "OffersRefresh", "Severity", "Title"],
+            PublicProperties(typeof(OutcomePresentation)));
         Assert.Equal(
             ["Link", "PostRun", "Result", "Status"],
             PublicProperties(typeof(ContainerRunFlowResult)));

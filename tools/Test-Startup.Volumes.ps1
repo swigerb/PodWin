@@ -593,4 +593,25 @@ function Assert-VolumesJourney {
     }
     Assert-Calls 5 $reconnectedTrace
     Write-Host "PASS: Volumes stayed dispatch-free on navigation, reopened details redacted, disconnected and cleared, and reconnected not-read without stale rows; $reconnectedTrace"
+
+    $script:phase = 'volume Delete with a failed refresh'
+    $volumeRead = 'volumes,containers,inspect'
+    Invoke-Button 'VolumesReadInventory'
+    $rereadTrace = "$reconnectedTrace,gate:Inspect,info,$volumeRead"
+    Assert-Calls 6 $rereadTrace
+    $list = Wait-ForUi { By-Id 'VolumeInventory' } 'volume inventory before the confirmed Delete'
+    $target = Wait-ForUi { Find-RowByText $list 'smoke-volume' } 'the volume row before the confirmed Delete'
+    $actions = Find-DescendantByIdPrefix $target 'VolumesRowActions_'
+    $deleteId = $actions.Current.AutomationId.Replace('VolumesRowActions_', 'VolumesRowDelete_')
+    $actions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Invoke-Button $deleteId -Popup
+    $null = Wait-ForUi { Visible-Name $deleteTitle } 'the confirmed volume Delete dialog'
+    Invoke-Button 'PrimaryButton'
+    $failedRefreshTrace = "$rereadTrace,gate:VolumeRemove,info,$volumeRead,volume-remove,gate:Inspect,info,volumes-fail"
+    $deletedTrace = "$failedRefreshTrace,gate:Inspect,info,$volumeRead"
+    Assert-FailedRefreshRecovery 'VolumesOutcome' 'VolumesDeleteSucceeded' '' 'volume Delete' `
+        'volume-delete-refresh-failed' $failedRefreshTrace $deletedTrace 7 8
+    if (Find-RowByText (Wait-ForUi { By-Id 'VolumeInventory' } 'volume inventory after the Delete') 'smoke-volume') {
+        throw 'The deleted volume is still listed after the refresh.'
+    }
 }

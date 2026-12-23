@@ -343,7 +343,8 @@ function Assert-ImagePullJourney {
     Assert-ConfirmationCloseIsNeutral 'Image pull consent' 'Light' $lightAccentFill
     Invoke-Button 'CloseButton'
     Assert-Calls 2 $connectTrace
-    $pullCompleted = Get-ExpectedUiText (Get-ResourceValue 'ImagePullSucceeded')
+    $pullCompleted = Get-OutcomeText 'ImagePullOutcomeSucceededTitle'
+    $refreshNeeded = Get-OutcomeText 'OutcomeRefreshNeeded'
     if (By-Name $pullCompleted) { throw 'Declined pull reported completion.' }
 
     # Cancel on the Pull image dialog closes it without opening consent or dispatching anything.
@@ -371,15 +372,11 @@ function Assert-ImagePullJourney {
     Invoke-Button 'ImagePullStart'
     $null = Wait-ForUi { Visible-Name $pullConsentTitle } 'pull consent title (confirm)'
     Invoke-Button 'PrimaryButton'
-    $done = Wait-ForUi { By-Name $pullCompleted } 'pull completion status'
+    $null = Wait-ForUi { By-Name $pullCompleted } 'pull completion status'
     # The confirmed pull must leave the unrelated owned-session state message intact; close the flyout so it cannot obscure later checks.
     $null = Read-OwnedStatus $declinedMessage 'after the confirmed pull'
     Close-SessionFlyout
-    Assert-StatusText $done $viewport 'pull completion status'
-    $completedOutcome = Wait-InViewport { By-Id 'ImagePullOutcome' } 'the pull completed result notice'
-    Assert-OutcomeText (Get-ExpectedUiText (Get-ResourceValue 'ImagePullOutcomeSucceededTitle')) `
-        $pullCompleted 'completed pull'
-    $null = Wait-InViewport { By-Id 'ImagePullRefresh' } 'the inline refresh in the completed result'
+    Assert-OperationOutcome 'ImagesOutcome' 'Success' $pullCompleted $refreshNeeded 'completed pull' -OffersRefresh
     $null = Wait-ForUi {
         $status = By-Id 'ImagesInventoryStatus'
         -not $status -or $status.Current.IsOffscreen
@@ -395,15 +392,15 @@ function Assert-ImagePullJourney {
             -not $snapshot.Current.Name.Contains($failedOperation)
     } 'the shell snapshot marked stale after the completed pull without claiming failure'
     # Scope self-checks: text present elsewhere in the window must not satisfy either matcher.
-    if (Test-ElementText (By-Id 'ImagePullOutcome') $declinedMessage) { throw 'The outcome matcher accepted the shell notice message from outside ImagePullOutcome.' }
+    if (Test-ElementText (By-Id 'ImagesOutcome') $declinedMessage) { throw 'The outcome matcher accepted the shell notice message from outside ImagesOutcome.' }
     if (Test-ShellNotice (Get-ExpectedUiText (Get-ResourceValue 'OwnedSessionStateNotice')) $pullCompleted) {
         throw 'The shell notice matcher accepted the pull status text from outside the notice.'
     }
     $null = Wait-InViewport { By-Id 'ImagesPullOpenButton' } 'the Pull image button in the completed framing'
-    $null = Wait-InViewport { By-Id 'ImagePullOutcome' } 'the pull completed result notice in the completed framing'
+    $null = Wait-InViewport { By-Id 'ImagesOutcome' } 'the pull completed result notice in the completed framing'
     $null = Wait-ForUi {
-        $chain = Get-ViewportChain (By-Id 'ImagePullOutcome')
-        $inside = @('ImagesPullOpenButton', 'ImagePullOutcome') |
+        $chain = Get-ViewportChain (By-Id 'ImagesOutcome')
+        $inside = @('ImagesPullOpenButton', 'ImagesOutcome') |
             Where-Object { Test-VisibleBounds (By-Id $_) $chain.Rect }
         # UI Automation reports only the visible part of an element, so a clipped button looks shorter.
         $pull = By-Id 'ImagesPullOpenButton'
@@ -435,8 +432,9 @@ function Assert-ImagePullJourney {
     } "the cached Pull image button restored its '$idlePullName' name"
 
     # The result refresh is explicit and uses the same one-read path as the Images toolbar.
-    Invoke-Button 'ImagePullRefresh'
+    Invoke-Button 'ImagesOutcomeRefresh'
     Assert-Calls 2 $refreshTrace
+    Assert-OperationOutcome 'ImagesOutcome' 'Success' $pullCompleted (Get-OutcomeText 'OutcomeRefreshed') 'pull after Refresh inventory'
     $imageList = Assert-InventoryViewport 'ImageInventory'
     $row = Wait-ForUi {
         $element = By-Name 'example.invalid/podwin/pulled'
@@ -445,23 +443,33 @@ function Assert-ImagePullJourney {
     Assert-VisibleBounds $row $imageList.Current.BoundingRectangle 'pulled image row'
     Write-Host "PASS: image pull declined without dispatch, then confirmed, completed, and listed after refresh; $refreshTrace"
 
+    $script:phase = 'owned image pull with a failed refresh'
+    $null = Open-ImagePullDialog 'example.invalid/podwin/refresh-failed:fixture'
+    Invoke-Button 'ImagePullStart'
+    $null = Wait-ForUi { Visible-Name $pullConsentTitle } 'pull consent title (failed refresh)'
+    Invoke-Button 'PrimaryButton'
+    Assert-OperationOutcome 'ImagesOutcome' 'Success' $pullCompleted $refreshNeeded 'pull before its failed refresh' -OffersRefresh
+    Invoke-Button 'ImagesOutcomeRefresh'
+    $failedRefreshTrace = "$refreshTrace,owned:image-pull,gate:Inventory,info,owned:containers,owned:images-fail"
+    $refreshTrace = "$failedRefreshTrace,gate:Inventory,info,owned:containers,owned:images"
+    Assert-FooterReportsFailedRefresh 'pull'
+    Assert-FailedRefreshRecovery 'ImagesOutcome' 'ImagePullOutcomeSucceededTitle' '' 'pull' 'image-pull-refresh-failed' `
+        $failedRefreshTrace $refreshTrace 2 2
+
     $completed = $pullCompleted
     $failTrace = "$refreshTrace,owned:image-pull-fail"
     $cancelTrace = "$failTrace,owned:image-pull-cancel"
     $finalTrace = "$cancelTrace,gate:Inventory,info,owned:containers,owned:images"
-    $failedNotice = Get-ExpectedUiText (Get-ResourceValue 'OperationFailedImagePull')
-    $canceledStatus = Get-ExpectedUiText (Get-ResourceValue 'ImagePullCanceled')
+    $failedNotice = (Get-OutcomeText 'ImagePullFailed') + ' ' + $refreshNeeded
+    $canceledStatus = (Get-OutcomeText 'ImagePullCanceled') + ' ' + $refreshNeeded
 
     $script:phase = 'owned image pull failure'
     $null = Open-ImagePullDialog 'example.invalid/podwin/failing:fixture'
     Invoke-Button 'ImagePullStart'
     $null = Wait-ForUi { Visible-Name $pullConsentTitle } 'pull consent title (failure)'
     Invoke-Button 'PrimaryButton'
-    $null = Wait-ForUi { By-Id 'ImagePullOutcome' } 'visible failure outcome'
-    $operationFailedTitle = Get-ExpectedUiText (Get-ResourceValue 'OperationFailedTitle')
-    $null = Wait-ForUi { Visible-Name $operationFailedTitle } 'visible failure outcome title'
-    $null = Wait-ForUi { By-Name $failedNotice } 'the honest image pull failure message'
-    $null = Wait-InViewport { By-Id 'ImagePullRefresh' } 'the failed pull refresh action'
+    $operationFailedTitle = Get-OutcomeText 'ImagePullOutcomeFailedTitle'
+    Assert-OperationOutcome 'ImagesOutcome' 'Error' $operationFailedTitle $failedNotice 'failed pull' -OffersRefresh
     $null = Wait-ForUi {
         $status = By-Id 'ImagesInventoryStatus'
         -not $status -or $status.Current.IsOffscreen
@@ -480,7 +488,7 @@ function Assert-ImagePullJourney {
     Assert-ConfirmationCloseIsNeutral 'Image pull consent' 'Dark' $darkAccentFill
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi {
-        -not (By-Id 'ImagePullOutcome') -and -not (By-Name $failedNotice)
+        -not (By-Id 'ImagesOutcome') -and -not (By-Name $failedNotice)
     } 'the declined new pull draft leaves no stale outcome'
     Assert-Calls 2 $failTrace
     $null = Open-ImagePullDialog 'example.invalid/podwin/cancelable:fixture'
@@ -504,9 +512,8 @@ function Assert-ImagePullJourney {
     # The fake settles as soon as its token is cancelled and the activity strip then collapses Cancel, so the
     # one-request waiting state is pinned by unit tests rather than polled here.
     $null = Wait-ForUi { By-Name $canceledStatus } 'the shipped cancellation status'
-    $canceledOutcome = Wait-InViewport { By-Id 'ImagePullOutcome' } 'the cancellation result notice'
-    Assert-OutcomeText (Get-ExpectedUiText (Get-ResourceValue 'ImagePullOutcomeCanceledTitle')) `
-        $canceledStatus 'canceled pull'
+    Assert-OperationOutcome 'ImagesOutcome' 'Warning' (Get-OutcomeText 'ImagePullOutcomeCanceledTitle') `
+        $canceledStatus 'canceled pull' -OffersRefresh
     $null = Wait-ForUi {
         $status = By-Id 'ImagesInventoryStatus'
         -not $status -or $status.Current.IsOffscreen
@@ -531,7 +538,7 @@ function Assert-ImagePullJourney {
         Set-DialogAppearance $theme
         Select-Navigation 'NavigateImages' "Images navigation ($($theme.ToLowerInvariant()))"
         $null = Wait-ForUi { By-Id 'ImagesPullOpenButton' } "the Pull image button ($($theme.ToLowerInvariant()))"
-        $null = Wait-InViewport { By-Id 'ImagePullOutcome' } "the canceled result notice ($theme)"
+        $null = Wait-InViewport { By-Id 'ImagesOutcome' } "the canceled result notice ($theme)"
         Save-DetailsScreenshot "image-pull-canceled-$($theme.ToLowerInvariant())"
     }
 }

@@ -479,9 +479,9 @@ public sealed class ContainerRunUiContractTests
         foreach (var required in new[]
                  {
                      "RequestedTheme = DialogTheme.Of(", "DefaultButton = ContentDialogButton.Close",
-                     "\"ContainerRunResultDialog\"", "ContainerRunOutcomePresenter.Present(",
-                     "ContainerRunOutcomePresenter.PostRunRefreshFailedKey", "CanCopyContainerId",
-                     "ClipboardWriteOptions.Private", "args.Cancel = true", "Link?.Url", "launch(",
+                     "\"ContainerRunResultDialog\"", "ContainerRunOutcomePresenter.Report(",
+                     "ContainerRunOutcomePresenter.Refresh(flow.PostRun)", "new OutcomeBar",
+                     "ClipboardWriteOptions.Private", "args.Cancel = true", "Link?.Url", "LaunchPortLinkAsync(",
                      "ContentDialogPresenter.ShowAsync("
                  })
             Assert.Contains(required, code, StringComparison.Ordinal);
@@ -518,13 +518,15 @@ public sealed class ContainerRunUiContractTests
     }
 
     [Fact]
-    public void ResultDialogAppendsTheRefreshWarningOnlyWhenThePostRunRefreshFailed()
+    public void ResultDialogRefreshReadsTheRunsOwnSessionAndUpdatesTheSameResult()
     {
-        var code = SourceTree.Read(@"src\PodWin.App\ContainerRunResultDialog.cs");
+        var code = System.Text.RegularExpressions.Regex.Replace(
+            SourceTree.Read(@"src\PodWin.App\ContainerRunResultDialog.cs"), @"\s+", " ");
 
-        Assert.Contains(
-            "var message = flow.PostRun == ContainerRunPostRun.RefreshFailed ? string.Concat(presentation.Message, \" \", strings.GetString(ContainerRunOutcomePresenter.PostRunRefreshFailedKey)) : presentation.Message;",
-            System.Text.RegularExpressions.Regex.Replace(code, @"\s+", " "), StringComparison.Ordinal);
+        Assert.Contains("var refresh = await pages.RefreshResultAsync(target);", code, StringComparison.Ordinal);
+        Assert.Contains("outcome.SetConnectedSession(pages.IsConnectedTo(target) ? target : null);", code, StringComparison.Ordinal);
+        Assert.Contains("outcome.NoteRefreshFailed();", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("RunContainerAsync", code, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -535,7 +537,7 @@ public sealed class ContainerRunUiContractTests
 
         // A polite LiveSetting alone does not announce a Text change on this control; the repository raises the event.
         Assert.Contains(
-            "if (await launch(url, cancellationToken) != PortLinkLaunchResult.Opened) { status.Text = strings.GetString(\"PublishedPortLaunchFailed\"); (FrameworkElementAutomationPeer.FromElement(status) ?? FrameworkElementAutomationPeer.CreatePeerForElement(status)) ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged); }",
+            "if (await pages.LaunchPortLinkAsync(url, cancellationToken) != PortLinkLaunchResult.Opened) { status.Text = strings.GetString(\"PublishedPortLaunchFailed\"); (FrameworkElementAutomationPeer.FromElement(status) ?? FrameworkElementAutomationPeer.CreatePeerForElement(status)) ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged); }",
             code, StringComparison.Ordinal);
     }
 

@@ -102,7 +102,7 @@ public sealed class ContainerRunConsentTextTests
     {
         var outcomes = Enum.GetValues<OrdinaryContainerRunOutcome>();
         var presentations = outcomes
-            .Select(outcome => ContainerRunOutcomePresenter.Present(
+            .Select(outcome => ContainerRunOutcomePresenter.Report(
                 LocalizationTests.English,
                 new(outcome, Failure(outcome), "container-1", 3, -2147467259)))
             .ToArray();
@@ -111,20 +111,21 @@ public sealed class ContainerRunConsentTextTests
     }
 
     [Theory]
-    [InlineData(OrdinaryContainerRunOutcome.Running, ContainerRunOutcomeSeverity.Success)]
-    [InlineData(OrdinaryContainerRunOutcome.ExitedQuickly, ContainerRunOutcomeSeverity.Warning)]
-    [InlineData(OrdinaryContainerRunOutcome.CreateFailed, ContainerRunOutcomeSeverity.Error)]
-    [InlineData(OrdinaryContainerRunOutcome.CreatedStartFailed, ContainerRunOutcomeSeverity.Error)]
-    [InlineData(OrdinaryContainerRunOutcome.Unknown, ContainerRunOutcomeSeverity.Warning)]
+    [InlineData(OrdinaryContainerRunOutcome.Running, OutcomeSeverity.Success)]
+    [InlineData(OrdinaryContainerRunOutcome.ExitedQuickly, OutcomeSeverity.Warning)]
+    [InlineData(OrdinaryContainerRunOutcome.CreateFailed, OutcomeSeverity.Error)]
+    [InlineData(OrdinaryContainerRunOutcome.CreatedStartFailed, OutcomeSeverity.Error)]
+    [InlineData(OrdinaryContainerRunOutcome.Unknown, OutcomeSeverity.Warning)]
     public void Section35OutcomesHaveTheRequiredSeverity(
         OrdinaryContainerRunOutcome outcome,
-        ContainerRunOutcomeSeverity expected)
+        OutcomeSeverity expected)
     {
-        var presentation = ContainerRunOutcomePresenter.Present(
+        var report = ContainerRunOutcomePresenter.Report(
             LocalizationTests.English,
             new(outcome, Failure(outcome), "container-1", 3, null));
 
-        Assert.Equal(expected, presentation.Severity);
+        Assert.Equal(expected,
+            OutcomeRule.Present(LocalizationTests.English, report, InventoryRefresh.Succeeded).Severity);
     }
 
     [Theory]
@@ -138,43 +139,45 @@ public sealed class ContainerRunConsentTextTests
         string expectedTitle,
         string expectedMessageFragment)
     {
-        var presentation = ContainerRunOutcomePresenter.Present(
+        var presentation = ContainerRunOutcomePresenter.Report(
             LocalizationTests.English,
             new(outcome, Failure(outcome), "container-1", 3, null));
 
         Assert.Equal(expectedTitle, presentation.Title);
-        Assert.Contains(expectedMessageFragment, presentation.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(expectedMessageFragment, presentation.Detail, StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]
     [InlineData(OrdinaryContainerRunOutcome.CreatedStartFailed)]
     [InlineData(OrdinaryContainerRunOutcome.ExitedQuickly)]
     [InlineData(OrdinaryContainerRunOutcome.Unknown)]
-    public void PartialAndUnknownOutcomesExposeCopyId(OrdinaryContainerRunOutcome outcome)
+    public void PartialAndUnknownOutcomesNameTheContainer(OrdinaryContainerRunOutcome outcome)
     {
-        var presentation = ContainerRunOutcomePresenter.Present(
+        var presentation = ContainerRunOutcomePresenter.Report(
             LocalizationTests.English,
             new(outcome, Failure(outcome), "container-1", 3, null));
 
-        Assert.True(presentation.CanCopyContainerId);
-        Assert.Equal("container-1", presentation.ContainerId);
-        Assert.Contains("container-1", presentation.Message, StringComparison.Ordinal);
+        Assert.Contains("container-1", presentation.Detail, StringComparison.Ordinal);
+        Assert.True(presentation.MayHaveChanged);
     }
 
     [Fact]
     public void ConflictFailuresUseSpecificMessages()
     {
-        var name = ContainerRunOutcomePresenter.Present(
+        var name = ContainerRunOutcomePresenter.Report(
             LocalizationTests.English,
             new(OrdinaryContainerRunOutcome.CreateFailed,
                 OrdinaryContainerRunFailure.NameConflict, null, null, null));
-        var port = ContainerRunOutcomePresenter.Present(
+        var port = ContainerRunOutcomePresenter.Report(
             LocalizationTests.English,
             new(OrdinaryContainerRunOutcome.CreateFailed,
                 OrdinaryContainerRunFailure.PortConflict, null, null, null));
 
-        Assert.Contains("name is already in use", name.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("port is already in use", port.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("name is already in use", name.Detail, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("port is already in use", port.Detail, StringComparison.OrdinalIgnoreCase);
+        // Nothing was created, so there is nothing new to read.
+        Assert.False(name.MayHaveChanged);
+        Assert.False(port.MayHaveChanged);
     }
 
     [Theory]
@@ -186,13 +189,13 @@ public sealed class ContainerRunConsentTextTests
     [InlineData(OrdinaryContainerRunFailure.None, "Nothing was changed.")]
     public void RefusedOutcomeNamesItsReason(OrdinaryContainerRunFailure failure, string expected)
     {
-        var presentation = ContainerRunOutcomePresenter.Present(
+        var presentation = ContainerRunOutcomePresenter.Report(
             LocalizationTests.English,
             new(OrdinaryContainerRunOutcome.Refused, failure, null, null, null));
 
-        Assert.Contains(expected, presentation.Message, StringComparison.Ordinal);
-        Assert.Contains("Nothing was changed.", presentation.Message, StringComparison.Ordinal);
-        Assert.Equal(ContainerRunOutcomeSeverity.Informational, presentation.Severity);
+        Assert.Contains(expected, presentation.Detail, StringComparison.Ordinal);
+        Assert.Contains("Nothing was changed.", presentation.Detail, StringComparison.Ordinal);
+        Assert.Equal(OperationResult.NotStarted, presentation.Result);
     }
 
     [Fact]
@@ -207,9 +210,9 @@ public sealed class ContainerRunConsentTextTests
                 OrdinaryContainerRunFailure.Unclassified,
                 OrdinaryContainerRunFailure.None
             }
-            .Select(failure => ContainerRunOutcomePresenter.Present(
+            .Select(failure => ContainerRunOutcomePresenter.Report(
                 LocalizationTests.English,
-                new(OrdinaryContainerRunOutcome.Refused, failure, null, null, null)).Message)
+                new(OrdinaryContainerRunOutcome.Refused, failure, null, null, null)).Detail)
             .ToArray();
 
         Assert.Equal(messages.Length, messages.Distinct().Count());
@@ -235,8 +238,7 @@ public sealed class ContainerRunConsentTextTests
             "ContainerRunOutcomeRefusedStalePlanMessage",
             "ContainerRunOutcomeRefusedSessionUnavailableMessage",
             "ContainerRunOutcomeRefusedCapabilityUnavailableMessage",
-            "ContainerRunOutcomeRefusedUnclassifiedMessage",
-            ContainerRunOutcomePresenter.PostRunRefreshFailedKey
+            "ContainerRunOutcomeRefusedUnclassifiedMessage"
         ];
 
         foreach (var key in keys)
@@ -247,7 +249,7 @@ public sealed class ContainerRunConsentTextTests
 
         // The generic refusal text is the locale's own "nothing was changed" sentence.
         var generic = values["ContainerRunOutcomeRefusedMessage"];
-        foreach (var key in keys.Take(5))
+        foreach (var key in keys)
             Assert.Contains(generic, values[key], StringComparison.Ordinal);
     }
 

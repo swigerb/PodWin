@@ -147,4 +147,19 @@ function Assert-ContainerActions {
         Assert-Calls 2 $trace
     }
     Write-Host "PASS: Stop and Delete dialogs canceled with zero container mutations; $trace"
+
+    $script:phase = 'container Delete with a failed refresh'
+    Invoke-Button 'ContainerActions_' -Prefix
+    Invoke-Button 'ContainerDeleteAction_' -Prefix -Popup
+    $null = Wait-ForUi { By-Id 'ConsentFieldValue0' } 'the confirmed container Delete dialog'
+    Invoke-Button 'PrimaryButton'
+    $failedRefreshTrace = "$trace,gate:ContainerCreateStartStopDelete,info,container-rm,gate:Inventory,info,containers-fail"
+    $deletedTrace = "$failedRefreshTrace,gate:Inventory,info,containers,images"
+    Assert-FooterReportsFailedRefresh 'container Delete'
+    if (By-Id 'ContainersStaleSnapshotWarning') {
+        throw 'The stale list notice repeats what the container Delete result already says.'
+    }
+    Assert-FailedRefreshRecovery 'ContainersOutcome' 'ContainersDeleteSucceeded' '' 'container Delete' `
+        'container-delete-refresh-failed-dark' $failedRefreshTrace $deletedTrace 3 5
+    if (By-IdPrefix 'ContainerActions_') { throw 'The deleted container is still listed after the refresh.' }
 }

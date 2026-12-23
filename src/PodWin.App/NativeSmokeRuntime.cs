@@ -770,6 +770,11 @@ internal sealed class NativeSmokeRuntime(
     private int containerMutations;
     internal int ContainerMutations => Volatile.Read(ref containerMutations);
     private int containerStarted;
+    private bool containerRemoved;
+    private bool volumeRemoved;
+    private bool networkRemoved;
+    // The list read that fails once, right after an operation that worked.
+    private string? failingRead;
     private int resourceUsageReads;
     internal int ResourceUsageReads => Volatile.Read(ref resourceUsageReads);
 
@@ -928,17 +933,19 @@ internal sealed class NativeSmokeRuntime(
         }
         if (OwnedRead(arguments) is { } owned)
         {
-            var injectedFailure = false;
+            bool injectedFailure;
             lock (gate)
             {
                 if (!ownedRegistered)
                     throw new InvalidOperationException("The synthetic owned session is not registered.");
-                if (owned.Entry == "owned:network-remove")
-                    Interlocked.Increment(ref networkMutations);
-                injectedFailure = imageLoadReadFailArmed && owned.Entry == "owned:images";
-                if (injectedFailure)
-                    imageLoadReadFailArmed = false;
+                injectedFailure = TakeReadFailure(owned.Entry);
                 trace.Add(injectedFailure ? owned.Entry + "-fail" : owned.Entry);
+                if (owned.Entry == "owned:network-remove")
+                {
+                    Interlocked.Increment(ref networkMutations);
+                    networkRemoved = true;
+                    failingRead = "owned:networks";
+                }
             }
             Changed?.Invoke();
             return Task.FromResult(injectedFailure
@@ -972,9 +979,14 @@ internal sealed class NativeSmokeRuntime(
         }
         if (arguments.SequenceEqual(["--session", "UI smoke", "volume", "list", "--format", "json"]))
         {
-            Record("volumes");
-            return Task.FromResult(new CommandResult(0,
-                volumesScenario ? largeVolumeListJson : volumeListJson, ""));
+            bool failVolumes, removed;
+            lock (gate)
+                (failVolumes, removed) = (TakeReadFailure("volumes"), volumeRemoved);
+            Record(failVolumes ? "volumes-fail" : "volumes");
+            return Task.FromResult(failVolumes
+                ? new CommandResult(5, "", "Synthetic inventory failure.")
+                : new CommandResult(0, !volumesScenario ? volumeListJson
+                    : removed ? largeVolumeListJson[(largeVolumeListJson.IndexOf('\n') + 1)..] : largeVolumeListJson, ""));
         }
         if (arguments.SequenceEqual(
             ["--session", "UI smoke", "volume", "inspect", "--format", "json", SmokeVolumeName]))
@@ -986,6 +998,8 @@ internal sealed class NativeSmokeRuntime(
             ["--session", "UI smoke", "volume", "remove", SmokeVolumeName]))
         {
             Interlocked.Increment(ref volumeMutations);
+            lock (gate)
+                (volumeRemoved, failingRead) = (true, "volumes");
             Record("volume-remove");
             return Task.FromResult(new CommandResult(0, "", ""));
         }
@@ -997,6 +1011,9 @@ internal sealed class NativeSmokeRuntime(
             Interlocked.Increment(ref containerMutations);
             if (action == "start")
                 Interlocked.Exchange(ref containerStarted, 1);
+            else if (action == "rm")
+                lock (gate)
+                    (containerRemoved, failingRead) = (true, "containers");
             Record($"container-{action}");
             return Task.FromResult(new CommandResult(
                 0, action == "rm" ? ContainerActionsId : "", ""));
@@ -1010,6 +1027,9 @@ internal sealed class NativeSmokeRuntime(
             if (!imageRemove && !imagePrune)
                 throw new InvalidOperationException("Image removal is not enabled for this native smoke fixture.");
             Interlocked.Increment(ref imageMutations);
+            if (imagePrune)
+                lock (gate)
+                    failingRead = "containers";
             Record($"{(imagePrune ? "image-prune" : "image-remove")}:{SmokeImageId[..19]}");
             return Task.FromResult(new CommandResult(0, $"Deleted: {SmokeImageId}", ""));
         }
@@ -1019,12 +1039,14 @@ internal sealed class NativeSmokeRuntime(
             ["--session", "UI smoke", "image", "list", "--all", "--no-trunc", "--format", "json"]);
         if (!containers && !images)
             throw new InvalidOperationException("The native smoke runtime rejected an unexpected command.");
-        bool failRead;
+        bool failRead, containerGone;
         lock (gate)
         {
             var read = Interlocked.Increment(ref inventoryReads);
-            failRead = !largeInventory && !volumesScenario && !imageRemove && !imagePrune &&
-                       !containerStart && read > 2;
+            containerGone = containerRemoved;
+            failRead = TakeReadFailure(containers ? "containers" : "images") ||
+                       !largeInventory && !volumesScenario && !imageRemove && !imagePrune &&
+                       !containerStart && !containerActions && read > 2;
             trace.Add((containers ? "containers" : "images") + (failRead ? "-fail" : ""));
         }
         Changed?.Invoke();
@@ -1034,7 +1056,7 @@ internal sealed class NativeSmokeRuntime(
                 ? imagePrune
                     ? ""
                     : containerActions
-                        ? $$"""{"ID":"{{ContainerActionsId}}","Names":"smoke-web","Image":"smoke:latest","State":"running","Status":"Up","Ports":""}"""
+                        ? containerGone ? "" : $$"""{"ID":"{{ContainerActionsId}}","Names":"smoke-web","Image":"smoke:latest","State":"running","Status":"Up","Ports":""}"""
                         : containerStart
                             ? containerStart && Volatile.Read(ref containerStarted) == 0
                                 ? $$"""{"ID":"{{ContainerActionsId}}","Names":"smoke-web","Image":"smoke:latest","State":"exited","Status":"Exited","Ports":""}"""
@@ -1114,6 +1136,7 @@ internal sealed class NativeSmokeRuntime(
 
     internal const string FailingPullReference = "example.invalid/podwin/failing:fixture";
     internal const string CancelablePullReference = "example.invalid/podwin/cancelable:fixture";
+    internal const string RefreshFailedPullReference = "example.invalid/podwin/refresh-failed:fixture";
 
     private const string pulledImageList = """
         {"ID":"smoke-pulled-image","Repository":"example.invalid/podwin/pulled","Tag":"fixture","Size":"2 MB"}
@@ -1131,12 +1154,13 @@ internal sealed class NativeSmokeRuntime(
     internal const string RunListFailureReference = "example.invalid/podwin/run-list-failure:fixture";
     internal const string RunImageChangedReference = "example.invalid/podwin/run-image-changed:fixture";
     internal const string RunImageMissingReference = "example.invalid/podwin/run-image-missing:fixture";
+    internal const string RunRefreshFailedReference = "example.invalid/podwin/run-refresh-failed:fixture";
 
     private static readonly string[] runReferences =
     [
         RunRunningReference, RunLoopbackReference, RunWildcardReference, RunQuickExitReference,
         RunNameConflictReference, RunPortConflictReference, RunStartFailureReference, RunSessionLostReference,
-        RunListFailureReference, RunImageChangedReference, RunImageMissingReference
+        RunListFailureReference, RunImageChangedReference, RunImageMissingReference, RunRefreshFailedReference
     ];
 
     private sealed record RunRow(string Name, string Image, string State, OrdinaryRunPort? Port, string BindHost);
@@ -1259,10 +1283,14 @@ internal sealed class NativeSmokeRuntime(
             if (failure is { } known)
                 throw new OrdinaryRunNativeException(known.Failure, known.HResult);
             lock (fixture.gate)
+            {
                 fixture.runRows[id] = fixture.runRows[id] with
                 {
                     State = reference == RunQuickExitReference ? "exited" : "running"
                 };
+                if (reference == RunRefreshFailedReference)
+                    fixture.failingRead = "owned:containers";
+            }
         }
 
         public OrdinaryNativeObservation Observe() => reference == RunQuickExitReference
@@ -1277,7 +1305,7 @@ internal sealed class NativeSmokeRuntime(
     private (string Entry, string Output)? OwnedRead(IReadOnlyList<string> arguments)
     {
         if (arguments.SequenceEqual(ownedNetworkRemoveArguments))
-            return ("owned:network-remove", "");
+            return ("owned:network-remove", OwnedDeletableNetworkId);
         return arguments.ToArray() is ["--session", "PodWin", .. var command] ? command switch
         {
             ["container", "list", "--all", "--no-trunc", "--format", "json"] =>
@@ -1292,7 +1320,8 @@ internal sealed class NativeSmokeRuntime(
             ["image", "list", "--all", "--no-trunc", "--format", "json"] =>
                 ("owned:images", containerRunMode ? RunImageList()
                     : imageTagScenario ? OwnedTagImageList() : ownedImagePulled ? pulledImageList : ""),
-            ["network", "list", "--no-trunc", "--format", "json"] => ("owned:networks", ownedNetworkList),
+            ["network", "list", "--no-trunc", "--format", "json"] => ("owned:networks", networkRemoved
+                ? ownedNetworkList[..ownedNetworkList.IndexOf('\n')] : ownedNetworkList),
             ["network", "inspect", "--format", "json", OwnedNetworkId, OwnedDeletableNetworkId] =>
                 ("owned:network-inspect", $"[{ownedNetworkInspect[1..^1]},{ownedDeletableNetworkInspect[1..^1]}]"),
             ["network", "inspect", "--format", "json", OwnedNetworkId] => ("owned:network-inspect", ownedNetworkInspect),
@@ -1302,6 +1331,15 @@ internal sealed class NativeSmokeRuntime(
             ["volume", "inspect", "--format", "json", SmokeVolumeName] => ("owned:volume-inspect", volumeInspectJson),
             _ => null
         } : null;
+    }
+
+    // Call this while holding the gate.
+    private bool TakeReadFailure(string entry)
+    {
+        if (failingRead != entry)
+            return false;
+        failingRead = null;
+        return true;
     }
 
     private void Record(string entry)
@@ -1543,7 +1581,7 @@ internal sealed class NativeSmokeRuntime(
         {
             // The native load succeeds; the inventory read that follows it fails once.
             lock (gate)
-                imageLoadReadFailArmed = true;
+                failingRead = "owned:images";
             return ImageLoadNativeResult.Succeeded();
         }
         lock (gate)
@@ -1551,8 +1589,6 @@ internal sealed class NativeSmokeRuntime(
         Changed?.Invoke();
         return ImageLoadNativeResult.Succeeded();
     }
-
-    private bool imageLoadReadFailArmed;
 
     internal const string ImageLoadOkName = "smoke-load-ok.tar";
     internal const string ImageLoadFailName = "smoke-load-fail.tar";
@@ -1654,6 +1690,15 @@ internal sealed class NativeSmokeRuntime(
                     fixture.Record("owned:image-pull-cancel");
                     throw;
                 }
+            }
+
+            // The native pull succeeds; the inventory read that follows it fails once.
+            if (request == new ImagePullRequest(RefreshFailedPullReference))
+            {
+                lock (fixture.gate)
+                    fixture.failingRead = "owned:images";
+                fixture.Record("owned:image-pull");
+                return;
             }
 
             fixture.PullOwnedImage(request, progress);

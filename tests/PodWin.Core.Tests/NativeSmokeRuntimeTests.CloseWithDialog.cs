@@ -195,20 +195,24 @@ public sealed partial class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         var cancel = journey.IndexOf("Invoke-Button 'CloseButton'", deleteDialog, StringComparison.Ordinal);
         var noMutation = journey.IndexOf("Assert-Calls 0 $networkTrace", cancel, StringComparison.Ordinal);
-        var finalDisconnect = journey.IndexOf("Invoke-Button 'DisconnectButton'", noMutation, StringComparison.Ordinal);
+        var confirmedDelete = journey.IndexOf(
+            "'the confirmed network Delete dialog'\n    Invoke-Button 'PrimaryButton'", noMutation, StringComparison.Ordinal);
+        var recovery = journey.IndexOf("Assert-FailedRefreshRecovery 'NetworksOutcome'", confirmedDelete, StringComparison.Ordinal);
+        var finalDisconnect = journey.IndexOf("Invoke-Button 'DisconnectButton'", recovery, StringComparison.Ordinal);
         var terminate = journey.IndexOf("Invoke-Button 'TerminateOwnedSessionButton'", finalDisconnect, StringComparison.Ordinal);
         Assert.True(initialConnection >= 0 && initialDisconnect > initialConnection && networkPhase > initialDisconnect
             && emptyStateRead > networkPhase && decline > emptyStateRead && canceled > decline && toolbarRead > canceled
             && confirmButton > toolbarRead && detachedTrace > confirmButton && reconnect > detachedTrace
             && connectedRead > reconnect && actions > connectedRead && disabled > actions
             && guardPass > disabled && deleteDialog > guardPass && cancel > deleteDialog && noMutation > cancel
-            && finalDisconnect > noMutation && terminate > finalDisconnect,
-            "the owned journey must prove detached reads, reconnect and re-read, the endpoint guard, and canceled Delete");
+            && confirmedDelete > noMutation && recovery > confirmedDelete
+            && finalDisconnect > recovery && terminate > finalDisconnect,
+            "the owned journey must prove detached reads, reconnect and re-read, the endpoint guard, a canceled Delete, and a confirmed one");
         Assert.Contains("endpoint-bearing network action menu closed", journey, StringComparison.Ordinal);
         Assert.Contains("Save-DetailsScreenshot 'network-delete-confirm-dark'", journey, StringComparison.Ordinal);
         Assert.Contains("Cancel was default and recorded zero mutations", journey, StringComparison.Ordinal);
         Assert.Contains("SKIP: owned network read and Delete dialog are x64-only on this host.", journey, StringComparison.Ordinal);
-        Assert.DoesNotContain("owned:network-remove", journey, StringComparison.Ordinal);
+        Assert.Equal(1, Regex.Count(journey, "owned:network-remove"));
     }
 
     [Fact]

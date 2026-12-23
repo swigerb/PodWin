@@ -676,16 +676,10 @@
     <value>No se puede eliminar con el dispositivo actual o la capacidad actual de WSLc.</value>
   </data>
   <data name="VolumesDeleteSucceeded" xml:space="preserve">
-    <value>Volumen eliminado. Se actualizó el inventario.</value>
+    <value>Volumen eliminado</value>
   </data>
   <data name="VolumesDeleteFailed" xml:space="preserve">
-    <value>No se pudo eliminar el volumen. Se actualizó el inventario.</value>
-  </data>
-  <data name="VolumesDeleteOutcomeUnknown" xml:space="preserve">
-    <value>Se desconoce el resultado de la eliminación del volumen. Revise el inventario actualizado antes de continuar.</value>
-  </data>
-  <data name="VolumesDeleteRefreshUnknown" xml:space="preserve">
-    <value>El volumen se eliminó, pero no se pudo actualizar el inventario. Se desconoce el inventario actual.</value>
+    <value>Volumen no eliminado</value>
   </data>
   <data name="VolumesNotConnected" xml:space="preserve">
     <value>No conectado. Se desconoce el inventario de volúmenes.</value>
@@ -1592,7 +1586,7 @@
     <value>Complete o cancele la acción de actualización antes de usar WSLc.</value>
   </data>
   <data name="ShellSnapshotStale" xml:space="preserve">
-    <value>Obsoleto: última instantánea correcta: {0:g}. La operación con error no la reemplazó.</value>
+    <value>Última instantánea conocida: {0:g}. No se pudo realizar la última actualización.</value>
   </data>
   <data name="ShellSnapshotContainersOne" xml:space="preserve">
     <value>1 contenedor</value>
@@ -3554,29 +3548,17 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainersActionUnavailableNotRunning" xml:space="preserve">
     <value>El contenedor no está en ejecución y no se puede detener.</value>
   </data>
-  <data name="ContainersActionFailed" xml:space="preserve">
-    <value>Error en la acción del contenedor.</value>
-  </data>
-  <data name="ContainersActionOutcomeUnknown" xml:space="preserve">
-    <value>Se desconoce el resultado de la acción del contenedor. El inventario se actualizó, pero no confirmó que se completara correctamente.</value>
-  </data>
-  <data name="ContainersActionRefreshUnknown" xml:space="preserve">
-    <value>La acción del contenedor se completó correctamente, pero la actualización necesaria del inventario no se pudo realizar. Se desconoce el resultado actual.</value>
-  </data>
   <data name="ContainersStartSucceeded" xml:space="preserve">
-    <value>Se inició el contenedor y el inventario confirmó que está en ejecución.</value>
-  </data>
-  <data name="ContainersStartAcceptedExited" xml:space="preserve">
-    <value>El contenedor aceptó el inicio, pero el inventario detectó que había salido. No se volvió a intentar ni se quitó automáticamente.</value>
+    <value>Contenedor iniciado</value>
   </data>
   <data name="ContainersStopSucceeded" xml:space="preserve">
-    <value>Se detuvo el contenedor y se actualizó el inventario.</value>
+    <value>Contenedor detenido</value>
   </data>
   <data name="ContainersRestartSucceeded" xml:space="preserve">
-    <value>Se reinició el contenedor y se actualizó el inventario.</value>
+    <value>Contenedor reiniciado</value>
   </data>
   <data name="ContainersDeleteSucceeded" xml:space="preserve">
-    <value>Se eliminó el contenedor y se actualizó el inventario.</value>
+    <value>Contenedor eliminado</value>
   </data>
   <data name="ContainerDetailsDialog.Title" xml:space="preserve">
     <value>Detalles del contenedor</value>
@@ -4497,25 +4479,13 @@ Puertos: {5}</value>
     <value>Cancelación solicitada. Esperando a que finalice la operación nativa; aún no se conoce su resultado.</value>
   </data>
   <data name="ImagePullCanceled" xml:space="preserve">
-    <value>Cancelación solicitada; la operación nativa ha finalizado. Es posible que la imagen se haya extraído y que queden capas parciales. Actualice el inventario antes de volver a intentarlo.</value>
+    <value>Es posible que la imagen ya se haya extraído y que queden capas parciales.</value>
   </data>
     <data name="ImagePullOutcomeSucceededTitle" xml:space="preserve">
-    <value>Extracción completada</value>
+    <value>Imagen extraída</value>
   </data>
   <data name="ImagePullOutcomeCanceledTitle" xml:space="preserve">
-    <value>Cancelación finalizada</value>
-  </data>
-    <data name="ImagePullOutcome.AutomationProperties.Name" xml:space="preserve">
-    <value>Resultado de la extracción de imagen</value>
-  </data>
-  <data name="ImagePullRefresh.Content" xml:space="preserve">
-    <value>Actualizar inventario</value>
-  </data>
-  <data name="ImagePullRefresh.AutomationProperties.Name" xml:space="preserve">
-    <value>Actualizar el inventario a partir de este resultado de extracción</value>
-  </data>
-  <data name="ImagePullSucceeded" xml:space="preserve">
-    <value>Extracción de imagen completada. Actualice el inventario para ver las imágenes actuales.</value>
+    <value>Extracción cancelada</value>
   </data>
       <data name="ImagePullStageUnknown" xml:space="preserve">
     <value>Etapa desconocida</value>
@@ -4742,16 +4712,10 @@ Puertos: {5}</value>
     <value>Eliminar no está disponible porque no se pudo comprobar la identidad de la red.</value>
   </data>
   <data name="NetworksDeleteSucceeded" xml:space="preserve">
-    <value>Red eliminada. Se actualizó el inventario.</value>
+    <value>Red eliminada</value>
   </data>
   <data name="NetworksDeleteFailed" xml:space="preserve">
-    <value>No se pudo eliminar la red. Se actualizó el inventario.</value>
-  </data>
-  <data name="NetworksDeleteOutcomeUnknown" xml:space="preserve">
-    <value>Se desconoce el resultado de la eliminación de la red. Revise el inventario actualizado antes de continuar.</value>
-  </data>
-  <data name="NetworksDeleteRefreshUnknown" xml:space="preserve">
-    <value>La red se eliminó correctamente, pero no se pudo actualizar el inventario. Se desconoce el inventario actual.</value>
+    <value>Red no eliminada</value>
   </data>
   <data name="NetworksOwnerRequired" xml:space="preserve">
     <value>Conecte una sesión propia en ejecución para leer redes.</value>
@@ -5618,8 +5582,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ImagesPruneUnavailableUnknownUsage" xml:space="preserve"><value>No se pueden eliminar imágenes sin usar porque no es posible crear una vista previa exacta de su uso.</value></data>
   <data name="ImagesRemoveForceConfirm" xml:space="preserve"><value>Eliminar forzadamente</value></data>
   <data name="ImagesPruneConfirm" xml:space="preserve"><value>Eliminar imágenes sin usar</value></data>
-  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>No hay nada que eliminar. Ninguna imagen sin usar coincide con la vista previa exacta.</value></data>
-  <data name="ImagesMutationRefreshUnknown" xml:space="preserve"><value>No se pudo actualizar el inventario de imágenes. Se desconoce el inventario actual.</value></data>
+  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>Ninguna imagen sin usar coincide con la vista previa exacta.</value></data>
   <data name="ImagesMutationItemSucceeded" xml:space="preserve"><value>{0}: eliminada.</value></data>
   <data name="ImagesMutationItemFailed" xml:space="preserve"><value>{0}: error al eliminar.</value></data>
   <data name="ImagesMutationItemNotAttempted" xml:space="preserve"><value>{0}: no se intentó.</value></data>
@@ -5887,7 +5850,6 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunOutcomeRefusedSessionUnavailableMessage" xml:space="preserve"><value>La sesión de PodWin no se está ejecutando en el destino seleccionado. No se cambió nada.</value></data>
   <data name="ContainerRunOutcomeRefusedCapabilityUnavailableMessage" xml:space="preserve"><value>Ejecutar no está disponible en este equipo o compilación. No se cambió nada.</value></data>
   <data name="ContainerRunOutcomeRefusedUnclassifiedMessage" xml:space="preserve"><value>PodWin no pudo comprobar la imagen. No se cambió nada.</value></data>
-  <data name="ContainerRunPostRunRefreshFailed" xml:space="preserve"><value>No se pudo actualizar la lista de contenedores.</value></data>
   <data name="ContainerRunOutcomeNotQualifiedTitle" xml:space="preserve"><value>La ejecución no está disponible en esta compilación</value></data>
   <data name="ContainerRunOutcomeNotQualifiedMessage" xml:space="preserve"><value>Esta compilación no está cualificada para crear e iniciar contenedores normales. No se cambió nada.</value></data>
   <data name="ContainerRunOutcomeImageChangedTitle" xml:space="preserve"><value>La imagen cambió</value></data>
@@ -5961,20 +5923,18 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ImageLoadCancel.Content" xml:space="preserve"><value>Cancelar carga</value></data>
   <data name="ImageLoadCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancelar carga: solicitar la cancelación de la carga de imágenes</value></data>
   <data name="ImageLoadBusy.AutomationProperties.Name" xml:space="preserve"><value>Carga de imágenes en curso</value></data>
-  <data name="ImageLoadOutcome.AutomationProperties.Name" xml:space="preserve"><value>Resultado de la carga de imágenes</value></data>
   <data name="ImageLoadCleanupWarning.AutomationProperties.Name" xml:space="preserve"><value>Advertencia sobre la limpieza de la copia temporal</value></data>
   <data name="ImageLoadConfirmTitle" xml:space="preserve"><value>¿Cargar el archivo de imágenes en la sesión?</value></data>
   <data name="ImageLoadConfirmMessage" xml:space="preserve"><value>PodWin copiará «{0}» ({1}) a una carpeta temporal privada, cargará las imágenes que contiene en la sesión de WSLc «{2}» y después eliminará la copia temporal. La carga puede añadir imágenes y reemplazar etiquetas existentes en esa sesión, y usa espacio en disco de la sesión. Cargue solo archivos de confianza.</value></data>
   <data name="ImageLoadConfirmButton" xml:space="preserve"><value>Cargar</value></data>
   <data name="ImageLoadCancelButton" xml:space="preserve"><value>Cancelar</value></data>
-  <data name="ImageLoadSucceeded" xml:space="preserve"><value>Se cargó el archivo de imágenes.</value></data>
+  <data name="ImageLoadSucceeded" xml:space="preserve"><value>Archivo cargado</value></data>
   <data name="ImageLoadRefreshedChanged" xml:space="preserve"><value>Inventario actualizado. Etiquetas de imagen nuevas o modificadas desde el inventario anterior: {0}.</value></data>
   <data name="ImageLoadRefreshedNoChange" xml:space="preserve"><value>Inventario actualizado. No se detectaron etiquetas de imagen nuevas ni modificadas.</value></data>
   <data name="ImageLoadRefreshedUnverified" xml:space="preserve"><value>Inventario actualizado. No se pudieron comparar los cambios de etiquetas de imagen.</value></data>
-  <data name="ImageLoadRefreshFailed" xml:space="preserve"><value>No se pudo actualizar el inventario, por lo que quizá no muestre las imágenes cargadas. Actualice el inventario para comprobarlo.</value></data>
-  <data name="ImageLoadFailed" xml:space="preserve"><value>No se pudo cargar el archivo de imágenes (error {0}).</value></data>
-  <data name="ImageLoadCanceled" xml:space="preserve"><value>Carga cancelada. Es posible que ya se hayan añadido algunas imágenes.</value></data>
-  <data name="ImageLoadCanceledBeforeDispatch" xml:space="preserve"><value>La carga se canceló antes de que WSLc confirmara la solicitud.</value></data>
+  <data name="ImageLoadFailed" xml:space="preserve"><value>WSLc devolvió el error {0}. Es posible que ya se hayan añadido algunas imágenes.</value></data>
+  <data name="ImageLoadCanceled" xml:space="preserve"><value>Es posible que ya se hayan añadido algunas imágenes.</value></data>
+  <data name="ImageLoadCanceledBeforeDispatch" xml:space="preserve"><value>WSLc aún no había confirmado la carga.</value></data>
   <data name="ImageLoadCanceling" xml:space="preserve"><value>Cancelando… esperando a que la carga se detenga.</value></data>
   <data name="ImageLoadRefusedBusy" xml:space="preserve"><value>La sesión está ocupada con otra operación. Inténtelo de nuevo cuando termine.</value></data>
   <data name="ImageLoadRefusedStale" xml:space="preserve"><value>El archivo o la sesión cambiaron después de confirmar. No se cargó nada.</value></data>
@@ -5990,4 +5950,33 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ImageLoadProgressCopying" xml:space="preserve"><value>Preparando archivo… {0} copiados</value></data>
   <data name="ImageLoadProgressLoading" xml:space="preserve"><value>Cargando imágenes en la sesión…</value></data>
   <data name="InventoryRowMore" xml:space="preserve"><value>Más información sobre {0}</value><comment>Name of the button that opens a stacked image, network or volume row to show its other fields. {0} is the item's name. UI Automation reports expanded or collapsed separately.</comment></data>
+  <data name="OutcomeBar.AutomationProperties.Name" xml:space="preserve"><value>Resultado de la operación</value></data>
+  <data name="OutcomeRefresh.Content" xml:space="preserve"><value>Actualizar inventario</value><comment>Button in a result banner. It reads the list again and never repeats the operation.</comment></data>
+  <data name="OutcomeRefreshFailedTitle" xml:space="preserve"><value>{0}. No se pudo actualizar el inventario.</value><comment>Banner title when the operation worked but the list could not be read again. {0} is the title of the successful operation without a final period, for example "Archive loaded".</comment></data>
+  <data name="OutcomeRefreshed" xml:space="preserve"><value>Inventario actualizado.</value></data>
+  <data name="OutcomeRefreshFailed" xml:space="preserve"><value>No se pudo actualizar el inventario.</value></data>
+  <data name="OutcomeRefreshNeeded" xml:space="preserve"><value>Actualice el inventario para ver la lista actual.</value></data>
+  <data name="OutcomeReconnectNeeded" xml:space="preserve"><value>Vuelva a conectarse a {0} para ver la lista actual.</value><comment>Says why the Refresh inventory button is disabled. {0} is a session name.</comment></data>
+  <data name="OutcomeNothingChanged" xml:space="preserve"><value>No se cambió nada.</value></data>
+  <data name="OutcomeUnknownTitle" xml:space="preserve"><value>Resultado desconocido</value></data>
+  <data name="OutcomeUnknownMessage" xml:space="preserve"><value>PodWin no pudo confirmar qué ocurrió con {0}. Compruebe la lista antes de continuar.</value><comment>{0} is the name of a container, image, volume or network. The text must not suggest repeating the operation.</comment></data>
+  <data name="OutcomeFailedMessage" xml:space="preserve"><value>WSLc notificó un error para {0}. Es posible que su estado haya cambiado.</value><comment>{0} is the name of a container, image, volume or network.</comment></data>
+  <data name="ImageLoadFailedTitle" xml:space="preserve"><value>Archivo no cargado</value></data>
+  <data name="ImageLoadCanceledTitle" xml:space="preserve"><value>Carga cancelada</value></data>
+  <data name="ImageLoadNothingLoaded" xml:space="preserve"><value>No se cargó nada.</value></data>
+  <data name="ImageLoadCopyFailed" xml:space="preserve"><value>PodWin no pudo copiar el archivo. Compruebe el espacio libre de este PC. No se cargó nada.</value></data>
+  <data name="ImagePullOutcomeFailedTitle" xml:space="preserve"><value>Imagen no extraída</value></data>
+  <data name="ImagePullFailed" xml:space="preserve"><value>Compruebe el nombre y la etiqueta de la imagen, la conexión de red y el espacio libre en disco. Aún no se admiten registros privados. Pueden quedar capas parciales.</value></data>
+  <data name="ContainersStartFailed" xml:space="preserve"><value>Contenedor no iniciado</value></data>
+  <data name="ContainersStopFailed" xml:space="preserve"><value>Contenedor no detenido</value></data>
+  <data name="ContainersRestartFailed" xml:space="preserve"><value>Contenedor no reiniciado</value></data>
+  <data name="ContainersDeleteFailed" xml:space="preserve"><value>Contenedor no eliminado</value></data>
+  <data name="ContainersStartExitedTitle" xml:space="preserve"><value>El contenedor terminó después de iniciarse</value></data>
+  <data name="ContainersStartExited" xml:space="preserve"><value>PodWin no lo reinició ni lo quitó.</value></data>
+  <data name="ImagesRemoveSucceededOne" xml:space="preserve"><value>Imagen eliminada</value></data>
+  <data name="ImagesRemoveSucceeded" xml:space="preserve"><value>{0} imágenes eliminadas</value><comment>{0} is the number of images removed, two or more.</comment></data>
+  <data name="ImagesRemoveFailedOne" xml:space="preserve"><value>Imagen no eliminada</value></data>
+  <data name="ImagesRemoveFailed" xml:space="preserve"><value>Imágenes no eliminadas</value></data>
+  <data name="ImagesRemovePartial" xml:space="preserve"><value>{0} de {1} imágenes eliminadas</value><comment>{0} is the number of images removed. {1} is the number of images in the request.</comment></data>
+  <data name="ImagesPruneNothingTitle" xml:space="preserve"><value>No hay nada que eliminar</value></data>
 </root>

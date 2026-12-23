@@ -121,8 +121,12 @@
             </StackPanel>
         </Border>
         <StackPanel x:Name="ContainerStatusPanel" Grid.Row="1" Spacing="{StaticResource PodWinSpaceSmall}">
+            <controls:OutcomeBar x:Name="ContainersOutcomeBar" OutcomeId="ContainersOutcome"
+                                 Outcome="{x:Bind ViewModel.Outcome, Mode=OneWay}"
+                                 CanRead="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
+                                 RefreshRequested="Outcome_RefreshRequested" />
             <InfoBar x:Name="ContainersStaleSnapshotWarning" Severity="Warning" IsClosable="False"
-                     IsOpen="{x:Bind ViewModel.IsSnapshotStale, Mode=OneWay}"
+                     IsOpen="{x:Bind ViewModel.IsStaleNoticeVisible, Mode=OneWay}"
                      Message="{x:Bind ViewModel.StaleSnapshotMessage, Mode=OneWay}"
                      AutomationProperties.AutomationId="ContainersStaleSnapshotWarning"
                      AutomationProperties.Name="{x:Bind ViewModel.StaleSnapshotMessage, Mode=OneWay}"

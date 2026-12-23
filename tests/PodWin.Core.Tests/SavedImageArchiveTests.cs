@@ -107,9 +107,9 @@ public sealed class SavedImageArchiveTests
     [Fact]
     public void RefusalExplainsTheSupportedLayoutWithoutEchoingArchiveBytes()
     {
-        var model = new ImageLoadViewModel(LocalizationTests.English);
-        var message = model.Message(new(ImageLoadOutcome.Failed, ImageLoadRefusal.None,
-            ArchiveStageFailure.UnsupportedFormat, null, new(ArchiveCleanupState.Succeeded)));
+        var model = new ImagesViewModel(LocalizationTests.English).Load;
+        var message = model.Report(new(ImageLoadOutcome.Failed, ImageLoadRefusal.None,
+            ArchiveStageFailure.UnsupportedFormat, null, new(ArchiveCleanupState.Succeeded))).Detail;
         Assert.Contains("Linux/amd64", message, StringComparison.Ordinal);
         Assert.Contains(".tar", message, StringComparison.Ordinal);
         Assert.DoesNotContain("0x", message, StringComparison.Ordinal);

@@ -89,7 +89,7 @@ public sealed class ReadmeContractTests
             Bold(Label("ImagesPullOpenIdleLabel")),
             Bold(Label("ImagePullDialog.PrimaryButtonText")),
             Bold(Label("ImagePullConfirmButton")),
-            Bold(Label("ImagePullRefresh.Content")),
+            Bold(Label("OutcomeRefresh.Content")),
             Bold(Label("ImageRunAction.Text")),
             Bold(Label("ContainerRunPublish.Header")),
             Bold(Label("ContainerRunDialog.PrimaryButtonText")),

@@ -114,8 +114,15 @@ public sealed partial class NetworksViewModel(
     [NotifyPropertyChangedFor(nameof(IsCopyStatusVisible))]
     public partial string CopyStatus { get; private set; } = "";
 
+    /// <summary>Why a deletion could not start. What a deletion did is in <see cref="Outcome"/>.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDeleteStatusVisible))]
     public partial string DeleteStatus { get; private set; } = "";
+
+    public bool IsDeleteStatusVisible => DeleteStatus.Length > 0;
+
+    /// <summary>The latest deletion and the list read that followed it.</summary>
+    public OutcomeBannerViewModel Outcome { get; } = new(strings, utcNow);
 
     public bool IsCopyStatusVisible => CopyStatus.Length > 0;
 
@@ -289,6 +296,7 @@ public sealed partial class NetworksViewModel(
     {
         connectedSession = session;
         DeleteStatus = "";
+        Outcome.SetConnectedSession(session);
         if (mutationInventory is not null && (session is null || mutationInventory.Session != session))
         {
             mutationInventory = null;
@@ -402,6 +410,7 @@ public sealed partial class NetworksViewModel(
             capturedAt = now();
             State = NetworkInventoryState.Ready;
             Status = SnapshotCaption();
+            Outcome.NoteRefreshed(capturedAt);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -414,6 +423,7 @@ public sealed partial class NetworksViewModel(
             ClearInventory();
             State = NetworkInventoryState.Failed;
             Status = strings.GetString("NetworksReadFailed");
+            Outcome.NoteRefreshFailed();
         }
         finally
         {
@@ -442,6 +452,7 @@ public sealed partial class NetworksViewModel(
         CancellationToken cancellationToken)
     {
         DeleteStatus = "";
+        Outcome.Dismiss();
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(confirm);
         ArgumentNullException.ThrowIfNull(execute);
@@ -484,6 +495,7 @@ public sealed partial class NetworksViewModel(
             result = new(NetworkMutationStatus.Unknown, false, "");
         }
 
+        var refresh = InventoryRefresh.Succeeded;
         try
         {
             State = NetworkInventoryState.Reading;
@@ -504,19 +516,19 @@ public sealed partial class NetworksViewModel(
             ClearInventory();
             State = NetworkInventoryState.Failed;
             Status = strings.GetString("NetworksReadFailed");
-            DeleteStatus = strings.GetString(result.Status == NetworkMutationStatus.Succeeded
-                ? "NetworksDeleteRefreshUnknown"
-                : "NetworksDeleteOutcomeUnknown");
-            return false;
+            refresh = InventoryRefresh.Failed;
         }
 
-        DeleteStatus = strings.GetString(result.Status switch
+        Outcome.Show(result.Status switch
         {
-            NetworkMutationStatus.Succeeded => "NetworksDeleteSucceeded",
-            NetworkMutationStatus.Unknown => "NetworksDeleteOutcomeUnknown",
-            _ => "NetworksDeleteFailed"
-        });
-        return result.Status == NetworkMutationStatus.Succeeded;
+            NetworkMutationStatus.Succeeded =>
+                new(OperationResult.Succeeded, strings.GetString("NetworksDeleteSucceeded")),
+            NetworkMutationStatus.Unknown => OperationReport.Unknown(strings, target.Name),
+            NetworkMutationStatus.NotAttempted => new(OperationResult.NotStarted,
+                strings.GetString("NetworksDeleteFailed"), strings.GetString("OutcomeNothingChanged")),
+            _ => OperationReport.Failed(strings, "NetworksDeleteFailed", target.Name)
+        }, plan.Session, refresh);
+        return result.Status == NetworkMutationStatus.Succeeded && refresh == InventoryRefresh.Succeeded;
     }
 
     private void ClearInventory()

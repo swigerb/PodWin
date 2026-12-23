@@ -603,7 +603,7 @@ public sealed partial class NativeSmokeRuntimeTests
         var pullTrace = journey.IndexOf("Assert-Calls 2 $pullTrace", completion, StringComparison.Ordinal);
         var absentBeforeRefresh = journey.IndexOf("if (By-Name 'example.invalid/podwin/pulled') { throw 'The pulled image appeared before inventory was refreshed.' }",
             pullTrace, StringComparison.Ordinal);
-        var refresh = journey.IndexOf("Invoke-Button 'ImagePullRefresh'", absentBeforeRefresh, StringComparison.Ordinal);
+        var refresh = journey.IndexOf("Invoke-Button 'ImagesOutcomeRefresh'", absentBeforeRefresh, StringComparison.Ordinal);
         var refreshTrace = journey.IndexOf("Assert-Calls 2 $refreshTrace", refresh, StringComparison.Ordinal);
         var imageList = journey.IndexOf("Assert-InventoryViewport 'ImageInventory'", refreshTrace, StringComparison.Ordinal);
         var withinList = journey.IndexOf("Test-VisibleBounds $element $imageList.Current.BoundingRectangle", imageList, StringComparison.Ordinal);
@@ -663,10 +663,10 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains(
             "$completed = $pullCompleted", journey, StringComparison.Ordinal);
         Assert.Contains(
-            "$failedNotice = Get-ExpectedUiText (Get-ResourceValue 'OperationFailedImagePull')",
+            "$failedNotice = (Get-OutcomeText 'ImagePullFailed') + ' ' + $refreshNeeded",
             journey, StringComparison.Ordinal);
         Assert.Contains(
-            "$canceledStatus = Get-ExpectedUiText (Get-ResourceValue 'ImagePullCanceled')",
+            "$canceledStatus = (Get-OutcomeText 'ImagePullCanceled') + ' ' + $refreshNeeded",
             journey, StringComparison.Ordinal);
         Assert.DoesNotContain("$failedStatus", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("the image pull failure status", journey, StringComparison.Ordinal);
@@ -678,7 +678,8 @@ public sealed partial class NativeSmokeRuntimeTests
             return index;
         }
 
-        var completedOutcome = Step("$completedOutcome = Wait-InViewport { By-Id 'ImagePullOutcome' } 'the pull completed result notice'", 0);
+        var completedOutcome = Step(
+            "Assert-OperationOutcome 'ImagesOutcome' 'Success' $pullCompleted $refreshNeeded 'completed pull' -OffersRefresh", 0);
         var framingFocus = Step("$null = Wait-InViewport { By-Id 'ImagesPullOpenButton' } 'the Pull image button in the completed framing'", completedOutcome);
         var framingJoint = Step("'the Pull image button and result notice share one viewport'", framingFocus);
         var completedShot = Step("Save-DetailsScreenshot 'image-pull-completed'", framingJoint);
@@ -686,16 +687,14 @@ public sealed partial class NativeSmokeRuntimeTests
         var failBox = Step("Open-ImagePullDialog 'example.invalid/podwin/failing:fixture'", completedCalls);
         var failConsent = Step("'pull consent title (failure)'", failBox);
         var failNotice = Step(
-            "Wait-ForUi { Visible-Name $operationFailedTitle } 'visible failure outcome title'",
+            "Assert-OperationOutcome 'ImagesOutcome' 'Error' $operationFailedTitle $failedNotice 'failed pull' -OffersRefresh",
             failConsent);
-        var failMessage = Step("Wait-ForUi { By-Name $failedNotice } 'the honest image pull failure message'", failNotice);
-        var failAbsent = Step("Wait-InViewport { By-Id 'ImagePullRefresh' } 'the failed pull refresh action'", failMessage);
-        var failStatus = Step("'the duplicate stale inventory sentence hidden behind the failed pull outcome'", failAbsent);
+        var failStatus = Step("'the duplicate stale inventory sentence hidden behind the failed pull outcome'", failNotice);
         var failCalls = Step("Assert-Calls 2 $failTrace", failStatus);
         var failNoCompletion = Step("if (By-Name $completed) { throw 'A failed pull reported completion.' }", failCalls);
         var cancelBox = Step("Open-ImagePullDialog 'example.invalid/podwin/cancelable:fixture'", failNoCompletion);
         var declineConsent = Step("'pull consent title (decline before cancel)'", cancelBox);
-        var declineNotice = Step("-not (By-Id 'ImagePullOutcome') -and -not (By-Name $failedNotice)", declineConsent);
+        var declineNotice = Step("-not (By-Id 'ImagesOutcome') -and -not (By-Name $failedNotice)", declineConsent);
         var declineMessage = Step("'the declined new pull draft leaves no stale outcome'", declineNotice);
         var declineCalls = Step("Assert-Calls 2 $failTrace", declineMessage);
         var cancelConfirm = Step("'pull consent title (cancel)'", declineCalls);
@@ -715,13 +714,12 @@ public sealed partial class NativeSmokeRuntimeTests
         var notListed = Step("if ((By-Name 'example.invalid/podwin/failing') -or (By-Name 'example.invalid/podwin/cancelable')) {", finalCalls);
         var shown = Step("Write-Host \"PASS: failed pull showed the honest error", notListed);
         int[] steps = [completedOutcome, framingFocus, framingJoint, completedShot, completedCalls, failBox, failConsent,
-            failNotice, failMessage, failAbsent, failStatus, failCalls, failNoCompletion, cancelBox, declineConsent, declineNotice,
+            failNotice, failStatus, failCalls, failNoCompletion, cancelBox, declineConsent, declineNotice,
             declineMessage, declineCalls, cancelConfirm, cancelProgress, clearedNotice, inProgressShot, cancelInvoke,
             cancelStatus, cancelAbsent, canceledShot, cancelCalls, cancelNoCompletion, finalRefresh, finalCalls, notListed, shown];
         Assert.True(steps.Zip(steps.Skip(1)).All(pair => pair.First < pair.Second),
             "completed framing, failure, decline, cancel, cleared-notice, absence, final refresh, and not-listed steps must run in harness order");
-        var outcomeNotice = Step("ImagePullOutcome", 0);
-        Step("ImagePullProgress", outcomeNotice);
+        Step("ImagePullProgress", completedOutcome);
 
         var fake = File.ReadAllText(RepoFile("src", "PodWin.App", "NativeSmokeRuntime.cs")).ReplaceLineEndings("\n");
         Assert.Contains("internal const string FailingPullReference = \"example.invalid/podwin/failing:fixture\";", fake,

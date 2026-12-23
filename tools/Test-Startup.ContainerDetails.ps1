@@ -190,7 +190,7 @@ function Assert-ContainerStart {
     }
     Invoke-Button 'PrimaryButton'
     $containerStartId = [string]::new([char] 'a', 64)
-    $expectedStartStatus = Get-ResourceValue 'ContainersStartSucceeded'
+    $expectedStartStatus = Get-OutcomeText 'ContainersStartSucceeded'
     $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     $observedStartSucceeded = $false
     $lastStateDiagnostic = '<unset>'
@@ -203,19 +203,18 @@ function Assert-ContainerStart {
             } else {
                 By-Id "ContainerStateCell_$containerStartId"
             }
-            $status = By-Id 'ContainerActionStatus'
+            $status = By-Id 'ContainersOutcome'
             $stateDiagnostic = if ($state) {
                 "$($state.Current.AutomationId)=$($state.Current.Name)"
             } else { '<missing>' }
-            $statusDiagnostic = if ($status) {
-                Read-ElementText $status
-            } else { '<missing>' }
+            $statusDiagnostic = if (Test-ElementText $status $expectedStartStatus) { $expectedStartStatus }
+                elseif ($status) { '<another result>' } else { '<missing>' }
             if ($stateDiagnostic -cne $lastStateDiagnostic) {
                 Write-Host "DIAG: Container Start state changed: $stateDiagnostic"
                 $lastStateDiagnostic = $stateDiagnostic
             }
             if ($statusDiagnostic -cne $lastStatusDiagnostic) {
-                Write-Host "DIAG: ContainerActionStatus changed: $statusDiagnostic"
+                Write-Host "DIAG: ContainersOutcome changed: $statusDiagnostic"
                 $lastStatusDiagnostic = $statusDiagnostic
             }
             if ($state -and $state.Current.Name -ceq 'Running' -and $status -and
@@ -236,13 +235,10 @@ function Assert-ContainerStart {
                         'ContainerStateCell_', [StringComparison]::Ordinal)
                 } |
                 ForEach-Object { "$($_.Current.AutomationId)=$($_.Current.Name)" })
-        $status = By-Id 'ContainerActionStatus'
-        $statusText = if ($status) {
-            Read-ElementText $status
-        } else { '<missing>' }
-        Write-Host "DIAG: Container Start timeout. State cells: $($stateNames -join ', '). Action status: $statusText"
-        throw "Timed out waiting for the Start success outcome. State cells: $($stateNames -join ', '). Action status: $statusText"
+        Write-Host "DIAG: Container Start timeout. State cells: $($stateNames -join ', '). Result: $lastStatusDiagnostic"
+        throw "Timed out waiting for the Start success outcome. State cells: $($stateNames -join ', '). Result: $lastStatusDiagnostic"
     }
+    Assert-OperationOutcome 'ContainersOutcome' 'Success' $expectedStartStatus (Get-OutcomeText 'OutcomeRefreshed') 'container Start'
     $trace += ',gate:ContainerCreateStartStopDelete,info,container-start,gate:Inventory,info,containers,images'
     Assert-Calls 4 $trace
     Write-Host "PASS: row and details offered Start; one exact Start produced an observed Running refresh with no Restart; $trace"

@@ -68,7 +68,7 @@ public sealed class VolumeUiContractTests
         var shell = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs").ReplaceLineEndings("\n");
         var refresh = MethodBody(shell, "private async Task RefreshVolumesAsync()");
         var guard = refresh.IndexOf("connectedSession is not", StringComparison.Ordinal);
-        var read = refresh.IndexOf("ReadMutationInventoryAsync", StringComparison.Ordinal);
+        var read = refresh.IndexOf("ReadVolumesAsync(session, token)", StringComparison.Ordinal);
         Assert.True(guard >= 0 && read > guard);
     }
 
@@ -80,7 +80,7 @@ public sealed class VolumeUiContractTests
         var apply = MethodBody(shell, "private void ApplyInventory(Inventory snapshot)");
         var clear = MethodBody(shell, "private void ClearConnection()");
 
-        Assert.Contains("viewModel.Volumes.SetSessionConnected(true);", apply);
+        Assert.Contains("viewModel.Volumes.SetSessionConnected(true, connectedSession);", apply);
         Assert.Contains("viewModel.Volumes.SetSessionConnected(false);", clear);
     }
 

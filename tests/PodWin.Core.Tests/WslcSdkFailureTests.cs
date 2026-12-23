@@ -29,11 +29,12 @@ public sealed class WslcSdkFailureTests
 
         AssertPlain(OperationErrorBoundary.OperationFailureNotice(new SessionOwnerException("create", native), strings).Message);
         AssertPlain(OperationErrorBoundary.OperationFailureNotice(new ImagePullException(hresult), strings).Message);
-        var pull = new ImagePullViewModel(strings);
-        await pull.RunAsync((_, _) => Task.FromException(new ImagePullException(hresult)), CancellationToken.None);
-        AssertPlain(pull.Status);
-        AssertPlain(new ImageLoadViewModel(strings).Message(new(
-            ImageLoadOutcome.Failed, ImageLoadRefusal.None, ArchiveStageFailure.None, hresult, new(ArchiveCleanupState.Succeeded))));
+        var outcome = new OutcomeBannerViewModel(strings);
+        await new ImagePullViewModel(strings, outcome).RunAsync(new(70, "PodWin"),
+            (_, _) => Task.FromException(new ImagePullException(hresult)), CancellationToken.None);
+        AssertPlain(outcome.Message);
+        AssertPlain(new ImageLoadViewModel(strings, outcome).Report(new(
+            ImageLoadOutcome.Failed, ImageLoadRefusal.None, ArchiveStageFailure.None, hresult, new(ArchiveCleanupState.Succeeded))).Detail);
         AssertPlain(HumanSandboxTrialText.Unexpected(strings, new SessionOwnerException("start", native)));
         // The setup checklist keeps its own guidance and the code, for support.
         var detail = Assert.Single(DiscoveryNotice.FromPrerequisites(strings,
@@ -54,11 +55,11 @@ public sealed class WslcSdkFailureTests
     public void RunKeepsItsOutcomeAndAddsTheReason(int hresult, string expected)
     {
         var strings = LocalizationTests.English;
-        var created = ContainerRunOutcomePresenter.Present(strings, new(
+        var created = ContainerRunOutcomePresenter.Report(strings, new(
             OrdinaryContainerRunOutcome.CreatedStartFailed, OrdinaryContainerRunFailure.Unclassified, "abc123", null, hresult));
-        Assert.StartsWith("The container was created and left in place. ", created.Message, StringComparison.Ordinal);
-        Assert.Contains(expected, created.Message, StringComparison.Ordinal);
-        Assert.EndsWith("abc123.", created.Message, StringComparison.Ordinal);
+        Assert.StartsWith("The container was created and left in place. ", created.Detail, StringComparison.Ordinal);
+        Assert.Contains(expected, created.Detail, StringComparison.Ordinal);
+        Assert.EndsWith("abc123.", created.Detail, StringComparison.Ordinal);
     }
 
     [Fact]

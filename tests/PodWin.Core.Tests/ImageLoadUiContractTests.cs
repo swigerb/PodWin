@@ -11,7 +11,13 @@ public sealed class ImageLoadUiContractTests
     private static readonly string[] placeholders = ["{0}", "{1}", "{2}"];
     private static readonly string[] locales = ["en-US", "de-DE", "es-ES", "fr-FR", "ja-JP"];
 
-    private static ImageLoadViewModel Create() => new(new ResourceStrings(key => Strings("en-US")[key]));
+    private static readonly RuntimeSession session = new(70, "PodWin");
+    private readonly OutcomeBannerViewModel outcome = new(new ResourceStrings(key => Strings("en-US")[key]));
+
+    private ImageLoadViewModel Create() => new(new ResourceStrings(key => Strings("en-US")[key]), outcome);
+
+    private static Task<ImageLoadRefresh> NoRead(CancellationToken cancellationToken) =>
+        Task.FromResult(new ImageLoadRefresh(InventoryRefresh.NotRun));
 
     private static Dictionary<string, string> Strings(string locale) =>
         XDocument.Load(Path.Combine(SourceTree.Root(), "src", "PodWin.App", "Strings", locale, "Resources.resw"))
@@ -86,26 +92,30 @@ public sealed class ImageLoadUiContractTests
                 or ArchiveStageFailure.NotDisk => "ImageLoadSourceRejected",
             ArchiveStageFailure.TooLarge => "ImageLoadTooLarge",
             ArchiveStageFailure.UnsupportedFormat => "ImageLoadUnsupportedFormat",
-            ArchiveStageFailure.Canceled => "ImageLoadCanceledBeforeDispatch",
-            _ => "ImageLoadFailed",
+            ArchiveStageFailure.Canceled => "ImageLoadNothingLoaded",
+            _ => "ImageLoadCopyFailed",
         };
-        Assert.Equal(expected, ImageLoadViewModel.FailureMessageKey(
-            Result(ImageLoadOutcome.Failed, failure: failure)));
-        Assert.Equal("ImageLoadRefusedBusy", ImageLoadViewModel.FailureMessageKey(
-            Result(ImageLoadOutcome.Refused, ImageLoadRefusal.OwnerBusy)));
-        Assert.Equal("ImageLoadRefusedStale", ImageLoadViewModel.FailureMessageKey(
-            Result(ImageLoadOutcome.Refused, ImageLoadRefusal.StalePlan)));
-        Assert.Equal("ImageLoadUnavailable", ImageLoadViewModel.FailureMessageKey(
-            Result(ImageLoadOutcome.Refused, ImageLoadRefusal.Unavailable)));
+        AssertNothingLoaded(expected, Result(ImageLoadOutcome.Failed, failure: failure));
+        AssertNothingLoaded("ImageLoadRefusedBusy", Result(ImageLoadOutcome.Refused, ImageLoadRefusal.OwnerBusy));
+        AssertNothingLoaded("ImageLoadRefusedStale", Result(ImageLoadOutcome.Refused, ImageLoadRefusal.StalePlan));
+        AssertNothingLoaded("ImageLoadUnavailable", Result(ImageLoadOutcome.Refused, ImageLoadRefusal.Unavailable));
+
+        // None of these reached WSLc, so the session can't have changed.
+        void AssertNothingLoaded(string key, ImageLoadResult result)
+        {
+            var report = Create().Report(result);
+            Assert.Equal(Strings("en-US")[key], report.Detail);
+            Assert.False(report.MayHaveChanged);
+        }
     }
 
     [Theory]
-    [InlineData(ImageLoadOutcome.Succeeded, ImageLoadViewOutcome.Succeeded)]
-    [InlineData(ImageLoadOutcome.Failed, ImageLoadViewOutcome.Failed)]
-    [InlineData(ImageLoadOutcome.Canceled, ImageLoadViewOutcome.Canceled)]
-    [InlineData(ImageLoadOutcome.Refused, ImageLoadViewOutcome.Failed)]
+    [InlineData(ImageLoadOutcome.Succeeded, OutcomeSeverity.Success)]
+    [InlineData(ImageLoadOutcome.Failed, OutcomeSeverity.Error)]
+    [InlineData(ImageLoadOutcome.Canceled, OutcomeSeverity.Warning)]
+    [InlineData(ImageLoadOutcome.Refused, OutcomeSeverity.Error)]
     public async Task CleanupFailureOpensBoundWarningWithoutChangingOutcome(
-        ImageLoadOutcome outcome, ImageLoadViewOutcome expected)
+        ImageLoadOutcome result, OutcomeSeverity expected)
     {
         var model = Create();
         var boundWarning = model.CleanupWarningVisible;
@@ -114,27 +124,30 @@ public sealed class ImageLoadUiContractTests
             if (args.PropertyName is null or "" or nameof(model.CleanupWarningVisible))
                 boundWarning = model.CleanupWarningVisible;
         };
-        var refusal = outcome == ImageLoadOutcome.Refused ? ImageLoadRefusal.StalePlan : ImageLoadRefusal.None;
-        await model.RunAsync((_, _) => Task.FromResult(Result(outcome, refusal, cleanup: ArchiveCleanupState.Failed)), default);
+        var refusal = result == ImageLoadOutcome.Refused ? ImageLoadRefusal.StalePlan : ImageLoadRefusal.None;
+        await model.RunAsync(session,
+            (_, _) => Task.FromResult(Result(result, refusal, cleanup: ArchiveCleanupState.Failed)), NoRead, default);
 
-        Assert.Equal(expected, model.Outcome);
+        Assert.Equal(expected, outcome.Severity);
         Assert.True(boundWarning);
-        model.DismissOutcome();
+        model.DismissCleanupWarning();
         Assert.False(boundWarning);
+        Assert.True(outcome.IsOpen);
     }
 
     [Fact]
     public async Task LateProgressAndCancelDoNotChangeSettledLoadOutcome()
     {
         var model = Create();
-        await model.RunAsync((_, _) => Task.FromResult(Result(ImageLoadOutcome.Succeeded)), default);
+        await model.RunAsync(session, (_, _) => Task.FromResult(Result(ImageLoadOutcome.Succeeded)), NoRead, default);
 
         // A later inventory refresh is a separate operation; progress sampling and cancel must not rewrite the result.
         model.UpdateProgress();
         model.CancelCommand.Execute(null);
 
-        Assert.Equal(ImageLoadViewOutcome.Succeeded, model.Outcome);
-        Assert.Equal(Strings("en-US")["ImageLoadSucceeded"], model.Status);
+        Assert.Equal(OutcomeSeverity.Success, outcome.Severity);
+        Assert.Equal("Archive loaded", outcome.Title);
+        Assert.Equal("", model.Status);
     }
 
     [Fact]
@@ -142,24 +155,26 @@ public sealed class ImageLoadUiContractTests
     {
         var model = Create();
         var error = new IOException("private archive details", unchecked((int)0x80070005));
-        await model.RunAsync((_, _) => throw error, default);
+        await model.RunAsync(session, (_, _) => throw error, NoRead, default);
 
-        Assert.Equal(ImageLoadViewOutcome.Failed, model.Outcome);
-        Assert.Equal(string.Format(System.Globalization.CultureInfo.CurrentCulture,
-            Strings("en-US")["ImageLoadFailed"], "0x80070005"), model.Status);
+        Assert.Equal(OutcomeSeverity.Error, outcome.Severity);
+        Assert.Equal("Archive not loaded", outcome.Title);
+        Assert.StartsWith(string.Format(System.Globalization.CultureInfo.CurrentCulture,
+            Strings("en-US")["ImageLoadFailed"], "0x80070005"), outcome.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("private", outcome.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task LifetimeCancellationPropagatesAfterUpdatingStatus()
+    public async Task LifetimeCancellationPropagatesWithoutAResult()
     {
         using var lifetime = new CancellationTokenSource();
         var model = Create();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => model.RunAsync((_, token) =>
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => model.RunAsync(session, (_, token) =>
         {
             lifetime.Cancel();
             return Task.FromCanceled<ImageLoadResult>(token);
-        }, lifetime.Token));
-        Assert.Equal(ImageLoadViewOutcome.Canceled, model.Outcome);
+        }, NoRead, lifetime.Token));
+        Assert.False(outcome.IsOpen);
         Assert.True(model.IsIdle);
     }
 
@@ -170,7 +185,7 @@ public sealed class ImageLoadUiContractTests
         Assert.False(model.CanCancel);
         var gate = new TaskCompletionSource<ImageLoadResult>();
         CancellationToken seen = default;
-        var run = model.RunAsync((_, token) => { seen = token; return gate.Task; }, default);
+        var run = model.RunAsync(session, (_, token) => { seen = token; return gate.Task; }, NoRead, default);
 
         Assert.True(model.CanCancel);
         model.CancelCommand.Execute(null);
@@ -180,7 +195,7 @@ public sealed class ImageLoadUiContractTests
         gate.SetResult(Result(ImageLoadOutcome.Canceled));
         await run;
         Assert.False(model.CanCancel);
-        Assert.Equal(ImageLoadViewOutcome.Canceled, model.Outcome);
+        Assert.Equal("Load canceled", outcome.Title);
     }
 
     [Fact]
@@ -189,7 +204,7 @@ public sealed class ImageLoadUiContractTests
         var model = Create();
         var gate = new TaskCompletionSource<ImageLoadResult>();
         IProgress<ImageLoadProgress>? reporter = null;
-        var run = model.RunAsync((progress, _) => { reporter = progress; return gate.Task; }, default);
+        var run = model.RunAsync(session, (progress, _) => { reporter = progress; return gate.Task; }, NoRead, default);
         model.CancelCommand.Execute(null);
         Assert.NotNull(reporter);
         reporter.Report(new(ImageLoadPhase.Loading, 1024, 1024, null));
@@ -198,18 +213,22 @@ public sealed class ImageLoadUiContractTests
         Assert.Equal(Strings("en-US")["ImageLoadCanceling"], model.Status);
         gate.SetResult(Result(ImageLoadOutcome.Canceled) with { Dispatched = true });
         await run;
-        Assert.Equal(Strings("en-US")["ImageLoadCanceled"], model.Status);
+        Assert.StartsWith(Strings("en-US")["ImageLoadCanceled"], outcome.Message, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task StagingCancellationDoesNotSuggestAnImageWasAdded()
     {
         var model = Create();
-        await model.RunAsync((_, _) => Task.FromResult(
-            Result(ImageLoadOutcome.Canceled, failure: ArchiveStageFailure.Canceled)), default);
-        Assert.False(model.DispatchSettled);
-        Assert.Equal(Strings("en-US")["ImageLoadCanceledBeforeDispatch"], model.Status);
-        Assert.DoesNotContain("added", model.Status, StringComparison.OrdinalIgnoreCase);
+        await model.RunAsync(session, (_, _) => Task.FromResult(
+            Result(ImageLoadOutcome.Canceled, failure: ArchiveStageFailure.Canceled)), NoRead, default);
+        Assert.Equal(new(OutcomeSeverity.Warning, "Load canceled", "Nothing was loaded.", false), outcome.Current);
+
+        // WSLc may have received this one, so the result asks for a read without claiming that an image was added.
+        await model.RunAsync(session, (_, _) => Task.FromResult(Result(ImageLoadOutcome.Canceled)), NoRead, default);
+        Assert.StartsWith("WSLc hadn't confirmed the load yet.", outcome.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("added", outcome.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.True(outcome.OffersRefresh);
     }
 
     [Fact]
@@ -218,12 +237,12 @@ public sealed class ImageLoadUiContractTests
         var images = new ImagesViewModel(LocalizationTests.English);
         images.Apply([new ImageSummary("id", "example/web", "latest", "2 MB")]);
         Assert.True(images.IsToolbarStatusVisible);
-        images.Load.ShowRefusal(images.Load.TooLargeMessage);
-        Assert.Equal(Strings("en-US")["ImageLoadTooLarge"], images.Load.Status);
-        Assert.True(images.Load.IsOutcomeBannerVisible);
+        images.Load.ShowRefusal(images.Load.TooLargeMessage, session);
+        Assert.Equal(new(OutcomeSeverity.Error, "Archive not loaded", Strings("en-US")["ImageLoadTooLarge"], false),
+            images.Outcome.Current);
         Assert.False(images.IsToolbarStatusVisible);
         images.Apply(null);
-        Assert.False(images.Load.IsActivityVisible);
+        Assert.False(images.Outcome.IsOpen);
     }
 
     [Fact]
@@ -271,22 +290,20 @@ public sealed class ImageLoadUiContractTests
             "if (!ImageLoadAvailable() || imageLoadStaging is null || picker is null) return;",
             "var lifecycle = ownedSession.Lifecycle; " +
             "if (lifecycle?.State != SessionState.Running || lifecycle.Target != connectedSession) " +
-            "{ model.ShowRefusal(model.UnavailableMessage); return; }",
+            "{ model.ShowRefusal(model.UnavailableMessage, connectedSession); return; }",
             "var target = lifecycle.Target;",
             "if (await picker.PickAsync(token) is not { } pick) return;",
-            "if (pick.Length <= 0) { model.ShowRefusal(strings.GetString(\"ImageLoadSourceRejected\")); return; }",
-            "if (pick.Length > ImageLoadLimits.MaximumArchiveBytes) { model.ShowRefusal(model.TooLargeMessage); return; }",
+            "if (pick.Length <= 0) { model.ShowRefusal(strings.GetString(\"ImageLoadSourceRejected\"), target); return; }",
+            "if (pick.Length > ImageLoadLimits.MaximumArchiveBytes) { model.ShowRefusal(model.TooLargeMessage, target); return; }",
             "var dialog = new ContentDialog",
             "if (await ContentDialogPresenter.ShowAsync(dialog, token) != ContentDialogResult.Primary) return; " +
             "token.ThrowIfCancellationRequested();",
             "if (ownedSession.Lifecycle is not { State: SessionState.Running } confirmed || " +
             "!ReferenceEquals(confirmed, lifecycle) || confirmed.Target != target || target != connectedSession || !ImageLoadAvailable()) " +
-            "{ model.ShowRefusal(model.StaleMessage); return; }",
+            "{ model.ShowRefusal(model.StaleMessage, connectedSession); return; }",
             "var before = viewModel.Containers.InventoryState == ContainerInventoryState.Ready ? inventory : null;",
-            "await model.RunAsync((progress, cancellation) => ownedSession.LoadImageAsync(request, request, target, imageLoadStaging, progress, cancellation), token); " +
-            "if (!model.DispatchSettled || connectedSession != target || !ReferenceEquals(confirmed, ownedSession.Lifecycle)) return; " +
-            "viewModel.Containers.Invalidate(InventoryStaleReason.ImageLoad);",
-            "await RefreshAfterLoadAsync(model, confirmed, target, before, token); }, validation: false);"
+            "await model.RunAsync( target, (progress, cancellation) => ownedSession.LoadImageAsync(request, request, target, imageLoadStaging, progress, cancellation), " +
+            "cancellation => RefreshAfterLoadAsync(confirmed, target, before, cancellation), token); }, validation: false);"
         ];
         AssertInOrder(source, steps);
         Assert.Equal(Strings("en-US")["ImageLoadRefusedStale"], Create().StaleMessage);
@@ -347,16 +364,20 @@ public sealed class ImageLoadUiContractTests
             "Open-ImageLoadConsent 'smoke-load-cancel.tar'\n    Invoke-Button 'PrimaryButton'",
             "Invoke-Button 'ImageLoadCancel'",
             "Open-ImageLoadConsent 'smoke-load-ok.tar'\n    Invoke-Button 'PrimaryButton'",
-            "(Get-ExpectedUiText (Get-ResourceValue 'ImageLoadSucceeded')) + ' ' +",
-            "(Get-ResourceValue 'ImageLoadRefreshedChanged')) -f 1)",
+            "Assert-OperationOutcome 'ImagesOutcome' 'Success' (Get-OutcomeText 'ImageLoadSucceeded') (",
+            "(Get-OutcomeText 'ImageLoadRefreshedChanged') -f 1) 'successful load with automatic refresh'",
             "Assert-ImageLoadTraceDelta 'owned:images' $imageReads 1 'successful load refresh'",
             "$repository = 'example.invalid/podwin/pulled'",
             "$imageList = Assert-InventoryViewport 'ImageInventory'",
             "$element = By-Name $repository",
             "Assert-VisibleBounds $row $imageList.Current.BoundingRectangle 'loaded image row'",
             "Open-ImageLoadConsent 'smoke-load-readfail.tar'\n    Invoke-Button 'PrimaryButton'",
-            "(Get-ResourceValue 'ImageLoadRefreshFailed')",
+            "Assert-OperationOutcome 'ImagesOutcome' 'Warning' (\n        (Get-OutcomeText 'OutcomeRefreshFailedTitle') -f (Get-OutcomeText 'ImageLoadSucceeded'))",
             "Assert-ImageLoadTraceDelta 'owned:images-fail' 0 1 'read-failure load'",
+            "Invoke-Button 'ImagesOutcomeRefresh'",
+            "(Get-OutcomeText 'OutcomeRefreshed') 'load after Refresh inventory'",
+            "Assert-ImageLoadTraceDelta 'owned:images' $imageReads 1 'Refresh inventory after the load'",
+            "Assert-ImageLoadTraceDelta 'owned:image-load' $loads 1 'Refresh inventory after the load'",
         ];
         AssertInOrder(body, steps);
         Assert.Equal(5, Regex.Count(body, @"Assert-ImageLoadTraceDelta 'owned:image-load-cleanup'"));

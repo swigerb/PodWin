@@ -1,0 +1,441 @@
+using System.Xml.Linq;
+using PodWin.Core.Archives;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+/// <summary>Every load, pull, run and removal shows two results: what it did, and whether the list was read again.</summary>
+public sealed class OperationOutcomeTests
+{
+    private static readonly IUiStrings strings = LocalizationTests.English;
+    private static readonly RuntimeSession session = new(70, "PodWin");
+    private static readonly RuntimeCapabilityContext capabilities =
+        new("3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+    private static readonly string containerId = new('a', 64);
+    private static readonly string networkId = new('c', 64);
+    private static readonly string firstImage = "sha256:" + new string('1', 64);
+    private static readonly string secondImage = "sha256:" + new string('2', 64);
+    private const string runtimeText = "private runtime output";
+
+    /// <param name="Results">What this flow can report. The runtime can't produce the others.</param>
+    private sealed record Flow(
+        string Succeeded, string Failed, OperationResult[] Results,
+        Func<OperationResult, InventoryRefresh, Task<OutcomeBannerViewModel>> RunAsync);
+
+    private static readonly OperationResult[] mutationResults =
+        [OperationResult.NotStarted, OperationResult.Succeeded, OperationResult.Failed, OperationResult.Unknown];
+
+    private static readonly Dictionary<string, Flow> flows = new()
+    {
+        ["Load"] = new("Archive loaded", "Archive not loaded",
+            [OperationResult.Succeeded, OperationResult.Canceled, OperationResult.Failed], LoadAsync),
+        ["Pull"] = new("Image pulled", "Image not pulled",
+            [OperationResult.Succeeded, OperationResult.Canceled, OperationResult.Failed, OperationResult.Unknown], PullAsync),
+        ["Run"] = new("Container is running", "Container could not be created",
+            [.. mutationResults, OperationResult.NeedsAttention], RunContainerAsync),
+        ["Start"] = new("Container started", "Container not started",
+            [.. mutationResults, OperationResult.NeedsAttention], (result, refresh) => ContainerAsync(ContainerMutationAction.Start, result, refresh)),
+        ["Stop"] = new("Container stopped", "Container not stopped", mutationResults,
+            (result, refresh) => ContainerAsync(ContainerMutationAction.Stop, result, refresh)),
+        ["Restart"] = new("Container restarted", "Container not restarted", mutationResults,
+            (result, refresh) => ContainerAsync(ContainerMutationAction.Restart, result, refresh)),
+        ["DeleteContainer"] = new("Container deleted", "Container not deleted", mutationResults,
+            (result, refresh) => ContainerAsync(ContainerMutationAction.Delete, result, refresh)),
+        ["RemoveImage"] = new("Image removed", "Image not removed", mutationResults,
+            (result, refresh) => RemoveImagesAsync(prune: false, result, refresh)),
+        ["RemoveUnusedImages"] = new("2 images removed", "Images not removed",
+            [.. mutationResults, OperationResult.NeedsAttention], (result, refresh) => RemoveImagesAsync(prune: true, result, refresh)),
+        ["DeleteVolume"] = new("Volume deleted", "Volume not deleted", mutationResults, DeleteVolumeAsync),
+        ["DeleteNetwork"] = new("Network deleted", "Network not deleted", mutationResults, DeleteNetworkAsync)
+    };
+
+    public static TheoryData<string, OperationResult, InventoryRefresh> Combinations()
+    {
+        var data = new TheoryData<string, OperationResult, InventoryRefresh>();
+        foreach (var (name, flow) in flows)
+            foreach (var result in flow.Results)
+                foreach (var refresh in Enum.GetValues<InventoryRefresh>())
+                    // Only pull leaves the read to the user. Every other flow reads before it shows a result.
+                    if (refresh != InventoryRefresh.NotRun || name == "Pull")
+                        data.Add(name, result, refresh);
+        return data;
+    }
+
+    private static OutcomeSeverity ExpectedSeverity(OperationResult result, InventoryRefresh refresh) => result switch
+    {
+        OperationResult.NotStarted => OutcomeSeverity.Informational,
+        OperationResult.Succeeded => refresh == InventoryRefresh.Failed ? OutcomeSeverity.Warning : OutcomeSeverity.Success,
+        OperationResult.Failed => OutcomeSeverity.Error,
+        _ => OutcomeSeverity.Warning
+    };
+
+    [Theory]
+    [MemberData(nameof(Combinations))]
+    public async Task EveryFlowShowsBothResults(string name, OperationResult result, InventoryRefresh refresh)
+    {
+        var flow = flows[name];
+        var outcome = await flow.RunAsync(result, refresh);
+        var text = outcome.Title + "\n" + outcome.Message;
+
+        Assert.True(outcome.IsOpen);
+        Assert.Equal(ExpectedSeverity(result, refresh), outcome.Severity);
+        Assert.Equal(result != OperationResult.NotStarted && refresh != InventoryRefresh.Succeeded, outcome.OffersRefresh);
+        Assert.DoesNotContain(runtimeText, text, StringComparison.Ordinal);
+        Assert.Equal(session, outcome.Session);
+
+        if (result == OperationResult.Succeeded)
+            Assert.Equal(refresh == InventoryRefresh.Failed
+                ? flow.Succeeded + ". Inventory refresh failed." : flow.Succeeded, outcome.Title);
+        else
+            Assert.False(outcome.Title.StartsWith(flow.Succeeded, StringComparison.Ordinal), outcome.Title);
+        if (result == OperationResult.Failed)
+            Assert.Equal(flow.Failed, outcome.Title);
+        if (result == OperationResult.Unknown)
+            foreach (var invitation in new[] { "try again", "retry", "repeat", "once more" })
+                Assert.DoesNotContain(invitation, text, StringComparison.OrdinalIgnoreCase);
+        if (result == OperationResult.NotStarted)
+            Assert.DoesNotContain("refresh", text, StringComparison.OrdinalIgnoreCase);
+        else
+            Assert.Contains(refresh == InventoryRefresh.Succeeded
+                ? "Inventory refreshed." : "Refresh inventory to see the current list.", outcome.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EveryOperationResultIsUsedByAFlow() =>
+        Assert.Equal(Enum.GetValues<OperationResult>().Order(), flows.Values.SelectMany(flow => flow.Results).Distinct().Order());
+
+    // ---- The banner
+
+    private static OutcomeBannerViewModel Banner() => Connected(new(strings));
+
+    private static OutcomeBannerViewModel Connected(OutcomeBannerViewModel outcome)
+    {
+        outcome.SetConnectedSession(session);
+        return outcome;
+    }
+
+    private static DateTimeOffset Later(int seconds = 1) => DateTimeOffset.UtcNow.AddSeconds(seconds);
+
+    [Fact]
+    public void ListenersHearEachResultOnceAndEveryFailedRefresh()
+    {
+        var outcome = Banner();
+        var announced = new List<string>();
+        outcome.OpenResultChanged += (_, _) => announced.Add(outcome.Title);
+
+        // The bar announces that it opened, so the model must not add a second announcement.
+        outcome.Show(new(OperationResult.Succeeded, "Archive loaded"), session, InventoryRefresh.Failed);
+        Assert.Empty(announced);
+
+        // The user asked for this read, so its failure is said again although the text is the same.
+        outcome.NoteRefreshFailed();
+        outcome.NoteRefreshed(Later());
+        Assert.Equal(["Archive loaded. Inventory refresh failed.", "Archive loaded"], announced);
+
+        outcome.SetConnectedSession(null);
+        outcome.NoteRefreshed(Later(2));
+        outcome.NoteRefreshFailed();
+        Assert.Equal(2, announced.Count);
+    }
+
+    [Fact]
+    public void ALaterFailedReadDoesNotUndoAConfirmedResult()
+    {
+        var outcome = Banner();
+        outcome.Show(new(OperationResult.Succeeded, "Volume deleted"), session, InventoryRefresh.Succeeded);
+
+        outcome.NoteRefreshFailed();
+
+        Assert.Equal(new(OutcomeSeverity.Success, "Volume deleted", "Inventory refreshed.", false), outcome.Current);
+    }
+
+    [Fact]
+    public void TheStaleNoticeStepsAsideOnlyWhileTheBannerOffersTheRefresh()
+    {
+        var containers = new ContainersViewModel(strings);
+        containers.SetMutationContext(session, session, capabilities);
+        containers.Apply([Container("running")], DateTimeOffset.UtcNow);
+        containers.Outcome.Show(new(OperationResult.Succeeded, "Container stopped"), session);
+        var notified = 0;
+        containers.PropertyChanged += (_, args) => notified += args.PropertyName == nameof(containers.IsStaleNoticeVisible) ? 1 : 0;
+
+        containers.Invalidate();
+        Assert.True(containers.IsSnapshotStale);
+        Assert.False(containers.IsStaleNoticeVisible);
+        Assert.Equal("Container stopped. Inventory refresh failed.", containers.Outcome.Title);
+
+        containers.Outcome.Dismiss();
+        Assert.True(containers.IsStaleNoticeVisible);
+        Assert.True(notified >= 2);
+
+        // A stopped session is news that the banner doesn't have.
+        containers.Outcome.Show(new(OperationResult.Succeeded, "Container stopped"), session, InventoryRefresh.Failed);
+        containers.MarkSessionStopped(DateTimeOffset.UtcNow);
+        Assert.True(containers.IsStaleNoticeVisible);
+    }
+
+    [Fact]
+    public void ImagesHearsEveryFailedReadOfTheSharedList()
+    {
+        var containers = new ContainersViewModel(strings);
+        var images = new ImagesViewModel(strings, containers);
+        Connected(images.Outcome).Show(new(OperationResult.Succeeded, "Image pulled"), session);
+        var announced = 0;
+        images.Outcome.OpenResultChanged += (_, _) => announced++;
+
+        containers.Invalidate(InventoryStaleReason.ImagePull);
+        Assert.Equal(OutcomeSeverity.Success, images.Outcome.Severity);
+        containers.Invalidate();
+        containers.Invalidate();
+
+        Assert.Equal("Image pulled. Inventory refresh failed.", images.Outcome.Title);
+        Assert.Equal(2, announced);
+    }
+
+    [Fact]
+    public void TheFooterBlamesTheReadAndNeverTheOperation()
+    {
+        var snapshot = new Inventory([], [], DateTimeOffset.Now);
+        var status = new SessionStatusSummary("Connected", "Connected", SessionStatusTone.Caution, "", SessionStatusPrimaryAction.None);
+        var text = ShellFooterText.Compose(
+            status, snapshot, ContainerInventoryState.Stale, strings, InventoryStaleReason.ReadFailed);
+        Assert.EndsWith("The last refresh failed.", text, StringComparison.Ordinal);
+
+        foreach (var (locale, word) in new[]
+                 {
+                     ("en-US", "operation"), ("de-DE", "Operation"), ("de-DE", "Vorgang"), ("es-ES", "operación"),
+                     ("fr-FR", "opération"), ("ja-JP", "操作")
+                 })
+            Assert.DoesNotContain(word, Resources(locale)["ShellSnapshotStale"], StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("es-ES")]
+    [InlineData("fr-FR")]
+    [InlineData("ja-JP")]
+    public void EveryLanguageNamesBothResultsAndTheTarget(string locale)
+    {
+        var table = Resources(locale);
+        var local = new ResourceStrings(key => table[key]);
+        var loaded = new OperationReport(OperationResult.Succeeded, table["ImageLoadSucceeded"]);
+
+        var failedRead = OutcomeRule.Present(local, loaded, InventoryRefresh.Failed);
+        Assert.StartsWith(table["ImageLoadSucceeded"], failedRead.Title, StringComparison.Ordinal);
+        Assert.True(failedRead.Title.Length > table["ImageLoadSucceeded"].Length + 5);
+        Assert.Contains("PodWin", OutcomeRule.Present(local, loaded, InventoryRefresh.NotRun, reconnectTo: "PodWin").Message,
+            StringComparison.Ordinal);
+        Assert.Contains("smoke-web", OperationReport.Unknown(local, "smoke-web").Detail, StringComparison.Ordinal);
+        Assert.Contains("smoke-web", OperationReport.Failed(local, "ContainersDeleteFailed", "smoke-web").Detail, StringComparison.Ordinal);
+        // Titles are joined into sentences, so none of them may end like one.
+        foreach (var key in table.Keys.Where(key => key.StartsWith("Containers", StringComparison.Ordinal) ||
+                     key.StartsWith("Volumes", StringComparison.Ordinal) || key.StartsWith("Networks", StringComparison.Ordinal) ||
+                     key is "ImageLoadSucceeded" or "ImagePullOutcomeSucceededTitle" or "ContainerRunOutcomeRunningTitle" ||
+                     key.StartsWith("ImagesRemoveSucceeded", StringComparison.Ordinal))
+                     .Where(key => key.EndsWith("Succeeded", StringComparison.Ordinal) || key.EndsWith("SucceededOne", StringComparison.Ordinal) ||
+                         key.EndsWith("Title", StringComparison.Ordinal) && key.StartsWith("Image", StringComparison.Ordinal)))
+            Assert.DoesNotMatch(@"[.。]$", table[key]);
+    }
+
+    [Fact]
+    public void TheRefreshButtonReadsOneSessionAndRepeatsNothing()
+    {
+        var window = SourceTree.Read(Path.Combine("src", "PodWin.App", "MainWindow.xaml.cs")).ReplaceLineEndings("\n");
+        var start = window.IndexOf("    // \"Refresh inventory\" in a result banner.", StringComparison.Ordinal);
+        var end = window.IndexOf("    private async Task<bool> MutateContainerAsync(", start, StringComparison.Ordinal);
+        Assert.True(start > 0 && end > start);
+        var reads = window[start..end];
+
+        Assert.Contains("() => connectedSession == session, token", reads, StringComparison.Ordinal);
+        Assert.Contains("if (connectedSession != session)\n            return;", reads, StringComparison.Ordinal);
+        foreach (var mutation in new[] { "LoadImageAsync", "PullImageAsync", "RunContainerAsync", "MutateContainer", "Remove", "Delete" })
+            Assert.DoesNotContain(mutation, reads, StringComparison.Ordinal);
+    }
+
+    // ---- The flows, driven through the real view models with injected results
+
+    private static async Task<OutcomeBannerViewModel> LoadAsync(OperationResult result, InventoryRefresh refresh)
+    {
+        var outcome = Banner();
+        await new ImageLoadViewModel(strings, outcome).RunAsync(session, (_, _) => Task.FromResult(new ImageLoadResult(
+                result switch
+                {
+                    OperationResult.Succeeded => ImageLoadOutcome.Succeeded,
+                    OperationResult.Canceled => ImageLoadOutcome.Canceled,
+                    _ => ImageLoadOutcome.Failed
+                }, ImageLoadRefusal.None, ArchiveStageFailure.None, null, new(ArchiveCleanupState.Succeeded), Dispatched: true)),
+            _ => refresh == InventoryRefresh.Failed
+                ? throw new IOException(runtimeText) : Task.FromResult(new ImageLoadRefresh(refresh)), default);
+        return outcome;
+    }
+
+    private static async Task<OutcomeBannerViewModel> PullAsync(OperationResult result, InventoryRefresh refresh)
+    {
+        var outcome = Banner();
+        var pull = new ImagePullViewModel(strings, outcome) { Reference = "alpine" };
+        await pull.RunAsync(session, (_, token) =>
+        {
+            switch (result)
+            {
+                case OperationResult.Succeeded:
+                    return Task.CompletedTask;
+                case OperationResult.Canceled:
+                    pull.CancelCommand.Execute(null);
+                    return Task.FromCanceled(token);
+                case OperationResult.Unknown:
+                    return Task.FromException(new TimeoutException(runtimeText));
+                default:
+                    return Task.FromException(new InvalidOperationException(runtimeText));
+            }
+        }, default);
+        if (refresh == InventoryRefresh.Succeeded)
+            outcome.NoteRefreshed(Later());
+        else if (refresh == InventoryRefresh.Failed)
+            outcome.NoteRefreshFailed();
+        return outcome;
+    }
+
+    private static Task<OutcomeBannerViewModel> RunContainerAsync(OperationResult result, InventoryRefresh refresh)
+    {
+        var outcome = Banner();
+        outcome.Show(ContainerRunOutcomePresenter.Report(strings, new(result switch
+        {
+            OperationResult.NotStarted => OrdinaryContainerRunOutcome.Refused,
+            OperationResult.Succeeded => OrdinaryContainerRunOutcome.Running,
+            OperationResult.NeedsAttention => OrdinaryContainerRunOutcome.ExitedQuickly,
+            OperationResult.Failed => OrdinaryContainerRunOutcome.CreateFailed,
+            _ => OrdinaryContainerRunOutcome.Unknown
+        }, OrdinaryContainerRunFailure.Unclassified, null, null, null)), session, ContainerRunOutcomePresenter.Refresh(
+            refresh == InventoryRefresh.Succeeded ? ContainerRunPostRun.Refreshed : ContainerRunPostRun.RefreshFailed));
+        return Task.FromResult(outcome);
+    }
+
+    private static ContainerSummary Container(string state) => new(containerId, "web", "nginx:latest", state, "status", "");
+
+    private static async Task<OutcomeBannerViewModel> ContainerAsync(
+        ContainerMutationAction action, OperationResult result, InventoryRefresh refresh)
+    {
+        var model = new ContainersViewModel(strings) { CanRefresh = true };
+        model.SetMutationContext(session, session, capabilities);
+        model.Apply([Container(action == ContainerMutationAction.Start ? "exited" : "running")], DateTimeOffset.UtcNow);
+        await model.MutateAsync(
+            Assert.Single(model.Items), action,
+            (_, _) => Task.FromResult<ContainerMutationOptions?>(new(false, false)),
+            (_, _, _, _, _, _) => Task.FromResult(result switch
+            {
+                OperationResult.Succeeded or OperationResult.NeedsAttention => ContainerLifecycleItemStatus.Succeeded,
+                OperationResult.Failed => ContainerLifecycleItemStatus.Failed,
+                OperationResult.NotStarted => ContainerLifecycleItemStatus.NotAttempted,
+                _ => ContainerLifecycleItemStatus.Unknown
+            }),
+            _ => refresh == InventoryRefresh.Failed
+                ? throw new IOException(runtimeText)
+                : Task.FromResult(new Inventory(
+                    [Container(result == OperationResult.NeedsAttention ? "exited" : "running")], [], DateTimeOffset.UtcNow)),
+            default);
+        // Without a read, nobody knows yet that a started container exited. The next read finds out.
+        if (result == OperationResult.NeedsAttention && refresh == InventoryRefresh.Failed)
+        {
+            Assert.Equal("Container started. Inventory refresh failed.", model.Outcome.Title);
+            model.Apply([Container("exited")], Later());
+            model.Outcome.Show(new(OperationResult.NeedsAttention, model.Outcome.Title), session, InventoryRefresh.Failed);
+        }
+        Assert.Equal("", model.ContainerActionStatus);
+        return model.Outcome;
+    }
+
+    private static async Task<OutcomeBannerViewModel> RemoveImagesAsync(
+        bool prune, OperationResult result, InventoryRefresh refresh)
+    {
+        var tag = prune ? "<none>" : "latest";
+        var inventory = new Inventory([],
+            prune
+                ? [new(firstImage, "<none>", tag, "1 MB"), new(secondImage, "<none>", tag, "1 MB")]
+                : [new(firstImage, "nginx", tag, "1 MB")], DateTimeOffset.UtcNow);
+        var model = new ImagesViewModel(strings) { CanRefresh = true };
+        model.SetMutationContext(inventory, session, capabilities);
+        model.Apply(inventory.Images, inventory.Containers, inventory.CapturedAt);
+        await model.MutateAsync(
+            prune ? null : Assert.Single(model.Items), session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+            (plan, _) => Task.FromResult(new ImageMutationExecutionResult(plan.Targets.Select((target, index) =>
+                new ImageMutationItemResult(target.ImageId, result switch
+                {
+                    OperationResult.Succeeded => ImageMutationItemStatus.Succeeded,
+                    OperationResult.NeedsAttention => index == 0 ? ImageMutationItemStatus.Succeeded : ImageMutationItemStatus.Failed,
+                    OperationResult.Failed => ImageMutationItemStatus.Failed,
+                    OperationResult.NotStarted => ImageMutationItemStatus.NotAttempted,
+                    _ => ImageMutationItemStatus.Unknown
+                }, runtimeText)).ToArray(), false)),
+            _ => refresh == InventoryRefresh.Failed ? throw new IOException(runtimeText) : Task.FromResult(inventory),
+            default);
+        return model.Outcome;
+    }
+
+    private static async Task<OutcomeBannerViewModel> DeleteVolumeAsync(OperationResult result, InventoryRefresh refresh)
+    {
+        var volume = new VolumeSummary
+        {
+            Availability = "", Driver = "local", Group = "", Labels = "", Links = "", Mountpoint = "/data",
+            Name = "data", Scope = "local", Size = "1 GB", Status = ""
+        };
+        var inventory = new VolumeInventory(session, [new(volume, 0)], DateTimeOffset.UtcNow, null);
+        var model = new VolumesViewModel(strings);
+        model.SetSessionConnected(true, session);
+        model.CanRefresh = true;
+        model.Apply(inventory, capabilities);
+        await model.DeleteAsync(
+            Assert.Single(model.Items), (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new VolumeMutationExecutionResult([new("data", result switch
+            {
+                OperationResult.Succeeded => VolumeMutationItemStatus.Succeeded,
+                OperationResult.Failed => VolumeMutationItemStatus.Failed,
+                OperationResult.NotStarted => VolumeMutationItemStatus.NotAttempted,
+                _ => VolumeMutationItemStatus.Unknown
+            }, runtimeText)], false)),
+            _ => refresh == InventoryRefresh.Failed ? throw new IOException(runtimeText) : Task.FromResult(inventory),
+            capabilities, default);
+        return model.Outcome;
+    }
+
+    private static async Task<OutcomeBannerViewModel> DeleteNetworkAsync(OperationResult result, InventoryRefresh refresh)
+    {
+        var network = WslcJson.ParseNetworkInspect($$"""
+            [{"Id":"{{networkId}}","Name":"podwin-empty","Created":"2026-01-01T00:00:00Z","Driver":"bridge","Scope":"local",
+              "EnableIPv4":true,"EnableIPv6":false,"Internal":false,"Attachable":false,"Ingress":false,"ConfigOnly":false,
+              "ConfigFrom":{"Network":""},"IPAM":{"Driver":"default","Config":[],"Options":{} },"Options":{},"Labels":{},
+              "Containers":{},"Status":{} }]
+            """);
+        var inventory = new NetworkMutationInventory(session, [new(network, 0)]);
+        var model = new NetworksViewModel(strings, new Reader(), () => true);
+        model.SetSessionConnected(session);
+        model.UpdateAvailability();
+        model.Apply(inventory, capabilities);
+        await model.DeleteAsync(
+            Assert.Single(model.Items), (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new NetworkMutationExecutionResult(result switch
+            {
+                OperationResult.Succeeded => NetworkMutationStatus.Succeeded,
+                OperationResult.Failed => NetworkMutationStatus.Failed,
+                OperationResult.NotStarted => NetworkMutationStatus.NotAttempted,
+                _ => NetworkMutationStatus.Unknown
+            }, false, runtimeText)),
+            _ => refresh == InventoryRefresh.Failed ? throw new IOException(runtimeText) : Task.FromResult(inventory),
+            capabilities, default);
+        return model.Outcome;
+    }
+
+    private sealed class Reader : INetworkReader
+    {
+        public RuntimeSession? Target => session;
+        public Task<IReadOnlyList<NetworkInspect>> ReadAsync(
+            RuntimeSession target, RuntimeCapabilityContext context, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+    }
+
+    private static Dictionary<string, string> Resources(string locale) =>
+        XDocument.Load(Path.Combine(SourceTree.Root(), "src", "PodWin.App", "Strings", locale, "Resources.resw"))
+            .Root!.Elements("data")
+            .ToDictionary(data => (string)data.Attribute("name")!, data => (string)data.Element("value")!, StringComparer.Ordinal);
+}

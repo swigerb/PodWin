@@ -15,7 +15,7 @@ public enum VolumeInventoryState
     Stale
 }
 
-public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObject
+public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOffset>? utcNow = null) : ObservableObject
 {
     private IReadOnlyList<VolumeSummary>? volumes;
     private VolumeInventory? mutationInventory;
@@ -74,8 +74,15 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
     public partial string EmptyStateSubtitle { get; private set; } =
         strings.GetString("VolumesEmptySubtitleNotConnected");
 
+    /// <summary>Why a deletion could not start. What a deletion did is in <see cref="Outcome"/>.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDeleteStatusVisible))]
     public partial string DeleteStatus { get; private set; } = "";
+
+    public bool IsDeleteStatusVisible => DeleteStatus.Length > 0;
+
+    /// <summary>The latest deletion and the list read that followed it.</summary>
+    public OutcomeBannerViewModel Outcome { get; } = new(strings, utcNow);
 
     public string ConnectActionText => strings.GetString("EmptyStateConnectActionText");
     public EmptyStateActionKind EmptyStateAction => RuntimeAvailability != RuntimeAvailability.Available
@@ -174,9 +181,10 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
             SelectedVolume = selected;
     }
 
-    public void SetSessionConnected(bool connected)
+    public void SetSessionConnected(bool connected, RuntimeSession? session = null)
     {
         DeleteStatus = "";
+        Outcome.SetConnectedSession(connected ? session : null);
         if (IsSessionConnected == connected)
             return;
         IsSessionConnected = connected;
@@ -231,11 +239,13 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
             var snapshot = await read(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             Apply(snapshot, capabilities);
+            Outcome.NoteRefreshed(snapshot.CapturedAt);
             return snapshot;
         }
         catch
         {
             SetState(volumes is null ? VolumeInventoryState.Failed : VolumeInventoryState.Stale);
+            Outcome.NoteRefreshFailed();
             throw;
         }
     }
@@ -250,6 +260,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
         CancellationToken cancellationToken)
     {
         DeleteStatus = "";
+        Outcome.Dismiss();
         ArgumentNullException.ThrowIfNull(confirm);
         ArgumentNullException.ThrowIfNull(execute);
         ArgumentNullException.ThrowIfNull(read);
@@ -283,6 +294,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
                 string.Empty)], WasCanceled: false);
         }
 
+        var refresh = InventoryRefresh.Succeeded;
         try
         {
             await ReadMutationInventoryAsync(read, capabilities, cancellationToken);
@@ -293,21 +305,20 @@ public sealed partial class VolumesViewModel(IUiStrings strings) : ObservableObj
         }
         catch
         {
-            if (result.Items.Any(item => item.Status == VolumeMutationItemStatus.Succeeded))
-                DeleteStatus = strings.GetString("VolumesDeleteRefreshUnknown");
-            else
-                DeleteStatus = strings.GetString("VolumesDeleteOutcomeUnknown");
-            return false;
+            refresh = InventoryRefresh.Failed;
         }
 
         var status = result.Items.Single().Status;
-        DeleteStatus = strings.GetString(status switch
+        Outcome.Show(status switch
         {
-            VolumeMutationItemStatus.Succeeded => "VolumesDeleteSucceeded",
-            VolumeMutationItemStatus.Unknown => "VolumesDeleteOutcomeUnknown",
-            _ => "VolumesDeleteFailed"
-        });
-        return status == VolumeMutationItemStatus.Succeeded;
+            VolumeMutationItemStatus.Succeeded =>
+                new(OperationResult.Succeeded, strings.GetString("VolumesDeleteSucceeded")),
+            VolumeMutationItemStatus.Unknown => OperationReport.Unknown(strings, target.Name),
+            VolumeMutationItemStatus.NotAttempted => new(OperationResult.NotStarted,
+                strings.GetString("VolumesDeleteFailed"), strings.GetString("OutcomeNothingChanged")),
+            _ => OperationReport.Failed(strings, "VolumesDeleteFailed", target.Name)
+        }, plan.Session, refresh);
+        return status == VolumeMutationItemStatus.Succeeded && refresh == InventoryRefresh.Succeeded;
     }
 
     public void Apply(VolumeInventory snapshot, RuntimeCapabilityContext capabilities)

@@ -16,12 +16,27 @@ public sealed partial class ContainersViewModel : ObservableObject
     private DateTimeOffset? capturedAt;
     private DateTimeOffset? sessionStoppedAt;
 
-    public ContainersViewModel(IUiStrings strings)
+    public ContainersViewModel(IUiStrings strings, TimeProvider? timeProvider = null)
     {
         this.strings = strings;
+        Outcome = new(strings, timeProvider is null ? null : timeProvider.GetUtcNow);
+        Outcome.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(OutcomeBannerViewModel.OffersRefresh))
+                OnPropertyChanged(nameof(IsStaleNoticeVisible));
+        };
         InventoryStatus = strings.GetString("ContainersNotConnected");
         UpdateEmptyState();
     }
+
+    /// <summary>The latest container action and the list read that followed it.</summary>
+    public OutcomeBannerViewModel Outcome { get; }
+
+    /// <summary>
+    /// A read of the shared inventory failed. Unlike a state change, it's raised for every failure, so a second
+    /// failed refresh is still reported.
+    /// </summary>
+    public event EventHandler? ReadFailed;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsInventoryToolbarVisible))]
@@ -44,6 +59,7 @@ public sealed partial class ContainersViewModel : ObservableObject
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsStale));
             OnPropertyChanged(nameof(IsSnapshotStale));
+            OnPropertyChanged(nameof(IsStaleNoticeVisible));
             OnPropertyChanged(nameof(IsStatusVisible));
         }
     }
@@ -92,6 +108,7 @@ public sealed partial class ContainersViewModel : ObservableObject
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsSessionStopped));
             OnPropertyChanged(nameof(IsSnapshotStale));
+            OnPropertyChanged(nameof(IsStaleNoticeVisible));
             OnPropertyChanged(nameof(CanReadLogs));
             OnPropertyChanged(nameof(CanCopyIds));
             OnPropertyChanged(nameof(CanUseRows));
@@ -197,6 +214,8 @@ public sealed partial class ContainersViewModel : ObservableObject
     public bool IsStale => InventoryState == ContainerInventoryState.Stale;
     public bool IsSessionStopped => SessionStoppedAt is not null;
     public bool IsSnapshotStale => IsSessionStopped || IsStale;
+    // A result banner that offers the refresh already says that the list is out of date.
+    public bool IsStaleNoticeVisible => IsSnapshotStale && (IsSessionStopped || !Outcome.OffersRefresh);
     public string StaleSnapshotMessage
     {
         get
@@ -340,6 +359,7 @@ public sealed partial class ContainersViewModel : ObservableObject
             // Do not display exception content: runtime output is untrusted.
             StaleReason = InventoryStaleReason.ReadFailed;
             SetState(containers is null ? ContainerInventoryState.Failed : ContainerInventoryState.Stale);
+            NoteReadFailed();
             throw;
         }
     }
@@ -354,6 +374,8 @@ public sealed partial class ContainersViewModel : ObservableObject
         SessionStoppedAt = null;
         StaleReason = null;
         SetState(rows is null ? ContainerInventoryState.Unknown : ContainerInventoryState.Ready);
+        if (rows is not null)
+            Outcome.NoteRefreshed(capturedAt, unconfirmedStart is { } start ? StartReport(start, rows) : null);
     }
 
     public void MarkSessionStopped(DateTimeOffset stoppedAt)
@@ -387,6 +409,14 @@ public sealed partial class ContainersViewModel : ObservableObject
     {
         StaleReason = reason;
         SetState(containers is null ? ContainerInventoryState.Failed : ContainerInventoryState.Stale);
+        if (reason == InventoryStaleReason.ReadFailed)
+            NoteReadFailed();
+    }
+
+    private void NoteReadFailed()
+    {
+        Outcome.NoteRefreshFailed();
+        ReadFailed?.Invoke(this, EventArgs.Empty);
     }
 
     private void SetState(ContainerInventoryState state)

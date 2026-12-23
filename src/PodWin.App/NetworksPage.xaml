@@ -82,8 +82,13 @@
                            Visibility="{x:Bind ViewModel.IsCopyStatusVisible, Mode=OneWay}"
                            AutomationProperties.AutomationId="NetworksCopyStatus"
                            AutomationProperties.LiveSetting="Polite" />
+                <controls:OutcomeBar x:Name="NetworksOutcomeBar" OutcomeId="NetworksOutcome"
+                                     Outcome="{x:Bind ViewModel.Outcome, Mode=OneWay}"
+                                     CanRead="{x:Bind ViewModel.CanRead, Mode=OneWay}"
+                                     RefreshRequested="Outcome_RefreshRequested" />
                 <TextBlock Text="{x:Bind ViewModel.DeleteStatus, Mode=OneWay}" TextWrapping="Wrap"
                            Style="{StaticResource PodWinDescriptionStyle}"
+                           Visibility="{x:Bind ViewModel.IsDeleteStatusVisible, Mode=OneWay}"
                            AutomationProperties.AutomationId="NetworksDeleteStatus"
                            AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
