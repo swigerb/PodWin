@@ -266,6 +266,8 @@ public sealed class ImageArchiveRefusalTests
             Model: model => { model.Members.Add(Member.File("docs", [1])); model.Members.Add(Member.Dir("docs")); }),
         new("too-many-members", ImageArchiveRefusal.TooManyMembers,
             Limits: model => Lower(limits => limits with { MaxOuterMembers = model.Members.Count - 1 }), Detail: Defect.AnyDetail),
+        new("names-and-links-are-over-the-total-that-is-held-in-memory", ImageArchiveRefusal.MemberTextTooLarge, Detail: "100",
+            Limits: _ => Lower(limits => limits with { MaxMemberTextBytes = 100 })),
         new("device-in-the-outer-archive", ImageArchiveRefusal.UnsupportedMemberType, Model: model => model.Members.Add(Member.Of("null", '3'))),
         new("pipe-in-the-outer-archive", ImageArchiveRefusal.UnsupportedMemberType, Model: model => model.Members.Add(Member.Of("fifo", '6'))),
 
@@ -498,6 +500,10 @@ public sealed class ImageArchiveRefusalTests
                 ReplaceWithLink(model.Layers[1], "../" + model.Layers[0].Name);
                 ReplaceWithLink(model.Layers[2], "../" + model.Layers[1].Name);
             }),
+        // The link would be followed, but its target is longer than the reader keeps, so nothing can follow it.
+        new("legacy-link-target-is-over-the-limit-for-a-target", ImageArchiveRefusal.LinkOutsideArchive, AppliesTo: Legacy, Layer: 2,
+            Model: model => ReplaceWithLink(model.Layers[1], "../" + model.Layers[0].Name),
+            Limits: _ => Lower(limits => limits with { MaxLinkTargetBytes = 20 })),
         new("legacy-hard-link-leaves-the-archive", ImageArchiveRefusal.LinkOutsideArchive, AppliesTo: Legacy, Layer: 2,
             Model: model => ReplaceWithHardLink(model.Layers[1], "../" + model.Layers[0].Name)),
         new("legacy-link-points-to-another-layer", ImageArchiveRefusal.DiffIdMismatch, AppliesTo: Legacy, Layer: 2,

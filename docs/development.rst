@@ -1218,10 +1218,22 @@ needs a big file:
   writes USTAR headers; 128 layers; 1,000,000 entries in all layers together; 4,096
   members of the outer archive; 8 tags;
 * a PAX or GNU extension record: 1 MiB, checked before it is read;
-* JSON: 1 MiB for one document, 32 MiB for all documents held in memory together, and
+* the names and link targets of the members of the outer archive: 8 MiB together in
+  memory, two bytes for each character. A link target of more than 4,096 bytes is not
+  kept, because nothing can follow it;
+* JSON: 1 MiB for one document, 8 MiB for all documents held in memory together, and
   32 levels;
 * gzip: a stream is stopped when it gave out more than 256 MiB and that is more than 200
   times its input. A gzip file may unpack to at most 33 GiB.
+
+These limits keep the memory of a check below 64 MiB for any input. Until the check is
+over, at most 20 MiB stay: 4 MiB of records for 4,096 members, 8 MiB of names and link
+targets and 8 MiB of JSON. For a moment more is in use: while a layer is read, the
+extension records of one entry and the copies of them, and while the manifest is
+resolved, the three documents that are open at once in an OCI layout with the arrays that
+the JSON parser keeps for them. That is at most 34 MiB, and 54 MiB with what stays. A
+test adds this up from the values of ``ImageArchiveLimits``, so that a limit that is
+raised cannot break it without a test failing.
 
 The second pass is staging. It reads the source from its start once more and writes the
 private archive in the order below: the config, each layer unpacked, and the manifest

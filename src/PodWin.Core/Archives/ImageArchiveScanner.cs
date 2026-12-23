@@ -40,8 +40,8 @@ internal sealed class OuterMember
     public StoredCompression Compression { get; set; }
     public LayerScan? Layer { get; set; }
 
-    /// <summary>Why the member is not a usable layer. Kept until a manifest names the member.</summary>
-    public ImageArchiveRefusedException? LayerFailure { get; set; }
+    /// <summary>Why the member is not a usable layer. Kept until a manifest names the member. Not the exception: it holds a stack trace.</summary>
+    public ImageArchiveRefusalInfo? LayerFailure { get; set; }
 }
 
 internal sealed class ArchiveScan
@@ -68,6 +68,7 @@ internal sealed class ScanBudget(ImageArchiveLimits limits)
 {
     private long unpacked;
     private long entries;
+    private long text;
 
     public void AddEntry()
     {
@@ -82,6 +83,14 @@ internal sealed class ScanBudget(ImageArchiveLimits limits)
             throw new ImageArchiveRefusedException(ImageArchiveRefusal.UnpackedTooLarge, detail: Digits(limits.MaxUnpackedBytes));
     }
 
+    /// <summary>A name or a link target of a member that stays in memory. A character is held as two bytes.</summary>
+    public void AddText(int characters)
+    {
+        text += 2L * characters;
+        if (text > limits.MaxMemberTextBytes)
+            throw new ImageArchiveRefusedException(ImageArchiveRefusal.MemberTextTooLarge, detail: Digits(limits.MaxMemberTextBytes));
+    }
+
     internal static string Digits(long value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }
 
@@ -90,6 +99,30 @@ internal sealed class ScanBudget(ImageArchiveLimits limits)
 /// size of every member and the hash of the files that it reads to the end. A member that looks like a layer is also read
 /// as a tar archive to count its entries and to hash the unpacked bytes.
 /// </summary>
+/// <remarks>
+/// <para>
+/// <b>Memory.</b> Whatever the input, the check needs less than 64 MiB. The limits are what bounds it, and a test adds up the
+/// worst case from the values of <see cref="ImageArchiveLimits"/>, so that raising a limit cannot break this without a test
+/// failing. What stays in memory until the check is over, at the product limits:
+/// </para>
+/// <list type="number">
+/// <item>One record for each member, at most 4,096 of them: the record, the hash text, the facts of a layer, the refusal of a
+/// damaged layer (the facts of it, not the exception, which holds a stack trace) and the entries of the two indexes that find
+/// a member by name. About 260 bytes were measured; 1 KiB is counted. 4 MiB.</item>
+/// <item>The names and the link targets: 8 MiB together (<see cref="ImageArchiveLimits.MaxMemberTextBytes"/>, two bytes for
+/// each character). A link target of more than 4,096 bytes is not kept: nothing can follow it, and keeping it let 4,096 links
+/// with a PAX record of almost 1 MiB each take 8 GiB from a file of 21 MB.</item>
+/// <item>The JSON documents: 8 MiB together, and 1 MiB for one.</item>
+/// </list>
+/// <para>
+/// That is 20 MiB when the scan is over. For a moment more: while layers are read, one entry of the reader of the layer holds
+/// its extension records (the record and its path, the GNU long name and long link, and copies of them: 8 MiB), the decoded
+/// name (2 MiB) and the entry of the outer reader that waits (2 MiB): 13 MiB with the buffers of gzip, so 33 MiB. While the
+/// manifest is resolved, the JSON parser keeps 12 bytes for each token of a document in an array that it rents in steps of
+/// powers of two, which is 8 MiB for a document of 1 MiB; three documents are open at once in an OCI layout; and the check for
+/// repeated property names holds up to 10 MiB of names. That is 34 MiB for 20 MiB that stay, so 54 MiB.
+/// </para>
+/// </remarks>
 internal sealed class ImageArchiveScanner(
     ImageArchiveLimits limits, IProgress<ArchiveCopyProgress>? progress, CancellationToken token)
 {
@@ -146,8 +179,9 @@ internal sealed class ImageArchiveScanner(
                 throw new ImageArchiveRefusedException(ImageArchiveRefusal.DuplicateName);
 
             string? linkName = null;
-            if (entry.Kind is TarKind.Symlink or TarKind.Hardlink)
+            if (entry.Kind is TarKind.Symlink or TarKind.Hardlink && entry.LinkNameLength <= limits.MaxLinkTargetBytes)
                 linkName = TryDecode(entry.LinkName);
+            budget.AddText(name.Length + (linkName?.Length ?? 0));
             var member = new OuterMember
             {
                 Index = (int)entry.Number - 1,
@@ -259,7 +293,7 @@ internal sealed class ImageArchiveScanner(
         catch (ImageArchiveRefusedException exception) when (
             exception.Reason is not (ImageArchiveRefusal.TooManyEntries or ImageArchiveRefusal.UnpackedTooLarge))
         {
-            member.LayerFailure = exception;
+            member.LayerFailure = exception.ToInfo();
             // What a damaged layer gave out before it failed was still unpacked, and counts against the total, so that many
             // small streams that each expand far cannot be used to keep PodWin busy.
             if (measuring is not null)

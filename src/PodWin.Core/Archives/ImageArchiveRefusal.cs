@@ -50,6 +50,9 @@ public enum ImageArchiveRefusal
     /// <summary>Two members have the same name, also when only upper and lower case differ.</summary>
     DuplicateName,
 
+    /// <summary>The names and link targets of the members of the outer archive are larger together than PodWin keeps in memory.</summary>
+    MemberTextTooLarge,
+
     /// <summary>A device, a pipe or another kind of member that an image archive never holds.</summary>
     UnsupportedMemberType,
 

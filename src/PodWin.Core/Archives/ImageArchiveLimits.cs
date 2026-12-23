@@ -34,6 +34,18 @@ internal sealed record ImageArchiveLimits
     /// <summary>One PAX or GNU extension record, checked before it is read.</summary>
     public int MaxExtensionRecordBytes { get; init; } = 1024 * 1024;
 
+    /// <summary>
+    /// The target of a link in the outer archive. A longer one is not kept: <c>LinkTarget</c> of the resolver refuses a target
+    /// of more than 4,096 characters anyway, and nothing else reads it.
+    /// </summary>
+    public int MaxLinkTargetBytes { get; init; } = 4096;
+
+    /// <summary>
+    /// The names and link targets of the members of the outer archive that stay in memory until the check is over, counted as
+    /// two bytes for each character. Real archives use a few hundred kilobytes. See the worst case in <see cref="ImageArchiveScanner"/>.
+    /// </summary>
+    public long MaxMemberTextBytes { get; init; } = 8L * 1024 * 1024;
+
     /// <summary>A gzip stream is stopped when it gives out more than this and more than <see cref="GzipRatio"/> times its input.</summary>
     public long GzipRatioFloorBytes { get; init; } = 256L * 1024 * 1024;
 
@@ -46,5 +58,5 @@ internal sealed record ImageArchiveLimits
     public long MaxOuterBytes { get; init; } = 33L * 1024 * 1024 * 1024;
 
     /// <summary>All JSON documents of one archive that are held in memory at once.</summary>
-    public long MaxJsonBufferBytes { get; init; } = 32L * 1024 * 1024;
+    public long MaxJsonBufferBytes { get; init; } = 8L * 1024 * 1024;
 }

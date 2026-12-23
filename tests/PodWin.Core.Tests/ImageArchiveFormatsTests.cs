@@ -178,6 +178,35 @@ public sealed class ImageArchiveFormatsTests
     }
 
     [Theory]
+    [InlineData(4096, true)]
+    [InlineData(4097, false)]
+    public void ALayerLinkWhoseTargetIsAsLongAsTheReaderKeepsIsFollowedAndALongerOneIsNot(int length, bool followed)
+    {
+        var repeated = new TinyImage { Layers = [image.Layers[0], image.Layers[1], image.Layers[0]] };
+        var model = ImageArchiveBuilder.DockerLegacy(repeated);
+        var link = model.Layers[2];
+
+        // Parts that are a dot, and one that goes down and up again, make the text as long as wanted and lead to the same place.
+        var padding = length - ("../" + model.Layers[0].Name).Length;
+        var parts = padding % 2 == 0 ? "" : "x/../";
+        parts += string.Concat(Enumerable.Repeat("./", (padding - parts.Length) / 2));
+        var target = "../" + parts + model.Layers[0].Name;
+        Assert.Equal(length, target.Length);
+        // A target of more than 100 bytes needs a PAX record, which comes before the entry that it is for.
+        link.Link = "";
+        model.Members.Insert(
+            model.Members.IndexOf(link), Member.Bytes(new RawTar().Pax(("linkpath", target)).ToArray(endBlocks: 0)));
+
+        if (followed)
+            AssertSameBytes(ArchiveRun.Expected(repeated), ArchiveRun.Output(model.ToTar()));
+        else
+        {
+            var refusal = ArchiveRun.Refusal(model.ToTar());
+            Assert.Equal((ImageArchiveRefusal.LinkOutsideArchive, 3), (refusal.Reason, refusal.Layer));
+        }
+    }
+
+    [Theory]
     [MemberData(nameof(Layouts))]
     public void GzipLayersAtEveryLevelAreRead(string layout)
     {
