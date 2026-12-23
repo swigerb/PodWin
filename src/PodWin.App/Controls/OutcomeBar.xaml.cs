@@ -58,6 +58,13 @@ public sealed partial class OutcomeBar : UserControl
     /// <summary>Raised by <b>Refresh inventory</b>. The page reads its list. It must never repeat the operation.</summary>
     public event EventHandler? RefreshRequested;
 
+    /// <summary>
+    /// Raised after the bar opened, closed or showed another result, once the page has had its layout pass. A bar that
+    /// closes is collapsed, and a collapsed element is not laid out, so it raises no SizeChanged. A page that shares its
+    /// room with the result learns from this that the room it gave has to change.
+    /// </summary>
+    public event EventHandler? ResultChanged;
+
     public OutcomeBannerViewModel? Outcome
     {
         get => outcome;
@@ -149,10 +156,13 @@ public sealed partial class OutcomeBar : UserControl
     {
         if (outcome?.Current is not { } current)
         {
+            var wasShown = shown is not null;
             shown = null;
             StopReveal();
             Bar.IsOpen = false;
             Visibility = Visibility.Collapsed;
+            if (wasShown)
+                RaiseResultChanged();
             return;
         }
         var next = ShownOutcome.Of(current, ShowsTitle);
@@ -178,12 +188,19 @@ public sealed partial class OutcomeBar : UserControl
             // window that follows an opening, and the result that it brings has another height, and no button, and
             // focus goes back to the toolbar. So it is brought into view again, whenever it happens.
             if (isNewResult)
+            {
                 StartReveal();
+                RaiseResultChanged();
+            }
             return;
         }
         Bar.IsOpen = true;
         StartReveal();
+        RaiseResultChanged();
     }
+
+    private void RaiseResultChanged() =>
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => ResultChanged?.Invoke(this, EventArgs.Empty));
 
     private void ApplyRefreshState() => RefreshButton.IsEnabled = CanRead && outcome?.CanReadSession == true;
 

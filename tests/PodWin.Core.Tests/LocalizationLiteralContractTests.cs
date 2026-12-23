@@ -230,6 +230,7 @@ public sealed class LocalizationLiteralContractTests
             @"src\PodWin.App\ContainersPage.xaml|Auto",
             @"src\PodWin.App\ImagesPage.xaml.cs|ImagesConnectSession",
             @"src\PodWin.App\ImagesPage.xaml.cs|ImagesClearFilters",
+            @"src\PodWin.App\ImagesPage.xaml.cs|NativeSmokeImagesSplit;Cap={};Usual={};Host={};Result={}",
             @"src\PodWin.App\VolumesPage.xaml.cs|WideVolumes",
             @"src\PodWin.App\VolumesPage.xaml.cs|NarrowVolumes",
             @"src\PodWin.App\NetworksPage.xaml.cs|WideNetworks",

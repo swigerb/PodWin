@@ -5,6 +5,67 @@
     return $box
 }
 
+# Where the Images page split its height between the controls and the list. The smoke build reports it on the page
+# (ImagesPage.PublishSplit): the cap that the controls got, the cap that they get at this height with no result open, and
+# whether a result is open.
+function Get-ImagesSplit {
+    try {
+        $page = By-Id 'ImagesPageReady'
+        if (-not $page) { return }
+        $match = [regex]::Match([string] $page.Current.ItemStatus,
+            '^NativeSmokeImagesSplit;Cap=(?<Cap>[0-9.]+|Infinity);Usual=(?<Usual>[0-9.]+);Host=(?<Host>[0-9.]+);Result=(?<Result>open|closed)$',
+            [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+        if (-not $match.Success) { return }
+        $invariant = [Globalization.CultureInfo]::InvariantCulture
+        [pscustomobject]@{
+            Cap = if ($match.Groups['Cap'].Value -ceq 'Infinity') { [double]::PositiveInfinity } else {
+                [double]::Parse($match.Groups['Cap'].Value, $invariant) }
+            Usual = [double]::Parse($match.Groups['Usual'].Value, $invariant)
+            Host = [double]::Parse($match.Groups['Host'].Value, $invariant)
+            ResultOpen = $match.Groups['Result'].Value -ceq 'open'
+        }
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
+}
+
+# An open result takes the room that it needs, and never less than the usual split. The result has to need more than the
+# usual split, or its closing returns nothing that Assert-ImagesSplitReturns could see.
+function Assert-ImagesSplitGivesTheResultRoom([string] $Label) {
+    $split = Wait-ForUi {
+        $reading = Get-ImagesSplit
+        if ($reading -and $reading.ResultOpen -and $reading.Cap -ge $reading.Usual - 0.6) { $reading }
+    } "the Images page to give the $Label result its room"
+    if ($split.Cap -le $split.Usual + 0.6) {
+        throw "The $Label result needed no more than the usual $($split.Usual) DIP for the controls, so what the page does when it closes can't be shown with it."
+    }
+    Write-Host ('MEASURED: the {0} result has {1:F1} DIP for the controls, which is {2:F1} more than the usual {3:F1}; the page is {4:F1} DIP high.' -f
+        $Label, $split.Cap, ($split.Cap - $split.Usual), $split.Usual, $split.Host)
+}
+
+# A bar that closes is collapsed, and a collapsed element is not laid out, so it raises no SizeChanged and the page would
+# keep the larger cap until the next resize. Once the result is closed the controls have the usual split again.
+function Assert-ImagesSplitReturns([string] $Label) {
+    $seen = @{ Last = $null }
+    try {
+        $null = Wait-ForUi {
+            $reading = Get-ImagesSplit
+            if ($reading) { $seen.Last = $reading }
+            if ($reading -and -not $reading.ResultOpen -and [Math]::Abs($reading.Cap - $reading.Usual) -le 0.6) { $reading }
+        } "the Images page to take the usual split back after the $Label result closed"
+    }
+    catch {
+        $last = $seen.Last
+        $text = if ($last) {
+            'Cap={0}; Usual={1}; Host={2}; ResultOpen={3}' -f $last.Cap, $last.Usual, $last.Host, $last.ResultOpen
+        } else { 'no reading' }
+        [Console]::Error.WriteLine("ImagesSplitNotReturned; Label=$Label; Last=$text")
+        throw
+    }
+    Write-Host "PASS: the Images page took the usual split back after the $Label result closed."
+}
+
 function Open-ImageTagDialog([string]$reference) {
     $imageList = Wait-ForUi { By-Id 'ImageInventory' } 'the image inventory list'
     $row = Wait-ForUi {
@@ -476,8 +537,10 @@ function Assert-ImagePullJourney {
     Invoke-Button 'PrimaryButton'
     $operationFailedTitle = Get-OutcomeText 'ImagePullOutcomeFailedTitle'
     Assert-OperationOutcome 'ImagesOutcome' 'Error' $operationFailedTitle $failedNotice 'failed pull' -OffersRefresh -Framing $failedPullFraming
-    # This is the longest result of the page. The framing checked it as the room allows. Where the harness checks no
-    # framing, all of it has to show.
+    # This is the longest result of the page. It takes more than the usual split for the controls, and the page gives that
+    # back when the result closes (below). The framing checked it as the room allows. Where the harness checks no framing,
+    # all of it has to show.
+    Assert-ImagesSplitGivesTheResultRoom 'failed pull'
     if ((Get-OutcomeFramingNow $failedPullFraming) -eq 'Legacy' -and -not $PseudoLocale) {
         Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull'
     }
@@ -501,6 +564,7 @@ function Assert-ImagePullJourney {
     $null = Wait-ForUi {
         -not (By-Id 'ImagesOutcome') -and -not (By-Name $failedNotice)
     } 'the declined new pull draft leaves no stale outcome'
+    Assert-ImagesSplitReturns 'failed pull'
     Assert-Calls 2 $failTrace
     $null = Open-ImagePullDialog 'example.invalid/podwin/cancelable:fixture'
     Invoke-Button 'ImagePullStart'

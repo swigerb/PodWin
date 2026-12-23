@@ -83,7 +83,7 @@ public sealed class OutcomeRevealTests
         // What was compared is what is shown, and a closed bar remembers nothing.
         Assert.Contains("Bar.Title = next.Title;", apply, StringComparison.Ordinal);
         Assert.Contains("shown = null;\n            StopReveal();", apply, StringComparison.Ordinal);
-        Assert.Contains("if (isNewResult)\n                StartReveal();", apply, StringComparison.Ordinal);
+        Assert.Matches(@"if \(isNewResult\)\s*\{\s*StartReveal\(\);", apply);
         Assert.DoesNotContain("revealTimer is not null", apply, StringComparison.Ordinal);
     }
 }
