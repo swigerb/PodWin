@@ -1557,15 +1557,16 @@ public sealed class DocsContractTests
 
         Assert.Contains("fake-runtime NativeSmoke build", plan, StringComparison.Ordinal);
         Assert.Contains("1920 × 1080 PNG", plan, StringComparison.Ordinal);
-        Assert.Contains("session name is \"UI smoke\"", plan, StringComparison.Ordinal);
+        Assert.Contains("are made up; do not present them as a real WSLc session", plan, StringComparison.Ordinal);
+        Assert.DoesNotContain("UI smoke", plan, StringComparison.Ordinal);
         Assert.Contains("real-WSLc Store-build captures", plan, StringComparison.Ordinal);
         Assert.Contains("follow-up after the first submission", plan, StringComparison.Ordinal);
         AssertOrdered(
             plan,
             "containers-light.png",
-            "container-logs-dark.png",
-            "session-flyout-light.png",
-            "images-light.png",
+            "pull-image-light.png",
+            "run-container-light.png",
+            "live-usage-dark.png",
             "networks-light.png",
             "agentsandboxes-dark.png");
         Assert.Contains("Do not show personal names", plan, StringComparison.Ordinal);

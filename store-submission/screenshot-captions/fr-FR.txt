@@ -1,17 +1,17 @@
 01-containers-light.png
-Repérez les conteneurs en cours d’exécution et ceux qui sont arrêtés, puis identifiez l’image utilisée par chacun.
+Voyez quels conteneurs s’exécutent, quel est leur état de santé et quels ports ils utilisent.
 
-02-container-logs-dark.png
-Choisissez quand commencer à suivre les journaux du conteneur, puis recherchez du texte dans les résultats.
+02-pull-image-light.png
+Extrayez une image depuis une liste d’images de départ prêtes à l’emploi, comme PostgreSQL.
 
-03-session-flyout-light.png
-Vérifiez la version de WSLc et voyez si la session active est en lecture seule.
+03-run-container-light.png
+Choisissez un nom, des ports, des paramètres et un dossier, puis vérifiez tout avant l’exécution.
 
-04-images-light.png
-Recherchez une image par référentiel, balise ou identifiant et vérifiez sa taille.
+04-live-usage-dark.png
+Suivez en direct l’utilisation du processeur et de la mémoire de vos conteneurs.
 
 05-networks-light.png
-Ouvrez les contrôles de session et connectez-vous à une session active appartenant à PodWin pour inspecter ses réseaux.
+Consultez vos réseaux et les conteneurs connectés à chacun.
 
 06-agentsandboxes-dark.png
-Consultez le temps restant pour chaque bac à sable d’agent. « Arrêt d’urgence » arrête son conteneur sans supprimer les données stockées.
+Consultez les bacs à sable de vos agents IA et arrêtez-en un immédiatement avec « Arrêt d’urgence ».
