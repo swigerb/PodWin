@@ -370,7 +370,9 @@ stay visible. The ``-PullAndRun`` journey checks the three buttons of a starter 
 (**Pull & run…**, **Pull only…** and **Cancel**) the same way, at the default window and at the
 900 by 640 minimum window, so it is run at 100 percent text, with ``-ExpectTextScale 2`` and with
 ``-ExpectHighContrast``. It also checks the step in the title of each dialog and that **Cancel** is
-the default of each review. The body of the dialog gives up the extra height that wrapped buttons
+the default of each review, and at the 900 by 640 window it takes the review of step 1 to the end
+of its scroll area and requires that the message ends inside it and that both buttons are inside
+the window. The body of the dialog gives up the extra height that wrapped buttons
 take (``DialogBodyLayout.Fit`` with ``chromeExtra``). An authorized owner records, for the Store
 build:
 
@@ -411,9 +413,12 @@ build:
   **Pull & run…**: the review comes first, and PodWin asks again after the image is pulled.
 * [ ] The review of step 1, the Run form of step 2 and its review carry "Step 1 of 2" or "Step 2
   of 2" in their titles, and Narrator reads the title when each one opens. The keyboard focus is
-  on **Cancel** in both reviews. When a host port was moved, Narrator reads the note under the
-  port once when the form opens. After the launch, Narrator reads the result dialog of the run
-  once, and then the one result on the Images page once.
+  on **Cancel** in both reviews. The text of the review of step 1 is a scroll area that Tab reaches
+  and that the arrow keys and Page Down scroll. At 200 percent text
+  scale, at the 900 by 640 minimum window, in German and in French (the longest texts), no part of
+  it is cut off, and it scrolls to its end. When a host port was moved, Narrator reads the note
+  under the port once when the form opens. After the launch, Narrator reads the result dialog of
+  the run once, and then the one result on the Images page once.
 
 These checks stay unchecked until that evidence exists.
 
