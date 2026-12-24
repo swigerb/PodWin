@@ -927,14 +927,28 @@ public sealed partial class NativeSmokeRuntimeTests
         var journey = FunctionBody(harness, "function Assert-AgentOperationConsentJourney {");
         AssertOrdered(journey,
         [
-            "-Hosts $mixedRequest -RequireGated -ReadGatedWithKeyboard\n    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)\n",
+            "-Hosts $mixedRequest -RequireGated:$SmallestWindow -ReadGatedWithKeyboard\n    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)\n",
             "    foreach ($theme in 'Light', 'Dark') {\n        Set-DialogAppearance $theme\n",
-            "-Hosts $mixedRequest -RequireGated -Theme $theme\n",
+            "-Hosts $mixedRequest -RequireGated:$SmallestWindow -Theme $theme\n",
             "        Invoke-Button 'CloseButton'\n    }\n",
             "-Hosts $notAllowedRequest",
             "-Hosts @()",
             "-Hosts $allowedRequest"
         ], "the operation consent journey");
+
+        // Only the scenario that runs at the smallest window requires the read-to-end gate: -HumanTrialBusy answers the same
+        // requests in a window of the normal size, where the text fits at 100%. The agent's first request opens its dialog
+        // while PodWin starts, and the title bar has no drag region under a dialog, so that resize does not measure it.
+        var startup = SourceTree.Read(@"tools\Test-Startup.ps1").ReplaceLineEndings("\n");
+        Assert.Contains("        Assert-AgentOperationConsentJourney -SmallestWindow\n", startup, StringComparison.Ordinal);
+        Assert.Contains("    if ($AgentOperationConsent) { Set-MinimumWindow -UnderDialog }\n", startup, StringComparison.Ordinal);
+        Assert.Contains("        Assert-AgentOperationConsentJourney\n", FunctionBody(harness, "function Connect-HumanSandboxTrialImages("),
+            StringComparison.Ordinal);
+        AssertOrdered(FunctionBody(harness, "function Set-MinimumWindow {"),
+        [
+            "    if ($UnderDialog) {\n",
+            "        return\n    }\n    Assert-TitleBarCaptionAlignment 'minimum size'\n"
+        ], "the smallest window under a dialog");
 
         var dialog = FunctionBody(harness, "function Assert-AgentOperationDialog(");
         AssertOrdered(dialog,

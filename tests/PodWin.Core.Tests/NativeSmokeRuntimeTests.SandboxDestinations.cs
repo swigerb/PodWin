@@ -378,7 +378,7 @@ public sealed partial class NativeSmokeRuntimeTests
         // (344 review, journey points 1 to 4): the journey runs at the smallest window, which Test-Startup.ps1 sets for it, and
         // in both themes. The hosted runs are the proof.
         Assert.DoesNotContain("Set-MinimumWindow", journey, StringComparison.Ordinal);
-        Assert.Contains("if ($RetainedStorage -or $SandboxDestinations -or $AgentOperationConsent) { Set-MinimumWindow }",
+        Assert.Contains("if ($RetainedStorage -or $SandboxDestinations) { Set-MinimumWindow }",
             script, StringComparison.Ordinal);
         Assert.Contains(
             "    foreach ($theme in 'Light', 'Dark') {\n        Set-DialogAppearance $theme\n        Assert-SandboxPresetUpdateNotice $theme\n    }\n",

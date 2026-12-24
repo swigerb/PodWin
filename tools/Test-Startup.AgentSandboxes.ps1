@@ -992,6 +992,7 @@ function Assert-LegacyCreateDialogLayout([string] $Title) {
 }
 
 function Assert-AgentOperationConsentJourney {
+    param([switch] $SmallestWindow)
     Initialize-KeyboardInput
     Initialize-PointerInput
     $createId = '95a95a95-0000-0000-0000-000000000001'
@@ -1001,8 +1002,9 @@ function Assert-AgentOperationConsentJourney {
     # The scenario asks for the three dialogs that ship while the switch is off first (a Create with its hosts in one field,
     # Execute and Destroy), then, with destinations available, a mixed request, the same mixed request again in Light and in Dark
     # (this journey chooses each theme before it is asked), a request for a host that is not allowed, a request without hosts,
-    # and last the allowed request that this journey accepts. The destinations Create dialogs list their hosts first. The window
-    # is at its smallest, so the mixed request is longer than the window and its primary action starts off.
+    # and last the allowed request that this journey accepts. The destinations Create dialogs list their hosts first. With
+    # -SmallestWindow the mixed request is longer than the window, so its primary action has to start off. -HumanTrialBusy
+    # answers the same requests in a window of the normal size, where the text can fit.
     $allowedRequest = @(@{ Host = 'api.github.com'; Allowed = $true })
     $notAllowedRequest = @(@{ Host = 'internal.example.com'; Allowed = $false })
     $mixedRequest = @($allowedRequest[0], $notAllowedRequest[0])
@@ -1028,14 +1030,14 @@ function Assert-AgentOperationConsentJourney {
     # Enter that follows cancels because Cancel is the default.
     Assert-AgentOperationDialog `
         $createTitle $createId 'not created' `
-        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts $mixedRequest -RequireGated -ReadGatedWithKeyboard
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts $mixedRequest -RequireGated:$SmallestWindow -ReadGatedWithKeyboard
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
 
     foreach ($theme in 'Light', 'Dark') {
         Set-DialogAppearance $theme
         Assert-AgentOperationDialog `
             $createTitle $createId 'not created' `
-            (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts $mixedRequest -RequireGated -Theme $theme
+            (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts $mixedRequest -RequireGated:$SmallestWindow -Theme $theme
         # The measurement scrolls the text, and UI Automation focuses what it scrolls, so Cancel is pressed here. Its default
         # focus was asserted before the measurement.
         Invoke-Button 'CloseButton'

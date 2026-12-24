@@ -1522,7 +1522,9 @@ try {
             SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Maximized)
     }
     if ($MinimumSize -or $DialogGeometry -or $PseudoLocale -or $LongSessionName -or $UnknownArchitecture) { Set-MinimumWindow }
-    if ($RetainedStorage -or $SandboxDestinations -or $AgentOperationConsent) { Set-MinimumWindow }
+    if ($RetainedStorage -or $SandboxDestinations) { Set-MinimumWindow }
+    # The first request of the agent opens its dialog while PodWin starts.
+    if ($AgentOperationConsent) { Set-MinimumWindow -UnderDialog }
     if ($StorageInsights) { Set-MinimumWindow }
     Write-Host "Maximize=$Maximize; Native window bounds: $($window.Current.BoundingRectangle)"
     if ($Maximize) {
@@ -1714,7 +1716,7 @@ try {
 
     if ($AgentOperationConsent) {
         $phase = 'Agent sandbox operation consent journey'
-        Assert-AgentOperationConsentJourney
+        Assert-AgentOperationConsentJourney -SmallestWindow
         return
     }
 
