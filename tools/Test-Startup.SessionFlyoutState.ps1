@@ -428,8 +428,10 @@ function Assert-OperationOutcome(
         try {
             $null = Wait-ForUi {
                 $bar = By-Id $Id
-                $chain = if ($bar) { Get-ViewportChain $bar { By-Id $Id } "$Label result" }
-                $view = if ($chain) { $chain.Rect }
+                # The bar is gone for a moment while it is replaced: it is not there yet, and the wait asks again.
+                if (-not $bar) { return $false }
+                $chain = Get-ViewportChain $bar { By-Id $Id } "$Label result"
+                $view = $chain.Rect
                 $parts = @(
                     @{ Name = 'Title'; Element = Find-DescendantByExactName $bar $Title; Height = $lineHeight }
                     @{ Name = 'Message'; Element = Find-DescendantByExactName $bar $Message; Height = $lineHeight }

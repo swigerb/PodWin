@@ -39,7 +39,7 @@ public sealed class LocalizationTests
             "ConsentFieldCpus", "AgentSandboxFieldContainer", "AgentSandboxFieldImage", "CommandPaletteGroupImages",
             "ImageDetailsConfigurationEntrypointLabel", "ImageDetailsConfigurationLabelsLabel", "ImageDetailsConfigurationVolumesLabel",
             "ShellUpdateDownloadSourceEffect", "ContainerRunFieldImage", "ContainerRunFieldName", "ContainerRunImageLabel.Text",
-            "StorageSandboxTitle", "RetainedSandboxBatchFieldSandbox",
+            "StorageSandboxTitle", "RetainedSandboxBatchFieldSandbox", "NetworksAttachFieldContainer", "NetworksAttachFieldAlias",
             "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay", "ImagePickerTagList.AutomationProperties.Name"
         ],
         ["es-ES"] = [
@@ -54,7 +54,7 @@ public sealed class LocalizationTests
             "AboutStoreWebLink.Content", "AboutWebsiteLink.Content", "PublishedPortHttpScheme.Content", "PublishedPortHttpsScheme.Content",
             "ImageTagTarget.PlaceholderText", "ImageDetailsSizeFormat", "ImagePullReference.PlaceholderText", "ConsentFieldCpus",
             "AgentSandboxValueBytes", "CommandPaletteShortcut", "CommandPaletteShortcutComma",
-            "AboutLegalGroup.Text", "ShellUpdateDownloadSourceEffect",
+            "AboutLegalGroup.Text", "ShellUpdateDownloadSourceEffect", "NetworksAttachFieldAlias",
             "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay"
         ],
         ["fr-FR"] = [
@@ -80,7 +80,7 @@ public sealed class LocalizationTests
             "AgentSandboxFieldImage", "CommandPaletteGroupPages", "CommandPaletteGroupActions", "CommandPaletteGroupImages",
             "CommandPaletteShortcut", "CommandPaletteShortcutComma", "ImageDetailsConfigurationVolumesLabel",
             "ShellUpdateDownloadSourceEffect", "SandboxDestinationFieldDestination", "ContainerRunFieldImage", "ContainerRunFieldCommand",
-            "ContainerRunImageLabel.Text", "ContainerRunArguments.Header", "StorageTotal",
+            "ContainerRunImageLabel.Text", "ContainerRunArguments.Header", "StorageTotal", "NetworksAttachFieldAlias",
             "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay",
             "ImagePickerWindowMinute", "ImagePickerWindowMinutes"
         ],
@@ -1976,8 +1976,15 @@ public sealed class LocalizationTests
         Assert.Contains("\"ImagePullStart\"", dialogCode, StringComparison.Ordinal);
         Assert.Equal("Review pull…", resources["ImagePullDialog.PrimaryButtonText"]);
         Assert.Equal("Pull unavailable", resources["ImagePullDialogUnavailable.Title"]);
-        // The message of the bar changes with the session, so no resource fixes its accessible name.
+        // The bar opens together with the dialog, so WinUI never says it and a screen reader hears only what has the
+        // focus. Its accessible name therefore carries the reason and is bound from the view model. A fixed resource
+        // name would replace that binding, so none exists, and the button carries the reason as its help text too.
         Assert.DoesNotContain("ImagePullDialogUnavailable.AutomationProperties.Name", resources.Keys);
+        var unavailable = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "ImagePullDialogUnavailable");
+        Assert.Equal("{x:Bind SessionSwitch.PullName, Mode=OneWay}",
+            (string?)unavailable.Attribute("AutomationProperties.Name"));
+        Assert.Equal("Pull unavailable. {0}", resources["ImagePullUnavailableName"]);
         Assert.Contains("needs the PodWin session", new ImagesViewModel(English).Pull.Status);
         Assert.False(new ImagesViewModel(English).Pull.CanPull);
         Assert.Equal("Refresh inventory", resources["OutcomeRefresh.Content"]);
@@ -2009,6 +2016,9 @@ public sealed class LocalizationTests
         Assert.Equal("{x:Bind SessionSwitch.ActionText, Mode=OneWay}", (string?)openSession.Attribute("Content"));
         Assert.Equal("{x:Bind SessionSwitch.ActionName, Mode=OneWay}",
             (string?)openSession.Attribute("AutomationProperties.Name"));
+        // The focused button is what a screen reader reads when the dialog opens, so it gives the reason as help text.
+        Assert.Equal("{x:Bind SessionSwitch.PullMessage, Mode=OneWay}",
+            (string?)openSession.Attribute("AutomationProperties.HelpText"));
         Assert.Equal("OpenSessionControls_Click", (string?)openSession.Attribute("Click"));
         Assert.Equal("Switch to PodWin session", resources["SessionSwitchActionText"]);
         Assert.Equal(resources["SessionSwitchActionText"], resources["SessionSwitchActionName"]);
@@ -3057,8 +3067,8 @@ public sealed class LocalizationTests
             ("ShellUpdateRestartConfirm", "Restart and apply"),
             ("ShellDescriptionContainers", "Inspect containers and logs."),
             ("ShellDescriptionImages", "Inspect images in the connected session."),
-            ("ShellDescriptionVolumes", "Browse volume inventory and details, and delete unused volumes in the connected session."),
-            ("ShellDescriptionNetworks", "Inspect networks in the PodWin session."),
+            ("ShellDescriptionVolumes", "Browse volumes, create new ones, and delete unused volumes."),
+            ("ShellDescriptionNetworks", "Create networks and connect containers in the PodWin session."),
             ("ShellDescriptionCompose", "Review PodWin's Compose file support."),
             ("ShellDescriptionEnvironment", "Discovered runtime versions, sessions, and last-known inventory."),
             ("ShellDescriptionSettings", "Appearance, sandbox defaults, updates, and privacy."),
@@ -3452,6 +3462,23 @@ public sealed class LocalizationTests
             StringComparison.Ordinal);
         Assert.DoesNotContain(unqualifiedVolumePhrase, values["ShellDescriptionVolumes"],
             StringComparison.Ordinal);
+    }
+
+    // The page region of a destination (from the end of its description to the status row) has to stay above half of the
+    // 900 x 640 window at 200% text in the pseudo-locale, and every line that the description wraps to takes 33 pixels of it.
+    // The pseudo-locale is 40 percent longer, and its closing run of tildes can't break, so a description of 104 characters
+    // took four lines and left the page exactly half (the hosted run of 5f62352f). A longer English description needs a
+    // measurement of its lines in that run.
+    [Fact]
+    public void ShellDescriptionsAreShortEnoughToLeaveThePageMoreThanHalfOfTheSmallestWindow()
+    {
+        var english = ReadResources(Path.Combine(
+            RepositoryRoot(), "src", "PodWin.App", "Strings", "en-US", "Resources.resw"));
+
+        var descriptions = english.Where(pair => pair.Key.StartsWith("ShellDescription", StringComparison.Ordinal)).ToArray();
+        Assert.NotEmpty(descriptions);
+        foreach (var (key, value) in descriptions)
+            Assert.True(value.Length <= 70, $"{key} has {value.Length} characters: {value}");
     }
 
     [Fact]

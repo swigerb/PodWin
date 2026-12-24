@@ -612,6 +612,14 @@ public sealed class NetworksViewModelTests
                 Assert.False(string.IsNullOrWhiteSpace(resources["NetworksCopyIdName"]));
                 continue;
             }
+            if (uid == "NetworksCreate")
+            {
+                // The one button that creates something. It is on only when the form may open (see NetworkCreateViewModelTests).
+                Assert.Equal("{x:Bind ViewModel.CanCreate, Mode=OneWay}", (string?)control.Attribute("IsEnabled"));
+                Assert.Equal("CreateNetwork_Click", (string?)control.Attribute("Click"));
+                Assert.False(string.IsNullOrWhiteSpace(resources["NetworksCreate.AutomationProperties.Name"]));
+                continue;
+            }
             if (uid == "NetworksRowActions")
             {
                 Assert.False(string.IsNullOrWhiteSpace(
@@ -625,6 +633,18 @@ public sealed class NetworksViewModelTests
                     (string?)control.Attribute("AutomationProperties.Name"));
                 Assert.False(string.IsNullOrWhiteSpace(
                     resources["NetworksEndpointCopyId.AutomationProperties.Name"]));
+                continue;
+            }
+            if (uid == "NetworksEndpointDisconnect")
+            {
+                // The name says which container and network. The button is on only for a container that PodWin can
+                // disconnect, and only while the window is idle (see NetworkAttachmentViewModelTests).
+                Assert.Equal("DisconnectEndpoint_Click", (string?)control.Attribute("Click"));
+                Assert.Equal("{x:Bind DisconnectAccessibleName}", (string?)control.Attribute("AutomationProperties.Name"));
+                Assert.Equal("{x:Bind local:NetworksPage.BothOn(CanDisconnect, Gate.IsClear), Mode=OneWay}",
+                    (string?)control.Attribute("IsEnabled"));
+                Assert.False(string.IsNullOrWhiteSpace(resources["NetworksEndpointDisconnect.Content"]));
+                Assert.False(string.IsNullOrWhiteSpace(resources["NetworksEndpointDisconnectName"]));
                 continue;
             }
             if (control.Name.LocalName == "Button" &&
@@ -856,6 +876,38 @@ public sealed class NetworksViewModelTests
         Assert.Equal(1, reads);
         Assert.Equal(severity, model.Outcome.Severity);
         Assert.Equal(title, model.Outcome.Title);
+    }
+
+    [Theory]
+    [InlineData(CommandNotStartedReason.Connection,
+        "PodWin ran no command, because the connection to the session changed. Nothing was changed.")]
+    [InlineData(CommandNotStartedReason.Session,
+        "PodWin ran no command, because the session changed or is gone. Nothing was changed. Choose Discover and connect to the exact session again.")]
+    [InlineData(CommandNotStartedReason.Requirements,
+        "PodWin ran no command, because this PC or WSLc no longer meets a requirement. Nothing was changed.")]
+    [InlineData(CommandNotStartedReason.Unchecked,
+        "PodWin ran no command, because it couldn't check the session first. Nothing was changed.")]
+    public async Task ACheckThatStopsTheDeleteBeforeItsCommandSaysThatNothingRanAndWhyAndReadsNothing(
+        CommandNotStartedReason reason, string message)
+    {
+        var (model, row) = await DeleteModelAsync();
+        var reads = 0;
+
+        var deleted = await model.DeleteAsync(
+            row, (_, _) => Task.FromResult(true),
+            (_, _, _) => throw new CommandNotStartedException(reason, new IOException()),
+            _ =>
+            {
+                reads++;
+                return Task.FromResult(DeleteInventory());
+            },
+            context, default);
+
+        Assert.False(deleted);
+        Assert.Equal(0, reads);
+        Assert.Equal(new(OutcomeSeverity.Informational, "Network not deleted", message, false), model.Outcome.Current);
+        Assert.Equal(NetworkInventoryState.Ready, model.State);
+        Assert.Equal("prod-net", Assert.Single(model.Items).Name);
     }
 
     [Fact]

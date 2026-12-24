@@ -79,6 +79,8 @@ public sealed class SessionNeedTests
                 model.Reason.Length > 0 != model.IsBarVisible ? "a reason must exist exactly when the bar shows" :
                 model.BarMessage != model.Reason ? "the bar and the entry points must read one reason" :
                 model.PullMessage.Length == 0 ? "the Pull dialog must always have a text" :
+                !model.PullName.Contains(model.PullMessage, StringComparison.Ordinal)
+                    ? "the Pull dialog's bar must carry its reason in its accessible name" :
                 model.HasAction != (model.Action != SessionSwitchAction.None) ? "HasAction must follow Action" :
                 model.HasAction != (model.ActionText.Length > 0) ? "a button must have a label" :
                 model.HasAction != (model.ActionName.Length > 0) ? "a button must have an accessible name" :
@@ -135,6 +137,16 @@ public sealed class SessionNeedTests
         Assert.True(model.PullMessage.Length > 20 && !model.PullMessage.StartsWith("ImagePull", StringComparison.Ordinal),
             $"{locale}: the Pull dialog's busy text is missing.");
         Assert.DoesNotContain(model.PullMessage, reasons);
+        // The bar of the Pull dialog opens with the dialog, so its name is what a screen reader reads: the title of the
+        // bar, then the reason, in this language and not a key or a placeholder.
+        foreach (var input in answers.Values.Append(Input()))
+        {
+            model.Update(input);
+            Assert.EndsWith(model.PullMessage, model.PullName, StringComparison.Ordinal);
+            Assert.True(model.PullName.Length > model.PullMessage.Length + 3, $"{locale}: the bar's name has no title.");
+            Assert.DoesNotContain("ImagePull", model.PullName, StringComparison.Ordinal);
+            Assert.DoesNotContain("{0}", model.PullName, StringComparison.Ordinal);
+        }
         foreach (var key in new[] { "SessionNeedLoadTitle", "SessionNeedRunTitle" })
         {
             var title = strings.GetString(key);
@@ -181,6 +193,34 @@ public sealed class SessionNeedTests
         Assert.False(model.IsBarVisible);
         Assert.Equal("PodWin is busy with another operation. Pull is available again when it finishes.",
             model.PullMessage);
+    }
+
+    // The Pull dialog's unavailable bar opens together with the dialog, so WinUI never says it. What the person hears is
+    // the name of the bar and the help text of its button, and both hold the reason. A name that held only the title
+    // ("Pull unavailable") left the person without it.
+    [Fact]
+    public void ThePullBarsNameAndItsButtonCarryTheReasonAndFollowItWhenItChanges()
+    {
+        var model = new SessionSwitchViewModel(StringsFor("en-US"));
+        var changed = new List<string?>();
+        model.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        model.Update(Input(owned: false));
+        Assert.Equal(
+            "Pull unavailable. The connected session belongs to another program, so it is read-only. " +
+            "Pull, Load, and Run need the PodWin session.", model.PullName);
+        Assert.Contains(nameof(SessionSwitchViewModel.PullName), changed);
+        Assert.Contains(nameof(SessionSwitchViewModel.PullMessage), changed);
+
+        model.Update(Input(operation: SessionStatusOperation.Checking));
+        Assert.Equal(
+            "Pull unavailable. PodWin is working on its session. Pull, Load, and Run are available again when it finishes.",
+            model.PullName);
+
+        model.Update(Input());
+        Assert.Equal(
+            "Pull unavailable. PodWin is busy with another operation. Pull is available again when it finishes.",
+            model.PullName);
     }
 
     [Fact]

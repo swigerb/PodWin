@@ -331,6 +331,65 @@ public sealed class SessionSwitchRulesTests
         Assert.DoesNotContain("case SessionSwitchOutcome.", window, StringComparison.Ordinal);
     }
 
+    // SetNotice shows a warning or an error and closes everything else. "Nothing was switched" is informational, so
+    // without a line of its own the person who chose Switch saw nothing happen. The report asks SetNotice to open it, as
+    // the notice of a Connect that came while PodWin was busy does, and only for a switch that has something to say: a
+    // Cancel and a switch that completed return no notice and open nothing. Nothing sets IsOpen after SetNotice: a notice
+    // that was open and was closed first made WinUI say "dismissed" and then "opened". An open notice stays open, and
+    // SetNotice says the result that replaces it through the bar's peer.
+    [Fact]
+    public void NothingWasSwitchedOpensTheNoticeThroughSetNoticeSoAnOpenNoticeIsNeverClosedFirst()
+    {
+        var window = SourceTree.ReadCode(@"src\PodWin.App\MainWindow.xaml.cs");
+
+        var set = window[window.IndexOf("private void SetNotice(", StringComparison.Ordinal)..];
+        var opens = set.IndexOf("Notice.IsOpen = alwaysOpen", StringComparison.Ordinal);
+        var says = set.IndexOf("if (wasOpen && Notice.IsOpen)", StringComparison.Ordinal);
+        Assert.Matches(@"var wasOpen = Notice\.IsOpen;", set);
+        Assert.Matches(
+            @"Notice\.IsOpen = alwaysOpen \|\| severity is InfoBarSeverity\.Warning or InfoBarSeverity\.Error", set);
+        Assert.True(opens > set.IndexOf("var wasOpen", StringComparison.Ordinal) && says > opens,
+            "SetNotice remembers whether the notice was open, opens it once, and says a result that replaces an open one.");
+        Assert.Matches(@"if \(wasOpen && Notice\.IsOpen\)\s*Controls\.InfoBarVoice\.SayChange\(", set);
+
+        var start = window.IndexOf("private void ReportSwitchResult(", StringComparison.Ordinal);
+        var report = window[start..window.IndexOf("\n    private ", start + 1, StringComparison.Ordinal)];
+        Assert.Matches(
+            @"is \{ \} notice\)\s*\{\s*SetNotice\([^;]*alwaysOpen: true\);\s*if \(notice\.OffersConnect\)", report);
+        Assert.DoesNotMatch(@"Notice\.IsOpen\s*=", report);
+
+        // The busy notice of Connect asks the same way.
+        var raw = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        Assert.Matches(@"GetString\(""ShellBusyMessage""\),\s*alwaysOpen: true\);", raw);
+        Assert.DoesNotMatch(@"GetString\(""ShellBusyMessage""\)\);\s*Notice\.IsOpen = true;", raw);
+    }
+
+    // The review showed these settings, so these run: not the ones that the kept record or the settings say by the time
+    // the person has agreed. SessionJourneyTests run the real preparation over real storage. This pins what it can't:
+    // the preparation has nothing to read the settings from, and the presenter hands it the review as it is.
+    [Fact]
+    public void ThePreparationRunsTheReviewedSettingsAndHasNothingToReadThemFromAgain()
+    {
+        var preparation = SourceTree.ReadCode(@"src\PodWin.App\Shell\SessionSwitchPreparation.cs");
+        var presenter = SourceTree.ReadCode(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+
+        Assert.Matches(@"var request = review\.Settings \?\? throw new InvalidOperationException\(\);", preparation);
+        Assert.Matches(@"sessionFlow\.CreateAsync\(request, Reviewed, cancellationToken\)", preparation);
+        Assert.Matches(
+            @"sessionFlow\.ReconnectAsync\(\s*review\.Settings \?\? throw new InvalidOperationException\(\), Reviewed, " +
+            @"cancellationToken\)", preparation);
+        Assert.DoesNotMatch(
+            @"ISessionStorage|RetainedSessionRequestResolver|SettingsViewModel|CurrentOwnedSession|" +
+            @"ReadRetainedSessionRequest|LegacyRequest", preparation);
+
+        var port = presenter[presenter.IndexOf("public Task<RuntimeSession> PrepareAsync(", StringComparison.Ordinal)..];
+        Assert.Matches(@"return presenter\.switchPreparation\.PrepareAsync\(review, cancellationToken\);", port);
+        Assert.Matches(
+            @"switchPreparation = new\(sessionFlow, \(request, token\) => settings\.SetOwnedSessionAsync\(request, token\)\);",
+            presenter);
+        Assert.DoesNotContain("PrepareSwitchTargetAsync", presenter, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void TheSwitchTellsEveryPageToWaitFromTheAcceptedReviewUntilItEndsWhateverWayItEnds()
     {
@@ -339,7 +398,7 @@ public sealed class SessionSwitchRulesTests
 
         var prepare = presenter.IndexOf("public Task<RuntimeSession> PrepareAsync(", StringComparison.Ordinal);
         var begins = presenter.IndexOf("presenter.callbacks.SwitchingChanged(true);", prepare, StringComparison.Ordinal);
-        var preparing = presenter.IndexOf("presenter.PrepareSwitchTargetAsync(", prepare, StringComparison.Ordinal);
+        var preparing = presenter.IndexOf("presenter.switchPreparation.PrepareAsync(", prepare, StringComparison.Ordinal);
         Assert.True(prepare >= 0 && begins > prepare && preparing > begins,
             "The pages wait from the moment that the review was accepted, before anything runs.");
         var run = presenter.IndexOf("result = await SessionSwitchFlow.RunAsync(", StringComparison.Ordinal);

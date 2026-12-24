@@ -184,29 +184,6 @@ public sealed class ResponsivePageSourceContractTests
     }
 
     [Fact]
-    public void AgentSandboxesConnectionHeadingStacksItsStatusAtNarrowWidths()
-    {
-        var page = Load("AgentSandboxes");
-        var narrow = Assert.Single(page.Descendants(), element =>
-            (string?)element.Attribute(xaml + "Name") == "NarrowConnection");
-        var wide = Assert.Single(page.Descendants(), element =>
-            (string?)element.Attribute(xaml + "Name") == "WideConnection");
-        var narrowRow = Assert.Single(narrow.Descendants(), element =>
-            (string?)element.Attribute("Target") == "AgentMcpBadgeContainer.(Grid.Row)");
-        var wideRow = Assert.Single(wide.Descendants(), element =>
-            (string?)element.Attribute("Target") == "AgentMcpBadgeContainer.(Grid.Row)");
-        var narrowColumnSpan = Assert.Single(narrow.Descendants(), element =>
-            (string?)element.Attribute("Target") == "AgentMcpBadgeContainer.(Grid.ColumnSpan)");
-        var wideColumn = Assert.Single(wide.Descendants(), element =>
-            (string?)element.Attribute("Target") == "AgentMcpBadgeContainer.(Grid.Column)");
-
-        Assert.Equal("1", (string?)narrowRow.Attribute("Value"));
-        Assert.Equal("2", (string?)narrowColumnSpan.Attribute("Value"));
-        Assert.Equal("0", (string?)wideRow.Attribute("Value"));
-        Assert.Equal("1", (string?)wideColumn.Attribute("Value"));
-    }
-
-    [Fact]
     public void AboutLinksCanWrapWithinTheirColumnAtEnlargedTextScale()
     {
         var about = XDocument.Load(Path.Combine(
@@ -622,7 +599,7 @@ public sealed class ResponsivePageSourceContractTests
             @"\(\) => RestoreFocusedRow\(targetRow\)\);",
             code);
         Assert.Matches(
-            @"DispatcherQueue\.TryEnqueue\(DispatcherQueuePriority\.Low,\s*\(\) =>\s*\{\s*" +
+            @"DispatcherQueue\.TryEnqueue\(DispatcherQueuePriority\.Low,\s*\(\) =>\s*AppShutdown\.Run\(this,\s*\(\) =>\s*\{\s*" +
             @"if\s*\(!InventoryRefreshRestore\.ShouldBringSelectionIntoView\(" +
             @"IsLoaded,\s*ViewModel\.HasSingleSelection\)\)\s*return;",
             code);

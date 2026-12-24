@@ -49,6 +49,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <AutoSuggestBox x:Name="VolumesSearch" x:Uid="VolumesSearch" VerticalAlignment="Center"
                                     AutomationProperties.AutomationId="VolumesSearch"
@@ -75,6 +76,13 @@
                             AutomationProperties.AutomationId="VolumesRefreshButton"
                             IsEnabled="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
                             Click="Refresh_Click" />
+                    <Button x:Name="VolumesCreateButton" Grid.Column="3" x:Uid="VolumesCreate"
+                            VerticalAlignment="Center"
+                            AutomationProperties.AutomationId="VolumesCreateButton"
+                            AutomationProperties.HelpText="{x:Bind ViewModel.CreateUnavailableReason, Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind ViewModel.CreateUnavailableReason, Mode=OneWay}"
+                            IsEnabled="{x:Bind ViewModel.CanCreate, Mode=OneWay}"
+                            Click="CreateVolume_Click" />
                 </Grid>
                 <ProgressBar x:Uid="VolumesProgress" IsIndeterminate="True"
                              AutomationProperties.AutomationId="VolumesProgress"
@@ -83,6 +91,10 @@
                                      Outcome="{x:Bind ViewModel.Outcome, Mode=OneWay}"
                                      CanRead="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
                                      RefreshRequested="Outcome_RefreshRequested" />
+                <TextBlock Text="{x:Bind ViewModel.CreateNotice, Mode=OneWay}" TextWrapping="Wrap"
+                           Style="{StaticResource PodWinDescriptionStyle}"
+                           Visibility="{x:Bind ViewModel.IsCreateNoticeVisible, Mode=OneWay}"
+                           AutomationProperties.AutomationId="VolumesCreateNotice" />
                 <TextBlock Text="{x:Bind ViewModel.DeleteStatus, Mode=OneWay}" TextWrapping="Wrap"
                            Style="{StaticResource PodWinDescriptionStyle}"
                            Visibility="{x:Bind ViewModel.IsDeleteStatusVisible, Mode=OneWay}"

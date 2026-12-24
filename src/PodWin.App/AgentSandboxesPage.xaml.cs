@@ -9,28 +9,28 @@ using PodWin.App.Controls;
 using PodWin.Core;
 using PodWin.Core.Contracts;
 using PodWin.Presentation;
-using Windows.UI.ViewManagement;
 
 namespace PodWin.App;
 
 public sealed partial class AgentSandboxesPage : Page
 {
-    internal const double WideConnectionWidth = 560;
     private readonly Uri criticalButtonResources =
         new("ms-appx:///Styles/CriticalButtonResources.xaml", UriKind.Absolute);
-    private readonly UISettings uiSettings = new();
     private ShellPages pages = null!;
     private readonly FocusRestoration retainedFocus = new();
     public AgentSandboxesViewModel ViewModel { get; private set; } = null!;
     public AgentSandboxesPage()
     {
         InitializeComponent();
-        // InfoBar says that it opened only if its automation peer exists. These two bars open with a result that nothing
-        // else says, and a result that replaces an open one is said through the same shared voice. The peer comes when a bar
-        // has loaded, so the old result that this page shows again when it is visited is not read again.
+        // InfoBar says that it opened only if its automation peer exists. These three bars open with a result or a notice that
+        // nothing else says, and one that replaces an open one is said through the same shared voice. The peer comes when a
+        // bar has loaded, so the old result that this page shows again when it is visited is not read again.
         InfoBarVoice.Prepare(AgentSandboxesLastAction);
         InfoBarVoice.Prepare(RetainedNotice);
-        AgentConnectionCard.SizeChanged += (_, args) => UpdateConnectionLayout(args.NewSize.Width);
+        InfoBarVoice.Prepare(EarlierConfigurationsNotice);
+#if PODWIN_UI_SMOKE
+        NativeSmokeTextLayoutProbe.Attach(this, NativeSmokeTextLayoutProbe.AgentMcpBadgeAutomationId);
+#endif
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -39,6 +39,7 @@ public sealed partial class AgentSandboxesPage : Page
         ViewModel = pages.AgentSandboxes;
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         ViewModel.OpenResultChanged += LastAction_OpenResultChanged;
+        ViewModel.OpenEarlierConfigurationsChanged += EarlierConfigurations_OpenChanged;
         pages.Main.Containers.PropertyChanged += Containers_PropertyChanged;
         if (ViewModel.RetainedStorage is { } retained)
         {
@@ -48,23 +49,12 @@ public sealed partial class AgentSandboxesPage : Page
             retained.PropertyChanged += RetainedStorage_PropertyChanged;
             retained.OpenNoticeChanged += RetainedStorage_OpenNoticeChanged;
         }
-        uiSettings.TextScaleFactorChanged += TextScaleFactorChanged;
         Bindings.Update();
 #if PODWIN_UI_SMOKE
         PublishNativeSmokeActionSeverity();
 #endif
         ViewModel.Activate();
         DispatcherQueue.TryEnqueue(UpdateLogsButtons);
-        UpdateConnectionLayout(AgentConnectionCard.ActualWidth);
-    }
-
-    private void TextScaleFactorChanged(UISettings sender, object args) =>
-        DispatcherQueue.TryEnqueue(() => UpdateConnectionLayout(AgentConnectionCard.ActualWidth));
-
-    private void UpdateConnectionLayout(double width)
-    {
-        var wide = width >= WideConnectionWidth * Math.Max(1, uiSettings.TextScaleFactor);
-        VisualStateManager.GoToState(this, wide ? "WideConnection" : "NarrowConnection", false);
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -86,6 +76,11 @@ public sealed partial class AgentSandboxesPage : Page
     private void LastAction_OpenResultChanged(object? sender, EventArgs e) =>
         InfoBarVoice.SayChange(
             AgentSandboxesLastAction, ViewModel.LastActionTitle, ViewModel.LastAction, InfoBarVoice.AgentSandboxesAction);
+
+    private void EarlierConfigurations_OpenChanged(object? sender, EventArgs e) =>
+        InfoBarVoice.SayChange(
+            EarlierConfigurationsNotice, ViewModel.EarlierConfigurationsTitle, ViewModel.EarlierConfigurationsMessage,
+            InfoBarVoice.EarlierConfigurationsNotice);
 
     private void RetainedStorage_OpenNoticeChanged(object? sender, EventArgs e) =>
         InfoBarVoice.SayChange(
@@ -281,8 +276,10 @@ public sealed partial class AgentSandboxesPage : Page
 
     private void RetainedStorage_OperationEnded(Guid id)
     {
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Run(this, () =>
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
+            if (!IsLoaded)
+                return;
             RetainedStorageList.UpdateLayout();
             var removeId = RetainedSandboxStorageItemViewModel.RemoveAutomationId(id);
             var remove = FindButton(RetainedStorageList, removeId);
@@ -294,7 +291,7 @@ public sealed partial class AgentSandboxesPage : Page
                     : id == Guid.Empty && RetainedStorageRemoveSelected.IsEnabled ? RetainedStorageRemoveSelected
                     : RetainedStorageRefresh;
             FocusRestorer.Restore(retainedFocus, target);
-        }));
+        });
     }
 
     private static Button? FindButton(DependencyObject parent, string automationId)
@@ -344,9 +341,9 @@ public sealed partial class AgentSandboxesPage : Page
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         retainedFocus.Cancel();
-        uiSettings.TextScaleFactorChanged -= TextScaleFactorChanged;
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
         ViewModel.OpenResultChanged -= LastAction_OpenResultChanged;
+        ViewModel.OpenEarlierConfigurationsChanged -= EarlierConfigurations_OpenChanged;
         pages.Main.Containers.PropertyChanged -= Containers_PropertyChanged;
         if (ViewModel.RetainedStorage is { } retained)
         {

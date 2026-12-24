@@ -222,7 +222,7 @@ public sealed class SetupCheckTests
     }
 
     [Fact]
-    public void TheCardPutsTheFindingBeforeItsOwnTextAndAnnouncesEachPressOnce()
+    public void TheCardPutsTheFindingBeforeItsOwnTextAndGivesEachPressItsOwnPhase()
     {
         var card = new FirstRunSetupViewModel(english);
         void Update(SetupCheckReport report, int serial) => card.Update(new(
@@ -232,38 +232,24 @@ public sealed class SetupCheckTests
         Update(SetupCheckReport.None, 0);
         Assert.Equal(english.GetString("FirstRunSessionResultUnknownHeld"), card.SessionStatus);
         Assert.Equal(FirstRunSetupAction.CheckAgain, card.SessionAction);
+        Assert.Equal("Unknown result", card.SessionPhase);
 
         Update(SetupCheckReport.NothingChanged, 1);
         Assert.Equal(
             "Checked again. Nothing changed. PodWin can't tell whether a session was created, and it still holds " +
             "that attempt. Close PodWin, then open it again.", card.SessionStatus);
-        Assert.Equal(card.SessionStatus, card.SessionAnnouncement);
-        Assert.Equal(1, card.SessionAnnouncementSerial);
+        var first = card.SessionPhase;
 
+        // The same finding again is still news to the person who pressed again, so the line is in a new phase.
         Update(SetupCheckReport.NothingChanged, 2);
-        Assert.Equal(2, card.SessionAnnouncementSerial);
+        Assert.NotEqual(first, card.SessionPhase);
 
         // A finding never leads a state that no check ends in.
         card.Update(new(FirstRunPrerequisiteState.Ready, FirstRunStorageState.Ready,
             FirstRunSessionSetupState.StartingSession, false, true, CheckReport: SetupCheckReport.NothingChanged,
             CheckSerial: 3));
         Assert.Equal(english.GetString("FirstRunSessionStep1"), card.SessionStatus);
-    }
-
-    [Fact]
-    public void TheGateSaysEachAnnouncementOnceAndAgainForANewSerialOrAfterItWasCleared()
-    {
-        var gate = new AnnouncementGate();
-
-        Assert.True(gate.ShouldAnnounce("Step 1 of 3", 0));
-        Assert.False(gate.ShouldAnnounce("Step 1 of 3", 0));
-        Assert.False(gate.ShouldAnnounce("Step 1 of 3", 0));
-        Assert.True(gate.ShouldAnnounce("Step 2 of 3", 0));
-        // The same text for a new press is news again.
-        Assert.True(gate.ShouldAnnounce("Step 2 of 3", 1));
-        Assert.False(gate.ShouldAnnounce("Step 2 of 3", 1));
-        Assert.False(gate.ShouldAnnounce(string.Empty, 1));
-        Assert.True(gate.ShouldAnnounce("Step 2 of 3", 1));
+        Assert.Equal("Step 1", card.SessionPhase);
     }
 
     [Fact]

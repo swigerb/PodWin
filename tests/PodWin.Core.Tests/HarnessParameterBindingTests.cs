@@ -108,15 +108,15 @@ public sealed class HarnessParameterBindingTests
             Invalid("-ContainerRun -ContainerStart"),
             Invalid("-ContainerRun -OwnedSession"),
             Invalid("-ContainerRun -ImagePull"),
+            Invalid("-ImagePicker -ImagePull"),
+            Invalid("-ImagePicker -PseudoLocale"),
             Invalid("-ContainerRun -Volumes"),
             Invalid("-StorageInsights -RightToLeft"),
             Invalid("-StorageInsights -UnknownArchitecture"),
             Invalid("-StorageInsights -Language de-DE"),
             Invalid("-SessionSwitch -OwnedSession"),
             Invalid("-SessionSwitch -EmptyPicker"),
-            Invalid("-SessionSwitch -RetainedReusableClose"),
-            Invalid("-ImagePicker -ImagePull"),
-            Invalid("-ImagePicker -PseudoLocale")
+            Invalid("-SessionSwitch -RetainedReusableClose")
         };
 
         var script = """

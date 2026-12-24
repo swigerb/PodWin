@@ -25,8 +25,12 @@ public sealed partial class OutcomeBar : UserControl
 
     // A result opens while the page around it still changes: panels close, the viewport gets its cap and focus returns.
     // So the scroll that shows the result is checked again for a moment, and for as long as the layout still changes on a
-    // PC that lays it out late (RevealWindow). It ends at once when the person takes over, by a key, a click or the wheel,
-    // or by a pan or an assistive technology that scrolls, which leave only a view that moved.
+    // PC that lays it out late (RevealWindow). It ends at once when the person takes over: a key or a click anywhere in the
+    // window, or the wheel in the viewer. Tab from the navigation pane, an access key and a click put the focus into the
+    // viewer without a key that the viewer sees, and WinUI scrolls the element that gets the focus into view, which the bar
+    // must not scroll away again. A pan or an assistive technology that scrolls leaves only a view that moved. Focus that
+    // assistive technology moves through UI Automation is programmatic, like the app's own Focus() calls, and raises no key
+    // or click, so nothing tells the two apart and it keeps the reveal until the window runs out.
     private static readonly TimeSpan revealInterval = TimeSpan.FromMilliseconds(50);
     // WinUI removes a routed handler by the COM object that it was given, and every new delegate is a new COM object.
     // So the delegates that were added are the ones that are removed.
@@ -35,6 +39,9 @@ public sealed partial class OutcomeBar : UserControl
     private DispatcherQueueTimer? revealTimer;
     private RevealWindow? revealWindow;
     private ScrollViewer? revealViewer;
+    private UIElement? revealRoot;
+    // What the page was last told that the result needs (MeasureSpace, or the ResultChanged that the reveal raised).
+    private ResultSpace? reportedSpace;
     private RevealLook? revealLook;
     private int revealGeneration;
     // A result is owed its reveal until it was shown for good. The bar of a cached page can get a result while the page is
@@ -141,16 +148,20 @@ public sealed partial class OutcomeBar : UserControl
 
     /// <summary>
     /// What the open result needs in its scroll viewer, with the buttons that made it and alone. Null while the
-    /// result is closed or not laid out.
+    /// result is closed or not laid out. What it says is what the page is taken to know: while the result is shown, the
+    /// bar raises <see cref="ResultChanged"/> again when the space that it needs is no longer this.
     /// </summary>
     public ResultSpace? MeasureSpace()
     {
         if (!IsLoaded || Visibility != Visibility.Visible || !Bar.IsOpen || Bar.ActualHeight <= 0 ||
             FindViewer() is not { Content: UIElement content })
-            return null;
-        var top = Bar.TransformToVisual(content).TransformPoint(default).Y;
-        return new(top + Bar.ActualHeight - Math.Min(top, ButtonsTop(content) ?? top), Bar.ActualHeight);
+            return reportedSpace = null;
+        return reportedSpace = SpaceOf(Bar.TransformToVisual(content).TransformPoint(default).Y, ButtonsTop(content));
     }
+
+    // The room from the buttons that made the result to its bottom, and the result alone.
+    private ResultSpace SpaceOf(double top, double? buttons) =>
+        new(top + Bar.ActualHeight - Math.Min(top, buttons ?? top), Bar.ActualHeight);
 
     /// <summary>
     /// For a page whose list closed with the focused row. Focus would land on the search box above and scroll this
@@ -185,6 +196,7 @@ public sealed partial class OutcomeBar : UserControl
             var wasShown = shown is not null;
             shown = null;
             EndReveal();
+            reportedSpace = null;
             Bar.IsOpen = false;
             Visibility = Visibility.Collapsed;
             if (wasShown)
@@ -352,6 +364,15 @@ public sealed partial class OutcomeBar : UserControl
         }
         var top = Bar.TransformToVisual(content).TransformPoint(default).Y;
         var buttons = ButtonsTop(content);
+        // The page gave the controls the room that the result needed when it measured it. A layout that was not final then,
+        // or a toolbar that grew since, leaves the result cut off at a cap that is too small, and nothing but this look sees
+        // it: the result did not change size. So the page is told whenever what the result needs is not what it was told.
+        var space = SpaceOf(top, buttons);
+        if (ResultChanged is not null && ImagesVerticalBudget.SpaceChanged(reportedSpace, space))
+        {
+            reportedSpace = space;
+            RaiseResultChanged();
+        }
         var offset = ScrollRevealOffset.CalculateWhole(
             top, top + Bar.ActualHeight, viewer.VerticalOffset, viewer.ViewportHeight, viewer.ScrollableHeight, buttons);
         if (offset is { } requested)
@@ -376,7 +397,9 @@ public sealed partial class OutcomeBar : UserControl
         return null;
     }
 
-    // Whoever scrolls or types in the viewer has taken over, so the bar stops helping.
+    // Whoever scrolls or types in the viewer has taken over, so the bar stops helping. So does whoever presses a key or a
+    // pointer anywhere in the window: the root hears them all, also the ones that a control handled (handledEventsToo), the
+    // way a page counts the input of the person (NetworksPage). A dialog is a popup, outside the root, and has its own viewer.
     private void WatchInput(ScrollViewer viewer)
     {
         if (ReferenceEquals(revealViewer, viewer))
@@ -386,19 +409,34 @@ public sealed partial class OutcomeBar : UserControl
         viewer.AddHandler(PointerPressedEvent, revealPointerInput, true);
         viewer.AddHandler(PointerWheelChangedEvent, revealPointerInput, true);
         viewer.AddHandler(KeyDownEvent, revealKeyInput, true);
+        if (XamlRoot?.Content is { } root)
+        {
+            revealRoot = root;
+            root.AddHandler(PointerPressedEvent, revealPointerInput, true);
+            root.AddHandler(KeyDownEvent, revealKeyInput, true);
+        }
     }
 
     private void UnwatchInput()
     {
-        if (revealViewer is not { } viewer)
-            return;
+        var viewer = revealViewer;
+        var root = revealRoot;
         revealViewer = null;
+        revealRoot = null;
         // The window that closes takes its handlers with it, and its elements answer nothing.
         if (AppShutdown.HasBegun)
             return;
-        viewer.RemoveHandler(PointerPressedEvent, revealPointerInput);
-        viewer.RemoveHandler(PointerWheelChangedEvent, revealPointerInput);
-        viewer.RemoveHandler(KeyDownEvent, revealKeyInput);
+        if (viewer is not null)
+        {
+            viewer.RemoveHandler(PointerPressedEvent, revealPointerInput);
+            viewer.RemoveHandler(PointerWheelChangedEvent, revealPointerInput);
+            viewer.RemoveHandler(KeyDownEvent, revealKeyInput);
+        }
+        if (root is not null)
+        {
+            root.RemoveHandler(PointerPressedEvent, revealPointerInput);
+            root.RemoveHandler(KeyDownEvent, revealKeyInput);
+        }
     }
 
     private void RevealInput(object sender, RoutedEventArgs e) => EndReveal();

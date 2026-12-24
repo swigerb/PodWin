@@ -28,6 +28,8 @@ public sealed class LabelInNameContractTests
             ("{x:Bind CopyAccessibleName}", "NetworksEndpointCopyIdName"),
         ["NetworksEndpointViewContainer"] =
             ("{x:Bind ViewContainerAccessibleName}", "NetworksEndpointViewContainerName"),
+        ["NetworksEndpointDisconnect"] =
+            ("{x:Bind DisconnectAccessibleName}", "NetworksEndpointDisconnectName"),
         ["VolumesRowDetails"] = ("{x:Bind DetailsAccessibleName}", "VolumesRowDetailsName"),
         ["VolumeDetailsReveal"] =
             ("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}", "VolumeDetailsRevealAccessibleName"),

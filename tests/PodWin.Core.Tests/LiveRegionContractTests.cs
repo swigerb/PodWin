@@ -50,7 +50,6 @@ public sealed class LiveRegionContractTests
         new("AgentSandboxesPage.xaml", "AgentMcpBadge"),
         new("AgentSandboxesPage.xaml", "AgentMcpCopyStatus"),
         new("AgentSandboxesPage.xaml", "AgentSandboxesNotice"),
-        new("AgentSandboxesPage.xaml", "AgentSandboxesRetainedSelection"),
         new("CommandPaletteDialog.xaml", "CommandPaletteInventoryNotice"),
         new("CommandPaletteDialog.xaml", "CommandPaletteResultSummary"),
         new("ContainerDetailsDialog.xaml", "ContainerDetailsActionStatus"),
@@ -59,6 +58,7 @@ public sealed class LiveRegionContractTests
         Code("ContainerDetailsDialog.xaml", "ContainerDetailsOverviewActionStatus"),
         new("ContainerDetailsDialog.xaml", "PublishedPortStatus"),
         Code("ContainerLogsView.xaml", "ContainerLogsActionStatus"),
+        Code("ContainerLogsView.xaml", "ContainerLogsFilterNote"),
         Code("ContainerLogsView.xaml", "ContainerLogsOptionsStatus"),
         new("ContainerLogsView.xaml", "ContainerLogsState"),
         new("ContainerResourceUsageDialog.xaml", "ContainerResourceUsageStatus"),
@@ -77,10 +77,12 @@ public sealed class LiveRegionContractTests
         new("ImagesPage.xaml", "ImagesInventoryStatus", Subject: "Read", Page: "ViewModel"),
         new("ImagesPage.xaml", "ImagesPullInventoryStatus", Subject: "Read", Page: "ViewModel"),
         new("LaunchAtSignInSection.xaml", "LaunchAtSignInStatus"),
-        Code("MainWindow.xaml", "FirstRunSessionStatus"),
+        new("MainWindow.xaml", "FirstRunSessionStatus", Phase: "firstRun.SessionPhase"),
         Code("MainWindow.xaml", "OwnedSessionRecoveryText"),
         Code("MainWindow.xaml", "OwnedSessionStatusText"),
         Code("MainWindow.xaml", "SnapshotText"),
+        new("NetworkAttachDialog.xaml", "NetworkAttachReviewHint"),
+        new("NetworkCreateDialog.xaml", "NetworkCreateReviewHint"),
         new("NetworksPage.xaml", "NetworksCopyStatus"),
         new("NetworksPage.xaml", "NetworksDeleteStatus"),
         new("NetworksPage.xaml", "NetworksStatus", Subject: "Read", Page: "ViewModel"),
@@ -91,6 +93,7 @@ public sealed class LiveRegionContractTests
         new("StartupSection.xaml", "DirectStartupStatus"),
         new("UpdatesSection.xaml", "UpdatesStatus"),
         new("UserGuideDialog.xaml", "UserGuideStatusText"),
+        new("VolumeCreateDialog.xaml", "VolumeCreateReviewHint"),
         new("VolumeDetailsDialog.xaml", "VolumeDetailsStatus"),
         new("VolumesPage.xaml", "VolumesDeleteStatus"),
         new("VolumesPage.xaml", "VolumesInventoryCount", Subject: "Count", Page: "ViewModel"),
@@ -109,6 +112,8 @@ public sealed class LiveRegionContractTests
             [@"FromElement\(\s*OverviewCopyStatus\s*\)"], [@"\bAnnounceOverviewCopyStatus\(\)\s*;"]),
         new("ContainerLogsActionStatus", "ContainerLogsView.xaml.cs", "SetStatus",
             [], [@"\bSetStatus\(\s*ActionStatus\s*,"]),
+        new("ContainerLogsFilterNote", "ContainerLogsView.xaml.cs", "SetStatus",
+            [], [@"\bSetStatus\(\s*FilterNote\s*,"]),
         new("ContainerLogsOptionsStatus", "ContainerLogsView.xaml.cs", "SetStatus",
             [], [@"\bSetStatus\(\s*OptionsStatus\s*,"]),
         new("ContainerRunReviewHint", "ContainerRunDialog.xaml.cs", "AnnounceTimer_Tick",
@@ -120,8 +125,6 @@ public sealed class LiveRegionContractTests
             [], [@"\bScheduleStatusAnnouncement\(\s*ItemCount\s*\)"]),
         new("InventoryStatus", "ContainersPage.xaml.cs", "AnnounceStatus",
             [], [@"\bScheduleStatusAnnouncement\(\s*InventoryStatus\s*,"]),
-        new("FirstRunSessionStatus", "MainWindow.xaml.cs", "AnnounceSessionStep",
-            [@"FromElement\(\s*FirstRunSessionStatusText\s*\)"], [@"\bAnnounceSessionStep\(\)\s*;"]),
         new("OwnedSessionRecoveryText", @"Shell\SessionFlyoutPresenter.cs", "SessionFlow_PropertyChanged",
             [@"FromElement\(\s*parts\.OwnedRecoveryText\s*\)"],
             [@"sessionFlow\.PropertyChanged\s*\+=\s*SessionFlow_PropertyChanged"]),
@@ -542,9 +545,10 @@ public sealed class LiveRegionContractTests
         Assert.Matches(@"line\.Enable\(", Member(adapter, @"public void Enable\(", 8));
     }
 
-    // Three bars can show a new result while they are open: the result banner and the two notices of Agent Sandboxes.
-    // WinUI says nothing for that, and closing a bar to say it makes WinUI say "dismissed", so every one of them gets its
-    // peer from the shared voice and says a replaced result through it. No other file raises a notification for a bar.
+    // Five bars can show a new result while they are open: the result banner, the result of an Agent Sandboxes action, the
+    // two notices of that page (retained storage, earlier configurations) and the notice of the shell. WinUI says nothing for
+    // that, and closing a bar to say it makes WinUI say "dismissed", so every one of them gets its peer from the shared voice
+    // and says a replaced result through it. No other file raises a notification for a bar.
     [Fact]
     public void BarsThatChangeWhileOpenAreHeardThroughOneSharedVoice()
     {
@@ -565,15 +569,19 @@ public sealed class LiveRegionContractTests
         Assert.Matches(@"InfoBarVoice\.SayChange\(\s*Bar\s*,", Member(banner, @"void Outcome_OpenResultChanged\("));
 
         var page = Stripped("AgentSandboxesPage.xaml.cs");
-        foreach (var bar in new[] { "AgentSandboxesLastAction", "RetainedNotice" })
+        foreach (var bar in new[] { "AgentSandboxesLastAction", "RetainedNotice", "EarlierConfigurationsNotice" })
         {
             Assert.Contains($"InfoBarVoice.Prepare({bar});", page, StringComparison.Ordinal);
             Assert.Matches($@"InfoBarVoice\.SayChange\(\s*{bar}\s*,", page);
         }
+        // Narrator tells one kind of notification from another by its id, so each bar says what changes in it with an id of its own.
+        Assert.Matches(
+            @"InfoBarVoice\.SayChange\(\s*EarlierConfigurationsNotice\s*,[^;]*InfoBarVoice\.EarlierConfigurationsNotice\s*\)", page);
         foreach (var subscription in new[]
         {
             "ViewModel.OpenResultChanged {0}= LastAction_OpenResultChanged;",
-            "retained.OpenNoticeChanged {0}= RetainedStorage_OpenNoticeChanged;"
+            "retained.OpenNoticeChanged {0}= RetainedStorage_OpenNoticeChanged;",
+            "ViewModel.OpenEarlierConfigurationsChanged {0}= EarlierConfigurations_OpenChanged;"
         })
             foreach (var sign in new[] { "+", "-" })
                 Assert.Contains(string.Format(System.Globalization.CultureInfo.InvariantCulture, subscription, sign),
@@ -587,9 +595,10 @@ public sealed class LiveRegionContractTests
             .Select(path => Path.GetRelativePath(root, path))
             .Order(StringComparer.Ordinal)
             .ToArray();
-        // The Run form and Pull image say their own messages in an open dialog. Neither of them speaks for a bar.
+        // The Run form, Pull image and the forms that Create and Connect use say their own messages in an open dialog.
+        // None of them speaks for a bar.
         Assert.Equal(
-            ["ContainerRunDialog.xaml.cs", @"Controls\InfoBarVoice.cs", "ImagePullDialog.xaml.cs", "MainWindow.xaml.cs"],
+            ["ContainerRunDialog.xaml.cs", @"Controls\InfoBarVoice.cs", "FormMessageAnnouncer.cs", "ImagePullDialog.xaml.cs", "MainWindow.xaml.cs"],
             raisers);
     }
 
@@ -637,7 +646,7 @@ public sealed class LiveRegionContractTests
         Assert.Matches(@"InfoBarVoice\.Prepare\(\s*Bar\s*\);", Member(banner, @"public OutcomeBar\(\)"));
         var page = Stripped("AgentSandboxesPage.xaml.cs");
         var built = Member(page, @"public AgentSandboxesPage\(\)");
-        foreach (var bar in new[] { "AgentSandboxesLastAction", "RetainedNotice" })
+        foreach (var bar in new[] { "AgentSandboxesLastAction", "RetainedNotice", "EarlierConfigurationsNotice" })
             Assert.Matches($@"InfoBarVoice\.Prepare\(\s*{bar}\s*\);", built);
         Assert.DoesNotContain("InfoBarVoice.Prepare", Member(page, @"override void OnNavigatedTo\("), StringComparison.Ordinal);
 
@@ -650,6 +659,55 @@ public sealed class LiveRegionContractTests
             .Order(StringComparer.Ordinal)
             .ToArray();
         Assert.Equal([@"Controls\InfoBarVoice.cs"], makers);
+    }
+
+    // The notice of the shell is a bar whose result can change while it is open: a second failed check replaces the first.
+    // It gets its peer from the shared voice, says a result that replaces an open one through it, and tells the setup
+    // card's line that the notice said a failure, so that the card does not say it again. The title bar leaves a new
+    // failure to the notice as well: it asks the voice order, which knows whether the card is on screen, whether an
+    // operation still runs and whether the notice is open as a warning or an error, before it raises its event, and
+    // nothing else decides it. SessionSpokenMomentsTests runs that rule over the real status.
+    [Fact]
+    public void TheShellNoticeIsHeardThroughTheSharedVoiceAndTheCardAndTheTitleBarLeaveItAFailure()
+    {
+        var window = Stripped("MainWindow.xaml.cs");
+
+        Assert.Matches(@"InitializeComponent\(\);.*?Controls\.InfoBarVoice\.Prepare\(\s*Notice\s*\);",
+            Regex.Replace(Member(window, @"public MainWindow\(", 4), @"\s+", " "));
+        var set = Member(window, @"void SetNotice\(");
+        Assert.Matches(@"var wasOpen = Notice\.IsOpen;", set);
+        var opens = set.IndexOf("Notice.IsOpen = ", StringComparison.Ordinal);
+        var says = Regex.Match(set,
+            @"if \(wasOpen && Notice\.IsOpen\)\s*Controls\.InfoBarVoice\.SayChange\(\s*Notice\s*,\s*title\s*,\s*message\s*,\s*" +
+            @"Controls\.InfoBarVoice\.ShellNotice\s*\);");
+        Assert.True(says.Success && says.Index > opens, "SetNotice must say a result that replaces an open one after it opened.");
+        var quiet = Regex.Match(set,
+            @"if \(Notice\.IsOpen && severity is InfoBarSeverity\.Warning or InfoBarSeverity\.Error &&\s*" +
+            @"FirstRunSetupCard\.Visibility == Visibility\.Visible\)\s*" +
+            @"Controls\.LiveText\.ShowQuietly\(\s*FirstRunSessionStatusText\s*,\s*firstRun\.SessionStatus\s*\);");
+        Assert.True(quiet.Success && quiet.Index > says.Index, "The card's line counts a failure as said after the notice said it.");
+        Assert.Equal(1, Regex.Count(window, @"\bInfoBarVoice\.SayChange\("));
+
+        var apply = Member(window, @"void ApplySessionStatus\(\)");
+        Assert.Equal(1, Regex.Count(apply, "RaiseAutomationEvent"));
+        Assert.Matches(
+            @"if \(titleBarVoice\.Speaks\(\s*input,\s*status\.AutomationName,\s*" +
+            @"FirstRunSetupCard\.Visibility == Visibility\.Visible,\s*OperationWorks,\s*NoticeShowsFailure\)\)\s*" +
+            @"\(FrameworkElementAutomationPeer\.FromElement\(SessionStatusButton\)[^;]*RaiseAutomationEvent",
+            apply);
+        Assert.True(apply.IndexOf("ApplyFirstRunSetup();", StringComparison.Ordinal) <
+            apply.IndexOf("titleBarVoice.Speaks(", StringComparison.Ordinal),
+            "The card is placed first, so the title bar can tell whether it is on screen.");
+        // The notice covers the title bar while an operation runs, because its notice comes when the operation ends, and
+        // after it opened as a warning or an error. Nothing else decides it.
+        Assert.Matches(@"private bool OperationWorks => busy \|\| sessionFlow\.IsBusy;", window);
+        Assert.Matches(
+            @"private bool NoticeShowsFailure =>\s*Notice\.IsOpen && Notice\.Severity is InfoBarSeverity\.Warning or " +
+            @"InfoBarSeverity\.Error;", window);
+        Assert.Equal(1, Regex.Count(window, @"\btitleBarVoice\b\s*\.Speaks\("));
+        Assert.DoesNotMatch(@"AutomationProperties\.GetName\(\s*SessionStatusButton\s*\)", window);
+        // Nothing else raises the event for the card's line: the helper does, after a pause, if a voice above is silent.
+        Assert.DoesNotMatch(@"FromElement\(\s*FirstRunSessionStatusText\s*\)", window);
     }
 
     // A pressed Refresh is confirmed once by whichever voice reports the read, also when the read looks the same as the last

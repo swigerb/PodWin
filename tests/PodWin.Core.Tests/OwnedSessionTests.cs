@@ -92,6 +92,9 @@ public sealed class OwnedSessionTests
         Assert.Equal(kind, outcome.FailureKind);
         Assert.Equal(message, outcome.Message);
         Assert.Null(outcome.Target);
+        // A name that another program's session holds is a known cause, so the card can say it and offer Check again.
+        if (failure == "collision")
+            Assert.Equal(WslcSdkFailure.SessionNameInUse, outcome.SdkFailure);
         var dispatches = failure is not ("consent" or "canceled");
         var ownerCalls = failure is "owner" or "cancel-after-start";
         var storageCalls = failure == "storage" || ownerCalls || (reconnect && failure == "collision");
@@ -1059,13 +1062,57 @@ public sealed class OwnedSessionTests
         try
         {
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            await Assert.ThrowsAsync<InvalidOperationException>(() => service.AcquireHelperLeaseAsync(lifecycle.Target, default));
+            await Assert.ThrowsAsync<SessionOperationBusyException>(() => service.AcquireHelperLeaseAsync(lifecycle.Target, default));
             factory.Owner.SignalTerminated();
             Assert.Equal(SessionState.Stopped, lifecycle.State);
         }
         finally { release.TrySetResult(); }
         Assert.Equal(SessionState.Stopped, await pending);
         Assert.Equal(SessionState.Stopped, lifecycle.State);
+    }
+
+    [Fact]
+    public async Task AReadThatSkipsWhenBusyRefusesInsteadOfWaitingForAnOwnerOperation()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var factory = new Factory();
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        var coordinator = new SessionLaunchCoordinator(service);
+        await using var helper = await service.AcquireHelperLeaseAsync(lifecycle.Target, default);
+        factory.Discovery.OnRunAsync = async arguments =>
+        {
+            if (arguments[0] == "--session" && arguments[2] == "container")
+            {
+                entered.TrySetResult();
+                await release.Task;
+            }
+        };
+        static async IAsyncEnumerable<WslcJsonLineStreamItem<ContainerStatsSample>> EmptyStream()
+        {
+            await Task.CompletedTask;
+            yield break;
+        }
+        static async Task ReadAsync(OwnedSessionHelperLease helper)
+        {
+            await foreach (var _ in helper.ReadTelemetryAsync((started, token) => EmptyStream(), default, skipWhenBusy: true))
+            {
+            }
+        }
+
+        var pending = coordinator.ObserveAsync(lifecycle.Target, default);
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            // The owner gate is held by the observe, so a repeating read does not queue behind it.
+            await Assert.ThrowsAsync<SessionOperationBusyException>(
+                () => ReadAsync(helper).WaitAsync(TimeSpan.FromSeconds(10)));
+        }
+        finally { release.TrySetResult(); }
+        await pending;
+
+        await ReadAsync(helper);
     }
 
     [Theory]
@@ -1984,9 +2031,9 @@ public sealed class OwnedSessionTests
         Assert.Equal("reconnect", failure.Operation);
         Assert.Equal(error.HResult, failure.NativeHResult);
         Assert.Same(error, failure.InnerException);
-        var recovered = Assert.IsType<SessionLifecycle>(service.Lifecycle);
-        Assert.Equal(SessionState.Unknown, await recovered.ObserveAsync(CancellationToken.None));
-        Assert.NotEqual(SessionState.Running, await recovered.ObserveAsync(CancellationToken.None));
+        // The start was never validated, so no session counts as PodWin's. PodWin holds the attempt and nothing else.
+        Assert.Null(service.Lifecycle);
+        Assert.True(service.HoldsUnfinishedAttempt);
         Assert.Equal(["start"], factory.Owner.Calls);
         Assert.False(factory.Owner.Disposed);
         Assert.False(storage.Disposed);
@@ -2009,8 +2056,8 @@ public sealed class OwnedSessionTests
         await Assert.ThrowsAsync<SessionOwnerException>(() =>
             service.ReconnectAsync(Request, Request, CancellationToken.None));
 
-        var recovered = Assert.IsType<SessionLifecycle>(service.Lifecycle);
-        Assert.Equal(SessionState.Unknown, await recovered.ObserveAsync(CancellationToken.None));
+        Assert.Null(service.Lifecycle);
+        Assert.True(service.HoldsUnfinishedAttempt);
         Assert.Equal(2, factory.Discovery.Calls);
         Assert.Equal(["start"], factory.Owner.Calls);
         Assert.False(factory.Owner.Disposed);
@@ -2036,7 +2083,9 @@ public sealed class OwnedSessionTests
         };
         await using var service = new OwnedSessionService(storage, factory, new(factory.Discovery));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ReconnectAsync(Request, Request, cancellation.Token));
-        Assert.Equal(SessionState.Unknown, await Assert.IsType<SessionLifecycle>(service.Lifecycle).ObserveAsync(default));
+        // The registration was read but not proven again before the cancel, so no session counts as PodWin's.
+        Assert.Null(service.Lifecycle);
+        Assert.True(service.HoldsUnfinishedAttempt);
     }
 
     [Fact]
@@ -2103,12 +2152,13 @@ public sealed class OwnedSessionTests
         Assert.Equal(0, storage.OpenCalls);
 
         factory.Discovery.SessionId++;
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAsync<SessionNameInUseException>(() =>
             service.ReconnectAsync(Request, Request, CancellationToken.None));
         Assert.Equal(1, storage.OpenCalls);
         Assert.True(storage.Disposed);
         Assert.Null(factory.Settings);
         Assert.Empty(factory.Owner.Calls);
+        Assert.False(service.HoldsUnfinishedAttempt);
     }
 
     private static CommandResult Info(params (long Id, string Name)[] sessions) => new(0,
@@ -2160,22 +2210,26 @@ public sealed class OwnedSessionTests
     }
 
     [Theory]
-    [InlineData(50, "podwin direct & EXACT")]
-    [InlineData(29, "unrelated")]
-    public async Task ReconnectRefusesNameCollisionOrIdConflictBeforeStartWithoutCreatingOwner(long id, string name)
+    [InlineData(50, "podwin direct & EXACT", typeof(SessionNameInUseException))]
+    [InlineData(29, "unrelated", typeof(InvalidOperationException))]
+    public async Task ReconnectRefusesNameCollisionOrIdConflictBeforeStartWithoutCreatingOwner(
+        long id, string name, Type expected)
     {
         var storage = await RetainedStorageAsync();
         var factory = new Factory();
         factory.Discovery.OnRun = arguments => IsInfo(arguments) ? Info((id, name)) : null;
         await using var service = new OwnedSessionService(storage, factory, new(factory.Discovery));
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.ReconnectAsync(Request, Request, CancellationToken.None));
+        // Another program's session holds the name under another ID, which is a known cause. An ID that is registered
+        // under another name is a conflict that PodWin can't name.
+        var error = await Record.ExceptionAsync(() => service.ReconnectAsync(Request, Request, CancellationToken.None));
+        Assert.IsType(expected, error);
 
         Assert.Null(factory.Settings);
         Assert.Empty(factory.Owner.Calls);
         Assert.Empty(storage.Rebinds);
         Assert.True(storage.Disposed);
         Assert.Null(service.Lifecycle);
+        Assert.False(service.HoldsUnfinishedAttempt);
     }
 
     [Theory]
@@ -2611,7 +2665,7 @@ public sealed class OwnedSessionTests
         await using var service = new OwnedSessionService(storage, factory, new(runner));
         var error = await Record.ExceptionAsync(() => service.CreateAsync(Request, Request, CancellationToken.None));
         Assert.NotNull(error);
-        if (collision) Assert.IsType<InvalidOperationException>(error);
+        if (collision) Assert.IsType<SessionNameInUseException>(error);
         Assert.Equal(0, storage.Calls);
         Assert.Null(factory.Settings);
     }
