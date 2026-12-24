@@ -142,7 +142,7 @@ public sealed class DiskCompactionTextTests
     }
 
     [Theory]
-    [InlineData(DiskCompactionUnavailableReason.NotTheStoreApp, "Compacting a disk is off. It is only in the Microsoft Store app.")]
+    [InlineData(DiskCompactionUnavailableReason.NotTheStoreApp, "Compacting a disk is off. This build of PodWin doesn't offer it.")]
     [InlineData(DiskCompactionUnavailableReason.NotProvenYet,
         "Compacting a disk is off. PodWin turns it on only after it has been proven on a real PC, and that hasn't happened yet.")]
     [InlineData(DiskCompactionUnavailableReason.PcTypeNotQualified,
@@ -165,7 +165,7 @@ public sealed class DiskCompactionTextTests
         Assert.Equal("Checking the disk of your PodWin session…", DiskCompactionText.Checking(strings, session));
         Assert.Equal("Compacting the disk of sandbox 0f8fad5b…", DiskCompactionText.Running(strings, sandboxTarget, null));
         Assert.Equal("Compacting the disk of sandbox 0f8fad5b… 42%", DiskCompactionText.Running(strings, sandboxTarget, 42));
-        Assert.Equal("Canceling… Windows ends the compaction, and the disk stays as it is.", DiskCompactionText.Canceling(strings));
+        Assert.Equal("Canceling… Windows ends the compaction, and the disk keeps its data.", DiskCompactionText.Canceling(strings));
         Assert.Equal("Nothing was changed.", DiskCompactionText.Declined(strings).Detail);
         Assert.Equal(OperationResult.NotStarted, DiskCompactionText.Declined(strings).Result);
     }

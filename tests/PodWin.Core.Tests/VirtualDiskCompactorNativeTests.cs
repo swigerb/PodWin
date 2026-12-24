@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.Versioning;
 using Microsoft.Win32.SafeHandles;
 
@@ -131,6 +132,55 @@ public sealed class VirtualDiskCompactorNativeTests : IDisposable
         Assert.Equal(["open"], native.Calls);
     }
 
+    // Windows says 32 or 33 when something opened the disk after the exclusive check. Nothing was started, so the disk is in
+    // use, and "Windows stopped compacting" would not be true.
+    [Theory]
+    [InlineData(32u, false)]
+    [InlineData(33u, false)]
+    [InlineData(32u, true)]
+    [InlineData(33u, true)]
+    public async Task ASharingOrLockViolationWhenWindowsOpensOrStartsTheDiskIsRefusedAsInUse(uint status, bool atStart)
+    {
+        var native = atStart ? new FakeNative { StartStatus = status } : new FakeNative { OpenStatus = status };
+        var disk = Review(CreateFile());
+
+        var result = await Compactor(native).CompactAsync(disk, null, default);
+
+        Assert.Equal(VirtualDiskCompactionOutcome.Refused, result.Outcome);
+        Assert.Equal(DiskCompactionRefusal.InUse, result.Refusal);
+        Assert.Null(result.ErrorCode);
+        Assert.Equal(result.BytesBefore, result.BytesAfter);
+        string[] calls = atStart ? ["open", "start", "close"] : ["open"];
+        Assert.Equal(calls, native.Calls);
+    }
+
+    // A Win32Exception always has E_FAIL as its HResult. The code of Windows is in NativeErrorCode, and that is the one to show.
+    [Fact]
+    public async Task AnExceptionIsReportedWithTheCodeOfWindowsAndNotWithTheEFailOfAWin32Exception()
+    {
+        var disk = Review(CreateFile());
+
+        var windows = await Compactor(new FakeNative { OpenFailure = new Win32Exception(5) })
+            .CompactAsync(disk, null, default);
+        var io = await Compactor(new FakeNative { OpenFailure = new IOException("disk", unchecked((int)0x80070070)) })
+            .CompactAsync(disk, null, default);
+
+        Assert.Equal(VirtualDiskCompactionOutcome.Failed, windows.Outcome);
+        Assert.Equal(unchecked((int)0x80070005), windows.ErrorCode);
+        Assert.Equal(VirtualDiskCompactionOutcome.Failed, io.Outcome);
+        Assert.Equal(unchecked((int)0x80070070), io.ErrorCode);
+    }
+
+    // A disk in an EFS-encrypted profile needs the flag. Builds before 23H2 reject it even for a disk that isn't encrypted.
+    [Theory]
+    [InlineData(22000, 0u)]
+    [InlineData(22621, 0u)]
+    [InlineData(22630, 0u)]
+    [InlineData(22631, 0x800u)]
+    [InlineData(26100, 0x800u)]
+    public void TheFlagForEncryptedFilesIsPassedOnlyOnTheBuildsThatTakeIt(int build, uint expected) =>
+        Assert.Equal(expected, NativeVirtualDisk.OpenFlags(build));
+
     // ----- the file that is opened is the file that was reviewed -----
 
     [Fact]
@@ -230,12 +280,15 @@ public sealed class VirtualDiskCompactorNativeTests : IDisposable
 
         public List<string> Calls { get; } = [];
         public uint OpenStatus { get; set; }
+        public Exception? OpenFailure { get; set; }
         public uint StartStatus { get; set; } = 997;
         public bool WaitEnds { get; set; } = true;
 
         public uint Open(string path, out IntPtr disk)
         {
             Calls.Add("open");
+            if (OpenFailure is not null)
+                throw OpenFailure;
             disk = new IntPtr(1);
             return OpenStatus;
         }

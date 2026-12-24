@@ -589,14 +589,14 @@
   <data name="StorageCompactTargetSession" xml:space="preserve"><value>de la session PodWin</value></data>
   <data name="StorageCompactTargetSandbox" xml:space="preserve"><value>du bac à sable {0}</value></data>
   <data name="StorageCompactOffNotProven" xml:space="preserve"><value>Le compactage d'un disque est désactivé. PodWin ne l'active qu'après l'avoir validé sur un vrai PC, et cela n'a pas encore eu lieu.</value></data>
-  <data name="StorageCompactOffNotStore" xml:space="preserve"><value>Le compactage d'un disque est désactivé. Il n'existe que dans l'application du Microsoft Store.</value></data>
+  <data name="StorageCompactOffNotStore" xml:space="preserve"><value>Le compactage d'un disque est désactivé. Cette version de PodWin ne le propose pas.</value></data>
   <data name="StorageCompactOffPcType" xml:space="preserve"><value>Le compactage d'un disque est désactivé. PodWin ne l'a pas encore validé sur ce type de PC.</value></data>
   <data name="StorageCompactOffWindowsBuild" xml:space="preserve"><value>Le compactage d'un disque est désactivé. PodWin ne l'a pas encore validé sur cette build de Windows.</value></data>
   <data name="StorageCompactOffSdk" xml:space="preserve"><value>Le compactage d'un disque est désactivé. PodWin ne l'a pas encore validé avec cette version du SDK WSLc.</value></data>
   <data name="StorageCompactChecking" xml:space="preserve"><value>Vérification du disque {0}…</value></data>
   <data name="StorageCompactRunning" xml:space="preserve"><value>Compactage du disque {0}…</value></data>
   <data name="StorageCompactRunningPercent" xml:space="preserve"><value>Compactage du disque {0}… {1} %</value></data>
-  <data name="StorageCompactCanceling" xml:space="preserve"><value>Annulation… Windows met fin au compactage, et le disque reste tel quel.</value></data>
+  <data name="StorageCompactCanceling" xml:space="preserve"><value>Annulation… Windows met fin au compactage, et le disque conserve ses données.</value></data>
   <data name="StorageCompactTitle" xml:space="preserve"><value>Compacter le disque {0} ?</value></data>
   <data name="StorageCompactFieldDisk" xml:space="preserve"><value>Disque</value></data>
   <data name="StorageCompactFieldSize" xml:space="preserve"><value>Taille sur le disque maintenant</value></data>

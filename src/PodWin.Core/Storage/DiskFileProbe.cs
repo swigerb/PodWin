@@ -67,6 +67,13 @@ internal static class DiskFileProbe
     public static int HResult(uint error) =>
         error is > 0 and < 0x10000 ? unchecked((int)(0x80070000u | error)) : unchecked((int)error);
 
+    /// <summary>
+    /// The HRESULT that an exception stands for. A <see cref="Win32Exception"/> always has E_FAIL as its HResult and keeps the
+    /// code of Windows in NativeErrorCode, so that is the code to show.
+    /// </summary>
+    public static int HResult(Exception exception) =>
+        exception is Win32Exception win32 ? HResult(unchecked((uint)win32.NativeErrorCode)) : exception.HResult;
+
     [StructLayout(LayoutKind.Sequential)]
     private struct FileInformation
     {

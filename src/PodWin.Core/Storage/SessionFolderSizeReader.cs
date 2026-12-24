@@ -30,7 +30,7 @@ public sealed class SessionFolderSizeReader(string rootPath, IReadOnlyList<strin
         catch (Failure failure) { return Item(failure.State, failure.Issue, failure.ErrorCode); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
         {
-            return Item(StorageItemState.Unreadable, errorCode: ex.HResult);
+            return Item(StorageItemState.Unreadable, errorCode: DiskFileProbe.HResult(ex));
         }
     }
 

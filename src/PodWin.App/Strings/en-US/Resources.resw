@@ -229,14 +229,14 @@
   <data name="StorageCompactTargetSession" xml:space="preserve"><value>your PodWin session</value><comment>Fits after "the disk of". Other languages may include their own preposition.</comment></data>
   <data name="StorageCompactTargetSandbox" xml:space="preserve"><value>sandbox {0}</value><comment>Fits after "the disk of". {0} is the first eight characters of the sandbox ID.</comment></data>
   <data name="StorageCompactOffNotProven" xml:space="preserve"><value>Compacting a disk is off. PodWin turns it on only after it has been proven on a real PC, and that hasn't happened yet.</value></data>
-  <data name="StorageCompactOffNotStore" xml:space="preserve"><value>Compacting a disk is off. It is only in the Microsoft Store app.</value></data>
+  <data name="StorageCompactOffNotStore" xml:space="preserve"><value>Compacting a disk is off. This build of PodWin doesn't offer it.</value></data>
   <data name="StorageCompactOffPcType" xml:space="preserve"><value>Compacting a disk is off. PodWin hasn't proven it on this type of PC yet.</value></data>
   <data name="StorageCompactOffWindowsBuild" xml:space="preserve"><value>Compacting a disk is off. PodWin hasn't proven it on this build of Windows yet.</value></data>
   <data name="StorageCompactOffSdk" xml:space="preserve"><value>Compacting a disk is off. PodWin hasn't proven it with this version of the WSLc SDK yet.</value></data>
   <data name="StorageCompactChecking" xml:space="preserve"><value>Checking the disk of {0}…</value><comment>{0} is the target, such as "your PodWin session".</comment></data>
   <data name="StorageCompactRunning" xml:space="preserve"><value>Compacting the disk of {0}…</value><comment>{0} is the target, such as "your PodWin session".</comment></data>
   <data name="StorageCompactRunningPercent" xml:space="preserve"><value>Compacting the disk of {0}… {1}%</value><comment>{0} is the target; {1} is the percentage that Windows reports, from 0 to 100.</comment></data>
-  <data name="StorageCompactCanceling" xml:space="preserve"><value>Canceling… Windows ends the compaction, and the disk stays as it is.</value></data>
+  <data name="StorageCompactCanceling" xml:space="preserve"><value>Canceling… Windows ends the compaction, and the disk keeps its data.</value></data>
   <data name="StorageCompactTitle" xml:space="preserve"><value>Compact the disk of {0}?</value><comment>Title of the review. {0} is the target, such as "your PodWin session".</comment></data>
   <data name="StorageCompactFieldDisk" xml:space="preserve"><value>Disk</value></data>
   <data name="StorageCompactFieldSize" xml:space="preserve"><value>Size on disk now</value></data>

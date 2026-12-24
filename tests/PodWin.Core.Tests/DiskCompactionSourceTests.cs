@@ -124,10 +124,16 @@ public sealed class DiskCompactionSourceTests : IDisposable
         var denied = new DiskCompactionSource(
             new FakeSessionStorage { ReadFailure = new UnauthorizedAccessException("denied") }, root, "")
             .FindSessionDisk(default);
+        // A Win32Exception always has E_FAIL as its HResult, and Windows' own code is the one to show.
+        var windows = new DiskCompactionSource(
+            new FakeSessionStorage { ReadFailure = new System.ComponentModel.Win32Exception(5) }, root, "")
+            .FindSessionDisk(default);
 
         Assert.Equal(DiskCompactionRefusal.Unverifiable, invalid.Refusal);
         Assert.Equal(DiskCompactionRefusal.Unreadable, denied.Refusal);
         Assert.Equal(new UnauthorizedAccessException().HResult, denied.ErrorCode);
+        Assert.Equal(DiskCompactionRefusal.Unreadable, windows.Refusal);
+        Assert.Equal(unchecked((int)0x80070005), windows.ErrorCode);
     }
 
     [Fact]

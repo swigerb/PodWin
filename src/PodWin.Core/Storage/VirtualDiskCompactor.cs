@@ -108,6 +108,8 @@ public sealed class VirtualDiskCompactor : IVirtualDiskCompactor
                 return Result(VirtualDiskCompactionOutcome.Canceled, before, before);
 
             var end = Run(disk.Path, percent, token);
+            if (end.Kind == NativeEndKind.NotStarted)
+                return NotStarted(end.Status, before);
             if (end.Kind == NativeEndKind.Unknown)
             {
                 // Windows may still work on the disk, so the file stays open as well, and the sizes say nothing.
@@ -124,7 +126,7 @@ public sealed class VirtualDiskCompactor : IVirtualDiskCompactor
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or UnauthorizedAccessException)
         {
-            return Failure(ex.HResult, before, before);
+            return Failure(DiskFileProbe.HResult(ex), before, before);
         }
         finally
         {
@@ -215,6 +217,12 @@ public sealed class VirtualDiskCompactor : IVirtualDiskCompactor
         _ => Failure(DiskFileProbe.HResult((uint)error), bytes, bytes)
     };
 
+    // Windows refused to start, so nothing ran and the disk is as it was. A sharing or lock violation means that something
+    // opened the disk after the exclusive check: the disk is in use, and a compaction that didn't finish would be untrue.
+    private static VirtualDiskCompactionResult NotStarted(uint status, long bytes) => status is 32 or 33
+        ? Refused(DiskCompactionRefusal.InUse, bytes)
+        : Failure(DiskFileProbe.HResult(status), bytes, bytes);
+
     private static VirtualDiskCompactionResult Result(VirtualDiskCompactionOutcome outcome, long before, long after) =>
         new(outcome, DiskCompactionRefusal.None, before, after, null);
 
@@ -284,16 +292,28 @@ internal sealed class NativeVirtualDisk : IVirtualDiskNative
     private const uint getInfo = 0x00080000, metaOps = 0x00200000;
     private const uint vhdxDevice = 3;
     private const uint errorIoPending = 997;
+
+    // OPEN_VIRTUAL_DISK_FLAG_SUPPORT_ENCRYPTED_FILES lets Windows open a disk that lies in an EFS-encrypted folder.
+    private const uint supportEncryptedFiles = 0x00000800;
+
+    // Windows 11 23H2 (build 22631) and later take the flag. Older builds reject it even for a disk that isn't encrypted, and
+    // WSL passes it under the same condition.
+    private const int firstBuildWithEncryptedFiles = 22631;
+
     private static readonly Guid microsoftVendor = new("EC984AEC-A0F9-47e9-901F-71415A66345B");
 
     // Operations that were handed over and not released. One that Windows may still write to stays reachable here, so the
     // garbage collector can't close its event handle while Windows might still signal it.
     private static readonly List<NativeOperation> unreleased = [];
 
+    internal static uint OpenFlags(int windowsBuild) =>
+        windowsBuild >= firstBuildWithEncryptedFiles ? supportEncryptedFiles : 0;
+
     public uint Open(string path, out IntPtr disk)
     {
         var type = new VirtualStorageType { DeviceId = vhdxDevice, VendorId = microsoftVendor };
-        return OpenVirtualDisk(ref type, path, getInfo | metaOps, 0, IntPtr.Zero, out disk);
+        return OpenVirtualDisk(ref type, path, getInfo | metaOps, OpenFlags(Environment.OSVersion.Version.Build),
+            IntPtr.Zero, out disk);
     }
 
     public uint Start(IntPtr disk, out IVirtualDiskOperation? operation)

@@ -553,14 +553,14 @@
   <data name="StorageCompactTargetSession" xml:space="preserve"><value>der PodWin-Sitzung</value></data>
   <data name="StorageCompactTargetSandbox" xml:space="preserve"><value>von Sandbox {0}</value></data>
   <data name="StorageCompactOffNotProven" xml:space="preserve"><value>Das Kompaktieren eines Datenträgers ist deaktiviert. PodWin aktiviert es erst, nachdem es auf einem echten PC nachgewiesen wurde, und das ist noch nicht geschehen.</value></data>
-  <data name="StorageCompactOffNotStore" xml:space="preserve"><value>Das Kompaktieren eines Datenträgers ist deaktiviert. Es ist nur in der Microsoft Store-App verfügbar.</value></data>
+  <data name="StorageCompactOffNotStore" xml:space="preserve"><value>Das Kompaktieren eines Datenträgers ist deaktiviert. Diese Version von PodWin bietet es nicht an.</value></data>
   <data name="StorageCompactOffPcType" xml:space="preserve"><value>Das Kompaktieren eines Datenträgers ist deaktiviert. PodWin hat es auf diesem PC-Typ noch nicht nachgewiesen.</value></data>
   <data name="StorageCompactOffWindowsBuild" xml:space="preserve"><value>Das Kompaktieren eines Datenträgers ist deaktiviert. PodWin hat es auf diesem Windows-Build noch nicht nachgewiesen.</value></data>
   <data name="StorageCompactOffSdk" xml:space="preserve"><value>Das Kompaktieren eines Datenträgers ist deaktiviert. PodWin hat es mit dieser Version des WSLc-SDK noch nicht nachgewiesen.</value></data>
   <data name="StorageCompactChecking" xml:space="preserve"><value>Datenträger {0} wird geprüft…</value></data>
   <data name="StorageCompactRunning" xml:space="preserve"><value>Datenträger {0} wird kompaktiert…</value></data>
   <data name="StorageCompactRunningPercent" xml:space="preserve"><value>Datenträger {0} wird kompaktiert… {1} %</value></data>
-  <data name="StorageCompactCanceling" xml:space="preserve"><value>Wird abgebrochen… Windows beendet das Kompaktieren, und der Datenträger bleibt, wie er ist.</value></data>
+  <data name="StorageCompactCanceling" xml:space="preserve"><value>Wird abgebrochen… Windows beendet das Kompaktieren, und der Datenträger behält seine Daten.</value></data>
   <data name="StorageCompactTitle" xml:space="preserve"><value>Datenträger {0} kompaktieren?</value></data>
   <data name="StorageCompactFieldDisk" xml:space="preserve"><value>Datenträger</value></data>
   <data name="StorageCompactFieldSize" xml:space="preserve"><value>Größe auf dem Datenträger jetzt</value></data>

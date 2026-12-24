@@ -433,11 +433,11 @@ public sealed class StorageInsightsCompactionTests
         h.View.CancelCompactionCommand.Execute(null);
 
         Assert.True(seen.IsCancellationRequested);
-        Assert.Equal("Canceling… Windows ends the compaction, and the disk stays as it is.", h.View.CompactionStatus);
+        Assert.Equal("Canceling… Windows ends the compaction, and the disk keeps its data.", h.View.CompactionStatus);
         Assert.False(h.View.CancelCompactionCommand.CanExecute(null));
         // A percentage that arrives after the request must not replace the word that the person is waiting on.
         progress.Report(60);
-        Assert.Equal("Canceling… Windows ends the compaction, and the disk stays as it is.", h.View.CompactionStatus);
+        Assert.Equal("Canceling… Windows ends the compaction, and the disk keeps its data.", h.View.CompactionStatus);
 
         await run.WaitAsync(TimeSpan.FromSeconds(5));
 

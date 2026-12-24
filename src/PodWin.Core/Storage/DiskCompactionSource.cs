@@ -48,7 +48,7 @@ public sealed class DiskCompactionSource(
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception ex) when (ex is Win32Exception or UnauthorizedAccessException)
         {
-            return Refusal(DiskCompactionRefusal.Unreadable, ex.HResult);
+            return Refusal(DiskCompactionRefusal.Unreadable, DiskFileProbe.HResult(ex));
         }
         catch (IOException)
         {

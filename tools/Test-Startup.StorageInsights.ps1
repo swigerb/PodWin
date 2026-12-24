@@ -470,7 +470,7 @@ function Assert-StorageCompaction {
     Assert-Calls 0 (Get-StorageCompactionTrace $prior $step)
     Assert-FocusedId 'EnvironmentStorageCompact_Session' 'the Compact button of the session after the declined review'
 
-    # The first compaction reports 35 percent and waits. Cancel asks Windows to end it, and the disk stays as it is.
+    # The first compaction reports 35 percent and waits. Cancel asks Windows to end it, and the disk keeps its data.
     $script:phase = 'storage compaction: canceled while it runs'
     Send-StorageKey 'EnvironmentStorageCompact_Session' 0x0D 'Compact the session'
     $null = Wait-ForUi { Visible-Name $expected.SessionReview.Title } 'the review of the session'

@@ -161,7 +161,9 @@ the default, and Enter or Escape cancels. Choose **Compact** to continue. PodWin
 right before it asks Windows. While the compaction runs, the card shows the percentage that
 Windows reports, and **Measure again**, the other **Compact** buttons, and the buttons that
 remove retained data are off. **Cancel compaction** asks Windows to end it. Windows ends it
-safely: the disk opens as before, and you can run the compaction again.
+safely: the disk opens as before, and you can run the compaction again. Closing PodWin while a
+compaction runs interrupts it in the same way, and that is safe too: Windows can interrupt a
+compaction and run it again later, so the disk keeps its data.
 
 While PodWin compacts the disk of your PodWin session, it doesn't start that session, because
 starting it opens the same disk. **Create session**, **Reconnect**, and **Switch to PodWin

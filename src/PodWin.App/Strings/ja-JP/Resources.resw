@@ -588,14 +588,14 @@
   <data name="StorageCompactTargetSession" xml:space="preserve"><value>PodWin セッション</value></data>
   <data name="StorageCompactTargetSandbox" xml:space="preserve"><value>サンドボックス {0}</value></data>
   <data name="StorageCompactOffNotProven" xml:space="preserve"><value>ディスクの圧縮は無効です。PodWin は、実際の PC で動作を確認できてから有効にします。確認はまだ行われていません。</value></data>
-  <data name="StorageCompactOffNotStore" xml:space="preserve"><value>ディスクの圧縮は無効です。この機能は Microsoft Store 版のアプリにのみあります。</value></data>
+  <data name="StorageCompactOffNotStore" xml:space="preserve"><value>ディスクの圧縮は無効です。この PodWin のビルドでは提供されていません。</value></data>
   <data name="StorageCompactOffPcType" xml:space="preserve"><value>ディスクの圧縮は無効です。PodWin は、この種類の PC ではまだ動作を確認していません。</value></data>
   <data name="StorageCompactOffWindowsBuild" xml:space="preserve"><value>ディスクの圧縮は無効です。PodWin は、この Windows のビルドではまだ動作を確認していません。</value></data>
   <data name="StorageCompactOffSdk" xml:space="preserve"><value>ディスクの圧縮は無効です。PodWin は、この WSLc SDK のバージョンではまだ動作を確認していません。</value></data>
   <data name="StorageCompactChecking" xml:space="preserve"><value>{0} のディスクを確認しています…</value></data>
   <data name="StorageCompactRunning" xml:space="preserve"><value>{0} のディスクを圧縮しています…</value></data>
   <data name="StorageCompactRunningPercent" xml:space="preserve"><value>{0} のディスクを圧縮しています… {1}%</value></data>
-  <data name="StorageCompactCanceling" xml:space="preserve"><value>キャンセルしています… Windows が圧縮を終了し、ディスクはそのままの状態になります。</value></data>
+  <data name="StorageCompactCanceling" xml:space="preserve"><value>キャンセルしています… Windows が圧縮を終了します。ディスクのデータは保たれます。</value></data>
   <data name="StorageCompactTitle" xml:space="preserve"><value>{0} のディスクを圧縮しますか?</value></data>
   <data name="StorageCompactFieldDisk" xml:space="preserve"><value>ディスク</value></data>
   <data name="StorageCompactFieldSize" xml:space="preserve"><value>現在のディスク上のサイズ</value></data>
