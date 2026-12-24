@@ -50,6 +50,7 @@ public sealed class LiveRegionContractTests
         new("AgentSandboxesPage.xaml", "AgentMcpBadge"),
         new("AgentSandboxesPage.xaml", "AgentMcpCopyStatus"),
         new("AgentSandboxesPage.xaml", "AgentSandboxesNotice"),
+        new("AgentSandboxesPage.xaml", "AgentSandboxesRetainedSelection"),
         new("CommandPaletteDialog.xaml", "CommandPaletteInventoryNotice"),
         new("CommandPaletteDialog.xaml", "CommandPaletteResultSummary"),
         new("ContainerDetailsDialog.xaml", "ContainerDetailsActionStatus"),
