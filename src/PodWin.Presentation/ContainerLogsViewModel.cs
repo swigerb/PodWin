@@ -235,12 +235,6 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
             }
             lock (snapshotGate)
             {
-                Lines = [];
-                BufferedLineCount = 0;
-                latest = new([], 0, 0);
-                presented = new();
-                presentedSearch = "";
-                DroppedLines = TruncatedLines = 0;
                 Failure = ContainerLogsFailure.None;
                 State = ContainerLogsState.Reading;
                 Completion = Task.CompletedTask;
@@ -296,6 +290,17 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
             }
             lock (snapshotGate)
             {
+                // The lines of the old stream stay until the new stream exists, so that a check that fails, or a stop or a close
+                // during the start, leaves them to read and copy. They go here, with their counters and caches, in the lock that
+                // swaps the stream, so that no refresh shows the lines of one stream with the counters of the other. The view
+                // refreshes from inside the change of Lines while a stream is read, so Lines changes last, after the snapshot
+                // that such a refresh reads is empty.
+                latest = new([], 0, 0);
+                presented = new();
+                presentedSearch = "";
+                BufferedLineCount = 0;
+                DroppedLines = TruncatedLines = 0;
+                Lines = [];
                 subscription = started;
                 Completion = ObserveAsync(started.Completion);
             }
@@ -304,8 +309,8 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
         finally { lifecycle.Release(); }
     }
 
-    // A stream that ended or failed by itself only needs to be disposed: the new stream clears its lines, and the disposal
-    // repeats the failure of its source, which is dropped here and never shown.
+    // A stream that ended or failed by itself only needs to be disposed: its lines stay until the new stream exists and then
+    // go with it, and the disposal repeats the failure of its source, which is dropped here and never shown.
     private async Task ReleaseEndedAsync(ContainerLogSubscription ended)
     {
         try { await ended.DisposeAsync(); }
