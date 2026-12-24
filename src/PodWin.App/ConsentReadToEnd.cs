@@ -40,11 +40,25 @@ internal sealed class ConsentReadToEnd : IDisposable
         dialog.Closed += Dialog_Closed;
     }
 
-    /// <summary>Gates the dialog when its content asks for it. Dispose the result when the dialog has closed.</summary>
-    public static ConsentReadToEnd? AttachIfRequired(ContentDialog dialog, ConsentContent content) =>
-        content.RequiresReadingToEnd && dialog.Content is ConsentLayoutView view
-            ? new ConsentReadToEnd(dialog, view, content)
-            : null;
+    /// <summary>
+    /// Gates the dialog when its content asks for it. Dispose the result when the dialog has closed. A content that asks to be
+    /// read but whose end cannot be measured (it is not the consent view) keeps its primary button off and has nothing to
+    /// dispose: the gate fails closed.
+    /// </summary>
+    public static ConsentReadToEnd? AttachIfRequired(ContentDialog dialog, ConsentContent content)
+    {
+        var view = dialog.Content as ConsentLayoutView;
+        switch (ConsentReadGating.Decide(content, view is not null))
+        {
+            case ConsentReadGateMode.Measured:
+                return new ConsentReadToEnd(dialog, view!, content);
+            case ConsentReadGateMode.Closed:
+                dialog.IsPrimaryButtonEnabled = false;
+                return null;
+            default:
+                return null;
+        }
+    }
 
     public void Dispose()
     {

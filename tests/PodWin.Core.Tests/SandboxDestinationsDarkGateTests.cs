@@ -20,19 +20,6 @@ public sealed class SandboxDestinationsDarkGateTests
     }
 
     [Fact]
-    public void TheShippedCompositionAsksTheSwitchForTheDialogsAndForTheReadingOfARequest()
-    {
-        var services = Read(@"src\PodWin.App\AppServices.Sandboxes.cs");
-
-        Assert.Contains("DestinationsAvailable = static () => SandboxEgressFeature.IsEnabled", services,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "SandboxEgressFeature.IsEnabled ? SandboxHostRequestMode.NarrowToAllowed : SandboxHostRequestMode.Legacy",
-            services, StringComparison.Ordinal);
-        Assert.DoesNotContain("NativeSmoke", services, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void OnlyTheNativeSmokeCompositionTurnsTheDialogsOnWithoutTheSwitch()
     {
         var services = Read(@"src\PodWin.App\AppServices.cs");
@@ -45,18 +32,29 @@ public sealed class SandboxDestinationsDarkGateTests
         var end = services.IndexOf("#endif", otherwise, StringComparison.Ordinal);
         Assert.True(start >= 0 && otherwise > start && at > otherwise && at < end,
             "The smoke override escaped the NativeSmoke branch.");
+        Assert.Equal(1, Regex.Count(services, "new SandboxDestinationsAvailability\\(", RegexOptions.CultureInvariant));
         Assert.Equal(1, Regex.Count(services, "DestinationsAvailable =", RegexOptions.CultureInvariant));
+        Assert.DoesNotContain("NativeSmoke", Read(@"src\PodWin.App\AppServices.Sandboxes.cs"), StringComparison.Ordinal);
     }
 
+    // The dialog glue is the one part of the composition that the tests cannot build, because it needs a WinUI root. It must
+    // ask the answer when the dialog is built, lay a Create out by its request, and refuse before it shows less than is enforced.
     [Fact]
-    public void TheDialogsAskForTheAnswerAtTheTimeOfTheDialogAndNotOnce()
+    public void TheDialogGlueAsksTheAnswerWhenTheDialogIsBuiltAndRefusesWhatItCannotListInFull()
     {
         var consent = Read(@"src\PodWin.App\AgentSandboxes\WinUiSandboxConsent.cs");
 
-        Assert.Contains("private bool Destinations => DestinationsAvailable?.Invoke() == true;", consent,
+        Assert.Contains("private bool Destinations => DestinationsAvailable?.IsAvailable == true;", consent,
             StringComparison.Ordinal);
         Assert.Contains("AgentMcpText.Enable(strings, Destinations)", consent, StringComparison.Ordinal);
-        Assert.Contains("channelCapabilities.Channel,\n                Destinations)", consent, StringComparison.Ordinal);
+        var layout = consent.IndexOf("AgentMcpText.UsesDestinationsLayout(operation, config, Destinations)",
+            StringComparison.Ordinal);
+        var refuse = consent.IndexOf("if (!AgentMcpText.CanAsk(operation, config, destinations))", layout,
+            StringComparison.Ordinal);
+        var dialog = consent.IndexOf("return await ConfirmAsync(", refuse, StringComparison.Ordinal);
+        Assert.True(layout >= 0 && refuse > layout && dialog > refuse,
+            "The layout is chosen, then a dialog that cannot list every enforced host is refused, then the dialog is shown.");
+        Assert.Contains("channelCapabilities.Channel, destinations)", consent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -73,16 +71,5 @@ public sealed class SandboxDestinationsDarkGateTests
         Assert.Equal("{x:Bind LegacyDisclosureVisibility, Mode=OneWay}", Visibility("AgentSandboxSettingsDisclosure"));
         Assert.Equal("{x:Bind DestinationCardVisibility, Mode=OneWay}",
             Visibility("AgentSandboxSettingsDisclosureDestinations"));
-    }
-
-    [Fact]
-    public void TheCardAndItsCaptionChangeOnlyWhereDestinationsAreAvailable()
-    {
-        var viewModel = Read(@"src\PodWin.Presentation\AgentSandboxesViewModel.cs");
-        var item = Read(@"src\PodWin.Presentation\AgentSandboxItemViewModel.cs");
-
-        Assert.Contains("public bool ShowsNetworkRow => destinations is not null;", viewModel, StringComparison.Ordinal);
-        Assert.Contains("var showsNetwork = parent.ShowsNetworkRow;", item, StringComparison.Ordinal);
-        Assert.Contains("if (config is not null && !showsNetwork)", item, StringComparison.Ordinal);
     }
 }

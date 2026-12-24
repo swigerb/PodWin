@@ -599,6 +599,20 @@ public sealed class SandboxDestinationPresetFlowTests
         Assert.True(gate.IsOpen);
     }
 
+    [Theory]
+    [InlineData(true, true, ConsentReadGateMode.Measured)]
+    [InlineData(true, false, ConsentReadGateMode.Closed)]
+    [InlineData(false, true, ConsentReadGateMode.NotRequired)]
+    [InlineData(false, false, ConsentReadGateMode.NotRequired)]
+    public void ATextThatAsksToBeReadIsNeverLeftWithoutAGateBecauseItsEndCannotBeMeasured(
+        bool asksToBeRead, bool endCanBeMeasured, ConsentReadGateMode expected)
+    {
+        var content = new ConsentContent("Title", [], "Explanation", "Primary", "Cancel",
+            ReadToEndHint: asksToBeRead ? "Scroll to the end." : "");
+
+        Assert.Equal(expected, ConsentReadGating.Decide(content, endCanBeMeasured));
+    }
+
     private sealed class Flow
     {
         public required RecordingSettingsStore Store { get; init; }

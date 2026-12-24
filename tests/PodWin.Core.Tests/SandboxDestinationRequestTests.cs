@@ -18,11 +18,19 @@ public sealed class SandboxDestinationRequestTests
         string[] effective, string[]? requested = null, bool destinations = true)
     {
         var config = new SandboxConfig("alpine:3.20", new NetworkPolicy(effective), limits, 2, 1024);
-        if (requested is not null)
-            SandboxRequestedDestinations.Record(config, [.. requested]);
+        // An agent request always leaves its record. A dialog with destinations is not built for a config that has none.
+        SandboxRequestedDestinations.Record(config, [.. requested ?? effective]);
         return AgentMcpText.Operation(
             LocalizationTests.English, SandboxOperation.Create, config, Guid.Empty, null, [],
             RuntimeChannel.Direct, destinations);
+    }
+
+    // What the request named, as the tools recorded it for the config that they built.
+    private static string[] Requested(SandboxConfig config)
+    {
+        Assert.True(SandboxRequestedDestinations.TryGet(config, out var hosts),
+            "The tools record what the agent asked for with every config that they build.");
+        return [.. hosts];
     }
 
     [Fact]
@@ -144,15 +152,82 @@ public sealed class SandboxDestinationRequestTests
     }
 
     [Fact]
-    public void AConfigThatWasNotBuiltFromARequestAskedForExactlyTheHostsThatItHas()
+    public void ACreateConfigWithoutARecordOfTheRequestIsAskedAsBeforeAndNeverWithDestinations()
     {
         var config = new SandboxConfig("alpine:3.20", new NetworkPolicy(["pypi.org"]), limits);
 
-        Assert.Equal(["pypi.org"], SandboxRequestedDestinations.For(config).ToArray());
-        SandboxRequestedDestinations.Record(config, ["pypi.org", "evil.example.com"]);
-        Assert.Equal(["pypi.org", "evil.example.com"], SandboxRequestedDestinations.For(config).ToArray());
+        Assert.False(SandboxRequestedDestinations.TryGet(config, out var none));
+        Assert.Empty(none);
+        Assert.True(AgentMcpText.CanAsk(SandboxOperation.Create, config, destinationsLayout: false));
+        Assert.False(AgentMcpText.CanAsk(SandboxOperation.Create, config, destinationsLayout: true));
+        Assert.False(AgentMcpText.CanListRequestedHosts(config));
+        Assert.Throws<InvalidOperationException>(() => AgentMcpText.Operation(
+            LocalizationTests.English, SandboxOperation.Create, config, Guid.Empty, null, [], RuntimeChannel.Direct, true));
+        foreach (var operation in new[] { SandboxOperation.Execute, SandboxOperation.Destroy, SandboxOperation.Kill })
+            Assert.True(AgentMcpText.CanAsk(operation, config, destinationsLayout: true), operation.ToString());
+    }
+
+    [Fact]
+    public void ACopyOfAConfigThatALaterWithMadeHasLostItsRecordAndIsRefused()
+    {
+        var recorded = new SandboxConfig("alpine:3.20", new NetworkPolicy(["pypi.org"]), limits);
+        SandboxRequestedDestinations.Record(recorded, ["pypi.org", "evil.example.com"]);
+        Assert.True(SandboxRequestedDestinations.TryGet(recorded, out var hosts));
+        Assert.Equal(["pypi.org", "evil.example.com"], hosts.ToArray());
+        Assert.True(AgentMcpText.CanAsk(SandboxOperation.Create, recorded, destinationsLayout: true));
+
+        var copy = recorded with { };
+
+        Assert.Equal(recorded, copy);
+        Assert.NotSame(recorded, copy);
+        Assert.False(SandboxRequestedDestinations.TryGet(copy, out _));
+        Assert.False(AgentMcpText.CanAsk(SandboxOperation.Create, copy, destinationsLayout: true));
         var equalButOther = new SandboxConfig("alpine:3.20", new NetworkPolicy(["pypi.org"]), limits);
-        Assert.Equal(["pypi.org"], SandboxRequestedDestinations.For(equalButOther).ToArray());
+        Assert.False(SandboxRequestedDestinations.TryGet(equalButOther, out _));
+    }
+
+    [Fact]
+    public void ACreateDialogIsRefusedWhenAnEnforcedHostIsOneThatTheRequestDidNotName()
+    {
+        var config = new SandboxConfig("alpine:3.20", new NetworkPolicy(["api.github.com", "pypi.org"]), limits);
+        SandboxRequestedDestinations.Record(config, ["pypi.org"]);
+
+        Assert.False(AgentMcpText.CanListRequestedHosts(config));
+        Assert.False(AgentMcpText.CanAsk(SandboxOperation.Create, config, destinationsLayout: true));
+        Assert.Throws<InvalidOperationException>(() => AgentMcpText.Operation(
+            LocalizationTests.English, SandboxOperation.Create, config, Guid.Empty, null, [], RuntimeChannel.Direct, true));
+
+        var complete = new SandboxConfig("alpine:3.20", new NetworkPolicy(["api.github.com", "pypi.org"]), limits);
+        SandboxRequestedDestinations.Record(complete, ["pypi.org", "api.github.com", "evil.example.com"]);
+        Assert.True(AgentMcpText.CanAsk(SandboxOperation.Create, complete, destinationsLayout: true));
+    }
+
+    [Fact]
+    public void ARequestThatNamedHostsIsAskedWithDestinationsWhateverTheAnswerOfTheSwitchIsNow()
+    {
+        var named = new SandboxConfig("alpine:3.20", new NetworkPolicy(["pypi.org"]), limits);
+        SandboxRequestedDestinations.Record(named, ["pypi.org", "evil.example.com"]);
+        var unnamed = new SandboxConfig("alpine:3.20", new NetworkPolicy(["pypi.org"]), limits);
+
+        Assert.True(AgentMcpText.UsesDestinationsLayout(SandboxOperation.Create, named, destinationsAvailable: false));
+        Assert.False(AgentMcpText.UsesDestinationsLayout(SandboxOperation.Create, unnamed, destinationsAvailable: false));
+        Assert.True(AgentMcpText.UsesDestinationsLayout(SandboxOperation.Create, unnamed, destinationsAvailable: true));
+        Assert.True(AgentMcpText.UsesDestinationsLayout(SandboxOperation.Execute, unnamed, destinationsAvailable: true));
+        Assert.False(AgentMcpText.UsesDestinationsLayout(SandboxOperation.Execute, named, destinationsAvailable: false));
+    }
+
+    [Fact]
+    public async Task TheDialogShowsTheNamesThatAreEnforcedAndNotTheWordsThatTheAgentTyped()
+    {
+        var (config, _) = await CreateAsync(
+            ["pypi.org", "*.example.com"], """{"image":"nginx","allowed_hosts":["PyPI.ORG.","*.Sub.Example.com"]}""");
+
+        var dialog = AgentMcpText.Operation(
+            LocalizationTests.English, SandboxOperation.Create, config!, Guid.Empty, null, [], RuntimeChannel.Direct, true);
+
+        Assert.Equal(["pypi.org", "*.sub.example.com"], config!.NetworkPolicy.AllowedHosts.ToArray());
+        Assert.Equal(["pypi.org", "*.sub.example.com"], dialog.HostList!.Hosts.Select(host => host.Host).ToArray());
+        Assert.All(dialog.HostList.Hosts, host => Assert.Equal(ConsentHostMark.Allowed, host.Mark));
     }
 
     private static async Task<(SandboxConfig? Config, List<SandboxMcpDiagnosticEvent> Events)> CreateAsync(
@@ -176,7 +251,7 @@ public sealed class SandboxDestinationRequestTests
         var (config, events) = await CreateAsync(["pypi.org"], """{"image":"nginx"}""");
 
         Assert.Empty(config!.NetworkPolicy.AllowedHosts);
-        Assert.Empty(SandboxRequestedDestinations.For(config));
+        Assert.Empty(Requested(config));
         Assert.Empty(events);
     }
 
@@ -187,7 +262,7 @@ public sealed class SandboxDestinationRequestTests
             ["pypi.org"], """{"image":"nginx","allowed_hosts":["pypi.org","evil.example.com"]}""");
 
         Assert.Equal(["pypi.org"], config!.NetworkPolicy.AllowedHosts.ToArray());
-        Assert.Equal(["pypi.org", "evil.example.com"], SandboxRequestedDestinations.For(config).ToArray());
+        Assert.Equal(["pypi.org", "evil.example.com"], Requested(config));
         Assert.Equal([SandboxMcpDiagnosticEvent.NetworkPolicyRejected], events);
     }
 
@@ -198,7 +273,7 @@ public sealed class SandboxDestinationRequestTests
             ["pypi.org", "crates.io"], """{"image":"nginx","allowed_hosts":["evil.example.com"]}""");
 
         Assert.Empty(config!.NetworkPolicy.AllowedHosts);
-        Assert.Equal(["evil.example.com"], SandboxRequestedDestinations.For(config).ToArray());
+        Assert.Equal(["evil.example.com"], Requested(config));
         Assert.Equal(
             [SandboxMcpDiagnosticEvent.NetworkPolicyRejected, SandboxMcpDiagnosticEvent.NetworkPolicyNarrowed], events);
     }
@@ -210,7 +285,7 @@ public sealed class SandboxDestinationRequestTests
             ["pypi.org", "crates.io"], """{"image":"nginx","allowed_hosts":["crates.io"]}""");
 
         Assert.Equal(["crates.io"], config!.NetworkPolicy.AllowedHosts.ToArray());
-        Assert.Equal(["crates.io"], SandboxRequestedDestinations.For(config).ToArray());
+        Assert.Equal(["crates.io"], Requested(config));
         Assert.Equal([SandboxMcpDiagnosticEvent.NetworkPolicyNarrowed], events);
     }
 
@@ -224,7 +299,7 @@ public sealed class SandboxDestinationRequestTests
             [allowed], $$"""{"image":"nginx","allowed_hosts":["{{requested}}"]}""");
 
         Assert.Empty(config!.NetworkPolicy.AllowedHosts);
-        Assert.Equal([requested], SandboxRequestedDestinations.For(config).ToArray());
+        Assert.Equal([requested], Requested(config));
     }
 
     [Fact]
@@ -251,7 +326,7 @@ public sealed class SandboxDestinationRequestTests
             Assert.All(config!.NetworkPolicy.AllowedHosts, host => Assert.True(policy.Covers(host),
                 $"{host} reached the sandbox without being allowed by [{string.Join(", ", person)}]."));
             Assert.All(config.NetworkPolicy.AllowedHosts, host => Assert.Contains(host, asked));
-            Assert.Equal(asked, SandboxRequestedDestinations.For(config).ToArray());
+            Assert.Equal(asked, Requested(config));
         }
     }
 

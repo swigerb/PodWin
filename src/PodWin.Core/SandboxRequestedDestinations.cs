@@ -36,16 +36,5 @@ public static class SandboxRequestedDestinations
         return false;
     }
 
-    /// <summary>
-    /// What the request named. A config that was not built from an agent request asked for exactly the hosts that it has.
-    /// </summary>
-    public static ImmutableArray<string> For(SandboxConfig config)
-    {
-        ArgumentNullException.ThrowIfNull(config);
-        return requested.TryGetValue(config, out var recorded)
-            ? recorded.Hosts
-            : config.NetworkPolicy.AllowedHosts.IsDefault ? [] : config.NetworkPolicy.AllowedHosts;
-    }
-
     private sealed record RequestedHosts(ImmutableArray<string> Hosts);
 }

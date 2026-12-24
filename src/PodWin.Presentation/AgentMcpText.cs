@@ -25,13 +25,18 @@ public static class AgentMcpText
 
     // With destinations, a Create dialog lists the requested hosts before every other detail, marks each as allowed by the
     // person or not, and keeps its primary button off until the list was seen to its end. Every other dialog and every
-    // Create dialog without destinations keeps the 1.6.0 layout.
+    // Create dialog without destinations keeps the 1.6.0 layout. A Create dialog with destinations is built only for a config
+    // that CanListRequestedHosts accepts: a dialog that lists less than is enforced must not be shown at all.
     public static ConsentContent Operation(IUiStrings strings, SandboxOperation operation, SandboxConfig config,
         Guid id, string? containerId, ImmutableArray<string> argv, RuntimeChannel channel, bool destinations = false)
     {
         if (channel is not (RuntimeChannel.Direct or RuntimeChannel.Store))
             throw new ArgumentOutOfRangeException(nameof(channel));
         var hostsFirst = destinations && operation is SandboxOperation.Create;
+        var requestedHosts = hostsFirst
+            ? ListedHosts(config) ?? throw new InvalidOperationException(
+                "A Create dialog cannot list every host that would be enforced.")
+            : ImmutableArray<string>.Empty;
         var capability = Capability(strings, destinations);
         var note = operation switch
         {
@@ -87,7 +92,7 @@ public static class AgentMcpText
                 strings.GetString("AgentSandboxTokenBudgetDisabled")));
         if (!argv.IsDefaultOrEmpty)
             fields.Add(new(strings.GetString("AgentSandboxFieldCommand"), DisplayJson(argv), true));
-        var hostList = hostsFirst ? HostListFor(strings, config) : null;
+        var hostList = hostsFirst ? HostListFor(strings, config, requestedHosts) : null;
         var primary = strings.GetString(PrimaryKey(operation));
         var gated = hostList is { Hosts.IsDefaultOrEmpty: false };
         return new(
@@ -109,11 +114,44 @@ public static class AgentMcpText
             gated ? Format(strings, "ConsentReadToEndDone", primary) : "");
     }
 
+    // The layout of a Create dialog follows the request as well as the switch. A config that was built from an agent request
+    // that named hosts is always asked in the layout that lists them, so that a host that the request dropped is shown even if
+    // the answer to the switch changed between the request and the dialog.
+    public static bool UsesDestinationsLayout(SandboxOperation operation, SandboxConfig config, bool destinationsAvailable)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        return destinationsAvailable ||
+            (operation is SandboxOperation.Create && SandboxRequestedDestinations.TryGet(config, out _));
+    }
+
+    // Whether the dialog can be shown at all. Only a Create in the layout with destinations has a condition: it must be able to
+    // list everything that would be enforced.
+    public static bool CanAsk(SandboxOperation operation, SandboxConfig config, bool destinationsLayout) =>
+        !(destinationsLayout && operation is SandboxOperation.Create) || CanListRequestedHosts(config);
+
+    // A Create dialog with destinations is honest only when it lists everything that would be enforced: the request that the
+    // config was built from is known, and every enforced host is one that the request named. A config that fails this was
+    // not built from an agent request, or was rebuilt on the way, and the hosts that it lost would never be shown.
+    public static bool CanListRequestedHosts(SandboxConfig config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        return ListedHosts(config) is not null;
+    }
+
+    private static ImmutableArray<string>? ListedHosts(SandboxConfig config)
+    {
+        if (!SandboxRequestedDestinations.TryGet(config, out var requested))
+            return null;
+        var enforced = config.NetworkPolicy.AllowedHosts;
+        return enforced.IsDefaultOrEmpty || enforced.All(host => requested.Contains(host, StringComparer.Ordinal))
+            ? requested
+            : null;
+    }
+
     // The hosts that the agent asked for, each marked with words and an icon, in the order of the request. A host that the
     // person did not allow never reaches the sandbox, so the list says that the sandbox starts without it.
-    private static ConsentHostList HostListFor(IUiStrings strings, SandboxConfig config)
+    private static ConsentHostList HostListFor(IUiStrings strings, SandboxConfig config, ImmutableArray<string> requested)
     {
-        var requested = SandboxRequestedDestinations.For(config);
         var allowedMark = strings.GetString("AgentSandboxHostAllowed");
         var notAllowedMark = strings.GetString("AgentSandboxHostNotAllowed");
         var hosts = requested.Select(host => config.NetworkPolicy.Covers(host)

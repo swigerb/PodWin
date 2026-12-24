@@ -70,8 +70,13 @@ public sealed class AgentSandboxSession
     }
 }
 
+// allowedNow, when it is given, answers which hosts the person allows at the moment of the question. A Create that names a host
+// that is no longer allowed is refused before its dialog is shown and again after the person approved it, so that a host that
+// was removed in Settings meanwhile is never enforced. It is not given while approved destinations are unavailable, where a
+// request is read as it was in 1.6.0.
 public sealed class AgentSandboxConsent(
-    AgentSandboxSession session, IAgentSandboxDialogs dialogs, IAgentSandboxDispatcher dispatcher) : ISandboxAuthorizer
+    AgentSandboxSession session, IAgentSandboxDialogs dialogs, IAgentSandboxDispatcher dispatcher,
+    Func<NetworkPolicy?>? allowedNow = null) : ISandboxAuthorizer
 {
     private readonly AsyncLocal<KillAuthority?> killAuthority = new();
     internal AgentSandboxSession Session => session;
@@ -108,13 +113,27 @@ public sealed class AgentSandboxConsent(
         var revision = session.Revision;
         if (!session.IsEnabled)
             throw new SandboxConsentRequiredException("Enable the listener for this launch before authorizing a request.");
+        RefuseAHostThatIsNoLongerAllowed(operation, config);
         if (!await OnDispatcherAsync(dispatcher,
             () => dialogs.ConfirmOperationAsync(operation, config, id, argv, token), token))
             throw new SandboxConsentRequiredException("The operation was not authorized.");
         token.ThrowIfCancellationRequested();
         if (!session.IsEnabled || session.Revision != revision)
             throw new SandboxConsentRequiredException("The listener changed while consent was pending; request refused.");
+        RefuseAHostThatIsNoLongerAllowed(operation, config);
         return new Lease();
+    }
+
+    // The dialog marked these hosts as allowed by the person when it was built. The person may have removed one in Settings
+    // before the dialog appeared or while it was open, and an approval does not bring it back.
+    private void RefuseAHostThatIsNoLongerAllowed(SandboxOperation operation, SandboxConfig config)
+    {
+        if (operation != SandboxOperation.Create || allowedNow?.Invoke() is not { } allowed)
+            return;
+        var hosts = config.NetworkPolicy.AllowedHosts;
+        if (!hosts.IsDefaultOrEmpty && hosts.Any(host => !allowed.Covers(host)))
+            throw new SandboxConsentRequiredException(
+                "A destination of this request is no longer allowed in Settings; request refused.");
     }
 
     internal static Task<T> OnDispatcherAsync<T>(IAgentSandboxDispatcher dispatcher,

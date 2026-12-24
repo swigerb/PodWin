@@ -27,3 +27,31 @@ public sealed class ConsentReadGate
         return IsOpen;
     }
 }
+
+/// <summary>How a dialog for a consent text is gated.</summary>
+public enum ConsentReadGateMode
+{
+    /// <summary>The text does not ask to be read to its end.</summary>
+    NotRequired,
+
+    /// <summary>The primary button is off until the end of the text is measured in view.</summary>
+    Measured,
+
+    /// <summary>The text asks to be read, but there is no end to measure: the primary button stays off.</summary>
+    Closed
+}
+
+public static class ConsentReadGating
+{
+    /// <summary>
+    /// A text that asks to be read to its end but whose end cannot be measured must not turn into a dialog without a gate.
+    /// It keeps its primary button off, so that only Cancel is left.
+    /// </summary>
+    public static ConsentReadGateMode Decide(ConsentContent content, bool endCanBeMeasured)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return !content.RequiresReadingToEnd
+            ? ConsentReadGateMode.NotRequired
+            : endCanBeMeasured ? ConsentReadGateMode.Measured : ConsentReadGateMode.Closed;
+    }
+}

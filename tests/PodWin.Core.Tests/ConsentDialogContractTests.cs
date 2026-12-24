@@ -510,6 +510,27 @@ public sealed class ConsentDialogContractTests
         }
     }
 
+    // The gate measures the end of the text, whatever that is: the last element of the layout, chosen by its place and not by
+    // its name. A gate that measured the end of the list of hosts would open before the sentence about data was in view.
+    [Fact]
+    public void TheGateMeasuresTheLastElementOfTheLayoutAndThatElementIsTheExplanation()
+    {
+        var xaml = XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml");
+        var document = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ConsentLayoutView.xaml"));
+        var panel = Assert.Single(document.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Name") == "RootPanel");
+        var last = panel.Elements().Last();
+
+        Assert.Equal("ExplanationText", (string?)last.Attribute(xaml + "Name"));
+        Assert.Equal("ConsentExplanation", (string?)last.Attribute("AutomationProperties.AutomationId"));
+        Assert.Contains(
+            "internal FrameworkElement EndOfText => (FrameworkElement)RootPanel.Children[RootPanel.Children.Count - 1];",
+            SourceTree.Read(@"src\PodWin.App\ConsentLayoutView.xaml.cs"), StringComparison.Ordinal);
+        // The layout only removes parts that a dialog does not have. Nothing is added after the explanation.
+        Assert.DoesNotMatch(@"RootPanel\.Children\.(Add|Insert)\(", SourceTree.ReadCode(@"src\PodWin.App\ConsentLayoutView.xaml.cs"));
+    }
+
     [Fact]
     public void ConsentCallersUseTheSharedHelper()
     {

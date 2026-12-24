@@ -2,7 +2,6 @@ using Microsoft.Extensions.DependencyInjection;
 using PodWin.Core;
 using PodWin.Core.Contracts;
 using PodWin.Core.Egress;
-using PodWin.McpServer;
 using PodWin.Presentation;
 using PodWin.App.AgentSandboxes;
 
@@ -15,8 +14,14 @@ internal static partial class AppServices
     // uses the SDK owner for deny-all sandboxes and still requires fresh UI consent.
     // Nothing here starts, discovers,
     // or touches a WSLc session.
-    internal static IServiceCollection AddSandboxServices(this IServiceCollection services, ChannelStoragePaths storagePaths)
+    // destinations is the one answer to "are approved destinations available?" for the dialogs, the reading of an agent request
+    // and the check of the hosts that the person allows. It is the switch unless a caller says otherwise.
+    internal static IServiceCollection AddSandboxServices(
+        this IServiceCollection services, ChannelStoragePaths storagePaths,
+        SandboxDestinationsAvailability? destinations = null)
     {
+        destinations ??= new SandboxDestinationsAvailability(static () => SandboxEgressFeature.IsEnabled);
+        services.AddSingleton(destinations);
         // The sandbox scope must use the SDK sandbox owner factory, not the regular session
         // owner factory, so AcquireSandboxOwnerLease succeeds after a normal native session
         // starts. The sandbox factory checks capability before allocation.
@@ -36,10 +41,17 @@ internal static partial class AppServices
             provider.GetRequiredService<IUiStrings>(),
             provider.GetRequiredService<PodWinChannelCapabilities>())
         {
-            DestinationsAvailable = static () => SandboxEgressFeature.IsEnabled
+            DestinationsAvailable = provider.GetRequiredService<SandboxDestinationsAvailability>()
         });
         services.AddSingleton<IAgentSandboxDialogs>(provider => provider.GetRequiredService<WinUiSandboxConsent>());
-        services.AddSingleton<AgentSandboxConsent>();
+        services.AddSingleton(provider => new AgentSandboxConsent(
+            provider.GetRequiredService<AgentSandboxSession>(),
+            provider.GetRequiredService<IAgentSandboxDialogs>(),
+            provider.GetRequiredService<IAgentSandboxDispatcher>(),
+            // The hosts that the person allows at the moment of the question. Without destinations there is nothing to compare.
+            () => provider.GetRequiredService<SandboxDestinationsAvailability>().IsAvailable
+                ? provider.GetRequiredService<SettingsViewModel>().CurrentAgentSandboxes.InForce
+                : null));
         services.AddSingleton<ISandboxAuthorizer>(provider => provider.GetRequiredService<AgentSandboxConsent>());
         services.AddSandboxNetworkPolicyEnforcer(
             static policy => new SandboxEgressLease(policy, new EgressServices(
@@ -71,7 +83,7 @@ internal static partial class AppServices
             provider.GetRequiredService<IUiStrings>(),
             provider.GetRequiredService<PodWinChannelCapabilities>(),
             provider.GetRequiredService<LocalDiagnostics>(),
-            SandboxEgressFeature.IsEnabled ? SandboxHostRequestMode.NarrowToAllowed : SandboxHostRequestMode.Legacy));
+            provider.GetRequiredService<SandboxDestinationsAvailability>()));
         services.AddSingleton<IRetainedSandboxStore>(_ => new PrivateSessionStorage.RetainedSandboxStore(
             storagePaths.SandboxDirectory, storagePaths.SessionDirectory,
             storagePaths.PrivateStoreDirectory is { } privateStore
@@ -80,7 +92,7 @@ internal static partial class AppServices
         services.AddSingleton<IRetainedSandboxStorageReporter, RetainedSandboxStorageDiagnostics>();
         services.AddSingleton<RetainedSandboxStorageService>();
         services.AddSingleton<RetainedSandboxStorageViewModel>();
-        if (SandboxEgressFeature.IsEnabled)
+        if (destinations.IsAvailable)
         {
             services.AddSingleton<SandboxDestinationsViewModel>();
         }

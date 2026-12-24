@@ -174,15 +174,16 @@ internal static partial class AppServices
         services.AddSingleton<IAgentMcpController>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton<IAgentSandboxDispatcher>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton<IRetainedSandboxStore>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
+        // The operation-consent scenario asks for each synthetic request in the layout that the request names, so that the
+        // journey sees both the 1.6.0 layout that ships while the switch is off and the destinations layout.
+        services.AddSingleton(new SandboxDestinationsAvailability(static () =>
+            SandboxEgressFeature.IsEnabled || NativeSmokeRuntime.Instance.AgentOperationDestinations));
         services.AddSingleton(provider => new AgentSandboxes.WinUiSandboxConsent(
             () => provider.GetRequiredService<Core.Contracts.ISandboxManager>(),
             provider.GetRequiredService<IUiStrings>(),
             provider.GetRequiredService<PodWinChannelCapabilities>())
         {
-            // The operation-consent scenario asks for each synthetic request in the layout that the request names, so that the
-            // journey sees both the 1.6.0 layout that ships while the switch is off and the destinations layout.
-            DestinationsAvailable = static () =>
-                SandboxEgressFeature.IsEnabled || NativeSmokeRuntime.Instance.AgentOperationDestinations
+            DestinationsAvailable = provider.GetRequiredService<SandboxDestinationsAvailability>()
         });
         services.AddSingleton<IAgentSandboxDialogs>(provider =>
             provider.GetRequiredService<AgentSandboxes.WinUiSandboxConsent>());

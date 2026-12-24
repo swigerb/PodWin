@@ -54,8 +54,10 @@ internal sealed partial class ConsentLayoutView : UserControl
         }
     }
 
-    // The last thing in the text. A person has seen the text to its end when the bottom of this element is in view.
-    internal FrameworkElement EndOfText => ExplanationText;
+    // The last thing in the text, whatever it is: the last element of the layout. A person has seen the text to its end when
+    // the bottom of this element is in view. It is chosen by its place and not by its name, so that the gate cannot measure
+    // the end of an earlier part (the list of hosts) and leave what follows unseen.
+    internal FrameworkElement EndOfText => (FrameworkElement)RootPanel.Children[RootPanel.Children.Count - 1];
 
     internal void ShowReadToEnd(string text)
     {
