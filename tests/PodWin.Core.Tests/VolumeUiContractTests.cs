@@ -162,7 +162,10 @@ public sealed class VolumeUiContractTests
             (string?)element.Attribute("Source") == "Styles/CriticalButtonResources.xaml");
         var criticalButtons = DiscoverCriticalButtons();
         Assert.Equal(
-            ["AgentSandboxKill", "RetainedSandboxRemove", "TerminateOwnedSessionButton", "VolumeDetailsDelete"],
+            [
+                "AgentSandboxesRetainedRemoveSelected", "AgentSandboxKill", "RetainedSandboxRemove", "TerminateOwnedSessionButton",
+                "VolumeDetailsDelete"
+            ],
             criticalButtons.Select(item => item.Identity).Order().ToArray());
         var appStyles = CriticalButtonStyles();
         foreach (var item in criticalButtons)

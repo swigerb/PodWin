@@ -803,6 +803,10 @@ public sealed partial class NativeSmokeRuntimeTests
             }
             function Assert-VisibleBounds { }
             function Show-Element { }
+            function Wait-ForStableBounds([scriptblock] $Find, [string] $Description) {
+                $element = & $Find
+                if ($element -and (Test-VisibleBounds $element $null)) { $element }
+            }
 
             $script:invokeCount = 0
             $script:tabs = New-FakeElement -Current ([pscustomobject]@{

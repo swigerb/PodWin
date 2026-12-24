@@ -331,6 +331,7 @@
                         </ItemsControl>
                     </StackPanel>
                 </Border>
+                <controls:StorageCard x:Name="StorageCardView" />
                 <Border x:Name="ManagedPolicyCard" Style="{StaticResource PodWinCardStyle}"
                         Visibility="{x:Bind local:EnvironmentPage.StatusVisibility(ViewModel.Managed.IsVisible), Mode=OneWay}"
                         AutomationProperties.AutomationId="EnvironmentManagedSection">

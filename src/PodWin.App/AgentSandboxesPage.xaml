@@ -387,10 +387,71 @@
                     <TextBlock Text="{x:Bind ViewModel.RetainedStorage.SummaryText, Mode=OneWay}"
                                Visibility="{x:Bind ViewModel.RetainedStorage.HasSummary, Mode=OneWay}"
                                TextWrapping="Wrap" AutomationProperties.AutomationId="AgentSandboxesRetainedSummary" />
+                    <StackPanel Spacing="{StaticResource PodWinSpaceSmall}"
+                                Visibility="{x:Bind ViewModel.RetainedStorage.HasItems, Mode=OneWay}">
+                        <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                                          RowSpacing="{StaticResource PodWinSpaceSmall}">
+                            <Button x:Uid="AgentSandboxesRetainedSelectAll" x:Name="RetainedStorageSelectAll"
+                                    Command="{x:Bind ViewModel.RetainedStorage.SelectAllCommand}"
+                                    ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                    AutomationProperties.AutomationId="AgentSandboxesRetainedSelectAll" />
+                            <Button x:Uid="AgentSandboxesRetainedClearSelection"
+                                    Command="{x:Bind ViewModel.RetainedStorage.ClearSelectionCommand}"
+                                    ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                    AutomationProperties.AutomationId="AgentSandboxesRetainedClearSelection" />
+                            <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                                <Button x:Uid="AgentSandboxesRetainedRemoveSelected" x:Name="RetainedStorageRemoveSelected"
+                                        Command="{x:Bind ViewModel.RetainedStorage.RemoveSelectedCommand}"
+                                        Style="{StaticResource PodWinCriticalButtonStyle}"
+                                        ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                        AutomationProperties.AutomationId="AgentSandboxesRetainedRemoveSelected" />
+                                <TextBlock Text="{x:Bind ViewModel.RetainedStorage.RemoveSelectedTag}"
+                                           Style="{StaticResource PodWinCaptionStyle}"
+                                           AutomationProperties.AutomationId="AgentSandboxesRetainedRemoveSelectedTag" />
+                            </StackPanel>
+                            <Button x:Uid="AgentSandboxesRetainedBatchCancel" x:Name="RetainedStorageBatchCancel"
+                                    Command="{x:Bind ViewModel.RetainedStorage.CancelBatchCommand}"
+                                    ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                    AutomationProperties.AutomationId="AgentSandboxesRetainedBatchCancel" />
+                        </controls:WrapRow>
+                        <TextBlock Text="{x:Bind ViewModel.RetainedStorage.SelectionText, Mode=OneWay}"
+                                   TextWrapping="Wrap"
+                                   Visibility="{x:Bind ViewModel.RetainedStorage.HasSelectionText, Mode=OneWay}"
+                                   controls:LiveText.Announces="Polite"
+                                   AutomationProperties.AutomationId="AgentSandboxesRetainedSelection" />
+                        <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}"
+                                    Visibility="{x:Bind ViewModel.RetainedStorage.HasBatchStatus, Mode=OneWay}">
+                            <ProgressRing IsActive="{x:Bind ViewModel.RetainedStorage.IsBatchRunning, Mode=OneWay}"
+                                          Width="20" Height="20" AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock Text="{x:Bind ViewModel.RetainedStorage.BatchStatus, Mode=OneWay}"
+                                       Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
+                                       VerticalAlignment="Center"
+                                       AutomationProperties.AutomationId="AgentSandboxesRetainedBatchStatus" />
+                        </StackPanel>
+                    </StackPanel>
                     <InfoBar x:Name="RetainedNotice" AutomationProperties.AutomationId="AgentSandboxesRetainedNotice"
                              IsClosable="False" IsOpen="{x:Bind ViewModel.RetainedStorage.HasNotice, Mode=OneWay}"
                              Message="{x:Bind ViewModel.RetainedStorage.Notice, Mode=OneWay}"
                              Severity="{x:Bind local:AgentSandboxesPage.RetainedSeverity(ViewModel.RetainedStorage.NoticeKind), Mode=OneWay}" />
+                    <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}"
+                                Visibility="{x:Bind ViewModel.RetainedStorage.HasBatchResults, Mode=OneWay}">
+                        <TextBlock x:Uid="AgentSandboxesRetainedResultsHeading"
+                                   Style="{StaticResource BodyStrongTextBlockStyle}"
+                                   AutomationProperties.AutomationId="AgentSandboxesRetainedResultsHeading"
+                                   AutomationProperties.HeadingLevel="Level3" />
+                        <ItemsControl x:Uid="AgentSandboxesRetainedResults" IsTabStop="False"
+                                      ItemsSource="{x:Bind ViewModel.RetainedStorage.BatchResults, Mode=OneWay}"
+                                      AutomationProperties.AutomationId="AgentSandboxesRetainedResults">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="presentation:RetainedBatchResultViewModel">
+                                    <StackPanel Padding="{StaticResource PodWinListRowPadding}">
+                                        <TextBlock Text="{x:Bind Text}" TextWrapping="Wrap"
+                                                   AutomationProperties.AutomationId="{x:Bind ResultAutomationId}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                     <controls:EmptyStateView AutomationProperties.AutomationId="AgentSandboxesRetainedEmptyState"
                                              TitleAutomationId="AgentSandboxesRetainedEmptyStateTitle" Glyph="&#xEDA2;"
                                              Visibility="{x:Bind ViewModel.RetainedStorage.IsEmpty, Mode=OneWay}"
@@ -407,6 +468,14 @@
                                     <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
                                             <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
+                                                <CheckBox Style="{StaticResource PodWinSelectBoxStyle}"
+                                                          IsChecked="{x:Bind IsSelected, Mode=OneWay}"
+                                                          IsEnabled="{x:Bind CanSelect, Mode=OneWay}"
+                                                          Visibility="{x:Bind CanRemove, Mode=OneWay}"
+                                                          Tag="{x:Bind}" Click="RetainedSelect_Click"
+                                                          VerticalAlignment="Center"
+                                                          AutomationProperties.Name="{x:Bind SelectName}"
+                                                          AutomationProperties.AutomationId="{x:Bind presentation:RetainedSandboxStorageItemViewModel.SelectAutomationId(Id)}" />
                                                 <Border Style="{StaticResource PodWinPillStyle}">
                                                     <TextBlock Text="{x:Bind StatusText, Mode=OneWay}"
                                                                Style="{StaticResource CaptionTextBlockStyle}"
@@ -464,6 +533,9 @@
                                         <TextBlock Text="{x:Bind Detail, Mode=OneWay}" Style="{StaticResource PodWinCaptionStyle}"
                                                    TextWrapping="Wrap" Visibility="{x:Bind HasDetail, Mode=OneWay}"
                                                    AutomationProperties.AutomationId="{x:Bind presentation:RetainedSandboxStorageItemViewModel.DetailAutomationId(Id)}" />
+                                        <TextBlock Text="{x:Bind SelectionNote, Mode=OneWay}" Style="{StaticResource PodWinCaptionStyle}"
+                                                   TextWrapping="Wrap" Visibility="{x:Bind HasSelectionNote, Mode=OneWay}"
+                                                   AutomationProperties.AutomationId="{x:Bind presentation:RetainedSandboxStorageItemViewModel.SelectionNoteAutomationId(Id)}" />
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>

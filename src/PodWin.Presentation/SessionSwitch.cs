@@ -73,6 +73,9 @@ public static class SessionSwitchPlanner
         ArgumentNullException.ThrowIfNull(input);
         if (input.ConnectedSessionName is null || input.ConnectedIsOwned)
             return SessionSwitchPlan.None;
+        // The switch would open the disk that PodWin is compacting. It comes back when the compaction ends.
+        if (input.SessionDiskCompacting)
+            return SessionSwitchPlan.None;
         if (!input.OwnedSessionsSupported || !input.RuntimeReady || !input.HasSuccessfulDiscovery ||
             input.DiscoveryFailed || input.DiscoveryInProgress ||
             input.OwnedOperation != SessionStatusOperation.None)

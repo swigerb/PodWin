@@ -1,0 +1,130 @@
+<UserControl
+    x:Class="PodWin.App.Controls.StorageCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:PodWin.App.Controls"
+    xmlns:presentation="using:PodWin.Presentation"
+    IsTabStop="False">
+    <Border Style="{StaticResource PodWinCardStyle}"
+            AutomationProperties.AutomationId="EnvironmentStorageCard">
+        <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
+                <FontIcon Glyph="&#xEDA2;" Style="{StaticResource PodWinCardHeaderIconStyle}"
+                          AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock x:Uid="EnvironmentStorageHeading"
+                           Style="{StaticResource PodWinSectionTitleStyle}"
+                           AutomationProperties.HeadingLevel="Level2"
+                           AutomationProperties.AutomationId="EnvironmentStorageHeading" />
+            </StackPanel>
+            <TextBlock x:Uid="EnvironmentStorageCaption"
+                       Style="{StaticResource PodWinCaptionStyle}" />
+            <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                              RowSpacing="{StaticResource PodWinSpaceSmall}">
+                <Button x:Name="MeasureButton"
+                        x:Uid="EnvironmentStorageMeasure"
+                        Command="{x:Bind ViewModel.MeasureCommand}"
+                        AutomationProperties.AutomationId="EnvironmentStorageMeasure" />
+                <Button x:Uid="EnvironmentStorageCancel"
+                        Command="{x:Bind ViewModel.CancelMeasureCommand}"
+                        AutomationProperties.AutomationId="EnvironmentStorageCancel" />
+                <Button x:Name="CompactCancelButton"
+                        x:Uid="EnvironmentStorageCompactCancel"
+                        Command="{x:Bind ViewModel.CancelCompactionCommand}"
+                        Visibility="{x:Bind ViewModel.CompactionIsOn}"
+                        AutomationProperties.AutomationId="EnvironmentStorageCompactCancel" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}"
+                            VerticalAlignment="Center"
+                            Visibility="{x:Bind ViewModel.IsMeasuring, Mode=OneWay}">
+                    <ProgressRing IsActive="{x:Bind ViewModel.IsMeasuring, Mode=OneWay}"
+                                  Width="20" Height="20"
+                                  AutomationProperties.AccessibilityView="Raw" />
+                    <TextBlock Text="{x:Bind ViewModel.MeasuringText}"
+                               Style="{StaticResource PodWinCaptionStyle}"
+                               VerticalAlignment="Center"
+                               AutomationProperties.AutomationId="EnvironmentStorageProgress" />
+                </StackPanel>
+            </controls:WrapRow>
+            <TextBlock Text="{x:Bind ViewModel.WaitingText}"
+                       Style="{StaticResource PodWinCaptionStyle}"
+                       TextWrapping="Wrap"
+                       Visibility="{x:Bind ViewModel.IsWaitingForOther, Mode=OneWay}"
+                       AutomationProperties.AutomationId="EnvironmentStorageWaiting" />
+            <StackPanel Spacing="{StaticResource PodWinSpaceSmall}"
+                        Visibility="{x:Bind ViewModel.IsCompacting, Mode=OneWay}">
+                <TextBlock Text="{x:Bind ViewModel.CompactionStatus, Mode=OneWay}"
+                           Style="{StaticResource PodWinCaptionStyle}"
+                           TextWrapping="Wrap"
+                           AutomationProperties.AutomationId="EnvironmentStorageCompactStatus" />
+                <ProgressBar x:Uid="EnvironmentStorageCompactBar"
+                             Minimum="0" Maximum="100"
+                             Value="{x:Bind ViewModel.CompactionPercent, Mode=OneWay}"
+                             IsIndeterminate="{x:Bind ViewModel.IsCompactionIndeterminate, Mode=OneWay}"
+                             AutomationProperties.AutomationId="EnvironmentStorageCompactProgress" />
+            </StackPanel>
+            <TextBlock Text="{x:Bind ViewModel.CompactionOffText}"
+                       Style="{StaticResource PodWinCaptionStyle}"
+                       TextWrapping="Wrap"
+                       Visibility="{x:Bind ViewModel.CompactionIsOff}"
+                       AutomationProperties.AutomationId="EnvironmentStorageCompactionOff" />
+            <controls:OutcomeBar x:Name="StorageOutcomeBar" OutcomeId="EnvironmentStorageOutcome" />
+            <TextBlock Text="{x:Bind ViewModel.NotMeasuredText}"
+                       Style="{StaticResource PodWinUnknownValueStyle}"
+                       Visibility="{x:Bind ViewModel.ShowsNotMeasured, Mode=OneWay}"
+                       AutomationProperties.AutomationId="EnvironmentStorageNotMeasured" />
+            <TextBlock Text="{x:Bind ViewModel.MeasuredText, Mode=OneWay}"
+                       Style="{StaticResource PodWinCaptionStyle}"
+                       Visibility="{x:Bind ViewModel.HasMeasurement, Mode=OneWay}"
+                       AutomationProperties.AutomationId="EnvironmentStorageMeasured" />
+            <ItemsControl x:Name="StorageList"
+                          x:Uid="EnvironmentStorageList"
+                          IsTabStop="False"
+                          ItemsSource="{x:Bind ViewModel.Rows}"
+                          AutomationProperties.AutomationId="EnvironmentStorageList">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="presentation:StorageRowViewModel">
+                        <StackPanel Padding="{StaticResource PodWinListRowPadding}"
+                                    Spacing="{StaticResource PodWinSpaceXSmall}">
+                            <TextBlock Text="{x:Bind Title, Mode=OneWay}"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}"
+                                       TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="{x:Bind presentation:StorageRowViewModel.TitleAutomationId(AutomationSuffix)}" />
+                            <TextBlock Text="{x:Bind SizeText, Mode=OneWay}"
+                                       Style="{StaticResource PodWinMetricValueStyle}"
+                                       Visibility="{x:Bind IsSizeKnown, Mode=OneWay}"
+                                       AutomationProperties.Name="{x:Bind SizeName, Mode=OneWay}"
+                                       AutomationProperties.AutomationId="{x:Bind presentation:StorageRowViewModel.SizeAutomationId(AutomationSuffix)}" />
+                            <TextBlock Text="{x:Bind SizeText, Mode=OneWay}"
+                                       Style="{StaticResource PodWinUnknownValueStyle}"
+                                       Visibility="{x:Bind IsSizeUnknown, Mode=OneWay}"
+                                       AutomationProperties.Name="{x:Bind SizeName, Mode=OneWay}"
+                                       AutomationProperties.AutomationId="{x:Bind presentation:StorageRowViewModel.SizeAutomationId(AutomationSuffix)}" />
+                            <TextBlock Text="{x:Bind Caption, Mode=OneWay}"
+                                       Style="{StaticResource PodWinCaptionStyle}"
+                                       Visibility="{x:Bind HasCaption, Mode=OneWay}"
+                                       AutomationProperties.AutomationId="{x:Bind presentation:StorageRowViewModel.CaptionAutomationId(AutomationSuffix)}" />
+                            <TextBlock Text="{x:Bind Detail, Mode=OneWay}"
+                                       Style="{StaticResource PodWinCaptionStyle}"
+                                       Visibility="{x:Bind HasDetail, Mode=OneWay}"
+                                       AutomationProperties.AutomationId="{x:Bind presentation:StorageRowViewModel.DetailAutomationId(AutomationSuffix)}" />
+                            <Button x:Uid="EnvironmentStorageCompact"
+                                    Command="{x:Bind CompactCommand}"
+                                    Visibility="{x:Bind OffersCompaction, Mode=OneWay}"
+                                    ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                    AutomationProperties.Name="{x:Bind CompactName, Mode=OneWay}"
+                                    AutomationProperties.AutomationId="{x:Bind presentation:StorageRowViewModel.CompactAutomationId(AutomationSuffix)}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{x:Bind ViewModel.SandboxNote, Mode=OneWay}"
+                       Style="{StaticResource PodWinCaptionStyle}"
+                       Visibility="{x:Bind ViewModel.HasSandboxNote, Mode=OneWay}"
+                       AutomationProperties.AutomationId="EnvironmentStorageSandboxNote" />
+            <TextBlock Text="{x:Bind ViewModel.TotalText, Mode=OneWay}"
+                       Style="{StaticResource BodyStrongTextBlockStyle}"
+                       TextWrapping="Wrap"
+                       Visibility="{x:Bind ViewModel.HasMeasurement, Mode=OneWay}"
+                       AutomationProperties.AutomationId="EnvironmentStorageTotal" />
+        </StackPanel>
+    </Border>
+</UserControl>

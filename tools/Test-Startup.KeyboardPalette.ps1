@@ -74,6 +74,10 @@ public static bool RequestForeground(System.IntPtr hWnd) {
 }
 
 function Assert-ForegroundWindow {
+    # Every key goes through here, so a journey that sends a key has the type that sends it, whichever scenario it started from. A
+    # journey that read the consent with the keyboard stopped with "Unable to find type [PodWinSmoke.Keyboard]" where nothing had
+    # loaded it. The call returns at once when the type is there.
+    Initialize-KeyboardInput
     # Keys go to the foreground window only; refuse to inject unless it is the launched PodWin window.
     $handle = $process.MainWindowHandle
     if ([PodWinSmoke.Keyboard]::GetForegroundWindow() -ne $handle) {
@@ -503,6 +507,7 @@ function Assert-InfoFlyoutKeyboard([string] $OpenerId, [string] $ExpectedName, [
 }
 
 function Get-AccessKeyTipWindows {
+    Initialize-KeyboardInput
     $tips = [System.Collections.Generic.List[object]]::new()
     foreach ($handle in @([PodWinSmoke.Keyboard]::VisibleTopLevelWindows(
         [uint32] $process.Id, $process.MainWindowHandle))) {
