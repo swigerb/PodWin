@@ -1601,7 +1601,7 @@ Aucun conteneur ne sera créé, démarré, arrêté ou supprimé. Si une étape 
     <value>Rechercher ou accéder à…</value>
   </data>
   <data name="ShellCommandPaletteButtonShortcut.Text" xml:space="preserve">
-    <value>Control+K</value>
+    <value>Ctrl+K</value>
   </data>
   <data name="ShellNavContainers.Content" xml:space="preserve">
     <value>Conteneurs</value>
