@@ -68,7 +68,7 @@ public static class SandboxDestinationPresets
 
     /// <summary>
     /// GitHub + Docs is built and tested but stays out of the list that people see until the owner agrees to its
-    /// hosts. It would open the GitHub hosts that git, the GitHub API and release downloads use, and seven
+    /// hosts. It would open the GitHub hosts that git, the GitHub API and release downloads use, and six
     /// documentation sites. Set this constant to true to show it.
     /// </summary>
     public const bool ShowGitHubDocs = false;
@@ -88,13 +88,16 @@ public static class SandboxDestinationPresets
             "crates.io", "index.crates.io", "static.crates.io"
         ]);
 
+    // pkg.go.dev is not in this list for the reason that the Go mirror is not in the list above: it fetches a module from the
+    // origin that the requested module path names. This version never shipped (the preset is hidden and the switch is off), so
+    // taking the host out does not raise the version.
     public static SandboxDestinationPreset GitHubDocs { get; } = new(
         GitHubDocsName, 1,
         [
             "github.com", "api.github.com", "codeload.github.com",
             "objects.githubusercontent.com", "raw.githubusercontent.com",
             "docs.github.com", "learn.microsoft.com", "docs.python.org", "developer.mozilla.org",
-            "nodejs.org", "pkg.go.dev", "docs.rs"
+            "nodejs.org", "docs.rs"
         ]);
 
     /// <summary>The presets that people can choose from, in the order they are shown. Deny All comes first.</summary>

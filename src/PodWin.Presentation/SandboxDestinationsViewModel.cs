@@ -14,8 +14,7 @@ public sealed partial class SandboxDestinationsViewModel(
     private static readonly string[] presets =
     [
         "registry.npmjs.org", "pypi.org", "files.pythonhosted.org", "api.nuget.org",
-        "crates.io", "index.crates.io", "static.crates.io", "proxy.golang.org",
-        "sum.golang.org", "github.com", "codeload.github.com",
+        "crates.io", "index.crates.io", "static.crates.io", "github.com", "codeload.github.com",
         "objects.githubusercontent.com", "raw.githubusercontent.com",
     ];
     private IDestinationConfirmation? confirmation;

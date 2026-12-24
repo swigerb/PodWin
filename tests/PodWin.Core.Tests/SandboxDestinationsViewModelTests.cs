@@ -246,7 +246,7 @@ public sealed class SandboxDestinationsViewModelTests
         Assert.Equal(
         [
             "registry.npmjs.org", "pypi.org", "files.pythonhosted.org", "crates.io",
-            "index.crates.io", "static.crates.io", "proxy.golang.org", "sum.golang.org",
+            "index.crates.io", "static.crates.io", "github.com", "codeload.github.com",
         ], h.Vm.Suggestions);
         h.Vm.Input = "crate";
         h.Vm.UpdateSuggestions();
@@ -255,6 +255,31 @@ public sealed class SandboxDestinationsViewModelTests
         Assert.Equal("index.crates.io", h.Vm.Input);
         Assert.Empty(h.Confirmation.Calls);
         Assert.Empty(h.Store.Saves);
+    }
+
+    // The Go mirror and pkg.go.dev can fetch from any origin that a module path names, so they are not suggested. A person
+    // who wants Go can still type them, and the add goes through the same confirmation as any other host.
+    [Theory]
+    [InlineData("proxy.golang.org")]
+    [InlineData("sum.golang.org")]
+    public async Task AGoHostIsNotSuggestedButCanStillBeTypedAndConfirmed(string host)
+    {
+        var h = await Harness.Create();
+        h.Vm.AttachConfirmation(h.Confirmation);
+        h.Vm.Input = "golang";
+        h.Vm.UpdateSuggestions();
+        Assert.Empty(h.Vm.Suggestions);
+        h.Vm.Input = "go.dev";
+        h.Vm.UpdateSuggestions();
+        Assert.Empty(h.Vm.Suggestions);
+
+        h.Vm.Input = host;
+        await h.Vm.AddAsync(CancellationToken.None);
+
+        Assert.Empty(h.Vm.InputError);
+        var asked = Assert.Single(h.Confirmation.Calls);
+        Assert.Equal(host, asked.Fields[0].Value);
+        Assert.Equal([host], h.Settings.CurrentAgentSandboxes.NetworkPolicy.AllowedHosts.ToArray());
     }
 
     [Fact]

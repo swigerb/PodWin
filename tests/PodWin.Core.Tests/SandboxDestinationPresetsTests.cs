@@ -8,9 +8,9 @@ public sealed class SandboxDestinationPresetsTests
 {
     // The hosts of every version that has existed. A new version adds a row and a row is never edited, so a person who
     // allowed version 1 can always be told what changed. Changing a list without raising its version fails here.
-    // One exception, once: version 1 of Package Registries Only never shipped (the switch has always been off), and its two
-    // Go hosts were taken out before any release, so its row was edited in that commit. From the first release on, a row
-    // is never edited.
+    // One exception, once: version 1 of Package Registries Only and of GitHub + Docs never shipped (the switch has always been
+    // off). Two Go hosts were taken out of the first and pkg.go.dev out of the second before any release, so those rows were
+    // edited. From the first release on, a row is never edited.
     private static readonly Dictionary<(string Name, int Version), string[]> history = new()
     {
         [(SandboxDestinationPresets.DenyAllName, 1)] = [],
@@ -23,7 +23,7 @@ public sealed class SandboxDestinationPresetsTests
         [
             "github.com", "api.github.com", "codeload.github.com", "objects.githubusercontent.com",
             "raw.githubusercontent.com", "docs.github.com", "learn.microsoft.com", "docs.python.org",
-            "developer.mozilla.org", "nodejs.org", "pkg.go.dev", "docs.rs"
+            "developer.mozilla.org", "nodejs.org", "docs.rs"
         ]
     };
 
@@ -83,6 +83,19 @@ public sealed class SandboxDestinationPresetsTests
 
         Assert.Equal(7, preset.Hosts.Length);
         Assert.DoesNotContain(preset.Hosts, host => host.EndsWith("golang.org", StringComparison.Ordinal));
+        Assert.Equal(1, preset.Version);
+    }
+
+    // pkg.go.dev fetches a module from the origin that the requested path names, the channel of the Go mirror, so no built
+    // preset holds it, also the one that is hidden.
+    [Theory]
+    [MemberData(nameof(BuiltNames))]
+    public void NoBuiltPresetHoldsAHostThatFetchesFromAnOriginThatARequestNames(string name)
+    {
+        var preset = SandboxDestinationPresets.Find(name)!;
+
+        Assert.DoesNotContain(preset.Hosts, host => host.EndsWith("golang.org", StringComparison.Ordinal));
+        Assert.DoesNotContain("pkg.go.dev", preset.Hosts);
         Assert.Equal(1, preset.Version);
     }
 
