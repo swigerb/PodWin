@@ -944,6 +944,18 @@ SizeChanged handler when a window grew wide at 200% text. InventoryColumnHeaders
 skips a stacked row, and copies a width only when
 InventoryRowLayout.IsUsableColumnWidth (src\PodWin.Presentation) accepts it.
 
+Where that infinite width came from matters more. A list measures a row that it has
+not realized without any limit before it scrolls there: Create does that for the
+new row, a long way down a list of stacked rows. A MeasureOverride must never answer
+such a measure with an infinite width. The stacked InventoryRow returned the width
+that it was offered, so the list placed the row at an infinite width, laid it out
+with infinite column widths, and failed with an unspecified error (E_FAIL, no
+managed stack) that closed PodWin after Create at 200% text. Columns never did
+this, because a grid reports the width of its content. A stacked row now reports
+the width that its content needs when it has no limit
+(InventoryRowLayout.StackedDesiredWidth), and every inventory list shows its rows
+with InventoryRow, so the rule holds in one place.
+
 The status lines that screen readers hear follow the same rule. LiveLine in
 src\PodWin.Presentation runs its events and its timer ticks as LateWork, and asks
 its host whether the window is closing (ILiveLineHost.WindowIsClosing, which
