@@ -108,8 +108,10 @@ public sealed partial class InventoryRow : Grid
         if (!IsStacked)
             return base.MeasureOverride(availableSize);
         var width = StackedWidth(availableSize.Width);
-        var height = MeasureLine(Cell(StackedPlace.Name), [Cell(StackedPlace.Actions), toggle], width) + RowSpacing +
-            MeasureLine(Cell(StackedPlace.Subtitle), [Cell(StackedPlace.SubtitleEnd)], width);
+        var (nameHeight, nameWidth) = MeasureLine(Cell(StackedPlace.Name), [Cell(StackedPlace.Actions), toggle], width);
+        var (subtitleHeight, subtitleWidth) = MeasureLine(Cell(StackedPlace.Subtitle), [Cell(StackedPlace.SubtitleEnd)], width);
+        var height = nameHeight + RowSpacing + subtitleHeight;
+        var content = Math.Max(nameWidth, subtitleWidth);
         if (toggle!.IsExpanded)
         {
             foreach (var (label, _) in details)
@@ -120,9 +122,12 @@ public sealed partial class InventoryRow : Grid
             {
                 cell.Measure(new Size(Math.Max(0, width - labelWidth - ColumnSpacing), double.PositiveInfinity));
                 height += RowSpacing + Math.Max(label.DesiredSize.Height, cell.DesiredSize.Height);
+                content = Math.Max(content, labelWidth + ColumnSpacing + cell.DesiredSize.Width);
             }
         }
-        return new Size(availableSize.Width, height + Padding.Top + Padding.Bottom);
+        return new Size(
+            InventoryRowLayout.StackedDesiredWidth(availableSize.Width, content + StackedChrome),
+            height + Padding.Top + Padding.Bottom);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -149,8 +154,9 @@ public sealed partial class InventoryRow : Grid
         return finalSize;
     }
 
-    private double StackedWidth(double rowWidth) =>
-        Math.Max(0, rowWidth - Padding.Left - Math.Max(Padding.Right, scrollBarWidth));
+    private double StackedChrome => Padding.Left + Math.Max(Padding.Right, scrollBarWidth);
+
+    private double StackedWidth(double rowWidth) => Math.Max(0, rowWidth - StackedChrome);
 
     private FrameworkElement? Cell(StackedPlace place) => Cells.FirstOrDefault(cell => GetPlace(cell) == place);
 
@@ -178,17 +184,20 @@ public sealed partial class InventoryRow : Grid
             Children.Move((uint)current, (uint)index);
     }
 
-    private double MeasureLine(FrameworkElement? fill, FrameworkElement?[] ends, double width)
+    // The height of the line, and the width that its cells need side by side.
+    private (double Height, double Width) MeasureLine(FrameworkElement? fill, FrameworkElement?[] ends, double width)
     {
         var height = 0.0;
+        var needed = 0.0;
         foreach (var end in ends.OfType<FrameworkElement>())
         {
             end.Measure(new Size(width, double.PositiveInfinity));
+            needed += end.DesiredSize.Width + ColumnSpacing;
             width = Math.Max(0, width - end.DesiredSize.Width - ColumnSpacing);
             height = Math.Max(height, end.DesiredSize.Height);
         }
         fill?.Measure(new Size(width, double.PositiveInfinity));
-        return Math.Max(height, fill?.DesiredSize.Height ?? 0);
+        return (Math.Max(height, fill?.DesiredSize.Height ?? 0), needed + (fill?.DesiredSize.Width ?? 0));
     }
 
     private double ArrangeLine(FrameworkElement? fill, FrameworkElement?[] ends, double top, double width)

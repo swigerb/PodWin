@@ -359,6 +359,68 @@ public sealed partial class NativeSmokeRuntimeTests
     public async Task ARunFormWithEveryGroupRunsAgainstTheFixtureAndItsReviewNeverShowsTheHiddenValue()
     {
         var (fake, owner) = RunFixture();
+        const string secret = "smoke-secret-9c41f7";
+        var model = GroupsFormModel(fake, secret);
+
+        var plan = model.Plan!;
+        Assert.Equal(OrdinaryRunRoute.Cli, plan.Route);
+        var review = PodWin.Presentation.ContainerRunConsentText.Review(LocalizationTests.English, plan);
+        string shown = string.Join('\n', review.Fields.Select(field => field.Value).Append(review.Explanation));
+        Assert.Contains("API_TOKEN: hidden", shown, StringComparison.Ordinal);
+        Assert.Contains("MODE=smoke", shown, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, shown, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, model.ReviewHint, StringComparison.Ordinal);
+
+        var result = await owner.RunContainerAsync(plan, default);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Running, result.Outcome);
+        Assert.Equal(1, fake.ContainerRunCreates);
+    }
+
+    // UI Automation names the environment values of the review as one text, line breaks included, because the review shows them in
+    // one box. The run of 5f62352f waited 30 seconds, at every text size, for the one line "API_TOKEN: hidden" in the review of the
+    // applied preset, and no element has that name. The journey asks for the text that the review builds.
+    [Fact]
+    public async Task TheJourneyLooksForTheEnvironmentBoxOfTheReviewByTheWholeTextThatTheReviewBuilds()
+    {
+        var (fake, _) = RunFixture();
+        var review = PodWin.Presentation.ContainerRunConsentText.Review(
+            LocalizationTests.English, GroupsFormModel(fake, "smoke-secret-9c41f7").Plan!);
+        var box = Assert.Single(
+            review.Fields, field => field.Label == LocalizationTests.English.GetString("ContainerRunFieldEnvironment"));
+        Assert.Equal(2, box.Value.ReplaceLineEndings("\n").Split('\n').Length);
+        string visible = LocalizationTests.English.GetString("ContainerRunReviewEnvironmentVisible").Replace("'", "''");
+        string hidden = LocalizationTests.English.GetString("ContainerRunReviewEnvironmentHidden").Replace("'", "''");
+
+        var run = await RunExtractedHarnessFunctionsAsync(["Get-ContainerRunReviewEnvironmentText"], $$"""
+            function Get-ResourceValue([string] $Key) {
+                switch ($Key) {
+                    'ContainerRunReviewEnvironmentVisible' { '{{visible}}' }
+                    'ContainerRunReviewEnvironmentHidden' { '{{hidden}}' }
+                    default { throw "Unexpected resource $Key" }
+                }
+            }
+            Get-ContainerRunReviewEnvironmentText
+            """);
+
+        Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+        Assert.Equal(box.Value.ReplaceLineEndings("\n"), run.Output.ReplaceLineEndings("\n").TrimEnd('\n'));
+
+        // Both reviews of the form ask for that text, and nothing asks for one line of it.
+        string source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
+        foreach (string name in new[] { "Assert-ContainerRunFormReview", "Assert-ContainerRunFormPreset" })
+        {
+            var journey = Regex.Match(source, @"(?ms)^function " + Regex.Escape(name) + @"\b.*?^}").Value;
+            Assert.Contains("(Get-ContainerRunReviewEnvironmentText)", journey, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(1, Regex.Count(source, "ContainerRunReviewEnvironmentHidden"));
+        Assert.Equal(1, Regex.Count(source, "ContainerRunReviewEnvironmentVisible"));
+    }
+
+    // The form that the journey fills in with every group, as the review and the fixture's Run take it.
+    private static PodWin.Presentation.ContainerRunViewModel GroupsFormModel(NativeSmokeRuntime fake, string secret)
+    {
         var image = new ImageSummary(
             NativeSmokeRuntime.RunImageId(NativeSmokeRuntime.RunRunningReference),
             "example.invalid/podwin/run-running", "fixture", "2 MB");
@@ -372,7 +434,6 @@ public sealed partial class NativeSmokeRuntimeTests
         var model = new PodWin.Presentation.ContainerRunViewModel(
             LocalizationTests.English, image, runTarget, fake.ContainerRunCapabilityContext(RuntimeChannel.Direct),
             services: services);
-        const string secret = "smoke-secret-9c41f7";
 
         var applied = model.Apply(new RunFormValues
         {
@@ -394,19 +455,7 @@ public sealed partial class NativeSmokeRuntimeTests
 
         Assert.True(applied.Applied, applied.Problem);
         Assert.True(model.IsRunEnabled, model.ReviewHint);
-        var plan = model.Plan!;
-        Assert.Equal(OrdinaryRunRoute.Cli, plan.Route);
-        var review = PodWin.Presentation.ContainerRunConsentText.Review(LocalizationTests.English, plan);
-        string shown = string.Join('\n', review.Fields.Select(field => field.Value).Append(review.Explanation));
-        Assert.Contains("API_TOKEN: hidden", shown, StringComparison.Ordinal);
-        Assert.Contains("MODE=smoke", shown, StringComparison.Ordinal);
-        Assert.DoesNotContain(secret, shown, StringComparison.Ordinal);
-        Assert.DoesNotContain(secret, model.ReviewHint, StringComparison.Ordinal);
-
-        var result = await owner.RunContainerAsync(plan, default);
-
-        Assert.Equal(OrdinaryContainerRunOutcome.Running, result.Outcome);
-        Assert.Equal(1, fake.ContainerRunCreates);
+        return model;
     }
 
     // Advances its own clock by each requested delay so the executor's observation window completes instantly.
