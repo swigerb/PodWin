@@ -12,6 +12,10 @@ namespace PodWin.Core.Tests;
 // this version. Nothing blocks the release while such a feature waits. When a feature that ships off arrives on dev,
 // add one row to the table. The temporary shell (#352) gets its row with the change that adds its switch. The release
 // notes of an earlier version are not read: they still name what was on then.
+//
+// A release text names no type of PC. So a feature that is proven per type of PC (Load archive, local tags, Open shell and
+// compacting a disk) counts as on for it only when both x64 and Arm64 are proven with the WSLc SDK of this release: a row for
+// one of them does not make a sentence about the feature true for the other.
 public sealed class SwitchedOffFeatureTextTests
 {
     // Words match in any case, as a part of a word too, so a bare word must not be part of another language's word
@@ -19,18 +23,19 @@ public sealed class SwitchedOffFeatureTextTests
     // the trial is offered on x64, so only a line that offers it on Arm64 is wrong. Labels name the app's own text for
     // the feature, so a rename in the app can't leave a row behind. A list of words can't know every wording, so the
     // sentences of ARewordedOfferIsFoundWhileItsFeatureIsOffAndALookAlikeIsNot are kept as data: when a word gets
-    // lost, its sentence is no longer found and that test fails.
+    // lost, its sentence is no longer found and that test fails. A row with Proven is on by the rule above, from its table.
     private sealed record Row(
-        string Feature, Func<bool> IsOn, string[] Words, string[] Labels, string[]? SameLine = null);
+        string Feature, Func<bool> IsOn, string[] Words, string[] Labels, string[]? SameLine = null,
+        Func<IEnumerable<(RuntimeArchitecture Architecture, string SdkVersion)>>? Proven = null);
 
     private static readonly Row[] rows =
     [
-        new("Load archive", () => ImageLoadQualification.IsProvenWith(WslcSdk.PackageVersion),
+        ProvenPerPc("Load archive", LoadHosts,
             ["archive", "saved image", "Archiv laden", "aus einem Archiv", "gespeichertes Image", "gespeicherte Images",
                 "cargar archivo", "cargar un archivo", "imagen guardada", "imágenes guardadas", "アーカイブ",
                 ".tar", "tar file", "tarファイル", "Archiv ", "Archiv.", "Cargue un archivo"],
             ["ImagesLoadOpenButton.Content"]),
-        new("Local tags", () => ImageTagQualification.QualifiedHosts.Any(host => host.SdkVersion == WslcSdk.PackageVersion),
+        ProvenPerPc("Local tags", TagHosts,
             ["local tag", "tagging", "Lokales Tag", "Lokale Tags", "etiqueta local", "etiquetas locales",
                 "étiquette locale", "étiquettes locales", "ローカル タグ", "ローカルタグ",
                 "add a tag", "Tag hinzu", "una etiqueta a", "une étiquette à", "タグを追加"],
@@ -47,12 +52,12 @@ public sealed class SwitchedOffFeatureTextTests
                 "サンドボックスで試す"],
             ["HumanSandboxTrialDialog.Title", "ImageTryInSandboxAction.Text"],
             SameLine: ["Arm64"]),
-        new("Open shell", OpenShellIsOnForEveryArchitecture,
+        ProvenPerPc("Open shell", ShellHosts,
             ["shell", "シェル", "Windows Terminal", "terminal in a container", "terminal in a running container",
                 "Terminal im Container", "terminal en un contenedor", "terminal dans un conteneur",
                 "コンテナーのターミナル"],
             ["ContainerShellAction.Text"]),
-        new("Compacting a disk", () => DiskCompactionQualification.QualifiedHosts.Count > 0,
+        ProvenPerPc("Compacting a disk", CompactionHosts,
             ["compact", "shrink", "kompakt", "圧縮"],
             ["EnvironmentStorageCompact.Content"]),
     ];
@@ -135,6 +140,49 @@ public sealed class SwitchedOffFeatureTextTests
 
         Assert.Equal(offers, Offered([row with { IsOn = () => false }], [("test", line)]).Count == 1);
         Assert.Empty(Offered([row with { IsOn = () => true }], [("test", line)]));
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, true)]
+    public void AFeatureIsOnForAReleaseTextOnlyWhenBothTypesOfPcAreProven(bool x64, bool arm64, bool expected) =>
+        Assert.Equal(
+            expected, IsOnForEveryArchitecture(architecture => architecture == RuntimeArchitecture.X64 ? x64 : arm64));
+
+    [Fact]
+    public void ARowProvesItsTypeOfPcOnlyWithTheSdkOfThisReleaseAndOnlyForItsOwnType()
+    {
+        (RuntimeArchitecture, string)[] table =
+            [(RuntimeArchitecture.X64, WslcSdk.PackageVersion), (RuntimeArchitecture.Arm64, "0.0.1")];
+
+        Assert.True(ProvesArchitecture(table, RuntimeArchitecture.X64));
+        Assert.False(ProvesArchitecture(table, RuntimeArchitecture.Arm64));
+        Assert.False(ProvesArchitecture(table, RuntimeArchitecture.Unknown));
+    }
+
+    [Fact]
+    public void LoadTagsCompactingAndOpenShellAreOffForTheTextsUntilBothTypesOfPcAreProven()
+    {
+        var perPc = rows.Where(row => row.Proven is not null).ToArray();
+        Assert.Equal(
+            ["Compacting a disk", "Load archive", "Local tags", "Open shell"],
+            perPc.Select(row => row.Feature).Order(StringComparer.Ordinal));
+
+        var sdk = WslcSdk.PackageVersion;
+        foreach (var row in perPc)
+        {
+            // A sentence that offers the feature is found with a table that has one type of PC, or another SDK, and not with both.
+            var offer = new[] { ("test", row.Words[0]) };
+            Row With((RuntimeArchitecture, string)[] table) => ProvenPerPc(row.Feature, () => table, row.Words, row.Labels);
+
+            Assert.Single(Offered([With([])], offer));
+            Assert.Single(Offered([With([(RuntimeArchitecture.X64, sdk)])], offer));
+            Assert.Single(Offered([With([(RuntimeArchitecture.Arm64, sdk)])], offer));
+            Assert.Single(Offered([With([(RuntimeArchitecture.X64, sdk), (RuntimeArchitecture.Arm64, "0.0.1")])], offer));
+            Assert.Empty(Offered([With([(RuntimeArchitecture.X64, sdk), (RuntimeArchitecture.Arm64, sdk)])], offer));
+        }
     }
 
     [Theory]
@@ -259,11 +307,35 @@ public sealed class SwitchedOffFeatureTextTests
             () => new RuntimeEnvironment("3.1.0", "3.1.0", []), new NativeRuntimeObservationState(),
             WslcSdk.PackageVersion, 28000, RuntimeArchitecture.Arm64, RuntimeChannel.Store, true));
 
-    // The Store build shows Open shell only on an architecture that the owner proved on a real PC. A release text
-    // names no architecture, so the row is on only when both are proven.
-    private static bool OpenShellIsOnForEveryArchitecture() =>
+    private static IEnumerable<(RuntimeArchitecture Architecture, string SdkVersion)> LoadHosts() =>
+        ImageLoadQualification.QualifiedHosts.Select(host => (host.Architecture, host.SdkVersion));
+
+    private static IEnumerable<(RuntimeArchitecture Architecture, string SdkVersion)> TagHosts() =>
+        ImageTagQualification.QualifiedHosts.Select(host => (host.Architecture, host.SdkVersion));
+
+    private static IEnumerable<(RuntimeArchitecture Architecture, string SdkVersion)> CompactionHosts() =>
+        DiskCompactionQualification.QualifiedHosts.Select(host => (host.Architecture, host.SdkVersion));
+
+    // The Store build shows Open shell only on an architecture that the owner proved on a real PC, and the list has no SDK.
+    private static IEnumerable<(RuntimeArchitecture Architecture, string SdkVersion)> ShellHosts() =>
         new[] { RuntimeArchitecture.X64, RuntimeArchitecture.Arm64 }
-            .All(architecture => ShellQualification.IsHostQualified(RuntimeChannel.Store, architecture));
+            .Where(architecture => ShellQualification.IsHostQualified(RuntimeChannel.Store, architecture))
+            .Select(architecture => (architecture, WslcSdk.PackageVersion));
+
+    // A feature that is proven per type of PC, on for a release text by the rule in the comment of this class.
+    private static Row ProvenPerPc(
+        string feature, Func<IEnumerable<(RuntimeArchitecture Architecture, string SdkVersion)>> proven,
+        string[] words, string[] labels) =>
+        new(feature, () => IsOnForEveryArchitecture(architecture => ProvesArchitecture(proven(), architecture)),
+            words, labels, Proven: proven);
+
+    private static bool IsOnForEveryArchitecture(Func<RuntimeArchitecture, bool> isProven) =>
+        new[] { RuntimeArchitecture.X64, RuntimeArchitecture.Arm64 }.All(isProven);
+
+    // A row proves its type of PC only with the WSLc SDK that this release ships: a row for an earlier SDK does not.
+    private static bool ProvesArchitecture(
+        IEnumerable<(RuntimeArchitecture Architecture, string SdkVersion)> table, RuntimeArchitecture architecture) =>
+        table.Any(host => host.Architecture == architecture && host.SdkVersion == WslcSdk.PackageVersion);
 
     private static string Label(string locale, string key) =>
         XDocument.Parse(SourceTree.Read($@"src\PodWin.App\Strings\{locale}\Resources.resw"))
