@@ -47,6 +47,36 @@ function Show-ManagedPolicyElement([scriptblock] $Find, [string] $Description, [
     Wait-InViewport $Find $Description
 }
 
+# The Text element of a registry in the list, which is what a person reads. The list item around a name is a ListViewItem with a
+# minimum height of its own, so at 100% text the item of a name of three lines is only about 1.4 times as tall as the item of a name
+# of one line (the hosted run of 100% text failed there, with the whole name on screen), and the heights of the items say nothing
+# about wrapping. The text has no minimum: its height is its lines.
+function Find-ManagedPolicyRegistryText([string] $Name) {
+    $condition = [System.Windows.Automation.AndCondition]::new(
+        [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text),
+        [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::NameProperty, $Name))
+    try { $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition) }
+    catch { if (-not (Test-UiElementUnavailable $_.Exception)) { throw } }
+}
+
+# The text of a name once the page has stopped moving: its rectangle is the same on three reads in a row, so it is the rectangle that
+# a person sees, and not one that the scrolling still changes.
+function Wait-ManagedPolicyRegistryTextAtRest([string] $Name, [string] $Description) {
+    $seen = @{ Bounds = $null; Reads = 0 }
+    Wait-ForUi {
+        $text = Find-ManagedPolicyRegistryText $Name
+        if ($text -and -not $text.Current.IsOffscreen) {
+            $bounds = $text.Current.BoundingRectangle
+            $seen.Reads = if ($null -ne $seen.Bounds -and $bounds.Equals($seen.Bounds)) { $seen.Reads + 1 } else { 1 }
+            $seen.Bounds = $bounds
+            if ($seen.Reads -ge 3) { $text }
+        }
+        else { $seen.Bounds = $null; $seen.Reads = 0 }
+    } $Description
+}
+
 # The one element with this id says exactly this name. The name is what a screen reader reads, so it is not a question of
 # where the element is.
 function Wait-ManagedPolicyName([string] $Id, [string] $Name, [string] $Description) {
@@ -95,16 +125,25 @@ function Assert-ManagedPolicySection {
         $own.Current.VerticallyScrollable) {
         throw 'The list of allowed registries scrolls inside itself instead of continuing down the page.'
     }
-    $first = Show-ManagedPolicyElement { By-Name $longest } 'the longest registry name, at the top of the list' -FromTop -SomeOfIt
+    # The wrap is read from the text of the name and never from its list item, which has a minimum height (see Find-ManagedPolicyRegistryText).
+    $null = Show-ManagedPolicyElement { Find-ManagedPolicyRegistryText $longest } 'the text of the longest registry name, at the top of the list' -FromTop -SomeOfIt
+    # The item around the name takes the focus, so the page scrolls to show all of the name when it fits, and as much as the viewport
+    # holds when it does not. Then the text is measured where it rests.
+    $item = Wait-ForUi { By-Name $longest } 'the list item of the longest registry name'
+    if ($item.Current.IsKeyboardFocusable) { Show-Element $item }
+    $first = Wait-ManagedPolicyRegistryTextAtRest $longest 'the text of the longest registry name, at rest'
     $firstBounds = $first.Current.BoundingRectangle
     $listBounds = (Wait-ForUi { By-Id 'EnvironmentManagedRegistryList' } 'the list of allowed registries').Current.BoundingRectangle
     if ($firstBounds.Right -gt $listBounds.Right + 1) {
         throw 'The longest registry name runs past the right edge of the list.'
     }
-    $short = Show-ManagedPolicyElement { By-Name 'registry-002.contoso.invalid' } 'the second registry of the list'
-    if ($firstBounds.Height -lt $short.Current.BoundingRectangle.Height * 1.5) {
-        throw 'The longest registry name did not wrap.'
+    $short = Show-ManagedPolicyElement { Find-ManagedPolicyRegistryText 'registry-002.contoso.invalid' } 'the text of the second registry of the list' -SomeOfIt
+    $shortHeight = $short.Current.BoundingRectangle.Height
+    if ($firstBounds.Height -lt $shortHeight * 1.5) {
+        throw "The longest registry name did not wrap: its text is $($firstBounds.Height) DIP tall and the text of a short name $shortHeight DIP."
     }
+    Write-Host ('MEASURED: the text of the longest registry name is {0:F0} DIP tall and ends at {1:F0}, the text of a short name is {2:F0} DIP tall, and the list ends at {3:F0}.' -f
+        $firstBounds.Height, $firstBounds.Right, $shortHeight, $listBounds.Right)
     $lastName = 'registry-{0:D3}.contoso.invalid' -f 200
     $null = Show-ManagedPolicyElement { By-Name $lastName } 'the last registry of the list, reached by scrolling the page'
 
