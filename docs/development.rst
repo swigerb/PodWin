@@ -968,6 +968,9 @@ the bar and nothing explained it, so the bar took it for the person's and stoppe
 the top of **Pull image…** minus 20). The Images page gives the focus back to **Pull image…** and **Load archive…** with
 FocusState.Programmatic (ImagesPage.ReturnFocusTo), which scrolls nothing, and WinUI still draws the focus
 rectangle when the last input was the keyboard. A test fails when a focus call of the page asks for another state.
+The Storage card gives the focus back to the Compact button that started a compaction the same way
+(StorageCard.ViewModel_CompactionEnded), and a test pins it. The focus that follows the start of a compaction keeps
+keyboard focus on purpose: no result is open then, and the scroll brings Cancel compaction into view.
 
 The Run form and the dialogs that create a volume or a network and connect a container bring the
 message under the field that a person works in, and the result of a preset action, into view in
