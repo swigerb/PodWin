@@ -619,14 +619,16 @@ details, and image details dialogs. They do not prove rendering. The user
 guide's section list and text are checked for keyboard navigation by the
 dialog-geometry journey (Down arrow moves to the next section; Tab moves into the
 text), which does not prove Narrator or theme rendering.
-A source contract also pins that every class that derives from ``ContentDialog`` has the
-Windows 11 template (rounded corners, a content area and a footer band). WinUI applies
-that style to ``ContentDialog`` itself and not to a derived class, so ``DialogTheme``
-gives it (``DialogStyleContractTests``). The template has 25 DIP more around the content
+A source contract also pins that every dialog has the Windows 11 template (rounded
+corners, a content area and a footer band). WinUI applies that style to ``ContentDialog``
+itself and not to a class that derives from it, so ``DialogTheme`` gives it to every
+dialog, and a plain ``ContentDialog`` gets the template that its implicit style has
+(``DialogStyleContractTests``). The template has 25 DIP more around the content
 than the old one. ``DialogBodyLayout`` still allows for it, with little to spare (about 170
 of 176 DIP at 100 percent text), and ``DialogTheme`` raises the height at which the
-template stops from 756 to 781 DIP, so a dialog that filled it, such as the command
-palette at 200 percent text, still fits. Only the owner's check below for a clipped body
+template stops from 756 to 781 DIP for every dialog, so a dialog that filled it, such as
+the command palette at 200 percent text, still fits, and a consent dialog may be taller
+than before in a window with room for it. Only the owner's check below for a clipped body
 at 200 percent text and at the 900 by 640 window proves that.
 An authorized owner records, for
 each dialog (user guide, command palette, connect confirmation, Pull image, image pull

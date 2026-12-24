@@ -5,9 +5,10 @@ namespace PodWin.Core.Tests;
 
 /// <summary>
 /// WinUI applies its implicit ContentDialog style, the Windows 11 look, to ContentDialog and not to a class that derives from it.
-/// Such a dialog kept the old template: square corners, one flat area and no footer. DialogTheme gives those classes the style
+/// Such a dialog kept the old template: square corners, one flat area and no footer. DialogTheme gives every dialog the style,
 /// in the one place that every dialog passes (NoDialogIsShownOutsideThePresenter and PresenterAppliesTheXamlRootThemeToEveryDialog
-/// pin that), and these pin that no class escapes it, so a dialog that is added later gets the look without anyone remembering it.
+/// pin that). A plain ContentDialog gets the template that its implicit style has, so there is no check of the kind of dialog, and
+/// these pin that no class escapes the style, so a dialog that is added later gets the look without anyone remembering it.
 /// </summary>
 public sealed class DialogStyleContractTests
 {
@@ -99,8 +100,11 @@ public sealed class DialogStyleContractTests
 
         // A viewport removes the height that the look sets, so the look is given first.
         Assert.Contains("ApplyWindows11Look(dialog, xamlRoot); (dialog as IDialogViewport)?.Viewport.Fit(xamlRoot);", apply);
-        // A plain ContentDialog has the style already, as an implicit one. Every other class gets it, and a style of its own wins.
-        Assert.Contains("{ if (dialog.GetType() == typeof(ContentDialog)) return; if (dialog.Style is null &&", look);
+        // Every dialog gets the style, with no check of its type before it: the source of the app may not call GetType
+        // (NetworkPolicyEnforcerTests), and a plain ContentDialog gets the template that its implicit style has. A style of its own wins.
+        Assert.Contains("ApplyWindows11Look(ContentDialog dialog, XamlRoot xamlRoot) { if (dialog.Style is null &&", look);
+        Assert.DoesNotContain("GetType", SourceTree.ReadCode(@"src\PodWin.App\DialogTheme.cs"), StringComparison.Ordinal);
+        Assert.DoesNotContain("return;", look, StringComparison.Ordinal);
         Assert.Contains(
             "xamlRoot.Content is FrameworkElement { Resources: var resources } && " +
             "resources.TryGetValue(styleKey, out var style) && style is Style windows11) dialog.Style = windows11;",
