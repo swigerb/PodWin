@@ -50,9 +50,33 @@ internal sealed class StorageFakeStore : IRetainedSandboxStore
     {
         AcquireCalls++;
         Acquired.Add(confirmed.SandboxId);
+        // Like the real store, which reads the sandbox again while it takes its locks: an entry whose objects are not the ones
+        // that the store finds now is refused, whatever the ID. What was reviewed is what runs, or nothing runs.
+        var current = Entries.FirstOrDefault(entry => entry.SandboxId == confirmed.SandboxId);
+        if (current is null || !SameObjects(confirmed.Objects, current.Objects))
+            throw new RetainedSandboxStorageRefusedException(RetainedSandboxRemovalRefusal.Changed);
         return AcquireAction?.Invoke(confirmed) ?? new StorageFakeRemovalLock(new(
             confirmed.SandboxId, RetainedSandboxRemovalOutcome.Removed, RetainedSandboxRemovalRefusal.None,
             confirmed.AllocatedBytes ?? 0, 0, null));
+    }
+
+    // The comparison of the real store: the name, the kind and the identity of every object, and for a file its size on disk
+    // and its last write.
+    private static bool SameObjects(
+        ImmutableArray<RetainedSandboxStorageObject> expected, ImmutableArray<RetainedSandboxStorageObject> actual)
+    {
+        if (expected.IsDefault || actual.IsDefault || expected.Length != actual.Length)
+            return false;
+        for (var index = 0; index < actual.Length; index++)
+        {
+            var left = expected[index];
+            var right = actual[index];
+            if (left.RelativePath != right.RelativePath || left.IsDirectory != right.IsDirectory ||
+                left.VolumeSerialNumber != right.VolumeSerialNumber || left.FileIndex != right.FileIndex ||
+                !left.IsDirectory && (left.AllocatedBytes != right.AllocatedBytes || left.LastWriteTime != right.LastWriteTime))
+                return false;
+        }
+        return true;
     }
 }
 

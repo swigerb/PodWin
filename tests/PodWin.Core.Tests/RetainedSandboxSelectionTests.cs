@@ -606,9 +606,14 @@ public sealed class RetainedSandboxSelectionTests
         await h.LoadAsync(Entry(first), Entry(second), Entry(third));
         await h.SelectAsync(first, second, third);
         var locks = new Dictionary<Guid, StorageFakeRemovalLock>();
-        h.Store.AcquireAction = entry => entry.SandboxId == second
-            ? throw new RetainedSandboxStorageRefusedException(RetainedSandboxRemovalRefusal.Changed)
-            : locks[entry.SandboxId] = new StorageFakeRemovalLock(Removed(entry));
+        h.Store.AcquireAction = entry => locks[entry.SandboxId] = new StorageFakeRemovalLock(Removed(entry));
+        // The review is open, and the disk of the second sandbox grows before its turn. Nothing names that sandbox: the store
+        // refuses it because the files that the person reviewed are not the files that it finds now.
+        h.Confirmation.Action = (_, _) =>
+        {
+            h.Store.Entries = [Entry(first), Entry(second, 2 * gigabyte), Entry(third)];
+            return Task.FromResult(true);
+        };
 
         await h.View.RemoveSelectedAsync();
 
