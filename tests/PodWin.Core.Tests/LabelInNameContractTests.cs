@@ -16,6 +16,7 @@ public sealed class LabelInNameContractTests
     {
         ["AgentSandboxKill"] = ("{x:Bind KillName}", "AgentSandboxKillName"),
         ["RetainedSandboxRemove"] = ("{x:Bind RemoveName}", "RetainedSandboxRemoveName"),
+        ["EnvironmentStorageCompact"] = ("{x:Bind CompactName, Mode=OneWay}", "StorageCompactName"),
         ["SandboxDestinationRemove"] = ("{x:Bind RemoveName}", "SandboxDestinationRemoveName"),
         ["SandboxDestinationEntry"] = ("{x:Bind EntryName}", "SandboxDestinationName"),
         ["AgentSandboxNetworkShow"] = ("{x:Bind ShowDestinationsName}", "AgentSandboxNetworkShowName"),

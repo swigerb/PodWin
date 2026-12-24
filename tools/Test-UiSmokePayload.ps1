@@ -129,7 +129,7 @@ else {
         }
         $block = $smokeBlock.Groups['block'].Value
         foreach ($realType in 'WslcSandboxManager', 'WslcClient', 'SdkSandboxOwnerFactory',
-            'SdkNativeSandbox') {
+            'SdkNativeSandbox', 'VirtualDiskCompactor', 'DiskCompactionSource') {
             if ($block -cmatch [regex]::Escape($realType)) {
                 throw "NativeSmoke sandbox dispatch mutation: real or presentation dispatch adapter is wired in the NativeSmoke registration block: $realType. Restore the NativeSmokeSandboxServices registrations; do not wire WSLc/runtime or presentation dispatch into NativeSmoke."
             }
@@ -138,7 +138,9 @@ else {
             'services.AddSingleton<Core.Contracts.ISandboxManager>(p => p.GetRequiredService<NativeSmokeSandboxServices>());',
             'services.AddSingleton<IAgentMcpController>(p => p.GetRequiredService<NativeSmokeSandboxServices>());',
             'services.AddSingleton<IAgentSandboxDispatcher>(p => p.GetRequiredService<NativeSmokeSandboxServices>());',
-            'services.AddSingleton<IRetainedSandboxStore>(p => p.GetRequiredService<NativeSmokeSandboxServices>());'
+            'services.AddSingleton<IRetainedSandboxStore>(p => p.GetRequiredService<NativeSmokeSandboxServices>());',
+            'services.AddSingleton<IVirtualDiskCompactor>(p => p.GetRequiredService<NativeSmokeSandboxServices>());',
+            'services.AddSingleton<IDiskCompactionSource>(p => p.GetRequiredService<NativeSmokeSandboxServices>());'
         )
         foreach ($registration in $requiredRegistrations) {
             if (-not $block.Contains($registration, [StringComparison]::Ordinal)) {
@@ -152,7 +154,8 @@ else {
         'AgentMcpHost', 'AgentMcpController',
         'WslcSandboxManager', 'SdkSandboxOwnerFactory', 'SdkRelayProcess',
         'SystemEgressResolver', 'SocketEgressConnector',
-        'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore',
+        'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore', 'SessionFolderSizeReader',
+        'VirtualDiskCompactor', 'DiskCompactionSource',
         'JsonImageShortListsStore', 'WindowsPolicyRegistry', 'RegistryLookups', 'WindowsContainerShellLauncher') {
         if ($types -ccontains $type) { throw "Production adapter found in native smoke: $type" }
     }

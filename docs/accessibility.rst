@@ -58,6 +58,46 @@ distinct IDs. The tag under each Kill Switch button uses
 ``AgentSandboxKillTag_<id>``, and the tag under each Remove retained data button
 uses ``RetainedSandboxRemoveTag_<id>``. Each tag is visible text and is also part
 of its button's accessible description, so it is read out with the action. The
+**Storage** card on the Environment page uses ``EnvironmentStorageMeasure``,
+``EnvironmentStorageCancel``, ``EnvironmentStorageProgress`` (the text that says a
+measurement runs; Cancel is off when none runs), ``EnvironmentStorageOutcome`` (the
+page's one result banner), ``EnvironmentStorageMeasured`` and ``EnvironmentStorageTotal``.
+Each row uses ``EnvironmentStorageTitle_<suffix>``, ``EnvironmentStorageSize_<suffix>``,
+``EnvironmentStorageCaption_<suffix>`` and ``EnvironmentStorageDetail_<suffix>``, where
+``<suffix>`` is ``Session`` or the sandbox's full 32-hex compact GUID. The size's accessible
+name repeats the item and says the unit ("PodWin session: 5.00 GB on disk"). A size that
+PodWin could not read says "size not measured", never a number. Each row with a measured
+disk has a **Compact** button (``EnvironmentStorageCompact_<suffix>``) whose accessible name
+says which disk it compacts ("Compact the disk of your PodWin session") and whose
+description says that nothing in the disk is deleted. ``EnvironmentStorageCompactCancel`` is
+**Cancel compaction**, ``EnvironmentStorageCompactStatus`` says what the compaction does with
+the percentage that Windows reports, and ``EnvironmentStorageCompactProgress`` is the progress
+bar ("Compaction progress"). Where compaction is off, the card shows why in
+``EnvironmentStorageCompactionOff`` and has no **Compact** button. While a compaction runs,
+**Measure again** and every **Compact** button are off, **Cancel compaction** is on, and the
+focus is on it. After the review is canceled, after a compaction ends or is canceled, and
+after a refusal, the focus returns to the **Compact** button of that disk. While the disk of
+the PodWin session is compacted, **Create session**, **Reconnect** and **Switch to PodWin
+session** are off, and the sentence that says why is the guidance text of the session
+controls (``SessionFlyoutGuidance``) and the session line of the setup card
+(``FirstRunSessionStatus``). A request that still gets through is refused with the same
+sentence in the shell notice, which is the one voice for it. The review is the
+shared consent dialog with **Cancel** as the default. It has no consequence line, because
+compaction deletes nothing. On Agent Sandboxes,
+each retained sandbox that PodWin can remove has a check box named "Select retained data
+for sandbox" with its full GUID (``RetainedSandboxSelect_<id>``). The reason that a check
+refused a sandbox is the text beside it (``RetainedSandboxSelectionNote_<id>``). The
+buttons are ``AgentSandboxesRetainedSelectAll``, ``AgentSandboxesRetainedClearSelection``,
+``AgentSandboxesRetainedRemoveSelected`` and ``AgentSandboxesRetainedBatchCancel``. The tag
+under Remove selected (``AgentSandboxesRetainedRemoveSelectedTag``) is visible text and part
+of its description, as for one sandbox. How many sandboxes are selected, and how many Select
+all left out, is ``AgentSandboxesRetainedSelection``, a polite live region. What a running
+removal does is ``AgentSandboxesRetainedBatchStatus``. The results are
+``AgentSandboxesRetainedResults``, with one ``RetainedBatchResult_<id>`` line for each
+sandbox. The progress ring is hidden from screen readers, so that the status is said once.
+After a check, the focus returns to the check box that was selected, or to Select all. While
+a removal runs it is on Cancel. After a review that was canceled it returns to Remove
+selected, and after a removal it goes to Refresh, because nothing is selected then. The
 Agent connection card's copy actions use ``AgentMcpCopyJson``,
 ``AgentMcpCopyRaw`` and ``AgentMcpCopyFor``. The menu items of **Copy for** use
 ``AgentMcpCopyForGitHubCopilot``, ``AgentMcpCopyForVisualStudioCode`` and

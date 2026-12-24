@@ -270,12 +270,14 @@ fresh consent and deletes that container, but it does not delete the retained
 GUID directory or reclaim the VHDX. Closing PodWin releases the manager's
 owners and clears the process-local registry without proving native deletion.
 The next launch does not scan, reconnect, or clean stale sandbox directories.
-VHDX compaction is unavailable with the pinned SDK.
+The SDK has no compaction call. The **Storage** card can ask Windows to compact
+one stopped disk after a review, but that is off until it has been proven on a
+real PC, and MCP has no tool for it.
 
 Uninstalling or resetting PodWin removes its settings and diagnostics but does
 not remove ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store``. Use
 **Remove retained data** on **Agent Sandboxes** to remove one stopped sandbox
-folder. This app action is user-only: MCP has no remove or reclaim tool, and an
+folder, or select several and use **Remove selected**. This app action is user-only: MCP has no remove or reclaim tool, and an
 agent request cannot start it. The action requires specific UI confirmation,
 rechecks ownership and WSLc registration, and deletes only the exact retained
 sandbox folder. If PodWin cannot verify the folder, close PodWin and follow the
@@ -460,8 +462,9 @@ Current limitations
 * Native ARM64 hands-on verification covers one device only (build 28000, WSLc 3.1.0;
   container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and
   Agent Sandbox). The human sandbox trial stays x64-only.
-* Network allowlisting beyond deny-all, token metering, and VHDX compaction
-  aren't available yet.
+* Network allowlisting beyond deny-all and token metering aren't available yet.
+  Compacting a disk is off until it has been proven on a real PC, and only the
+  **Storage** card can do it.
 * MCP-initiated retained-data removal is intentionally unsupported. The MCP
-  tools have no removal or reclamation call, and only the consent-gated
-  **Remove retained data** user action removes one stopped sandbox folder.
+  tools have no removal, reclamation, or compaction call, and only the consent-gated
+  **Remove retained data** user action removes stopped sandbox folders.

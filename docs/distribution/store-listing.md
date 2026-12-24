@@ -388,8 +388,8 @@ This document assigns no regional age rating.
 - Owned-session disks and ownership records survive session termination and
   uninstall; Store data also survives Reset. Agent Sandbox disks and ownership
   records survive Destroy and uninstall; Store data also survives Reset.
-  PodWin never deletes them on its own. A user can remove one sandbox's retained
-  data in PodWin after a separate confirmation. WSLc registrations can remain.
+  PodWin never deletes them on its own. A user can remove the retained data of one
+  or several sandboxes in PodWin after a separate confirmation. WSLc registrations can remain.
   The removal steps are in the app's User Guide and on the PodWin website.
 - Because `.podwin` is under the classic user profile, it roams with classic
   roaming profiles unless an administrator excludes it with

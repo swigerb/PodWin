@@ -104,13 +104,7 @@ public sealed class RetainedSandboxStorageService(
                 var entry = (await Task.Run(() => store.Read(id, token), CancellationToken.None)
                     .ConfigureAwait(false)).FirstOrDefault();
                 if (entry is null) return new(null, RetainedSandboxRemovalRefusal.NotFound, null);
-                var refusal = entry.State switch
-                {
-                    RetainedSandboxStorageState.InUse => RetainedSandboxRemovalRefusal.InUse,
-                    RetainedSandboxStorageState.Unverifiable => RetainedSandboxRemovalRefusal.Unverifiable,
-                    RetainedSandboxStorageState.Unreadable => RetainedSandboxRemovalRefusal.Unreadable,
-                    _ => RetainedSandboxRemovalRefusal.None
-                };
+                var refusal = RefusalOf(entry);
                 if (refusal != RetainedSandboxRemovalRefusal.None) return new(entry, refusal, entry.ErrorCode);
                 var registration = await CheckRegistrationAsync(id, token).ConfigureAwait(false);
                 return new(entry, registration.Refusal, registration.ErrorCode);
@@ -121,6 +115,73 @@ public sealed class RetainedSandboxStorageService(
                 return new(null, RetainedSandboxRemovalRefusal.Unreadable, ex.HResult);
             }
         }, token);
+
+    /// <summary>
+    /// Runs the checks of <see cref="CheckRemovalAsync"/> for several sandboxes in one pass: one read of the live
+    /// sandboxes, one fresh read of every folder, and one question to WSLc. The results are in the order of the IDs.
+    /// </summary>
+    public Task<ImmutableArray<RetainedSandboxRemovalCheck>> CheckRemovalsAsync(
+        IReadOnlyList<Guid> ids, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        var requested = ids.ToArray();
+        return GateAsync<ImmutableArray<RetainedSandboxRemovalCheck>>(async () =>
+        {
+            if (!store.IsAvailable)
+                return [.. requested.Select(_ => new RetainedSandboxRemovalCheck(
+                    null, RetainedSandboxRemovalRefusal.StorageUnavailable, null))];
+            var results = new RetainedSandboxRemovalCheck?[requested.Length];
+            try
+            {
+                var live = (await manager.ListAsync(token).ConfigureAwait(false)).Select(item => item.Id).ToHashSet();
+                List<int> passed = [];
+                for (var index = 0; index < requested.Length; index++)
+                {
+                    var id = requested[index];
+                    if (live.Contains(id))
+                    {
+                        results[index] = new(null, RetainedSandboxRemovalRefusal.Live, null);
+                        continue;
+                    }
+                    var entry = (await Task.Run(() => store.Read(id, token), CancellationToken.None)
+                        .ConfigureAwait(false)).FirstOrDefault();
+                    if (entry is null)
+                    {
+                        results[index] = new(null, RetainedSandboxRemovalRefusal.NotFound, null);
+                        continue;
+                    }
+                    var refusal = RefusalOf(entry);
+                    results[index] = new(entry, refusal, refusal == RetainedSandboxRemovalRefusal.None ? null : entry.ErrorCode);
+                    if (refusal == RetainedSandboxRemovalRefusal.None)
+                        passed.Add(index);
+                }
+                if (passed.Count > 0)
+                {
+                    var registered = await ReadRegisteredNamesAsync(token).ConfigureAwait(false);
+                    foreach (var index in passed)
+                    {
+                        var registration = registered.Check(requested[index]);
+                        results[index] = new(results[index]!.Entry, registration.Refusal, registration.ErrorCode);
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+            catch (Exception ex)
+            {
+                for (var index = 0; index < results.Length; index++)
+                    results[index] ??= new(null, RetainedSandboxRemovalRefusal.Unreadable, ex.HResult);
+            }
+            return [.. results.Select(result => result!)];
+        }, token);
+    }
+
+    private static RetainedSandboxRemovalRefusal RefusalOf(RetainedSandboxStorageEntry entry) => entry.State switch
+    {
+        RetainedSandboxStorageState.InUse => RetainedSandboxRemovalRefusal.InUse,
+        RetainedSandboxStorageState.Unverifiable => RetainedSandboxRemovalRefusal.Unverifiable,
+        RetainedSandboxStorageState.Unreadable => RetainedSandboxRemovalRefusal.Unreadable,
+        _ => RetainedSandboxRemovalRefusal.None
+    };
 
     public async Task<RetainedSandboxRemovalResult> RemoveConfirmedAsync(
         RetainedSandboxStorageEntry entry, RetainedSandboxStorageEntry? confirmed,
@@ -176,30 +237,11 @@ public sealed class RetainedSandboxStorageService(
         finally { held?.Dispose(); }
     }
 
-    private async Task<RetainedSandboxRemovalCheck> CheckRegistrationAsync(Guid id, CancellationToken token)
-    {
-        try
-        {
-            var prerequisite = await prerequisites.CheckAsync(RuntimeOperation.Discover, token).ConfigureAwait(false);
-            if (!prerequisite.IsReady)
-                return new(null, RetainedSandboxRemovalRefusal.RegistrationUnknown,
-                    prerequisite.Issues.FirstOrDefault(issue => issue.HResult.HasValue)?.HResult);
-            var environment = await discovery.DiscoverAsync(token).ConfigureAwait(false);
-            if (!RuntimeCapabilities.IsReviewedSandboxClientVersion(environment.ClientVersion))
-                return new(null, RetainedSandboxRemovalRefusal.RegistrationUnknown, null);
-            var name = id.ToString("N");
-            var count = environment.Sessions.Count(item =>
-                string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
-            return new(null, count switch
-            {
-                0 => RetainedSandboxRemovalRefusal.None,
-                1 => RetainedSandboxRemovalRefusal.Registered,
-                _ => RetainedSandboxRemovalRefusal.RegistrationUnknown
-            }, null);
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-        catch (Exception ex) { return new(null, RetainedSandboxRemovalRefusal.RegistrationUnknown, ex.HResult); }
-    }
+    private async Task<RetainedSandboxRemovalCheck> CheckRegistrationAsync(Guid id, CancellationToken token) =>
+        (await ReadRegisteredNamesAsync(token).ConfigureAwait(false)).Check(id);
+
+    private Task<RegisteredSessionNames> ReadRegisteredNamesAsync(CancellationToken token) =>
+        RegisteredSessionNames.ReadAsync(prerequisites, discovery, token);
 
     private async Task<bool> IsLiveAsync(Guid id, CancellationToken token) =>
         (await manager.ListAsync(token).ConfigureAwait(false)).Any(item => item.Id == id);
