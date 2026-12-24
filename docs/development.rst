@@ -471,11 +471,11 @@ and the shell that the review picks selects the outcome (``/bin/bash`` is not fo
 ``/opt/podwin/fails`` fails to start, ``/opt/podwin/no-terminal`` has no Windows Terminal,
 ``/opt/podwin/slow`` takes four seconds to start, and any other path opens a shell that lasts
 until the window closes). In the
-connected PodWin session the scenario checks the row menu (its access key, pressed in the open menu, on a running
+connected PodWin session the scenario checks the row menu (its access key, pressed in the access key mode of the open menu, on a running
 container, and the reason on an exited one), the same item in Container details (by its key and by choosing it, with the
 focus back on the Details button), the review (exact session, container, full ID and user, the shell
-choice, Cancel as the default, and a path that can't be used, with its own reason for a space at an end and for a control
-character), Esc and Cancel with no launch and
+choice, Cancel as the default, the review whole inside its dialog with the longest reason of a path showing, and a path that can't be used,
+with its own reason for a space at an end and for a control character), Esc and Cancel with no launch and
 the focus back on the row, a shell that is not found, a container that stopped after the list was
 read, a shell that opens with its status line, Windows Terminal that goes missing, Disconnect with a shell open (it asks,
 Cancel keeps PodWin connected, and Disconnect leaves the shell open), and the
@@ -483,7 +483,11 @@ question on closing PodWin while a shell is open. It runs alone, rejects ``-Unkn
 ``-RightToLeft`` and ``-Language``, and is the scenario for ``-ExpectTextScale 2`` and
 ``-ExpectHighContrast``. The fake's shell is pending for only 150 ms, so the question of Disconnect meets a shell that
 is open, never one that is still opening; the sentence for an opening shell is proven by unit tests only. The hosted
-``UI journeys`` run starts it on every push to ``dev``, at 100% text, at 200% text, and at 200% text in High Contrast.
+``UI journeys`` run starts it on every push to ``dev``, at 100% text, at 200% text, and at 200% text in High Contrast. The
+keys of a menu are an access key scope of their own that WinUI enters only in access key mode, for the item that has the focus:
+with the menu open, the plain key does nothing and the chord Alt+key reaches only the keys of the main window. So the
+journey enters the mode first, as a person taps Alt (the smoke build's ``NativeSmokeAccessKeyToggle``, the same one that
+``-AccessKeyTips`` uses), waits for the key tip, and then presses the key.
 
 Seven scenarios check the result of an operation whose list read fails once: ``-ImageLoad``, ``-ImagePull``, ``-ContainerRun``, ``-ContainerActions`` (Delete), ``-ImagePrune``, ``-Volumes`` (Delete and Create volume) and ``-OwnedSession`` (network Delete, Create network, and Connect). Each requires a warning that names both results, with its text and **Refresh inventory** on screen together, then one read and no second operation, then success. Each saves a ``*-refresh-failed*`` capture.
 ``-Volumes`` launches ``--native-smoke-volumes``; the fixture never fails an
@@ -1632,7 +1636,11 @@ owner's result for that architecture. A Direct build never qualifies.
 The page gives one reason, in one fixed order: not offered, list not current, not the PodWin
 session, managed by Agent Sandboxes, not running, WSLc version, another capability, and then what
 Windows needs (the shell helper, its alias, Windows Terminal and its alias). After the review the
-same checks run again. Just before the request goes out, the launch's guard reads the container
+same checks run again, and the row is compared by reference. That is sound because only a connect
+and an operation replace the list, and the review is a part of one; live usage and the events
+dialog read other data and never apply a list. If anything ever replaces the list while a review is
+open, look the container up by its full ID instead, as Start, Stop and Delete would then need
+too. Just before the request goes out, the launch's guard reads the container
 again by its full ID on the same connection and requires it running with the reviewed user. The
 launch is not an operation in the page's gate, so other actions stay available. Its result comes
 back through the page's banner, and only while PodWin is still connected to the session of the
@@ -1650,8 +1658,18 @@ The owner makes it for the PC under test:
    ``provenArchitectures = [];`` to the architecture of that PC, for example
    ``provenArchitectures = [RuntimeArchitecture.X64];`` (or ``Arm64``). Only the Store channel
    qualifies, because 2.0.0 is Store only.
-#. Build the Store configuration locally (``-p:PodWinChannel=Store``) and install that package
-   on that PC.
+#. Build the unsigned Store package for the architecture of that PC, as *Build an unsigned
+   package* above describes (``-p:PodWinChannel=Store`` with ``-r win-x64`` or ``-r win-arm64``).
+   Windows refuses an unsigned package that is given to ``Add-AppxPackage -Path``, so install it
+   as Phase A of ``docs\distribution\physical-release-validation.rst`` does, as the current user
+   and with Developer Mode on: ``makeappx.exe unpack /p <package> /d <directory> /o``, then
+   ``Add-AppxPackage -Register <directory>\AppxManifest.xml``. The other way is to sign a copy with
+   your own test certificate and trust it, as *Owner-run Store sideload validation* above
+   describes. The Store package and this build share the identity ``MightyB.PodWin``, so install
+   one of them at a time: run ``Get-AppxPackage MightyB.PodWin`` first, and remove a registered
+   copy only after its name, architecture, version and location are checked. The unpacked
+   directory is the installed app, so keep it until the check is done, then remove the package
+   with ``Get-AppxPackage MightyB.PodWin | Remove-AppxPackage``.
 #. Work through that item there: ``sh`` in Alpine and ``bash`` in Ubuntu, typing, Ctrl+C,
    resizing, Unicode, a full-screen program, closing the window while the container keeps
    running, and an image without a shell.

@@ -263,13 +263,15 @@ public sealed partial class ContainersViewModel
     }
 
     // On the UI thread. A result belongs to the session that the shell was opened in, so it is shown only while PodWin is
-    // still connected to it.
+    // still connected to it. A shell that opened or ended later doesn't take the banner from a result that still needs the
+    // person: ShellReportRule decides that.
     private void ShowShellResult(
         RuntimeSession session, ShellLaunchResult result, string name, string path, bool containerStopped)
     {
         if (mutationSession != session)
             return;
-        if (OpenShellText.Report(strings, result, name, path, containerStopped) is { } report)
+        if (OpenShellText.Report(strings, result, name, path, containerStopped) is { } report &&
+            ShellReportRule.MayReplace(result.State, Outcome.Current))
             Outcome.Show(report, session);
     }
 

@@ -528,11 +528,9 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         foreach (var item in menu.Items.OfType<MenuFlyoutItem>().Where(item => item.Tag is not null))
         {
             var id = AutomationProperties.GetAutomationId(item);
+            // Open shell is decided below, last, by ShellMenuItems: nothing here touches its item.
             if (ContainersViewModel.IsRowShell(id))
-            {
-                UpdateShellItem(menu, item, row);
                 continue;
-            }
             var action = ContainersViewModel.RowMutationAction(id);
             if (action is null)
             {
@@ -551,15 +549,20 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             reasonItem.Text = reason;
             reasonItem.Visibility = reason.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
+        UpdateShellItem(menu, row);
     }
 
     // Open shell is shown or hidden by the host qualification. When it can't be used, the menu says why, and so does the
-    // help text of the item. The view model decides all of it, and ShellMenuItems puts it on the items.
-    private void UpdateShellItem(MenuFlyout menu, MenuFlyoutItem item, ContainerSummary row)
+    // help text of the item. The view model decides all of it, and ShellMenuItems puts it on the items. This is the last
+    // thing that the menu does when it opens, and it writes nothing else.
+    private void UpdateShellItem(MenuFlyout menu, ContainerSummary row)
     {
+        var item = menu.Items.OfType<MenuFlyoutItem>().FirstOrDefault(candidate =>
+            ContainersViewModel.IsRowShell(AutomationProperties.GetAutomationId(candidate)));
         var reasonItem = menu.Items.OfType<MenuFlyoutItem>().FirstOrDefault(candidate =>
             ContainersViewModel.IsRowShellReason(AutomationProperties.GetAutomationId(candidate)));
-        ShellMenuItems.Apply(item, reasonItem, ViewModel.ShellMenu(row));
+        if (item is not null)
+            ShellMenuItems.Apply(item, reasonItem, ViewModel.ShellMenu(row));
     }
 
     private async void RowShell_Click(object sender, RoutedEventArgs e)

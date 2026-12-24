@@ -176,10 +176,13 @@ public sealed class ShellReviewModel(IUiStrings strings)
         return ShellInput.IsValidShellPath(path) ? PathProblem.None : PathProblem.Invalid;
     }
 
-    // What a terminal would act on, or take for the end of a line: the same characters that the rule of Core refuses.
+    // What a terminal would act on, or take for the end of a line: the characters that the rule of Core refuses. Also the format
+    // characters, such as U+202E, which turn the text around or can't be seen at all: the field would show "/bin/bash" for a
+    // path that holds something else, and what the review shows is what runs.
     private static bool IsControl(char character) =>
         char.IsControl(character) ||
-        CharUnicodeInfo.GetUnicodeCategory(character) is UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
+        CharUnicodeInfo.GetUnicodeCategory(character) is UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
+            or UnicodeCategory.Format;
 
     private static bool IsEdgeSpace(char character) => char.IsWhiteSpace(character) && !IsControl(character);
 }

@@ -323,7 +323,8 @@ AutomationId. The review (``ContainerShellReviewDialog``) is a default-Cancel di
 focus starts on **Cancel**. The choice of shell is a radio group with a labeled path field. A
 path that can't be used shows its reason beside the field, linked to it as its description, and
 **Open shell** stays off until the path is valid. The reasons are an empty path, a space at an
-end, a control character, and the general rule; a space that came with a paste is taken off when
+end, a control character (so is a character that isn't shown or that changes the direction of the
+text), and the general rule; a space that came with a paste is taken off when
 the field loses the focus. When the review closes, the focus returns to where it came from, or to the
 row if that is gone. **Opening shell…** is a status line on Containers that speaks through
 ``controls:LiveText.Announces`` like the other lines: it is read once when it has been showing for
@@ -331,7 +332,9 @@ the pause, it waits while a dialog is open, such as the review that has just clo
 read at all when the shell opens within the pause. Each shell that starts is read once. No dialog
 blocks while a shell opens. The result uses the page's result banner, which speaks at once, as above.
 A shell that ends or is lost later shows its report in that banner like any other late result:
-the latest result owns the banner. Verify the menu, the review, the status line and the banner in the native app at 200
+the latest result owns the banner. Two reports are the exception: that a shell opened and that it
+ended never replace an error, a warning or a result that offers **Refresh inventory**. A shell that
+is lost, and one that could not be opened, always show their reports. Verify the menu, the review, the status line and the banner in the native app at 200
 percent text scaling and in high contrast, and with Narrator.
 
 Contributor review checklist
