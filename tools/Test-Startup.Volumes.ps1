@@ -1005,7 +1005,8 @@ function Confirm-VolumeCreate([string] $Name, [int] $Gigabytes = 0) {
 
 function Assert-VolumeCreateOutcome(
     [string] $Severity, [string] $Title, [string] $Message, [string] $Label, [switch] $OffersRefresh) {
-    Assert-OperationOutcome 'VolumesOutcome' $Severity $Title $Message $Label -OffersRefresh:$OffersRefresh
+    Assert-OperationOutcome 'VolumesOutcome' $Severity $Title $Message $Label -OffersRefresh:$OffersRefresh `
+        -Framing (New-OutcomeFramingWithoutButtons)
 }
 
 # A row shows its driver in a cell of its own, until the list is too narrow for the columns and the rows stack. A stacked row
@@ -1121,7 +1122,8 @@ function Assert-VolumeCreateJourney([string] $BaselineTrace, [int] $BaselineRead
     Assert-VolumeCreateOutcome 'Warning' $failedTitle $failedMessage 'Create with a failed refresh' -OffersRefresh
     Assert-Calls ($BaselineReads + 12) $createdFailedRefreshTrace
     Save-DetailsScreenshot 'volume-create-refresh-failed'
-    Assert-OperationOutcomeAtMinimumSize 'VolumesOutcome' 'Warning' $failedTitle $failedMessage 'Create with a failed refresh'
+    Assert-OperationOutcomeAtMinimumSize 'VolumesOutcome' 'Warning' $failedTitle $failedMessage 'Create with a failed refresh' `
+        -Framing (New-OutcomeFramingWithoutButtons)
     Invoke-Button 'VolumesOutcomeRefresh'
     $createdRecoveredTrace = "$createdFailedRefreshTrace,gate:Inspect,info,$volumeRead"
     Assert-VolumeCreateOutcome 'Success' (Get-VolumeCreateText 'VolumesCreateSucceeded' @('zz-refresh-fails')) `
