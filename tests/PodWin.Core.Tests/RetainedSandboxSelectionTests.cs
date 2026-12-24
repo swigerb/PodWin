@@ -235,6 +235,26 @@ public sealed class RetainedSandboxSelectionTests
         Assert.False(h.Item(first).CanSelect);
     }
 
+    // The page binds the buttons before the first read has brought the rows, and a button keeps the answer of its command
+    // until the command says that it changed. Asking the command afterwards, as most tests do, hides a button that stays off.
+    [Fact]
+    public async Task TheSelectAllButtonFollowsTheListThatLoadsAfterItWasBound()
+    {
+        using var h = new Harness();
+        var button = h.View.SelectAllCommand.CanExecute(null);
+        h.View.SelectAllCommand.CanExecuteChanged += (_, _) => button = h.View.SelectAllCommand.CanExecute(null);
+        Assert.False(button);
+
+        await h.LoadAsync(Entry(first), Entry(second));
+
+        Assert.True(button);
+
+        // Nothing is left to select after the last removable sandbox went, and the button follows that too.
+        await h.LoadAsync(StorageEntries.Other(first, RetainedSandboxStorageState.InUse));
+
+        Assert.False(button);
+    }
+
     [Fact]
     public async Task SelectAllWhenTheCheckFailsSelectsNothingAndNamesTheFailure()
     {

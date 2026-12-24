@@ -76,7 +76,9 @@ bar ("Compaction progress"). Where compaction is off, the card shows why in
 ``EnvironmentStorageCompactionOff`` and has no **Compact** button. While a compaction runs,
 **Measure again** and every **Compact** button are off, **Cancel compaction** is on, and the
 focus is on it. After the review is canceled, after a compaction ends or is canceled, and
-after a refusal, the focus returns to the **Compact** button of that disk. While the disk of
+after a refusal, the focus returns to the **Compact** button of that disk without a scroll, so
+that the result stays where its bar placed it (the focus rectangle shows if the last input was
+the keyboard). While the disk of
 the PodWin session is compacted, **Create session**, **Reconnect** and **Switch to PodWin
 session** are off, and the sentence that says why is the guidance text of the session
 controls (``SessionFlyoutGuidance``) and the session line of the setup card
@@ -98,6 +100,10 @@ all left out, is ``AgentSandboxesRetainedSelection``, a polite live region. What
 removal does is ``AgentSandboxesRetainedBatchStatus``. The results are
 ``AgentSandboxesRetainedResults``, with one ``RetainedBatchResult_<id>`` line for each
 sandbox. The progress ring is hidden from screen readers, so that the status is said once.
+Tab goes down the section in the order of the page: Refresh, Select all, Clear selection,
+Remove selected and Cancel (a button that is off is no stop), and then each sandbox with its
+check box, Remove retained data and Copy path. A sandbox that PodWin can't remove has only
+Copy path. Select all is on whenever the list holds a sandbox that PodWin can remove.
 After a check, the focus returns to the check box that was selected, or to Select all. While
 a removal runs it is on Cancel. After a review that was canceled it returns to Remove
 selected, and after a removal it goes to Refresh, because nothing is selected then. The
@@ -493,6 +499,9 @@ Narrator or Voice Access focuses inside the viewer can be scrolled out of view a
 by the correction, until the window runs out or a key, a click or the wheel ends it.
 On the Images page that also holds after the window ran out: a change of room can
 bring the result back into view until a key, a click or the wheel in the page ends it.
+A scroll that an assistive technology makes in the first second of the correction, or in the second after the focus
+moved, is corrected too, because WinUI scrolls the control that gets the focus into view a moment later. That can go on
+until the window runs out while a screen reader moves the focus as it reads. A key, a click or the wheel ends it at once.
 No automated check covers Narrator.
 
 When a pull or a load ends, the focus returns to **Pull image…** or **Load archive…** without a scroll, so the

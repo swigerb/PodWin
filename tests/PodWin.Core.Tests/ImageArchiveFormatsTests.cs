@@ -356,6 +356,31 @@ public sealed class ImageArchiveFormatsTests
         Assert.Equal(wanted, ArchiveRun.Plan(archive, host: host).Facts.Architecture);
     }
 
+    // Each row names the PC, so the machine that runs the test does not decide. The image of the archive is for s390x, and the
+    // index lists one more platform whose blobs are not in the archive. When that platform is the other PC's, this PC has no
+    // image and the index is refused. When it is this PC's, its blobs are missing, so one archive is refused one way on a PC
+    // and the other way on the other PC.
+    [Theory]
+    [InlineData(RuntimeArchitecture.X64, "arm64", ImageArchiveRefusal.NoPlatformForThisPc, "linux/arm64, linux/s390x")]
+    [InlineData(RuntimeArchitecture.Arm64, "amd64", ImageArchiveRefusal.NoPlatformForThisPc, "linux/amd64, linux/s390x")]
+    [InlineData(RuntimeArchitecture.X64, "amd64", ImageArchiveRefusal.MissingMember, null)]
+    [InlineData(RuntimeArchitecture.Arm64, "arm64", ImageArchiveRefusal.MissingMember, null)]
+    public void ThePcThatIsNamedDecidesWhetherAnIndexOfPlatformsHasAnImageForIt(
+        RuntimeArchitecture host, string listed, ImageArchiveRefusal expected, string? detail)
+    {
+        var model = ImageArchiveBuilder.OciBuildx(image);
+        OciEdit.EditBlob(model, model.ImageIndex!, root =>
+        {
+            var entries = root["manifests"]!.AsArray();
+            entries[0]!["platform"]!["architecture"] = "s390x";
+            entries.Add(PlatformEntry(listed));
+        });
+
+        var refusal = ArchiveRun.Refusal(model.ToTar(), host: host);
+
+        Assert.Equal((expected, detail), (refusal.Reason, refusal.Detail));
+    }
+
     [Fact]
     public void AnImageForAnotherPlatformThatIsNotInTheArchiveIsNotNeeded()
     {
