@@ -330,13 +330,18 @@ jobs:
         # by the added setup, and the step timeouts are unchanged.
         # Measured on 2026-12-23 in hosted dispatch 51419241204 on ARM64: setup 14.2m, the first step 12m52s of its
         # 18m, this step 7m07s of its 25m, the job 34m19s of 65m. In that run the 36 scenarios of both steps took 1.0
-        # to 1.1 times as long on ARM64 as on x64. The 14 journeys after HumanTrialListenerOff, from MissingGuide to
+        # to 1.1 times as long on ARM64 as on x64. The 16 journeys after HumanTrialListenerOff, from MissingGuide to
         # AgentSandboxMcpEnable, are those of ui-journeys.yml that this run lacked and that fit. Each is counted at
-        # 1.3 times its seconds at 100% text on hosted x64 (runs 51462451553 and 51467220720): about 650 s together,
-        # so this step takes about 1,080 s of its 1,500 s, the share of its limit that the first step has. Left out
-        # because they don't fit: -DialogGeometry (about 260 s), -ContainerDetails (150 s), -ImagePicker -MinimumSize
-        # (80 s), -ImagePull -PseudoLocale (85 s), -Volumes -MinimumSize (110 s) and -Volumes -PseudoLocale (100 s).
-        # Together they add about 780 s, which would put this step at about 1,860 s, above its 1,500 s limit.
+        # 1.3 times its seconds at 100% text on hosted x64 (runs 51462451553, 51467220720 and 51485662847): the first
+        # 14 take about 650 s together. In run 51485662847, -PullAndRun and -ContainerShell are red, after 41 s and
+        # 18 s, so they are counted at 60 s and 40 s of x64 time: about 130 s together. So this step takes about
+        # 1,200 s of its 1,500 s. -Volumes -RightToLeft is red in that run too, so its time when it passes is not in
+        # these numbers: measure again when -Volumes is repaired. Left out because they don't fit:
+        # -DialogGeometry (about 260 s), -ContainerDetails (150 s), -ImagePicker -MinimumSize (80 s), -ImagePull
+        # -PseudoLocale (85 s), -Volumes -MinimumSize (110 s) and -Volumes -PseudoLocale (100 s). Together they add
+        # about 780 s, which would put this step at about 1,980 s, above its 1,500 s limit.
+        # MaintenanceWorkflowContractTests requires that every journey of ui-journeys.yml runs in one of the two smoke
+        # steps or is named here as left out.
         shell: powershell
         run: |
           New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-evidence' -Force | Out-Null
@@ -378,6 +383,8 @@ jobs:
             [pscustomobject]@{ Name = 'AccessKeyTips'; Arguments = @('-AccessKeyTips') }
             [pscustomobject]@{ Name = 'ImagePicker'; Arguments = @('-ImagePicker') }
             [pscustomobject]@{ Name = 'PseudoLocale'; Arguments = @('-PseudoLocale') }
+            [pscustomobject]@{ Name = 'PullAndRun'; Arguments = @('-PullAndRun') }
+            [pscustomobject]@{ Name = 'ContainerShell'; Arguments = @('-ContainerShell') }
             [pscustomobject]@{ Name = 'ContainerStart'; Arguments = @('-ContainerStart') }
             [pscustomobject]@{ Name = 'Events'; Arguments = @('-Events') }
             [pscustomobject]@{ Name = 'AgentSandboxes'; Arguments = @('-AgentSandboxes') }

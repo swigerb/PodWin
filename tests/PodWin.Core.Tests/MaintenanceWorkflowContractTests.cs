@@ -212,7 +212,7 @@ public sealed class MaintenanceWorkflowContractTests
         await RunStepAsync(combinedStepName, "none", "", 0, false, 0, combined);
 
         Assert.Equal(20, perScenario.Count);
-        Assert.Equal(30, combined.Count);
+        Assert.Equal(32, combined.Count);
         foreach (var record in perScenario)
         {
             var arguments = record.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -413,6 +413,44 @@ public sealed class MaintenanceWorkflowContractTests
         Assert.NotEqual(workflow, mutated);
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(
             () => AssertNativeSmokeWorkflowPinsCombinedScenariosAndEvidenceBudget(mutated));
+    }
+
+    // Every journey of ui-journeys.yml runs in the manual ARM64 smoke, or the comment above its second step names it as
+    // left out, so a journey that is added there can't skip ARM64 unnoticed.
+    [Fact]
+    public void EveryUiJourneyRunsInTheManualArm64SmokeOrIsNamedAsLeftOut()
+    {
+        var missing = JourneysWithoutArm64(WorkflowText.Load("ui-journeys.yml"), ReadBuildWorkflow());
+
+        Assert.True(missing.Length == 0,
+            "These journeys of ui-journeys.yml run neither in the first smoke step nor in the second, and the comment " +
+            "above the second step doesn't name them as left out. Add each to the second step, or name it in that " +
+            $"comment with its seconds, like the others:\n{string.Join("\n", missing)}");
+    }
+
+    [Theory]
+    [InlineData("a-new-journey")]
+    [InlineData("first-step-entry-dropped")]
+    [InlineData("second-step-entry-dropped")]
+    [InlineData("left-out-name-dropped")]
+    public void AJourneyThatRunsNowhereOnArm64IsFound(string mutation)
+    {
+        var ui = WorkflowText.Load("ui-journeys.yml");
+        var build = ReadBuildWorkflow();
+        var (mutatedUi, mutatedBuild, lost) = mutation switch
+        {
+            "a-new-journey" => (Regex.Replace(ui, @"(\$all = @\(\n\s*)", "$1'-BrandNew', "), build, "-BrandNew"),
+            "first-step-entry-dropped" => (ui, Regex.Replace(build, @"(?m)^ +'-ImageLoad'\n", string.Empty), "-ImageLoad"),
+            "second-step-entry-dropped" => (ui, build.Replace(
+                "            [pscustomobject]@{ Name = 'Events'; Arguments = @('-Events') }\n",
+                string.Empty, StringComparison.Ordinal), "-Events"),
+            "left-out-name-dropped" => (ui, build.Replace(
+                "-DialogGeometry (about 260 s),", string.Empty, StringComparison.Ordinal), "-DialogGeometry"),
+            _ => throw new ArgumentOutOfRangeException(nameof(mutation))
+        };
+
+        Assert.True(mutatedUi != ui || mutatedBuild != build, "The mutation changed nothing.");
+        Assert.Equal(new[] { lost }, JourneysWithoutArm64(mutatedUi, mutatedBuild));
     }
 
     [Fact]
@@ -872,6 +910,8 @@ public sealed class MaintenanceWorkflowContractTests
             "[pscustomobject]@{ Name = 'AccessKeyTips'; Arguments = @('-AccessKeyTips') }",
             "[pscustomobject]@{ Name = 'ImagePicker'; Arguments = @('-ImagePicker') }",
             "[pscustomobject]@{ Name = 'PseudoLocale'; Arguments = @('-PseudoLocale') }",
+            "[pscustomobject]@{ Name = 'PullAndRun'; Arguments = @('-PullAndRun') }",
+            "[pscustomobject]@{ Name = 'ContainerShell'; Arguments = @('-ContainerShell') }",
             "[pscustomobject]@{ Name = 'ContainerStart'; Arguments = @('-ContainerStart') }",
             "[pscustomobject]@{ Name = 'Events'; Arguments = @('-Events') }",
             "[pscustomobject]@{ Name = 'AgentSandboxes'; Arguments = @('-AgentSandboxes') }",
@@ -905,6 +945,51 @@ public sealed class MaintenanceWorkflowContractTests
         Assert.Contains("if ($failedScenarios.Count -gt 0)", combinedStep, StringComparison.Ordinal);
         Assert.Contains("throw \"NativeSmoke scenarios failed:", combinedStep, StringComparison.Ordinal);
         Assert.DoesNotContain("LargeInventoryMinimumSizeFailureRecord", combinedStep, StringComparison.Ordinal);
+    }
+
+    // The journeys of ui-journeys.yml that the manual ARM64 smoke runs in neither step and does not name as left out.
+    private static string[] JourneysWithoutArm64(string uiJourneys, string buildWorkflow)
+    {
+        var list = Regex.Match(uiJourneys, @"(?s)\$all = @\(\n(?<body>.*?)\n\s*\)\n");
+        Assert.True(list.Success, "ui-journeys.yml must keep its $all list of journeys.");
+        var all = Regex.Matches(list.Groups["body"].Value, "'(?<journey>[^']+)'")
+            .Select(match => Regex.Replace(match.Groups["journey"].Value.Trim(), @"\s+", " ")).ToArray();
+
+        var smoke = NativeSmokeJob(buildWorkflow);
+        var firstStep = Regex.Match(smoke, @"(?ms)^\s*\$scenarios = @\(\n(?<body>.*?)^\s*\)").Groups["body"].Value;
+        var first = Regex.Matches(firstStep, @"(?m)^\s*'(?<journey>-[A-Za-z0-9]+)'\s*$")
+            .Select(match => match.Groups["journey"].Value).ToArray();
+
+        var secondStep = Assert.Single(
+            ExtractSteps(smoke),
+            step => step.Contains("- name: Smoke native combined NativeSmoke scenarios\n", StringComparison.Ordinal));
+        var runStart = secondStep.IndexOf("        run:", StringComparison.Ordinal);
+        Assert.True(runStart >= 0);
+        var table = Regex.Match(
+            secondStep[runStart..], @"(?ms)\$combinedScenarios = @\(\n(?<body>.*?)^\s*\)$").Groups["body"].Value;
+        var second = Regex.Matches(table, @"\[pscustomobject\]@\{ Name = '[^']+'; Arguments = @\((?<arguments>[^)]*)\) \}")
+            .Select(match => SecondStepJourney(match.Groups["arguments"].Value)).ToArray();
+
+        var comment = Regex.Replace(secondStep[..runStart], @"\n\s*# ?", " ");
+        var named = Regex.Match(comment, @"Left out because they don't fit: (?<list>.+?\))\.").Groups["list"].Value;
+        var leftOut = Regex.Matches(named, @"(?<journey>-[A-Za-z]+(?: -[A-Za-z]+)*) \((?:about )?\d[\d,]* s\)")
+            .Select(match => match.Groups["journey"].Value).ToArray();
+
+        Assert.True(
+            all.Length > 0 && first.Length > 0 && second.Length > 0 && leftOut.Length > 0,
+            "The journeys of ui-journeys.yml, of both smoke steps and of the left-out sentence must all be readable.");
+        return all.Where(journey => !first.Contains(journey) && !second.Contains(journey) && !leftOut.Contains(journey))
+            .ToArray();
+    }
+
+    // The switches of one entry of the second step, without the evidence folder: the same text as in ui-journeys.yml.
+    private static string SecondStepJourney(string arguments)
+    {
+        var parts = Regex.Matches(arguments, "'(?<argument>[^']*)'").Select(match => match.Groups["argument"].Value).ToList();
+        var evidence = parts.IndexOf("-EvidenceDirectory");
+        if (evidence >= 0)
+            parts.RemoveRange(evidence, Math.Min(2, parts.Count - evidence));
+        return parts.Count == 0 ? "default" : string.Join(' ', parts);
     }
 
     [Fact]

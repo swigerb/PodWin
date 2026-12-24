@@ -735,10 +735,12 @@ against the Store build, including ``-Maximize``, ``-AltF4Close``,
 ``-RetainedStorage``, ``-AgentSandboxKill``, ``-OwnedSession``,
 ``-OwnedStartFailure``, and ``-ImagePull``. Only the legacy ``-UpdateRestart`` and
 ``-UpdateRestartFailure`` checks run against the Direct build. The second smoke
-step also runs 14 journeys of ``ui-journeys.yml``, so that a manual run covers
+step also runs 16 journeys of ``ui-journeys.yml``, so that a manual run covers
 them on ARM64. A few journeys of that workflow don't fit the time limit of the
 step and don't run on ARM64; the comment above the step names them and gives
-the numbers. The job also builds
+the numbers. ``MaintenanceWorkflowContractTests`` fails when a journey of that
+workflow runs in neither smoke step and isn't named in that comment, so a new
+journey can't skip ARM64 unnoticed. The job also builds
 the Store production assembly without a package, so the payload gate can compare
 each smoke build with its production build. Direct Release and Store payloads must
 exclude the fake types, the fake startup task, and the smoke launch arguments. The
