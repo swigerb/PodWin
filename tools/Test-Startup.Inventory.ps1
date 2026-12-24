@@ -233,9 +233,68 @@ function Get-RefreshAnchorSample([string] $ListId, [string] $RowText, [string] $
     catch { $null }
 }
 
+# The height in DIP of the viewport of a list, as the page reports it, or nothing when the page does not say.
+function Get-InventoryViewportHeight([string] $ListId) {
+    try {
+        $title = By-Id 'PageTitle'
+        $viewport = if ($title) { Get-InventoryViewport ([string]$title.Current.ItemStatus) $ListId }
+        if ($viewport) { $viewport.Height }
+    }
+    catch { $null }
+}
+
+# One reading of what a refresh can move besides the list: the frame of the page, every scroller that the shell reports (its
+# viewport height at its offset), the list, the row that holds the place (top and bottom within the list), the footer and the
+# refresh button. The bounds are the pixels that UI Automation reports. The elements are the ones that the caller holds, so a
+# reading is a few calls. It is read-only: it never waits, retries or throws, and a part that is not there reads "gone".
+function Get-RefreshLayoutReading($Title, $List, $Row, $Footer, $Refresh) {
+    try {
+        $number = { param($Value) ([double]$Value).ToString('0.##', [Globalization.CultureInfo]::InvariantCulture) }
+        $status = try { [string]$Title.Current.ItemStatus } catch { '' }
+        $frame = [regex]::Match($status, '(?:^|;)Frame=(?<Size>[0-9.]+x[0-9.]+)')
+        $scrollers = @([regex]::Matches($status,
+                '(?<Id>[A-Za-z0-9_/]+):Viewport=[0-9.]+x(?<Height>[0-9.]+),Extent=[^,]+,Offset=[0-9.]+x(?<Offset>[0-9.]+)') |
+            ForEach-Object { '{0}:{1}@{2}' -f $_.Groups['Id'].Value, $_.Groups['Height'].Value, $_.Groups['Offset'].Value })
+        $listBounds = try { $List.Current.BoundingRectangle } catch { $null }
+        $rowBounds = try { $Row.Current.BoundingRectangle } catch { $null }
+        $footerBounds = try { $Footer.Current.BoundingRectangle } catch { $null }
+        $refreshState = try { if ($Refresh.Current.IsEnabled) { 'on' } else { 'off' } } catch { 'gone' }
+        $rowWithinList = if ($listBounds -and $rowBounds) {
+            (& $number ($rowBounds.Top - $listBounds.Top)) + '..' + (& $number ($rowBounds.Top + $rowBounds.Height - $listBounds.Top))
+        }
+        else { 'gone' }
+        'Frame={0}; Scrollers={1}; List={2}; Row={3}; Footer={4}; Refresh={5}' -f
+            $(if ($frame.Success) { $frame.Groups['Size'].Value } else { 'n/a' }), ($scrollers -join ','),
+            $(if ($listBounds) { & $number $listBounds.Height } else { 'gone' }), $rowWithinList,
+            $(if ($footerBounds) { & $number $footerBounds.Height } else { 'gone' }), $refreshState
+    }
+    catch { 'unavailable' }
+}
+
+# What a refresh moved while it ran: a reading every few milliseconds, kept only when it differs from the one before, so that a
+# change that lasts a moment shows and a long wait does not fill the failure. The final offset can be where a change left it
+# long after the change is gone, and nothing else says what changed. It is read-only and decides nothing: it stops at the time or
+# at the number of lines that it is given, and it never throws. The clock answers in milliseconds and is for tests.
+function Get-RefreshLayoutTimeline([scriptblock] $Read, [int] $Milliseconds, [int] $StepMilliseconds = 15, [int] $MaximumLines = 24,
+        [scriptblock] $Clock = $null) {
+    $lines = [System.Collections.Generic.List[string]]::new()
+    $watch = [System.Diagnostics.Stopwatch]::StartNew()
+    $elapsed = { if ($Clock) { [int](& $Clock) } else { [int]$watch.ElapsedMilliseconds } }
+    $last = $null
+    do {
+        $reading = try { [string](& $Read) } catch { 'unavailable' }
+        if ($reading -ne $last -and $lines.Count -lt $MaximumLines) {
+            $lines.Add(('+{0}ms {1}' -f (& $elapsed), $reading))
+        }
+        $last = $reading
+        Start-Sleep -Milliseconds $StepMilliseconds
+    } while ((& $elapsed) -lt $Milliseconds)
+    $lines.ToArray()
+}
+
 function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $RowPattern, [scriptblock] $FindRefresh,
         [int] $Calls, [string] $Trace, [string] $SelectionAutomationId, [string] $ReadyText,
-        [switch] $FocusRefreshButton) {
+        [switch] $FocusRefreshButton, [int] $TimelineMilliseconds = 1500) {
     $list = Wait-ForUi { By-Id $ListId } "$ListId inventory list before refresh retention"
     $scroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
     $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 50)
@@ -317,7 +376,16 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
     # The default path invokes without SetFocus; the explicit variant covers the mouse path.
     # Baseline is taken after the refresh button was scrolled into view and focused, so only the refresh can move the anchor.
     $anchorBefore = if ($clippedRefreshAnchor) { Get-RefreshAnchorSample $ListId $rowText $rowAutomationId }
+    # Every list is read right before the refresh and again when it has finished and settled, and what changed while it ran is
+    # recorded, so that a failure says what moved. None of this decides anything.
+    $listHeightBefore = Get-InventoryViewportHeight $ListId
+    $geometry.Add((Get-RefreshRetentionGeometry 'a2-before-invoke' $ListId $rowText $rowAutomationId))
+    $layoutTitle = By-Id 'PageTitle'
+    $layoutFooter = By-Id 'SnapshotText'
     $refresh.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $timeline = @(Get-RefreshLayoutTimeline {
+        Get-RefreshLayoutReading $layoutTitle $list $row $layoutFooter $refresh
+    } $TimelineMilliseconds)
     Assert-Calls $Calls $Trace
     $null = Wait-ForUi { $element = & $FindRefresh; $element -and $element.Current.IsEnabled } "$Label refresh to finish"
     if ($ReadyText) {
@@ -328,9 +396,7 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
             $null = Wait-ForUi { Visible-Name $ReadyText } "$Label count '$ReadyText'"
         }
     }
-    if ($clippedRefreshAnchor) {
-        $geometry.Add((Get-RefreshRetentionGeometry 'b-refresh-finished' $ListId $rowText $rowAutomationId))
-    }
+    $geometry.Add((Get-RefreshRetentionGeometry 'b-refresh-finished' $ListId $rowText $rowAutomationId))
 
     try {
         $actual = Wait-ForStableOffset $ListId
@@ -360,14 +426,10 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
     }
     $current = $retainedState.Row
     $selected = $retainedState.Selected
-    if ($clippedRefreshAnchor) {
-        $geometry.Add((Get-RefreshRetentionGeometry 'c-offset-settled' $ListId $rowText $rowAutomationId))
-    }
+    $geometry.Add((Get-RefreshRetentionGeometry 'c-offset-settled' $ListId $rowText $rowAutomationId))
     $focusOk = Test-FocusOnRow $rowText
     $selectionVisible = -not $SelectionAutomationId -or [bool](By-Id $SelectionAutomationId)
-    if ($clippedRefreshAnchor) {
-        $geometry.Add((Get-RefreshRetentionGeometry 'd-assertion' $ListId $rowText $rowAutomationId))
-    }
+    $geometry.Add((Get-RefreshRetentionGeometry 'd-assertion' $ListId $rowText $rowAutomationId))
     # Account for WinUI's single-precision offset storage while enforcing the user's visible retention tolerance.
     $offsetDelta = if ($null -ne $actual -and $null -ne $expected) {
         [Math]::Abs($actual - $expected)
@@ -396,16 +458,20 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
         $focusedDetails = Format-FocusedElementFailureDetails $focused -IncludeControlType
         [Console]::Error.WriteLine("$Label retention failed; Expected offset=$expected; Actual offset=$actual; Row=$rowText; Selected=$selected; SelectionMarkerVisible=$selectionVisible")
         [Console]::Error.WriteLine("RefreshRetentionFailed; Label=$Label; Focused=$focusedDetails; FocusOnRow=$focusOk")
-        $traceText = ''
-        if ($clippedRefreshAnchor) {
-            # Verdict is already decided; these samples only show whether the offset is still moving.
-            for ($extra = 1; $extra -le 5; $extra++) {
-                Start-Sleep -Milliseconds 400
-                $geometry.Add((Get-RefreshRetentionGeometry "e$extra-after-failure" $ListId $rowText $rowAutomationId))
-            }
-            $traceText = ' Geometry trace: ' + ($geometry -join ' | ')
-            [Console]::Error.WriteLine("RefreshRetentionGeometry; Label=$Label;$traceText")
+        # The height of the list before and after says whether a list that got lower moved the offset: an offset that moved
+        # while the list kept its height was not moved to keep the row whole in a lower list.
+        $listHeightAfter = Get-InventoryViewportHeight $ListId
+        $offsetMoved = if ($null -ne $actual -and $null -ne $expected) { $actual - $expected }
+        $dip = { param($Value) if ($null -eq $Value) { 'n/a' } else { ([double]$Value).ToString('0.##', [Globalization.CultureInfo]::InvariantCulture) } }
+        [Console]::Error.WriteLine("RefreshRetentionMoved; Label=$Label; ListBefore=$(& $dip $listHeightBefore); ListAfter=$(& $dip $listHeightAfter); OffsetMoved=$(& $dip $offsetMoved)")
+        foreach ($layout in $timeline) { [Console]::Error.WriteLine("RefreshRetentionTimeline; Label=$Label; $layout") }
+        # Verdict is already decided; these samples only show whether the offset is still moving.
+        for ($extra = 1; $extra -le 5; $extra++) {
+            Start-Sleep -Milliseconds 400
+            $geometry.Add((Get-RefreshRetentionGeometry "e$extra-after-failure" $ListId $rowText $rowAutomationId))
         }
+        $traceText = ' Geometry trace: ' + ($geometry -join ' | ')
+        [Console]::Error.WriteLine("RefreshRetentionGeometry; Label=$Label;$traceText")
         throw "$Label unchanged refresh lost scroll offset, focus, or selection.$traceText"
     }
     if ($clippedRefreshAnchor) {
@@ -1024,6 +1090,15 @@ function Get-LastWholeInventoryRow($List, [string] $ActionsPrefix) {
     }
 }
 
+# Columns line up with their header only when the header followed the rows through the change of layout: a header that kept
+# the widths of an earlier layout, or one that was never synchronized, shows here. The row is the one that the step follows.
+function Assert-InventoryColumnsLineUp([string] $Label, [string] $HeaderId, [string] $ListId, [string] $RowId) {
+    $list = Wait-ForUi { By-Id $ListId } "$Label inventory list to check its header"
+    $row = Wait-ForUi { By-Id $RowId } "$Label row to check its header"
+    Assert-InventoryHeaderColumnsAligned $HeaderId $list $row
+    Write-Host "PASS: $Label, the column header lines up with the columns of the row."
+}
+
 function Assert-InventoryRowSurvivesResize(
     [string] $Label, [string] $HeaderId, [string] $ListId, [string] $ActionsPrefix) {
     $script:phase = "$Label row kept through a window resize"
@@ -1060,6 +1135,9 @@ function Assert-InventoryRowSurvivesResize(
         $stacked = Wait-InventoryLayoutSettled $HeaderId $ListId "$Label list to take its layout in a window $widthDip DIP wide"
         $now = Assert-InventoryRowKept "$Label after the window was resized to $widthDip DIP wide" `
             $HeaderId $ListId $chosen.RowId $chosen.ActionsId
+        if (-not $stacked) {
+            Assert-InventoryColumnsLineUp "$Label after the window was resized to $widthDip DIP wide" $HeaderId $ListId $chosen.RowId
+        }
         if ($stacked -ne $startStacked) {
             $reached = [pscustomobject]@{ WidthDip = $widthDip; Stacked = $stacked; ListDip = $now.ListBounds.Width / $scale.Rasterization }
             break
@@ -1071,6 +1149,9 @@ function Assert-InventoryRowSurvivesResize(
     if ($backStacked -ne $startStacked) {
         [Console]::Error.WriteLine("InventoryResizeLayoutNotRestored; Label=$Label; Start=$startName; Stacked=$backStacked")
         throw "$Label did not show $startName again when the window came back."
+    }
+    if (-not $backStacked) {
+        Assert-InventoryColumnsLineUp "$Label after the window came back" $HeaderId $ListId $chosen.RowId
     }
 
     $startDip = $began.ListBounds.Width / $scale.Rasterization

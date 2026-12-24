@@ -555,7 +555,7 @@ public sealed class ConsentDialogContractTests
         var networks = SourceTree.Read(@"src\PodWin.App\NetworksPage.xaml.cs");
         var sandbox = SourceTree.Read(@"src\PodWin.App\AgentSandboxes\WinUiSandboxConsent.cs");
 
-        Assert.Contains("SessionConsentText.Connect(", mainWindow);
+        Assert.Contains("SessionConsentText.ConnectOrSwitch(", mainWindow);
         Assert.Contains("SessionConsentText.NetworkRead(", networks);
         Assert.Matches(@"ContentDialogPresenter\.ConfirmAsync\(\s*XamlRoot,", networks);
         Assert.Matches(@"ContentDialogPresenter\.ConfirmAsync\(\s*xamlRoot,", sandbox);

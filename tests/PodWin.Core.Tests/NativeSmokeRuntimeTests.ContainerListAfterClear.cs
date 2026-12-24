@@ -4,8 +4,10 @@ namespace PodWin.Core.Tests;
 // leaves. It waited for the list to grow, and the hosted run at 200% text in the smallest window failed: the list is one row
 // high there (92 DIP, a row of 92 DIP) before and after, because the page has no room to give it, so nothing could grow. The
 // check now asks that the list is not lower than before, that the space of the area is free, and that the list is taller or,
-// at larger text only, had no room to use. At 100% text the list must still grow, as it did. These tests run the real
-// functions against a fake page.
+// at larger text only, had no room to use. At 100% text the list must still grow, as it did. The next hosted run at 200% text
+// stopped one step later: the selected row is 92 DIP high and the same row without its selection is 90, so the list of one
+// row is 92 before the clear and 90 after it. A list that follows its row is not lower. It is lower when it cuts a row or lost
+// more than its rows lost. These tests run the real functions against a fake page.
 public sealed partial class NativeSmokeRuntimeTests
 {
     [Fact]
@@ -24,14 +26,16 @@ public sealed partial class NativeSmokeRuntimeTests
             # high; after the clear it is AfterHeight high, once it has gone through Settling, one value for each look of a wait.
             # The parts of the area are gone after the clear, except the one that Stays. Text is the text scale of the page. It is
             # 2 unless a case says otherwise: only at larger text can a list have no room to use, and the cases that look for
-            # another fault (lower, scrolling, moving) need that exception on, or they would fail for the wrong reason.
+            # another fault (lower, scrolling, moving) need that exception on, or they would fail for the wrong reason. Row is
+            # the height of the row while the area is open, and RowAfter the height of the same row after the clear, which is
+            # Row when a case does not say.
             $script:cleared = $false
             $script:state = $null
             $script:calls = @()
             $script:clock = 0
             function New-State([hashtable] $Overrides = @{}) {
                 $state = @{
-                    BeforeHeight = 140.0; AfterHeight = 260.0; BeforeWidth = 800.0; AfterWidth = 800.0; Row = 72.0
+                    BeforeHeight = 140.0; AfterHeight = 260.0; BeforeWidth = 800.0; AfterWidth = 800.0; Row = 72.0; RowAfter = $null
                     ScrollsBefore = $false; ScrollsAfter = $false; Stays = ''; Settling = @(); Text = 2.0
                 }
                 foreach ($key in $Overrides.Keys) { $state[$key] = $Overrides[$key] }
@@ -53,7 +57,8 @@ public sealed partial class NativeSmokeRuntimeTests
                 if ($scrolls) { 60.0 } else { 100.0 }
             }
             function New-Row {
-                [pscustomobject]@{ Current = [pscustomobject]@{ BoundingRectangle = [System.Windows.Rect]::new(0, 300, 800, $script:state.Row) } }
+                $height = if ($script:cleared -and $null -ne $script:state.RowAfter) { $script:state.RowAfter } else { $script:state.Row }
+                [pscustomobject]@{ Current = [pscustomobject]@{ BoundingRectangle = [System.Windows.Rect]::new(0, 300, 800, $height) } }
             }
             function By-Id([string] $Id) {
                 if ($Id -eq 'ContainerInventory') {
@@ -95,7 +100,7 @@ public sealed partial class NativeSmokeRuntimeTests
             New-State @{ Text = 1.0; BeforeHeight = 140; AfterHeight = 260 }
             Assert-True ((Try-Clear) -ceq 'passed') 'A list that grows when the area closes must pass.'
             Assert-True ($script:calls -contains 'ContainerClearSelection') 'The selection is cleared by its own button.'
-            $measured = 'MEASURED: container list after the Narrow selection area closed (Light): before=800x140, after=800x260; rows=72; grew=True; had no room=False.'
+            $measured = 'MEASURED: container list after the Narrow selection area closed (Light): before=800x140, after=800x260; rows=72 -> 72; grew=True; had no room=False.'
             Assert-True (@($script:log | Where-Object { $_ -ceq $measured }).Count -eq 1) "The measurement is written: $($script:log -join ' | ')"
 
             # 200% text in the smallest window: the list is one row high, 92 DIP, before and after. The page has no room to give it.
@@ -108,6 +113,34 @@ public sealed partial class NativeSmokeRuntimeTests
             New-State @{ Text = 1.0; BeforeHeight = 92; AfterHeight = 92; Row = 92 }
             Assert-True ((Try-Clear) -ceq $tooRoomy) 'A list that shows its only row and does not grow must fail at 100% text.'
             Assert-True ($script:log.Count -eq 0) 'No measurement is written for a list that failed.'
+
+            # The selected row is a little higher than the same row without its selection (92 and 90 DIP at 200% text), and the list
+            # of one row follows it: 92 before the clear and 90 after it. Only its row made it lower, so it is not lower, and it had
+            # no room to use. This is what the hosted run at 200% text in the smallest window showed.
+            New-State @{ BeforeHeight = 92; AfterHeight = 90; Row = 92; RowAfter = 90 }
+            Assert-True ((Try-Clear) -ceq 'passed') 'A list of one row that follows its row when the row gets lower must pass at 200% text.'
+            $measured = 'MEASURED: container list after the Narrow selection area closed (Light): before=800x92, after=800x90; rows=92 -> 90; grew=False; had no room=True.'
+            Assert-True (@($script:log | Where-Object { $_ -ceq $measured }).Count -eq 1) "The rows after the clear are written: $($script:log -join ' | ')"
+            # At 100% text the list must grow: a list that only follows its row has not used the room that the area left.
+            New-State @{ Text = 1.0; BeforeHeight = 92; AfterHeight = 90; Row = 92; RowAfter = 90 }
+            Assert-True ((Try-Clear) -ceq $tooRoomy) 'A list of one row that does not grow must fail at 100% text, also when its row got lower.'
+            # Whatever the rows did, the list shows them whole and is lower by no more than they are.
+            New-State @{ BeforeHeight = 92; AfterHeight = 90; Row = 92; RowAfter = 92 }
+            Assert-True ((Try-Clear) -ceq $tooRoomy) 'A list that is lower while its row is not must fail.'
+            New-State @{ BeforeHeight = 92; AfterHeight = 80; Row = 92; RowAfter = 90 }
+            Assert-True ((Try-Clear) -ceq $tooRoomy) 'A list that is lower than its row cuts the row and must fail.'
+            New-State @{ BeforeHeight = 92; AfterHeight = 90; Row = 92; RowAfter = 90; ScrollsAfter = $true }
+            Assert-True ((Try-Clear) -ceq $tooRoomy) 'A list that scrolls after the clear shows only a part of its rows and must fail, also when its row got lower.'
+            New-State @{ BeforeHeight = 140; AfterHeight = 100; Row = 92; RowAfter = 90 }
+            Assert-True ((Try-Clear) -ceq $tooRoomy) 'A list that lost more than its rows lost must fail.'
+            New-State @{ BeforeHeight = 92; AfterHeight = 90; Row = 92; RowAfter = 94 }
+            Assert-True ((Try-Clear) -ceq $tooRoomy) 'A list that is lower while its row got higher must fail.'
+            # A list with room beyond its rows must grow, also when it is lower by no more than its rows are.
+            New-State @{ BeforeHeight = 140; AfterHeight = 138; Row = 92; RowAfter = 90 }
+            Assert-True ((Try-Clear) -ceq $tooRoomy) 'A list with room beyond its rows must grow, also when its row got lower.'
+            # The scroll pattern can say that a list shows all its rows when it does not, so the list must also be as high as them.
+            New-State @{ BeforeHeight = 80; AfterHeight = 70; Row = 92; RowAfter = 80 }
+            Assert-True ((Try-Clear) -ceq $tooRoomy) 'A list that is lower than its rows cuts them, whatever the scroll pattern says.'
 
             # The app is wrong: the room that the area leaves is not given to the list. That fails at every text size, also when the
             # list has room beyond its row.
@@ -165,6 +198,30 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains(
             "ContainerListAfterClearFailed; Theme=Light; Arrangement=Narrow; Before=800x92; After=800x92; RowsHeight=92; " +
             "ShowedAllRowsBefore=True; ShowsAllRowsAfter=True; Grew=False; Smaller=False; HadNoRoom=False",
+            run.Error, StringComparison.Ordinal);
+        // The rows after the clear are part of what a failure says. A list that follows its row is not lower (Smaller=False), and
+        // a list that is lower while its row is not is (Smaller=True).
+        Assert.Contains(
+            "ContainerListAfterClearFailed; Theme=Light; Arrangement=Narrow; Before=800x92; After=800x90; RowsHeight=92; " +
+            "ShowedAllRowsBefore=True; ShowsAllRowsAfter=True; Grew=False; Smaller=False; HadNoRoom=False; RowsHeightAfter=90",
+            run.Error, StringComparison.Ordinal);
+        Assert.Contains(
+            "ContainerListAfterClearFailed; Theme=Light; Arrangement=Narrow; Before=800x92; After=800x90; RowsHeight=92; " +
+            "ShowedAllRowsBefore=True; ShowsAllRowsAfter=True; Grew=False; Smaller=True; HadNoRoom=True; RowsHeightAfter=92",
+            run.Error, StringComparison.Ordinal);
+        // Each part of "follows its rows" decides: a list that lost more than its rows lost, a list that scrolls after the clear,
+        // and a list that is lower than its rows are all lower, whatever else is true of them.
+        Assert.Contains(
+            "ContainerListAfterClearFailed; Theme=Light; Arrangement=Narrow; Before=800x140; After=800x100; RowsHeight=92; " +
+            "ShowedAllRowsBefore=True; ShowsAllRowsAfter=True; Grew=False; Smaller=True; HadNoRoom=False; RowsHeightAfter=90",
+            run.Error, StringComparison.Ordinal);
+        Assert.Contains(
+            "ContainerListAfterClearFailed; Theme=Light; Arrangement=Narrow; Before=800x92; After=800x90; RowsHeight=92; " +
+            "ShowedAllRowsBefore=True; ShowsAllRowsAfter=False; Grew=False; Smaller=True; HadNoRoom=False; RowsHeightAfter=90",
+            run.Error, StringComparison.Ordinal);
+        Assert.Contains(
+            "ContainerListAfterClearFailed; Theme=Light; Arrangement=Narrow; Before=800x80; After=800x70; RowsHeight=92; " +
+            "ShowedAllRowsBefore=True; ShowsAllRowsAfter=True; Grew=False; Smaller=True; HadNoRoom=True; RowsHeightAfter=80",
             run.Error, StringComparison.Ordinal);
     }
 

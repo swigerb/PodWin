@@ -8,7 +8,7 @@ namespace PodWin.App;
 
 internal sealed partial class ConsentLayoutView : UserControl
 {
-    public ConsentLayoutView(ConsentContent content)
+    public ConsentLayoutView(ConsentContent content, UIElement? beforeExplanation = null)
     {
         InitializeComponent();
         ExplanationText.Text = content.Explanation;
@@ -16,6 +16,8 @@ internal sealed partial class ConsentLayoutView : UserControl
             ConsequenceText.Text = content.Consequence;
         else
             RootPanel.Children.Remove(ConsequenceText);
+        if (beforeExplanation is not null)
+            RootPanel.Children.Insert(RootPanel.Children.IndexOf(ExplanationText), beforeExplanation);
 
         if (!content.RequiresReadingToEnd)
             RootPanel.Children.Remove(ReadToEndText);

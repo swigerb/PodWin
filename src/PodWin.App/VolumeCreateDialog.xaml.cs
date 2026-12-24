@@ -1,4 +1,3 @@
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -11,6 +10,7 @@ public sealed partial class VolumeCreateDialog : ContentDialog, IAsyncDisposable
     private readonly (Control Field, TextBlock Message)[] fieldMessages;
     private readonly FormMessageAnnouncer announcer;
     private readonly FormDialogViewport viewport;
+    private readonly ScrollReveal reveal;
 
     public VolumeCreateDialog(VolumeCreateViewModel viewModel)
     {
@@ -18,6 +18,7 @@ public sealed partial class VolumeCreateDialog : ContentDialog, IAsyncDisposable
         InitializeComponent();
         Bindings.Update();
         viewport = new(this, DialogBody);
+        reveal = new(this, FormScroll);
         SizeBox.Value = ViewModel.SizeGigabytes ?? double.NaN;
         fieldMessages = [(NameBox, NameError), (SizeBox, SizeError)];
         foreach (var (field, message) in fieldMessages)
@@ -37,6 +38,7 @@ public sealed partial class VolumeCreateDialog : ContentDialog, IAsyncDisposable
     {
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
         announcer.Dispose();
+        reveal.Stop();
         viewport.Dispose();
         return ValueTask.CompletedTask;
     }
@@ -62,8 +64,7 @@ public sealed partial class VolumeCreateDialog : ContentDialog, IAsyncDisposable
     private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(VolumeCreateViewModel.Messages))
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low,
-                () => FormMessageAnnouncer.RevealMessageOfFocusedField(XamlRoot, fieldMessages));
+            reveal.Show(() => ScrollReveal.FocusedFieldMessage(XamlRoot, fieldMessages));
         else if (e.PropertyName == nameof(VolumeCreateViewModel.Plan))
             announcer.Edited();
     }

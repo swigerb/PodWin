@@ -290,4 +290,26 @@ public sealed class ImagePickerKeyboardTests
         Assert.True(fit.Max <= Math.Max(0, rootHeight - DialogBodyLayout.WindowMargin - DialogBodyLayout.ChromeAllowance(textScale)));
         Assert.True(fit.Max + DialogBodyLayout.ChromeAllowance(textScale) <= templateMaxHeight || fit.Max == 0);
     }
+
+    // At 900 x 640 with 200% text the three buttons of Pull & run… wrap, so the row of buttons is a line higher than the allowance counts.
+    // The body gives that up, so the line above the buttons stays in the window, and a height that is not a number takes nothing.
+    [Theory]
+    [InlineData(640, 2.0, 37, 351)]
+    [InlineData(640, 2.0, 0, 388)]
+    [InlineData(640, 2.0, -20, 388)]
+    [InlineData(640, 2.0, double.NaN, 388)]
+    [InlineData(640, 2.0, double.PositiveInfinity, 388)]
+    [InlineData(1080, 1.0, 60, 520)]
+    [InlineData(100, 2.0, 37, 0)]
+    public void TheRowOfButtonsTakesWhatItNeedsBeyondOneLineFromTheBodyAndNeverMore(
+        double rootHeight, double textScale, double chromeExtra, double max)
+    {
+        var fit = DialogBodyLayout.Fit(rootHeight, textScale, 560, 756, keepsHeight: true, chromeExtra);
+
+        Assert.Equal((max, max), fit);
+        var taken = double.IsFinite(chromeExtra) ? Math.Max(0, chromeExtra) : 0;
+        Assert.True(fit.Max == 0 ||
+            fit.Max + DialogBodyLayout.ChromeAllowance(textScale) + taken <= rootHeight - DialogBodyLayout.WindowMargin);
+        Assert.True(fit.Max == 0 || fit.Max + DialogBodyLayout.ChromeAllowance(textScale) + taken <= 756);
+    }
 }

@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Runtime.Versioning;
 
 namespace PodWin.Core.Shells;
@@ -12,6 +13,7 @@ public static class ShellBrokerHost
 {
     public const string ModeArgument = ShellPrograms.BrokerModeArgument;
 
+    /// <summary>The English row of <see cref="ShellBrokerSentences"/>; the program says the row of the current UI language.</summary>
     public const string UsageSentence = "Open a shell from PodWin, because only PodWin starts this program.";
 
     public static bool IsBrokerInvocation(IReadOnlyList<string> arguments)
@@ -41,11 +43,11 @@ public static class ShellBrokerHost
 
     internal static async Task<int> RunAsync(
         IReadOnlyList<string> arguments, TextWriter error, Func<ShellLaunchToken, Task<int>> run,
-        IShellBrokerConsole? console = null)
+        IShellBrokerConsole? console = null, CultureInfo? culture = null)
     {
         if (!TryParse(arguments, out var token))
         {
-            await error.WriteLineAsync(UsageSentence).ConfigureAwait(false);
+            await error.WriteLineAsync(ShellBrokerSentences.Get(ShellBrokerSentence.Usage, culture)).ConfigureAwait(false);
             return ShellBrokerExitCodes.Usage;
         }
         try
@@ -55,19 +57,19 @@ public static class ShellBrokerHost
         catch (Exception)
         {
             // A broken window shows one sentence, not a stack trace, and it ends like every other screen of the broker.
-            return await ShowUnexpectedAsync(error, console).ConfigureAwait(false);
+            return await ShowUnexpectedAsync(error, console, culture).ConfigureAwait(false);
         }
     }
 
-    private static async Task<int> ShowUnexpectedAsync(TextWriter error, IShellBrokerConsole? console)
+    private static async Task<int> ShowUnexpectedAsync(TextWriter error, IShellBrokerConsole? console, CultureInfo? culture)
     {
         try
         {
+            var sentence = ShellBrokerSentences.Get(ShellBrokerSentence.NotStarted, culture);
             if (console is not null)
                 return await ShellBrokerScreen.ShowAsync(
-                    console, ShellBrokerSession.NotStartedSentence, ShellBrokerExitCodes.Unexpected, CancellationToken.None)
-                    .ConfigureAwait(false);
-            await error.WriteLineAsync(ShellBrokerSession.NotStartedSentence).ConfigureAwait(false);
+                    console, sentence, ShellBrokerExitCodes.Unexpected, CancellationToken.None).ConfigureAwait(false);
+            await error.WriteLineAsync(sentence).ConfigureAwait(false);
         }
         catch (Exception)
         {

@@ -584,7 +584,7 @@ internal sealed class ShellHarness : IAsyncDisposable
         Pipes = new WindowsShellPipeServerFactory(Time);
         Terminal.Broker = (_, token) =>
         {
-            var session = new ShellBrokerSession(Client, BrokerInspector, Launcher, Console, Time, Options);
+            var session = new ShellBrokerSession(Client, BrokerInspector, Launcher, Console, Time, Options, ShellTestData.English);
             return BrokerExit = session.RunAsync(token, CancellationToken.None);
         };
     }

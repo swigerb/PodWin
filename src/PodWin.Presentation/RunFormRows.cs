@@ -26,8 +26,13 @@ public static class RunRowIds
 public sealed partial class RunPortRow : ObservableObject
 {
     private readonly IUiStrings strings;
+    private readonly PortMoveNote move;
 
-    internal RunPortRow(IUiStrings strings) => this.strings = strings;
+    internal RunPortRow(IUiStrings strings)
+    {
+        this.strings = strings;
+        move = new(strings);
+    }
 
     internal bool HostPortEdited { get; set; }
     internal bool ContainerPortEdited { get; set; }
@@ -49,6 +54,10 @@ public sealed partial class RunPortRow : ObservableObject
 
     [ObservableProperty]
     public partial string ContainerPortMessage { get; internal set; } = "";
+
+    /// <summary>What PodWin did to the host port that a starter suggested, while the port is the one that PodWin chose.</summary>
+    [ObservableProperty]
+    public partial string HostPortNote { get; private set; } = "";
 
     // A NumberBox gives and takes a double, and an empty box is NaN.
     public double HostPortValue
@@ -73,7 +82,11 @@ public sealed partial class RunPortRow : ObservableObject
     public string HostPortHeader => strings.GetString("ContainerRunRowHostPortHeader");
     public string ContainerPortHeader => strings.GetString("ContainerRunRowContainerPortHeader");
 
-    partial void OnHostPortChanged(int? value) => HostPortEdited = true;
+    partial void OnHostPortChanged(int? value)
+    {
+        HostPortEdited = true;
+        HostPortNote = move.TextFor(value);
+    }
 
     partial void OnContainerPortChanged(int? value) => ContainerPortEdited = true;
 
@@ -84,9 +97,41 @@ public sealed partial class RunPortRow : ObservableObject
         ContainerPort = RunPortInput.FromText(port.ContainerPort);
         HostPortEdited = port.HostPort.Length > 0;
         ContainerPortEdited = port.ContainerPort.Length > 0;
+        move.Clear();
+        HostPortNote = "";
+    }
+
+    // The port that the row holds is the one that PodWin chose in place of the suggestion, so the note comes with it.
+    internal void NoteMove(int suggested, int chosen, HostPortState state)
+    {
+        move.Set(suggested, chosen, state);
+        HostPortNote = move.TextFor(HostPort);
     }
 
     private string Format(string key) => string.Format(CultureInfo.CurrentCulture, strings.GetString(key), Number);
+}
+
+/// <summary>
+/// What PodWin tells a person about a host port that it chose in place of the one that a starter suggests: "Port 8080 is in use.
+/// PodWin chose 8081." The note is true only while the port is the one that PodWin chose, so it goes as soon as the person
+/// types another.
+/// </summary>
+internal sealed class PortMoveNote(IUiStrings strings)
+{
+    private (int Suggested, int Chosen, HostPortState State)? move;
+
+    public bool HasMove => move is not null;
+
+    public void Set(int suggested, int chosen, HostPortState state) => move = (suggested, chosen, state);
+
+    public void Clear() => move = null;
+
+    public string TextFor(int? hostPort) => move is { } known && hostPort == known.Chosen
+        ? string.Format(
+            CultureInfo.CurrentCulture,
+            strings.GetString(known.State == HostPortState.Reserved ? "ContainerRunPortMovedReserved" : "ContainerRunPortMovedInUse"),
+            known.Suggested, known.Chosen)
+        : "";
 }
 
 /// <summary>
@@ -109,6 +154,17 @@ public sealed partial class RunEnvironmentRow : ObservableObject
     public bool Required { get; private set; }
 
     public RunFormLicense? License { get; private set; }
+
+    /// <summary>What the value is for, in the words of the starter that brought it. Empty for a value that the person added.</summary>
+    public string Description { get; private set; } = "";
+
+    public bool HasDescription => Description.Length > 0;
+
+    /// <summary>
+    /// True for a value that a license sets: it holds the accepted value, such as Y, while the person has accepted the license
+    /// and nothing otherwise. Nobody types it, so no field shows it. Ticking the license is the only way to set it.
+    /// </summary>
+    public bool ValueIsDerived => License?.AcceptedValue is not null;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Title), nameof(NameLabel), nameof(ValueLabel), nameof(HiddenLabel),
@@ -142,9 +198,17 @@ public sealed partial class RunEnvironmentRow : ObservableObject
     public partial string LicenseMessage { get; internal set; } = "";
 
     /// <summary>A hidden value is typed in a password box, which UI Automation never reads, until the person reveals it.</summary>
-    public bool ShowsPasswordBox => IsHidden && !IsRevealed;
+    public bool ShowsPasswordBox => !ValueIsDerived && IsHidden && !IsRevealed;
 
-    public bool ShowsText => !ShowsPasswordBox;
+    public bool ShowsText => !ValueIsDerived && !ShowsPasswordBox;
+
+    /// <summary>The "keep this value hidden" choice has nothing to do for a value that a license sets.</summary>
+    public bool ShowsHiddenChoice => !ValueIsDerived;
+
+    /// <summary>The line that stands where a derived value's field would be: it says what accepting the license does.</summary>
+    public string DerivedValueNote => ValueIsDerived
+        ? string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainerRunRowEnvironmentDerivedNote"), Name, License!.AcceptedValue)
+        : "";
     public bool HasLicense => License is not null;
     public string LicenseText => License?.Name ?? "";
 
@@ -184,12 +248,15 @@ public sealed partial class RunEnvironmentRow : ObservableObject
         try
         {
             Name = value.Name;
-            Value = value.Value?.Reveal() ?? "";
             IsHidden = value.Hidden;
             IsRevealed = false;
             Required = value.Required;
             License = value.License;
+            Description = value.Description;
             LicenseAccepted = value.LicenseAccepted;
+            // A value that a license sets follows the license and never comes from the values: a form that was saved or filled
+            // in with a value, but not with the acceptance, holds nothing.
+            Value = ValueIsDerived ? AcceptedValueOrNothing() : value.Value?.Reveal() ?? "";
             hiddenChosen = true;
         }
         finally
@@ -209,6 +276,13 @@ public sealed partial class RunEnvironmentRow : ObservableObject
         OnPropertyChanged(nameof(LicenseLabel));
         OnPropertyChanged(nameof(LicenseLinkLabel));
         OnPropertyChanged(nameof(LicenseAcceptText));
+        OnPropertyChanged(nameof(Description));
+        OnPropertyChanged(nameof(HasDescription));
+        OnPropertyChanged(nameof(ValueIsDerived));
+        OnPropertyChanged(nameof(ShowsHiddenChoice));
+        OnPropertyChanged(nameof(DerivedValueNote));
+        OnPropertyChanged(nameof(ShowsPasswordBox));
+        OnPropertyChanged(nameof(ShowsText));
     }
 
     partial void OnNameChanged(string value)
@@ -217,6 +291,7 @@ public sealed partial class RunEnvironmentRow : ObservableObject
             return;
 
         NameEdited = true;
+        OnPropertyChanged(nameof(DerivedValueNote));
         // A name that suggests a secret starts hidden, until the person decides for this value.
         if (!hiddenChosen)
         {
@@ -236,7 +311,25 @@ public sealed partial class RunEnvironmentRow : ObservableObject
             IsRevealed = false;
     }
 
-    partial void OnLicenseAcceptedChanged(bool value) => LicenseEdited |= !filling;
+    partial void OnLicenseAcceptedChanged(bool value)
+    {
+        LicenseEdited |= !filling;
+        if (!filling && ValueIsDerived)
+        {
+            // Accepting is what sets the value, and withdrawing takes it back. Setting it here is not an edit of a field.
+            filling = true;
+            try
+            {
+                Value = AcceptedValueOrNothing();
+            }
+            finally
+            {
+                filling = false;
+            }
+        }
+    }
+
+    private string AcceptedValueOrNothing() => LicenseAccepted ? License?.AcceptedValue ?? "" : "";
 
     private string Format(string key) => string.Format(CultureInfo.CurrentCulture, strings.GetString(key), Number);
 }
@@ -298,6 +391,24 @@ public sealed partial class RunMountRow : ObservableObject
         set => Source = value ?? "";
     }
 
+    /// <summary>
+    /// True for a folder that a starter suggests and the person has not chosen yet. Such a row is not part of the Run while its
+    /// folder is empty, so it never keeps Review off, and the review does not list it.
+    /// </summary>
+    public bool IsOptional { get; private set; }
+
+    /// <summary>
+    /// What the folder holds, in the words of the starter that suggests it. Empty for a row that the person added. The words of a
+    /// starter are not translated, so the form shows them on a line of their own and never inside a translated sentence.
+    /// </summary>
+    public string Purpose { get; private set; } = "";
+
+    /// <summary>True while the row is an optional suggestion that nothing has filled in.</summary>
+    internal bool IsUnused => IsOptional && Source.Length == 0;
+
+    /// <summary>The line under an optional row: that it is optional, in the words of the app.</summary>
+    public string OptionalNote => IsOptional ? strings.GetString("ContainerRunMountOptional") : "";
+
     /// <summary>What the container can do with a folder. The review says the same.</summary>
     public string AccessNote => !IsFolder
         ? ""
@@ -330,8 +441,13 @@ public sealed partial class RunMountRow : ObservableObject
         Source = mount.Source;
         ContainerPath = mount.ContainerPath;
         ReadOnly = mount.ReadOnly;
+        IsOptional = mount.Optional;
+        Purpose = mount.Purpose;
         SourceEdited = Source.Length > 0;
         TargetEdited = ContainerPath.Length > 0;
+        OnPropertyChanged(nameof(IsOptional));
+        OnPropertyChanged(nameof(Purpose));
+        OnPropertyChanged(nameof(OptionalNote));
     }
 
     private string Format(string key) => string.Format(CultureInfo.CurrentCulture, strings.GetString(key), Number);

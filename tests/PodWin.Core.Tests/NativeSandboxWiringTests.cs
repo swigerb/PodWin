@@ -124,7 +124,7 @@ public class NativeSandboxWiringTests
             "RuntimePrerequisites", "WslcService", "AgentMcpHost",
             "AgentMcpController", "WslcSandboxManager", "SdkSandboxOwnerFactory", "SdkRelayProcess",
             "SystemEgressResolver", "SocketEgressConnector", "SystemLocalAddressSource",
-            "NetworkPolicyEnforcer", "VhdxReclaimer", "RetainedSandboxStore"
+            "NetworkPolicyEnforcer", "VhdxReclaimer", "RetainedSandboxStore", "WindowsContainerShellLauncher"
         };
         var directNames = QuotedNames(directList.Groups["list"].Value);
         var mutationNames = QuotedNames(mutationList.Groups["list"].Value);
