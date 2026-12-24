@@ -8,7 +8,7 @@ namespace PodWin.Core.Tests;
 public sealed partial class NativeSmokeRuntimeTests
 {
     private static string[] ImagePickerOpenFunctions =>
-        ["Open-ImagePickerDialog", "Get-ImagePickerOpenReport", "Get-UiDiagnosticValue"];
+        ["Open-ImagePickerDialog", "Wait-ImagePickerFirstFocus", "Get-ImagePickerOpenReport", "Get-UiDiagnosticValue"];
 
     // Probes stand for time: the optional wait looks three times, the full wait five. The list shows from the press that ListFromPress
     // names, and never when that is 0.
@@ -75,6 +75,40 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal(0, result.GetProperty("Notes").GetArrayLength());
         Assert.Equal("", result.GetProperty("Failure").GetString());
         Assert.DoesNotContain("ImagePickerOpenFailed", run.Error, StringComparison.Ordinal);
+    }
+
+    // The dialog moves its first focus to the filter box after its layout. In hosted run 51580454767 the step was at a row before that,
+    // so Enter landed in the filter box and chose nothing. The box says it has the focus, or the page does when Windows has not said so yet.
+    [Theory]
+    [InlineData(1, "ImagePickerFilter = [pscustomobject]@{ Current = New-Late 'HasKeyboardFocus' $false $true }")]
+    [InlineData(2, "ImagePickerFilter = [pscustomobject]@{ Current = New-Late 'HasKeyboardFocus' $false $true }")]
+    [InlineData(1, "PageTitle = [pscustomobject]@{ Current = New-Late 'ItemStatus' 'NativeSmoke;Focus=ImagePullSource;Channel=Store' 'NativeSmoke;Focus=ImagePickerFilter;Channel=Store' }")]
+    public async Task TheStepIsDoneOnceTheFilterBoxHasTheFirstFocusOfTheDialog(int listFromPress, string part)
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ImagePickerOpenFunctions,
+            imagePickerOpenFakes + $$"""
+
+            $script:looks = 0
+            # A part that has the wanted value from the third look on.
+            function New-Late([string] $Name, $Before, $After) {
+                $current = [pscustomobject]@{ Before = $Before; After = $After }
+                $current | Add-Member -MemberType ScriptProperty -Name $Name -Value {
+                    $script:looks++
+                    if ($script:looks -ge 3) { $this.After } else { $this.Before }
+                }
+                $current
+            }
+            $script:page = @{ {{part}} }
+            $script:listFromPress = {{listFromPress}}
+            $failure = Try-Open
+            [pscustomobject]@{ Looks = $script:looks; Failure = $failure } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"The open step failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal(3, document.RootElement.GetProperty("Looks").GetInt32());
+        Assert.Equal("", document.RootElement.GetProperty("Failure").GetString());
     }
 
     [Fact]

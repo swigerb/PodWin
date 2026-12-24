@@ -17,7 +17,10 @@
 # the dialog needed it, and a dialog that still does not come fails with what the page and the dialog showed.
 function Open-ImagePickerDialog {
     Invoke-Button 'ImagesPullOpenButton'
-    if (Wait-ForUiOptional { By-Id 'ImagePickerList' } 5000) { return }
+    if (Wait-ForUiOptional { By-Id 'ImagePickerList' } 5000) {
+        Wait-ImagePickerFirstFocus
+        return
+    }
     $diagnosticPhase = ([string] $script:phase) -replace '[\r\n;]', ' '
     $report = Get-ImagePickerOpenReport
     Write-Host "NOTE: ImagePickerOpenRetry; Phase=$diagnosticPhase; $report"
@@ -31,6 +34,18 @@ function Open-ImagePickerDialog {
         [Console]::Error.WriteLine("ImagePickerOpenFailed; Phase=$diagnosticPhase; $(Get-ImagePickerOpenReport)")
         throw
     }
+    Wait-ImagePickerFirstFocus
+}
+
+# The dialog gives its first focus to the filter box once its content has a layout, which can be after the list is there. A step that
+# is at a row before that loses the focus again, and Enter with it: the filter box takes that key and chooses nothing.
+function Wait-ImagePickerFirstFocus {
+    $null = Wait-ForUiOptional {
+        $box = By-Id 'ImagePickerFilter'
+        $title = By-Id 'PageTitle'
+        ($box -and $box.Current.HasKeyboardFocus) -or
+            ($title -and [string] $title.Current.ItemStatus -match '(?:^|;)Focus=ImagePickerFilter(?:;|$)')
+    } 3000
 }
 
 # What the dialog and the page show while the dialog has not come: whether the dialog is in the tree, how far its opening got (the dialog
@@ -125,8 +140,8 @@ function Select-ImagePickerPill([string] $Id) {
     } "the $Id pill selected"
 }
 
-# Enter on a focused row chooses it: the same path that a person without a mouse takes. The dialog gives its first focus to the
-# filter box once its content has a layout, and this script can be at the row before that, so it goes to the row again.
+# Enter on a focused row chooses it: the same path that a person without a mouse takes. A row can lose the focus while the list
+# changes, so this goes to the row again until it has it.
 function Choose-ImagePickerRow([string] $Id) {
     $null = Wait-ForUi {
         $row = By-Id "ImagePickerRow_$Id"
