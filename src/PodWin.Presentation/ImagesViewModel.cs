@@ -355,6 +355,14 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
                     ImageMutationErrorCodes.ConfirmationRequired)).ToArray(),
                 false);
         }
+        catch (Exception exception) when (PolicyRefusal.Report(
+            strings, plan.Targets.Count == 1 ? "ImagesRemoveFailedOne" : "ImagesRemoveFailed", exception) is { } refusal)
+        {
+            // WSLc refused at its first call, before it ran anything, and it says why. Like a check that ends a command
+            // first, this changed nothing, and WSLc would refuse the read too, so no list is read again.
+            Outcome.Show(refusal, session);
+            return;
+        }
         catch (Exception)
         {
             result = new(plan.Targets.Select(target =>

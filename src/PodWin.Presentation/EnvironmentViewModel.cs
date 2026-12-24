@@ -28,12 +28,16 @@ public sealed partial class EnvironmentViewModel : ObservableObject
         HostArchitecture.Current(),
         RuntimeChannel.Unknown);
 
-    public EnvironmentViewModel(IUiStrings strings)
+    public EnvironmentViewModel(IUiStrings strings, ManagedPolicyViewModel? managed = null)
     {
         this.strings = strings;
+        Managed = managed ?? new ManagedPolicyViewModel(strings, new ManagedPolicy(ManagedPolicy.NothingSet));
         ApplyDiscovery(null);
         ApplyInventory(null, null, ContainerInventoryState.Unknown);
     }
+
+    /// <summary>The section <b>Managed by your organization</b>. It is on the page only when a policy is set.</summary>
+    public ManagedPolicyViewModel Managed { get; }
 
     [ObservableProperty]
     public partial string WslVersion { get; private set; } = "";
@@ -261,7 +265,8 @@ public sealed partial class EnvironmentViewModel : ObservableObject
             connectedSession,
             inventory,
             inventoryState,
-            Capabilities.Select(row => row.Summary).ToArray()));
+            Capabilities.Select(row => row.Summary).ToArray(),
+            Managed.Diagnostics));
 
     public void ReportDiagnosticsCopy(bool copied)
     {

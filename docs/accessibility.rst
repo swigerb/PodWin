@@ -105,6 +105,28 @@ any runtime operation. Verify in the native app that the dialog, resulting
 state text, focus order, access keys, Narrator announcements, theme variants,
 and 200 percent text scaling remain usable.
 
+The Environment section **Managed by your organization** has two buttons, **Refresh**
+(``EnvironmentManagedRefresh``, name "Refresh organization policy") and **Copy list**
+(``EnvironmentManagedCopyList``, name "Copy list of allowed registries"). Each name contains
+its visible label in all five languages (in English, Spanish and French it also starts with
+it), and neither button has an access key. The three policy rows are
+list items whose accessible name is one sentence, such as "WSL containers: Blocked."
+followed by the row's explanation. The list of allowed registries has no scroll bar of its
+own: it continues down the page, which is the one place that scrolls. It wraps long names
+and keeps its text selectable. The status line under the section
+(``EnvironmentManagedStatus``) announces through the shared helper like the other copy status
+lines: it says when the policy was read and whether **Copy list** worked, once for each press,
+and it is empty when the page opens. The line that says when the policy was read goes when
+something else reads the policy, such as **Retry discovery**, so it never names a read that
+is not the last one. The section is hidden when no policy is set. It is the last card on
+the page, below the tiles and the capabilities, so a long list pushes nothing else down, and
+the order of reading and of the Tab key is the order on screen. On the
+setup card, the message that containers are turned off replaces the text of the first step
+and adds no new live region. When WSLc refuses **Create session** because containers are
+turned off, the card says so at once. Verify in the native app that Narrator reads each row, the
+list and the status line, and that the section stays usable in high contrast and at 200
+percent text scaling.
+
 **Switch to PodWin session** has the same label and accessible name in the
 flyout, on Networks, on Images, and in the Pull dialog. It opens one
 default-Cancel review (``SessionSwitchReviewDialog``) that names the connection

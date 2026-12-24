@@ -68,6 +68,7 @@ public sealed class LiveRegionContractTests
         Code("ContainersPage.xaml", "ContainersInventoryCount"),
         Code("ContainersPage.xaml", "InventoryStatus"),
         new("EnvironmentPage.xaml", "EnvironmentCopyDiagnosticsStatus"),
+        new("EnvironmentPage.xaml", "EnvironmentManagedStatus"),
         new("HumanSandboxTrialProgressView.xaml", "HumanSandboxTrialRunStatus"),
         new("ImageDetailsDialog.xaml", "ImageDetailsConfigurationStatus"),
         new("ImageDetailsDialog.xaml", "ImageDetailsEnvironmentStatus"),

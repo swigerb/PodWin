@@ -1,0 +1,237 @@
+﻿# The -ManagedPolicy journey. The organization turned off WSL containers on this fake PC. The policy key is a fake in memory,
+# and the fake WSLc accepts the first discovery, as it did before the policy took effect, and refuses every later call with the
+# code name that its CLI prints. Nothing real is read, asked or changed.
+#
+# It reads the page the way UI Automation sees it at 200% text in 900 x 640: an element that is off screen has no rectangle,
+# so the harness reads down the page until some of it shows, and it waits for what it needs instead of looking once. A
+# text that is longer than the viewport (the long registry name, the message of the card) is read by name and never
+# required to lie wholly inside the viewport.
+function Get-ManagedPolicyLongestRegistry {
+    # Four labels of 63, 63, 63 and 61 characters: the 253 characters that the fake policy key gives its first registry.
+    (('a' * 63), ('b' * 63), ('c' * 63), ('d' * 61)) -join '.'
+}
+
+function Get-ManagedPolicyRowName([string] $LabelKey, [string] $StateKey, [string] $DetailText) {
+    $label = Get-ResourceValue $LabelKey
+    $state = Get-ResourceValue $StateKey
+    (Get-ResourceValue 'ManagedPolicyRowNameDetail') -f $label, $state, $DetailText
+}
+
+# UI Automation has no rectangle for an element that is off screen, so there is no direction to scroll to until some of it
+# shows. This reads down the page from where it is, a screen at a time, until some of the element is on screen, and then
+# puts it in view. -FromTop starts at the top of the page, for an element above the reading position. -SomeOfIt stops
+# when some of the element shows, for an element that can be taller than the viewport.
+function Show-ManagedPolicyElement([scriptblock] $Find, [string] $Description, [switch] $FromTop, [switch] $SomeOfIt) {
+    $anchor = Wait-ForUi { By-Id 'EnvironmentManagedRefresh' } 'Refresh, which anchors the page of Environment'
+    $page = Get-ScrollViewport $anchor
+    $scroll = $null
+    if ($page -and $page.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+        $scroll.Current.VerticallyScrollable) {
+        if ($FromTop) { $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0) }
+        $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+        while ([DateTime]::UtcNow -lt $deadline) {
+            Assert-Running
+            Start-Sleep -Milliseconds 100
+            $element = & $Find
+            if ($element -and -not $element.Current.IsOffscreen) { break }
+            if ($scroll.Current.VerticalScrollPercent -ge 99) { break }
+            $scroll.ScrollVertical([System.Windows.Automation.ScrollAmount]::LargeIncrement)
+        }
+    }
+    if ($SomeOfIt) {
+        return Wait-ForUi {
+            $element = & $Find
+            if ($element -and -not $element.Current.IsOffscreen -and $element.Current.BoundingRectangle.Height -gt 0) { $element }
+        } $Description
+    }
+    Wait-InViewport $Find $Description
+}
+
+# The one element with this id says exactly this name. The name is what a screen reader reads, so it is not a question of
+# where the element is.
+function Wait-ManagedPolicyName([string] $Id, [string] $Name, [string] $Description) {
+    Wait-ForUi {
+        $element = By-Id $Id
+        if ($element -and $element.Current.Name -ceq $Name) { $element }
+    } $Description
+}
+
+# The button is not on the card or is not enabled. A card that applies a change takes a moment, so this waits for it.
+function Wait-ManagedPolicyButtonAbsentOrDisabled([string] $Id, [string] $Description) {
+    $null = Wait-ForUi {
+        $button = By-Id $Id
+        if (-not $button -or -not $button.Current.IsEnabled) { $true }
+    } $Description
+}
+
+function Assert-ManagedPolicySection {
+    $heading = Get-ResourceValue 'ManagedPolicyHeading'
+    $longest = Get-ManagedPolicyLongestRegistry
+    # The section is the last on the page, below the tiles and the capabilities, so it starts off screen: read down from the top
+    # until the heading shows, and then bring Refresh wholly into view.
+    $null = Show-ManagedPolicyElement { By-Name $heading } 'the heading Managed by your organization' -FromTop -SomeOfIt
+    $null = Wait-InViewport { By-Id 'EnvironmentManagedRefresh' } 'Refresh in Managed by your organization'
+
+    # Three rows, three states that are never merged: Blocked, Couldn't read (a value that is text) and Allowed (a list).
+    $unreadable = (Get-ResourceValue 'ManagedPolicyCouldNotRead') + ' ' + (Get-ResourceValue 'ManagedPolicyReasonWrongType')
+    $listed = (Get-ResourceValue 'ManagedPolicyRegistriesAllowedMany') -f 200
+    $rows = @(
+        @('EnvironmentManagedContainers', (Get-ManagedPolicyRowName 'ManagedPolicyContainersLabel' 'ManagedPolicyStateBlocked' (Get-ResourceValue 'ManagedPolicyContainersBlocked'))),
+        @('EnvironmentManagedPrivileged', (Get-ManagedPolicyRowName 'ManagedPolicyPrivilegedLabel' 'ManagedPolicyStateCouldNotRead' $unreadable)),
+        @('EnvironmentManagedRegistries', (Get-ManagedPolicyRowName 'ManagedPolicyRegistriesLabel' 'ManagedPolicyStateAllowed' $listed))
+    )
+    foreach ($expected in $rows) {
+        $row = Wait-InViewport { By-Id $expected[0] } "$($expected[0]) row"
+        if ($row.Current.Name -cne $expected[1]) {
+            throw "$($expected[0]) exposed '$($row.Current.Name)' instead of '$($expected[1])'."
+        }
+    }
+
+    # The list of 200 registries has no scroll bar of its own: it continues down the page, which scrolls to its last name.
+    # The longest name wraps instead of running off the list, and it can be taller than the viewport at 200% text.
+    $list = Wait-ForUi { By-Id 'EnvironmentManagedRegistryList' } 'the list of allowed registries'
+    $own = $null
+    if ($list.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $own) -and
+        $own.Current.VerticallyScrollable) {
+        throw 'The list of allowed registries scrolls inside itself instead of continuing down the page.'
+    }
+    $first = Show-ManagedPolicyElement { By-Name $longest } 'the longest registry name, at the top of the list' -FromTop -SomeOfIt
+    $firstBounds = $first.Current.BoundingRectangle
+    $listBounds = (Wait-ForUi { By-Id 'EnvironmentManagedRegistryList' } 'the list of allowed registries').Current.BoundingRectangle
+    if ($firstBounds.Right -gt $listBounds.Right + 1) {
+        throw 'The longest registry name runs past the right edge of the list.'
+    }
+    $short = Show-ManagedPolicyElement { By-Name 'registry-002.contoso.invalid' } 'the second registry of the list'
+    if ($firstBounds.Height -lt $short.Current.BoundingRectangle.Height * 1.5) {
+        throw 'The longest registry name did not wrap.'
+    }
+    $lastName = 'registry-{0:D3}.contoso.invalid' -f 200
+    $null = Show-ManagedPolicyElement { By-Name $lastName } 'the last registry of the list, reached by scrolling the page'
+
+    # Copy list and Refresh say what they did, and neither one asks WSLc anything.
+    Invoke-Button 'EnvironmentManagedCopyList'
+    $null = Wait-ManagedPolicyName 'EnvironmentManagedStatus' (Get-ResourceValue 'ManagedPolicyCopied') 'the status line after Copy list'
+    Invoke-Button 'EnvironmentManagedRefresh'
+    $readPrefix = (Get-ResourceValue 'ManagedPolicyRead') -replace '\{0\}.*$', ''
+    $null = Wait-ForUi {
+        $status = By-Id 'EnvironmentManagedStatus'
+        if ($status -and $status.Current.Name.StartsWith($readPrefix, [StringComparison]::Ordinal)) { $status }
+    } 'the status line after Refresh'
+    Assert-Calls 0 $startupTrace
+    Write-Host 'PASS: Managed by your organization shows Blocked, Couldn''t read and Allowed on their own rows, continues 200 registries down the page, wraps the 253-character name, and Copy list and Refresh dispatch nothing.'
+}
+
+# The setup card says first that containers are turned off, and offers no action that could not work, only Check again.
+# The message is longer than the card at 200% text, so it is read by name and never required to lie in the viewport.
+function Assert-ManagedSetupBlocked([string] $Description) {
+    $null = Wait-ManagedPolicyName 'FirstRunPrerequisiteStatus' (Get-ResourceValue 'ManagedSetupContainersBlocked') `
+        "${Description}: the first step of the setup card says that containers are turned off"
+    Wait-ManagedPolicyButtonAbsentOrDisabled 'FirstRunSessionAction' "${Description}: the setup card offers Create session although WSLc refused containers."
+    Wait-ManagedPolicyButtonAbsentOrDisabled 'FirstRunStorageAction' "${Description}: the setup card offers a storage action although WSLc refused containers."
+    $action = Wait-ForUi {
+        $enabled = @(@('FirstRunCheckAgain', 'FirstRunStorageAction', 'FirstRunSessionAction') |
+            ForEach-Object { By-Id $_ } | Where-Object { $_ -and $_.Current.IsEnabled })
+        if ($enabled.Count -eq 1) { $enabled[0] }
+    } "${Description}: the setup card has exactly one action"
+    if ($action.Current.AutomationId -cne 'FirstRunCheckAgain' -or
+        $action.Current.Name -cne (Get-ResourceValue 'FirstRunActionCheckAgain')) {
+        throw "${Description}: the one action of the setup card is '$($action.Current.Name)' ($($action.Current.AutomationId)), not Check again."
+    }
+}
+
+function Assert-ManagedPolicyJourney {
+    if ($Language) { throw '-ManagedPolicy compares the English text of the pages; run it without -Language.' }
+    $blocked = Get-ResourceValue 'ManagedSetupContainersBlocked'
+
+    # The policy says Blocked, and WSLc accepts the first discovery. WSLc wins, so setup offers Create session.
+    $null = Wait-ForUi { By-Id 'FirstRunSetupCard' } 'the setup card at startup'
+    $create = Wait-InViewport {
+        $element = By-Id 'FirstRunSessionAction'
+        if ($element -and $element.Current.IsEnabled) { $element }
+    } 'Create session, because WSLc accepted although the policy says Blocked'
+    if ($create.Current.Name -cne (Get-ResourceValue 'FirstRunActionCreate')) {
+        throw "The setup card offered '$($create.Current.Name)' instead of Create session."
+    }
+    if (By-Name $blocked) { throw 'The setup card said that containers are turned off before WSLc refused anything.' }
+    Assert-Calls 0 $startupTrace
+
+    # Opening Environment, Copy list and Refresh read only the policy. They change nothing that WSLc said.
+    Select-Navigation 'NavigateEnvironment' 'Environment with a managed policy'
+    $null = Wait-ForUi { By-Id 'EnvironmentPageReady' } 'the Environment page'
+    Assert-ManagedPolicySection
+    foreach ($theme in 'Light', 'Dark') {
+        Set-DialogAppearance $theme
+        Select-Navigation 'NavigateEnvironment' "Environment in the $theme theme"
+        $null = Wait-ForUi {
+            $page = By-Id 'PageTitle'
+            $page -and $page.Current.ItemStatus.Contains(";Theme=$theme;")
+        } "$theme theme rendering on Environment"
+        $null = Wait-InViewport { By-Id 'EnvironmentManagedRefresh' } "Refresh in the $theme theme"
+        Save-DetailsScreenshot "environment-managed-policy-$theme"
+    }
+    Set-DialogAppearance 'Light'
+    Select-Navigation 'NavigateContainers' 'Containers after the policy was read again'
+    $null = Wait-InViewport {
+        $element = By-Id 'FirstRunSessionAction'
+        if ($element -and $element.Current.IsEnabled) { $element }
+    } 'Create session after the policy was read again, because WSLc has not said anything new'
+    if (By-Name $blocked) { throw 'Reading the policy again turned the acceptance of WSLc into a refusal.' }
+    Assert-Calls 0 $startupTrace
+
+    # Discovery reads the policy too, so the line that says when Refresh read it goes: it would name a read that is no
+    # longer the last one. Then discovery asks WSLc again, and now WSLc refuses.
+    Select-Navigation 'NavigateEnvironment' 'Environment before the discovery that WSLc refuses'
+    Invoke-Button 'EnvironmentManagedRefresh'
+    $readPrefix = (Get-ResourceValue 'ManagedPolicyRead') -replace '\{0\}.*$', ''
+    $null = Wait-ForUi {
+        $status = By-Id 'EnvironmentManagedStatus'
+        if ($status -and $status.Current.Name.StartsWith($readPrefix, [StringComparison]::Ordinal)) { $status }
+    } 'the line that says when Refresh read the policy'
+    Invoke-Button 'EnvironmentDiscoverButton'
+    $refusedTrace = "$startupTrace,gate:Discover"
+    $null = Wait-ForUi { if (-not (By-Id 'EnvironmentManagedStatus')) { $true } } 'the line that said when the policy was read goes when discovery reads it again'
+    Assert-Calls 0 $refusedTrace
+    # The notice says so plainly, and the card says it first.
+    foreach ($key in 'DiscoveryNoticeContainersBlockedTitle', 'WslcFailureContainersBlocked') {
+        $notice = Get-ResourceValue $key
+        $null = Wait-InViewport { By-Name $notice } "the notice says: $notice"
+    }
+    Select-Navigation 'NavigateContainers' 'Containers after WSLc refused containers'
+    Assert-ManagedSetupBlocked 'After the discovery that WSLc refused'
+    foreach ($theme in 'Light', 'Dark') {
+        Set-DialogAppearance $theme
+        Select-Navigation 'NavigateContainers' "Containers in the $theme theme"
+        Assert-ManagedSetupBlocked "In the $theme theme"
+        Save-DetailsScreenshot "setup-containers-blocked-$theme"
+    }
+    Set-DialogAppearance 'Light'
+    Select-Navigation 'NavigateContainers' 'Containers before Check again'
+
+    # Check again asks WSLc again. It refuses again, so nothing changes, and nothing that could not work appears.
+    Invoke-Button 'FirstRunCheckAgain'
+    Assert-Calls 0 "$refusedTrace,gate:Discover"
+    Assert-ManagedSetupBlocked 'After Check again'
+    Write-Host "PASS: WSLc's answer wins on both sides: the card offered Create session while WSLc accepted, said first that containers are turned off once WSLc refused, and offered only Check again; $refusedTrace,gate:Discover"
+}
+
+# A policy that is not set is neither Allowed nor Blocked. The -ImagePicker fixture sets only a list of registries (three), so on
+# Environment the two switches say Not configured and the list says Allowed. It runs at the end of that journey, where the
+# fake runtime stays untouched: reading the policy asks WSLc nothing.
+function Assert-ManagedPolicyNotConfigured {
+    Select-Navigation 'NavigateEnvironment' 'Environment with only a list of registries set'
+    $null = Wait-ForUi { By-Id 'EnvironmentPageReady' } 'the Environment page with only a list of registries set'
+    $null = Wait-InViewport { By-Id 'EnvironmentManagedRefresh' } 'Refresh in Managed by your organization'
+    $listed = (Get-ResourceValue 'ManagedPolicyRegistriesAllowedMany') -f 3
+    $rows = @(
+        @('EnvironmentManagedContainers', (Get-ManagedPolicyRowName 'ManagedPolicyContainersLabel' 'ManagedPolicyStateNotConfigured' (Get-ResourceValue 'ManagedPolicyContainersNotConfigured'))),
+        @('EnvironmentManagedPrivileged', (Get-ManagedPolicyRowName 'ManagedPolicyPrivilegedLabel' 'ManagedPolicyStateNotConfigured' (Get-ResourceValue 'ManagedPolicyPrivilegedNote'))),
+        @('EnvironmentManagedRegistries', (Get-ManagedPolicyRowName 'ManagedPolicyRegistriesLabel' 'ManagedPolicyStateAllowed' $listed))
+    )
+    foreach ($expected in $rows) {
+        $row = Wait-InViewport { By-Id $expected[0] } "$($expected[0]) row"
+        if ($row.Current.Name -cne $expected[1]) {
+            throw "$($expected[0]) exposed '$($row.Current.Name)' instead of '$($expected[1])'."
+        }
+    }
+    Write-Host 'PASS: Managed by your organization says Not configured for the two switches that are not set and Allowed for the list that is.'
+}

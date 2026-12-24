@@ -1045,6 +1045,31 @@ public sealed class ResponsivePageSourceContractTests
             StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void EnvironmentSectionManagedByYourOrganizationIsTheLastCardSoALongListPushesNothingDown()
+    {
+        var page = Load("Environment");
+        var content = Named(page, "EnvironmentContent");
+
+        // A long list continues down the page, so the section stands where it pushes nothing else down: after the tiles and
+        // after the capabilities.
+        var order = content.Elements()
+            .Select(child => (string?)child.Attribute(xaml + "Name") ??
+                (string?)child.Attribute("AutomationProperties.AutomationId"))
+            .OfType<string>()
+            .Where(name => name is "TileGrid" or "EnvironmentCapabilitiesCard" or "ManagedPolicyCard")
+            .ToArray();
+        Assert.Equal(["TileGrid", "EnvironmentCapabilitiesCard", "ManagedPolicyCard"], order);
+        Assert.Equal("ManagedPolicyCard", (string?)content.Elements().Last().Attribute(xaml + "Name"));
+
+        // The cards are the children of one vertical stack, and nothing moves a card or the keyboard focus, so the order of
+        // reading and of the Tab key is the order on screen.
+        Assert.DoesNotContain(page.Descendants().Attributes(), attribute =>
+            attribute.Name.LocalName is "TabIndex" or "XYFocusUp" or "XYFocusDown" or "XYFocusKeyboardNavigation");
+        Assert.DoesNotContain(content.Elements().Attributes(), attribute =>
+            attribute.Name.LocalName is "Grid.Row" or "Canvas.Top" or "Canvas.ZIndex");
+    }
+
     private static IEnumerable<XElement> ContentChildren(XElement element) =>
         element.Elements().Where(child => !child.Name.LocalName.Contains('.'));
 

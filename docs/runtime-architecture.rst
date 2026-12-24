@@ -732,6 +732,114 @@ recommends Linux-resident bind-mount data for better performance than
 Windows-host paths. See `Docker file performance`_.
 The diagram supplies no comparative benchmark or zero-overhead claim.
 
+Compose boundary for multi-container stacks
+-------------------------------------------
+
+This section is for a developer who plans multi-container stacks for 2.1 or
+later. It records what exists, what is switched off and what has to be true
+before anyone connects the two. It is a boundary and not a design, and it
+promises no version.
+
+**What exists, and what can be reused.** ``src\PodWin.Compose`` has a parser for
+a subset of the Compose file format, a project parser that reads only the files
+it is given, a planner that turns a parsed project into an in-memory preview,
+and ``ComposeRunner``. The library depends on ``PodWin.Core`` and on the
+YamlDotNet package, which reads the YAML. A plan
+reuses Core's reviewed exact-session command builders, so it names the session
+and never holds shell text. The runner takes its executor, inspector, gate and
+delay as injected ports, so a later adapter changes neither the parser nor the
+planner. The subset, the dispositions and the runner's rules are in
+`compose-supported-subset.rst <compose-supported-subset.rst>`_,
+`compose-compatibility-matrix.rst <compose-compatibility-matrix.rst>`_ and
+`compose-runner.rst <compose-runner.rst>`_.
+
+**What stays switched off.** The library is tested, and nothing in the app
+reaches it:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 60 40
+
+   * - Switch
+     - Test that holds it
+   * - The app, the presentation layer, Core and the MCP server do not
+       reference ``PodWin.Compose``. Only the test project does.
+     - ``ComposeBoundaryTests``
+   * - The Compose page is hidden in every channel, and the page itself is an
+       unavailable placeholder.
+     - ``StoreReadinessTests.ComposeCapabilityHidesTheDestinationEverywhere``
+   * - The runner's default gate denies before any port is called.
+     - ``ComposeRunnerTests.DefaultGateDeniesBeforeAnyPortCall``
+   * - A parsed document and a plan are never ready to run:
+       ``IsExecutionReady`` is always false.
+     - ``ComposeParserTests`` and ``ComposePlannerTests``
+
+**What WSLc lacks.** WSLc 3.1.0, the version PodWin is built with, has no
+``compose`` command. The command list in `WSLc commands`_ has container, image,
+network, registry, settings, system and volume commands and a few shortcuts,
+and nothing for Compose (checked on December 23, 2026). A stack would have to be
+made of ordinary commands that PodWin sends itself, one container, network or
+volume at a time. For PodWin to hand a stack to WSLc instead, a ``compose``
+command or SDK type would have to:
+
+- take the exact session name and never use a default session;
+- print its plan without changing anything, so that PodWin can show every
+  container before anyone confirms;
+- report a result for each container in machine-readable form; and
+- refuse because of policy as the other commands do, with ``0x8004060C`` and
+  ``0x8004060D``.
+
+**How consent would work.** A stack is one decision with many effects, so the
+person confirms one plan that shows all of them:
+
+1. One plan. The dialog names the exact session, then every container in start
+   order with its image, ports, mounts and the names of its environment
+   variables, and every network and volume that would be created. The values of
+   variables stay hidden.
+2. Every container named. The list never says "and 3 more": it scrolls, and each
+   name is the exact name that WSLc would use.
+3. One confirmation for that plan and that session. A changed plan, another
+   session or a changed file voids it and asks again. The gate approves the plan
+   and the session before the inspection and again just before the first
+   container is started, as ``ComposeRunner`` already does.
+4. A result for each container, not one for the stack: started, started from
+   stopped, skipped because it was already running, failed, timed out, canceled
+   or not attempted. The run stops at the first failure and has no rollback, so
+   the result says which containers were left running. It then says whether the
+   list was read again, as every result banner does.
+
+WSLc's answer wins for a stack as it does for one container. A refusal because
+of policy ends in the result of that container with the plain message, and the
+rest are not attempted. If the organization turned off WSL containers, there is
+nothing to confirm.
+
+**What has to exist before code starts.**
+
+- A decision between PodWin's own runner on ordinary commands and a WSLc
+  ``compose`` command, if WSLc has one by then. Only the first exists today.
+- A production executor and inspector for the runner's ports on the reviewed
+  routes. The library has none, and neither may boot a VM or select a default
+  session.
+- An owner-held exact session that is confirmed Running, and the production
+  consent and ownership qualification that ``compose-runner.rst`` names.
+- The consent dialog above, with journeys at 200% text and in High Contrast, and
+  its strings in all five languages.
+- A decision on rollback. The runner has no cleanup port.
+- Checks on real x64 and ARM64 PCs, kept apart from the fake journeys.
+- In the same change that connects the app: an update of
+  ``ComposeBoundaryTests`` and of every statement that says PodWin does not load or run
+  Compose files. Those are the README, the *Limits* and the other statements of the user
+  guide, and ``docs\distribution\store-listing.md``. The files in ``store-submission`` say
+  nothing about Compose today, and they stay that way until a release connects the library.
+
+**What PodWin must not claim.** That it is compatible with Docker Compose, in
+full or in part; that it loads, runs or understands a ``compose.yaml`` today;
+that it provides a Docker API, a Docker Engine or Kubernetes; that WSLc has a
+``compose`` command; or that every Compose key works. The subset in the
+compatibility matrix is all that the parser and planner handle. Until a release
+connects the library, the README, the user guide and ``store-listing.md`` keep
+saying that PodWin does not load or run Compose files.
+
 Provenance and scope
 --------------------
 
@@ -787,6 +895,7 @@ For implemented app workflows and error recovery, see the
 .. _WSLc guest channels: https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/wslcsession/WSLCVirtualMachine.cpp#L730-L775
 .. _WSLc internal client: https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/wslcsession/WSLCSessionRuntime.cpp#L433-L448
 .. _WSLc settings: https://learn.microsoft.com/windows/wsl/wsl-container-settings
+.. _WSLc commands: https://github.com/microsoft/WSL/blob/3.1.0/src/windows/wslc/commands/RootCommand.cpp
 .. _WSLc lifetime: https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/wslcsession/WSLCSession.cpp#L361-L451
 .. _WSLc VM source: https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/wslcsession/WSLCVirtualMachine.cpp
 .. _WSL security: https://wsl.dev/technical-documentation/security/

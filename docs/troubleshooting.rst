@@ -69,11 +69,24 @@ again**. If you don't manage this PC, ask your administrator.
   updates WSL for you.
 * **WSL containers are turned off:** A Windows policy (``AllowWSLContainer``) turns
   off WSL containers on this PC, so the WSLc client stops before it lists anything.
-  **Create session** and **Reconnect** show the same reason. PodWin cannot change the
-  policy. Ask your administrator, then choose **Retry discovery**.
+  **Create session** and **Reconnect** show the same reason. So do a container action, opening
+  a shell, the removal of an image, creating or deleting a volume or a network, connecting a
+  container to a network or disconnecting it, and the details, logs and resource usage views
+  (live usage too), and the networks view of the PodWin session while it is the connection,
+  when your administrator turns containers off while PodWin is open: nothing changed, and the
+  result names the policy and your administrator. **Set up PodWin** says so
+  first and offers no **Create session**, and **Environment** shows **WSL containers** as
+  **Blocked** under **Managed by your organization**. PodWin cannot change the
+  policy. Ask your administrator, then choose **Retry discovery** or, on **Set up PodWin**,
+  **Check again**. **Pull & run** shows the reason in its pull and in its run. The watch of
+  session events still says only that its stream failed.
 * **Your organization does not allow images from a registry:** A policy on this PC
   limits which registries WSLc may use, so an image pull from another registry stops
   with this reason. Use an allowed registry or ask your administrator.
+* **Couldn't read under Managed by your organization:** PodWin couldn't read one of the
+  policies, and its row says why: Windows refused access to it, or its value has the wrong type
+  or isn't 0 or 1. This is not a block, and PodWin turns nothing off because of it. WSLc still
+  decides what happens. Ask your administrator, then choose **Refresh** in the section.
 * **No existing WSLc sessions:** Discovery worked but found none. Select **Create session** to
   create your PodWin session. Containers from Docker Desktop, Podman, or Rancher Desktop never
   appear in PodWin.
