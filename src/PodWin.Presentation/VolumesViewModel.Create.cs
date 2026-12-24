@@ -12,6 +12,10 @@ public sealed partial class VolumesViewModel
     public Func<long?> FreeBytes { get; set; } = static () => null;
 
     /// <summary>The new row was selected after a successful create. The page brings it into view.</summary>
+    /// <remarks>
+    /// It is also raised for the read that settles a create whose list read failed or didn't show the volume yet, because
+    /// that is the first time that the list can show the row.
+    /// </remarks>
     public event EventHandler<VolumeListItem>? CreatedRowSelected;
 
     /// <summary>
@@ -209,6 +213,14 @@ public sealed partial class VolumesViewModel
     private OperationReport? ObservedCreate(VolumeInventory snapshot) =>
         unconfirmedCreate is { } pending && snapshot.Session == connectedSession
             ? CreateReport(pending.Status, pending.Name, snapshot)
+            : null;
+
+    // The volume that a read settled, when the list shows it. It is called only for the read that settled the result, so the
+    // row is selected and brought into view once. A create that WSLc left unknown is not called created, and selects no row.
+    private string? SettledCreate(VolumeInventory snapshot) =>
+        unconfirmedCreate is { Status: ResourceCreateStatus.Succeeded } pending &&
+        snapshot.Session == connectedSession && Lists(snapshot, pending.Name)
+            ? pending.Name
             : null;
 
     // The new row must be on screen. A filter that hides it is cleared, because a created volume that can't be seen

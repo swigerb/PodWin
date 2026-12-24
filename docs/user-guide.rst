@@ -1141,6 +1141,9 @@ repeats it by itself. Then it reads the list once and shows one result:
 * **Volume {name} created. The list doesn't show it yet.** Choose **Refresh inventory** to read the list again.
 * **Volume {name} created. Inventory refresh failed.** Choose **Refresh inventory** to read the list again.
 
+When that read shows the volume, the result changes to **Volume {name} created**, and the new row is selected and in
+view, as when the list was read at once.
+
 **Delete an unused volume**
 
 Each volume row has an actions menu with **Delete**, and the volume details dialog
@@ -1247,6 +1250,9 @@ and the name. PodWin never repeats it by itself. Then it reads the list once and
   refreshed list shows the network.
 * **Network {name} created. The list doesn't show it yet.** Choose **Refresh inventory** to read the list again.
 * **Network {name} created. Inventory refresh failed.** Choose **Refresh inventory** to read the list again.
+
+When that read shows the network, the result changes to **Network {name} created**, and the new row is in view, as when
+the list was read at once.
 
 **Connect or disconnect a container**
 
