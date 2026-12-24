@@ -1992,6 +1992,13 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             connectedSession is { } session &&
             session == sessionFlow.Target)
             viewModel.Containers.MarkSessionStopped(DateTimeOffset.Now);
+        // WSLc refused Create session because the organization turned off WSL containers. That is its answer, so the setup
+        // card says it now and offers no session action, instead of keeping an older "accepted" until Check again.
+        if (sessionFlow.RefusedByPolicy)
+        {
+            viewModel.Policy.NoteAnswer(WslcContainersAnswer.Refused);
+            ApplyFirstRunSetup();
+        }
         var severity = state switch
         {
             SessionLaunchFlowState.Running => InfoBarSeverity.Success,
@@ -2352,6 +2359,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             : viewModel.Environment?.MeetsBaseline == true
                 ? FirstRunPrerequisiteState.Ready
                 : FirstRunPrerequisiteState.NeedsAttention;
+        // The organization may have turned off WSL containers. The first step says so, and no session action is offered.
+        prerequisites = ManagedSetupNotice.Gate(prerequisites, viewModel.ManagedSetup.Update());
         var retained = sessionFlyout.RetainedSessionState;
         var retainedProbeUnknown = retained == RetainedSessionProbeResult.Unknown;
         var retainedProbeExhausted =

@@ -502,6 +502,49 @@ function Save-ShellStatusScreenshots([string] $Name, [string] $Expected) {
     $script:phase = $returnPhase
 }
 
+# A button that was just scrolled to is in place when two looks, a pause apart, find it wholly inside the window at the same
+# place. One look is not enough on a page that is still settling. A result bar that has just opened corrects the scroll of the
+# viewer that it shares with the toolbar, for 1.5 seconds and up to 10 on a slow PC. It takes the scroll and the focus that UI
+# Automation moves for its own (docs\accessibility.rst), so one look can find the button in view and the next can find it
+# scrolled away. A look that doesn't find the button in view scrolls to it again. That scroll moves no focus, which the bar takes
+# for the scroll of a person who takes over, and the correction ends (ScrollRevealGuard). A button that never stays in view
+# fails the wait and says where it was last, so a button that really is cut off still fails.
+function Wait-ForStableBounds([scriptblock] $Find, [string] $Description) {
+    $seen = [pscustomobject]@{ Bounds = $null; Reading = $null }
+    try {
+        return Wait-ForUi {
+            $element = & $Find
+            if (-not $element) { $seen.Bounds = $null; return }
+            try {
+                $viewport = $window.Current.BoundingRectangle
+                $offscreen = $element.Current.IsOffscreen
+                $bounds = $element.Current.BoundingRectangle
+                $seen.Reading = "IsOffscreen=$offscreen; Bounds=$bounds; Viewport=$viewport"
+                if (-not $offscreen -and -not $viewport.IsEmpty -and (Test-BoundsInViewport $bounds $viewport)) {
+                    $stays = $null -ne $seen.Bounds -and
+                        [Math]::Abs($seen.Bounds.Left - $bounds.Left) -le 1 -and
+                        [Math]::Abs($seen.Bounds.Top - $bounds.Top) -le 1 -and
+                        [Math]::Abs($seen.Bounds.Right - $bounds.Right) -le 1 -and
+                        [Math]::Abs($seen.Bounds.Bottom - $bounds.Bottom) -le 1
+                    $seen.Bounds = $bounds
+                    if ($stays) { return $element }
+                    return
+                }
+                $seen.Bounds = $null
+                Show-Element $element
+            }
+            catch {
+                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+                $seen.Bounds = $null
+            }
+        } $Description
+    }
+    catch {
+        if ($seen.Reading) { [Console]::Error.WriteLine("VisibleBoundsFailed; $($seen.Reading)") }
+        throw
+    }
+}
+
 function Invoke-Button([string] $Id, [switch] $Popup, [switch] $DialogFooter, [switch] $Prefix) {
     $lookup = {
         if ($Prefix) { By-IdPrefix $Id; return }
@@ -559,14 +602,11 @@ function Invoke-Button([string] $Id, [switch] $Popup, [switch] $DialogFooter, [s
                 $element = & $lookup
                 if ($element -and $element.Current.IsEnabled) { $element }
             } "$Id visible after focus request"
+            Assert-VisibleBounds $button $window.Current.BoundingRectangle "$Id button"
         }
         else {
-            $button = Wait-ForUi {
-                $element = & $lookup
-                if ($element -and (Test-VisibleBounds $element $window.Current.BoundingRectangle)) { $element }
-            } "$Id visible after focus request"
+            $button = Wait-ForStableBounds $lookup "$Id visible after focus request"
         }
-        Assert-VisibleBounds $button $window.Current.BoundingRectangle "$Id button"
     }
     $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }

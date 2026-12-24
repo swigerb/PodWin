@@ -61,6 +61,7 @@
         $primary.Current.Name -cne 'Remove image') {
         throw 'The opted-out image Remove confirmation did not restore its accessible force state and action.'
     }
+    Assert-ConsentReadable 'Image Remove consent' 'smoke:latest (fedcba987654)'
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id 'ConsentFieldValue0') } `
         'image Remove confirmation to close after Cancel'

@@ -507,26 +507,38 @@ function Assert-FooterSnapshotText([string] $Scenario) {
         '8 containers · 0 images · Read …'
     }
 
-    $element = By-Id 'SnapshotText'
-    $actual = Get-UiDiagnosticValue {
-        if ($element) { [string]$element.Current.Name }
-    } '<missing>'
-    $match = [regex]::Match(
-        $actual,
-        $expectedPattern,
-        [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
-    $capturedTime = [System.DateTimeOffset]::MinValue
-    $timeValid = $match.Success -and [System.DateTimeOffset]::TryParse(
-        $match.Groups['Time'].Value,
-        [System.Globalization.CultureInfo]::CurrentCulture,
-        [System.Globalization.DateTimeStyles]::AllowWhiteSpaces,
-        [ref]$capturedTime)
+    # The footer shows the count of the first inventory read, and the session status says Connected before that read has
+    # arrived. Until then the line is empty and UI Automation gives it no name, and a line that is there can still be the count
+    # of an earlier read. So the line is read again, for as long as the other waits of this script last, until it has the count
+    # of the scenario. A line that stays wrong fails with the text that was read last.
+    $seen = [pscustomobject]@{ Actual = '<missing>'; Reads = 0 }
+    $waitStarted = [DateTime]::UtcNow
+    $timeValid = [bool] (Wait-ForUiOptional {
+        $seen.Reads++
+        $element = By-Id 'SnapshotText'
+        $seen.Actual = Get-UiDiagnosticValue {
+            if ($element) { [string]$element.Current.Name }
+        } '<missing>'
+        $match = [regex]::Match(
+            $seen.Actual,
+            $expectedPattern,
+            [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+        $capturedTime = [System.DateTimeOffset]::MinValue
+        $match.Success -and [System.DateTimeOffset]::TryParse(
+            $match.Groups['Time'].Value,
+            [System.Globalization.CultureInfo]::CurrentCulture,
+            [System.Globalization.DateTimeStyles]::AllowWhiteSpaces,
+            [ref]$capturedTime)
+    } ($TimeoutSeconds * 1000))
+    $actual = $seen.Actual
 
     if (-not $timeValid) {
         $scenarioSafe = Get-UiDiagnosticValue { $Scenario } '<missing>'
         $expectedSafe = Get-UiDiagnosticValue { $expected } '<missing>'
         $actualSafe = Get-UiDiagnosticValue { $actual } '<missing>'
         [Console]::Error.WriteLine("FooterSnapshotFailed; Scenario=$scenarioSafe; Expected=$expectedSafe; Actual=$actualSafe")
+        $waitedMilliseconds = [int] ([DateTime]::UtcNow - $waitStarted).TotalMilliseconds
+        [Console]::Error.WriteLine("FooterSnapshotWaited; Scenario=$scenarioSafe; Reads=$($seen.Reads); WaitedMilliseconds=$waitedMilliseconds")
         throw "FooterSnapshotFailed; Scenario=$scenarioSafe"
     }
 

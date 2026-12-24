@@ -1,4 +1,3 @@
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -11,6 +10,7 @@ public sealed partial class NetworkCreateDialog : ContentDialog, IAsyncDisposabl
     private readonly (Control Field, TextBlock Message)[] fieldMessages;
     private readonly FormMessageAnnouncer announcer;
     private readonly FormDialogViewport viewport;
+    private readonly ScrollReveal reveal;
 
     public NetworkCreateDialog(NetworkCreateViewModel viewModel)
     {
@@ -18,6 +18,7 @@ public sealed partial class NetworkCreateDialog : ContentDialog, IAsyncDisposabl
         InitializeComponent();
         Bindings.Update();
         viewport = new(this, DialogBody);
+        reveal = new(this, FormScroll);
         fieldMessages = [(NameBox, NameError), (SubnetBox, SubnetError), (GatewayBox, GatewayError), (OptionsBox, OptionsError)];
         foreach (var (field, message) in fieldMessages)
             AutomationProperties.GetDescribedBy(field).Add(message);
@@ -37,6 +38,7 @@ public sealed partial class NetworkCreateDialog : ContentDialog, IAsyncDisposabl
     {
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
         announcer.Dispose();
+        reveal.Stop();
         viewport.Dispose();
         return ValueTask.CompletedTask;
     }
@@ -64,8 +66,7 @@ public sealed partial class NetworkCreateDialog : ContentDialog, IAsyncDisposabl
             // A message inside the advanced group must not stay out of sight behind a closed group.
             if (ViewModel.Messages.HasAdvanced)
                 AdvancedExpander.IsExpanded = true;
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low,
-                () => FormMessageAnnouncer.RevealMessageOfFocusedField(XamlRoot, fieldMessages));
+            reveal.Show(() => ScrollReveal.FocusedFieldMessage(XamlRoot, fieldMessages));
         }
         else if (e.PropertyName == nameof(NetworkCreateViewModel.Plan))
             announcer.Edited();

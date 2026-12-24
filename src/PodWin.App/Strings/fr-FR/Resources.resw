@@ -6400,6 +6400,108 @@ Ports : {5}</value>
   <data name="WslcFailureRegistryBlocked" xml:space="preserve">
     <value>Votre organisation n'autorise pas les images de ce registre. Utilisez un registre autorisé ou contactez votre administrateur.</value>
   </data>
+  <data name="ManagedPolicyHeading" xml:space="preserve">
+    <value>Géré par votre organisation</value>
+  </data>
+  <data name="ManagedPolicyCaption" xml:space="preserve">
+    <value>Votre organisation définit ces stratégies WSL. PodWin les lit à l'ouverture de cette page, quand vous choisissez Actualiser, quand vous ouvrez Extraire l'image et quand il recherche des sessions. Il ne les modifie jamais.</value>
+  </data>
+  <data name="ManagedPolicyContainersLabel" xml:space="preserve">
+    <value>Conteneurs WSL</value>
+  </data>
+  <data name="ManagedPolicyPrivilegedLabel" xml:space="preserve">
+    <value>Conteneurs privilégiés</value>
+  </data>
+  <data name="ManagedPolicyRegistriesLabel" xml:space="preserve">
+    <value>Registres autorisés</value>
+  </data>
+  <data name="ManagedPolicyStateAllowed" xml:space="preserve">
+    <value>Autorisé</value>
+  </data>
+  <data name="ManagedPolicyStateBlocked" xml:space="preserve">
+    <value>Bloqué</value>
+  </data>
+  <data name="ManagedPolicyStateNotConfigured" xml:space="preserve">
+    <value>Non configuré</value>
+  </data>
+  <data name="ManagedPolicyStateCouldNotRead" xml:space="preserve">
+    <value>Lecture impossible</value>
+  </data>
+  <data name="ManagedPolicyContainersBlocked" xml:space="preserve">
+    <value>Votre organisation a désactivé les conteneurs WSL. Contactez votre administrateur si vous en avez besoin.</value>
+  </data>
+  <data name="ManagedPolicyContainersNotConfigured" xml:space="preserve">
+    <value>Aucune règle n'est définie, donc WSL autorise les conteneurs.</value>
+  </data>
+  <data name="ManagedPolicyPrivilegedNote" xml:space="preserve">
+    <value>PodWin ne démarre jamais de conteneurs privilégiés.</value>
+  </data>
+  <data name="ManagedPolicyRegistriesNotConfigured" xml:space="preserve">
+    <value>Aucune liste n'est définie, donc WSL télécharge des images depuis n'importe quel registre.</value>
+  </data>
+  <data name="ManagedPolicyRegistriesAllowedOne" xml:space="preserve">
+    <value>WSL télécharge des images uniquement depuis ce registre.</value>
+  </data>
+  <data name="ManagedPolicyRegistriesAllowedMany" xml:space="preserve">
+    <value>WSL télécharge des images uniquement depuis ces {0} registres.</value>
+  </data>
+  <data name="ManagedPolicyCouldNotRead" xml:space="preserve">
+    <value>PodWin n'a pas pu lire cette stratégie. WSLc décide de ce qui se passe.</value>
+  </data>
+  <data name="ManagedPolicyReasonAccessDenied" xml:space="preserve">
+    <value>Windows a refusé l'accès.</value>
+  </data>
+  <data name="ManagedPolicyReasonWrongType" xml:space="preserve">
+    <value>La valeur n'est pas du bon type.</value>
+  </data>
+  <data name="ManagedPolicyReasonInvalidValue" xml:space="preserve">
+    <value>La valeur n'est ni 0 ni 1.</value>
+  </data>
+  <data name="ManagedPolicyReasonFailed" xml:space="preserve">
+    <value>Windows n'a pas pu la lire.</value>
+  </data>
+  <data name="ManagedPolicyRowName" xml:space="preserve">
+    <value>{0} : {1}</value>
+  </data>
+  <data name="ManagedPolicyRowNameDetail" xml:space="preserve">
+    <value>{0} : {1}. {2}</value>
+  </data>
+  <data name="ManagedPolicyRefresh" xml:space="preserve">
+    <value>Actualiser</value>
+  </data>
+  <data name="ManagedPolicyRefreshName" xml:space="preserve">
+    <value>Actualiser la stratégie de l'organisation</value>
+  </data>
+  <data name="ManagedPolicyCopyList" xml:space="preserve">
+    <value>Copier la liste</value>
+  </data>
+  <data name="ManagedPolicyCopyListName" xml:space="preserve">
+    <value>Copier la liste des registres autorisés</value>
+  </data>
+  <data name="ManagedPolicyCopied" xml:space="preserve">
+    <value>La liste des registres autorisés a été copiée.</value>
+  </data>
+  <data name="ManagedPolicyCopyFailed" xml:space="preserve">
+    <value>La liste n'a pas pu être copiée.</value>
+  </data>
+  <data name="ManagedPolicyRead" xml:space="preserve">
+    <value>Dernière lecture : {0}.</value>
+  </data>
+  <data name="ManagedSetupContainersBlocked" xml:space="preserve">
+    <value>Votre organisation a désactivé les conteneurs WSL sur ce PC (stratégie « Autoriser le conteneur WSL »). PodWin ne peut pas créer de session. Contactez votre administrateur, puis choisissez Vérifier à nouveau.</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyContainers" xml:space="preserve">
+    <value>Stratégie des conteneurs WSL</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyPrivileged" xml:space="preserve">
+    <value>Stratégie des conteneurs privilégiés</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyRegistries" xml:space="preserve">
+    <value>Stratégie de la liste des registres autorisés</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyConfigured" xml:space="preserve">
+    <value>Configurée</value>
+  </data>
   <data name="AgentSandboxSettingsScopeHeader.Text" xml:space="preserve">
     <value>Écouteur et réseau</value>
   </data>
@@ -7200,7 +7302,9 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>Sélectionnez une balise ou un condensat de référentiel d'image pouvant être extrait. Un ID d'image local n'est pas une référence d'extraction.</value></data>
   <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>L'essai en bac à sable a été annulé. Rien n'a été créé ni exécuté.</value></data>
   <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>Une autre opération de bac à sable ou un nettoyage des données conservées utilise encore l'unique emplacement de bac à sable. Réessayez plus tard.</value></data>
+  <data name="HumanSandboxTrialSlotHeld" xml:space="preserve"><value>Le bac à sable du dernier essai occupe encore l'unique emplacement de bac à sable. Fermez PodWin pour le libérer, puis relancez l'essai. Le stockage du bac à sable reste sur ce PC. Après avoir fermé puis rouvert PodWin, vous pouvez supprimer ce stockage sous Bacs à sable d'agent &gt; Données de bac à sable conservées.</value></data>
   <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>L'essai en bac à sable n'est pas disponible, car la fonctionnalité d'exécution ou d'application des règles réseau requise n'est pas qualifiée.</value></data>
+  <data name="HumanSandboxTrialHostNotChecked" xml:space="preserve"><value>L'essai en bac à sable n'a pas encore été vérifié sur {0} avec Windows build {1}.</value><comment>{0} is the processor type, x64 or ARM64. {1} is the Windows build number.</comment></data>
   <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>La durée de vie du bac à sable a expiré.</value></data>
   <data name="HumanSandboxTrialTimedOut" xml:space="preserve"><value>Le délai de la commande du bac à sable a expiré après son envoi.</value></data>
   <data name="HumanSandboxTrialStopUnconfirmed" xml:space="preserve"><value>L'arrêt de la commande du bac à sable n'a pas pu être confirmé.</value></data>
@@ -7217,15 +7321,24 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="HumanSandboxTrialFieldCumulative" xml:space="preserve"><value>Limite de sortie cumulée</value></data>
   <data name="HumanSandboxTrialValueSeconds" xml:space="preserve"><value>{0} secondes</value><comment>{0} is the exact configured whole-second limit.</comment></data>
   <data name="HumanSandboxTrialValueBytes" xml:space="preserve"><value>{0:N0} octets UTF-8</value><comment>{0} is the exact configured byte limit.</comment></data>
-  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin extraira la référence d'image exacte par le réseau dans une session de bac à sable distincte. L'essai exécute uniquement cat /etc/os-release, ne donne aucun accès réseau à la charge de travail et stocke la sortie en mémoire uniquement. L'arrêt ou l'expiration ne supprime pas le stockage conservé du bac à sable ; le nettoyage reste une action distincte soumise à consentement.</value></data>
+  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin extraira la référence d'image exacte par le réseau dans une session de bac à sable distincte. PodWin exécute la commande affichée ici, ainsi qu'un petit assistant qui la suit. L'essai ne donne aucun accès réseau à la charge de travail et stocke la sortie en mémoire uniquement. L'arrêt ou l'expiration ne supprime pas le stockage conservé du bac à sable ; le nettoyage reste une action distincte soumise à consentement.</value></data>
   <data name="HumanSandboxTrialConsentPrimary" xml:space="preserve"><value>Exécuter l'essai</value></data>
+  <data name="HumanSandboxTrialProbeHeader" xml:space="preserve"><value>Commande à exécuter</value></data>
+  <data name="HumanSandboxTrialProbeLinuxRelease" xml:space="preserve"><value>Version de Linux</value></data>
+  <data name="HumanSandboxTrialProbeKernelAndArchitecture" xml:space="preserve"><value>Noyau et architecture</value></data>
+  <data name="HumanSandboxTrialProbeCurrentUser" xml:space="preserve"><value>Utilisateur actuel</value></data>
+  <data name="HumanSandboxTrialProbeDiskSpace" xml:space="preserve"><value>Espace disque</value></data>
+  <data name="HumanSandboxTrialProbeTopLevelFolders" xml:space="preserve"><value>Dossiers de premier niveau</value></data>
+  <data name="HumanSandboxTrialProbeChoice" xml:space="preserve"><value>{0} : {1}</value><comment>{0} is the name of the check. {1} is the exact command that it runs.</comment></data>
+  <data name="HumanSandboxTrialProbeMissing" xml:space="preserve"><value>Cette image ne contient pas {0}.</value><comment>{0} is the program that the command needs, such as df.</comment></data>
+  <data name="HumanSandboxTrialProbeNotStarted" xml:space="preserve"><value>Cette image n'a pas pu démarrer {0}. Elle ne le contient peut-être pas.</value><comment>{0} is the program that the command needs, such as df. An image without a shell answers a missing program this way.</comment></data>
   <data name="HumanSandboxTrialSucceeded" xml:space="preserve"><value>La commande s'est terminée avec le code de sortie 0.</value></data>
   <data name="HumanSandboxTrialNonzero" xml:space="preserve"><value>La commande s'est terminée avec le code de sortie observé {0}.</value><comment>{0} is the exact nonzero command exit code.</comment></data>
   <data name="HumanSandboxTrialOutputTruncated" xml:space="preserve"><value>La sortie renvoyée a été limitée et tronquée.</value></data>
   <data name="HumanSandboxTrialCanceledAfterExecute" xml:space="preserve"><value>La commande a été annulée après son envoi ; elle a peut-être été exécutée.</value></data>
   <data name="HumanSandboxTrialCanceledDuringCreate" xml:space="preserve"><value>La création du bac à sable a été annulée. La création n'a pas signalé de réussite, et PodWin ne peut pas prouver qu'il ne reste aucun stockage partiel.</value></data>
   <data name="HumanSandboxTrialCanceledBeforeCreate" xml:space="preserve"><value>L'essai a été annulé avant la création. Rien n'a été créé ni exécuté.</value></data>
-  <data name="HumanSandboxTrialStorageRetained" xml:space="preserve"><value>L'arrêt ou l'annulation ne supprime pas le stockage conservé du bac à sable ; un consentement distinct est requis pour le nettoyage.</value></data>
+  <data name="HumanSandboxTrialStorageRetained" xml:space="preserve"><value>L'arrêt ou l'annulation ne supprime pas le stockage conservé du bac à sable ; un consentement distinct est requis pour le nettoyage. Après avoir fermé puis rouvert PodWin, vous pouvez supprimer ce stockage sous Bacs à sable d'agent &gt; Données de bac à sable conservées.</value></data>
   <data name="HumanSandboxTrialStopRequested" xml:space="preserve"><value>L'arrêt du bac à sable a été demandé, mais il n'a pas encore été confirmé.</value></data>
   <data name="HumanSandboxTrialStopped" xml:space="preserve"><value>L'arrêt du bac à sable a été confirmé.</value></data>
   <data name="HumanSandboxTrialStopCanceled" xml:space="preserve"><value>L'opération d'arrêt a été annulée avant que son résultat puisse être confirmé.</value></data>
@@ -7259,6 +7372,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Résolution de la référence d'extraction exacte avant l'essai.</value></data>
   <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>Un essai en bac à sable est déjà en cours. Attendez son résultat avant d'en lancer un autre.</value></data>
   <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>Aucune référence d'image pouvant être extraite n'est disponible.</value></data>
+  <data name="ImagesTrialArchitectureNoTrial" xml:space="preserve"><value>PodWin ne propose pas d'essai en bac à sable pour elle.</value><comment>The second sentence of the notice for an image that is not built for this PC. The first sentence is the one of the Pull dialog (ImagePickerArchitectureNotice or ImagePickerArchitectureNoticeNone).</comment></data>
   <data name="ImagesTrialDialogOpen" xml:space="preserve"><value>L'essai n'a pas démarré, car une autre boîte de dialogue est ouverte. Fermez-la, puis choisissez à nouveau Essayer en bac à sable.</value></data>
   <data name="ImagesTrialResultNotPresented" xml:space="preserve"><value>Le résultat de l'essai en bac à sable est disponible, mais sa boîte de dialogue n'a pas pu être affichée. Choisissez Afficher le résultat de l'essai en bac à sable.</value></data>
   <data name="ImagesTrialResultStillLive" xml:space="preserve"><value>Un essai précédent en bac à sable a encore un bac à sable actif. Choisissez Afficher le résultat de l'essai en bac à sable pour accéder à Arrêter le bac à sable avant de lancer un autre essai.</value></data>

@@ -218,7 +218,7 @@
                                  Text="{x:Bind Source, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  Loaded="MountSource_Loaded" />
                         <Button Grid.Column="1" VerticalAlignment="Bottom" Content="{x:Bind BrowseText}"
-                                Click="BrowseFolder_Click"
+                                Click="BrowseFolder_Click" Loaded="MountBrowse_Loaded"
                                 AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountBrowse', Number), Mode=OneWay}"
                                 AutomationProperties.Name="{x:Bind BrowseLabel, Mode=OneWay}" />
                     </Grid>
@@ -263,12 +263,12 @@
             </Grid>
         </DataTemplate>
     </ContentDialog.Resources>
-    <Grid MaxHeight="560" RowSpacing="{StaticResource PodWinSpaceMedium}">
+    <Grid x:Name="DialogBody" MaxHeight="560" RowSpacing="{StaticResource PodWinSpaceMedium}">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <ScrollViewer VerticalScrollBarVisibility="Auto"
+        <ScrollViewer x:Name="FormScroll" VerticalScrollBarVisibility="Auto"
                       AutomationProperties.AutomationId="ContainerRunScroll">
             <StackPanel x:Name="FormPanel" MinWidth="360" Spacing="{StaticResource PodWinSpaceMedium}">
                 <InfoBar x:Uid="ContainerRunUnavailable"
@@ -301,7 +301,8 @@
                 <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                     <TextBox x:Name="ArgumentsBox" x:Uid="ContainerRunArguments"
                              AutomationProperties.AutomationId="ContainerRunArguments"
-                             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96"
+                             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96" MaxHeight="144"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
                              FontFamily="{StaticResource PodWinMonospaceFont}"
                              Text="{x:Bind ViewModel.ArgumentsText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     <TextBlock x:Name="ArgumentsError" Style="{StaticResource PodWinFieldErrorStyle}"

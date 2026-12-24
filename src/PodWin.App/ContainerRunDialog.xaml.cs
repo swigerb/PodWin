@@ -17,6 +17,8 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
     private readonly List<(Control Field, TextBlock Message)> rowMessages = [];
     private readonly DispatcherQueueTimer announceTimer;
     private readonly SettledAnnouncement announcement;
+    private readonly ScrollReveal reveal;
+    private readonly FormDialogViewport viewport;
     private readonly CancellationTokenSource closing = new();
 
     public ContainerRunDialog(ContainerRunViewModel viewModel)
@@ -24,6 +26,7 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
         ViewModel = viewModel;
         InitializeComponent();
         Bindings.Update();
+        viewport = new(this, DialogBody);
         // The form of step 2 of "Pull & run" says which step it is, in its title and in the name that assistive technology reads.
         if (viewModel.StepTitle is { } stepTitle)
         {
@@ -44,6 +47,7 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
         announceTimer.Interval = typingPause;
         announceTimer.IsRepeating = false;
         announceTimer.Tick += AnnounceTimer_Tick;
+        reveal = new(this, FormScroll);
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
     }
 
@@ -57,6 +61,8 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
         closing.Cancel();
         closing.Dispose();
+        reveal.Stop();
+        viewport.Dispose();
         announceTimer.Stop();
         announceTimer.Tick -= AnnounceTimer_Tick;
         return ValueTask.CompletedTask;
@@ -98,13 +104,13 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
         Accepted = ViewModel.IsRunEnabled;
         args.Cancel = !Accepted;
         if (!Accepted)
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, RevealFirstMessage);
+            RevealFirstMessage();
     }
 
     private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ContainerRunViewModel.Messages))
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, RevealFocusedFieldMessage);
+            reveal.Show(FocusedFieldMessage);
         else if (e.PropertyName == nameof(ContainerRunViewModel.Validation))
         {
             // Every edit restarts the wait, so a message is announced after typing stops.
@@ -151,32 +157,53 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
     {
         Announce(ViewModel.PresetMessage, "ContainerRunPresetMessage");
         if (ViewModel.PresetMessage.Length > 0)
-            DispatcherQueue.TryEnqueue(
-                DispatcherQueuePriority.Low,
-                () => PresetMessage.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false }));
+            RevealPresetResult();
     }
 
-    // A message can appear below the visible part of the form. Follow it only while the user is in that field.
-    private void RevealFocusedFieldMessage()
+    private void RevealPresetResult() => reveal.Show(PresetResult);
+
+    // The result of a preset action answers the button that was pressed, so it comes into view with that button when both
+    // fit. It is followed only while the result and the focus stay as they were.
+    private ScrollReveal.Target? PresetResult()
     {
-        if (XamlRoot is null)
-            return;
-        var focused = FocusManager.GetFocusedElement(XamlRoot) as DependencyObject;
-        foreach (var (field, message) in fieldMessages.Concat(rowMessages))
-            if (message.Visibility == Visibility.Visible && VisualTree.IsWithin(focused, field))
-                message.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
+        if (XamlRoot is null || !ScrollReveal.HasText(PresetMessage))
+            return null;
+        var text = PresetMessage.Text;
+        var focus = FocusManager.GetFocusedElement(XamlRoot);
+        var button = focus is FrameworkElement element && VisualTree.IsWithin(element, FormPanel) ? element : null;
+        return new ScrollReveal.Target(
+            PresetMessage, button,
+            () => XamlRoot is not null && ScrollReveal.HasText(PresetMessage) &&
+                string.Equals(PresetMessage.Text, text, StringComparison.Ordinal) &&
+                ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), focus));
     }
 
-    // After a preset fills the form, or Review is refused, the first message comes into view, wherever it is.
-    private void RevealFirstMessage()
+    // A message can appear below the visible part of the form. Follow it only while the user is in that field, and show the
+    // field with it when both fit.
+    private ScrollReveal.Target? FocusedFieldMessage() =>
+        ScrollReveal.FocusedFieldMessage(XamlRoot, fieldMessages.Concat(rowMessages));
+
+    // After Review is refused, the first message comes into view, wherever it is. It is followed only while the focus stays
+    // where it was, so focus that assistive technology moves is not scrolled away.
+    private void RevealFirstMessage() => reveal.Show(FirstMessage);
+
+    private ScrollReveal.Target? FirstMessage()
     {
         var first = fieldMessages.Concat(rowMessages)
-            .Where(pair => pair.Message.Visibility == Visibility.Visible && pair.Message.ActualHeight > 0)
-            .Select(pair => (pair.Message, Top: TopOf(pair.Message)))
+            .Select(pair => pair.Message)
+            .Append(GeneralError)
+            .Where(message => ScrollReveal.HasText(message) && message.ActualHeight > 0)
+            .Select(message => (Message: message, Top: TopOf(message)))
             .Where(item => item.Top is not null)
             .OrderBy(item => item.Top)
             .FirstOrDefault();
-        first.Message?.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
+        if (XamlRoot is null || first.Message is not { } shown)
+            return null;
+        var focus = FocusManager.GetFocusedElement(XamlRoot);
+        return new ScrollReveal.Target(
+            shown, null,
+            () => XamlRoot is not null && ScrollReveal.HasText(shown) &&
+                ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), focus));
     }
 
     private double? TopOf(UIElement element)
@@ -219,6 +246,10 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
 
     private void MountSource_Loaded(object sender, RoutedEventArgs e) =>
         DescribeLoaded((Control)sender, "MountSourceError");
+
+    // The message of the Browse button is the result of the picker, so it is shown while the focus is on the button.
+    private void MountBrowse_Loaded(object sender, RoutedEventArgs e) =>
+        DescribeLoaded((Control)sender, "MountBrowseError");
 
     private void Describe(FrameworkElement root, string firstField, string firstMessage, string? secondField = null, string? secondMessage = null)
     {
@@ -318,8 +349,9 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
 
     private void PresetApply_Click(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.ApplySelectedPreset().Applied)
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, RevealFirstMessage);
+        ViewModel.ApplySelectedPreset();
+        // The answer to Apply is the result below its buttons, also when it says what the last result said.
+        RevealPresetResult();
     }
 
     private async void PresetSave_Click(object sender, RoutedEventArgs e) =>

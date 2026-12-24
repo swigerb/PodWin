@@ -105,12 +105,13 @@ public sealed partial class VolumeDetailsViewModel(
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
             if (currentLoad != loadGeneration)
                 return;
             Discard();
-            Status = strings.GetString("VolumeDetailsFailed");
+            // WSLc refuses every call once the organization turned off containers, and the reason is plain.
+            Status = PolicyRefusal.Message(strings, exception) ?? strings.GetString("VolumeDetailsFailed");
         }
         finally
         {

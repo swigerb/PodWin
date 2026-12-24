@@ -604,6 +604,25 @@ public sealed class ContainerLogsUiContractTests
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(follow, @"OptionsExpander\.IsExpanded = true;"));
     }
 
+    // The state line is the one voice that reports a Follow. After a failure the same failure can come back as soon as the
+    // check fails again, and a line is read only when it says something that was not read before, so the start asks the line to
+    // confirm what becomes of it for as long as it lasts (LiveText.Confirming). The one start is the one that is confirmed.
+    [Fact]
+    public void FollowAsksTheAnnouncingStateLineToConfirmItsResult()
+    {
+        var xaml = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml"));
+        var announces = Assert.Single(
+            FindNamed(xaml, "StateLabel").Attributes(), attribute => attribute.Name.LocalName == "LiveText.Announces");
+        Assert.Equal("Polite", announces.Value);
+        string code = File.ReadAllText(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml.cs"));
+        string follow = MethodBody(code, "private async void Follow_Click", "private async void Stop_Click");
+        Assert.Matches(
+            @"await LiveText\.Confirming\(\s*\(\)\s*=>\s*ViewModel\.StartAsync\(lifetime\?\.Token \?\? CancellationToken\.None\),\s*" +
+            @"StateLabel\);",
+            follow);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(code, @"ViewModel\.StartAsync\("));
+    }
+
     [Fact]
     public void LogsStatusesStayWithOptionsAndExportAndAnnounceAfterLayout()
     {

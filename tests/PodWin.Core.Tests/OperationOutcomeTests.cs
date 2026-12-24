@@ -179,6 +179,27 @@ public sealed class OperationOutcomeTests
     }
 
     [Fact]
+    public void OnlyTheReadThatSettlesAResultSaysSo()
+    {
+        var other = new RuntimeSession(71, "PodWin");
+        var outcome = Banner();
+        outcome.Show(new(OperationResult.Succeeded, "Archive loaded"), session, InventoryRefresh.Failed);
+
+        // A read of another session, a read that names none and a read that is not newer than the result prove nothing.
+        Assert.False(outcome.NoteRefreshed(other, Later()));
+        Assert.False(outcome.NoteRefreshed(null, Later()));
+        Assert.False(outcome.NoteRefreshed(session, DateTimeOffset.UtcNow.AddMinutes(-5)));
+
+        // The first newer read of its own session settles it, and a read after that settles nothing.
+        Assert.True(outcome.NoteRefreshed(session, Later(2)));
+        Assert.False(outcome.NoteRefreshed(session, Later(3)));
+
+        // A result whose own read worked has nothing left to settle.
+        outcome.Show(new(OperationResult.Succeeded, "Archive loaded"), session, InventoryRefresh.Succeeded);
+        Assert.False(outcome.NoteRefreshed(session, Later(4)));
+    }
+
+    [Fact]
     public void TheStaleNoticeStepsAsideOnlyWhileTheBannerOffersTheRefresh()
     {
         var containers = new ContainersViewModel(strings);
@@ -430,7 +451,7 @@ public sealed class OperationOutcomeTests
         Assert.Contains("pageChanged: Math.Abs(viewer.ExtentHeight - look.Extent) >= 0.5 ||", once, StringComparison.Ordinal);
         Assert.Contains("Math.Abs(viewer.ViewportHeight - look.Viewport) >= 0.5,", once, StringComparison.Ordinal);
         Assert.Contains("focusMoved: !ReferenceEquals(focus, look.Focus)", once, StringComparison.Ordinal);
-        Assert.True(once.IndexOf("EndReveal();", once.IndexOf("IsForeignScroll(", StringComparison.Ordinal), StringComparison.Ordinal) <
+        Assert.True(once.IndexOf("TakeOver();", once.IndexOf("IsForeignScroll(", StringComparison.Ordinal), StringComparison.Ordinal) <
             once.IndexOf("ChangeView(", StringComparison.Ordinal));
         Assert.Contains("revealLook = new(viewer.VerticalOffset, offset, viewer.ExtentHeight, viewer.ViewportHeight, focus);",
             once, StringComparison.Ordinal);

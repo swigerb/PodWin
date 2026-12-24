@@ -18,8 +18,7 @@ internal static class ImageMutationDialog
             return new(false);
 
         CheckBox? force = null;
-        var layout = new StackPanel { Spacing = 12 };
-        layout.Children.Add(ConsentLayout.Build(prompt.Content));
+        FrameworkElement[] options = [];
         if (prompt.ShowForce)
         {
             var text = ImageConsentText.RemoveForceOption(strings, prompt.TargetCount);
@@ -31,8 +30,9 @@ internal static class ImageMutationDialog
             };
             AutomationProperties.SetAutomationId(force, "ImageRemoveForce");
             AutomationProperties.SetName(force, text);
-            layout.Children.Add(force);
+            options = [force];
         }
+        var layout = ConsentLayout.Around(prompt.Content, null, options);
 
         var dialog = new ContentDialog
         {
@@ -50,7 +50,7 @@ internal static class ImageMutationDialog
             void UpdateForceConsent(bool enabled)
             {
                 var content = ImageConsentText.WithRemoveForce(strings, prompt.Content, enabled, prompt.TargetCount);
-                layout.Children[0] = ConsentLayout.Build(content);
+                layout.Show(content);
                 dialog.PrimaryButtonText = content.PrimaryButton;
             }
 

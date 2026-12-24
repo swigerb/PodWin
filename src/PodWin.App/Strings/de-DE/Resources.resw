@@ -6273,6 +6273,108 @@ Ports: {5}</value>
   <data name="WslcFailureRegistryBlocked" xml:space="preserve">
     <value>Ihre Organisation lässt keine Images aus dieser Registrierung zu. Verwenden Sie eine zugelassene Registrierung, oder wenden Sie sich an Ihren Administrator.</value>
   </data>
+  <data name="ManagedPolicyHeading" xml:space="preserve">
+    <value>Von Ihrer Organisation verwaltet</value>
+  </data>
+  <data name="ManagedPolicyCaption" xml:space="preserve">
+    <value>Ihre Organisation legt diese WSL-Richtlinien fest. PodWin liest sie, wenn diese Seite geöffnet wird, wenn Sie „Aktualisieren“ wählen, wenn Sie „Image abrufen“ öffnen und wenn PodWin nach Sitzungen sucht. PodWin ändert sie nie.</value>
+  </data>
+  <data name="ManagedPolicyContainersLabel" xml:space="preserve">
+    <value>WSL-Container</value>
+  </data>
+  <data name="ManagedPolicyPrivilegedLabel" xml:space="preserve">
+    <value>Privilegierte Container</value>
+  </data>
+  <data name="ManagedPolicyRegistriesLabel" xml:space="preserve">
+    <value>Zugelassene Registrierungen</value>
+  </data>
+  <data name="ManagedPolicyStateAllowed" xml:space="preserve">
+    <value>Zugelassen</value>
+  </data>
+  <data name="ManagedPolicyStateBlocked" xml:space="preserve">
+    <value>Blockiert</value>
+  </data>
+  <data name="ManagedPolicyStateNotConfigured" xml:space="preserve">
+    <value>Nicht konfiguriert</value>
+  </data>
+  <data name="ManagedPolicyStateCouldNotRead" xml:space="preserve">
+    <value>Nicht lesbar</value>
+  </data>
+  <data name="ManagedPolicyContainersBlocked" xml:space="preserve">
+    <value>Ihre Organisation hat WSL-Container deaktiviert. Wenden Sie sich an Ihren Administrator, wenn Sie sie benötigen.</value>
+  </data>
+  <data name="ManagedPolicyContainersNotConfigured" xml:space="preserve">
+    <value>Es ist keine Regel festgelegt, daher lässt WSL Container zu.</value>
+  </data>
+  <data name="ManagedPolicyPrivilegedNote" xml:space="preserve">
+    <value>PodWin startet nie privilegierte Container.</value>
+  </data>
+  <data name="ManagedPolicyRegistriesNotConfigured" xml:space="preserve">
+    <value>Es ist keine Liste festgelegt, daher lädt WSL Images aus jeder Registrierung.</value>
+  </data>
+  <data name="ManagedPolicyRegistriesAllowedOne" xml:space="preserve">
+    <value>WSL lädt Images nur aus dieser Registrierung.</value>
+  </data>
+  <data name="ManagedPolicyRegistriesAllowedMany" xml:space="preserve">
+    <value>WSL lädt Images nur aus diesen {0} Registrierungen.</value>
+  </data>
+  <data name="ManagedPolicyCouldNotRead" xml:space="preserve">
+    <value>PodWin konnte diese Richtlinie nicht lesen. WSLc entscheidet, was geschieht.</value>
+  </data>
+  <data name="ManagedPolicyReasonAccessDenied" xml:space="preserve">
+    <value>Windows hat den Zugriff verweigert.</value>
+  </data>
+  <data name="ManagedPolicyReasonWrongType" xml:space="preserve">
+    <value>Der Wert hat den falschen Typ.</value>
+  </data>
+  <data name="ManagedPolicyReasonInvalidValue" xml:space="preserve">
+    <value>Der Wert ist weder 0 noch 1.</value>
+  </data>
+  <data name="ManagedPolicyReasonFailed" xml:space="preserve">
+    <value>Windows konnte sie nicht lesen.</value>
+  </data>
+  <data name="ManagedPolicyRowName" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="ManagedPolicyRowNameDetail" xml:space="preserve">
+    <value>{0}: {1}. {2}</value>
+  </data>
+  <data name="ManagedPolicyRefresh" xml:space="preserve">
+    <value>Aktualisieren</value>
+  </data>
+  <data name="ManagedPolicyRefreshName" xml:space="preserve">
+    <value>Richtlinie der Organisation aktualisieren</value>
+  </data>
+  <data name="ManagedPolicyCopyList" xml:space="preserve">
+    <value>Liste kopieren</value>
+  </data>
+  <data name="ManagedPolicyCopyListName" xml:space="preserve">
+    <value>Liste kopieren: zugelassene Registrierungen</value>
+  </data>
+  <data name="ManagedPolicyCopied" xml:space="preserve">
+    <value>Die Liste der zugelassenen Registrierungen wurde kopiert.</value>
+  </data>
+  <data name="ManagedPolicyCopyFailed" xml:space="preserve">
+    <value>Die Liste konnte nicht kopiert werden.</value>
+  </data>
+  <data name="ManagedPolicyRead" xml:space="preserve">
+    <value>Zuletzt gelesen: {0}.</value>
+  </data>
+  <data name="ManagedSetupContainersBlocked" xml:space="preserve">
+    <value>Ihre Organisation hat WSL-Container auf diesem PC deaktiviert (Richtlinie „WSL-Container zulassen“). PodWin kann keine Sitzung erstellen. Wenden Sie sich an Ihren Administrator, und wählen Sie dann Nochmals prüfen.</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyContainers" xml:space="preserve">
+    <value>Richtlinie für WSL-Container</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyPrivileged" xml:space="preserve">
+    <value>Richtlinie für privilegierte Container</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyRegistries" xml:space="preserve">
+    <value>Richtlinie für die Zulassungsliste der Registrierungen</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyConfigured" xml:space="preserve">
+    <value>Konfiguriert</value>
+  </data>
   <data name="AgentSandboxSettingsScopeHeader.Text" xml:space="preserve">
     <value>Listener und Netzwerk</value>
   </data>
@@ -7101,7 +7203,9 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>Wählen Sie ein abrufbares Repository-Tag oder einen Repository-Digest eines Images aus. Eine lokale Image-ID ist keine Abrufreferenz.</value></data>
   <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>Der Sandbox-Testlauf wurde abgebrochen. Es wurde nichts erstellt oder ausgeführt.</value></data>
   <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>Ein anderer Sandbox-Vorgang oder eine Bereinigung beibehaltener Daten belegt noch den einzigen Sandbox-Platz. Versuchen Sie es später erneut.</value></data>
+  <data name="HumanSandboxTrialSlotHeld" xml:space="preserve"><value>Die Sandbox des letzten Testlaufs belegt weiterhin den einzigen Sandbox-Platz. Schließen Sie PodWin, um den Platz freizugeben, und starten Sie den Testlauf danach erneut. Der Sandbox-Speicher bleibt auf diesem PC erhalten. Nachdem Sie PodWin geschlossen und wieder geöffnet haben, können Sie diesen Speicher unter Agent-Sandboxes &gt; Vorgehaltene Sandbox-Daten entfernen.</value></data>
   <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>Der Sandbox-Testlauf ist nicht verfügbar, weil die erforderliche Laufzeit- oder Netzwerkdurchsetzungsfunktion nicht qualifiziert ist.</value></data>
+  <data name="HumanSandboxTrialHostNotChecked" xml:space="preserve"><value>Der Sandbox-Testlauf wurde auf {0} mit Windows Build {1} noch nicht geprüft.</value><comment>{0} is the processor type, x64 or ARM64. {1} is the Windows build number.</comment></data>
   <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>Die Lebensdauer der Sandbox ist abgelaufen.</value></data>
   <data name="HumanSandboxTrialTimedOut" xml:space="preserve"><value>Beim Sandbox-Befehl ist nach dem Senden eine Zeitüberschreitung aufgetreten.</value></data>
   <data name="HumanSandboxTrialStopUnconfirmed" xml:space="preserve"><value>Das Beenden des Sandbox-Befehls konnte nicht bestätigt werden.</value></data>
@@ -7118,15 +7222,24 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="HumanSandboxTrialFieldCumulative" xml:space="preserve"><value>Grenzwert für die kumulierte Ausgabe</value></data>
   <data name="HumanSandboxTrialValueSeconds" xml:space="preserve"><value>{0} Sekunden</value><comment>{0} is the exact configured whole-second limit.</comment></data>
   <data name="HumanSandboxTrialValueBytes" xml:space="preserve"><value>{0:N0} UTF-8-Bytes</value><comment>{0} is the exact configured byte limit.</comment></data>
-  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin ruft genau diese Imagereferenz über das Netzwerk in eine separate Sandbox-Sitzung ab. Der Testlauf führt nur cat /etc/os-release aus, gewährt der Workload keinen Netzwerkzugriff und speichert die Ausgabe nur im Arbeitsspeicher. Das Beenden oder Ablaufen löscht keinen beibehaltenen Sandbox-Speicher; die Bereinigung bleibt eine separate Aktion, die Ihre Zustimmung erfordert.</value></data>
+  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin ruft genau diese Imagereferenz über das Netzwerk in eine separate Sandbox-Sitzung ab. PodWin führt den hier angezeigten Befehl und einen kleinen Helfer aus, der ihn verfolgt. Der Testlauf gewährt der Workload keinen Netzwerkzugriff und speichert die Ausgabe nur im Arbeitsspeicher. Das Beenden oder Ablaufen löscht keinen beibehaltenen Sandbox-Speicher; die Bereinigung bleibt eine separate Aktion, die Ihre Zustimmung erfordert.</value></data>
   <data name="HumanSandboxTrialConsentPrimary" xml:space="preserve"><value>Testlauf ausführen</value></data>
+  <data name="HumanSandboxTrialProbeHeader" xml:space="preserve"><value>Was ausgeführt wird</value></data>
+  <data name="HumanSandboxTrialProbeLinuxRelease" xml:space="preserve"><value>Linux-Version</value></data>
+  <data name="HumanSandboxTrialProbeKernelAndArchitecture" xml:space="preserve"><value>Kernel und Architektur</value></data>
+  <data name="HumanSandboxTrialProbeCurrentUser" xml:space="preserve"><value>Aktueller Benutzer</value></data>
+  <data name="HumanSandboxTrialProbeDiskSpace" xml:space="preserve"><value>Speicherplatz</value></data>
+  <data name="HumanSandboxTrialProbeTopLevelFolders" xml:space="preserve"><value>Ordner auf oberster Ebene</value></data>
+  <data name="HumanSandboxTrialProbeChoice" xml:space="preserve"><value>{0}: {1}</value><comment>{0} is the name of the check. {1} is the exact command that it runs.</comment></data>
+  <data name="HumanSandboxTrialProbeMissing" xml:space="preserve"><value>Dieses Image enthält {0} nicht.</value><comment>{0} is the program that the command needs, such as df.</comment></data>
+  <data name="HumanSandboxTrialProbeNotStarted" xml:space="preserve"><value>Dieses Image konnte {0} nicht starten. Es enthält das Programm möglicherweise nicht.</value><comment>{0} is the program that the command needs, such as df. An image without a shell answers a missing program this way.</comment></data>
   <data name="HumanSandboxTrialSucceeded" xml:space="preserve"><value>Der Befehl wurde mit Exitcode 0 abgeschlossen.</value></data>
   <data name="HumanSandboxTrialNonzero" xml:space="preserve"><value>Der Befehl wurde mit dem beobachteten Exitcode {0} abgeschlossen.</value><comment>{0} is the exact nonzero command exit code.</comment></data>
   <data name="HumanSandboxTrialOutputTruncated" xml:space="preserve"><value>Die zurückgegebene Ausgabe wurde begrenzt und gekürzt.</value></data>
   <data name="HumanSandboxTrialCanceledAfterExecute" xml:space="preserve"><value>Der Befehl wurde nach dem Senden abgebrochen; er wurde möglicherweise ausgeführt.</value></data>
   <data name="HumanSandboxTrialCanceledDuringCreate" xml:space="preserve"><value>Die Erstellung der Sandbox wurde abgebrochen. Die Erstellung hat keinen Erfolg gemeldet, und PodWin kann nicht nachweisen, dass kein teilweise angelegter Speicher zurückbleibt.</value></data>
   <data name="HumanSandboxTrialCanceledBeforeCreate" xml:space="preserve"><value>Der Testlauf wurde vor der Erstellung abgebrochen. Es wurde nichts erstellt oder ausgeführt.</value></data>
-  <data name="HumanSandboxTrialStorageRetained" xml:space="preserve"><value>Beenden oder Abbrechen löscht keinen beibehaltenen Sandbox-Speicher; für die Bereinigung ist eine separate Zustimmung erforderlich.</value></data>
+  <data name="HumanSandboxTrialStorageRetained" xml:space="preserve"><value>Beenden oder Abbrechen löscht keinen beibehaltenen Sandbox-Speicher; für die Bereinigung ist eine separate Zustimmung erforderlich. Nachdem Sie PodWin geschlossen und wieder geöffnet haben, können Sie diesen Speicher unter Agent-Sandboxes &gt; Vorgehaltene Sandbox-Daten entfernen.</value></data>
   <data name="HumanSandboxTrialStopRequested" xml:space="preserve"><value>Das Beenden der Sandbox wurde angefordert, aber noch nicht bestätigt.</value></data>
   <data name="HumanSandboxTrialStopped" xml:space="preserve"><value>Das Beenden der Sandbox wurde bestätigt.</value></data>
   <data name="HumanSandboxTrialStopCanceled" xml:space="preserve"><value>Der Beenden-Vorgang wurde abgebrochen, bevor sein Ergebnis bestätigt werden konnte.</value></data>
@@ -7160,6 +7273,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Die exakte Abrufreferenz wird vor dem Testlauf aufgelöst.</value></data>
   <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>Ein Sandbox-Testlauf wird bereits ausgeführt. Warten Sie auf sein Ergebnis, bevor Sie einen weiteren starten.</value></data>
   <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>Es ist keine abrufbare Imagereferenz verfügbar.</value></data>
+  <data name="ImagesTrialArchitectureNoTrial" xml:space="preserve"><value>PodWin bietet dafür keinen Sandbox-Testlauf an.</value><comment>The second sentence of the notice for an image that is not built for this PC. The first sentence is the one of the Pull dialog (ImagePickerArchitectureNotice or ImagePickerArchitectureNoticeNone).</comment></data>
   <data name="ImagesTrialDialogOpen" xml:space="preserve"><value>Der Testlauf wurde nicht gestartet, weil ein anderes Dialogfeld geöffnet ist. Schließen Sie es, und wählen Sie dann erneut „In Sandbox testen“.</value></data>
   <data name="ImagesTrialResultNotPresented" xml:space="preserve"><value>Das Ergebnis des Sandbox-Testlaufs liegt vor, aber das Dialogfeld konnte nicht angezeigt werden. Wählen Sie „Ergebnis des Sandbox-Testlaufs anzeigen“.</value></data>
   <data name="ImagesTrialResultStillLive" xml:space="preserve"><value>Ein vorheriger Sandbox-Testlauf hat noch eine aktive Sandbox. Wählen Sie „Ergebnis des Sandbox-Testlaufs anzeigen“, um „Sandbox beenden“ zu erreichen, bevor Sie einen weiteren Testlauf starten.</value></data>

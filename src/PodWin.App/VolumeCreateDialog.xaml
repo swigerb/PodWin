@@ -14,7 +14,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <ScrollViewer VerticalScrollBarVisibility="Auto"
+        <ScrollViewer x:Name="FormScroll" VerticalScrollBarVisibility="Auto"
                       AutomationProperties.AutomationId="VolumeCreateScroll">
             <StackPanel MinWidth="360" Spacing="{StaticResource PodWinSpaceMedium}">
                 <TextBlock x:Name="GeneralError" Style="{StaticResource PodWinFieldErrorStyle}"

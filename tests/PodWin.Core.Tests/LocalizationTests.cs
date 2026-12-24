@@ -2677,7 +2677,7 @@ public sealed class LocalizationTests
             Assert.Equal(N(stem, true, true), DiscoveryNotice.FromFailure(strings, error));
         Assert.Equal(
             new DiscoveryNotice(pseudo["DiscoveryNoticeContainersBlockedTitle"], pseudo["WslcFailureContainersBlocked"],
-                true, pseudo["DiscoveryNoticeRetry"]),
+                true, pseudo["DiscoveryNoticeRetry"]) { ContainersRefused = true },
             DiscoveryNotice.FromFailure(strings,
                 new WslcCommandException(1, "Error code: WSLC_E_CONTAINER_DISABLED")));
 

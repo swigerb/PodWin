@@ -354,4 +354,28 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.False(document.RootElement.GetProperty("OuterAncestorFail").GetBoolean());
         Assert.False(document.RootElement.GetProperty("InnerScrollableFail").GetBoolean());
     }
+
+    // A row with its selection is 92 DIP high at 200% text and the same row without it 90, so the check follows the height
+    // that was measured for the row it looks at, and no height of its own.
+    [Fact]
+    public async Task ContainerRowFitDecisionFollowsTheMeasuredHeightOfTheRow()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-ContainerRowFitDecision"],
+            """
+            [pscustomobject]@{
+                UnselectedRowPass = Test-ContainerRowFitDecision 180 179 90 90 0 $true $false 90
+                UnselectedRowViewportShortFail = Test-ContainerRowFitDecision 180 179 89.5 89.5 0 $true $false 90
+                SelectedRowPass = Test-ContainerRowFitDecision 184 183 92 92 0 $true $false 92
+                SelectedRowViewportOfTheUnselectedRowFail = Test-ContainerRowFitDecision 184 183 90 90 0 $true $false 92
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Container row fit decision failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("UnselectedRowPass").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("UnselectedRowViewportShortFail").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("SelectedRowPass").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("SelectedRowViewportOfTheUnselectedRowFail").GetBoolean());
+    }
 }

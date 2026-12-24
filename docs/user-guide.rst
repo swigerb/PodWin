@@ -65,6 +65,10 @@ contents, or start a VM. The notice at the top of the window shows the result:
 * **Prerequisites need attention:** A checklist names each missing item. Most items link to
   Microsoft's instructions. After you fix one, select **Check again**. PodWin never
   installs, repairs, or updates WSL, and never asks for administrator rights.
+* **Your organization turned off WSL containers:** The notice says so, and **Set up PodWin**
+  says so first and offers no **Create session**, because it couldn't work. PodWin can't
+  change the policy. Contact your administrator, then select **Check again**. `Managed by
+  your organization`_ shows what PodWin read.
 * **Any other failure:** Select **Retry discovery** (Alt+D). `Troubleshooting
   <troubleshooting.rst>`_ explains each message.
 * **Container features aren't available on this PC:** PodWin can't recognize the processor.
@@ -302,7 +306,16 @@ PodWin reads a session only when you ask, or while you keep live usage on. It re
 session when you connect, when you refresh, and after an action that changes it. A watch of
 session events and a log **Follow** also read, until you stop them. Each list is a snapshot of
 that moment. **Refresh** on Containers or Images reads both lists. Before each read, PodWin
-checks the prerequisites and the exact session again. Moving between pages reads nothing.
+checks the prerequisites and the exact session again. Moving between pages reads no session.
+The one read that a page does by itself is your organization's WSL policy when **Environment**
+opens (see `Managed by your organization`_).
+
+A refresh keeps your place in the list. On Containers the list stays scrolled where it was, and
+the row that has the keyboard focus, or else the first row that you selected, stays where it was
+in the view, also when containers appear or disappear. On Images, Volumes, and Networks a refresh
+that brings the same rows does the same. If it brings other rows there, such as the volume or
+network that you just created, PodWin does not move the list, so the new row stays in view. If
+you scroll, click, or press a key while PodWin reads, PodWin leaves the list as you put it.
 
 Live usage is the only read that repeats by itself. It is off every time PodWin starts, asks
 before it begins, and stops when you leave it. See `Live resource usage`_.
@@ -335,6 +348,46 @@ covers containers and images, not volumes, networks, or live machine usage.
 .. figure:: images/synthetic/environment-light.png
    :alt: PodWin title bar reading "WSLc container manager"; Environment page in light theme with WSLc and session manager version 3.0.4 cards, UI smoke inventory status showing 1 container and 1 image row, and a discovered UI smoke session.
    :width: 100%
+
+Managed by your organization
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+If your organization sets WSL policies on this PC, **Environment** shows them in a section
+called **Managed by your organization**, at the end of the page. The section is read-only:
+PodWin changes no policy and can't work around one. It has a row for each policy, **WSL
+containers** (Allow WSL container), **Privileged containers** (Allow privileged WSL
+containers) and **Allowed registries** (Allowlist for WSL container registries). Each row
+says one of four things, and PodWin never merges them:
+
+* **Allowed** or **Blocked:** The policy allows it or forbids it.
+* **Not configured:** No policy is set, and the row says what WSL does then.
+* **Couldn't read:** PodWin couldn't read the policy and says why. This is not a block.
+  WSLc still decides what happens.
+
+The section isn't on the page when no policy is set.
+
+PodWin never starts a privileged container, whatever that policy says. **Allowed registries**
+lists the registries that your organization allows, one on each line. A long list continues
+down the page and long names wrap. **Copy list**, below the list, puts the list on the
+clipboard without the clipboard history and your other devices.
+
+If **WSL containers** is **Blocked**, WSLc refuses everything. **Set up PodWin** says so first,
+names the policy and offers no **Create session**. Contact your administrator, then select
+**Check again**. WSLc has the last word: if it refuses an action because of policy, PodWin
+shows that refusal in plain words and suggests your administrator, even where its own reading
+said allowed. This holds for a pull and a run, also in the two steps of **Pull & run**, for
+starting, stopping, restarting and deleting a container, for opening a shell, for removing an
+image, for creating and deleting a volume or a network, for connecting a container to a
+network and disconnecting it, for the details, logs and resource usage views (live usage
+too), and for the networks view of the PodWin session while it is the connection. It holds
+also when your administrator turns off WSL containers while PodWin is open. Such a result
+says that nothing changed and does not ask you to check the list, because WSLc refuses to
+list it too. The watch of session events still says only that its stream failed.
+
+PodWin reads the policy when **Environment** opens, when you select **Refresh** in the
+section, when you open **Pull image**, and when it checks for sessions. It never watches for
+changes, so select **Refresh** after your administrator changes a policy. Diagnostics record
+only the state of each policy, never a registry name.
 
 Containers
 ----------
@@ -801,24 +854,71 @@ Agent Sandboxes and opt-in MCP in this guide.
 native runtime on this PC. On other PCs it stays disabled.** This section describes what
 the flow shows when the action is available.
 
+PodWin turns the action on from a short list of PC types and Windows builds that have a
+recorded result. The list holds x64 PCs with Windows 11 builds 26100, 26200 and 26300. An
+x64 PC with any build from 26100 on is allowed too, a build between those and a build newer
+than 26300. An Arm64 PC has no entry yet, so the action stays off there until a result from
+a real Arm64 PC is recorded. The reason names the PC, for example "The sandbox trial hasn't
+been checked on ARM64 with Windows build 28000 yet."
+
 Before anything is created, a consent dialog names:
 
 * the network pull of the exact image reference into a separate sandbox session. The
   Images cache is not reused;
-* the fixed command ``cat /etc/os-release``, with output kept in memory only;
+* the exact command, with output kept in memory only. It is one of five fixed, read-only
+  commands, and the default is ``cat /etc/os-release``;
 * workload networking set to deny all;
 * a sandbox lifetime of 600 seconds and a command timeout of 60 seconds;
 * a command output limit and a cumulative output limit of 16,384 UTF-8 bytes each.
+
+The first control in the dialog is **What to run**. The command in the review changes with
+your choice:
+
+* **Linux release** (the default): ``cat /etc/os-release``
+* **Kernel and architecture**: ``uname -a``
+* **Current user**: ``id``
+* **Disk space**: ``df -h``
+* **Top-level folders**: ``ls -la /``
+
+PodWin keeps your last choice only while it runs. Each command is a fixed list of arguments
+in PodWin. It is never built from text, and nothing that you or the image provides can
+change it. The five commands only read, and the sandbox has no network. PodWin also runs a
+small helper with the image's shell to track the command. The helper uses ``sh``, ``mkdir``,
+``chmod``, ``mv`` and ``rm`` from the image, keeps a file with the command's process number
+under ``/tmp/.podwin-command-pids`` in the sandbox, and removes the file when the command
+ends. The limits are the same for every choice.
 
 Choose **Run trial** to confirm. **Cancel** creates nothing and runs nothing.
 
 The result dialog shows the observed exit code and the bounded standard output and
 standard error. Output that reaches a limit is marked truncated. A command that runs past
 its timeout is reported as timed out. **Stop sandbox** reports either that a stop was
-requested but not yet confirmed, or that the stop was confirmed.
+requested but not yet confirmed, or that the stop was confirmed. WSLc 3.1.0 doesn't tell
+PodWin that a stopped sandbox has ended, so there the stop stays requested and
+**Stop sandbox** stays available.
 
 Stopping the sandbox, or reaching its lifetime, does not delete retained sandbox storage.
-Cleaning it up needs its own separate consent.
+Cleaning it up needs its own separate consent. Every trial pulls the image again into a new
+sandbox disk, so the storage of each trial stays on this PC and adds up. After you close and
+reopen PodWin, you can remove that storage under **Agent Sandboxes** >
+**Retained sandbox data**. See `Retained sandbox data`_.
+
+An image that does not have the program, or whose engine can't start it, gives a plain
+result, for example "This image doesn't have df." or "This image couldn't start df. It may
+not have it." The exit code (127 or 126) and the engine's own message stay in the result.
+That is not an error in PodWin. Small images leave out programs that larger ones include.
+An image without a shell runs the command directly, and the engine then reports a program
+that is missing as one that couldn't start.
+
+PodWin runs one trial sandbox at a time. The sandbox of a trial keeps the one place until
+you close PodWin, also after you stop it and after its lifetime ends. Until then, a new
+trial says that the sandbox of the last trial holds the single sandbox slot. It says so
+before it shows any review, and it tells you to close PodWin. While that sandbox still
+runs, the new trial tells you to stop it first.
+
+If PodWin can read that an image is built for a different processor than this PC, for
+example an Arm64-only image on an x64 PC, it shows a notice before the review and offers no
+trial for that image.
 
 Run an image as a container
 ---------------------------
@@ -931,12 +1031,18 @@ everything to stdout, so stderr alone shows nothing for it.
 PodWin never reconnects automatically. If the log process exits with a nonzero
 code or the stream fails, the status reads **Log following failed. No automatic
 reconnect was attempted.** and the lines already received stay on screen. A
-normal end reads **Log stream ended**. Choose **Stop** to release a finished
-stream, then **Follow** to start a new one. When a stream stops or ends while **Stop**
-has the focus, the focus moves to **Follow**, and the dialog scrolls so that **Follow** and
-the status are in view, also at large text sizes. Switching tabs, closing the dialog,
-or exiting PodWin cancels a running stream and ends the log process PodWin
-started.
+normal end reads **Log stream ended**. **Stop** is off after either, so choose
+**Follow** to start a new stream. That is your own request and not a reconnect:
+PodWin checks the prerequisites and the exact session again before it reads. The lines
+of the old stream stay on screen while it checks, and the new stream clears them when it
+starts. If the check fails again, the status reads **Log following failed. No automatic
+reconnect was attempted.** again, and the lines of the old stream are still there to read
+and copy. After **Stopping logs timed out**, **Follow** does nothing, because the old
+process may still run: close the dialog and check the runtime status. When a stream
+stops, ends or fails while **Stop** has the focus, the focus moves to **Follow**, and
+the dialog scrolls so that **Follow** and the status are in view, also at large text
+sizes. Switching tabs, closing the dialog, or exiting PodWin cancels a running stream
+and ends the log process PodWin started.
 
 PodWin does not save container logs automatically. The text stays in memory
 while the dialog is open. The **Export** group puts its warning and acknowledgment
@@ -966,7 +1072,8 @@ it off. When PodWin can't open a shell, the item is off and the line under it sa
 The review names the session, the container, its full ID and the user that the shell runs as.
 Choose **/bin/sh** (the default), **/bin/bash**, or a path of your own that starts with ``/``.
 PodWin runs exactly the path that the review shows. A path can't start or end with a space or
-contain a control character such as a tab, and the review says which of the two it is and keeps
+contain a control character, such as a tab or a character that changes the direction of the text,
+and the review says which of the two it is and keeps
 **Open shell** off until the path is valid. A space that came with a paste is taken off when
 you leave the field. **Cancel** is the default button, and each shell needs its own
 confirmation. Nothing starts until you choose **Open shell**. Just before PodWin sends the
@@ -983,7 +1090,9 @@ What happens when the shell ends, or when you close its window:
   PodWin can't end them. Stop the container if you want them to end.
 * PodWin can see that the shell runs, but not that Windows Terminal shows it. A shell that
   opened is reported as **Shell opened for** the container's name. When it ends, PodWin says
-  that it **ended or was detached**.
+  that it **ended or was detached**. Neither report replaces an error, a warning or an offer
+  to refresh that is still open on the page: that result stays, and the terminal window just
+  opens or closes.
 * If you close PodWin while a shell is open or opening, PodWin asks first. **Keep PodWin open**
   is the default. If you close anyway, the session keeps running until the shell ends. Then
   the session and all its containers stop. If you open PodWin again before then, WSLc refuses
@@ -1072,6 +1181,9 @@ repeats it by itself. Then it reads the list once and shows one result:
   refreshed list shows the volume.
 * **Volume {name} created. The list doesn't show it yet.** Choose **Refresh inventory** to read the list again.
 * **Volume {name} created. Inventory refresh failed.** Choose **Refresh inventory** to read the list again.
+
+When that read shows the volume, the result changes to **Volume {name} created**, and the new row is selected and in
+view, as when the list was read at once.
 
 **Delete an unused volume**
 
@@ -1179,6 +1291,9 @@ and the name. PodWin never repeats it by itself. Then it reads the list once and
   refreshed list shows the network.
 * **Network {name} created. The list doesn't show it yet.** Choose **Refresh inventory** to read the list again.
 * **Network {name} created. Inventory refresh failed.** Choose **Refresh inventory** to read the list again.
+
+When that read shows the network, the result changes to **Network {name} created**, and the new row is in view, as when
+the list was read at once.
 
 **Connect or disconnect a container**
 
@@ -1607,7 +1722,9 @@ feature needs. PodWin is built with WSLc SDK 3.1.0.
   when the Windows build is 26100 or later and not one of the tested ones.
 * **Older or unreadable versions:** PodWin refuses a WSLc version that is older than 3.0.3,
   missing, or malformed, and shows the reason.
-* **x64 only:** The human sandbox trial needs an x64 PC with one of the tested builds.
+* **Sandbox trial:** It is on for x64 PCs with Windows 11 build 26100 or later. Results are
+  recorded for builds 26100, 26200 and 26300. It stays off on Arm64 until a result from a
+  real Arm64 PC is recorded, and the reason names the PC and its build.
 
 Limits
 ------
@@ -1639,6 +1756,9 @@ Limits
   Docker Hub has no search for apps, so you type the exact repository name, and its tag list
   ends after 1,000 tags. A digest that PodWin shows is what the registry reported when you
   looked: PodWin pulls the tag, and a tag can move.
+* PodWin shows three of your organization's WSL policies and can't change them. It reads them
+  only when **Environment** opens, when you select **Refresh** in **Managed by your
+  organization**, when you open **Pull image**, and when it checks for sessions.
 * Run has no TTY, standard input, entry point, user, label, CPU or memory limit, health check,
   environment file, UDP port, port range, or network choice.
 * Pull & run is offered only for a starter of **Safe starters** that keeps running. A typed
@@ -1656,6 +1776,10 @@ Limits
   close PodWin. PodWin never writes into another app's files. You paste the configuration
   yourself.
 * Network allowlisting is deny-all only: any listed host is refused.
+* **Try in sandbox** runs one of five fixed, read-only commands with networking off. You can't
+  type a command, mount a folder, set an environment value or publish a port.
+* A trial starts its sandbox with the image's own ``sleep`` program. An image without it
+  can't run a trial, and PodWin shows a general failure message.
 * Token metering and VHDX compaction are unavailable.
 * If a setup request fails after PodWin took its session folder, PodWin keeps the attempt
   until you close it, because it can't prove that WSLc has finished with the disk. Closing and

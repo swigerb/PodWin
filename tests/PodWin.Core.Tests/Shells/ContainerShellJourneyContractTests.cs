@@ -46,14 +46,39 @@ public sealed class ContainerShellJourneyContractTests
         var press = Function(journey, "Invoke-ContainerShellAccessKey");
 
         Assert.DoesNotContain("NOTE", journey, StringComparison.Ordinal);
-        Assert.Equal(2, Regex.Count(press, @"Send-Chord"));
-        Assert.Contains("[uint16] 0x12", press, StringComparison.Ordinal);
-        Assert.Contains("opened no Open shell review", press, StringComparison.Ordinal);
+        // The keys of a menu are a scope of their own, entered in access key mode only: the plain key does nothing in an open menu
+        // and the chord Alt+key reaches only the main window. So the mode comes first, the key tip is waited for, and then the
+        // plain key is pressed, once.
+        Assert.Equal(1, Regex.Count(press, @"Send-Chord"));
+        AssertInOrder(
+            press,
+            "Enter-ContainerShellAccessKeyMode",
+            "Get-AccessKeyTipWindows",
+            "Send-Chord ([uint16[]] @()) ([uint16] [char] $key)",
+            "opened no Open shell review");
+        Assert.DoesNotContain("0x12", press, StringComparison.Ordinal);
+        Assert.DoesNotContain("@([uint16] 0x12)", journey, StringComparison.Ordinal);
         Assert.Contains("throw", press, StringComparison.Ordinal);
         Assert.Contains("Invoke-ContainerShellAccessKey 'Open shell in the row menu'", journey, StringComparison.Ordinal);
         Assert.Contains("Invoke-ContainerShellAccessKey 'Open shell in Container details'", journey, StringComparison.Ordinal);
         Assert.Contains("Assert-ContainerShellExposedAccessKey $item 'Open shell in the row menu'", journey, StringComparison.Ordinal);
         Assert.Contains("Assert-ContainerShellExposedAccessKey $item 'Open shell in Container details'", journey, StringComparison.Ordinal);
+    }
+
+    // The mode is entered the way the access key tips journey enters it, with the toggle of the smoke build, which has to be the
+    // id that the app sets. Where the toggle can't be reached, a person's Alt tap is sent: Alt alone, never Alt with the key.
+    [Fact]
+    public void TheAccessKeyModeIsEnteredWithTheSmokeToggleOrAnAltTapAndTheIdIsTheOneTheAppSets()
+    {
+        var enter = Function(Journey(), "Enter-ContainerShellAccessKeyMode");
+
+        Assert.Contains("By-Id 'NativeSmokeAccessKeyToggle'", enter, StringComparison.Ordinal);
+        Assert.Contains("[System.Windows.Automation.InvokePattern]::Pattern).Invoke()", enter, StringComparison.Ordinal);
+        Assert.Equal(1, Regex.Count(enter, @"Send-Chord"));
+        Assert.Contains("Send-Chord ([uint16[]] @()) ([uint16] 0x12)", enter, StringComparison.Ordinal);
+        Assert.Contains(
+            "SetAutomationId(accessKeyToggle, \"NativeSmokeAccessKeyToggle\")",
+            SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -70,6 +95,11 @@ public sealed class ContainerShellJourneyContractTests
         Assert.Contains("Invoke-Button 'ContainerDetailsShell' -Popup", assertFromDetails, StringComparison.Ordinal);
         Assert.Contains("-FromDetails", assertFromDetails, StringComparison.Ordinal);
         Assert.Contains("Assert-FocusedId \"ContainerDetails_$ContainerId\"", close, StringComparison.Ordinal);
+        // The Start journey closes Container details with its header button while the Actions menu is open, and this journey does
+        // the same. A key sent to a menu inside a dialog is not what it is about.
+        var closeDetails = Function(journey, "Close-ContainerShellDetails");
+        Assert.Contains("Invoke-Button 'ContainerDetailsHeaderClose'", closeDetails, StringComparison.Ordinal);
+        Assert.DoesNotContain("Send-Chord", closeDetails, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -94,6 +124,29 @@ public sealed class ContainerShellJourneyContractTests
             "Invoke-Button 'DisconnectButton'",
             "Invoke-Button 'PrimaryButton'",
             "SessionFlyoutBadgeDetachedRunning");
+    }
+
+    [Fact]
+    public void TheReviewOfTheJourneyIsMeasuredWithItsLongestReasonShowingAndBeforeThePathIsChanged()
+    {
+        var review = Function(Journey(), "Assert-ContainerShellReview(");
+
+        // A path without a slash gives the longest reason, so the review is as tall as it gets: this is where it has to fit.
+        AssertInOrder(
+            review,
+            "Set-ContainerShellPath 'bin/sh'",
+            "'the message for a path that is not absolute'",
+            "'Open shell to refuse a path that is not absolute'",
+            "Assert-DialogGeometry 'Open shell review'",
+            "Set-ContainerShellPath ' /usr/bin/zsh'");
+        var geometry = Regex.Match(
+            review,
+            @"Assert-DialogGeometry 'Open shell review' '[A-Za-z]+' ` -Ids @\((?<ids>[^)]*)\) ` -Buttons @\((?<buttons>[^)]*)\)");
+        Assert.True(geometry.Success, "The review is not measured with the ids and the buttons that it has to show.");
+        foreach (var id in new[] { "ContainerShellChoices", "ContainerShellPath", "ContainerShellPathMessage", "ConsentExplanation" })
+            Assert.Contains($"'{id}'", geometry.Groups["ids"].Value, StringComparison.Ordinal);
+        foreach (var button in new[] { "PrimaryButton", "CloseButton" })
+            Assert.Contains($"'{button}'", geometry.Groups["buttons"].Value, StringComparison.Ordinal);
     }
 
     [Fact]

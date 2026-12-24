@@ -252,7 +252,6 @@ public sealed class ResponsivePageSourceContractTests
             StringComparison.Ordinal);
         Assert.Contains("ContainerList.ItemsSource = displayedRows;", code);
         Assert.Contains("displayedRows.ResetFrom(ViewModel.Items);", code);
-        Assert.Contains("RestoreFocusedRow", code, StringComparison.Ordinal);
         Assert.Contains("FocusManager.GetFocusedElement", code, StringComparison.Ordinal);
         Assert.Contains("nameof(ViewModel.SearchText)", code);
         Assert.Contains("nameof(ViewModel.OnlyRunning)", code);
@@ -549,54 +548,27 @@ public sealed class ResponsivePageSourceContractTests
 
         Assert.Contains("ContainerSelectionViewport.ChangeView(null, 0, null, true);", code, StringComparison.Ordinal);
         Assert.Contains("ContainerSingleSelectionIdentity.StartBringIntoView", code, StringComparison.Ordinal);
-        Assert.Matches(
-            @"if\s*\(realizeDecision\.BringAnchorIntoView && targetRow is not null\)\s*\{\s*" +
-            @"\/\/ Realize only an off-screen anchor\.[^}]+ContainerList\.ScrollIntoView\(targetRow\);",
-            code);
-        Assert.DoesNotContain(
-            "ContainerList.ScrollIntoView(targetRow);",
-            Regex.Replace(
-                code,
-                @"if\s*\(realizeDecision\.BringAnchorIntoView && targetRow is not null\)\s*\{.*?\}\s*",
-                string.Empty,
-                RegexOptions.Singleline),
-            StringComparison.Ordinal);
-        Assert.Equal(
-            2,
-            Regex.Count(
-                code,
-                @"restore\.Decide\(\s*" +
-                @"offset\.Value,\s*viewport\.ScrollableHeight,\s*anchorViewportTop,\s*" +
-                @"(?:null|anchorContentTop),\s*" +
-                @"targetRow is not null,\s*" +
-                @"targetRow is not null && ContainerList\.ContainerFromItem\(targetRow\) is not null\s*\)",
-                RegexOptions.Singleline));
+        // The refresh restore is not here any more: Containers keeps the place of its list through the same RefreshPlaceKeeper
+        // as Images, Volumes and Networks (InventoryRefreshPlaceTests pins the wiring of the four pages).
+        Assert.DoesNotContain("refreshRestore", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("RestoreFocusedRow", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("BringAnchorIntoView", code, StringComparison.Ordinal);
+        // What a click, a key or the wheel still ends on this page is the reveal of a stale first row.
         Assert.Matches(
             @"AddHandler\(\s*UIElement\.PointerPressedEvent,\s*" +
-            @"new PointerEventHandler\(MarkRefreshInteraction\),\s*true\);",
+            @"new PointerEventHandler\(MarkRevealInteraction\),\s*true\);",
             code);
         Assert.Matches(
             @"AddHandler\(\s*UIElement\.PointerWheelChangedEvent,\s*" +
-            @"new PointerEventHandler\(MarkRefreshInteraction\),\s*true\);",
+            @"new PointerEventHandler\(MarkRevealInteraction\),\s*true\);",
             code);
         Assert.Matches(
             @"AddHandler\(\s*UIElement\.KeyDownEvent,\s*" +
-            @"new KeyEventHandler\(MarkRefreshInteraction\),\s*true\);",
+            @"new KeyEventHandler\(MarkRevealInteraction\),\s*true\);",
             code);
         Assert.Matches(
-            @"private void MarkRefreshInteraction\(object sender, RoutedEventArgs e\)\s*\{\s*" +
-            @"refreshRestore\?\.MarkUserInteraction\(\);\s*" +
-            @"staleRevealState\.MarkUserInteraction\(\);\s*\}",
-            code);
-        Assert.Matches(
-            @"void ViewChanged\(object\? sender, ScrollViewerViewChangedEventArgs args\)\s*\{\s*" +
-            @"if\s*\(refreshRestore is \{ \} restore\)\s*" +
-            @"restore\.ObserveViewChange\(args\.IsIntermediate\);\s*\}",
-            code);
-        Assert.Matches(
-            @"if\s*\(decision\.RestoreFocus && targetRow is not null\)\s*" +
-            @"DispatcherQueue\.TryEnqueue\(DispatcherQueuePriority\.Low,\s*" +
-            @"\(\) => RestoreFocusedRow\(targetRow\)\);",
+            @"private void MarkRevealInteraction\(object sender, RoutedEventArgs e\)\s*=>\s*" +
+            @"staleRevealState\.MarkUserInteraction\(\);",
             code);
         Assert.Matches(
             @"DispatcherQueue\.TryEnqueue\(DispatcherQueuePriority\.Low,\s*\(\) =>\s*AppShutdown\.Run\(this,\s*\(\) =>\s*\{\s*" +
@@ -607,16 +579,6 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Contains("ContainerInventoryHeader.ActualHeight", code, StringComparison.Ordinal);
         Assert.Contains("ContainerContentLayout.RowSpacing", code, StringComparison.Ordinal);
         Assert.Contains("DesiredSize", code, StringComparison.Ordinal);
-        Assert.Contains("var viewport = FindDescendant<ScrollViewer>(ContainerList);", code, StringComparison.Ordinal);
-        Assert.Contains("var offset = viewport?.VerticalOffset;", code, StringComparison.Ordinal);
-        Assert.Contains("ContainerList.SelectedItems.OfType<ContainerSummary>().FirstOrDefault()", code,
-            StringComparison.Ordinal);
-        Assert.Contains("InventoryRefreshRestore", code, StringComparison.Ordinal);
-        Assert.Contains("restore.Decide(", code, StringComparison.Ordinal);
-        Assert.Contains("TransformToVisual(viewport)", code, StringComparison.Ordinal);
-        Assert.DoesNotContain("if (!IsLoaded || refreshUserInteracted || viewport is null", code,
-            StringComparison.Ordinal);
-        Assert.Contains("viewport.ChangeView(null, target, null, true);", code, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1043,6 +1005,31 @@ public sealed class ResponsivePageSourceContractTests
             "DispatcherQueue.TryEnqueue(UpdateTileLayoutForCurrentWidth);",
             textScaleChanged,
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EnvironmentSectionManagedByYourOrganizationIsTheLastCardSoALongListPushesNothingDown()
+    {
+        var page = Load("Environment");
+        var content = Named(page, "EnvironmentContent");
+
+        // A long list continues down the page, so the section stands where it pushes nothing else down: after the tiles and
+        // after the capabilities.
+        var order = content.Elements()
+            .Select(child => (string?)child.Attribute(xaml + "Name") ??
+                (string?)child.Attribute("AutomationProperties.AutomationId"))
+            .OfType<string>()
+            .Where(name => name is "TileGrid" or "EnvironmentCapabilitiesCard" or "ManagedPolicyCard")
+            .ToArray();
+        Assert.Equal(["TileGrid", "EnvironmentCapabilitiesCard", "ManagedPolicyCard"], order);
+        Assert.Equal("ManagedPolicyCard", (string?)content.Elements().Last().Attribute(xaml + "Name"));
+
+        // The cards are the children of one vertical stack, and nothing moves a card or the keyboard focus, so the order of
+        // reading and of the Tab key is the order on screen.
+        Assert.DoesNotContain(page.Descendants().Attributes(), attribute =>
+            attribute.Name.LocalName is "TabIndex" or "XYFocusUp" or "XYFocusDown" or "XYFocusKeyboardNavigation");
+        Assert.DoesNotContain(content.Elements().Attributes(), attribute =>
+            attribute.Name.LocalName is "Grid.Row" or "Canvas.Top" or "Canvas.ZIndex");
     }
 
     private static IEnumerable<XElement> ContentChildren(XElement element) =>

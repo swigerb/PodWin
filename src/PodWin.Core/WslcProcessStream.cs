@@ -117,6 +117,14 @@ public static class WslcProcessStreamReader
                 catch (Exception exception)
                 {
                     exceptionInFlight = exception;
+                    // WSLc refuses a call once the organization turned off containers, and says so only on standard error.
+                    // The failure then carries the cause, so the caller can tell the person why.
+                    if (exception is WslcJsonLineStreamException { Kind: WslcJsonLineStreamFailureKind.ProcessFailed } failed &&
+                        await RefusedByPolicyAsync(stderr).ConfigureAwait(false))
+                        throw new WslcJsonLineStreamException(
+                            failed.Kind, failed.Message, failed.LineNumber, failed.ExitCode,
+                            new WslcCommandException(
+                                failed.ExitCode ?? 1, "Error code: " + WslcCommandException.ContainersBlockedByPolicyToken));
                     throw;
                 }
 
@@ -127,7 +135,7 @@ public static class WslcProcessStreamReader
 
             try
             {
-                if (await stderr.ConfigureAwait(false))
+                if ((await stderr.ConfigureAwait(false)).Exceeded)
                     throw new WslcProcessStreamException("WSLc standard error exceeded the configured byte limit.");
             }
             catch (Exception exception)
@@ -149,26 +157,44 @@ public static class WslcProcessStreamReader
         return process.ExitCode;
     }
 
-    private static async Task<bool> DrainStandardErrorAsync(
+    // The exit comes first and the end of standard error follows it, so this waits for it for the bound that the cleanup
+    // uses. A standard error that does not end in time, or that cannot be read, says nothing.
+    private static async Task<bool> RefusedByPolicyAsync(Task<StandardErrorSummary> stderr)
+    {
+        try
+        {
+            return await CompletesWithinBoundAsync(stderr).ConfigureAwait(false) &&
+                (await stderr.ConfigureAwait(false)).RefusedByPolicy;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static async Task<StandardErrorSummary> DrainStandardErrorAsync(
         Stream stream, int byteLimit, CancellationToken cancellationToken)
     {
         var buffer = new byte[4096];
+        var scanner = new ContainersBlockedScanner();
         long bytesRead = 0;
         var exceeded = false;
         int count;
         while ((count = await stream.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false)) != 0)
         {
+            scanner.Feed(buffer.AsSpan(0, count));
             if (!exceeded && bytesRead + count > byteLimit)
                 exceeded = true;
             bytesRead = Math.Min(byteLimit, bytesRead + count);
         }
-        return exceeded;
+        scanner.Complete();
+        return new(exceeded, scanner.Found);
     }
 
     private static async Task StopAndDrainAsync(
         Process process,
         Task<int> exit,
-        Task<bool> stderr,
+        Task<StandardErrorSummary> stderr,
         CancellationTokenSource stderrCancellation,
         bool exceptionInFlight)
     {
@@ -235,6 +261,48 @@ public static class WslcProcessStreamReader
         if (!exceptionInFlight && cleanupFailure is not null)
             throw cleanupFailure;
     }
+}
+
+/// <summary>What the reader keeps of a process's standard error: whether it was too long, and whether it named one known code.</summary>
+internal readonly record struct StandardErrorSummary(bool Exceeded, bool RefusedByPolicy);
+
+/// <summary>
+/// Finds the name of the code that WSLc prints when the organization turned off containers in the bytes of a standard
+/// error, without keeping any of them. It holds a position in the name and one flag, so nothing that WSLc printed can leave
+/// the stream. The name counts only as a whole word, the way <see cref="WslcCommandException"/> reads it.
+/// </summary>
+internal sealed class ContainersBlockedScanner
+{
+    private static readonly byte[] name = Encoding.ASCII.GetBytes(WslcCommandException.ContainersBlockedByPolicyToken);
+    private int matched;
+    private bool previousIsIdentifier;
+
+    public bool Found { get; private set; }
+
+    public void Feed(ReadOnlySpan<byte> bytes)
+    {
+        foreach (var value in bytes)
+        {
+            if (matched == name.Length)
+            {
+                // The name is whole only when no letter, digit or underscore follows it.
+                Found |= !IsIdentifier(value);
+                matched = 0;
+            }
+            else if (matched > 0)
+                matched = value == name[matched] ? matched + 1 : 0;
+            // The first letter of the name occurs nowhere else in it, so a mismatch inside the name can only start over here.
+            if (matched == 0 && !previousIsIdentifier && value == name[0])
+                matched = 1;
+            previousIsIdentifier = IsIdentifier(value);
+        }
+    }
+
+    /// <summary>The stream ended, so a name at its very end is whole.</summary>
+    public void Complete() => Found |= matched == name.Length;
+
+    private static bool IsIdentifier(byte value) =>
+        value is >= (byte)'A' and <= (byte)'Z' or >= (byte)'a' and <= (byte)'z' or >= (byte)'0' and <= (byte)'9' or (byte)'_';
 }
 
 /// <summary>Bounded best-effort process cleanup shared by the stream adapter and <see cref="CommandRunner"/>.</summary>
