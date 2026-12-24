@@ -165,12 +165,12 @@ function Get-RetainedBatchBoxProblem([string[]] $Present, [string[]] $Selectable
         }
         if (-not $box) { return "had no check box for $letter." }
         $fullId = [Guid]::ParseExact([string] $ids[$letter], 'N').ToString('D')
-        $ticked = $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq
+        $isTicked = $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq
             [System.Windows.Automation.ToggleState]::On
         if ([string] $box.Current.Name -cne ($selectName -f $fullId)) {
             return "named the check box of $letter '$($box.Current.Name)'."
         }
-        if ($ticked -ne ($Ticked -contains $letter)) { return "had the check box of $letter ticked=$ticked." }
+        if ($isTicked -ne ($Ticked -contains $letter)) { return "had the check box of $letter ticked=$isTicked." }
         if (-not $box.Current.IsEnabled) { return "had the check box of $letter off." }
     }
     return ''
