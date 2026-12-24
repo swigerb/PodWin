@@ -538,7 +538,11 @@ public sealed class ImageLoadUiContractTests
             "Assert-ImageLoadTraceChanges $before @{ 'owned:image-check' = 1 } 'refused archive'",
             "Invoke-Button 'ImageLoadChooseAnother'\n    Assert-ImageLoadFirstStep 'smoke-load-arm64.tar'",
             "Assert-ImageLoadFacts 'smoke-load-arm64.tar'",
+            // Load is off for the double-click time of Windows after a step changed: it is waited for to come on, and the check
+            // that it stays off waits the hold out first.
+            "} 'Load on in the facts of the archive for another architecture: an image for another architecture can be stored, so Load must stay on'",
             "Open-ImageLoadDialog 'smoke-load-lowdisk.tar'\n    Invoke-Button 'ImageLoadCheck'",
+            "Start-Sleep -Milliseconds 1200",
             "Load must be off while a drive does not have the room that it needs.",
             // Stop answers at once, the read ends, and a second check works.
             "Open-ImageLoadDialog 'smoke-load-slow.tar'\n    Invoke-Button 'ImageLoadCheck'",
@@ -557,6 +561,8 @@ public sealed class ImageLoadUiContractTests
             "$imageList = Assert-InventoryViewport 'ImageInventory'",
             "$element = By-Name $repository",
             "Assert-VisibleBounds $row $imageList.Current.BoundingRectangle 'loaded image row'",
+            // The result of the load has a Close button with the AutomationId of the dialog's: it is closed first.
+            "Close-ImagesOutcome 'successful load'",
             // The listed tag is said in the facts, and then the load whose follow-up read fails.
             "Open-ImageLoadDialog 'smoke-load-tagged.tar'\n    Invoke-Button 'ImageLoadCheck'",
             "'archive with a tag that is listed'",
@@ -569,6 +575,19 @@ public sealed class ImageLoadUiContractTests
             "Assert-ImageLoadTraceDelta 'owned:image-load' $loads 1 'Refresh inventory after the load'",
         ];
         AssertInOrder(body, steps);
+        // The journey also runs in the pseudo-locale, where every text of the app is a transformed one: no resource is read
+        // without Get-ExpectedUiText.
+        foreach (var name in new[]
+                 {
+                     "Assert-ImageLoadButtons", "Assert-ImageLoadFirstStep", "Assert-ImageLoadFacts", "Assert-ImageLoadJourney"
+                 })
+        {
+            var function = Regex.Match(script, @"(?ms)^function " + name + @"\b.*?^}").Value;
+            Assert.NotEmpty(function);
+            Assert.Equal(
+                Regex.Count(function, "Get-ResourceValue", RegexOptions.CultureInvariant),
+                Regex.Count(function, @"Get-ExpectedUiText \(Get-ResourceValue", RegexOptions.CultureInvariant));
+        }
         // The file is read and the space measured once per Check file, and the open file is let go of once on every way out: nine
         // runs hold one, and four of them go on to load. A load asks for the copy only after the consent button.
         Assert.Equal(4, Regex.Count(body, @"Invoke-Button 'ImageLoadConfirm'"));

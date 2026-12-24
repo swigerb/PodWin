@@ -209,10 +209,46 @@ public sealed partial class NativeSmokeRuntimeTests
         foreach (var scenario in new[]
                  {
                      "collision", "already-tagged", "alias success", "stale-plan",
-                     "uncertain outcome"
+                     "uncertain outcome", "Enter in the name box", "long spelling of a held name",
+                     "long spelling already on the image", "long spelling of a free name"
                  })
             Assert.Contains(scenario, script, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("PASS: local tag cancel", script, StringComparison.Ordinal);
+
+        // The journey also runs in the pseudo-locale, where every text of the app is a transformed one: a name that is looked
+        // for must be the transformed text, so no resource is read without Get-ExpectedUiText.
+        foreach (var function in new[]
+                 {
+                     "function Open-ImageTagDialog(", "function Assert-ImageTagReviewStep(",
+                     "function Invoke-ImageTagReview(", "function Assert-ImageTagJourney {"
+                 })
+        {
+            var body = FunctionBody(script, function);
+            Assert.Equal(
+                Regex.Count(body, "Get-ResourceValue", RegexOptions.CultureInvariant),
+                Regex.Count(body, @"Get-ExpectedUiText \(Get-ResourceValue", RegexOptions.CultureInvariant));
+        }
+
+        // What the page does for a person who presses Enter or double-clicks: the first button is waited for, and Enter is
+        // pressed on the element that has the focus.
+        var journey = FunctionBody(script, "function Assert-ImageTagJourney {");
+        Assert.Contains("Invoke-ImageTagReview 'cancel'", journey, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Count(journey, @"Send-ImageTagEnter\r?\n", RegexOptions.CultureInvariant));
+        Assert.Contains("Assert-ConsentFocusedId 'ImageTagTarget' 'the name box before Enter'", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-ImageTagReviewStep $freeListed 'long spelling of a free name' -Listed", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-ImageListShowsName 'podwin-long' 'latest'", journey, StringComparison.Ordinal);
+        // A result of the page has a Close button with the AutomationId of the Close button of a dialog: it is closed before a
+        // dialog is closed with Close.
+        var closedOutcome = journey.IndexOf("Close-ImagesOutcome 'alias success'", StringComparison.Ordinal);
+        Assert.True(closedOutcome > 0 &&
+            journey.IndexOf("Open-ImageTagDialog $heldLong", StringComparison.Ordinal) > closedOutcome);
+        Assert.Contains("Find-OutcomeCloseButton $bar", FunctionBody(script, "function Close-ImagesOutcome("),
+            StringComparison.Ordinal);
+        var review = FunctionBody(script, "function Invoke-ImageTagReview(");
+        Assert.Contains("elseif ($elapsed -lt 150)", review, StringComparison.Ordinal);
+        Assert.Contains("Add local tag to come on after the hold", review, StringComparison.Ordinal);
     }
 
     [Fact]

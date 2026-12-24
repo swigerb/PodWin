@@ -245,8 +245,11 @@ function Assert-ImageLoadJourney {
         -Format $blobsFormat
     $otherArchitecture = (Get-ExpectedUiText (Get-ResourceValue 'ImageLoadArchitectureOther')) -f 'linux/arm64/v8'
     $null = Wait-ForUi { By-Name $otherArchitecture } 'the note that this image cannot run on this PC'
-    $confirmButton = Wait-ForUi { By-Id 'ImageLoadConfirm' } 'Load in the facts of the archive for another architecture'
-    if (-not $confirmButton.Current.IsEnabled) { throw 'An image for another architecture can be stored, so Load must stay on.' }
+    # Load is off for the double-click time of Windows after the step changed, and then it comes on, so the check waits for it.
+    $null = Wait-ForUi {
+        $candidate = By-Id 'ImageLoadConfirm'
+        if ($candidate -and $candidate.Current.IsEnabled) { $candidate }
+    } 'Load on in the facts of the archive for another architecture: an image for another architecture can be stored, so Load must stay on'
     Invoke-Button 'CloseButton'
     Wait-ImageLoadDialogClosed 'the dialog of the other architecture'
     Assert-ImageLoadTraceChanges $before @{
@@ -271,6 +274,10 @@ function Assert-ImageLoadJourney {
     $status = By-Id 'ImageLoadDialogStatus'
     if ($status -and -not $status.Current.IsOffscreen) { throw 'A reason and a status were both on screen: two voices.' }
     $confirmButton = Wait-ForUi { By-Id 'ImageLoadConfirm' } 'Load in the facts of the archive that does not fit'
+    # Load is off for the double-click time of Windows after any change of step, which is at most one second. The check that it stays
+    # off for the drive waits that out, so that it does not see the hold.
+    Start-Sleep -Milliseconds 1200
+    $confirmButton = Wait-ForUi { By-Id 'ImageLoadConfirm' } 'Load in the facts of the archive that does not fit, after the hold'
     if ($confirmButton.Current.IsEnabled) { throw 'Load must be off while a drive does not have the room that it needs.' }
     Assert-ConsentFocusedId 'CloseButton' 'archive that does not fit: Cancel has the focus'
     Invoke-Button 'CloseButton'
@@ -370,7 +377,9 @@ function Assert-ImageLoadJourney {
     } 'loaded image row inside the automatically refreshed inventory'
     Assert-VisibleBounds $row $imageList.Current.BoundingRectangle 'loaded image row'
 
-    # An archive with a tag that the list shows on an image now: the facts say that the tag will point to the loaded image.
+    # An archive with a tag that the list shows on an image now: the facts say that the tag will point to the loaded image. The result
+    # of the load is closed first, so that the one Close button is the dialog's.
+    Close-ImagesOutcome 'successful load'
     $before = Get-ImageLoadTraceCounts
     Open-ImageLoadDialog 'smoke-load-tagged.tar'
     Invoke-Button 'ImageLoadCheck'
