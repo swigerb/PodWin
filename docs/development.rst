@@ -920,8 +920,9 @@ with infinite column widths, and failed with an unspecified error (E_FAIL, no
 managed stack) that closed PodWin after Create at 200% text. Columns never did
 this, because a grid reports the width of its content. A stacked row now reports
 the width that its content needs when it has no limit
-(InventoryRowLayout.StackedDesiredWidth), and every inventory list shows its rows
-with InventoryRow, so the rule holds in one place.
+(InventoryRowLayout.StackedDesiredWidth). Images, Networks and Volumes show their
+rows with InventoryRow, so the rule holds in one place for them. The rows of
+Containers are a plain Grid, which already reports its content width.
 
 The status lines that screen readers hear follow the same rule. LiveLine in
 src\PodWin.Presentation runs its events and its timer ticks as LateWork, and asks
