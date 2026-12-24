@@ -309,6 +309,21 @@ function Assert-LiveUsageSaid([string[]] $Texts, [string] $Description, [int] $S
     Write-Host "PASS: $Description was announced once each, in order, by ContainerResourceUsageStatus."
 }
 
+# A person hears the status line before they press the next button. The line is read once it has been still for 400 ms, so a
+# text that the next change follows sooner is never read. That is how the line works, and the journey must not outrun it: it
+# waits for each text that its next step would replace, and fails if the listener never hears it.
+function Wait-LiveUsageHeard([string] $Text, [string] $Description, [int] $Since) {
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    while ([DateTime]::UtcNow -lt $deadline) {
+        Assert-Running
+        $heard = @(Get-LiveRegionEvents $Since | Where-Object {
+            $_.AutomationId -ceq 'ContainerResourceUsageStatus' -and $_.Name -ceq $Text })
+        if ($heard.Count -gt 0) { return }
+        Start-Sleep -Milliseconds 100
+    }
+    Throw-LiveRegionFailure $Description "ContainerResourceUsageStatus never said [$Text]" @(Get-LiveRegionEvents $Since)
+}
+
 # The dialog is open on a snapshot. One listener serves the runs and is stopped whatever happens.
 function Assert-LiveUsageJourney([string] $BaseTrace) {
     Start-LiveRegionListener
@@ -357,6 +372,7 @@ function Assert-LiveUsageRuns([string] $BaseTrace) {
     $run1Mark = Get-LiveRegionMark
     Confirm-LiveUsageStart $consentTitle 'run 1'
     $null = Wait-LiveUsageStatus $started 'live usage start status'
+    Wait-LiveUsageHeard $started 'the start of live usage' $run1Mark
     $null = Wait-ForUi { By-Name 'smoke-live-web' } 'live container row'
     # The chart text says the newest, lowest and highest value and the scale. The first four readings have no gap.
     # At 200 percent text the second row of the list can lie below the fold, so the text is looked up, not measured.
@@ -388,6 +404,7 @@ function Assert-LiveUsageRuns([string] $BaseTrace) {
 
     Invoke-Button 'ContainerResourceUsageLivePause'
     $null = Wait-LiveUsageStatus $paused 'live usage pause status'
+    Wait-LiveUsageHeard $paused 'the pause of live usage' $run1Mark
     $null = Wait-ForUi {
         $pause = By-Id 'ContainerResourceUsageLivePause'
         if ($pause -and $pause.Current.Name -ceq (Get-ResourceValue 'ResourceUsageLiveResume')) { $pause }
@@ -396,6 +413,8 @@ function Assert-LiveUsageRuns([string] $BaseTrace) {
     $readsBeforeResume = Get-LiveUsageStatsReads
     Invoke-Button 'ContainerResourceUsageLivePause'
     $null = Wait-LiveUsageStatus $resumed 'live usage resume status'
+    # The next step turns live usage off, which would replace this text before the line has been still for 400 ms.
+    Wait-LiveUsageHeard $resumed 'the resume of live usage' $run1Mark
     $null = Wait-ForUi { (Get-LiveUsageStatsReads) -gt $readsBeforeResume } 'a reading after Resume'
     if ((Read-ElementText (By-Id 'ContainerResourceUsageStatus')) -cne $resumed) { throw 'A reading changed the status line.' }
 

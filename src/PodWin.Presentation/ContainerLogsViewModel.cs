@@ -224,7 +224,15 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
             ObjectDisposedException.ThrowIf(disposed, this);
             lock (endingGate)
                 if (startGeneration != stopGeneration) return;
-            if (subscription is not null) return;
+            // A stream that still goes is followed already. One that ended or whose source failed is replaced: Stop is off
+            // by then, so Follow is the person's way to read again. PodWin never reads again by itself, and the factory checks
+            // the prerequisites and the exact session again. A stop that timed out keeps its stream and the old process may
+            // still run, so Follow starts nothing then.
+            if (subscription is { } current)
+            {
+                if (Failure == ContainerLogsFailure.StopTimedOut || !current.Completion.IsCompleted) return;
+                await ReleaseEndedAsync(current);
+            }
             lock (snapshotGate)
             {
                 Lines = [];
@@ -294,6 +302,18 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
             if (stop) await FinishStartupStopAsync(started);
         }
         finally { lifecycle.Release(); }
+    }
+
+    // A stream that ended or failed by itself only needs to be disposed: the new stream clears its lines, and the disposal
+    // repeats the failure of its source, which is dropped here and never shown.
+    private async Task ReleaseEndedAsync(ContainerLogSubscription ended)
+    {
+        try { await ended.DisposeAsync(); }
+        catch (Exception) { }
+        lock (snapshotGate)
+        {
+            if (ReferenceEquals(subscription, ended)) subscription = null;
+        }
     }
 
     private async Task FinishStartupStopAsync(ContainerLogSubscription started)

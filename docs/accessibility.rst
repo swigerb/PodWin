@@ -407,7 +407,7 @@ Container logs focus (owner-gated)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 WinUI does not scroll a dialog to a focus that code sets. The Logs tab moves the focus by code in
-four places: to **Follow** when **Stop** has the focus and the stream stops or ends, to **Stop** or
+four places: to **Follow** when **Stop** has the focus and the stream stops, ends or fails, to **Stop** or
 **Follow** after you start from the idle prompt, to **Tail** or **Since (UTC)** when an option is
 invalid, and to the acknowledgment when you copy or save without it. So that you see where the
 focus is and what happened, the view brings the focused control into view. For the first two it brings

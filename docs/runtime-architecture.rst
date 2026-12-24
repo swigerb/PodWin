@@ -292,7 +292,9 @@ Follow. The stream is canceled when the Logs tab or dialog closes and when the
 main window exits. The in-memory view keeps at most 2,000 lines of 4,096
 characters each, reports evictions and truncation, strips ANSI control
 sequences before display/export, and never reconnects after owner or process
-failure. Copy and save require a visible secrets-warning acknowledgment;
+failure. **Follow** after a failure is the person's own request for a new stream,
+and the factory checks the prerequisites and the exact session again. Copy and
+save require a visible secrets-warning acknowledgment;
 acknowledgment is not required to start **Follow**. Fake-backed tests cover
 stream framing, cancellation, bounds, and the connection gate. On November 23,
 2026, a qualification run on x64 Windows build 26300 with real WSLc 3.0.5

@@ -817,12 +817,17 @@ everything to stdout, so stderr alone shows nothing for it.
 PodWin never reconnects automatically. If the log process exits with a nonzero
 code or the stream fails, the status reads **Log following failed. No automatic
 reconnect was attempted.** and the lines already received stay on screen. A
-normal end reads **Log stream ended**. Choose **Stop** to release a finished
-stream, then **Follow** to start a new one. When a stream stops or ends while **Stop**
-has the focus, the focus moves to **Follow**, and the dialog scrolls so that **Follow** and
-the status are in view, also at large text sizes. Switching tabs, closing the dialog,
-or exiting PodWin cancels a running stream and ends the log process PodWin
-started.
+normal end reads **Log stream ended**. **Stop** is off after either, so choose
+**Follow** to start a new stream. That is your own request and not a reconnect:
+PodWin checks the prerequisites and the exact session again before it reads, and the
+new stream clears the lines of the old one. If the check fails again, the status
+reads **Log following failed. No automatic reconnect was attempted.** again. After
+**Stopping logs timed out**, **Follow** does nothing, because the old process may
+still run: close the dialog and check the runtime status. When a stream stops, ends or
+fails while **Stop** has the focus, the focus moves to **Follow**, and the dialog scrolls
+so that **Follow** and the status are in view, also at large text sizes. Switching tabs,
+closing the dialog, or exiting PodWin cancels a running stream and ends the log process
+PodWin started.
 
 PodWin does not save container logs automatically. The text stays in memory
 while the dialog is open. The **Export** group puts its warning and acknowledgment
