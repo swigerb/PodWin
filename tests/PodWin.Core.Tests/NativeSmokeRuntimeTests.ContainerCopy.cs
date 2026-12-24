@@ -240,11 +240,11 @@ public sealed partial class NativeSmokeRuntimeTests
         using var scenario = new CopyScenario();
         using var cancellation = new CancellationTokenSource();
         var reports = new Reports();
-        var upload = scenario.Copier.UploadAsync(await scenario.UploadAsync("big.bin", "/slow"), reports.Progress, cancellation.Token);
+        var upload = scenario.Copier.UploadAsync(await scenario.UploadAsync("big.bin", "/slow"), reports, cancellation.Token);
 
+        // The report of the first data is recorded by the call that makes it, and the copy waits in its next write, so
+        // nothing is on its way when this returns. A copy that is only slow goes on, 80 KiB at a time, and reports again.
         await reports.WaitForDataAsync();
-        // Reports that were on their way arrive. A copy that is only slow goes on, 80 KiB at a time, and reports again.
-        await Task.Delay(300);
         var seen = reports.Count;
         await Task.Delay(700);
 
@@ -269,10 +269,9 @@ public sealed partial class NativeSmokeRuntimeTests
         using var cancellation = new CancellationTokenSource();
         var reports = new Reports();
         var download = scenario.Copier.DownloadAsync(
-            scenario.Download("out", "/data/slow.bin"), Answer(ContainerCopyClashChoice.Cancel), reports.Progress, cancellation.Token);
+            scenario.Download("out", "/data/slow.bin"), Answer(ContainerCopyClashChoice.Cancel), reports, cancellation.Token);
 
         await reports.WaitForDataAsync();
-        await Task.Delay(300);
         var seen = reports.Count;
         await Task.Delay(700);
 
@@ -301,24 +300,31 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal((ContainerCopyStatus.Completed, 4L << 20), (download.Status, download.Bytes));
     }
 
-    // What a copy reports, in the order it comes. Progress<T> reports on a thread of the pool when no UI thread is there.
-    private sealed class Reports
+    // What a copy reports, in the order it comes. The call that reports records the report itself: Progress<T> hands it to a
+    // thread of the pool when no UI thread is there, and a report that was made would not be counted yet on a loaded runner.
+    private sealed class Reports : IProgress<ContainerCopyProgress>
     {
         private readonly ConcurrentQueue<long> bytes = new();
+        private readonly TaskCompletionSource firstData = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public Reports() => Progress = new Progress<ContainerCopyProgress>(report => bytes.Enqueue(report.Bytes));
-
-        public IProgress<ContainerCopyProgress> Progress { get; }
+        public void Report(ContainerCopyProgress value)
+        {
+            bytes.Enqueue(value.Bytes);
+            if (value.Bytes > 0)
+                firstData.TrySetResult();
+        }
 
         public int Count => bytes.Count;
 
         public async Task WaitForDataAsync()
         {
-            var deadline = DateTime.UtcNow.AddSeconds(30);
-            while (!bytes.Any(value => value > 0))
+            try
             {
-                Assert.True(DateTime.UtcNow < deadline, "The copy never reported any data.");
-                await Task.Delay(20);
+                await firstData.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            }
+            catch (TimeoutException)
+            {
+                Assert.Fail("The copy never reported any data.");
             }
         }
     }
