@@ -19,7 +19,10 @@ function Open-ImagePickerDialog {
     Invoke-Button 'ImagesPullOpenButton'
     if (Wait-ForUiOptional { By-Id 'ImagePickerList' } 5000) { return }
     $diagnosticPhase = ([string] $script:phase) -replace '[\r\n;]', ' '
-    Write-Host "NOTE: ImagePickerOpenRetry; Phase=$diagnosticPhase; $(Get-ImagePickerOpenReport)"
+    $report = Get-ImagePickerOpenReport
+    Write-Host "NOTE: ImagePickerOpenRetry; Phase=$diagnosticPhase; $report"
+    # A hosted run shows this one next to the job, also when the journey passes.
+    Write-Host "::warning title=The Pull image dialog did not come at first::Phase=$diagnosticPhase; $report"
     Invoke-Button 'ImagesPullOpenButton'
     try {
         $null = Wait-ForUi { By-Id 'ImagePickerList' } 'the Safe starters list in the Pull image dialog'
