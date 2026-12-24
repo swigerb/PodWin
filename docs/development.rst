@@ -971,12 +971,22 @@ with 20 DIP around it, and it does so when the call runs, at low priority, after
 text the buttons and the result fit together with no room to spare, so those 20 DIP cut the result off at the bottom,
 and a result that comes first in the smallest window was pushed out of view; the scroll landed between two looks of
 the bar and nothing explained it, so the bar took it for the person's and stopped (the failures read ``Offset=35``,
-the top of **Pull image…** minus 20). The Images page gives the focus back to **Pull image…** and **Load archive…** with
-FocusState.Programmatic (ImagesPage.ReturnFocusTo), which scrolls nothing, and WinUI still draws the focus
-rectangle when the last input was the keyboard. A test fails when a focus call of the page asks for another state.
+the top of **Pull image…** minus 20). Every page with a result bar (Containers, Images, Networks and Volumes) gives
+the focus back to the control that started an operation through FocusRestorer.Return, and sets focus in its own
+code only with FocusState.Programmatic, which scrolls nothing, and WinUI still draws the focus rectangle when the
+last input was the keyboard. A test fails when a focus call of those pages asks for another state.
 The Storage card gives the focus back to the Compact button that started a compaction the same way
 (StorageCard.ViewModel_CompactionEnded), and a test pins it. The focus that follows the start of a compaction keeps
 keyboard focus on purpose: no result is open then, and the scroll brings Cancel compaction into view.
+
+WinUI also moves focus by itself: a focused button that is disabled or collapsed hands it to the next control with the
+focus state that it had, and a keyboard state scrolls. The button that made a result is disabled while the page reads
+its list, and the result opens right after, so the scroll of that move can land after the first look of the bar. The
+look then finds the view moved, with the focus where it had seen it, and no key or click, and takes it for the person's
+(a hosted run found the focus in the search box and the controls scrolled to the top, with the result below them). So
+for a second after the window began, and for a second after every look that finds the focus elsewhere, a scroll that
+nothing else explains is the page's own (RevealWindow.FocusSettle). An assistive technology that scrolls in that second
+is corrected, as the one that moves focus is.
 
 The Run form and the dialogs that create a volume or a network and connect a container bring the
 message under the field that a person works in, and the result of a preset action, into view in
@@ -1076,7 +1086,13 @@ viewer of the controls, the height of what it shows, its content, where it is
 scrolled, and for each parent up to the page its height, the height of its clip, and
 how far the bottom of the viewer reaches past it (``Split=[... Viewer=[...]]``,
 reported by ImagesPage.PublishSplit in the smoke build). The numbers of UI Automation
-and the page's own can differ, and the failure shows both.
+and the page's own can differ, and the failure shows both. UI Automation gives a scroll
+viewer the rectangle of its content, not the one that it shows, so the rectangle can start above the
+viewer: the controls of Volumes at 200% text, scrolled to a result, started 54 DIP too high, and a
+title that sat 15 DIP below the top of the viewer read as 69. The harness starts the view where the
+layout of the page starts, where the viewer is its first row, and never higher than the rectangle that
+it was given (``Get-OutcomeView``). A failed run prints the rectangle of UI Automation as ``UiaView``
+where it differs from the view that the check used.
 
 The header of an inventory list copies the widths of its columns from the first row
 that shows columns. A stacked row doesn't lay out its columns, and a row that was

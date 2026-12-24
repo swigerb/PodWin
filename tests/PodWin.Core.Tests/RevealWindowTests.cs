@@ -232,4 +232,71 @@ public sealed class RevealWindowTests
         Assert.Equal(53.5, offset, 0.01);
         Assert.True(offset <= late.ButtonsTop && late.BarTop + late.BarHeight <= offset + late.Viewport + 0.01);
     }
+
+    // WinUI scrolls the element that gets focus into view when its layout next runs, which can be after the look that first
+    // saw the focus there: the button that made a result is disabled while the page reads, WinUI puts the focus somewhere
+    // else, and the result opens at once. The scroll that follows is the page's for a second after the window began.
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(50, true)]
+    [InlineData(999, true)]
+    [InlineData(1000, false)]
+    [InlineData(5000, false)]
+    public void AScrollNoOtherCauseExplainsIsThePagesForASecondAfterTheWindowBegan(double milliseconds, bool expected)
+    {
+        var now = TimeSpan.Zero;
+        var window = new RevealWindow(() => now);
+
+        now = TimeSpan.FromMilliseconds(milliseconds);
+
+        Assert.Equal(expected, window.FocusScrollMayStillCome());
+    }
+
+    [Fact]
+    public void EveryLookThatFindsTheFocusElsewhereStartsThatSecondAgain()
+    {
+        var now = TimeSpan.Zero;
+        var window = new RevealWindow(() => now);
+
+        now = TimeSpan.FromMilliseconds(1200);
+        Assert.False(window.FocusScrollMayStillCome());
+        window.FocusMoved();
+        now = TimeSpan.FromMilliseconds(1200 + 999);
+        Assert.True(window.FocusScrollMayStillCome());
+        now = TimeSpan.FromMilliseconds(1200 + 1000);
+        Assert.False(window.FocusScrollMayStillCome());
+        // A later move starts it once more.
+        window.FocusMoved();
+        now = TimeSpan.FromMilliseconds(1200 + 1000 + 500);
+        Assert.True(window.FocusScrollMayStillCome());
+    }
+
+    [Fact]
+    public void TheTimeThatTheScrollOfAFocusMoveMayTakeIsLongerThanALookAndShorterThanTheWindow() =>
+        Assert.InRange(RevealWindow.FocusSettle.TotalMilliseconds, 250, RevealWindow.Minimum.TotalMilliseconds);
+
+    // The Images page at the smallest window after Refresh inventory: the focus moved before the result opened (a hosted
+    // run found it in the search box, and the controls scrolled to the top). The first look asked for 160 and the scroll of the
+    // focus landed after it, so the next look found the view at 0 with the focus where the first look had seen it. That was
+    // taken for the person's scroll, and the result stayed below the view.
+    [Fact]
+    public void AScrollOfAFocusThatMovedBeforeTheResultOpenedIsNotTheTakeOverOfAPersonButALaterOneIs()
+    {
+        var now = TimeSpan.Zero;
+        var window = new RevealWindow(() => now);
+
+        now = TimeSpan.FromMilliseconds(50);
+        // The view is at 0 where the look left it, after the scroll of the focus, and it asked for 160.
+        Assert.False(ScrollRevealGuard.IsForeignScroll(
+            offset: 0, leftAt: 160, requested: 160, pageChanged: false, focusMoved: window.FocusScrollMayStillCome()));
+        // The same move, with the focus long settled, is nobody's but a person's (a pan, or an assistive technology).
+        now = TimeSpan.FromMilliseconds(1100);
+        Assert.True(ScrollRevealGuard.IsForeignScroll(
+            offset: 0, leftAt: 160, requested: 160, pageChanged: false, focusMoved: window.FocusScrollMayStillCome()));
+        // A look that finds the focus elsewhere at 1.1 seconds excuses the scroll that follows it.
+        window.FocusMoved();
+        now = TimeSpan.FromMilliseconds(1150);
+        Assert.False(ScrollRevealGuard.IsForeignScroll(
+            offset: 0, leftAt: 160, requested: 160, pageChanged: false, focusMoved: window.FocusScrollMayStillCome()));
+    }
 }

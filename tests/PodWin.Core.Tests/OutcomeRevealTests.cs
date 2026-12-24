@@ -177,29 +177,40 @@ public sealed class OutcomeRevealTests
             Assert.DoesNotContain("ReframesResult", SourceTree.ReadCode(Path.GetRelativePath(SourceTree.Root(), other)), StringComparison.Ordinal);
     }
 
-    // WinUI scrolls an element that gets keyboard focus into view with 20 DIP around it. The page gives the focus back to the
-    // button that started a pull or a load while the bar of the result frames the controls, and a scroll then moves them under
-    // the result that the bar had placed: the buttons and the result no longer fit together at 200% text, and a result that comes
-    // first in the smallest window was pushed out of view. Programmatic focus scrolls nothing.
+    // WinUI scrolls an element that gets keyboard focus into view with 20 DIP around it. A page gives the focus back to the
+    // button that started an operation while the bar of its result frames the controls, and a scroll then moves them under
+    // the result that the bar had placed: the buttons and the result no longer fit together at 200% text, and a result that
+    // comes first in the smallest window was pushed out of view. Programmatic focus scrolls nothing, and every page with a
+    // result bar gives focus back through FocusRestorer.Return.
     [Fact]
-    public void ThePageGivesFocusBackToItsButtonsWithoutAScrollThatMovesTheFramedResult()
+    public void EveryPageWithAResultBarGivesFocusBackWithoutAScrollThatMovesTheFramedResult()
     {
-        var page = SourceTree.ReadCode(Path.Combine("src", "PodWin.App", "ImagesPage.xaml.cs")).ReplaceLineEndings("\n");
+        var helper = SourceTree.ReadCode(Path.Combine("src", "PodWin.App", "FocusRestorer.cs")).ReplaceLineEndings("\n");
+        Assert.Contains(
+            "public static void Return(FocusRestoration state, Control target) =>\n        Restore(state, target, FocusState.Programmatic);",
+            helper, StringComparison.Ordinal);
 
-        // Every focus that the page sets asks for no scroll, and every return of focus goes through one method.
-        Assert.DoesNotMatch(@"\.Focus\((?!FocusState\.Programmatic\))", page);
-        Assert.DoesNotContain("FocusState.Keyboard", page, StringComparison.Ordinal);
-        Assert.Equal(1, Regex.Count(page, @"FocusRestorer\.Restore\("));
-        Assert.Contains("FocusRestorer.Restore(pullFocus, launcher, FocusState.Programmatic)", page, StringComparison.Ordinal);
+        // Every focus that these pages set asks for no scroll, and every return of focus goes through that one method.
+        foreach (var name in new[] { "ContainersPage", "ImagesPage", "NetworksPage", "VolumesPage" })
+        {
+            var page = SourceTree.ReadCode(Path.Combine("src", "PodWin.App", name + ".xaml.cs")).ReplaceLineEndings("\n");
+            Assert.False(Regex.IsMatch(page, @"\.Focus\((?!FocusState\.Programmatic\))"), name);
+            Assert.DoesNotContain("FocusState.Keyboard", page, StringComparison.Ordinal);
+            Assert.DoesNotContain("FocusRestorer.Restore(", page, StringComparison.Ordinal);
+        }
 
         // A pull and a load end with it, after the operation and not only after a dialog that was declined.
+        var images = SourceTree.ReadCode(Path.Combine("src", "PodWin.App", "ImagesPage.xaml.cs")).ReplaceLineEndings("\n");
         foreach (var (handler, launcher) in new[] { ("Pull_Click", "ImagesPullOpenButton"), ("Load_Click", "ImagesLoadOpenButton") })
         {
-            var start = page.IndexOf($"private async void {handler}(", StringComparison.Ordinal);
+            var start = images.IndexOf($"private async void {handler}(", StringComparison.Ordinal);
             Assert.True(start > 0, handler);
-            var body = page[start..page.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
-            Assert.EndsWith($"ReturnFocusTo({launcher});", body.TrimEnd(), StringComparison.Ordinal);
+            var body = images[start..images.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+            Assert.EndsWith($"FocusRestorer.Return(pullFocus, {launcher});", body.TrimEnd(), StringComparison.Ordinal);
         }
+        // The read that the empty state offers ends with it too.
+        var volumes = SourceTree.ReadCode(Path.Combine("src", "PodWin.App", "VolumesPage.xaml.cs")).ReplaceLineEndings("\n");
+        Assert.Contains("FocusRestorer.Return(emptyStateReadFocus, target);", volumes, StringComparison.Ordinal);
     }
 
     // The Storage card has the same hazard. It gives the focus back to the Compact button that started a compaction while the
