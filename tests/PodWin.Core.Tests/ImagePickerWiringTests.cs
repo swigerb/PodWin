@@ -654,6 +654,17 @@ public sealed class ImagePickerWiringTests
         Assert.Contains("case nameof(ImagePickerViewModel.ReviewNotice):", code, StringComparison.Ordinal);
     }
 
+    // The first focus is handed on from From to the box that the person starts in. A dialog that opens without that box, because no
+    // session runs yet, tells the first focus so when it opens, so a later move to From is not taken for the dialog's own.
+    [Fact]
+    public void TheDialogTellsTheFirstFocusWhenItOpensWhetherThereIsAControlToStartIn()
+    {
+        var code = SourceTree.Read(@"src\PodWin.App\ImagePullDialog.xaml.cs").ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "firstFocus.Opened(hasControlToStartIn: FirstControl() is not null);", Body(code, "private void Dialog_Opened("), StringComparison.Ordinal);
+    }
+
     private static readonly XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
     private static readonly string[] registries = ["mcr.microsoft.com", "docker.io", "quay.io"];
 

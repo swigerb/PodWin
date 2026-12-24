@@ -1,3 +1,5 @@
+using PodWin.Core.Shells;
+
 namespace PodWin.Core;
 
 public enum RuntimeOperation
@@ -158,7 +160,9 @@ public static class RuntimeCapabilities
             RuntimeOperation.HostLoopback => (RuntimeRoute.None, "PodWin does not turn on container access to this PC's localhost."),
             RuntimeOperation.SdkNetworkInventory => (RuntimeRoute.None, "PodWin reads networks with the WSLc client, not the SDK."),
             RuntimeOperation.SdkTty => (RuntimeRoute.None, "The WSLc SDK has no terminal (TTY) support."),
-            RuntimeOperation.ExternalTerminal => (RuntimeRoute.None, "External Windows Terminal integration is not implemented."),
+            RuntimeOperation.ExternalTerminal when ShellQualification.IsQualified(context, evaluateInstalledRuntime) =>
+                (RuntimeRoute.Cli, null),
+            RuntimeOperation.ExternalTerminal => (RuntimeRoute.None, ShellQualification.UnavailableReason(context)),
             RuntimeOperation.LoadImage when ImageLoadQualification.IsQualified(context, evaluateInstalledRuntime) =>
                 (RuntimeRoute.SdkOwner, null),
             RuntimeOperation.LoadImage => (RuntimeRoute.None, ImageLoadQualification.UnavailableReason(context)),

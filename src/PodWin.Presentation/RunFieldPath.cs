@@ -45,6 +45,31 @@ public static partial class RunFieldPath
         };
     }
 
+    /// <summary>
+    /// Moves a mount error to the row that it belongs to. The policy counts only the mounts that are part of the Run, and the form
+    /// also shows the optional folders that nothing has filled in, so the Nth mount of the policy is the row <c>rowOfMount[N]</c>.
+    /// </summary>
+    public static RunConfigurationError MountToForm(RunConfigurationError error, IReadOnlyList<int> rowOfMount)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        ArgumentNullException.ThrowIfNull(rowOfMount);
+
+        var match = PolicyMount().Match(error.Field);
+        if (!match.Success)
+            return error;
+
+        var index = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+        if (index >= rowOfMount.Count)
+            return error;
+
+        var row = rowOfMount[index];
+        return error with
+        {
+            Field = $"{RunFormGroups.Mounts}[{row}]{match.Groups[2].Value}",
+            Index = error.Index is null ? null : row
+        };
+    }
+
     /// <summary>The group, the row (counted from 0) and the part of a field such as Environment[2].Value, or null for any other field.</summary>
     public static (string Group, int Index, string Part)? RowOf(string field)
     {
@@ -67,6 +92,9 @@ public static partial class RunFieldPath
 
     [GeneratedRegex(@"\APorts\[(\d{1,3})\](.*)\z", RegexOptions.CultureInvariant)]
     private static partial Regex PolicyPort();
+
+    [GeneratedRegex(@"\AMounts\[(\d{1,3})\](.*)\z", RegexOptions.CultureInvariant)]
+    private static partial Regex PolicyMount();
 
     [GeneratedRegex(@"\A(MorePorts|Environment|Mounts)\[(\d{1,3})\](?:\.(\w+))?\z", RegexOptions.CultureInvariant)]
     private static partial Regex FormRow();

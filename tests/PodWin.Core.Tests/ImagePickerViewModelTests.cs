@@ -623,6 +623,113 @@ public sealed class ImagePickerViewModelTests
     }
 
     [Fact]
+    public async Task APullAndRunIsOfferedOnlyForAChosenStarterThatKeepsRunningAndOnlyWhenTheWindowCanRunIt()
+    {
+        var fixture = await PickerFixture.OpenAsync();
+        fixture.Picker.Choose(fixture.Row("nginx-alpine"));
+
+        // The window has not said that it can run an image, so a service starter is offered Review pull… like any other image.
+        Assert.Null(fixture.Picker.ServiceStarter);
+        Assert.False(fixture.Picker.CanPullAndRun);
+
+        fixture.Picker.OffersRun = true;
+        Assert.Equal("nginx-alpine", fixture.Picker.ServiceStarter!.Id);
+        Assert.True(fixture.Picker.CanPullAndRun);
+
+        // A starter that exits at once, and one that has nothing to run until the person brings files, have only the pull.
+        fixture.Picker.Choose(fixture.Row("alpine-latest"));
+        Assert.False(fixture.Picker.CanPullAndRun);
+        fixture.Picker.Choose(fixture.Row("dotnet-runtime-10"));
+        Assert.False(fixture.Picker.CanPullAndRun);
+        Assert.True(fixture.Picker.CanReview);
+
+        fixture.Picker.Choose(fixture.Row("redis-7"));
+        Assert.Equal("redis-7", fixture.Picker.ServiceStarter!.Id);
+        fixture.Picker.OffersRun = false;
+        Assert.Null(fixture.Picker.ServiceStarter);
+    }
+
+    [Fact]
+    public async Task EveryStarterThatKeepsRunningHasAPullAndRunAndNoOtherStarterHas()
+    {
+        var fixture = await PickerFixture.OpenAsync();
+        fixture.Picker.OffersRun = true;
+
+        foreach (var row in fixture.Picker.Rows)
+        {
+            fixture.Picker.Choose(row);
+            var starter = ShippedSafeStartersCatalogTests.Shipped().Catalog!.Items.Single(item => item.PullReference == row.Reference);
+            Assert.Equal(starter.LaunchKind == StarterLaunchKind.Service, fixture.Picker.CanPullAndRun);
+        }
+    }
+
+    [Fact]
+    public async Task ATypedReferenceOrAReferenceFromAnotherSourceHasNoPullAndRunEvenWhenItIsAStartersReference()
+    {
+        var fixture = await PickerFixture.OpenAsync();
+        fixture.Picker.OffersRun = true;
+        fixture.Picker.Choose(fixture.Row("nginx-alpine"));
+        Assert.True(fixture.Picker.CanPullAndRun);
+
+        // The same reference, typed in the box of a direct reference: PodWin can't know where it came from.
+        fixture.Picker.SourceIndex = fixture.Picker.SourceOptions.Count - 1;
+        Assert.Equal(nginx, fixture.Pull.Reference);
+        Assert.True(fixture.Picker.CanReview);
+        Assert.False(fixture.Picker.CanPullAndRun);
+
+        // Back at the starters, the row that the reference belongs to is chosen again.
+        fixture.Picker.SourceIndex = 0;
+        Assert.True(fixture.Picker.CanPullAndRun);
+        fixture.Picker.SourceIndex = fixture.Picker.SourceOptions.Count - 1;
+        fixture.Pull.Reference = "docker.io/library/nginx:1.27";
+        Assert.False(fixture.Picker.CanPullAndRun);
+    }
+
+    [Fact]
+    public async Task AStarterWithoutABuildForThisPcOrWithoutARunningEnvironmentHasNoPullAndRun()
+    {
+        var arm = await PickerFixture.OpenAsync(RuntimeArchitecture.Arm64);
+        arm.Picker.OffersRun = true;
+        arm.Picker.Choose(arm.Row("mssql-server-2022"));
+        Assert.True(arm.Picker.CanReview);
+        Assert.False(arm.Picker.CanPullAndRun);
+        arm.Picker.Choose(arm.Row("nginx-alpine"));
+        Assert.True(arm.Picker.CanPullAndRun);
+
+        var idle = await PickerFixture.OpenAsync(hasRunningOwner: false);
+        idle.Picker.OffersRun = true;
+        idle.Picker.Choose(idle.Row("nginx-alpine"));
+        Assert.False(idle.Picker.CanReview);
+        Assert.False(idle.Picker.CanPullAndRun);
+        idle.Pull.HasRunningOwner = true;
+        Assert.True(idle.Picker.CanPullAndRun);
+    }
+
+    [Fact]
+    public async Task ABlockedStarterCannotBeChosenAndSoHasNoPullAndRun()
+    {
+        var fixture = await PickerFixture.OpenAsync(policyRegistry: FakePolicyRegistry.Allowing("mcr.microsoft.com", "docker.io"));
+        fixture.Picker.OffersRun = true;
+
+        Assert.False(fixture.Picker.Choose(fixture.Row("prometheus")));
+
+        Assert.False(fixture.Picker.CanPullAndRun);
+    }
+
+    [Fact]
+    public async Task ThePullAndRunButtonsAreNamedInWordsThatSayWhatEachDoes()
+    {
+        var fixture = await PickerFixture.OpenAsync();
+
+        Assert.Equal("Pull & run…", fixture.Picker.PullAndRunText);
+        Assert.Equal("Pull only…", fixture.Picker.PullOnlyText);
+        Assert.Equal(
+            "Reviews the pull first. After the image is pulled, PodWin asks you again before it starts a container.",
+            fixture.Picker.PullAndRunHelp);
+        Assert.Equal("Reviews the pull. No container is started.", fixture.Picker.PullOnlyHelp);
+    }
+
+    [Fact]
     public async Task DisposingStopsTheViewModelFromFollowingTheListsAndThePullModel()
     {
         var fixture = await PickerFixture.OpenAsync();

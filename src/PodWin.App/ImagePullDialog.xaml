@@ -9,7 +9,21 @@
     AutomationProperties.AutomationId="ImagePullDialog"
     DefaultButton="Close"
     IsPrimaryButtonEnabled="{x:Bind Picker.CanReview, Mode=OneWay}"
-    Opened="Dialog_Opened" Closed="Dialog_Closed" PrimaryButtonClick="Dialog_PrimaryButtonClick">
+    IsSecondaryButtonEnabled="{x:Bind Picker.CanReview, Mode=OneWay}"
+    Opened="Dialog_Opened" Closed="Dialog_Closed" PrimaryButtonClick="Dialog_PrimaryButtonClick"
+    SecondaryButtonClick="Dialog_SecondaryButtonClick">
+    <!-- The two buttons that open a review wrap their text, as the buttons of the pages do. Each is a third of the dialog wide when
+         Pull & run… is on offer, so a longer language or a larger text would cut a label off, and a cut-off label is a defect. -->
+    <ContentDialog.PrimaryButtonStyle>
+        <Style TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+            <Setter Property="ContentTemplate" Value="{StaticResource PodWinWrappedButtonContentTemplate}" />
+        </Style>
+    </ContentDialog.PrimaryButtonStyle>
+    <ContentDialog.SecondaryButtonStyle>
+        <Style TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+            <Setter Property="ContentTemplate" Value="{StaticResource PodWinWrappedButtonContentTemplate}" />
+        </Style>
+    </ContentDialog.SecondaryButtonStyle>
     <ContentDialog.Resources>
         <Thickness x:Key="PodWinPickerRowPadding">4,6</Thickness>
         <!-- A category pill. It is a radio button, so the pills are one group for assistive technology and keyboard. The

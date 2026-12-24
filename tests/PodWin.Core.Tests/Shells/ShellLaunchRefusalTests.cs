@@ -215,7 +215,8 @@ public sealed class ShellLaunchRefusalTests
         var console = new FakeBrokerConsole();
 
         var late = new ShellBrokerSession(
-            new WindowsShellPipeClient(harness.Time), harness.BrokerInspector, second, console, harness.Time);
+            new WindowsShellPipeClient(harness.Time), harness.BrokerInspector, second, console, harness.Time,
+            culture: ShellTestData.English);
 
         Assert.False(PipeExists(harness.Terminal.Token!));
         // Windows Terminal offers to restart a window that stayed open. The restarted broker says at once that the shell
@@ -239,7 +240,8 @@ public sealed class ShellLaunchRefusalTests
         var console = new FakeBrokerConsole();
 
         var late = new ShellBrokerSession(
-            new WindowsShellPipeClient(harness.Time), harness.BrokerInspector, second, console, harness.Time);
+            new WindowsShellPipeClient(harness.Time), harness.BrokerInspector, second, console, harness.Time,
+            culture: ShellTestData.English);
 
         Assert.False(PipeExists(harness.Terminal.Token!));
         Assert.Equal(0, await late.RunAsync(harness.Terminal.Token!, CancellationToken.None).WaitAsync(patience));

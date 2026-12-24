@@ -7370,6 +7370,33 @@ ID: {1}
   <data name="ContainerRunGroupHeaderAttention" xml:space="preserve"><value>{0} (要確認)</value></data>
   <data name="ContainerRunMorePortsNeedPublish" xml:space="preserve"><value>先に [この PC のみに 1 つのポートを公開する] をオンにしてください。そのあと、ポートを追加できます。</value></data>
   <data name="ContainerRunPortsUnknown" xml:space="preserve"><value>この PC が使っているポートを PodWin が読み取れなかったため、このポートが空いているかどうかは判断できません。</value></data>
+  <data name="ContainerRunPortMovedInUse" xml:space="preserve"><value>ポート {0} は使用中です。PodWin はポート {1} を選びました。</value><comment>Under the host port of a starter's form. {0} is the port that the starter suggested, {1} the free port that PodWin put in its place.</comment></data>
+  <data name="ContainerRunPortMovedReserved" xml:space="preserve"><value>Windows は PodWin によるポート {0} の使用を許可していません。PodWin はポート {1} を選びました。</value><comment>Under the host port of a starter's form. {0} is the port that the starter suggested, {1} the free port that PodWin put in its place.</comment></data>
+  <data name="ContainerRunRowEnvironmentDerivedNote" xml:space="preserve"><value>ライセンスに同意すると、{0} は {1} に設定されます。</value><comment>Stands where the field of a value would be, when only accepting a license sets that value. {0} is the name of the environment value, {1} what it is set to.</comment></data>
+  <data name="ContainerRunMountOptional" xml:space="preserve"><value>このフォルダーは省略できます。何も共有しない場合は空のままにしてください。</value></data>
+  <data name="StarterLaunchStep" xml:space="preserve"><value>ステップ {0}/{1}</value><comment>Which of the two steps of Pull and run a dialog or status line belongs to.</comment></data>
+  <data name="StarterLaunchStepTitle" xml:space="preserve"><value>ステップ {0}/{1}: {2}</value><comment>Title of a dialog of Pull and run. {0} is the step, {1} the number of steps, {2} what the dialog asks.</comment></data>
+  <data name="StarterLaunchRunFormTitle" xml:space="preserve"><value>イメージを実行</value><comment>Follows "Step 2 of 2:" in the title of the Run form of Pull and run.</comment></data>
+  <data name="StarterLaunchRunFormName" xml:space="preserve"><value>イメージをコンテナーとして実行</value><comment>Follows "Step 2 of 2:" in the accessible name of the Run form of Pull and run.</comment></data>
+  <data name="StarterLaunchReviewImage" xml:space="preserve"><value>PodWin はステップ 1 でこのイメージをプルしました。コンテナーは、まさにこのイメージ ID から開始されます。</value></data>
+  <data name="StarterLaunchPullMessage" xml:space="preserve"><value>{0} を {1} にダウンロードしますか？ネットワーク帯域幅とディスク領域を使用します。失敗した場合やキャンセルした場合は、不完全なレイヤーが残ることがあります。ダウンロードが終わると、PodWin はイメージの一覧を読み取り、何かを作成または起動する前に、ステップ 2 でもう一度確認します。このステップでは、コンテナーの作成も起動も行われません。</value><comment>Step 1 of Pull and run. {0} is the exact image reference and {1} the name of the session. Replaces the message of the plain pull review, which says that no environment starts and that the list needs a refresh.</comment></data>
+  <data name="StarterLaunchPullScrollName" xml:space="preserve"><value>同意の詳細と開示内容</value><comment>Accessible name of the scrolling text of the review of step 1 of Pull and run. The same words as ConsentContentScroll, the shared consent layout.</comment></data>
+  <data name="StarterLaunchOutcomeNotIdentifiedTitle" xml:space="preserve"><value>イメージをプルしました。PodWin がイメージを特定できなかったため、コンテナーは起動されませんでした</value><comment>Title of the result of Pull and run when the pulled image is not in the list that was read after the pull, or its row can't be told apart from another.</comment></data>
+  <data name="StarterLaunchOutcomeNotIdentifiedMessage" xml:space="preserve"><value>一覧を更新し、イメージを見つけて、その行から実行してください。</value></data>
+  <data name="StarterLaunchOutcomeChangedTitle" xml:space="preserve"><value>イメージをプルしました。セッションまたはそのイメージ一覧が変わったため、コンテナーは起動されませんでした</value><comment>Title of the result of Pull and run when the environment or the list changed between the pull and step 2.</comment></data>
+  <data name="StarterLaunchOutcomeChangedMessage" xml:space="preserve"><value>起動するには、その行からイメージを実行してください。</value></data>
+  <data name="StarterLaunchOutcomeDeclinedTitle" xml:space="preserve"><value>イメージをプルしました。コンテナーは起動されませんでした</value><comment>Title of the result of Pull and run when the person did not go on with step 2.</comment></data>
+  <data name="StarterLaunchOutcomeDeclinedMessage" xml:space="preserve"><value>イメージは一覧に残っています。</value></data>
+  <data name="StarterLaunchOutcomeNotStartedTitle" xml:space="preserve"><value>イメージをプルしました。コンテナーは起動しませんでした</value><comment>Title of the result of Pull and run when the run was refused or failed. The reason follows in the message.</comment></data>
+  <data name="StarterLaunchOutcomeReason" xml:space="preserve"><value>{0}。{1}</value><comment>The reason that a run did not start. {0} is the title of the run result, without a final period, and {1} its message.</comment></data>
+  <data name="StarterLaunchOutcomeUnknownTitle" xml:space="preserve"><value>イメージをプルしました。コンテナーが起動したかどうか、PodWin には判断できません</value></data>
+  <data name="StarterLaunchOutcomeExitedTitle" xml:space="preserve"><value>イメージをプルしました。コンテナーは起動し、すぐに終了しました</value></data>
+  <data name="StarterLaunchOutcomeExitedMessage" xml:space="preserve"><value>理由を確認するには、ログを開いてください。{0}</value><comment>{0} is what the run result says about the end of the container.</comment></data>
+  <data name="StarterLaunchOutcomeStartedTitle" xml:space="preserve"><value>イメージをプルしました。{0} を実行中です</value><comment>{0} is the name of the container.</comment></data>
+  <data name="StarterLaunchPullAndRunText" xml:space="preserve"><value>プルして実行…</value><comment>Button of the image picker for a starter that keeps running. It opens the review of step 1. Nothing downloads from this button.</comment></data>
+  <data name="StarterLaunchPullOnlyText" xml:space="preserve"><value>プルのみ…</value><comment>Button of the image picker for a starter that keeps running. It opens the review of the pull and starts no container.</comment></data>
+  <data name="StarterLaunchPullAndRunHelp" xml:space="preserve"><value>最初にプルの内容を確認します。イメージをプルした後、コンテナーを起動する前に、PodWin がもう一度確認します。</value></data>
+  <data name="StarterLaunchPullOnlyHelp" xml:space="preserve"><value>プルの内容を確認します。コンテナーは起動しません。</value></data>
   <data name="ContainerRunVolumesUnavailable" xml:space="preserve"><value>ボリュームの一覧が最新ではないため、今はボリュームを選べません。ボリュームの画面を開いて、一覧を更新してください。</value></data>
   <data name="ContainerRunRestartUnavailable" xml:space="preserve"><value>再起動ポリシーには、PodWin とインストール済みのランタイムの両方で WSLc 3.1.0 以降が必要です。</value></data>
   <data name="ContainerRunRestartNote" xml:space="preserve"><value>再起動ポリシーは、コンテナーの作成後に変更できません。変更するには、コンテナーを作り直してください。</value></data>
@@ -7574,4 +7601,81 @@ ID: {1}
   <data name="ImagesRemoveFailed" xml:space="preserve"><value>どのイメージも削除できませんでした</value></data>
   <data name="ImagesRemovePartial" xml:space="preserve"><value>{1} 個中 {0} 個のイメージを削除しました</value><comment>{0} is the number of images removed. {1} is the number of images in the request.</comment></data>
   <data name="ImagesPruneNothingTitle" xml:space="preserve"><value>削除するものはありません</value></data>
+  <data name="ContainerShellAction.Text" xml:space="preserve"><value>シェルを開く…</value></data>
+  <data name="ContainerShellAction.AutomationProperties.Name" xml:space="preserve"><value>コンテナーでシェルを開く</value></data>
+  <data name="ContainerShellAction.AccessKey" xml:space="preserve"><value>H</value></data>
+  <data name="ContainerShellUnavailableReason.Text" xml:space="preserve"><value>シェルを開けません</value></data>
+  <data name="ContainerShellUnavailableReason.AutomationProperties.Name" xml:space="preserve"><value>シェルを開けません</value></data>
+  <data name="ContainerShellReasonSession" xml:space="preserve"><value>シェルを開くには、接続中の PodWin セッションが必要です。</value></data>
+  <data name="ContainerShellReasonManaged" xml:space="preserve"><value>Agent Sandboxes が管理するコンテナーでは、シェルを開けません。</value></data>
+  <data name="ContainerShellReasonNotRunning" xml:space="preserve"><value>シェルを開くには、実行中のコンテナーが必要です。</value></data>
+  <data name="ContainerShellReasonWslc" xml:space="preserve"><value>シェルを開くには、WSLc クライアントとランタイムのバージョン 3.1.0 以降が必要です。</value></data>
+  <data name="ContainerShellReasonHost" xml:space="preserve"><value>この PC ではシェルを開けません。</value></data>
+  <data name="ContainerShellReasonCapability" xml:space="preserve"><value>シェルを開けません: {0}</value></data>
+  <data name="ContainerShellReasonBrokerMissing" xml:space="preserve"><value>PodWin のシェル ヘルパーが見つかりません。Microsoft Store から PodWin を再インストールしてください。</value></data>
+  <data name="ContainerShellReasonBrokerAlias" xml:space="preserve"><value>Windows の設定で、アプリ実行エイリアス podwin-mcp.exe をオンにしてください。</value></data>
+  <data name="ContainerShellReasonBrokerPath" xml:space="preserve"><value>Windows Terminal は、PodWin のシェル ヘルパーのパスを処理できません。</value></data>
+  <data name="ContainerShellReasonTerminalMissing" xml:space="preserve"><value>Windows Terminal がインストールされていません。Microsoft Store から入手してください。</value></data>
+  <data name="ContainerShellReasonTerminalAlias" xml:space="preserve"><value>Windows の設定で、アプリ実行エイリアス wt.exe をオンにしてください。</value></data>
+  <data name="ContainerShellReviewTitle" xml:space="preserve"><value>{0} でシェルを開きますか？</value></data>
+  <data name="ContainerShellReviewConfirm" xml:space="preserve"><value>シェルを開く</value></data>
+  <data name="ContainerShellFieldFullId" xml:space="preserve"><value>完全な ID</value></data>
+  <data name="ContainerShellFieldUser" xml:space="preserve"><value>実行ユーザー</value></data>
+  <data name="ContainerShellUserRoot" xml:space="preserve"><value>root (既定)</value></data>
+  <data name="ContainerShellChoiceHeader" xml:space="preserve"><value>実行するシェル</value></data>
+  <data name="ContainerShellChoiceSh" xml:space="preserve"><value>{0} (既定)</value></data>
+  <data name="ContainerShellChoiceOther" xml:space="preserve"><value>別のパス…</value></data>
+  <data name="ContainerShellPathHeader" xml:space="preserve"><value>コンテナー内のシェルのパス</value></data>
+  <data name="ContainerShellPathEmpty" xml:space="preserve"><value>シェルのパスを入力してください。パスは / で始まります。</value></data>
+  <data name="ContainerShellPathInvalid" xml:space="preserve"><value>パスは / で始まり、{0} 文字以内で、制御文字を含めることはできません。</value></data>
+  <data name="ContainerShellPathSpaces" xml:space="preserve"><value>パスの先頭または末尾の空白を削除してください。</value></data>
+  <data name="ContainerShellPathControl" xml:space="preserve"><value>パスから、タブや改行などの制御文字を削除してください。</value></data>
+  <data name="ContainerShellReviewData" xml:space="preserve"><value>シェルは、このコンテナー内のデータ (保持されているシークレットを含む) と、マウントされている Windows フォルダー内のデータを読み取ったり変更したりできます。</value></data>
+  <data name="ContainerShellReviewKeepsRunning" xml:space="preserve"><value>ウィンドウを閉じても、コンテナーは停止しません。シェルで開始したプログラムは実行され続ける場合があります。</value></data>
+  <data name="ContainerShellReviewSession" xml:space="preserve"><value>先に PodWin を閉じると、このシェルが終了するまでセッションは実行され続けます。その後、セッションとそのすべてのコンテナーが停止します。</value></data>
+  <data name="ContainerShellReviewHistory" xml:space="preserve"><value>Windows Terminal は独自の履歴を保持する場合があります。PodWin は、入力した内容や表示された内容を記録しません。</value></data>
+  <data name="ContainerShellOpening" xml:space="preserve"><value>シェルを開いています…</value></data>
+  <data name="ContainerShellResultOpened" xml:space="preserve"><value>{0} のシェルを開きました</value></data>
+  <data name="ContainerShellResultEnded" xml:space="preserve"><value>{0} のシェルは終了したか、切り離されました</value></data>
+  <data name="ContainerShellResultEndedDetail" xml:space="preserve"><value>そのシェルで開始したプログラムは実行され続ける場合があります。</value></data>
+  <data name="ContainerShellResultNotStarted" xml:space="preserve"><value>シェルを開始できませんでした</value></data>
+  <data name="ContainerShellResultNotFoundDetail" xml:space="preserve"><value>このイメージには {0} がない可能性があります。</value></data>
+  <data name="ContainerShellResultStartFailedDetail" xml:space="preserve"><value>理由はターミナル ウィンドウに表示されています。</value></data>
+  <data name="ContainerShellResultStoppedDetail" xml:space="preserve"><value>コンテナーは実行されていません。</value></data>
+  <data name="ContainerShellResultLost" xml:space="preserve"><value>PodWin は {0} のシェル ウィンドウとの接続を失いました</value></data>
+  <data name="ContainerShellResultLostDetail" xml:space="preserve"><value>シェルと、そこで開始したプログラムは実行され続ける場合があります。</value></data>
+  <data name="ContainerShellResultNotOpened" xml:space="preserve"><value>シェルを開けませんでした</value></data>
+  <data name="ContainerShellDetailNoBroker" xml:space="preserve"><value>Windows Terminal がシェルを開きませんでした。コンテナーでは何も開始されていません。</value></data>
+  <data name="ContainerShellDetailTerminalNotStarted" xml:space="preserve"><value>Windows Terminal を起動できませんでした。ブロックされているか、削除されている可能性があります。コンテナーでは何も開始されていません。</value></data>
+  <data name="ContainerShellDetailElevation" xml:space="preserve"><value>PodWin とターミナル ウィンドウの権限が同じではありません。何も開始されていません。どちらかが管理者として実行されていないか確認してください。</value></data>
+  <data name="ContainerShellDetailRefused" xml:space="preserve"><value>PodWin はターミナル ウィンドウ内のプログラムを確認できなかったため、何も送信しませんでした。コンテナーでは何も開始されていません。</value></data>
+  <data name="ContainerShellDetailNotPrepared" xml:space="preserve"><value>PodWin は要求を準備できませんでした。コンテナーでは何も開始されていません。</value></data>
+  <data name="ContainerShellDetailChanged" xml:space="preserve"><value>コンテナーまたは接続が変更されました。一覧を更新して、もう一度お試しください。</value></data>
+  <data name="ContainerShellDetailNotConfirmed" xml:space="preserve"><value>PodWin は、コンテナーが確認したものと同じままであることを確認できませんでした。</value></data>
+  <data name="ContainerShellDetailCancelled" xml:space="preserve"><value>コンテナーでは何も開始されていません。</value></data>
+  <data name="ContainerShellDetailPipe" xml:space="preserve"><value>PodWin はターミナル ウィンドウへの接続を準備できませんでした。コンテナーでは何も開始されていません。</value></data>
+  <data name="ContainerShellDetailNotRead" xml:space="preserve"><value>PodWin はコンテナーの詳細を読み取れませんでした。コンテナーでは何も開始されていません。</value></data>
+  <data name="ContainerShellExitOpenOne" xml:space="preserve"><value>シェルが 1 つ開いたままです。今 PodWin を閉じると、そのシェルが終了するまでセッションは実行され続けます。その後、セッションとそのすべてのコンテナーが停止します。</value></data>
+  <data name="ContainerShellExitOpenMany" xml:space="preserve"><value>シェルが {0} 個開いたままです。今 PodWin を閉じると、それらのシェルが終了するまでセッションは実行され続けます。その後、セッションとそのすべてのコンテナーが停止します。</value></data>
+  <data name="ContainerShellExitOpeningOne" xml:space="preserve"><value>シェルを 1 つ開いている途中です。今 PodWin を閉じると、そのシェルが終了するまでセッションが実行され続ける場合があります。その後、セッションとそのすべてのコンテナーが停止します。</value></data>
+  <data name="ContainerShellExitOpeningMany" xml:space="preserve"><value>シェルを {0} 個開いている途中です。今 PodWin を閉じると、それらのシェルが終了するまでセッションが実行され続ける場合があります。その後、セッションとそのすべてのコンテナーが停止します。</value></data>
+  <data name="ContainerShellExitKeepOpen" xml:space="preserve"><value>PodWin を開いたままにする</value></data>
+  <data name="ContainerShellExitOnlyTitle" xml:space="preserve"><value>シェルが開いたまま PodWin を閉じますか？</value></data>
+  <data name="ContainerShellExitOnlyConfirm" xml:space="preserve"><value>PodWin を閉じる</value></data>
+  <data name="ContainerShellTerminateOne" xml:space="preserve"><value>このセッションでシェルが 1 つ開いているか、開いている途中です。セッションが停止するとシェルも終了します。</value></data>
+  <data name="ContainerShellTerminateMany" xml:space="preserve"><value>このセッションでシェルが {0} 個開いているか、開いている途中です。セッションが停止するとシェルも終了します。</value></data>
+  <data name="ContainerShellContainerOne" xml:space="preserve"><value>このコンテナーでシェルが 1 つ開いているか、開いている途中です。コンテナーが停止するとシェルも終了します。</value></data>
+  <data name="ContainerShellContainerMany" xml:space="preserve"><value>このコンテナーでシェルが {0} 個開いているか、開いている途中です。コンテナーが停止するとシェルも終了します。</value></data>
+  <data name="ContainerShellDisconnectOne" xml:space="preserve"><value>シェルが 1 つ開いています。接続を解除してもシェルは閉じません。シェルは開いたままになり、セッションも実行され続けます。</value></data>
+  <data name="ContainerShellDisconnectMany" xml:space="preserve"><value>シェルが {0} 個開いています。接続を解除してもシェルは閉じません。シェルは開いたままになり、セッションも実行され続けます。</value></data>
+  <data name="ContainerShellDisconnectOpeningOne" xml:space="preserve"><value>シェルを 1 つ開いている途中です。今接続を解除すると、そのシェルが開かない場合があります。</value></data>
+  <data name="ContainerShellDisconnectOpeningMany" xml:space="preserve"><value>シェルを {0} 個開いている途中です。今接続を解除すると、それらのシェルが開かない場合があります。</value></data>
+  <data name="ContainerShellDisconnectTitle" xml:space="preserve"><value>{0} との接続を解除しますか？</value></data>
+  <data name="ContainerShellDisconnectConfirm" xml:space="preserve"><value>接続解除</value></data>
+  <data name="ContainerShellBrokerBanner" xml:space="preserve"><value>PodWin シェル: セッション {1} のコンテナー {0}</value></data>
+  <data name="ContainerShellBrokerStartFailed" xml:space="preserve"><value>シェルを開始できませんでした。PodWin は WSLc クライアント (wslc.exe) を起動できませんでした。</value></data>
+  <data name="ContainerShellBrokerShellNotFound" xml:space="preserve"><value>シェルを開始できませんでした。このイメージには {0} がない可能性があります。</value></data>
+  <data name="ContainerShellBrokerEarlyExit" xml:space="preserve"><value>シェルを開始できませんでした。理由は上のメッセージに表示されています。</value></data>
+  <data name="ContainerShellBrokerPressEnter" xml:space="preserve"><value>このウィンドウを閉じるには Enter キーを押してください。</value></data>
+  <data name="ContainerShellBrokerDeclined" xml:space="preserve"><value>シェルを開けませんでした。確認後に、コンテナーまたは接続が変更された可能性があります。</value></data>
 </root>

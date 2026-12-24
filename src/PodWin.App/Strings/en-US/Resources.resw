@@ -2975,6 +2975,33 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunGroupHeaderAttention" xml:space="preserve"><value>{0} (needs attention)</value></data>
   <data name="ContainerRunMorePortsNeedPublish" xml:space="preserve"><value>Turn on “Publish one port to this PC only” first. Then you can add more ports.</value></data>
   <data name="ContainerRunPortsUnknown" xml:space="preserve"><value>PodWin couldn't read which ports this PC uses, so it can't tell whether this port is free.</value></data>
+  <data name="ContainerRunPortMovedInUse" xml:space="preserve"><value>Port {0} is in use. PodWin chose {1}.</value><comment>Under the host port of a starter's form. {0} is the port that the starter suggested, {1} the free port that PodWin put in its place.</comment></data>
+  <data name="ContainerRunPortMovedReserved" xml:space="preserve"><value>Windows doesn't let PodWin use port {0}. PodWin chose {1}.</value><comment>Under the host port of a starter's form. {0} is the port that the starter suggested, {1} the free port that PodWin put in its place.</comment></data>
+  <data name="ContainerRunRowEnvironmentDerivedNote" xml:space="preserve"><value>{0} is set to {1} when you accept the license.</value><comment>Stands where the field of a value would be, when only accepting a license sets that value. {0} is the name of the environment value, {1} what it is set to.</comment></data>
+  <data name="ContainerRunMountOptional" xml:space="preserve"><value>This folder is optional. Leave it empty to share nothing.</value></data>
+  <data name="StarterLaunchStep" xml:space="preserve"><value>Step {0} of {1}</value><comment>Which of the two steps of Pull and run a dialog or status line belongs to.</comment></data>
+  <data name="StarterLaunchStepTitle" xml:space="preserve"><value>Step {0} of {1}: {2}</value><comment>Title of a dialog of Pull and run. {0} is the step, {1} the number of steps, {2} what the dialog asks.</comment></data>
+  <data name="StarterLaunchRunFormTitle" xml:space="preserve"><value>Run image</value><comment>Follows "Step 2 of 2:" in the title of the Run form of Pull and run.</comment></data>
+  <data name="StarterLaunchRunFormName" xml:space="preserve"><value>Run an image as a container</value><comment>Follows "Step 2 of 2:" in the accessible name of the Run form of Pull and run.</comment></data>
+  <data name="StarterLaunchReviewImage" xml:space="preserve"><value>PodWin pulled this image in step 1. The container starts from exactly that image ID.</value></data>
+  <data name="StarterLaunchPullMessage" xml:space="preserve"><value>Download {0} into {1}? This uses network bandwidth and disk space and may leave partial layers on failure or cancellation. When the download ends, PodWin reads the list of images and asks you again, in step 2, before it creates or starts anything. No container is created or started in this step.</value><comment>Step 1 of Pull and run. {0} is the exact image reference and {1} the name of the session. Replaces the message of the plain pull review, which says that no environment starts and that the list needs a refresh.</comment></data>
+  <data name="StarterLaunchPullScrollName" xml:space="preserve"><value>Consent details and disclosure</value><comment>Accessible name of the scrolling text of the review of step 1 of Pull and run. The same words as ConsentContentScroll, the shared consent layout.</comment></data>
+  <data name="StarterLaunchOutcomeNotIdentifiedTitle" xml:space="preserve"><value>Image pulled. No container was started, because PodWin couldn't identify the image</value><comment>Title of the result of Pull and run when the pulled image is not in the list that was read after the pull, or its row can't be told apart from another.</comment></data>
+  <data name="StarterLaunchOutcomeNotIdentifiedMessage" xml:space="preserve"><value>Refresh the list, find the image and run it from its row.</value></data>
+  <data name="StarterLaunchOutcomeChangedTitle" xml:space="preserve"><value>Image pulled. No container was started, because the session or its image list changed</value><comment>Title of the result of Pull and run when the environment or the list changed between the pull and step 2.</comment></data>
+  <data name="StarterLaunchOutcomeChangedMessage" xml:space="preserve"><value>To start it, run the image from its row.</value></data>
+  <data name="StarterLaunchOutcomeDeclinedTitle" xml:space="preserve"><value>Image pulled. No container was started</value><comment>Title of the result of Pull and run when the person did not go on with step 2.</comment></data>
+  <data name="StarterLaunchOutcomeDeclinedMessage" xml:space="preserve"><value>The image stays in the list.</value></data>
+  <data name="StarterLaunchOutcomeNotStartedTitle" xml:space="preserve"><value>Image pulled. The container didn't start</value><comment>Title of the result of Pull and run when the run was refused or failed. The reason follows in the message.</comment></data>
+  <data name="StarterLaunchOutcomeReason" xml:space="preserve"><value>{0}. {1}</value><comment>The reason that a run did not start. {0} is the title of the run result, without a final period, and {1} its message.</comment></data>
+  <data name="StarterLaunchOutcomeUnknownTitle" xml:space="preserve"><value>Image pulled. PodWin can't tell whether the container started</value></data>
+  <data name="StarterLaunchOutcomeExitedTitle" xml:space="preserve"><value>Image pulled. The container started and ended right away</value></data>
+  <data name="StarterLaunchOutcomeExitedMessage" xml:space="preserve"><value>Open its logs to see why. {0}</value><comment>{0} is what the run result says about the end of the container.</comment></data>
+  <data name="StarterLaunchOutcomeStartedTitle" xml:space="preserve"><value>Image pulled. {0} is running</value><comment>{0} is the name of the container.</comment></data>
+  <data name="StarterLaunchPullAndRunText" xml:space="preserve"><value>Pull &amp; run…</value><comment>Button of the image picker for a starter that keeps running. It opens the review of step 1. Nothing downloads from this button.</comment></data>
+  <data name="StarterLaunchPullOnlyText" xml:space="preserve"><value>Pull only…</value><comment>Button of the image picker for a starter that keeps running. It opens the review of the pull and starts no container.</comment></data>
+  <data name="StarterLaunchPullAndRunHelp" xml:space="preserve"><value>Reviews the pull first. After the image is pulled, PodWin asks you again before it starts a container.</value></data>
+  <data name="StarterLaunchPullOnlyHelp" xml:space="preserve"><value>Reviews the pull. No container is started.</value></data>
   <data name="ContainerRunVolumesUnavailable" xml:space="preserve"><value>You can't choose a volume now, because the list of volumes isn't current. Open Volumes and refresh it.</value></data>
   <data name="ContainerRunRestartUnavailable" xml:space="preserve"><value>Restart policies need WSLc 3.1.0 or later in PodWin and in the installed runtime.</value></data>
   <data name="ContainerRunRestartNote" xml:space="preserve"><value>The restart policy can't be changed after the container is created. To change it, create the container again.</value></data>
@@ -3179,4 +3206,81 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ImagesRemoveFailed" xml:space="preserve"><value>Images not removed</value></data>
   <data name="ImagesRemovePartial" xml:space="preserve"><value>{0} of {1} images removed</value><comment>{0} is the number of images removed. {1} is the number of images in the request.</comment></data>
   <data name="ImagesPruneNothingTitle" xml:space="preserve"><value>Nothing to remove</value></data>
+  <data name="ContainerShellAction.Text" xml:space="preserve"><value>Open shell…</value></data>
+  <data name="ContainerShellAction.AutomationProperties.Name" xml:space="preserve"><value>Open shell in container</value></data>
+  <data name="ContainerShellAction.AccessKey" xml:space="preserve"><value>H</value></data>
+  <data name="ContainerShellUnavailableReason.Text" xml:space="preserve"><value>Open shell unavailable</value></data>
+  <data name="ContainerShellUnavailableReason.AutomationProperties.Name" xml:space="preserve"><value>Open shell unavailable</value></data>
+  <data name="ContainerShellReasonSession" xml:space="preserve"><value>Open shell needs the connected PodWin session.</value></data>
+  <data name="ContainerShellReasonManaged" xml:space="preserve"><value>Open shell isn't available for containers that Agent Sandboxes manage.</value></data>
+  <data name="ContainerShellReasonNotRunning" xml:space="preserve"><value>Open shell needs a running container.</value></data>
+  <data name="ContainerShellReasonWslc" xml:space="preserve"><value>Open shell needs WSLc client and runtime 3.1.0 or later.</value></data>
+  <data name="ContainerShellReasonHost" xml:space="preserve"><value>Open shell isn't available on this PC.</value></data>
+  <data name="ContainerShellReasonCapability" xml:space="preserve"><value>Open shell is unavailable: {0}</value><comment>{0} is the reason, in English, from the capability check.</comment></data>
+  <data name="ContainerShellReasonBrokerMissing" xml:space="preserve"><value>PodWin's shell helper is missing. Reinstall PodWin from the Microsoft Store.</value></data>
+  <data name="ContainerShellReasonBrokerAlias" xml:space="preserve"><value>Turn on the podwin-mcp.exe app execution alias in Windows Settings.</value></data>
+  <data name="ContainerShellReasonBrokerPath" xml:space="preserve"><value>Windows Terminal can't take the path of PodWin's shell helper.</value></data>
+  <data name="ContainerShellReasonTerminalMissing" xml:space="preserve"><value>Windows Terminal isn't installed. Get it from the Microsoft Store.</value></data>
+  <data name="ContainerShellReasonTerminalAlias" xml:space="preserve"><value>Turn on the wt.exe app execution alias in Windows Settings.</value></data>
+  <data name="ContainerShellReviewTitle" xml:space="preserve"><value>Open a shell in {0}?</value><comment>{0} is the container name.</comment></data>
+  <data name="ContainerShellReviewConfirm" xml:space="preserve"><value>Open shell</value></data>
+  <data name="ContainerShellFieldFullId" xml:space="preserve"><value>Full ID</value></data>
+  <data name="ContainerShellFieldUser" xml:space="preserve"><value>Runs as</value></data>
+  <data name="ContainerShellUserRoot" xml:space="preserve"><value>root (the default)</value></data>
+  <data name="ContainerShellChoiceHeader" xml:space="preserve"><value>Shell to run</value></data>
+  <data name="ContainerShellChoiceSh" xml:space="preserve"><value>{0} (default)</value><comment>{0} is the path of the default shell.</comment></data>
+  <data name="ContainerShellChoiceOther" xml:space="preserve"><value>Another path…</value></data>
+  <data name="ContainerShellPathHeader" xml:space="preserve"><value>Path of the shell in the container</value></data>
+  <data name="ContainerShellPathEmpty" xml:space="preserve"><value>Enter the path of the shell. It starts with /.</value></data>
+  <data name="ContainerShellPathInvalid" xml:space="preserve"><value>A path starts with /, has at most {0} characters and has no control characters.</value><comment>{0} is the largest number of characters.</comment></data>
+  <data name="ContainerShellPathSpaces" xml:space="preserve"><value>Remove the space at the start or end of the path.</value></data>
+  <data name="ContainerShellPathControl" xml:space="preserve"><value>Remove control characters, such as a tab or a line break, from the path.</value></data>
+  <data name="ContainerShellReviewData" xml:space="preserve"><value>A shell can read and change data in this container, including secrets that it holds, and data in Windows folders that are mounted in it.</value></data>
+  <data name="ContainerShellReviewKeepsRunning" xml:space="preserve"><value>Closing the window doesn't stop the container. Programs that you started in the shell may keep running.</value></data>
+  <data name="ContainerShellReviewSession" xml:space="preserve"><value>If you close PodWin first, the session keeps running until this shell ends. Then the session and all its containers stop.</value></data>
+  <data name="ContainerShellReviewHistory" xml:space="preserve"><value>Windows Terminal may keep its own history. PodWin doesn't record what you type or see.</value></data>
+  <data name="ContainerShellOpening" xml:space="preserve"><value>Opening shell…</value></data>
+  <data name="ContainerShellResultOpened" xml:space="preserve"><value>Shell opened for {0}</value><comment>{0} is the container name.</comment></data>
+  <data name="ContainerShellResultEnded" xml:space="preserve"><value>The shell for {0} ended or was detached</value><comment>{0} is the container name.</comment></data>
+  <data name="ContainerShellResultEndedDetail" xml:space="preserve"><value>Programs started in it may keep running.</value></data>
+  <data name="ContainerShellResultNotStarted" xml:space="preserve"><value>The shell didn't start</value></data>
+  <data name="ContainerShellResultNotFoundDetail" xml:space="preserve"><value>This image may not have {0}.</value><comment>{0} is the path of the shell.</comment></data>
+  <data name="ContainerShellResultStartFailedDetail" xml:space="preserve"><value>The terminal window shows why.</value></data>
+  <data name="ContainerShellResultStoppedDetail" xml:space="preserve"><value>The container isn't running.</value></data>
+  <data name="ContainerShellResultLost" xml:space="preserve"><value>PodWin lost contact with the shell window for {0}</value><comment>{0} is the container name.</comment></data>
+  <data name="ContainerShellResultLostDetail" xml:space="preserve"><value>The shell and programs started in it may keep running.</value></data>
+  <data name="ContainerShellResultNotOpened" xml:space="preserve"><value>The shell wasn't opened</value></data>
+  <data name="ContainerShellDetailNoBroker" xml:space="preserve"><value>Windows Terminal didn't open the shell. Nothing was started in the container.</value></data>
+  <data name="ContainerShellDetailTerminalNotStarted" xml:space="preserve"><value>Windows Terminal couldn't be started. It may be blocked or removed. Nothing was started in the container.</value></data>
+  <data name="ContainerShellDetailElevation" xml:space="preserve"><value>PodWin and the terminal window don't have the same rights. Nothing was started. Check whether one of them runs as administrator.</value></data>
+  <data name="ContainerShellDetailRefused" xml:space="preserve"><value>PodWin couldn't verify the program in the terminal window, so it sent nothing. Nothing was started in the container.</value></data>
+  <data name="ContainerShellDetailNotPrepared" xml:space="preserve"><value>PodWin couldn't prepare the request. Nothing was started in the container.</value></data>
+  <data name="ContainerShellDetailChanged" xml:space="preserve"><value>The container or the connection changed. Refresh the list and try again.</value></data>
+  <data name="ContainerShellDetailNotConfirmed" xml:space="preserve"><value>PodWin couldn't confirm that the container is still the one you reviewed.</value></data>
+  <data name="ContainerShellDetailCancelled" xml:space="preserve"><value>Nothing was started in the container.</value></data>
+  <data name="ContainerShellDetailPipe" xml:space="preserve"><value>PodWin couldn't prepare the connection to the terminal window. Nothing was started in the container.</value></data>
+  <data name="ContainerShellDetailNotRead" xml:space="preserve"><value>PodWin couldn't read the container's details. Nothing was started in the container.</value></data>
+  <data name="ContainerShellExitOpenOne" xml:space="preserve"><value>1 shell is still open. If you close PodWin now, the session keeps running until the shell ends. Then the session and all its containers stop.</value></data>
+  <data name="ContainerShellExitOpenMany" xml:space="preserve"><value>{0} shells are still open. If you close PodWin now, the session keeps running until the shells end. Then the session and all its containers stop.</value><comment>{0} is the number of open shells, two or more.</comment></data>
+  <data name="ContainerShellExitOpeningOne" xml:space="preserve"><value>1 shell is still opening. If you close PodWin now, the session may keep running until the shell ends. Then the session and all its containers stop.</value></data>
+  <data name="ContainerShellExitOpeningMany" xml:space="preserve"><value>{0} shells are still opening. If you close PodWin now, the session may keep running until the shells end. Then the session and all its containers stop.</value><comment>{0} is the number of shells that are still opening, two or more.</comment></data>
+  <data name="ContainerShellExitKeepOpen" xml:space="preserve"><value>Keep PodWin open</value></data>
+  <data name="ContainerShellExitOnlyTitle" xml:space="preserve"><value>Close PodWin while a shell is open?</value></data>
+  <data name="ContainerShellExitOnlyConfirm" xml:space="preserve"><value>Close PodWin</value></data>
+  <data name="ContainerShellTerminateOne" xml:space="preserve"><value>1 shell is open or opening in this session. It ends when the session stops.</value></data>
+  <data name="ContainerShellTerminateMany" xml:space="preserve"><value>{0} shells are open or opening in this session. They end when the session stops.</value><comment>{0} is the number of shells, two or more.</comment></data>
+  <data name="ContainerShellContainerOne" xml:space="preserve"><value>1 shell is open or opening in this container. It ends when the container stops.</value></data>
+  <data name="ContainerShellContainerMany" xml:space="preserve"><value>{0} shells are open or opening in this container. They end when the container stops.</value><comment>{0} is the number of shells, two or more.</comment></data>
+  <data name="ContainerShellDisconnectOne" xml:space="preserve"><value>1 shell is open. Disconnecting doesn't close it. It stays open and keeps the session running.</value></data>
+  <data name="ContainerShellDisconnectMany" xml:space="preserve"><value>{0} shells are open. Disconnecting doesn't close them. They stay open and keep the session running.</value><comment>{0} is the number of open shells, two or more.</comment></data>
+  <data name="ContainerShellDisconnectOpeningOne" xml:space="preserve"><value>1 shell is still opening. If you disconnect now, it may not open.</value></data>
+  <data name="ContainerShellDisconnectOpeningMany" xml:space="preserve"><value>{0} shells are still opening. If you disconnect now, they may not open.</value><comment>{0} is the number of shells that are still opening, two or more.</comment></data>
+  <data name="ContainerShellDisconnectTitle" xml:space="preserve"><value>Disconnect from {0}?</value><comment>{0} is the session name.</comment></data>
+  <data name="ContainerShellDisconnectConfirm" xml:space="preserve"><value>Disconnect</value></data>
+  <data name="ContainerShellBrokerBanner" xml:space="preserve"><value>PodWin shell: container {0} in session {1}</value><comment>Shown in the terminal window. {0} is the container name. {1} is the session name.</comment></data>
+  <data name="ContainerShellBrokerStartFailed" xml:space="preserve"><value>The shell didn't start. PodWin couldn't start the WSLc client (wslc.exe).</value><comment>Shown in the terminal window.</comment></data>
+  <data name="ContainerShellBrokerShellNotFound" xml:space="preserve"><value>The shell didn't start. This image may not have {0}.</value><comment>Shown in the terminal window. {0} is the path of the shell.</comment></data>
+  <data name="ContainerShellBrokerEarlyExit" xml:space="preserve"><value>The shell didn't start. The messages above show why.</value><comment>Shown in the terminal window.</comment></data>
+  <data name="ContainerShellBrokerPressEnter" xml:space="preserve"><value>Press Enter to close this window.</value><comment>Shown in the terminal window.</comment></data>
+  <data name="ContainerShellBrokerDeclined" xml:space="preserve"><value>The shell wasn't opened. The container or the connection may have changed since the review.</value><comment>Shown in the terminal window.</comment></data>
 </root>

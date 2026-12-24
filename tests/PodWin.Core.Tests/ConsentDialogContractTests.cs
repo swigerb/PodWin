@@ -541,7 +541,8 @@ public sealed class ConsentDialogContractTests
             Assert.DoesNotContain("StackPanel", code);
             Assert.DoesNotContain("ConsentLayout.Build(", code);
         }
-        // Everything else puts the view straight into its dialog.
+        // Everything else puts the view straight into its dialog. The review of a shell gives it the choice to show inside of itself,
+        // so nothing sits beside the view there either.
         var builders = Directory.EnumerateFiles(
                 Path.Combine(SourceTree.Root(), "src", "PodWin.App"), "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Contains(@"\obj\", StringComparison.Ordinal) &&
@@ -551,7 +552,7 @@ public sealed class ConsentDialogContractTests
             .Select(path => Path.GetFileName(path)!)
             .Order(StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(["ConsentLayout.cs", "ContentDialogPresenter.cs"], builders);
+        Assert.Equal(["ConsentLayout.cs", "ContentDialogPresenter.cs", "ShellReviewDialog.cs"], builders);
     }
 
     [Fact]
@@ -561,7 +562,7 @@ public sealed class ConsentDialogContractTests
         var networks = SourceTree.Read(@"src\PodWin.App\NetworksPage.xaml.cs");
         var sandbox = SourceTree.Read(@"src\PodWin.App\AgentSandboxes\WinUiSandboxConsent.cs");
 
-        Assert.Contains("SessionConsentText.Connect(", mainWindow);
+        Assert.Contains("SessionConsentText.ConnectOrSwitch(", mainWindow);
         Assert.Contains("SessionConsentText.NetworkRead(", networks);
         Assert.Matches(@"ContentDialogPresenter\.ConfirmAsync\(\s*XamlRoot,", networks);
         Assert.Matches(@"ContentDialogPresenter\.ConfirmAsync\(\s*xamlRoot,", sandbox);

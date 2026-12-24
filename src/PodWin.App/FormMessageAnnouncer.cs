@@ -3,7 +3,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
 using PodWin.Presentation;
 
 namespace PodWin.App;
@@ -49,18 +48,6 @@ internal sealed class FormMessageAnnouncer : IDisposable
     {
         timer.Stop();
         timer.Tick -= Timer_Tick;
-    }
-
-    // A message can appear below the visible part of the form. Follow it only while the person is in that field.
-    public static void RevealMessageOfFocusedField(
-        XamlRoot? xamlRoot, IEnumerable<(Control Field, TextBlock Message)> fields)
-    {
-        if (xamlRoot is null)
-            return;
-        var focused = FocusManager.GetFocusedElement(xamlRoot) as DependencyObject;
-        foreach (var (field, message) in fields)
-            if (message.Visibility == Visibility.Visible && VisualTree.IsWithin(focused, field))
-                message.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
     }
 
     private void Timer_Tick(DispatcherQueueTimer sender, object args)

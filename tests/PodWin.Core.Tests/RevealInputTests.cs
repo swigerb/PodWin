@@ -56,6 +56,30 @@ public sealed class RevealInputTests
         Assert.DoesNotContain("new KeyEventHandler(", code, StringComparison.Ordinal);
     }
 
+    // A click on the navigation pane takes the person to another page, within 1.5 seconds of a result and before the bar
+    // learns that it left. The result is still owed when the page is back (PendingReveal), so that click only pauses the
+    // reveal, and so does any other key or click that comes from outside the page. What the person does in the page ends it
+    // for good.
+    [Fact]
+    public void AKeyOrAClickFromOutsideThePageOnlyPausesTheRevealAndTheResultIsShownWhenThePageIsBack()
+    {
+        var code = Code("src", "PodWin.App", "Controls", "OutcomeBar.xaml.cs");
+        var input = Member(code, "    private void RevealInput(");
+        var scope = Member(code, "    private DependencyObject? PageScope()");
+        var stop = Member(code, "    private void StopReveal()");
+        var end = Member(code, "    private void EndReveal()");
+
+        Assert.Matches(
+            @"if \(e\.OriginalSource is DependencyObject source && PageScope\(\) is \{ \} scope && VisualTree\.IsWithin\(source, scope\)\)\s*EndReveal\(\);\s*else\s*StopReveal\(\);",
+            input);
+        // The page is the one that holds the bar, and a bar that is on no page has its viewer.
+        Assert.Contains("if (node is Page page)", scope, StringComparison.Ordinal);
+        Assert.Contains("return revealViewer;", scope, StringComparison.Ordinal);
+        // A pause keeps what the bar owes, and only the end pays it.
+        Assert.DoesNotContain("pendingReveal", stop, StringComparison.Ordinal);
+        Assert.Contains("pendingReveal.Pay();", end, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void NoRuleOfTheBarIsBuiltOnTheFocusEventsOrOnTheDeviceThatTheyReport()
     {
