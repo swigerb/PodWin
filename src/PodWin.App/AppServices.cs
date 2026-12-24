@@ -69,7 +69,7 @@ internal static partial class AppServices
         services.AddSingleton(diagnostics);
         services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag, SupportsContainerRun, SupportsImageLoad));
 #if PODWIN_UI_SMOKE
-        services.AddSingleton(NativeSmokePolicy.WrapRunner(NativeSmokeRuntime.Instance));
+        services.AddSingleton<ICommandRunner>(NativeSmokePolicy.WrapRunner(NativeSmokeRuntime.Instance));
         services.AddSingleton<ISessionStorage>(NativeSmokeRuntime.Instance);
         services.AddSingleton<ISessionOwnerFactory>(NativeSmokeRuntime.Instance);
         services.AddSingleton<ISettingsStore>(NativeSmokeRuntime.Instance);

@@ -58,6 +58,18 @@ public sealed class ManagedPolicyWiringTests
     }
 
     [Fact]
+    public void TheSmokeRunnerOfTheAppIsTheScenarioWrapperAroundTheSmokeRuntime()
+    {
+        var composition = SourceTree.Read(@"src\PodWin.App\AppServices.cs").ReplaceLineEndings("\n");
+
+        // Only the smoke branch compiles this line, and without the wrapper no scenario can make WSLc refuse a call after discovery.
+        // It keeps the text AddSingleton<ICommandRunner> that NativeRuntimeSandboxRowTests uses to find the smoke branch.
+        Assert.Contains(
+            "#if PODWIN_UI_SMOKE\n        services.AddSingleton<ICommandRunner>(NativeSmokePolicy.WrapRunner(NativeSmokeRuntime.Instance));",
+            composition, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void NoTimerAndNoWatcherReadsThePolicy()
     {
         var sources = new[]
