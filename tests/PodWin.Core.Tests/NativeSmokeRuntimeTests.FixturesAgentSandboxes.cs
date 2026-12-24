@@ -710,7 +710,7 @@ public sealed partial class NativeSmokeRuntimeTests
         var visit = source.IndexOf(
             "Assert-AgentMcpBadgeWhole (Get-ResourceValue 'AgentSandboxesMcpBadgeUnavailable') " +
             "'the Agent Sandboxes MCP unavailable badge'", StringComparison.Ordinal);
-        var fold = source.IndexOf("empty-state title is below the fold at 900x640", visit, StringComparison.Ordinal);
+        var fold = source.IndexOf("Assert-AgentSandboxesEmptyStateTitleReachable $mcpTheme", visit, StringComparison.Ordinal);
         Assert.True(visit > 0 && fold > visit, "the default visit requires the badge whole before the checks below the fold");
     }
 

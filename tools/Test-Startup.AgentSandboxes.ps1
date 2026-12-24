@@ -49,6 +49,21 @@
     Write-Host 'PASS: Agent Sandboxes MCP setup guide opened from the keyboard at its section and restored link focus with zero runtime dispatch.'
 }
 
+function Assert-AgentSandboxesEmptyStateTitleReachable([string] $Theme) {
+    $emptyTitle = By-Id 'AgentSandboxesEmptyStateTitle'
+    if ((Get-NativeScale).Text -gt 1) {
+        # At larger text the card "Agent connection" fills the window at 900 x 640, so the title is not on the first screen.
+        # A person scrolls to it, and it must then be whole in the window.
+        $emptyTitle = Wait-InViewport {
+            By-Id 'AgentSandboxesEmptyStateTitle'
+        } "the $Theme Agent Sandboxes empty-state title scrolled into view"
+    }
+    elseif (-not $emptyTitle -or $emptyTitle.Current.IsOffscreen) {
+        throw "The $Theme Agent Sandboxes empty-state title is below the fold at 900x640."
+    }
+    Assert-VisibleBounds $emptyTitle $window.Current.BoundingRectangle "AgentSandboxesEmptyStateTitle $Theme"
+}
+
 function Assert-AgentSandboxLogsShortcut([hashtable] $Sandbox, [string] $Theme, [string] $ExpectedTrace) {
     $logsId = "AgentSandboxLogs_$($Sandbox.MachineId)"
     $containerId = [string]::new([char] $Sandbox.ContainerCharacter, 64)
