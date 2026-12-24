@@ -914,6 +914,23 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("$bounds.Bottom -gt $chain.Rect.Bottom + 1", end, StringComparison.Ordinal);
     }
 
+    // While approved destinations are off, a card has neither a network row nor a list of destinations. The populated journey
+    // looks for both on every card, so a page that shows them before the switch is turned on fails it.
+    [Fact]
+    public void TheAgentSandboxesJourneyRequiresThatNoCardShowsANetworkRowOrAListOfDestinationsWhileTheyAreOff()
+    {
+        var harness = File.ReadAllText(HarnessSource.ExpandedOutputPath()).ReplaceLineEndings("\n");
+        var journey = FunctionBody(harness, "function Assert-AgentSandboxesJourney {");
+
+        AssertOrdered(journey,
+        [
+            "foreach ($sandbox in $expectedSandboxes) {",
+            "foreach ($networkId in \"AgentSandboxNetwork_$($sandbox.MachineId)\", \"AgentSandboxDestinations_$($sandbox.MachineId)\") {",
+            "if (By-Id $networkId) {",
+            "throw \"The populated Agent Sandboxes page showed '$networkId' while approved destinations are off.\""
+        ], "the populated Agent Sandboxes journey");
+    }
+
     [Theory]
     [InlineData(SandboxOperation.Create)]
     [InlineData(SandboxOperation.Execute)]

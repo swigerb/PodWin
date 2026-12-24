@@ -55,8 +55,22 @@ public sealed class SandboxDestinationRevealTests
             "The offset that the page had when the change ended is read before the late work is queued.");
         Assert.True(enqueued < judged && judged < focused && focused < revealed,
             "The giving back of the focus scrolls its target into view, so the person's scrolling is judged before it.");
+    }
+
+    [Fact]
+    public void TheFocusIsNotMovedAfterAHostWasAdded()
+    {
+        var handler = Body("private void Destinations_ChangeEnded(");
+
         Assert.Matches(
             @"if \(change\.Kind != SandboxDestinationChangeKind\.HostAdded\)\s*GiveFocusBackAfterAChoice\(change\);", handler);
+    }
+
+    [Fact]
+    public void OnlyASavedChangeIsBroughtIntoViewAndNotWhenThePersonScrolledAway()
+    {
+        var handler = Body("private void Destinations_ChangeEnded(");
+
         Assert.Matches(@"if \(change\.Committed && !scrolledAway\)\s*BringChangeIntoView\(change\);", handler);
     }
 
@@ -76,18 +90,33 @@ public sealed class SandboxDestinationRevealTests
     }
 
     [Fact]
-    public void TheFocusGoesBackToTheButtonThatWasPressedThenToAnActionThatIsLeftThenToTheInputAndOnlyToWhatCanTakeIt()
+    public void TheButtonThatWasPressedComesBeforeTheFirstActionThatIsLeftAndTheInputIsLast()
     {
         var give = Body("private void GiveFocusBackAfterAChoice(");
         var pressed = give.IndexOf("SandboxPresetUpdateReviewButton", StringComparison.Ordinal);
         var first = give.IndexOf("first ??= action.Button;", StringComparison.Ordinal);
         var input = give.IndexOf("SandboxDestinationInput", StringComparison.Ordinal);
+
         Assert.True(pressed >= 0 && pressed < first && first < input,
             "The button that was pressed comes first, the first action that is left second, the input last.");
-        Assert.Contains("FocusState.Programmatic", give, StringComparison.Ordinal);
+    }
 
+    [Fact]
+    public void TheFocusIsGivenBackAsAProgrammaticFocus()
+    {
+        var give = Body("private void GiveFocusBackAfterAChoice(");
+
+        Assert.Contains("FocusState.Programmatic", give, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnElementThatIsCollapsedOrTurnedOffIsNeverGivenTheFocus()
+    {
         var shown = Body("private static bool IsShownAndEnabled(");
+
         Assert.Contains("Visibility", shown, StringComparison.Ordinal);
         Assert.Contains("IsEnabled", shown, StringComparison.Ordinal);
+        Assert.Contains("IsShownAndEnabled(button, SandboxDestinationsCard)",
+            Body("private IEnumerable<(string Key, Button Button)> PresetActions("), StringComparison.Ordinal);
     }
 }

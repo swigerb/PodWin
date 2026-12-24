@@ -65,31 +65,65 @@ public sealed class SandboxDestinationsCompositionTests
     }
 
     [Fact]
-    public async Task WhileTheSwitchIsOffEveryConsumerAsksTheSameAnswerThatIsOffAndARequestIsReadAsIn160()
+    public async Task WhileTheSwitchIsOffTheSharedAnswerIsOff()
     {
         Assert.False(SandboxEgressFeature.IsEnabled);
         await using var built = await BuildAsync(null, Unexplained());
 
         Assert.False(built.Availability.IsAvailable);
+    }
+
+    [Fact]
+    public async Task WhileTheSwitchIsOffTheDialogsAskTheSharedAnswer()
+    {
+        await using var built = await BuildAsync(null, Unexplained());
+
         Assert.Same(built.Availability, built.Dialogs.DestinationsAvailable);
+    }
+
+    [Fact]
+    public async Task WhileTheSwitchIsOffARequestIsReadAsIn160AndTheSavedHostsReachIt()
+    {
+        await using var built = await BuildAsync(null, Unexplained());
+
         var defaults = built.Defaults();
         Assert.Equal(SandboxHostRequestMode.Legacy, defaults.HostRequests);
         Assert.Equal(["pypi.org"], defaults.NetworkPolicy.AllowedHosts.ToArray());
+    }
+
+    [Fact]
+    public async Task WhileTheSwitchIsOffNoCardForDestinationsIsRegistered()
+    {
+        await using var built = await BuildAsync(null, Unexplained());
+
         Assert.Null(built.Provider.GetService<SandboxDestinationsViewModel>());
     }
 
     [Fact]
-    public async Task WhenTheAnswerIsOnTheDialogsAndTheReadingOfARequestBothFollowIt()
+    public async Task WhenTheAnswerIsOnTheDialogsAskTheSharedAnswer()
     {
         var on = new SandboxDestinationsAvailability(static () => true);
         await using var built = await BuildAsync(on, Unexplained());
 
         Assert.Same(on, built.Availability);
         Assert.Same(on, built.Dialogs.DestinationsAvailable);
+    }
+
+    [Fact]
+    public async Task WhenTheAnswerIsOnARequestIsReadAsWhatTheAgentNamedAndSavedHostsReachItOnlyWhenAChoiceExplainsThem()
+    {
+        await using var built = await BuildAsync(new SandboxDestinationsAvailability(static () => true), Unexplained());
+
         var defaults = built.Defaults();
         Assert.Equal(SandboxHostRequestMode.NarrowToAllowed, defaults.HostRequests);
-        // The saved hosts reach an agent only when a saved choice explains them.
         Assert.Empty(defaults.NetworkPolicy.AllowedHosts);
+    }
+
+    [Fact]
+    public async Task WhenTheAnswerIsOnTheCardForDestinationsIsRegistered()
+    {
+        await using var built = await BuildAsync(new SandboxDestinationsAvailability(static () => true), Unexplained());
+
         Assert.NotNull(built.Provider.GetService<SandboxDestinationsViewModel>());
     }
 
@@ -125,27 +159,40 @@ public sealed class SandboxDestinationsCompositionTests
         Assert.NotNull(descriptor.ImplementationInstance);
     }
 
+    private static SandboxConfig CreateConfig(string host) =>
+        new("alpine:3.20", new NetworkPolicy([host]), new SandboxLimits());
+
+    private static Task<ISandboxAuthorizationLease?> AskToCreate(AgentSandboxConsent consent, SandboxConfig config) =>
+        consent.AuthorizeAsync(SandboxOperation.Create, config, Guid.NewGuid(), [], CancellationToken.None);
+
     [Fact]
-    public async Task ACreateThatNamesAHostThatIsNoLongerAllowedIsRefusedBeforeItsDialogAndAfterItsApproval()
+    public async Task ACreateThatNamesAHostThatIsNotAllowedIsRefusedBeforeItsDialogIsShown()
     {
         var dialogs = new RecordingDialogs();
         await using var built = await BuildAsync(new SandboxDestinationsAvailability(static () => true), Typed(), dialogs);
         built.Provider.GetRequiredService<AgentSandboxSession>().SetEnabled(true);
         var consent = built.Provider.GetRequiredService<AgentSandboxConsent>();
-        SandboxConfig Create(string host) => new("alpine:3.20", new NetworkPolicy([host]), new SandboxLimits());
-        Task<ISandboxAuthorizationLease?> Ask(SandboxConfig config) => consent.AuthorizeAsync(
-            SandboxOperation.Create, config, Guid.NewGuid(), [], CancellationToken.None);
 
-        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() => Ask(Create("evil.example.com")));
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() => AskToCreate(consent, CreateConfig("evil.example.com")));
         Assert.Equal(0, dialogs.Asked);
 
-        Assert.NotNull(await Ask(Create("pypi.org")));
+        Assert.NotNull(await AskToCreate(consent, CreateConfig("pypi.org")));
         Assert.Equal(1, dialogs.Asked);
+    }
 
+    [Fact]
+    public async Task AHostThatThePersonRemovedWhileTheDialogWasOpenIsRefusedAfterTheApproval()
+    {
+        var dialogs = new RecordingDialogs();
+        await using var built = await BuildAsync(new SandboxDestinationsAvailability(static () => true), Typed(), dialogs);
+        built.Provider.GetRequiredService<AgentSandboxSession>().SetEnabled(true);
+        var consent = built.Provider.GetRequiredService<AgentSandboxConsent>();
         dialogs.WhileOpen = () => built.Settings.SetAgentSandboxNetworkPolicyAsync(
             new NetworkPolicy([]), CancellationToken.None);
-        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() => Ask(Create("pypi.org")));
-        Assert.Equal(2, dialogs.Asked);
+
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() => AskToCreate(consent, CreateConfig("pypi.org")));
+
+        Assert.Equal(1, dialogs.Asked);
         Assert.Empty(built.Settings.CurrentAgentSandboxes.InForce.AllowedHosts);
     }
 
