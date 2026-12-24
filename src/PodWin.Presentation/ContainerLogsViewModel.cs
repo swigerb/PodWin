@@ -224,7 +224,14 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
             ObjectDisposedException.ThrowIf(disposed, this);
             lock (endingGate)
                 if (startGeneration != stopGeneration) return;
-            if (subscription is not null) return;
+            // A stream that still goes is followed already. One that ended by itself is replaced: Stop is off by then, so
+            // Follow is the person's way to read again. One whose source failed keeps its failure until Stop or leaving the
+            // Logs tab releases it.
+            if (subscription is { } current)
+            {
+                if (current.Completion is not { IsCompleted: true, IsFaulted: false }) return;
+                await ReleaseEndedAsync(current);
+            }
             lock (snapshotGate)
             {
                 Lines = [];
@@ -294,6 +301,17 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
             if (stop) await FinishStartupStopAsync(started);
         }
         finally { lifecycle.Release(); }
+    }
+
+    // A stream that ended by itself only needs to be disposed: its lines were shown, and the new stream clears them.
+    private async Task ReleaseEndedAsync(ContainerLogSubscription ended)
+    {
+        try { await ended.DisposeAsync(); }
+        catch (Exception) { }
+        lock (snapshotGate)
+        {
+            if (ReferenceEquals(subscription, ended)) subscription = null;
+        }
     }
 
     private async Task FinishStartupStopAsync(ContainerLogSubscription started)

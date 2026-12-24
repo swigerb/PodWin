@@ -817,8 +817,8 @@ everything to stdout, so stderr alone shows nothing for it.
 PodWin never reconnects automatically. If the log process exits with a nonzero
 code or the stream fails, the status reads **Log following failed. No automatic
 reconnect was attempted.** and the lines already received stay on screen. A
-normal end reads **Log stream ended**. Choose **Stop** to release a finished
-stream, then **Follow** to start a new one. When a stream stops or ends while **Stop**
+normal end reads **Log stream ended**. **Stop** is off then, so choose **Follow** to start a
+new stream; it clears the lines of the old one. When a stream stops or ends while **Stop**
 has the focus, the focus moves to **Follow**, and the dialog scrolls so that **Follow** and
 the status are in view, also at large text sizes. Switching tabs, closing the dialog,
 or exiting PodWin cancels a running stream and ends the log process PodWin

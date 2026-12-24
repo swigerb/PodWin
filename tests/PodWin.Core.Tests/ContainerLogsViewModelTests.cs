@@ -444,6 +444,55 @@ public sealed class ContainerLogsViewModelTests
         Assert.Equal("[stderr] fresh", model.BuildCopyText(true));
     }
 
+    // Stop is off once a stream has ended, and the focus goes to Follow. Follow must start a new stream then, as it does after
+    // Stop (hosted run of 54acb2ea: Follow after the end of a stream dispatched nothing).
+    [Fact]
+    public async Task FollowAfterTheStreamEndedByItselfStartsANewStreamWithAFreshBuffer()
+    {
+        var sources = new Queue<Source>([new("old one\nold two\n", complete: true), new("fresh\n", complete: true)]);
+        await using var model = new ContainerLogsViewModel(_ => sources.Dequeue());
+        await model.StartAsync();
+        await model.Completion.WaitAsync(deadline);
+        model.Refresh();
+        Assert.Equal(ContainerLogsState.Completed, model.State);
+        Assert.False(model.NeedsPolling);
+        Assert.Equal(["old one", "old two"], model.Lines.Select(line => line.Line.Text));
+
+        await model.StartAsync();
+        await model.Completion.WaitAsync(deadline);
+        model.Refresh();
+
+        Assert.Empty(sources);
+        Assert.Equal(ContainerLogsState.Completed, model.State);
+        Assert.Equal(["fresh"], model.Lines.Select(line => line.Line.Text));
+        Assert.Equal(1, model.Lines[0].Line.Id);
+    }
+
+    // Only a stream that ended by itself is replaced. One that still goes is followed already, and Follow starts nothing. One
+    // whose source failed keeps its failure until it is released (OwnerLossIsStableFailureWithoutExceptionTextOrReconnect).
+    [Fact]
+    public async Task FollowWhileTheStreamStillGoesStartsNothingAndKeepsItsLines()
+    {
+        var source = new FollowingSource();
+        var asked = 0;
+        await using var model = new ContainerLogsViewModel(_ =>
+        {
+            asked++;
+            return source;
+        });
+        await model.StartAsync();
+        await source.Waiting.Task.WaitAsync(deadline);
+
+        await model.StartAsync();
+        model.Refresh();
+
+        Assert.Equal(1, asked);
+        Assert.Equal(1, source.Reads);
+        Assert.Equal(0, source.Disposals);
+        Assert.Equal(ContainerLogsState.Reading, model.State);
+        Assert.True(model.NeedsPolling);
+    }
+
     [Fact]
     public async Task OwnerLossIsStableFailureWithoutExceptionTextOrReconnect()
     {

@@ -284,10 +284,9 @@ the cause, choose **Follow** again.
 **Log following failed. No automatic reconnect was attempted.** means the
 recheck failed, the runtime log process exited with a nonzero code, or the
 stream otherwise failed. PodWin shows no runtime details, never reconnects on
-its own, and keeps the lines already received on screen. After a failure or
-**Log stream ended**, choose **Stop** to release the finished stream, then
-**Follow** to start a new one; a new stream clears the previous lines and
-counters. Lines labeled ``[stderr]`` are container output, not by themselves a
+its own, and keeps the lines already received on screen. After **Log stream ended**,
+**Stop** is off: choose **Follow** to start a new stream. A new stream clears the previous
+lines and counters. Lines labeled ``[stderr]`` are container output, not by themselves a
 CLI failure.
 Other Logs tab messages:
 
