@@ -90,7 +90,8 @@ Use American English in code, UI text, documentation, commits, and PRs.
   terminate, or mutate real WSL/WSLc state, run `wsl --shutdown`, change WSL
   configuration, or touch Docker Desktop.
 - Do not log or persist registry secrets, environment values, inspect payloads,
-  or container logs.
+  or container logs. One exception: a Run preset (#337) keeps the environment
+  values that the person saves with it, and a secret one only when they choose so.
 
 ## Native Windows and Fluent 2 UI
 
