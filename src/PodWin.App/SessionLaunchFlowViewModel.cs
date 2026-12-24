@@ -281,9 +281,12 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     /// <summary>
     /// WSLc refused the last attempt to create or reopen the session because the organization turned off WSL containers.
     /// That is WSLc's own answer: the shell passes it to the policy, so the setup card says it at once and offers no
-    /// session action, and does not keep an older "accepted" until the person chooses Check again.
+    /// session action, and does not keep an older "accepted" until the person chooses Check again. Only the call that got
+    /// the refusal says so. A declined consent, a cancel or a busy call learns nothing about WSLc, so an older refusal is
+    /// not heard again, for instance when the person cancels a new Create session after Check again heard WSLc accept.
+    /// <see cref="FlowState"/> can't tell, because it keeps showing the earlier failure after such a call.
     /// </summary>
-    public bool RefusedByPolicy => launchFailureCause == WslcSdkFailure.ContainersBlockedByPolicy;
+    public bool RefusedByPolicy { get; private set; }
 
     /// <summary>
     /// What the last action or check says. While a result is held, the finding of the last <b>Check again</b> comes
@@ -843,6 +846,11 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                 SetHold(SessionSetupHold.None, null);
                 break;
         }
+
+        // Only a call that ends in a failure or an unknown result can carry WSLc's refusal. FlowState can't say: after a
+        // declined consent it still shows the earlier failure.
+        RefusedByPolicy = value is SessionLaunchFlowState.Failed or SessionLaunchFlowState.OutcomeUnknown &&
+            launchFailureCause == WslcSdkFailure.ContainersBlockedByPolicy;
 
         // Awaiting consent, declined consent, cancellation, and busy no-ops learn nothing new,
         // so an unresolved outcome or authoritative stop stays visible.

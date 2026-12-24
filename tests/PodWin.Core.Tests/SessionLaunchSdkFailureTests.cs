@@ -114,6 +114,32 @@ public sealed class SessionLaunchSdkFailureTests
         Assert.Equal(0, rig.OwnersCreated);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARefusalIsHeardOnlyByTheCallThatGotItAndNotByALaterCallThatLearnedNothing(bool reconnect)
+    {
+        await using var rig = new Rig(Stage.Discovery, reconnect, failure: null);
+
+        Assert.Equal(SessionLaunchFlowState.Failed, await rig.RunAsync());
+        Assert.True(rig.Flow.RefusedByPolicy);
+
+        // The administrator lifts the policy, and Check again hears WSLc accept. The person then opens Create session and
+        // chooses Cancel. That says nothing about WSLc, so the setup card must not hear the older refusal again.
+        var declined = await rig.RunAsync((_, _) => Task.FromResult(false), default);
+        Assert.Equal(SessionLaunchFlowState.ConsentDeclined, declined);
+        Assert.False(rig.Flow.RefusedByPolicy);
+
+        using var closing = new CancellationTokenSource();
+        await closing.CancelAsync();
+        Assert.Equal(SessionLaunchFlowState.Canceled, await rig.RunAsync((_, _) => Task.FromResult(true), closing.Token));
+        Assert.False(rig.Flow.RefusedByPolicy);
+
+        // A call that WSLc refuses again is new information, and it is heard.
+        Assert.Equal(SessionLaunchFlowState.Failed, await rig.RunAsync());
+        Assert.True(rig.Flow.RefusedByPolicy);
+    }
+
     [Fact]
     public async Task TheCoordinatorCarriesTheCauseWithoutChangingWhatItReportsAboutTheSession()
     {
@@ -206,9 +232,12 @@ public sealed class SessionLaunchSdkFailureTests
         public SessionLaunchFlowViewModel Flow { get; }
         public int OwnersCreated => factory.Created;
 
-        public Task<SessionLaunchFlowState> RunAsync() => reconnect
-            ? Flow.ReconnectAsync(Request, Accept, default)
-            : Flow.CreateAsync(Request, Accept, default);
+        public Task<SessionLaunchFlowState> RunAsync() => RunAsync(Accept, default);
+
+        public Task<SessionLaunchFlowState> RunAsync(
+            Func<SessionLaunchConfirmation, CancellationToken, Task<bool>> confirm, CancellationToken token) => reconnect
+            ? Flow.ReconnectAsync(Request, confirm, token)
+            : Flow.CreateAsync(Request, confirm, token);
 
         public ValueTask DisposeAsync()
         {
