@@ -163,6 +163,21 @@ so it does not speak when the louder voice is gone. ``VoiceOrder`` in
 * A result that a dialog already gave, such as the result of **Try in sandbox**,
   is shown on the page without being said again.
 
+The dialog of **Load archive** has two lines that can speak, the status and the reason.
+They are never on screen together, so a moment has one voice: the status is cleared before
+a reason is set, and a step that has a reason has no status. The status says what is going
+on, then that the check is done or stopped. Its byte count moves, so it names its step in
+``controls:LiveText.Phase`` and is read when the step changes, not for every count. The
+reason sits in the line above the buttons, which never scrolls away, and is read when it
+appears. It says why **Load** is off or why PodWin does not load the file. **Cancel** is the
+default button of every step and gets the focus after each change of step, and while the
+file is read the same button is **Stop**. The facts, the notes and the consent are plain
+text in an area that takes the focus, so the keyboard can scroll it at large text. The
+dialog of **Add local tag** has one line that speaks, the reason beside the name field. It
+says the same reason again when the person selects **Review tag…** again. A late tick of the
+timer that samples the progress does nothing once the window began to close
+(``AppShutdown``).
+
 Every press of a copy button is confirmed, also a second press for the same
 item: the status line is cleared first and then set, because the same text again
 is not a change. Three bars show a result that can change while they are open: the

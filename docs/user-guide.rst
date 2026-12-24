@@ -450,6 +450,30 @@ layer progress. A pull never reads the list on its own, so its result offers
 operation settles. Partial layers, or even a completed image, may remain, so refresh
 inventory before you retry. Registry sign-in is not available.
 
+Add a local tag
+~~~~~~~~~~~~~~~
+
+**Add local tag…** in the menu of an image row is turned off in this version of PodWin, and
+the menu does not show it. PodWin keeps it off until the same kind of check that Load needs
+has passed for tags, on a type of PC, a build of Windows and a version of PodWin. When it is
+on, it is available only for an image of your PodWin session.
+
+**Add local tag…** opens one dialog with two steps. The first step names the image by its
+full ID and asks for the new name, for example ``example/web:local``. When you select
+**Review tag…**, PodWin checks the name and says beside the field what is wrong. If another
+image already has the name, PodWin refuses it and says which image: by its other name, or
+by its short ID if it has none. The second step is the consent. It names the exact image,
+the exact name and your PodWin session, and **Cancel** has the focus. **Back** returns to
+the first step with the name that you typed.
+
+PodWin only adds a name to the image. It does not push the image, and it does not delete,
+untag, prune or force anything, so the names that the image has stay. It reads the list
+again right before it adds the name. If the image is gone or another image has taken the
+name since your review, PodWin sends nothing and says so. If the image has the name
+already, the result says that nothing changed. After a name is added, PodWin refreshes the
+list once and shows one result for both. If PodWin cannot confirm what happened, the result
+says so, and you check the list before you try again.
+
 Load a saved image
 ~~~~~~~~~~~~~~~~~~
 
@@ -460,39 +484,93 @@ app on native x64 PCs with Windows 11 build 26300 and WSLc client and runtime 3.
 Other builds, versions and Arm64 PCs are not yet supported for Load. Connect to
 your PodWin session first. A session that PodWin didn't create cannot receive a load.
 
-In **Images**, select **Load archive…** and pick one trusted local ``.tar`` file.
-Check the file name, size and destination session before selecting **Load**.
-Canceling the picker or declining the confirmation does not read the archive
-contents. After confirmation, PodWin checks the file, measures the free disk space on the
-drives that the load uses, writes its own copy of the image to a private cache and asks
-WSLc to load that copy. If a drive does not have the space, PodWin names the drive and what
-it needs, and loads nothing. A load can add or replace a tag. PodWin deletes the copy after
-the operation finishes and warns you if cleanup fails.
+In **Images**, select **Load archive…** and pick one trusted local ``.tar``, ``.tar.gz`` or
+``.tgz`` file. PodWin opens one dialog for that file, with these steps:
+
+1. The first step names the file, its size and your session. PodWin has read nothing and
+   copied nothing yet. Select **Check file** to go on, or **Cancel** to stop. **Cancel** is the
+   default button in every step and has the focus.
+2. While PodWin checks the file, a bar and a count show how much of it has been read, and the
+   last button is **Stop**. **Stop** ends the check at once and puts the dialog back at the
+   first step. PodWin reads the whole file once and keeps it open while you decide, so that
+   nobody can change it under you. It lets go of the file when you stop, cancel, choose
+   another file or close PodWin, and when a load is over.
+3. The next step shows what the file holds: its layout, its tags, the system and architecture
+   of the image, the number of layers and their size unpacked, and, for each drive that the
+   load uses, how much space it needs and how much is free. If a tag in the file is on an
+   image in your list, the dialog says that the tag will point to the loaded image. If the
+   image is for another type of PC, such as arm64 on an x64 PC, it says that PodWin can store
+   the image but that it cannot run on this PC. Select **Load** to agree, or **Cancel**. If a
+   drive does not have the space, or Windows cannot say how much is free, **Load** stays off
+   and the line above the buttons says why. PodWin never guesses.
+
+If PodWin does not load the file, the dialog says why, in words of its own and without any
+text from inside the archive, and **Choose another file** asks for another one. Canceling
+the picker, or **Cancel** or **Stop** in the dialog, loads nothing and leaves no result.
+
+After **Load**, PodWin does not read your file name again. It writes its own copy of the
+image from the file that it checked and showed you to a private cache, compares that copy
+with what it checked, and asks WSLc to load that copy. WSLc never receives the path of your
+file. A status line names the step: the copy, the check of the copy, and the load. A load can
+add images and replace tags. PodWin deletes the copy after the operation finishes and warns
+you if cleanup fails.
+
+Before it copies anything, PodWin counts the disk space. The copy needs the unpacked size on
+the drive of PodWin's cache. PodWin assumes that the engine of your session unpacks the
+archive into a temporary folder before it applies the layers, so it counts about twice the
+unpacked size on the drive of the session's data. When both are on one drive, that drive
+needs all three. Each drive also has to keep 2 GiB free besides. If a drive does not have
+the space, PodWin names the drive and what it needs, and loads nothing.
 
 PodWin accepts the archive layouts that ``docker save`` (before and since Docker 25),
 ``docker buildx build --output type=docker`` or ``type=oci``, ``podman save``,
-``skopeo copy`` and go-containerregistry (``crane``) write. An archive holds one Linux
-image with at least one tag. Its layers can be plain tar or gzip files, and there can
-be several. A layer can hold links, long names and device entries, as real images do.
+``skopeo copy``, go-containerregistry (``crane``) and Jib write. An archive holds one Linux
+image with at least one tag. If it is an OCI archive with images for several platforms,
+PodWin takes the one for this PC. Its layers can be plain tar or gzip files, and there can
+be several. The whole file can be gzip too: that is what ``.tar.gz`` and ``.tgz`` are. A
+layer can hold links, long names and device entries, as real images do.
 PodWin checks the format, the sizes and the hashes of the layers and leaves the
 extraction of their files to WSLc inside the session. This is a format check, not a
 trust check, so load only archives you trust. PodWin does not refuse an image built for
 another type of PC, such as arm64 on an x64 PC, but that image cannot run on this PC.
+
+To save an image in a layout that PodWin reads, use one of these:
+
+* ``docker save -o image.tar IMAGE`` writes the layout of Docker before 25, with a file for
+  the configuration, or since 25, with a ``blobs`` folder. PodWin reads both.
+* ``docker buildx build --output type=docker,dest=image.tar .`` writes the same layout, and
+  ``type=oci,dest=image.tar`` writes an OCI layout.
+* ``podman save -o image.tar IMAGE`` writes the Docker layout, and
+  ``podman save --format oci-archive -o image.tar IMAGE`` writes an OCI layout.
+* ``skopeo copy docker://IMAGE docker-archive:image.tar`` and
+  ``skopeo copy docker://IMAGE oci-archive:image.tar`` write the same two layouts.
+* ``crane pull IMAGE image.tar`` writes the flat layout of go-containerregistry.
+* ``mvn jib:buildTar`` writes the archive of Jib, with gzip layers.
+
+Replace ``IMAGE`` with the name of the image, and use a ``.tar`` file. A ``.tar`` file that
+you pack with gzip afterwards works too.
 
 If an archive is refused, ask the sender for the simplest layout: the flat,
 uncompressed USTAR format written by go-containerregistry v0.22.1, with one Linux/amd64
 image, one explicit repository tag and one uncompressed layer. Its files are
 ``manifest.json`` (up to 1 MiB), ``sha256:<config hash>`` (up to 1 MiB)
 and ``<layer hash>.tar``. Both hashes are SHA-256. The names of the three files
-are relative, without ``./`` or ``../`` components.
+are relative, with no ``..`` component. A leading ``./``, as ``tar -C dir .`` writes it, is
+accepted when the rest of the name is safe.
 
 PodWin refuses, among other cases, an archive with several images or an image without a
 tag, a Windows image, a layer that is not in the archive or is packed with zstd, bzip2
 or xz, a tar of a whole root file system, and a file that is damaged, cut or over a
 limit: 16 GiB for the file, 32 GiB for all layers unpacked, less than 8 GiB for one
-layer, 128 layers and 8 tags. Network paths are not supported.
-Load does not contact a registry, pull or run an image, or guarantee offline
-access to that image in a separate sandbox.
+layer, 128 layers, 8 tags, 4,096 files in the archive itself and 1,000,000 entries in the
+layers. An archive that holds images for several platforms is read in full, so the limits
+count all of them together, although PodWin loads only the one for this PC. If together
+they are too large, the dialog says so, and you save only the image for this PC's
+platform. A gzip stream that gives out more than 200 times its size is refused, but only
+once its output passes 1 GiB. Network paths are not
+supported. Each reason that PodWin names has its own sentence in the dialog, so you can tell a
+damaged file from one that is over a limit. Load does not contact a registry, pull or run an
+image, or guarantee offline access to that image in a separate sandbox.
 
 **Cancel load** requests a stop, not a rollback. Once WSLc starts the load,
 even a failed or canceled load can leave changes. PodWin waits for WSLc and

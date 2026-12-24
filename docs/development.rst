@@ -1226,13 +1226,44 @@ parameter, so that a caller cannot forget it, and writes nothing, not even the p
 folder, unless the result was measured for this check and every drive has what it needs.
 ``OwnedSessionService.LoadImageAsync`` with a check and that result is the only call that
 stages. The call that has only a request refuses (``NotChecked``) and checks, writes and
-loads nothing. ``ImageLoadFlow`` runs the three steps in this order for a screen that asks
-the person once; a screen that shows the facts in between calls the same steps one by
-one. The caller keeps the check and releases it when the load is over, so that the person's
-file stays held from the first read to the end. When Windows cannot say how much space is
-free, nothing is written and the result says so (``SpaceUnknown``), and never that the
-disk is full. The reader and the writer are in ``PodWin.Core\Archives`` and work on streams,
-so they are tested without WinUI and without a real WSLc session.
+loads nothing. The dialog of Load archive calls the first two steps and shows what they
+return before the person can choose the third (*The dialog*, below).
+``OwnedSessionService.MeasureDiskSpaceAsync`` asks the staging to measure the folder of the
+data of the session that PodWin owns, and returns ``null`` when PodWin owns no session any
+more, so that the caller finds out and does not guess. The caller keeps the check and releases
+it when the load is over, so that the person's file stays held from the first read to the
+end. When Windows cannot say how much space is free, nothing is written, **Load** stays off
+and the dialog says so, and never that the disk is full. The reader and the writer are in
+``PodWin.Core\Archives`` and work on streams, so they are tested without WinUI and without a
+real WSLc session.
+
+**The dialog.** ``ImageLoadDialogViewModel`` is the whole logic of the dialog of Load
+archive, and ``ImageLoadDialog`` only shows it. It has four steps: *Choose* (the file, its
+size and the session, nothing read), *Checking* (progress in bytes, **Stop**), *Facts* (what
+the file holds, the space, the consent) and *Refused* (the reason, and **Choose another
+file**). Cancel is the default button in every step, and the dialog puts the focus on it
+after each change of step. The model asks the window for four things through
+``ImageLoadDialogPorts``: the check, the measuring of the space for that check, whether the
+session that the person chose is still the running one, and the images of the last list. A
+test gives it the same calls in the same order as the window.
+
+The model owns the open file. The window makes the model and disposes it after the dialog has
+closed, so every way out ends in ``Dispose``: **Cancel**, Escape, **Choose another file**,
+an error, and PodWin closing (the lifetime token ends the read, and the window disposes the
+model). The one way out that keeps the file is **Load**: ``TryLoad`` hands the check and the
+space that were shown to the window, which takes them with ``TakeHandover`` before it
+disposes the model, and the window disposes the check when the load is over. A handover that
+nobody took is disposed with the model. Nothing is read again from the file name after
+**Load**, so what the person saw is what is loaded. The window refuses the load as stale if
+the session is not the one that was shown when the dialog closes, and the load refuses it
+again at its own start.
+
+**Stop** answers at once: the step is *Choose* again when ``Stop`` returns, and the read
+notices the end later. A second check does not start while a read still runs
+(``IsScanRunning``), and a check that arrives after a stop is disposed and not measured. The
+dialog has two lines that speak, the status and the reason, and no moment has text in both:
+the status is cleared before a reason is set, and a step that has a reason has no status.
+``LiveText`` reads the status when its phase changes, and not for every count of bytes.
 
 **What PodWin accepts.** Four layouts, each as a plain tar file or as a ``.tar.gz`` or
 ``.tgz`` of itself:
@@ -1422,6 +1453,37 @@ closing backslash, ``..`` and the ``\\?\`` form) give one volume. When both volu
 an identity, it decides whether they are one; the text of two paths does not. A folder
 that does not exist yet is measured on the nearest folder above it, and a failure is an
 ``IOException`` and not a volume with no space.
+
+Turning Load and local tags on for a check on a real PC
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Load is off because no row of its table has the SDK that PodWin is built with, and tags
+are off because their table is empty. The check on a real PC needs a build of your own,
+made on the PC where you check. It is never committed, shipped or uploaded.
+
+* **Load.** In ``ImageLoadQualification``, add a row with the type of the PC, its Windows
+  build and ``WslcSdk.PackageVersion`` of that build. The Store app is the only channel
+  that shows Load, so check with the Store build, which has the package identity. The tests
+  that pin the table fail for the new row. That is on purpose: a row is added only with
+  its proof.
+* **Tags.** Three changes. Add a row to ``ImageTagQualification``. Set
+  ``WslcImageTagQualification.IsQualified`` to ``true``. Wire the SDK adapter:
+  ``WslcImageMutationPort`` makes its port with ``sdkTagOwner: null``, and
+  ``SdkImageTagOwner`` is never passed to it, so with only the row the action ends
+  *unknown* after it sends the tag. ``ImageQualificationTests`` fails while the row comes
+  without the other two.
+
+The check that proves a row loads an archive of each tool that the guide names, packed and
+unpacked, with one layer and with several, and an archive for another architecture. It
+reads the dialog's facts against the file, presses **Stop** during a check of a large file,
+and closes PodWin during one, and then deletes the file: it must be free at once. It fills
+the drive of the session's data until the dialog refuses, and confirms the factor of two
+for that drive. It records the ID that WSLc shows for the loaded image, and checks that the
+list shows the tags of the archive. For tags it adds a tag, repeats it (the result says
+that nothing changed), asks for a name that another image has (the dialog refuses it and
+names that image), and checks the list after each. The synthetic journeys ``-ImageLoad``
+and ``-ImageTag`` run in the NativeSmoke build and prove the dialogs, not WSLc; they run
+at 100% and 200% text and at 200% High Contrast on the hosted runners.
 
 Networks
 ~~~~~~~~
