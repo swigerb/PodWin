@@ -877,7 +877,7 @@ that gets the focus into view, which the bar must not scroll away again. A key o
 click from outside the page that holds the bar, such as the navigation pane, may
 take the person to another page, where the result is still owed when they are back.
 It only pauses the reveal then (StopReveal) and the bar keeps what it owes; the
-input of the page itself ends the reveal for good (EndReveal). The bar does not
+input of the page itself takes over for good (TakeOver). The bar does not
 listen to GettingFocus. Its InputDevice is the last input device that a
 person used, not the device of that move, and WinUI's own moves keep the focus state
 of the old focus when the focused element is collapsed, disabled or removed, so a
@@ -936,6 +936,18 @@ whenever what the result needs is no longer what the page was told
 follows the size of its toolbar, so that the cap never stays at what an earlier
 layout needed.
 
+The window can run out before the page has its final layout: the cap of the
+controls, a toolbar that wraps, a window that resizes, or a page that is back with
+its viewer at the start can change the room of the result afterwards, and then the
+result is cut off at a cap that was right for an earlier layout. A page that gives
+its result room that it changes later (OutcomeBar.ReframesResult, which only the
+Images page sets) therefore shows the result again when the size of its controls,
+its toolbar or its bar changes, and when the page is back, for as long as the
+person has not taken over: a key, a click or the wheel in the page, or a view that
+moved by itself (PendingReveal.CanReframe). A key or a click from outside the page
+holds that back only until the page is back (PendingReveal.Pause and Return). A
+result that opens again after the person took over is shown as any new result.
+
 The header of an inventory list copies the widths of its columns from the first row
 that shows columns. A stacked row doesn't lay out its columns, and a row that was
 switched to columns a moment ago hasn't laid them out yet: such a row can report an
@@ -953,8 +965,17 @@ with infinite column widths, and failed with an unspecified error (E_FAIL, no
 managed stack) that closed PodWin after Create at 200% text. Columns never did
 this, because a grid reports the width of its content. A stacked row now reports
 the width that its content needs when it has no limit
-(InventoryRowLayout.StackedDesiredWidth), and every inventory list shows its rows
-with InventoryRow, so the rule holds in one place.
+(InventoryRowLayout.StackedDesiredWidth). Images, Networks and Volumes show their
+rows with InventoryRow, so the rule holds in one place for them. The rows of
+Containers are a plain Grid, which already reports its content width.
+
+Text that has no limit doesn't wrap, so a row that is measured without a limit is
+one line per cell, and the list would scroll for a row that is shorter than it turns
+out to be: a long new name could end partly below the list at 200% text. The list
+measures the row at its own width right before it measures it without a limit, so
+a stacked row that gets no limit measures at the last width that the list gave it,
+and reports that width. Only a row that never had one is measured without a limit
+(InventoryRowLayout.StackedMeasureWidth). The columns keep their content width.
 
 The status lines that screen readers hear follow the same rule. LiveLine in
 src\PodWin.Presentation runs its events and its timer ticks as LateWork, and asks

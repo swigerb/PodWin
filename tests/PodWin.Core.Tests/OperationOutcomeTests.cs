@@ -430,7 +430,7 @@ public sealed class OperationOutcomeTests
         Assert.Contains("pageChanged: Math.Abs(viewer.ExtentHeight - look.Extent) >= 0.5 ||", once, StringComparison.Ordinal);
         Assert.Contains("Math.Abs(viewer.ViewportHeight - look.Viewport) >= 0.5,", once, StringComparison.Ordinal);
         Assert.Contains("focusMoved: !ReferenceEquals(focus, look.Focus)", once, StringComparison.Ordinal);
-        Assert.True(once.IndexOf("EndReveal();", once.IndexOf("IsForeignScroll(", StringComparison.Ordinal), StringComparison.Ordinal) <
+        Assert.True(once.IndexOf("TakeOver();", once.IndexOf("IsForeignScroll(", StringComparison.Ordinal), StringComparison.Ordinal) <
             once.IndexOf("ChangeView(", StringComparison.Ordinal));
         Assert.Contains("revealLook = new(viewer.VerticalOffset, offset, viewer.ExtentHeight, viewer.ViewportHeight, focus);",
             once, StringComparison.Ordinal);

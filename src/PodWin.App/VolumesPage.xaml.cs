@@ -216,13 +216,15 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
         }
     }
 
-    // The new row is selected. It has to be on screen, so the list scrolls to it once its rows are laid out.
+    // The new row is selected. It has to be on screen, so the list scrolls to it once its rows are laid out. It is late
+    // work: the window can close before the list is asked.
     private void Volumes_CreatedRowSelected(object? sender, VolumeListItem row) =>
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-        {
-            if (ReferenceEquals(VolumeList.SelectedItem, row))
-                VolumeList.ScrollIntoView(row);
-        });
+            AppShutdown.Run(VolumeList, () =>
+            {
+                if (ReferenceEquals(VolumeList.SelectedItem, row))
+                    VolumeList.ScrollIntoView(row);
+            }));
 
     private async void VolumeList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {

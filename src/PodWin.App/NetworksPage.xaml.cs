@@ -321,13 +321,15 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         }
     }
 
-    // The new row has to be on screen, so the list scrolls to it once its rows are laid out.
+    // The new row has to be on screen, so the list scrolls to it once its rows are laid out. It is late work: the window
+    // can close before the list is asked.
     private void Networks_CreatedRowShown(object? sender, NetworkListItem row) =>
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-        {
-            if (ViewModel.Items.Contains(row, ReferenceEqualityComparer.Instance))
-                NetworksList.ScrollIntoView(row);
-        });
+            AppShutdown.Run(NetworksList, () =>
+            {
+                if (ViewModel.Items.Contains(row, ReferenceEqualityComparer.Instance))
+                    NetworksList.ScrollIntoView(row);
+            }));
 
     // Narrator and Voice Access move focus, and a click inside a popup does too, and none of them raises a key or a click
     // in the window. Focus on nothing, or on the title bar control, is WinUI's doing (FocusRestorer.IsParkedByWinUI).

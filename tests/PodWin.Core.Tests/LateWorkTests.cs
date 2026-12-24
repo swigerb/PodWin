@@ -272,4 +272,20 @@ public sealed class LateWorkTests
         Assert.StartsWith("    private void RevealAboutExpansionTarget(bool countStableCheck = false)\n    {\n", reveal, StringComparison.Ordinal);
         Assert.True(reveal.IndexOf("AppShutdown.HasBegun", StringComparison.Ordinal) < reveal.IndexOf("aboutRevealClock is null", StringComparison.Ordinal));
     }
+
+    // The scroll to a new row waits for a pass of the layout, and the window can close in the meantime.
+    [Theory]
+    [InlineData("NetworksPage.xaml.cs", "Networks_CreatedRowShown", "NetworksList")]
+    [InlineData("VolumesPage.xaml.cs", "Volumes_CreatedRowSelected", "VolumeList")]
+    public void TheScrollToANewRowIsLateWork(string file, string handler, string list)
+    {
+        var code = SourceTree.ReadCode(Path.Combine("src", "PodWin.App", file)).ReplaceLineEndings("\n");
+        var method = Regex.Match(code, $@"private void {handler}\(.*?\}}\)\);", RegexOptions.Singleline).Value;
+
+        Assert.NotEmpty(method);
+        Assert.Matches(
+            $@"DispatcherQueue\.TryEnqueue\(Microsoft\.UI\.Dispatching\.DispatcherQueuePriority\.Low, \(\) =>\s*AppShutdown\.Run\({list}, \(\) =>",
+            method);
+        Assert.Contains($"{list}.ScrollIntoView(row);", method, StringComparison.Ordinal);
+    }
 }

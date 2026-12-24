@@ -289,8 +289,11 @@ a click anywhere in the window, or the wheel in the scroll viewer. That covers T
 and Shift+Tab from the navigation pane or the list and an access key, which put the
 focus into the viewer. A key or a click from outside the page, such as the navigation
 pane, only pauses the correction: if that took you to another page, the result is
-shown when you are back. A key or a click in the page ends it for good. It does not
-stop for focus that assistive technology moves
+shown when you are back. A key or a click in the page ends it for good. On the Images
+page the result is also brought into view again when its room changes after the
+correction ended (the controls get another height, the toolbar wraps differently) and
+when you come back to the page with its viewer at the start, until you take over. It
+does not stop for focus that assistive technology moves
 through UI Automation. UI Automation calls ``Focus(FocusState.Programmatic)``, like
 the page's own programmatic focus moves, and raises no key or click, so the app
 cannot tell the two apart. So while a result is being shown, an element that
