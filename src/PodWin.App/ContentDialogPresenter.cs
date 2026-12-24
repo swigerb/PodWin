@@ -38,7 +38,7 @@ internal static class ContentDialogPresenter
 
     public static async Task<bool> ShowOwnedAsync<T>(
         XamlRoot? xamlRoot, Func<T> create, Action<T>? prepare, CancellationToken cancellationToken,
-        bool givesResult = false)
+        bool givesResult = false, ContentDialogPresentationKind kind = ContentDialogPresentationKind.Standard)
         where T : ContentDialog, IAsyncDisposable
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -64,6 +64,12 @@ internal static class ContentDialogPresenter
                 cancellationToken.ThrowIfCancellationRequested();
                 if (string.IsNullOrWhiteSpace(dialog.PrimaryButtonText))
                     ApplyConfirmationButtonResources(dialog);
+                // A dialog of a kind that holds the focus on Cancel has it there when it opens, however long WinUI takes to give its
+                // first focus to the first control of the content. The dialog of Load archive has a scrolling area that takes it.
+                using var initialCloseFocus = ContentDialogInitialCloseFocusAttachment.Attach(
+                    kind,
+                    dialog.DefaultButton == ContentDialogButton.Close,
+                    () => InitialCloseFocus.Attach(dialog, cancellationToken));
                 using var registration = RegisterCancellation(active, cancellationToken);
                 if (active.CanShow)
                     await dialog.ShowAsync();

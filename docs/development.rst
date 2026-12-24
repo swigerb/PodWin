@@ -2024,14 +2024,24 @@ real WSLc session.
 archive, and ``ImageLoadDialog`` only shows it. It has four steps: *Choose* (the file, its
 size and the session, nothing read), *Checking* (progress in bytes, **Stop**), *Facts* (what
 the file holds, the space, the consent) and *Refused* (the reason, and **Choose another
-file**). Cancel is the default button in every step, and the dialog puts the focus on it
-after each change of step. The first button stays off after each change of step, so that the
-second click of a double click does not press the button of the next step: ``StepGuard``
-holds it for the double-click time of Windows (``DoubleClickGuard`` reads it with
-``GetDoubleClickTime``, at most one second), ``CanPrimary`` is false while it holds, and
-``PrimaryHoldTimer`` turns the button on again. The guard measures with a ``TimeProvider``, so
-the tests move the clock by hand, and a test that does not look at the hold passes
-``StepGuard.Off()``. The model asks the window for four things through
+file**). Cancel is the default button in every step. The dialog puts the focus on it after each
+change of step, and ``ContentDialogPresenter.ShowOwnedAsync`` holds it there when the dialog
+opens (the ``ImageMutation`` kind, as for a consent), because WinUI gives the first focus to
+the scrolling area of the content once the dialog has opened. The first button stays off
+after each change of step, so that the second click of a double click does not press the
+button of the next step: ``StepGuard`` holds it for the double-click time of Windows
+(``DoubleClickGuard`` reads it with ``GetDoubleClickTime``, at most one second),
+``CanPrimary`` is false while it holds, and ``PrimaryHoldTimer`` turns the button on again.
+The guard measures with a ``TimeProvider``, so the tests move the clock by hand, and a test
+that does not look at the hold passes ``StepGuard.Off()``. The hold is measured when a click
+is handled, and a thread that stood still handles a click late, so a click that a pointer
+made is also judged by when it was pressed: ``FirstButtonPresses`` gives the guard the time
+that the pointer reports for each press of the first button (also for a press that the
+button has handled), and ``StepGuard.AcceptsClick`` refuses a click that was pressed less
+than the hold after the step changed, or before it, whenever the thread handles it. That
+time is not the clock of the guard, so only the time between two presses is used. A click
+from the keyboard or from UI Automation has no press, and only the hold judges it. The
+model asks the window for four things through
 ``ImageLoadDialogPorts``: the check, the measuring of the space for that check, whether the
 session that the person chose is still the running one, and the images of the last list. A
 test gives it the same calls in the same order as the window.

@@ -205,6 +205,12 @@ public sealed partial class ImageLoadDialogViewModel(
     /// <summary>The hold ran out, so the first button is asked again whether it is on.</summary>
     public void PrimaryHoldEnded() => OnPropertyChanged(nameof(CanPrimary));
 
+    /// <summary>
+    /// The guard of the first button. The dialog tells it when a pointer presses that button, and asks it before a click acts, so
+    /// that the second click of a double click does not reach Load also when this thread handles it after the hold.
+    /// </summary>
+    public StepGuard Guard => guard;
+
     partial void OnStepChanged(ImageLoadStep value) => guard.Start();
 
     /// <summary>

@@ -12,6 +12,7 @@ namespace PodWin.App;
 public sealed partial class ImageTagDialog : ContentDialog, IAsyncDisposable
 {
     private readonly PrimaryHoldTimer holdTimer;
+    private readonly FirstButtonPresses presses;
     private bool disposed;
 
     public ImageTagDialog(ImageTagViewModel viewModel)
@@ -23,6 +24,7 @@ public sealed partial class ImageTagDialog : ContentDialog, IAsyncDisposable
         // description of the field too it would be read again when the focus comes back to the field.
         AutomationProperties.GetDescribedBy(TargetBox).Add(TargetHelpText);
         holdTimer = new(DispatcherQueue, DialogBody, () => ViewModel.PrimaryHoldRemaining, ViewModel.PrimaryHoldEnded);
+        presses = new(ViewModel.Guard);
         ApplyStep();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
     }
@@ -44,6 +46,7 @@ public sealed partial class ImageTagDialog : ContentDialog, IAsyncDisposable
         disposed = true;
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
         holdTimer.Dispose();
+        presses.Detach();
         return ValueTask.CompletedTask;
     }
 
@@ -66,11 +69,16 @@ public sealed partial class ImageTagDialog : ContentDialog, IAsyncDisposable
 
     private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
     {
+        presses.Attach(GetTemplateChild("PrimaryButton") as UIElement);
         ApplyStep();
         FocusStep();
     }
 
-    private void Dialog_Closed(ContentDialog sender, ContentDialogClosedEventArgs args) => holdTimer.Dispose();
+    private void Dialog_Closed(ContentDialog sender, ContentDialogClosedEventArgs args)
+    {
+        holdTimer.Dispose();
+        presses.Detach();
+    }
 
     // The name box has the focus while the person types. The consent has Cancel in focus, as every consent does.
     private void FocusStep()
@@ -111,6 +119,13 @@ public sealed partial class ImageTagDialog : ContentDialog, IAsyncDisposable
 
     private void Dialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
+        // A click that was pressed while the first button was off, or before the step changed, is the second click of a double click
+        // and was made for the button of the step that went. It acts on nothing, whenever this thread handles it.
+        if (!ViewModel.Guard.AcceptsClick())
+        {
+            args.Cancel = true;
+            return;
+        }
         if (ViewModel.IsReviewStep)
         {
             // The consent. The dialog closes with it, and the page then asks the window to add the tag.

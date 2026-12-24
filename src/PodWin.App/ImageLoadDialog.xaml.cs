@@ -20,6 +20,7 @@ public sealed partial class ImageLoadDialog : ContentDialog, IAsyncDisposable
     private readonly UISettings uiSettings = new();
     private readonly DispatcherQueueTimer progressTimer;
     private readonly PrimaryHoldTimer holdTimer;
+    private readonly FirstButtonPresses presses;
     private readonly double bodyAllowance;
     private XamlRoot? observedRoot;
     private bool disposed;
@@ -35,6 +36,7 @@ public sealed partial class ImageLoadDialog : ContentDialog, IAsyncDisposable
         progressTimer.IsRepeating = true;
         progressTimer.Tick += ProgressTimer_Tick;
         holdTimer = new(DispatcherQueue, DialogBody, () => ViewModel.PrimaryHoldRemaining, ViewModel.PrimaryHoldEnded);
+        presses = new(ViewModel.Guard);
         ApplyStep();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
     }
@@ -58,6 +60,7 @@ public sealed partial class ImageLoadDialog : ContentDialog, IAsyncDisposable
         progressTimer.Stop();
         progressTimer.Tick -= ProgressTimer_Tick;
         holdTimer.Dispose();
+        presses.Detach();
         return ValueTask.CompletedTask;
     }
 
@@ -101,6 +104,7 @@ public sealed partial class ImageLoadDialog : ContentDialog, IAsyncDisposable
             root.Changed += XamlRoot_Changed;
             uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
         }
+        presses.Attach(GetTemplateChild("PrimaryButton") as UIElement);
         ApplyStep();
         FitToWindow();
         progressTimer.Start();
@@ -112,6 +116,7 @@ public sealed partial class ImageLoadDialog : ContentDialog, IAsyncDisposable
         Detach();
         progressTimer.Stop();
         holdTimer.Dispose();
+        presses.Detach();
     }
 
     private void Detach()
@@ -150,6 +155,13 @@ public sealed partial class ImageLoadDialog : ContentDialog, IAsyncDisposable
 
     private async void Dialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
+        // A click that was pressed while the first button was off, or before the step changed, is the second click of a double click
+        // and was made for the button of the step that went. It acts on nothing, whenever this thread handles it.
+        if (!ViewModel.Guard.AcceptsClick())
+        {
+            args.Cancel = true;
+            return;
+        }
         switch (ViewModel.Step)
         {
             case ImageLoadStep.Choose:

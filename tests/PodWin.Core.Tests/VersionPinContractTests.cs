@@ -74,6 +74,8 @@ public sealed class VersionPinContractTests
     private static int ExpectedCount(Allowed allowed, bool fileExists) =>
         allowed.MayBeAbsent && !fileExists ? 0 : allowed.Count;
 
+    private const string behaviorReason = "a comment on how the previous release behaved, where the code keeps that behavior";
+
     private static Allowed[] BuildAllowlist(string previousVersion)
     {
         var escaped = Regex.Escape(previousVersion);
@@ -83,7 +85,9 @@ public sealed class VersionPinContractTests
         var jaReleasePattern = $@"^(## Previous release notes \({escaped}\)|PodWin {escaped})";
         var historicalNotesTest = $@"Read\(""release-notes"", ""{escaped}\.md""\)";
         var withoutImport = previousVersion == versionWithoutRecordedImport;
-        const string behavior = "a comment on how the previous release behaved, where the code keeps that behavior";
+        // The comments of those rows name the version whose behavior the code keeps, so the scan finds them only while that
+        // version is the previous one.
+        var behaviorCount = withoutImport ? 1 : 0;
 
         return
         [
@@ -117,21 +121,22 @@ public sealed class VersionPinContractTests
             new("tests/PodWin.Core.Tests/DocsContractTests.cs", historicalNotesTest, 2,
                 "the tests of the previous release notes"),
             new("src/PodWin.App/AgentSandboxes/AgentMcpController.cs",
-                $@"saved hosts are read as {escaped} read them", 1, behavior),
-            new("src/PodWin.App/AppServices.cs", $@"journey sees both the {escaped} layout", 1, behavior),
-            new("src/PodWin.App/NativeSmokeRuntime.cs", $@"or the {escaped} layout", 1, behavior),
-            new("src/PodWin.App/SettingsPage.xaml.cs", $@"The {escaped} sentence says", 1, behavior),
-            new("src/PodWin.McpServer/SandboxMcpTools.cs", $@"keeps the {escaped} behavior", 1, behavior),
-            new("src/PodWin.Presentation/AgentMcpText.cs", $@"keeps the {escaped} layout", 1, behavior),
-            new("src/PodWin.Presentation/AgentSandboxConsent.cs", $@"read as it was in {escaped}\.", 1, behavior),
+                $@"saved hosts are read as {escaped} read them", behaviorCount, behaviorReason),
+            new("src/PodWin.App/AppServices.cs", $@"journey sees both the {escaped} layout", behaviorCount, behaviorReason),
+            new("src/PodWin.App/NativeSmokeRuntime.cs", $@"or the {escaped} layout", behaviorCount, behaviorReason),
+            new("src/PodWin.App/SettingsPage.xaml.cs", $@"The {escaped} sentence says", behaviorCount, behaviorReason),
+            new("src/PodWin.McpServer/SandboxMcpTools.cs", $@"keeps the {escaped} behavior", behaviorCount, behaviorReason),
+            new("src/PodWin.Presentation/AgentMcpText.cs", $@"keeps the {escaped} layout", behaviorCount, behaviorReason),
+            new("src/PodWin.Presentation/AgentSandboxConsent.cs",
+                $@"read as it was in {escaped}\.", behaviorCount, behaviorReason),
             new("src/PodWin.Presentation/AgentSandboxItemViewModel.cs",
-                $@"keep the card of {escaped} as it was", 1, behavior),
+                $@"keep the card of {escaped} as it was", behaviorCount, behaviorReason),
             new("tests/PodWin.Core.Tests/NativeSmokeRuntimeTests.FixturesAgentSandboxes.cs",
-                $@"in the {escaped} layout", 1, behavior),
+                $@"in the {escaped} layout", behaviorCount, behaviorReason),
             new("tests/PodWin.Core.Tests/SandboxDestinationsDarkGateTests.cs",
-                $@"behaves as {escaped} did", 1, behavior),
+                $@"behaves as {escaped} did", behaviorCount, behaviorReason),
             new("tests/PodWin.Core.Tests/SandboxNetworkTextsFollowTheSwitchTests.cs",
-                $@"legacy text for {escaped}", 1, behavior),
+                $@"legacy text for {escaped}", behaviorCount, behaviorReason),
         ];
     }
 
@@ -198,6 +203,21 @@ public sealed class VersionPinContractTests
                 $"allowlist entry {allowlist[entry].File} /{allowlist[entry].LinePattern}/ matched " +
                 $"{allowCounts[entry]} line(s); expected {expected}.");
         }
+    }
+
+    // A comment that names the version whose behavior the code keeps is a stale pin only while that version is the previous one.
+    // At the next bump it names an older version, which the scan no longer looks for, and its row must then expect no line.
+    [Theory]
+    [InlineData(versionWithoutRecordedImport, 1)]
+    [InlineData("0.0.1", 0)]
+    [InlineData("0.0.2", 0)]
+    [InlineData("99.0.0", 0)]
+    public void CommentsOnHowAReleaseBehavedAreCountedOnlyWhileThatReleaseIsThePreviousOne(string previousVersion, int expected)
+    {
+        var rows = BuildAllowlist(previousVersion).Where(allowed => allowed.Reason == behaviorReason).ToArray();
+
+        Assert.NotEmpty(rows);
+        Assert.All(rows, allowed => Assert.Equal(expected, allowed.Count));
     }
 
     [Fact]
