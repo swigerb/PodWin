@@ -49,13 +49,38 @@ public sealed class RevealLooksTests
     }
 
     [Fact]
-    public void TheMessageStartsAtTheTopWhenItAndItsFieldDoNotFit()
+    public void TheSmallestScrollShowsAMessageWhoseFieldDoesNotFitWithItAndNeverScrollsTheFieldAway()
     {
         var looks = new RevealLooks();
 
+        // The field (50..200) and its message (200..230) need 180 and the view shows 100. The message does not go to the top
+        // of the view, which would scroll the field out. It is shown by the smallest scroll, with the lower part of the field.
         var step = looks.Look(View(top: 200, bottom: 230, withTop: 50, viewportHeight: 100));
 
-        Assert.Equal(new RevealStep(200, false), step);
+        Assert.Equal(new RevealStep(130, false), step);
+    }
+
+    [Fact]
+    public void ATallFieldKeepsItsLowerPartInViewWhenItsMessageAppearsInASmallView()
+    {
+        var looks = new RevealLooks();
+
+        // A tall box at 200% text in the smallest window: 200 tall, in a view of 190, with its message below it. The caret
+        // of a person who types is at the bottom of the box. The view ends at the bottom of the message and keeps 170 of the box.
+        var step = looks.Look(View(top: 300, bottom: 320, withTop: 100, viewportHeight: 190));
+
+        Assert.Equal(new RevealStep(130, false), step);
+    }
+
+    [Fact]
+    public void AMessageThatFitsWithItsFieldIsStillShownWithTheWholeField()
+    {
+        var looks = new RevealLooks();
+
+        // The field (100..300) and its message (300..320) need 220 and the view shows 300: the smallest scroll shows both whole.
+        var step = looks.Look(View(top: 300, bottom: 320, withTop: 100, viewportHeight: 300, extentHeight: 1000));
+
+        Assert.Equal(new RevealStep(20, false), step);
     }
 
     [Fact]
@@ -72,8 +97,9 @@ public sealed class RevealLooksTests
         var looks = new RevealLooks();
         Assert.Equal(new RevealStep(20, false), looks.Look(View()));
 
-        // Nothing explains a view that moved from 20 to 150: not the layout, and not the focus. It is the person's.
-        var step = looks.Look(View(offset: 150));
+        // Nothing explains a view that moved from 20 to 400: not the layout, and not the focus. It is the person's, and the
+        // message is above it now. Without the guard this look would scroll back to the message at 280, against the person.
+        var step = looks.Look(View(offset: 400));
 
         Assert.Equal(new RevealStep(null, true), step);
     }

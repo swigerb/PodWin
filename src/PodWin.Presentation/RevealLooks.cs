@@ -63,7 +63,11 @@ public sealed class RevealLooks
             !double.IsFinite(view.Viewport) || view.Viewport <= 0)
             return new(null, exhausted);
 
-        var layout = new RevealLayout(view.Extent, view.Viewport, top, bottom - top, view.WithTop);
+        // The field that the element is for is shown with it, but only when both fit. When they don't, asking for the field would
+        // put the element at the top of the view and scroll the lower part of the field away, where the caret of a person who
+        // types is. Then the smallest scroll that shows the element is the one to make.
+        var with = view.WithTop is { } above && bottom - above <= view.Viewport ? above : (double?)null;
+        var layout = new RevealLayout(view.Extent, view.Viewport, top, bottom - top, with);
         if (last is { } before && ScrollRevealGuard.IsForeignScroll(
                 view.Offset, before.Offset, before.Requested,
                 pageChanged: Math.Abs(view.Extent - before.Layout.Extent) >= tolerance ||
@@ -72,7 +76,7 @@ public sealed class RevealLooks
             return new(null, true);
 
         var requested = ScrollRevealOffset.CalculateWhole(
-            top, bottom, view.Offset, view.Viewport, view.Scrollable, view.WithTop);
+            top, bottom, view.Offset, view.Viewport, view.Scrollable, with);
         // A look that needed no scroll, in a layout that is as it was at the look before, found everything settled.
         var settled = requested is null && last is { } prior && prior.Layout.Matches(layout);
         last = new(view.Offset, requested, layout, view.Focus);
