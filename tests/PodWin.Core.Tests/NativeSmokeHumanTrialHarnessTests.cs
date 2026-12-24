@@ -757,38 +757,48 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                         BoundingRectangle = [pscustomobject]@{ Top = $Top; Bottom = $Bottom; Left = $Left; Right = $Right }
                     }
                 }
-                # The list holds the text of the choice on screen. A fault moves it beyond the list, as a clipped text would be.
-                $element | Add-Member ScriptMethod FindFirst {
-                    param($Scope, $Condition)
-                    if ($script:fault -ceq 'NoSelectedText') { return $null }
-                    $selected = @($script:probeData | Where-Object { $_.Id -ceq $script:selected })[0]
-                    $choice = '{0}: {1}' -f $selected.Name, $selected.Command
-                    if ($Condition.Value -cne $choice) { return $null }
-                    $limit = if ($script:fault -ceq 'CutOffRight') { 700 } else { 380 }
-                    $bottom = if ($script:fault -ceq 'CutOffBottom') { 90 } else { 35 }
-                    return (New-Element 'ChoiceText' $choice '' $true $false 5 $bottom 10 $limit)
-                }
                 $range = [pscustomobject]@{ Text = $Text }
                 $range | Add-Member ScriptMethod GetText {
                     param($MaximumLength)
                     $this.Text
                 }
                 $element | Add-Member NoteProperty TextPattern ([pscustomobject]@{ DocumentRange = $range })
+                $element | Add-Member ScriptMethod SetFocus { $script:focusPending = $this.Id }
                 $element | Add-Member ScriptMethod GetCurrentPattern {
                     param($Pattern)
                     if ($Pattern -eq [System.Windows.Automation.TextPattern]::Pattern) {
                         return $this.TextPattern
                     }
                     if ($Pattern -eq [System.Windows.Automation.ExpandCollapsePattern]::Pattern) {
-                        return [pscustomobject]@{} | Add-Member ScriptMethod Expand {
+                        $list = [pscustomobject]@{}
+                        # As the drop-down of a combo box does, the open list takes the focus, and the box has it again when the
+                        # list closes.
+                        $list | Add-Member ScriptMethod Expand {
                             $script:expanded = $true
-                        } -PassThru
+                            $script:focus = 'ChoiceItem'
+                            $script:listLog.Add('expand')
+                        }
+                        $list | Add-Member ScriptMethod Collapse {
+                            $script:listLog.Add('collapse')
+                            if ($script:fault -cne 'ListStaysOpen') {
+                                $script:expanded = $false
+                                $script:focus = 'HumanSandboxTrialProbe'
+                            }
+                        }
+                        $list | Add-Member ScriptProperty Current {
+                            [pscustomobject]@{ ExpandCollapseState = if ($script:expanded) {
+                                [System.Windows.Automation.ExpandCollapseState]::Expanded
+                            } else { [System.Windows.Automation.ExpandCollapseState]::Collapsed } }
+                        }
+                        return $list
                     }
                     if ($Pattern -eq [System.Windows.Automation.SelectionItemPattern]::Pattern) {
                         return [pscustomobject]@{ Choice = $this.Id } | Add-Member ScriptMethod Select {
                             $script:selected = $this.Choice
                             $script:memory = $this.Choice
                             $script:expanded = $false
+                            $script:focus = 'HumanSandboxTrialProbe'
+                            $script:listLog.Add('select')
                         } -PassThru
                     }
                     throw "Unsupported pattern request for $($this.Id)."
@@ -796,11 +806,44 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 $element
             }
 
+            # An item of the open list. Its text is the child that the harness measures. A fault moves the text beyond the item, as
+            # a clipped text would be, or leaves the item without a text.
+            function New-ChoiceItem([string] $Id, [string] $Choice) {
+                $item = New-Element $Id $Choice '' $true $false 40 80 0 400
+                $item | Add-Member ScriptMethod FindFirst {
+                    param($Scope, $Condition)
+                    if ($script:fault -ceq 'NoSelectedText') { return $null }
+                    if ($Condition.Property -ne [System.Windows.Automation.AutomationElement]::ControlTypeProperty -or
+                        $Condition.Value -ne [System.Windows.Automation.ControlType]::Text.Id) { return $null }
+                    $limit = if ($script:fault -ceq 'CutOffRight') { 700 } else { 380 }
+                    $bottom = if ($script:fault -ceq 'CutOffBottom') { 140 } else { 75 }
+                    return (New-Element 'ChoiceText' $this.Current.Name '' $true $false 45 $bottom 10 $limit)
+                }
+                $item
+            }
+
+            # A list that is closed and can't be edited shows UI Automation nothing: its box has no text in the tree. Open, it
+            # holds the items.
+            function New-Combo([string] $Id, [string] $Name, [double] $Bottom) {
+                $combo = New-Element $Id $Name '' $true $false 0 $Bottom 0 400
+                $combo | Add-Member ScriptMethod FindFirst {
+                    param($Scope, $Condition)
+                    if (-not $script:expanded) { return $null }
+                    $selected = @($script:probeData | Where-Object { $_.Id -ceq $script:selected })[0]
+                    $choice = '{0}: {1}' -f $selected.Name, $selected.Command
+                    if ($Condition.Value -cne $choice) { return $null }
+                    return (New-ChoiceItem $selected.Id $choice)
+                }
+                $combo
+            }
+
             function Reset-Probes([string] $Fault) {
                 $script:fault = $Fault
                 $script:memory = 'LinuxRelease'
                 $script:selected = 'LinuxRelease'
                 $script:expanded = $false
+                $script:focus = ''
+                $script:focusPending = ''
                 $script:screen = 'images'
                 $script:resultKind = ''
                 $script:reviewCount = 0
@@ -808,17 +851,27 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 $script:connected = 0
                 $script:buttonCalls = [Collections.Generic.List[string]]::new()
                 $script:readable = [Collections.Generic.List[string]]::new()
+                $script:listLog = [Collections.Generic.List[string]]::new()
             }
 
             function Assert-Running { }
-            # The reading of the review is checked by its own test. Here it has to be asked for, for each review.
+            # The reading of the review is checked by its own test. Here it has to be asked for, for each review, and the keyboard
+            # starts from Cancel, where the review opened: from there the Tab key reaches the text.
             function Assert-ConsentReadable([string] $Label, [string] $FirstValue) {
                 $script:readable.Add("$Label|$FirstValue")
                 if ($script:fault -ceq 'Unreadable') { throw 'Injected: the review is cut off.' }
+                if ($script:focus -cne 'CloseButton') {
+                    throw "Injected: the review was read with the focus on '$($script:focus)' and not on Cancel."
+                }
             }
             function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
-                $value = & $Condition
-                if ($value) { return $value }
+                for ($look = 0; $look -lt 2; $look++) {
+                    $value = & $Condition
+                    if ($value) { return $value }
+                    # UI Automation returns from SetFocus before the focus has moved, so a wait that asks for the focus finds it
+                    # at its second look, and a check that does not wait for it does not.
+                    if ($script:focusPending) { $script:focus = $script:focusPending; $script:focusPending = '' }
+                }
                 throw "Timed out: $Description"
             }
             function Get-ResourceValue([string] $Name) { $script:resources[$Name] }
@@ -828,6 +881,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 $script:reviewCount++
                 $script:selected = if ($script:fault -ceq 'NoMemory') { 'LinuxRelease' } else { $script:memory }
                 $script:expanded = $false
+                $script:focus = if ($script:fault -ceq 'NoCancelFocus') { 'HumanSandboxTrialProbe' } else { 'CloseButton' }
             }
             function Invoke-Button([string] $Id, [switch] $Prefix, [switch] $Popup) {
                 $script:buttonCalls.Add($Id)
@@ -862,7 +916,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 foreach ($probe in $script:probeData) {
                     if ($script:fault -ceq 'ListIncomplete' -and $probe.Id -ceq 'TopLevelFolders') { continue }
                     $choice = '{0}: {1}' -f $probe.Name, $probe.Command
-                    if ($Name -ceq $choice) { return (New-Element $probe.Id $choice) }
+                    if ($Name -ceq $choice) { return (New-ChoiceItem $probe.Id $choice) }
                 }
             }
             function By-Id([string] $Id) {
@@ -874,13 +928,13 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                         if ($review -and $script:fault -cne 'NoChoice') {
                             $label = if ($script:fault -ceq 'ChoiceNotNamed') { 'Choice' } else { 'What to run' }
                             $bottom = if ($script:fault -ceq 'ChoiceBelow') { 200 } else { 40 }
-                            return (New-Element $Id $label '' $true $false 0 $bottom 0 400)
+                            return (New-Combo $Id $label $bottom)
                         }
                     }
                     'ConsentFieldLabel0' { if ($review) { return (New-Element $Id 'Image pull reference' '' $true $false 50 70) } }
                     'CloseButton' {
                         if ($review -or $resultShown) {
-                            return (New-Element $Id 'Cancel' '' $true ($review -and $script:fault -cne 'NoCancelFocus'))
+                            return (New-Element $Id 'Cancel' '' $true ($script:focus -ceq 'CloseButton'))
                         }
                     }
                     'ConsentFieldValue2' {
@@ -910,6 +964,20 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 }
             }
 
+            # A closed list shows nothing to UI Automation, whatever the text that is asked for: only an open list holds its items.
+            Reset-Probes ''
+            $script:screen = 'review'
+            $closed = By-Id 'HumanSandboxTrialProbe'
+            $closedAsk = [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::NameProperty, 'Linux release: cat /etc/os-release')
+            if ($closed.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $closedAsk)) {
+                throw 'The stand-in shows the text of a closed list.'
+            }
+            $script:expanded = $true
+            if (-not $closed.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $closedAsk)) {
+                throw 'The stand-in shows nothing in an open list.'
+            }
+
             Reset-Probes ''
             Assert-HumanSandboxTrialJourney 'HumanTrialProbes'
             if ($script:connected -ne 1) { throw "The journey connected $($script:connected) times." }
@@ -918,6 +986,12 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 throw "The journey pressed '$($script:buttonCalls -join ',')'."
             }
             if ($script:memory -cne 'DiskSpace') { throw 'The journey did not choose Disk space.' }
+            # Each review measures its choice in the open list and closes the list again. Only the pick of Disk space chooses.
+            $expectedList = 'expand,collapse,expand,select,expand,collapse'
+            if (($script:listLog -join ',') -cne $expectedList) {
+                throw "The list did '$($script:listLog -join ',')', not '$expectedList'."
+            }
+            if ($script:expanded) { throw 'The journey left the list open.' }
             $expectedReadable = 'Sandbox trial probes review|smoke:latest,Sandbox trial second probes review|smoke:latest'
             if (($script:readable -join ',') -cne $expectedReadable) {
                 throw "The journey checked the reading of '$($script:readable -join ',')', not '$expectedReadable'."
@@ -926,7 +1000,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
             foreach ($fault in @(
                     'NoChoice', 'ChoiceNotNamed', 'ChoiceBelow', 'NoCancelFocus', 'CommandStuck', 'NoMemory',
                     'MissingAsError', 'ExitZero', 'StopDisabled', 'ListIncomplete', 'Unreadable', 'WrongWords',
-                    'OutputHidden', 'NoSelectedText', 'CutOffRight', 'CutOffBottom')) {
+                    'OutputHidden', 'NoSelectedText', 'CutOffRight', 'CutOffBottom', 'ListStaysOpen')) {
                 Reset-Probes $fault
                 try { Assert-HumanSandboxTrialJourney 'HumanTrialProbes' }
                 catch { continue }
