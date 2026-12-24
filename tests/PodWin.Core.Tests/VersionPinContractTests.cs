@@ -11,7 +11,7 @@ namespace PodWin.Core.Tests;
 public sealed class VersionPinContractTests
 {
     // Update to the version being replaced whenever the release version is bumped.
-    private const string previous = "1.5.0";
+    private const string previous = "1.6.0";
 
     [Fact]
     public void CurrentVersionLocationsStayPinnedToDirectoryBuildProps()
@@ -62,17 +62,39 @@ public sealed class VersionPinContractTests
     };
 
     // Each entry is keyed by file and a line regex (never a line number) and states how many
-    // lines it must match, so a removed or added allowlisted line is itself a failure.
-    private sealed record Allowed(string File, string LinePattern, int Count, string Reason);
+    // lines it must match, so a removed or added allowlisted line is itself a failure. A file that
+    // records an owner action (an import into Partner Center) may be absent until the owner commits it.
+    private sealed record Allowed(
+        string File, string LinePattern, int Count, string Reason, bool MayBeAbsent = false);
+
+    private static int ExpectedCount(Allowed allowed, bool fileExists) =>
+        allowed.MayBeAbsent && !fileExists ? 0 : allowed.Count;
 
     private static Allowed[] BuildAllowlist(string previousVersion)
     {
         var escaped = Regex.Escape(previousVersion);
         var fixturePattern =
             $@"(\$packageState\.Version = '{escaped}\.0'|New-PeFixture \$exeV2 '{escaped}\.0')";
+        var currentNotes = $@"^PodWin {escaped}";
+        var historicalNotesTest = $@"Read\(""release-notes"", ""{escaped}\.md""\)";
 
         return
         [
+            new("docs/distribution/store-listing.md", currentNotes, 1,
+                "current What's new text retained until the 2.0.0 copy update"),
+            new("store-submission/de-DE.md", currentNotes, 1,
+                "current What's new text retained until the 2.0.0 copy update"),
+            new("store-submission/en-US.md", currentNotes, 1,
+                "current What's new text retained until the 2.0.0 copy update"),
+            new("store-submission/es-ES.md", currentNotes, 1,
+                "current What's new text retained until the 2.0.0 copy update"),
+            new("store-submission/fr-FR.md", currentNotes, 1,
+                "current What's new text retained until the 2.0.0 copy update"),
+            new("store-submission/ja-JP.md", currentNotes, 1,
+                "current What's new text retained until the 2.0.0 copy update"),
+            new("tests/PodWin.Core.Tests/VersionPinContractTests.cs",
+                $@"Assert\.Contains\(""PodWin {escaped}""", 1,
+                "the current What's new test, retained until the 2.0.0 copy update"),
             new("tools/Test-InstallLifecycleEvidenceGate.ps1", fixturePattern, 2,
                 "upgrade-from fixtures that model the previous release"),
             new("tests/PodWin.Core.Tests/VersionPinContractTests.cs",
@@ -82,11 +104,11 @@ public sealed class VersionPinContractTests
                 "published previous release notes"),
             new($"store-submission/listing-imports/{previousVersion}/" +
                 $"PodWin-{previousVersion}-listing-en-us-import.csv",
-                escaped, 1, "the exact previous listing import"),
+                escaped, 1, "the exact previous listing import", MayBeAbsent: true),
             new("tests/PodWin.Core.Tests/ReleaseWorkflowContractTests.cs", escaped, 2,
                 "the historical curated-release-note fixture"),
-            new("tests/PodWin.Core.Tests/StoreListingImportTests.cs", escaped, 2,
-                "the historical listing-import fixture"),
+            new("tests/PodWin.Core.Tests/DocsContractTests.cs", historicalNotesTest, 2,
+                "the tests of the previous release notes"),
         ];
     }
 
@@ -148,9 +170,10 @@ public sealed class VersionPinContractTests
 
         for (var entry = 0; entry < allowlist.Length; entry++)
         {
-            Assert.True(allowCounts[entry] == allowlist[entry].Count,
+            var expected = ExpectedCount(allowlist[entry], File.Exists(Path.Combine(root, allowlist[entry].File)));
+            Assert.True(allowCounts[entry] == expected,
                 $"allowlist entry {allowlist[entry].File} /{allowlist[entry].LinePattern}/ matched " +
-                $"{allowCounts[entry]} line(s); expected {allowlist[entry].Count}.");
+                $"{allowCounts[entry]} line(s); expected {expected}.");
         }
     }
 
@@ -300,6 +323,22 @@ public sealed class VersionPinContractTests
         Assert.Contains(@"9\.8\.7\.0", allowlist.Single(entry =>
             entry.File == "tools/Test-InstallLifecycleEvidenceGate.ps1").LinePattern);
         Assert.DoesNotContain(@"1\.4\.1", string.Join("\n", allowlist.Select(entry => entry.LinePattern)));
+    }
+
+    [Fact]
+    public void OnlyTheRecordOfAnOwnerActionMayBeAbsent()
+    {
+        var allowlist = BuildAllowlist(previous);
+
+        var recorded = Assert.Single(allowlist, entry => entry.MayBeAbsent);
+        Assert.Contains("listing-imports", recorded.File, StringComparison.Ordinal);
+        Assert.Equal(0, ExpectedCount(recorded, fileExists: false));
+        Assert.Equal(recorded.Count, ExpectedCount(recorded, fileExists: true));
+        foreach (var entry in allowlist.Where(entry => !entry.MayBeAbsent))
+        {
+            Assert.Equal(entry.Count, ExpectedCount(entry, fileExists: false));
+            Assert.Equal(entry.Count, ExpectedCount(entry, fileExists: true));
+        }
     }
 
     private static string WhatsNew(string text, string heading, string file)
