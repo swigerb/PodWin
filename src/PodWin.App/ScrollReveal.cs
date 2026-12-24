@@ -154,16 +154,21 @@ internal sealed class ScrollReveal
         double? top = null;
         double? bottom = null;
         double? withTop = null;
+        double? withBottom = null;
         if (viewer.Content is UIElement content && TopOf(current.Element, content) is { } start)
         {
             top = start;
             bottom = start + current.Element.ActualHeight;
-            withTop = current.With is { } along ? TopOf(along, content) : null;
+            if (current.With is { } along && TopOf(along, content) is { } alongTop)
+            {
+                withTop = alongTop;
+                withBottom = alongTop + along.ActualHeight;
+            }
         }
 
         return new(
             viewer.VerticalOffset, viewer.ViewportHeight, viewer.ExtentHeight, viewer.ScrollableHeight,
-            top, bottom, withTop, FocusManager.GetFocusedElement(viewer.XamlRoot));
+            top, bottom, withTop, FocusManager.GetFocusedElement(viewer.XamlRoot), withBottom);
     }
 
     // Where an element starts in the content of the viewer, or null while it has no layout there.

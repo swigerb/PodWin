@@ -12,8 +12,8 @@ public sealed class RevealLooksTests
     // The message sits at 280..320, so at the top of the form its last 20 are below the edge.
     private static RevealView View(
         double offset = 0, double? top = 280, double? bottom = 320, double? withTop = null, object? focus = null,
-        double viewportHeight = viewport, double extentHeight = extent) =>
-        new(offset, viewportHeight, extentHeight, Math.Max(0, extentHeight - viewportHeight), top, bottom, withTop, focus);
+        double viewportHeight = viewport, double extentHeight = extent, double? withBottom = null) =>
+        new(offset, viewportHeight, extentHeight, Math.Max(0, extentHeight - viewportHeight), top, bottom, withTop, focus, withBottom);
 
     [Fact]
     public void ALookBeforeTheMessageHasItsLayoutScrollsNothingAndTheNextLookShowsIt()
@@ -23,15 +23,17 @@ public sealed class RevealLooksTests
         // The message was just made visible. It has no size until the next layout pass.
         Assert.Equal(new RevealStep(null, false), looks.Look(View(top: null, bottom: null)));
         Assert.Equal(new RevealStep(20, false), looks.Look(View()));
-        // The scroll came, and nothing else moved: everything is settled.
+        // The scroll came, and nothing else moved. One quiet look is not enough, because a scroll of WinUI can still come.
+        Assert.Equal(new RevealStep(null, false), looks.Look(View(offset: 20)));
         Assert.Equal(new RevealStep(null, true), looks.Look(View(offset: 20)));
     }
 
     [Fact]
-    public void AMessageThatIsWholeInViewNeedsNoScrollAndTheSecondLookEndsTheLooks()
+    public void AMessageThatIsWholeInViewNeedsNoScrollAndTheThirdLookEndsTheLooks()
     {
         var looks = new RevealLooks();
 
+        Assert.Equal(new RevealStep(null, false), looks.Look(View(top: 100, bottom: 140)));
         Assert.Equal(new RevealStep(null, false), looks.Look(View(top: 100, bottom: 140)));
         Assert.Equal(new RevealStep(null, true), looks.Look(View(top: 100, bottom: 140)));
     }
@@ -143,20 +145,144 @@ public sealed class RevealLooksTests
     }
 
     [Fact]
-    public void TheLooksEndAfterTheMaximumWhateverTheyFind()
+    public void TheLooksEndAfterTheMaximumWhenTheViewIsRightAndAfterTheLimitWhateverTheyFind()
     {
+        // A message without a layout, that never gets one, is looked for the most looks and then left.
         var never = new RevealLooks();
         for (var count = 1; count < RevealLooks.Maximum; count++)
             Assert.False(never.Look(View(top: null, bottom: null)).IsOver);
         Assert.True(never.Look(View(top: null, bottom: null)).IsOver);
         Assert.Equal(RevealLooks.Maximum, never.Count);
+        Assert.Equal(RevealEnd.Exhausted, never.Ended);
 
-        // A layout that keeps changing is never settled either.
-        var moving = new RevealLooks();
+        // A view that is right, in a layout that keeps changing, is left after the most looks.
+        var changing = new RevealLooks();
         var ended = false;
         for (var count = 1; count <= RevealLooks.Maximum; count++)
-            ended = moving.Look(View(top: 280 + count, bottom: 320 + count, extentHeight: extent + count)).IsOver;
+            ended = changing.Look(View(offset: 20 + count, top: 280 + count, bottom: 320 + count, extentHeight: extent + count)).IsOver;
         Assert.True(ended);
+        Assert.Equal(RevealEnd.Exhausted, changing.Ended);
+
+        // A scroll that is asked for and never comes is asked for again until the limit, and then the looks end.
+        var lost = new RevealLooks();
+        for (var count = 1; count < RevealLooks.Limit; count++)
+            Assert.False(lost.Look(View(top: 280 + count, bottom: 320 + count, extentHeight: extent + count)).IsOver);
+        Assert.True(lost.Look(View(top: 280 + RevealLooks.Limit, bottom: 320 + RevealLooks.Limit, extentHeight: extent + RevealLooks.Limit)).IsOver);
+        Assert.Equal(RevealLooks.Limit, lost.Count);
+        Assert.Equal(RevealEnd.Exhausted, lost.Ended);
+    }
+
+    [Fact]
+    public void ASettledViewEndsTheLooksWithSettledAfterTwoQuietLooks()
+    {
+        var looks = new RevealLooks();
+        Assert.Equal(RevealEnd.None, looks.Ended);
+
+        looks.Look(View(top: 100, bottom: 140));
+        Assert.False(looks.Look(View(top: 100, bottom: 140)).IsOver);
+        Assert.Equal(RevealEnd.None, looks.Ended);
+        Assert.True(looks.Look(View(top: 100, bottom: 140)).IsOver);
+        Assert.Equal(RevealEnd.Settled, looks.Ended);
+    }
+
+    [Fact]
+    public void ALookThatNeededAScrollBreaksTheRunOfQuietLooks()
+    {
+        var looks = new RevealLooks();
+        looks.Look(View(top: 100, bottom: 140));
+        Assert.False(looks.Look(View(top: 100, bottom: 140)).IsOver);
+
+        // The message moved down and needs a scroll now: the quiet look before does not count any more.
+        Assert.Equal(new RevealStep(20, false), looks.Look(View(top: 280, bottom: 320)));
+        Assert.False(looks.Look(View(offset: 20, top: 280, bottom: 320)).IsOver);
+        Assert.True(looks.Look(View(offset: 20, top: 280, bottom: 320)).IsOver);
+    }
+
+    [Fact]
+    public void AScrollThatWinUIMadeTowardTheMessageIsNotThePersonsAndTheLooksCorrectTheViewAgain()
+    {
+        var looks = new RevealLooks();
+        Assert.Equal(new RevealStep(20, false), looks.Look(View()));
+
+        // WinUI scrolled for the caret of the field after the first look, and its scroll took the place of the one that was asked
+        // for: the view is at 12, between where it was and where it should be. It is closer to the message than it was, so it is
+        // not the person's, and the scroll is asked for again.
+        Assert.Equal(new RevealStep(20, false), looks.Look(View(offset: 12)));
+        Assert.Equal(new RevealStep(null, false), looks.Look(View(offset: 20)));
+        Assert.Equal(new RevealStep(null, true), looks.Look(View(offset: 20)));
+        Assert.Equal(RevealEnd.Settled, looks.Ended);
+    }
+
+    [Fact]
+    public void AScrollAwayFromTheMessageIsThePersonsEvenWhenTheMessageIsStillPartlyInView()
+    {
+        var looks = new RevealLooks();
+        // The message (280..320) is whole in a view that starts at 20.
+        Assert.Equal(new RevealStep(null, false), looks.Look(View(offset: 20)));
+
+        // The view went back by 20 and the message is cut at the lower edge again: farther from the message, and nothing explains it.
+        Assert.Equal(new RevealStep(null, true), looks.Look(View(offset: 0)));
+        Assert.Equal(RevealEnd.ForeignScroll, looks.Ended);
+    }
+
+    [Fact]
+    public void AScrollThatKeepsTheMessageWholeInViewIsNotThePersonsEither()
+    {
+        var looks = new RevealLooks();
+        Assert.Equal(new RevealStep(null, false), looks.Look(View(offset: 20, top: 100, bottom: 140)));
+
+        // The view moved by 40 and the message is whole in view before and after. It is no farther from it, so this is not a
+        // takeover: the looks go on, and settle.
+        Assert.Equal(new RevealStep(null, false), looks.Look(View(offset: 60, top: 100, bottom: 140)));
+        Assert.Equal(new RevealStep(null, true), looks.Look(View(offset: 60, top: 100, bottom: 140)));
+        Assert.Equal(RevealEnd.Settled, looks.Ended);
+    }
+
+    [Fact]
+    public void AScrollTowardTheFieldThatTheMessageIsForIsTowardTheMessageToo()
+    {
+        var looks = new RevealLooks();
+        // The field (240..280) and its message (282..302) are shown together by the smallest scroll, which is 202.
+        Assert.Equal(new RevealStep(202, false), looks.Look(View(offset: 100, top: 282, bottom: 302, withTop: 240, viewportHeight: 100)));
+
+        // WinUI scrolled to 190 to show the caret, which is in the field, and the message is still below. Closer, so not the person's.
+        Assert.Equal(new RevealStep(202, false), looks.Look(View(offset: 190, top: 282, bottom: 302, withTop: 240, viewportHeight: 100)));
+    }
+
+    [Fact]
+    public void AScrollOfWinUIThatArrivesAfterTheLookAndTakesBackWhatItAskedForButKeepsTheFieldInViewIsNotThePersons()
+    {
+        var looks = new RevealLooks();
+        // The field (240..280) and its message (282..302) in a view of 100 that starts at 100.
+        Assert.Equal(new RevealStep(202, false), looks.Look(View(offset: 100, top: 282, bottom: 302, withTop: 240, withBottom: 280, viewportHeight: 100)));
+        Assert.Equal(new RevealStep(null, false), looks.Look(View(offset: 202, top: 282, bottom: 302, withTop: 240, withBottom: 280, viewportHeight: 100)));
+
+        // A scroll that WinUI worked out before the look arrives after it: the view is back at 190, away from the message, and the
+        // field that the person types in is whole in it. That is WinUI keeping the caret in view, so the scroll is asked for again.
+        Assert.Equal(new RevealStep(202, false), looks.Look(View(offset: 190, top: 282, bottom: 302, withTop: 240, withBottom: 280, viewportHeight: 100)));
+        Assert.Equal(RevealEnd.None, looks.Ended);
+    }
+
+    [Fact]
+    public void AScrollThatTakesTheFieldOutOfViewIsThePersonsEvenWhenTheMessageWasCloseToIt()
+    {
+        var looks = new RevealLooks();
+        Assert.Equal(new RevealStep(202, false), looks.Look(View(offset: 100, top: 282, bottom: 302, withTop: 240, withBottom: 280, viewportHeight: 100)));
+        Assert.Equal(new RevealStep(null, false), looks.Look(View(offset: 202, top: 282, bottom: 302, withTop: 240, withBottom: 280, viewportHeight: 100)));
+
+        // The field is above a view that starts at 300: the person went elsewhere.
+        Assert.Equal(new RevealStep(null, true), looks.Look(View(offset: 300, top: 282, bottom: 302, withTop: 240, withBottom: 280, viewportHeight: 100)));
+        Assert.Equal(RevealEnd.ForeignScroll, looks.Ended);
+    }
+
+    [Fact]
+    public void ThePersonsScrollEndsTheLooksWithForeignScroll()
+    {
+        var looks = new RevealLooks();
+        Assert.Equal(new RevealStep(20, false), looks.Look(View()));
+
+        Assert.Equal(new RevealStep(null, true), looks.Look(View(offset: 400)));
+        Assert.Equal(RevealEnd.ForeignScroll, looks.Ended);
     }
 
     [Theory]
@@ -182,7 +308,8 @@ public sealed class RevealLooksTests
 
         // The message went out of the tree for a moment. This look has nothing to scroll and leaves the last one as it was.
         Assert.Equal(new RevealStep(null, false), looks.Look(View(offset: 20, top: null, bottom: null)));
-        // The scroll that was asked for has been applied, and the layout is as it was: settled.
+        // The scroll that was asked for has been applied, and the layout is as it was: two quiet looks settle it.
+        Assert.False(looks.Look(View(offset: 20)).IsOver);
         Assert.True(looks.Look(View(offset: 20)).IsOver);
     }
 
@@ -192,5 +319,8 @@ public sealed class RevealLooksTests
         Assert.InRange(RevealLooks.Maximum, 3, 10);
         Assert.InRange(RevealLooks.Interval.TotalMilliseconds, 50, 250);
         Assert.True(RevealLooks.Maximum * RevealLooks.Interval < TimeSpan.FromSeconds(1));
+        // A scroll that is still needed gets more looks, but they end within a couple of seconds.
+        Assert.InRange(RevealLooks.Limit, RevealLooks.Maximum, 30);
+        Assert.True(RevealLooks.Limit * RevealLooks.Interval <= TimeSpan.FromSeconds(2));
     }
 }
