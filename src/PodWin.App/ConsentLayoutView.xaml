@@ -1,7 +1,8 @@
 <UserControl
     x:Class="PodWin.App.ConsentLayoutView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:PodWin.App.Controls">
     <UserControl.Resources>
         <Style x:Key="ConsentFieldLabelStyle" TargetType="TextBlock"
                BasedOn="{StaticResource BodyStrongTextBlockStyle}">
@@ -38,7 +39,7 @@
                        Visibility="Collapsed"
                        Style="{StaticResource PodWinCaptionStyle}"
                        TextWrapping="Wrap"
-                       AutomationProperties.LiveSetting="Polite"
+                       controls:LiveText.Announces="Polite"
                        AutomationProperties.AutomationId="ConsentReadToEnd" />
             <StackPanel x:Name="HostListPanel" Spacing="{StaticResource PodWinSpaceSmall}">
                 <TextBlock x:Name="HostListHeading"

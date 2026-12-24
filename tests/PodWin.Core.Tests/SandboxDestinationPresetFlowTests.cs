@@ -63,7 +63,8 @@ public sealed class SandboxDestinationPresetFlowTests
         Assert.Contains("Agents can't add destinations; only you can.", content.Explanation, StringComparison.Ordinal);
         Assert.Equal("Allow these destinations", content.PrimaryButton);
         Assert.Equal(strings.GetString("AgentSandboxConsentCancel"), content.CloseButton);
-        Assert.Equal("Scroll to the end of this text to turn on Allow these destinations. Cancel is always available.",
+        Assert.Equal(
+            "Scroll to the end of this text to turn on Allow these destinations. With the keyboard, press Tab to reach the text, then End. Cancel is always available.",
             content.ReadToEndHint);
         Assert.Equal("You reached the end of the text. Allow these destinations is now available.", content.ReadToEndDone);
     }
@@ -443,6 +444,10 @@ public sealed class SandboxDestinationPresetFlowTests
         Assert.True(flow.Vm.HasPresetUpdate);
         Assert.Equal("The list for Package Registries Only changed", flow.Vm.PresetUpdateTitle);
         Assert.Equal("Review new list: Package Registries Only", flow.Vm.PresetUpdateActionName);
+        // Reviewing and canceling keeps the saved list. Only allowing the new list replaces it, and the notice says so.
+        Assert.Equal(
+            "This version of PodWin lists 7 destinations. Your saved list (7) stays in force until you allow the new list.",
+            flow.Vm.PresetUpdateMessage);
         Assert.Equal(old, flow.Settings.CurrentAgentSandboxes.NetworkPolicy.AllowedHosts.ToArray());
         Assert.Equal("Current, new list available", flow.Row(SandboxDestinationPresets.PackageRegistriesName).StateText);
         Assert.True(flow.Vm.ReviewUpdateCommand.CanExecute(null));

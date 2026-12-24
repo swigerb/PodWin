@@ -52,6 +52,7 @@ public sealed class LiveRegionContractTests
         new("AgentSandboxesPage.xaml", "AgentSandboxesNotice"),
         new("CommandPaletteDialog.xaml", "CommandPaletteInventoryNotice"),
         new("CommandPaletteDialog.xaml", "CommandPaletteResultSummary"),
+        new("ConsentLayoutView.xaml", "ConsentReadToEnd"),
         new("ContainerDetailsDialog.xaml", "ContainerDetailsActionStatus"),
         new("ContainerDetailsDialog.xaml", "ContainerDetailsInspectStatus"),
         new("ContainerDetailsDialog.xaml", "ContainerDetailsOverviewStatus"),
@@ -721,6 +722,24 @@ public sealed class LiveRegionContractTests
         Assert.DoesNotMatch(
             @"ImagesActionStatus\.Text\s*=\s*(?:[^""\s]|""[^""])", SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs"));
         Assert.Matches(@"LiveText\.Say\(CopyConfigStatus,", Stripped("AgentSandboxesPage.xaml.cs"));
+    }
+
+    // The end of a consent text is a change that nothing else says, so the helper reads it once. The first hint is what the
+    // person hears with the dialog that opens, so it is shown quietly: the dialog is the one voice of that moment.
+    [Fact]
+    public void TheEndOfAConsentTextIsReadOnceAndItsFirstHintIsShownQuietly()
+    {
+        var view = Stripped("ConsentLayoutView.xaml.cs");
+        Assert.Matches(
+            @"if \(announce\)\s*LiveText\.Say\(\s*ReadToEndText\s*,\s*text\s*\);\s*else\s*" +
+            @"LiveText\.ShowQuietly\(\s*ReadToEndText\s*,\s*text\s*\);",
+            Member(view, @"\bvoid ShowReadToEnd\("));
+
+        var gate = Stripped("ConsentReadToEnd.cs");
+        Assert.Matches(
+            @"view\.ShowReadToEnd\(\s*content\.ReadToEndDone\s*,\s*announce:\s*true\s*\)", Member(gate, @"\bvoid Open\("));
+        Assert.Matches(@"view\.ShowReadToEnd\(\s*content\.ReadToEndHint\s*\)", Member(gate, @"\bvoid ShowHint\("));
+        Assert.Equal(1, Regex.Count(gate, @"announce:\s*true"));
     }
 
     // WinUI raises ContentDialog.Opened when the popup opens and the content's Loaded event on the next frame. A status

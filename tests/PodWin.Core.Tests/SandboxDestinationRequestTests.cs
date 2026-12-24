@@ -57,7 +57,8 @@ public sealed class SandboxDestinationRequestTests
             "api.github.com, Allowed by you"), host);
         Assert.Equal("", content.HostList.Note);
         Assert.True(content.RequiresReadingToEnd);
-        Assert.Equal("Scroll to the end of this text to turn on Create sandbox. Cancel is always available.",
+        Assert.Equal(
+            "Scroll to the end of this text to turn on Create sandbox. With the keyboard, press Tab to reach the text, then End. Cancel is always available.",
             content.ReadToEndHint);
         Assert.Equal("You reached the end of the text. Create sandbox is now available.", content.ReadToEndDone);
         Assert.Contains(

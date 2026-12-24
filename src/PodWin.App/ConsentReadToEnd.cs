@@ -188,7 +188,7 @@ internal sealed class ConsentReadToEnd : IDisposable
             if (FindPrimaryButton() is { } primary)
                 AutomationProperties.SetHelpText(primary, helpTextBeforeHint ?? "");
             if (content.ReadToEndDone.Length > 0)
-                view.ShowReadToEnd(content.ReadToEndDone);
+                view.ShowReadToEnd(content.ReadToEndDone, announce: true);
         }
         Dispose();
     }

@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using PodWin.App.Controls;
 using PodWin.Presentation;
 
 namespace PodWin.App;
@@ -59,10 +60,15 @@ internal sealed partial class ConsentLayoutView : UserControl
     // the end of an earlier part (the list of hosts) and leave what follows unseen.
     internal FrameworkElement EndOfText => (FrameworkElement)RootPanel.Children[RootPanel.Children.Count - 1];
 
-    internal void ShowReadToEnd(string text)
+    // The hint is what the person hears with the dialog that opens, so it is shown and not read again. The end of the text is a
+    // change that nothing else says: it is read once, by the helper that reads every other status line.
+    internal void ShowReadToEnd(string text, bool announce = false)
     {
-        ReadToEndText.Text = text;
         ReadToEndText.Visibility = Visibility.Visible;
+        if (announce)
+            LiveText.Say(ReadToEndText, text);
+        else
+            LiveText.ShowQuietly(ReadToEndText, text);
     }
 
     // The destinations: each one has an icon and words, in the order of the request.
