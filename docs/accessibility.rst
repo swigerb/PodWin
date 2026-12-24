@@ -118,7 +118,9 @@ and keeps its text selectable. The status line under the section
 lines: it says when the policy was read and whether **Copy list** worked, once for each press,
 and it is empty when the page opens. The line that says when the policy was read goes when
 something else reads the policy, such as **Retry discovery**, so it never names a read that
-is not the last one. The section is hidden when no policy is set. On the
+is not the last one. The section is hidden when no policy is set. It is the last card on
+the page, below the tiles and the capabilities, so a long list pushes nothing else down, and
+the order of reading and of the Tab key is the order on screen. On the
 setup card, the message that containers are turned off replaces the text of the first step
 and adds no new live region. When WSLc refuses **Create session** because containers are
 turned off, the card says so at once. Verify in the native app that Narrator reads each row, the
