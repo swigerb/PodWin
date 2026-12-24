@@ -2228,7 +2228,7 @@ No se creará, iniciará, detendrá ni eliminará ningún contenedor. Si un paso
     <value>Examine los volúmenes, cree nuevos y elimine los volúmenes sin usar.</value>
   </data>
   <data name="ShellDescriptionNetworks" xml:space="preserve">
-    <value>Inspeccione y cree redes en la sesión de PodWin.</value>
+    <value>Cree redes y conecte contenedores en la sesión de PodWin.</value>
   </data>
   <data name="ShellDescriptionCompose" xml:space="preserve">
     <value>Revise el soporte de archivos Compose en PodWin.</value>

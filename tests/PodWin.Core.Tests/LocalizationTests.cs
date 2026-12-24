@@ -3068,7 +3068,7 @@ public sealed class LocalizationTests
             ("ShellDescriptionContainers", "Inspect containers and logs."),
             ("ShellDescriptionImages", "Inspect images in the connected session."),
             ("ShellDescriptionVolumes", "Browse volumes, create new ones, and delete unused volumes."),
-            ("ShellDescriptionNetworks", "Inspect and create networks in the PodWin session."),
+            ("ShellDescriptionNetworks", "Create networks and connect containers in the PodWin session."),
             ("ShellDescriptionCompose", "Review PodWin's Compose file support."),
             ("ShellDescriptionEnvironment", "Discovered runtime versions, sessions, and last-known inventory."),
             ("ShellDescriptionSettings", "Appearance, sandbox defaults, updates, and privacy."),

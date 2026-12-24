@@ -1019,6 +1019,8 @@ function Get-LastWholeInventoryRow($List, [string] $ActionsPrefix) {
                 Row = $row; RowId = [string] $row.Current.AutomationId; ActionsId = [string] $button.Current.AutomationId
             }
         }
+        # A whole row without its actions button in view is a fault, not a reason to take the row above it.
+        return
     }
 }
 

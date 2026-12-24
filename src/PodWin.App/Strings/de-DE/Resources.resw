@@ -2192,7 +2192,7 @@ Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt 
     <value>Volumes durchsuchen, neue erstellen und nicht verwendete Volumes löschen.</value>
   </data>
   <data name="ShellDescriptionNetworks" xml:space="preserve">
-    <value>Überprüfen und erstellen Sie Netzwerke in der PodWin-Sitzung.</value>
+    <value>Erstellen Sie Netzwerke und verbinden Sie Container in der PodWin-Sitzung.</value>
   </data>
   <data name="ShellDescriptionCompose" xml:space="preserve">
     <value>Compose-Dateiunterstützung in PodWin untersuchen.</value>

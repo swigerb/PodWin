@@ -2228,7 +2228,7 @@ Aucun conteneur ne sera créé, démarré, arrêté ou supprimé. Si une étape 
     <value>Parcourez les volumes, créez-en de nouveaux et supprimez les volumes inutilisés.</value>
   </data>
   <data name="ShellDescriptionNetworks" xml:space="preserve">
-    <value>Inspectez et créez des réseaux dans la session PodWin.</value>
+    <value>Créez des réseaux et connectez des conteneurs dans la session PodWin.</value>
   </data>
   <data name="ShellDescriptionCompose" xml:space="preserve">
     <value>Consultez la prise en charge des fichiers Compose de PodWin.</value>
