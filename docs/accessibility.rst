@@ -313,14 +313,19 @@ focus into the viewer. A key or a click from outside the page, such as the navig
 pane, only pauses the correction: if that took you to another page, the result is
 shown when you are back. A key or a click in the page ends it for good. On the Images
 page the result is also brought into view again when its room changes after the
-correction ended (the controls get another height, the toolbar wraps differently) and
-when you come back to the page with its viewer at the start, until you take over. It
+correction ended (the controls get another height, the toolbar or the bar of a session
+switch wraps differently) and when you come back to the page with its viewer at the
+start, for as long as you have not taken over by a key, a click or the wheel in the
+page; the page keeps listening for them while the result is open, so scrolling the
+controls up to the search box is not undone by a later change of room. It
 does not stop for focus that assistive technology moves
 through UI Automation. UI Automation calls ``Focus(FocusState.Programmatic)``, like
 the page's own programmatic focus moves, and raises no key or click, so the app
 cannot tell the two apart. So while a result is being shown, an element that
 Narrator or Voice Access focuses inside the viewer can be scrolled out of view again
 by the correction, until the window runs out or a key, a click or the wheel ends it.
+On the Images page that also holds after the window ran out: a change of room can
+bring the result back into view until a key, a click or the wheel in the page ends it.
 No automated check covers Narrator.
 
 A refresh keeps the place of a person in the list of Containers, Images, Volumes and Networks

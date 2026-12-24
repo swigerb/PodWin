@@ -73,4 +73,14 @@ public sealed class PendingReveal
     /// </summary>
     public bool CanReframe(bool resultIsOpen, bool windowIsClosing) =>
         resultIsOpen && !windowIsClosing && !takenOver && !paused;
+
+    /// <summary>
+    /// Whether the bar keeps listening for the person after its window of looks ended. A page that changes the room of its
+    /// result brings the result back into view later (<see cref="CanReframe"/>), so a person who scrolls away afterwards must
+    /// still be heard, for as long as the result is open and the bar is on screen. Once the person took over, nothing is left
+    /// to hear until another result opens. A key or a click from outside the page only pauses, it is not a take over. A
+    /// window that is closing is not asked: its elements may be gone, and the caller must not touch them to answer.
+    /// </summary>
+    public bool KeepsWatching(bool reframes, bool resultIsOpen, bool barIsLoaded) =>
+        reframes && resultIsOpen && barIsLoaded && !takenOver;
 }

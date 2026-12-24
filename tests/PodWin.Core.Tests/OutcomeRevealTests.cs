@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using PodWin.Core;
 using PodWin.Presentation;
 
@@ -127,7 +128,7 @@ public sealed class OutcomeRevealTests
         Assert.Contains("StopReveal();\n                pendingReveal.WindowRanOut(IsLoaded);", tick, StringComparison.Ordinal);
         // Nothing else touches the debt.
         Assert.Equal(
-            ["CanReframe", "Owe", "Pause", "Pay", "Return", "StartsOnReturn", "TakeOver", "WindowRanOut"],
+            ["CanReframe", "KeepsWatching", "Owe", "Pause", "Pay", "Return", "StartsOnReturn", "TakeOver", "WindowRanOut"],
             System.Text.RegularExpressions.Regex.Matches(code, @"pendingReveal\.(\w+)")
                 .Select(match => match.Groups[1].Value).Order().ToArray());
     }
@@ -148,12 +149,26 @@ public sealed class OutcomeRevealTests
         Assert.Matches(
             @"if \(ReframesResult && revealWindow is null && IsLoaded && pendingReveal\.CanReframe\(Bar\.IsOpen, AppShutdown\.HasBegun\)\)\s*StartReveal\(\);",
             reframe);
-        Assert.Contains("StopReveal();\n        pendingReveal.TakeOver();", takeOver, StringComparison.Ordinal);
+        // The person is heard before the reveal stops listening, so a take over also takes the listening away.
+        Assert.Contains("pendingReveal.TakeOver();\n        StopReveal();", takeOver, StringComparison.Ordinal);
 
         var page = SourceTree.ReadCode(Path.Combine("src", "PodWin.App", "ImagesPage.xaml.cs")).ReplaceLineEndings("\n");
         Assert.Contains("ImagesOutcomeBar.ReframesResult = true;", page, StringComparison.Ordinal);
-        foreach (var element in new[] { "ImagesControlsViewport", "ImagesToolbar", "ImagesOutcomeBar" })
-            Assert.Contains($"{element}.SizeChanged += (_, _) => ImagesOutcomeBar.Reframe();", page, StringComparison.Ordinal);
+        // The room of the result changes with the size of the controls and with anything above it, and everything above it is
+        // one stack (ImagesControlsStack): the toolbar, the bar of a session switch and the result. The cap follows it, and the
+        // result is shown again. The toolbar and the bar have no hooks of their own.
+        Assert.Contains("ImagesControlsViewport.SizeChanged += (_, _) => ImagesOutcomeBar.Reframe();", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("ImagesToolbar.SizeChanged", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("ImagesOutcomeBar.SizeChanged", page, StringComparison.Ordinal);
+        var markup = XDocument.Parse(SourceTree.Read(Path.Combine("src", "PodWin.App", "ImagesPage.xaml")));
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XNamespace ui = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        var viewer = markup.Descendants(ui + "ScrollViewer").Single(element => (string?)element.Attribute(xaml + "Name") == "ImagesControlsViewport");
+        var stack = Assert.Single(viewer.Elements());
+        Assert.Equal("StackPanel", stack.Name.LocalName);
+        Assert.Equal("ImagesControlsStack", (string?)stack.Attribute(xaml + "Name"));
+        foreach (var child in new[] { "ImagesToolbar", "ImagesSessionSwitchBar", "ImagesOutcomeBar" })
+            Assert.Contains(stack.Elements(), element => (string?)element.Attribute(xaml + "Name") == child);
         // Only that page asks. The other pages keep the reveal that they had.
         foreach (var other in Directory.EnumerateFiles(Path.Combine(SourceTree.Root(), "src", "PodWin.App"), "*.xaml.cs", SearchOption.AllDirectories)
                      .Where(path => !path.EndsWith("ImagesPage.xaml.cs", StringComparison.Ordinal) &&

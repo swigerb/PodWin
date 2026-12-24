@@ -982,20 +982,35 @@ final, and the toolbar above it can grow afterwards without the result changing
 size. So the bar looks again for as long as it reveals, and raises ResultChanged
 whenever what the result needs is no longer what the page was told
 (ImagesVerticalBudget.SpaceChanged in src\PodWin.Presentation). The page also
-follows the size of its toolbar, so that the cap never stays at what an earlier
-layout needed.
+follows the size of the stack that holds everything above its list (the toolbar,
+the bar that tells that the session changed, and the result), so that the cap never
+stays at what an earlier layout needed: the toolbar wraps, and the bar of a session
+switch opens or wraps between the toolbar and the result.
 
 The window can run out before the page has its final layout: the cap of the
 controls, a toolbar that wraps, a window that resizes, or a page that is back with
 its viewer at the start can change the room of the result afterwards, and then the
 result is cut off at a cap that was right for an earlier layout. A page that gives
 its result room that it changes later (OutcomeBar.ReframesResult, which only the
-Images page sets) therefore shows the result again when the size of its controls,
-its toolbar or its bar changes, and when the page is back, for as long as the
+Images page sets) therefore shows the result again when the size of its controls or
+of the stack above its list changes, and when the page is back, for as long as the
 person has not taken over: a key, a click or the wheel in the page, or a view that
 moved by itself (PendingReveal.CanReframe). A key or a click from outside the page
 holds that back only until the page is back (PendingReveal.Pause and Return). A
 result that opens again after the person took over is shown as any new result.
+Such a bar keeps listening for the person for as long as its result is open, also
+after its window ran out (PendingReveal.KeepsWatching): someone who scrolls the
+controls up to the search box afterwards must not be pulled back by the next change
+of room. It stops listening when the result closes, when the person took over, and
+when the bar leaves the window.
+
+When the framing of the Images result times out or fails, the run prints what the
+page measured for itself, next to the readings of UI Automation: the height of the
+viewer of the controls, the height of what it shows, its content, where it is
+scrolled, and for each parent up to the page its height, the height of its clip, and
+how far the bottom of the viewer reaches past it (``Split=[... Viewer=[...]]``,
+reported by ImagesPage.PublishSplit in the smoke build). The numbers of UI Automation
+and the page's own can differ, and the failure shows both.
 
 The header of an inventory list copies the widths of its columns from the first row
 that shows columns. A stacked row doesn't lay out its columns, and a row that was

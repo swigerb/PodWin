@@ -188,6 +188,12 @@ public sealed class LateWorkTests
         tick = tick[..tick.IndexOf("\n    }\n", StringComparison.Ordinal)];
         Assert.Contains("AppShutdown.Tick(", tick, StringComparison.Ordinal);
         Assert.Contains("}, StopReveal);", tick, StringComparison.Ordinal);
+        // The stop of a late tick runs when the window is closing, and asks nothing of an element then: the bar checks the
+        // shutdown before it reads itself to decide whether to keep listening.
+        var stop = code[code.IndexOf("    private bool KeepsWatching =>", StringComparison.Ordinal)..];
+        stop = stop[..stop.IndexOf(";\n", StringComparison.Ordinal)];
+        Assert.True(stop.IndexOf("!AppShutdown.HasBegun &&", StringComparison.Ordinal) is var closing && closing >= 0 &&
+            stop.IndexOf("Bar.IsOpen", StringComparison.Ordinal) > closing && stop.IndexOf("IsLoaded", StringComparison.Ordinal) > closing);
         // Nothing starts while the window is closing, and nothing touches a window that has gone.
         var start = code[code.IndexOf("    private void StartReveal()", StringComparison.Ordinal)..];
         start = start[..start.IndexOf("\n    }\n", StringComparison.Ordinal)];

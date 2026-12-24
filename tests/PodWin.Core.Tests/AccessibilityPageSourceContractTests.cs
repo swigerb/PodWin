@@ -596,8 +596,9 @@ public sealed class AccessibilityPageSourceContractTests
         // its last one: the bar is told which buttons start the operations.
         Assert.Contains(
             "ImagesOutcomeBar.RevealButtons = [ImagesPullOpenButton, ImagesLoadOpenButton];", code, StringComparison.Ordinal);
-        Assert.Contains("ImagesOutcomeBar.SizeChanged += (_, _) => UpdateImagesControlsCap();",
-            code, StringComparison.Ordinal);
+        Assert.Contains("ImagesControlsStack.SizeChanged += (_, _) =>", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("ImagesOutcomeBar.SizeChanged", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("ImagesToolbar.SizeChanged", code, StringComparison.Ordinal);
         Assert.Contains("ImagesOutcomeBar.ResultChanged += (_, _) =>", code, StringComparison.Ordinal);
         Assert.DoesNotContain("BoundedViewport", code, StringComparison.Ordinal);
         Assert.Contains(
