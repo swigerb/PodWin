@@ -852,7 +852,8 @@ it off. When PodWin can't open a shell, the item is off and the line under it sa
 The review names the session, the container, its full ID and the user that the shell runs as.
 Choose **/bin/sh** (the default), **/bin/bash**, or a path of your own that starts with ``/``.
 PodWin runs exactly the path that the review shows. A path can't start or end with a space or
-contain a control character such as a tab, and the review says which of the two it is and keeps
+contain a control character, such as a tab or a character that changes the direction of the text,
+and the review says which of the two it is and keeps
 **Open shell** off until the path is valid. A space that came with a paste is taken off when
 you leave the field. **Cancel** is the default button, and each shell needs its own
 confirmation. Nothing starts until you choose **Open shell**. Just before PodWin sends the

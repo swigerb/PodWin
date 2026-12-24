@@ -467,11 +467,11 @@ and the shell that the review picks selects the outcome (``/bin/bash`` is not fo
 ``/opt/podwin/fails`` fails to start, ``/opt/podwin/no-terminal`` has no Windows Terminal,
 ``/opt/podwin/slow`` takes four seconds to start, and any other path opens a shell that lasts
 until the window closes). In the
-connected PodWin session the scenario checks the row menu (its access key, pressed in the open menu, on a running
+connected PodWin session the scenario checks the row menu (its access key, pressed alone in the open menu, on a running
 container, and the reason on an exited one), the same item in Container details (by its key and by choosing it, with the
 focus back on the Details button), the review (exact session, container, full ID and user, the shell
-choice, Cancel as the default, and a path that can't be used, with its own reason for a space at an end and for a control
-character), Esc and Cancel with no launch and
+choice, Cancel as the default, the review whole inside its dialog with the longest reason of a path showing, and a path that can't be used,
+with its own reason for a space at an end and for a control character), Esc and Cancel with no launch and
 the focus back on the row, a shell that is not found, a container that stopped after the list was
 read, a shell that opens with its status line, Windows Terminal that goes missing, Disconnect with a shell open (it asks,
 Cancel keeps PodWin connected, and Disconnect leaves the shell open), and the
@@ -1547,7 +1547,11 @@ owner's result for that architecture. A Direct build never qualifies.
 The page gives one reason, in one fixed order: not offered, list not current, not the PodWin
 session, managed by Agent Sandboxes, not running, WSLc version, another capability, and then what
 Windows needs (the shell helper, its alias, Windows Terminal and its alias). After the review the
-same checks run again. Just before the request goes out, the launch's guard reads the container
+same checks run again, and the row is compared by reference. That is sound because only a connect
+and an operation replace the list, and the review is a part of one; live usage and the events
+dialog read other data and never apply a list. If anything ever replaces the list while a review is
+open, look the container up by its full ID instead, as Start, Stop and Delete would then need
+too. Just before the request goes out, the launch's guard reads the container
 again by its full ID on the same connection and requires it running with the reviewed user. The
 launch is not an operation in the page's gate, so other actions stay available. Its result comes
 back through the page's banner, and only while PodWin is still connected to the session of the
@@ -1565,8 +1569,18 @@ The owner makes it for the PC under test:
    ``provenArchitectures = [];`` to the architecture of that PC, for example
    ``provenArchitectures = [RuntimeArchitecture.X64];`` (or ``Arm64``). Only the Store channel
    qualifies, because 2.0.0 is Store only.
-#. Build the Store configuration locally (``-p:PodWinChannel=Store``) and install that package
-   on that PC.
+#. Build the unsigned Store package for the architecture of that PC, as *Build an unsigned
+   package* above describes (``-p:PodWinChannel=Store`` with ``-r win-x64`` or ``-r win-arm64``).
+   Windows refuses an unsigned package that is given to ``Add-AppxPackage -Path``, so install it
+   as Phase A of ``docs\distribution\physical-release-validation.rst`` does, as the current user
+   and with Developer Mode on: ``makeappx.exe unpack /p <package> /d <directory> /o``, then
+   ``Add-AppxPackage -Register <directory>\AppxManifest.xml``. The other way is to sign a copy with
+   your own test certificate and trust it, as *Owner-run Store sideload validation* above
+   describes. The Store package and this build share the identity ``MightyB.PodWin``, so install
+   one of them at a time: run ``Get-AppxPackage MightyB.PodWin`` first, and remove a registered
+   copy only after its name, architecture, version and location are checked. The unpacked
+   directory is the installed app, so keep it until the check is done, then remove the package
+   with ``Get-AppxPackage MightyB.PodWin | Remove-AppxPackage``.
 #. Work through that item there: ``sh`` in Alpine and ``bash`` in Ubuntu, typing, Ctrl+C,
    resizing, Unicode, a full-screen program, closing the window while the container keeps
    running, and an image without a shell.
