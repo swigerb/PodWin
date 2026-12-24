@@ -272,4 +272,29 @@ public sealed class ConsentDialogInitialFocusPolicyTests
             ConsentDialogFocus.Content, elapsedSinceOpened: TimeSpan.Zero,
             closeWasFocusedOnce: false));
     }
+
+    // The list of a combo box that a person opens takes the focus, and so does a list that UI Automation's Expand opens for a
+    // screen reader or Voice Access, with no key and no pointer press. That is not a stray move, and moving the focus back to Close
+    // closes the list. The dialog never opens a control when it starts, so an open control is never moved, at any moment of the
+    // hold. The same moment with the focus in the content and nothing open is corrected, which is what the hold is for.
+    [Theory]
+    [InlineData(false, 0, 0)]
+    [InlineData(false, 0, 749)]
+    [InlineData(true, 0, 100)]
+    [InlineData(true, 3, 749)]
+    [InlineData(true, 7, 0)]
+    public void FocusInAnOpenControlIsNeverMovedBackToCloseWhereTheSameFocusInTheContentIs(
+        bool closeWasFocusedOnce, int focusAssertions, int elapsedMilliseconds)
+    {
+        var elapsed = TimeSpan.FromMilliseconds(elapsedMilliseconds);
+
+        Assert.False(ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
+            opened: true, closing: false, closed: false, canceled: false,
+            userInteracted: false, focusAssertions, ConsentDialogFocus.OpenControl, elapsed,
+            closeWasFocusedOnce));
+        Assert.True(ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
+            opened: true, closing: false, closed: false, canceled: false,
+            userInteracted: false, focusAssertions, ConsentDialogFocus.Content, elapsed,
+            closeWasFocusedOnce));
+    }
 }

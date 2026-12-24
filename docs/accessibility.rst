@@ -506,7 +506,11 @@ These checks stay unchecked until that evidence exists.
 
 The review of a sandbox trial has a **What to run** list as its first control, above the
 fields. The list stays out of the Tab order until the dialog is open, so the review opens
-on **Cancel**. The list keeps its place and the fields scroll beneath it, as the fields of
+on **Cancel**. The review keeps the focus on **Cancel** only until someone uses it: a key, a
+click or a tap ends that, and so does a list that is opened by any means, including UI
+Automation's Expand, which a screen reader or Voice Access calls and which sends neither a
+key nor a click. The list then keeps the focus that it took and stays open. The list keeps
+its place and the fields scroll beneath it, as the fields of
 the other consent dialogs do. Tab reaches the text after the list, and Home and End move
 it. The name and the command of a choice wrap at large text, so the choice on screen and the
 choices of the open list are not cut off. The ``-HumanTrialProbes`` scenario drives the list with a fake runtime and reads both

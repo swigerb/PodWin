@@ -79,6 +79,29 @@ public sealed class ConsentDialogContractTests
         Assert.DoesNotContain("?.Focus(FocusState.Programmatic) == true)", source);
     }
 
+    // The sandbox trial review has a list, and UI Automation's Expand opens it with no key and no pointer press, which are the only
+    // two things that the dialog counts as a person's. The list takes the focus, and a hold that reads that as a stray move gives
+    // it back to Close, which closes the list. So an open control is classified first, before the focus is, and Close in focus
+    // does not hide it.
+    [Fact]
+    public void AControlThatIsOpenInTheContentIsAPersonsAndTheFocusItTookIsNotPulledBack()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var classify = ExtractMethodBody(source,
+            "private static ConsentDialogFocus ClassifyFocus(ContentDialog dialog)");
+        var isOpen = ExtractMethodBody(source, "private static bool IsControlOpen(ContentDialog dialog)");
+        var dropDown = ExtractMethodBody(source, "private static bool HasOpenDropDown(DependencyObject parent)");
+
+        var open = classify.IndexOf("IsControlOpen(dialog)", StringComparison.Ordinal);
+        var focused = classify.IndexOf("FocusManager.GetFocusedElement", StringComparison.Ordinal);
+        Assert.True(open >= 0 && focused > open, "An open control is classified before the focus is read.");
+        Assert.Contains("return ConsentDialogFocus.OpenControl;", classify);
+        Assert.Contains("VisualTreeHelper.GetOpenPopupsForXamlRoot(dialog.XamlRoot)", isOpen);
+        Assert.Contains("IsDescendantOrSelf(popup, content)", isOpen);
+        Assert.Contains("HasOpenDropDown(content)", isOpen);
+        Assert.Contains("ComboBox { IsDropDownOpen: true }", dropDown);
+    }
+
     [Fact]
     public void CloseDefaultShowAsyncInstallsDialogScopedInitialCloseFocus()
     {
