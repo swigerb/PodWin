@@ -203,6 +203,8 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
 
     private void FilterByPerson()
     {
+        // What the person types or chooses is theirs: the read that settles a create does not clear it afterwards.
+        revealUnconfirmedCreate = false;
         Filter();
         filteredAt = (InventoryState, capturedAt);
     }
@@ -222,8 +224,11 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     {
         var requested = rows.ToHashSet(ReferenceEqualityComparer.Instance);
         var selected = Items.FirstOrDefault(requested.Contains);
-        if (!ReferenceEquals(SelectedVolume, selected))
-            SelectedVolume = selected;
+        if (ReferenceEquals(SelectedVolume, selected))
+            return;
+        // The page passes only what the person chose. A read that settles a create later does not take that choice from them.
+        revealUnconfirmedCreate = false;
+        SelectedVolume = selected;
     }
 
     public void SetSessionConnected(bool connected, RuntimeSession? session = null)

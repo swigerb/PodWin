@@ -9,6 +9,11 @@ public sealed partial class NetworksViewModel
     // read or because it didn't show the network. The next list that PodWin reads says what it found.
     private (string Name, ResourceCreateStatus Status)? unconfirmedCreate;
 
+    // The read that settles that create brings its row into view, unless the person has taken the list over since the result
+    // appeared: a filter or a sort that they changed is theirs, and the settling read clears none of it. The result settles
+    // either way.
+    private bool revealUnconfirmedCreate;
+
     /// <summary>
     /// Another operation of the window is running. Every action of this page waits for it, because the window runs one
     /// operation at a time. The flows themselves run inside that operation, so they never ask for this.
@@ -214,6 +219,7 @@ public sealed partial class NetworksViewModel
             (isListed is null || notListed)
             ? (request.Name, result.Status)
             : null;
+        revealUnconfirmedCreate = unconfirmedCreate is { Status: ResourceCreateStatus.Succeeded };
         // "The list doesn't show it yet" has its own way forward: read the list again.
         Outcome.Show(CreateReport(result.Status, request.Name, isListed), plan.Session,
             notListed ? InventoryRefresh.NotRun : refresh);
@@ -248,10 +254,12 @@ public sealed partial class NetworksViewModel
                 (observedItems ?? []).Any(row => string.Equals(row.Name, pending.Name, StringComparison.Ordinal)))
             : null;
 
-    // The network that a read settled, when the list shows it. It is called only for the read that settled the result, so
-    // the page brings the row into view once. A create that WSLc left unknown is not called created, and shows no row.
+    // The network that a read settled, when the list shows it and the person has not taken the list over since the result
+    // appeared. It is called only for the read that settled the result, so the page brings the row into view once. A create
+    // that WSLc left unknown is not called created, and shows no row.
     private string? SettledCreate(RuntimeSession read) =>
-        unconfirmedCreate is { Status: ResourceCreateStatus.Succeeded } pending && read == connectedSession &&
+        revealUnconfirmedCreate && unconfirmedCreate is { Status: ResourceCreateStatus.Succeeded } pending &&
+        read == connectedSession &&
         (observedItems ?? []).Any(row => string.Equals(row.Name, pending.Name, StringComparison.Ordinal))
             ? pending.Name
             : null;

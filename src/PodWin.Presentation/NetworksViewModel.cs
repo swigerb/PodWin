@@ -534,6 +534,8 @@ public sealed partial class NetworksViewModel(
 
     private void FilterByPerson()
     {
+        // What the person types or chooses is theirs: the read that settles a create does not clear it afterwards.
+        revealUnconfirmedCreate = false;
         Filter();
         filteredAt = (State, capturedAt);
     }

@@ -960,7 +960,8 @@ repeats it by itself. Then it reads the list once and shows one result:
 * **Volume {name} created. Inventory refresh failed.** Choose **Refresh inventory** to read the list again.
 
 When that read shows the volume, the result changes to **Volume {name} created**, and the new row is selected and in
-view, as when the list was read at once.
+view, as when the list was read at once. If you filtered or sorted the list, or chose another volume, after the result
+appeared, the list stays as you left it.
 
 **Delete an unused volume**
 
@@ -1070,7 +1071,7 @@ and the name. PodWin never repeats it by itself. Then it reads the list once and
 * **Network {name} created. Inventory refresh failed.** Choose **Refresh inventory** to read the list again.
 
 When that read shows the network, the result changes to **Network {name} created**, and the new row is in view, as when
-the list was read at once.
+the list was read at once. If you filtered or sorted the list after the result appeared, the list stays as you left it.
 
 **Connect or disconnect a container**
 
