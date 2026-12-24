@@ -207,6 +207,14 @@ function Get-EventRowNames {
     @(Get-ListItems $list | ForEach-Object { $_.Current.Name })
 }
 
+# The rows that the list holds as containers, on screen or not. With a viewport of a row or two the realized rows at the two
+# ends of the list are still its first and its last events.
+function Get-RealizedEventRowNames {
+    $list = By-Id 'SessionEventsList'
+    if (-not $list) { throw 'The session event list was not available.' }
+    @(Get-RealizedListItems $list | ForEach-Object { $_.Current.Name } | Where-Object { $_ })
+}
+
 function Move-EventsList([double] $Percent) {
     $list = By-Id 'SessionEventsList'
     $scroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
@@ -225,6 +233,36 @@ function Wait-EventsStatus([string] $Expected, [string] $Description) {
         $status = By-Id 'SessionEventsStatus'
         if ($status -and (Read-ElementText $status) -ceq $Expected) { $status }
     } $Description
+}
+
+# The names of the rows that the list holds once they meet the test, or the last rows seen when they do not within a short bound.
+function Wait-EventRows([scriptblock] $Meets) {
+    $deadline = [DateTime]::UtcNow.AddSeconds([Math]::Min($TimeoutSeconds, 5))
+    $names = @()
+    do {
+        Assert-Running
+        $names = @(Get-RealizedEventRowNames)
+        if ($names.Count -gt 0 -and (& $Meets $names)) { return [pscustomobject]@{ Met = $true; Names = $names } }
+        Start-Sleep -Milliseconds 200
+    } while ([DateTime]::UtcNow -lt $deadline)
+    [pscustomobject]@{ Met = $false; Names = $names }
+}
+
+# Which rows are on screen depends on the layout, and the paused status line and the count on Resume change the layout of the
+# dialog, at large text sizes by a whole row. So the list is compared at its two ends: the oldest event is still the first row,
+# the newest is still the last, and no held event is in sight. The list goes back to its start for the next step.
+function Assert-EventsListKept([string] $Oldest, [string] $Newest) {
+    Move-EventsList 0
+    $atStart = Wait-EventRows { param($names) $names[0] -clike "*$Oldest" }
+    Move-EventsList 100
+    $atEnd = Wait-EventRows { param($names) $names[$names.Count - 1] -clike "*$Newest" }
+    Move-EventsList 0
+    $held = @(@($atStart.Names) + @($atEnd.Names) | Where-Object { $_ -clike '*native-smoke-held-*' })
+    if (-not $atStart.Met -or -not $atEnd.Met -or $held.Count -gt 0) {
+        [Console]::Error.WriteLine(
+            "EventsListChanged; Oldest=$Oldest; Newest=$Newest; AtStart=$($atStart.Names -join ' | '); AtEnd=$($atEnd.Names -join ' | ')")
+        throw 'Events were shown while paused.'
+    }
 }
 
 # The fake delivers 12 events after the first Pause and 130 after the second, so the list must stay as it was while
@@ -254,7 +292,7 @@ function Assert-EventsPauseJourney {
         throw 'The status line changed when events arrived while paused.'
     }
     if (By-Id 'SessionEventsPausedDropped') { throw 'A dropped-event note appeared although the 12 events fit.' }
-    if ((@(Get-EventRowNames) -join '|') -cne ($before -join '|')) { throw 'Events were shown while paused.' }
+    Assert-EventsListKept 'native-smoke-event-2' 'native-smoke-event-101'
     Save-DetailsScreenshot 'session-events-paused'
 
     Invoke-Button 'SessionEventsPause'

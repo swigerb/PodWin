@@ -64,6 +64,10 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Matches(
             @"SetValue\('" + since + @"'\)[\s\S]*?\$trace \+= ',gate:Logs,info,logs:follow'\s+Assert-Calls 2 \$trace",
             details);
+        // The search box is in view before it is typed in, and the count is waited for on screen, not looked at once.
+        Assert.Matches(
+            @"Wait-InViewport \{ By-Id 'ContainerLogsSearch' \}[^\n]*\n\s+\$search\.GetCurrentPattern\(\[System\.Windows\.Automation\.ValuePattern\]::Pattern\)\.SetValue\('needle'\)\n\s+\$null = Wait-LogMatchCountOnScreen '2 matches'",
+            details);
     }
 
     [Fact]
@@ -132,8 +136,13 @@ public sealed partial class NativeSmokeRuntimeTests
             "Declining the confirmation turned live usage on.",
             "$run1Mark = Get-LiveRegionMark",
             "Confirm-LiveUsageStart $consentTitle 'run 1'",
+            "Wait-LiveUsageHeard $started",
             "A skipped turn was shown as a failed reading.",
+            "Wait-LiveUsageHeard $paused",
             "Assert-NoLiveUsageReads 'while paused'",
+            // The next step turns live usage off, which would replace the resume text before the line was still for 400 ms.
+            "Wait-LiveUsageHeard $resumed",
+            "Set-LiveUsageToggle $false",
             "Assert-LiveUsageSaid @($started, $paused, $resumed, $off)",
             "$run2Mark = Get-LiveRegionMark",
             "Confirm-LiveUsageStart $consentTitle 'run 2'",
@@ -255,6 +264,195 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal((1500 * 7).ToString(CultureInfo.InvariantCulture), results["waited"]);
     }
 
+    // The status line is read once it has been still for 400 ms, so a text that the next change follows sooner is never read
+    // (hosted run of 54acb2ea: the resume text was replaced by the stop text). The journey waits for the listener to hear a
+    // text before it changes the line again. The check runs only in the VM; here the listener is a list.
+    [Fact]
+    public async Task TheLiveUsageJourneyWaitsUntilTheListenerHeardATextAndFailsWhenItNeverDoes()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-LiveRegionListener", "Get-LiveRegionMark", "Get-LiveRegionEvents", "Format-LiveRegionEvents",
+                "Throw-LiveRegionFailure", "Wait-LiveUsageHeard"],
+            """
+            $TimeoutSeconds = 1
+            $script:sleeps = 0
+            $script:onSleep = $null
+            function Assert-Running { }
+            function Start-Sleep {
+                param([int] $Milliseconds)
+                $script:sleeps++
+                if ($script:onSleep) { & $script:onSleep }
+                [System.Threading.Thread]::Sleep($Milliseconds)
+            }
+            function Start-Fake {
+                $script:liveRegionListener = [pscustomobject]@{ Events = [System.Collections.ArrayList]::new() }
+                $script:liveRegionListener | Add-Member -MemberType ScriptProperty -Name Count -Value { $this.Events.Count }
+                $script:liveRegionListener | Add-Member -MemberType ScriptMethod -Name Since -Value {
+                    param([int] $index)
+                    @($this.Events | Select-Object -Skip $index)
+                }
+            }
+            function Hear([string] $Id, [string] $Name) {
+                [void] $script:liveRegionListener.Events.Add(
+                    [pscustomobject]@{ Utc = [DateTime]::UtcNow; AutomationId = $Id; Name = $Name })
+            }
+            function Try-Case([string] $Name, [scriptblock] $Body) {
+                Start-Fake
+                $script:sleeps = 0
+                $script:onSleep = $null
+                try { & $Body *> $null; "$Name=passed;sleeps=$script:sleeps" }
+                catch { "$Name=failed: $($_.Exception.Message);sleeps=$script:sleeps" }
+            }
+            $line = 'ContainerResourceUsageStatus'
+
+            Try-Case 'already-heard' { Hear $line 'resumed'; Wait-LiveUsageHeard 'resumed' 'case' 0 }
+            Try-Case 'heard-while-waiting' {
+                $script:onSleep = { if ($script:sleeps -eq 3) { Hear $line 'resumed' } }
+                Wait-LiveUsageHeard 'resumed' 'case' 0
+            }
+            Try-Case 'another-text' { Hear $line 'paused'; Wait-LiveUsageHeard 'resumed' 'case' 0 }
+            Try-Case 'another-line' { Hear 'NetworksStatus' 'resumed'; Wait-LiveUsageHeard 'resumed' 'case' 0 }
+            Try-Case 'before-the-mark' {
+                Hear $line 'resumed'
+                $mark = Get-LiveRegionMark
+                Wait-LiveUsageHeard 'resumed' 'case' $mark
+            }
+            Try-Case 'nothing-heard' { Wait-LiveUsageHeard 'resumed' 'case' 0 }
+            """);
+
+        Assert.True(run.ExitCode == 0, run.Error);
+        var results = run.Output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .ToDictionary(line => line[..line.IndexOf('=')], line => line[(line.IndexOf('=') + 1)..]);
+        Assert.Equal("passed;sleeps=0", results["already-heard"]);
+        var waited = results["heard-while-waiting"];
+        Assert.StartsWith("passed;sleeps=", waited, StringComparison.Ordinal);
+        Assert.True(int.Parse(waited["passed;sleeps=".Length..], CultureInfo.InvariantCulture) >= 3, waited);
+        // A text that another text, another line or an earlier mark stands for is not the text that was waited for.
+        foreach (var name in new[] { "another-text", "another-line", "before-the-mark", "nothing-heard" })
+            Assert.True(
+                results[name].StartsWith("failed: case : ContainerResourceUsageStatus never said [resumed].", StringComparison.Ordinal),
+                $"{name}: {results[name]}");
+    }
+
+    // After typing in the search box the dialog scrolls to it if it was out of view, and the count beside the box is on screen
+    // once that has settled (hosted run of 54acb2ea at 200% text with High Contrast: one look found the count offscreen).
+    [Fact]
+    public async Task TheLogMatchCountCheckWaitsForTheCountToBeOnScreenAndNeedsItsText()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-LogMatchCountOnScreen"],
+            """
+            $script:polls = 0
+            $script:offscreen = @()
+            $script:text = ''
+            $script:present = $true
+            function Read-ElementText($Element) { $Element.Text }
+            function By-Name([string] $Name) {
+                $script:polls++
+                if ($Name -cne 'Log search match count' -or -not $script:present) { return $null }
+                $index = [Math]::Min($script:polls, $script:offscreen.Count) - 1
+                [pscustomobject]@{ Text = $script:text; Current = [pscustomobject]@{ IsOffscreen = $script:offscreen[$index] } }
+            }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                for ($look = 1; $look -le 6; $look++) {
+                    $found = & $Condition
+                    if ($found) { return $found }
+                }
+                throw "Timed out waiting for $Description"
+            }
+            function Try-Case([string] $Name, [bool[]] $Offscreen, [string] $Text, [bool] $Present) {
+                $script:polls = 0
+                $script:offscreen = $Offscreen
+                $script:text = $Text
+                $script:present = $Present
+                try {
+                    $found = Wait-LogMatchCountOnScreen '2 matches' 'the count'
+                    "$Name=passed;polls=$script:polls;offscreen=$($found.Current.IsOffscreen)"
+                }
+                catch { "$Name=failed: $($_.Exception.Message);polls=$script:polls" }
+            }
+
+            Try-Case 'on-screen-at-once' @($false) '2 matches' $true
+            Try-Case 'offscreen-while-the-dialog-scrolls' @($true, $true, $false) '2 matches' $true
+            Try-Case 'never-on-screen' @($true) '2 matches' $true
+            Try-Case 'another-count-on-screen' @($false) '1 match' $true
+            Try-Case 'no-count' @($false) '2 matches' $false
+            """);
+
+        Assert.True(run.ExitCode == 0, run.Error);
+        var results = run.Output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .ToDictionary(line => line[..line.IndexOf('=')], line => line[(line.IndexOf('=') + 1)..]);
+        Assert.Equal("passed;polls=1;offscreen=False", results["on-screen-at-once"]);
+        // Two looks found it offscreen while the dialog scrolled. The third found it on screen, and that is the one that counts.
+        Assert.Equal("passed;polls=3;offscreen=False", results["offscreen-while-the-dialog-scrolls"]);
+        foreach (var name in new[] { "never-on-screen", "another-count-on-screen", "no-count" })
+            Assert.True(results[name] == "failed: Timed out waiting for the count;polls=6", $"{name}: {results[name]}");
+    }
+
+    // What is on screen depends on the layout, and the paused status line and the count on Resume change it by a whole row at
+    // 200% text (hosted run of 54acb2ea: the rows on screen differed while the list did not). The list is compared at its ends,
+    // with the rows that it holds, so the number of rows that fit does not matter.
+    [Fact]
+    public async Task TheEventsListIsComparedAtItsTwoEndsWhateverNumberOfRowsIsOnScreen()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-EventRows", "Assert-EventsListKept"],
+            """
+            $TimeoutSeconds = 0.3
+            function Assert-Running { }
+            function Start-Sleep { param([int] $Milliseconds) }
+            $script:position = 0
+            $script:items = @()
+            $script:realized = 5
+            function Move-EventsList([double] $Percent) { $script:position = $Percent }
+            function Get-RealizedEventRowNames {
+                $items = @($script:items)
+                if ($items.Count -eq 0) { return @() }
+                $count = [Math]::Min($script:realized, $items.Count)
+                if ($script:position -eq 0) { $items[0..($count - 1)] } else { $items[($items.Count - $count)..($items.Count - 1)] }
+            }
+            function Rows([int] $From, [int] $To, [string] $Prefix = 'native-smoke-event-') {
+                $From..$To | ForEach-Object { "00:00:0$_ container start $Prefix$_" }
+            }
+            function Try-Case([string] $Name, [string[]] $Items, [int] $Realized) {
+                $script:items = $Items
+                $script:realized = $Realized
+                $script:position = 0
+                try {
+                    Assert-EventsListKept 'native-smoke-event-2' 'native-smoke-event-101'
+                    "$Name=passed;end=$script:position"
+                }
+                catch { "$Name=failed: $($_.Exception.Message);end=$script:position" }
+            }
+            $kept = @(Rows 2 101)
+
+            Try-Case 'five-rows-held' $kept 5
+            Try-Case 'one-row-held' $kept 1
+            Try-Case 'two-rows-held' $kept 2
+            Try-Case 'held-events-after-the-newest' ($kept + @(Rows 1 12 'native-smoke-held-')) 3
+            Try-Case 'the-oldest-event-is-gone' @(Rows 3 101) 3
+            Try-Case 'the-newest-event-is-not-last' @(Rows 2 100) 3
+            Try-Case 'a-held-event-in-sight' @('a native-smoke-event-2', 'b native-smoke-held-1', 'c native-smoke-event-101') 3
+            Try-Case 'no-row-held' @() 5
+            """);
+
+        Assert.True(run.ExitCode == 0, run.Error);
+        var results = run.Output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .ToDictionary(line => line[..line.IndexOf('=')], line => line[(line.IndexOf('=') + 1)..]);
+        // The same list passes however many of its rows the list holds, and the list goes back to its start.
+        foreach (var name in new[] { "five-rows-held", "one-row-held", "two-rows-held" })
+            Assert.True(results[name] == "passed;end=0", $"{name}: {results[name]}");
+        foreach (var name in new[]
+                 {
+                     "held-events-after-the-newest", "the-oldest-event-is-gone", "the-newest-event-is-not-last",
+                     "a-held-event-in-sight", "no-row-held"
+                 })
+            Assert.True(results[name] == "failed: Events were shown while paused.;end=0", $"{name}: {results[name]}");
+        // The failure says what the list held at the two ends.
+        Assert.Contains("EventsListChanged; Oldest=native-smoke-event-2; Newest=native-smoke-event-101; AtStart=",
+            run.Error, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task EventsScenarioSendsTheHeldBurstsOnlyAfterEachPauseOfTheSecondWatch()
     {
@@ -336,8 +534,12 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains(
             $"'*native-smoke-held-{firstHeld + secondHeld - SessionEventsViewModel.EventCapacity + 1}'",
             pauseJourney, StringComparison.Ordinal);
-        // The list must not change while paused, and the status line must not speak again for held events.
-        Assert.Contains("Events were shown while paused.", pauseJourney, StringComparison.Ordinal);
+        // The list must not change while paused, and the status line must not speak again for held events. What is on screen
+        // depends on the layout, so the list is compared at its two ends: the oldest event that fits and the newest of the burst.
+        Assert.Contains($"Assert-EventsListKept 'native-smoke-event-{oldestShown}' 'native-smoke-event-{burst}'",
+            pauseJourney, StringComparison.Ordinal);
+        Assert.Contains("Events were shown while paused.", FunctionBody(source, "function Assert-EventsListKept("),
+            StringComparison.Ordinal);
         Assert.Contains("The status line changed when events arrived while paused.", pauseJourney, StringComparison.Ordinal);
         Assert.Contains("Save-DetailsScreenshot 'session-events-paused'", pauseJourney, StringComparison.Ordinal);
         Assert.Contains("Save-DetailsScreenshot 'session-events-paused-dropped'", pauseJourney, StringComparison.Ordinal);
