@@ -95,7 +95,7 @@ public sealed class HumanSandboxTrialProbeReviewTests
                      "AutomationProperties.SetName(probes, header);", "\"HumanSandboxTrialProbe\"",
                      "HumanSandboxTrialText.ProbeChoice(strings, option.Probe!)",
                      // A choice is long at 200 percent text, so it wraps: neither the choice on screen nor one in the list is cut off.
-                     "ItemTemplate = (DataTemplate)XamlReader.Load(WrappingChoiceXaml),", "TextWrapping=\"Wrap\"",
+                     "ItemTemplate = (DataTemplate)XamlReader.Load(wrappingChoiceXaml),", "TextWrapping=\"Wrap\"",
                      "if (choice.TrySelect(probes.SelectedIndex))",
                      "panel.Show(choice.Current.Confirmation);", "dialog.Content = panel;"
                  })
@@ -165,7 +165,8 @@ public sealed class HumanSandboxTrialProbeReviewTests
         Assert.Contains("ARM64", text, StringComparison.Ordinal);
         Assert.Contains("28000", text, StringComparison.Ordinal);
         Assert.DoesNotContain("{", text, StringComparison.Ordinal);
-        Assert.Contains("PodWin", text, StringComparison.Ordinal);
+        // The sentence is about the trial. PodWin and its other features have been checked on that PC, so it must not blame PodWin.
+        Assert.DoesNotContain("PodWin", text, StringComparison.Ordinal);
     }
 
     private static HumanSandboxTrialProposal Proposal(SandboxTrialProbe initial)

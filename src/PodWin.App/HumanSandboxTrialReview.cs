@@ -17,7 +17,7 @@ internal static class HumanSandboxTrialReview
 
     // A choice is its name and its exact command, which is longer than a line of the review at 200 percent text. The text wraps, so
     // that neither the choice on screen nor a choice in the open list is cut off. The harness measures the choice on screen.
-    private const string WrappingChoiceXaml = """
+    private const string wrappingChoiceXaml = """
         <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
             <TextBlock Text="{Binding}" TextWrapping="Wrap" />
         </DataTemplate>
@@ -35,7 +35,7 @@ internal static class HumanSandboxTrialReview
             // The review opens on Cancel. A control that could take the focus first stays out of the Tab order until the dialog
             // is open.
             IsTabStop = false,
-            ItemTemplate = (DataTemplate)XamlReader.Load(WrappingChoiceXaml),
+            ItemTemplate = (DataTemplate)XamlReader.Load(wrappingChoiceXaml),
             ItemsSource = choice.Options.Select(option => HumanSandboxTrialText.ProbeChoice(strings, option.Probe!)).ToList(),
             SelectedIndex = choice.CurrentIndex
         };
