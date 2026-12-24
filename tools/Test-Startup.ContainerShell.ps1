@@ -152,8 +152,10 @@ function Open-ContainerShellReview([string] $ContainerId) {
     $null = Wait-ForUi { By-Id 'ContainerShellReviewDialog' } 'the Open shell review'
 }
 
+# At large text the review scrolls, and the choice can lie above the part that shows, as it does once the path box has the focus. A
+# person scrolls to it before choosing it, so this does too, with the scroll of the viewer and without moving the focus.
 function Select-ContainerShellChoice([string] $Name) {
-    $choice = Wait-ForUi { Visible-Name $Name } "the shell choice '$Name'"
+    $choice = Wait-InViewport { By-Name $Name } "the shell choice '$Name'" -PreserveFocus
     $choice.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
 }
 

@@ -223,11 +223,24 @@ function Assert-HumanTrialProbeReview([string] $Command, [string] $Description) 
 # clips would lie beyond it. A list that is closed and can't be edited shows UI Automation no text, so the list is opened for the
 # measurement and closed again without choosing anything, and the focus goes back to Cancel, where the review opened. Only a
 # screenshot shows the choice in the box of the closed list.
+#
+# The list is opened at once, right after the review opened, as UI Automation's Expand does it for a screen reader or Voice Access:
+# no key and no click. The review has to keep it open, with the focus that it took. A list that is found closed twice, or that
+# closed by the time its choice was measured, is that fault, and the message says so, where the wait for its choice would only
+# run out.
 function Assert-HumanTrialProbeFits($Combo, [string] $Choice, [string] $Description) {
     $list = $Combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
     $list.Expand()
+    $looks = @{ Closed = 0 }
     try {
-        $item = Wait-ForUi { By-Name $Choice } "the choice '$Choice' in the open list of the $Description"
+        $item = Wait-ForUi {
+            $candidate = By-Name $Choice
+            if ($candidate) { return $candidate }
+            if ($list.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
+                $looks.Closed++
+                if ($looks.Closed -ge 2) { throw "The list of the $Description closed by itself right after it was opened." }
+            }
+        } "the choice '$Choice' in the open list of the $Description"
         $text = Wait-ForUi {
             $item.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
                 [System.Windows.Automation.PropertyCondition]::new(
@@ -240,6 +253,9 @@ function Assert-HumanTrialProbeFits($Combo, [string] $Choice, [string] $Descript
             $inner.Top -lt $outer.Top - $dialogTolerance -or $inner.Bottom -gt $outer.Bottom + $dialogTolerance) {
             [Console]::Error.WriteLine("HumanTrialProbeCutOffFailed; $Description; Choice=$Choice; Text=$inner; Item=$outer; Tolerance=$dialogTolerance")
             throw "The choice in the open list of the $Description is cut off."
+        }
+        if ($list.Current.ExpandCollapseState -ne [System.Windows.Automation.ExpandCollapseState]::Expanded) {
+            throw "The list of the $Description closed by itself while its choice was measured."
         }
     }
     finally {

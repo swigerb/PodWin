@@ -7,7 +7,14 @@ public enum ConsentDialogFocus
     Content,
     Close,
     Footer,
-    Elsewhere
+    Elsewhere,
+
+    /// <summary>
+    /// A control of the content is open, such as the list of a combo box, or the focus is inside it. The dialog never opens
+    /// one when it starts, so a person did, with a key or the pointer or through an assistive technology. UI Automation's
+    /// Expand sends neither a key nor a pointer press, so this is how the dialog sees it.
+    /// </summary>
+    OpenControl
 }
 
 public static class ConsentDialogInitialFocusPolicy
@@ -31,6 +38,7 @@ public static class ConsentDialogInitialFocusPolicy
          elapsedSinceOpened <= InitialFocusSettlingWindow) &&
         focusAssertions < MaximumFocusAssertions &&
         focus != ConsentDialogFocus.Close &&
+        focus != ConsentDialogFocus.OpenControl &&
         (focus != ConsentDialogFocus.Footer || !closeWasFocusedOnce);
 
     public static bool ShouldDetach(
