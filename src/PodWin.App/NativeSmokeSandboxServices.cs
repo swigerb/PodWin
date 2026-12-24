@@ -33,6 +33,8 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
     private const int storageMeasurementThatWaits = 3;
     private const long compactionFreedBytes = 1610612736;
     private long sessionDiskBytes = 5368709120;
+    // The listing scenario: the disk of the PodWin session of one PC that has been in use for a while, 2.4 GB.
+    private const long listingSessionDiskBytes = 2576980378;
     private static readonly Guid retainedC = Guid.Parse("9a2b3c4d-1111-4222-8333-944455556666");
     private static readonly Guid retainedD = Guid.Parse("b3d4e5f6-2222-4333-9444-a55566667777");
     private static readonly Guid retainedE = Guid.Parse("c4d5e6f7-3333-4444-a555-b66677778888");
@@ -289,6 +291,9 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
     StorageItem ISessionStorageMeter.MeasureSession(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        if (runtime.IsListing)
+            return new(StorageItemKind.Session, null, StorageItemState.Measured, RetainedSandboxStorageIssue.None,
+                listingSessionDiskBytes, 1099511627776, DateTimeOffset.UtcNow.AddHours(-1), null);
         if (runtime.RecordStorageMeasure() == storageMeasurementThatWaits)
         {
             token.WaitHandle.WaitOne(TimeSpan.FromSeconds(10));
@@ -360,6 +365,8 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
     // the scenario keeps its five cards and its exact trace.
     private ImmutableArray<RetainedSandboxStorageEntry> RetainedEntries()
     {
+        if (runtime.IsListing)
+            return ListingRetainedEntries();
         ImmutableArray<RetainedSandboxStorageEntry> first =
         [
             RetainedEntry(retainedC, RetainedSandboxStorageState.Removable, retainedCUsed, 1073737728),
@@ -390,6 +397,21 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
             new("storage", true, 1, 11, 0, lastUsed),
             new("owner-v2.json", false, 1, 12, 4096, lastUsed)
         ], null);
+    // The listing scenario: three sandboxes whose data an earlier launch left behind. None is in use, and none is damaged, so
+    // each can be removed after a review.
+    private static ImmutableArray<RetainedSandboxStorageEntry> ListingRetainedEntries()
+    {
+        var now = DateTimeOffset.UtcNow;
+        return
+        [
+            RetainedEntry(Guid.Parse("3d8f6a21-9c47-4e5b-a1d0-7b92e4c58f16"),
+                RetainedSandboxStorageState.Removable, now.AddDays(-2), 1181116006),
+            RetainedEntry(Guid.Parse("c5a7e903-2b18-4d6f-8e34-1f60d9b7a452"),
+                RetainedSandboxStorageState.Removable, now.AddDays(-5), 327155712),
+            RetainedEntry(Guid.Parse("8e12b4f7-6a39-4c05-b7d8-2d94c1e0a63b"),
+                RetainedSandboxStorageState.Removable, now.AddDays(-9), 88080384)
+        ];
+    }
     private static RetainedSandboxStorageEntry RetainedPartial() =>
         new(NativeSmokeRuntime.RetainedSandboxStorageB, RetainedSandboxStorageState.PartiallyRemoved,
             RetainedSandboxStorageIssue.None,

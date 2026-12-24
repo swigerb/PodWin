@@ -14,7 +14,7 @@ internal enum NativeSmokeOwnedScenario { Refuse, Succeed, StartFails, LateTermin
 
 internal enum NativeSmokeAgentSandboxScenario
 {
-    Unavailable, Disabled, Serving, ServingPopulated, Kill, McpEnable, OperationConsent, Destinations
+    Unavailable, Disabled, Serving, ServingPopulated, Kill, McpEnable, OperationConsent, Destinations, Listing
 }
 
 internal enum NativeSmokeHumanSandboxTrialScenario
@@ -178,7 +178,7 @@ internal sealed partial class NativeSmokeRuntime(
     RuntimeChannel channel = RuntimeChannel.Direct, bool containerHealth = false, bool pullAndRun = false,
     string? containerCopyRoot = null, bool sessionSwitchConnectFailure = false,
     bool sessionSwitch = false, bool containerShell = false, bool ownedSessionLaunch = false, bool imagePicker = false,
-    bool storageInsights = false)
+    bool storageInsights = false, bool listing = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -377,9 +377,14 @@ internal sealed partial class NativeSmokeRuntime(
     // The -ImagePicker scenario has one image on this PC, the one of a starter that the catalog marks for the sandbox trial.
     private readonly bool imagePickerMode = imagePicker;
     private readonly string smokeClientVersion = containerShell ? "3.1.0" : newerWslc ? "3.1.1" : "3.0.4";
+    // The session manager of the fake says the same version as the client in the listing scenario, which shows one PC.
+    private string ServerVersionReported => listingMode ? ListingWslcVersion : "3.0.4";
+    // The listing scenario shows the pictures of the Store listing and of the guide, see NativeSmokeRuntime.Listing.cs.
+    private readonly bool listingMode = listing;
     // Creating needs WSLc 3.1.0, the newest version that was tested, so the Volumes journey and the owned-session launch
     // report it and can cover Create volume and Create network. Every other scenario keeps the version of the probe.
-    private string ClientVersionReported => volumesScenario || ownedSessionLaunch ? "3.1.0" : smokeClientVersion;
+    private string ClientVersionReported => listingMode ? ListingWslcVersion
+        : volumesScenario || ownedSessionLaunch ? "3.1.0" : smokeClientVersion;
     private readonly HashSet<string> ownedTagReferences =
         [TagExistingReference];
     private bool imageTagStaleInventory;
@@ -450,8 +455,9 @@ internal sealed partial class NativeSmokeRuntime(
     internal bool ConsentPreview => consentPreview || updateRestart || updateRestartFailure;
     internal bool IsSandboxDestinations => sandboxDestinationsMode;
     internal bool IsStorageInsights => storageInsights;
+    internal bool IsListing => listingMode;
     // The storage scenario lists the same five fixed retained folders: they give it sizes, a link, a folder in use and a partial removal.
-    internal bool HasRetainedSandboxStorage => retainedSandboxStorage || storageInsights;
+    internal bool HasRetainedSandboxStorage => retainedSandboxStorage || storageInsights || listingMode;
     internal NativeSmokeAgentSandboxSnapshot AgentSandbox
     {
         get
@@ -649,6 +655,14 @@ internal sealed partial class NativeSmokeRuntime(
         if (storageInsightsScenario && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The storage-insights native smoke scenario runs alone.", nameof(arguments));
+        var listingScenario = arguments.Contains(ListingArgument, StringComparer.Ordinal);
+        // It runs alone. A language only changes the text that it shows.
+        if (listingScenario && arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal) &&
+                argument != LanguageArgument &&
+                !argument.StartsWith(LanguageArgument + "=", StringComparison.Ordinal)) != 1)
+            throw new ArgumentException(
+                "The listing native smoke scenario runs alone, or with a language.", nameof(arguments));
         var unknownArchitecture = arguments.Contains(UnknownArchitectureArgument, StringComparer.Ordinal);
         if (unknownArchitecture && (retry || succeed || fail || late || large || volumes || offscreen || longName ||
                 consent || retainedReusableScenario || retainedStorageScenario || agentDisabled ||
@@ -676,12 +690,13 @@ internal sealed partial class NativeSmokeRuntime(
         return new(retry,
             succeed || events || imageTag || imageLoad || containerRunScenario || pullAndRunScenario ||
                 containerShellScenario || containerCopyScenario || volumes || sessionSwitch ||
-                sessionSwitchConnectFailure ? NativeSmokeOwnedScenario.Succeed
+                sessionSwitchConnectFailure || listingScenario ? NativeSmokeOwnedScenario.Succeed
             : fail ? NativeSmokeOwnedScenario.StartFails
             : late ? NativeSmokeOwnedScenario.LateTermination : NativeSmokeOwnedScenario.Refuse,
             large, volumes, offscreen, longName,
             consent,
-            agentOperationConsent ||
+            listingScenario ? NativeSmokeAgentSandboxScenario.Listing
+            : agentOperationConsent ||
             selectedHumanTrial.SingleOrDefault().Item2 == NativeSmokeHumanSandboxTrialScenario.Busy
                 ? NativeSmokeAgentSandboxScenario.OperationConsent
             : agentMcpEnable ? NativeSmokeAgentSandboxScenario.McpEnable
@@ -695,14 +710,15 @@ internal sealed partial class NativeSmokeRuntime(
             updateRestartFailure: updateRestartFailure, updateApplyDiagnostic: updateApplyDiagnostic, retainedSandboxStorage: retainedStorageScenario,
             unknownArchitecture: unknownArchitecture, containerActions: containerActions, imageRemove: imageRemove,
             imagePrune: imagePrune, containerStart: containerStart, eventsScenario: events,
-            imageTag: imageTag, emptyPicker: emptyPicker,
+            imageTag: imageTag, emptyPicker: emptyPicker || listingScenario,
             humanSandboxTrialScenario: selectedHumanTrial.SingleOrDefault().Item2,
             newerWslc: newerWslcScenario, containerRun: containerRunScenario,
             sandboxDestinations: sandboxDestinationsScenario, imageLoad: imageLoad, channel: channel,
-            containerHealth: containerHealth, pullAndRun: pullAndRunScenario, containerCopyRoot: copyRootPath,
+            containerHealth: containerHealth, pullAndRun: pullAndRunScenario || listingScenario, containerCopyRoot: copyRootPath,
             sessionSwitchConnectFailure: sessionSwitchConnectFailure, sessionSwitch: sessionSwitch,
             containerShell: containerShellScenario, ownedSessionLaunch: succeed, storageInsights: storageInsightsScenario,
-            imagePicker: succeed && arguments.Contains(NativeSmokeImagePicker.ScenarioArgument, StringComparer.Ordinal));
+            imagePicker: succeed && arguments.Contains(NativeSmokeImagePicker.ScenarioArgument, StringComparer.Ordinal),
+            listing: listingScenario);
     }
 
     internal IRuntimeEventSource CreateEventSource()
@@ -782,6 +798,7 @@ internal sealed partial class NativeSmokeRuntime(
             NativeSmokeAgentSandboxScenario.McpEnable => DisabledSnapshot(),
             NativeSmokeAgentSandboxScenario.OperationConsent => OperationConsentSnapshot(DateTimeOffset.UtcNow, channel),
             NativeSmokeAgentSandboxScenario.Destinations => DestinationsSnapshot(DateTimeOffset.UtcNow, channel),
+            NativeSmokeAgentSandboxScenario.Listing => ListingSandboxSnapshot(DateTimeOffset.UtcNow, channel),
             _ => new(AgentMcpState.Unavailable, false, "NativeSmoke: listener unavailable (fake only).", "")
         };
 
@@ -1093,6 +1110,8 @@ internal sealed partial class NativeSmokeRuntime(
     {
         ArgumentNullException.ThrowIfNull(options);
         Record("logs:follow");
+        if (listingMode)
+            return new ListingLogSource();
         return options.Since == StdoutOnlyLogSince
             ? new SmokeLogSource(naturalEnd: true, stdoutOnly: true)
             : new SmokeLogSource(options.Since == NaturalLogEndSince);
@@ -1114,6 +1133,8 @@ internal sealed partial class NativeSmokeRuntime(
             liveReading = liveActive ? ++liveRead : 0;
         }
         Changed?.Invoke();
+        if (listingMode)
+            return Task.FromResult(ListingUsageRows(run > 0 ? liveReading : listingSnapshotReading));
         if (run > 0)
             return Task.FromResult(LiveUsageRows(run, liveReading));
         IReadOnlyList<ContainerStatsSample> rows =
@@ -1284,7 +1305,8 @@ internal sealed partial class NativeSmokeRuntime(
             }
             Changed?.Invoke();
             var sessions = new List<string>();
-            if (!emptyPicker)
+            // The listing scenario shows one PC whose only session is the one that PodWin made.
+            if (!emptyPicker && !listingMode)
                 sessions.Add("""{"ID":69,"Name":"UI smoke"}""");
             if (!emptyPicker && longSessionName)
                 sessions.Add($$"""{"ID":71,"Name":"{{LongSessionName}}"}""");
@@ -1293,8 +1315,14 @@ internal sealed partial class NativeSmokeRuntime(
             if (!emptyPicker && retainedSandboxStorage)
                 sessions.Add("""{"ID":72,"Name":"9a2b3c4d111142228333944455556666"}""");
             return Task.FromResult(new CommandResult(0,
-                $$"""{"Client":{"Version":"{{ClientVersionReported}}"},"Server":{"SessionManagerVersion":"3.0.4","Sessions":[""" +
+                $$"""{"Client":{"Version":"{{ClientVersionReported}}"},"Server":{"SessionManagerVersion":"{{ServerVersionReported}}","Sessions":[""" +
                 string.Join(',', sessions) + "]}}", ""));
+        }
+        // The listing scenario answers every read of the session that PodWin made from its own table of one believable PC.
+        if (listingMode && ListingRead(arguments) is { } listed)
+        {
+            Changed?.Invoke();
+            return Task.FromResult(listed);
         }
         // PodWin creates volumes only in the session that it made. In the Volumes scenario that session answers every
         // command like "UI smoke" and leaves the same trace, so one set of rows and one script serve both.
@@ -1670,8 +1698,9 @@ internal sealed partial class NativeSmokeRuntime(
         "sha256:" + (Array.IndexOf(runReferences, reference) + 1).ToString("x64", System.Globalization.CultureInfo.InvariantCulture);
 
     internal RuntimeCapabilityContext ContainerRunCapabilityContext(RuntimeChannel channel) =>
-        new(RunFakeMode ? RunSmokeWslcVersion : smokeClientVersion,
-            RunFakeMode ? RunSmokeWslcVersion : smokeClientVersion, WslcSdk.PackageVersion, 26300,
+        new(listingMode ? ListingWslcVersion : RunFakeMode ? RunSmokeWslcVersion : smokeClientVersion,
+            listingMode ? ListingWslcVersion : RunFakeMode ? RunSmokeWslcVersion : smokeClientVersion,
+            WslcSdk.PackageVersion, 26300,
             unknownArchitectureMode ? RuntimeArchitecture.Unknown : RuntimeArchitecture.X64, channel);
 
     // The Run form's reads of this PC, as fakes. The folder checker, the picker and the ports never touch the disk or the
@@ -1692,7 +1721,7 @@ internal sealed partial class NativeSmokeRuntime(
     internal IHostPortReader RunPortReader { get; } =
         pullAndRun ? new SmokePullAndRunPortReader() : new SmokeRunPortReader();
 
-    internal IRunFolderPicker RunFolderPicker { get; } = new SmokeRunFolderPicker();
+    internal IRunFolderPicker RunFolderPicker { get; } = new SmokeRunFolderPicker(listing ? ListingFolder : RunSmokeFolder);
 
     internal static IRunPresetStore CreateRunPresetStore() => new SmokeRunPresetStore();
 
@@ -1701,6 +1730,7 @@ internal sealed partial class NativeSmokeRuntime(
         public RunFolderCheck Check(string path) => path switch
         {
             RunSmokeFolder => RunFolderCheck.Shareable(path),
+            ListingFolder => RunFolderCheck.Shareable(path),
             RunSmokeAliasFolder => RunFolderCheck.Shareable(RunSmokeFolder),
             RunSmokeMissingFolder => RunFolderCheck.Refused(RunFolderProblem.Missing),
             RunSmokeLinkFolder => RunFolderCheck.Refused(RunFolderProblem.Link),
@@ -1717,9 +1747,9 @@ internal sealed partial class NativeSmokeRuntime(
             new([RunSmokePortInUse], port => port == RunSmokePortReserved ? HostPortState.Reserved : HostPortState.Free);
     }
 
-    private sealed class SmokeRunFolderPicker : IRunFolderPicker
+    private sealed class SmokeRunFolderPicker(string folder) : IRunFolderPicker
     {
-        public Task<string?> PickAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(RunSmokeFolder);
+        public Task<string?> PickAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(folder);
     }
 
     // Like the file, it leaves a hidden value out of a preset that did not ask for it.
@@ -2052,7 +2082,9 @@ internal sealed partial class NativeSmokeRuntime(
                 PullAndRunListedName(starter.Reference),
                 starter.Run == PullAndRunRun.ImageChanges
                     ? new string('e', 64)
-                    : PullAndRunImageId(starter)["sha256:".Length..]))];
+                    : listingMode
+                        ? ListingImageId(PullAndRunListedName(starter.Reference))["sha256:".Length..]
+                        : PullAndRunImageId(starter)["sha256:".Length..]))];
     }
 
     // Call this while holding the gate.

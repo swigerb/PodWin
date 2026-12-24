@@ -15,5 +15,11 @@ internal static class NativeSmokePseudoLocale
                 _ = CultureInfo.GetCultureInfo(selected);
             ApplicationLanguages.PrimaryLanguageOverride = selected;
         }
+        // The UI language alone leaves the dates and numbers in the format of the PC, so the pictures of a language take its culture.
+        if (NativeSmokeRuntime.ResolveListingCulture(arguments) is { } culture)
+        {
+            CultureInfo.DefaultThreadCurrentCulture = culture;
+            CultureInfo.CurrentCulture = culture;
+        }
     }
 }

@@ -194,6 +194,25 @@ internal static partial class AppServices
         services.AddSingleton<ISessionStorageMeter>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         // The interface-test build counts as proven. Its compactor and its disks are fakes that open nothing.
         services.AddSingleton(DiskCompactionAvailability.On);
+        // The listing pictures show the app as the tables of qualified PCs leave it: the features that ship off are off, and
+        // the last registration of each is the one that the app gets. Every journey keeps the registrations above.
+        if (NativeSmokeRuntime.Instance.IsListing)
+        {
+            services.AddSingleton(new PodWinChannelCapabilities(
+                DistributionChannel,
+                ImageTagQualification.IsHostQualified(
+                    NativeSmokeSdkPrerequisiteProbe.QualifiedArchitecture,
+                    NativeSmokeSdkPrerequisiteProbe.QualifiedWindowsBuild, WslcSdk.PackageVersion),
+                SupportsContainerRun,
+                ImageLoadQualification.IsHostQualified(
+                    DistributionChannel, NativeSmokeSdkPrerequisiteProbe.QualifiedArchitecture,
+                    NativeSmokeSdkPrerequisiteProbe.QualifiedWindowsBuild, WslcSdk.PackageVersion),
+                PodWin.Core.Shells.ShellQualification.IsHostQualified(
+                    DistributionChannel, NativeSmokeSdkPrerequisiteProbe.QualifiedArchitecture)));
+            services.AddSingleton(DiskCompactionAvailability.Evaluate(
+                DistributionChannel, NativeSmokeSdkPrerequisiteProbe.QualifiedArchitecture,
+                NativeSmokeSdkPrerequisiteProbe.QualifiedWindowsBuild, WslcSdk.PackageVersion));
+        }
         services.AddSingleton<IVirtualDiskCompactor>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton<IDiskCompactionSource>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton(provider => new AgentSandboxes.WinUiSandboxConsent(

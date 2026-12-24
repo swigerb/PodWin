@@ -13,5 +13,6 @@ internal sealed class NativeSmokeSdkPrerequisiteProbe : ISdkPrerequisiteProbe
     internal const RuntimeArchitecture QualifiedArchitecture = RuntimeArchitecture.X64;
 
     public Task<SdkPrerequisiteSnapshot> ReadAsync(CancellationToken cancellationToken) =>
-        Task.FromResult(new SdkPrerequisiteSnapshot(RuntimeVersion, []));
+        Task.FromResult(new SdkPrerequisiteSnapshot(
+            NativeSmokeRuntime.Instance.IsListing ? NativeSmokeRuntime.ListingWslcVersion : RuntimeVersion, []));
 }

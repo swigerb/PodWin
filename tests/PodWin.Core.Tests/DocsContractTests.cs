@@ -970,27 +970,37 @@ public sealed class DocsContractTests
     public void AgentSandboxesFigureAltTextMatchesTheCurrentImage()
     {
         var guide = Read("docs", "user-guide.rst");
+        var alt = Regex.Match(guide, @"\.\. figure:: images/synthetic/agentsandboxes-light\.png\s+:alt: (?<alt>[^\r\n]+)")
+            .Groups["alt"].Value;
 
-        Assert.Contains(
-            "Local agents, sandboxes, and MCP.",
-            guide,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "Preview scope",
-            guide,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "This panel does not destroy sandboxes or reclaim storage.",
-            guide,
-            StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "Supported scope",
-            guide,
-            StringComparison.Ordinal);
+        Assert.NotEmpty(alt);
+        foreach (var shown in new[]
+                 { "Local agents, sandboxes, and MCP.", "Owned sandboxes", "Kill Switch: Stops now. Keeps data.", "Running", "Stopped" })
+            Assert.Contains(shown, alt, StringComparison.Ordinal);
+        foreach (var gone in new[] { "Preview scope", "Supported scope", "NativeSmoke", "fake only", "UI smoke", "No agent sandboxes are active" })
+            Assert.DoesNotContain(gone, guide, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "Destroy and Reclaim storage are unavailable",
             guide,
             StringComparison.Ordinal);
+    }
+
+    // The pictures show the listing scenario: a snapshot caption reads "N of N" (the count of what is shown, and of what is
+    // there), and the Environment page has one Runtime versions card.
+    [Fact]
+    public void VolumesNetworksAndEnvironmentFigureAltTextsSayWhatTheirPicturesShow()
+    {
+        var guide = Read("docs", "user-guide.rst");
+        string Alt(string picture) =>
+            Regex.Match(guide, @"\.\. figure:: images/synthetic/" + picture + @"\s+:alt: (?<alt>[^\r\n]+)").Groups["alt"].Value;
+
+        var volumes = PodWin.App.NativeSmokeRuntime.ListingVolumeNames.Count;
+        Assert.Contains($"Snapshot · {volumes} of {volumes} volumes", Alt("volumes-light.png"), StringComparison.Ordinal);
+        var networks = PodWin.App.NativeSmokeRuntime.ListingNetworkNames.Count;
+        Assert.Contains($"Snapshot · {networks} of {networks} networks", Alt("networks-light.png"), StringComparison.Ordinal);
+        var environment = Alt("environment-light.png");
+        Assert.Contains("a Runtime versions card", environment, StringComparison.Ordinal);
+        Assert.DoesNotContain("Runtime versions cards", environment, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1556,16 +1566,19 @@ public sealed class DocsContractTests
         var plan = Flat(HeadingSection(raw, "## Screenshot and asset plan"));
 
         Assert.Contains("fake-runtime NativeSmoke build", plan, StringComparison.Ordinal);
-        Assert.Contains("1920 × 1080 PNG", plan, StringComparison.Ordinal);
-        Assert.Contains("session name is \"UI smoke\"", plan, StringComparison.Ordinal);
+        // The pictures are 1366 × 768, the size that the capture tool makes with -Store, and no other size is promised.
+        Assert.Contains("1366 × 768 PNG", plan, StringComparison.Ordinal);
+        Assert.DoesNotContain("1920 × 1080 PNG", plan, StringComparison.Ordinal);
+        Assert.Contains("are made up; do not present them as a real WSLc session", plan, StringComparison.Ordinal);
+        Assert.DoesNotContain("UI smoke", plan, StringComparison.Ordinal);
         Assert.Contains("real-WSLc Store-build captures", plan, StringComparison.Ordinal);
         Assert.Contains("follow-up after the first submission", plan, StringComparison.Ordinal);
         AssertOrdered(
             plan,
             "containers-light.png",
-            "container-logs-dark.png",
-            "session-flyout-light.png",
-            "images-light.png",
+            "pull-image-light.png",
+            "run-container-light.png",
+            "live-usage-dark.png",
             "networks-light.png",
             "agentsandboxes-dark.png");
         Assert.Contains("Do not show personal names", plan, StringComparison.Ordinal);
