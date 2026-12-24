@@ -47,6 +47,7 @@ public sealed class StartupDiagnosticsTests
         Assert.Contains("PASS: a close that does not end cleanly reports the app exit code and how long after its last result it came.", output);
         Assert.Contains("PASS: actual native finalizer rejects non-clean exits before fake cleanup; seven cases, no app launch.", output);
         Assert.Contains("PASS: prerequisite retry: 18 availability cases, 6 readiness cases, prior null failure, 6 enabled-guard mutation detections; original helpers restored.", output);
+        Assert.Contains("PASS: Agent MCP badge: a badge in view, out of view and never in view; the check without the scroll fails as the hosted run did; the scroll never moves the focus.", output);
         Assert.Contains("PASS: startup diagnostics, redaction, malformed PE, probe failures, original exception, no retry, unchanged success, Environment content negative/mutation cases, and native viewport oracle cases.", output);
     }
 
