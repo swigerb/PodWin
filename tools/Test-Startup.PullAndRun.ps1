@@ -309,19 +309,43 @@ function Test-PullAndRunBannerPart($Bar, [string] $Part) {
     $false
 }
 
+# What a banner of the Images page still lacks, as sentences, or nothing once it has the title, the severity and every part of its
+# message that was asked for. The bar is looked up again on each read, because it is gone for a moment while it is replaced.
+function Get-PullAndRunBannerMissing([string] $Severity, [string] $Title, [string[]] $MessageParts) {
+    $bar = By-Id 'ImagesOutcome'
+    if (-not $bar) { return @('the banner') }
+    $missing = [System.Collections.Generic.List[string]]::new()
+    if (-not (Test-ElementText $bar $Title)) { $missing.Add("the title '$Title'") }
+    if (-not (Test-OutcomeSeverity $bar $Severity)) { $missing.Add("the $Severity icon") }
+    foreach ($part in $MessageParts) {
+        if (-not (Test-PullAndRunBannerPart $bar $part)) { $missing.Add("the text '$part'") }
+    }
+    @($missing)
+}
+
 # Every exit after a pull ends in one banner. Its title names what happened to the image and to the container, so a person who reads
 # only the title has both facts, and its severity says how it ended. The message carries the reasons and the words about the list.
+# The banner is read first, and then brought into view by scrolling the page, which a person does to read it. A banner that never has
+# all of its parts says which are missing.
 function Assert-PullAndRunBanner([string] $Severity, [string] $Title, [string[]] $MessageParts, [string] $Label, [switch] $OffersRefresh) {
-    $null = Wait-ForUi {
-        $bar = By-Id 'ImagesOutcome'
-        if (-not $bar) { return }
-        if (-not (Test-ElementText $bar $Title) -or -not (Test-OutcomeSeverity $bar $Severity)) { return }
-        foreach ($part in $MessageParts) {
-            if (-not (Test-PullAndRunBannerPart $bar $part)) { return }
-        }
-        $view = (Get-ViewportChain $bar { By-Id 'ImagesOutcome' } "the $Label banner").Rect
-        if (Test-VisibleBounds (Find-DescendantByExactName $bar $Title) $view) { $true }
-    } "the $Label banner on screen: $Severity, '$Title'"
+    $seen = @{ Missing = @('the banner') }
+    try {
+        $null = Wait-ForUi {
+            try { $seen.Missing = @(Get-PullAndRunBannerMissing $Severity $Title $MessageParts) }
+            catch {
+                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+                $seen.Missing = @('the banner (it went away while it was read)')
+            }
+            if ($seen.Missing.Count -eq 0) { $true }
+        } "the $Label banner: $Severity, '$Title'"
+    }
+    catch {
+        if ($_.Exception.Message -notmatch 'timed out') { throw }
+        $reason = $seen.Missing -join '; '
+        [Console]::Error.WriteLine("PullAndRunBannerFailed; Label=$Label; Missing=$reason")
+        throw "The $Label banner never had all that it was asked for ($Severity, '$Title'). It lacks: $reason."
+    }
+    $null = Wait-InViewport { Find-DescendantByExactName (By-Id 'ImagesOutcome') $Title } "the title of the $Label banner" -PreserveFocus
     Set-OutcomeSeen
     # The button is part of the bar, but it is looked for with a wait when it is expected, and an absence is looked for after a pause.
     if ($OffersRefresh) {

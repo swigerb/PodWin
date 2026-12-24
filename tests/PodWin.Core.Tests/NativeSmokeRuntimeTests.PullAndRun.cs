@@ -443,6 +443,26 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.DoesNotContain("stand still", code, StringComparison.Ordinal);
     }
 
+    // Every banner is read for its title, its severity and each part of its message, and a banner that never has them all names the ones
+    // that it lacks. It is then brought into view by scrolling the page, as a person does to read it, and it is not asked to be on screen
+    // before that: the page may be scrolled at a large text size.
+    [Fact]
+    public void PullAndRunBannerIsReadForEveryPartScrolledIntoViewAndSaysWhatItLacks()
+    {
+        var code = PullAndRunCode();
+        var missing = HarnessFunction(code, "Get-PullAndRunBannerMissing");
+        var assert = HarnessFunction(code, "Assert-PullAndRunBanner");
+
+        Assert.Contains("Test-ElementText $bar $Title", missing, StringComparison.Ordinal);
+        Assert.Contains("Test-OutcomeSeverity $bar $Severity", missing, StringComparison.Ordinal);
+        Assert.Contains("Test-PullAndRunBannerPart $bar $part", missing, StringComparison.Ordinal);
+        Assert.Contains("$seen.Missing -join '; '", assert, StringComparison.Ordinal);
+        Assert.Contains("PullAndRunBannerFailed", assert, StringComparison.Ordinal);
+        Assert.Contains("Wait-InViewport { Find-DescendantByExactName (By-Id 'ImagesOutcome') $Title }", assert, StringComparison.Ordinal);
+        Assert.DoesNotContain("Test-VisibleBounds", assert, StringComparison.Ordinal);
+        Assert.DoesNotContain("Get-ViewportChain", assert, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void PullAndRunScriptIsAPartWithItsByteOrderMarkAndCrlfLineEndings()
     {
