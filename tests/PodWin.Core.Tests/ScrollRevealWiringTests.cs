@@ -201,6 +201,20 @@ public sealed class ScrollRevealWiringTests
         Assert.DoesNotMatch(@"\.Focus\(", presetResult + first);
     }
 
+    // The form of step 2 of Pull & run is the Run form itself, so that a message in it is brought into view by the same reveal.
+    // A form of its own would need a reveal of its own, and one that nobody tested.
+    [Fact]
+    public void TheFormOfStepTwoOfPullAndRunIsTheRunFormAndSoItsMessagesAreRevealedTheSameWay()
+    {
+        var page = SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs").ReplaceLineEndings("\n");
+        var form = Member(page, "    public async Task<bool> ShowRunFormAsync(");
+
+        Assert.Contains("dialog = new ContainerRunDialog(model)", form, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Count(page, @"new ContainerRunDialog\("));
+        Assert.DoesNotContain("StartBringIntoView", form, StringComparison.Ordinal);
+        Assert.DoesNotContain("ChangeView", form, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void TheFieldMessageOfEveryFormDialogIsFollowedByTheSameRevealAndNeverByAnImmediateRequest()
     {
