@@ -298,6 +298,16 @@ Narrator or Voice Access focuses inside the viewer can be scrolled out of view a
 by the correction, until the window runs out or a key, a click or the wheel ends it.
 No automated check covers Narrator.
 
+A refresh keeps the place of a person in the list of Containers, Images, Volumes and Networks
+(``RefreshPlaceKeeper``, see ``development.rst``). When the read is over and it brought the same rows, the
+list goes back to where it was, without animation, and the row that had the keyboard focus, or else the
+one selected row, stays whole in view if it was. If that row had the focus and the list itself or a row
+that is not selected has it now, the focus goes back to the row. A button, the search box or a selected row
+keeps it. Nothing moves for a person who clicked, pressed a key, used the wheel or dragged the scroll bar
+while it read, except the key or the click that asked for the read, and nothing runs after the window began
+to close. Like the correction of a result banner above, it cannot tell the focus that assistive technology
+moves through UI Automation from the page's own, and no automated check covers Narrator.
+
 **Open shell…** (H) is turned off in this version of PodWin, so no production build shows it; the
 interface-test build shows it with a fake launcher. When it is on, it is in each container row's
 **More** menu and in the **Actions** menu of **Container details**. When it can't be used, the

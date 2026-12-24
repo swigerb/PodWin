@@ -837,6 +837,27 @@ closes while that line waits its 400 ms to be read. Every run says how long afte
 the last result, and after the last marked status line, it closed, and whether that
 was inside the wait (a PASS) or after it (a NOTE).
 
+An inventory list keeps a person's place across a refresh. Containers, Images, Volumes
+and Networks each own one RefreshPlaceKeeper (src\PodWin.App\Controls) and read through
+its KeepAsync, inside the LiveText.Confirming that names the line of the read; no page
+has a restore of its own. Before the read, the keeper notes the identity of every row,
+how far the list is scrolled and how high its view is, and the row that holds the place
+(ContainerListPlace.ChooseAnchor: the row that has the focus, or else the one selected
+row) with where it starts in the view and whether it had the focus. When the read is
+over it runs two passes as late work through AppShutdown.Run, the first after the
+layout and the second after the rows settle, and corrects a change of the layout (the
+list gets lower or higher, or moves) for 500 ms, with at most six passes in all. The
+decision is InventoryRefreshRestore in src\PodWin.Presentation, and InventoryRefreshRestoreTests
+pins its rules: only a refresh that brings the same rows in the same order restores
+anything; a row that was whole in view stays whole, and a row that the edge had cut off
+goes back where it was; a click, a key, the wheel, or a scroll that is still moving ends
+it, except the key or click that asked for the read, which is still on its way up the
+page when the read begins; the focus goes back to the row that had it only when the
+list itself or a row that is not selected has it. The keeper puts the list back with
+ChangeView without animation and never calls ScrollIntoView, which would realize a row
+far from the view and would scroll for a person who already scrolled.
+InventoryRefreshPlaceWiringTests pins the wiring of the four pages.
+
 A result bar owes its result a reveal into view. The window of checks that
 follows a new result pays that debt when it ran out with the bar on screen, and
 so do the person taking over and the result closing. The bar of a cached page

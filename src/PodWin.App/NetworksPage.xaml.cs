@@ -16,6 +16,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     private ShellPages pages = null!;
     private readonly UISettings uiSettings = new();
     private readonly InventoryRows rows;
+    private readonly RefreshPlaceKeeper refreshPlace;
     private CancellationTokenSource? activeRead;
     private int interactions;
     // The same delegates are added and removed: WinUI removes a routed handler by the COM object that it was given.
@@ -40,6 +41,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         InventoryColumnHeaders.Attach(NetworksColumnHeaders, NetworksList);
         rows = new(NetworksColumnHeaders, NetworksList, InventoryRowLayout.NetworksColumnsWidth,
             item => InventoryRowIdentity.For((NetworkListItem)item, pages.Strings));
+        refreshPlace = new(this, NetworksList, item => InventoryRowIdentity.KeyOf((NetworkListItem)item));
         NetworksLayout.SizeChanged += (_, _) => UpdateRows();
         // Whatever the person presses or types in the window chooses where focus goes: the title-bar search and the
         // navigation pane too, not only this page. The window's content is known once the page is in it.
@@ -359,9 +361,11 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
                 pages.Main.Environment?.ClientVersion, null, null, Environment.OSVersion.Version.Build,
                 HostArchitecture.Current(), AppServices.DistributionChannel);
             // The person asked for this read, so the line that reports it says it even when it reads the same as the last
-            // one. A read that they refuse in the consent dialog leaves nothing behind.
+            // one. A read that they refuse in the consent dialog leaves nothing behind. The list is looked at before the
+            // dialog opens, and put back when the read brought the same rows.
             await LiveText.Confirming(
-                () => ViewModel.RefreshAsync(context, this, pages.ReadNetworkInventoryAsync, cancellation.Token),
+                () => refreshPlace.KeepAsync(
+                    () => ViewModel.RefreshAsync(context, this, pages.ReadNetworkInventoryAsync, cancellation.Token)),
                 NetworksStatusLine);
         }
         finally { activeRead = null; }

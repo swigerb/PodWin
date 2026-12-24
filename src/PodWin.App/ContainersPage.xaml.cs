@@ -14,6 +14,7 @@ using Microsoft.UI.Xaml.Navigation;
 using Microsoft.UI.Dispatching;
 using Windows.Foundation;
 using Windows.UI.ViewManagement;
+using PodWin.App.Controls;
 using PodWin.Core;
 using PodWin.Presentation;
 using Windows.ApplicationModel.DataTransfer;
@@ -39,7 +40,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
     private ShellPages pages = null!;
     private DateTimeOffset? countSnapshot;
     private bool synchronizingSelection;
-    private InventoryRefreshRestore? refreshRestore;
+    private readonly RefreshPlaceKeeper refreshPlace;
     private StackPanel? emptyStateRoot;
     private FontIcon? emptyStateIcon;
     private Thickness emptyStatePadding;
@@ -59,6 +60,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         selectionActionRowSpacing = ContainerSelectionActions.RowSpacing;
         ContainerList.ItemsSource = displayedRows;
         InventoryColumnHeaders.Attach(ContainerInventoryHeader, ContainerList);
+        refreshPlace = new(this, ContainerList, item => ((ContainerSummary)item).Id);
         RefreshFocusReturn.Attach(RefreshButton);
         ContainersPageViewport.SizeChanged += (_, _) => UpdatePageLayout();
         ContainersPageViewport.LayoutUpdated += (_, _) => ScheduleStaleRowReveal();
@@ -76,9 +78,9 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         ContainerSelectionStack.SizeChanged += (_, _) => UpdatePageLayout();
         ContainerSelectionHeading.SizeChanged += (_, _) => UpdatePageLayout();
         ContainersEmptyStateView.SizeChanged += (_, _) => UpdateEmptyStateAnatomy();
-        AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(MarkRefreshInteraction), true);
-        AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(MarkRefreshInteraction), true);
-        AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(MarkRefreshInteraction), true);
+        AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(MarkRevealInteraction), true);
+        AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(MarkRevealInteraction), true);
+        AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(MarkRevealInteraction), true);
     }
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -845,99 +847,8 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
 
     public bool CanExecute => ViewModel?.CanRefresh == true;
 
-    public async Task ExecuteAsync()
-    {
-        var focusedRow = GetFocusedRow();
-        var anchorRow = focusedRow ?? ContainerList.SelectedItems.OfType<ContainerSummary>().FirstOrDefault();
-        var viewport = FindDescendant<ScrollViewer>(ContainerList);
-        var offset = viewport?.VerticalOffset;
-        var anchorViewportTop = GetRowViewportTop(anchorRow, viewport);
-        refreshRestore = new InventoryRefreshRestore();
-        void ViewChanged(object? sender, ScrollViewerViewChangedEventArgs args)
-        {
-            if (refreshRestore is { } restore)
-                restore.ObserveViewChange(args.IsIntermediate);
-        }
-        if (viewport is not null)
-            viewport.ViewChanged += ViewChanged;
-        await pages.RefreshAsync();
-        if (anchorRow is not null || (viewport is not null && offset is not null))
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
-            {
-                // The first pass realizes the collection; the second runs after container recycling settles.
-                RestoreRefreshContext(anchorRow, anchorViewportTop, viewport, offset);
-                DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
-                {
-                    RestoreRefreshContext(anchorRow, anchorViewportTop, viewport, offset);
-                    if (viewport is not null)
-                        viewport.ViewChanged -= ViewChanged;
-                    refreshRestore = null;
-                });
-            });
-        else
-        {
-            if (viewport is not null)
-                viewport.ViewChanged -= ViewChanged;
-            refreshRestore = null;
-        }
-    }
-
-    private void RestoreRefreshContext(
-        ContainerSummary? anchorRow,
-        double? anchorViewportTop,
-        ScrollViewer? viewport,
-        double? offset)
-    {
-        if (!IsLoaded || viewport is null || offset is null)
-            return;
-
-        var restore = refreshRestore;
-        if (restore is null || !restore.TryStartPass())
-            return;
-
-        var targetRow = anchorRow is null ? null : FindItemByIdentity(anchorRow.Id);
-        ContainerList.UpdateLayout();
-        var realizeDecision = restore.Decide(
-            offset.Value, viewport.ScrollableHeight, anchorViewportTop, null,
-            targetRow is not null,
-            targetRow is not null && ContainerList.ContainerFromItem(targetRow) is not null);
-        if (realizeDecision.BringAnchorIntoView && targetRow is not null)
-        {
-            // Realize only an off-screen anchor. Scrolling before the calculation regresses #85 for realized rows.
-            ContainerList.ScrollIntoView(targetRow);
-            ContainerList.UpdateLayout();
-        }
-        double? anchorContentTop = null;
-        // Virtualization can still leave an anchor unrealized; the policy then restores the clamped raw offset.
-        if (targetRow is not null && ContainerList.ContainerFromItem(targetRow) is UIElement container)
-        {
-            var currentViewportTop = container.TransformToVisual(viewport).TransformPoint(new Point());
-            anchorContentTop = viewport.VerticalOffset + currentViewportTop.Y;
-        }
-        var decision = restore.Decide(
-            offset.Value,
-            viewport.ScrollableHeight,
-            anchorViewportTop,
-            anchorContentTop,
-            targetRow is not null,
-            targetRow is not null && ContainerList.ContainerFromItem(targetRow) is not null);
-        if (decision.Offset is not double target)
-            return;
-        viewport.ChangeView(null, target, null, true);
-        if (decision.RestoreFocus && targetRow is not null)
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => RestoreFocusedRow(targetRow));
-    }
-
-    private ContainerSummary? GetFocusedRow()
-    {
-        if (XamlRoot is not { } root ||
-            FocusManager.GetFocusedElement(root) is not DependencyObject focused)
-            return null;
-        return ContainerList.ItemFromContainer(focused) is ContainerSummary row &&
-            ContainerList.SelectedItems.Contains(row)
-                ? row
-                : null;
-    }
+    // The place in the list: Containers, Images, Volumes and Networks keep it through one shared RefreshPlaceKeeper.
+    public Task ExecuteAsync() => refreshPlace.KeepAsync(pages.RefreshAsync);
 
     private ContainerSummary? FindItemByIdentity(string? id) =>
         id is { Length: > 0 }
@@ -945,37 +856,9 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
                 string.Equals(item.Id, id, StringComparison.Ordinal))
             : null;
 
-    private double? GetRowViewportTop(ContainerSummary? row, ScrollViewer? viewport)
-    {
-        if (row is null || viewport is null ||
-            !ViewModel.Items.Any(item => ReferenceEquals(item, row)) ||
-            ContainerList.ContainerFromItem(row) is not UIElement container)
-            return null;
-        return container.TransformToVisual(viewport).TransformPoint(new Point()).Y;
-    }
-
-    private void MarkRefreshInteraction(object sender, RoutedEventArgs e)
-    {
-        refreshRestore?.MarkUserInteraction();
+    // A click, a key or the wheel ends the reveal of a stale first row: the person is working in the list.
+    private void MarkRevealInteraction(object sender, RoutedEventArgs e) =>
         staleRevealState.MarkUserInteraction();
-    }
-
-    private void RestoreFocusedRow(ContainerSummary row)
-    {
-        if (!IsLoaded || XamlRoot is not { } root ||
-            !ViewModel.Items.Any(item => ReferenceEquals(item, row)) ||
-            ContainerList.ContainerFromItem(row) is not Control target ||
-            target.FocusState != FocusState.Unfocused)
-            return;
-        var focused = FocusManager.GetFocusedElement(root);
-        var focusedRow = focused is DependencyObject element
-            ? ContainerList.ItemFromContainer(element) as ContainerSummary
-            : null;
-        if (focusedRow is null ? !ReferenceEquals(focused, ContainerList) :
-            ContainerList.SelectedItems.Contains(focusedRow))
-            return;
-        target.Focus(FocusState.Programmatic);
-    }
 
     private static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
     {

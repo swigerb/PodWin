@@ -9,24 +9,42 @@ namespace PodWin.Presentation;
 public sealed record InventoryRowIdentity(string Key, string MoreName, string MoreAutomationId)
 {
     // Tags can share an image ID, so the reference is part of the key.
+    public static string KeyOf(ImageListItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return $"{item.Id}|{item.Reference}";
+    }
+
+    public static string KeyOf(NetworkListItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item.Id;
+    }
+
+    // A volume has no ID. Its name identifies it.
+    public static string KeyOf(VolumeListItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item.Name;
+    }
+
     public static InventoryRowIdentity For(ImageListItem item, IUiStrings strings)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return new($"{item.Id}|{item.Reference}",
+        return new(KeyOf(item),
             Name(strings, item.IsDangling ? item.ShortId : item.Reference), item.MoreAutomationId);
     }
 
     public static InventoryRowIdentity For(NetworkListItem item, IUiStrings strings)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return new(item.Id, Name(strings, item.Name), item.MoreAutomationId);
+        return new(KeyOf(item), Name(strings, item.Name), item.MoreAutomationId);
     }
 
-    // A volume has no ID. Its name identifies it.
     public static InventoryRowIdentity For(VolumeListItem item, IUiStrings strings)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return new(item.Name, Name(strings, item.Name), item.MoreAutomationId);
+        return new(KeyOf(item), Name(strings, item.Name), item.MoreAutomationId);
     }
 
     private static string Name(IUiStrings strings, string item)

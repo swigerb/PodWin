@@ -17,6 +17,7 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
     private readonly UISettings uiSettings = new();
     private readonly FocusRestoration emptyStateReadFocus = new();
     private readonly InventoryRows rows;
+    private readonly RefreshPlaceKeeper refreshPlace;
     private ShellPages pages = null!;
     private bool focusEmptyStateReadResult;
     private bool synchronizingRows;
@@ -31,6 +32,7 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
         InventoryColumnHeaders.Attach(VolumeInventoryHeader, VolumeList);
         rows = new(VolumeInventoryHeader, VolumeList, InventoryRowLayout.VolumesColumnsWidth,
             item => InventoryRowIdentity.For((VolumeListItem)item, pages.Strings));
+        refreshPlace = new(this, VolumeList, item => InventoryRowIdentity.KeyOf((VolumeListItem)item));
         VolumesLayout.SizeChanged += (_, args) => UpdateContentLayout(args.NewSize);
     }
 
@@ -147,8 +149,8 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
         var focusResult = focusEmptyStateReadResult;
         focusEmptyStateReadResult = false;
         // The person asked for this read, so the line that reports it says it even when it reads the same as the last one,
-        // for as long as the request lasts.
-        await LiveText.Confirming(pages.RefreshVolumesAsync, VolumesCountLine);
+        // for as long as the request lasts. The list is looked at first, and put back when the read brought the same rows.
+        await LiveText.Confirming(() => refreshPlace.KeepAsync(pages.RefreshVolumesAsync), VolumesCountLine);
         if (focusResult)
         {
             var target = ViewModel.Items.Count > 0
