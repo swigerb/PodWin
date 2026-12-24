@@ -17,7 +17,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <ScrollViewer VerticalScrollBarVisibility="Auto"
+        <ScrollViewer x:Name="FormScroll" VerticalScrollBarVisibility="Auto"
                       AutomationProperties.AutomationId="NetworkAttachScroll">
             <StackPanel MinWidth="360" Spacing="{StaticResource PodWinSpaceMedium}">
                 <!-- In the scrolling body and not in the title, so that a long name never pushes the buttons or the reason away. -->

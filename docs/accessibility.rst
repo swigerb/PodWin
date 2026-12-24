@@ -298,6 +298,20 @@ Narrator or Voice Access focuses inside the viewer can be scrolled out of view a
 by the correction, until the window runs out or a key, a click or the wheel ends it.
 No automated check covers Narrator.
 
+The Run form, and the dialogs that create a volume or a network and connect a container, bring a
+message into view when it appears (``ScrollReveal``, see ``development.rst``): the message under
+the field that you work in, with the field when both fit (when they don't, by the smallest scroll,
+so that the lower part of the field, where you type, stays in view), and the result of a preset
+action, with the button that made it. It looks again for up to half a second while the layout
+settles, scrolls without animation and never moves the focus. It ends when you click in the
+dialog, turn the wheel over the form, press a key that moves the focus or the view (Tab and
+Shift+Tab, the arrows, Page Up and Page Down, Home, End and Escape), and when the view moves in a
+way that nothing explains, such as a pan. Typing does not end it, because the message appears
+since you typed. A message is followed only while the focus is in its field, a result only while
+the focus stays on its button, and the first message after a refused Review only while the focus
+stays where it was. So focus that Narrator or Voice Access moves, which raises no key or click,
+ends it at the next look.
+
 **Open shell…** (H) is turned off in this version of PodWin, so no production build shows it; the
 interface-test build shows it with a fake launcher. When it is on, it is in each container row's
 **More** menu and in the **Actions** menu of **Container details**. When it can't be used, the
