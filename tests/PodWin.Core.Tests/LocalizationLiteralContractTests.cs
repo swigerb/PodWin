@@ -257,8 +257,6 @@ public sealed class LocalizationLiteralContractTests
             .. new[] { "Name", "Id", "Image", "Created", "State", "ExitCode", "User", "WorkingDirectory",
                 "NetworkMode", "Ports", "MountDestinations", "Networks" }
                 .Select(property => $@"src\PodWin.Presentation\ContainerDetailsViewModel.cs|{property}"),
-            @"src\PodWin.App\AgentSandboxesPage.xaml.cs|WideConnection",
-            @"src\PodWin.App\AgentSandboxesPage.xaml.cs|NarrowConnection",
             @"src\PodWin.App\AgentSandboxesPage.xaml.cs|AgentSandboxLogs_",
             @"src\PodWin.App\ContainersPage.xaml.cs|WideContainers",
             @"src\PodWin.App\ContainersPage.xaml.cs|NarrowContainers",

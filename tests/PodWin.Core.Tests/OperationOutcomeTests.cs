@@ -394,7 +394,8 @@ public sealed class OperationOutcomeTests
         Assert.Contains("pendingReveal.WindowRanOut(IsLoaded);", tick, StringComparison.Ordinal);
         Assert.Contains("RevealOnce(settleLayout: true)", startReveal, StringComparison.Ordinal);
         Assert.Contains("Bar.IsOpen = true;\n        StartReveal();", apply, StringComparison.Ordinal);
-        Assert.Contains("EndReveal();\n            Bar.IsOpen = false;", apply, StringComparison.Ordinal);
+        Assert.Contains("EndReveal();\n            reportedSpace = null;\n            Bar.IsOpen = false;", apply,
+            StringComparison.Ordinal);
 
         // Work that was queued for a window that has ended must not scroll the person's view.
         Assert.Contains("if (generation == revealGeneration)", startReveal, StringComparison.Ordinal);

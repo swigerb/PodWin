@@ -22,6 +22,13 @@ public static class InventoryRowLayout
         return listWidth < columnsWidth * scale + (wasStacked ? ReturnMargin : 0);
     }
 
+    /// <summary>
+    /// Whether a column width that a row reports can become the width of a header column. A row that has not laid out its
+    /// columns, because it shows stacked rows or was switched a moment ago, reports no width or an infinite one, and
+    /// GridLength refuses the infinite one.
+    /// </summary>
+    public static bool IsUsableColumnWidth(double width) => double.IsFinite(width) && width > 0;
+
     /// <summary>The width shared by every detail's label. Labels never take more than half of the row.</summary>
     public static double LabelWidth(IEnumerable<double> naturalWidths, double rowWidth, double spacing)
     {

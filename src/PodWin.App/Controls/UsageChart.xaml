@@ -1,0 +1,16 @@
+<UserControl
+    x:Class="PodWin.App.Controls.UsageChart"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    AutomationProperties.AccessibilityView="Raw"
+    IsHitTestVisible="False"
+    IsTabStop="False">
+    <Grid Height="44" MinWidth="96">
+        <Border Height="1" VerticalAlignment="Bottom"
+                Background="{ThemeResource ControlStrokeColorDefaultBrush}" />
+        <Canvas x:Name="Plot" Margin="0,2,0,3" />
+        <!-- Holds the theme's accent brush for the lines. The lines bind to it, so a theme change reaches them. -->
+        <Border x:Name="LineBrush" Visibility="Collapsed"
+                Background="{ThemeResource AccentFillColorDefaultBrush}" />
+    </Grid>
+</UserControl>
