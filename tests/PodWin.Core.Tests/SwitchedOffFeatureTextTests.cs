@@ -30,8 +30,8 @@ public sealed class SwitchedOffFeatureTextTests
         Func<IEnumerable<(RuntimeArchitecture Architecture, string SdkVersion)>>? Proven = null, string? OffNote = null);
 
     private const string loadIsOff =
-        "- **Load archive…** is turned off in 2.0.0. In 1.6.0 it worked on x64 PCs with Windows 11 build 26300. PodWin turns " +
-        "it on again once it has passed its check with the new WSL Containers SDK.";
+        "- **Load archive…** is turned off in 2.0.0. In 1.6.0 it worked on x64 PCs with Windows 11 build 26300 and WSL 3.1.0. " +
+        "A later update turns it on again once it has passed its check with the new WSL Containers SDK.";
 
     private static readonly Row[] rows =
     [
