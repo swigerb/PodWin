@@ -161,10 +161,15 @@ can be typed. When the person said no, or the host was not saved, the focus goes
 back to the **Add** button and the text stays in the input. A host is removed where
 it stands, so the other rows keep their objects and their buttons, and the focus
 goes to the **Remove** button of the host that took its place, else of the host
-before it, else to the input. A change that was saved (a host that was
-added, the row of the preset that was chosen) is brought into view with
-``StartBringIntoView``, without moving the focus, and not when the person scrolled
-away in the meantime. A page that got shorter or longer moves its view by itself,
+before it, else to the input. A change that was saved is brought into view without
+moving the focus, and not when the person scrolled away in the meantime: the row of
+the preset that was chosen with ``StartBringIntoView``, the row of a host that was
+added by the looks of the reveal that the forms use (``ScrollReveal``). WinUI scrolls
+for the caret of the box that has the focus a frame or two after the focus went
+there, and in a long list at large text, where the box is far above the new row, a
+single request left the view at the box and the row below it. The looks go on a
+tenth of a second apart until the view is right, and they show the box together with
+the row when both fit. A page that got shorter or longer moves its view by itself,
 so a view that moved together with its size is not counted as the scroll of the
 person. The card of a sandbox uses
 ``AgentSandboxNetwork_<id>`` for its network row and
