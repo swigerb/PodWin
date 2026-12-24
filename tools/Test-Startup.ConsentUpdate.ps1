@@ -102,7 +102,12 @@ function Expand-DistributionDetails {
     }
 }
 
-function Get-ResourceValue([string] $Name, [string] $Language = 'en-US') {
+# The text of a resource, in the language of the run unless a language is named. A run with -Language shows every text of PodWin
+# in that language, and the pseudo-locale is made out of the English text (Get-ExpectedUiText), so a step that names no language
+# reads what the app shows. The parameter has the name of the parameter of the script, so the language of the run is not read
+# here by name but through Get-SmokeResourceLanguage, which asks the scope of the script.
+function Get-ResourceValue([string] $Name, [string] $Language = '') {
+    if (-not $Language) { $Language = Get-SmokeResourceLanguage }
     $resourcePath = Join-Path $PSScriptRoot "..\src\PodWin.App\Strings\$Language\Resources.resw"
     if (-not (Test-Path -LiteralPath $resourcePath)) {
         throw "Localized resources for '$Language' were not found at '$resourcePath'."
@@ -114,9 +119,11 @@ function Get-ResourceValue([string] $Name, [string] $Language = 'en-US') {
 }
 
 # The language of the strings that a run expects: the one that -Language names, and English for the default run and for the
-# pseudo-locale, which Get-ExpectedUiText makes out of the English text.
+# pseudo-locale, which Get-ExpectedUiText makes out of the English text. It reads the parameter of the script by its scope, so that
+# a function with a parameter of the same name (Get-ResourceValue) still gets the language of the run.
 function Get-SmokeResourceLanguage {
-    if ($Language -and $Language -ine 'qps-ploc') { return $Language }
+    $run = Get-Variable -Name Language -Scope Script -ValueOnly -ErrorAction SilentlyContinue
+    if ($run -and $run -ine 'qps-ploc') { return [string] $run }
     'en-US'
 }
 

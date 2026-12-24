@@ -6,8 +6,14 @@
 
 function Get-OutcomeText([string] $Key) { Get-ExpectedUiText (Get-ResourceValue $Key) }
 
-# WinUI names the severity icon of an InfoBar for people who can't see it, for example "Warning icon".
-function Test-OutcomeSeverity($Bar, [string] $Severity) { Test-ElementText $Bar "$Severity icon" }
+# WinUI names the severity icon of an InfoBar for people who can't see it, for example "Warning icon". The name is WinUI's own text, in
+# the language of the run (the pseudo-locale only changes the text of PodWin, so it stays English), and only the English names are
+# known here. A run in another language proves the texts and the layout of PodWin; the severity is proved by the runs in English and
+# by the tests of the view models, so there the bar has to be there, and no more is asked of its icon.
+function Test-OutcomeSeverity($Bar, [string] $Severity) {
+    if ((Get-SmokeResourceLanguage) -notlike 'en*') { return $null -ne $Bar }
+    Test-ElementText $Bar "$Severity icon"
+}
 
 # What a result on the Images page has to show depends on the room it has. The rule is on ImagesVerticalBudget; these are
 # the modes that the harness checks it in.

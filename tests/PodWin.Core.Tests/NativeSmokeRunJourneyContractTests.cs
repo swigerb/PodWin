@@ -685,9 +685,13 @@ public sealed class NativeSmokeRunJourneyContractTests
         Assert.Matches(
             @"(?s)function Connect-ContainerRunOwnedSession \{.*?Wait-ForUi \{ Visible-Name \$createTitle \} 'Run journey create consent title'.*?\}",
             script);
-        Assert.Matches(
-            @"(?s)Assert-RunningOwnedSessionFlyout 'Run journey owned session' 'Connected · PodWin session'",
-            script);
+        // The badge says the state and the name of the session in the language of the run, from the resources of the status.
+        var setup = FunctionBody(script, "Connect-ContainerRunOwnedSession");
+        Assert.Contains(
+            "$connected = (Get-ResourceValue 'SessionStatusConnected') -f (Get-ResourceValue 'SessionStatusOwnedName')", setup,
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-RunningOwnedSessionFlyout 'Run journey owned session' $connected", setup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Connected · PodWin session", setup, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1671,7 +1675,7 @@ public sealed class NativeSmokeRunJourneyContractTests
         ["setup-order"] = "Open-SessionFlyout|Invoke-Button:CreateOwnedSessionButton|Continue-DefaultSessionSetup|" +
             "Invoke-Button:PrimaryButton|Assert-RunningOwnedSessionFlyout|Close-SessionFlyout|Select-Navigation:NavigateImages|" +
             "Wait=Run journey create consent title|Visible=[SessionLaunchCreateConnectTitle]PodWin|" +
-            "Badge=Run journey owned session|BadgeText=Connected · PodWin session",
+            "Badge=Run journey owned session|BadgeText=[SessionStatusConnected][SessionStatusOwnedName]{0}",
         ["setup-throws"] = "THREW:setup boom;navigated=False",
         ["connect-assert-throws"] = "THREW:not running;navigated=False"
     };

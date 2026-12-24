@@ -197,7 +197,9 @@ function Connect-ContainerRunOwnedSession {
     $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
     $null = Wait-ForUi { Visible-Name $createTitle } 'Run journey create consent title'
     Invoke-Button 'PrimaryButton'
-    Assert-RunningOwnedSessionFlyout 'Run journey owned session' 'Connected · PodWin session'
+    # The badge says the state and the name of the session, in the language of the run, as the status button of the title bar does.
+    $connected = (Get-ResourceValue 'SessionStatusConnected') -f (Get-ResourceValue 'SessionStatusOwnedName')
+    Assert-RunningOwnedSessionFlyout 'Run journey owned session' $connected
     Close-SessionFlyout
 }
 

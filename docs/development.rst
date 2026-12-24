@@ -1809,6 +1809,11 @@ actions stay off until it ends.
 
 The ``-ContainerCopy`` harness scenario runs alone, except with ``-PseudoLocale`` or ``-Language <locale>``, which
 only change the texts that it expects (the sizes and the progress text are built from the resources of that language, too).
+Every step reads its texts in the language of the run: ``Get-ResourceValue`` names no language by itself and reads the one of
+``-Language`` (English for the default run and for the pseudo-locale, which ``Get-ExpectedUiText`` makes out of the English text), so
+the steps that every journey shares (the setup of the session, its create consent, the badge of the connected session, the consent
+at the close) need no copy of their own. The name of the icon of a result is WinUI's text in that language, so a run in another
+language asks only for the result, and the English runs ask for the icon.
 The hosted list of ``ui-journeys.yml`` runs it in English and in ``fr-FR``, the longest language, in each of its three modes.
 It launches the NativeSmoke build with
 ``--native-smoke-container-copy`` and exactly one ``--native-smoke-copy-root=<existing absolute
