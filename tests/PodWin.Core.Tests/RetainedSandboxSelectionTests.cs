@@ -343,11 +343,11 @@ public sealed class RetainedSandboxSelectionTests
             Assert.False(item.RemoveCommand.CanExecute(null));
             Assert.True(item.IsWorking);
         });
-        await h.Item(second).RequestSelectionAsync(true);
+        await h.Item(second).RequestSelectionAsync(true).Within();
         Assert.False(h.Item(second).IsSelected);
 
         release.SetResult();
-        await running;
+        await running.Within();
 
         Assert.False(h.View.IsBusy);
         Assert.False(h.Gate.IsBusy);
@@ -410,7 +410,7 @@ public sealed class RetainedSandboxSelectionTests
         Assert.Null(h.Gate.TryEnter());
 
         release.Set();
-        await running;
+        await running.Within();
 
         Assert.False(h.Gate.IsBusy);
         Assert.Equal([first], h.Ended);
@@ -726,7 +726,7 @@ public sealed class RetainedSandboxSelectionTests
         Assert.Equal("Stopping after the sandbox that is being removed…", h.View.BatchStatus);
         Assert.False(h.View.CancelBatchCommand.CanExecute(null));
         release.Set();
-        await running;
+        await running.Within();
 
         Assert.Equal([first], h.Store.Acquired);
         Assert.StartsWith("Removed 1.00 GB", h.View.BatchResults.Single(result => result.Id == first).Text, StringComparison.Ordinal);
@@ -760,7 +760,7 @@ public sealed class RetainedSandboxSelectionTests
         Assert.True(h.View.CancelBatchCommand.CanExecute(null));
 
         h.View.CancelBatchCommand.Execute(null);
-        await running;
+        await running.Within();
 
         Assert.Equal(0, h.Confirmation.Calls);
         Assert.Equal(0, h.Store.AcquireCalls);
@@ -794,7 +794,7 @@ public sealed class RetainedSandboxSelectionTests
         Assert.True(h.Item(first).IsCancelable);
 
         h.View.CancelBatchCommand.Execute(null);
-        await running;
+        await running.Within();
 
         Assert.Equal(before + 2, h.Runner.Calls);
         Assert.All(h.Locks.Values, held => Assert.Equal(0, held.DeleteCalls));
@@ -834,11 +834,11 @@ public sealed class RetainedSandboxSelectionTests
             Assert.False(item.RemoveCommand.CanExecute(null));
         });
         Assert.Equal("Removing… This can't be canceled.", h.Item(first).Detail);
-        await h.View.RemoveSelectedAsync();
+        await h.View.RemoveSelectedAsync().Within();
         Assert.Equal(1, h.Confirmation.Calls);
 
         release.Set();
-        await running;
+        await running.Within();
 
         Assert.False(h.View.CancelBatchCommand.CanExecute(null));
         Assert.True(h.View.RefreshCommand.CanExecute(null));
@@ -886,11 +886,11 @@ public sealed class RetainedSandboxSelectionTests
         var running = h.View.RemoveSelectedAsync();
         await reviewing.Task.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.False(h.View.CancelBatchCommand.CanExecute(null));
-        await h.View.RemoveSelectedAsync();
+        await h.View.RemoveSelectedAsync().Within();
         Assert.Equal(1, h.Confirmation.Calls);
 
         answer.SetResult(false);
-        await running;
+        await running.Within();
         Assert.Equal(1, h.Confirmation.Calls);
     }
 
@@ -932,7 +932,7 @@ public sealed class RetainedSandboxSelectionTests
         h.Dispose();
         Assert.False(h.Gate.IsBusy);
         release.Set();
-        await running;
+        await running.Within();
 
         Assert.Equal([first], h.Store.Acquired);
         Assert.False(h.Gate.IsBusy);

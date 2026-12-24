@@ -158,9 +158,9 @@ public sealed class StorageInsightsViewModelTests
         Assert.False(h.View.HasMeasurement);
 
         hold!.Dispose();
-        await Task.Delay(100);
-        for (var attempt = 0; attempt < 100 && h.Meter.Calls == 0; attempt++)
-            await Task.Delay(50);
+        // The state that the person sees, not the call that the meter counted: the measurement ends after that call.
+        await StorageTestWait.UntilAsync(
+            () => !h.View.IsMeasuring && h.View.HasMeasurement && !h.Gate.IsBusy, "the card measured once and freed the gate");
 
         Assert.Equal(1, h.Meter.Calls);
         Assert.True(h.View.HasMeasurement);

@@ -203,6 +203,33 @@ internal sealed class StorageImmediateProgress(Action<int> report) : IProgress<i
     public void Report(int value) => report(value);
 }
 
+// A limit on every wait of the storage tests. A regression that keeps an operation from ending fails the test with a timeout,
+// and a hosted runner isn't held until the job's own limit.
+internal static class StorageTestWait
+{
+    public static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
+
+    public static Task Within(this Task task) => task.WaitAsync(Limit);
+
+    public static Task<T> Within<T>(this Task<T> task) => task.WaitAsync(Limit);
+
+    // Waits for a state, not for a call that was counted in the middle of an operation: the continuation after that call may
+    // not have run yet.
+    public static async Task UntilAsync(Func<bool> state, string what)
+    {
+        using var timeout = new CancellationTokenSource(Limit);
+        try
+        {
+            while (!state())
+                await Task.Delay(10, timeout.Token);
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+            throw new TimeoutException($"Waited {Limit.TotalSeconds:0} seconds for: {what}.");
+        }
+    }
+}
+
 internal static class StorageEntries
 {
     public static readonly DateTimeOffset Used = new(2026, 11, 20, 15, 30, 0, TimeSpan.Zero);

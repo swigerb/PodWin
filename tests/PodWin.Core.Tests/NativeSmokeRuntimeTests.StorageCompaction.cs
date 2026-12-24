@@ -34,15 +34,15 @@ public sealed partial class NativeSmokeRuntimeTests
         view.AttachConfirmation(confirmation);
 
         // The five measurements that the journey makes before it compacts: two visits, the canceled one, and two more.
-        await view.ActivateAsync();
-        await view.MeasureAsync();
+        await view.ActivateAsync().Within();
+        await view.MeasureAsync().Within();
         var third = view.MeasureAsync();
         Assert.True(SpinWait.SpinUntil(() => runtime.Trace.Split(',').Length == 3, TimeSpan.FromSeconds(10)),
             "The third measurement did not start.");
         view.CancelMeasureCommand.Execute(null);
         await third.WaitAsync(TimeSpan.FromSeconds(10));
-        await view.MeasureAsync();
-        await view.MeasureAsync();
+        await view.MeasureAsync().Within();
+        await view.MeasureAsync().Within();
         var prior = runtime.Trace;
         Assert.Equal(5, prior.Split(',').Length);
 
@@ -147,7 +147,7 @@ public sealed partial class NativeSmokeRuntimeTests
 
         // 1. The review is declined by its default.
         confirmation.Accept = false;
-        await view.CompactAsync(rows["Session"]);
+        await view.CompactAsync(rows["Session"]).Within();
         AssertReview(Assert.Single(confirmation.Contents), "SessionReview");
         AssertBanner("Declined");
         Assert.Equal(traces[1], runtime.Trace);
@@ -155,16 +155,20 @@ public sealed partial class NativeSmokeRuntimeTests
         // 2. The first compaction reports 35 percent and waits; Cancel asks for it to end, and the disk is as it was.
         confirmation.Accept = true;
         var running = view.CompactAsync(rows["Session"]);
-        Assert.True(SpinWait.SpinUntil(() => view.CompactionPercent == 35, TimeSpan.FromSeconds(10)),
-            "The compaction did not report 35 percent.");
-        Assert.Equal(expected.GetProperty("Running").GetString(), view.CompactionStatus);
+        var runningText = expected.GetProperty("Running").GetString();
+        // The percentage and the text are two properties that the progress sets one after the other, so the test waits for
+        // the state that it asserts and not for the first of the two.
+        Assert.True(SpinWait.SpinUntil(
+                () => view.CompactionPercent == 35 && view.CompactionStatus == runningText, TimeSpan.FromSeconds(10)),
+            $"The compaction did not report 35 percent. The card says: {view.CompactionStatus}");
+        Assert.Equal(runningText, view.CompactionStatus);
         view.CancelCompactionCommand.Execute(null);
         await running.WaitAsync(TimeSpan.FromSeconds(10));
         AssertBanner("Canceled");
         Assert.Equal(traces[2], runtime.Trace);
 
         // 3. The second one gives back 1.5 GB, and the card measures the smaller disk.
-        await view.CompactAsync(rows["Session"]);
+        await view.CompactAsync(rows["Session"]).Within();
         AssertBanner("Freed");
         Assert.Equal(expected.GetProperty("SessionSizeAfter").GetProperty("Name").GetString(), rows["Session"].SizeName);
         Assert.Equal(expected.GetProperty("SessionSizeAfter").GetProperty("Total").GetString(), view.TotalText);
@@ -172,13 +176,13 @@ public sealed partial class NativeSmokeRuntimeTests
 
         // 4. The third finds nothing to give back.
         var ids = expected.GetProperty("Offered").EnumerateObject().Select(item => item.Name).ToArray();
-        await view.CompactAsync(rows[ids[1]]);
+        await view.CompactAsync(rows[ids[1]]).Within();
         AssertReview(confirmation.Content!, "CReview");
         AssertBanner("Nothing");
         Assert.Equal(traces[4], runtime.Trace);
 
         // 5. The fourth finds the disk open in another program.
-        await view.CompactAsync(rows[ids[2]]);
+        await view.CompactAsync(rows[ids[2]]).Within();
         AssertReview(confirmation.Content!, "AReview");
         AssertBanner("Refused");
         Assert.Equal(traces[5], runtime.Trace);

@@ -622,8 +622,9 @@ public sealed class StorageInsightsCompactionTests
         Assert.Equal(measures, h.Meter.Calls);
         answer.SetResult(false);
         await run.WaitAsync(TimeSpan.FromSeconds(5));
-        for (var attempt = 0; attempt < 100 && h.Meter.Calls == measures; attempt++)
-            await Task.Delay(50);
+        // The state, not the call that the meter counted: the measurement ends after that call.
+        await StorageTestWait.UntilAsync(
+            () => h.Meter.Calls == measures + 1 && !h.View.IsMeasuring && !h.Gate.IsBusy, "the card measured once");
 
         Assert.Equal(measures + 1, h.Meter.Calls);
         Assert.Empty(h.Compactor.Disks);

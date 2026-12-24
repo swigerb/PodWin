@@ -337,9 +337,9 @@ public sealed class DiskCompactionServiceTests
         };
 
         var running = h.Service.CompactAsync(review, null, cancel.Token);
-        await started.Task;
+        await started.Task.Within();
         await cancel.CancelAsync();
-        var result = await running;
+        var result = await running.Within();
 
         Assert.Equal(DiskCompactionOutcome.Canceled, result.Outcome);
         Assert.Equal(5_000_000, result.BytesBefore);
@@ -415,10 +415,10 @@ public sealed class DiskCompactionServiceTests
         };
 
         var first = h.Service.CompactAsync(review, null, default);
-        await started.Task;
-        var second = await h.Service.CompactAsync(review, null, default);
+        await started.Task.Within();
+        var second = await h.Service.CompactAsync(review, null, default).Within();
         release.SetResult();
-        var finished = await first;
+        var finished = await first.Within();
 
         Assert.Equal(DiskCompactionRefusal.InUse, second.Refusal);
         Assert.Equal(DiskCompactionOutcome.Freed, finished.Outcome);
