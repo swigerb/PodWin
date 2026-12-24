@@ -83,6 +83,45 @@ public sealed class VirtualDiskCompactorTests : IDisposable
         Assert.Equal(before, File.ReadAllBytes(path));
     }
 
+    // The holders in the next two tests are the realistic ones: a backup tool, an indexer or a VM keeps the file open and lets
+    // everybody else read, write and delete it. A holder that shares nothing is stopped by the pin as well. These are stopped
+    // only by the exclusive open that asks for sharing nothing, so they prove that open.
+    [Fact]
+    public async Task ADiskThatAnotherProgramHasOpenAndSharesReadsWritesAndDeletesIsRefusedAsInUseAndIsNotTouched()
+    {
+        var path = CreateDisk();
+        var disk = DescribeForReview(path);
+        var before = File.ReadAllBytes(path);
+        using var held = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+
+        var result = await new VirtualDiskCompactor().CompactAsync(disk, null, default);
+
+        Assert.Equal(VirtualDiskCompactionOutcome.Refused, result.Outcome);
+        Assert.Equal(DiskCompactionRefusal.InUse, result.Refusal);
+        Assert.Equal(disk.AllocatedBytes, result.BytesBefore);
+        Assert.Equal(disk.AllocatedBytes, result.BytesAfter);
+        held.Dispose();
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public async Task ADiskThatAnotherProgramOnlyReadsAndSharesEverythingIsRefusedAsInUseAndIsNotTouched()
+    {
+        var path = CreateDisk();
+        var disk = DescribeForReview(path);
+        var before = File.ReadAllBytes(path);
+        using var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
+        var result = await new VirtualDiskCompactor().CompactAsync(disk, null, default);
+
+        Assert.Equal(VirtualDiskCompactionOutcome.Refused, result.Outcome);
+        Assert.Equal(DiskCompactionRefusal.InUse, result.Refusal);
+        Assert.Equal(disk.AllocatedBytes, result.BytesBefore);
+        Assert.Equal(disk.AllocatedBytes, result.BytesAfter);
+        held.Dispose();
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
     [Fact]
     public async Task AFileThatIsNotTheReviewedOneIsRefusedAsChangedAndIsNotTouched()
     {

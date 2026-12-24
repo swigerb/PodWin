@@ -131,6 +131,68 @@ public sealed class VirtualDiskCompactorNativeTests : IDisposable
         Assert.Equal(["open"], native.Calls);
     }
 
+    // ----- the file that is opened is the file that was reviewed -----
+
+    [Fact]
+    public async Task AFileThatIsReplacedAfterTheExclusiveCheckIsRefusedAsChangedAndNothingIsStarted()
+    {
+        var native = new FakeNative(Done());
+        var path = CreateFile();
+        var disk = Review(path);
+        var original = File.ReadAllBytes(path);
+        var replacement = "Another file, created after the exclusive check."u8.ToArray();
+        // The exclusive handle is closed here, so the person's own rights can still move the file and create another one.
+        var compactor = new VirtualDiskCompactor(native, endWait, kept.Add, () =>
+        {
+            File.Move(path, path + ".reviewed");
+            File.WriteAllBytes(path, replacement);
+        });
+
+        var result = await compactor.CompactAsync(disk, null, default);
+
+        Assert.Equal(VirtualDiskCompactionOutcome.Refused, result.Outcome);
+        Assert.Equal(DiskCompactionRefusal.Changed, result.Refusal);
+        Assert.Empty(native.Calls);
+        Assert.Empty(kept);
+        // Neither file was touched, and the one that PodWin opened to pin is closed again.
+        Assert.Equal(original, File.ReadAllBytes(path + ".reviewed"));
+        Assert.Equal(replacement, File.ReadAllBytes(path));
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+        }
+    }
+
+    // ----- canceling -----
+
+    [Fact]
+    public async Task ACancelAsksWindowsToEndTheOperationOnceAndAnErrorThatEndsItIsStillACancel()
+    {
+        // Windows ends a canceled operation with an error code of its own (995, operation aborted).
+        var native = new FakeNative(Running(10), Done(995));
+        using var cancel = new CancellationTokenSource();
+        var disk = Review(CreateFile());
+
+        var result = await Compactor(native).CompactAsync(disk, new Canceling(cancel), cancel.Token);
+
+        Assert.Equal(VirtualDiskCompactionOutcome.Canceled, result.Outcome);
+        Assert.Equal(DiskCompactionRefusal.None, result.Refusal);
+        Assert.Null(result.ErrorCode);
+        Assert.Equal(["open", "start", "progress", "cancel", "wait:poll", "progress", "release", "close"], native.Calls);
+    }
+
+    [Fact]
+    public async Task AnOperationThatFinishedWhileTheCancelArrivedIsReportedAsCompleted()
+    {
+        var native = new FakeNative(Running(10), Done());
+        using var cancel = new CancellationTokenSource();
+        var disk = Review(CreateFile());
+
+        var result = await Compactor(native).CompactAsync(disk, new Canceling(cancel), cancel.Token);
+
+        Assert.Equal(VirtualDiskCompactionOutcome.Completed, result.Outcome);
+        Assert.Null(result.ErrorCode);
+    }
+
     private VirtualDiskCompactor Compactor(FakeNative native) => new(native, endWait, kept.Add);
 
     private string CreateFile()
@@ -213,6 +275,12 @@ public sealed class VirtualDiskCompactorNativeTests : IDisposable
     private sealed class Collecting(List<int> seen) : IProgress<int>
     {
         public void Report(int value) => seen.Add(value);
+    }
+
+    // The person cancels while Windows works: the first progress that arrives cancels the token, on the thread that polls.
+    private sealed class Canceling(CancellationTokenSource source) : IProgress<int>
+    {
+        public void Report(int value) => source.Cancel();
     }
 
     private sealed class Throwing : IProgress<int>

@@ -413,6 +413,7 @@ public sealed class StorageInsightsCompactionTests
     public async Task CancelingARunningCompactionAsksWindowsToEndItAndNothingChangesTheStatusBack()
     {
         using var h = await OpenAsync();
+        var measures = h.Meter.Calls;
         var running = new TaskCompletionSource<IProgress<int>>(TaskCreationOptions.RunContinuationsAsynchronously);
         CancellationToken seen = default;
         h.Compactor.Action = async (_, percent, token) =>
@@ -448,6 +449,8 @@ public sealed class StorageInsightsCompactionTests
         Assert.False(h.View.IsCompactionRunning);
         Assert.False(h.Gate.IsBusy);
         Assert.False(h.View.CancelCompactionCommand.CanExecute(null));
+        // A canceled compaction may have left the file smaller, so the card measures it again.
+        Assert.Equal(measures + 1, h.Meter.Calls);
     }
 
     [Fact]

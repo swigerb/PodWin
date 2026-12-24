@@ -39,6 +39,7 @@ public sealed class VirtualDiskCompactor : IVirtualDiskCompactor
     private readonly IVirtualDiskNative native;
     private readonly TimeSpan waitForEnd;
     private readonly Action<SafeFileHandle> keepOpen;
+    private readonly Action? beforePin;
 
     public VirtualDiskCompactor() : this(new NativeVirtualDisk(), endAfterCancel, KeepOpenUntilPodWinCloses)
     {
@@ -47,11 +48,14 @@ public sealed class VirtualDiskCompactor : IVirtualDiskCompactor
     /// <param name="native">The calls to Windows. A test stands in for them and records their order.</param>
     /// <param name="waitForEnd">How long to wait for an operation that was canceled because its progress couldn't be read.</param>
     /// <param name="keepOpen">Takes a file that has to stay open because Windows may still work on the disk.</param>
-    internal VirtualDiskCompactor(IVirtualDiskNative native, TimeSpan waitForEnd, Action<SafeFileHandle> keepOpen)
+    /// <param name="beforePin">Runs after the exclusive check has closed and before the pin opens. A test replaces the file here.</param>
+    internal VirtualDiskCompactor(
+        IVirtualDiskNative native, TimeSpan waitForEnd, Action<SafeFileHandle> keepOpen, Action? beforePin = null)
     {
         this.native = native;
         this.waitForEnd = waitForEnd;
         this.keepOpen = keepOpen;
+        this.beforePin = beforePin;
     }
 
     public Task<VirtualDiskCompactionResult> CompactAsync(
@@ -88,6 +92,8 @@ public sealed class VirtualDiskCompactor : IVirtualDiskCompactor
                     return Refused(exclusiveRefusal, before);
                 before = state.AllocatedBytes;
             }
+
+            beforePin?.Invoke();
 
             // Reads and writes stay shared, deletes don't: the file can't be replaced while Windows works on it.
             pin = DiskFileProbe.Open(disk.Path, DiskFileProbe.ReadData, FileShare.ReadWrite, out var pinError);

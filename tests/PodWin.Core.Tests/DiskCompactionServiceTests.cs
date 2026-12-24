@@ -236,13 +236,30 @@ public sealed class DiskCompactionServiceTests
         Assert.Equal(0, result.BytesFreed);
     }
 
-    [Fact]
-    public async Task ADiskThatIsNotTheReviewedOneIsRefusedAndNeverCompacted()
+    // The compactor opens the disk that the second check found, so this comparison is the only guard that the disk is the one
+    // that the person reviewed. Every part of the identity has to count: the volume, the index of the file, and the path.
+    [Theory]
+    [InlineData("index")]
+    [InlineData("volume")]
+    [InlineData("path")]
+    public async Task ADiskThatIsNotTheReviewedOneIsRefusedWhicheverPartOfItsIdentityChangedAndNeverCompacted(string changed)
     {
         var h = new Harness();
         var review = await h.ReviewSandboxAsync();
-        // The folder now holds another file under the same name: its index is not the one that the person reviewed.
-        h.Store.Entries = [EntryWithDiskIndex(99)];
+        switch (changed)
+        {
+            // The folder now holds another file under the same name: its index is not the one that the person reviewed.
+            case "index":
+                h.Store.Entries = [EntryWithDisk(item => item with { FileIndex = 99 })];
+                break;
+            // The same index on another volume is another file.
+            case "volume":
+                h.Store.Entries = [EntryWithDisk(item => item with { VolumeSerialNumber = 2 })];
+                break;
+            default:
+                h.Source.SandboxFolder = @"C:\fake\moved";
+                break;
+        }
 
         var result = await h.Service.CompactAsync(review, null, default);
 
@@ -446,13 +463,13 @@ public sealed class DiskCompactionServiceTests
         public void Report(int value) => seen.Add(value);
     }
 
-    private static RetainedSandboxStorageEntry EntryWithDiskIndex(ulong index)
+    private static RetainedSandboxStorageEntry EntryWithDisk(
+        Func<RetainedSandboxStorageObject, RetainedSandboxStorageObject> change)
     {
         var entry = StorageEntries.Removable(sandbox, 5_000_000 + 4096, used);
         return entry with
         {
-            Objects = [.. entry.Objects.Select(item =>
-                item.RelativePath == @"storage\storage.vhdx" ? item with { FileIndex = index } : item)]
+            Objects = [.. entry.Objects.Select(item => item.RelativePath == @"storage\storage.vhdx" ? change(item) : item)]
         };
     }
 }
