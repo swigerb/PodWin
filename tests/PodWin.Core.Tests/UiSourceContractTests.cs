@@ -355,10 +355,23 @@ public sealed class UiSourceContractTests
             "{StaticResource PodWinStateAttentionPillStyle}",
             "{StaticResource PodWinStateNeutralPillStyle}"
         ], template.Descendants(presentation + "Border").Select(border => (string?)border.Attribute("Style")));
-        var moreIcon = Assert.Single(template.Descendants(presentation + "FontIcon"));
-        Assert.Equal("\uE712", (string?)moreIcon.Attribute("Glyph"));
+        var icons = template.Descendants(presentation + "FontIcon").ToArray();
+        var moreIcon = Assert.Single(icons, icon => (string?)icon.Attribute("Glyph") == "\uE712");
         Assert.Equal("Segoe Fluent Icons", (string?)moreIcon.Attribute("FontFamily"));
         Assert.Equal("Raw", (string?)moreIcon.Attribute("AutomationProperties.AccessibilityView"));
+        // Health is an icon and a word, never a color alone. Each icon has its own theme color and its own state.
+        Assert.Equal(
+        [
+            ("\uE930", "{ThemeResource SystemFillColorSuccessBrush}", "{x:Bind local:ContainerStateVisibility.Healthy(State, Status)}"),
+            ("\uEA39", "{ThemeResource SystemFillColorCriticalBrush}", "{x:Bind local:ContainerStateVisibility.Unhealthy(State, Status)}"),
+            ("\uE823", "{ThemeResource SystemFillColorCautionBrush}", "{x:Bind local:ContainerStateVisibility.Starting(State, Status)}")
+        ], icons.Where(icon => icon != moreIcon).Select(icon => (
+            (string?)icon.Attribute("Glyph"), (string?)icon.Attribute("Foreground"), (string?)icon.Attribute("Visibility"))));
+        Assert.All(icons.Where(icon => icon != moreIcon), icon =>
+        {
+            Assert.Equal("Segoe Fluent Icons", (string?)icon.Attribute("FontFamily"));
+            Assert.Equal("Raw", (string?)icon.Attribute("AutomationProperties.AccessibilityView"));
+        });
 
         Assert.Equal(
         [
@@ -366,7 +379,8 @@ public sealed class UiSourceContractTests
             "{x:Bind local:ContainerRowText.StateLabel(State)}",
             "{x:Bind local:ContainerRowText.StateLabel(State)}",
             "{x:Bind local:ContainerRowText.StateLabel(State)}",
-            "{x:Bind local:ContainerRowText.StateStatus(Status)}",
+            "{x:Bind local:ContainerRowText.StateStatus(State, Status)}",
+            "{x:Bind local:ContainerRowText.HealthLabel(State, Status)}",
             "{x:Bind local:ContainerRowText.Display(Ports)}"
         ], template.Descendants(presentation + "TextBlock").Select(text => (string?)text.Attribute("Text")));
 
@@ -392,12 +406,15 @@ public sealed class UiSourceContractTests
         var menu = buttons[1].Element(presentation + "Button.Flyout")!.Element(presentation + "MenuFlyout")!;
         Assert.Equal("RowActions_Opening", (string?)menu.Attribute("Opening"));
         var actions = menu.Elements(presentation + "MenuFlyoutItem").ToArray();
-        Assert.Equal(["CopyRowId_Click", "RowLogs_Click", "RowShell_Click", null, "Start_Click", "Stop_Click",
+        Assert.Equal(["CopyRowId_Click", "RowLogs_Click", "RowCopyFrom_Click", "RowCopyTo_Click", "RowShell_Click", null,
+                "Start_Click", "Stop_Click",
                 "Restart_Click", "Delete_Click", null],
             actions.Select(action => (string?)action.Attribute("Click")));
         Assert.Equal([
                 "{x:Bind local:ContainerRowText.CopyIdActionId(Id)}",
                 "{x:Bind local:ContainerRowText.LogsActionId(Id)}",
+                "{x:Bind local:ContainerRowText.CopyFromActionId(Id)}",
+                "{x:Bind local:ContainerRowText.CopyToActionId(Id)}",
                 "{x:Bind local:ContainerRowText.ShellActionId(Id)}",
                 "{x:Bind local:ContainerRowText.ShellReasonId(Id)}",
                 "{x:Bind local:ContainerRowText.StartActionId(Id)}",
@@ -468,8 +485,9 @@ public sealed class UiSourceContractTests
             .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
             .Where(id => id is not null)
             .ToArray();
-        Assert.Equal(15, ids.Length);
+        Assert.Equal(18, ids.Length);
         Assert.All(ids, id => Assert.StartsWith("{x:Bind ", id));
+        Assert.Contains("{x:Bind local:ContainerRowText.HealthCellId(Id)}", ids);
     }
 
     [Fact]

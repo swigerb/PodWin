@@ -1,0 +1,53 @@
+<ContentDialog
+    x:Class="PodWin.App.ContainerCopyToDialog"
+    x:Uid="ContainerCopyToDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:PodWin.App.Controls"
+    AutomationProperties.AutomationId="ContainerCopyToDialog"
+    DefaultButton="Close"
+    IsPrimaryButtonEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
+    Opened="Dialog_Opened" Closing="Dialog_Closing" PrimaryButtonClick="Dialog_PrimaryButtonClick">
+    <ScrollViewer x:Name="FormScroll" AutomationProperties.AutomationId="ContainerCopyToScroll"
+                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+            <TextBlock Text="{x:Bind ViewModel.ContainerLabel}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                       Style="{StaticResource PodWinSectionTitleStyle}"
+                       AutomationProperties.AutomationId="ContainerCopyToContainer" />
+            <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                <TextBlock x:Uid="ContainerCopyToSourceLabel" TextWrapping="Wrap"
+                           Style="{StaticResource PodWinCaptionStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.SourceText, Mode=OneWay}" TextWrapping="Wrap"
+                           IsTextSelectionEnabled="True"
+                           AutomationProperties.AutomationId="ContainerCopyToSource" />
+                <TextBlock Text="{x:Bind ViewModel.PlanText, Mode=OneWay}" TextWrapping="Wrap"
+                           Style="{StaticResource PodWinCaptionStyle}"
+                           AutomationProperties.AutomationId="ContainerCopyToPlan" />
+                <!-- The two choose buttons keep their size and move to a second line when the text is large or long. -->
+                <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                                  RowSpacing="{StaticResource PodWinSpaceSmall}">
+                    <Button x:Name="ChooseFileButton" x:Uid="ContainerCopyToChooseFile" Click="ChooseFile_Click"
+                            IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
+                            AutomationProperties.AutomationId="ContainerCopyToChooseFile" />
+                    <Button x:Uid="ContainerCopyToChooseFolder" Click="ChooseFolder_Click"
+                            IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
+                            AutomationProperties.AutomationId="ContainerCopyToChooseFolder" />
+                </controls:WrapRow>
+            </StackPanel>
+            <TextBox x:Name="FolderBox" x:Uid="ContainerCopyToFolder"
+                     AutomationProperties.AutomationId="ContainerCopyToFolder"
+                     IsSpellCheckEnabled="False"
+                     Text="{x:Bind ViewModel.Folder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                     TextChanged="Folder_TextChanged" />
+            <TextBlock x:Uid="ContainerCopyToSignpost" TextWrapping="Wrap"
+                       AutomationProperties.AutomationId="ContainerCopyToSignpost"
+                       Style="{StaticResource PodWinCaptionStyle}" />
+            <InfoBar x:Name="IssueBar" x:Uid="ContainerCopyToIssue"
+                     AutomationProperties.AutomationId="ContainerCopyToIssue"
+                     AutomationProperties.LiveSetting="Assertive"
+                     Severity="Error" IsClosable="False"
+                     IsOpen="{x:Bind ViewModel.HasIssue, Mode=OneWay}"
+                     Message="{x:Bind ViewModel.Issue, Mode=OneWay}" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

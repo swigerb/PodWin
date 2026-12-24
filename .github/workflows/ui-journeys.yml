@@ -52,7 +52,7 @@ jobs:
             '-ImageLoad -MinimumSize', '-ImageLoad -PseudoLocale', '-ImageTag', '-ImageTag -MinimumSize', '-ImageTag -PseudoLocale'
             '-Volumes', '-Volumes -MinimumSize', '-Volumes -RightToLeft', '-Volumes -PseudoLocale'
             '-ContainerRun', '-PullAndRun', '-ContainerShell', '-ContainerStart', '-ContainerDetails', '-Events'
-            '-ContainerActions', '-ContainerActions -PseudoLocale'
+            '-ContainerActions', '-ContainerActions -PseudoLocale', '-ContainerCopy', '-ContainerCopy -Language fr-FR'
             '-AgentSandboxes', '-AgentSandboxMcpEnable', '-AgentSandboxKill', '-AgentOperationConsent'
             '-HumanTrialFull', '-HumanTrialDecline', '-HumanTrialBusy', '-HumanTrialTimeout', '-HumanTrialStop'
             '-HumanTrialListenerOff', '-HumanTrialProbes', '-CloseWithDialog'

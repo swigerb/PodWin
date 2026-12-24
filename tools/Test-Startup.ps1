@@ -4,10 +4,16 @@ Runs native UIA checks against a compiled, fake-only NativeSmoke payload.
 .DESCRIPTION
 ContainerDetails selects a bounded Light-theme details check instead of the
 general startup checks, including the exact three-tab set and visible text of
-published-port rows.
+published-port rows. Its container list also carries one container for each
+health state. After the general checks it opens the details of each of them and
+checks the Health, Failures in a row and Last health check values, and that no
+health command output reaches the inspect JSON.
 ContainerActions selects a full-ID, running synthetic container in Dark theme,
 opens and cancels Stop and Delete confirmations, verifies their exact target and
-default-off Delete options, and requires zero container mutations.
+default-off Delete options, and requires zero container mutations. Its list also
+carries the health containers. Before the confirmations it checks that three
+rows show Healthy, Unhealthy and Starting as an icon and a word, and that two
+rows show nothing.
 ContainerStart selects a full-ID, exited synthetic container, verifies Start is
 offered in row and details actions, accepts exact-target consent, and requires one
 Start and a refresh that observes Running.
@@ -382,6 +388,7 @@ param(
     [switch] $ContainerActions,
     [switch] $ContainerStart,
     [switch] $ContainerRun,
+    [switch] $ContainerCopy,
     [switch] $PullAndRun,
     [switch] $ContainerShell,
     [switch] $PrerequisiteRetry,
@@ -494,6 +501,13 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
             throw ("Invalid native smoke scenario combination: -ContainerRun -{0}." -f $option)
         }
     }
+    # The app accepts --native-smoke-container-copy with the folder of its scenario. A language or the pseudo-locale only
+    # changes the text that it shows. Another architecture and right-to-left layout are not part of this scenario.
+    foreach ($option in @('UnknownArchitecture', 'RightToLeft')) {
+        if ($boundScenarios -contains 'ContainerCopy' -and $BoundParameters.ContainsKey($option)) {
+            throw ("Invalid native smoke scenario combination: -ContainerCopy -{0}." -f $option)
+        }
+    }
     # The app accepts --native-smoke-pull-and-run alone as well, and compares the English text of its dialogs.
     if ($boundScenarios -contains 'PullAndRun' -and $BoundParameters.ContainsKey('UnknownArchitecture')) {
         throw 'Invalid native smoke scenario combination: -PullAndRun -UnknownArchitecture.'
@@ -549,6 +563,7 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
         'AgentSandboxes+PseudoLocale' = 'AgentSandboxesPseudoLocale'
         'CommandPalette+PseudoLocale' = 'CommandPalettePseudoLocale'
         'ContainerActions+PseudoLocale' = 'ContainerActions'
+        'ContainerCopy+PseudoLocale' = 'ContainerCopy'
         'ContainerDetails+PseudoLocale' = 'ContainerDetailsPseudoLocale'
         'EmptyPicker+OwnedSession' = 'OwnedSessionEmptyPicker'
         'ImagePull+PseudoLocale' = 'ImagePull'
@@ -609,6 +624,8 @@ $crashPreviewDirectory = $null
 $crashPreviewOwned = $false
 $missingGuideDirectory = $null
 $missingGuideOwned = $false
+$containerCopyOwned = $false
+$script:ContainerCopyRoot = $null
 # Set from the running app once the shell is ready.
 $script:NativeSmokeChannel = $null
 # Set by a journey that puts a value on screen that must not be saved, until the value is gone (Suspend-FailureCapture).
@@ -1179,6 +1196,7 @@ function Stop-CloseWithDialogWatchdog {
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerRun.ps1')
 
+. (Join-Path $PSScriptRoot 'Test-Startup.ContainerCopy.ps1')
 . (Join-Path $PSScriptRoot 'Test-Startup.PullAndRun.ps1')
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerShell.ps1')
 
@@ -1378,6 +1396,11 @@ try {
         $phase = 'missing guide payload'
         $path = New-MissingGuidePayload $path
     }
+    if ($ContainerCopy) {
+        $phase = 'container copy fixture'
+        $script:ContainerCopyRoot = New-ContainerCopyFixture
+        $containerCopyOwned = $true
+    }
     $phase = 'launch'
     # The crash preview crashes on purpose and expects its dialog, so only the other runs ask for a record.
     if (-not $CrashPreview) { Enable-PodWinCrashRecord }
@@ -1411,8 +1434,12 @@ try {
     if ($RetainedReusablePlainClose -or $RetainedReusableClose -or $RetainedReusableSettingsClose -or $RetainedReusableCancelRaceClose) { $startInfo.Arguments = '--native-smoke-retained-reusable' }
     if ($LargeInventory) { $startInfo.Arguments = '--native-smoke-large-inventory' }
     if ($ContainerActions) { $startInfo.Arguments = '--native-smoke-container-actions' }
+    if ($ContainerDetails -and -not $PseudoLocale) { $startInfo.Arguments = '--native-smoke-container-health' }
     if ($ContainerStart) { $startInfo.Arguments = '--native-smoke-container-start' }
     if ($ContainerRun) { $startInfo.Arguments = '--native-smoke-container-run' }
+    if ($ContainerCopy) {
+        $startInfo.Arguments = '--native-smoke-container-copy "--native-smoke-copy-root=' + $script:ContainerCopyRoot + '"'
+    }
     if ($PullAndRun) { $startInfo.Arguments = '--native-smoke-pull-and-run' }
     if ($ContainerShell) { $startInfo.Arguments = '--native-smoke-container-shell' }
     if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }
@@ -1800,6 +1827,7 @@ try {
     if ($ContainerDetails) {
         $phase = 'synthetic container details'
         if ($PseudoLocale) { Assert-PseudoLocaleContainerDetails }
+        elseif ($Language) { Assert-ContainerDetailsInLanguage }
         else { Assert-ContainerDetails }
         return
     }
@@ -1817,6 +1845,11 @@ try {
     if ($ContainerRun) {
         $phase = 'synthetic container run'
         Assert-ContainerRun
+        return
+    }
+    if ($ContainerCopy) {
+        $phase = 'synthetic container copy'
+        Assert-ContainerCopy
         return
     }
     if ($PullAndRun) {
@@ -2617,7 +2650,7 @@ finally {
                         Invoke-Button 'PrimaryButton'
                     }
                     elseif ($OwnedSession -or $Events -or $ImagePull -or $ImagePicker -or
-                            $resolvedScenario -eq 'ImageTag' -or $resolvedScenario -eq 'ImageLoad' -or $LateTermination -or $ContainerRun -or $PullAndRun -or $ContainerShell) {
+                            $resolvedScenario -eq 'ImageTag' -or $resolvedScenario -eq 'ImageLoad' -or $LateTermination -or $ContainerRun -or $PullAndRun -or $ContainerShell -or $ContainerCopy) {
                         $exitTitle = Get-ExpectedUiText (
                             Get-ResourceValue 'OwnedSessionExitTitle')
                         $null = Wait-ForUi { Visible-Name $exitTitle } 'owned-session exit consent'
@@ -2690,6 +2723,10 @@ finally {
         if ($missingGuideOwned) {
             try { Remove-OwnedMissingGuidePayload $missingGuideDirectory }
             catch { Write-Warning "Missing-guide payload cleanup failed; inspect and remove it manually: $missingGuideDirectory" }
+        }
+        if ($containerCopyOwned) {
+            try { Remove-ContainerCopyFixture $script:ContainerCopyRoot }
+            catch { Write-Warning "Container copy fixture cleanup failed; inspect and remove it manually: $($script:ContainerCopyRoot)" }
         }
     }
     if ($failed) { exit 1 }

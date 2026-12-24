@@ -397,6 +397,63 @@ Nothing was changed, and PodWin doesn't read the list again, because nothing ran
 An empty list belongs only to the connected session. PodWin cannot show containers from Docker
 Desktop.
 
+A container row shows no **Healthy**, **Unhealthy** or **Starting** word when the container
+isn't running, when it has no health check, or when the runtime's status text has no health
+word. **Details** reads the container again and tells these cases apart: **No health check**,
+**Not running** or **Not reported**. PodWin reads health only when it reads the list or the
+inspect data, so a word that looks out of date needs **Refresh** or a new **Details** dialog.
+
+**Copy from container…** and **Copy to container…** are off in the **More** menu when the connected
+session isn't the running session that PodWin created, when Agent Sandboxes manages the
+container, or when the row has no unique full ID. With WSLc 3.0.3 they are also off for a
+container that isn't running, because that version doesn't mount a stopped container's volumes.
+Start the container, or update WSLc to 3.0.4 or later with ``wsl --update``. A tooltip names the
+reason.
+
+**PodWin refused what the container sent** means that the archive from WSLc held something that
+PodWin won't keep, such as a link, a device, a name that Windows can't store, more than 100,000
+files and folders, or more than the size limit that you chose. The result names the reason.
+Nothing was saved, and the folder that you chose is the way it was. Copy a more specific path, or
+make a single archive file in the container with ``tar`` and copy that file, which PodWin saves
+as one file without unpacking it. **PodWin didn't start the copy** means that PodWin refused before
+it asked WSLc for anything: the folder that you chose is gone or is inside PodWin's own storage,
+the drive would keep less than 1 GB free, the name that you asked for can't be stored on
+Windows, or the drive can no longer mark files as downloaded although the review didn't say so (start
+the copy again to see a new review). **PodWin stopped the copy** means that something other than the files of the container
+ended it while it ran: the disk filled up, a folder that PodWin was writing to was changed or
+removed, or the drive refused the mark of the web. Nothing was saved in either case, and the
+folder that you chose is the way it was. For a copy into a container, **PodWin stopped the copy**
+means that a file on this PC changed after some files were already sent: the result says that some
+of the files may already be in the folder of the container. **PodWin didn't copy this** means that
+nothing was sent to the container: the file or folder on this PC holds a link, a junction, a
+special file or something else that PodWin won't send, its names add up to more than 64 MB, or it
+changed before the first file was sent. A file that is
+only online in OneDrive needs OneDrive to be running and signed in. If Windows can't download
+it, PodWin says that it can't read the file or folder, and the result says whether some files were
+already sent. Choose **Always keep on this device** for it in File Explorer, or try again when
+OneDrive works.
+
+**Path not found in the container** and **Folder not found in the container** mean that WSLc
+found nothing at the path. Check the path and the container. A copy into a container needs a
+folder that already exists. **Copy didn't finish** means WSLc or the disk stopped before the copy
+was complete. A copy from a container saved nothing. A copy into a container may have left some
+of the files in the folder, and the result says so.
+
+**… may be incomplete** in the result of a copy into a container names a file whose data may not
+have arrived whole. The container replaces a file as soon as its first bytes arrive, so a copy
+that is canceled or stops while a file is sent can leave a cut-off file where a complete file with
+the same name was. PodWin doesn't remove it. Check that file, or send it again.
+
+A folder named ``.podwin-copy-`` followed by 16 characters is the temporary folder of a copy from
+a container. PodWin removes it when the copy ends. If it can't, the result gives its path. If
+PodWin or Windows stopped in the middle of a copy, the folder can stay in the folder that you
+chose. It holds only a partial copy, and you can delete it. **Files without the mark of the web**
+in a result means that the drive can't hold the mark, as on a FAT or exFAT drive, and the review
+said so before you confirmed. Windows won't warn you before you open those files. The files are
+complete. **PodWin couldn't mark a file as downloaded on this drive** means that the drive can hold
+the mark but Windows refused it, for example because a program held the file. Nothing was saved.
+Try again, or choose another folder.
+
 Resource usage and live usage
 -----------------------------
 

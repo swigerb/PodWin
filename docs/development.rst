@@ -26,7 +26,7 @@ PodWin is built with WSLc SDK 3.1.0. On builds 26100 and 26200, owned-session, i
 Agent Sandbox streaming requires installed WSLc runtime 3.0.5 or later on every build.
 Ordinary container actions use ``ContainerCreateStartStopDelete`` and keep every SDK gate:
 a recognized architecture, Direct or Store channel, Windows build 26100 or later, the exact SDK package 3.1.0, and the runtime and client floors.
-CLI-route reads and image, network and volume removal require Windows 11 build 22621 or later,
+CLI-route reads, file copies and image, network and volume removal require Windows 11 build 22621 or later,
 and WSLc client 3.0.3 or later.
 Creating a volume or a network, and connecting or disconnecting a container, use the same route and host gates, and need
 WSLc client 3.1.0 or later:
@@ -74,7 +74,7 @@ mutations or discovery. On builds 26100 and 26200, SDK-owner operations require
 installed runtime 3.0.5 or later; on build 26300 and later, installed runtime 3.0.3 or later
 works for those routes. The exact SDK package pin is 3.1.0. Ordinary container
 actions use ``ContainerCreateStartStopDelete`` and keep every SDK gate, plus the
-WSLc client 3.0.3 or later floor. CLI-route reads and image, network and volume
+WSLc client 3.0.3 or later floor. CLI-route reads, file copies and image, network and volume
 removal require Windows 11 build 22621 or later and WSLc client 3.0.3 or later.
 Callers supply ``InstalledRuntimeVersion`` from independently established installed
 service/runtime version evidence (for example, previously obtained session-manager
@@ -341,7 +341,7 @@ the WSLc registration is released, the disk and ownership record are retained,
 external sessions are not terminated, and the session is not confirmed stopped.
 The default scenario (default 1200 x 800 effective-pixel window) also asserts, on every destination, that the wrapped page description matches its resource text and is fully visible. On Images it opens the image-usage text flyout by keyboard, checks the exact usage note, and requires Escape to restore focus. The separate ``-ContainerDetails`` journey checks the exact visible text and accessible names of the published-port rows, not only their bounds. The default scenario then opens the **WSLc session** flyout from the title-bar **SessionStatusButton**, checks that the flyout lies inside the window with its session picker and every visible flyout action button fitting inside it, and closes the flyout. After connecting to the external fake session, it also verifies the **External · Read-only** capability pill and the create-session guidance; ``-OwnedSession`` verifies the owned pill after an explicit connect and ``-ImagePull`` verifies the held-owner guidance and then the **PodWin-owned** state after switching. With ``-EvidenceDirectory`` the default run saves ``shell-status-<disconnected|connected|owned|unknown>-<light|dark>.png`` for each session state it reaches, ``environment-disconnected-<theme>.png``, and ``prerequisite-checklist-<theme>.png``. Networks also checks its subtitle and saves ``networks-subtitle-<default|minimum>.png``. Agent Sandboxes requires the status beside the **Agent connection** heading to be drawn whole: the NativeSmoke build publishes how its text was laid out (``NativeSmokeTextLayoutProbe``), and the text must not be trimmed at any window or text size. The harness scrolls the status into view first, without moving the focus, because the page stands where the last step left it and UI Automation gives an element that is scrolled out of view an empty rectangle.
 The Default, ``-Maximize``, ``-LargeInventory``, and ``-ContainerDetails`` scenarios require an effective display work area of at least 1920 x 1080, measured from the monitor owning PodWin at its native rasterization scale. The harness fails before scenario checks with ``DisplayTooSmall`` when that minimum is unavailable; qualification covers a clean 1920 x 1080 display at 100% and the 2560 x 1440 effective-pixel runner.
-``-ContainerDetails`` runs alone except with ``-PseudoLocale``.
+``-ContainerDetails`` runs alone except with ``-PseudoLocale`` or ``-Language <locale>``. A run with a language, or with the pseudo-locale, also reads the health value of a container in the details card: it has to sit inside the card, with its icon in a column of its own beside the text.
 
 The scenario switches are ``-OwnedSession``, ``-SessionSwitch``, ``-AltF4Close``, ``-OwnedStartFailure``,
 ``-LateTermination``, ``-MinimumSize``, ``-LargeInventory``, ``-ImagePull``, ``-ImagePicker``, ``-ManagedPolicy``, ``-Volumes``,
@@ -359,7 +359,7 @@ Scenario switches are plain switches: the harness resolves the selected scenario
 runtime and rejects incompatible combinations before launching PodWin. Allowed
 combinations are ``-AgentSandboxes -MinimumSize``,
 ``-LargeInventory -MinimumSize``, ``-AgentSandboxes -PseudoLocale``,
-``-CommandPalette -PseudoLocale``, ``-ContainerDetails -PseudoLocale``,
+``-CommandPalette -PseudoLocale``, ``-ContainerCopy -PseudoLocale``, ``-ContainerDetails -PseudoLocale``,
 ``-ImagePicker -MinimumSize``, ``-ManagedPolicy -MinimumSize``, and
 ``-Volumes -MinimumSize``. Shared modifiers and scoped options are excluded from
 scenario resolution. Maintainers must never add ``ParameterSetName`` to
@@ -577,7 +577,7 @@ Four scenarios also listen for ``LiveRegionChanged``, the event a screen reader 
 ``-CommandPalette`` drives the default fake runtime by keyboard only, with no launch argument. It sends ``SendInput`` only to the launched PodWin window after verifying it is foreground, and fails if Windows declines the foreground request. Ctrl+K opens the palette, and it checks the Pages group header and the Ctrl+1 shortcut name on the first result. Filtering "Volumes" narrows it to one result with its Ctrl+3 shortcut name, and Enter navigates to Volumes. Focusing the title-bar search button and pressing Space reopens the palette; Down moves keyboard focus to the Images result, and Esc restores focus to that button. It asserts zero runtime dispatch. It runs alone except with ``-PseudoLocale``. Narrator is not covered.
 ``-AccessKeyTips`` presses Alt only after the launched window is confirmed foreground. It enumerates the process's visible top-level Win32 windows with ``EnumWindows``, excludes tooltips and the main window, and requires each access-key popup for C, I, V, N, E, 8, and S to lie inside the main window. It checks every visible destination in Light and Dark at 1280 x 800 effective pixels, 900 x 640, and maximized, sends Esc to dismiss every set, then proves that those Alt+letter routes still select their destinations. It is also called after the right-to-left launch in ``-TitleBar``. It requires zero runtime dispatch, and high-contrast runs can combine it with ``-ExpectHighContrast``. It runs alone and rejects ``-Maximize``.
 ``-DialogGeometry`` sizes the window to the app minimum and, in Light and again in Dark (switched through Settings), opens every dialog the default fake runtime reaches without mutation consent: the command palette (Ctrl+K, foreground-gated Esc), the user guide three times per theme, the read-only connection consent, container details on the **Overview**, **Inspect**, and **Logs** tabs, image details on all five tabs, the pull-unavailable warning, and View logs. The connection consent requires the session flyout to be absent when its primary button first appears. In the Dark pass, once connected, it filters the palette for "smoke-web", requires the Containers group header, and captures ``command-palette-groups-Dark.png``. The guide gates selected-item initial focus for 500 ms, Tab to the text, Shift+Tab back, and Down to Getting started. Image details are exercised on all five tabs rather than skipped, and the image-pull check opens the unavailable warning, verifies its visible title and message, requires a disabled Pull button, cancels with focus restoration, and records no dispatch. By UI Automation bounding rectangles it asserts that each dialog lies inside the window client, that its text boxes, tab strip, lists and buttons are on screen and horizontally contained in the dialog content, and that the primary and close buttons are visible. Container and image headers and SelectorBars are checked at minimum size, after resizing to a 1280 x 1000 effective-pixel target scaled by the rasterization scale and clamped to the monitor work area, and after restoring the exact original bounds and position. If no larger size fits, the harness skips the cycle and writes a ``DialogResizeSkipped`` line instead of passing; the scroll check runs only when the dialog host has a vertical range, and either pinned region may move at most 1 px. It then closes each dialog and confirms focus returns to the opener. It also captures the launched window with ``PrintWindow(PW_RENDERFULLCONTENT)`` and requires the dialog background to have mean luminance of at least 0.80 in Light and at most 0.30 in Dark. Session create, terminate, network read, and exit consent are skipped because they need mutation consent or a PodWin-owned session. After View logs in each theme it clears the container selection with its own button, requires the selection area to be gone, and requires the container list not to be lower and to use the room that the area leaves: it is taller, or, at larger text only, it had no room to use, as at 200% text in the smallest window, where the list is one row high before and after and shows all of its rows. A selected row is a little higher than the same row without its selection, so the list of one row follows its row; it is lower only when it cuts a row or is lower by more than its rows are. At 100% text the list must grow. It asserts the expected reads at every step and no other runtime dispatch. It runs alone and rejects ``-Maximize``.
-``-PseudoLocale`` launches with ``--native-smoke-pseudo-locale``, which sets ``ApplicationLanguages.PrimaryLanguageOverride`` to ``qps-ploc`` before any UI, only in the NativeSmoke build. NativeSmoke generates ``Strings\qps-ploc\Resources.resw`` from the canonical en-US file with ``tools\New-PseudoLocale.ps1`` (accented letters, about 40 percent longer, ``[...~~~]`` markers, format placeholders such as ``{0}`` kept, ``.AccessKey`` values untouched). The generated file is ignored by git and never enters the Direct or Store PRI. At the minimum window size it visits every destination and asserts that the navigation item and page title carry the markers, that key controls are on screen and inside the window, and that no runtime dispatch occurs beyond the expected reads. The flyout's session picker and every visible action button must fit inside the flyout even under pseudo text, and the wrapped page description must stay fully visible. On Images it also opens the image details from the row menu and, once they are closed, checks the row itself with the pseudo text: name, ID and actions whole and in reading order, no squeezed cell and no overlap, and the other fields opening with their pseudo-localized labels. Volumes checks its rows the same way under ``-Volumes -PseudoLocale``. It runs alone except with ``-AgentSandboxes``, ``-CommandPalette``, or ``-ContainerDetails`` and rejects ``-Maximize``.
+``-PseudoLocale`` launches with ``--native-smoke-pseudo-locale``, which sets ``ApplicationLanguages.PrimaryLanguageOverride`` to ``qps-ploc`` before any UI, only in the NativeSmoke build. NativeSmoke generates ``Strings\qps-ploc\Resources.resw`` from the canonical en-US file with ``tools\New-PseudoLocale.ps1`` (accented letters, about 40 percent longer, ``[...~~~]`` markers, format placeholders such as ``{0}`` kept, ``.AccessKey`` values untouched). The generated file is ignored by git and never enters the Direct or Store PRI. At the minimum window size it visits every destination and asserts that the navigation item and page title carry the markers, that key controls are on screen and inside the window, and that no runtime dispatch occurs beyond the expected reads. The flyout's session picker and every visible action button must fit inside the flyout even under pseudo text, and the wrapped page description must stay fully visible. On Images it also opens the image details from the row menu and, once they are closed, checks the row itself with the pseudo text: name, ID and actions whole and in reading order, no squeezed cell and no overlap, and the other fields opening with their pseudo-localized labels. Volumes checks its rows the same way under ``-Volumes -PseudoLocale``. It runs alone except with ``-AgentSandboxes``, ``-CommandPalette``, ``-ContainerCopy``, or ``-ContainerDetails`` and rejects ``-Maximize``.
 ``-OffscreenPlacement`` launches with ``--native-smoke-offscreen-placement``, which seeds the in-memory settings (NativeSmoke build only) with a saved window placement at (20000, 15000) on a nonexistent monitor. It simulates a monitor change without touching display settings, and asserts through Win32 (``GetWindowRect`` and ``GetMonitorInfo``, in physical pixels) that the window opens fully inside one monitor's work area at no less than the 900 x 640 effective minimum for its DPI. It runs alone and then requires the normal clean close.
 ``-TitleBar`` proves the custom title bar natively. With PodWin foreground it captures the title text region with ``PrintWindow`` and records its contrast, then activates a small harness-owned window (closed afterward), requires PodWin to lose the foreground, and requires the title contrast to drop (inactive dimming) and to return on reactivation. After a clean close it launches a second run with ``--native-smoke-rtl`` (NativeSmoke build only; sets the window content ``FlowDirection`` to ``RightToLeft``) and requires, through UI Automation, that the back button, pane toggle, icon and title mirror in order, the session button moves left of search, and neither overlaps the other or the system caption buttons. The RTL pass also runs the access-key-tip bounds check on every visible destination. Both runs require the normal clean close. It runs alone and rejects ``-Maximize``. The title bar alignment gate also runs in the ``-MinimumSize``, ``-PseudoLocale`` and ``-Maximize`` layouts and after each ``-TitleBar`` pass. At 100% text size, it requires the search pill to use its 240–360 DIP label state at 1140 DIP and wider and its 40 DIP icon-only state below 1140; the threshold scales with text size up to 2280 DIP. The search and session centers must be within 3 px of the bar center; the session trailing edge must remain 16 ± 2 DIP before the caption buttons; the native non-client report must place both controls in Passthrough while retaining a Caption region at least 48 DIP wide; and the session flyout right edge must stay at that same caption-relative offset inside the minimum window. The existing bar, caption, back, toggle, icon and title geometry gates still apply (a hidden back button is logged, not silently passed). The default run's theme loop also gates caption glyph contrast: it captures the Minimize caption button through ``PrintWindow`` into ``caption-<theme>.png`` and requires at least four stroke pixels at least 0.25 luminance away from the button background (darker in Light, lighter in Dark), sampled inside a 6 px inset so one window-edge pixel cannot pass. If PrintWindow yields no usable capture, the run fails and reports that native pixel evidence is unsupported on the host. ``-ExpectDisplayScale <s>`` works with every scenario except ``-CrashPreview`` (which ignores it) and, right after launch, fails before the scenario checks unless the native RasterizationScale is within 0.01 of ``<s>``. Owners record title bar evidence at 1.0, 1.25, 1.5, 1.75 and 2.0, for example ``tools\Test-Startup.ps1 -TitleBar -ExpectDisplayScale 1.5 -EvidenceDirectory <dir>``. ``-ExpectTextScale <s>`` (within 0.01) and ``-ExpectHighContrast`` likewise fail right after launch when the native TextScale differs or HighContrast is not True (a missing field fails); the harness never changes either setting, so set them in Windows Settings first. Every run prints a ``MEASURED: environment HighContrast=... TextScale=... RasterizationScale=...`` line, and under high contrast the dialog background luminance and caption glyph contrast checks print ``SKIPPED (high contrast)`` because system colors invalidate them.
 ``-ConsentPreview`` launches with ``--native-smoke-consent-preview`` (NativeSmoke build only) and checks the confirmations its channel really has. In the Store build there is one, "Start at sign-in" through the Windows startup task. The harness opens it in Light and Dark, checks its labels, values, geometry, tone, and focus, and always declines, so the in-memory startup task is never asked to enable. The Direct build uses fake update and startup services instead. It checks the update check, then opens the download, restart, and "Start at sign-in" confirmation dialogs in Light and Dark and checks their labels, values, and geometry. Only the download is confirmed, and only in the fake service. The restart and startup dialogs are always declined. Neither build applies an update, registers startup, touches the Windows Run key, runs Velopack, or uses the network. It runs alone and rejects ``-Maximize``.
@@ -1605,6 +1605,21 @@ Containers, details, and logs
 
 Environment values are redacted by default.
 
+Container health comes from two places and costs no extra runtime call.
+``ContainerHealth.FromListStatus`` reads the word that WSLc passes on at the end of
+the list's ``Status`` text (" (healthy)", " (unhealthy)" or " (health: starting)"),
+only for a running container, with an exact match at the end of the text. The
+``container list --format json`` output of 3.0.3 and of 3.1.0 also carries a ``HealthStatus`` field, but
+WSLc derives it from the same text (``ContainerService::FormatHealthStatus``, in
+``src/windows/wslc/services/ContainerService.cpp``), so PodWin reads the text, once, for both
+versions. Text that says nothing shows nothing, because the list can't
+tell "no health check" from "not reported". ``ContainerHealth.FromInspect`` reads
+``State.Health`` and ``Config.Healthcheck``. A container has no health check only
+when it has neither object, or when the test is exactly ``["NONE"]``. A result of a
+stopped container reads "not running". The parser checks that the output of a health
+command is text and drops it, and the JSON views hide it, also after the environment
+values are revealed.
+
 Container logs keep at most 2,000 lines of 4,096 characters each. ANSI escape
 sequences are stripped, and each line is labeled ``[stdout]`` or ``[stderr]``.
 
@@ -1665,6 +1680,168 @@ against fake elements in Windows PowerShell.
 Copy and Save are available only after the user acknowledges that the output may
 contain secrets. Open in browser is limited to exact loopback URLs. Multi-select
 supports copying full container IDs.
+
+Copying files
+~~~~~~~~~~~~~
+
+Copying one file or folder to or from a container lives in ``PodWin.Core.ContainerCopy``.
+It uses only the two stream forms of ``container cp``, so that PodWin reads and writes every
+entry itself and WSLc never writes to a folder of this PC. After ``--session <name>`` the
+arguments are ``container cp <full id>:<path> -`` (a TAR on standard output) and
+``container cp - <full id>:<folder>`` (a TAR on standard input). The published WSL source at
+tag 3.1.0 shows that a bare ``-`` is a positional argument
+(``src/windows/wslc/arguments/ArgumentParser.cpp``, lines 253 to 274), that a ``-`` source means standard input and that a
+colon after the first character marks a container path
+(``src/windows/wslc/services/ContainerService.cpp``: ``IsCopyingToContainer``,
+``ParseContainerPath``, ``CopyStdinToContainer``, ``CopyContainerPathToStdout``), and that every
+failure exits with 1 while a declined prompt exits with 0. An exit code of 0 with an archive
+that isn't whole is therefore not a copy. The operation is a CLI route like Logs.
+``WslcCopyProcess`` is the one class that starts ``wslc`` with binary standard streams;
+``CommandRunner`` is unchanged.
+
+The container is untrusted. ``TarReader`` reads USTAR with PAX extended names, bounds every
+size and count, and refuses links, devices, ``..`` and absolute names. ``ContainerCopyNames``
+refuses every name that Windows can't store as it is, and the archive must hold exactly one
+top-level name, the one that was reviewed (``ContainerCopyRefusal`` lists every reason).
+``ContainerFileDownloader`` writes into a ``.podwin-copy-<16 hex digits>`` folder inside the
+chosen folder, created with a private access list in one call (``StagingFolder``), and renames
+the result into place only after the process ended with 0 and the archive ended in order. A name
+that exists is resolved by the person (``ContainerCopyClashChoice``). The mark of the web is written
+into the ``Zone.Identifier`` stream while the file is held open and before its first byte of data, and
+is checked to belong to that file, and the modification time is set through its handle. A mark that
+can't be written is tried again three times, and then the copy is refused
+(``ContainerCopyRefusal.MarkNotSaved``), so a file that has data never exists without its mark on a
+drive that keeps it. A drive that has no named streams, such as FAT and exFAT, is found out before
+the review (``InspectTargetAsync`` reads the volume flags through the held folder). The review says
+so, and the files are counted in the result (``MarksMissing``).
+
+PodWin keeps no record of a copy that is in progress. A power failure or the end of the process
+leaves the ``.podwin-copy-`` folder in the chosen folder, and nothing looks for it at the next start:
+the guide and the troubleshooting page tell the person that it holds only part of a copy and can be
+deleted. A copy that ends any other way removes the folder or names it in the result.
+
+Nothing on disk is trusted after it was checked, because another program that writes in the chosen
+folder, for example a container with a bind mount of it, can exchange a folder between a check and
+its use. ``PinnedFolder`` opens a folder itself and never through a link, checks it (a folder, no
+link, the file ID that PodWin recorded, and the real place that ``GetFinalPathNameByHandleW``
+returns, not the text of the path) and keeps it open without delete sharing. A held folder can't be
+renamed or deleted, and neither can the folders above it. The chosen folder is held from the first
+check until the copy has ended, the staging folder from its creation until it is removed, and each
+folder of the tree while a file is written in it. A folder that is used again later has to be the one
+that PodWin created. Every file is created with ``CREATE_NEW`` and every folder with a call that
+fails when the name exists, and both are opened with the right to delete. Windows has to say that
+they are in the folder that is held; otherwise they are marked for deletion again and the copy is
+refused (``ContainerCopyRefusal.FolderChanged``). Before the rename, the finished tree is walked: it has to
+hold exactly what PodWin created, so nothing may be a link, nothing may be missing and nothing else
+may be there. A reparse point is a link only when it isn't a cloud tag (``IsLink``): a sync client
+such as OneDrive can turn a file that PodWin wrote into a placeholder before the copy ends, and that
+file is still the file. The rename goes through the handle of the staged item, and a name that exists is never
+replaced without the person's answer. A scanner or an indexer can hold a new file for a moment, and
+Windows then answers access denied or a sharing violation; the rename is tried again after 100, 250,
+500 and 1000 ms, checks the target before each try and ends with the cancel, and any other answer is
+final. **Replace** needs the real long name of the file that is there
+to be the name of the copy, so a name that only matches a short name such as ``REPORT~1.PDF`` is
+offered **Keep both** only.
+
+The review says whether the drive can keep the mark of the web, and the copy takes that answer with
+it (``ContainerDownloadRequest.ReviewedCanMarkFiles``). A drive that says yes at the review and no
+when the copy starts is refused with ``ContainerCopyRefusal.DriveChangedSinceReview``, before wslc
+starts, so that the person never gets files without a mark after a review that promised it.
+
+The cleanup opens every item with ``FILE_FLAG_OPEN_REPARSE_POINT``, never enters a link and deletes by
+handle. It says that the folder is gone only when Windows answers "file not found" or "path not
+found" and the folder around it still answers (``ContainerCopyDisk.ProbeFolder``). Every other answer
+names the folder in the result.
+
+Plain Win32 has two limits here. A held folder can still be changed into a link where it stands when it
+is empty, and there is no call to create a file "below this handle" without ``NtCreateFile``, which the
+Store package avoids. So a folder is asked again what it is before something is created in it, and
+the place of every new file is checked afterwards. The reset of the access list of the moved item
+(``InheritedAccess``) also works on a path: Windows passes the new list on to the files only through
+the path, and only when no handle with the right to delete the folder is open, so the item is let go
+first.
+
+``ContainerFileUploader`` plans the source once (``ContainerUploadPlanner``
+and ``ContainerUploadRefusal``) and checks the identity and size of every file again when it
+opens it. The walk holds each folder open from its check until the folder has been listed and its
+items have been opened, and so every folder above it. An item has to be at exactly the place of the
+folder that is held and its name, and a folder that is exchanged meanwhile ends the plan
+(``ContainerUploadRefusal.SourceChanged``). ``PodWinStorageGuard`` keeps copies out of PodWin's own
+storage. The plan also adds up the UTF-8 bytes of every name that it keeps and refuses a source whose
+names take more than 64 MiB together (``ContainerUploadLimits.MaxTotalNameBytes``,
+``ContainerUploadRefusal.NamesTooLong``), because a plan holds all its names in memory.
+``ContainerUploadWriter`` tells the uploader the path of each file that has data just before its
+header is written, and tells it again when the file and its padding are out. When a copy is canceled,
+refused or fails in between, ``ContainerUploadResult.IncompleteEntry`` holds that path: the extractor
+in the container replaces a file when it reads its header and keeps what arrived, so the container
+can hold a cut-off file where a complete one was, and the result says that it may be incomplete.
+
+A file or folder that OneDrive or another Cloud Files provider keeps is a reparse point whose tag
+is ``IO_REPARSE_TAG_CLOUD`` (0x9000001A, with the provider's number in the bits 12 to 15). It is
+a normal file or folder for a person, so ``LocalSources`` reads the tag from the open handle and
+accepts that tag for files and folders; every other tag is a link and is refused. A cloud file is
+opened as a reparse point for the checks, and to be read it is opened again by its name without
+``FILE_FLAG_OPEN_REPARSE_POINT``, which is what makes Windows download it. The second handle has to
+have the file ID of the first. A file with ``FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`` or
+``FILE_ATTRIBUTE_OFFLINE`` is only online: ``ContainerUploadPlan.OnlineOnlyFiles`` counts them, and
+the review says how many. No test machine runs a cloud service. The tests give a file the tag by hand
+(``FolderSwap.SetReparseTag``) and replace the second open (``CloudReader``), and a real OneDrive file
+is a check on a real PC.
+
+``RuntimeOperation.ContainerCopy`` is a CLI operation, and
+``ContainerCopyCommandBuilder.CanCopyWhileStopped`` adds one rule. WSLc 3.0.3 doesn't mount the
+volumes of a container for ``UploadArchive`` and ``DownloadArchive``
+(``src/windows/wslcsession/WSLCContainer.cpp`` at tag 3.0.3, lines 1836 and 1898), and 3.0.4
+does (``AcquireArchiveVolumeMounts``). A container that isn't running is therefore copied only
+with 3.0.4 or later. The row menu and ``ContainerCopyFlow`` ask the same question, the flow after
+it has read the container again.
+
+``ContainerCopyFlow`` in ``PodWin.Presentation`` is the one order of a copy: the session is
+ready, the review, the session is ready again, the container is read again by its full ID, and
+only then the copier runs. ``ContainerCopyText`` holds the review, the progress and every
+result, and no text repeats a name that came out of a container. The diagnostic events
+``ContainerCopyFromCompleted`` to ``ContainerCopyToCanceled`` (46 to 53, after the events of the shell) record the direction and
+the result as fixed event names, like every other event: no name, path, size or count is logged,
+so the published promise of event names and HRESULTs only holds. ``ContainerCopyHost``
+is what the shell provides: the dialogs, the pickers (``WindowContainerCopyPicker``) and the
+inline progress panel. A copy holds the shell's operation gate, so **Refresh** and the row
+actions stay off until it ends.
+
+The ``-ContainerCopy`` harness scenario runs alone, except with ``-PseudoLocale`` or ``-Language <locale>``, which
+only change the texts that it expects (the sizes and the progress text are built from the resources of that language, too).
+The hosted list of ``ui-journeys.yml`` runs it in English and in ``fr-FR``, the longest language, in each of its three modes.
+It launches the NativeSmoke build with
+``--native-smoke-container-copy`` and exactly one ``--native-smoke-copy-root=<existing absolute
+folder>``. ``NativeSmokeRuntime.ContainerCopy.cs`` provides a fake ``wslc`` that accepts only the
+two exact argument lists, a fake picker that reads its choices from files under the scenario
+folder, and three disk hooks: a target folder named ``full`` reports 4 MiB free, removing the
+staging folder fails in a folder named ``locked``, and the drive of a folder named ``nomarks`` can't
+keep the mark of the web. The slow copies (``slow.bin`` from the container, ``/slow`` into it) hand on
+their header and then wait after their first data, until the copy is canceled or two minutes have
+passed (``SlowCopy``), so that no step of the journey depends on how fast the PC is. The scenario covers the review (also with a
+path of about 290 characters that must wrap inside the dialog), a name that
+exists (Esc, **Keep both** and **Replace**), Cancel in the middle of a copy, a path that doesn't
+exist, a link from the container, the size limit, a full drive, a folder that vanishes after the
+review, a folder that can't be cleaned, a drive that can't keep the mark, and the same for a copy
+into the container, where a file that is only online (the offline attribute) is counted in the review, and a
+source that changes after the review ends the copy as "PodWin didn't copy this" before the first byte or as
+"PodWin stopped the copy" after it. A cancel into the container names the file that may be cut off. The review of
+a copy into the container opens with its one line (``ConsentConsequence``), and **Copy** carries it as its description.
+Every review is scrolled to its end and its explanation is read there, with its last line in view; only the long
+value of a field is measured whole, because the explanation can be taller than the view in a long language. A button or a
+list in the scrolling part of a dialog is brought into view before it is used, a menu that the PC dismisses is opened again
+(at most three times), and the problem that a dialog finds when **Review copy…** is refused is read through the id of its bar, has
+to be in view without a scroll from the harness (the dialog brings it there with the reveal that the forms share, ``ScrollReveal``),
+and has the focus on the control that fixes it. When the message does not come, the failure carries the reading that the NativeSmoke
+build publishes in the ``ItemStatus`` of the scrolling part of the dialog (``ContainerCopyToScroll``, ``RevealTrace``).
+The three buttons of
+the name clash must each lie inside the dialog, show their text whole and not overlap, and the **Copy to** dialog, with
+its two choose buttons in a row that wraps, must lie inside the window; both checks run in every language and at every text size. With
+``-EvidenceDirectory`` it saves ``container-copy-<step>.png`` for the dialogs and reviews
+(``from-dialog``, ``from-review``, ``from-review-long-path``, ``from-review-no-marks``,
+``to-dialog``, ``to-review``, ``to-review-online``), the
+name clash (``clash``), the progress (``from-progress``) and the results (``from-done``,
+``from-refused``, ``from-leftover``, ``to-refused-source``, ``to-no-source``, ``to-done``, ``to-canceled``).
 
 Live resource usage
 ~~~~~~~~~~~~~~~~~~~

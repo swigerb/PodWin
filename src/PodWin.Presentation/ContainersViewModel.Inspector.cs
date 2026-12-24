@@ -77,6 +77,7 @@ public sealed partial class ContainersViewModel
     public static string RowActionsAutomationId(string? id) => RowAutomationId("ContainerActions", id);
     public static string RowNameCellAutomationId(string? id) => RowAutomationId("ContainerNameCell", id);
     public static string RowStateCellAutomationId(string? id) => RowAutomationId("ContainerStateCell", id);
+    public static string RowHealthCellAutomationId(string? id) => RowAutomationId("ContainerHealthCell", id);
     public static string RowPortsCellAutomationId(string? id) => RowAutomationId("ContainerPortsCell", id);
     public static string RowActionsCellAutomationId(string? id) => RowAutomationId("ContainerActionsCell", id);
     public static string RowCopyIdAutomationId(string? id) => RowAutomationId("ContainerCopyIdAction", id);

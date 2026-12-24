@@ -258,12 +258,13 @@ try {
             }
             $process | Add-Member ScriptMethod Dispose { $this.Disposals++ }
             $failed = $false; $stderr = $null; $TimeoutSeconds = 1; $caught = $null
-            $OwnedSession = $false; $ImagePull = $false; $ImagePicker = $false; $ImageTag = $false; $Events = $false; $ContainerRun = $false; $ContainerShell = $false; $PullAndRun = $false; $Volumes = $false;
+            $OwnedSession = $false; $ImagePull = $false; $ImagePicker = $false; $ImageTag = $false; $Events = $false; $ContainerRun = $false; $ContainerCopy = $false; $ContainerShell = $false; $PullAndRun = $false; $Volumes = $false;
             $resolvedScenario = 'Startup'
             $OwnedStartFailure = $case.Owned;
             $LateTermination = $false; $CrashPreview = $null
             $crashPreviewOwned = $false; $crashPreviewDirectory = $null
             $missingGuideOwned = $false; $missingGuideDirectory = $null
+            $containerCopyOwned = $false
             try { & ([scriptblock]::Create($fakeFinalizer)) } catch { $caught = $_ }
             Assert ([bool]$caught -eq $case.Fails) 'Finalizer must preserve the expected exit result'
             if ($caught) {

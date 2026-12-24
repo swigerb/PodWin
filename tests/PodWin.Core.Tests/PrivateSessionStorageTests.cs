@@ -1000,6 +1000,11 @@ public sealed class PrivateSessionStorageTests
                     "Replace")] =
                     (2, "Both receivers are string environment text; Replace normalizes line endings."),
                 [CallKey(
+                    "src/PodWin.Core/ContainerCopy/ContainerUploadPlan.cs",
+                    @"return slash < 0 ? SourcePath : Path.Combine(SourcePath, entry.Name[(slash + 1)..].Replace('/', '\\'));",
+                    "Replace")] =
+                    (1, "The receiver is the string name of an entry; Replace turns its slashes into path separators."),
+                [CallKey(
                     "src/PodWin.Core/ContainerRunPaths.cs",
                     "field.Contains(',') || field.Contains('\"') ? \"\\\"\" + field.Replace(\"\\\"\", \"\\\"\\\"\", StringComparison.Ordinal) + \"\\\"\" : field;",
                     "Replace")] =
@@ -1067,7 +1072,12 @@ public sealed class PrivateSessionStorageTests
             @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle",
             @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle",
             @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle",
-            @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle"
+            @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle",
+            // A copy of files moves a finished item into place and deletes only what it holds open, through the handle:
+            // one rename, and two ways to delete (the modern disposition, and the old one for a drive that lacks it).
+            @"src/PodWin.Core/ContainerCopy/NativeFiles.cs|Win32.SetFileInformationByHandle",
+            @"src/PodWin.Core/ContainerCopy/NativeFiles.cs|Win32.SetFileInformationByHandle",
+            @"src/PodWin.Core/ContainerCopy/NativeFiles.cs|Win32.SetFileInformationByHandle"
         ], win32Mutations.Order(StringComparer.Ordinal));
         Assert.Equal(
             approvedFileSystemCalls.Order(StringComparer.Ordinal),

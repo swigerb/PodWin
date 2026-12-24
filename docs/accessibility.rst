@@ -185,6 +185,47 @@ containers whose IDs share a prefix still get distinct IDs. An ID that is not
 1-64 hexadecimal characters uses an ``id-`` suffix followed by 16 lowercase hex
 characters of the ID's SHA-256 hash, and a missing ID uses ``none``.
 
+A running container with a health check shows its health in the row as an icon
+and a localized word: **Healthy**, **Unhealthy** or **Starting**. The icon is
+hidden from assistive technology. The icon and the word sit in one element,
+named ``Health: <word>``, with the ``ContainerHealthCell_`` prefix and the same
+full-ID suffix. The row's name carries that name once, in place of the engine's
+English health word, which the row no longer repeats in its status text. A row
+without a word has no such element. In **Details**, the **Overview** rows
+``Health``, ``HealthFailures`` and ``HealthLastCheck`` use the property grid's
+value and label IDs. An icon beside the value repeats the word and is hidden
+from assistive technology, so the state is never conveyed by color or icon
+alone.
+
+The row menu items **Copy from container…** and **Copy to container…** use the
+``ContainerCopyFromAction_`` and ``ContainerCopyToAction_`` prefixes and the same
+full-ID suffix, and their accessible names begin with the visible label. An item
+that is off keeps its name and carries the reason as its help text and as a
+tooltip. The two dialogs are ``ContainerCopyFromDialog`` and
+``ContainerCopyToDialog``. Both open with **Cancel** as the default button and
+move focus to the path field. Their controls are ``ContainerCopyFromPath``,
+``ContainerCopyFromBrowse``, ``ContainerCopyFromLimit``,
+``ContainerCopyToChooseFile``, ``ContainerCopyToChooseFolder`` and
+``ContainerCopyToFolder``. The two choose buttons sit in a row that wraps, so a
+long label or a large text size moves the second one to a new line.
+A problem with an entry shows in an assertive error
+bar (``ContainerCopyFromIssue`` or ``ContainerCopyToIssue``). After **Review copy…** is refused,
+the focus goes to the control that fixes the problem: **Choose folder…**, **Choose file…**, or the field
+for the path or the folder in the container. The dialog then brings the bar into view without animation, with the reveal that
+the forms share (``ScrollReveal``, as in the Run form): it waits for the layout that opens the bar and never moves the focus. A source that can't be copied is brought into view the same way when it is chosen. The
+review is the shared consent dialog, with **Cancel** as the
+default. The review of a copy into a container opens with one line, **Can replace or delete items
+in the container.** (``ConsentConsequence``), and **Copy** is described with the same words. The question about a name that is already in use is
+``ContainerCopyClashDialog`` with ``ContainerCopyClashKeepBoth`` (the default),
+``ContainerCopyClashReplace`` (only when it is allowed) and
+``ContainerCopyClashCancel``; Esc cancels. The three buttons share one row, and
+each wraps its text when the label is long or the text is large. While a copy runs, the inline panel
+``ContainerCopyProgress`` shows ``ContainerCopyProgressTitle``,
+``ContainerCopyProgressBar``, ``ContainerCopyProgressDetail`` and the button
+``ContainerCopyCancel``. The panel is not a live region, so Narrator doesn't
+repeat its progress. The result of the copy is announced once, by the page's
+result banner, and ``ContainerCopyOpenFolder`` is the button that can follow it.
+
 The shell's PodWin session actions use localized accessible names and
 stable IDs: **Create session** (M), **Reconnect** (F), **Check state** (H) and
 **Terminate** (Y). The flyout shows only the actions that apply to the current

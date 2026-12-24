@@ -20,9 +20,11 @@ What you can do
 ---------------
 
 * **Run containers.** Pull a public image, run it, and open its web page in your
-  browser. Start, stop, restart, and delete containers.
-* **Find problems.** Follow and search logs, inspect settings, watch session
-  events, and check CPU and memory use.
+  browser. Start, stop, restart, and delete containers. Copy a file or folder
+  into or out of a container after you review it. A copy into a container can
+  replace or delete items that have the same names there.
+* **Find problems.** Follow and search logs, inspect settings, see container
+  health, watch session events, and check CPU and memory use.
 * **Clean up.** Browse images, volumes, and networks, and remove the ones you no
   longer need.
 * **Give an AI agent a sandbox.** Connect a local coding agent through MCP. You
@@ -73,8 +75,9 @@ Privacy and safety
 * PodWin looks up images at a public registry only when you ask it to, and only
   after you allow that registry. See `what PodWin sends
   <docs/user-guide.rst#what-podwin-sends>`_.
-* PodWin asks before it downloads an image, or runs, changes, or deletes a
-  container, image, volume, or network. The only exception is stopping a
+* PodWin asks before it downloads an image, copies a file into or out of a
+  container, or runs, changes, or deletes a container, image, volume, or
+  network. The only exception is stopping a
   sandbox: **Kill Switch** and **Stop sandbox** act at once.
 * Agent access is off by default. You turn it on for one launch at a time.
 * Sandbox isolation has not been independently verified.

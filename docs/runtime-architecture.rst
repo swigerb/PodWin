@@ -270,7 +270,7 @@ SDK-owner operations require the exact SDK 3.1.0 that PodWin is built with, Wind
 runtime 3.0.5 or later is required; on build 26300 and later, 3.0.3 or later is required.
 Agent Sandbox streaming requires installed runtime 3.0.5 or later on every build.
 Ordinary container actions use ``ContainerCreateStartStopDelete`` and keep every
-SDK gate plus the WSLc client 3.0.3 or later floor. CLI-route reads and removals
+SDK gate plus the WSLc client 3.0.3 or later floor. CLI-route reads, file copies and removals
 require Windows 11 build 22621 or later and WSLc client 3.0.3 or later.
 The GPU and VHD volume route-table entries have no product path: no UI or App caller
 uses them, ``EnableGpu`` is false, and ``RuntimeOperation.VhdVolumes`` is only a

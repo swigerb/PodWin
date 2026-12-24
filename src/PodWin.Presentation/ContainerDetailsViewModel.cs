@@ -252,7 +252,7 @@ public sealed partial class ContainerDetailsViewModel(
         var ports = string.Join(", ", inspect.Ports.Keys);
         var mounts = string.Join(", ", inspect.Mounts.Select(mount => mount.Destination));
         var networks = string.Join(", ", inspect.NetworkSettings.Networks.Keys);
-        var runtimeImage = new PropertyRow[]
+        var runtimeImage = new List<PropertyRow>
         {
             new("Name", strings.GetString("ContainerDetailsPropertyName"), DisplayName(inspect.Name, strings)),
             new("Id", strings.GetString("ContainerDetailsPropertyId"),
@@ -277,6 +277,7 @@ public sealed partial class ContainerDetailsViewModel(
             new("WorkingDirectory", strings.GetString("ContainerDetailsPropertyWorkingDirectory"),
                 Display(inspect.Config.WorkingDir, missing)),
         };
+        runtimeImage.InsertRange(5, HealthRows(inspect, missing));
         var networkingMounts = new PropertyRow[]
         {
             new("NetworkMode", strings.GetString("ContainerDetailsPropertyNetworkMode"),
@@ -287,6 +288,30 @@ public sealed partial class ContainerDetailsViewModel(
             new("Networks", strings.GetString("ContainerDetailsPropertyNetworks"), Display(networks, missing)),
         };
         return (runtimeImage, networkingMounts);
+    }
+
+    // The health word, and the failures in a row and the time of the last check when the runtime reported a result.
+    // The output of a health command is never read, so it can't appear here.
+    private IEnumerable<PropertyRow> HealthRows(ContainerInspect inspect, string missing)
+    {
+        var report = ContainerHealth.FromInspect(inspect);
+        yield return new("Health", strings.GetString("ContainerDetailsPropertyHealth"),
+            ContainerHealthText.Word(report.State, strings))
+        {
+            Glyph = ContainerHealthText.Glyph(report.State),
+            GlyphTone = ContainerHealthText.Tone(report.State)
+        };
+        if (report.State == ContainerHealthState.NoHealthCheck || inspect.State.Health is null)
+            yield break;
+        yield return new("HealthFailures", strings.GetString("ContainerDetailsPropertyHealthFailures"),
+            report.FailingStreak is { } failures ? failures.ToString(CultureInfo.CurrentCulture) : missing);
+        yield return new("HealthLastCheck", strings.GetString("ContainerDetailsPropertyHealthLastCheck"),
+            report.LastCheck is { } checkedAt
+                ? checkedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)
+                : missing)
+        {
+            ValueTooltip = report.LastCheck?.ToString("O", CultureInfo.InvariantCulture)
+        };
     }
 
     private void RenderEnvironmentVariables()

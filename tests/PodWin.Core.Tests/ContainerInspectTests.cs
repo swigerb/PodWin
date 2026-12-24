@@ -23,7 +23,7 @@ public sealed class ContainerInspectTests
         Assert.Equal("sha256:synthetic-image", container.Image);
         Assert.False(container.State.Running);
         Assert.Equal(41, container.State.ExitCode);
-        Assert.Equal("REDACTED", container.State.Health!.Log[0].Output);
+        Assert.Equal("", container.State.Health!.Log[0].Output);
         Assert.Equal(-1, container.HostConfig.Ulimits[0].Soft);
         Assert.Equal("no", container.HostConfig.RestartPolicy!.Name);
         Assert.Equal(0, container.HostConfig.RestartPolicy.MaximumRetryCount);
@@ -111,7 +111,7 @@ public sealed class ContainerInspectTests
         string[] paths = [
             "Id", "Name", "Created", "Image", "State", "HostConfig", "Config", "Ports", "Mounts", "Labels", "NetworkSettings",
             "State.Status", "State.Running", "State.ExitCode", "State.StartedAt", "State.FinishedAt",
-            "State.Health.Status", "State.Health.FailingStreak", "State.Health.Log",
+            "State.Health.FailingStreak", "State.Health.Log",
             "State.Health.Log.0.Start", "State.Health.Log.0.End", "State.Health.Log.0.ExitCode", "State.Health.Log.0.Output",
             "HostConfig.NetworkMode", "HostConfig.Memory", "HostConfig.NanoCpus", "HostConfig.Ulimits",
             "HostConfig.Ulimits.0.Name", "HostConfig.Ulimits.0.Soft", "HostConfig.Ulimits.0.Hard",

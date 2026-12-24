@@ -245,6 +245,117 @@ function Assert-ContainerStart {
 }
 
 
+# One container for each health state. Overview names the state in a word. The failures in a row and the time of the last
+# check appear only when the inspect data has a health result. What the health command printed is on no screen.
+function Assert-ContainerHealthDetails([string] $Trace) {
+    $language = Get-SmokeResourceLanguage
+    $notReported = Get-ResourceValue 'ContainerDetailsNotReported' $language
+    $redacted = Get-ResourceValue 'SensitiveValueRedacted' $language
+    $inspectJsonName = Get-ExpectedUiText (Get-ResourceValue 'ContainerDetailsJson.AutomationProperties.Name' $language)
+    # Read while the main window is the only thing on screen: the details dialogs that follow cover it.
+    $nativeScale = Get-NativeScale
+    $healthContainers = @(
+        @{ Name = 'smoke-web-healthy'; Id = ('5' * 64); Word = 'ContainersHealthHealthy'; Failures = '0'; LastCheck = 'time'; HasOutput = $true; Icon = $true },
+        @{ Name = 'smoke-web-unhealthy'; Id = ('6' * 64); Word = 'ContainersHealthUnhealthy'; Failures = '3'; LastCheck = 'time'; HasOutput = $true; Icon = $true },
+        @{ Name = 'smoke-web-starting'; Id = ('7' * 64); Word = 'ContainersHealthStarting'; Failures = '0'; LastCheck = 'none'; HasOutput = $false; Icon = $true },
+        @{ Name = 'smoke-web-unreported'; Id = ('8' * 64); Word = 'ContainerDetailsNotReported'; Failures = $null; LastCheck = $null; HasOutput = $false; Icon = $false },
+        @{ Name = 'smoke-web-stopped'; Id = ('9' * 64); Word = 'ContainerDetailsHealthNotRunning'; Failures = '0'; LastCheck = 'time'; HasOutput = $true; Icon = $false }
+    )
+    foreach ($healthContainer in $healthContainers) {
+        $containerName = [string] $healthContainer.Name
+        Set-UiValue 'ContainerFilter' $containerName "the container filter for $containerName"
+        Invoke-Button ('ContainerDetails_' + $healthContainer.Id)
+        $Trace += ',gate:Inspect,info,inspect'
+        Assert-Calls 2 $Trace
+        $expectedWord = Get-ResourceValue $healthContainer.Word $language
+        $healthValue = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageValue_Health' } "the health value of $containerName"
+        $healthText = Read-ElementText $healthValue
+        if ($healthText -cne $expectedWord) {
+            throw "The health of $containerName reads '$healthText' instead of '$expectedWord'."
+        }
+        # The word and its icon stay inside the dialog, in every language and at every text size.
+        $healthCard = Get-DialogCardRect (Get-DialogParts)
+        Assert-VisibleBounds $healthValue $healthCard.Rect "the health value of $containerName in the details dialog"
+        # A word is never broken in the middle: the text has no more lines than it has words. A value that doesn't expose its
+        # lines is skipped, because its bounds were checked above.
+        $healthPattern = $null
+        if ($healthValue.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref] $healthPattern)) {
+            $healthLines = @($healthPattern.DocumentRange.GetBoundingRectangles() | Where-Object { -not $_.IsEmpty } |
+                ForEach-Object { [Math]::Round($_.Top) } | Sort-Object -Unique).Count
+            $healthWords = @($expectedWord -split '\s+' | Where-Object { $_ }).Count
+            if ($healthLines -gt $healthWords) {
+                throw "The health of $containerName ('$healthText') takes $healthLines lines for $healthWords word(s), so a word is broken in the middle."
+            }
+        }
+        Save-DetailsScreenshot "details-health-$($healthContainer.Name)"
+        # The icon has a column of its own. A state with an icon starts its word after the icon, however large the text is,
+        # and a state without one lines up with the other values.
+        $stateValue = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageValue_State' } "the state value of $containerName"
+        $insetDip = ($healthValue.Current.BoundingRectangle.Left - $stateValue.Current.BoundingRectangle.Left) / $nativeScale.Rasterization
+        $iconDip = 16 * [Math]::Max(1, $nativeScale.Text)
+        if ($healthContainer.Icon -and $insetDip -lt $iconDip) {
+            throw ('The health word of {0} starts {1:F1} DIP after the other values, but its icon is about {2:F1} DIP wide and covers it.' -f $containerName, $insetDip, $iconDip)
+        }
+        if (-not $healthContainer.Icon -and [Math]::Abs($insetDip) -gt 1) {
+            throw ('The health word of {0} has no icon and still starts {1:F1} DIP after the other values.' -f $containerName, $insetDip)
+        }
+        if ($null -eq $healthContainer.Failures) {
+            if ((By-Id 'ContainerDetailsRuntimeImageValue_HealthFailures') -or
+                (By-Id 'ContainerDetailsRuntimeImageValue_HealthLastCheck')) {
+                throw "The details of $containerName show failures or a last check, but its inspect data has no health result."
+            }
+        }
+        else {
+            $failuresValue = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageValue_HealthFailures' } "the failures in a row of $containerName"
+            $failuresText = Read-ElementText $failuresValue
+            if ($failuresText -cne $healthContainer.Failures) {
+                throw "The failures in a row of $containerName read '$failuresText' instead of '$($healthContainer.Failures)'."
+            }
+            $lastCheckValue = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageValue_HealthLastCheck' } "the last health check of $containerName"
+            $lastCheckText = Read-ElementText $lastCheckValue
+            if ($healthContainer.LastCheck -ceq 'time') {
+                if ($lastCheckText -ceq $notReported -or $lastCheckText -match '^\d{4}-\d{2}-\d{2}T') {
+                    throw "The last health check of $containerName reads '$lastCheckText' instead of a local time."
+                }
+            }
+            elseif ($lastCheckText -cne $notReported) {
+                throw "The last health check of $containerName reads '$lastCheckText' instead of '$notReported'."
+            }
+        }
+        Select-DialogTab 'ContainerDetailsInspectTab'
+        $healthJson = Wait-ForUi { By-Name $inspectJsonName } "the inspect JSON of $containerName"
+        $healthJsonText = Read-ElementText $healthJson
+        if ($healthJsonText.Contains('synthetic-health-output-secret')) {
+            throw "The inspect JSON of $containerName shows what its health command printed."
+        }
+        if ($healthContainer.HasOutput -and -not $healthJsonText.Contains('"Output": "' + $redacted + '"')) {
+            throw "The inspect JSON of $containerName does not hide the health command output behind '$redacted'."
+        }
+        Invoke-Button 'CloseButton' -DialogFooter
+        $null = Wait-ForUi { -not (By-Id 'ContainerDetailsTabs') } "the details of $containerName to close"
+        $Trace += ',details:closed'
+        Assert-Calls 2 $Trace
+    }
+    Set-UiValue 'ContainerFilter' '' 'the cleared container filter'
+    Write-Host "PASS: Overview shows Healthy, Unhealthy, Starting, Not reported and Not running with their failures and last check, and no health output; $Trace"
+}
+
+# The health states of Details in the language of the run (-Language), where the words are longer than in English: each
+# one, with its icon, has to fit the state column. The rest of Details is checked in English by Assert-ContainerDetails.
+function Assert-ContainerDetailsInLanguage {
+    (Wait-ForUi { By-Id 'NavigateContainers' } 'the Containers navigation item').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    (Open-SessionPickerReady).GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name 'UI smoke' } 'fake session').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'ConnectButton'
+    Invoke-Button 'PrimaryButton'
+    $trace = $connectedTrace
+    Assert-Calls 2 $trace
+    Assert-ContainerHealthDetails $trace
+    Write-Host "PASS: the health states of Details in $(Get-SmokeResourceLanguage) fit the state column; $(Get-UiDiagnosticItemStatus)"
+}
+
 function Get-LogToggleState($Toggle) {
     [string] $Toggle.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState
 }
@@ -397,6 +508,7 @@ function Assert-ContainerDetails {
             ContainerDetailsRuntimeImageValue_Id = 'smoke-contai'
             ContainerDetailsRuntimeImageValue_Image = 'example.invalid/podwin/smoke:fixture'
             ContainerDetailsRuntimeImageValue_State = 'Running'
+            ContainerDetailsRuntimeImageValue_Health = (Get-ResourceValue 'ContainerDetailsHealthNoCheck')
             ContainerDetailsRuntimeImageValue_User = 'synthetic-user'
             ContainerDetailsRuntimeImageValue_WorkingDirectory = '/synthetic'
             ContainerDetailsNetworkingMountsValue_Ports = '5432/tcp, 80/tcp'
@@ -1002,5 +1114,6 @@ function Assert-ContainerDetails {
     $trace += ',details:closed'
     Assert-Calls 2 $trace
     Write-Host "PASS: reset details overview, three tabs, redaction and fake clipboard projections."
+    Assert-ContainerHealthDetails $trace
     Write-Host "PASS: Light details reveal and close/reopen reset; Windows clipboard untouched; $(Get-UiDiagnosticItemStatus)"
 }

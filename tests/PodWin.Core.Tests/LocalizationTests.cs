@@ -1630,7 +1630,9 @@ public sealed class LocalizationTests
             "ContainerDetailsCopyContainerId", "ContainerDetailsCopyImage", "ContainerDetailsFailed",
             "ContainerDetailsLoading", "ContainerDetailsNoEnvironment", "ContainerDetailsNotReported",
             "ContainerDetailsOverviewFormat", "ContainerDetailsPropertyCreated",
-            "ContainerDetailsPropertyExitCode", "ContainerDetailsPropertyId",
+            "ContainerDetailsPropertyExitCode", "ContainerDetailsPropertyHealth",
+            "ContainerDetailsPropertyHealthFailures", "ContainerDetailsPropertyHealthLastCheck",
+            "ContainerDetailsPropertyId",
             "ContainerDetailsPropertyImage", "ContainerDetailsPropertyMountDestinations",
             "ContainerDetailsPropertyName", "ContainerDetailsPropertyNetworkMode",
             "ContainerDetailsPropertyNetworks", "ContainerDetailsPropertyPorts",
@@ -2378,7 +2380,7 @@ public sealed class LocalizationTests
             PodWin.App.ContainerRowText.Summary("running", "Up"),
             PodWin.App.ContainerRowText.Facts("nginx", " "),
             PodWin.App.ContainerRowText.StateLabel("running"),
-            PodWin.App.ContainerRowText.StateStatus("Up")
+            PodWin.App.ContainerRowText.StateStatus("running", "Up")
         ]);
     }
 

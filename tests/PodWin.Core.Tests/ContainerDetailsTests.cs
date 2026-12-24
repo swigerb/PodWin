@@ -43,7 +43,7 @@ public sealed class ContainerDetailsTests
         var networking = viewModel.NetworkingMountRows;
 
         Assert.Equal(
-            ["Name", "Id", "Image", "Created", "State", "ExitCode", "User", "WorkingDirectory"],
+            ["Name", "Id", "Image", "Created", "State", "Health", "HealthFailures", "HealthLastCheck", "ExitCode", "User", "WorkingDirectory"],
             runtime.Select(row => row.Key));
         Assert.Equal("synthetic", runtime.Single(row => row.Key == "Name").Value);
         Assert.True(runtime.Single(row => row.Key == "Id").IsMonospace);
