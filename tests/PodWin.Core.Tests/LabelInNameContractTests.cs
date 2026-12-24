@@ -33,7 +33,8 @@ public sealed class LabelInNameContractTests
         ["VolumeDetailsReveal"] =
             ("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}", "VolumeDetailsRevealAccessibleName"),
         ["ImageDetailsReveal"] =
-            ("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}", "ImageDetailsRevealAccessibleName")
+            ("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}", "ImageDetailsRevealAccessibleName"),
+        ["ImagePickerTryInSandbox"] = ("{x:Bind TrialName, Mode=OneWay}", "ImagePickerTrialName")
     };
     private static readonly Dictionary<string, string> resources =
         XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Localization", "Resources.resw"))

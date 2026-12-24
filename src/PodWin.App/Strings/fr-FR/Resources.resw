@@ -7289,6 +7289,9 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>L'essai en bac à sable a été annulé. Rien n'a été créé ni exécuté.</value></data>
   <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>Une autre opération de bac à sable ou un nettoyage des données conservées utilise encore l'unique emplacement de bac à sable. Réessayez plus tard.</value></data>
   <data name="HumanSandboxTrialSlotHeld" xml:space="preserve"><value>Le bac à sable du dernier essai occupe encore l'unique emplacement de bac à sable. Fermez PodWin pour le libérer, puis relancez l'essai. Le stockage du bac à sable reste sur ce PC. Après avoir fermé puis rouvert PodWin, vous pouvez supprimer ce stockage sous Bacs à sable d'agent &gt; Données de bac à sable conservées.</value></data>
+  <data name="HumanSandboxTrialFieldClosesFirst" xml:space="preserve"><value>Fermé d'abord</value></data>
+  <data name="HumanSandboxTrialValueClosesFirst" xml:space="preserve"><value>Bac à sable arrêté {0}. Son stockage reste sur ce PC. Vous pouvez le supprimer sous Bacs à sable d'agent &gt; Données de bac à sable conservées.</value><comment>{0} is the first eight characters of the sandbox ID, as the list of retained sandbox data shows it. The names of the page and its section are the ones that the page has.</comment></data>
+  <data name="HumanSandboxTrialReleaseFailed" xml:space="preserve"><value>PodWin n'a pas pu fermer le bac à sable du dernier essai, donc le nouvel essai n'a pas démarré.</value></data>
   <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>L'essai en bac à sable n'est pas disponible, car la fonctionnalité d'exécution ou d'application des règles réseau requise n'est pas qualifiée.</value></data>
   <data name="HumanSandboxTrialHostNotChecked" xml:space="preserve"><value>L'essai en bac à sable n'a pas encore été vérifié sur {0} avec Windows build {1}.</value><comment>{0} is the processor type, x64 or ARM64. {1} is the Windows build number.</comment></data>
   <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>La durée de vie du bac à sable a expiré.</value></data>
@@ -7353,8 +7356,10 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="HumanSandboxTrialStop.AutomationProperties.Name" xml:space="preserve"><value>Arrêter le bac à sable</value></data>
   <data name="HumanSandboxTrialStop.AccessKey" xml:space="preserve"><value>S</value></data>
   <data name="HumanSandboxTrialStopProgress.AutomationProperties.Name" xml:space="preserve"><value>Arrêt du bac à sable en cours</value></data>
-  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>Essayer en bac à sable</value></data>
-  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>Essayer en bac à sable</value></data>
+  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>Essayer en bac à sable…</value></data>
+  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>Essayer en bac à sable…</value></data>
+  <data name="ImagePickerTryInSandbox.Content" xml:space="preserve"><value>Essayer en bac à sable…</value></data>
+  <data name="ImagePickerTrialName" xml:space="preserve"><value>Essayer en bac à sable : {0}</value><comment>The name that assistive technology reads for the link under a starter in the Pull image dialog. {0} is the name of the starter. The visible text of the link is ImagePickerTryInSandbox.Content, and the name keeps its words, so that a person who speaks the visible text reaches it.</comment></data>
   <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Résolution de la référence d'extraction exacte avant l'essai.</value></data>
   <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>Un essai en bac à sable est déjà en cours. Attendez son résultat avant d'en lancer un autre.</value></data>
   <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>Aucune référence d'image pouvant être extraite n'est disponible.</value></data>

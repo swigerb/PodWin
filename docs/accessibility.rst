@@ -550,6 +550,11 @@ build:
 * [ ] Narrator reads a starter row as name, publisher, architectures, and reference, and a tag
   row as tag, architectures, size, date, and whether it is chosen. Badges, architectures, and a
   blocked row are said in words.
+* [ ] A starter that is good for a trial, and whose image is already on this PC, has **Try in
+  sandbox…** under its text. Tab reaches it after the row and before the pin button, and
+  Narrator names it with the name of the starter ("Try in sandbox: Alpine Linux"). A row without
+  the link has no such stop. Choosing it closes the dialog and opens the review of the trial,
+  and nothing is pulled.
 * [ ] **Search** or **Look up** shows the first-use notice and moves the focus to **Not now**,
   and Narrator says the notice once. A result count, a failure, a canceled lookup, and a new
   list are each said once, and pressing the same button again says the same words again.

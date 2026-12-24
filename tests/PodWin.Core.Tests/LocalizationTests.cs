@@ -2439,9 +2439,13 @@ public sealed class LocalizationTests
             Assert.Equal(ttlAndBudgetNotice + capability, actual.Explanation);
         }
 
-        foreach (var operation in Enum.GetValues<SandboxOperation>())
+        // Release is the person's own action (the review of a new trial names it), so no agent can ask for it and there is no agent
+        // consent text for it, which AgentMcpText refuses as it does for any operation it has no wording for.
+        foreach (var operation in Enum.GetValues<SandboxOperation>().Where(operation => operation != SandboxOperation.Release))
             Assert.EndsWith(capability, AgentMcpText.Operation(
                 English, operation, config, id, "c1", consentArgv, RuntimeChannel.Direct).Explanation);
+        Assert.Throws<ArgumentOutOfRangeException>(() => AgentMcpText.Operation(
+            English, SandboxOperation.Release, config, id, "c1", consentArgv, RuntimeChannel.Direct));
 
         Assert.Equal(
             ["Listener serving for this launch.", "Listener disabled for this launch.", "PipeAccessDenied"],

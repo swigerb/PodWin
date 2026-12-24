@@ -7190,6 +7190,9 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>Der Sandbox-Testlauf wurde abgebrochen. Es wurde nichts erstellt oder ausgeführt.</value></data>
   <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>Ein anderer Sandbox-Vorgang oder eine Bereinigung beibehaltener Daten belegt noch den einzigen Sandbox-Platz. Versuchen Sie es später erneut.</value></data>
   <data name="HumanSandboxTrialSlotHeld" xml:space="preserve"><value>Die Sandbox des letzten Testlaufs belegt weiterhin den einzigen Sandbox-Platz. Schließen Sie PodWin, um den Platz freizugeben, und starten Sie den Testlauf danach erneut. Der Sandbox-Speicher bleibt auf diesem PC erhalten. Nachdem Sie PodWin geschlossen und wieder geöffnet haben, können Sie diesen Speicher unter Agent-Sandboxes &gt; Vorgehaltene Sandbox-Daten entfernen.</value></data>
+  <data name="HumanSandboxTrialFieldClosesFirst" xml:space="preserve"><value>Wird zuerst geschlossen</value></data>
+  <data name="HumanSandboxTrialValueClosesFirst" xml:space="preserve"><value>Beendete Sandbox {0}. Ihr Speicher bleibt auf diesem PC erhalten. Sie können ihn unter Agent-Sandboxes &gt; Vorgehaltene Sandbox-Daten entfernen.</value><comment>{0} is the first eight characters of the sandbox ID, as the list of retained sandbox data shows it. The names of the page and its section are the ones that the page has.</comment></data>
+  <data name="HumanSandboxTrialReleaseFailed" xml:space="preserve"><value>PodWin konnte die Sandbox des letzten Testlaufs nicht schließen, daher wurde der neue Testlauf nicht gestartet.</value></data>
   <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>Der Sandbox-Testlauf ist nicht verfügbar, weil die erforderliche Laufzeit- oder Netzwerkdurchsetzungsfunktion nicht qualifiziert ist.</value></data>
   <data name="HumanSandboxTrialHostNotChecked" xml:space="preserve"><value>Der Sandbox-Testlauf wurde auf {0} mit Windows Build {1} noch nicht geprüft.</value><comment>{0} is the processor type, x64 or ARM64. {1} is the Windows build number.</comment></data>
   <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>Die Lebensdauer der Sandbox ist abgelaufen.</value></data>
@@ -7254,8 +7257,10 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="HumanSandboxTrialStop.AutomationProperties.Name" xml:space="preserve"><value>Sandbox beenden</value></data>
   <data name="HumanSandboxTrialStop.AccessKey" xml:space="preserve"><value>S</value></data>
   <data name="HumanSandboxTrialStopProgress.AutomationProperties.Name" xml:space="preserve"><value>Sandbox wird beendet</value></data>
-  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>In Sandbox testen</value></data>
-  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>In Sandbox testen</value></data>
+  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>In Sandbox testen…</value></data>
+  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>In Sandbox testen…</value></data>
+  <data name="ImagePickerTryInSandbox.Content" xml:space="preserve"><value>In Sandbox testen…</value></data>
+  <data name="ImagePickerTrialName" xml:space="preserve"><value>In Sandbox testen: {0}</value><comment>The name that assistive technology reads for the link under a starter in the Pull image dialog. {0} is the name of the starter. The visible text of the link is ImagePickerTryInSandbox.Content, and the name keeps its words, so that a person who speaks the visible text reaches it.</comment></data>
   <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Die exakte Abrufreferenz wird vor dem Testlauf aufgelöst.</value></data>
   <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>Ein Sandbox-Testlauf wird bereits ausgeführt. Warten Sie auf sein Ergebnis, bevor Sie einen weiteren starten.</value></data>
   <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>Es ist keine abrufbare Imagereferenz verfügbar.</value></data>

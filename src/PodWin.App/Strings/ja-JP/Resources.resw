@@ -7288,6 +7288,9 @@ ID: {1}
   <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>サンドボックス試行はキャンセルされました。何も作成または実行されていません。</value></data>
   <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>別のサンドボックス操作または保持データのクリーンアップが、1 つしかないサンドボックス枠をまだ使用しています。後でもう一度お試しください。</value></data>
   <data name="HumanSandboxTrialSlotHeld" xml:space="preserve"><value>前回の試行のサンドボックスが、1 つしかないサンドボックス枠をまだ使用しています。PodWin を閉じて枠を解放してから、もう一度試行してください。サンドボックスのストレージはこの PC に残ります。PodWin を閉じてもう一度開くと、エージェント サンドボックス &gt; サンドボックスの保持データ からこのストレージを削除できます。</value></data>
+  <data name="HumanSandboxTrialFieldClosesFirst" xml:space="preserve"><value>先に閉じるもの</value></data>
+  <data name="HumanSandboxTrialValueClosesFirst" xml:space="preserve"><value>停止したサンドボックス {0}。ストレージはこの PC に残ります。エージェント サンドボックス &gt; サンドボックスの保持データ から削除できます。</value><comment>{0} is the first eight characters of the sandbox ID, as the list of retained sandbox data shows it. The names of the page and its section are the ones that the page has.</comment></data>
+  <data name="HumanSandboxTrialReleaseFailed" xml:space="preserve"><value>PodWin は前回の試行のサンドボックスを閉じられなかったため、新しい試行を開始しませんでした。</value></data>
   <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>必要なランタイム機能またはネットワーク制御機能が検証されていないため、サンドボックス試行は利用できません。</value></data>
   <data name="HumanSandboxTrialHostNotChecked" xml:space="preserve"><value>サンドボックス試行は、{0} 上の Windows ビルド {1} ではまだ確認されていません。</value><comment>{0} is the processor type, x64 or ARM64. {1} is the Windows build number.</comment></data>
   <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>サンドボックスの有効期間が終了しました。</value></data>
@@ -7352,8 +7355,10 @@ ID: {1}
   <data name="HumanSandboxTrialStop.AutomationProperties.Name" xml:space="preserve"><value>サンドボックスを停止</value></data>
   <data name="HumanSandboxTrialStop.AccessKey" xml:space="preserve"><value>S</value></data>
   <data name="HumanSandboxTrialStopProgress.AutomationProperties.Name" xml:space="preserve"><value>サンドボックスを停止しています</value></data>
-  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>サンドボックスで試す</value></data>
-  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>サンドボックスで試す</value></data>
+  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>サンドボックスで試す…</value></data>
+  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>サンドボックスで試す…</value></data>
+  <data name="ImagePickerTryInSandbox.Content" xml:space="preserve"><value>サンドボックスで試す…</value></data>
+  <data name="ImagePickerTrialName" xml:space="preserve"><value>サンドボックスで試す: {0}</value><comment>The name that assistive technology reads for the link under a starter in the Pull image dialog. {0} is the name of the starter. The visible text of the link is ImagePickerTryInSandbox.Content, and the name keeps its words, so that a person who speaks the visible text reaches it.</comment></data>
   <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>試行の前に、正確なプル参照を解決しています。</value></data>
   <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>サンドボックス試行は既に実行中です。結果が出てから、次の試行を開始してください。</value></data>
   <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>プル可能なイメージ参照がありません。</value></data>

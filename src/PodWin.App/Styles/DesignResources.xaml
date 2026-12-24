@@ -79,6 +79,11 @@
         <TextBlock Text="{Binding}" TextWrapping="Wrap" />
     </DataTemplate>
 
+    <!-- A choice of a list that a dialog builds in code: a string that wraps instead of being cut off at large text. -->
+    <DataTemplate x:Key="PodWinWrappedChoiceItemTemplate">
+        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+    </DataTemplate>
+
     <Style x:Key="PodWinPageStyle" TargetType="Page">
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
         <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />

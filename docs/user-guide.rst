@@ -545,6 +545,11 @@ the dialog opens on **Safe starters**.
   row only fills in the reference. **Review pull…** is still what starts the review. For a
   starter that keeps running, the dialog offers **Pull & run…** and **Pull only…** instead.
   See `Start an app from a starter`_.
+  A starter that is good for a sandbox trial, and whose image is already on this PC, also has
+  **Try in sandbox…** under it. It closes the dialog and starts the trial of that image, which
+  shows its own review. It pulls nothing, and nothing starts until you confirm that review.
+  The link is not there while the trial is off on this PC. If the image has no build for this
+  PC, the row says so and offers no trial.
 * The pin button on a row adds the image to **Pinned**. **Recent** lists the images that
   PodWin pulled for you, newest first. The two lists stay on this PC in a small file next to
   your settings. PodWin writes that file only when you pin or unpin an image, when a pull
@@ -730,9 +735,10 @@ you load anything again.
 Try an image in a sandbox
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**Try in sandbox** is an action in an image row's menu. It needs a pullable repository tag
+**Try in sandbox…** is an action in an image row's menu. It needs a pullable repository tag
 or repository digest; a row without one is refused when you choose it. A local image ID is
-not a pull reference. It is separate from MCP: it
+not a pull reference. A starter in the Pull image dialog that is good for a trial has it too,
+once its image is already on this PC. It is separate from MCP: it
 works with the MCP listener off and needs no MCP setup. For agent-driven sandboxes, see
 Agent Sandboxes and opt-in MCP in this guide.
 
@@ -786,8 +792,8 @@ PodWin that a stopped sandbox has ended, so there the stop stays requested and
 Stopping the sandbox, or reaching its lifetime, does not delete retained sandbox storage.
 Cleaning it up needs its own separate consent. Every trial pulls the image again into a new
 sandbox disk, so the storage of each trial stays on this PC and adds up. After you close and
-reopen PodWin, you can remove that storage under **Agent Sandboxes** >
-**Retained sandbox data**. See `Retained sandbox data`_.
+reopen PodWin, or after the next trial closed the sandbox first, you can remove that storage
+under **Agent Sandboxes** > **Retained sandbox data**. See `Retained sandbox data`_.
 
 An image that does not have the program, or whose engine can't start it, gives a plain
 result, for example "This image doesn't have df." or "This image couldn't start df. It may
@@ -796,11 +802,17 @@ That is not an error in PodWin. Small images leave out programs that larger ones
 An image without a shell runs the command directly, and the engine then reports a program
 that is missing as one that couldn't start.
 
-PodWin runs one trial sandbox at a time. The sandbox of a trial keeps the one place until
-you close PodWin, also after you stop it and after its lifetime ends. Until then, a new
-trial says that the sandbox of the last trial holds the single sandbox slot. It says so
-before it shows any review, and it tells you to close PodWin. While that sandbox still
-runs, the new trial tells you to stop it first.
+PodWin runs one trial sandbox at a time. The sandbox of a trial that you stopped, or that
+reached its lifetime, still holds the single sandbox slot, because WSLc 3.1.0 doesn't tell
+PodWin that it has ended. The review of the next trial names that sandbox in its last field,
+**Closes first**, with the first eight characters of its ID, as **Retained sandbox data**
+shows them. When you choose **Run trial**, PodWin closes that sandbox first, as closing PodWin
+does, and then starts the new trial. Closing deletes nothing: the storage of that sandbox
+stays on this PC, and you can remove it under **Agent Sandboxes** > **Retained sandbox data**.
+**Cancel** closes nothing, and the next review names the same sandbox. While that sandbox
+still runs, the new trial tells you to stop it first. If PodWin can't tell that the sandbox
+stopped, it does not close it, and the new trial tells you to close PodWin. If PodWin can't
+close the sandbox, the new trial does not start, and the result says so.
 
 If PodWin can read that an image is built for a different processor than this PC, for
 example an Arm64-only image on an x64 PC, it shows a notice before the review and offers no
@@ -1663,7 +1675,7 @@ Limits
   close PodWin. PodWin never writes into another app's files. You paste the configuration
   yourself.
 * Network allowlisting is deny-all only: any listed host is refused.
-* **Try in sandbox** runs one of five fixed, read-only commands with networking off. You can't
+* **Try in sandbox…** runs one of five fixed, read-only commands with networking off. You can't
   type a command, mount a folder, set an environment value or publish a port.
 * A trial starts its sandbox with the image's own ``sleep`` program. An image without it
   can't run a trial, and PodWin shows a general failure message.

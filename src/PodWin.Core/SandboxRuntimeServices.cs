@@ -12,8 +12,9 @@ public interface ISandboxActivitySource
     SandboxNetworkStatus? GetNetworkStatus(Guid id) => null;
 }
 
-// The exact sandbox operation an authorization lease is bound to.
-public enum SandboxOperation { Create, Execute, Kill, Destroy, Reclaim }
+// The exact sandbox operation an authorization lease is bound to. Release is a person's own action on the sandbox of a trial:
+// PodWin lets go of a stopped sandbox, as closing PodWin does. It deletes nothing, and no agent can ask for it.
+public enum SandboxOperation { Create, Execute, Kill, Destroy, Reclaim, Release }
 
 // A retained authorization lease for one exact sandbox operation. The lease is
 // held through the operation's completion; disposing it releases the consent.

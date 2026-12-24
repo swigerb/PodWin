@@ -147,7 +147,7 @@ internal sealed partial class NativeSmokeRuntime(
     bool containerRun = false, bool sandboxDestinations = false,
     TimeProvider? containerRunTimeProvider = null, bool imageLoad = false,
     RuntimeChannel channel = RuntimeChannel.Direct, bool pullAndRun = false, bool sessionSwitchConnectFailure = false,
-    bool sessionSwitch = false, bool containerShell = false, bool ownedSessionLaunch = false)
+    bool sessionSwitch = false, bool containerShell = false, bool ownedSessionLaunch = false, bool imagePicker = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -308,6 +308,8 @@ internal sealed partial class NativeSmokeRuntime(
     internal bool IsImageLoadScenario { get; } = imageLoad;
     private volatile bool ownedImagePulled;
     private readonly bool imageTagScenario = imageTag;
+    // The -ImagePicker scenario has one image on this PC, the one of a starter that the catalog marks for the sandbox trial.
+    private readonly bool imagePickerMode = imagePicker;
     private readonly string smokeClientVersion = containerShell ? "3.1.0" : newerWslc ? "3.1.1" : "3.0.4";
     // Creating needs WSLc 3.1.0, the newest version that was tested, so the Volumes journey and the owned-session launch
     // report it and can cover Create volume and Create network. Every other scenario keeps the version of the probe.
@@ -570,7 +572,8 @@ internal sealed partial class NativeSmokeRuntime(
             newerWslc: newerWslcScenario, containerRun: containerRunScenario,
             sandboxDestinations: sandboxDestinationsScenario, imageLoad: imageLoad, channel: channel,
             pullAndRun: pullAndRunScenario, sessionSwitchConnectFailure: sessionSwitchConnectFailure, sessionSwitch: sessionSwitch,
-            containerShell: containerShellScenario, ownedSessionLaunch: succeed);
+            containerShell: containerShellScenario, ownedSessionLaunch: succeed,
+            imagePicker: succeed && arguments.Contains(NativeSmokeImagePicker.ScenarioArgument, StringComparer.Ordinal));
     }
 
     internal IRuntimeEventSource CreateEventSource()
@@ -1381,6 +1384,30 @@ internal sealed partial class NativeSmokeRuntime(
         {"ID":"smoke-pulled-image","Repository":"example.invalid/podwin/pulled","Tag":"fixture","Size":"2 MB"}
         """;
 
+    // The one image that the -ImagePicker scenario has on this PC. It is the image of Alpine Linux, which the catalog marks for the
+    // sandbox trial, so that its starter offers the link. The owned session answers its list row and its inspect.
+    internal static readonly string PickerAlpineImageId = "sha256:" + new string('c', 64);
+
+    private static readonly string pickerAlpineImageList =
+        $$"""{"ID":"{{PickerAlpineImageId}}","Repository":"alpine","Tag":"latest","Size":"8 MB"}""";
+
+    private static readonly string pickerAlpineInspectJson = $$$"""
+        [{"Id":"{{{PickerAlpineImageId}}}","RepoTags":["alpine:latest"],"RepoDigests":[],"Parent":"",
+          "Comment":"Synthetic fixture","Created":"2026-01-01T00:00:00Z","Author":"synthetic-author",
+          "Architecture":"amd64","Os":"linux","Size":8388608,"Metadata":{"LastTagTime":"2026-01-01T00:00:00Z"},
+          "Config":{"Cmd":["/bin/sh"],"Entrypoint":[],"Env":[],"Labels":{},
+            "StopSignal":"SIGTERM","User":"","WorkingDir":"/"},
+          "RootFS":{"Type":"layers","Layers":["sha256:1111111111111111111111111111111111111111111111111111111111111111"]}}]
+        """;
+
+    // What the owned session lists before anything is tagged: nothing, until the synthetic pull succeeds, and in the -ImagePicker
+    // scenario the one image of this PC first.
+    private string OwnedPlainImageList() => string.Join('\n', new[]
+    {
+        imagePickerMode ? pickerAlpineImageList : "",
+        ownedImagePulled ? pulledImageList : ""
+    }.Where(rows => rows.Length > 0));
+
     // Synthetic container-run scenarios: each image reference selects one outcome of the real executor.
     internal const string RunRunningReference = "example.invalid/podwin/run-running:fixture";
     internal const string RunLoopbackReference = "example.invalid/podwin/run-loopback:fixture";
@@ -1830,7 +1857,9 @@ internal sealed partial class NativeSmokeRuntime(
             ["image", "list", "--all", "--no-trunc", "--format", "json"] =>
                 ("owned:images", pullAndRunMode ? PullAndRunImageList()
                     : containerRunMode ? RunImageList()
-                    : imageTagScenario ? OwnedTagImageList() : ownedImagePulled ? pulledImageList : ""),
+                    : imageTagScenario ? OwnedTagImageList() : OwnedPlainImageList()),
+            ["image", "inspect", "--format", "json", var inspectedImage] when imagePickerMode && inspectedImage == PickerAlpineImageId =>
+                ("owned:image-inspect", pickerAlpineInspectJson),
             ["network", "list", "--no-trunc", "--format", "json"] => ("owned:networks", OwnedNetworkList()),
             ["volume", "list", "--format", "json"] => ("owned:volumes", volumeListJson),
             ["volume", "inspect", "--format", "json", SmokeVolumeName] => ("owned:volume-inspect", volumeInspectJson),

@@ -7289,6 +7289,9 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>Se canceló la prueba en espacio aislado. No se creó ni se ejecutó nada.</value></data>
   <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>Otra operación de espacio aislado o una limpieza de datos conservados sigue usando la única ranura de espacio aislado. Vuelva a intentarlo más tarde.</value></data>
   <data name="HumanSandboxTrialSlotHeld" xml:space="preserve"><value>El espacio aislado de la última prueba sigue ocupando la única ranura de espacio aislado. Cierre PodWin para liberarla y vuelva a iniciar la prueba. El almacenamiento del espacio aislado permanece en este equipo. Después de cerrar y volver a abrir PodWin, puede quitar ese almacenamiento en Espacios aislados de agentes &gt; Datos conservados de espacios aislados.</value></data>
+  <data name="HumanSandboxTrialFieldClosesFirst" xml:space="preserve"><value>Se cierra primero</value></data>
+  <data name="HumanSandboxTrialValueClosesFirst" xml:space="preserve"><value>Espacio aislado detenido {0}. Su almacenamiento permanece en este equipo. Puede quitarlo en Espacios aislados de agentes &gt; Datos conservados de espacios aislados.</value><comment>{0} is the first eight characters of the sandbox ID, as the list of retained sandbox data shows it. The names of the page and its section are the ones that the page has.</comment></data>
+  <data name="HumanSandboxTrialReleaseFailed" xml:space="preserve"><value>PodWin no pudo cerrar el espacio aislado de la última prueba, por lo que la nueva prueba no se inició.</value></data>
   <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>La prueba en espacio aislado no está disponible porque la funcionalidad necesaria del runtime o la aplicación de las políticas de red no están calificadas.</value></data>
   <data name="HumanSandboxTrialHostNotChecked" xml:space="preserve"><value>La prueba en espacio aislado aún no se ha comprobado en {0} con la compilación {1} de Windows.</value><comment>{0} is the processor type, x64 or ARM64. {1} is the Windows build number.</comment></data>
   <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>Expiró el tiempo de vida del espacio aislado.</value></data>
@@ -7353,8 +7356,10 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="HumanSandboxTrialStop.AutomationProperties.Name" xml:space="preserve"><value>Detener espacio aislado</value></data>
   <data name="HumanSandboxTrialStop.AccessKey" xml:space="preserve"><value>S</value></data>
   <data name="HumanSandboxTrialStopProgress.AutomationProperties.Name" xml:space="preserve"><value>Deteniendo el espacio aislado</value></data>
-  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>Probar en espacio aislado</value></data>
-  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>Probar en espacio aislado</value></data>
+  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>Probar en espacio aislado…</value></data>
+  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>Probar en espacio aislado…</value></data>
+  <data name="ImagePickerTryInSandbox.Content" xml:space="preserve"><value>Probar en espacio aislado…</value></data>
+  <data name="ImagePickerTrialName" xml:space="preserve"><value>Probar en espacio aislado: {0}</value><comment>The name that assistive technology reads for the link under a starter in the Pull image dialog. {0} is the name of the starter. The visible text of the link is ImagePickerTryInSandbox.Content, and the name keeps its words, so that a person who speaks the visible text reaches it.</comment></data>
   <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Resolviendo la referencia de extracción exacta antes de la prueba.</value></data>
   <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>Ya hay una prueba en espacio aislado en ejecución. Espere a su resultado antes de iniciar otra.</value></data>
   <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>No hay ninguna referencia de imagen que se pueda extraer.</value></data>

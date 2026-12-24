@@ -2825,6 +2825,9 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>The sandbox trial was canceled. Nothing was created or run.</value></data>
   <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>Another sandbox operation or retained cleanup is still using the single sandbox slot. Try again later.</value></data>
   <data name="HumanSandboxTrialSlotHeld" xml:space="preserve"><value>The sandbox of the last trial still holds the single sandbox slot. Close PodWin to release it, then start the trial again. The sandbox's storage stays on this PC. After you close and reopen PodWin, you can remove that storage under Agent Sandboxes &gt; Retained sandbox data.</value></data>
+  <data name="HumanSandboxTrialFieldClosesFirst" xml:space="preserve"><value>Closes first</value></data>
+  <data name="HumanSandboxTrialValueClosesFirst" xml:space="preserve"><value>Stopped sandbox {0}. Its storage stays on this PC. You can remove it under Agent Sandboxes &gt; Retained sandbox data.</value><comment>{0} is the first eight characters of the sandbox ID, as the list of retained sandbox data shows it. The names of the page and its section are the ones that the page has.</comment></data>
+  <data name="HumanSandboxTrialReleaseFailed" xml:space="preserve"><value>PodWin couldn't close the sandbox of the last trial, so the new trial did not start.</value></data>
   <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>The sandbox trial is unavailable because the required runtime or network-enforcement capability is not qualified.</value></data>
   <data name="HumanSandboxTrialHostNotChecked" xml:space="preserve"><value>The sandbox trial hasn't been checked on {0} with Windows build {1} yet.</value><comment>{0} is the processor type, x64 or ARM64. {1} is the Windows build number.</comment></data>
   <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>The sandbox lifetime expired.</value></data>
@@ -2889,8 +2892,10 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="HumanSandboxTrialStop.AutomationProperties.Name" xml:space="preserve"><value>Stop sandbox</value></data>
   <data name="HumanSandboxTrialStop.AccessKey" xml:space="preserve"><value>S</value></data>
   <data name="HumanSandboxTrialStopProgress.AutomationProperties.Name" xml:space="preserve"><value>Stopping sandbox</value></data>
-  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>Try in sandbox</value></data>
-  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>Try in sandbox</value></data>
+  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>Try in sandbox…</value></data>
+  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>Try in sandbox…</value></data>
+  <data name="ImagePickerTryInSandbox.Content" xml:space="preserve"><value>Try in sandbox…</value></data>
+  <data name="ImagePickerTrialName" xml:space="preserve"><value>Try in sandbox: {0}</value><comment>The name that assistive technology reads for the link under a starter in the Pull image dialog. {0} is the name of the starter. The visible text of the link is ImagePickerTryInSandbox.Content, and the name keeps its words, so that a person who speaks the visible text reaches it.</comment></data>
   <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Resolving the exact pull reference before the trial.</value></data>
   <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>A sandbox trial is already running. Wait for its result before starting another.</value></data>
   <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>No pullable image reference is available.</value></data>
