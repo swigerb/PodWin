@@ -40,13 +40,7 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
         announceTimer.Interval = typingPause;
         announceTimer.IsRepeating = false;
         announceTimer.Tick += AnnounceTimer_Tick;
-        reveal = new(FormScroll);
-        // Unloaded can come late, after the form was loaded again, so it counts only while the form is out of the tree.
-        FormScroll.Unloaded += (_, _) =>
-        {
-            if (!FormScroll.IsLoaded)
-                reveal.Stop();
-        };
+        reveal = new(this, FormScroll);
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
     }
 
@@ -162,39 +156,25 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
     // fit. It is followed only while the result and the focus stay as they were.
     private ScrollReveal.Target? PresetResult()
     {
-        if (XamlRoot is null || !HasText(PresetMessage))
+        if (XamlRoot is null || !ScrollReveal.HasText(PresetMessage))
             return null;
         var text = PresetMessage.Text;
         var focus = FocusManager.GetFocusedElement(XamlRoot);
         var button = focus is FrameworkElement element && VisualTree.IsWithin(element, FormPanel) ? element : null;
         return new ScrollReveal.Target(
             PresetMessage, button,
-            () => XamlRoot is not null && HasText(PresetMessage) &&
+            () => XamlRoot is not null && ScrollReveal.HasText(PresetMessage) &&
                 string.Equals(PresetMessage.Text, text, StringComparison.Ordinal) &&
                 ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), focus));
     }
 
     // A message can appear below the visible part of the form. Follow it only while the user is in that field, and show the
     // field with it when both fit.
-    private ScrollReveal.Target? FocusedFieldMessage()
-    {
-        if (XamlRoot is null)
-            return null;
-        var focused = FocusManager.GetFocusedElement(XamlRoot) as DependencyObject;
-        foreach (var (field, message) in fieldMessages.Concat(rowMessages))
-            if (HasText(message) && VisualTree.IsWithin(focused, field))
-                return new ScrollReveal.Target(message, field, () => IsStillIn(field, message));
-        return null;
-    }
+    private ScrollReveal.Target? FocusedFieldMessage() =>
+        ScrollReveal.FocusedFieldMessage(XamlRoot, fieldMessages.Concat(rowMessages));
 
-    private bool IsStillIn(Control field, TextBlock message) =>
-        XamlRoot is not null && HasText(message) &&
-        VisualTree.IsWithin(FocusManager.GetFocusedElement(XamlRoot) as DependencyObject, field);
-
-    private static bool HasText(TextBlock message) =>
-        message.Visibility == Visibility.Visible && message.Text.Length > 0;
-
-    // After Review is refused, the first message comes into view, wherever it is.
+    // After Review is refused, the first message comes into view, wherever it is. It is followed only while the focus stays
+    // where it was, so focus that assistive technology moves is not scrolled away.
     private void RevealFirstMessage() => reveal.Show(FirstMessage);
 
     private ScrollReveal.Target? FirstMessage()
@@ -202,14 +182,18 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
         var first = fieldMessages.Concat(rowMessages)
             .Select(pair => pair.Message)
             .Append(GeneralError)
-            .Where(message => HasText(message) && message.ActualHeight > 0)
+            .Where(message => ScrollReveal.HasText(message) && message.ActualHeight > 0)
             .Select(message => (Message: message, Top: TopOf(message)))
             .Where(item => item.Top is not null)
             .OrderBy(item => item.Top)
             .FirstOrDefault();
-        return first.Message is { } shown
-            ? new ScrollReveal.Target(shown, null, () => HasText(shown))
-            : null;
+        if (XamlRoot is null || first.Message is not { } shown)
+            return null;
+        var focus = FocusManager.GetFocusedElement(XamlRoot);
+        return new ScrollReveal.Target(
+            shown, null,
+            () => XamlRoot is not null && ScrollReveal.HasText(shown) &&
+                ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), focus));
     }
 
     private double? TopOf(UIElement element)

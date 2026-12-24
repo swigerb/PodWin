@@ -289,15 +289,19 @@ Narrator or Voice Access focuses inside the viewer can be scrolled out of view a
 by the correction, until the window runs out or a key, a click or the wheel ends it.
 No automated check covers Narrator.
 
-The Run form brings a message into view when it appears (``ScrollReveal``, see
-``development.rst``): the message under the field that you work in, with the field when
-both fit, and the result of a preset action, with the button that made it. It looks
-again for up to half a second while the layout settles, scrolls without animation and
-never moves the focus. It ends when you scroll with the wheel, click in the form or move
-the focus with an input device, and when the view moves in a way that nothing explains,
-such as a pan or assistive technology that scrolls. A message is followed only while the
-focus is in its field, and a result only while the focus stays on its button, so focus
-that assistive technology moves elsewhere also ends it.
+The Run form, and the dialogs that create a volume or a network and connect a container, bring a
+message into view when it appears (``ScrollReveal``, see ``development.rst``): the message under
+the field that you work in, with the field when both fit (when they don't, by the smallest scroll,
+so that the lower part of the field, where you type, stays in view), and the result of a preset
+action, with the button that made it. It looks again for up to half a second while the layout
+settles, scrolls without animation and never moves the focus. It ends when you click in the
+dialog, turn the wheel over the form, press a key that moves the focus or the view (Tab and
+Shift+Tab, the arrows, Page Up and Page Down, Home, End and Escape), and when the view moves in a
+way that nothing explains, such as a pan. Typing does not end it, because the message appears
+since you typed. A message is followed only while the focus is in its field, a result only while
+the focus stays on its button, and the first message after a refused Review only while the focus
+stays where it was. So focus that Narrator or Voice Access moves, which raises no key or click,
+ends it at the next look.
 
 Contributor review checklist
 ----------------------------

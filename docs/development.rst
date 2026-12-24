@@ -849,23 +849,38 @@ like the Focus() calls that the app makes with FocusState.Programmatic, and it
 raises no key or click. Nothing tells the two apart, so those moves keep the reveal
 until the window runs out (``docs\accessibility.rst``).
 
-The Run form brings the message under the field that a person works in, and the
-result of a preset action, into view in the same way, with a shorter window
-(ScrollReveal in src\PodWin.App, and RevealLooks in src\PodWin.Presentation). A message that
-has just become visible has no layout until the next layout pass, and a request to
-bring it into view before that pass has nothing to bring, so the first look comes
-after one (UpdateLayout, at low priority). Five more follow a tenth of a second apart for
-a layout that settles late, and the looks end sooner when the message is whole in view
-and nothing moved. The view moves without animation and the focus never does. A
-message is followed only while the focus is in its field, and is shown with its field
-when both fit. A result is followed only while the focus stays on the button that made
-it, and is shown with that button when both fit. After Review is refused, the first
-message comes into view wherever it is. The looks end when a person takes over, by
-the wheel or a click in the form, by a focus move that an input device makes, or by a
-view that moved when nothing explains it (ScrollRevealGuard); a programmatic focus move
-is not the person's. A test fails when the form asks WinUI to bring an element into
-view at the moment that it appears (StartBringIntoView), and when a message beside a
-field is not paired with its field.
+The Run form and the dialogs that create a volume or a network and connect a container bring the
+message under the field that a person works in, and the result of a preset action, into view in
+the same way, with a shorter window (ScrollReveal in src\PodWin.App, and RevealLooks in
+src\PodWin.Presentation). A message that has just become visible has no layout until the next
+layout pass, and a request to bring it into view before that pass has nothing to bring, so the
+first look comes after one (UpdateLayout, at low priority). Five more follow a tenth of a second
+apart for a layout that settles late, and the looks end sooner when the message is whole in view
+and nothing moved. The view moves without animation and the focus never does. A message is
+followed only while the focus is in its field, and is shown with its field when both fit. When
+they don't, the smallest scroll shows the message, and the lower part of the field stays in view,
+where a person who types has the caret. A result is followed only while the focus stays on the
+button that made it, and is shown with that button when both fit. After Review is refused, the
+first message comes into view wherever it is, while the focus stays where it was.
+
+The looks end when a person takes over, by the rule of the result bar adapted to a form: a click
+anywhere in the dialog, the wheel in the form, a key that moves the focus or the view, a view that
+moved when nothing explains it (ScrollRevealGuard), and the dialog closing. A dialog is a popup
+outside the root of the window, so the dialog is the root of its form: it hears the keys and
+clicks of the form, also after a control handled them. Typing is the normal case in a form, and a
+message appears because the person typed, so the keys of typing do not end the looks: letters,
+digits, Space, Enter, Backspace, Delete, and Shift, Ctrl or Alt alone. The keys that end them are
+Tab and Shift+Tab, the arrows (they move through a list, a group of radio buttons or a text), Page
+Up and Page Down, Home and End, and Escape (RevealKeys, by Windows virtual-key code). A key ends
+the looks that run and cancels no request that has not begun: such a request decides what to show
+when it begins, from the focus at that time. The handlers are added only when the looks begin, so
+the key that made the message appear is already gone. Like the bar, the
+reveal does not listen to GettingFocus (see above); it reads the focus at each look and stops when
+it is not where the message belongs, which is also how a focus move by Narrator or Voice Access,
+which raises no key or click, ends it. A test fails when the form asks WinUI to bring an element
+into view at the moment that it appears (StartBringIntoView), when a message beside a field is
+not paired with its field, and when a rule of the reveal is built on the focus events or on the
+device that they report.
 
 A page that comes back lays itself out before its result bar has loaded, and a
 bar that has not loaded can't be measured. So a bar that loads with a result

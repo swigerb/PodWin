@@ -3,39 +3,58 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using PodWin.Presentation;
-using Windows.Foundation;
 
 namespace PodWin.App;
 
 /// <summary>
-/// Brings one element of a scroll viewer into view when it appears, such as the message under a field in a form, and keeps
-/// it there for a moment while the layout around it settles. The first look comes after a layout pass, because an element
-/// that has just become visible has no layout before it, and a request to bring it into view then has nothing to bring.
-/// What each look decides is <see cref="RevealLooks"/>: it scrolls without animation, and never moves the focus. The looks
-/// end when the person takes over, by the wheel or a click in the viewer, by a focus move that an input device makes, or by
-/// a scroll that nothing else explains (see <see cref="ScrollRevealGuard"/>).
+/// Brings one element of the scroll viewer of a form dialog into view when it appears, such as the message under a field,
+/// and keeps it there for a moment while the layout around it settles. The first look comes after a layout pass, because an
+/// element that has just become visible has no layout before it, and a request to bring it into view then has nothing to
+/// bring. What each look decides is <see cref="RevealLooks"/>: it scrolls without animation, and never moves the focus.
 /// </summary>
+/// <remarks>
+/// The looks end when the person takes over, as the reveal of a result bar does (OutcomeBar): a click anywhere in the
+/// dialog, a key that moves the focus or the view (<see cref="RevealKeys"/>), the wheel in the viewer, a scroll that
+/// nothing else explains (<see cref="ScrollRevealGuard"/>), and when the dialog closes. A dialog is a popup, so its keys and
+/// clicks never reach the root of the window, and the dialog is the root of its form. The keys of typing do not end the
+/// looks, because a message appears since the person typed. A key ends only the looks that run, never a request that has
+/// not begun: such a request decides what to show when it begins, from the focus at that time. Nothing is built on the
+/// focus events or on the device that they report: GettingFocus names the last device of the person and not the device of
+/// that move, and the moves that WinUI makes by itself keep the focus state of the old focus. What the focus does is read
+/// at each look instead (<see cref="Target"/>.IsWanted). Focus that Narrator or Voice Access moves through UI Automation
+/// raises no key or click, and ends the looks at the next look by that.
+/// </remarks>
 internal sealed class ScrollReveal
 {
+    private readonly ContentDialog dialog;
     private readonly ScrollViewer viewer;
     // WinUI removes a routed handler by the COM object that it was given, and every new delegate is a new COM object.
     // So the delegates that were added are the ones that are removed.
     private readonly PointerEventHandler pointerInput;
-    private readonly TypedEventHandler<UIElement, GettingFocusEventArgs> focusInput;
+    private readonly KeyEventHandler keyInput;
     private DispatcherQueueTimer? timer;
     private RevealLooks? looks;
     private Target? target;
     private bool watching;
     private int request;
 
+    /// <param name="dialog">The dialog that holds the form. It hears every key and click of the form, and it closes the reveal.</param>
     /// <param name="viewer">
     /// The viewer that scrolls. Late work runs only while it is in the window, and it is what asks for the queue and the timer.
     /// </param>
-    internal ScrollReveal(ScrollViewer viewer)
+    internal ScrollReveal(ContentDialog dialog, ScrollViewer viewer)
     {
+        this.dialog = dialog;
         this.viewer = viewer;
-        pointerInput = Input;
-        focusInput = FocusInput;
+        pointerInput = PointerInput;
+        keyInput = KeyInput;
+        dialog.Closed += (_, _) => Stop();
+        // Unloaded can come late, after the form was loaded again, so it counts only while the form is out of the tree.
+        viewer.Unloaded += (_, _) =>
+        {
+            if (!viewer.IsLoaded)
+                Stop();
+        };
     }
 
     /// <summary>
@@ -73,6 +92,29 @@ internal sealed class ScrollReveal
         request++;
         End();
     }
+
+    /// <summary>
+    /// The message of the field that has the focus, to be shown with its field, for a form that has a message beside each
+    /// field. Nothing while the focus is in none of the fields, or the message has no text. It is wanted only while the
+    /// message stays and the focus stays in that field, so a person who moves on is not scrolled back.
+    /// </summary>
+    internal static Target? FocusedFieldMessage(XamlRoot? root, IEnumerable<(Control Field, TextBlock Message)> fields)
+    {
+        if (root is null)
+            return null;
+        var focused = FocusManager.GetFocusedElement(root) as DependencyObject;
+        foreach (var (field, message) in fields)
+            if (HasText(message) && VisualTree.IsWithin(focused, field))
+                return new Target(
+                    message, field,
+                    () => HasText(message) &&
+                        VisualTree.IsWithin(FocusManager.GetFocusedElement(root) as DependencyObject, field));
+        return null;
+    }
+
+    /// <summary>Whether a message is shown and says something.</summary>
+    internal static bool HasText(TextBlock message) =>
+        message.Visibility == Visibility.Visible && message.Text.Length > 0;
 
     private void Begin(Target chosen)
     {
@@ -154,14 +196,17 @@ internal sealed class ScrollReveal
         Unwatch();
     }
 
+    // The dialog hears every click and key of the form, also the ones that a control handled (handledEventsToo), before WinUI
+    // acts on them: Tab from a button of the dialog into the form puts the focus into the viewer without a key that the viewer
+    // sees. The wheel only counts in the viewer.
     private void Watch()
     {
         if (watching)
             return;
         watching = true;
-        viewer.AddHandler(UIElement.PointerPressedEvent, pointerInput, true);
         viewer.AddHandler(UIElement.PointerWheelChangedEvent, pointerInput, true);
-        viewer.GettingFocus += focusInput;
+        dialog.AddHandler(UIElement.PointerPressedEvent, pointerInput, true);
+        dialog.AddHandler(UIElement.KeyDownEvent, keyInput, true);
     }
 
     private void Unwatch()
@@ -172,22 +217,21 @@ internal sealed class ScrollReveal
         // The window that closes takes its handlers with it, and its elements answer nothing.
         if (AppShutdown.HasBegun)
             return;
-        viewer.RemoveHandler(UIElement.PointerPressedEvent, pointerInput);
         viewer.RemoveHandler(UIElement.PointerWheelChangedEvent, pointerInput);
-        viewer.GettingFocus -= focusInput;
+        dialog.RemoveHandler(UIElement.PointerPressedEvent, pointerInput);
+        dialog.RemoveHandler(UIElement.KeyDownEvent, keyInput);
     }
 
-    // Whoever scrolls or clicks in the viewer has taken over, handled or not.
-    private void Input(object sender, RoutedEventArgs e) => End();
+    // Whoever clicks in the dialog or turns the wheel over the viewer has taken over, handled or not.
+    private void PointerInput(object sender, PointerRoutedEventArgs e) => End();
 
-    // GettingFocus bubbles, so the viewer hears every focus move into its content, before WinUI scrolls the element into
-    // view. A move that the app makes with FocusState.Programmatic reports no input device and is not the person's.
-    private void FocusInput(UIElement sender, GettingFocusEventArgs args)
+    // The keys of typing go on: the message appears because the person typed, and the next key may change it again. A key that
+    // moves the focus or the view ends the looks before WinUI scrolls to what it moves to. It ends the looks that run and never
+    // calls Stop(): a request that has not begun decides what to show when it begins, from the focus at that time, so it needs no
+    // cancel, and a person who typed and then pressed Tab still gets the message of the field that has the focus.
+    private void KeyInput(object sender, KeyRoutedEventArgs e)
     {
-        if (ScrollRevealGuard.IsPersonsFocusMove(
-                hasInputDevice: args.InputDevice != FocusInputDeviceKind.None,
-                isProgrammatic: args.FocusState == FocusState.Programmatic,
-                appIsMovingFocus: AppFocus.IsMoving))
+        if (RevealKeys.EndsReveal((int)e.Key))
             End();
     }
 }
