@@ -80,11 +80,21 @@ Guía del usuario integrada que funciona sin conexión (en inglés)
 ## What's new
 
 ```text
-PodWin 1.6.0 se distribuye a través de Microsoft Store como canal público compatible. La interfaz ya está disponible en inglés, alemán, español, francés y japonés, sigue el idioma de presentación de Windows y usa inglés como alternativa para otros idiomas. Un error al crear una Agent Sandbox ahora se anuncia de manera fiable en la página Agent Sandboxes. Cuando se detiene Logs Follow, PodWin espera brevemente la salida más reciente, por lo que es menos probable que falten las últimas líneas. Los cuadros de consentimiento dejan de mover el foco a Cancelar tres segundos después de enfocar Cancelar por primera vez, por lo que no apartan el foco de donde lo hayan colocado usted o el lector de pantalla. Los cuadros de confirmación para detener, reiniciar y eliminar contenedores, y para quitar y depurar imágenes, ahora se abren con el foco del teclado en Cancelar, la opción predeterminada más segura. Cuando no se reconoce la arquitectura del procesador, PodWin muestra ahora un estado claro y honesto en lugar de un elemento invisible de una lista de comprobación.
+PodWin 2.0 facilita encontrar, ejecutar y administrar contenedores.
+
+• Empiece con una lista de imágenes iniciales seguras o busque en un registro. PodWin solo se pone en contacto con un registro después de que usted lo permita.
+• Extraiga y ejecute un servicio como NGINX o PostgreSQL en un solo flujo. Usted revisa cada paso.
+• Ejecute contenedores con más puertos, valores de entorno, carpetas, volúmenes y una directiva de reinicio, y guarde la configuración como valor preestablecido.
+• Configure su primera sesión con una sola confirmación. Cambie de sesión sin desconectarse primero.
+• Cree redes y volúmenes, y conecte contenedores a una red.
+• Vea el estado de salud de un contenedor, copie archivos hacia y desde un contenedor, observe el uso de CPU y memoria en directo y filtre los registros.
+• Vea cuánto espacio en disco usan las sesiones y los espacios aislados, y quite de una vez los datos conservados de varios espacios aislados.
+• Conecte GitHub Copilot, Visual Studio Code o Claude Desktop con una configuración prediseñada.
+• Las listas y los cuadros de diálogo siguen siendo legibles con un tamaño de texto del 200 %.
 ```
 
-## Previous release notes (1.4.1)
+## Previous release notes (1.6.0)
 
 ```text
-PodWin 1.4.1 ya no bloquea las versiones más recientes de WSLc ni las compilaciones más recientes de Windows. Requiere el cliente WSLc 3.0.3 o posterior y se ha probado con las versiones de WSLc de la 3.0.3 a la 3.0.5. Tras una detección correcta, PodWin muestra un aviso informativo si el cliente es posterior a 3.0.5 o si la compilación de Windows es más reciente que las que PodWin ha revisado. PodWin de Microsoft Store requiere la compilación 26100 de Windows 11 o posterior y se ejecuta en equipos x64 y Arm64. La restricción del SDK a tres compilaciones no se aplica a funciones de línea de comandos de WSLc como las listas de contenedores, imágenes y volúmenes, los registros y la eliminación de imágenes y volúmenes. Iniciar, detener, reiniciar y eliminar contenedores sigue requiriendo el cliente WSLc 3.0.3 o posterior. Estas acciones, las sesiones propiedad de PodWin, la extracción de imágenes y Agent Sandboxes también requieren todo lo siguiente: la compilación 26100 de Windows 11 o posterior; el SDK de WSLc integrado en PodWin, exactamente en la versión 3.0.3; y el runtime de WSLc instalado 3.0.5 o posterior en las compilaciones 26100 y 26200, o 3.0.3 o posterior en las posteriores. Todas las demás condiciones, incluidos los requisitos de consentimiento y propiedad, se mantienen.
+PodWin 1.6.0 se distribuye a través de Microsoft Store como canal público compatible. La interfaz ya está disponible en inglés, alemán, español, francés y japonés, sigue el idioma de presentación de Windows y usa inglés como alternativa para otros idiomas. Un error al crear una Agent Sandbox ahora se anuncia de manera fiable en la página Agent Sandboxes. Cuando se detiene Logs Follow, PodWin espera brevemente la salida más reciente, por lo que es menos probable que falten las últimas líneas. Los cuadros de consentimiento dejan de mover el foco a Cancelar tres segundos después de enfocar Cancelar por primera vez, por lo que no apartan el foco de donde lo hayan colocado usted o el lector de pantalla. Los cuadros de confirmación para detener, reiniciar y eliminar contenedores, y para quitar y depurar imágenes, ahora se abren con el foco del teclado en Cancelar, la opción predeterminada más segura. Cuando no se reconoce la arquitectura del procesador, PodWin muestra ahora un estado claro y honesto en lugar de un elemento invisible de una lista de comprobación.
 ```

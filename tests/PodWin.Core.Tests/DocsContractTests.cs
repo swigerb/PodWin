@@ -1153,24 +1153,6 @@ public sealed class DocsContractTests
                 $"{locale}.md What's new must not be empty.");
             Assert.True(whatsNew.Length <= 1500,
                 $"{locale}.md What's new exceeds 1,500 characters.");
-            // The dialogs' Close-role button is labeled with ShellDialogCancel (Cancel, Abbrechen, ...).
-            var (consentFocusFact, closeFocusFact, staleLabel) = locale switch
-            {
-                "en-US" => ("stop moving focus to Cancel three seconds after first focusing it",
-                    "now open with keyboard focus on Cancel", "Close"),
-                "de-DE" => ("nicht erneut auf Abbrechen, nachdem",
-                    "öffnen sich jetzt mit dem Tastaturfokus auf Abbrechen", "Schließen"),
-                "es-ES" => ("dejan de mover el foco a Cancelar tres segundos después de enfocar Cancelar",
-                    "ahora se abren con el foco del teclado en Cancelar", "Cerrar"),
-                "fr-FR" => ("cessent de déplacer le focus vers Annuler trois secondes après qu’Annuler a reçu",
-                    "s’ouvrent désormais avec le focus clavier sur Annuler", "Fermer"),
-                "ja-JP" => ("キャンセルボタンが初めてフォーカスを受けてから3秒後には、キャンセルボタンへフォーカスを移動しなくなります",
-                    "キャンセルボタンにキーボードフォーカスがある状態で開くようになりました", "閉じる"),
-                _ => throw new InvalidOperationException(locale)
-            };
-            Assert.Contains(consentFocusFact, whatsNew, StringComparison.Ordinal);
-            Assert.Contains(closeFocusFact, whatsNew, StringComparison.Ordinal);
-            Assert.DoesNotContain(staleLabel, whatsNew, StringComparison.Ordinal);
             foreach (var fact in new[] { "x64", "Arm64", "24H2", "26100", "3.0.3", "3.0.4", "3.0.5" })
             {
                 Assert.Contains(fact, description);
@@ -1901,7 +1883,7 @@ public sealed class DocsContractTests
             summary,
             StringComparison.Ordinal);
         Assert.Contains(
-            "| What's new | 864 | 1,500 characters |",
+            "| What's new | 907 | 1,500 characters |",
             summary,
             StringComparison.Ordinal);
         Assert.Contains("| Website | 18 | Exact field value |", summary,
@@ -1948,7 +1930,6 @@ public sealed class DocsContractTests
         var description = FirstTextBlock(raw, "### Description");
         var features = FirstTextBlock(raw, "### Product features");
         var keywords = FirstTextBlock(raw, "### Keywords");
-        var whatsNew = FirstTextBlock(raw, "### What's new");
         var certification = FirstTextBlock(raw, "### Notes for certification");
         Assert.Equal(
             ["WSLc", "WSL containers", "container browser", "MCP server",
@@ -2015,10 +1996,6 @@ public sealed class DocsContractTests
             StringComparison.OrdinalIgnoreCase);
         Assert.Contains("(Ctrl+K)", description, StringComparison.Ordinal);
         Assert.Contains("(Ctrl+K)", features, StringComparison.Ordinal);
-        Assert.Contains(
-            "Consent dialogs stop moving focus to Cancel three seconds after first focusing it",
-            whatsNew,
-            StringComparison.Ordinal);
         Assert.Contains(
             "From Images, run a local image. Review and confirm in the dialog; nothing starts before confirmation, with no elevation.",
             certification,

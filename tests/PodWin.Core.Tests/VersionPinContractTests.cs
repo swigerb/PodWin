@@ -75,26 +75,24 @@ public sealed class VersionPinContractTests
         var escaped = Regex.Escape(previousVersion);
         var fixturePattern =
             $@"(\$packageState\.Version = '{escaped}\.0'|New-PeFixture \$exeV2 '{escaped}\.0')";
-        var currentNotes = $@"^PodWin {escaped}";
+        var releasePattern = $@"^(## Previous release notes \({escaped}\)|PodWin {escaped} )";
+        var jaReleasePattern = $@"^(## Previous release notes \({escaped}\)|PodWin {escaped})";
         var historicalNotesTest = $@"Read\(""release-notes"", ""{escaped}\.md""\)";
 
         return
         [
-            new("docs/distribution/store-listing.md", currentNotes, 1,
-                "current What's new text retained until the 2.0.0 copy update"),
-            new("store-submission/de-DE.md", currentNotes, 1,
-                "current What's new text retained until the 2.0.0 copy update"),
-            new("store-submission/en-US.md", currentNotes, 1,
-                "current What's new text retained until the 2.0.0 copy update"),
-            new("store-submission/es-ES.md", currentNotes, 1,
-                "current What's new text retained until the 2.0.0 copy update"),
-            new("store-submission/fr-FR.md", currentNotes, 1,
-                "current What's new text retained until the 2.0.0 copy update"),
-            new("store-submission/ja-JP.md", currentNotes, 1,
-                "current What's new text retained until the 2.0.0 copy update"),
-            new("tests/PodWin.Core.Tests/VersionPinContractTests.cs",
-                $@"Assert\.Contains\(""PodWin {escaped}""", 1,
-                "the current What's new test, retained until the 2.0.0 copy update"),
+            new("docs/distribution/store-listing.md", releasePattern, 2,
+                "previous-release heading and notes"),
+            new("store-submission/de-DE.md", releasePattern, 2,
+                "previous-release heading and notes"),
+            new("store-submission/en-US.md", releasePattern, 2,
+                "previous-release heading and notes"),
+            new("store-submission/es-ES.md", releasePattern, 2,
+                "previous-release heading and notes"),
+            new("store-submission/fr-FR.md", releasePattern, 2,
+                "previous-release heading and notes"),
+            new("store-submission/ja-JP.md", jaReleasePattern, 2,
+                "previous-release heading and notes"),
             new("tools/Test-InstallLifecycleEvidenceGate.ps1", fixturePattern, 2,
                 "upgrade-from fixtures that model the previous release"),
             new("tests/PodWin.Core.Tests/VersionPinContractTests.cs",
@@ -114,12 +112,12 @@ public sealed class VersionPinContractTests
 
     private static readonly (string File, string Heading, string Sha256)[] whatsNewHashes =
     [
-        ("store-submission/de-DE.md", "## What's new", "6AFCABA96E5D37079790C695EB8196DB414108795ADF74748CCD8692824689C4"),
-        ("store-submission/en-US.md", "## What's new", "2EABB3434B800982CEF12FF32F53D95E0E65BC42601D695D1C104784821E2A38"),
-        ("store-submission/es-ES.md", "## What's new", "EBA21CBD92253732CEF57D15ED0A02766FD65243D924E1D0C1C389BED84E3F9D"),
-        ("store-submission/fr-FR.md", "## What's new", "4903099420C2476C3422F3B30771E4964B158A3F8EB91EFE26831C9A630457EB"),
-        ("store-submission/ja-JP.md", "## What's new", "EB04DFFA0C86EB2CA9EDA1221F22162B623E0A3197A76D2A9FF05B2D145B02BB"),
-        ("docs/distribution/store-listing.md", "### What's new", "2EABB3434B800982CEF12FF32F53D95E0E65BC42601D695D1C104784821E2A38"),
+        ("store-submission/de-DE.md", "## What's new", "0FAD30FCDB4505519B76CCFD7E97EACBE3838F858C6B3C1368CF40A84DF353A7"),
+        ("store-submission/en-US.md", "## What's new", "809C123E9BA584B3075F1D7AE6FB3888AE8411C1597B47690FDD2C70FCE50179"),
+        ("store-submission/es-ES.md", "## What's new", "DEEC63CE35206DCDAF4804D7DCFF290F1F1224708ACF98928B298330373BD006"),
+        ("store-submission/fr-FR.md", "## What's new", "131C64DAC9E39C0F63B06B23562B6779D1722494B63E58238246D188446A424A"),
+        ("store-submission/ja-JP.md", "## What's new", "1176A32F78F0CC52C5CE08D5655D4D69D98E795E879061CD430DC537C6F95103"),
+        ("docs/distribution/store-listing.md", "### What's new", "809C123E9BA584B3075F1D7AE6FB3888AE8411C1597B47690FDD2C70FCE50179"),
     ];
 
     [Fact]
@@ -178,27 +176,21 @@ public sealed class VersionPinContractTests
     }
 
     [Fact]
-    public void OneSixWhatsNewMatchesReleaseValueAndLocaleContract()
+    public void WhatsNewNamesTheReleaseAndKeepsOneStructureInEveryLanguage()
     {
         var root = SourceTree.Root();
+        var product = Version.Parse(Regex.Match(
+            File.ReadAllText(Path.Combine(root, "Directory.Build.props")),
+            @"<Version>(?<version>\d+\.\d+\.\d+)</Version>", RegexOptions.CultureInvariant).Groups["version"].Value);
         var en = File.ReadAllText(Path.Combine(root, "store-submission", "en-US.md"))
             .Replace("\r\n", "\n");
         var listing = File.ReadAllText(Path.Combine(root, "docs", "distribution", "store-listing.md"))
             .Replace("\r\n", "\n");
         var enText = WhatsNew(en, "## What's new", "store-submission/en-US.md");
         Assert.Equal(enText, WhatsNew(listing, "### What's new", "docs/distribution/store-listing.md"));
-        Assert.Contains("PodWin 1.6.0", enText, StringComparison.Ordinal);
-        Assert.Contains("Microsoft Store", enText, StringComparison.Ordinal);
-        Assert.Contains("English, German, Spanish, French and Japanese", enText, StringComparison.Ordinal);
-        Assert.Contains(
-            "three seconds after first focusing it",
-            enText,
-            StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "three seconds after opening",
-            enText,
-            StringComparison.Ordinal);
 
+        // Every language names the release and then lists the same things, so a translation can't fall behind.
+        var outline = Outline(enText);
         foreach (var locale in new[] { "en-US", "de-DE", "es-ES", "fr-FR", "ja-JP" })
         {
             var text = File.ReadAllText(Path.Combine(root, "store-submission", locale + ".md"))
@@ -206,21 +198,16 @@ public sealed class VersionPinContractTests
             var whatsNew = WhatsNew(text, "## What's new", locale + ".md");
             Assert.True(whatsNew.Length <= 1500,
                 $"{locale} What's new must be at most 1,500 characters.");
+            Assert.StartsWith($"PodWin {product.Major}.{product.Minor}", whatsNew, StringComparison.Ordinal);
+            Assert.True(outline == Outline(whatsNew), $"{locale} What's new has another structure than en-US: {Outline(whatsNew)}");
+            foreach (var name in new[] { "NGINX", "PostgreSQL", "GitHub Copilot", "Visual Studio Code", "Claude Desktop", "200" })
+                Assert.True(whatsNew.Contains(name, StringComparison.Ordinal), $"{locale} What's new does not name {name}.");
         }
-
-        var es = File.ReadAllText(Path.Combine(root, "store-submission", "es-ES.md"))
-            .Replace("\r\n", "\n");
-        var esText = WhatsNew(es, "## What's new", "store-submission/es-ES.md");
-        Assert.Contains("elemento invisible de una lista de comprobación", esText,
-            StringComparison.Ordinal);
-
-        var fr = File.ReadAllText(Path.Combine(root, "store-submission", "fr-FR.md"))
-            .Replace("\r\n", "\n");
-        var frText = WhatsNew(fr, "## What's new", "store-submission/fr-FR.md");
-        Assert.Contains("Lorsqu'il ne reconnaît pas", frText, StringComparison.Ordinal);
-        Assert.Contains("élément invisible dans une liste de contrôle", frText,
-            StringComparison.Ordinal);
     }
+
+    // The lead sentence is P, a blank line is _, and each bullet is *.
+    private static string Outline(string text) => string.Concat(text.Split('\n').Select(line =>
+        line.Length == 0 ? '_' : line.StartsWith("• ", StringComparison.Ordinal) ? '*' : 'P'));
 
     [Fact]
     public void WhatsNewTextIsPinnedPerLocale()

@@ -80,11 +80,21 @@ Integriertes Benutzerhandbuch, auch offline (auf Englisch)
 ## What's new
 
 ```text
-PodWin 1.6.0 wird über den Microsoft Store als unterstützten öffentlichen Vertriebskanal bereitgestellt. Die Benutzeroberfläche ist jetzt auf Englisch, Deutsch, Spanisch, Französisch und Japanisch verfügbar, folgt der Windows-Anzeigesprache und verwendet für andere Sprachen Englisch. Ein Fehler beim Erstellen einer Agent-Sandbox wird jetzt zuverlässig auf der Seite Agent Sandboxes angezeigt. Beim Beenden von Logs Follow wartet PodWin kurz auf die neuesten Ausgaben, damit die letzten Zeilen weniger wahrscheinlich abgeschnitten werden. Zustimmungsdialoge ziehen den Fokus nach drei Sekunden nicht erneut auf Abbrechen, nachdem dieses Element erstmals den Fokus erhalten hat, und lenken ihn danach nicht von der Stelle ab, an der Sie oder eine Sprachausgabe ihn platziert haben. Die Bestätigungen für Beenden, Neustarten und Löschen von Containern sowie für Entfernen und Bereinigen von Images öffnen sich jetzt mit dem Tastaturfokus auf Abbrechen, der sicheren Standardauswahl. Bei einer unbekannten Prozessorarchitektur zeigt PodWin jetzt einen klaren, ehrlichen Status statt eines unsichtbaren Checklistenpunktes.
+PodWin 2.0 erleichtert es, Container zu finden, auszuführen und zu verwalten.
+
+• Beginnen Sie mit einer Liste sicherer Starter-Images oder suchen Sie in einer Registry. PodWin kontaktiert eine Registry erst, nachdem Sie dies erlaubt haben.
+• Rufen Sie einen Dienst wie NGINX oder PostgreSQL ab und führen Sie ihn in einem Ablauf aus. Sie prüfen jeden Schritt.
+• Führen Sie Container mit zusätzlichen Ports, Umgebungswerten, Ordnern, Volumes und einer Neustartrichtlinie aus und speichern Sie die Einstellungen als Voreinstellung.
+• Richten Sie Ihre erste Sitzung mit einer einzigen Bestätigung ein. Wechseln Sie zwischen Sitzungen, ohne sich zuvor zu trennen.
+• Erstellen Sie Netzwerke und Volumes und verbinden Sie Container mit einem Netzwerk.
+• Prüfen Sie den Health-Status eines Containers, kopieren Sie Dateien in Container hinein und aus ihnen heraus, beobachten Sie die CPU- und Speichernutzung live und filtern Sie Protokolle.
+• Sehen Sie, wie viel Speicherplatz Sitzungen und Sandboxes belegen, und entfernen Sie die behaltenen Daten mehrerer Sandboxes auf einmal.
+• Verbinden Sie GitHub Copilot, Visual Studio Code oder Claude Desktop mit einer vorgefertigten Konfiguration.
+• Listen und Dialoge bleiben bei 200 % Textgröße lesbar.
 ```
 
-## Previous release notes (1.4.1)
+## Previous release notes (1.6.0)
 
 ```text
-PodWin 1.4.1 blockiert neuere WSLc-Versionen und neuere Windows-Builds nicht mehr. PodWin benötigt den WSLc-Client 3.0.3 oder höher und wurde mit WSLc 3.0.3 bis 3.0.5 getestet. Nach erfolgreicher Ermittlung zeigt PodWin einen Informationshinweis an, wenn der Client neuer als 3.0.5 ist oder der Windows-Build neuer ist als die von PodWin geprüften Builds. PodWin aus dem Microsoft Store erfordert Windows-11-Build 26100 oder höher und läuft auf x64- und Arm64-PCs. Die SDK-Beschränkung auf drei Builds gilt nicht für WSLc-Befehlszeilenfunktionen wie Listen von Containern, Images und Volumes, Protokolle sowie das Entfernen von Images und Volumes. Starten, Beenden, Neustarten und Löschen von Containern erfordern weiterhin den WSLc-Client 3.0.3 oder höher. Diese Aktionen, PodWin-eigene Sitzungen, Image-Pull und Agent Sandboxes erfordern außerdem alle folgenden Voraussetzungen: Windows-11-Build 26100 oder höher; das in PodWin integrierte WSLc-SDK in genau der Version 3.0.3; und eine installierte WSLc-Laufzeit ab Version 3.0.5 (Builds 26100 und 26200) oder ab Version 3.0.3 (spätere Builds). Alle anderen Bedingungen, einschließlich der Anforderungen an Zustimmung und Eigentum, gelten weiterhin.
+PodWin 1.6.0 wird über den Microsoft Store als unterstützten öffentlichen Vertriebskanal bereitgestellt. Die Benutzeroberfläche ist jetzt auf Englisch, Deutsch, Spanisch, Französisch und Japanisch verfügbar, folgt der Windows-Anzeigesprache und verwendet für andere Sprachen Englisch. Ein Fehler beim Erstellen einer Agent-Sandbox wird jetzt zuverlässig auf der Seite Agent Sandboxes angezeigt. Beim Beenden von Logs Follow wartet PodWin kurz auf die neuesten Ausgaben, damit die letzten Zeilen weniger wahrscheinlich abgeschnitten werden. Zustimmungsdialoge ziehen den Fokus nach drei Sekunden nicht erneut auf Abbrechen, nachdem dieses Element erstmals den Fokus erhalten hat, und lenken ihn danach nicht von der Stelle ab, an der Sie oder eine Sprachausgabe ihn platziert haben. Die Bestätigungen für Beenden, Neustarten und Löschen von Containern sowie für Entfernen und Bereinigen von Images öffnen sich jetzt mit dem Tastaturfokus auf Abbrechen, der sicheren Standardauswahl. Bei einer unbekannten Prozessorarchitektur zeigt PodWin jetzt einen klaren, ehrlichen Status statt eines unsichtbaren Checklistenpunktes.
 ```
