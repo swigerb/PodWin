@@ -196,6 +196,16 @@ function Assert-ContainerHealthRows {
     Set-UiValue 'ContainerFilter' '' 'the cleared container filter'
 }
 
+# The actions button of a row that the list kept, scrolled to. The health containers make the list longer than the window at
+# large text, and the page leaves the list where the last change put it, so the rows that stay can all be out of view. By-IdPrefix
+# sees only a row that is in view, and a row that is out of view is still in the list. A person scrolls to a row, and so does
+# the harness.
+function Get-KeptContainerActions {
+    $list = Wait-ForUi { By-Id 'ContainerInventory' } 'the container list after the refresh'
+    Wait-InViewport { Find-DescendantByIdPrefix $list 'ContainerActions_' -IncludeOffscreen } `
+        'the actions button of a container that the refresh kept, scrolled to' -PreserveFocus
+}
+
 function Assert-ContainerActions {
     Set-DialogAppearance 'Dark'
     (Wait-ForUi { By-Id 'NavigateContainers' } 'the Containers navigation item').
@@ -277,5 +287,5 @@ function Assert-ContainerActions {
         -Framing (New-OutcomeFramingWithoutButtons)
     # Only the deleted container leaves. The health containers stay, as the other containers of a real list do.
     if (By-Id ('ContainerActions_' + ('a' * 64))) { throw 'The deleted container is still listed after the refresh.' }
-    if (-not (By-IdPrefix 'ContainerActions_')) { throw 'The refresh dropped the containers that were not deleted.' }
+    $null = Get-KeptContainerActions
 }

@@ -88,12 +88,13 @@ public sealed partial class MainWindow
     });
 
     // The session to copy in, or null when this container can't be copied now. The page already disabled the menu item,
-    // and this checks again, because the menu may have been open while something changed.
+    // and this checks again, because the menu may have been open while something changed. The page is busy now, because
+    // this runs inside its operation, so the list says whether the container is still current and not the gate of the page.
     private RuntimeSession? PrepareCopy(ContainerSummary container)
     {
         viewModel.Containers.SetManagedContainerIds(pages.AgentSandboxes.Items.Select(item => item.ContainerId));
         viewModel.Containers.SetCopyContext(CopyOwnerReady());
-        if (connectedSession is { } session && viewModel.Containers.CanCopy(container))
+        if (connectedSession is { } session && viewModel.Containers.CanCopyDuringOperation(container))
             return session;
         viewModel.Containers.ShowCopyOutcome(new(ContainerCopyText.Unavailable(strings)), connectedSession);
         return null;

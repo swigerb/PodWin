@@ -41,10 +41,10 @@ function Set-ContainerCopyChoice([string] $FileName, [string] $Value) {
     [IO.File]::WriteAllText((Join-Path $script:ContainerCopyRoot $FileName), $Value, [Text.UTF8Encoding]::new($false))
 }
 
-# The text of a resource as the app shows it, with the values of its placeholders, in the language of the run: -Language, or
-# the pseudo-locale that Get-ExpectedUiText makes out of the English text.
+# The text of a resource as the app shows it, with the values of its placeholders. Get-ResourceValue reads the language of the run,
+# and Get-ExpectedUiText makes the pseudo-locale out of the English text.
 function Get-ContainerCopyText([string] $Key, [object[]] $Values = @()) {
-    $text = Get-ExpectedUiText (Get-ResourceValue $Key (Get-SmokeResourceLanguage))
+    $text = Get-ExpectedUiText (Get-ResourceValue $Key)
     if ($Values.Count -gt 0) { return ($text -f $Values) }
     $text
 }
