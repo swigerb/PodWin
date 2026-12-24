@@ -3,6 +3,12 @@ using PodWin.Core;
 
 namespace PodWin.App;
 
+/// <summary>
+/// The SDK route for a tag, for one session. It hands the call to the SDK once. A normal return is no proof that the tag exists,
+/// and an exception from the SDK call is no proof that it does not: the list read that follows decides, so the owner judges
+/// neither. The session that it sends to is looked at by the owner service (<see cref="OwnedSessionService.ImageTagOwnerFor"/>),
+/// which wraps this owner.
+/// </summary>
 internal sealed class SdkImageTagOwner : IImageTagOwner
 {
     private readonly Action<string, string, string> tagImage;

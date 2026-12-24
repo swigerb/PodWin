@@ -337,7 +337,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             {
                 var id when id == row.CopyReferenceAutomationId => !IsDangling(row),
                 var id when id == row.UsedByAutomationId => row.ContainerCount > 0,
-                var id when id == row.AddTagAutomationId => ShowsImageTag(row),
+                var id when id == row.AddTagAutomationId => ShowsImageTag(row) && pages.ImageTagUnavailableReason() is null,
                 var id when id == row.RunAutomationId => ShowsContainerRun(row),
                 var id when id == row.RemoveAutomationId => ViewModel.CanRemove(row),
                 var id when id == row.TryInSandboxAutomationId => TrialUnavailableReason() is null,
@@ -345,6 +345,16 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             };
             if (AutomationProperties.GetAutomationId(item) == row.RunAutomationId)
                 item.Visibility = ShowsContainerRun(row) ? Visibility.Visible : Visibility.Collapsed;
+            if (AutomationProperties.GetAutomationId(item) == row.AddTagAutomationId)
+            {
+                // The entry is hidden while no PC has a row to tag. On a PC that has one, it is off, with its reason, for any
+                // connection but the running PodWin session: only that one has a route that can finish.
+                var shown = pages.ChannelCapabilities.ShowsImageTag;
+                item.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+                var reason = shown ? pages.ImageTagUnavailableReason() : null;
+                AutomationProperties.SetHelpText(item, reason ?? "");
+                ToolTipService.SetToolTip(item, reason);
+            }
             if (AutomationProperties.GetAutomationId(item) == row.TryInSandboxAutomationId)
             {
                 var reason = TrialUnavailableReason();
@@ -450,7 +460,8 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
 
     private async void AddTag_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuFlyoutItem { Tag: ImageListItem row } || !ShowsImageTag(row))
+        if (sender is not MenuFlyoutItem { Tag: ImageListItem row } || !ShowsImageTag(row) ||
+            pages.ImageTagUnavailableReason() is not null)
             return;
         ImagesActionStatus.Text = "";
         var model = pages.CreateImageTagViewModel(row);

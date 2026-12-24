@@ -556,6 +556,21 @@ public sealed class OwnedSessionService(
         finally { gate.Release(); }
     }
 
+    /// <summary>
+    /// The way to send a tag to the session that PodWin owns, or null. There is none for any other session, for a session that is
+    /// not running, and for an owner that has no SDK route to tag (the PC has no row in <see cref="ImageTagQualification"/>). The
+    /// owner that it gives looks at the session again at the moment of sending, under the owner gate: when that session is gone,
+    /// stopped or replaced, or when another operation holds the owner, it sends nothing and says so with
+    /// <see cref="ImageTagNotSentException"/>, which is never an unknown outcome.
+    /// </summary>
+    public IImageTagOwner? ImageTagOwnerFor(RuntimeSession? target)
+    {
+        if (target is null || disposed || shuttingDown || Lifecycle is not { } lifecycle || lifecycle.Target != target ||
+            lifecycle.State != SessionState.Running || owner is not IImageTagRoute route)
+            return null;
+        return route.CreateImageTagOwner(target) is { } inner ? new GuardedImageTagOwner(this, lifecycle, inner) : null;
+    }
+
     public async Task<OwnedSessionHelperLease> AcquireHelperLeaseAsync(
         RuntimeSession? confirmedTarget, CancellationToken cancellationToken)
     {
@@ -1033,5 +1048,30 @@ public sealed class OwnedSessionService(
         public Task<SessionState> StartAsync(CancellationToken token) => service.ExecuteAsync("start", null, token);
         public Task<SessionState> TerminateAsync(CancellationToken token) =>
             service.ExecuteAsync("terminate", o => o.Terminate(), token);
+    }
+
+    // The owner of the SDK route, held to the session that it was made for. The session is looked at again at the moment of
+    // sending, with the owner gate held, so the owner is not released while the blocking SDK call is in flight.
+    private sealed class GuardedImageTagOwner(
+        OwnedSessionService service, SessionLifecycle lifecycle, IImageTagOwner inner) : IImageTagOwner
+    {
+        public RuntimeSession Target => lifecycle.Target;
+
+        public async Task<ImageMutationPortResult> TagImageAsync(
+            string exactImageId, string targetReference, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            // Nothing waits for the gate: an operation that holds it is a reason to send nothing, and to say so.
+            if (!await service.gate.WaitAsync(0, CancellationToken.None).ConfigureAwait(false))
+                throw new ImageTagNotSentException(ImageTagNotSentReasons.OwnerBusy);
+            try
+            {
+                if (service.disposed || service.shuttingDown || !ReferenceEquals(lifecycle, service.Lifecycle) ||
+                    lifecycle.State != SessionState.Running || service.owner is not IImageTagRoute)
+                    throw new ImageTagNotSentException(ImageTagNotSentReasons.SessionGone);
+                return await inner.TagImageAsync(exactImageId, targetReference, cancellationToken).ConfigureAwait(false);
+            }
+            finally { service.gate.Release(); }
+        }
     }
 }

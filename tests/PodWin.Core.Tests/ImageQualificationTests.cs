@@ -96,16 +96,19 @@ public sealed class ImageQualificationTests
     }
 
     [Fact]
-    public void ARowForTaggingNeedsTheProductionActionToUseTheSdkToo()
+    public void OneRowOfTheTableIsTheOnlyChangeThatTurnsLocalTagsOn()
     {
-        // A row turns the menu entry on. The action behind it must then be able to reach the SDK, or it would end with
-        // ImageTagCliNotQualified for a person who was shown the entry.
-        if (ImageTagQualification.QualifiedHosts.Count == 0)
-            return;
-        var window = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
-        Assert.True(
-            WslcImageTagQualification.IsQualified && window.Contains("sdkTagOwner:", StringComparison.Ordinal),
-            "ImageTagQualification has a row, so the tag menu is on. WslcImageTagQualification.IsQualified is still off, " +
-            "or MainWindow still makes the port without the SDK owner. Wire both before a row is added.");
+        // A row turns the menu entry on, and the same row decides whether the PodWin session has an owner of the SDK route. There is
+        // no second switch, so a row never leads to an entry whose action cannot finish.
+        Assert.Null(typeof(WslcImageMutationPort).Assembly.GetType("PodWin.Core.WslcImageTagQualification"));
+        var factory = SourceTree.Read(@"src\PodWin.App\SdkSessionOwnerFactory.cs");
+        Assert.Contains("channelCapabilities.SupportsImageTag ? new SdkImageTagOwner(target, session) : null", factory,
+            StringComparison.Ordinal);
+        var window = System.Text.RegularExpressions.Regex.Replace(
+            SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs"), @"\s+", " ");
+        Assert.Contains(
+            "new WslcImageMutationPort( mutationRunner, model.TargetSession, ContainerCapabilityContext(), " +
+            "ownedSession.ImageTagOwnerFor(model.TargetSession))",
+            window, StringComparison.Ordinal);
     }
 }

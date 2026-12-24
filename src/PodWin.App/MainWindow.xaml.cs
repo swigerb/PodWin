@@ -182,6 +182,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ConnectNetworkAsync = ConnectNetworkAsync,
             DisconnectNetworkAsync = DisconnectNetworkAsync,
             CreateImageTagViewModel = CreateImageTagViewModel,
+            ImageTagUnavailableReason = ImageTagUnavailableReason,
             TagImageAsync = TagImageAsync,
             CreateContainerRunViewModel = CreateContainerRunViewModel,
             RunContainerAsync = RunContainerAsync,
@@ -1352,13 +1353,26 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 #endif
     }
 
+    // The PodWin session is the one connection with an SDK route to tag through, and only while it runs, on a PC that has a row in
+    // ImageTagQualification. Any other connection has no owner: adding a tag is off for it, with its reason, instead of an action
+    // that could not finish.
+    private bool ImageTagOwnerAvailable(RuntimeSession? target) =>
+#if PODWIN_UI_SMOKE
+        // The synthetic runtime tags through its own port, so the owner only has to be the running PodWin session.
+        channelCapabilities.SupportsImageTag &&
+        ownedSession.Lifecycle is { State: SessionState.Running } lifecycle && lifecycle.Target == target;
+#else
+        channelCapabilities.SupportsImageTag && ownedSession.ImageTagOwnerFor(target) is not null;
+#endif
+
+    private string? ImageTagUnavailableReason() =>
+        ImageTagOwnerAvailable(connectedSession) ? null : strings.GetString("ImageTagUnavailableReason");
+
     private ImageTagViewModel CreateImageTagViewModel(ImageListItem row)
     {
         var target = connectedSession ?? new RuntimeSession(0, "");
-        var available = channelCapabilities.SupportsImageTag &&
-            inventory is not null &&
-            ownedSession.Lifecycle is { State: SessionState.Running } owner &&
-            owner.Target == connectedSession &&
+        var available = inventory is not null &&
+            ImageTagOwnerAvailable(connectedSession) &&
             viewModel.Images.CanUseIdentity(row.Image);
         var reason = available ? "" : strings.GetString("ImageTagUnavailableReason");
         return new(strings, inventory ?? new([], [], DateTimeOffset.MinValue),
@@ -1383,8 +1397,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 #if PODWIN_UI_SMOKE
             var port = new NativeSmokeImageMutationPort(mutationRunner, model.TargetSession, model.Reference);
 #else
+            // The route is the PodWin session's SDK owner, which looks at its session again at the moment of sending. For any
+            // other connection there is no owner: the port then sends nothing, and the result says so.
             var port = new WslcImageMutationPort(
-                mutationRunner, model.TargetSession, ContainerCapabilityContext());
+                mutationRunner, model.TargetSession, ContainerCapabilityContext(),
+                ownedSession.ImageTagOwnerFor(model.TargetSession));
 #endif
             var flow = await ImageTagFlow.RunAsync(port, model.SourceId, model.Reference, token);
             // One list read follows a tag that can have gone out, and its failure belongs to the result and not to the tag.
