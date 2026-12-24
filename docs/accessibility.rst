@@ -195,7 +195,8 @@ without a word has no such element. In **Details**, the **Overview** rows
 ``Health``, ``HealthFailures`` and ``HealthLastCheck`` use the property grid's
 value and label IDs. An icon beside the value repeats the word and is hidden
 from assistive technology, so the state is never conveyed by color or icon
-alone.
+alone. In **Details** the icon is text in the icon font, so at a larger text size
+it grows with the word and stays on the first line of the word.
 
 The row menu items **Copy from container…** and **Copy to container…** use the
 ``ContainerCopyFromAction_`` and ``ContainerCopyToAction_`` prefixes and the same

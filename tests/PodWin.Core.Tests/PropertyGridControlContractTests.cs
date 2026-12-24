@@ -108,24 +108,74 @@ public sealed class PropertyGridControlContractTests
         Assert.Equal("1", (string?)value.Attribute("Grid.Column"));
         foreach (var name in new[] { "PropertyGlyphSuccess", "PropertyGlyphCaution", "PropertyGlyphCritical" })
         {
-            var icon = control.Descendants(presentation + "FontIcon").Single(element =>
+            var icon = control.Descendants(presentation + "TextBlock").Single(element =>
                 (string?)element.Attribute(xaml + "Name") == name);
             Assert.Same(cell, icon.Parent);
             // No column is set: the icon is in the first one, and only a visible icon gives that column a width.
             Assert.Null(icon.Attribute("Grid.Column"));
             Assert.Equal("{StaticResource PodWinPropertyGlyphMargin}", (string?)icon.Attribute("Margin"));
+            Assert.Equal("Collapsed", (string?)icon.Attribute("Visibility"));
+            Assert.Equal("Raw", (string?)icon.Attribute("AutomationProperties.AccessibilityView"));
         }
 
         var resources = XDocument.Load(Path.Combine(
             SourceTree.Root(), "src", "PodWin.App", "Styles", "DesignResources.xaml"));
         var margin = Assert.Single(resources.Descendants(), element =>
             element.Name.LocalName == "Thickness" && (string?)element.Attribute(xaml + "Key") == "PodWinPropertyGlyphMargin");
-        Assert.Equal("0,2,8,0", margin.Value.Trim());
+        Assert.Equal("0,0,8,0", margin.Value.Trim());
         var code = SourceTree.Read(@"src\PodWin.App\Controls\PropertyGridControl.xaml.cs");
         // The word is never moved by a fixed number, which the icon outgrows at 200% text.
         Assert.DoesNotContain("glyphInset", code, StringComparison.Ordinal);
         Assert.DoesNotContain("value.Margin", code, StringComparison.Ordinal);
         Assert.Contains("valueCell.Visibility = isLongValue", code, StringComparison.Ordinal);
+    }
+
+    // The hosted run of ec41c01e at 200% text: the icon of a FontIcon stayed 16 DIP wide, high beside a word that was twice as
+    // large, and the harness had worked out a width of 32 DIP for it. An icon that is text in the icon font, with the style of
+    // the line of the word, grows as the word does and starts on the first line of the word.
+    [Fact]
+    public void TheStateIconIsTextSoItGrowsWithTheWordAndStandsOnItsFirstLine()
+    {
+        var control = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Controls", "PropertyGridControl.xaml"));
+        Assert.DoesNotContain(control.Descendants(presentation + "FontIcon"), icon =>
+            ((string?)icon.Attribute(xaml + "Name"))?.StartsWith("PropertyGlyph", StringComparison.Ordinal) == true);
+
+        var glyphStyle = control.Descendants(presentation + "Style").Single(element =>
+            (string?)element.Attribute(xaml + "Key") == "PropertyGridGlyphStyle");
+        var valueStyle = control.Descendants(presentation + "Style").Single(element =>
+            (string?)element.Attribute(xaml + "Key") == "PropertyGridValueStyle");
+        string? Setter(XElement style, string property) => style.Elements(presentation + "Setter")
+            .SingleOrDefault(setter => (string?)setter.Attribute("Property") == property)?.Attribute("Value")?.Value;
+        Assert.Equal("TextBlock", (string?)glyphStyle.Attribute("TargetType"));
+        // The word and its icon have one line height, because both start from the body style.
+        Assert.Equal("{StaticResource BodyTextBlockStyle}", (string?)glyphStyle.Attribute("BasedOn"));
+        Assert.Equal("{StaticResource BodyTextBlockStyle}", (string?)valueStyle.Attribute("BasedOn"));
+        Assert.Equal("Segoe Fluent Icons", Setter(glyphStyle, "FontFamily"));
+        Assert.Equal("NoWrap", Setter(glyphStyle, "TextWrapping"));
+        // Both are at the top of the cell, so the icon starts on the first line of a word that wraps.
+        Assert.Equal("Top", Setter(glyphStyle, "VerticalAlignment"));
+        var value = control.Descendants(presentation + "TextBlock").Single(element =>
+            (string?)element.Attribute(xaml + "Name") == "PropertyValue");
+        Assert.Equal("Top", (string?)value.Attribute("VerticalAlignment"));
+        foreach (var name in new[] { "PropertyGlyphSuccess", "PropertyGlyphCaution", "PropertyGlyphCritical" })
+        {
+            var icon = control.Descendants(presentation + "TextBlock").Single(element =>
+                (string?)element.Attribute(xaml + "Name") == name);
+            Assert.Equal("{StaticResource PropertyGridGlyphStyle}", (string?)icon.Attribute("Style"));
+            Assert.Null(icon.Attribute("FontSize"));
+            Assert.Null(icon.Attribute("VerticalAlignment"));
+        }
+
+        // The text size is never turned off for the icon or the word.
+        Assert.DoesNotContain(control.Root!.DescendantsAndSelf().Attributes(), attribute =>
+            attribute.Name.LocalName == "IsTextScaleFactorEnabled");
+        Assert.DoesNotContain(control.Root!.DescendantsAndSelf().Elements(presentation + "Setter"), setter =>
+            (string?)setter.Attribute("Property") == "IsTextScaleFactorEnabled");
+
+        var code = SourceTree.Read(@"src\PodWin.App\Controls\PropertyGridControl.xaml.cs");
+        Assert.DoesNotContain("FontIcon", code, StringComparison.Ordinal);
+        Assert.Contains("shown.Text = row.Glyph", code, StringComparison.Ordinal);
     }
 
     [Fact]

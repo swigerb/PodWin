@@ -245,6 +245,26 @@ function Assert-ContainerStart {
 }
 
 
+# What the place of a health word says about its icon. The inset is how far the word starts after the other values, in DIP. The
+# icon is text in the icon font, in a column of its own, and the app leaves a gap of 8 DIP behind it (PodWinPropertyGlyphMargin),
+# so the width of the icon that a person sees is the inset less that gap. It grows with the text size, as the word does: at 200%
+# text it is 32 DIP wide, and an icon that kept its 16 DIP would stand as a tiny icon beside a large word. A state without an icon
+# has no column, so its word lines up with the other values. The result is what is wrong, or nothing.
+function Get-HealthIconProblem([double] $InsetDip, [bool] $HasIcon, [double] $TextScale) {
+    $gapDip = 8
+    if (-not $HasIcon) {
+        if ([Math]::Abs($InsetDip) -gt 1) { return 'it has no icon, so its word has to line up with them.' }
+        return
+    }
+    $iconDip = $InsetDip - $gapDip
+    # Text below 100% asks no more than 100% does. Math.Max would round a scale like 1.5 to a whole number here.
+    $scale = if ($TextScale -gt 1) { $TextScale } else { 1.0 }
+    $smallestDip = 12 * $scale
+    if ($iconDip -lt $smallestDip) {
+        return ('its icon is {0:F1} DIP wide, and at this text size it has to be at least {1:F1} DIP wide to grow with the word.' -f $iconDip, $smallestDip)
+    }
+}
+
 # One container for each health state. Overview names the state in a word. The failures in a row and the time of the last
 # check appear only when the inspect data has a health result. What the health command printed is on no screen.
 function Assert-ContainerHealthDetails([string] $Trace) {
@@ -288,16 +308,19 @@ function Assert-ContainerHealthDetails([string] $Trace) {
             }
         }
         Save-DetailsScreenshot "details-health-$($healthContainer.Name)"
-        # The icon has a column of its own. A state with an icon starts its word after the icon, however large the text is,
-        # and a state without one lines up with the other values.
+        # The icon has a column of its own. A state with an icon starts its word after the icon, and a state without one lines up
+        # with the other values. Both values are read again in view, because bringing the state into view can move the health.
         $stateValue = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageValue_State' } "the state value of $containerName"
-        $insetDip = ($healthValue.Current.BoundingRectangle.Left - $stateValue.Current.BoundingRectangle.Left) / $nativeScale.Rasterization
-        $iconDip = 16 * [Math]::Max(1, $nativeScale.Text)
-        if ($healthContainer.Icon -and $insetDip -lt $iconDip) {
-            throw ('The health word of {0} starts {1:F1} DIP after the other values, but its icon is about {2:F1} DIP wide and covers it.' -f $containerName, $insetDip, $iconDip)
+        $healthValue = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageValue_Health' } "the health value of $containerName, beside the state" -PreserveFocus
+        $stateRect = $stateValue.Current.BoundingRectangle
+        $healthRect = $healthValue.Current.BoundingRectangle
+        if ($stateRect.IsEmpty -or $healthRect.IsEmpty) {
+            throw "The state and the health of $containerName can't be measured together: the state is $stateRect and the health is $healthRect."
         }
-        if (-not $healthContainer.Icon -and [Math]::Abs($insetDip) -gt 1) {
-            throw ('The health word of {0} has no icon and still starts {1:F1} DIP after the other values.' -f $containerName, $insetDip)
+        $insetDip = ($healthRect.Left - $stateRect.Left) / $nativeScale.Rasterization
+        $iconProblem = Get-HealthIconProblem $insetDip ([bool] $healthContainer.Icon) $nativeScale.Text
+        if ($iconProblem) {
+            throw ('The health word of {0} starts {1:F1} DIP after the other values, but {2}' -f $containerName, $insetDip, $iconProblem)
         }
         if ($null -eq $healthContainer.Failures) {
             if ((By-Id 'ContainerDetailsRuntimeImageValue_HealthFailures') -or
