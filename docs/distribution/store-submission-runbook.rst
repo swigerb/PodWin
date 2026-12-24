@@ -348,8 +348,8 @@ Change every pin together. For every update:
 * set the previous-version constant in
   ``tests\PodWin.Core.Tests\VersionPinContractTests.cs`` to the version being
   replaced, then move the previous-release notes and fixtures it allowlists to
-  that version. The recorded listing import of that version may be absent until
-  the owner commits it;
+  that version. The 1.6.0 listing import was never recorded; only its row may
+  be absent.
 * refresh every entry in the ``whatsNewHashes`` SHA-256 table in ``tests\PodWin.Core.Tests\VersionPinContractTests.cs``;
 * rerun ``release.yml`` and its ``wack`` job, then stage the manual upload of
   the release asset.

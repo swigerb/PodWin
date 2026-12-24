@@ -61,9 +61,13 @@ public sealed class VersionPinContractTests
         ".gitattributes",
     };
 
+    // The listing import of this version was never recorded, so only its row may be absent. The import of every later
+    // previous version must be committed, or the scan fails.
+    private const string versionWithoutRecordedImport = "1.6.0";
+
     // Each entry is keyed by file and a line regex (never a line number) and states how many
     // lines it must match, so a removed or added allowlisted line is itself a failure. A file that
-    // records an owner action (an import into Partner Center) may be absent until the owner commits it.
+    // records an owner action (an import into Partner Center) may be absent only where its entry says so.
     private sealed record Allowed(
         string File, string LinePattern, int Count, string Reason, bool MayBeAbsent = false);
 
@@ -78,6 +82,7 @@ public sealed class VersionPinContractTests
         var releasePattern = $@"^(## Previous release notes \({escaped}\)|PodWin {escaped} )";
         var jaReleasePattern = $@"^(## Previous release notes \({escaped}\)|PodWin {escaped})";
         var historicalNotesTest = $@"Read\(""release-notes"", ""{escaped}\.md""\)";
+        var withoutImport = previousVersion == versionWithoutRecordedImport;
 
         return
         [
@@ -96,13 +101,16 @@ public sealed class VersionPinContractTests
             new("tools/Test-InstallLifecycleEvidenceGate.ps1", fixturePattern, 2,
                 "upgrade-from fixtures that model the previous release"),
             new("tests/PodWin.Core.Tests/VersionPinContractTests.cs",
-                @"^\s*private const string previous = ", 1,
-                "the previous-version constant of this test"),
+                @"^\s*private const string (previous|versionWithoutRecordedImport) = ", withoutImport ? 2 : 1,
+                "the version constants of this test"),
+            new("docs/distribution/store-submission-runbook.rst",
+                $@"The {escaped} listing import was never recorded", withoutImport ? 1 : 0,
+                "the update checklist names the one import that was never recorded"),
             new($"release-notes/{previousVersion}.md", escaped, 2,
                 "published previous release notes"),
             new($"store-submission/listing-imports/{previousVersion}/" +
                 $"PodWin-{previousVersion}-listing-en-us-import.csv",
-                escaped, 1, "the exact previous listing import", MayBeAbsent: true),
+                escaped, 1, "the exact previous listing import", MayBeAbsent: withoutImport),
             new("tests/PodWin.Core.Tests/ReleaseWorkflowContractTests.cs", escaped, 2,
                 "the historical curated-release-note fixture"),
             new("tests/PodWin.Core.Tests/DocsContractTests.cs", historicalNotesTest, 2,
@@ -315,7 +323,7 @@ public sealed class VersionPinContractTests
     [Fact]
     public void OnlyTheRecordOfAnOwnerActionMayBeAbsent()
     {
-        var allowlist = BuildAllowlist(previous);
+        var allowlist = BuildAllowlist(versionWithoutRecordedImport);
 
         var recorded = Assert.Single(allowlist, entry => entry.MayBeAbsent);
         Assert.Contains("listing-imports", recorded.File, StringComparison.Ordinal);
@@ -326,6 +334,19 @@ public sealed class VersionPinContractTests
             Assert.Equal(entry.Count, ExpectedCount(entry, fileExists: false));
             Assert.Equal(entry.Count, ExpectedCount(entry, fileExists: true));
         }
+    }
+
+    [Theory]
+    [InlineData("1.5.0")]
+    [InlineData("2.0.0")]
+    [InlineData("2.1.0")]
+    public void AMissingListingImportOfAnyOtherPreviousVersionIsNotExcused(string previousVersion)
+    {
+        var allowlist = BuildAllowlist(previousVersion);
+
+        Assert.DoesNotContain(allowlist, entry => entry.MayBeAbsent);
+        var recorded = Assert.Single(allowlist, entry => entry.File.Contains("listing-imports", StringComparison.Ordinal));
+        Assert.Equal(recorded.Count, ExpectedCount(recorded, fileExists: false));
     }
 
     private static string WhatsNew(string text, string heading, string file)
