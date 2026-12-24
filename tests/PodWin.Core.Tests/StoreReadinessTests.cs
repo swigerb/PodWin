@@ -199,7 +199,8 @@ public sealed class StoreReadinessTests
         Assert.Contains("private static bool SupportsImageTag", services, StringComparison.Ordinal);
         Assert.Contains("DistributionChannel, SupportsImageTag", services, StringComparison.Ordinal);
         var port = SourceTree.Read(@"src\PodWin.Core\WslcImageMutationPort.cs");
-        Assert.Contains("\"ImageTagCliNotQualified\"", port, StringComparison.Ordinal);
+        // A port that has no owner of the SDK route sends no tag, and says so: the table is the one switch.
+        Assert.Contains("ImageTagNotSentReasons.NoOwner", port, StringComparison.Ordinal);
     }
 
     [Fact]

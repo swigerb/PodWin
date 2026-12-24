@@ -182,6 +182,12 @@ public sealed partial class ImageTagViewModel(
             nameof(ImageTagExecutionOutcome.SessionUnavailable) => NotAdded(strings.GetString("ImageTagSessionUnavailable")),
             nameof(ImageTagExecutionOutcome.TagPlanStale) => NotAdded(strings.GetString("ImageTagPlanStale")),
             nameof(ImageTagExecutionOutcome.NotStarted) => NotAdded(strings.GetString("ImageTagNotStarted")),
+            // The ways in which the tag was not sent, as the port and the owner of the SDK route name them. Each says that nothing
+            // went to WSLc, so none is an unknown outcome.
+            ImageTagNotSentReasons.NoOwner or ImageTagNotSentReasons.OwnerSessionMismatch or ImageTagNotSentReasons.SessionGone =>
+                NotAdded(strings.GetString("ImageTagSessionUnavailable")),
+            ImageTagNotSentReasons.OwnerBusy => NotAdded(strings.GetString("ImageTagOwnerBusy")),
+            ImageTagNotSentReasons.NotSent => NotAdded(strings.GetString("ImageTagNotStarted")),
             _ when result.IsSuccess => new(OperationResult.Succeeded, strings.GetString("ImageTagTitleAdded"),
                 string.Format(culture, strings.GetString("ImageTagResultAdded"), reference, ImageIdText.Shorten(SourceId))),
             _ when item.Status == ImageMutationItemStatus.NotAttempted && result.WasCanceled =>

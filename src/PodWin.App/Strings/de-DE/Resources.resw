@@ -4276,7 +4276,7 @@ Netzwerke: {11}</value>
     <value>Lokales Tagging nicht verfügbar</value>
   </data>
   <data name="ImageTagUnavailableReason" xml:space="preserve">
-    <value>Zum Tagging sind die aktuell ausgeführte PodWin-Sitzung und ein qualifizierter Adapter erforderlich. Der produktive WSLc-Tag-Pfad ist nicht qualifiziert.</value>
+    <value>Zum Hinzufügen eines Tags ist die laufende PodWin-Sitzung erforderlich. Wechseln Sie zuerst zu ihr.</value>
   </data>
   <data name="ImageTagSourceLabel.Text" xml:space="preserve">
     <value>Quell-Image-ID</value>
@@ -4334,6 +4334,9 @@ Netzwerke: {11}</value>
   </data>
   <data name="ImageTagNotStarted" xml:space="preserve">
     <value>Tagging nicht gestartet. Der Vorgang konnte nicht beginnen; es wurde nichts abgesendet oder geändert.</value>
+  </data>
+  <data name="ImageTagOwnerBusy" xml:space="preserve">
+    <value>Tagging nicht gestartet. Die Sitzung ist mit einem anderen Vorgang beschäftigt; es wurde nichts abgesendet oder geändert. Versuchen Sie es nach dessen Abschluss erneut.</value>
   </data>
   <data name="ImageTagStepEditTitle" xml:space="preserve"><value>Lokales Tag hinzufügen</value></data>
   <data name="ImageTagReviewButton" xml:space="preserve"><value>Tag überprüfen…</value></data>

@@ -1707,7 +1707,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ImageTagDialog.AutomationProperties.Name" xml:space="preserve"><value>Add a local image tag</value></data>
   <data name="ImageTagUnavailable.Title" xml:space="preserve"><value>Local tagging unavailable</value></data>
   <data name="ImageTagUnavailable.AutomationProperties.Name" xml:space="preserve"><value>Local tagging unavailable</value></data>
-  <data name="ImageTagUnavailableReason" xml:space="preserve"><value>Tagging needs the current, running PodWin session and a qualified adapter. The production WSLc tag route is not qualified.</value></data>
+  <data name="ImageTagUnavailableReason" xml:space="preserve"><value>Adding a tag needs the running PodWin session. Switch to it first.</value></data>
   <data name="ImageTagSourceLabel.Text" xml:space="preserve"><value>Source image ID</value></data>
   <data name="ImageTagTarget.Header" xml:space="preserve"><value>New repository and tag</value></data>
   <data name="ImageTagTarget.PlaceholderText" xml:space="preserve"><value>example/web:local</value></data>
@@ -1727,6 +1727,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ImageTagUnknownOutcome" xml:space="preserve"><value>Tag outcome is unknown after dispatch. PodWin could not verify the requested mapping and preserved tags. Refresh before inspecting or retrying.</value></data>
   <data name="ImageTagCanceled" xml:space="preserve"><value>Tag canceled. Nothing was dispatched; no image tags changed.</value></data>
   <data name="ImageTagNotStarted" xml:space="preserve"><value>Tag not started. The operation could not begin; nothing was dispatched or changed.</value></data>
+  <data name="ImageTagOwnerBusy" xml:space="preserve"><value>Tag not started. The session is busy with another operation; nothing was dispatched or changed. Try again when it finishes.</value></data>
   <data name="ImageTagStepEditTitle" xml:space="preserve"><value>Add a local tag</value></data>
   <data name="ImageTagReviewButton" xml:space="preserve"><value>Review tag…</value></data>
   <data name="ImageTagBack" xml:space="preserve"><value>Back</value></data>

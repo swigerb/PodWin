@@ -13,28 +13,24 @@ public sealed class WslcImageMutationPortTests
         RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
     [Fact]
-    public async Task ProductionGateMakesNoSdkCall()
+    public async Task NoOwnerSendsNothingAndSaysThatNothingWasSent()
     {
-        var owner = new FakeImageTagOwner(session);
-        var port = new WslcImageMutationPort(
-            new NoopRunner(), session, capabilities, owner, sdkTagQualified: false);
+        var port = new WslcImageMutationPort(new NoopRunner(), session, capabilities);
 
         var result = await port.TagImageAsync(
             imageId, "example/web:local", CancellationToken.None);
 
-        Assert.Equal(ImageMutationItemStatus.Unknown, result.Status);
-        Assert.Equal("ImageTagCliNotQualified", result.ErrorCode);
-        Assert.Empty(owner.Calls);
-        Assert.False(WslcImageTagQualification.IsQualified);
+        // Failed is the status of a tag that was not sent. It is never unknown, because nothing went to WSLc.
+        Assert.Equal(ImageMutationItemStatus.Failed, result.Status);
+        Assert.Equal(ImageTagNotSentReasons.NoOwner, result.ErrorCode);
     }
 
     [Fact]
-    public async Task QualifiedSdkRoutePassesExactSourceAndTarget()
+    public async Task TheOwnerGetsTheExactImageIdAndReferenceOnce()
     {
         const string target = "registry.example:5000/team/web:local";
         var owner = new FakeImageTagOwner(session);
-        var port = new WslcImageMutationPort(
-            new NoopRunner(), session, capabilities, owner, sdkTagQualified: true);
+        var port = new WslcImageMutationPort(new NoopRunner(), session, capabilities, owner);
 
         var result = await port.TagImageAsync(
             imageId, target, CancellationToken.None);
@@ -66,8 +62,7 @@ public sealed class WslcImageMutationPortTests
             new string('a', 513) + ":tag"
         ];
         var owner = new FakeImageTagOwner(session);
-        var port = new WslcImageMutationPort(
-            new NoopRunner(), session, capabilities, owner, sdkTagQualified: true);
+        var port = new WslcImageMutationPort(new NoopRunner(), session, capabilities, owner);
 
         foreach (string source in invalidSources)
         {
@@ -87,14 +82,13 @@ public sealed class WslcImageMutationPortTests
     public async Task SdkOwnerForAnotherSessionIsRefusedWithoutACall()
     {
         var owner = new FakeImageTagOwner(session with { Id = 8 });
-        var port = new WslcImageMutationPort(
-            new NoopRunner(), session, capabilities, owner, sdkTagQualified: true);
+        var port = new WslcImageMutationPort(new NoopRunner(), session, capabilities, owner);
 
         var result = await port.TagImageAsync(
             imageId, "example/web:local", CancellationToken.None);
 
-        Assert.Equal(ImageMutationItemStatus.Unknown, result.Status);
-        Assert.Equal("ImageTagOwnerSessionMismatch", result.ErrorCode);
+        Assert.Equal(ImageMutationItemStatus.Failed, result.Status);
+        Assert.Equal(ImageTagNotSentReasons.OwnerSessionMismatch, result.ErrorCode);
         Assert.Empty(owner.Calls);
     }
 
@@ -102,28 +96,54 @@ public sealed class WslcImageMutationPortTests
     public async Task SdkOwnerWithSameSessionIdButAnotherNameIsRefusedWithoutACall()
     {
         var owner = new FakeImageTagOwner(session with { Name = "Prod" });
-        var port = new WslcImageMutationPort(
-            new NoopRunner(), session, capabilities, owner, sdkTagQualified: true);
+        var port = new WslcImageMutationPort(new NoopRunner(), session, capabilities, owner);
 
         var result = await port.TagImageAsync(
             imageId, "example/web:local", CancellationToken.None);
 
-        Assert.Equal(ImageMutationItemStatus.Unknown, result.Status);
-        Assert.Equal("ImageTagOwnerSessionMismatch", result.ErrorCode);
+        Assert.Equal(ImageMutationItemStatus.Failed, result.Status);
+        Assert.Equal(ImageTagNotSentReasons.OwnerSessionMismatch, result.ErrorCode);
         Assert.Empty(owner.Calls);
     }
 
-    [Fact]
-    public async Task InvalidReferenceIsRejectedBeforeTheClosedProductionGate()
+    [Theory]
+    [InlineData(ImageTagNotSentReasons.SessionGone)]
+    [InlineData(ImageTagNotSentReasons.OwnerBusy)]
+    [InlineData(ImageTagNotSentReasons.NotSent)]
+    public async Task AnOwnerThatStopsBeforeSendingIsAFailureThatSentNothing(string reason)
     {
-        var owner = new FakeImageTagOwner(session);
-        var port = new WslcImageMutationPort(
-            new NoopRunner(), session, capabilities, owner, sdkTagQualified: false);
+        var owner = new FakeImageTagOwner(session) { BeforeSending = new ImageTagNotSentException(reason) };
+        var port = new WslcImageMutationPort(new NoopRunner(), session, capabilities, owner);
+
+        var result = await port.TagImageAsync(
+            imageId, "example/web:local", CancellationToken.None);
+
+        Assert.Equal((ImageMutationItemStatus.Failed, reason), (result.Status, result.ErrorCode));
+        Assert.Empty(owner.Sent);
+    }
+
+    [Fact]
+    public async Task AnOwnerThatThrowsAfterSendingIsNotJudgedByThePort()
+    {
+        var failure = new InvalidOperationException("The SDK call came back with an error.");
+        var owner = new FakeImageTagOwner(session) { AfterSending = failure };
+        var port = new WslcImageMutationPort(new NoopRunner(), session, capabilities, owner);
+
+        // The call may have gone out, so the exception goes on to the service, which asks the list.
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            port.TagImageAsync(imageId, "example/web:local", CancellationToken.None));
+
+        Assert.Same(failure, thrown);
+        Assert.Single(owner.Sent);
+    }
+
+    [Fact]
+    public async Task InvalidReferenceIsRejectedBeforeTheMissingOwnerIsNoticed()
+    {
+        var port = new WslcImageMutationPort(new NoopRunner(), session, capabilities);
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             port.TagImageAsync(imageId, "example/web", CancellationToken.None));
-
-        Assert.Empty(owner.Calls);
     }
 
     [Fact]
@@ -265,11 +285,10 @@ public sealed class WslcImageMutationPortTests
             StringComparison.Ordinal);
         // No kind of PC is qualified, so the entry stays hidden in production. Only the interface-test build counts as proven.
         Assert.Empty(ImageTagQualification.QualifiedHosts);
-        Assert.False(WslcImageTagQualification.IsQualified);
-        Assert.Contains(
-            "WslcImageTagQualification.IsQualified",
-            port,
-            StringComparison.Ordinal);
+        // The table is the one switch. The port has no second one: it sends through the owner that it was given, or sends nothing.
+        Assert.Null(typeof(WslcImageMutationPort).Assembly.GetType("PodWin.Core.WslcImageTagQualification"));
+        Assert.DoesNotContain("sdkTagQualified", port, StringComparison.Ordinal);
+        Assert.DoesNotContain("IsQualified", port, StringComparison.Ordinal);
         Assert.Contains(
             "ImageTagOwnerDispatch.RunAsync",
             RegexWhitespace(adapter),
@@ -285,8 +304,15 @@ public sealed class WslcImageMutationPortTests
 
     private sealed class FakeImageTagOwner(RuntimeSession target) : IImageTagOwner
     {
+        /// <summary>Every call that reached the owner.</summary>
         public List<(string Source, string Target)> Calls { get; } = [];
+
+        /// <summary>The calls that went out to WSLc: the ones that did not stop before sending.</summary>
+        public List<(string Source, string Target)> Sent { get; } = [];
+
         public RuntimeSession Target { get; } = target;
+        public Exception? BeforeSending { get; init; }
+        public Exception? AfterSending { get; init; }
 
         public Task<ImageMutationPortResult> TagImageAsync(
             string exactImageId,
@@ -294,6 +320,11 @@ public sealed class WslcImageMutationPortTests
             CancellationToken cancellationToken)
         {
             Calls.Add((exactImageId, targetReference));
+            if (BeforeSending is not null)
+                throw BeforeSending;
+            Sent.Add((exactImageId, targetReference));
+            if (AfterSending is not null)
+                throw AfterSending;
             return Task.FromResult(
                 new ImageMutationPortResult(ImageMutationItemStatus.Succeeded));
         }

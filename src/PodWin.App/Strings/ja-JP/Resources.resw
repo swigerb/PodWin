@@ -4422,7 +4422,7 @@ ID: {1}
     <value>ローカル タグ付けを使用できません</value>
   </data>
   <data name="ImageTagUnavailableReason" xml:space="preserve">
-    <value>タグ付けには、現在実行中の PodWin セッションと、検証済みアダプターが必要です。運用環境の WSLc タグ付けルートは検証されていません。</value>
+    <value>タグを追加するには、実行中の PodWin セッションが必要です。先にそのセッションに切り替えてください。</value>
   </data>
   <data name="ImageTagSourceLabel.Text" xml:space="preserve">
     <value>ソース イメージ ID</value>
@@ -4480,6 +4480,9 @@ ID: {1}
   </data>
   <data name="ImageTagNotStarted" xml:space="preserve">
     <value>タグ付けは開始されていません。操作を開始できなかったため、何も送信も変更もされていません。</value>
+  </data>
+  <data name="ImageTagOwnerBusy" xml:space="preserve">
+    <value>タグ付けは開始されていません。セッションは別の操作を実行中のため、何も送信も変更もされていません。完了してからもう一度お試しください。</value>
   </data>
   <data name="ImageTagStepEditTitle" xml:space="preserve"><value>ローカル タグを追加</value></data>
   <data name="ImageTagReviewButton" xml:space="preserve"><value>タグを確認…</value></data>

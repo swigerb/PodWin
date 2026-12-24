@@ -4423,7 +4423,7 @@ Redes: {11}</value>
     <value>El etiquetado local no está disponible</value>
   </data>
   <data name="ImageTagUnavailableReason" xml:space="preserve">
-    <value>Para etiquetar se necesita la sesión de PodWin actual y en ejecución, además de un adaptador calificado. La ruta de producción de etiquetado de WSLc no está calificada.</value>
+    <value>Para añadir una etiqueta se necesita la sesión de PodWin en ejecución. Cambie primero a ella.</value>
   </data>
   <data name="ImageTagSourceLabel.Text" xml:space="preserve">
     <value>ID de imagen de origen</value>
@@ -4481,6 +4481,9 @@ Redes: {11}</value>
   </data>
   <data name="ImageTagNotStarted" xml:space="preserve">
     <value>La etiqueta no se inició. La operación no pudo comenzar; no se envió ni cambió nada.</value>
+  </data>
+  <data name="ImageTagOwnerBusy" xml:space="preserve">
+    <value>La etiqueta no se inició. La sesión está ocupada con otra operación; no se envió ni cambió nada. Inténtelo de nuevo cuando termine.</value>
   </data>
   <data name="ImageTagStepEditTitle" xml:space="preserve"><value>Agregar una etiqueta local</value></data>
   <data name="ImageTagReviewButton" xml:space="preserve"><value>Revisar etiqueta…</value></data>
