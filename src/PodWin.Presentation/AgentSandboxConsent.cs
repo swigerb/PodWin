@@ -132,8 +132,7 @@ public sealed class AgentSandboxConsent(
             return;
         var hosts = config.NetworkPolicy.AllowedHosts;
         if (!hosts.IsDefaultOrEmpty && hosts.Any(host => !allowed.Covers(host)))
-            throw new SandboxConsentRequiredException(
-                "A destination of this request is no longer allowed in Settings; request refused.");
+            throw new SandboxConsentRequiredException("A destination of this request is no longer allowed in Settings; request refused.");
     }
 
     internal static Task<T> OnDispatcherAsync<T>(IAgentSandboxDispatcher dispatcher,

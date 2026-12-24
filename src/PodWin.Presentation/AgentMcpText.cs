@@ -34,8 +34,7 @@ public static class AgentMcpText
             throw new ArgumentOutOfRangeException(nameof(channel));
         var hostsFirst = destinations && operation is SandboxOperation.Create;
         var requestedHosts = hostsFirst
-            ? ListedHosts(config) ?? throw new InvalidOperationException(
-                "A Create dialog cannot list every host that would be enforced.")
+            ? ListedHosts(config) ?? throw new InvalidOperationException("A Create dialog cannot list every host that would be enforced.")
             : ImmutableArray<string>.Empty;
         var capability = Capability(strings, destinations);
         var note = operation switch
