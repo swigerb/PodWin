@@ -447,7 +447,10 @@ Seven scenarios check the result of an operation whose list read fails once: ``-
 inventory read on its own, reports WSLc client 3.1.0 (the first version that creates a volume) and runs alone except with ``-MinimumSize``. It connects to the fake session, verifies
 that opening Volumes dispatches nothing, then uses the explicit Refresh to read
 the synthetic multirow inventory and its container-usage read.
-It then selects the last whole row, puts the keyboard focus on its actions button,
+It then selects the last whole row (UI Automation reports only the part of a row
+that shows, so the step takes the last row that is as high as the highest one on
+screen and has its actions button in view, not the row that the list cuts off),
+puts the keyboard focus on its actions button,
 resizes the window to the other row layout and back with the helper that checks
 the bounds, and after each change requires that the same row is selected, the
 same button has the focus and the row is wholly in view, with no runtime call
