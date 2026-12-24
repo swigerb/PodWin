@@ -544,6 +544,8 @@ function Assert-PullAndRunJourney {
     Send-ContainerRunHiddenValue (Get-ContainerRunRowId 'EnvValue' 1) $secret
     Assert-ContainerRunFixed (Get-ContainerRunRowId 'EnvValueError' 1) $required $requiredLine 'the PostgreSQL password'
     Assert-NoSecretInWindow $secret 'after the password was typed'
+    # No text of UI Automation holds the password, and the box shows only bullets, as in the captures that a success saves.
+    Resume-FailureCapture
     Open-PullAndRunRunReview $postgresName 5432 5432
     Assert-ContainerRunReviewTexts @((Get-PullAndRunEnvironmentReviewText $postgres)) 'the step 2 review of PostgreSQL'
     Assert-NoSecretInWindow $secret 'in the review'

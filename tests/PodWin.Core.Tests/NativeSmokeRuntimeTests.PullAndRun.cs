@@ -558,6 +558,22 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("Assert-ContainerRunReviewTexts @((Get-PullAndRunEnvironmentReviewText $postgres))", PullAndRunCode(), StringComparison.Ordinal);
     }
 
+    // A failure saves the window as it was, except from the moment that the password is typed until a scan of the window finds it in no text
+    // of UI Automation. The capture comes back right after that scan, so a failure of any wait that follows is captured.
+    [Fact]
+    public void PullAndRunScriptGivesTheFailureCaptureBackRightAfterTheScanThatFindsThePasswordNowhere()
+    {
+        var lines = PullAndRunCode().Split('\n').Select(line => line.Trim()).ToArray();
+        var typed = Array.FindIndex(lines, line => line.StartsWith("Send-ContainerRunHiddenValue ", StringComparison.Ordinal));
+
+        Assert.True(typed >= 0, "The journey never types the password.");
+        Assert.Equal(1, lines.Count(line => line.StartsWith("Send-ContainerRunHiddenValue ", StringComparison.Ordinal)));
+        var scan = Array.FindIndex(lines, typed, line => line.StartsWith("Assert-NoSecretInWindow $secret", StringComparison.Ordinal));
+        Assert.True(scan > typed, "No scan of the window follows the typing.");
+        Assert.Equal("Resume-FailureCapture", lines[scan + 1]);
+        Assert.Equal(1, lines.Count(line => line == "Resume-FailureCapture"));
+    }
+
     [Fact]
     public void PullAndRunScriptIsAPartWithItsByteOrderMarkAndCrlfLineEndings()
     {
