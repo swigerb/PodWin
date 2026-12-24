@@ -464,7 +464,10 @@ is left to protect. That is at once once the person has confirmed closing PodWin
 and when the session no longer runs, and two seconds after a close request that the
 person has not answered yet, so that a reading stuck in the readiness check, which
 holds the owner gate that a close waits for, does not hold up the close. A reading
-that ends within those two seconds is left alone. After a failed reading the
+that ends within those two seconds is left alone. A close that does not go on, because
+the person declines it or it stops for another reason, takes those two seconds back, so a
+slow but healthy reading is not canceled afterwards. A close that is asked again gives
+the reading two new seconds. After a failed reading the
 window looks at the session again. A
 reading belongs to the run that began it: one that ends after its run stopped,
 after a newer run began, or while its run is paused is dropped. Events remain provisional until

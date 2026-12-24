@@ -209,6 +209,13 @@ public sealed partial class ContainerResourceUsageViewModel
         run?.Stop(reason, cancelReading);
     }
 
+    /// <summary>
+    /// The close that gave the reading of the last run its grace did not go on: the person declined, or the close stopped
+    /// for another reason. PodWin stays, so that reading is no longer on the clock of the close. It ends by itself, however
+    /// long it takes, and Core keeps the proof that the session runs. A close that is asked again starts a new grace.
+    /// </summary>
+    public void KeepLiveReading() => lastRun?.KeepReading();
+
     /// <summary>Tells the live run that the person used PodWin, which keeps the ten-minute limit from ending it.</summary>
     public void NoteLiveInput() => live?.NoteInput();
 

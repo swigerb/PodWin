@@ -1389,6 +1389,9 @@ A reading can outlive its run, because the dialog closes first and ends the run.
 view model keeps the last run, and ``StopLive`` reaches its reading when the caller asks
 for a cancel. The window asks for the grace in ``ReadResourceUsageAsync`` when PodWin is
 closing, and in ``SealDialogPresentation`` for a close that comes after the dialog went.
+``ResumeDialogPresentation``, which the close coordinator calls whenever a close does
+not go on, takes the grace back with ``KeepLiveReading``: the person stayed, so a slow
+but healthy reading ends by itself. A close that is asked again starts a new grace.
 A canceled reading leaves the session unconfirmed. A person who then declines to close
 finds **(state unknown)** in the title bar, and **Check state** confirms the session again.
 A reading belongs to the run that began it. ``ContainerResourceUsageViewModel`` passes

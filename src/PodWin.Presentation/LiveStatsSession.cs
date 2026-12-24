@@ -31,7 +31,8 @@ public enum ReadingCancellation
     /// <summary>
     /// PodWin is closing and the person has not said yet that the session may go. The reading gets
     /// <see cref="LiveStatsSession.ReadingGrace"/> to end by itself, which a normal reading does, and is canceled if it has
-    /// not: a reading that hangs would hold up the close.
+    /// not: a reading that hangs would hold up the close. A close that does not go on takes the grace back, see
+    /// <see cref="LiveStatsSession.KeepReading"/>.
     /// </summary>
     AfterGrace,
 
@@ -184,7 +185,7 @@ public sealed class LiveStatsSession : IAsyncDisposable
     /// <param name="cancelReading">
     /// What to do with the reading in flight. It can be asked for on a run that has already ended, because a reading can
     /// outlive its run. <see cref="ReadingCancellation.AfterGrace"/> starts the grace once: a second request does not
-    /// give the reading more time.
+    /// give the reading more time, unless <see cref="KeepReading"/> took the grace back in between.
     /// </param>
     public void Stop(LiveStopReason reason, ReadingCancellation cancelReading = ReadingCancellation.Never)
     {
@@ -206,6 +207,22 @@ public sealed class LiveStatsSession : IAsyncDisposable
         Stop(reason);
         if (loop is { } running)
             await running.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The close that gave a reading its grace did not go on: the person declined, so PodWin stays. The reading is no
+    /// longer on that clock and ends by itself, however long it takes, and Core keeps the proof that the session runs. A
+    /// close that is asked again starts a new grace.
+    /// </summary>
+    public void KeepReading()
+    {
+        ITimer? timer;
+        lock (gate)
+        {
+            timer = graceTimer;
+            graceTimer = null;
+        }
+        timer?.Dispose();
     }
 
     /// <summary>Tearing the session down also cancels a reading in flight.</summary>
