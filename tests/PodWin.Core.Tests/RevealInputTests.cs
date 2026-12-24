@@ -70,14 +70,15 @@ public sealed class RevealInputTests
         var end = Member(code, "    private void EndReveal()");
 
         Assert.Matches(
-            @"if \(e\.OriginalSource is DependencyObject source && PageScope\(\) is \{ \} scope && VisualTree\.IsWithin\(source, scope\)\)\s*EndReveal\(\);\s*else\s*StopReveal\(\);",
+            @"if \(e\.OriginalSource is DependencyObject source && PageScope\(\) is \{ \} scope && VisualTree\.IsWithin\(source, scope\)\)\s*TakeOver\(\);\s*else\s*\{\s*StopReveal\(\);\s*pendingReveal\.Pause\(\);\s*\}",
             input);
         // The page is the one that holds the bar, and a bar that is on no page has its viewer.
         Assert.Contains("if (node is Page page)", scope, StringComparison.Ordinal);
         Assert.Contains("return revealViewer;", scope, StringComparison.Ordinal);
-        // A pause keeps what the bar owes, and only the end pays it.
+        // A pause keeps what the bar owes, and only the end pays it. What the person does in the page takes over.
         Assert.DoesNotContain("pendingReveal", stop, StringComparison.Ordinal);
         Assert.Contains("pendingReveal.Pay();", end, StringComparison.Ordinal);
+        Assert.Contains("pendingReveal.TakeOver();", Member(code, "    private void TakeOver()"), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -77,6 +77,14 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
             ImagesOutcomeBar.UpdateLayout();
             UpdateImagesControlsCap();
         };
+        // The cap that the page gives its controls changes after the reveal of a result ran out: a result that opens in a
+        // layout that is not final, a toolbar that wraps, a window that resizes. The reveal looked at the layout before. So
+        // the result is brought into view again whenever its room changes, and when the page is back with its viewer at the
+        // start, unless the person took over.
+        ImagesOutcomeBar.ReframesResult = true;
+        ImagesControlsViewport.SizeChanged += (_, _) => ImagesOutcomeBar.Reframe();
+        ImagesToolbar.SizeChanged += (_, _) => ImagesOutcomeBar.Reframe();
+        ImagesOutcomeBar.SizeChanged += (_, _) => ImagesOutcomeBar.Reframe();
     }
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {

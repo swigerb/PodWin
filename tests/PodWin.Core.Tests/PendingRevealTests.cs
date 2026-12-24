@@ -56,9 +56,72 @@ public sealed class PendingRevealTests
         var reveal = new PendingReveal();
         reveal.Owe();
 
-        reveal.Pay();
+        reveal.TakeOver();
 
+        Assert.False(reveal.IsOwed);
         Assert.False(reveal.StartsOnReturn(resultIsOpen: true, windowIsClosing: false));
+        Assert.False(reveal.CanReframe(resultIsOpen: true, windowIsClosing: false));
+    }
+
+    // The window ran out with the result on screen, but the page gave it another room afterwards, as the Images page does
+    // with the cap of its controls. A page that asks for it shows the result again, until the person takes over.
+    [Fact]
+    public void AResultThatWasShownIsShownAgainWhenItsRoomChangesUnlessThePersonTookOver()
+    {
+        var shown = new PendingReveal();
+        shown.Owe();
+        shown.WindowRanOut(barIsOnScreen: true);
+
+        Assert.False(shown.IsOwed);
+        Assert.True(shown.CanReframe(resultIsOpen: true, windowIsClosing: false));
+        shown.TakeOver();
+        Assert.False(shown.CanReframe(resultIsOpen: true, windowIsClosing: false));
+    }
+
+    // A click on the navigation pane may take the person to another page, so it only holds the result back until the page
+    // is back. The person's own key or click in the page does not come back at all.
+    [Fact]
+    public void AKeyOrAClickFromOutsideThePageHoldsTheResultBackOnlyUntilThePageIsBack()
+    {
+        var reveal = new PendingReveal();
+        reveal.Owe();
+        reveal.WindowRanOut(barIsOnScreen: true);
+
+        reveal.Pause();
+        Assert.False(reveal.CanReframe(resultIsOpen: true, windowIsClosing: false));
+        reveal.Return();
+        Assert.True(reveal.CanReframe(resultIsOpen: true, windowIsClosing: false));
+
+        reveal.TakeOver();
+        reveal.Return();
+        Assert.False(reveal.CanReframe(resultIsOpen: true, windowIsClosing: false));
+    }
+
+    [Fact]
+    public void AResultThatIsClosedOrAWindowThatIsClosingIsNeverShownAgain()
+    {
+        var reveal = new PendingReveal();
+        reveal.Owe();
+        reveal.WindowRanOut(barIsOnScreen: true);
+
+        Assert.False(reveal.CanReframe(resultIsOpen: false, windowIsClosing: false));
+        Assert.False(reveal.CanReframe(resultIsOpen: true, windowIsClosing: true));
+        Assert.False(new PendingReveal().CanReframe(resultIsOpen: false, windowIsClosing: false));
+    }
+
+    [Fact]
+    public void AnotherResultIsShownAgainAfterThePersonTookOverTheLastOneOrPausedIt()
+    {
+        var reveal = new PendingReveal();
+        reveal.Owe();
+        reveal.TakeOver();
+        reveal.Pause();
+        Assert.False(reveal.CanReframe(resultIsOpen: true, windowIsClosing: false));
+
+        reveal.Owe();
+
+        Assert.True(reveal.IsOwed);
+        Assert.True(reveal.CanReframe(resultIsOpen: true, windowIsClosing: false));
     }
 
     [Fact]
