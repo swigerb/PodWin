@@ -648,7 +648,10 @@ Validate the diagnostic path without launching an executable or native UI::
     powershell.exe -NoProfile -NonInteractive -File .\tools\Test-StartupDiagnostics.ps1
 
 The same script runs the check of the Agent MCP status against a fake badge that is in view, out of view and never in view, and
-requires the check without its scroll to fail as the hosted run did.
+requires the check without its scroll to fail as the hosted run did. It runs the footer assertion of the status row against a
+fake footer that is late, empty, still an earlier count, wrong or missing. The assertion waits for as long as the other waits of
+the harness for the count of its scenario and a time, and a footer that stays wrong fails with the text that was read last. The
+assertion that reads the footer once must fail the late footer as the hosted run did.
 
 If nuget.org's v3 host is unreachable from a development machine, restore with
 --source https://www.nuget.org/api/v2/ (nuget.org's v2 endpoint) and build with

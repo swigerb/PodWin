@@ -983,6 +983,82 @@ try {
     finally { [Console]::SetError($previousError); $badgeDiagnostics.Dispose() }
     Write-Output 'PASS: Agent MCP badge: a badge in view, out of view and never in view; the check without the scroll fails as the hosted run did; the scroll never moves the focus.'
 
+    # The footer line shows the count of the first inventory read, and the session status says Connected before that read has
+    # arrived. Until then the line is empty and UI Automation gives it no name. The hosted run read it once, while the session
+    # flyout was open, and failed with Actual=<missing>. The real assertion, the real wait and the real read of the text run
+    # here against a fake footer that is absent, empty, wrong and then right. No UIA.
+    $footerFunctions = @($smokeAst.FindAll({
+        param($node)
+        $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+        $node.Name -in @('Assert-FooterSnapshotText', 'Get-UiDiagnosticValue', 'Wait-ForUiOptional')
+    }, $true))
+    Assert ($footerFunctions.Count -eq 3) 'Footer snapshot oracle helpers are present exactly once'
+    . ([scriptblock]::Create(($footerFunctions.Extent.Text -join "`n")))
+    $footerCheck = $footerFunctions | Where-Object Name -eq 'Assert-FooterSnapshotText'
+    $footerWait = 'Wait-ForUiOptional {'
+    Assert ($footerCheck.Extent.Text.Contains($footerWait)) 'Footer wait mutation target exists'
+    # The assertion as it was: the line is read once.
+    function Wait-ForUiOptionalOnce([scriptblock] $Condition, [int] $Milliseconds) { & $Condition }
+    . ([scriptblock]::Create($footerCheck.Extent.Text.Replace($footerWait, 'Wait-ForUiOptionalOnce {').Replace(
+        'function Assert-FooterSnapshotText(', 'function Assert-FooterSnapshotTextOnce(')))
+
+    $footerDot = [string][char]0x00B7
+    $ownedFooter = "8 containers $footerDot 0 images $footerDot Read 2026-12-24 01:58"
+    $defaultFooter = "1 container $footerDot 1 image $footerDot Read 2026-12-24 01:58"
+    $largeFooter = "1,000 containers $footerDot 1,000 images $footerDot Read 2026-12-24 01:58"
+    $script:footerReads = @()
+    $script:footerLookups = 0
+    function By-Id([string] $Id) {
+        Assert ($Id -ceq 'SnapshotText') "Unexpected fake footer lookup: $Id"
+        $found = $script:footerReads[[Math]::Min($script:footerLookups, $script:footerReads.Count - 1)]
+        $script:footerLookups++
+        if ($null -ne $found) { [pscustomobject]@{ Current = [pscustomobject]@{ Name = $found } } }
+    }
+    function Invoke-FooterCheck([string] $Check, [string] $Scenario, [object[]] $Reads, [int] $Seconds = 20) {
+        $script:footerReads = $Reads
+        $script:footerLookups = 0
+        $script:footerFailure = $null
+        $script:TimeoutSeconds = $Seconds
+        $null = $footerDiagnostics.GetStringBuilder().Clear()
+        try { & $Check $Scenario 6>$null } catch { $script:footerFailure = $_ }
+        $script:footerError = $footerDiagnostics.ToString()
+    }
+    $TimeoutSeconds = 20
+    $phase = 'harmless footer snapshot regression'
+    function Assert-Running {}
+    $footerDiagnostics = [IO.StringWriter]::new()
+    $previousError = [Console]::Error
+    try {
+        [Console]::SetError($footerDiagnostics)
+        foreach ($scenario in @(@('Owned', $ownedFooter), @('Default', $defaultFooter), @('LargeInventory', $largeFooter))) {
+            Invoke-FooterCheck 'Assert-FooterSnapshotText' $scenario[0] @($scenario[1])
+            Assert (-not $script:footerFailure -and $script:footerLookups -eq 1) "The $($scenario[0]) footer is accepted at its first read: $script:footerFailure"
+        }
+        # The hosted failure: no footer, then a footer without a name, then the count.
+        $lateReads = @($null, $null, '', $ownedFooter)
+        Invoke-FooterCheck 'Assert-FooterSnapshotTextOnce' 'Owned' $lateReads
+        Assert ($script:footerFailure -and $script:footerFailure.Exception.Message -ceq 'FooterSnapshotFailed; Scenario=Owned' -and
+            $script:footerError.Contains('Actual=<missing>')) 'A single read of a footer that is not there yet fails as the hosted run did'
+        Invoke-FooterCheck 'Assert-FooterSnapshotText' 'Owned' $lateReads
+        Assert (-not $script:footerFailure -and $script:footerLookups -eq 4) "A footer that is there after three reads is accepted: $script:footerFailure"
+        # The count of an earlier read can still be shown while the next one arrives.
+        Invoke-FooterCheck 'Assert-FooterSnapshotText' 'Owned' @($defaultFooter, $ownedFooter)
+        Assert (-not $script:footerFailure -and $script:footerLookups -eq 2) "The count of another read is waited out: $script:footerFailure"
+        # A text that is wrong and stays wrong fails, with the text that was read last, after more than one read.
+        Invoke-FooterCheck 'Assert-FooterSnapshotText' 'Owned' @('first wrong text', 'second wrong text') 1
+        Assert ($script:footerFailure -and $script:footerFailure.Exception.Message -ceq 'FooterSnapshotFailed; Scenario=Owned') 'A footer that stays wrong fails'
+        Assert ($script:footerError.Contains('Actual=second wrong text') -and -not $script:footerError.Contains('first wrong text') -and
+            $script:footerError.Contains("Expected=8 containers $footerDot 0 images $footerDot Read $([char]0x2026)")) 'A footer that stays wrong names the text that was read last'
+        Assert ($script:footerLookups -ge 2 -and $script:footerError -match 'FooterSnapshotWaited; Scenario=Owned; Reads=\d+; WaitedMilliseconds=\d+') 'A footer that stays wrong is waited for before it fails'
+        # No footer at all fails and says so. The right count with no time is no snapshot.
+        Invoke-FooterCheck 'Assert-FooterSnapshotText' 'Owned' @($null) 1
+        Assert ($script:footerFailure -and $script:footerError.Contains('Actual=<missing>')) 'A footer that never appears fails and names it missing'
+        Invoke-FooterCheck 'Assert-FooterSnapshotText' 'Owned' @("8 containers $footerDot 0 images $footerDot Read when I felt like it") 1
+        Assert ($script:footerFailure -and $script:footerError.Contains('Actual=8 containers')) 'The right count without a time fails'
+    }
+    finally { [Console]::SetError($previousError); $footerDiagnostics.Dispose() }
+    Write-Output 'PASS: footer snapshot: a footer that is late, empty or still an earlier count is waited for; one that stays wrong or missing fails with the text read last; the single read fails as the hosted run did.'
+
     $containerViewport = 'NativeSmoke;Reads=2;Trace=connected;Theme=Light;Viewport=900x600;RasterizationScale=1;TextScale=1;HighContrast=False;Frame=400x300;Scrolls=ContainerInventory/ScrollViewer:Viewport=120.5x80,Extent=300x500,Offset=0x0,Scrollable=180x420'
     $parsedViewport = Get-InventoryViewport $containerViewport 'ContainerInventory'
     Assert ($parsedViewport -and $parsedViewport.Width -eq 120.5 -and $parsedViewport.Height -eq 80) 'Inventory telemetry parses invariant dimensions'
