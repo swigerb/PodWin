@@ -145,6 +145,24 @@ public sealed class WslcCopyProcessTests
         Assert.Equal(new ContainerCopyProcessResult(1, ContainerCopyProcessFailure.PathNotFound, InputEndedEarly: true), result);
     }
 
+    // The end of the child was seen before the cancel that ended it, and the copy was reported as failed (run 51526211468).
+    [Fact]
+    public async Task ACancelIsACancelAlsoWhenTheEndOfTheChildIsSeenFirst()
+    {
+        using var cancel = new CancellationTokenSource();
+        var run = new WslcCopyProcess(PowerShell).RunAsync(
+            Script("Start-Sleep -Seconds 120"),
+            new ContainerCopyStreams(WriteInput: async (_, _) =>
+            {
+                await cancel.CancelAsync();
+                await Task.Delay(1000, CancellationToken.None);
+                throw new IOException("The pipe is being closed.");
+            }),
+            cancel.Token);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+    }
+
     [Fact]
     public async Task CancelEndsTheChildAndStopsTheReadThatCouldNotBeCanceled()
     {

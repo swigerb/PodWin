@@ -79,6 +79,9 @@ public sealed class WslcCopyProcess(string executable, TimeSpan? exitTimeout = n
 
             await WaitBestEffortAsync(discard).ConfigureAwait(false);
             await WaitBestEffortAsync(errorText).ConfigureAwait(false);
+            // Cancel ends the process, and its end can be seen before the cancel is. WSLc didn't fail then.
+            if (process.ExitCode != 0)
+                cancellationToken.ThrowIfCancellationRequested();
             var failure = process.ExitCode == 0
                 ? ContainerCopyProcessFailure.None
                 : Classify(errorText.IsCompletedSuccessfully ? await errorText.ConfigureAwait(false) : "");
