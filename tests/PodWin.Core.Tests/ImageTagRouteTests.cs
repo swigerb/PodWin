@@ -185,6 +185,21 @@ public sealed class ImageTagRouteTests
         Assert.Equal((OperationResult.Canceled, true), (report.Result, report.NothingChanged));
     }
 
+    // A table decides whether the entry exists, and the connection decides whether it can finish.
+    [Theory]
+    [InlineData(false, true, null, false, false, null)]
+    [InlineData(false, true, "No owner.", false, false, null)]
+    [InlineData(true, true, null, true, true, null)]
+    [InlineData(true, true, "No owner.", true, false, "No owner.")]
+    [InlineData(true, false, null, true, false, null)]
+    [InlineData(true, false, "No owner.", true, false, null)]
+    public void TheMenuEntryIsHiddenWithoutARowAndOffWithItsReasonForAnyConnectionWithoutAnOwner(
+        bool tableHasRow, bool identityUsable, string? reason, bool visible, bool enabled, string? shown)
+    {
+        Assert.Equal(new ImageTagMenuState(visible, enabled, shown),
+            ImageTagMenuState.For(tableHasRow, identityUsable, reason));
+    }
+
     // A tag that was not sent is a failure that changed nothing, in the words of the result of a tag that was refused.
     private static void AssertNotAdded(OperationReport report, string textKey)
     {

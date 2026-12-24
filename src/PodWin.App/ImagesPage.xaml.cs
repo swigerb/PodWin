@@ -328,6 +328,11 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             return;
         foreach (var item in menu.Items.OfType<MenuFlyoutItem>())
         {
+            if (item.Tag is ImageListItem tagged && AutomationProperties.GetAutomationId(item) == tagged.AddTagAutomationId)
+            {
+                ShowImageTagEntry(item, tagged);
+                continue;
+            }
             if (item.Tag is not ImageListItem row || !ViewModel.CanUseIdentity(row))
             {
                 item.IsEnabled = false;
@@ -337,7 +342,6 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             {
                 var id when id == row.CopyReferenceAutomationId => !IsDangling(row),
                 var id when id == row.UsedByAutomationId => row.ContainerCount > 0,
-                var id when id == row.AddTagAutomationId => ShowsImageTag(row) && pages.ImageTagUnavailableReason() is null,
                 var id when id == row.RunAutomationId => ShowsContainerRun(row),
                 var id when id == row.RemoveAutomationId => ViewModel.CanRemove(row),
                 var id when id == row.TryInSandboxAutomationId => TrialUnavailableReason() is null,
@@ -345,16 +349,6 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             };
             if (AutomationProperties.GetAutomationId(item) == row.RunAutomationId)
                 item.Visibility = ShowsContainerRun(row) ? Visibility.Visible : Visibility.Collapsed;
-            if (AutomationProperties.GetAutomationId(item) == row.AddTagAutomationId)
-            {
-                // The entry is hidden while no PC has a row to tag. On a PC that has one, it is off, with its reason, for any
-                // connection but the running PodWin session: only that one has a route that can finish.
-                var shown = pages.ChannelCapabilities.ShowsImageTag;
-                item.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
-                var reason = shown ? pages.ImageTagUnavailableReason() : null;
-                AutomationProperties.SetHelpText(item, reason ?? "");
-                ToolTipService.SetToolTip(item, reason);
-            }
             if (AutomationProperties.GetAutomationId(item) == row.TryInSandboxAutomationId)
             {
                 var reason = TrialUnavailableReason();
@@ -368,6 +362,18 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
                 ToolTipService.SetToolTip(item, reason);
             }
         }
+    }
+
+    // The entry is hidden while no PC has a row to tag. On a PC that has one, it is off, with its reason, for any connection but the
+    // running PodWin session: only that one has a route that can finish.
+    private void ShowImageTagEntry(MenuFlyoutItem item, ImageListItem row)
+    {
+        var state = ImageTagMenuState.For(
+            pages.ChannelCapabilities.ShowsImageTag, ViewModel.CanUseIdentity(row), pages.ImageTagUnavailableReason());
+        item.Visibility = state.Visible ? Visibility.Visible : Visibility.Collapsed;
+        item.IsEnabled = state.Enabled;
+        AutomationProperties.SetHelpText(item, state.Reason ?? "");
+        ToolTipService.SetToolTip(item, state.Reason);
     }
 
     private async void Details_Click(object sender, RoutedEventArgs e)

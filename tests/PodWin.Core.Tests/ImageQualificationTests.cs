@@ -110,5 +110,12 @@ public sealed class ImageQualificationTests
             "new WslcImageMutationPort( mutationRunner, model.TargetSession, ContainerCapabilityContext(), " +
             "ownedSession.ImageTagOwnerFor(model.TargetSession))",
             window, StringComparison.Ordinal);
+        // The menu asks the same question as the action, so an entry that is on is an action that has an owner.
+        Assert.Contains("ImageTagOwnerAvailable(connectedSession) ? null : strings.GetString(\"ImageTagUnavailableReason\")",
+            window, StringComparison.Ordinal);
+        var page = System.Text.RegularExpressions.Regex.Replace(
+            SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs"), @"\s+", " ");
+        Assert.Contains("ImageTagMenuState.For( pages.ChannelCapabilities.ShowsImageTag, ViewModel.CanUseIdentity(row), " +
+            "pages.ImageTagUnavailableReason())", page, StringComparison.Ordinal);
     }
 }
