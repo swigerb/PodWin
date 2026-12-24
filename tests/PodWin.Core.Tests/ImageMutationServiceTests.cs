@@ -567,6 +567,75 @@ public sealed class ImageMutationServiceTests
         Assert.Equal(0, port.TagCount);
     }
 
+    // Docker reads every spelling of a name as one name and lists the short one. The plan carries the name the way the list shows
+    // it, so what is sent and what the proof looks for are that name, and a list that shows it proves the tag.
+    [Fact]
+    public async Task ATagTypedInTheLongSpellingIsSentAsTheListedNameAndAListThatShowsItProvesTheTag()
+    {
+        var initial = Inventory([Image(usedId, "example/web", "stable")], []);
+        var tagged = Inventory([Image(usedId, "example/web", "stable"), Image(usedId, "nginx", "mine")], []);
+        var plan = ImageMutationPlanner.CreateTagPlan(initial, usedId, "docker.io/library/nginx:mine");
+        var sent = new List<string>();
+        var port = new SequencedPort([initial, initial, tagged], (_, name) => sent.Add(name));
+        var service = new ImageMutationService(port);
+
+        var result = await service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None);
+
+        Assert.Equal("nginx:mine", plan.TargetReference);
+        Assert.Equal(["nginx:mine"], sent);
+        Assert.True(result.IsSuccess);
+        Assert.Null(Assert.Single(result.Items).ErrorCode);
+    }
+
+    [Theory]
+    [InlineData("docker.io/library/nginx:latest")]
+    [InlineData("library/nginx:latest")]
+    [InlineData("index.docker.io/library/nginx:latest")]
+    [InlineData("nginx:latest")]
+    public async Task AnImageThatHasTheNameInTheListedFormIsAlreadyTaggedWhicheverWayTheNameIsTyped(string typed)
+    {
+        var inventory = Inventory([Image(usedId, "nginx", "latest")], []);
+        var port = new FakePort(inventory);
+        var service = new ImageMutationService(port);
+        var plan = ImageMutationPlanner.CreateTagPlan(inventory, usedId, typed);
+
+        var result = await service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None);
+
+        Assert.Equal("AlreadyTagged", Assert.Single(result.Items).ErrorCode);
+        Assert.Empty(port.Tags);
+    }
+
+    // The proof asks for the names that the image had before. A row without a name is no name, and it goes away when the image
+    // gets its first tag, so it must not make the tag look lost.
+    [Fact]
+    public async Task AnImageWithoutANameCanBeTaggedAndHasNoNameThatMustStay()
+    {
+        var initial = Inventory([Image(danglingId, "<none>", "<none>")], []);
+        var tagged = Inventory([Image(danglingId, "example/web", "release")], []);
+        var port = new SequencedPort([initial, initial, tagged], (_, _) => { });
+        var plan = ImageMutationPlanner.CreateTagPlan(initial, danglingId, "example/web:release");
+        var service = new ImageMutationService(port);
+
+        var result = await service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task AListThatShowsANameOfAnotherRegistryWithTheSamePathIsNoProofOfTheTag()
+    {
+        var initial = Inventory([Image(usedId, "example/web", "stable")], []);
+        var other = Inventory([Image(usedId, "example/web", "stable"), Image(usedId, "quay.io/nginx", "mine")], []);
+        var plan = ImageMutationPlanner.CreateTagPlan(initial, usedId, "docker.io/library/nginx:mine");
+        var port = new SequencedPort([initial, initial, other], (_, _) => { });
+        var service = new ImageMutationService(port);
+
+        var result = await service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None);
+
+        var item = Assert.Single(result.Items);
+        Assert.Equal((ImageMutationItemStatus.Unknown, "TagOutcomeUnverifiable"), (item.Status, item.ErrorCode));
+    }
+
     [Fact]
     public void GeneralReferenceValidationRemainsConservative()
     {

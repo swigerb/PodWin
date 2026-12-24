@@ -188,15 +188,22 @@ public sealed class ImageMutationService(IImageMutationPort port, TimeProvider? 
         }
     }
 
-    private static bool IsMappedTo(string reference, string imageId, Inventory inventory) =>
-        inventory.Images.Any(image =>
+    // A name is compared the way the list shows it, because Docker reads every spelling of a name as one name: a tag that was
+    // sent as docker.io/library/nginx:latest is listed as nginx:latest, and that is the tag that was added.
+    private static bool IsMappedTo(string reference, string imageId, Inventory inventory)
+    {
+        var name = ImageReferenceName.Listed(reference);
+        return inventory.Images.Any(image =>
             string.Equals(image.Id, imageId, StringComparison.Ordinal) &&
-            string.Equals($"{image.Repository}:{image.Tag}", reference, StringComparison.Ordinal));
+            string.Equals(ImageReferenceName.Listed(image), name, StringComparison.Ordinal));
+    }
 
+    // The names of an image. A row without a name, as a dangling image has, is no name that must stay.
     private static HashSet<string> ReferencesFor(string imageId, Inventory inventory) =>
         inventory.Images
             .Where(image => string.Equals(image.Id, imageId, StringComparison.Ordinal))
-            .Select(image => $"{image.Repository}:{image.Tag}")
+            .Select(image => ImageReferenceName.Listed(image))
+            .OfType<string>()
             .ToHashSet(StringComparer.Ordinal);
 
     private ImageMutationConfirmationToken IssueToken(ImageMutationPlan plan, bool forceConfirmed)
