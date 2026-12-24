@@ -205,6 +205,102 @@ public sealed partial class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
     }
 
+    // What was just saved is brought into view by the page itself, so the check that looks for it must not scroll or focus
+    // anything: a helper that scrolls to the row would show it in view whatever the page did.
+    [Fact]
+    public async Task TheCheckThatASavedRowIsInViewLooksAndScrollsNothingAndFailsWhenTheRowIsNotThere()
+    {
+        var script = File.ReadAllText(HarnessSource.ExpandedSourcePath()).ReplaceLineEndings("\n");
+        var inView = FunctionBody(script, "function Assert-SandboxChangeInView(");
+        foreach (var scrolling in new[]
+            { "Wait-InViewport", "ScrollIntoView", "ScrollVertical", "ScrollPattern", "SetFocus", "Invoke-PointerWheel", "Send-Chord" })
+            Assert.DoesNotContain(scrolling, inView, StringComparison.Ordinal);
+
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-SandboxChangeInView", "Test-RectInside"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            function Wait-ForUiOptional([scriptblock] $Condition, [int] $Milliseconds) {
+                for ($attempt = 0; $attempt -lt 3; $attempt++) {
+                    $result = & $Condition
+                    if ($result) { return $result }
+                }
+                $null
+            }
+            function Test-UiElementUnavailable($Exception) { $false }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Label) {
+                [pscustomobject]@{ Element = $Element; Rect = [System.Windows.Rect]::new(0, 100, 800, 500); Viewers = @() }
+            }
+            function New-Element([System.Windows.Rect] $Bounds, [bool] $Offscreen = $false) {
+                [pscustomobject]@{ Current = [pscustomobject]@{ BoundingRectangle = $Bounds; IsOffscreen = $Offscreen } }
+            }
+            function Case([string] $Name, [scriptblock] $Find) {
+                try { Assert-SandboxChangeInView $Find 'the row'; "$Name=passed" } catch { "$Name=failed" }
+            }
+            Case 'inside' { New-Element ([System.Windows.Rect]::new(10, 200, 100, 40)) }
+            Case 'touching the bottom' { New-Element ([System.Windows.Rect]::new(10, 560, 100, 40)) }
+            Case 'below the viewport' { New-Element ([System.Windows.Rect]::new(10, 700, 100, 40)) }
+            Case 'half hidden' { New-Element ([System.Windows.Rect]::new(10, 580, 100, 40)) }
+            Case 'flagged off screen' { New-Element ([System.Windows.Rect]::new(10, 200, 100, 40)) $true }
+            Case 'missing' { $null }
+            """);
+
+        Assert.True(run.ExitCode == 0, $"The in-view probe failed: {run.Output}\n{run.Error}");
+        var cases = run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(line => line.Contains('=')).ToDictionary(line => line.Split('=')[0], line => line.Split('=')[1]);
+        Assert.Equal("passed", cases["inside"]);
+        Assert.Equal("passed", cases["touching the bottom"]);
+        Assert.Equal("failed", cases["below the viewport"]);
+        Assert.Equal("failed", cases["half hidden"]);
+        Assert.Equal("failed", cases["flagged off screen"]);
+        Assert.Equal("failed", cases["missing"]);
+    }
+
+    // After each choice the focus is checked, and what was saved is looked for before anything scrolls to it.
+    [Fact]
+    public void SandboxDestinationsHarnessChecksTheFocusAfterEachChoiceAndLooksForWhatWasSavedBeforeItScrolls()
+    {
+        var script = File.ReadAllText(HarnessSource.ExpandedSourcePath()).ReplaceLineEndings("\n");
+        var journey = FunctionBody(script, "function Assert-SandboxDestinationsJourney {");
+        var added = journey.IndexOf("    Add-SandboxDestinationViaUi $entry\n", StringComparison.Ordinal);
+        var looked = journey.IndexOf("    Assert-SandboxChangeInView { By-Id $removeId }", added, StringComparison.Ordinal);
+        var scrolled = journey.IndexOf("Wait-InViewport", added, StringComparison.Ordinal);
+        Assert.True(added >= 0 && looked > added && (scrolled < 0 || looked < scrolled),
+            "the new row is looked for right after the add, before anything in the journey scrolls");
+
+        AssertOrdered(FunctionBody(script, "function Assert-SandboxPresetsJourney {"),
+        [
+            "Assert-FocusedId 'SettingsSandboxPresetChoose_PackageRegistries' 'the keyboard focus after canceling Package Registries Only'",
+            "Assert-SandboxChangeInView { By-Id 'SettingsSandboxPresetState_PackageRegistries' }",
+            "Assert-FocusedId 'SettingsSandboxPresetChoose_DenyAll' 'the keyboard focus after Package Registries Only was allowed'",
+            "Assert-SandboxChangeInView { By-Id 'SettingsSandboxDestinationRemove_example_com' }",
+            "Assert-SandboxChangeInView { By-Id 'SettingsSandboxPresetState_DenyAll' }",
+            "Assert-FocusedId 'SettingsSandboxPresetChoose_PackageRegistries' 'the keyboard focus after Deny All'",
+            "Assert-FocusedId 'SettingsSandboxPresetChoose_Custom' 'the keyboard focus after canceling the review of the kept list'",
+            "Assert-SandboxChangeInView { By-Id 'SettingsSandboxPresetState_Custom' }",
+            "Assert-FocusedId 'SettingsSandboxPresetChoose_DenyAll' 'the keyboard focus after the kept list was allowed'"
+        ], "the presets journey");
+        Assert.Contains("Assert-FocusedId 'SettingsSandboxPresetUpdateReview'",
+            FunctionBody(script, "function Assert-SandboxPresetUpdateNotice("), StringComparison.Ordinal);
+
+        // The dialogs of the presets are longer than the window at its smallest, so they must be gated; one wheel notch must
+        // not open the gate, and everything that a person has to read or press is inside the dialog.
+        var read = FunctionBody(script, "function Read-SandboxPresetConfirmation(");
+        AssertOrdered(read,
+        [
+            "Wait-ConsentReadGate $Label $Primary -RequireGated",
+            "Assert-ConsentGateHoldsAfterOneNotch $Label $Primary",
+            "Scroll-ConsentTextWithWheel $Label",
+            "Assert-ConsentReadGateOpen $Label $gate $Primary",
+            "Assert-ConsentDialogContained $Label $Theme"
+        ], "the preset confirmation");
+        var open = FunctionBody(script, "function Assert-ConsentReadGateOpen(");
+        Assert.Contains("Assert-ConsentTextEndInView $Label", open, StringComparison.Ordinal);
+        var contained = FunctionBody(script, "function Assert-ConsentDialogContained(");
+        foreach (var id in new[] { "ConsentReadToEnd", "ConsentHostsHeading", "ConsentHost$index", "ConsentHostsNote", "'PrimaryButton'", "'CloseButton'" })
+            Assert.Contains(id, contained, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void SandboxDestinationsHarnessPinsNegativePathsTabOrderAndMinimumWindowContainment()
     {
@@ -272,11 +368,18 @@ public sealed partial class NativeSmokeRuntimeTests
         var finish = Block(
             "    Assert-SandboxDestinationsIdle 'settings:destinations:3,settings:destinations:2' 'the completed add and remove journey'",
             "    Write-Host \"PASS: seeded two destinations; invalid input, wildcard Escape and default Enter saved nothing; Tab order held; added and removed $entry; the smoke trace records only the counts 3 then 2.\"");
-        // Minimum-window containment failed natively (D12) with no established cause; re-adding it needs native proof.
+        // Minimum-window containment failed natively (D12) with no established cause, and the owner has asked for it again
+        // (344 review, journey points 1 to 4): the journey runs at the smallest window, which Test-Startup.ps1 sets for it, and
+        // in both themes. The hosted runs are the proof.
         Assert.DoesNotContain("Set-MinimumWindow", journey, StringComparison.Ordinal);
-        Assert.DoesNotContain("Set-DialogAppearance", journey, StringComparison.Ordinal);
-        Assert.DoesNotContain("'Light'", journey, StringComparison.Ordinal);
-        Assert.DoesNotContain("minimum-window", journey, StringComparison.Ordinal);
+        Assert.Contains("if ($RetainedStorage -or $SandboxDestinations -or $AgentOperationConsent) { Set-MinimumWindow }",
+            script, StringComparison.Ordinal);
+        Assert.Contains(
+            "    foreach ($theme in 'Light', 'Dark') {\n        Set-DialogAppearance $theme\n        Assert-SandboxPresetUpdateNotice $theme\n    }\n",
+            journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "    foreach ($theme in 'Light', 'Dark') {\n        Set-DialogAppearance $theme\n        Assert-SandboxCardNetworkRow $theme\n    }\n",
+            journey, StringComparison.Ordinal);
         AssertOrdered(journey,
         [
             "    Wait-SandboxDestinationCount 2\n",

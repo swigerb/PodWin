@@ -49,6 +49,8 @@ internal sealed class NativeSmokeAgentOperationConsentScenario(
         {
             foreach (var request in Requests)
             {
+                if (request.WaitForAppearance is { } appearance)
+                    await runtime.WaitForSavedAppearanceAsync(appearance, token);
                 runtime.SetAgentOperationDestinations(request.Destinations);
                 try
                 {
@@ -78,8 +80,9 @@ internal sealed class NativeSmokeAgentOperationConsentScenario(
 
     // The first three requests are the dialogs that ship while the switch is off: a Create with its hosts in a field, Execute and
     // Destroy, as the journey has always asked for them. The Create requests after them name hosts so that the destinations
-    // layout shows a mixed request, a request for a host that is not allowed, a request without a network, and last the
-    // allowed request that the journey accepts.
+    // layout shows a mixed request, the same mixed request again in Light and in Dark (the journey chooses each theme in the
+    // pause before it), a request for a host that is not allowed, a request without a network, and last the allowed request
+    // that the journey accepts.
     internal static ImmutableArray<NativeSmokeAgentOperationRequest> Requests =>
     [
         new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
@@ -89,6 +92,10 @@ internal sealed class NativeSmokeAgentOperationConsentScenario(
         new(SandboxOperation.Destroy, NativeSmokeRuntime.AgentOperationExistingId, [], Destinations: false),
         new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
             NativeSmokeRuntime.AgentOperationMixedConfig),
+        new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
+            NativeSmokeRuntime.AgentOperationMixedConfig, WaitForAppearance: Appearance.Light),
+        new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
+            NativeSmokeRuntime.AgentOperationMixedConfig, WaitForAppearance: Appearance.Dark),
         new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
             NativeSmokeRuntime.AgentOperationNotAllowedConfig),
         new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
@@ -100,7 +107,7 @@ internal sealed class NativeSmokeAgentOperationConsentScenario(
 
 internal sealed record NativeSmokeAgentOperationRequest(
     SandboxOperation Operation, Guid Id, ImmutableArray<string> Argv, SandboxConfig? Config = null,
-    bool Destinations = true);
+    bool Destinations = true, Appearance? WaitForAppearance = null);
 
 internal sealed class NativeSmokeSandboxOperationGate(
     Func<ISandboxAuthorizer> authorizer, NativeSmokeRuntime runtime)
@@ -378,6 +385,26 @@ internal sealed partial class NativeSmokeRuntime(
     private volatile bool agentOperationDestinations;
     internal bool AgentOperationDestinations => agentOperationDestinations;
     internal void SetAgentOperationDestinations(bool value) => agentOperationDestinations = value;
+
+    // The operation-consent scenario asks the same Create request again in a theme that the journey chooses between two requests.
+    // It waits until the saved appearance is that theme, so that the dialog is built in it. The wait ends after this long, so
+    // that a journey that never chooses cannot hold the app, and the journey then fails on the theme that it finds.
+    internal TimeSpan AgentOperationThemeWait { get; set; } = TimeSpan.FromMinutes(2);
+    internal Appearance SavedAppearance
+    {
+        get
+        {
+            lock (gate)
+                return settings.Appearance;
+        }
+    }
+
+    internal async Task WaitForSavedAppearanceAsync(Appearance appearance, CancellationToken token)
+    {
+        var deadline = DateTimeOffset.UtcNow + AgentOperationThemeWait;
+        while (SavedAppearance != appearance && DateTimeOffset.UtcNow < deadline)
+            await Task.Delay(TimeSpan.FromMilliseconds(100), token);
+    }
     internal bool ConsentPreview => consentPreview || updateRestart || updateRestartFailure;
     internal bool IsSandboxDestinations => sandboxDestinationsMode;
     internal bool HasRetainedSandboxStorage => retainedSandboxStorage;

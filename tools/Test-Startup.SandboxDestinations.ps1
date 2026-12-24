@@ -106,6 +106,47 @@ function Assert-SandboxDestinationsTabOrder {
     Assert-SandboxDestinationsIdle '' 'Tab-only focus movement'
 }
 
+# What was just saved is brought into view by the page itself, and nothing moves the focus. This looks and scrolls nothing, so
+# it fails when the page does not: a helper that scrolls to an element (Wait-InViewport) would hide that.
+function Assert-SandboxChangeInView([scriptblock] $Find, [string] $Description) {
+    $script:sandboxChangeInView = 'the element was not found'
+    $seen = Wait-ForUiOptional {
+        try {
+            $element = & $Find
+            if (-not $element) { return }
+            $chain = Get-ViewportChain $element $Find $Description
+            $bounds = $chain.Element.Current.BoundingRectangle
+            $offscreen = $chain.Element.Current.IsOffscreen
+            $script:sandboxChangeInView = "IsOffscreen=$offscreen; Bounds=$bounds; Viewport=$($chain.Rect)"
+            if (-not $offscreen -and (Test-RectInside $bounds $chain.Rect)) { return $chain.Element }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    } 5000
+    if (-not $seen) {
+        [Console]::Error.WriteLine("SandboxChangeNotInView; Target=$Description; $($script:sandboxChangeInView)")
+        throw "$Description was not in view after the change was saved: the page has to bring it into view by itself."
+    }
+}
+
+# At the smallest window every row of the presets and the notice that a list changed are inside the window.
+function Assert-SandboxPresetRowsContained([string] $Label) {
+    $ids = [System.Collections.Generic.List[string]]::new()
+    foreach ($key in 'DenyAll', 'PackageRegistries', 'Custom') {
+        $ids.Add("SettingsSandboxPreset_$key")
+        if (By-Id "SettingsSandboxPresetState_$key") { $ids.Add("SettingsSandboxPresetState_$key") }
+        if (By-Id "SettingsSandboxPresetChoose_$key") { $ids.Add("SettingsSandboxPresetChoose_$key") }
+    }
+    if (By-Id 'SettingsSandboxPresetUpdate') {
+        $ids.Add('SettingsSandboxPresetUpdate')
+        $ids.Add('SettingsSandboxPresetUpdateReview')
+    }
+    foreach ($id in $ids) {
+        $null = Wait-InViewport { By-Id $id } "$Label $id" -PreserveFocus
+    }
+}
+
 function Assert-SandboxDestinationsJourney {
     Initialize-KeyboardInput
     $entry = 'registry.npmjs.org'
@@ -139,8 +180,12 @@ function Assert-SandboxDestinationsJourney {
         throw 'The exact destination pypi.org showed a wildcard pill.'
     }
 
-    Assert-SandboxPresetUpdateNotice
-
+    # The changed-list notice and its review dialog are checked in both themes. Canceling saves nothing, so the review can be
+    # opened again in each of them.
+    foreach ($theme in 'Light', 'Dark') {
+        Set-DialogAppearance $theme
+        Assert-SandboxPresetUpdateNotice $theme
+    }
     Assert-SandboxDestinationRejected 'https://pypi.org/simple' 'SandboxDestinationErrorUrl'
     Assert-SandboxDestinationRejected '192.0.2.1' 'SandboxDestinationErrorIpAddress'
     Assert-SandboxDestinationRejected '2001:db8::1' 'SandboxDestinationErrorIpAddress'
@@ -160,6 +205,8 @@ function Assert-SandboxDestinationsJourney {
     }
 
     Add-SandboxDestinationViaUi $entry
+    # The page brings the new row into view by itself. It is looked for before anything below scrolls.
+    Assert-SandboxChangeInView { By-Id $removeId } "the new sandbox destination row $entry"
 
     $item = Wait-ForUi { By-Id $removeId } 'the confirmed sandbox destination row'
     $list = Wait-ForUi { By-Id 'SettingsSandboxDestinationsList' } 'the sandbox destinations list'
@@ -197,7 +244,10 @@ function Assert-SandboxDestinationsJourney {
     Write-Host "PASS: seeded two destinations; invalid input, wildcard Escape and default Enter saved nothing; Tab order held; added and removed $entry; the smoke trace records only the counts 3 then 2."
 
     Assert-SandboxPresetsJourney
-    Assert-SandboxCardNetworkRow
+    foreach ($theme in 'Light', 'Dark') {
+        Set-DialogAppearance $theme
+        Assert-SandboxCardNetworkRow $theme
+    }
 }
 
 # The hosts of Package Registries Only in the order that the dialog lists them. SandboxDestinationPresetsTests holds this list
@@ -226,18 +276,22 @@ function Assert-ConsentFieldValues([string] $Label, [string[]] $Values) {
     }
 }
 
-# Reads the whole list with the mouse wheel and turns the primary action on. Cancel keeps its default focus all the time.
-function Read-SandboxPresetConfirmation([string] $Label, [string] $Primary) {
+# Reads the whole list with the mouse wheel and turns the primary action on. Cancel keeps its default focus all the time. At the
+# smallest window the text is longer than the window, so the gate must be shown, and one wheel notch must not open it. A theme
+# name, or -Measure, has the dialog measured: everything that a person has to read or press is inside it.
+function Read-SandboxPresetConfirmation([string] $Label, [string] $Primary, [string] $Theme = '', [switch] $Measure) {
     Assert-FocusedId 'CloseButton' "$Label default focus"
-    $gate = Wait-ConsentReadGate $Label $Primary
+    $gate = Wait-ConsentReadGate $Label $Primary -RequireGated
+    Assert-ConsentGateHoldsAfterOneNotch $Label $Primary
     Scroll-ConsentTextWithWheel $Label
     Assert-FocusedId 'CloseButton' "$Label default focus after reading"
     Assert-ConsentReadGateOpen $Label $gate $Primary
+    if ($Theme -or $Measure) { Assert-ConsentDialogContained $Label $Theme }
 }
 
 # Settings opens on a saved Package Registries Only list from before an update: the saved hosts stay in force, and a
-# notice offers the new list. Canceling the review saves nothing.
-function Assert-SandboxPresetUpdateNotice {
+# notice offers the new list. Canceling the review saves nothing, and the focus goes back to the button that was pressed.
+function Assert-SandboxPresetUpdateNotice([string] $Theme = '') {
     Initialize-PointerInput
     $registries = Get-SandboxRegistryHosts
     $name = Get-ResourceValue 'SandboxPresetNamePackageRegistries'
@@ -255,6 +309,7 @@ function Assert-SandboxPresetUpdateNotice {
     $review = Wait-ForUi { By-Id 'SettingsSandboxPresetUpdateReview' } 'the Review new list action'
     $reviewName = (Get-ResourceValue 'SandboxPresetUpdateReviewName') -f $name
     if ($review.Current.Name -cne $reviewName) { throw "The Review new list action read '$($review.Current.Name)'." }
+    Assert-SandboxPresetRowsContained "the preset rows $Theme"
 
     Invoke-Button 'SettingsSandboxPresetUpdateReview'
     $title = (Get-ResourceValue 'SandboxPresetUpdateTitle') -f $name
@@ -269,12 +324,13 @@ function Assert-SandboxPresetUpdateNotice {
         $name,
         ((Get-ResourceValue 'SandboxPresetValueSaved') -f 2),
         '*.githubusercontent.com')
-    Read-SandboxPresetConfirmation 'the changed-list confirmation' $primary
+    Read-SandboxPresetConfirmation 'the changed-list confirmation' $primary $Theme
     Send-Chord @() ([uint16] 0x0D)
     $null = Wait-ForUi { -not (Visible-Name $title) } 'the changed-list confirmation to close'
     Assert-SandboxDestinationsIdle '' 'canceling the changed-list review'
     $null = Wait-ForUi { By-Id 'SettingsSandboxPresetUpdateReview' } 'the notice after canceling the review'
-    Write-Host 'PASS: the changed Package Registries Only list kept the 2 saved hosts, showed its new hosts with words, and saved nothing when canceled.'
+    Assert-FocusedId 'SettingsSandboxPresetUpdateReview' 'the keyboard focus after canceling the review of the changed list'
+    Write-Host 'PASS: the changed Package Registries Only list kept the 2 saved hosts, showed its new hosts with words, and saved nothing when canceled; its rows and its dialog stayed inside the smallest window and the focus went back to the review button.'
 }
 
 function Assert-SandboxPresetsIdle([int] $Count, [string] $ExpectedTrace, [string] $Description) {
@@ -285,19 +341,20 @@ function Assert-SandboxPresetsIdle([int] $Count, [string] $ExpectedTrace, [strin
     if ($trace -cne $ExpectedTrace) { throw "$Description changed the destinations trace to '$trace'." }
 }
 
-function Open-SandboxRegistriesConfirmation {
+function Open-SandboxRegistriesConfirmation([switch] $Measure) {
     Invoke-Button 'SettingsSandboxPresetChoose_PackageRegistries'
     $name = Get-ResourceValue 'SandboxPresetNamePackageRegistries'
     $title = (Get-ResourceValue 'SandboxPresetConsentTitle') -f $name
     $null = Wait-ForUi { Visible-Name $title } 'the Package Registries Only confirmation'
     Assert-ConsentHostNames 'the Package Registries Only confirmation' (Get-SandboxRegistryHosts)
-    Read-SandboxPresetConfirmation 'the Package Registries Only confirmation' (Get-ResourceValue 'SandboxPresetConsentPrimary')
+    Read-SandboxPresetConfirmation 'the Package Registries Only confirmation' (Get-ResourceValue 'SandboxPresetConsentPrimary') -Measure:$Measure
     $title
 }
 
 # The presets after the add and remove journey, which cleared the saved choice: Custom Approved Hosts is current. Choosing a
 # preset shows its whole list and asks once, Escape saves nothing, adding one host makes the choice Custom again, and Deny All
-# needs no dialog.
+# needs no dialog. After each choice the keyboard focus is on a button that works (the one that was pressed if it is still
+# there, else the first action that is left), and what was saved is in view without anything having scrolled to it.
 function Assert-SandboxPresetsJourney {
     $name = Get-ResourceValue 'SandboxPresetNamePackageRegistries'
     $current = Get-ResourceValue 'SandboxPresetStateCurrent'
@@ -306,16 +363,18 @@ function Assert-SandboxPresetsJourney {
     if ($custom.Current.Name -cne $current) { throw "Custom Approved Hosts read '$($custom.Current.Name)'." }
     $null = Wait-ForUi { -not (By-Id 'SettingsSandboxPresetUpdateReview') } 'the changed-list notice to go after the choice was cleared'
 
-    $title = Open-SandboxRegistriesConfirmation
+    $title = Open-SandboxRegistriesConfirmation -Measure
     Assert-ConsentFieldValues 'the Package Registries Only confirmation' @(
         $name, ((Get-ResourceValue 'SandboxPresetValueReplaces') -f 2))
     Send-Chord @() ([uint16] 0x1B)
     $null = Wait-ForUi { -not (Visible-Name $title) } 'the Package Registries Only confirmation to close'
     Assert-SandboxPresetsIdle 2 $baseTrace 'canceling Package Registries Only'
+    Assert-FocusedId 'SettingsSandboxPresetChoose_PackageRegistries' 'the keyboard focus after canceling Package Registries Only'
 
     $title = Open-SandboxRegistriesConfirmation
     Invoke-Button 'PrimaryButton'
     $null = Wait-ForUi { -not (Visible-Name $title) } 'the accepted Package Registries Only confirmation to close'
+    Assert-SandboxChangeInView { By-Id 'SettingsSandboxPresetState_PackageRegistries' } 'the row of the preset that was chosen'
     Wait-SandboxDestinationCount 7
     $trace = "$baseTrace,settings:destinations:7"
     $null = Wait-ForUi { if ((@(Get-SandboxDestinationsTrace) -join ',') -ceq $trace) { $true } } 'the trace of the chosen preset'
@@ -328,8 +387,10 @@ function Assert-SandboxPresetsJourney {
         if ($names.Count -eq 7 -and -not (Compare-Object $names $expectedNames -CaseSensitive)) { $true }
     } 'the seven hosts of the chosen preset in the destination list'
     Assert-SandboxPresetsIdle 7 $trace 'choosing Package Registries Only'
+    Assert-FocusedId 'SettingsSandboxPresetChoose_DenyAll' 'the keyboard focus after Package Registries Only was allowed'
 
     Add-SandboxDestinationViaUi 'example.com'
+    Assert-SandboxChangeInView { By-Id 'SettingsSandboxDestinationRemove_example_com' } 'the new sandbox destination row example.com'
     Wait-SandboxDestinationCount 8
     $trace = "$trace,settings:destinations:8"
     $null = Wait-ForUi { if ((@(Get-SandboxDestinationsTrace) -join ',') -ceq $trace) { $true } } 'the trace of the added host'
@@ -339,12 +400,14 @@ function Assert-SandboxPresetsJourney {
     if (By-Id 'SettingsSandboxPresetState_PackageRegistries') { throw 'Package Registries Only stayed current after a host was added.' }
 
     Invoke-Button 'SettingsSandboxPresetChoose_DenyAll'
+    Assert-SandboxChangeInView { By-Id 'SettingsSandboxPresetState_DenyAll' } 'the row of Deny All'
     Wait-SandboxDestinationCount 0
     $trace = "$trace,settings:destinations:0"
     $null = Wait-ForUi { if ((@(Get-SandboxDestinationsTrace) -join ',') -ceq $trace) { $true } } 'the trace of Deny All'
     $denyAll = Wait-ForUi { By-Id 'SettingsSandboxPresetState_DenyAll' } 'the Deny All state'
     if ($denyAll.Current.Name -cne $current) { throw "Deny All read '$($denyAll.Current.Name)'." }
     Assert-SandboxPresetsIdle 0 $trace 'choosing Deny All'
+    Assert-FocusedId 'SettingsSandboxPresetChoose_PackageRegistries' 'the keyboard focus after Deny All'
 
     # The typed list was kept, not thrown away. Custom Approved Hosts offers to review it, and the list comes back only after the
     # whole text was read and the person agreed. Escape saves nothing.
@@ -365,10 +428,12 @@ function Assert-SandboxPresetsJourney {
             Send-Chord @() ([uint16] 0x1B)
             $null = Wait-ForUi { -not (Visible-Name $keptTitle) } 'the confirmation of the kept list to close after Escape'
             Assert-SandboxPresetsIdle 0 $trace 'canceling the review of the kept list'
+            Assert-FocusedId 'SettingsSandboxPresetChoose_Custom' 'the keyboard focus after canceling the review of the kept list'
         }
         else {
             Invoke-Button 'PrimaryButton'
             $null = Wait-ForUi { -not (Visible-Name $keptTitle) } 'the accepted confirmation of the kept list to close'
+            Assert-SandboxChangeInView { By-Id 'SettingsSandboxPresetState_Custom' } 'the row of Custom Approved Hosts'
         }
     }
     Wait-SandboxDestinationCount 8
@@ -378,12 +443,15 @@ function Assert-SandboxPresetsJourney {
     if ($custom.Current.Name -cne $current) { throw "Custom Approved Hosts read '$($custom.Current.Name)' after the kept list came back." }
     if (By-Id 'SettingsSandboxPresetChoose_Custom') { throw 'The current Custom Approved Hosts row still offered to review a list.' }
     Assert-SandboxPresetsIdle 8 $trace 'allowing the kept list again'
+    Assert-FocusedId 'SettingsSandboxPresetChoose_DenyAll' 'the keyboard focus after the kept list was allowed'
     Write-Host 'PASS: Package Registries Only showed its seven hosts and was saved only after the list was read to its end; Escape saved nothing; adding one host made the choice Custom; Deny All needed no dialog and kept the typed list, which came back only after its whole text was read and the person agreed; the trace records only the counts.'
 }
 
 # The Agent Sandboxes page shows one network row per sandbox, with only words and counts, and opens the full list on request.
-function Assert-SandboxCardNetworkRow {
-    Select-Navigation 'NavigateAgentSandboxes' 'Agent Sandboxes for the network rows'
+# At the smallest window each row and each closed list is inside the window. The list is closed again at the end, so that the
+# page can be checked in the other theme.
+function Assert-SandboxCardNetworkRow([string] $Theme = '') {
+    Select-Navigation 'NavigateAgentSandboxes' "Agent Sandboxes for the network rows $Theme"
     $first = '12345678000000000000000000000001'
     $second = '12345678000000000000000000000002'
     $third = '9abcdef0000000000000000000000003'
@@ -404,6 +472,7 @@ function Assert-SandboxCardNetworkRow {
             [Console]::Error.WriteLine("AgentSandboxNetworkRowFailed; Sandbox=$id; Expected=$($expected[$id]); Actual=$($row.Current.Name)")
             throw "The network row of sandbox $id did not read '$($expected[$id])'."
         }
+        $null = Wait-InViewport { By-Id "AgentSandboxNetwork_$id" } "the network row of sandbox $id inside the window $Theme" -PreserveFocus
     }
     if (By-Id "AgentSandboxDestinations_$third") { throw 'A sandbox without a known configuration offered a list of destinations.' }
     $list = Wait-ForUi { By-Id "AgentSandboxDestinations_$first" } 'the destinations of the first sandbox'
@@ -411,10 +480,12 @@ function Assert-SandboxCardNetworkRow {
     if ($pattern.Current.ExpandCollapseState -ne [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
         throw 'The destinations of the first sandbox were open before anyone asked for them.'
     }
+    $null = Wait-InViewport { By-Id "AgentSandboxDestinations_$first" } "the closed list of destinations of the first sandbox inside the window $Theme" -PreserveFocus
     $pattern.Expand()
     foreach ($hostName in Get-SandboxRegistryHosts) {
         $null = Wait-ForUi { By-Name $hostName } "the destination $hostName of the first sandbox"
     }
     $null = Wait-ForUi { By-Name (Get-ResourceValue 'AgentSandboxNetworkListNote') } 'the note that the list stays fixed while the sandbox runs'
-    Write-Host 'PASS: the sandbox cards showed a network row with the preset or Custom Approved Hosts, the number of destinations, the state and the refused count; the full list opened on request.'
+    $pattern.Collapse()
+    Write-Host 'PASS: the sandbox cards showed a network row with the preset or Custom Approved Hosts, the number of destinations, the state and the refused count, inside the smallest window; the full list opened on request.'
 }
