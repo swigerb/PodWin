@@ -17,6 +17,13 @@ internal interface IDialogMaxWidth
 internal static class DialogTheme
 {
     private const double maxWidth = 720;
+    // The Windows 11 template puts 25 DIP more around the content than the old one: the padding above the footer and the line that
+    // separates it. A dialog that just fit under the 756 DIP at which the template stops, such as the command palette at 200% text,
+    // would scroll as a whole. The template stops 25 DIP higher, so those dialogs keep the room that they had. A window that is
+    // shorter than this still decides, as it did.
+    private const double maxHeight = 781;
+    // Declared in MainWindow.xaml, the window that every dialog opens in.
+    private const string styleKey = "PodWinContentDialogStyle";
 
     public static ElementTheme Of(XamlRoot? xamlRoot) =>
         (xamlRoot?.Content as FrameworkElement)?.ActualTheme ?? ElementTheme.Default;
@@ -30,10 +37,27 @@ internal static class DialogTheme
         if (xamlRoot.Content is FrameworkElement content)
             dialog.FlowDirection = content.FlowDirection;
         dialog.Resources["ContentDialogMaxWidth"] = dialog is IDialogMaxWidth wide ? wide.DialogMaxWidth : maxWidth;
+        ApplyWindows11Look(dialog, xamlRoot);
         (dialog as IDialogViewport)?.Viewport.Fit(xamlRoot);
 #if PODWIN_UI_SMOKE
         DialogNativeSmokeGeometry.Attach(dialog);
 #endif
+    }
+
+    // WinUI applies its implicit ContentDialog style, the Windows 11 look, to ContentDialog and not to a class that derives from it,
+    // so such a dialog kept the old template: square corners, one flat area and no footer. Every dialog passes through Apply on its
+    // way to the screen, so a dialog that is added later gets the style too. Code of the app can't read the application resources,
+    // so the window declares the style. A dialog that sets a style of its own keeps it, and a plain ContentDialog keeps its implicit
+    // one. A dialog that sizes itself with a viewport sets its own height afterwards.
+    private static void ApplyWindows11Look(ContentDialog dialog, XamlRoot xamlRoot)
+    {
+        if (dialog.GetType() == typeof(ContentDialog))
+            return;
+        if (dialog.Style is null &&
+            xamlRoot.Content is FrameworkElement { Resources: var resources } &&
+            resources.TryGetValue(styleKey, out var style) && style is Style windows11)
+            dialog.Style = windows11;
+        dialog.Resources["ContentDialogMaxHeight"] = maxHeight;
     }
 }
 
