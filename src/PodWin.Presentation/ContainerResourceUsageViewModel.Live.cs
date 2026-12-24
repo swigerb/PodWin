@@ -21,7 +21,8 @@ public sealed partial class ContainerResourceUsageViewModel
     private string liveStatus = "";
     private bool liveStatusShown;
     private bool lastTurnSkipped;
-    // WSLc refused the reading that ended the run, because the organization turned off WSL containers, and the status says so.
+    // WSLc refused the reading that ended the run, because the organization turned off WSL containers, and the status says
+    // so. Every reading that ends a run sets it again, so one run never keeps the answer of the one before.
     private bool liveReadingRefused;
 
     /// <summary>The containers of the live run. The rows are updated in place and never rebuilt for a reading.</summary>
@@ -121,7 +122,6 @@ public sealed partial class ContainerResourceUsageViewModel
 
         ClearLiveRows();
         lastTurnSkipped = false;
-        liveReadingRefused = false;
         // A reading asks which run began it, so the closure names the session that is created in this statement.
         LiveStatsSession session = null!;
         session = new LiveStatsSession(
