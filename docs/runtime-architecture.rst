@@ -719,7 +719,8 @@ promises no version.
 **What exists, and what can be reused.** ``src\PodWin.Compose`` has a parser for
 a subset of the Compose file format, a project parser that reads only the files
 it is given, a planner that turns a parsed project into an in-memory preview,
-and ``ComposeRunner``. The library depends only on ``PodWin.Core``. A plan
+and ``ComposeRunner``. The library depends on ``PodWin.Core`` and on the
+YamlDotNet package, which reads the YAML. A plan
 reuses Core's reviewed exact-session command builders, so it names the session
 and never holds shell text. The runner takes its executor, inspector, gate and
 delay as injected ports, so a later adapter changes neither the parser nor the
@@ -802,16 +803,18 @@ nothing to confirm.
 - A decision on rollback. The runner has no cleanup port.
 - Checks on real x64 and ARM64 PCs, kept apart from the fake journeys.
 - In the same change that connects the app: an update of
-  ``ComposeBoundaryTests``, of the *Limits* of the user guide and of the Store
-  listing statements that say PodWin does not load or run Compose files.
+  ``ComposeBoundaryTests`` and of every statement that says PodWin does not load or run
+  Compose files. Those are the README, the *Limits* and the other statements of the user
+  guide, and ``docs\distribution\store-listing.md``. The files in ``store-submission`` say
+  nothing about Compose today, and they stay that way until a release connects the library.
 
 **What PodWin must not claim.** That it is compatible with Docker Compose, in
 full or in part; that it loads, runs or understands a ``compose.yaml`` today;
 that it provides a Docker API, a Docker Engine or Kubernetes; that WSLc has a
 ``compose`` command; or that every Compose key works. The subset in the
 compatibility matrix is all that the parser and planner handle. Until a release
-connects the library, the user guide and the Store listing keep saying that
-PodWin does not load or run Compose files.
+connects the library, the README, the user guide and ``store-listing.md`` keep
+saying that PodWin does not load or run Compose files.
 
 Provenance and scope
 --------------------

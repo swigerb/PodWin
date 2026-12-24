@@ -101,6 +101,35 @@ public sealed class ComposeBoundaryTests
             Assert.Contains(held, section, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void TheArchitectureDocumentSaysWhatTheLibraryReallyReferencesAndWhereTheLimitIsStated()
+    {
+        var document = SourceTree.Read(@"docs\runtime-architecture.rst").ReplaceLineEndings("\n");
+        var start = document.IndexOf("Compose boundary for multi-container stacks\n", StringComparison.Ordinal);
+        var section = System.Text.RegularExpressions.Regex.Replace(
+            document[start..document.IndexOf("\nProvenance and scope\n", StringComparison.Ordinal)], @"\s+", " ");
+        var project = XDocument.Load(Path.Combine(SourceTree.Root(), "src", library, library + ".csproj"));
+
+        // What the library references is what the page says it references.
+        Assert.Equal(["YamlDotNet"], project.Descendants("PackageReference").Select(reference => (string?)reference.Attribute("Include") ?? ""));
+        Assert.Equal(["PodWin.Core"], project.Descendants("ProjectReference")
+            .Select(reference => Path.GetFileNameWithoutExtension(((string?)reference.Attribute("Include") ?? "").Replace('\\', '/'))));
+        Assert.Contains("depends on ``PodWin.Core`` and on the YamlDotNet package", section, StringComparison.Ordinal);
+        Assert.DoesNotContain("depends only on", section, StringComparison.Ordinal);
+
+        // The statements that the page tells the connecting change to update are where it says they are, and the text
+        // that is submitted to the Store is not one of them.
+        foreach (var statement in new[] { "README.rst", @"docs\user-guide.rst", @"docs\distribution\store-listing.md" })
+            Assert.Contains("Compose", SourceTree.Read(statement), StringComparison.Ordinal);
+        var submitted = Directory.EnumerateFiles(Path.Combine(SourceTree.Root(), "store-submission"), "*", SearchOption.AllDirectories).ToArray();
+        Assert.NotEmpty(submitted);
+        Assert.All(submitted, path => Assert.DoesNotContain("compose", File.ReadAllText(path), StringComparison.OrdinalIgnoreCase));
+        Assert.Contains("the README, the user guide and ``store-listing.md`` keep saying that PodWin does not load or run Compose files", section, StringComparison.Ordinal);
+
+        // What PodWin must not claim stays a list of things that it must not claim.
+        Assert.Contains("**What PodWin must not claim.** That it is compatible with Docker Compose, in full or in part;", section, StringComparison.Ordinal);
+    }
+
     private static IEnumerable<string> ProjectFiles() => projectFolders
         .Select(folder => Path.Combine(SourceTree.Root(), folder))
         .Where(Directory.Exists)
