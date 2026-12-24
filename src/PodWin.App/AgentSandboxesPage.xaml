@@ -339,6 +339,31 @@
                                                Visibility="{x:Bind HasCaption, Mode=OneWay}"
                                                ToolTipService.ToolTip="{x:Bind CaptionToolTip, Mode=OneWay}"
                                                AutomationProperties.HelpText="{x:Bind CaptionToolTip, Mode=OneWay}" />
+                                    <TextBlock Text="{x:Bind NetworkText, Mode=OneWay}"
+                                               Style="{StaticResource PodWinCaptionStyle}"
+                                               TextWrapping="Wrap"
+                                               Visibility="{x:Bind HasNetworkRow, Mode=OneWay}"
+                                               AutomationProperties.AutomationId="{x:Bind presentation:AgentSandboxItemViewModel.NetworkAutomationId(Id)}" />
+                                    <Expander x:Uid="AgentSandboxNetworkShow"
+                                              Visibility="{x:Bind HasDestinations, Mode=OneWay}"
+                                              AutomationProperties.Name="{x:Bind ShowDestinationsName}"
+                                              AutomationProperties.AutomationId="{x:Bind presentation:AgentSandboxItemViewModel.DestinationsAutomationId(Id)}">
+                                        <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+                                            <TextBlock Text="{x:Bind DestinationsTitle}"
+                                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                            <ItemsControl ItemsSource="{x:Bind DestinationHosts, Mode=OneWay}" IsTabStop="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="x:String">
+                                                        <TextBlock Text="{x:Bind}" TextWrapping="Wrap"
+                                                                   FontFamily="{StaticResource PodWinMonospaceFont}"
+                                                                   IsTextSelectionEnabled="True" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock Text="{x:Bind DestinationsNote}" TextWrapping="Wrap"
+                                                       Style="{StaticResource PodWinDescriptionStyle}" />
+                                        </StackPanel>
+                                    </Expander>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>

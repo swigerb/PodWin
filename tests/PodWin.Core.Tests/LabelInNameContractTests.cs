@@ -18,6 +18,9 @@ public sealed class LabelInNameContractTests
         ["RetainedSandboxRemove"] = ("{x:Bind RemoveName}", "RetainedSandboxRemoveName"),
         ["SandboxDestinationRemove"] = ("{x:Bind RemoveName}", "SandboxDestinationRemoveName"),
         ["SandboxDestinationEntry"] = ("{x:Bind EntryName}", "SandboxDestinationName"),
+        ["AgentSandboxNetworkShow"] = ("{x:Bind ShowDestinationsName}", "AgentSandboxNetworkShowName"),
+        ["SandboxPresetUpdateReview"] =
+            ("{x:Bind Destinations.PresetUpdateActionName, Mode=OneWay}", "SandboxPresetUpdateReviewName"),
         ["ContainerRowActions"] = ("{x:Bind local:ContainerRowText.ActionName(Name, Id)}", "ContainersRowActionName"),
         ["ContainerRowDetails"] = ("{x:Bind local:ContainerRowText.DetailsName(Name, Id)}", "ContainersRowDetailsName"),
         ["ContainerDetailsReveal"] =

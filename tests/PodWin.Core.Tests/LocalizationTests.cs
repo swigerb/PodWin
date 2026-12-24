@@ -22,6 +22,7 @@ public sealed class LocalizationTests
     private static readonly Dictionary<string, string[]> intentionallyIdenticalResourceKeys = new()
     {
         ["de-DE"] = [
+            "SandboxPresetNameGitHubDocs",
             "EnvironmentImagesLabel.Text", "EnvironmentVolumesLabel.Text", "EnvironmentDiagnosticsChannelStore", "VolumesColumnName.Text",
             "VolumesRowDetails.Content", "VolumesRowDetails.AutomationProperties.Name", "VolumesDeleteFieldVolume", "VolumeDetailsPropertyName",
             "VolumeDetailsLabelsLabel.Text", "SessionSetupName.PlaceholderText", "SessionSetupCpu.Header", "ShellNavImages.Content",
@@ -43,6 +44,7 @@ public sealed class LocalizationTests
             "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay", "ImagePickerTagList.AutomationProperties.Name"
         ],
         ["es-ES"] = [
+            "SandboxPresetNameGitHubDocs",
             "EnvironmentDiagnosticsChannelDirect", "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "SessionSetupCpu.Header",
             "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text", "ShellNavContainers.AutomationProperties.HelpText", "ShellNavImages.AutomationProperties.HelpText",
             "ShellNavVolumes.AutomationProperties.HelpText", "ShellNavNetworks.AutomationProperties.HelpText", "ShellNavCompose.Content", "ShellNavCompose.AutomationProperties.Name",
@@ -58,6 +60,7 @@ public sealed class LocalizationTests
             "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay"
         ],
         ["fr-FR"] = [
+            "SandboxPresetNameGitHubDocs",
             "EnvironmentImageCount", "EnvironmentImageCountOne", "EnvironmentImagesLabel.Text", "EnvironmentVolumesLabel.Text",
             "EnvironmentDiagnosticsChannelDirect", "EnvironmentDiagnosticsChannelStore", "VolumesColumnActions.Text", "VolumesDeleteFieldVolume",
             "VolumeDetailsOptionsLabel.Text", "SessionSetupName.PlaceholderText", "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellNavContainers.AutomationProperties.HelpText",
@@ -85,6 +88,7 @@ public sealed class LocalizationTests
             "ImagePickerWindowMinute", "ImagePickerWindowMinutes"
         ],
         ["ja-JP"] = [
+            "SandboxPresetNameGitHubDocs",
             "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text",
             "ShellNavContainers.AutomationProperties.HelpText", "ShellNavImages.AutomationProperties.HelpText", "ShellNavVolumes.AutomationProperties.HelpText", "ShellNavNetworks.AutomationProperties.HelpText",
             "ShellNavCompose.Content", "ShellNavCompose.AutomationProperties.Name", "ShellNavEnvironment.AutomationProperties.HelpText", "AgentSandboxesNavigation.AutomationProperties.HelpText",
@@ -3288,7 +3292,7 @@ public sealed class LocalizationTests
             "AboutNotesUnsupportedHeader.Text", "AboutNotesUnsupportedBody.Text",
             "AboutNotesArchitectureHeader.Text", "AboutNotesArchitectureBody.Text",
             "AboutNotesActivationHeader.Text", "AboutNotesActivationBody.Text",
-            "AboutNotesAgentHeader.Text", "AboutNotesAgentBody.Text",
+            "AboutNotesAgentHeader.Text", "AboutNotesAgentBody.Text", "AboutNotesAgentBodyDestinations.Text",
             "AboutNotesComposeHeader.Text", "AboutNotesComposeBody.Text",
             "AboutNotesPrivacyHeader.Text", "AboutNotesPrivacyBody.Text",
             "AboutNotesUpdatesHeader.Text", "AboutNotesUpdatesBody.Text"

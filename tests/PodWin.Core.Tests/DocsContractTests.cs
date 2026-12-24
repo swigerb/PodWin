@@ -545,11 +545,13 @@ public sealed class DocsContractTests
         }
     }
 
-    [Fact]
-    public void AboutTextDoesNotRelistAgentSandboxesAsUnavailable()
+    [Theory]
+    [InlineData("AboutNotesAgentBody.Text")]
+    [InlineData("AboutNotesAgentBodyDestinations.Text")]
+    public void AboutTextDoesNotRelistAgentSandboxesAsUnavailable(string agentNoteKey)
     {
         var qualified = Flat(LocalizationTests.English.GetString("AboutNotesQualifiedBody.Text"));
-        var agent = Flat(LocalizationTests.English.GetString("AboutNotesAgentBody.Text"));
+        var agent = Flat(LocalizationTests.English.GetString(agentNoteKey));
 
         Assert.Contains("use the Agent Sandbox route", qualified, StringComparison.Ordinal);
         Assert.Contains("Agent MCP is available", agent, StringComparison.Ordinal);

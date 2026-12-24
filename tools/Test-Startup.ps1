@@ -1479,7 +1479,7 @@ try {
             SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Maximized)
     }
     if ($MinimumSize -or $DialogGeometry -or $PseudoLocale -or $LongSessionName -or $UnknownArchitecture) { Set-MinimumWindow }
-    if ($RetainedStorage) { Set-MinimumWindow }
+    if ($RetainedStorage -or $SandboxDestinations -or $AgentOperationConsent) { Set-MinimumWindow }
     Write-Host "Maximize=$Maximize; Native window bounds: $($window.Current.BoundingRectangle)"
     if ($Maximize) {
         $null = Wait-ForUi { By-Id 'Restore' } 'the maximized caption state'

@@ -7283,6 +7283,81 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="SandboxDestinationAddWildcardPrimary" xml:space="preserve">
     <value>Permitir comodín</value>
   </data>
+  <data name="SandboxPresetsHeading.Text" xml:space="preserve"><value>Ajustes preestablecidos</value></data>
+  <data name="SandboxPresetsList.AutomationProperties.Name" xml:space="preserve"><value>Ajustes preestablecidos de destinos</value></data>
+  <data name="SandboxPresetRowName.Text" xml:space="preserve"><value>Nombre del ajuste preestablecido</value></data>
+  <data name="SandboxPresetRowState.Text" xml:space="preserve"><value>Estado del ajuste preestablecido</value></data>
+  <data name="SandboxPresetRowDescription.Text" xml:space="preserve"><value>Descripción del ajuste preestablecido</value></data>
+  <data name="SandboxPresetNameDenyAll" xml:space="preserve"><value>Denegar todo</value></data>
+  <data name="SandboxPresetNamePackageRegistries" xml:space="preserve"><value>Solo registros de paquetes</value></data>
+  <data name="SandboxPresetNameGitHubDocs" xml:space="preserve"><value>GitHub + Docs</value></data>
+  <data name="SandboxPresetNameCustom" xml:space="preserve"><value>Hosts aprobados personalizados</value></data>
+  <data name="SandboxPresetDescriptionDenyAll" xml:space="preserve"><value>No se permite nada. Es el valor predeterminado.</value></data>
+  <data name="SandboxPresetDescriptionPackageRegistries" xml:space="preserve"><value>{0} hosts exactos para npm, PyPI, NuGet y crates.io.</value></data>
+  <data name="SandboxPresetDescriptionGitHubDocs" xml:space="preserve"><value>{0} hosts exactos para GitHub y sitios de documentación.</value></data>
+  <data name="SandboxPresetDescriptionCustom" xml:space="preserve"><value>Hosts que usted agrega uno por uno, más abajo.</value></data>
+  <data name="SandboxPresetStateCurrent" xml:space="preserve"><value>Actual</value></data>
+  <data name="SandboxPresetStateChanged" xml:space="preserve"><value>Actual, nueva lista disponible</value></data>
+  <data name="SandboxPresetActionDenyAll" xml:space="preserve"><value>Denegar todo</value></data>
+  <data name="SandboxPresetActionReview" xml:space="preserve"><value>Revisar y permitir</value></data>
+  <data name="SandboxPresetActionDenyAllName" xml:space="preserve"><value>Denegar todo para los nuevos espacios aislados de agentes</value></data>
+  <data name="SandboxPresetActionReviewName" xml:space="preserve"><value>Revisar y permitir {0}</value></data>
+  <data name="SandboxPresetUpdateNoticeTitle" xml:space="preserve"><value>Cambió la lista de {0}</value></data>
+  <data name="SandboxPresetUpdateNoticeMessage" xml:space="preserve"><value>Esta versión de PodWin incluye {0} destinos. Su lista guardada ({1}) sigue vigente hasta que permita la nueva lista.</value></data>
+  <data name="SandboxPresetUpdateReview.Content" xml:space="preserve"><value>Revisar la nueva lista</value></data>
+  <data name="SandboxPresetUpdateReviewName" xml:space="preserve"><value>Revisar la nueva lista: {0}</value></data>
+  <data name="SandboxDestinationsRunningNote.Text" xml:space="preserve"><value>Los cambios se aplican a los nuevos espacios aislados. Un espacio aislado en ejecución conserva sus destinos hasta que se detenga.</value></data>
+  <data name="SandboxPresetAllowed" xml:space="preserve"><value>{0} está permitido para los nuevos espacios aislados de agentes. Los espacios aislados en ejecución conservan sus destinos hasta que se detengan.</value></data>
+  <data name="SandboxPresetDenyAllDone" xml:space="preserve"><value>No se permite nada para los nuevos espacios aislados de agentes. Los espacios aislados en ejecución conservan sus destinos hasta que se detengan.</value></data>
+  <data name="SandboxPresetCanceled" xml:space="preserve"><value>No se cambió nada.</value></data>
+  <data name="SandboxPresetChangedMeanwhile" xml:space="preserve"><value>Sus destinos cambiaron mientras revisaba. No se cambió nada.</value></data>
+  <data name="SandboxPresetConsentTitle" xml:space="preserve"><value>¿Permitir que los espacios aislados de agentes accedan a los destinos de {0}?</value></data>
+  <data name="SandboxPresetUpdateTitle" xml:space="preserve"><value>¿Permitir la nueva lista de {0}?</value></data>
+  <data name="SandboxPresetHostsHeading" xml:space="preserve"><value>Destinos que se permitirán ({0})</value></data>
+  <data name="SandboxPresetFieldPreset" xml:space="preserve"><value>Ajuste preestablecido</value></data>
+  <data name="SandboxPresetFieldReplaces" xml:space="preserve"><value>Reemplaza</value></data>
+  <data name="SandboxPresetValueReplaces" xml:space="preserve"><value>Sus destinos actuales ({0})</value></data>
+  <data name="SandboxPresetFieldSaved" xml:space="preserve"><value>Lista guardada</value></data>
+  <data name="SandboxPresetValueSaved" xml:space="preserve"><value>Sus destinos guardados ({0}). Siguen vigentes hasta que permita la nueva lista.</value></data>
+  <data name="SandboxPresetFieldRemoved" xml:space="preserve"><value>Ya no figuran</value></data>
+  <data name="SandboxPresetMarkNew" xml:space="preserve"><value>Nuevo en esta lista</value></data>
+  <data name="SandboxPresetExplanation" xml:space="preserve"><value>Los programas de los nuevos espacios aislados de agentes podrán intercambiar datos con estos destinos a través de PodWin. PodWin comprueba cada nombre de host y el nombre del servidor TLS, resuelve el nombre en este equipo y rechaza las direcciones privadas, de bucle invertido y otras direcciones no públicas. Cualquier dato que un espacio aislado pueda leer podría enviarse allí. Los espacios aislados en ejecución conservan sus destinos hasta que se detengan. Los agentes no pueden agregar destinos; solo usted puede hacerlo.</value></data>
+  <data name="SandboxPresetConsentPrimary" xml:space="preserve"><value>Permitir estos destinos</value></data>
+  <data name="SandboxPresetUpdatePrimary" xml:space="preserve"><value>Permitir la nueva lista</value></data>
+  <data name="SandboxPresetDescriptionCustomKept" xml:space="preserve"><value>Hosts que usted agrega uno por uno, más abajo. Su lista guardada ({0}) no está permitida ahora.</value></data>
+  <data name="SandboxCustomConsentTitle" xml:space="preserve"><value>¿Permitir que los espacios aislados de agentes accedan a sus destinos guardados?</value></data>
+  <data name="SandboxCustomWildcardNote" xml:space="preserve"><value>Las entradas que empiezan por *. permiten todos los subdominios de ese dominio, incluidos los nombres que cree más adelante quien lo controle. Permítalas solo si confía en todos los que pueden publicar en esos dominios.</value></data>
+  <data name="SandboxDestinationErrorFullSaved" xml:space="preserve"><value>Sus destinos permitidos y guardados juntos han alcanzado el límite de {0}. Revise y permita su lista guardada, y luego quite lo que no necesite.</value></data>
+  <data name="SandboxDestinationErrorFullSavedCustom" xml:space="preserve"><value>Sus destinos permitidos y guardados juntos han alcanzado el límite de {0}. Elija Denegar todo, revise después su lista guardada y quite lo que no necesite.</value></data>
+  <data name="AgentSandboxQualifierDestinations" xml:space="preserve"><value>PodWin deja que un espacio aislado llegue solo a los destinos que usted permitió y aprobó, mediante su propio relé. Su aplicación no se ha calificado de forma independiente y PodWin no afirma que la red sea segura.</value></data>
+  <data name="AboutNotesAgentBodyDestinations.Text" xml:space="preserve"><value>MCP de agentes está disponible. Se habilita por elección en cada ejecución y requiere un consentimiento independiente para cada operación. Un contenedor de espacio aislado no tiene red propia. PodWin deja que llegue solo a los destinos que usted permitió en Configuración y aprobó para ese espacio aislado, mediante el relé propio de PodWin. El aislamiento no se ha calificado de forma independiente. La medición de tokens y la recuperación de disco no están disponibles. Destruir quita el contenedor pero conserva el almacenamiento de su sesión. Para eliminar el almacenamiento conservado de un espacio aislado detenido, use Quitar datos conservados en la página Espacios aislados de agentes.</value></data>
+  <data name="ConsentReadToEndHint" xml:space="preserve"><value>Desplácese hasta el final de este texto para activar «{0}». Con el teclado, pulse Tab para ir al texto y luego Fin. Cancelar siempre está disponible.</value></data>
+  <data name="ConsentReadToEndDone" xml:space="preserve"><value>Ha llegado al final del texto. «{0}» ya está disponible.</value></data>
+  <data name="AgentSandboxSettingsDisclosureDestinations.Text" xml:space="preserve"><value>Habilite MCP en cada ejecución en Espacios aislados de agentes (Ctrl+6); las preferencias guardadas nunca inician un agente de escucha ni conceden consentimiento. PodWin deja que los nuevos espacios aislados lleguen solo a los destinos que usted permita abajo.</value></data>
+  <data name="AgentSandboxHostsHeading" xml:space="preserve"><value>Destinos de red</value></data>
+  <data name="AgentSandboxHostAllowed" xml:space="preserve"><value>Permitido por usted</value></data>
+  <data name="AgentSandboxHostNotAllowed" xml:space="preserve"><value>No permitido</value></data>
+  <data name="AgentSandboxHostsNone" xml:space="preserve"><value>Sin red</value></data>
+  <data name="AgentSandboxHostsNotAllowedNote" xml:space="preserve"><value>Aprobar nunca agrega hosts que no estén permitidos. El espacio aislado se inicia sin ellos.</value></data>
+  <data name="AgentSandboxHostRowName" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="AgentSandboxAuthorizeCreateNoteDestinations" xml:space="preserve"><value>Crear extrae esta imagen de su registro a una nueva sesión de WSLc privada e inicia un contenedor. El contenedor no tiene red propia. {0}</value></data>
+  <data name="AgentSandboxAuthorizeCreateNetworkNoteDestinations" xml:space="preserve"><value>Esta es una solicitud del agente, no un consentimiento del usuario. Si usted aprueba, PodWin permite que los programas de este espacio aislado envíen datos a los destinos permitidos que se muestran arriba, mediante HTTPS en el puerto 443. PodWin no permite ningún otro destino.</value></data>
+  <data name="AgentSandboxesCapabilityDestinations" xml:space="preserve"><value>Los comandos se ejecutan en un contenedor de sesión de WSLc privada. La medición de tokens y la recuperación de disco no están disponibles en el SDK fijado. El aislamiento no se ha calificado de forma independiente; no se afirma ningún aislamiento seguro ni bytes recuperados.</value></data>
+  <data name="AgentSandboxNetworkOff" xml:space="preserve"><value>Red: desactivada</value></data>
+  <data name="AgentSandboxNetworkUnknown" xml:space="preserve"><value>Red: desconocida</value></data>
+  <data name="AgentSandboxNetworkHostsSingular" xml:space="preserve"><value>Red: {0}, 1 destino</value></data>
+  <data name="AgentSandboxNetworkHostsPlural" xml:space="preserve"><value>Red: {0}, {1} destinos</value></data>
+  <data name="AgentSandboxNetworkHostsSubset" xml:space="preserve"><value>Red: {0}, {1} de {2} destinos</value></data>
+  <data name="AgentSandboxNetworkStarting" xml:space="preserve"><value>{0} (iniciando)</value></data>
+  <data name="AgentSandboxNetworkStopped" xml:space="preserve"><value>{0} (detenida)</value></data>
+  <data name="AgentSandboxNetworkFailed" xml:space="preserve"><value>{0} (no disponible)</value></data>
+  <data name="AgentSandboxNetworkRefusedSingular" xml:space="preserve"><value>1 conexión rechazada</value></data>
+  <data name="AgentSandboxNetworkRefusedPlural" xml:space="preserve"><value>{0} conexiones rechazadas</value></data>
+  <data name="AgentSandboxNetworkRefusedUnknown" xml:space="preserve"><value>conexiones rechazadas: desconocido</value></data>
+  <data name="AgentSandboxNetworkShow.Header" xml:space="preserve"><value>Mostrar destinos</value></data>
+  <data name="AgentSandboxNetworkShowName" xml:space="preserve"><value>Mostrar destinos: espacio aislado {0}</value></data>
+  <data name="AgentSandboxNetworkListTitle" xml:space="preserve"><value>Destinos de este espacio aislado</value></data>
+  <data name="AgentSandboxNetworkListNote" xml:space="preserve"><value>Esta lista no cambia mientras el espacio aislado se ejecuta. Los cambios en Configuración se aplican a los nuevos espacios aislados.</value></data>
   <data name="HumanSandboxTrialReady" xml:space="preserve"><value>Listo para ejecutar la prueba limitada en el espacio aislado.</value></data>
   <data name="HumanSandboxTrialUnavailable" xml:space="preserve"><value>La prueba en espacio aislado iniciada por el usuario no está disponible porque este canal o la ruta explícita de admisión para usuarios no está disponible.</value></data>
   <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>Seleccione una etiqueta o un digest de repositorio de imagen que se pueda extraer. Un ID de imagen local no es una referencia de extracción.</value></data>

@@ -243,7 +243,8 @@ public sealed class DesignResourceContractTests
             var owned = controls.Where(control => control.Ancestors().Contains(card)).ToArray();
             if ((string?)card.Attribute(xaml + "Name") == "SandboxDestinationsCard")
             {
-                Assert.Equal(3, owned.Length);
+                // The input, Add, Remove, the choose button of a preset row and the review button of the changed-list notice.
+                Assert.Equal(5, owned.Length);
                 continue;
             }
             Assert.True(owned.Length <= 1);

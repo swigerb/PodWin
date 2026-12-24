@@ -38,11 +38,15 @@ public sealed partial class AgentSandboxesViewModel(
     internal TimeZoneInfo LocalTimeZone => clock.LocalTimeZone;
     public RetainedSandboxStorageViewModel? RetainedStorage => retainedStorage;
     public SandboxDestinationsViewModel? Destinations => destinations;
+    // The card shows a network row, and drops the request-only caption fact, where destinations are available.
+    public bool ShowsNetworkRow => destinations is not null;
     public bool HasRetainedStorage => RetainedStorage is not null;
     public string ScopeCaption { get; } = string.Format(
         CultureInfo.CurrentCulture, strings.GetString("AgentSandboxesScopeCaption"), strings.GetString("AgentSandboxKillTag"));
-    // The qualifier stays visible in the page caption and is repeated in the scope flyout for context.
-    public string PolicyQualifier { get; } = strings.GetString("AgentSandboxQualifier");
+    // The qualifier stays visible in the page caption and is repeated in the scope flyout for context. It says what a sandbox
+    // can reach, so it follows whether destinations are available, like every other text that says so.
+    public string PolicyQualifier { get; } = strings.GetString(
+        destinations is not null ? "AgentSandboxQualifierDestinations" : "AgentSandboxQualifier");
 
     public ObservableCollection<AgentSandboxItemViewModel> Items { get; } = [];
     [ObservableProperty]
@@ -421,8 +425,7 @@ public sealed partial class AgentSandboxesViewModel(
             else
                 await controller.DisableAsync(token);
             var current = settings.CurrentAgentSandboxes;
-            await settings.SetAgentSandboxSettingsAsync(new(enabled, current.NetworkPolicy, current.Limits,
-                current.CpuCount, current.MemorySizeInMB), token);
+            await settings.SetAgentSandboxSettingsAsync(current.WithEnabled(enabled), token);
             UpdateHost();
             SetLastAction(settings.Notice ?? strings.GetString("AgentSandboxesPreferenceSaved"));
         }

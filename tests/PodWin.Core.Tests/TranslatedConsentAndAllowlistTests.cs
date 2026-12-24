@@ -82,7 +82,9 @@ public sealed class TranslatedConsentAndAllowlistTests
         var english = Load("en-US");
         var translated = Load(locale);
         var keys = ScopeKeys(english);
-        Assert.Equal(136, keys.Length);
+        // 133, three of #345 (closing the last sandbox) and three of #344 (the note beside a running sandbox and the two messages
+        // for a list that is full).
+        Assert.Equal(139, keys.Length);
 
         var missing = keys.Where(key => !translated.ContainsKey(key)).ToArray();
         Assert.True(missing.Length == 0, $"{locale} lacks: {string.Join(", ", missing)}");

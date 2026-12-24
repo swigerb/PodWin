@@ -123,6 +123,30 @@ public sealed class EgressBrokerTests
     }
 
     [Fact]
+    public async Task ARedirectToAnotherHostIsANewOpenThatNeedsItsOwnApproval()
+    {
+        var resolver = new FakeEgressResolver(IPAddress.Parse("8.8.8.8"));
+        var connector = new FakeEgressConnector();
+        var broker = new EgressBroker(
+            Policy("allowed.example"),
+            Services(resolver, connector, new FakeLocalAddressSource()));
+
+        var first = await broker.OpenAsync(RelayProtocol.Open(1, 443, "allowed.example"));
+        // A client that follows a redirect opens a new connection to the new name, never a reuse of the first.
+        var otherHost = await broker.OpenAsync(RelayProtocol.Open(2, 443, "other.example"));
+        var subdomain = await broker.OpenAsync(RelayProtocol.Open(3, 443, "cdn.allowed.example"));
+        var literal = await broker.OpenAsync(RelayProtocol.Open(4, 443, "8.8.4.4"));
+
+        Assert.Equal(RelayReason.Ok, first.Reason);
+        Assert.Equal(RelayReason.NotAllowed, otherHost.Reason);
+        Assert.Equal(RelayReason.NotAllowed, subdomain.Reason);
+        Assert.Equal(RelayReason.IpLiteral, literal.Reason);
+        Assert.Equal(["allowed.example."], resolver.Hosts);
+        Assert.Single(connector.Endpoints);
+        Assert.Equal(3, broker.Counts.NotAllowed);
+    }
+
+    [Fact]
     public async Task RebindingIsDefeated()
     {
         var publicAddress = IPAddress.Parse("8.8.8.8");

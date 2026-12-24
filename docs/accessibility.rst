@@ -83,6 +83,57 @@ WinUI creates late or creates again carries it too. The VM scenarios
 ``-AgentOperationConsent`` and ``-RetainedStorage`` check that UI Automation shows
 the tag in the description of the primary button.
 
+Where destinations are available (``SandboxEgressFeature.IsEnabled``, which is
+off), the approval dialog for a new sandbox lists the requested hosts before
+every other detail. The accessible name of ``ConsentHost<n>`` is the host and its
+mark in words, ``<host>, Allowed by you`` or ``<host>, Not allowed``, and the
+icon and the mark text are not read a second time. ``ConsentHostsHeading``,
+``ConsentHostsNote`` and ``ConsentHostsNone`` name the heading, the note that the
+sandbox starts without the hosts that are not allowed, and the text of a request
+without hosts. The primary action of that dialog stays off until the end of the
+text was in view in every scroll viewer around it, or the text fits. The hint
+(``ConsentReadToEnd``) sits above the list and is also the description of the
+primary action. It is shown without being read again, because the dialog that opens
+is read first, and it names the keyboard route (Tab to the text, then End). When
+the end is reached the hint is replaced by the line that says that the primary
+action is on, and that line is read once, through ``LiveText`` like every other
+status line. A text that asks to be read but has no end to measure keeps the primary
+action off, so that only Cancel is left. Cancel keeps its default focus and is never
+turned off. The gate sets no timer and moves no focus, so the person can read with
+the wheel, with touch, or with the keyboard. The Settings presets use
+``SettingsSandboxPresetsList``, ``SettingsSandboxPreset_<name>``,
+``SettingsSandboxPresetState_<name>`` and ``SettingsSandboxPresetChoose_<name>``;
+the notice that a list changed is ``SettingsSandboxPresetUpdate`` with the action
+``SettingsSandboxPresetUpdateReview``. The preset rows are one object each for as
+long as the list is shown, and the state, the description and the action change
+where they stand. The Custom Approved Hosts row has the action
+``SettingsSandboxPresetChoose_Custom`` only while a typed list is saved but not in
+force: it reviews that list. The dialog of a choice takes the keyboard focus and
+the buttons are off while its question is open, so when it ends the page gives
+the focus back: to the button that was pressed if it is still shown (the notice's
+button for the review of the notice), else to the first preset action that is
+left, else to the input for a destination. The same holds for a host. After a host
+was saved the focus goes to the input, which is empty now, so that the next host
+can be typed. When the person said no, or the host was not saved, the focus goes
+back to the **Add** button and the text stays in the input. A host is removed where
+it stands, so the other rows keep their objects and their buttons, and the focus
+goes to the **Remove** button of the host that took its place, else of the host
+before it, else to the input. A change that was saved (a host that was
+added, the row of the preset that was chosen) is brought into view with
+``StartBringIntoView``, without moving the focus, and not when the person scrolled
+away in the meantime. A page that got shorter or longer moves its view by itself,
+so a view that moved together with its size is not counted as the scroll of the
+person. The card of a sandbox uses
+``AgentSandboxNetwork_<id>`` for its network row and
+``AgentSandboxDestinations_<id>`` for the expander with the full list. A card names
+the preset that a sandbox narrows with the part, for example ``Package Registries
+Only, 2 of 7 destinations``, and calls a list Custom Approved Hosts only when it
+holds a host that no listed preset has. Verify in the native app, with Narrator, that
+each host is read once with its mark, that the primary action turns on when the end
+is reached and that this is said once, that the focus is where this text says after
+each choice, add and removal, and that the dialog, the presets and the card stay
+usable at 200 percent text and in high contrast.
+
 Container rows use the ``ContainerDetails_``, ``ContainerActions_``,
 ``ContainerCopyIdAction_``, ``ContainerLogsAction_``, ``ContainerShellAction_`` and
 ``ContainerShellReason_`` prefixes followed by the

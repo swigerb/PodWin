@@ -7282,6 +7282,81 @@ ID: {1}
   <data name="SandboxDestinationAddWildcardPrimary" xml:space="preserve">
     <value>ワイルドカードを許可</value>
   </data>
+  <data name="SandboxPresetsHeading.Text" xml:space="preserve"><value>プリセット</value></data>
+  <data name="SandboxPresetsList.AutomationProperties.Name" xml:space="preserve"><value>接続先のプリセット</value></data>
+  <data name="SandboxPresetRowName.Text" xml:space="preserve"><value>プリセット名</value></data>
+  <data name="SandboxPresetRowState.Text" xml:space="preserve"><value>プリセットの状態</value></data>
+  <data name="SandboxPresetRowDescription.Text" xml:space="preserve"><value>プリセットの説明</value></data>
+  <data name="SandboxPresetNameDenyAll" xml:space="preserve"><value>すべて拒否</value></data>
+  <data name="SandboxPresetNamePackageRegistries" xml:space="preserve"><value>パッケージ レジストリのみ</value></data>
+  <data name="SandboxPresetNameGitHubDocs" xml:space="preserve"><value>GitHub + Docs</value></data>
+  <data name="SandboxPresetNameCustom" xml:space="preserve"><value>ユーザー指定の承認済みホスト</value></data>
+  <data name="SandboxPresetDescriptionDenyAll" xml:space="preserve"><value>何も許可しません。これが既定の設定です。</value></data>
+  <data name="SandboxPresetDescriptionPackageRegistries" xml:space="preserve"><value>npm、PyPI、NuGet、crates.io 用の正確なホスト {0} 個。</value></data>
+  <data name="SandboxPresetDescriptionGitHubDocs" xml:space="preserve"><value>GitHub とドキュメント サイト用の正確なホスト {0} 個。</value></data>
+  <data name="SandboxPresetDescriptionCustom" xml:space="preserve"><value>下で 1 つずつ追加するホスト。</value></data>
+  <data name="SandboxPresetStateCurrent" xml:space="preserve"><value>現在の設定</value></data>
+  <data name="SandboxPresetStateChanged" xml:space="preserve"><value>現在の設定 (新しい一覧あり)</value></data>
+  <data name="SandboxPresetActionDenyAll" xml:space="preserve"><value>すべて拒否</value></data>
+  <data name="SandboxPresetActionReview" xml:space="preserve"><value>確認して許可</value></data>
+  <data name="SandboxPresetActionDenyAllName" xml:space="preserve"><value>すべて拒否: 新しいエージェント サンドボックス</value></data>
+  <data name="SandboxPresetActionReviewName" xml:space="preserve"><value>確認して許可: {0}</value></data>
+  <data name="SandboxPresetUpdateNoticeTitle" xml:space="preserve"><value>「{0}」の一覧が変更されました</value></data>
+  <data name="SandboxPresetUpdateNoticeMessage" xml:space="preserve"><value>このバージョンの PodWin では、接続先は {0} 個です。保存済みの {1} 個の一覧は、新しい一覧を許可するまで有効です。</value></data>
+  <data name="SandboxPresetUpdateReview.Content" xml:space="preserve"><value>新しい一覧を確認</value></data>
+  <data name="SandboxPresetUpdateReviewName" xml:space="preserve"><value>新しい一覧を確認: {0}</value></data>
+  <data name="SandboxDestinationsRunningNote.Text" xml:space="preserve"><value>変更は新しいサンドボックスに適用されます。実行中のサンドボックスは、停止するまで現在の接続先を保持します。</value></data>
+  <data name="SandboxPresetAllowed" xml:space="preserve"><value>{0} は新しいエージェント サンドボックスで許可されています。実行中のサンドボックスは、停止するまで現在の接続先を保持します。</value></data>
+  <data name="SandboxPresetDenyAllDone" xml:space="preserve"><value>新しいエージェント サンドボックスでは何も許可されません。実行中のサンドボックスは、停止するまで現在の接続先を保持します。</value></data>
+  <data name="SandboxPresetCanceled" xml:space="preserve"><value>何も変更されていません。</value></data>
+  <data name="SandboxPresetChangedMeanwhile" xml:space="preserve"><value>確認中に接続先が変更されました。何も変更されていません。</value></data>
+  <data name="SandboxPresetConsentTitle" xml:space="preserve"><value>エージェント サンドボックスに「{0}」の接続先への接続を許可しますか？</value></data>
+  <data name="SandboxPresetUpdateTitle" xml:space="preserve"><value>「{0}」の新しい一覧を許可しますか？</value></data>
+  <data name="SandboxPresetHostsHeading" xml:space="preserve"><value>許可する接続先 ({0})</value></data>
+  <data name="SandboxPresetFieldPreset" xml:space="preserve"><value>プリセット</value></data>
+  <data name="SandboxPresetFieldReplaces" xml:space="preserve"><value>置き換える内容</value></data>
+  <data name="SandboxPresetValueReplaces" xml:space="preserve"><value>現在の接続先 {0} 個</value></data>
+  <data name="SandboxPresetFieldSaved" xml:space="preserve"><value>保存済みの一覧</value></data>
+  <data name="SandboxPresetValueSaved" xml:space="preserve"><value>接続先 {0} 個。新しい一覧を許可するまで有効です。</value></data>
+  <data name="SandboxPresetFieldRemoved" xml:space="preserve"><value>一覧から外れたもの</value></data>
+  <data name="SandboxPresetMarkNew" xml:space="preserve"><value>この一覧で追加</value></data>
+  <data name="SandboxPresetExplanation" xml:space="preserve"><value>新しいエージェント サンドボックス内のプログラムは、PodWin を介してこれらの接続先とデータをやり取りできるようになります。PodWin は各ホスト名と TLS サーバー名を確認し、この PC で名前を解決して、プライベート アドレス、ループバック アドレス、その他の非公開アドレスを拒否します。サンドボックスが読み取れるものは、すべてそこに送信される可能性があります。実行中のサンドボックスは、停止するまで現在の接続先を保持します。エージェントは接続先を追加できません。追加できるのはユーザーだけです。</value></data>
+  <data name="SandboxPresetConsentPrimary" xml:space="preserve"><value>これらの接続先を許可</value></data>
+  <data name="SandboxPresetUpdatePrimary" xml:space="preserve"><value>新しい一覧を許可</value></data>
+  <data name="SandboxPresetDescriptionCustomKept" xml:space="preserve"><value>下で 1 つずつ追加するホスト。保存済みの一覧 ({0} 個) は現在許可されていません。</value></data>
+  <data name="SandboxCustomConsentTitle" xml:space="preserve"><value>エージェント サンドボックスに、保存済みの接続先への接続を許可しますか？</value></data>
+  <data name="SandboxCustomWildcardNote" xml:space="preserve"><value>*. で始まる項目は、そのドメインのすべてのサブドメインを許可します。ドメインを管理する者が後から作成する名前も含まれます。それらのドメインで公開できるすべての人を信頼できる場合にのみ許可してください。</value></data>
+  <data name="SandboxDestinationErrorFullSaved" xml:space="preserve"><value>許可済みの接続先と保存済みの接続先を合わせて、上限の {0} 個に達しています。保存済みの一覧を確認して許可し、不要なものを削除してください。</value></data>
+  <data name="SandboxDestinationErrorFullSavedCustom" xml:space="preserve"><value>許可済みの接続先と保存済みの接続先を合わせて、上限の {0} 個に達しています。[すべて拒否] を選択し、保存済みの一覧を確認してから、不要なものを削除してください。</value></data>
+  <data name="AgentSandboxQualifierDestinations" xml:space="preserve"><value>PodWin は、許可し承認した接続先にのみ、PodWin 独自のリレーを通してサンドボックスが接続することを許可します。適用は独立した検証を受けておらず、PodWin はネットワークの安全性を保証しません。</value></data>
+  <data name="AboutNotesAgentBodyDestinations.Text" xml:space="preserve"><value>エージェント用の MCP を利用できます。起動するたびに明示的に有効にする必要があり、各操作には別途同意が必要です。サンドボックスのコンテナーには、それ自体のネットワークはありません。PodWin は、[設定] で許可し、そのサンドボックスに対して承認した接続先にのみ、PodWin 独自のリレーを通して接続することを許可します。分離は独立した検証を受けていません。トークン使用量の計測とディスク領域の解放は利用できません。サンドボックスを破棄するとコンテナーは削除されますが、そのセッションのストレージは保持されます。停止済みのサンドボックスのストレージを削除するには、[エージェント サンドボックス] ページで [保持データの削除] を選択してください。</value></data>
+  <data name="ConsentReadToEndHint" xml:space="preserve"><value>「{0}」を使うには、このテキストを最後までスクロールしてください。キーボードでは、Tab キーでテキストに移動し、End キーを押します。キャンセルはいつでも使えます。</value></data>
+  <data name="ConsentReadToEndDone" xml:space="preserve"><value>テキストの最後まで到達しました。「{0}」を使えます。</value></data>
+  <data name="AgentSandboxSettingsDisclosureDestinations.Text" xml:space="preserve"><value>起動するたびに、[エージェント サンドボックス] (Ctrl+6) で MCP を有効にしてください。設定を保存しても、リスナーは起動せず、操作に同意したことにもなりません。PodWin は、新しいサンドボックスが、下で許可した接続先にのみ接続することを許可します。</value></data>
+  <data name="AgentSandboxHostsHeading" xml:space="preserve"><value>ネットワークの接続先</value></data>
+  <data name="AgentSandboxHostAllowed" xml:space="preserve"><value>ユーザーが許可</value></data>
+  <data name="AgentSandboxHostNotAllowed" xml:space="preserve"><value>許可されていません</value></data>
+  <data name="AgentSandboxHostsNone" xml:space="preserve"><value>ネットワークなし</value></data>
+  <data name="AgentSandboxHostsNotAllowedNote" xml:space="preserve"><value>承認しても、許可されていないホストは追加されません。サンドボックスはそれらなしで起動します。</value></data>
+  <data name="AgentSandboxHostRowName" xml:space="preserve"><value>{0}、{1}</value></data>
+  <data name="AgentSandboxAuthorizeCreateNoteDestinations" xml:space="preserve"><value>作成すると、レジストリから新しい専用の WSLc セッションにこのイメージをプルし、コンテナーを 1 つ起動します。コンテナー自体にはネットワークがありません。{0}</value></data>
+  <data name="AgentSandboxAuthorizeCreateNetworkNoteDestinations" xml:space="preserve"><value>これはエージェントの要求であり、ユーザーの同意ではありません。承認すると、PodWin は、このサンドボックス内のプログラムが、上に表示された許可済みの接続先に、ポート 443 の HTTPS でデータを送信することを許可します。ほかの接続先は許可しません。</value></data>
+  <data name="AgentSandboxesCapabilityDestinations" xml:space="preserve"><value>コマンドは、専用の WSLc セッションのコンテナー内で実行されます。使用する SDK の固定バージョンでは、トークン使用量の計測とディスク領域の解放は利用できません。分離は独立した検証を受けていません。分離の安全性は保証せず、解放したバイト数も示しません。</value></data>
+  <data name="AgentSandboxNetworkOff" xml:space="preserve"><value>ネットワーク: オフ</value></data>
+  <data name="AgentSandboxNetworkUnknown" xml:space="preserve"><value>ネットワーク: 不明</value></data>
+  <data name="AgentSandboxNetworkHostsSingular" xml:space="preserve"><value>ネットワーク: {0}、接続先 1 個</value></data>
+  <data name="AgentSandboxNetworkHostsPlural" xml:space="preserve"><value>ネットワーク: {0}、接続先 {1} 個</value></data>
+  <data name="AgentSandboxNetworkHostsSubset" xml:space="preserve"><value>ネットワーク: {0}、接続先 {2} 個中 {1} 個</value></data>
+  <data name="AgentSandboxNetworkStarting" xml:space="preserve"><value>{0} (開始中)</value></data>
+  <data name="AgentSandboxNetworkStopped" xml:space="preserve"><value>{0} (停止)</value></data>
+  <data name="AgentSandboxNetworkFailed" xml:space="preserve"><value>{0} (利用不可)</value></data>
+  <data name="AgentSandboxNetworkRefusedSingular" xml:space="preserve"><value>拒否された接続 1 件</value></data>
+  <data name="AgentSandboxNetworkRefusedPlural" xml:space="preserve"><value>拒否された接続 {0} 件</value></data>
+  <data name="AgentSandboxNetworkRefusedUnknown" xml:space="preserve"><value>拒否された接続数は不明</value></data>
+  <data name="AgentSandboxNetworkShow.Header" xml:space="preserve"><value>接続先を表示</value></data>
+  <data name="AgentSandboxNetworkShowName" xml:space="preserve"><value>接続先を表示: サンドボックス {0}</value></data>
+  <data name="AgentSandboxNetworkListTitle" xml:space="preserve"><value>このサンドボックスの接続先</value></data>
+  <data name="AgentSandboxNetworkListNote" xml:space="preserve"><value>この一覧は、サンドボックスの実行中は変わりません。設定での変更は新しいサンドボックスに適用されます。</value></data>
   <data name="HumanSandboxTrialReady" xml:space="preserve"><value>制限付きのサンドボックス試行を実行する準備ができました。</value></data>
   <data name="HumanSandboxTrialUnavailable" xml:space="preserve"><value>このチャネル、またはユーザー向けの明示的な受付経路を利用できないため、ユーザーによるサンドボックス試行は利用できません。</value></data>
   <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>プル可能なイメージのリポジトリ タグまたはリポジトリ ダイジェストを選択してください。ローカル イメージ ID はプル参照ではありません。</value></data>
