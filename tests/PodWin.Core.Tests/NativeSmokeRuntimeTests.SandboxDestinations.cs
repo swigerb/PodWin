@@ -371,7 +371,7 @@ public sealed partial class NativeSmokeRuntimeTests
             "    Assert-SandboxDestinationsTabOrder");
         var finish = Block(
             "    Assert-SandboxDestinationsIdle 'settings:destinations:3,settings:destinations:2' 'the completed add and remove journey'",
-            "    Write-Host \"PASS: seeded two destinations; invalid input, wildcard Escape and default Enter saved nothing; Tab order held; added and removed $entry; the smoke trace records only the counts 3 then 2.\"");
+            "    Write-Host \"PASS: seeded two destinations; invalid input, wildcard Escape and default Enter saved nothing and gave the focus back to Add; Tab order held; added $entry and found the focus in the empty box; removed it and found the focus on the Remove button of the host before it; the smoke trace records only the counts 3 then 2.\"");
         // Minimum-window containment failed natively (D12) with no established cause, and the owner has asked for it again
         // (344 review, journey points 1 to 4): the journey runs at the smallest window, which Test-Startup.ps1 sets for it, and
         // in both themes. The hosted runs are the proof.
@@ -396,6 +396,87 @@ public sealed partial class NativeSmokeRuntimeTests
 
     private static void AssertOrdered(string body, string[] ordered, string what)
     {
+    // After a host was added the focus is in the empty box, and after the last host was removed it is on the Remove button of the
+    // host before it. Both are asked for in the first part of the journey, and the canceled add gives the focus back to Add.
+    [Fact]
+    public void TheJourneyChecksTheFocusAfterAnAddAfterARemovalAndAfterACanceledAdd()
+    {
+        var script = File.ReadAllText(HarnessSource.ExpandedSourcePath()).ReplaceLineEndings("\n");
+        var journey = FunctionBody(script, "function Assert-SandboxDestinationsJourney {");
+        AssertOrdered(journey,
+        [
+            "    Add-SandboxDestinationViaUi $entry\n",
+            "    Assert-SandboxChangeInView { By-Id $removeId }",
+            "    Assert-SandboxDestinationBoxReady ",
+            "    Assert-SandboxDestinationShown $entry $removeId\n",
+            "    Invoke-Button $removeId\n",
+            "    Assert-FocusedId 'SettingsSandboxDestinationRemove_wildcard_githubusercontent_com' ",
+            "    Wait-SandboxDestinationCount 2\n",
+        ], "the destinations journey");
+
+        var box = FunctionBody(script, "function Assert-SandboxDestinationBoxReady(");
+        Assert.Contains("Assert-FocusWithin 'SettingsSandboxDestinationInput' $Description", box, StringComparison.Ordinal);
+        Assert.Contains("$script:sandboxBoxText.Length -eq 0", box, StringComparison.Ordinal);
+        Assert.Contains("Wait-ForUiOptional", box, StringComparison.Ordinal);
+
+        var canceled = FunctionBody(script, "function Assert-SandboxDestinationCanceled(");
+        AssertOrdered(canceled,
+        [
+            "    Assert-SandboxDestinationsIdle '' \"canceling $Entry\"\n",
+            "    Assert-FocusedId 'SettingsSandboxDestinationAdd' "
+        ], "the canceled add");
+    }
+
+    [Fact]
+    public async Task TheBoxForTheNextHostMustHaveTheFocusAndBeEmpty()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-SandboxDestinationBoxReady"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $script:focusFails = $false
+            function Assert-FocusWithin([string] $HostId, [string] $Description) {
+                if ($HostId -cne 'SettingsSandboxDestinationInput') { throw "asked for $HostId" }
+                if ($script:focusFails) { throw 'The focused UIA element was not within SettingsSandboxDestinationInput.' }
+            }
+            function Wait-ForUiOptional([scriptblock] $Condition, [int] $Milliseconds) {
+                for ($attempt = 0; $attempt -lt 3; $attempt++) {
+                    $result = & $Condition
+                    if ($result) { return $result }
+                }
+                $null
+            }
+            function Test-UiElementUnavailable($Exception) { $false }
+            function New-Box([string] $Text) {
+                $edit = [pscustomobject]@{ Text = $Text }
+                $edit | Add-Member -MemberType ScriptMethod -Name TryGetCurrentPattern -Value {
+                    param($Pattern, $Reference)
+                    $Reference.Value = [pscustomobject]@{ Current = [pscustomobject]@{ Value = $this.Text } }
+                    $true
+                }
+                $root = [pscustomobject]@{ Edit = $edit }
+                $root | Add-Member -MemberType ScriptMethod -Name FindFirst -Value { param($Scope, $Condition) $this.Edit }
+                $root
+            }
+            function By-Id([string] $Id) { if ($Id -ceq 'SettingsSandboxDestinationInput') { $script:box } }
+            function Case([string] $Name, [string] $Text, [bool] $FocusFails = $false) {
+                $script:box = New-Box $Text
+                $script:focusFails = $FocusFails
+                try { Assert-SandboxDestinationBoxReady 'the box'; "$Name=passed" } catch { "$Name=failed" }
+            }
+            Case 'empty and focused' ''
+            Case 'text left in the box' 'example.com'
+            Case 'focus elsewhere' '' $true
+            """);
+
+        Assert.True(run.ExitCode == 0, $"The box probe failed: {run.Output}\n{run.Error}");
+        var cases = run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(line => line.Contains('=')).ToDictionary(line => line.Split('=')[0], line => line.Split('=')[1]);
+        Assert.Equal("passed", cases["empty and focused"]);
+        Assert.Equal("failed", cases["text left in the box"]);
+        Assert.Equal("failed", cases["focus elsewhere"]);
+    }
+
         var cursor = 0;
         foreach (var expected in ordered)
         {

@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using PodWin.Core;
 using PodWin.Core.Contracts;
 using PodWin.Presentation;
@@ -369,7 +370,6 @@ public sealed class SandboxDestinationPresetFlowTests
         Assert.Equal(4, flow.Confirmation.Calls.Count);
     }
 
-    [Fact]
     private const string fullSavedWhileCustomIsInForce =
         "Your allowed and saved destinations together are at the limit of 64. Choose Deny all, then review your saved list, and remove what you don't need.";
 
@@ -432,6 +432,7 @@ public sealed class SandboxDestinationPresetFlowTests
         Assert.Equal(64, flow.Settings.CurrentAgentSandboxes.InForce.AllowedHosts.Length);
     }
 
+    [Fact]
     public async Task ARowOfTheCurrentCustomListHasNoReviewButtonAndTheKeptListIsNotAnnouncedThere()
     {
         var flow = await Flow.Create(["first.example"]);
@@ -790,56 +791,178 @@ public sealed class SandboxDestinationPresetFlowTests
     }
 
     [Fact]
-    public async Task OnlyAHostThatWasSavedTellsThePageThatItWasAdded()
+    public async Task AnAddThatAskedAQuestionTellsThePageHowItEndedAndOnlyASavedHostIsCommitted()
     {
         var flow = await Flow.Create(["pypi.org"]);
-        var seen = new List<SandboxDestinationChange>();
-        flow.Vm.ChangeEnded += (_, change) => seen.Add(change);
+        var seen = new List<(SandboxDestinationChange Change, bool Busy)>();
+        flow.Vm.ChangeEnded += (_, change) => seen.Add((change, flow.Vm.IsBusy));
 
-        flow.Vm.Input = "example.com";
-        flow.Confirmation.Result = false;
-        await flow.Vm.AddAsync(CancellationToken.None);
+        // No question is asked for an input that is not valid or that is allowed already, and for an add that cannot ask, so
+        // the keyboard focus was never taken.
         flow.Vm.Input = "pypi.org";
         await flow.Vm.AddAsync(CancellationToken.None);
         flow.Vm.Input = "https://example.com";
         await flow.Vm.AddAsync(CancellationToken.None);
-        Assert.Empty(seen);
-
-        flow.Confirmation.Result = true;
-        flow.Store.SaveError = new IOException("disk");
+        flow.Vm.AttachConfirmation(null);
         flow.Vm.Input = "example.com";
         await flow.Vm.AddAsync(CancellationToken.None);
+        flow.Vm.AttachConfirmation(flow.Confirmation);
         Assert.Empty(seen);
 
+        flow.Confirmation.Result = false;
+        await flow.Vm.AddAsync(CancellationToken.None);
+        flow.Confirmation.Result = true;
+        flow.Store.SaveError = new IOException("disk");
+        await flow.Vm.AddAsync(CancellationToken.None);
         flow.Store.SaveError = null;
-        flow.Vm.Input = "example.com";
         await flow.Vm.AddAsync(CancellationToken.None);
 
         Assert.Equal(
-            [new SandboxDestinationChange(SandboxDestinationChangeKind.HostAdded, "example.com", true)], seen);
+            [
+                new SandboxDestinationChange(SandboxDestinationChangeKind.HostAdded, "example.com", false),
+                new SandboxDestinationChange(SandboxDestinationChangeKind.HostAdded, "example.com", false),
+                new SandboxDestinationChange(SandboxDestinationChangeKind.HostAdded, "example.com", true)
+            ],
+            seen.Select(end => end.Change));
+        Assert.All(seen, end => Assert.False(end.Busy));
         Assert.Contains(flow.Vm.Items, item => item.Entry == "example.com");
     }
 
     [Fact]
-    public async Task ARemovedHostTellsNoOneThatSomethingWasAddedAndABusyChoiceIsNotAnEnd()
+    public async Task AHostThatIsAllowedWhileTheQuestionIsOpenTellsThePageThatNothingWasAdded()
+    {
+        var flow = await Flow.Create(["pypi.org"]);
+        var seen = new List<SandboxDestinationChange>();
+        flow.Vm.ChangeEnded += (_, change) => seen.Add(change);
+        flow.Confirmation.OnConfirm = async () => Assert.True(await flow.Settings.SetAgentSandboxNetworkPolicyAsync(
+            new NetworkPolicy(["pypi.org", "example.com"]), CancellationToken.None));
+
+        flow.Vm.Input = "example.com";
+        await flow.Vm.AddAsync(CancellationToken.None);
+
+        Assert.Equal([new SandboxDestinationChange(SandboxDestinationChangeKind.HostAdded, "example.com", false)], seen);
+    }
+
+    [Fact]
+    public async Task ARemovalTellsThePageWhichRemoveButtonTakesTheFocusAndThatNothingIsBusyThen()
+    {
+        var flow = await Flow.Create(["first.example", "second.example", "third.example"]);
+        var seen = new List<(SandboxDestinationChange Change, bool Busy)>();
+        flow.Vm.ChangeEnded += (_, change) => seen.Add((change, flow.Vm.IsBusy));
+
+        await flow.Vm.RemoveAsync("second.example", CancellationToken.None);
+        await flow.Vm.RemoveAsync("third.example", CancellationToken.None);
+        flow.Store.SaveError = new IOException("disk");
+        await flow.Vm.RemoveAsync("first.example", CancellationToken.None);
+        flow.Store.SaveError = null;
+        await flow.Vm.RemoveAsync("first.example", CancellationToken.None);
+
+        Assert.Equal(
+            [
+                new SandboxDestinationChange(SandboxDestinationChangeKind.HostRemoved, "second.example", true, "third.example"),
+                new SandboxDestinationChange(SandboxDestinationChangeKind.HostRemoved, "third.example", true, "first.example"),
+                new SandboxDestinationChange(SandboxDestinationChangeKind.HostRemoved, "first.example", false, "first.example"),
+                new SandboxDestinationChange(SandboxDestinationChangeKind.HostRemoved, "first.example", true, null)
+            ],
+            seen.Select(end => end.Change));
+        Assert.All(seen, end => Assert.False(end.Busy));
+        Assert.Empty(flow.Vm.Items);
+    }
+
+    [Fact]
+    public async Task ABusyRemovalAndABusyChoiceAreNotAnEnd()
     {
         var flow = await Flow.Create(["pypi.org", "example.com"]);
         var seen = new List<SandboxDestinationChange>();
         flow.Vm.ChangeEnded += (_, change) => seen.Add(change);
-
-        await flow.Vm.RemoveAsync("example.com", CancellationToken.None);
-        Assert.Empty(seen);
 
         var first = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         flow.Confirmation.OnConfirmAsync = () => first.Task;
         var open = flow.Choose(SandboxDestinationPresets.PackageRegistriesName);
         while (!flow.Vm.IsBusy) await Task.Yield();
         await flow.Vm.ChoosePresetAsync(Registries, CancellationToken.None);
+        await flow.Vm.RemoveAsync("example.com", CancellationToken.None);
         Assert.Empty(seen);
         first.SetResult(false);
         await open;
 
         Assert.Single(seen);
+        Assert.Equal(["pypi.org", "example.com"], flow.Vm.Items.Select(item => item.Entry).ToArray());
+    }
+
+    // After a removal the Remove button of the host that took its place has the focus, else that of the host before it.
+    [Theory]
+    [InlineData("a", "b")]
+    [InlineData("b", "c")]
+    [InlineData("c", "b")]
+    [InlineData("z", null)]
+    public void TheHostThatTakesTheFocusAfterARemovalIsTheNextOneElseThePreviousOne(string removed, string? expected) =>
+        Assert.Equal(expected, SandboxDestinationsViewModel.HostToFocusAfterRemoving(["a", "b", "c"], removed));
+
+    [Fact]
+    public void NoHostTakesTheFocusAfterTheOnlyHostWasRemovedSoItGoesToTheBox()
+    {
+        Assert.Null(SandboxDestinationsViewModel.HostToFocusAfterRemoving(["a"], "a"));
+        Assert.Null(SandboxDestinationsViewModel.HostToFocusAfterRemoving([], "a"));
+    }
+
+    // A row that was replaced would take its Remove button with it, and WinUI leaves the focus nowhere when the button that has
+    // it is destroyed. The list changes where it stands: only what was added or removed shows up as a change of the collection.
+    [Fact]
+    public async Task HostRowsKeepTheirObjectsAndTheListChangesWhereItStandsWhenAHostIsAddedOrRemoved()
+    {
+        var flow = await Flow.Create(["first.example", "second.example", "third.example"]);
+        var before = flow.Vm.Items.ToArray();
+        var actions = new List<NotifyCollectionChangedAction>();
+        flow.Vm.Items.CollectionChanged += (_, args) => actions.Add(args.Action);
+
+        flow.Vm.Input = "fourth.example";
+        await flow.Vm.AddAsync(CancellationToken.None);
+
+        Assert.Equal([NotifyCollectionChangedAction.Add], actions);
+        Assert.All(before.Zip(flow.Vm.Items), pair => Assert.Same(pair.First, pair.Second));
+        var fourth = flow.Vm.Items[3];
+        Assert.Equal("fourth.example", fourth.Entry);
+
+        actions.Clear();
+        await flow.Vm.RemoveAsync("second.example", CancellationToken.None);
+
+        Assert.Equal([NotifyCollectionChangedAction.Remove], actions);
+        Assert.Equal(["first.example", "third.example", "fourth.example"], flow.Vm.Items.Select(item => item.Entry).ToArray());
+        Assert.Same(before[0], flow.Vm.Items[0]);
+        Assert.Same(before[2], flow.Vm.Items[1]);
+        Assert.Same(fourth, flow.Vm.Items[2]);
+        Assert.All(flow.Vm.Items, item => Assert.True(item.RemoveCommand.CanExecute(null)));
+    }
+
+    [Fact]
+    public async Task ARowThatStaysWhenAPresetIsChosenKeepsItsObjectAndEveryRowIsAtItsPlace()
+    {
+        var flow = await Flow.Create(["files.pythonhosted.org", "registry.npmjs.org", "example.com"]);
+        var files = flow.Vm.Items[0];
+        var npm = flow.Vm.Items[1];
+
+        await flow.Choose(SandboxDestinationPresets.PackageRegistriesName);
+
+        Assert.Equal(Registries.Hosts.ToArray(), flow.Vm.Items.Select(item => item.Entry).ToArray());
+        Assert.Same(npm, flow.Vm.Items[0]);
+        Assert.Same(files, flow.Vm.Items[2]);
+        Assert.DoesNotContain(flow.Vm.Items, item => item.Entry == "example.com");
+    }
+
+    [Fact]
+    public async Task AFailedRemovalLeavesEveryRowWhereItWas()
+    {
+        var flow = await Flow.Create(["first.example", "second.example"]);
+        var before = flow.Vm.Items.ToArray();
+        var actions = new List<NotifyCollectionChangedAction>();
+        flow.Vm.Items.CollectionChanged += (_, args) => actions.Add(args.Action);
+        flow.Store.SaveError = new IOException("disk");
+
+        await flow.Vm.RemoveAsync("first.example", CancellationToken.None);
+
+        Assert.Empty(actions);
+        Assert.Equal(before, flow.Vm.Items.ToArray());
     }
 
     private sealed class Flow

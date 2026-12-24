@@ -129,6 +129,9 @@ function Assert-SandboxDestinationCanceled([string] $Entry, [string] $TitleKey, 
     Send-Chord @() $Key
     $null = Wait-ForUi { -not (Visible-Name $title) } "the $TitleKey confirmation to close"
     Assert-SandboxDestinationsIdle '' "canceling $Entry"
+    # The dialog took the focus and the Add button was off while it was open, so the page gives the focus back to the button that
+    # was pressed. The text is still in the box.
+    Assert-FocusedId 'SettingsSandboxDestinationAdd' "the keyboard focus after $Entry was canceled: the Add button that was pressed"
 }
 
 function Assert-SandboxDestinationsTabOrder {
@@ -157,6 +160,34 @@ function Assert-SandboxDestinationsTabOrder {
     Send-Chord @() ([uint16] 0x09)
     Assert-FocusedId 'SettingsSandboxDestinationRemove_pypi_org' 'Tab from Add to the first row Remove'
     Assert-SandboxDestinationsIdle '' 'Tab-only focus movement'
+}
+
+# After a host was added the keyboard focus is in the box for the next one, and the box is empty. The focused element is the
+# edit inside the box, so this asks whether the focus is within it.
+function Assert-SandboxDestinationBoxReady([string] $Description) {
+    Assert-FocusWithin 'SettingsSandboxDestinationInput' $Description
+    $editCondition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Edit)
+    $script:sandboxBoxText = '<not read>'
+    $empty = Wait-ForUiOptional {
+        try {
+            $root = By-Id 'SettingsSandboxDestinationInput'
+            $edit = if ($root) { $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $editCondition) }
+            $pattern = $null
+            if ($edit -and $edit.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref] $pattern)) {
+                $script:sandboxBoxText = [string] $pattern.Current.Value
+                if ($script:sandboxBoxText.Length -eq 0) { return $true }
+            }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    } 5000
+    if (-not $empty) {
+        [Console]::Error.WriteLine("SandboxDestinationBoxNotEmpty; Text=$($script:sandboxBoxText); $Description")
+        throw "The box for a new destination was not empty after a host was added: $Description"
+    }
 }
 
 # What was just saved is brought into view by the page itself, and nothing moves the focus. This looks and scrolls nothing, so
@@ -260,6 +291,9 @@ function Assert-SandboxDestinationsJourney {
     Add-SandboxDestinationViaUi $entry
     # The page brings the new row into view by itself. It is looked for before anything below scrolls.
     Assert-SandboxChangeInView { By-Id $removeId } "the new sandbox destination row $entry"
+    # The dialog took the focus, and the buttons were off while the host was saved. The page puts the focus in the empty box, so
+    # that the next host can be typed.
+    Assert-SandboxDestinationBoxReady "the keyboard focus after $entry was added: the empty box for the next host"
 
     Assert-SandboxDestinationShown $entry $removeId
     if (By-Id 'SettingsSandboxDestinationWildcard_registry_npmjs_org') {
@@ -276,6 +310,8 @@ function Assert-SandboxDestinationsJourney {
     $null = Wait-ForUi {
         -not (By-Id $removeId)
     } 'the removed sandbox destination row'
+    # The host was the last one, so the focus goes to the Remove button of the host before it. The other rows kept their buttons.
+    Assert-FocusedId 'SettingsSandboxDestinationRemove_wildcard_githubusercontent_com' 'the keyboard focus after the last host was removed: the Remove button of the host before it'
     Wait-SandboxDestinationCount 2
     $null = Wait-ForUi {
         $trace = @(Get-SandboxDestinationsTrace)
@@ -283,7 +319,7 @@ function Assert-SandboxDestinationsJourney {
     } 'the sandbox destination removal count trace'
 
     Assert-SandboxDestinationsIdle 'settings:destinations:3,settings:destinations:2' 'the completed add and remove journey'
-    Write-Host "PASS: seeded two destinations; invalid input, wildcard Escape and default Enter saved nothing; Tab order held; added and removed $entry; the smoke trace records only the counts 3 then 2."
+    Write-Host "PASS: seeded two destinations; invalid input, wildcard Escape and default Enter saved nothing and gave the focus back to Add; Tab order held; added $entry and found the focus in the empty box; removed it and found the focus on the Remove button of the host before it; the smoke trace records only the counts 3 then 2."
 
     Assert-SandboxPresetsJourney
     foreach ($theme in 'Light', 'Dark') {
