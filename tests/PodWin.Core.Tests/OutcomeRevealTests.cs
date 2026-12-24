@@ -201,4 +201,23 @@ public sealed class OutcomeRevealTests
             Assert.EndsWith($"ReturnFocusTo({launcher});", body.TrimEnd(), StringComparison.Ordinal);
         }
     }
+
+    // The Storage card has the same hazard. It gives the focus back to the Compact button that started a compaction while the
+    // bar of its result is open, and the keyboard focus that it asked for once scrolled the page by 20 DIP under the result: at
+    // 200% text the canceled compaction lost its title. The focus that follows the start of a compaction is the one that has to
+    // scroll, because no result is open then and the person has to see Cancel compaction.
+    [Fact]
+    public void TheStorageCardGivesFocusBackAfterACompactionWithoutAScrollThatMovesTheResult()
+    {
+        var card = SourceTree.ReadCode(Path.Combine("src", "PodWin.App", "Controls", "StorageCard.xaml.cs")).ReplaceLineEndings("\n");
+        var start = card.IndexOf("private void ViewModel_CompactionEnded(", StringComparison.Ordinal);
+        Assert.True(start > 0, "ViewModel_CompactionEnded");
+        var ended = card[start..card.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+
+        Assert.Contains("FocusRestorer.Restore(focus, target, FocusState.Programmatic);", ended, StringComparison.Ordinal);
+        Assert.DoesNotContain("FocusState.Keyboard", ended, StringComparison.Ordinal);
+        // Two returns of focus in all: the Cancel button when a compaction starts, and the button that started it.
+        Assert.Equal(2, Regex.Count(card, @"FocusRestorer\.Restore\("));
+        Assert.Contains("FocusRestorer.Restore(focus, CompactCancelButton)", card, StringComparison.Ordinal);
+    }
 }

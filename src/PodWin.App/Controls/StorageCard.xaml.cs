@@ -65,7 +65,9 @@ public sealed partial class StorageCard : UserControl
     }
 
     // The compaction and the measurement after it are over. The focus goes back to the button that started it, or to Measure
-    // again when that row is gone.
+    // again when that row is gone. It is never asked for with keyboard focus: WinUI scrolls an element that gets that into view
+    // with 20 DIP around it, which moves the page under the result that the bar has just framed, and at 200% text the result
+    // then lost its title. Programmatic focus scrolls nothing, and WinUI still draws the focus rectangle after a keyboard.
     private void ViewModel_CompactionEnded(string suffix)
     {
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Run(this, () =>
@@ -73,7 +75,7 @@ public sealed partial class StorageCard : UserControl
             StorageList.UpdateLayout();
             var button = FindButton(StorageList, StorageRowViewModel.CompactAutomationId(suffix));
             Control target = button is { IsEnabled: true, Visibility: Visibility.Visible } ? button : MeasureButton;
-            FocusRestorer.Restore(focus, target);
+            FocusRestorer.Restore(focus, target, FocusState.Programmatic);
         }));
     }
 

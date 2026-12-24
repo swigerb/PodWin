@@ -542,11 +542,21 @@ function Assert-RetainedStorageJourney {
         $refresh = Wait-InViewport { By-Id 'AgentSandboxesRetainedRefresh' } "$Theme retained Refresh"
         Show-Element $refresh
         Assert-FocusedId 'AgentSandboxesRetainedRefresh' "$Theme retained Refresh"
+        # What Tab reaches after Refresh, in the order of the page. A control that is off is no stop: Clear selection, Remove
+        # selected and the Cancel of a removal are off while nothing is selected and no removal runs. Then every card in the
+        # order of the list: the check box of a sandbox that PodWin offers to remove, its Remove button and its Copy path
+        # button. D and E offer no check box and no Remove, so only their Copy path is a stop.
+        $tabStops = @('AgentSandboxesRetainedSelectAll')
         foreach ($entry in @('C', 'A', 'B')) {
+            $tabStops += "RetainedSandboxSelect_$($ids[$entry])", "RetainedSandboxRemove_$($ids[$entry])",
+                "RetainedSandboxCopyPath_$($ids[$entry])"
+        }
+        foreach ($entry in @('D', 'E')) {
+            $tabStops += "RetainedSandboxCopyPath_$($ids[$entry])"
+        }
+        foreach ($stop in $tabStops) {
             Send-Chord ([uint16[]] @()) ([uint16] 0x09)
-            Assert-FocusedId "RetainedSandboxRemove_$($ids[$entry])" "$Theme retained Remove $entry"
-            Send-Chord ([uint16[]] @()) ([uint16] 0x09)
-            Assert-FocusedId "RetainedSandboxCopyPath_$($ids[$entry])" "$Theme retained Copy path $entry"
+            Assert-FocusedId $stop "$Theme retained Tab stop $stop"
         }
         Show-Element $refresh
         Save-DetailsScreenshot "retained-storage-$Theme"
