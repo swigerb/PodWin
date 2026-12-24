@@ -128,9 +128,10 @@ else {
             throw 'NativeSmoke registration block is missing from src\PodWin.App\AppServices.cs.'
         }
         $block = $smokeBlock.Groups['block'].Value
+        # A name counts only where it starts: the fake answers for IVirtualDiskCompactor, which ends with the name of the real one.
         foreach ($realType in 'WslcSandboxManager', 'WslcClient', 'SdkSandboxOwnerFactory',
             'SdkNativeSandbox', 'VirtualDiskCompactor', 'DiskCompactionSource') {
-            if ($block -cmatch [regex]::Escape($realType)) {
+            if ($block -cmatch ('(?<![A-Za-z0-9_])' + [regex]::Escape($realType))) {
                 throw "NativeSmoke sandbox dispatch mutation: real or presentation dispatch adapter is wired in the NativeSmoke registration block: $realType. Restore the NativeSmokeSandboxServices registrations; do not wire WSLc/runtime or presentation dispatch into NativeSmoke."
             }
         }

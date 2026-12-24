@@ -166,6 +166,31 @@ public class NativeSandboxWiringTests
         Assert.DoesNotContain("OrdinaryRunRelease", block);
     }
 
+    // Every hosted journey starts with this gate. It once refused the real source, because it found the name of the real
+    // compactor inside the name of its interface, and no test had run the gate's own list over the real registrations.
+    [Fact]
+    public void ThePayloadGateAcceptsTheRealRegistrationsAndFindsARealAdapterAmongThem()
+    {
+        string gate = ReadRepoFile("tools", "Test-UiSmokePayload.ps1").ReplaceLineEndings("\n");
+        string appServices = ReadRepoFile("src", "PodWin.App", "AppServices.cs").ReplaceLineEndings("\n");
+        string block = Assert.Single(System.Text.RegularExpressions.Regex.Matches(
+            appServices, @"(?s)#if\s+!PODWIN_UI_SMOKE.*?#else(?<block>.*?)#endif")).Groups["block"].Value;
+        var realTypes = QuotedNames(Assert.Single(System.Text.RegularExpressions.Regex.Matches(
+            gate, @"(?s)foreach \(\$realType in (?<list>.*?)\) \{")).Groups["list"].Value);
+        string required = Assert.Single(System.Text.RegularExpressions.Regex.Matches(
+            gate, @"(?s)\$requiredRegistrations = @\((?<list>.*?)\n        \)")).Groups["list"].Value;
+        Assert.Contains("if ($block -cmatch ('(?<![A-Za-z0-9_])' + [regex]::Escape($realType))) {", gate, StringComparison.Ordinal);
+
+        Assert.Contains("VirtualDiskCompactor", realTypes);
+        Assert.All(realTypes, name => Assert.False(Finds(block, name), $"The gate refuses the real registrations: {name}"));
+        Assert.All(realTypes, name => Assert.True(Finds($"{block}\n        services.AddSingleton(new {name}());", name)));
+        foreach (string registration in required.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            Assert.Contains(registration.TrimEnd(',').Trim('\''), block, StringComparison.Ordinal);
+
+        static bool Finds(string text, string name) => System.Text.RegularExpressions.Regex.IsMatch(
+            text, "(?<![A-Za-z0-9_])" + System.Text.RegularExpressions.Regex.Escape(name));
+    }
+
     // Deliberate inversion of the S5 pin that the smoke payload has no IContainerRunOwner: the synthetic owner
     // now lives in NativeSmokeRuntime.cs, which only the NativeSmoke configuration compiles.
     [Fact]
