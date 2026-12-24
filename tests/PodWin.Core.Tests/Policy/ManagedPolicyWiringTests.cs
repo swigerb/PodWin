@@ -118,6 +118,19 @@ public sealed class ManagedPolicyWiringTests
     }
 
     [Fact]
+    public void TheLimitsOfTheGuideNameTheMomentsAtWhichPodWinReadsThePolicy()
+    {
+        var guide = Regex.Replace(SourceTree.Read(@"docs\user-guide.rst"), @"\s+", " ");
+
+        // The callers above are the page, when it opens and on Refresh, and discovery. Pull image reads when it opens.
+        Assert.Contains(
+            "PodWin shows three of your organization's WSL policies and can't change them. It reads them only when " +
+            "**Environment** opens, when you select **Refresh** in **Managed by your organization**, when you open " +
+            "**Pull image**, and when it checks for sessions.",
+            guide, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheEnvironmentPageReadsThePolicyWhenItOpensAndNowhereElse()
     {
         var code = SourceTree.ReadCode(@"src\PodWin.App\EnvironmentPage.xaml.cs");

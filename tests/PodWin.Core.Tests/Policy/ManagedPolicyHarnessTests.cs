@@ -214,5 +214,15 @@ public sealed class ManagedPolicyHarnessTests
         Assert.Contains("if ($enabled.Count -eq 1) { $enabled[0] }", journey, StringComparison.Ordinal);
         Assert.Contains("$action.Current.AutomationId -cne 'FirstRunCheckAgain'", journey, StringComparison.Ordinal);
         Assert.Contains("'FirstRunCheckAgain'", journey, StringComparison.Ordinal);
+
+        // WSLc's acceptance stands until WSLc says otherwise: neither the first look at the card nor reading the policy
+        // again may turn it into a refusal. A comment checks nothing, so the code without its comments is searched.
+        var code = HarnessSource.StripComments(journey);
+        Assert.Contains(
+            "if (By-Name $blocked) { throw 'The setup card said that containers are turned off before WSLc refused anything.' }",
+            code, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (By-Name $blocked) { throw 'Reading the policy again turned the acceptance of WSLc into a refusal.' }",
+            code, StringComparison.Ordinal);
     }
 }
