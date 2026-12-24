@@ -66,6 +66,11 @@ public sealed class ImageLoadDialogTests
         public TaskCompletionSource? Hold { get; set; }
 
         public bool HoldNoticesStop { get; set; }
+
+        /// <summary>When set, the measuring of the space waits for this, and notices a stop only when it is told to.</summary>
+        public TaskCompletionSource? MeasureHold { get; set; }
+
+        public bool MeasureNoticesStop { get; set; }
         public long FreeBytes { get; set; } = 100 * gib;
         public long SessionFreeBytes { get; set; } = 100 * gib;
         public Exception? SpaceFailure { get; set; }
@@ -80,6 +85,9 @@ public sealed class ImageLoadDialogTests
             LastToken = token;
             Progress = progress;
             Assert.Equal(new ImageLoadRequest(pick.Path, pick.FileName, pick.Length), request);
+            // A second read that waits for the same release would hang the whole run, so it ends at once and the calls show it.
+            if (Hold is { Task.IsCompleted: false } && Calls.Count(call => call == "check") > 1)
+                return new(ArchiveStageFailure.Failed);
             if (Hold is { } hold)
                 await (HoldNoticesStop ? hold.Task.WaitAsync(token) : hold.Task);
             if (Result is { } result)
@@ -88,16 +96,18 @@ public sealed class ImageLoadDialogTests
             return new(ArchiveStageFailure.None, Check);
         }
 
-        private Task<ImageLoadDiskSpace?> MeasureAsync(IImageArchiveCheck check, CancellationToken token)
+        private async Task<ImageLoadDiskSpace?> MeasureAsync(IImageArchiveCheck check, CancellationToken token)
         {
             Calls.Add("space");
+            if (MeasureHold is { } hold)
+                await (MeasureNoticesStop ? hold.Task.WaitAsync(token) : hold.Task);
             if (SpaceFailure is not null)
                 throw SpaceFailure;
             if (SessionIsGoneWhenMeasuring)
-                return Task.FromResult<ImageLoadDiskSpace?>(null);
+                return null;
             LastSpace = ImageLoadDiskSpace.Calculate(
                 check.Facts.UnpackedBytes, new(@"C:\", FreeBytes), new(@"D:\", SessionFreeBytes));
-            return Task.FromResult<ImageLoadDiskSpace?>(LastSpace);
+            return LastSpace;
         }
 
         public void Dispose()
@@ -517,6 +527,38 @@ public sealed class ImageLoadDialogTests
         Assert.Equal(1, rig.Check!.Released);
         Assert.Equal(ImageLoadStep.Refused, rig.Model.Step);
         Assert.Equal(Text("ImageLoadUnavailable"), rig.Model.Problem);
+        Assert.Null(rig.Model.TakeHandover());
+    }
+
+    [Fact]
+    public async Task AStopWhileTheSpaceIsMeasuredLetsGoOfTheFileAndLeavesTheDialogAtTheFirstStep()
+    {
+        using var rig = new Rig { MeasureHold = new(TaskCreationOptions.RunContinuationsAsynchronously), MeasureNoticesStop = true };
+        var first = rig.Model.StartCheckAsync();
+        Assert.Equal(["check", "space"], rig.Calls);
+        Assert.Equal(0, rig.Check!.Released);
+
+        rig.Model.Stop();
+        await first;
+
+        Assert.Equal(1, rig.Check.Released);
+        Assert.Equal(ImageLoadStep.Choose, rig.Model.Step);
+        Assert.True(rig.Model.CanCheck);
+        Assert.Null(rig.Model.TakeHandover());
+    }
+
+    [Fact]
+    public async Task ADialogThatClosesWhileTheSpaceIsMeasuredLetsGoOfTheFileWhenTheMeasuringEnds()
+    {
+        using var rig = new Rig { MeasureHold = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        var first = rig.Model.StartCheckAsync();
+        Assert.Equal(0, rig.Check!.Released);
+
+        rig.Model.Dispose();
+        rig.MeasureHold.SetResult();
+        await first;
+
+        Assert.Equal(1, rig.Check.Released);
         Assert.Null(rig.Model.TakeHandover());
     }
 
