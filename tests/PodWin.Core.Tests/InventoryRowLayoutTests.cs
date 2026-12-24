@@ -102,6 +102,35 @@ public sealed class InventoryRowLayoutTests
     public void OnlyAFiniteWidthAboveZeroBecomesTheWidthOfAHeaderColumn(double width, bool usable) =>
         Assert.Equal(usable, InventoryRowLayout.IsUsableColumnWidth(width));
 
+    // A list measures a row that is not on screen without any limit before it scrolls there. A stacked row that answered
+    // with the infinite width that it was offered made the list fail with an unspecified error, and PodWin closed when
+    // Create scrolled to a new row at 200% text.
+    [Theory]
+    [InlineData(452, 300, 452)]
+    [InlineData(0, 300, 0)]
+    [InlineData(double.PositiveInfinity, 300, 300)]
+    [InlineData(double.NaN, 300, 300)]
+    [InlineData(double.PositiveInfinity, 0, 0)]
+    [InlineData(double.PositiveInfinity, double.PositiveInfinity, 0)]
+    [InlineData(double.PositiveInfinity, double.NaN, 0)]
+    public void AStackedRowTakesTheRoomItIsGivenAndNeverReportsAnInfiniteWidth(
+        double availableWidth, double contentWidth, double expected) =>
+        Assert.Equal(expected, InventoryRowLayout.StackedDesiredWidth(availableWidth, contentWidth));
+
+    [Fact]
+    public void AStackedRowReportsThroughTheRuleThatKeepsItsWidthFinite()
+    {
+        var code = SourceTree.ReadCode(@"src\PodWin.App\Controls\InventoryRow.cs").ReplaceLineEndings("\n");
+        var measure = code[code.IndexOf("protected override Size MeasureOverride(", StringComparison.Ordinal)..];
+        measure = measure[..measure.IndexOf("protected override Size ArrangeOverride(", StringComparison.Ordinal)];
+
+        Assert.Matches(
+            @"return new Size\(\s*InventoryRowLayout\.StackedDesiredWidth\(availableSize\.Width, content \+ StackedChrome\),\s*" +
+            @"height \+ Padding\.Top \+ Padding\.Bottom\);",
+            measure);
+        Assert.DoesNotContain("new Size(availableSize.Width", measure, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void TheColumnHeadersNeverBuildAGridLengthFromAWidthThatTheRuleRefusesAndNeverReadAStackedRow()
     {
