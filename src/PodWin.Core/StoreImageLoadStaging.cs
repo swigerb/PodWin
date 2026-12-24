@@ -1,5 +1,4 @@
 using System.Runtime.Versioning;
-using System.Text.Json;
 using PodWin.Core.Archives;
 
 namespace PodWin.Core;
@@ -7,10 +6,14 @@ namespace PodWin.Core;
 [SupportedOSPlatform("windows")]
 public sealed class StoreImageLoadStaging(Func<string> localCacheFolder) : IImageLoadStaging
 {
+    // A tar archive, or one that gzip packed: the file name only tells which of the two the person picked.
+    private static readonly string[] archiveExtensions = [".tar", ".tar.gz", ".tgz"];
+
     public static bool IsLocalTarPath(string path)
     {
         if (path.Length < 4 || !char.IsAsciiLetter(path[0]) || path[1] != ':' || path[2] != '\\' ||
-            path.AsSpan(2).ContainsAny(':', '/') || !path.EndsWith(".tar", StringComparison.OrdinalIgnoreCase) ||
+            path.AsSpan(2).ContainsAny(':', '/') ||
+            !archiveExtensions.Any(extension => path.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) ||
             Path.GetFullPath(path) != path)
             return false;
         if (new DriveInfo(path[..3]).DriveType is not (DriveType.Fixed or DriveType.Removable or DriveType.Ram))
@@ -24,87 +27,38 @@ public sealed class StoreImageLoadStaging(Func<string> localCacheFolder) : IImag
         return true;
     }
 
-    public Task<ImageLoadStageResult> StageAsync(
-        ImageLoadRequest request, IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken) =>
-        Task.Run(() => CopyAndCheckAsync(request, progress, cancellationToken), CancellationToken.None);
+    // Test seams: the limits are lowered in tests, the architecture of this PC decides which platform an OCI archive gives, and
+    // a test can read the source a second time from other bytes, which the open source handle does not allow.
+    internal ImageArchiveLimits Limits { get; init; } = ImageArchiveLimits.Default;
+    internal RuntimeArchitecture Host { get; init; } = HostArchitecture.Current();
+    internal Func<PinnedArchiveSource, Stream> OpenSource { get; init; } = source => source.OpenReadStream();
 
-    private async Task<ImageLoadStageResult> CopyAndCheckAsync(
-        ImageLoadRequest request, IProgress<ArchiveCopyProgress>? progress, CancellationToken token)
+    // Checking reads only the person's file. The package cache is resolved when the load is confirmed, never earlier.
+    public Task<ImageArchiveCheckResult> CheckAsync(
+        ImageLoadRequest request, IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken)
     {
-        if (token.IsCancellationRequested)
-            return new(ArchiveStageFailure.Canceled);
+        ArgumentNullException.ThrowIfNull(request);
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromResult(new ImageArchiveCheckResult(ArchiveStageFailure.Canceled));
         if (!IsLocalTarPath(request.SourcePath) || Path.GetFileName(request.SourcePath) != request.FileName)
-            return new(ArchiveStageFailure.InvalidPath);
-        var copy = PinnedImageLoadStaging.ForStore(localCacheFolder());
-        var result = await copy.StageAsync(request, progress, token).ConfigureAwait(false);
-        if (result.Staged is not { } staged)
-            return result;
-
-        ArchiveSourceHandle? pin = null;
-        var transferred = false;
-        ArchiveCleanupResult? cleanup = null;
-        ArchiveStageFailure failure;
-        try
-        {
-            token.ThrowIfCancellationRequested();
-            pin = ArchiveSourceHandle.Open(staged.Path);
-            failure = pin.Failure;
-            if (pin.PinnedSource is { } source)
-            {
-                bool supported;
-                using (var stream = source.OpenReadStream())
-                    supported = stream.Length == request.Length &&
-                        await SavedImageArchive.IsSupportedAsync(stream, token).ConfigureAwait(false);
-                if (supported)
-                {
-                    token.ThrowIfCancellationRequested();
-                    var verified = result with { Staged = new VerifiedArchive(staged, pin) };
-                    transferred = true;
-                    return verified;
-                }
-                failure = ArchiveStageFailure.UnsupportedFormat;
-            }
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-            failure = ArchiveStageFailure.Canceled;
-        }
-        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or JsonException or
-            FormatException or OverflowException or ArgumentException)
-        {
-            failure = ArchiveStageFailure.UnsupportedFormat;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            failure = ArchiveStageFailure.Failed;
-        }
-        finally
-        {
-            if (!transferred)
-            {
-                pin?.Dispose();
-                cleanup = staged.Cleanup();
-                staged.Dispose();
-            }
-        }
-        return new(failure, Cleanup: cleanup);
+            return Task.FromResult(new ImageArchiveCheckResult(ArchiveStageFailure.InvalidPath));
+        return ImageArchiveChecker.CheckAsync(request, Limits, Host, progress, cancellationToken);
     }
 
-    // Keep deny-write/delete sharing on the validated bytes until WSLc has finished reading the path.
-    private sealed class VerifiedArchive(IStagedArchive archive, ArchiveSourceHandle pin) : IStagedArchive
-    {
-        public string Path => archive.Path;
-        public ArchiveCleanupResult CleanupResult => archive.CleanupResult;
-        public ArchiveCleanupResult Cleanup()
-        {
-            pin.Dispose();
-            return archive.Cleanup();
-        }
+    public Task<ImageLoadDiskSpace> MeasureDiskSpaceAsync(
+        IImageArchiveCheck check, string sessionDataFolder, CancellationToken cancellationToken) =>
+        ImageArchiveStaging.MeasureDiskSpaceAsync(
+            PinnedImageLoadStaging.StoreRoot(localCacheFolder()), check, sessionDataFolder, cancellationToken);
 
-        public void Dispose()
-        {
-            pin.Dispose();
-            archive.Dispose();
-        }
+    public Task<ImageLoadStageResult> StageAsync(
+        IImageArchiveCheck check, ImageLoadDiskSpace diskSpace, IProgress<ArchiveCopyProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromResult(new ImageLoadStageResult(ArchiveStageFailure.Canceled));
+        return ImageArchiveStaging.StageAsync(
+            PinnedImageLoadStaging.StoreRoot(localCacheFolder()), provisionPrivateCache: true, check, diskSpace, OpenSource,
+            progress, cancellationToken);
     }
 }

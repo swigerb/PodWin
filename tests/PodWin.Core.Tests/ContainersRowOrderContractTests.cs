@@ -210,6 +210,8 @@ public sealed class ContainersRowOrderContractTests
         {
             "{x:Bind local:ContainerRowText.CopyIdActionId(Id)}",
             "{x:Bind local:ContainerRowText.LogsActionId(Id)}",
+            "{x:Bind local:ContainerRowText.CopyFromActionId(Id)}",
+            "{x:Bind local:ContainerRowText.CopyToActionId(Id)}",
             "{x:Bind local:ContainerRowText.ShellActionId(Id)}",
             "{x:Bind local:ContainerRowText.ShellReasonId(Id)}",
             "{x:Bind local:ContainerRowText.StartActionId(Id)}",
@@ -232,7 +234,7 @@ public sealed class ContainersRowOrderContractTests
                 (string?)element.Attribute("AutomationProperties.AutomationId") is not
                     ("{x:Bind local:ContainerRowText.ShellReasonId(Id)}" or "{x:Bind local:ContainerRowText.ActionReasonId(Id)}"))
                 .ToArray();
-            Require(actionItems.Length == 7 && actionItems.All(element =>
+            Require(actionItems.Length == 9 && actionItems.All(element =>
                     element.Attribute("TabIndex") is null &&
                     element.Attribute("TabNavigation") is null &&
                     element.Attribute("TabFocusNavigation") is null &&

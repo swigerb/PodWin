@@ -41,7 +41,8 @@ public sealed class LocalizationTests
             "ImageDetailsConfigurationEntrypointLabel", "ImageDetailsConfigurationLabelsLabel", "ImageDetailsConfigurationVolumesLabel",
             "ShellUpdateDownloadSourceEffect", "ContainerRunFieldImage", "ContainerRunFieldName", "ContainerRunImageLabel.Text",
             "StorageSandboxTitle", "RetainedSandboxBatchFieldSandbox", "NetworksAttachFieldContainer", "NetworksAttachFieldAlias",
-            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay", "ImagePickerTagList.AutomationProperties.Name"
+            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay", "ImagePickerTagList.AutomationProperties.Name",
+            "ImageLoadFactFormat", "ImageLoadFactSystem", "ImageLoadFactTags"
         ],
         ["es-ES"] = [
             "SandboxPresetNameGitHubDocs",
@@ -85,7 +86,8 @@ public sealed class LocalizationTests
             "ShellUpdateDownloadSourceEffect", "SandboxDestinationFieldDestination", "ContainerRunFieldImage", "ContainerRunFieldCommand",
             "ContainerRunImageLabel.Text", "ContainerRunArguments.Header", "StorageTotal", "NetworksAttachFieldAlias",
             "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay",
-            "ImagePickerWindowMinute", "ImagePickerWindowMinutes"
+            "ImagePickerWindowMinute", "ImagePickerWindowMinutes",
+            "ImageLoadFactFormat", "ImageLoadRowSession"
         ],
         ["ja-JP"] = [
             "SandboxPresetNameGitHubDocs",
@@ -1628,7 +1630,9 @@ public sealed class LocalizationTests
             "ContainerDetailsCopyContainerId", "ContainerDetailsCopyImage", "ContainerDetailsFailed",
             "ContainerDetailsLoading", "ContainerDetailsNoEnvironment", "ContainerDetailsNotReported",
             "ContainerDetailsOverviewFormat", "ContainerDetailsPropertyCreated",
-            "ContainerDetailsPropertyExitCode", "ContainerDetailsPropertyId",
+            "ContainerDetailsPropertyExitCode", "ContainerDetailsPropertyHealth",
+            "ContainerDetailsPropertyHealthFailures", "ContainerDetailsPropertyHealthLastCheck",
+            "ContainerDetailsPropertyId",
             "ContainerDetailsPropertyImage", "ContainerDetailsPropertyMountDestinations",
             "ContainerDetailsPropertyName", "ContainerDetailsPropertyNetworkMode",
             "ContainerDetailsPropertyNetworks", "ContainerDetailsPropertyPorts",
@@ -2376,7 +2380,7 @@ public sealed class LocalizationTests
             PodWin.App.ContainerRowText.Summary("running", "Up"),
             PodWin.App.ContainerRowText.Facts("nginx", " "),
             PodWin.App.ContainerRowText.StateLabel("running"),
-            PodWin.App.ContainerRowText.StateStatus("Up")
+            PodWin.App.ContainerRowText.StateStatus("running", "Up")
         ]);
     }
 

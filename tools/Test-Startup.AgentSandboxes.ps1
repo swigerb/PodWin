@@ -875,7 +875,8 @@ function Assert-ConsentHostList([string] $Label, [object[]] $Hosts) {
     if (By-Id 'ConsentFieldLabel8') { throw "$Label showed more fields than the destinations layout has." }
 }
 
-# Hosts is $null for the 1.6.0 layout, an empty array for a request without hosts, and one entry per requested host otherwise.
+# Hosts is $null for the layout that ships while destinations are off, an empty array for a request without hosts, and one entry
+# per requested host otherwise.
 # RequireGated says that the text must be longer than the window (the smallest window), ReadGatedWithKeyboard reads a gated text
 # with Tab and End instead of the wheel and leaves the focus on the text, so that the caller's Enter shows that Cancel is the
 # default. A theme name has the dialog measured in that theme.
@@ -992,6 +993,7 @@ function Assert-LegacyCreateDialogLayout([string] $Title) {
 }
 
 function Assert-AgentOperationConsentJourney {
+    param([switch] $SmallestWindow)
     Initialize-KeyboardInput
     Initialize-PointerInput
     $createId = '95a95a95-0000-0000-0000-000000000001'
@@ -1001,8 +1003,9 @@ function Assert-AgentOperationConsentJourney {
     # The scenario asks for the three dialogs that ship while the switch is off first (a Create with its hosts in one field,
     # Execute and Destroy), then, with destinations available, a mixed request, the same mixed request again in Light and in Dark
     # (this journey chooses each theme before it is asked), a request for a host that is not allowed, a request without hosts,
-    # and last the allowed request that this journey accepts. The destinations Create dialogs list their hosts first. The window
-    # is at its smallest, so the mixed request is longer than the window and its primary action starts off.
+    # and last the allowed request that this journey accepts. The destinations Create dialogs list their hosts first. With
+    # -SmallestWindow the mixed request is longer than the window, so its primary action has to start off. -HumanTrialBusy
+    # answers the same requests in a window of the normal size, where the text can fit.
     $allowedRequest = @(@{ Host = 'api.github.com'; Allowed = $true })
     $notAllowedRequest = @(@{ Host = 'internal.example.com'; Allowed = $false })
     $mixedRequest = @($allowedRequest[0], $notAllowedRequest[0])
@@ -1028,14 +1031,14 @@ function Assert-AgentOperationConsentJourney {
     # Enter that follows cancels because Cancel is the default.
     Assert-AgentOperationDialog `
         $createTitle $createId 'not created' `
-        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts $mixedRequest -RequireGated -ReadGatedWithKeyboard
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts $mixedRequest -RequireGated:$SmallestWindow -ReadGatedWithKeyboard
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
 
     foreach ($theme in 'Light', 'Dark') {
         Set-DialogAppearance $theme
         Assert-AgentOperationDialog `
             $createTitle $createId 'not created' `
-            (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts $mixedRequest -RequireGated -Theme $theme
+            (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts $mixedRequest -RequireGated:$SmallestWindow -Theme $theme
         # The measurement scrolls the text, and UI Automation focuses what it scrolls, so Cancel is pressed here. Its default
         # focus was asserted before the measurement.
         Invoke-Button 'CloseButton'

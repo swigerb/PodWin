@@ -1809,6 +1809,192 @@ public sealed class OwnedSessionTests
         Assert.Equal(1, factory.Owner.RunCalls);
     }
 
+    private static readonly string tagImageId = "sha256:" + new string('a', 64);
+
+    [Fact]
+    public async Task ImageTagOwnerIsGivenOnlyForTheRunningPodWinSession()
+    {
+        var factory = new Factory();
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        Assert.Null(service.ImageTagOwnerFor(new RuntimeSession(29, Request.Name)));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        // The session is not known to run before an observation says so.
+        Assert.Null(service.ImageTagOwnerFor(lifecycle.Target));
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+
+        var owner = Assert.IsAssignableFrom<IImageTagOwner>(service.ImageTagOwnerFor(lifecycle.Target));
+
+        Assert.Equal(lifecycle.Target, owner.Target);
+        // Any other connection has no owner: not nothing, not another ID, not another name.
+        Assert.Null(service.ImageTagOwnerFor(null));
+        Assert.Null(service.ImageTagOwnerFor(lifecycle.Target with { Id = lifecycle.Target.Id + 1 }));
+        Assert.Null(service.ImageTagOwnerFor(lifecycle.Target with { Name = "Other" }));
+        factory.Owner.OffersTagRoute = false;
+        Assert.Null(service.ImageTagOwnerFor(lifecycle.Target));
+    }
+
+    [Fact]
+    public async Task AnOwnerWithoutASdkRouteGivesNoImageTagOwner()
+    {
+        var factory = new NoRunFactory();
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+
+        Assert.Null(service.ImageTagOwnerFor(lifecycle.Target));
+    }
+
+    [Fact]
+    public async Task TheImageTagOwnerSendsOnceWithTheExactNamesAndHoldsTheOwnerGateWhileTheCallIsInFlight()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var factory = new Factory();
+        factory.Owner.OnTagAsync = async _ =>
+        {
+            entered.TrySetResult();
+            await release.Task;
+        };
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        var owner = service.ImageTagOwnerFor(lifecycle.Target)!;
+
+        var pending = owner.TagImageAsync(tagImageId, "example/web:local", default);
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            // The SDK call is blocking, so the gate is held through it: nothing else reaches the owner meanwhile.
+            var plan = RunPlan(lifecycle.Target);
+            var other = await service.RunContainerAsync(plan, plan, lifecycle.Target, default);
+            Assert.Equal(OrdinaryContainerRunFailure.OwnerBusy, other.Failure);
+            Assert.Equal(0, factory.Owner.RunCalls);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        Assert.Equal(ImageMutationItemStatus.Succeeded, (await pending).Status);
+        Assert.Equal([(lifecycle.Target, tagImageId, "example/web:local")], factory.Owner.Tags);
+        // The gate is free again: the next send goes out.
+        await owner.TagImageAsync(tagImageId, "example/web:other", default);
+        Assert.Equal(2, factory.Owner.Tags.Count);
+    }
+
+    [Fact]
+    public async Task TheImageTagOwnerSendsNothingWhenTheSessionStoppedAfterItWasMade()
+    {
+        var factory = new Factory();
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        var owner = service.ImageTagOwnerFor(lifecycle.Target)!;
+        factory.Owner.SignalTerminated();
+
+        var error = await Assert.ThrowsAsync<ImageTagNotSentException>(() =>
+            owner.TagImageAsync(tagImageId, "example/web:local", default));
+
+        Assert.Equal(ImageTagNotSentReasons.SessionGone, error.Reason);
+        Assert.Empty(factory.Owner.Tags);
+    }
+
+    [Fact]
+    public async Task TheImageTagOwnerSendsNothingAfterTheServiceIsDisposed()
+    {
+        var factory = new Factory();
+        var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        var owner = service.ImageTagOwnerFor(lifecycle.Target)!;
+        await service.DisposeAsync();
+
+        var error = await Assert.ThrowsAsync<ImageTagNotSentException>(() =>
+            owner.TagImageAsync(tagImageId, "example/web:local", default));
+
+        Assert.Equal(ImageTagNotSentReasons.SessionGone, error.Reason);
+        Assert.Empty(factory.Owner.Tags);
+        Assert.Null(service.ImageTagOwnerFor(lifecycle.Target));
+    }
+
+    [Fact]
+    public async Task TheImageTagOwnerSendsNothingWhileAnotherOwnerOperationHoldsTheGate()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var factory = new Factory();
+        factory.Owner.OnRunAsync = async _ =>
+        {
+            entered.TrySetResult();
+            await release.Task;
+            return RunResult(OrdinaryContainerRunOutcome.Running);
+        };
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        var owner = service.ImageTagOwnerFor(lifecycle.Target)!;
+        var plan = RunPlan(lifecycle.Target);
+        var run = service.RunContainerAsync(plan, plan, lifecycle.Target, default);
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+            var error = await Assert.ThrowsAsync<ImageTagNotSentException>(() =>
+                owner.TagImageAsync(tagImageId, "example/web:local", default));
+
+            Assert.Equal(ImageTagNotSentReasons.OwnerBusy, error.Reason);
+            Assert.Empty(factory.Owner.Tags);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+        await run;
+    }
+
+    [Fact]
+    public async Task AnExceptionFromACallThatWentOutIsNotNotSentAndTheGateIsReleased()
+    {
+        var factory = new Factory();
+        factory.Owner.TagFailureAfterSending = new IOException("The SDK call came back with an error after it went out.");
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        var owner = service.ImageTagOwnerFor(lifecycle.Target)!;
+
+        await Assert.ThrowsAsync<IOException>(() => owner.TagImageAsync(tagImageId, "example/web:local", default));
+
+        Assert.Single(factory.Owner.Tags);
+        factory.Owner.TagFailureAfterSending = null;
+        Assert.Equal(ImageMutationItemStatus.Succeeded,
+            (await owner.TagImageAsync(tagImageId, "example/web:local", default)).Status);
+    }
+
+    [Fact]
+    public async Task ACancellationBeforeTheImageTagOwnerSendsSendsNothing()
+    {
+        var factory = new Factory();
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        var owner = service.ImageTagOwnerFor(lifecycle.Target)!;
+        using var canceled = new CancellationTokenSource();
+        await canceled.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            owner.TagImageAsync(tagImageId, "example/web:local", canceled.Token));
+
+        Assert.Empty(factory.Owner.Tags);
+    }
+
     [Theory]
     [InlineData("invalid-reference", "missing-request")]
     [InlineData("invalid-reference", "different-request")]
@@ -3471,7 +3657,7 @@ public sealed class OwnedSessionTests
         }
     }
 
-    private sealed class Owner : ISessionOwner, IImagePullOwner, IContainerRunOwner
+    private sealed class Owner : ISessionOwner, IImagePullOwner, IContainerRunOwner, IImageTagRoute
     {
         public event Action? Terminated;
         public bool Registered { get; set; }
@@ -3486,7 +3672,28 @@ public sealed class OwnedSessionTests
         public Func<CancellationToken, Task>? OnPullTokenAsync { get; set; }
         public Func<CancellationToken, Task<OrdinaryContainerRunResult>>? OnRunAsync { get; set; }
         public int RunCalls { get; private set; }
+        public bool OffersTagRoute { get; set; } = true;
+        public List<(RuntimeSession Target, string ImageId, string Reference)> Tags { get; } = [];
+        public Func<CancellationToken, Task>? OnTagAsync { get; set; }
+        public Exception? TagFailureAfterSending { get; set; }
         public SessionState ObservedState { get; set; }
+        public IImageTagOwner? CreateImageTagOwner(RuntimeSession target) =>
+            OffersTagRoute ? new TagOwner(this, target) : null;
+        private sealed class TagOwner(Owner owner, RuntimeSession target) : IImageTagOwner
+        {
+            public RuntimeSession Target => target;
+            public async Task<ImageMutationPortResult> TagImageAsync(
+                string exactImageId, string targetReference, CancellationToken token)
+            {
+                owner.Calls.Add("tag");
+                owner.Tags.Add((target, exactImageId, targetReference));
+                if (owner.OnTagAsync is not null)
+                    await owner.OnTagAsync(token);
+                if (owner.TagFailureAfterSending is not null)
+                    throw owner.TagFailureAfterSending;
+                return new(ImageMutationItemStatus.Succeeded);
+            }
+        }
         public void Start()
         {
             Calls.Add("start");

@@ -14,6 +14,7 @@
 }
 
 function Set-MinimumWindow {
+    param([switch] $UnderDialog)
     $script:phase = 'minimum window resize'
     $before = $window.Current.BoundingRectangle
     $transform = $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
@@ -41,6 +42,10 @@ function Set-MinimumWindow {
     }
     Write-Host ('MEASURED: minimum window bounds={0} (before={1}; ratio={2:F3}; expected 1.406)' -f $after, $before, $ratio)
 
+    if ($UnderDialog) {
+        Write-Host 'NOTE: the title bar has no drag region while a dialog is open, so it is not measured here. -MinimumSize measures it.'
+        return
+    }
     Assert-TitleBarCaptionAlignment 'minimum size'
     $buttonCondition = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)

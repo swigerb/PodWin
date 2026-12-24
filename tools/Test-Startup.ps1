@@ -4,10 +4,16 @@ Runs native UIA checks against a compiled, fake-only NativeSmoke payload.
 .DESCRIPTION
 ContainerDetails selects a bounded Light-theme details check instead of the
 general startup checks, including the exact three-tab set and visible text of
-published-port rows.
+published-port rows. Its container list also carries one container for each
+health state. After the general checks it opens the details of each of them and
+checks the Health, Failures in a row and Last health check values, and that no
+health command output reaches the inspect JSON.
 ContainerActions selects a full-ID, running synthetic container in Dark theme,
 opens and cancels Stop and Delete confirmations, verifies their exact target and
-default-off Delete options, and requires zero container mutations.
+default-off Delete options, and requires zero container mutations. Its list also
+carries the health containers. Before the confirmations it checks that three
+rows show Healthy, Unhealthy and Starting as an icon and a word, and that two
+rows show nothing.
 ContainerStart selects a full-ID, exited synthetic container, verifies Start is
 offered in row and details actions, accepts exact-target consent, and requires one
 Start and a refresh that observes Running.
@@ -212,8 +218,9 @@ Launches --native-smoke-managed-policy, a NativeSmoke-only fixture of an organiz
 .PARAMETER PullAndRun
 Drives "Pull & run" against the owned-session fixture (launch argument --native-smoke-pull-and-run, which runs alone and takes no -Language, -RightToLeft or -UnknownArchitecture). It creates and connects the PodWin-owned session and checks, on the Images page, that Pull & run and Pull only are offered only for a starter that keeps running, and Review pull only for any other starter and for a typed reference; that the review of Pull only has no second step; that declining the review of step 1 pulls nothing; and that declining the form of step 2, or declining its review, keeps the image and creates nothing. Nine synthetic starters then end in their own ways: one runs and shows its link, one exits at once, one is created and cannot start, one has its ID changed before the run, one cannot be pulled, one has a pull that ends without an answer, one is pulled but is not in the list, one is pulled and its list cannot be read, and PostgreSQL needs a password that the harness types with the keyboard. Each launch must end in one banner that names what happened to the image and to the container. The exact fake trace is the oracle: owned:image-pull, owned:image-pull-fail and owned:image-pull-unknown count the pulls, and owned:run-create and owned:run-start must stay as they were for every exit before the second confirmation. The port 8080 is in use on the fixture's PC, so the forms move to 8081 and say so. Last, at the 900 x 640 minimum window, the three buttons of the dialog and the line above them must be whole and not overlap. Run it once at 100 percent text, once with -ExpectTextScale 2, and once with -ExpectHighContrast. It rejects -Maximize. Fake-only.
 .PARAMETER ImageLoad
-Drives the dark image archive load journey against the owned-session fixture with a fake file picker and fake staging (no real picker, disk copy or WSLc). On Images it declines the load confirmation (no owned:image-load), then loads a synthetic archive that fails (owned:image-load-fail), one that is canceled with Cancel load (owned:image-load-cancel), and one that succeeds (owned:image-load), requiring the exact outcome text each time and one owned:image-load-cleanup per dispatched load.
-It checks the after-load snapshot message and verifies that the synthetic image appears only after Refresh. Fake-only.
+Drives the dark Load archive journey against the owned-session fixture with a fake file picker and fake staging (no real picker, disk copy or WSLc). One dialog with the steps of the load: the file, the check and the facts with the consent. It declines the dialog at its first step (nothing is read), checks a synthetic archive and cancels at the facts (the file is read and the space measured once and the file is let go of), and shows a refusal with Choose another file, an archive for another architecture (Load stays on), an archive that does not fit on the drive (the reason is the one line above the buttons and Load is off), and Stop while the file is read followed by a second check. The first button of a step is off for the double-click time of Windows after the step changed, so the journey waits for Load and reads it off only after the hold. Then it loads a synthetic archive that fails (owned:image-load-fail), one that is canceled with Cancel load (owned:image-load-cancel), and one that succeeds (owned:image-load), and requires the exact outcome text each time, one owned:image-load-cleanup per dispatched load, and one automatic inventory read per settled load. It shows the facts of an archive with a tag that the list has, and a load whose automatic read fails, with Refresh inventory that never loads again. The journey runs at the default window, at the smallest window with -MinimumSize and with -PseudoLocale, where every name that it looks for is the transformed text. Fake-only.
+.PARAMETER ImageTag
+Drives the Add a local tag journey against the owned-session fixture (--native-smoke-image-tag, which runs alone). It opens the dialog from the More button of the smoke image, and requires the review with the exact image, the exact name and the session, with Cancel in focus. The first button of the review is off for the double-click time of Windows after the step changed and then comes on: the journey looks at it right after the click and says so with a NOTE when the PC is too slow to see it. Cancel, Back, and Enter (in the name box it reviews, in the review it presses Cancel) add nothing (the exact trace of owned:image-tag stays). A name that another image has is refused beside the field with the short ID of that image; the image that has the name already reports Already tagged; a free name is added, one list read follows, and the list shows it. Docker reads docker.io/library/nginx:mine as nginx:mine, so the journey types the long spellings of a name that another image has (refused), of one that this image has (Already tagged) and of a free one (added), and requires that the review names the listed name, says so in one line, and that exactly that name goes out and appears in the list. A list that changed after the review sends nothing, and a tag whose check fails is reported as unknown and never repeated. It runs at the default window, at the smallest window with -MinimumSize and with -PseudoLocale. Fake-only.
 .PARAMETER Volumes
 Launches --native-smoke-volumes, a fixture that never fails an inventory read
 and can run alone or with -MinimumSize or -Maximize. It connects to the fake session, opens Volumes, proves
@@ -381,6 +388,7 @@ param(
     [switch] $ContainerActions,
     [switch] $ContainerStart,
     [switch] $ContainerRun,
+    [switch] $ContainerCopy,
     [switch] $PullAndRun,
     [switch] $ContainerShell,
     [switch] $PrerequisiteRetry,
@@ -493,6 +501,13 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
             throw ("Invalid native smoke scenario combination: -ContainerRun -{0}." -f $option)
         }
     }
+    # The app accepts --native-smoke-container-copy with the folder of its scenario. A language or the pseudo-locale only
+    # changes the text that it shows. Another architecture and right-to-left layout are not part of this scenario.
+    foreach ($option in @('UnknownArchitecture', 'RightToLeft')) {
+        if ($boundScenarios -contains 'ContainerCopy' -and $BoundParameters.ContainsKey($option)) {
+            throw ("Invalid native smoke scenario combination: -ContainerCopy -{0}." -f $option)
+        }
+    }
     # The app accepts --native-smoke-pull-and-run alone as well, and compares the English text of its dialogs.
     if ($boundScenarios -contains 'PullAndRun' -and $BoundParameters.ContainsKey('UnknownArchitecture')) {
         throw 'Invalid native smoke scenario combination: -PullAndRun -UnknownArchitecture.'
@@ -548,10 +563,15 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
         'AgentSandboxes+PseudoLocale' = 'AgentSandboxesPseudoLocale'
         'CommandPalette+PseudoLocale' = 'CommandPalettePseudoLocale'
         'ContainerActions+PseudoLocale' = 'ContainerActions'
+        'ContainerCopy+PseudoLocale' = 'ContainerCopy'
         'ContainerDetails+PseudoLocale' = 'ContainerDetailsPseudoLocale'
         'EmptyPicker+OwnedSession' = 'OwnedSessionEmptyPicker'
         'ImagePull+PseudoLocale' = 'ImagePull'
         'ImagePicker+MinimumSize' = 'ImagePicker'
+        'ImageLoad+MinimumSize' = 'ImageLoad'
+        'ImageLoad+PseudoLocale' = 'ImageLoad'
+        'ImageTag+MinimumSize' = 'ImageTag'
+        'ImageTag+PseudoLocale' = 'ImageTag'
         'ManagedPolicy+MinimumSize' = 'ManagedPolicy'
         'MinimumSize+Volumes' = 'Volumes'
         'PseudoLocale+Volumes' = 'Volumes'
@@ -604,6 +624,8 @@ $crashPreviewDirectory = $null
 $crashPreviewOwned = $false
 $missingGuideDirectory = $null
 $missingGuideOwned = $false
+$containerCopyOwned = $false
+$script:ContainerCopyRoot = $null
 # Set from the running app once the shell is ready.
 $script:NativeSmokeChannel = $null
 # Set by a journey that puts a value on screen that must not be saved, until the value is gone (Suspend-FailureCapture).
@@ -1174,6 +1196,7 @@ function Stop-CloseWithDialogWatchdog {
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerRun.ps1')
 
+. (Join-Path $PSScriptRoot 'Test-Startup.ContainerCopy.ps1')
 . (Join-Path $PSScriptRoot 'Test-Startup.PullAndRun.ps1')
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerShell.ps1')
 
@@ -1373,6 +1396,11 @@ try {
         $phase = 'missing guide payload'
         $path = New-MissingGuidePayload $path
     }
+    if ($ContainerCopy) {
+        $phase = 'container copy fixture'
+        $script:ContainerCopyRoot = New-ContainerCopyFixture
+        $containerCopyOwned = $true
+    }
     $phase = 'launch'
     # The crash preview crashes on purpose and expects its dialog, so only the other runs ask for a record.
     if (-not $CrashPreview) { Enable-PodWinCrashRecord }
@@ -1406,8 +1434,12 @@ try {
     if ($RetainedReusablePlainClose -or $RetainedReusableClose -or $RetainedReusableSettingsClose -or $RetainedReusableCancelRaceClose) { $startInfo.Arguments = '--native-smoke-retained-reusable' }
     if ($LargeInventory) { $startInfo.Arguments = '--native-smoke-large-inventory' }
     if ($ContainerActions) { $startInfo.Arguments = '--native-smoke-container-actions' }
+    if ($ContainerDetails -and -not $PseudoLocale) { $startInfo.Arguments = '--native-smoke-container-health' }
     if ($ContainerStart) { $startInfo.Arguments = '--native-smoke-container-start' }
     if ($ContainerRun) { $startInfo.Arguments = '--native-smoke-container-run' }
+    if ($ContainerCopy) {
+        $startInfo.Arguments = '--native-smoke-container-copy "--native-smoke-copy-root=' + $script:ContainerCopyRoot + '"'
+    }
     if ($PullAndRun) { $startInfo.Arguments = '--native-smoke-pull-and-run' }
     if ($ContainerShell) { $startInfo.Arguments = '--native-smoke-container-shell' }
     if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }
@@ -1517,7 +1549,9 @@ try {
             SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Maximized)
     }
     if ($MinimumSize -or $DialogGeometry -or $PseudoLocale -or $LongSessionName -or $UnknownArchitecture) { Set-MinimumWindow }
-    if ($RetainedStorage -or $SandboxDestinations -or $AgentOperationConsent) { Set-MinimumWindow }
+    if ($RetainedStorage -or $SandboxDestinations) { Set-MinimumWindow }
+    # The first request of the agent opens its dialog while PodWin starts.
+    if ($AgentOperationConsent) { Set-MinimumWindow -UnderDialog }
     if ($StorageInsights) { Set-MinimumWindow }
     Write-Host "Maximize=$Maximize; Native window bounds: $($window.Current.BoundingRectangle)"
     if ($Maximize) {
@@ -1709,7 +1743,7 @@ try {
 
     if ($AgentOperationConsent) {
         $phase = 'Agent sandbox operation consent journey'
-        Assert-AgentOperationConsentJourney
+        Assert-AgentOperationConsentJourney -SmallestWindow
         return
     }
 
@@ -1793,6 +1827,7 @@ try {
     if ($ContainerDetails) {
         $phase = 'synthetic container details'
         if ($PseudoLocale) { Assert-PseudoLocaleContainerDetails }
+        elseif ($Language) { Assert-ContainerDetailsInLanguage }
         else { Assert-ContainerDetails }
         return
     }
@@ -1810,6 +1845,11 @@ try {
     if ($ContainerRun) {
         $phase = 'synthetic container run'
         Assert-ContainerRun
+        return
+    }
+    if ($ContainerCopy) {
+        $phase = 'synthetic container copy'
+        Assert-ContainerCopy
         return
     }
     if ($PullAndRun) {
@@ -2610,7 +2650,7 @@ finally {
                         Invoke-Button 'PrimaryButton'
                     }
                     elseif ($OwnedSession -or $Events -or $ImagePull -or $ImagePicker -or
-                            $resolvedScenario -eq 'ImageTag' -or $resolvedScenario -eq 'ImageLoad' -or $LateTermination -or $ContainerRun -or $PullAndRun -or $ContainerShell) {
+                            $resolvedScenario -eq 'ImageTag' -or $resolvedScenario -eq 'ImageLoad' -or $LateTermination -or $ContainerRun -or $PullAndRun -or $ContainerShell -or $ContainerCopy) {
                         $exitTitle = Get-ExpectedUiText (
                             Get-ResourceValue 'OwnedSessionExitTitle')
                         $null = Wait-ForUi { Visible-Name $exitTitle } 'owned-session exit consent'
@@ -2683,6 +2723,10 @@ finally {
         if ($missingGuideOwned) {
             try { Remove-OwnedMissingGuidePayload $missingGuideDirectory }
             catch { Write-Warning "Missing-guide payload cleanup failed; inspect and remove it manually: $missingGuideDirectory" }
+        }
+        if ($containerCopyOwned) {
+            try { Remove-ContainerCopyFixture $script:ContainerCopyRoot }
+            catch { Write-Warning "Container copy fixture cleanup failed; inspect and remove it manually: $($script:ContainerCopyRoot)" }
         }
     }
     if ($failed) { exit 1 }

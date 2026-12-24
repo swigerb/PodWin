@@ -79,7 +79,9 @@ public sealed class NativeSmokeRefreshFailureTests
         model.Apply(inventory.Containers, inventory.CapturedAt);
         var trace = fake.Trace;
 
-        await model.MutateAsync(Assert.Single(model.Items), ContainerMutationAction.Delete,
+        await model.MutateAsync(
+            Assert.Single(model.Items, row => row.Id == NativeSmokeRuntime.ContainerActionsId),
+            ContainerMutationAction.Delete,
             (_, _) => Task.FromResult<ContainerMutationOptions?>(new(false, false)),
             (session, action, id, options, context, token) =>
                 connection.MutateContainerAsync(session, action, id, options, context, token),
@@ -90,7 +92,10 @@ public sealed class NativeSmokeRefreshFailureTests
         await model.ReadInventoryAsync(token => connection.RefreshAsync(external, token), default);
         AssertConfirmed(model.Outcome, "Container deleted");
         Assert.Contains($"$deletedTrace = \"$failedRefreshTrace,{Delta(fake, ref trace)}\"", harness, StringComparison.Ordinal);
-        Assert.Empty(model.Items);
+        // Only the deleted container leaves. The others stay, as they do in a real list.
+        Assert.DoesNotContain(model.Items, row => row.Id == NativeSmokeRuntime.ContainerActionsId);
+        Assert.Equal(NativeSmokeRuntime.HealthContainers.Select(row => row.Name).Order(),
+            model.Items.Select(row => row.Name).Order());
         Assert.Equal(1, fake.ContainerMutations);
     }
 

@@ -185,6 +185,47 @@ containers whose IDs share a prefix still get distinct IDs. An ID that is not
 1-64 hexadecimal characters uses an ``id-`` suffix followed by 16 lowercase hex
 characters of the ID's SHA-256 hash, and a missing ID uses ``none``.
 
+A running container with a health check shows its health in the row as an icon
+and a localized word: **Healthy**, **Unhealthy** or **Starting**. The icon is
+hidden from assistive technology. The icon and the word sit in one element,
+named ``Health: <word>``, with the ``ContainerHealthCell_`` prefix and the same
+full-ID suffix. The row's name carries that name once, in place of the engine's
+English health word, which the row no longer repeats in its status text. A row
+without a word has no such element. In **Details**, the **Overview** rows
+``Health``, ``HealthFailures`` and ``HealthLastCheck`` use the property grid's
+value and label IDs. An icon beside the value repeats the word and is hidden
+from assistive technology, so the state is never conveyed by color or icon
+alone.
+
+The row menu items **Copy from container…** and **Copy to container…** use the
+``ContainerCopyFromAction_`` and ``ContainerCopyToAction_`` prefixes and the same
+full-ID suffix, and their accessible names begin with the visible label. An item
+that is off keeps its name and carries the reason as its help text and as a
+tooltip. The two dialogs are ``ContainerCopyFromDialog`` and
+``ContainerCopyToDialog``. Both open with **Cancel** as the default button and
+move focus to the path field. Their controls are ``ContainerCopyFromPath``,
+``ContainerCopyFromBrowse``, ``ContainerCopyFromLimit``,
+``ContainerCopyToChooseFile``, ``ContainerCopyToChooseFolder`` and
+``ContainerCopyToFolder``. The two choose buttons sit in a row that wraps, so a
+long label or a large text size moves the second one to a new line.
+A problem with an entry shows in an assertive error
+bar (``ContainerCopyFromIssue`` or ``ContainerCopyToIssue``). After **Review copy…** is refused,
+the focus goes to the control that fixes the problem: **Choose folder…**, **Choose file…**, or the field
+for the path or the folder in the container. The dialog then brings the bar into view without animation, with the reveal that
+the forms share (``ScrollReveal``, as in the Run form): it waits for the layout that opens the bar and never moves the focus. A source that can't be copied is brought into view the same way when it is chosen. The
+review is the shared consent dialog, with **Cancel** as the
+default. The review of a copy into a container opens with one line, **Can replace or delete items
+in the container.** (``ConsentConsequence``), and **Copy** is described with the same words. The question about a name that is already in use is
+``ContainerCopyClashDialog`` with ``ContainerCopyClashKeepBoth`` (the default),
+``ContainerCopyClashReplace`` (only when it is allowed) and
+``ContainerCopyClashCancel``; Esc cancels. The three buttons share one row, and
+each wraps its text when the label is long or the text is large. While a copy runs, the inline panel
+``ContainerCopyProgress`` shows ``ContainerCopyProgressTitle``,
+``ContainerCopyProgressBar``, ``ContainerCopyProgressDetail`` and the button
+``ContainerCopyCancel``. The panel is not a live region, so Narrator doesn't
+repeat its progress. The result of the copy is announced once, by the page's
+result banner, and ``ContainerCopyOpenFolder`` is the button that can follow it.
+
 The shell's PodWin session actions use localized accessible names and
 stable IDs: **Create session** (M), **Reconnect** (F), **Check state** (H) and
 **Terminate** (Y). The flyout shows only the actions that apply to the current
@@ -343,6 +384,33 @@ so it does not speak when the louder voice is gone. ``VoiceOrder`` in
   looks the same says nothing.
 * A result that a dialog already gave, such as the result of **Try in sandbox**,
   is shown on the page without being said again.
+
+The dialog of **Load archive** has two lines that can speak, the status and the reason.
+They are never on screen together, so a moment has one voice: the status is cleared before
+a reason is set, and a step that has a reason has no status. The status says what is going
+on, then that the check is done or stopped. Its byte count moves, so it names its step in
+``controls:LiveText.Phase`` and is read when the step changes, not for every count. The
+reason sits in the line above the buttons, which never scrolls away, and is read when it
+appears. It says why **Load** is off or why PodWin does not load the file. **Cancel** is the
+default button of every step and gets the focus after each change of step, and while the
+file is read the same button is **Stop**. After each change of step the first button
+(**Check file**, then **Load**) stays off for the double-click time of Windows, at most one
+second, so the second click of a double click cannot press the button of the next step; the
+focus is on **Cancel** meanwhile. The facts, the notes and the consent are plain
+text in an area that takes the focus, so the keyboard can scroll it at large text. The
+dialog of **Add local tag** has one line that speaks, the reason beside the name field. It
+says the same reason again when the person selects **Review tag…** again, or presses Enter
+in the name box, which does the same. The reason is not also the description of the field
+(``AutomationProperties.DescribedBy`` holds only the help of the field), so it is read once
+when it appears and not again when the focus comes back to the field. Whether Narrator
+treats a description this way, and whether Enter in the name box reaches **Review tag…**
+inside a ``ContentDialog`` on every build of Windows, only a real PC proves. In the first
+step of that dialog **Review tag…** is the default button, and Enter in the name box is
+handled by the box itself, so a name that was typed is never lost to a closed dialog. In the
+second step **Cancel** is the default button and has the focus. The consent names the listed
+name, and a line of the review says so when the typed name was longer. A late tick of the
+timer that samples the progress, and the timer that turns the first button on again, do
+nothing once the window began to close (``AppShutdown``).
 
 Setting up and switching the PodWin session add no rule of their own. They add
 these rows to the voices above:

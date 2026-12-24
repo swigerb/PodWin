@@ -1505,6 +1505,167 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
     <value>View container logs</value>
     <comment>Accessible name for the container logs action.</comment>
   </data>
+  <data name="ContainerCopyFromAction.Text" xml:space="preserve"><value>Copy from container…</value><comment>Row menu item. Opens the dialog for copying one file or folder of the container to this PC.</comment></data>
+  <data name="ContainerCopyFromAction.AutomationProperties.Name" xml:space="preserve"><value>Copy from container: save a file or folder of the container on this PC</value></data>
+  <data name="ContainerCopyToAction.Text" xml:space="preserve"><value>Copy to container…</value><comment>Row menu item. Opens the dialog for copying one file or folder of this PC into the container.</comment></data>
+  <data name="ContainerCopyToAction.AutomationProperties.Name" xml:space="preserve"><value>Copy to container: send a file or folder of this PC into the container</value></data>
+  <data name="ContainersActionUnavailableCopyOwner" xml:space="preserve"><value>Copying files works only in the session that PodWin created, and only while it is running.</value></data>
+  <data name="ContainersActionUnavailableCopyManaged" xml:space="preserve"><value>Managed in Agent Sandboxes. Files can't be copied from here.</value></data>
+  <data name="ContainersActionUnavailableCopyCapability" xml:space="preserve"><value>Copying files is unavailable: {0}</value></data>
+  <data name="ContainersActionUnavailableCopyStopped" xml:space="preserve"><value>Copying files from or to a container that isn't running needs WSLc 3.0.4 or later. Start the container first.</value></data>
+  <data name="ContainerCopyOpenFolder.Content" xml:space="preserve"><value>Open folder</value></data>
+  <data name="ContainerCopyOpenFolder.AutomationProperties.Name" xml:space="preserve"><value>Open folder: show the copied files in File Explorer</value></data>
+  <data name="ContainerCopyOpenFolderFailedTitle" xml:space="preserve"><value>Couldn't open the folder</value></data>
+  <data name="ContainerCopyOpenFolderFailedMessage" xml:space="preserve"><value>Open the folder yourself in File Explorer. The copied files are still there.</value></data>
+  <data name="ContainerCopyProgressPanel.AutomationProperties.Name" xml:space="preserve"><value>Copy in progress</value></data>
+  <data name="ContainerCopyProgressBar.AutomationProperties.Name" xml:space="preserve"><value>Copy progress</value></data>
+  <data name="ContainerCopyProgressCancel.Content" xml:space="preserve"><value>Cancel copy</value></data>
+  <data name="ContainerCopyProgressCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancel copy: stop the copy that is running</value></data>
+  <data name="ContainerCopyFromDialog.Title" xml:space="preserve"><value>Copy from the container</value></data>
+  <data name="ContainerCopyFromDialog.PrimaryButtonText" xml:space="preserve"><value>Review copy…</value><comment>Advances to the separate confirmation. Nothing is copied from this button.</comment></data>
+  <data name="ContainerCopyFromDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ContainerCopyFromPath.Header" xml:space="preserve"><value>Path in the container</value></data>
+  <data name="ContainerCopyFromPath.PlaceholderText" xml:space="preserve"><value>/home/user/report.txt</value></data>
+  <data name="ContainerCopyFromPath.AutomationProperties.Name" xml:space="preserve"><value>Path in the container: the file or folder to copy</value></data>
+  <data name="ContainerCopyFromPath.AutomationProperties.HelpText" xml:space="preserve"><value>An absolute path that starts with a slash. PodWin copies this one file or folder.</value></data>
+  <data name="ContainerCopyFromFolderLabel.Text" xml:space="preserve"><value>Save into this folder on this PC</value></data>
+  <data name="ContainerCopyFromBrowse.Content" xml:space="preserve"><value>Choose folder…</value></data>
+  <data name="ContainerCopyFromBrowse.AutomationProperties.Name" xml:space="preserve"><value>Choose folder: pick the folder on this PC to save into</value></data>
+  <data name="ContainerCopyFromLimit.Header" xml:space="preserve"><value>Size limit</value></data>
+  <data name="ContainerCopyFromLimit.AutomationProperties.Name" xml:space="preserve"><value>Size limit of the copy</value></data>
+  <data name="ContainerCopyFromLimit.AutomationProperties.HelpText" xml:space="preserve"><value>PodWin refuses a copy that is larger than this.</value></data>
+  <data name="ContainerCopyLimit100MB.Content" xml:space="preserve"><value>Up to 100 MB</value></data>
+  <data name="ContainerCopyLimit1GB.Content" xml:space="preserve"><value>Up to 1 GB</value></data>
+  <data name="ContainerCopyLimit10GB.Content" xml:space="preserve"><value>Up to 10 GB</value></data>
+  <data name="ContainerCopyLimit100GB.Content" xml:space="preserve"><value>Up to 100 GB</value></data>
+  <data name="ContainerCopyFromSignpost.Text" xml:space="preserve"><value>Next, you review what PodWin will copy. Nothing is copied until you confirm.</value></data>
+  <data name="ContainerCopyFromIssue.AutomationProperties.Name" xml:space="preserve"><value>Copy problem</value></data>
+  <data name="ContainerCopyToDialog.Title" xml:space="preserve"><value>Copy to the container</value></data>
+  <data name="ContainerCopyToDialog.PrimaryButtonText" xml:space="preserve"><value>Review copy…</value><comment>Advances to the separate confirmation. Nothing is copied from this button.</comment></data>
+  <data name="ContainerCopyToDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ContainerCopyToSourceLabel.Text" xml:space="preserve"><value>From this PC</value></data>
+  <data name="ContainerCopyToChooseFile.Content" xml:space="preserve"><value>Choose file…</value></data>
+  <data name="ContainerCopyToChooseFile.AutomationProperties.Name" xml:space="preserve"><value>Choose file: pick the file on this PC to copy</value></data>
+  <data name="ContainerCopyToChooseFolder.Content" xml:space="preserve"><value>Choose folder…</value></data>
+  <data name="ContainerCopyToChooseFolder.AutomationProperties.Name" xml:space="preserve"><value>Choose folder: pick the folder on this PC to copy</value></data>
+  <data name="ContainerCopyToFolder.Header" xml:space="preserve"><value>Folder in the container</value></data>
+  <data name="ContainerCopyToFolder.PlaceholderText" xml:space="preserve"><value>/home/user</value></data>
+  <data name="ContainerCopyToFolder.AutomationProperties.Name" xml:space="preserve"><value>Folder in the container</value></data>
+  <data name="ContainerCopyToFolder.AutomationProperties.HelpText" xml:space="preserve"><value>An absolute path of a folder that exists in the container. Files with the same names in the container are replaced. If a folder there has the name of a file that you send, the folder is deleted with everything in it. A folder with the same name as yours keeps its other files, and its owner becomes root.</value></data>
+  <data name="ContainerCopyToSignpost.Text" xml:space="preserve"><value>Next, you review what PodWin will copy. Nothing is copied until you confirm.</value></data>
+  <data name="ContainerCopyToIssue.AutomationProperties.Name" xml:space="preserve"><value>Copy problem</value></data>
+  <data name="ContainerCopyClashTitle" xml:space="preserve"><value>This name is already in use</value></data>
+  <data name="ContainerCopyClashKeepBoth" xml:space="preserve"><value>Keep both</value></data>
+  <data name="ContainerCopyClashReplace" xml:space="preserve"><value>Replace</value></data>
+  <data name="ContainerCopyClashCancel" xml:space="preserve"><value>Cancel copy</value></data>
+  <data name="ContainerCopyClashMessage" xml:space="preserve"><value>"{0}" already exists in {1}.</value><comment>{0} is the name of the file or folder that the copy would create. {1} is the folder on this PC.</comment></data>
+  <data name="ContainerCopyClashExplanation" xml:space="preserve"><value>Keep both saves the copy under a new name. Replace deletes the existing file and puts the copy in its place.</value></data>
+  <data name="ContainerCopyClashExplanationNoReplace" xml:space="preserve"><value>Keep both saves the copy under a new name. PodWin replaces an existing item only when both are single files.</value></data>
+  <data name="ContainerCopyContainerLabel" xml:space="preserve"><value>{0} ({1})</value><comment>{0} is the container name and {1} is the short container ID.</comment></data>
+  <data name="ContainerCopyFieldContainer" xml:space="preserve"><value>Container</value></data>
+  <data name="ContainerCopyFieldContainerId" xml:space="preserve"><value>Container ID</value></data>
+  <data name="ContainerCopyFieldSession" xml:space="preserve"><value>Session</value></data>
+  <data name="ContainerCopyFieldContainerPath" xml:space="preserve"><value>Path in the container</value></data>
+  <data name="ContainerCopyFieldTargetFolder" xml:space="preserve"><value>Folder on this PC</value></data>
+  <data name="ContainerCopyFieldLimit" xml:space="preserve"><value>Size limit</value></data>
+  <data name="ContainerCopyFieldSource" xml:space="preserve"><value>Source on this PC</value></data>
+  <data name="ContainerCopyFieldContents" xml:space="preserve"><value>Contents</value></data>
+  <data name="ContainerCopyContentsValue" xml:space="preserve"><value>Files: {0}. Folders: {1}. Total size: {2}.</value></data>
+  <data name="ContainerCopyFieldContainerFolder" xml:space="preserve"><value>Folder in the container</value></data>
+  <data name="ContainerCopyFromReviewTitle" xml:space="preserve"><value>Copy from this container?</value></data>
+  <data name="ContainerCopyFromReviewExplanation" xml:space="preserve"><value>PodWin asks WSLc for this path and saves it into the folder you chose. It runs nothing from the container. PodWin checks everything that comes out before it keeps it, and refuses links, devices, names that Windows can't store, and anything above the size limit. A refused copy saves nothing, and PodWin removes its temporary folder or tells you where it is. If the folder already has an item with this name, PodWin asks you what to do first. Saved files are marked as downloaded where the drive allows it, so Windows treats them with care.</value></data>
+  <data name="ContainerCopyFromReviewNoMarks" xml:space="preserve"><value>This drive can't mark files as downloaded, so Windows won't warn you before you open them.</value></data>
+  <data name="ContainerCopyToReviewTitle" xml:space="preserve"><value>Copy into this container?</value></data>
+  <data name="ContainerCopyToReviewExplanation" xml:space="preserve"><value>PodWin sends exactly this file or folder into the folder of the container. Files with the same names in the container are replaced. If a folder there has the name of a file that you send, the folder is deleted with everything in it. A folder with the same name as yours keeps its other files, and its owner becomes root. WSLc can't ask first, and PodWin can't undo it. The files belong to root with mode 0644, and folders with mode 0755, so you may need chmod or chown in the container. PodWin refuses links, devices, and anything that changes while it is read.</value></data>
+  <data name="ContainerCopyToReviewTag" xml:space="preserve"><value>Can replace or delete items in the container.</value><comment>The one-line tag above the fields of the review of a copy into a container. The primary button, Copy, is described with it.</comment></data>
+  <data name="ContainerCopyOnlineOnlyOne" xml:space="preserve"><value>{0:N0} file is only online. Windows downloads it while PodWin copies.</value><comment>{0} is the number of files, here 1. A cloud service such as OneDrive keeps the file, and it is not on this PC yet.</comment></data>
+  <data name="ContainerCopyOnlineOnlyMany" xml:space="preserve"><value>{0:N0} files are only online. Windows downloads them while PodWin copies.</value><comment>{0} is the number of files. A cloud service such as OneDrive keeps them, and they are not on this PC yet.</comment></data>
+  <data name="ContainerCopyToReplaceNotice" xml:space="preserve"><value>Files with the same names in the container are replaced. If a folder there has the name of a file that you send, the folder is deleted with everything in it. A folder with the same name as yours keeps its other files, and its owner becomes root.</value><comment>What a copy into a container replaces and deletes. ContainerCopyToReviewExplanation and the help text of the folder field contain these sentences word for word, and a test keeps them equal.</comment></data>
+  <data name="ContainerCopyConfirm" xml:space="preserve"><value>Copy</value></data>
+  <data name="ContainerCopyCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ContainerCopyProgressTitleFrom" xml:space="preserve"><value>Copying from {0}</value><comment>{0} is the container name.</comment></data>
+  <data name="ContainerCopyProgressTitleTo" xml:space="preserve"><value>Copying into {0}</value><comment>{0} is the container name.</comment></data>
+  <data name="ContainerCopyProgressStarting" xml:space="preserve"><value>Starting…</value></data>
+  <data name="ContainerCopyProgressOf" xml:space="preserve"><value>{0} of {1}</value><comment>{0} is the size copied so far and {1} is the total size.</comment></data>
+  <data name="ContainerCopyProgressSoFar" xml:space="preserve"><value>Files so far: {0}. Size so far: {1}.</value></data>
+  <data name="ContainerCopyUnavailableTitle" xml:space="preserve"><value>Copy isn't available</value></data>
+  <data name="ContainerCopyUnavailableDetail" xml:space="preserve"><value>The session that PodWin created isn't running or can't copy files now. Nothing was copied.</value></data>
+  <data name="ContainerCopyContainerGoneTitle" xml:space="preserve"><value>The container is gone</value></data>
+  <data name="ContainerCopyContainerGoneDetail" xml:space="preserve"><value>{0} isn't in the session any more, so nothing was copied.</value><comment>{0} is the container name.</comment></data>
+  <data name="ContainerCopyStoppedTitle" xml:space="preserve"><value>Start the container first</value></data>
+  <data name="ContainerCopyStoppedDetail" xml:space="preserve"><value>{0} isn't running. This version of WSLc can't reach the volumes of a container that isn't running, so a copy could miss files or put them in the wrong place. Start the container, or update WSLc to 3.0.4 or later. Nothing was copied.</value><comment>{0} is the container name.</comment></data>
+  <data name="ContainerCopyTryAgain" xml:space="preserve"><value>Check the session, then try again.</value></data>
+  <data name="ContainerCopyRefreshHint" xml:space="preserve"><value>Refresh the list to see which containers are there.</value></data>
+  <data name="ContainerCopyCleanupDone" xml:space="preserve"><value>PodWin removed its temporary files.</value></data>
+  <data name="ContainerCopyCleanupFailed" xml:space="preserve"><value>PodWin couldn't remove its temporary folder, {0}. You can delete it yourself.</value><comment>{0} is the full path of the temporary folder.</comment></data>
+  <data name="ContainerCopyFromDoneTitle" xml:space="preserve"><value>Copied from the container</value></data>
+  <data name="ContainerCopyFromDoneDetail" xml:space="preserve"><value>Saved {0} from {1} to {2}. Files: {3}. Folders: {4}. Total size: {5}.</value><comment>{0} is the name of the copied file or folder, {1} the container name, {2} the path on this PC, {3} the number of files, {4} the number of folders and {5} the total size.</comment></data>
+  <data name="ContainerCopyKeptBoth" xml:space="preserve"><value>The item that was there is unchanged.</value></data>
+  <data name="ContainerCopyReplaced" xml:space="preserve"><value>The file that was there is replaced.</value></data>
+  <data name="ContainerCopyAccessNotRestored" xml:space="preserve"><value>PodWin couldn't give the saved item the permissions of this folder, so only you and Windows can open it.</value></data>
+  <data name="ContainerCopyMarksMissing" xml:space="preserve"><value>Files without the mark of the web: {0}. This drive can't keep it, so Windows won't warn you before you open them.</value><comment>{0} is the number of files.</comment></data>
+  <data name="ContainerCopyFromCanceledTitle" xml:space="preserve"><value>Copy canceled</value></data>
+  <data name="ContainerCopyFromCanceledDetail" xml:space="preserve"><value>Nothing was saved, and PodWin removed its temporary files.</value></data>
+  <data name="ContainerCopyFromCanceledLeft" xml:space="preserve"><value>Nothing was saved. PodWin couldn't remove its temporary folder, {0}. You can delete it yourself.</value><comment>{0} is the full path of the temporary folder.</comment></data>
+  <data name="ContainerCopyFromNotStartedTitle" xml:space="preserve"><value>PodWin didn't start the copy</value></data>
+  <data name="ContainerCopyPodWinStoppedTitle" xml:space="preserve"><value>PodWin stopped the copy</value><comment>Title of a result for both directions: PodWin ended a copy after WSLc started, or after some files may have reached the container.</comment></data>
+  <data name="ContainerCopyFromRefusedTitle" xml:space="preserve"><value>PodWin refused what the container sent</value></data>
+  <data name="ContainerCopyRefusedUnchanged" xml:space="preserve"><value>Nothing was saved, and the folder is the way it was.</value></data>
+  <data name="ContainerCopyFromNotFoundTitle" xml:space="preserve"><value>Path not found in the container</value></data>
+  <data name="ContainerCopyFromNotFoundDetail" xml:space="preserve"><value>{0} doesn't exist in the container. Check the path and try again.</value><comment>{0} is the path that the person entered.</comment></data>
+  <data name="ContainerCopyFromFailedTitle" xml:space="preserve"><value>Copy didn't finish</value></data>
+  <data name="ContainerCopyFromFailedDetail" xml:space="preserve"><value>WSLc stopped before the copy was complete, or PodWin couldn't write to the folder. Nothing was saved.</value></data>
+  <data name="ContainerCopyToDoneTitle" xml:space="preserve"><value>Copied to the container</value></data>
+  <data name="ContainerCopyToDoneDetail" xml:space="preserve"><value>Copied {0} into {1} in {2}. Files: {3}. Folders: {4}. Total size: {5}.</value><comment>{0} is the name of the copied file or folder, {1} the folder in the container, {2} the container name, {3} the number of files, {4} the number of folders and {5} the total size.</comment></data>
+  <data name="ContainerCopyToPartial" xml:space="preserve"><value>Some of the files may already be in {0}. PodWin doesn't remove them.</value><comment>{0} is the folder in the container.</comment></data>
+  <data name="ContainerCopyToIncomplete" xml:space="preserve"><value>{0} may be incomplete.</value><comment>{0} is the full path in the container of a file whose data may not have arrived whole, because the copy stopped while it was sent.</comment></data>
+  <data name="ContainerCopyToCanceledTitle" xml:space="preserve"><value>Copy canceled</value></data>
+  <data name="ContainerCopyToRefusedTitle" xml:space="preserve"><value>PodWin didn't copy this</value></data>
+  <data name="ContainerCopyToRefusedUnchanged" xml:space="preserve"><value>Nothing was sent to the container.</value></data>
+  <data name="ContainerCopyToNotFoundTitle" xml:space="preserve"><value>Folder not found in the container</value></data>
+  <data name="ContainerCopyToNotFoundDetail" xml:space="preserve"><value>{0} doesn't exist in the container. Choose a folder that exists.</value><comment>{0} is the folder that the person entered.</comment></data>
+  <data name="ContainerCopyToFailedTitle" xml:space="preserve"><value>Copy didn't finish</value></data>
+  <data name="ContainerCopyToFailedDetail" xml:space="preserve"><value>WSLc stopped before the copy was complete.</value></data>
+  <data name="ContainerCopyReasonLink" xml:space="preserve"><value>The container sent a link. PodWin never creates links on this PC.</value></data>
+  <data name="ContainerCopyReasonDevice" xml:space="preserve"><value>The container sent a device or another special file. PodWin never creates those on this PC.</value></data>
+  <data name="ContainerCopyReasonNameEscapes" xml:space="preserve"><value>The container sent a name that points outside the folder you chose.</value></data>
+  <data name="ContainerCopyReasonOtherName" xml:space="preserve"><value>The container sent something other than the path you asked for.</value></data>
+  <data name="ContainerCopyReasonWindowsName" xml:space="preserve"><value>The container sent a name that Windows can't store, or a path that is too long.</value></data>
+  <data name="ContainerCopyReasonSameName" xml:space="preserve"><value>The container sent two names that Windows treats as the same.</value></data>
+  <data name="ContainerCopyReasonTooManyEntries" xml:space="preserve"><value>The copy has more than {0:N0} files and folders.</value></data>
+  <data name="ContainerCopyReasonTooManyBytes" xml:space="preserve"><value>The copy is larger than your limit of {0}.</value></data>
+  <data name="ContainerCopyReasonNoSpace" xml:space="preserve"><value>The drive needs at least {0} of free space for a copy.</value></data>
+  <data name="ContainerCopyReasonTargetMissing" xml:space="preserve"><value>The folder you chose doesn't exist any more.</value></data>
+  <data name="ContainerCopyReasonTargetStorage" xml:space="preserve"><value>The folder you chose is inside PodWin's own storage.</value></data>
+  <data name="ContainerCopyReasonNotAnArchive" xml:space="preserve"><value>WSLc sent something that isn't a valid archive of files.</value></data>
+  <data name="ContainerCopyReasonFolderChanged" xml:space="preserve"><value>Something changed a folder that PodWin was writing to, so PodWin stopped.</value></data>
+  <data name="ContainerCopyReasonMarkFailed" xml:space="preserve"><value>PodWin couldn't mark a file as downloaded on this drive.</value></data>
+  <data name="ContainerCopyReasonDriveChanged" xml:space="preserve"><value>This drive can't mark files as downloaded, and the review didn't say so. Start the copy again to see a new review.</value></data>
+  <data name="ContainerCopyUploadReasonMissing" xml:space="preserve"><value>The file or folder doesn't exist any more.</value></data>
+  <data name="ContainerCopyUploadReasonUnreadable" xml:space="preserve"><value>PodWin can't read the file or folder, or another program is writing to it.</value></data>
+  <data name="ContainerCopyUploadReasonLink" xml:space="preserve"><value>It contains a link or a junction, and PodWin never follows links.</value></data>
+  <data name="ContainerCopyUploadReasonSpecial" xml:space="preserve"><value>It contains a device or another special file.</value></data>
+  <data name="ContainerCopyUploadReasonOtherPc" xml:space="preserve"><value>It is on a network location. Choose something on a drive of this PC.</value></data>
+  <data name="ContainerCopyUploadReasonDrive" xml:space="preserve"><value>A whole drive can't be copied. Choose a file or a folder.</value></data>
+  <data name="ContainerCopyUploadReasonStorage" xml:space="preserve"><value>It is inside PodWin's own storage, which PodWin never copies, or it holds that storage.</value></data>
+  <data name="ContainerCopyUploadReasonTooMany" xml:space="preserve"><value>It has more than {0:N0} files and folders.</value></data>
+  <data name="ContainerCopyUploadReasonTooLarge" xml:space="preserve"><value>A file in it is larger than {0}, the most that PodWin copies for one file.</value></data>
+  <data name="ContainerCopyUploadReasonName" xml:space="preserve"><value>A name in it can't be sent into the container.</value></data>
+  <data name="ContainerCopyUploadReasonNamesTooLong" xml:space="preserve"><value>The names of its files and folders add up to more than {0}.</value><comment>{0} is the most that PodWin keeps for the names of one copy, for example 64 MB.</comment></data>
+  <data name="ContainerCopyUploadReasonChanged" xml:space="preserve"><value>Something changed while PodWin was reading it, so PodWin stopped.</value></data>
+  <data name="ContainerCopyIssuePathEmpty" xml:space="preserve"><value>Enter the path in the container.</value></data>
+  <data name="ContainerCopyIssuePathNotAbsolute" xml:space="preserve"><value>The path must start with a slash and name a full path in the container.</value></data>
+  <data name="ContainerCopyIssuePathRoot" xml:space="preserve"><value>Enter a file or folder inside the container, not its root folder.</value></data>
+  <data name="ContainerCopyIssuePathParts" xml:space="preserve"><value>The path can't have empty parts or the names . and ..</value></data>
+  <data name="ContainerCopyIssuePathControl" xml:space="preserve"><value>The path can't contain control characters.</value></data>
+  <data name="ContainerCopyIssuePathInvalid" xml:space="preserve"><value>This path isn't valid. A path can be up to 4096 bytes long.</value></data>
+  <data name="ContainerCopyIssueFolderMissing" xml:space="preserve"><value>The folder on this PC doesn't exist.</value></data>
+  <data name="ContainerCopyIssueNoFolder" xml:space="preserve"><value>Choose the folder on this PC to save into.</value></data>
+  <data name="ContainerCopyIssueNoSource" xml:space="preserve"><value>Choose the file or folder on this PC to copy.</value></data>
+  <data name="ContainerCopyFromNoFolder" xml:space="preserve"><value>No folder chosen</value></data>
+  <data name="ContainerCopyToNoSource" xml:space="preserve"><value>Nothing chosen</value></data>
+  <data name="ContainerCopyToChecking" xml:space="preserve"><value>Checking what you chose…</value></data>
+  <data name="ContainerCopyToPlanSummary" xml:space="preserve"><value>Files: {0}. Folders: {1}. Total size: {2}.</value></data>
   <data name="ContainerLogsFollow.AutomationProperties.Name" xml:space="preserve"><value>Follow container logs</value></data>
   <data name="ContainerLogsFollow.AutomationProperties.HelpText" xml:space="preserve"><value>Follow with the selected tail and options.</value></data>
   <data name="ContainerLogsFollow.AccessKey" xml:space="preserve"><value>F</value></data>
@@ -1747,6 +1908,11 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerDetailsPropertyImage" xml:space="preserve"><value>Image</value></data>
   <data name="ContainerDetailsPropertyCreated" xml:space="preserve"><value>Created</value></data>
   <data name="ContainerDetailsPropertyState" xml:space="preserve"><value>State</value></data>
+  <data name="ContainerDetailsPropertyHealth" xml:space="preserve"><value>Health</value></data>
+  <data name="ContainerDetailsPropertyHealthFailures" xml:space="preserve"><value>Failures in a row</value></data>
+  <data name="ContainerDetailsPropertyHealthLastCheck" xml:space="preserve"><value>Last health check</value></data>
+  <data name="ContainerDetailsHealthNoCheck" xml:space="preserve"><value>No health check</value></data>
+  <data name="ContainerDetailsHealthNotRunning" xml:space="preserve"><value>Not running</value></data>
   <data name="ContainerDetailsPropertyExitCode" xml:space="preserve"><value>Exit code</value></data>
   <data name="ContainerDetailsPropertyUser" xml:space="preserve"><value>User</value></data>
   <data name="ContainerDetailsPropertyWorkingDirectory" xml:space="preserve"><value>Working directory</value></data>
@@ -1868,7 +2034,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ImageTagDialog.AutomationProperties.Name" xml:space="preserve"><value>Add a local image tag</value></data>
   <data name="ImageTagUnavailable.Title" xml:space="preserve"><value>Local tagging unavailable</value></data>
   <data name="ImageTagUnavailable.AutomationProperties.Name" xml:space="preserve"><value>Local tagging unavailable</value></data>
-  <data name="ImageTagUnavailableReason" xml:space="preserve"><value>Tagging needs the current, running PodWin session and a qualified adapter. The production WSLc tag route is not qualified.</value></data>
+  <data name="ImageTagUnavailableReason" xml:space="preserve"><value>Adding a tag needs the running PodWin session. Switch to it first.</value></data>
   <data name="ImageTagSourceLabel.Text" xml:space="preserve"><value>Source image ID</value></data>
   <data name="ImageTagTarget.Header" xml:space="preserve"><value>New repository and tag</value></data>
   <data name="ImageTagTarget.PlaceholderText" xml:space="preserve"><value>example/web:local</value></data>
@@ -1888,6 +2054,18 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ImageTagUnknownOutcome" xml:space="preserve"><value>Tag outcome is unknown after dispatch. PodWin could not verify the requested mapping and preserved tags. Refresh before inspecting or retrying.</value></data>
   <data name="ImageTagCanceled" xml:space="preserve"><value>Tag canceled. Nothing was dispatched; no image tags changed.</value></data>
   <data name="ImageTagNotStarted" xml:space="preserve"><value>Tag not started. The operation could not begin; nothing was dispatched or changed.</value></data>
+  <data name="ImageTagOwnerBusy" xml:space="preserve"><value>Tag not started. The session is busy with another operation; nothing was dispatched or changed. Try again when it finishes.</value></data>
+  <data name="ImageTagStepEditTitle" xml:space="preserve"><value>Add a local tag</value></data>
+  <data name="ImageTagReviewButton" xml:space="preserve"><value>Review tag…</value></data>
+  <data name="ImageTagBack" xml:space="preserve"><value>Back</value></data>
+  <data name="ImageTagHeldByAnother" xml:space="preserve"><value>{0} already points to the image {1} ({2}). Choose another tag.</value></data>
+  <data name="ImageTagHeldByAnotherUnnamed" xml:space="preserve"><value>{0} already points to a different image ({1}). Choose another tag.</value></data>
+  <data name="ImageTagTitleAdded" xml:space="preserve"><value>Tag added</value></data>
+  <data name="ImageTagResultAdded" xml:space="preserve"><value>{0} now points to the image {1}. Its other tags stay.</value></data>
+  <data name="ImageTagTitleAlreadyTagged" xml:space="preserve"><value>Already tagged</value></data>
+  <data name="ImageTagResultAlreadyTagged" xml:space="preserve"><value>{0} already points to this image. Nothing was changed.</value></data>
+  <data name="ImageTagTitleNotAdded" xml:space="preserve"><value>Tag not added</value></data>
+  <data name="ImageTagListedAs" xml:space="preserve"><value>WSLc lists this name as {0}.</value></data>
   <data name="ImagesActionIdCopied" xml:space="preserve"><value>Image ID copied. It is excluded from clipboard history and not synced to other devices.</value></data>
   <data name="ImagesActionReferenceCopied" xml:space="preserve"><value>Image reference copied. It is excluded from clipboard history and not synced to other devices.</value></data>
   <data name="ImagesActionClipboardUnavailable" xml:space="preserve"><value>The Windows clipboard is unavailable. Nothing was copied.</value></data>
@@ -2054,6 +2232,10 @@ Metadata:
   <data name="ContainersStateRestarting" xml:space="preserve"><value>Restarting</value></data>
   <data name="ContainersStateCreated" xml:space="preserve"><value>Created</value></data>
   <data name="ContainersStateDead" xml:space="preserve"><value>Dead</value></data>
+  <data name="ContainersHealthHealthy" xml:space="preserve"><value>Healthy</value></data>
+  <data name="ContainersHealthUnhealthy" xml:space="preserve"><value>Unhealthy</value></data>
+  <data name="ContainersHealthStarting" xml:space="preserve"><value>Starting</value></data>
+  <data name="ContainersHealthName" xml:space="preserve"><value>Health: {0}</value><comment>Accessible name of a container's health. {0} is Healthy, Unhealthy or Starting.</comment></data>
   <data name="ContainersStateRemoving" xml:space="preserve"><value>Removing</value></data>
   <data name="ContainersInspectorLoadHint" xml:space="preserve"><value>Command and mounts load in Inspect.</value></data>
   <data name="ContainersInspectorMountLine" xml:space="preserve"><value>{0} → {1} ({2}, {3})</value><comment>{0} is the mount source, {1} the destination, {2} the mount type, {3} read-write or read-only.</comment></data>
@@ -3393,14 +3575,16 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ImageLoadRefusedStale" xml:space="preserve"><value>The file or session changed after you confirmed. Nothing was loaded.</value></data>
   <data name="ImageLoadUnavailable" xml:space="preserve"><value>Loading image archives is not available for this session.</value></data>
   <data name="ImageLoadTooLarge" xml:space="preserve"><value>The archive is larger than the 16 GiB limit. Nothing was loaded.</value></data>
-  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>Choose a nonempty .tar file on a local drive. Network paths and links are not supported.</value></data>
-  <data name="ImageLoadUnsupportedFormat" xml:space="preserve"><value>The archive is damaged or unsupported. Use the flat .tar layout in the user guide: one Linux/amd64 image, one tag and one uncompressed layer.</value></data>
+  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>Choose a nonempty .tar, .tar.gz or .tgz file on a local drive. Network paths and links are not supported.</value></data>
+  <data name="ImageLoadUnsupportedFormat" xml:space="preserve"><value>PodWin can't load this archive. PodWin reads a .tar, .tar.gz or .tgz file with one Linux image. See the user guide for the layouts that it reads.</value></data>
   <data name="ImageLoadSourceUnreadable" xml:space="preserve"><value>PodWin could not read this file. Check that it exists, is not in use, and that you can open it.</value></data>
   <data name="ImageLoadCleanupFailed" xml:space="preserve"><value>PodWin could not delete the temporary copy of the archive. It is in PodWin's private cache folder and can be deleted manually.</value></data>
   <data name="ImagesStaleAfterLoad" xml:space="preserve"><value>An image load may have changed this inventory. Refresh to see current images.</value></data>
   <data name="ContainersStaleSnapshotAfterLoad" xml:space="preserve"><value>An image load may have changed this inventory — showing last-known snapshot from {0}. Refresh to update container states.</value></data>
   <data name="ShellSnapshotStaleAfterLoad" xml:space="preserve"><value>Last known snapshot: {0:g}. Refresh to include changes from the image load.</value></data>
+  <data name="ImageLoadProgressChecking" xml:space="preserve"><value>Checking archive… {0} read</value></data>
   <data name="ImageLoadProgressCopying" xml:space="preserve"><value>Preparing archive… {0} copied</value></data>
+  <data name="ImageLoadProgressVerifying" xml:space="preserve"><value>Checking the copy… {0} read</value></data>
   <data name="ImageLoadProgressLoading" xml:space="preserve"><value>Loading images into the session…</value></data>
   <data name="InventoryRowMore" xml:space="preserve"><value>More about {0}</value><comment>Name of the button that opens a stacked image, network or volume row to show its other fields. {0} is the item's name. UI Automation reports expanded or collapsed separately.</comment></data>
   <data name="OutcomeBar.AutomationProperties.Name" xml:space="preserve"><value>Operation result</value></data>
@@ -3422,6 +3606,83 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ImageLoadCanceledTitle" xml:space="preserve"><value>Load canceled</value></data>
   <data name="ImageLoadNothingLoaded" xml:space="preserve"><value>Nothing was loaded.</value></data>
   <data name="ImageLoadCopyFailed" xml:space="preserve"><value>PodWin couldn't copy the archive. Check the free space on this PC. Nothing was loaded.</value></data>
+  <data name="ImageLoadNotEnoughSpace" xml:space="preserve"><value>There isn't enough free disk space to load this archive. Free up space and try again. Nothing was loaded.</value></data>
+  <data name="ImageLoadNotEnoughSpaceDrive" xml:space="preserve"><value>{0} needs {1} free and has {2}.</value></data>
+  <data name="ImageLoadSpaceUnknown" xml:space="preserve"><value>PodWin couldn't tell how much disk space is free. Nothing was loaded.</value></data>
+  <data name="ImageLoadDialogTitle" xml:space="preserve"><value>Load image archive</value></data>
+  <data name="ImageLoadDialogChooseNote" xml:space="preserve"><value>PodWin reads this file only after you choose Check file. Nothing is copied or loaded yet.</value></data>
+  <data name="ImageLoadCheckButton" xml:space="preserve"><value>Check file</value></data>
+  <data name="ImageLoadStopButton" xml:space="preserve"><value>Stop</value></data>
+  <data name="ImageLoadChooseAnotherButton" xml:space="preserve"><value>Choose another file</value></data>
+  <data name="ImageLoadDialogStopping" xml:space="preserve"><value>Stopping…</value></data>
+  <data name="ImageLoadDialogStopped" xml:space="preserve"><value>Checking stopped. Nothing was loaded.</value></data>
+  <data name="ImageLoadDialogChecked" xml:space="preserve"><value>Archive checked. Review what it holds before you load it.</value></data>
+  <data name="ImageLoadFileChanged" xml:space="preserve"><value>The file changed after you chose it. Choose it again. Nothing was loaded.</value></data>
+  <data name="ImageLoadDialogScroll.AutomationProperties.Name" xml:space="preserve"><value>Archive details</value></data>
+  <data name="ImageLoadCheckProgress.AutomationProperties.Name" xml:space="preserve"><value>Archive check progress</value></data>
+  <data name="ImageLoadRowFile" xml:space="preserve"><value>File</value></data>
+  <data name="ImageLoadRowSize" xml:space="preserve"><value>Size</value></data>
+  <data name="ImageLoadRowSession" xml:space="preserve"><value>Session</value></data>
+  <data name="ImageLoadFactFormat" xml:space="preserve"><value>Format</value></data>
+  <data name="ImageLoadFactTags" xml:space="preserve"><value>Tags</value></data>
+  <data name="ImageLoadFactSystem" xml:space="preserve"><value>System</value></data>
+  <data name="ImageLoadFactLayers" xml:space="preserve"><value>Layers</value></data>
+  <data name="ImageLoadFactUnpacked" xml:space="preserve"><value>Unpacked size</value></data>
+  <data name="ImageLoadFactSpace" xml:space="preserve"><value>Disk space</value></data>
+  <data name="ImageLoadFactSpaceUnknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="ImageLoadFormatFlat" xml:space="preserve"><value>Flat layout</value></data>
+  <data name="ImageLoadFormatDockerBlobs" xml:space="preserve"><value>Layout with a blobs folder</value></data>
+  <data name="ImageLoadFormatDockerLegacy" xml:space="preserve"><value>Layout with a config file</value></data>
+  <data name="ImageLoadFormatOciLayout" xml:space="preserve"><value>OCI layout</value></data>
+  <data name="ImageLoadCompressionArchive" xml:space="preserve"><value>file compressed with gzip</value></data>
+  <data name="ImageLoadCompressionLayers" xml:space="preserve"><value>layers compressed with gzip</value></data>
+  <data name="ImageLoadArchitectureOther" xml:space="preserve"><value>This image is for {0}. PodWin can store it, but it can't run on this PC.</value></data>
+  <data name="ImageLoadArchitectureUnknown" xml:space="preserve"><value>PodWin can't tell whether this image runs on this PC.</value></data>
+  <data name="ImageLoadTagMoves" xml:space="preserve"><value>{0} will point to the loaded image.</value></data>
+  <data name="ImageLoadRefusalInLayer" xml:space="preserve"><value>Layer {0}: {1}</value></data>
+  <data name="ImageLoadRefusalNotAnArchive" xml:space="preserve"><value>This file is neither a tar archive nor a gzip file.</value></data>
+  <data name="ImageLoadRefusalUnsupportedCompression" xml:space="preserve"><value>This archive is compressed with {0}. PodWin reads only gzip. Save the image again without compression or with gzip.</value></data>
+  <data name="ImageLoadRefusalGzipDamaged" xml:space="preserve"><value>The gzip data is damaged or ends too early. Save the image again.</value></data>
+  <data name="ImageLoadRefusalGzipTrailingData" xml:space="preserve"><value>Extra data follows the end of the gzip data. Save the image again.</value></data>
+  <data name="ImageLoadRefusalGzipSeveralMembers" xml:space="preserve"><value>The file holds more than one gzip stream, and PodWin reads only one. Save the image again.</value></data>
+  <data name="ImageLoadRefusalExpansionTooLarge" xml:space="preserve"><value>The file unpacks to more than {0} times its size, which is more than PodWin accepts.</value></data>
+  <data name="ImageLoadRefusalTarDamaged" xml:space="preserve"><value>The tar archive is damaged. Save the image again.</value></data>
+  <data name="ImageLoadRefusalTarTruncated" xml:space="preserve"><value>The archive ends in the middle of a file, so it may be incomplete. Save the image again.</value></data>
+  <data name="ImageLoadRefusalTarNoEndMarker" xml:space="preserve"><value>The tar archive does not end the way it should, so it may be incomplete. Save the image again.</value></data>
+  <data name="ImageLoadRefusalTarTrailingData" xml:space="preserve"><value>Extra data follows the end of the tar archive. Save the image again.</value></data>
+  <data name="ImageLoadRefusalExtensionRecordTooLarge" xml:space="preserve"><value>The archive holds an extension record that is larger than PodWin accepts.</value></data>
+  <data name="ImageLoadRefusalTooManyMembers" xml:space="preserve"><value>The archive holds more than {0} files, which is more than PodWin accepts.</value></data>
+  <data name="ImageLoadRefusalUnsafeName" xml:space="preserve"><value>A file name in the archive is not safe: it is absolute, leads out of the archive, or is not valid. PodWin does not load it.</value></data>
+  <data name="ImageLoadRefusalDuplicateName" xml:space="preserve"><value>Two files in the archive have the same name. Names that differ only in upper and lower case count as the same.</value></data>
+  <data name="ImageLoadRefusalMemberTextTooLarge" xml:space="preserve"><value>The names of the files in the archive are longer together than PodWin accepts.</value></data>
+  <data name="ImageLoadRefusalUnsupportedMemberType" xml:space="preserve"><value>The archive holds a kind of file that an image archive never holds, such as a device or a pipe.</value></data>
+  <data name="ImageLoadRefusalLinkNotAllowed" xml:space="preserve"><value>The image files in the archive are links. PodWin accepts regular files only.</value></data>
+  <data name="ImageLoadRefusalLinkOutsideArchive" xml:space="preserve"><value>A link in the archive points outside of it, to a missing file, or to another link.</value></data>
+  <data name="ImageLoadRefusalNotAnImageArchive" xml:space="preserve"><value>This is not an image archive: it has no manifest.json and no OCI layout. Save an image to a .tar file and try again.</value></data>
+  <data name="ImageLoadRefusalRootFilesystemExport" xml:space="preserve"><value>This archive holds a whole root file system, not an image. PodWin loads image archives only.</value></data>
+  <data name="ImageLoadRefusalUnsupportedLayout" xml:space="preserve"><value>The files in the archive are not named in a layout that PodWin reads. See the user guide for the layouts that it reads.</value></data>
+  <data name="ImageLoadRefusalManifestInvalid" xml:space="preserve"><value>The image manifest in the archive is not valid.</value></data>
+  <data name="ImageLoadRefusalConfigInvalid" xml:space="preserve"><value>The image configuration in the archive is not valid.</value></data>
+  <data name="ImageLoadRefusalJsonTooLarge" xml:space="preserve"><value>A JSON file in the archive is larger than PodWin accepts.</value></data>
+  <data name="ImageLoadRefusalSeveralImages" xml:space="preserve"><value>The archive holds more than one image, and PodWin loads one image at a time. Save the image that you want on its own.</value></data>
+  <data name="ImageLoadRefusalNoImageName" xml:space="preserve"><value>The image in the archive has no name. Save it with a name and a tag.</value></data>
+  <data name="ImageLoadRefusalInvalidTag" xml:space="preserve"><value>A tag of the image is not a valid image name.</value></data>
+  <data name="ImageLoadRefusalTooManyTags" xml:space="preserve"><value>The image has more than {0} tags, which is more than PodWin accepts.</value></data>
+  <data name="ImageLoadRefusalMissingMember" xml:space="preserve"><value>A file that the manifest names is not in the archive, so the archive may be incomplete.</value></data>
+  <data name="ImageLoadRefusalHashMismatch" xml:space="preserve"><value>A file in the archive does not match its hash or its size, so the archive may be damaged.</value></data>
+  <data name="ImageLoadRefusalDiffIdMismatch" xml:space="preserve"><value>A layer does not match what the image configuration lists, so the archive may be damaged.</value></data>
+  <data name="ImageLoadRefusalLayerCountMismatch" xml:space="preserve"><value>The number of layers does not match the image configuration.</value></data>
+  <data name="ImageLoadRefusalForeignLayer" xml:space="preserve"><value>A layer of this image is not in the archive and would be fetched from a URL. PodWin does not load that.</value></data>
+  <data name="ImageLoadRefusalWindowsImage" xml:space="preserve"><value>This is a Windows image. WSLc runs Linux images only.</value></data>
+  <data name="ImageLoadRefusalUnsupportedSystem" xml:space="preserve"><value>This image is not for Linux. WSLc runs Linux images only.</value></data>
+  <data name="ImageLoadRefusalNoPlatformForThisPc" xml:space="preserve"><value>The archive holds images for {0}, and none of them is for this PC. Save the image for this PC's platform.</value></data>
+  <data name="ImageLoadRefusalFileTooLarge" xml:space="preserve"><value>The file is larger than {0}, which is more than PodWin accepts.</value></data>
+  <data name="ImageLoadRefusalUnpackedTooLarge" xml:space="preserve"><value>The layers are larger than {0} once unpacked, which is more than PodWin accepts.</value></data>
+  <data name="ImageLoadRefusalLayerTooLarge" xml:space="preserve"><value>A layer is larger than {0} once unpacked, which is more than PodWin accepts.</value></data>
+  <data name="ImageLoadRefusalTooManyLayers" xml:space="preserve"><value>The image has more than {0} layers, which is more than PodWin accepts.</value></data>
+  <data name="ImageLoadRefusalTooManyEntries" xml:space="preserve"><value>The layers hold more than {0} files together, which is more than PodWin accepts.</value></data>
+  <data name="ImageLoadRefusalSeveralPlatformsTooLarge" xml:space="preserve"><value>The archive holds images for several platforms, and together they are larger than PodWin accepts. Save only the image for this PC's platform.</value></data>
+  <data name="ImageLoadRefusalSourceChanged" xml:space="preserve"><value>The file changed while PodWin was copying it. Nothing was loaded. Check the file again.</value></data>
   <data name="ImagePullOutcomeFailedTitle" xml:space="preserve"><value>Image not pulled</value></data>
   <data name="ImagePullFailed" xml:space="preserve"><value>Check the image name and tag, your network connection, and free disk space. Private registries aren't supported yet. Partial layers may remain.</value></data>
   <data name="ContainersStartFailed" xml:space="preserve"><value>Container not started</value></data>

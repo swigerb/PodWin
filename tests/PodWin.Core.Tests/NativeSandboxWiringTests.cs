@@ -166,6 +166,24 @@ public class NativeSandboxWiringTests
         Assert.DoesNotContain("OrdinaryRunRelease", block);
     }
 
+    // The gate changes these places of the sources and builds the result. When a change of the sources moved one of them, only
+    // the CI noticed, after twenty minutes.
+    [Fact]
+    public void EveryPlaceThatThePayloadGateMutatesIsInTheSourcesOnce()
+    {
+        string gate = ReadRepoFile("tools", "Test-UiSmokePayloadGate.ps1").ReplaceLineEndings("\n");
+        string boundary = string.Join('\n', QuotedNames(Assert.Single(System.Text.RegularExpressions.Regex.Matches(
+            gate, @"(?s)\$dispatchBoundary = @\((?<list>.*?)\n    \) -join \$lineEnding")).Groups["list"].Value));
+        string appServices = ReadRepoFile("src", "PodWin.App", "AppServices.cs").ReplaceLineEndings("\n");
+        string program = ReadRepoFile("src", "PodWin.App", "Program.cs").ReplaceLineEndings("\n");
+
+        Assert.EndsWith("\n#endif", boundary, StringComparison.Ordinal);
+        Assert.Contains("-OldText $dispatchBoundary `", gate, StringComparison.Ordinal);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(appServices, System.Text.RegularExpressions.Regex.Escape(boundary)));
+        Assert.Contains("-OldText \"internal static class Program$lineEnding{\" `", gate, StringComparison.Ordinal);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(program, @"internal static class Program\n\{"));
+    }
+
     // Every hosted journey starts with this gate. It once refused the real source, because it found the name of the real
     // compactor inside the name of its interface, and no test had run the gate's own list over the real registrations.
     [Fact]

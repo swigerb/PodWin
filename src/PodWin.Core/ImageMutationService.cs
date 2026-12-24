@@ -34,11 +34,15 @@ public sealed class ImageMutationService(IImageMutationPort port, TimeProvider? 
         ConsumeToken(plan, confirmation);
 
         var freshInventory = await ReadAndValidateInventoryAsync(plan, cancellationToken).ConfigureAwait(false);
-        if (plan.Kind == ImageMutationKind.Tag &&
-            IsMappedTo(plan.TargetReference!, plan.Targets[0].ImageId, freshInventory))
-            return new(
-                [new(plan.Targets[0].ImageId, ImageMutationItemStatus.Succeeded, nameof(AlreadyTaggedOutcome.AlreadyTagged))],
-                wasCanceled: false);
+        if (plan.Kind == ImageMutationKind.Tag)
+        {
+            var taggedId = plan.Targets[0].ImageId;
+            if (IsMappedTo(plan.TargetReference!, taggedId, freshInventory))
+                return new(
+                    [new(taggedId, ImageMutationItemStatus.Succeeded, nameof(AlreadyTaggedOutcome.AlreadyTagged))],
+                    wasCanceled: false);
+            return await ExecuteTagAsync(plan, freshInventory, cancellationToken).ConfigureAwait(false);
+        }
 
         var usage = ImageUsage.CountContainers(freshInventory.Images, freshInventory.Containers);
         if (plan.Kind == ImageMutationKind.Remove && !plan.Force &&
@@ -59,22 +63,13 @@ public sealed class ImageMutationService(IImageMutationPort port, TimeProvider? 
 
             try
             {
-                if (plan.Kind == ImageMutationKind.Tag)
-                    await ReadAndValidateInventoryAsync(plan, cancellationToken).ConfigureAwait(false);
-                var portResult = plan.Kind == ImageMutationKind.Tag
-                    ? await port.TagImageAsync(target.ImageId, plan.TargetReference!, cancellationToken).ConfigureAwait(false)
-                    : await port.RemoveImageAsync(target.ImageId, plan.Force, cancellationToken).ConfigureAwait(false);
+                var portResult = await port.RemoveImageAsync(target.ImageId, plan.Force, cancellationToken).ConfigureAwait(false);
                 var status = portResult.Status is ImageMutationItemStatus.Succeeded or
                     ImageMutationItemStatus.Failed or ImageMutationItemStatus.Unknown
                     ? portResult.Status
                     : ImageMutationItemStatus.Unknown;
                 results.Add(new(target.ImageId, status,
                     status == portResult.Status ? portResult.ErrorCode : "InvalidPortOutcome"));
-                if (plan.Kind == ImageMutationKind.Tag)
-                {
-                    results[^1] = await VerifyTagAsync(
-                        plan, target.ImageId, freshInventory, cancellationToken).ConfigureAwait(false);
-                }
             }
             catch (OperationCanceledException error)
             {
@@ -101,6 +96,57 @@ public sealed class ImageMutationService(IImageMutationPort port, TimeProvider? 
         }
 
         return new(Array.AsReadOnly(results.ToArray()), wasCanceled);
+    }
+
+    // One reviewed tag. Its phases end in different words, so they are kept apart. What stops before the tag is sent has sent
+    // nothing, and says so. What happens after it was handed to WSLc is decided by the list alone: the call coming back, and an
+    // exception that follows the call, prove nothing either way.
+    private async Task<ImageMutationExecutionResult> ExecuteTagAsync(
+        ImageMutationPlan plan, Inventory before, CancellationToken cancellationToken)
+    {
+        var imageId = plan.Targets[0].ImageId;
+        ImageMutationExecutionResult NotSent(string? code, bool canceled = false) =>
+            new([new(imageId, ImageMutationItemStatus.NotAttempted, code)], canceled);
+
+        if (cancellationToken.IsCancellationRequested)
+            return NotSent(null, canceled: true);
+        try
+        {
+            // The list is read once more right before the tag goes out. A list that changed stops the tag. A read that fails
+            // ends the call, and one that is canceled ends it as canceled: nothing was sent in either case.
+            await ReadAndValidateInventoryAsync(plan, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return NotSent(null, canceled: true);
+        }
+        if (cancellationToken.IsCancellationRequested)
+            return NotSent(null, canceled: true);
+
+        ImageMutationPortResult? sent = null;
+        Exception? thrown = null;
+        try
+        {
+            sent = await port.TagImageAsync(imageId, plan.TargetReference!, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException error)
+        {
+            return new([new(imageId, ImageMutationItemStatus.Unknown, "CanceledDuringMutation", error)], wasCanceled: true);
+        }
+        catch (Exception error)
+        {
+            thrown = error;
+        }
+
+        // Failed means that the port sent nothing, and its code says why. There is nothing to prove, and nothing to read.
+        if (sent is { Status: ImageMutationItemStatus.Failed })
+            return NotSent(sent.ErrorCode ?? ImageTagNotSentReasons.NotSent);
+
+        var proof = await VerifyTagAsync(plan, imageId, before, cancellationToken).ConfigureAwait(false);
+        // A call that threw may have gone out. If the list cannot show the tag, it is unknown, and the exception says so.
+        if (thrown is not null && proof.Status != ImageMutationItemStatus.Succeeded)
+            proof = new(imageId, ImageMutationItemStatus.Unknown, "PortOutcomeUnknown", thrown);
+        return new([proof], wasCanceled: false);
     }
 
     private async Task<Inventory> ReadAndValidateInventoryAsync(
@@ -142,15 +188,22 @@ public sealed class ImageMutationService(IImageMutationPort port, TimeProvider? 
         }
     }
 
-    private static bool IsMappedTo(string reference, string imageId, Inventory inventory) =>
-        inventory.Images.Any(image =>
+    // A name is compared the way the list shows it, because Docker reads every spelling of a name as one name: a tag that was
+    // sent as docker.io/library/nginx:latest is listed as nginx:latest, and that is the tag that was added.
+    private static bool IsMappedTo(string reference, string imageId, Inventory inventory)
+    {
+        var name = ImageReferenceName.Listed(reference);
+        return inventory.Images.Any(image =>
             string.Equals(image.Id, imageId, StringComparison.Ordinal) &&
-            string.Equals($"{image.Repository}:{image.Tag}", reference, StringComparison.Ordinal));
+            string.Equals(ImageReferenceName.Listed(image), name, StringComparison.Ordinal));
+    }
 
+    // The names of an image. A row without a name, as a dangling image has, is no name that must stay.
     private static HashSet<string> ReferencesFor(string imageId, Inventory inventory) =>
         inventory.Images
             .Where(image => string.Equals(image.Id, imageId, StringComparison.Ordinal))
-            .Select(image => $"{image.Repository}:{image.Tag}")
+            .Select(image => ImageReferenceName.Listed(image))
+            .OfType<string>()
             .ToHashSet(StringComparer.Ordinal);
 
     private ImageMutationConfirmationToken IssueToken(ImageMutationPlan plan, bool forceConfirmed)

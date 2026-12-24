@@ -52,7 +52,15 @@ public enum DiagnosticEvent
     ShellDeclined = 42,
     ShellCancelled = 43,
     ShellAbandoned = 44,
-    ShellUnavailable = 45
+    ShellUnavailable = 45,
+    ContainerCopyFromCompleted = 46,
+    ContainerCopyFromRefused = 47,
+    ContainerCopyFromFailed = 48,
+    ContainerCopyFromCanceled = 49,
+    ContainerCopyToCompleted = 50,
+    ContainerCopyToRefused = 51,
+    ContainerCopyToFailed = 52,
+    ContainerCopyToCanceled = 53
 }
 
 // Redaction by construction: only fixed event names and numeric HRESULTs reach disk.

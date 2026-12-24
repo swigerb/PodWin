@@ -21,16 +21,15 @@ public sealed class WslcSdkTests
         var literal = new Regex(
             @"""\d+\.\d+\.\d+""\s*,\s*(?:(?:System\.)?Environment\.OSVersion|\d{5}\b)|" +
             @"HostArchitecture\.Current\(\)\s*,\s*""\d+\.\d+");
-        // A line that names the SDK next to a quoted version, such as a const. QualifiedSdkVersion is deliberate:
-        // it records the SDK that Load was last proven with, which is not always the bundled one.
+        // A line that names the SDK next to a quoted version, such as a const. The tables of qualified hosts record the SDK
+        // that something was last proven with, which is not always the bundled one, so a row sits on a line of its own.
         var namedLiteral = new Regex(
             @"sdk[^\r\n]*""\d+\.\d+\.\d+(?:\.\d+)?""|""\d+\.\d+\.\d+(?:\.\d+)?""[^\r\n]*sdk",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         var source = Path.Combine(SourceTree.Root(), "src");
         var offenders = SourceFiles(source, "*.cs")
             .Where(file => literal.IsMatch(File.ReadAllText(file)) ||
-                File.ReadLines(file).Any(line =>
-                    !line.Contains("QualifiedSdkVersion", StringComparison.Ordinal) && namedLiteral.IsMatch(line)))
+                File.ReadLines(file).Any(line => namedLiteral.IsMatch(line)))
             .Select(file => Path.GetRelativePath(source, file));
         Assert.Empty(offenders);
     }

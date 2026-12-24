@@ -175,7 +175,8 @@ internal sealed partial class NativeSmokeRuntime(
     bool newerWslc = false,
     bool containerRun = false, bool sandboxDestinations = false,
     TimeProvider? containerRunTimeProvider = null, bool imageLoad = false,
-    RuntimeChannel channel = RuntimeChannel.Direct, bool pullAndRun = false, bool sessionSwitchConnectFailure = false,
+    RuntimeChannel channel = RuntimeChannel.Direct, bool containerHealth = false, bool pullAndRun = false,
+    string? containerCopyRoot = null, bool sessionSwitchConnectFailure = false,
     bool sessionSwitch = false, bool containerShell = false, bool ownedSessionLaunch = false, bool imagePicker = false,
     bool storageInsights = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
@@ -197,6 +198,8 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string LargeInventoryArgument = "--native-smoke-large-inventory";
     internal const string VolumesArgument = "--native-smoke-volumes";
     internal const string ContainerActionsArgument = "--native-smoke-container-actions";
+    // Adds one container for each health state to the default list. -ContainerActions always has them.
+    internal const string ContainerHealthArgument = "--native-smoke-container-health";
     internal const string ImageRemoveArgument = "--native-smoke-image-remove";
     internal const string ImagePruneArgument = "--native-smoke-image-prune";
     internal const string ContainerStartArgument = "--native-smoke-container-start";
@@ -347,8 +350,11 @@ internal sealed partial class NativeSmokeRuntime(
         new(@"\\.\DISPLAY99", 0, 0, 1920, 1040, 1.0));
     internal static readonly TimeSpan OwnedSessionTerminationConfirmationTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan lateTerminationMargin = TimeSpan.FromSeconds(15);
-    internal static NativeSmokeRuntime Instance { get; } =
-        FromArguments(Environment.GetCommandLineArgs(), channel: BuildChannel);
+    // Made on first use and not among the static fields: those get their values in the order of the file, and a scenario that read
+    // one from further down found null and closed the app at its start.
+    private static readonly Lazy<NativeSmokeRuntime> instance =
+        new(static () => FromArguments(Environment.GetCommandLineArgs(), channel: BuildChannel));
+    internal static NativeSmokeRuntime Instance => instance.Value;
     private readonly Lock gate = new();
     private readonly List<string> trace = [];
     private int discoveryChecks;
@@ -387,6 +393,7 @@ internal sealed partial class NativeSmokeRuntime(
     private int agentSandboxOperations;
     private readonly bool unknownArchitectureMode = unknownArchitecture;
     private readonly bool containerRunMode = containerRun;
+    private readonly string? copyRoot = containerCopyRoot;
     private readonly bool containerShellMode = containerShell;
     private readonly bool pullAndRunMode = pullAndRun;
     // The scenarios that run an image through the real executor against the fake session.
@@ -538,15 +545,24 @@ internal sealed partial class NativeSmokeRuntime(
             throw new ArgumentException("Select at most one native smoke agent sandbox snapshot.", nameof(arguments));
         var volumes = arguments.Contains(VolumesArgument, StringComparer.Ordinal);
         var containerActions = arguments.Contains(ContainerActionsArgument, StringComparer.Ordinal);
+        var containerHealth = arguments.Contains(ContainerHealthArgument, StringComparer.Ordinal);
+        if (containerHealth && arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal) &&
+                argument != PseudoLocaleArgument &&
+                argument != RightToLeftArgument &&
+                !argument.StartsWith(LanguageArgument + "=", StringComparison.Ordinal)) != 1)
+            throw new ArgumentException("The container-health native smoke scenario runs alone.", nameof(arguments));
         var containerStart = arguments.Contains(ContainerStartArgument, StringComparer.Ordinal);
         var events = arguments.Contains(EventsArgument, StringComparer.Ordinal);
         var imageTag = arguments.Contains(ImageTagArgument, StringComparer.Ordinal);
         if (imageTag && arguments.Count(argument =>
-                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal) &&
+                argument != PseudoLocaleArgument) != 1)
             throw new ArgumentException("The image-tag native smoke scenario runs alone.", nameof(arguments));
         var imageLoad = arguments.Contains(ImageLoadArgument, StringComparer.Ordinal);
         if (imageLoad && arguments.Count(argument =>
-                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal) &&
+                argument != PseudoLocaleArgument) != 1)
             throw new ArgumentException("The image-load native smoke scenario runs alone.", nameof(arguments));
         var sessionSwitch = arguments.Contains(SessionSwitchArgument, StringComparer.Ordinal);
         var sessionSwitchConnectFailure =
@@ -600,6 +616,22 @@ internal sealed partial class NativeSmokeRuntime(
         if (containerRunScenario && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The container-run native smoke scenario runs alone.", nameof(arguments));
+        var containerCopyScenario = arguments.Contains(ContainerCopyArgument, StringComparer.Ordinal);
+        var copyRoots = arguments.Where(argument =>
+            argument.StartsWith(CopyRootArgumentPrefix, StringComparison.Ordinal)).ToArray();
+        // It runs alone with its folder, and the language or the pseudo-locale only change the text that it shows.
+        if (containerCopyScenario && (copyRoots.Length != 1 || arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal) &&
+                argument != PseudoLocaleArgument &&
+                !argument.StartsWith(LanguageArgument + "=", StringComparison.Ordinal)) != 2))
+            throw new ArgumentException(
+                "The container-copy native smoke scenario runs alone with exactly one scenario folder.", nameof(arguments));
+        if (!containerCopyScenario && copyRoots.Length != 0)
+            throw new ArgumentException("A native smoke scenario folder needs the container-copy scenario.", nameof(arguments));
+        var copyRootPath = containerCopyScenario ? copyRoots[0][CopyRootArgumentPrefix.Length..] : null;
+        if (copyRootPath is not null && (!Path.IsPathFullyQualified(copyRootPath) || !Directory.Exists(copyRootPath)))
+            throw new ArgumentException(
+                "The container-copy native smoke scenario folder must be an existing absolute folder.", nameof(arguments));
         var pullAndRunScenario = arguments.Contains(PullAndRunArgument, StringComparer.Ordinal);
         if (pullAndRunScenario && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
@@ -643,7 +675,7 @@ internal sealed partial class NativeSmokeRuntime(
                 nameof(arguments));
         return new(retry,
             succeed || events || imageTag || imageLoad || containerRunScenario || pullAndRunScenario ||
-                containerShellScenario || volumes || sessionSwitch ||
+                containerShellScenario || containerCopyScenario || volumes || sessionSwitch ||
                 sessionSwitchConnectFailure ? NativeSmokeOwnedScenario.Succeed
             : fail ? NativeSmokeOwnedScenario.StartFails
             : late ? NativeSmokeOwnedScenario.LateTermination : NativeSmokeOwnedScenario.Refuse,
@@ -667,7 +699,8 @@ internal sealed partial class NativeSmokeRuntime(
             humanSandboxTrialScenario: selectedHumanTrial.SingleOrDefault().Item2,
             newerWslc: newerWslcScenario, containerRun: containerRunScenario,
             sandboxDestinations: sandboxDestinationsScenario, imageLoad: imageLoad, channel: channel,
-            pullAndRun: pullAndRunScenario, sessionSwitchConnectFailure: sessionSwitchConnectFailure, sessionSwitch: sessionSwitch,
+            containerHealth: containerHealth, pullAndRun: pullAndRunScenario, containerCopyRoot: copyRootPath,
+            sessionSwitchConnectFailure: sessionSwitchConnectFailure, sessionSwitch: sessionSwitch,
             containerShell: containerShellScenario, ownedSessionLaunch: succeed, storageInsights: storageInsightsScenario,
             imagePicker: succeed && arguments.Contains(NativeSmokeImagePicker.ScenarioArgument, StringComparer.Ordinal));
     }
@@ -1309,6 +1342,13 @@ internal sealed partial class NativeSmokeRuntime(
                 ? new CommandResult(5, "", "Synthetic inventory failure.")
                 : new CommandResult(0, owned.Output, ""));
         }
+        if (HasHealthContainers && arguments.ToArray() is
+            ["--session", "UI smoke", "container", "inspect", "--format", "json", var healthId] &&
+            HealthContainers.FirstOrDefault(row => row.Id == healthId) is { } healthRow)
+        {
+            Record("inspect");
+            return Task.FromResult(new CommandResult(0, HealthInspectJson(healthRow), ""));
+        }
         if (arguments.SequenceEqual(
             ["--session", "UI smoke", "container", "inspect", "--format", "json",
                 (containerActions || containerStart) ? ContainerActionsId : "smoke-container"]))
@@ -1422,7 +1462,9 @@ internal sealed partial class NativeSmokeRuntime(
                 ? imagePrune
                     ? ""
                     : containerActions
-                        ? containerGone ? "" : $$"""{"ID":"{{ContainerActionsId}}","Names":"smoke-web","Image":"smoke:latest","State":"running","Status":"Up","Ports":""}"""
+                        ? containerGone ? HealthContainerRows : string.Join('\n',
+                            $$"""{"ID":"{{ContainerActionsId}}","Names":"smoke-web","Image":"smoke:latest","State":"running","Status":"Up","Ports":""}""",
+                            HealthContainerRows)
                         : containerStart
                             ? containerStart && Volatile.Read(ref containerStarted) == 0
                                 ? $$"""{"ID":"{{ContainerActionsId}}","Names":"smoke-web","Image":"smoke:latest","State":"exited","Status":"Exited","Ports":""}"""
@@ -1432,6 +1474,10 @@ internal sealed partial class NativeSmokeRuntime(
                             $$"""{"ID":"{{new string('a', 64)}}","Names":"sandbox-a","Image":"ubuntu:24.04","State":"running","Status":"Up","Ports":""}""",
                             $$"""{"ID":"{{new string('b', 64)}}","Names":"sandbox-b","Image":"ubuntu:24.04","State":"exited","Status":"Exited","Ports":""}""",
                             $$"""{"ID":"{{new string('c', 64)}}","Names":"sandbox-c","Image":"ubuntu:24.04","State":"running","Status":"Up","Ports":""}""")
+                    : containerHealth
+                        ? string.Join('\n',
+                            """{"ID":"smoke-container","Names":"smoke-web","Image":"smoke:latest","State":"running","Status":"Up","Ports":""}""",
+                            HealthContainerRows)
                     : """{"ID":"smoke-container","Names":"smoke-web","Image":"smoke:latest","State":"running","Status":"Up","Ports":""}"""
                 : imageMutations > 0
                     ? ""
@@ -1444,6 +1490,63 @@ internal sealed partial class NativeSmokeRuntime(
 
     internal const string ContainerActionsId =
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+    // One container for each health state, listed after the primary container so that it stays the first row.
+    // The status text is what the engine passes on, and each inspect has the matching Health object. The synthetic
+    // output of the health command must never reach a screen, a copy or a log.
+    internal sealed record HealthContainer(string Id, string Name, string State, string Status, string Variant);
+
+    internal const string HealthOutputCanary = "synthetic-health-output-secret";
+
+    internal static readonly IReadOnlyList<HealthContainer> HealthContainers =
+    [
+        new(new string('5', 64), "smoke-web-healthy", "running", "Up 3 minutes (healthy)", "healthy"),
+        new(new string('6', 64), "smoke-web-unhealthy", "running", "Up 3 minutes (unhealthy)", "unhealthy"),
+        new(new string('7', 64), "smoke-web-starting", "running", "Up 5 seconds (health: starting)", "starting"),
+        new(new string('8', 64), "smoke-web-unreported", "running", "Up 10 seconds", "unreported"),
+        new(new string('9', 64), "smoke-web-stopped", "exited", "Exited (0) 2 minutes ago", "stopped")
+    ];
+
+    private static string HealthContainerRows => string.Join('\n', HealthContainers.Select(row =>
+        $$"""{"ID":"{{row.Id}}","Names":"{{row.Name}}","Image":"smoke:latest","State":"{{row.State}}","Status":"{{row.Status}}","Ports":""}"""));
+
+    private bool HasHealthContainers => containerHealth || containerActions;
+
+    private static string HealthInspectJson(HealthContainer row)
+    {
+        var container = JsonNode.Parse(inspectJson)!.AsArray()[0]!.AsObject();
+        container["Id"] = row.Id;
+        container["Name"] = "/" + row.Name;
+        var running = row.State == "running";
+        var state = container["State"]!.AsObject();
+        state["Status"] = row.State;
+        state["Running"] = running;
+        state["FinishedAt"] = running ? "" : "2026-01-01T00:02:00Z";
+        JsonObject Result(string end, int exitCode) => new()
+        {
+            ["Start"] = "2026-01-01T00:00:00Z", ["End"] = end, ["ExitCode"] = exitCode, ["Output"] = HealthOutputCanary
+        };
+        JsonObject Health(string word, int streak, params JsonObject[] log) => new()
+        {
+            ["Status"] = word, ["FailingStreak"] = streak, ["Log"] = new JsonArray(log)
+        };
+        container["Config"]!["Healthcheck"] = JsonNode.Parse(
+            """{"Test":["CMD-SHELL","true"],"Interval":30000000000,"Timeout":5000000000,"StartPeriod":0,"Retries":3}""");
+        switch (row.Variant)
+        {
+            case "healthy" or "stopped":
+                state["Health"] = Health("healthy", 0, Result("2026-01-01T00:02:00Z", 0));
+                break;
+            case "unhealthy":
+                state["Health"] = Health("unhealthy", 3, Result("2026-01-01T00:01:00Z", 1),
+                    Result("2026-01-01T00:01:30Z", 1), Result("2026-01-01T00:02:00Z", 1));
+                break;
+            case "starting":
+                state["Health"] = Health("starting", 0);
+                break;
+        }
+        return container.Parent!.ToJsonString();
+    }
     internal const string OwnedNetworkId = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
     internal const string OwnedDeletableNetworkId =
         "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
@@ -1499,6 +1602,12 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string TagCollisionReference = "example.invalid/podwin/collision:fixture";
     internal const string TagStaleReference = "example.invalid/podwin/stale:fixture";
     internal const string TagUncertainReference = "example.invalid/podwin/uncertain:fixture";
+
+    // Names on Docker Hub, which Docker reads in several spellings and the list shows in the short one. Another image holds
+    // held:hub, and podwin-long:latest is free. The image of the journey has smoke:latest.
+    internal const string TagHeldHubName = "held:hub";
+    internal const string TagFreeHubName = "podwin-long:latest";
+    internal const string TagHeldHubImageId = "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
 
     internal const string FailingPullReference = "example.invalid/podwin/failing:fixture";
     internal const string CancelablePullReference = "example.invalid/podwin/cancelable:fixture";
@@ -1963,6 +2072,7 @@ internal sealed partial class NativeSmokeRuntime(
             ["container", "list", "--all", "--no-trunc", "--format", "json"] =>
                 ("owned:containers", ownedScenarioMode == NativeSmokeOwnedScenario.LateTermination
                     ? lateTerminationContainers
+                    : copyRoot is not null ? CopyContainerList()
                     : containerShellMode ? ShellContainerList()
                     : RunFakeMode ? RunContainerList()
                     : ownedSessionLaunch ? OwnedContainerList() : ownedNetworkContainers),
@@ -2422,7 +2532,8 @@ internal sealed partial class NativeSmokeRuntime(
             {
                 $$"""{"ID":"{{SmokeImageId}}","Repository":"smoke","Tag":"latest","Size":"1 MB"}""",
                 $$"""{"ID":"{{SmokeImageId}}","Repository":"example.invalid/podwin/existing","Tag":"fixture","Size":"1 MB"}""",
-                $$"""{"ID":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","Repository":"example.invalid/podwin/collision","Tag":"fixture","Size":"1 MB"}"""
+                $$"""{"ID":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","Repository":"example.invalid/podwin/collision","Tag":"fixture","Size":"1 MB"}""",
+                $$"""{"ID":"{{TagHeldHubImageId}}","Repository":"held","Tag":"hub","Size":"1 MB"}"""
             };
             foreach (var reference in ownedTagReferences.Order(StringComparer.Ordinal))
                 if (reference != TagExistingReference)
@@ -2443,6 +2554,8 @@ internal sealed partial class NativeSmokeRuntime(
     internal void RecordLookup(string entry) => Record(entry);
 
     internal void RecordVolumeDetailsClosed() => Record("volume-details:closed");
+    // The reads of one tag, counted from the first: the one before the plan, the two before the tag goes out, and the one that
+    // checks the result. The stale list shows at the first read of the service, and the failed read is the one after the tag.
     internal void BeforeImageTagInventoryRead(int readNumber, string targetReference)
     {
         lock (gate)
@@ -2452,7 +2565,7 @@ internal sealed partial class NativeSmokeRuntime(
                 imageTagStaleInventory = true;
                 trace.Add("owned:image-tag-stale");
             }
-            if (targetReference == TagUncertainReference && readNumber >= 3)
+            if (targetReference == TagUncertainReference && readNumber >= 4)
                 throw new IOException("Synthetic image-tag refresh failure.");
         }
     }
@@ -2461,13 +2574,17 @@ internal sealed partial class NativeSmokeRuntime(
         string exactImageId, string targetReference, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        // The review names a name the way WSLc lists it, and exactly that is sent. A name in another spelling means that
+        // something sent what was not reviewed, and the fake does not turn it into the listed name for the caller.
+        if (ImageReferenceName.Listed(targetReference) != targetReference)
+            throw new InvalidOperationException("Native smoke received a name that is not written the way WSLc lists it.");
         lock (gate)
         {
             if (!imageTagScenario || !ownedRegistered || exactImageId != SmokeImageId)
                 throw new InvalidOperationException("Native smoke cannot tag this owner or image.");
             imageTagMutations++;
             trace.Add("owned:image-tag");
-            if (targetReference == TagAliasReference)
+            if (targetReference is TagAliasReference or TagFreeHubName)
                 ownedTagReferences.Add(targetReference);
         }
         Changed?.Invoke();
@@ -2722,6 +2839,11 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string ImageLoadFailName = "smoke-load-fail.tar";
     internal const string ImageLoadCancelName = "smoke-load-cancel.tar";
     internal const string ImageLoadReadFailName = "smoke-load-readfail.tar";
+    internal const string ImageLoadRefusedName = "smoke-load-refused.tar";
+    internal const string ImageLoadOtherArchitectureName = "smoke-load-arm64.tar";
+    internal const string ImageLoadLowDiskName = "smoke-load-lowdisk.tar";
+    internal const string ImageLoadSlowName = "smoke-load-slow.tar";
+    internal const string ImageLoadTaggedName = "smoke-load-tagged.tar";
 
     // Never shows a real picker or touches disk: each pick yields the next synthetic archive name.
     internal static IImageArchivePicker CreateImageArchivePicker() => new ImageLoadPicker();
@@ -2730,9 +2852,16 @@ internal sealed partial class NativeSmokeRuntime(
 
     private sealed class ImageLoadPicker : IImageArchivePicker
     {
-        // Journey order: decline, fail, cancel, success (new tag), success whose follow-up read fails.
+        // Journey order. The dialog is declined before anything is read, then checked and canceled at the facts. A refused archive
+        // offers Choose another file, which asks for the next name, an archive of another architecture and one that does not fit
+        // on the drive. The slow one is stopped and then checked again. Then the loads: failure, cancellation, success, an archive
+        // with a tag that the list already has, and a success whose follow-up read fails.
         private static readonly string[] names =
-            [ImageLoadOkName, ImageLoadFailName, ImageLoadCancelName, ImageLoadOkName, ImageLoadReadFailName];
+        [
+            ImageLoadOkName, ImageLoadOkName, ImageLoadRefusedName, ImageLoadOtherArchitectureName, ImageLoadLowDiskName,
+            ImageLoadSlowName, ImageLoadFailName, ImageLoadCancelName, ImageLoadOkName, ImageLoadTaggedName,
+            ImageLoadReadFailName
+        ];
         private int next;
 
         public Task<ImageArchivePick?> PickAsync(CancellationToken cancellationToken) =>
@@ -2742,13 +2871,80 @@ internal sealed partial class NativeSmokeRuntime(
 
     private sealed class ImageLoadStagingFake(NativeSmokeRuntime fixture) : IImageLoadStaging
     {
-        public Task<ImageLoadStageResult> StageAsync(ImageLoadRequest request,
+        private int slowChecks;
+
+        public async Task<ImageArchiveCheckResult> CheckAsync(ImageLoadRequest request,
             IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken)
         {
+            fixture.Record("owned:image-check");
+            if (request.FileName == ImageLoadRefusedName)
+            {
+                progress?.Report(new(request.Length, request.Length));
+                return new(ArchiveStageFailure.UnsupportedFormat, Refusal: new(ImageArchiveRefusal.SeveralImages));
+            }
+            // The first check of the slow archive ends only when the person stops it, so that Stop can be pressed in the middle.
+            if (request.FileName == ImageLoadSlowName && Interlocked.Increment(ref slowChecks) == 1)
+            {
+                progress?.Report(new(request.Length / 4, request.Length));
+                try
+                {
+                    await Task.Delay(Timeout.Infinite, cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    fixture.Record("owned:image-check-stop");
+                    throw;
+                }
+            }
             progress?.Report(new(request.Length, request.Length));
-            return Task.FromResult(new ImageLoadStageResult(
-                ArchiveStageFailure.None, new StagedFake("smoke://staged/" + request.FileName, fixture)));
+            return new(ArchiveStageFailure.None, new CheckFake(request, fixture));
         }
+
+        // The synthetic session has no data folder on a disk, and the fake never writes one: the drives have room, except for the
+        // archive that is made not to fit.
+        public Task<ImageLoadDiskSpace> MeasureDiskSpaceAsync(IImageArchiveCheck check, string sessionDataFolder,
+            CancellationToken cancellationToken)
+        {
+            fixture.Record("owned:image-space");
+            var free = check.Request.FileName == ImageLoadLowDiskName ? 1024L * 1024 * 1024 : long.MaxValue / 4;
+            return Task.FromResult(ImageLoadDiskSpace.Calculate(
+                check.Facts.UnpackedBytes, new(@"C:\", free), new(@"C:\", free)));
+        }
+
+        public Task<ImageLoadStageResult> StageAsync(IImageArchiveCheck check, ImageLoadDiskSpace diskSpace,
+            IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken)
+        {
+            fixture.Record("owned:image-stage");
+            progress?.Report(new(check.Request.Length, check.Request.Length));
+            progress?.Report(new(check.Request.Length, check.Request.Length, ReadingBack: true));
+            return Task.FromResult(new ImageLoadStageResult(
+                ArchiveStageFailure.None, new StagedFake("smoke://staged/" + check.Request.FileName, fixture)));
+        }
+    }
+
+    // A synthetic archive with one image. It never touches a disk, and it says when it was let go of.
+    private sealed class CheckFake(ImageLoadRequest request, NativeSmokeRuntime fixture) : IImageArchiveCheck
+    {
+        private int released;
+
+        public ImageLoadRequest Request => request;
+
+        public ImageArchiveFacts Facts { get; } = request.FileName switch
+        {
+            ImageLoadOtherArchitectureName => new(
+                ImageArchiveFormat.DockerBlobs, ImageArchiveCompression.Archive | ImageArchiveCompression.Layers,
+                ["smoke/other:latest"], "linux", "arm64", "v8", ArchitectureSupport.NotSupported, 3,
+                request.Length, request.Length),
+            ImageLoadTaggedName => new(
+                ImageArchiveFormat.OciLayout, ImageArchiveCompression.None, [OwnedPullReference], "linux", "amd64", null,
+                ArchitectureSupport.Supported, 2, request.Length, request.Length),
+            _ => new(
+                ImageArchiveFormat.Flat, ImageArchiveCompression.None, ["smoke/example:latest"], "linux", "amd64", null,
+                ArchitectureSupport.Supported, 1, request.Length, request.Length)
+        };
+
+        public void Dispose() =>
+            fixture.Record(Interlocked.Exchange(ref released, 1) == 0 ? "owned:image-check-release" : "owned:image-check-released-twice");
     }
 
     private sealed class StagedFake(string path, NativeSmokeRuntime fixture) : IStagedArchive

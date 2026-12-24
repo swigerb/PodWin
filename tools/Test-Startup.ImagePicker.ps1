@@ -12,9 +12,50 @@
 }
 
 # Pull image opens on Safe starters. The list is the first thing the dialog shows, so waiting for it proves the dialog is open.
+# A person who presses Pull image… and sees no dialog after a few seconds presses it again, and so does this step, once. A second
+# press while the first dialog still opens opens nothing more, because the page lets one dialog open at a time. The NOTE says that
+# the dialog needed it, and a dialog that still does not come fails with what the page and the dialog showed.
 function Open-ImagePickerDialog {
     Invoke-Button 'ImagesPullOpenButton'
-    $null = Wait-ForUi { By-Id 'ImagePickerList' } 'the Safe starters list in the Pull image dialog'
+    if (Wait-ForUiOptional { By-Id 'ImagePickerList' } 5000) { return }
+    $diagnosticPhase = ([string] $script:phase) -replace '[\r\n;]', ' '
+    $report = Get-ImagePickerOpenReport
+    Write-Host "NOTE: ImagePickerOpenRetry; Phase=$diagnosticPhase; $report"
+    # A hosted run shows this one next to the job, also when the journey passes.
+    Write-Host "::warning title=The Pull image dialog did not come at first::Phase=$diagnosticPhase; $report"
+    Invoke-Button 'ImagesPullOpenButton'
+    try {
+        $null = Wait-ForUi { By-Id 'ImagePickerList' } 'the Safe starters list in the Pull image dialog'
+    }
+    catch {
+        [Console]::Error.WriteLine("ImagePickerOpenFailed; Phase=$diagnosticPhase; $(Get-ImagePickerOpenReport)")
+        throw
+    }
+}
+
+# What the dialog and the page show while the dialog has not come: whether the dialog is in the tree, how far its opening got (the dialog
+# says it in its status: created, opened, loaded), how many elements its scrolling area holds (none while its content was never laid out),
+# where its Review pull button is (empty while it was never laid out), and whether Pull image… could be pressed. A part that can't be
+# read says so.
+function Get-ImagePickerOpenReport {
+    $dialog = Get-UiDiagnosticValue { if (By-Id 'ImagePullDialog') { 'present' } else { 'absent' } }
+    $stages = Get-UiDiagnosticValue { $element = By-Id 'ImagePullDialog'; if ($element) { $element.Current.ItemStatus } }
+    $content = Get-UiDiagnosticValue {
+        $scroll = By-Id 'ImagePickerScroll'
+        if ($scroll) {
+            @($scroll.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)).Count
+        }
+        else { 'none' }
+    }
+    $review = Get-UiDiagnosticValue {
+        $element = By-Id 'ImagePullStart'
+        if ($element) { $element.Current.BoundingRectangle } else { 'none' }
+    }
+    $opener = Get-UiDiagnosticValue {
+        $element = By-Id 'ImagesPullOpenButton'
+        if ($element) { "enabled=$($element.Current.IsEnabled)" } else { 'none' }
+    }
+    "Dialog=$dialog; Stages=$stages; Content=$content; Review=$review; Opener=$opener"
 }
 
 function Close-ImagePickerDialog {
@@ -858,7 +899,8 @@ function Assert-ImagePickerJourney {
     Assert-HumanTrialStatus (Get-ResourceValue 'HumanSandboxTrialCanceled') 'the canceled trial that the link started'
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id 'HumanSandboxTrialDialog') } 'the result of the trial to close'
-    # The trial read the image and nothing else: the calls have grown by the ones that name it, and by no pull and no other change.
+    # The trial read the image and nothing else: the calls have grown by the ones that name it, by PodWin's own look at what WSLc
+    # can do before it inspects (gate:Inspect), and by no pull and no other change.
     $afterTrial = Wait-ForUi {
         $reported = Get-ImagePickerTrace
         if ($reported -and $reported.StartsWith("$liveTrace,", [StringComparison]::Ordinal) -and
@@ -867,7 +909,7 @@ function Assert-ImagePickerJourney {
     Start-Sleep -Milliseconds 1000
     $afterTrial = Get-ImagePickerTrace
     if (-not $afterTrial -or -not $afterTrial.StartsWith("$liveTrace,", [StringComparison]::Ordinal) -or
-        $afterTrial.Substring($liveTrace.Length) -notmatch '^(,(info|owned:image-inspect))+$') {
+        $afterTrial.Substring($liveTrace.Length) -notmatch '^(,(gate:Inspect|info|owned:image-inspect))+$') {
         throw "The trial that the link started did more than read its image: the calls are '$afterTrial', after '$liveTrace'."
     }
     $liveTrace = $afterTrial

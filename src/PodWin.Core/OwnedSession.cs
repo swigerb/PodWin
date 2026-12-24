@@ -374,17 +374,63 @@ public sealed class OwnedSessionService(
     private static ImageLoadResult Refused(ImageLoadRefusal refusal) =>
         new(ImageLoadOutcome.Refused, refusal, ArchiveStageFailure.None, null, new(ArchiveCleanupState.NotNeeded));
 
-    public async Task<ImageLoadResult> LoadImageAsync(ImageLoadRequest request, ImageLoadRequest? confirmedRequest,
+    /// <summary>The folder that holds the data of the session that PodWin owns, or null while PodWin owns none.</summary>
+    public string? SessionDataFolder => lease?.StoragePath;
+
+    /// <summary>
+    /// The second step of a load, after the check of the file: measures the free space of the drive of PodWin's private folder and
+    /// of the drive of the data of the session that PodWin owns, and says what loading this archive needs on each.
+    /// </summary>
+    /// <returns>The result, or null when PodWin owns no session any more: there is no folder to measure then.</returns>
+    /// <exception cref="IOException">Windows cannot say which drive a folder is on, or how much space is free on it.</exception>
+    public async Task<ImageLoadDiskSpace?> MeasureDiskSpaceAsync(
+        IImageLoadStaging staging, IImageArchiveCheck check, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(staging);
+        ArgumentNullException.ThrowIfNull(check);
+        if (SessionDataFolder is not { } sessionDataFolder)
+            return null;
+        return await staging.MeasureDiskSpaceAsync(check, sessionDataFolder, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Refuses. A request alone is not a way to load an archive: PodWin checks the file first and measures the disk space, and
+    /// loads only with both results, through the call that takes them. Nothing is checked, written or loaded here.
+    /// </summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822:Mark members as static",
+        Justification = "It is the call of a caller that has only a request, and it sits beside the call that loads.")]
+    public Task<ImageLoadResult> LoadImageAsync(ImageLoadRequest request, ImageLoadRequest? confirmedRequest,
         RuntimeSession? confirmedTarget, IImageLoadStaging? staging, IProgress<ImageLoadProgress> progress,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(progress);
+        return Task.FromResult(Refused(ImageLoadRefusal.NotChecked));
+    }
+
+    /// <summary>
+    /// The only way to write PodWin's copy of an archive and to load it: with the check of the file and the disk-space result
+    /// that was measured for that check, which the dialog of Load shows to the person before it hands them over. The caller
+    /// keeps the check, and with it the open source file, and disposes it when the load is over. Nothing is written unless the
+    /// result is for this check and says that every drive has what the load needs.
+    /// </summary>
+    public async Task<ImageLoadResult> LoadImageAsync(IImageArchiveCheck check, ImageLoadDiskSpace diskSpace,
+        ImageLoadRequest? confirmedRequest, RuntimeSession? confirmedTarget, IImageLoadStaging? staging,
+        IProgress<ImageLoadProgress> progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        ArgumentNullException.ThrowIfNull(diskSpace);
+        ArgumentNullException.ThrowIfNull(progress);
+        var request = check.Request;
         if (staging is null)
             return Refused(ImageLoadRefusal.Unavailable);
         var lifecycle = Lifecycle;
         if (request != confirmedRequest || confirmedTarget is null || lifecycle?.Target != confirmedTarget)
             return Refused(ImageLoadRefusal.StalePlan);
+        if (diskSpace.UnpackedBytes != check.Facts.UnpackedBytes)
+            return Refused(ImageLoadRefusal.NotChecked);
+        if (!diskSpace.IsEnough)
+            return Refused(ImageLoadRefusal.NotEnoughSpace) with { Space = diskSpace };
         if (cancellationToken.IsCancellationRequested)
             return new(ImageLoadOutcome.Canceled, ImageLoadRefusal.None, ArchiveStageFailure.Canceled, null,
                 new(ArchiveCleanupState.NotNeeded));
@@ -399,16 +445,19 @@ public sealed class OwnedSessionService(
                 return Refused(ImageLoadRefusal.StalePlan);
             if (owner is not IImageLoadOwner loadOwner)
                 return Refused(ImageLoadRefusal.Unavailable);
-            var stage = await staging.StageAsync(request,
+            // The copy is made from the same open file that the check read, so the file cannot change in between. Reading the
+            // copy back to compare it is a step of its own, and its count starts from nothing.
+            var stage = await staging.StageAsync(check, diskSpace,
                 new InlineProgress<ArchiveCopyProgress>(p => progress.Report(
-                    new(ImageLoadPhase.Staging, p.BytesCopied, p.TotalBytes, null))), cancellationToken)
+                    new(p.ReadingBack ? ImageLoadPhase.Verifying : ImageLoadPhase.Staging, p.BytesCopied, p.TotalBytes, null))),
+                cancellationToken)
                 .ConfigureAwait(false);
             var notNeeded = new ArchiveCleanupResult(ArchiveCleanupState.NotNeeded);
             if (stage.StalePlan)
                 return Refused(ImageLoadRefusal.StalePlan) with { Cleanup = stage.Cleanup ?? notNeeded };
             if (stage.Failure != ArchiveStageFailure.None || stage.Staged is not { } staged)
                 return new(stage.Failure == ArchiveStageFailure.Canceled ? ImageLoadOutcome.Canceled : ImageLoadOutcome.Failed,
-                    ImageLoadRefusal.None, stage.Failure, null, stage.Cleanup ?? notNeeded);
+                    ImageLoadRefusal.None, stage.Failure, null, stage.Cleanup ?? notNeeded, Archive: stage.Refusal);
             ArchiveCleanupResult cleanup;
             ImageLoadNativeResult native;
             try
@@ -441,11 +490,6 @@ public sealed class OwnedSessionService(
                 native.Dispatched);
         }
         finally { gate.Release(); }
-    }
-
-    private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
-    {
-        public void Report(T value) => report(value);
     }
 
     public async Task<OrdinaryContainerRunResult> RunContainerAsync(
@@ -510,6 +554,21 @@ public sealed class OwnedSessionService(
             return result;
         }
         finally { gate.Release(); }
+    }
+
+    /// <summary>
+    /// The way to send a tag to the session that PodWin owns, or null. There is none for any other session, for a session that is
+    /// not running, and for an owner that has no SDK route to tag (the PC has no row in <see cref="ImageTagQualification"/>). The
+    /// owner that it gives looks at the session again at the moment of sending, under the owner gate: when that session is gone,
+    /// stopped or replaced, or when another operation holds the owner, it sends nothing and says so with
+    /// <see cref="ImageTagNotSentException"/>, which is never an unknown outcome.
+    /// </summary>
+    public IImageTagOwner? ImageTagOwnerFor(RuntimeSession? target)
+    {
+        if (target is null || disposed || shuttingDown || Lifecycle is not { } lifecycle || lifecycle.Target != target ||
+            lifecycle.State != SessionState.Running || owner is not IImageTagRoute route)
+            return null;
+        return route.CreateImageTagOwner(target) is { } inner ? new GuardedImageTagOwner(this, lifecycle, inner) : null;
     }
 
     public async Task<OwnedSessionHelperLease> AcquireHelperLeaseAsync(
@@ -989,5 +1048,30 @@ public sealed class OwnedSessionService(
         public Task<SessionState> StartAsync(CancellationToken token) => service.ExecuteAsync("start", null, token);
         public Task<SessionState> TerminateAsync(CancellationToken token) =>
             service.ExecuteAsync("terminate", o => o.Terminate(), token);
+    }
+
+    // The owner of the SDK route, held to the session that it was made for. The session is looked at again at the moment of
+    // sending, with the owner gate held, so the owner is not released while the blocking SDK call is in flight.
+    private sealed class GuardedImageTagOwner(
+        OwnedSessionService service, SessionLifecycle lifecycle, IImageTagOwner inner) : IImageTagOwner
+    {
+        public RuntimeSession Target => lifecycle.Target;
+
+        public async Task<ImageMutationPortResult> TagImageAsync(
+            string exactImageId, string targetReference, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            // Nothing waits for the gate: an operation that holds it is a reason to send nothing, and to say so.
+            if (!await service.gate.WaitAsync(0, CancellationToken.None).ConfigureAwait(false))
+                throw new ImageTagNotSentException(ImageTagNotSentReasons.OwnerBusy);
+            try
+            {
+                if (service.disposed || service.shuttingDown || !ReferenceEquals(lifecycle, service.Lifecycle) ||
+                    lifecycle.State != SessionState.Running || service.owner is not IImageTagRoute)
+                    throw new ImageTagNotSentException(ImageTagNotSentReasons.SessionGone);
+                return await inner.TagImageAsync(exactImageId, targetReference, cancellationToken).ConfigureAwait(false);
+            }
+            finally { service.gate.Release(); }
+        }
     }
 }

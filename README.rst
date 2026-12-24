@@ -14,15 +14,17 @@ and control.
    :target: https://apps.microsoft.com/detail/9P48Q1CXZ8KH
    :alt: Get it from Microsoft
 
-The current version is 1.6.0. See `what's new <release-notes/1.6.0.md>`_.
+The current version is 2.0.0. See `what's new <release-notes/2.0.0.md>`_.
 
 What you can do
 ---------------
 
 * **Run containers.** Pull a public image, run it, and open its web page in your
-  browser. Start, stop, restart, and delete containers.
-* **Find problems.** Follow and search logs, inspect settings, watch session
-  events, and check CPU and memory use.
+  browser. Start, stop, restart, and delete containers. Copy a file or folder
+  into or out of a container after you review it. A copy into a container can
+  replace or delete items that have the same names there.
+* **Find problems.** Follow and search logs, inspect settings, see container
+  health, watch session events, and check CPU and memory use.
 * **Clean up.** Browse images, volumes, and networks, and remove the ones you no
   longer need.
 * **Give an AI agent a sandbox.** Connect a local coding agent through MCP. You
@@ -38,7 +40,8 @@ Requirements
 * Windows 11 24H2 (build 26100) or later, on x64 or Arm64
 * WSL 3.0.5 or later (`setup guide
   <https://learn.microsoft.com/windows/wsl/wsl-container>`_). To get the latest
-  version, run ``wsl --update``.
+  version, run ``wsl --update``. Some features need WSL 3.1.0 or
+  later.
 
 WSL 3.0.3 and 3.0.4 also work, with limits. The user guide lists the `tested
 versions and feature requirements <docs/user-guide.rst#compatibility>`_.
@@ -72,8 +75,9 @@ Privacy and safety
 * PodWin looks up images at a public registry only when you ask it to, and only
   after you allow that registry. See `what PodWin sends
   <docs/user-guide.rst#what-podwin-sends>`_.
-* PodWin asks before it downloads an image, or runs, changes, or deletes a
-  container, image, volume, or network. The only exception is stopping a
+* PodWin asks before it downloads an image, copies a file into or out of a
+  container, or runs, changes, or deletes a container, image, volume, or
+  network. The only exception is stopping a
   sandbox: **Kill Switch** and **Stop sandbox** act at once.
 * Agent access is off by default. You turn it on for one launch at a time.
 * Sandbox isolation has not been independently verified.
@@ -94,8 +98,8 @@ Documentation
 Roadmap
 -------
 
-Planned work for 2.0.0 is in its `milestone
-<https://github.com/swigerb/PodWin/milestone/7>`_. Docker API compatibility,
+Planned work is in the `milestones
+<https://github.com/swigerb/PodWin/milestones>`_. Docker API compatibility,
 Kubernetes, and pods are not planned.
 
 Help and contributing

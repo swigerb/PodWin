@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Runtime.Versioning;
 using PodWin.Core.Archives;
 
@@ -8,19 +7,8 @@ namespace PodWin.Core.Tests;
 public sealed class ArchiveSourceHandleTests
 {
     [Fact]
-    public void StagerAcceptsOnlyPinnedSourceWithoutPathTypes()
+    public void PinnedSourceIsNotDisposableSoABorrowerCannotCloseTheFile()
     {
-        var stage = typeof(IArchiveStager).GetMethod(
-            nameof(IArchiveStager.StageAsync),
-            BindingFlags.Instance | BindingFlags.Public);
-
-        Assert.NotNull(stage);
-        Assert.Equal(typeof(PinnedArchiveSource), stage.GetParameters()[0].ParameterType);
-        Assert.DoesNotContain(
-            typeof(IArchiveStager).GetMethods(),
-            method => method.GetParameters().Any(parameter =>
-                parameter.ParameterType == typeof(string) ||
-                typeof(FileSystemInfo).IsAssignableFrom(parameter.ParameterType)));
         Assert.DoesNotContain(
             typeof(PinnedArchiveSource).GetInterfaces(),
             type => type == typeof(IDisposable) || type == typeof(IAsyncDisposable));

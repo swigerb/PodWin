@@ -92,6 +92,43 @@ public sealed class PropertyGridControlContractTests
     }
 
     [Fact]
+    public void TheStateIconHasAColumnOfItsOwnSoItCanNeverCoverTheWord()
+    {
+        var control = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Controls", "PropertyGridControl.xaml"));
+        var value = control.Descendants(presentation + "TextBlock").Single(element =>
+            (string?)element.Attribute(xaml + "Name") == "PropertyValue");
+        var cell = value.Parent!;
+
+        Assert.Equal("Grid", cell.Name.LocalName);
+        Assert.Equal(
+            ["Auto", "*"],
+            cell.Element(presentation + "Grid.ColumnDefinitions")!.Elements(presentation + "ColumnDefinition")
+                .Select(column => (string?)column.Attribute("Width")));
+        Assert.Equal("1", (string?)value.Attribute("Grid.Column"));
+        foreach (var name in new[] { "PropertyGlyphSuccess", "PropertyGlyphCaution", "PropertyGlyphCritical" })
+        {
+            var icon = control.Descendants(presentation + "FontIcon").Single(element =>
+                (string?)element.Attribute(xaml + "Name") == name);
+            Assert.Same(cell, icon.Parent);
+            // No column is set: the icon is in the first one, and only a visible icon gives that column a width.
+            Assert.Null(icon.Attribute("Grid.Column"));
+            Assert.Equal("{StaticResource PodWinPropertyGlyphMargin}", (string?)icon.Attribute("Margin"));
+        }
+
+        var resources = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Styles", "DesignResources.xaml"));
+        var margin = Assert.Single(resources.Descendants(), element =>
+            element.Name.LocalName == "Thickness" && (string?)element.Attribute(xaml + "Key") == "PodWinPropertyGlyphMargin");
+        Assert.Equal("0,2,8,0", margin.Value.Trim());
+        var code = SourceTree.Read(@"src\PodWin.App\Controls\PropertyGridControl.xaml.cs");
+        // The word is never moved by a fixed number, which the icon outgrows at 200% text.
+        Assert.DoesNotContain("glyphInset", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("value.Margin", code, StringComparison.Ordinal);
+        Assert.Contains("valueCell.Visibility = isLongValue", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ContainerDetailsKeepsItsExistingPropertyGridAutomationIds()
     {
         var container = XDocument.Load(Path.Combine(

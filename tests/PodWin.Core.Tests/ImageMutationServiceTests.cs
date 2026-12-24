@@ -341,28 +341,50 @@ public sealed class ImageMutationServiceTests
     }
 
     [Fact]
-    public void TagOutcomeTextDistinguishesEveryPreAndPostDispatchState()
+    public void TagReportDistinguishesEveryPreAndPostDispatchState()
     {
         var model = new ImageTagViewModel(
             new KeyStrings(), new([], [], DateTimeOffset.UtcNow),
             Image(usedId, "example/web", "stable"), new(70, "PodWin"), true, "");
+        OperationReport Report(ImageMutationExecutionResult result) => model.Report(new(result, InventoryRefresh.NotRun));
 
-        Assert.Equal("ImageTagAlreadyTagged", model.OutcomeText(TagResult(
-            ImageMutationItemStatus.Succeeded, nameof(ImageTagExecutionOutcome.AlreadyTagged))));
-        Assert.Equal("ImageTagSucceeded", model.OutcomeText(TagResult(
-            ImageMutationItemStatus.Succeeded)));
-        Assert.Equal("ImageTagPlanStale", model.OutcomeText(TagResult(
-            ImageMutationItemStatus.NotAttempted, nameof(ImageTagExecutionOutcome.TagPlanStale))));
-        Assert.Equal("ImageTagSessionUnavailable", model.OutcomeText(TagResult(
-            ImageMutationItemStatus.NotAttempted, nameof(ImageTagExecutionOutcome.SessionUnavailable))));
-        Assert.Equal("ImageTagNotStarted", model.OutcomeText(TagResult(
-            ImageMutationItemStatus.NotAttempted, nameof(ImageTagExecutionOutcome.NotStarted))));
-        Assert.Equal("ImageTagCanceled", model.OutcomeText(TagResult(
-            ImageMutationItemStatus.NotAttempted, wasCanceled: true)));
-        Assert.Equal("ImageTagUnknownOutcome", model.OutcomeText(TagResult(
-            ImageMutationItemStatus.Unknown, "PortOutcomeUnknown")));
-        Assert.Equal("ImageTagUnknownOutcome", model.OutcomeText(TagResult(
-            ImageMutationItemStatus.Unknown, "CanceledDuringMutation", wasCanceled: true)));
+        var already = Report(TagResult(ImageMutationItemStatus.Succeeded, nameof(ImageTagExecutionOutcome.AlreadyTagged)));
+        Assert.Equal(("ImageTagTitleAlreadyTagged", "ImageTagResultAlreadyTagged", OperationResult.Succeeded, true),
+            (already.Title, already.Detail, already.Result, already.NothingChanged));
+        var added = Report(TagResult(ImageMutationItemStatus.Succeeded));
+        Assert.Equal(("ImageTagTitleAdded", "ImageTagResultAdded", OperationResult.Succeeded, false),
+            (added.Title, added.Detail, added.Result, added.NothingChanged));
+        // Everything that stopped before WSLc was asked says so, and is no unknown result.
+        foreach (var (code, text) in new[]
+        {
+            (nameof(ImageTagExecutionOutcome.TagPlanStale), "ImageTagPlanStale"),
+            (nameof(ImageTagExecutionOutcome.SessionUnavailable), "ImageTagSessionUnavailable"),
+            (nameof(ImageTagExecutionOutcome.NotStarted), "ImageTagNotStarted"),
+            (ImageTagNotSentReasons.NoOwner, "ImageTagSessionUnavailable"),
+            (ImageTagNotSentReasons.OwnerSessionMismatch, "ImageTagSessionUnavailable"),
+            (ImageTagNotSentReasons.SessionGone, "ImageTagSessionUnavailable"),
+            (ImageTagNotSentReasons.OwnerBusy, "ImageTagOwnerBusy"),
+            (ImageTagNotSentReasons.NotSent, "ImageTagNotStarted")
+        })
+        {
+            var stopped = Report(TagResult(ImageMutationItemStatus.NotAttempted, code));
+            Assert.Equal(("ImageTagTitleNotAdded", text, OperationResult.Failed, true),
+                (stopped.Title, stopped.Detail, stopped.Result, stopped.NothingChanged));
+        }
+        var canceled = Report(TagResult(ImageMutationItemStatus.NotAttempted, wasCanceled: true));
+        Assert.Equal((OperationResult.Canceled, "ImageTagCanceled", true),
+            (canceled.Result, canceled.Detail, canceled.NothingChanged));
+        // After WSLc was asked, what can't be confirmed is unknown. It never says nothing changed, and it never asks for a repeat.
+        foreach (var unknown in new[]
+        {
+            TagResult(ImageMutationItemStatus.Unknown, "PortOutcomeUnknown"),
+            TagResult(ImageMutationItemStatus.Unknown, "CanceledDuringMutation", wasCanceled: true)
+        })
+        {
+            var report = Report(unknown);
+            Assert.Equal((OperationResult.Unknown, false), (report.Result, report.NothingChanged));
+            Assert.Equal("OutcomeUnknownTitle", report.Title);
+        }
     }
 
     [Fact]
@@ -407,7 +429,7 @@ public sealed class ImageMutationServiceTests
         var item = Assert.Single(result.Items);
         Assert.Equal(ImageMutationItemStatus.Unknown, item.Status);
         Assert.Equal("CanceledDuringMutation", item.ErrorCode);
-        Assert.Equal("ImageTagUnknownOutcome", ImageTagModel().OutcomeText(result));
+        Assert.Equal(OperationResult.Unknown, ImageTagModel().Report(new(result, InventoryRefresh.NotRun)).Result);
     }
 
     [Fact]
@@ -426,7 +448,7 @@ public sealed class ImageMutationServiceTests
         var item = Assert.Single(result.Items);
         Assert.Equal(ImageMutationItemStatus.Unknown, item.Status);
         Assert.Equal("CanceledDuringTagVerification", item.ErrorCode);
-        Assert.Equal("ImageTagUnknownOutcome", ImageTagModel().OutcomeText(result));
+        Assert.Equal(OperationResult.Unknown, ImageTagModel().Report(new(result, InventoryRefresh.NotRun)).Result);
         Assert.Equal(1, port.TagCount);
     }
 
@@ -486,6 +508,132 @@ public sealed class ImageMutationServiceTests
         Assert.Equal(ImageMutationItemStatus.Unknown, Assert.Single(result.Items).Status);
         Assert.Equal("TagOutcomeUnverifiable", Assert.Single(result.Items).ErrorCode);
         Assert.Equal(1, port.TagCount);
+    }
+
+    [Fact]
+    public async Task APortThatSentNoTagEndsAsNotAttemptedWithItsReasonAndNothingIsReadAfterIt()
+    {
+        var initial = Inventory([Image(usedId, "example/web", "stable")], []);
+        var port = new SequencedPort([initial, initial], (_, _) => { })
+        {
+            Result = new(ImageMutationItemStatus.Failed, ImageTagNotSentReasons.SessionGone)
+        };
+        var plan = ImageMutationPlanner.CreateTagPlan(initial, usedId, "example/web:release");
+        var service = new ImageMutationService(port);
+
+        var result = await service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None);
+
+        var item = Assert.Single(result.Items);
+        Assert.Equal((ImageMutationItemStatus.NotAttempted, ImageTagNotSentReasons.SessionGone), (item.Status, item.ErrorCode));
+        Assert.False(result.IsSuccess);
+        Assert.False(result.WasCanceled);
+        // The list was read twice before the tag could go out, and not again: there was nothing to prove.
+        Assert.Equal(2, port.ReadCount);
+        Assert.Equal(1, port.TagCount);
+    }
+
+    [Fact]
+    public async Task ACallThatThrewAfterSendingIsDecidedByTheListAlone()
+    {
+        var initial = Inventory([Image(usedId, "example/web", "stable")], []);
+        var tagged = Inventory([Image(usedId, "example/web", "stable"), Image(usedId, "example/web", "release")], []);
+        var failure = new IOException("The SDK call came back with an error after it went out.");
+        var plan = ImageMutationPlanner.CreateTagPlan(initial, usedId, "example/web:release");
+
+        var proven = new SequencedPort([initial, initial, tagged], (_, _) => { }) { ThrowsAfterSending = failure };
+        var provenService = new ImageMutationService(proven);
+        var provenResult = await provenService.ExecuteAsync(plan, provenService.Confirm(plan), CancellationToken.None);
+        Assert.True(provenResult.IsSuccess);
+
+        var unproven = new SequencedPort([initial, initial, initial], (_, _) => { }) { ThrowsAfterSending = failure };
+        var unprovenService = new ImageMutationService(unproven);
+        var unprovenResult = await unprovenService.ExecuteAsync(plan, unprovenService.Confirm(plan), CancellationToken.None);
+        var item = Assert.Single(unprovenResult.Items);
+        Assert.Equal((ImageMutationItemStatus.Unknown, "PortOutcomeUnknown"), (item.Status, item.ErrorCode));
+        Assert.Same(failure, item.Error);
+    }
+
+    [Fact]
+    public async Task AReadThatFailsRightBeforeTheSendEndsTheCallBecauseNothingWasSent()
+    {
+        var initial = Inventory([Image(usedId, "example/web", "stable")], []);
+        var port = new SequencedPort([initial, new IOException("The list could not be read.")], (_, _) => { });
+        var plan = ImageMutationPlanner.CreateTagPlan(initial, usedId, "example/web:release");
+        var service = new ImageMutationService(port);
+
+        await Assert.ThrowsAsync<IOException>(() =>
+            service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None));
+
+        Assert.Equal(0, port.TagCount);
+    }
+
+    // Docker reads every spelling of a name as one name and lists the short one. The plan carries the name the way the list shows
+    // it, so what is sent and what the proof looks for are that name, and a list that shows it proves the tag.
+    [Fact]
+    public async Task ATagTypedInTheLongSpellingIsSentAsTheListedNameAndAListThatShowsItProvesTheTag()
+    {
+        var initial = Inventory([Image(usedId, "example/web", "stable")], []);
+        var tagged = Inventory([Image(usedId, "example/web", "stable"), Image(usedId, "nginx", "mine")], []);
+        var plan = ImageMutationPlanner.CreateTagPlan(initial, usedId, "docker.io/library/nginx:mine");
+        var sent = new List<string>();
+        var port = new SequencedPort([initial, initial, tagged], (_, name) => sent.Add(name));
+        var service = new ImageMutationService(port);
+
+        var result = await service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None);
+
+        Assert.Equal("nginx:mine", plan.TargetReference);
+        Assert.Equal(["nginx:mine"], sent);
+        Assert.True(result.IsSuccess);
+        Assert.Null(Assert.Single(result.Items).ErrorCode);
+    }
+
+    [Theory]
+    [InlineData("docker.io/library/nginx:latest")]
+    [InlineData("library/nginx:latest")]
+    [InlineData("index.docker.io/library/nginx:latest")]
+    [InlineData("nginx:latest")]
+    public async Task AnImageThatHasTheNameInTheListedFormIsAlreadyTaggedWhicheverWayTheNameIsTyped(string typed)
+    {
+        var inventory = Inventory([Image(usedId, "nginx", "latest")], []);
+        var port = new FakePort(inventory);
+        var service = new ImageMutationService(port);
+        var plan = ImageMutationPlanner.CreateTagPlan(inventory, usedId, typed);
+
+        var result = await service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None);
+
+        Assert.Equal("AlreadyTagged", Assert.Single(result.Items).ErrorCode);
+        Assert.Empty(port.Tags);
+    }
+
+    // The proof asks for the names that the image had before. A row without a name is no name, and it goes away when the image
+    // gets its first tag, so it must not make the tag look lost.
+    [Fact]
+    public async Task AnImageWithoutANameCanBeTaggedAndHasNoNameThatMustStay()
+    {
+        var initial = Inventory([Image(danglingId, "<none>", "<none>")], []);
+        var tagged = Inventory([Image(danglingId, "example/web", "release")], []);
+        var port = new SequencedPort([initial, initial, tagged], (_, _) => { });
+        var plan = ImageMutationPlanner.CreateTagPlan(initial, danglingId, "example/web:release");
+        var service = new ImageMutationService(port);
+
+        var result = await service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task AListThatShowsANameOfAnotherRegistryWithTheSamePathIsNoProofOfTheTag()
+    {
+        var initial = Inventory([Image(usedId, "example/web", "stable")], []);
+        var other = Inventory([Image(usedId, "example/web", "stable"), Image(usedId, "quay.io/nginx", "mine")], []);
+        var plan = ImageMutationPlanner.CreateTagPlan(initial, usedId, "docker.io/library/nginx:mine");
+        var port = new SequencedPort([initial, initial, other], (_, _) => { });
+        var service = new ImageMutationService(port);
+
+        var result = await service.ExecuteAsync(plan, service.Confirm(plan), CancellationToken.None);
+
+        var item = Assert.Single(result.Items);
+        Assert.Equal((ImageMutationItemStatus.Unknown, "TagOutcomeUnverifiable"), (item.Status, item.ErrorCode));
     }
 
     [Fact]
@@ -921,6 +1069,12 @@ public sealed class ImageMutationServiceTests
         public int ReadCount { get; private set; }
         public int TagCount { get; private set; }
 
+        /// <summary>What the port says about the tag. The default is that the call came back.</summary>
+        public ImageMutationPortResult? Result { get; init; }
+
+        /// <summary>When set, the call goes out and then throws.</summary>
+        public Exception? ThrowsAfterSending { get; init; }
+
         public Task<Inventory> ReadInventoryAsync(CancellationToken cancellationToken)
         {
             ReadCount++;
@@ -937,7 +1091,9 @@ public sealed class ImageMutationServiceTests
         {
             TagCount++;
             onTag(exactImageId, targetReference);
-            return Task.FromResult(new ImageMutationPortResult(ImageMutationItemStatus.Succeeded));
+            if (ThrowsAfterSending is not null)
+                throw ThrowsAfterSending;
+            return Task.FromResult(Result ?? new ImageMutationPortResult(ImageMutationItemStatus.Succeeded));
         }
     }
 }

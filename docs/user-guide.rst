@@ -477,8 +477,8 @@ Containers
 
 After you connect, open **Containers** to see running and stopped containers. State, name,
 image, ports, and status come from the runtime summary. A missing field says **Not
-reported**, never zero or healthy. The state icon reflects the reported state only, not
-health.
+reported**, never zero or healthy. The state dot reflects the reported state only. Health has
+its own icon and word.
 
 .. figure:: images/synthetic/containers-light.png
    :alt: PodWin title bar reading "WSLc container manager"; Containers page in light theme with the Filter containers field, Running only check box, Sort: Name (A-Z) control, Refresh, and one running smoke-web row for smoke:latest with Not reported ports and Details and More actions.
@@ -496,9 +496,20 @@ health.
   the meaning. **Details** opens the **Overview**, **Inspect**, and **Logs** tabs.
   Overview shows structured details, and Inspect shows a redacted inspect view.
   Environment values stay hidden until you reveal them, and closing the dialog discards
-  the inspect data. The ellipsis (**More**) button offers **Copy full container ID** and
-  **View container logs**. **Open shell…** is turned off in this version of PodWin, so no
-  menu shows it yet; see `Open a shell`_.
+  the inspect data. The ellipsis (**More**) button offers **Copy full container ID**,
+  **View container logs**, **Copy from container…** and **Copy to container…**. The last two
+  are described in `Copy files to and from a container`_. **Open shell…** is turned off in this
+  version of PodWin, so no menu shows it yet; see `Open a shell`_.
+* A running container with a health check shows **Healthy**, **Unhealthy** or **Starting** in
+  its row, as an icon and a word. A row with no word shows nothing, because the list can't
+  tell a container that has no health check from one that didn't report. **Details** shows
+  **Health** on the **Overview** tab. When the runtime reported a result, it also shows
+  **Failures in a row** and **Last health check**. **Health** says **No health check** when the
+  container has none, **Not running** for a stopped container, and **Not reported** when PodWin
+  can't tell. What you see is what the runtime reported when PodWin read the list, or when
+  you opened **Details**. PodWin doesn't poll, so it changes only when you refresh or open
+  **Details** again. A health check can print secrets. PodWin drops what it printed when it
+  reads the data, and the **Inspect** tab hides it, even after you reveal environment values.
 * Select one row to open the selection inspector with **Logs**, **Inspect**, and structured
   ID, Image, State, and Ports rows. Use the × button to clear the selection. Select multiple
   rows to copy their full IDs. Copy writes to the Windows clipboard, so review IDs before
@@ -775,6 +786,49 @@ layer progress. A pull never reads the list on its own, so its result offers
 operation settles. Partial layers, or even a completed image, may remain, so refresh
 inventory before you retry. Registry sign-in is not available.
 
+Add a local tag
+~~~~~~~~~~~~~~~
+
+**Add local tag…** in the menu of an image row is turned off in this version of PodWin, and
+the menu does not show it. PodWin keeps it off until the same kind of check that Load needs
+has passed for tags, on a type of PC, a build of Windows and a version of PodWin. When it is
+on, it works only in your PodWin session. For a session of another program, and while the
+PodWin session is not running, the entry is off, and its tooltip says to switch to the
+PodWin session first.
+
+**Add local tag…** opens one dialog with two steps. The first step names the image by its
+full ID and asks for the new name, for example ``example/web:local``. When you select
+**Review tag…**, or press Enter in the name box, PodWin checks the name and says beside the
+field what is wrong. If another image already has the name, PodWin refuses it and says which
+image: by its other name, or by its short ID if it has none. The second step is the consent.
+It names the exact image, the exact name and your PodWin session, and **Cancel** has the
+focus and is the default button, so Enter adds no tag while the focus is there. **Back** returns to the
+first step with the name that you typed.
+
+For a moment after each step, the first button stays off: for the double-click time of
+Windows, and for at most one second. The second click of a double click on **Review tag…**
+then does not land on **Add local tag** before you have read the consent.
+
+One name has several spellings. WSLc lists ``docker.io/library/nginx:mine`` and
+``index.docker.io/library/nginx:mine`` as ``nginx:mine``, as Docker does, so PodWin checks,
+shows, sends and compares the name the way the list shows it. If you type a longer spelling,
+the consent names the listed name, says so in one line (WSLc lists this name as
+``nginx:mine``), and exactly that name is sent and appears in the list. So you never lose a
+tag to another spelling of the same name: if another image has ``nginx:mine`` under any of
+its spellings, PodWin refuses the name with that image. The name of another registry, such
+as ``quay.io/library/nginx:mine``, is a different name.
+
+PodWin only adds a name to the image. It does not push the image, and it does not delete,
+untag, prune or force anything, so the names that the image has stay. It reads the list
+again right before it adds the name. If the image is gone or another image has taken the
+name since your review, PodWin sends nothing and says so. It does the same when the PodWin
+session is gone or busy at that moment: the result says that the tag was not added. If the
+image has the name already, the result says that nothing changed. After PodWin has sent the
+name, only the list says whether it is there: the name must point to this image, and the
+names that the image had must stay. After a name is added, PodWin refreshes the list once
+and shows one result for both. If the list does not show the name, or cannot be read, the
+result says that the outcome is unknown, and you check the list before you try again.
+
 Load a saved image
 ~~~~~~~~~~~~~~~~~~
 
@@ -785,28 +839,99 @@ app on native x64 PCs with Windows 11 build 26300 and WSLc client and runtime 3.
 Other builds, versions and Arm64 PCs are not yet supported for Load. Switch to
 your PodWin session first. A session that PodWin didn't create cannot receive a load.
 
-In **Images**, select **Load archive…** and pick one trusted local ``.tar`` file.
-Check the file name, size and destination session before selecting **Load**.
-Canceling the picker or declining the confirmation does not read the archive
-contents. After confirmation, PodWin copies the file to a private cache, checks
-the copy and asks WSLc to load it. Allow disk space for both the temporary copy
-and the image. A load can add or replace a tag. PodWin deletes the copy after
-the operation finishes and warns you if cleanup fails.
+In **Images**, select **Load archive…** and pick one trusted local ``.tar``, ``.tar.gz`` or
+``.tgz`` file. PodWin opens one dialog for that file, with these steps:
 
-Ask the sender for a Docker-save-style archive with one Linux/amd64 image, one
-explicit repository tag and one uncompressed layer. The tested layout is the
-flat, uncompressed USTAR format written by go-containerregistry v0.22.1:
-``manifest.json`` (up to 64 KiB), ``sha256:<config hash>`` (up to 1 MiB)
-and ``<layer hash>.tar``. Both hashes are SHA-256. The 16 GiB picker limit
-does not override USTAR's limit of less than 8 GiB per member. The layer
-must contain ordinary files and may include directories, up to 32,768 entries.
-Use relative paths without ``./`` or ``../`` components. Links, extended
-tar headers (PAX or GNU), compression and network paths are not supported.
+1. The first step names the file, its size and your session. PodWin has read nothing and
+   copied nothing yet. Select **Check file** to go on, or **Cancel** to stop. **Cancel** is the
+   default button in every step and has the focus. For a moment after each step, the first
+   button (**Check file**, then **Load**) stays off: for the double-click time of Windows, and
+   for at most one second. A double click on **Check file** then cannot reach **Load**.
+2. While PodWin checks the file, a bar and a count show how much of it has been read, and the
+   last button is **Stop**. **Stop** ends the check at once and puts the dialog back at the
+   first step. PodWin reads the whole file once and keeps it open while you decide, so that
+   nobody can change it under you. It lets go of the file when you stop, cancel, choose
+   another file or close PodWin, and when a load is over.
+3. The next step shows what the file holds: its layout, its tags, the system and architecture
+   of the image, the number of layers and their size unpacked, and, for each drive that the
+   load uses, how much space it needs and how much is free. The tags are written the way WSLc
+   lists them: ``docker.io/library/nginx:latest`` in a file is ``nginx:latest``. If a tag in
+   the file is on an image in your list, under any of its spellings, the dialog says that the
+   tag will point to the loaded image. If the image is for another type of PC, such as arm64
+   on an x64 PC, it says that PodWin can store the image but that it cannot run on this PC.
+   Select **Load** to agree, or **Cancel**. If a drive does not have the space, or Windows
+   cannot say how much is free, **Load** stays off and the line above the buttons says why.
+   PodWin never guesses.
 
-Do not assume a file produced by ``docker save`` or ``podman save`` will work.
-Per-layer folders, OCI layouts and root filesystem exports do not qualify.
-Load does not contact a registry, pull or run an image, or guarantee offline
-access to that image in a separate sandbox.
+If PodWin does not load the file, the dialog says why, in words of its own, and **Choose
+another file** asks for another one. The one text that comes from the file is the list of
+platforms in an archive for several platforms when none of them is for this PC: each is a
+short name such as ``linux/arm64`` that PodWin has checked. Canceling
+the picker, or **Cancel** or **Stop** in the dialog, loads nothing and leaves no result.
+
+After **Load**, PodWin does not read your file name again. It writes its own copy of the
+image from the file that it checked and showed you to a private cache, compares that copy
+with what it checked, and asks WSLc to load that copy. WSLc never receives the path of your
+file. A status line names the step: the copy, the check of the copy, and the load. A load can
+add images and replace tags. PodWin deletes the copy after the operation finishes and warns
+you if cleanup fails.
+
+Before it copies anything, PodWin counts the disk space. The copy needs the unpacked size on
+the drive of PodWin's cache. PodWin assumes that the engine of your session unpacks the
+archive into a temporary folder before it applies the layers, so it counts about twice the
+unpacked size on the drive of the session's data. When both are on one drive, that drive
+needs all three. Each drive also has to keep 2 GiB free besides. If a drive does not have
+the space, PodWin names the drive and what it needs, and loads nothing.
+
+PodWin accepts the archive layouts that ``docker save`` (before and since Docker 25),
+``docker buildx build --output type=docker`` or ``type=oci``, ``podman save``,
+``skopeo copy``, go-containerregistry (``crane``) and Jib write. An archive holds one Linux
+image with at least one tag. If it is an OCI archive with images for several platforms,
+PodWin takes the one for this PC. Its layers can be plain tar or gzip files, and there can
+be several. The whole file can be gzip too: that is what ``.tar.gz`` and ``.tgz`` are. A
+layer can hold links, long names and device entries, as real images do.
+PodWin checks the format, the sizes and the hashes of the layers and leaves the
+extraction of their files to WSLc inside the session. This is a format check, not a
+trust check, so load only archives you trust. PodWin does not refuse an image built for
+another type of PC, such as arm64 on an x64 PC, but that image cannot run on this PC.
+
+To save an image in a layout that PodWin reads, use one of these:
+
+* ``docker save -o image.tar IMAGE`` writes the layout of Docker before 25, with a file for
+  the configuration, or since 25, with a ``blobs`` folder. PodWin reads both.
+* ``docker buildx build --output type=docker,dest=image.tar .`` writes the same layout, and
+  ``type=oci,dest=image.tar`` writes an OCI layout.
+* ``podman save -o image.tar IMAGE`` writes the Docker layout, and
+  ``podman save --format oci-archive -o image.tar IMAGE`` writes an OCI layout.
+* ``skopeo copy docker://IMAGE docker-archive:image.tar`` and
+  ``skopeo copy docker://IMAGE oci-archive:image.tar`` write the same two layouts.
+* ``crane pull IMAGE image.tar`` writes the flat layout of go-containerregistry.
+* ``mvn jib:buildTar`` writes the archive of Jib, with gzip layers.
+
+Replace ``IMAGE`` with the name of the image, and use a ``.tar`` file. A ``.tar`` file that
+you pack with gzip afterwards works too.
+
+If an archive is refused, ask the sender for the simplest layout: the flat,
+uncompressed USTAR format written by go-containerregistry v0.22.1, with one Linux/amd64
+image, one explicit repository tag and one uncompressed layer. Its files are
+``manifest.json`` (up to 1 MiB), ``sha256:<config hash>`` (up to 1 MiB)
+and ``<layer hash>.tar``. Both hashes are SHA-256. The names of the three files
+are relative, with no ``..`` component. A leading ``./``, as ``tar -C dir .`` writes it, is
+accepted when the rest of the name is safe.
+
+PodWin refuses, among other cases, an archive with several images or an image without a
+tag, a Windows image, a layer that is not in the archive or is packed with zstd, bzip2
+or xz, a tar of a whole root file system, and a file that is damaged, cut or over a
+limit: 16 GiB for the file, 32 GiB for all layers unpacked, less than 8 GiB for one
+layer, 128 layers, 8 tags, 4,096 files in the archive itself and 1,000,000 entries in the
+layers. An archive that holds images for several platforms is read in full, so the limits
+count all of them together, although PodWin loads only the one for this PC. If together
+they are too large, the dialog says so, and you save only the image for this PC's
+platform. A gzip stream that gives out more than 200 times its size is refused, but only
+once its output passes 1 GiB. Network paths are not
+supported. Each reason that PodWin names has its own sentence in the dialog, so you can tell a
+damaged file from one that is over a limit. Load does not contact a registry, pull or run an
+image, or guarantee offline access to that image in a separate sandbox.
 
 **Cancel load** requests a stop, not a rollback. Once WSLc starts the load,
 even a failed or canceled load can leave changes. PodWin waits for WSLc and
@@ -1099,6 +1224,119 @@ settings. The profile setting ``compatibility.allowOSC52`` decides whether progr
 this. It is on by default. To stop it, set ``"compatibility.allowOSC52": false`` for the
 default profile in Windows Terminal's settings file. PodWin's own copy and export actions need
 an explicit choice from you; a shell in Windows Terminal is outside PodWin's control.
+
+Copy files to and from a container
+----------------------------------
+
+Use the **More** menu of a container row to copy one file or one folder. **Copy from container…**
+saves a file or folder of the container on this PC. **Copy to container…** sends a file or folder
+of this PC into a folder of the container.
+
+Both items work only in the session that PodWin created, while it is running. They are off for a
+container that **Agent Sandboxes** manages and for a row without a unique full ID, and a tooltip
+says why an item is off. The container can be running or stopped. WSLc 3.0.3 can't reach the
+volumes of a container that isn't running, so with that version PodWin turns the items off for a
+stopped container and asks you to start it first.
+
+**Copy from a container**
+
+1. Enter the path of the file or folder in **Path in the container**, for example
+   ``/home/user/report.txt``. It starts with a slash and can't be the root folder.
+2. Select **Choose folder…** to pick the folder on this PC, and choose a **Size limit**: 100 MB,
+   1 GB, 10 GB or 100 GB. The default is 1 GB.
+3. Select **Review copy…**. The review shows the container and its full ID, the session, both
+   paths and the limit. Nothing is copied until you select **Copy**. **Cancel** changes nothing.
+
+PodWin asks WSLc for the path as one stream of files (a TAR archive) and reads it itself. WSLc
+doesn't write to your folders, and PodWin doesn't run anything from the container. A container
+isn't trusted, so PodWin checks every name, size and file type that comes out of it.
+
+PodWin writes first into a temporary folder inside the folder that you chose. Its name starts with
+``.podwin-copy-``, and only you and Windows can open it. When PodWin has read and checked the whole
+archive and WSLc has finished successfully, PodWin moves the result into place with one rename. A
+copy that is refused, that fails or that you cancel saves nothing, and PodWin removes the temporary
+folder in every outcome. If it can't, the result says where the folder is, and you can delete it.
+If PodWin or Windows stops in the middle of a copy, for example in a power failure, a
+``.podwin-copy-`` folder with part of the copy can stay behind. You can delete it too.
+
+If the folder already has an item with the same name, PodWin asks first. **Keep both**, the
+default, saves the copy as ``name (2)`` or ``name (2).ext`` and leaves the item that was there
+alone. **Replace** is offered only when both are single files and the one that is there isn't a
+link. **Cancel copy** saves nothing. PodWin never merges folders.
+
+Saved files carry the mark of the web, so Windows treats them like downloads and can warn before
+you open them. PodWin writes the mark before the data of a file. If it can't write the mark, it
+tries again and then refuses the copy, so a file is never saved without it on a drive that keeps
+it. A drive that can't hold the mark, such as a FAT or exFAT drive, gets none. The review says
+that before you confirm, and the result says how many files lack it. Files keep the modification
+time that the container gave them.
+PodWin doesn't copy owners or permissions: a saved item has the permissions of the folder that you
+chose. If PodWin can't give it those permissions, for example on a network share that doesn't
+allow it, the result says so, and only you and Windows can open the item. After a copy, **Open
+folder** in the result shows the folder in File Explorer.
+
+PodWin refuses the whole copy, says why and saves nothing when the container sends:
+
+* a symbolic link, a hard link, a device or another special file;
+* a name outside the path that you asked for, or a name that Windows can't store: a reserved name
+  such as ``CON``, a name that ends in a dot or a space, a name with one of the characters
+  ``< > : " | ? * \`` or a control character, or text that isn't valid UTF-8;
+* two names that differ only in letter case, or a name that is used twice;
+* more than 100,000 files and folders, more bytes than your limit, or a path of more than about 229
+  characters on this PC (PodWin counts the temporary folder inside the folder that you chose too,
+  which adds 30 characters to every path while it copies, so the limit of Windows is 259);
+* something that isn't a whole archive.
+
+It also refuses when the drive would keep less than 1 GB free, when the folder that you chose is
+gone, when that folder is inside PodWin's own storage, and when the drive can't mark files as
+downloaded although the review didn't say so. In that last case, start the copy again to see a
+new review.
+
+**Copy to a container**
+
+1. Select **Choose file…** or **Choose folder…** to pick one item on this PC. PodWin reads what is
+   in it and shows the number of files and folders and their total size.
+2. Enter the **Folder in the container**: the path of a folder that already exists, for example
+   ``/home/user``.
+3. Select **Review copy…**. The review shows the source, its contents, the container and its full
+   ID, the session and the folder. Nothing is sent until you select **Copy**.
+
+A copy into a container changes it, so the review is a caution. It opens with one line, **Can
+replace or delete items in the container.**, and **Copy** carries the same words for a screen
+reader. **Files with the same names in the
+container are replaced.** If a folder there has the name of a file that you send, the folder is
+deleted with everything in it. A folder with the same name as yours keeps its other files, and its
+owner becomes root. WSLc can't ask first, and PodWin can't undo it. The copied items belong to
+root. Files get the mode 0644 and folders 0755, so a script needs ``chmod +x`` in the container,
+and a program that runs as another user may need ``chown``. Files keep their modification times.
+
+PodWin reads the contents of the source only after you confirm. It opens each file again when it
+sends it and checks that it is still the same file with the same size, and it stops when something
+changed since the review. It refuses a source that contains a link, a junction or another kind of
+reparse point (a file or folder that OneDrive keeps is not one of them), a device or another
+special file, a source on a network location, a whole drive, a source inside PodWin's own storage,
+more than 100,000 files and folders, a file of 8 GB or more, a name that can't be sent, or names
+of files and folders that add up to more than 64 MB.
+**Cancel copy** stops the copy. Files that were already sent stay in the container, and the result
+says so. The file that was being sent can stay cut off, and it can have replaced a complete file
+with the same name: the container replaces a file as soon as its first bytes arrive. The result
+names that file with "may be incomplete", so check it or send it again. A copy that stops before
+the first byte was sent, for example because the first file changed after the review, says that
+nothing was sent instead. When something changed after some files were sent, the title of the
+result is "PodWin stopped the copy".
+
+Files and folders that OneDrive or another Windows cloud service keeps are copied like any other.
+A file that is only online isn't on this PC yet. The review says how many files are only online, for
+example "3 files are only online. Windows downloads them while PodWin copies.", and the copy takes
+as long as those downloads, which need a connection. **Cancel copy** can take a moment to stop
+while a file downloads. If Windows can't download a file, PodWin can't read it, and the copy stops
+with the files that were already sent in the container.
+
+While a copy runs, the page shows its progress and **Cancel copy**, and **Refresh** and the row
+actions stay off until it ends. The result appears in the same place as the result of any other
+action. A copy doesn't change a list, so its result has no **Refresh inventory**. PodWin's
+diagnostic log records a copy only as a fixed event name for its direction and how it ended, like
+every other event. It never records a name, a path, a size, a count or any content.
 
 Volumes and networks
 --------------------
@@ -1733,6 +1971,9 @@ feature needs. PodWin is built with WSLc SDK 3.1.0.
 * **WSLc 3.1.0 or later:** A restart policy for Run needs it on the WSLc client and in the
   installed runtime. Without it, the other Run settings work, and the restart choices are off
   with the reason.
+* **Copying files:** It works only in your PodWin session, so it needs what that session needs.
+  With WSLc 3.0.3 the container must be running, because 3.0.3 doesn't mount the volumes of a
+  container that isn't running. WSLc 3.0.4 and later have no such limit.
 * **Newer versions:** PodWin does not block newer WSLc versions or newer Windows builds. After
   discovery, a "Newer than tested" notice appears when the WSLc client is newer than 3.1.0, or
   when the Windows build is 26100 or later and not one of the tested ones.
@@ -1761,6 +2002,15 @@ Limits
   containers when you ask, and **Live usage** repeats that read about every 2 or 5 seconds while you
   keep it on. It keeps only the last 60 readings of a run, has no alerts, and cannot export a
   chart. No list of containers, images, volumes, or networks refreshes on a timer.
+* Health shows what the runtime reported at the last read. It doesn't update by itself.
+* Copying files handles one file or one folder at a time, and only in the session that PodWin
+  created. PodWin refuses links, junctions and special files, and it doesn't copy owners or
+  permissions. A copy into a container replaces files with the same names. If a folder there has
+  the name of a file that you send, the folder is deleted with everything in it. A folder with
+  the same name as yours keeps its other files, and its owner becomes root. WSLc can't ask first,
+  and PodWin can't undo it. A copy into a container that is canceled or stops can leave the file that
+  it was sending cut off, in place of a complete file with the same name; the result names it.
+  `Copy files to and from a container`_ lists every limit.
 * **Open shell…** is turned off in this version of PodWin. When it is on, it uses Windows
   Terminal, not a terminal inside PodWin. PodWin doesn't record or limit what you do in the
   shell, can't end programs that you started in it, and can't stop Windows Terminal from

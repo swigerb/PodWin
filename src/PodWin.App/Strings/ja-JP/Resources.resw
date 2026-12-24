@@ -3654,6 +3654,167 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>コンテナーのログを表示</value>
     <comment>Accessible name for the container logs action.</comment>
   </data>
+  <data name="ContainerCopyFromAction.Text" xml:space="preserve"><value>コンテナーからコピー…</value></data>
+  <data name="ContainerCopyFromAction.AutomationProperties.Name" xml:space="preserve"><value>コンテナーからコピー: コンテナー内のファイルまたはフォルダーをこの PC に保存します</value></data>
+  <data name="ContainerCopyToAction.Text" xml:space="preserve"><value>コンテナーにコピー…</value></data>
+  <data name="ContainerCopyToAction.AutomationProperties.Name" xml:space="preserve"><value>コンテナーにコピー: この PC のファイルまたはフォルダーをコンテナーに送ります</value></data>
+  <data name="ContainersActionUnavailableCopyOwner" xml:space="preserve"><value>ファイルのコピーは、PodWin が作成したセッションが実行中の間だけ使用できます。</value></data>
+  <data name="ContainersActionUnavailableCopyManaged" xml:space="preserve"><value>このコンテナーは [エージェント サンドボックス] で管理されています。ここからはファイルをコピーできません。</value></data>
+  <data name="ContainersActionUnavailableCopyCapability" xml:space="preserve"><value>ファイルのコピーを利用できません: {0}</value></data>
+  <data name="ContainersActionUnavailableCopyStopped" xml:space="preserve"><value>実行されていないコンテナーとの間でファイルをコピーするには、WSLc 3.0.4 以降が必要です。先にコンテナーを起動してください。</value></data>
+  <data name="ContainerCopyOpenFolder.Content" xml:space="preserve"><value>フォルダーを開く</value></data>
+  <data name="ContainerCopyOpenFolder.AutomationProperties.Name" xml:space="preserve"><value>フォルダーを開く: コピーしたファイルをエクスプローラーで表示します</value></data>
+  <data name="ContainerCopyOpenFolderFailedTitle" xml:space="preserve"><value>フォルダーを開けませんでした</value></data>
+  <data name="ContainerCopyOpenFolderFailedMessage" xml:space="preserve"><value>エクスプローラーでフォルダーをご自身で開いてください。コピーしたファイルはそのまま残っています。</value></data>
+  <data name="ContainerCopyProgressPanel.AutomationProperties.Name" xml:space="preserve"><value>コピーを実行中</value></data>
+  <data name="ContainerCopyProgressBar.AutomationProperties.Name" xml:space="preserve"><value>コピーの進行状況</value></data>
+  <data name="ContainerCopyProgressCancel.Content" xml:space="preserve"><value>コピーをキャンセル</value></data>
+  <data name="ContainerCopyProgressCancel.AutomationProperties.Name" xml:space="preserve"><value>コピーをキャンセル: 実行中のコピーを停止します</value></data>
+  <data name="ContainerCopyFromDialog.Title" xml:space="preserve"><value>コンテナーからのコピー</value></data>
+  <data name="ContainerCopyFromDialog.PrimaryButtonText" xml:space="preserve"><value>コピーの内容を確認…</value></data>
+  <data name="ContainerCopyFromDialog.CloseButtonText" xml:space="preserve"><value>キャンセル</value></data>
+  <data name="ContainerCopyFromPath.Header" xml:space="preserve"><value>コンテナー内のパス</value></data>
+  <data name="ContainerCopyFromPath.PlaceholderText" xml:space="preserve"><value>/home/user/レポート.txt</value></data>
+  <data name="ContainerCopyFromPath.AutomationProperties.Name" xml:space="preserve"><value>コンテナー内のパス: コピーするファイルまたはフォルダー</value></data>
+  <data name="ContainerCopyFromPath.AutomationProperties.HelpText" xml:space="preserve"><value>スラッシュで始まる絶対パスです。PodWin はこの 1 つのファイルまたはフォルダーだけをコピーします。</value></data>
+  <data name="ContainerCopyFromFolderLabel.Text" xml:space="preserve"><value>この PC の次のフォルダーに保存</value></data>
+  <data name="ContainerCopyFromBrowse.Content" xml:space="preserve"><value>フォルダーを選択…</value></data>
+  <data name="ContainerCopyFromBrowse.AutomationProperties.Name" xml:space="preserve"><value>フォルダーを選択: この PC の保存先フォルダーを選びます</value></data>
+  <data name="ContainerCopyFromLimit.Header" xml:space="preserve"><value>サイズの上限</value></data>
+  <data name="ContainerCopyFromLimit.AutomationProperties.Name" xml:space="preserve"><value>コピーのサイズの上限</value></data>
+  <data name="ContainerCopyFromLimit.AutomationProperties.HelpText" xml:space="preserve"><value>この上限を超えるコピーは PodWin が拒否します。</value></data>
+  <data name="ContainerCopyLimit100MB.Content" xml:space="preserve"><value>最大 100 MB</value></data>
+  <data name="ContainerCopyLimit1GB.Content" xml:space="preserve"><value>最大 1 GB</value></data>
+  <data name="ContainerCopyLimit10GB.Content" xml:space="preserve"><value>最大 10 GB</value></data>
+  <data name="ContainerCopyLimit100GB.Content" xml:space="preserve"><value>最大 100 GB</value></data>
+  <data name="ContainerCopyFromSignpost.Text" xml:space="preserve"><value>次に、PodWin がコピーする内容を確認します。ユーザーが確認するまでコピーは行われません。</value></data>
+  <data name="ContainerCopyFromIssue.AutomationProperties.Name" xml:space="preserve"><value>コピーの問題</value></data>
+  <data name="ContainerCopyToDialog.Title" xml:space="preserve"><value>コンテナーへのコピー</value></data>
+  <data name="ContainerCopyToDialog.PrimaryButtonText" xml:space="preserve"><value>コピーの内容を確認…</value></data>
+  <data name="ContainerCopyToDialog.CloseButtonText" xml:space="preserve"><value>キャンセル</value></data>
+  <data name="ContainerCopyToSourceLabel.Text" xml:space="preserve"><value>この PC から</value></data>
+  <data name="ContainerCopyToChooseFile.Content" xml:space="preserve"><value>ファイルを選択…</value></data>
+  <data name="ContainerCopyToChooseFile.AutomationProperties.Name" xml:space="preserve"><value>ファイルを選択: コピーする、この PC のファイルを選びます</value></data>
+  <data name="ContainerCopyToChooseFolder.Content" xml:space="preserve"><value>フォルダーを選択…</value></data>
+  <data name="ContainerCopyToChooseFolder.AutomationProperties.Name" xml:space="preserve"><value>フォルダーを選択: コピーする、この PC のフォルダーを選びます</value></data>
+  <data name="ContainerCopyToFolder.Header" xml:space="preserve"><value>コンテナー内のフォルダー</value></data>
+  <data name="ContainerCopyToFolder.PlaceholderText" xml:space="preserve"><value>/home/ユーザー</value></data>
+  <data name="ContainerCopyToFolder.AutomationProperties.Name" xml:space="preserve"><value>コンテナー内のフォルダー</value></data>
+  <data name="ContainerCopyToFolder.AutomationProperties.HelpText" xml:space="preserve"><value>コンテナー内に存在するフォルダーの絶対パスです。コンテナー内の同じ名前のファイルは置き換えられます。送信するファイルと同じ名前のフォルダーがコンテナー内にある場合、そのフォルダーは中身ごと削除されます。送信するフォルダーと同じ名前のフォルダーは、ほかのファイルが残り、所有者は root になります。</value></data>
+  <data name="ContainerCopyToSignpost.Text" xml:space="preserve"><value>次に、PodWin がコピーする内容を確認します。ユーザーが確認するまでコピーは行われません。</value></data>
+  <data name="ContainerCopyToIssue.AutomationProperties.Name" xml:space="preserve"><value>コピーの問題</value></data>
+  <data name="ContainerCopyClashTitle" xml:space="preserve"><value>この名前はすでに使われています</value></data>
+  <data name="ContainerCopyClashKeepBoth" xml:space="preserve"><value>両方を保持</value></data>
+  <data name="ContainerCopyClashReplace" xml:space="preserve"><value>置き換える</value></data>
+  <data name="ContainerCopyClashCancel" xml:space="preserve"><value>コピーをキャンセル</value></data>
+  <data name="ContainerCopyClashMessage" xml:space="preserve"><value>「{0}」は {1} にすでに存在します。</value></data>
+  <data name="ContainerCopyClashExplanation" xml:space="preserve"><value>[両方を保持] を選ぶと、コピーは新しい名前で保存されます。[置き換える] を選ぶと、既存のファイルを削除し、その場所にコピーを置きます。</value></data>
+  <data name="ContainerCopyClashExplanationNoReplace" xml:space="preserve"><value>[両方を保持] を選ぶと、コピーは新しい名前で保存されます。PodWin が既存の項目を置き換えるのは、両方が単一のファイルである場合だけです。</value></data>
+  <data name="ContainerCopyContainerLabel" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="ContainerCopyFieldContainer" xml:space="preserve"><value>コンテナー</value></data>
+  <data name="ContainerCopyFieldContainerId" xml:space="preserve"><value>コンテナー ID</value></data>
+  <data name="ContainerCopyFieldSession" xml:space="preserve"><value>セッション</value></data>
+  <data name="ContainerCopyFieldContainerPath" xml:space="preserve"><value>コンテナー内のパス</value></data>
+  <data name="ContainerCopyFieldTargetFolder" xml:space="preserve"><value>この PC のフォルダー</value></data>
+  <data name="ContainerCopyFieldLimit" xml:space="preserve"><value>サイズの上限</value></data>
+  <data name="ContainerCopyFieldSource" xml:space="preserve"><value>この PC のコピー元</value></data>
+  <data name="ContainerCopyFieldContents" xml:space="preserve"><value>内容</value></data>
+  <data name="ContainerCopyContentsValue" xml:space="preserve"><value>ファイル: {0}。フォルダー: {1}。合計サイズ: {2}。</value></data>
+  <data name="ContainerCopyFieldContainerFolder" xml:space="preserve"><value>コンテナー内のフォルダー</value></data>
+  <data name="ContainerCopyFromReviewTitle" xml:space="preserve"><value>このコンテナーからコピーしますか？</value></data>
+  <data name="ContainerCopyFromReviewExplanation" xml:space="preserve"><value>PodWin は WSLc にこのパスを要求し、選択したフォルダーに保存します。コンテナー内のものは何も実行しません。PodWin は、出力されたすべての内容を確認してから保持し、リンク、デバイス、Windows で保存できない名前、サイズの上限を超えるものを拒否します。拒否されたコピーでは何も保存されず、PodWin は一時フォルダーを削除するか、その場所をお知らせします。フォルダーにこの名前の項目がすでにある場合は、先にどうするかを確認します。保存したファイルは、ドライブが対応している場合はダウンロードしたものとしてマークされるため、Windows は注意して扱います。</value></data>
+  <data name="ContainerCopyFromReviewNoMarks" xml:space="preserve"><value>このドライブではファイルをダウンロードしたものとしてマークできないため、Windows は開く前に警告しません。</value></data>
+  <data name="ContainerCopyToReviewTitle" xml:space="preserve"><value>このコンテナーにコピーしますか？</value></data>
+  <data name="ContainerCopyToReviewExplanation" xml:space="preserve"><value>PodWin は、このファイルまたはフォルダーだけを、コンテナー内の指定したフォルダーに送ります。コンテナー内の同じ名前のファイルは置き換えられます。送信するファイルと同じ名前のフォルダーがコンテナー内にある場合、そのフォルダーは中身ごと削除されます。送信するフォルダーと同じ名前のフォルダーは、ほかのファイルが残り、所有者は root になります。WSLc は事前に確認できず、PodWin は元に戻せません。ファイルは root が所有し、モードは 0644 です。フォルダーのモードは 0755 です。必要に応じて、コンテナー内で chmod または chown を使用してください。PodWin は、リンク、デバイス、読み取り中に変更されるものを拒否します。</value></data>
+  <data name="ContainerCopyToReviewTag" xml:space="preserve"><value>コンテナー内の項目を置き換えたり削除したりすることがあります。</value></data>
+  <data name="ContainerCopyOnlineOnlyOne" xml:space="preserve"><value>オンラインにのみ存在するファイルが {0:N0} 個あります。PodWin のコピー中に Windows がダウンロードします。</value></data>
+  <data name="ContainerCopyOnlineOnlyMany" xml:space="preserve"><value>オンラインにのみ存在するファイルが {0:N0} 個あります。PodWin のコピー中に Windows がダウンロードします。</value></data>
+  <data name="ContainerCopyToReplaceNotice" xml:space="preserve"><value>コンテナー内の同じ名前のファイルは置き換えられます。送信するファイルと同じ名前のフォルダーがコンテナー内にある場合、そのフォルダーは中身ごと削除されます。送信するフォルダーと同じ名前のフォルダーは、ほかのファイルが残り、所有者は root になります。</value></data>
+  <data name="ContainerCopyConfirm" xml:space="preserve"><value>コピー</value></data>
+  <data name="ContainerCopyCancel" xml:space="preserve"><value>キャンセル</value></data>
+  <data name="ContainerCopyProgressTitleFrom" xml:space="preserve"><value>{0} からコピーしています</value></data>
+  <data name="ContainerCopyProgressTitleTo" xml:space="preserve"><value>{0} にコピーしています</value></data>
+  <data name="ContainerCopyProgressStarting" xml:space="preserve"><value>開始しています…</value></data>
+  <data name="ContainerCopyProgressOf" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="ContainerCopyProgressSoFar" xml:space="preserve"><value>これまでのファイル数: {0}。これまでのサイズ: {1}。</value></data>
+  <data name="ContainerCopyUnavailableTitle" xml:space="preserve"><value>コピーを利用できません</value></data>
+  <data name="ContainerCopyUnavailableDetail" xml:space="preserve"><value>PodWin が作成したセッションが実行されていないか、現在ファイルをコピーできません。何もコピーされていません。</value></data>
+  <data name="ContainerCopyContainerGoneTitle" xml:space="preserve"><value>コンテナーが存在しません</value></data>
+  <data name="ContainerCopyContainerGoneDetail" xml:space="preserve"><value>{0} はセッションに存在しないため、何もコピーされませんでした。</value></data>
+  <data name="ContainerCopyStoppedTitle" xml:space="preserve"><value>先にコンテナーを起動してください</value></data>
+  <data name="ContainerCopyStoppedDetail" xml:space="preserve"><value>{0} は実行されていません。このバージョンの WSLc では、実行されていないコンテナーのボリュームにアクセスできないため、コピーでファイルが漏れたり、誤った場所に置かれたりする可能性があります。コンテナーを起動するか、WSLc を 3.0.4 以降に更新してください。何もコピーされていません。</value></data>
+  <data name="ContainerCopyTryAgain" xml:space="preserve"><value>セッションを確認してから、もう一度お試しください。</value></data>
+  <data name="ContainerCopyRefreshHint" xml:space="preserve"><value>一覧を更新して、存在するコンテナーを確認してください。</value></data>
+  <data name="ContainerCopyCleanupDone" xml:space="preserve"><value>PodWin は一時ファイルを削除しました。</value></data>
+  <data name="ContainerCopyCleanupFailed" xml:space="preserve"><value>PodWin は一時フォルダー {0} を削除できませんでした。ご自身で削除できます。</value></data>
+  <data name="ContainerCopyFromDoneTitle" xml:space="preserve"><value>コンテナーからコピーしました</value></data>
+  <data name="ContainerCopyFromDoneDetail" xml:space="preserve"><value>{1} の {0} を {2} に保存しました。ファイル: {3}。フォルダー: {4}。合計サイズ: {5}。</value></data>
+  <data name="ContainerCopyKeptBoth" xml:space="preserve"><value>もとの項目は変更されていません。</value></data>
+  <data name="ContainerCopyReplaced" xml:space="preserve"><value>もとのファイルは置き換えられました。</value></data>
+  <data name="ContainerCopyAccessNotRestored" xml:space="preserve"><value>PodWin は、保存した項目にこのフォルダーのアクセス許可を設定できなかったため、開けるのはあなたと Windows だけです。</value></data>
+  <data name="ContainerCopyMarksMissing" xml:space="preserve"><value>Web のマークがないファイル: {0}。このドライブはマークを保存できないため、Windows は開く前に警告しません。</value></data>
+  <data name="ContainerCopyFromCanceledTitle" xml:space="preserve"><value>コピーをキャンセルしました</value></data>
+  <data name="ContainerCopyFromCanceledDetail" xml:space="preserve"><value>何も保存されず、PodWin は一時ファイルを削除しました。</value></data>
+  <data name="ContainerCopyFromCanceledLeft" xml:space="preserve"><value>何も保存されませんでした。PodWin は一時フォルダー {0} を削除できませんでした。ご自身で削除できます。</value></data>
+  <data name="ContainerCopyFromNotStartedTitle" xml:space="preserve"><value>PodWin はコピーを開始しませんでした</value></data>
+  <data name="ContainerCopyPodWinStoppedTitle" xml:space="preserve"><value>PodWin はコピーを停止しました</value></data>
+  <data name="ContainerCopyFromRefusedTitle" xml:space="preserve"><value>PodWin はコンテナーから送られた内容を拒否しました</value></data>
+  <data name="ContainerCopyRefusedUnchanged" xml:space="preserve"><value>何も保存されておらず、フォルダーは元のままです。</value></data>
+  <data name="ContainerCopyFromNotFoundTitle" xml:space="preserve"><value>コンテナー内にパスが見つかりません</value></data>
+  <data name="ContainerCopyFromNotFoundDetail" xml:space="preserve"><value>{0} はコンテナー内に存在しません。パスを確認して、もう一度お試しください。</value></data>
+  <data name="ContainerCopyFromFailedTitle" xml:space="preserve"><value>コピーが完了しませんでした</value></data>
+  <data name="ContainerCopyFromFailedDetail" xml:space="preserve"><value>コピーが完了する前に WSLc が停止したか、PodWin がフォルダーに書き込めませんでした。何も保存されていません。</value></data>
+  <data name="ContainerCopyToDoneTitle" xml:space="preserve"><value>コンテナーにコピーしました</value></data>
+  <data name="ContainerCopyToDoneDetail" xml:space="preserve"><value>{0} を {2} の {1} にコピーしました。ファイル: {3}。フォルダー: {4}。合計サイズ: {5}。</value></data>
+  <data name="ContainerCopyToPartial" xml:space="preserve"><value>一部のファイルがすでに {0} に存在する可能性があります。PodWin はそれらを削除しません。</value></data>
+  <data name="ContainerCopyToIncomplete" xml:space="preserve"><value>{0} が不完全な可能性があります。</value></data>
+  <data name="ContainerCopyToCanceledTitle" xml:space="preserve"><value>コピーをキャンセルしました</value></data>
+  <data name="ContainerCopyToRefusedTitle" xml:space="preserve"><value>PodWin はこれをコピーしませんでした</value></data>
+  <data name="ContainerCopyToRefusedUnchanged" xml:space="preserve"><value>コンテナーには何も送信されていません。</value></data>
+  <data name="ContainerCopyToNotFoundTitle" xml:space="preserve"><value>コンテナー内にフォルダーが見つかりません</value></data>
+  <data name="ContainerCopyToNotFoundDetail" xml:space="preserve"><value>{0} はコンテナー内に存在しません。存在するフォルダーを選んでください。</value></data>
+  <data name="ContainerCopyToFailedTitle" xml:space="preserve"><value>コピーが完了しませんでした</value></data>
+  <data name="ContainerCopyToFailedDetail" xml:space="preserve"><value>コピーが完了する前に WSLc が停止しました。</value></data>
+  <data name="ContainerCopyReasonLink" xml:space="preserve"><value>コンテナーからリンクが送られました。PodWin はこの PC にリンクを作成しません。</value></data>
+  <data name="ContainerCopyReasonDevice" xml:space="preserve"><value>コンテナーからデバイスまたはその他の特殊ファイルが送られました。PodWin はこの PC にそれらを作成しません。</value></data>
+  <data name="ContainerCopyReasonNameEscapes" xml:space="preserve"><value>コンテナーから、選択したフォルダーの外を指す名前が送られました。</value></data>
+  <data name="ContainerCopyReasonOtherName" xml:space="preserve"><value>コンテナーから、指定したパス以外の内容が送られました。</value></data>
+  <data name="ContainerCopyReasonWindowsName" xml:space="preserve"><value>コンテナーから、Windows で保存できない名前、または長すぎるパスが送られました。</value></data>
+  <data name="ContainerCopyReasonSameName" xml:space="preserve"><value>コンテナーから、Windows で同じとみなされる 2 つの名前が送られました。</value></data>
+  <data name="ContainerCopyReasonTooManyEntries" xml:space="preserve"><value>コピーに含まれるファイルとフォルダーが {0:N0} を超えています。</value></data>
+  <data name="ContainerCopyReasonTooManyBytes" xml:space="preserve"><value>コピーが、選択した上限 {0} を超えています。</value></data>
+  <data name="ContainerCopyReasonNoSpace" xml:space="preserve"><value>コピーには、ドライブに {0} 以上の空き領域が必要です。</value></data>
+  <data name="ContainerCopyReasonTargetMissing" xml:space="preserve"><value>選択したフォルダーは存在しなくなりました。</value></data>
+  <data name="ContainerCopyReasonTargetStorage" xml:space="preserve"><value>選択したフォルダーは PodWin 自身の保存領域内にあります。</value></data>
+  <data name="ContainerCopyReasonNotAnArchive" xml:space="preserve"><value>WSLc から、有効なファイル アーカイブではないデータが送られました。</value></data>
+  <data name="ContainerCopyReasonFolderChanged" xml:space="preserve"><value>PodWin が書き込んでいたフォルダーが変更されたため、処理を停止しました。</value></data>
+  <data name="ContainerCopyReasonMarkFailed" xml:space="preserve"><value>PodWin は、このドライブでファイルをダウンロードしたものとしてマークできませんでした。</value></data>
+  <data name="ContainerCopyReasonDriveChanged" xml:space="preserve"><value>このドライブではファイルをダウンロードしたものとしてマークできません。コピーの内容の確認では、そのことが示されていませんでした。もう一度コピーを開始して、確認し直してください。</value></data>
+  <data name="ContainerCopyUploadReasonMissing" xml:space="preserve"><value>ファイルまたはフォルダーは存在しなくなりました。</value></data>
+  <data name="ContainerCopyUploadReasonUnreadable" xml:space="preserve"><value>PodWin がファイルまたはフォルダーを読み取れないか、別のプログラムが書き込み中です。</value></data>
+  <data name="ContainerCopyUploadReasonLink" xml:space="preserve"><value>リンクまたはジャンクションが含まれており、PodWin はリンクをたどりません。</value></data>
+  <data name="ContainerCopyUploadReasonSpecial" xml:space="preserve"><value>デバイスまたはその他の特殊ファイルが含まれています。</value></data>
+  <data name="ContainerCopyUploadReasonOtherPc" xml:space="preserve"><value>ネットワーク上の場所にあります。この PC のドライブ上にあるものを選んでください。</value></data>
+  <data name="ContainerCopyUploadReasonDrive" xml:space="preserve"><value>ドライブ全体はコピーできません。ファイルまたはフォルダーを選んでください。</value></data>
+  <data name="ContainerCopyUploadReasonStorage" xml:space="preserve"><value>PodWin 自身の保存領域内にあるか、その保存領域を含んでいます。PodWin はこの領域をコピーしません。</value></data>
+  <data name="ContainerCopyUploadReasonTooMany" xml:space="preserve"><value>ファイルとフォルダーが {0:N0} を超えています。</value></data>
+  <data name="ContainerCopyUploadReasonTooLarge" xml:space="preserve"><value>含まれるファイルが、PodWin が 1 つのファイルでコピーできる上限の {0} を超えています。</value></data>
+  <data name="ContainerCopyUploadReasonName" xml:space="preserve"><value>含まれる名前をコンテナーに送信できません。</value></data>
+  <data name="ContainerCopyUploadReasonNamesTooLong" xml:space="preserve"><value>含まれるファイルとフォルダーの名前の合計が {0} を超えています。</value></data>
+  <data name="ContainerCopyUploadReasonChanged" xml:space="preserve"><value>PodWin が読み取っている間に内容が変更されたため、処理を停止しました。</value></data>
+  <data name="ContainerCopyIssuePathEmpty" xml:space="preserve"><value>コンテナー内のパスを入力してください。</value></data>
+  <data name="ContainerCopyIssuePathNotAbsolute" xml:space="preserve"><value>パスはスラッシュで始まり、コンテナー内の完全なパスである必要があります。</value></data>
+  <data name="ContainerCopyIssuePathRoot" xml:space="preserve"><value>コンテナーのルート フォルダーではなく、コンテナー内のファイルまたはフォルダーを入力してください。</value></data>
+  <data name="ContainerCopyIssuePathParts" xml:space="preserve"><value>パスに空の部分や、. および .. という名前を含めることはできません。</value></data>
+  <data name="ContainerCopyIssuePathControl" xml:space="preserve"><value>パスに制御文字を含めることはできません。</value></data>
+  <data name="ContainerCopyIssuePathInvalid" xml:space="preserve"><value>このパスは無効です。パスの長さは最大 4096 バイトです。</value></data>
+  <data name="ContainerCopyIssueFolderMissing" xml:space="preserve"><value>この PC のフォルダーが存在しません。</value></data>
+  <data name="ContainerCopyIssueNoFolder" xml:space="preserve"><value>保存先となる、この PC のフォルダーを選んでください。</value></data>
+  <data name="ContainerCopyIssueNoSource" xml:space="preserve"><value>コピーする、この PC のファイルまたはフォルダーを選んでください。</value></data>
+  <data name="ContainerCopyFromNoFolder" xml:space="preserve"><value>フォルダーが選択されていません</value></data>
+  <data name="ContainerCopyToNoSource" xml:space="preserve"><value>何も選択されていません</value></data>
+  <data name="ContainerCopyToChecking" xml:space="preserve"><value>選択した内容を確認しています…</value></data>
+  <data name="ContainerCopyToPlanSummary" xml:space="preserve"><value>ファイル: {0}。フォルダー: {1}。合計サイズ: {2}。</value></data>
   <data name="ContainerLogsFollow.AutomationProperties.Name" xml:space="preserve">
     <value>コンテナーのログを追跡</value>
   </data>
@@ -4385,6 +4546,21 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerDetailsPropertyState" xml:space="preserve">
     <value>状態</value>
   </data>
+  <data name="ContainerDetailsPropertyHealth" xml:space="preserve">
+    <value>正常性</value>
+  </data>
+  <data name="ContainerDetailsPropertyHealthFailures" xml:space="preserve">
+    <value>連続失敗数</value>
+  </data>
+  <data name="ContainerDetailsPropertyHealthLastCheck" xml:space="preserve">
+    <value>最後の正常性チェック</value>
+  </data>
+  <data name="ContainerDetailsHealthNoCheck" xml:space="preserve">
+    <value>正常性チェックなし</value>
+  </data>
+  <data name="ContainerDetailsHealthNotRunning" xml:space="preserve">
+    <value>実行されていません</value>
+  </data>
   <data name="ContainerDetailsPropertyExitCode" xml:space="preserve">
     <value>終了コード</value>
   </data>
@@ -4747,7 +4923,7 @@ ID: {1}
     <value>ローカル タグ付けを使用できません</value>
   </data>
   <data name="ImageTagUnavailableReason" xml:space="preserve">
-    <value>タグ付けには、現在実行中の PodWin セッションと、検証済みアダプターが必要です。運用環境の WSLc タグ付けルートは検証されていません。</value>
+    <value>タグを追加するには、実行中の PodWin セッションが必要です。先にそのセッションに切り替えてください。</value>
   </data>
   <data name="ImageTagSourceLabel.Text" xml:space="preserve">
     <value>ソース イメージ ID</value>
@@ -4806,6 +4982,20 @@ ID: {1}
   <data name="ImageTagNotStarted" xml:space="preserve">
     <value>タグ付けは開始されていません。操作を開始できなかったため、何も送信も変更もされていません。</value>
   </data>
+  <data name="ImageTagOwnerBusy" xml:space="preserve">
+    <value>タグ付けは開始されていません。セッションは別の操作を実行中のため、何も送信も変更もされていません。完了してからもう一度お試しください。</value>
+  </data>
+  <data name="ImageTagStepEditTitle" xml:space="preserve"><value>ローカル タグを追加</value></data>
+  <data name="ImageTagReviewButton" xml:space="preserve"><value>タグを確認…</value></data>
+  <data name="ImageTagBack" xml:space="preserve"><value>戻る</value></data>
+  <data name="ImageTagHeldByAnother" xml:space="preserve"><value>{0} は既にイメージ {1} ({2}) を指しています。別のタグを選んでください。</value></data>
+  <data name="ImageTagHeldByAnotherUnnamed" xml:space="preserve"><value>{0} は既に別のイメージ ({1}) を指しています。別のタグを選んでください。</value></data>
+  <data name="ImageTagTitleAdded" xml:space="preserve"><value>タグを追加しました</value></data>
+  <data name="ImageTagResultAdded" xml:space="preserve"><value>{0} がイメージ {1} を指すようになりました。他のタグは保持されます。</value></data>
+  <data name="ImageTagTitleAlreadyTagged" xml:space="preserve"><value>既にタグ付け済みです</value></data>
+  <data name="ImageTagResultAlreadyTagged" xml:space="preserve"><value>{0} は既にこのイメージを指しています。何も変更されていません。</value></data>
+  <data name="ImageTagTitleNotAdded" xml:space="preserve"><value>タグを追加できませんでした</value></data>
+  <data name="ImageTagListedAs" xml:space="preserve"><value>WSLc では、この名前は {0} と表示されます。</value></data>
   <data name="ImagesActionIdCopied" xml:space="preserve">
     <value>イメージ ID をコピーしました。クリップボードの履歴には残らず、他のデバイスにも同期されません。</value>
   </data>
@@ -5169,6 +5359,19 @@ ID: {1}
   </data>
   <data name="ContainersStateDead" xml:space="preserve">
     <value>使用不能</value>
+  </data>
+  <data name="ContainersHealthHealthy" xml:space="preserve">
+    <value>正常</value>
+  </data>
+  <data name="ContainersHealthUnhealthy" xml:space="preserve">
+    <value>異常</value>
+  </data>
+  <data name="ContainersHealthStarting" xml:space="preserve">
+    <value>開始中</value>
+  </data>
+  <data name="ContainersHealthName" xml:space="preserve">
+    <value>正常性: {0}</value>
+    <comment>Accessible name of a container's health. {0} is Healthy, Unhealthy or Starting.</comment>
   </data>
   <data name="ContainersStateRemoving" xml:space="preserve">
     <value>削除中</value>
@@ -7937,14 +8140,16 @@ ID: {1}
   <data name="ImageLoadRefusedStale" xml:space="preserve"><value>確認後にファイルまたはセッションが変更されました。何も読み込まれていません。</value></data>
   <data name="ImageLoadUnavailable" xml:space="preserve"><value>このセッションではイメージ アーカイブを読み込めません。</value></data>
   <data name="ImageLoadTooLarge" xml:space="preserve"><value>アーカイブが 16 GiB の上限を超えています。何も読み込まれていません。</value></data>
-  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>ローカル ドライブ上の空でない .tar ファイルを選択してください。ネットワーク パスとリンクはサポートされていません。</value></data>
-  <data name="ImageLoadUnsupportedFormat" xml:space="preserve"><value>アーカイブが破損しているか、形式がサポートされていません。ユーザー ガイドに記載のフラットな .tar 形式を使用してください。Linux/amd64 イメージ、タグ、非圧縮レイヤーが 1 つずつ必要です。</value></data>
+  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>ローカル ドライブ上の空でない .tar、.tar.gz、または .tgz ファイルを選択してください。ネットワーク パスとリンクはサポートされていません。</value></data>
+  <data name="ImageLoadUnsupportedFormat" xml:space="preserve"><value>PodWin はこのアーカイブを読み込めません。PodWin が読み取れるのは、Linux イメージを 1 つ含む .tar、.tar.gz、または .tgz ファイルです。読み取れるレイアウトについては、ユーザー ガイドを参照してください。</value></data>
   <data name="ImageLoadSourceUnreadable" xml:space="preserve"><value>PodWin はこのファイルを読み取れませんでした。ファイルが存在し、使用中ではなく、開く権限があることを確認してください。</value></data>
   <data name="ImageLoadCleanupFailed" xml:space="preserve"><value>PodWin はアーカイブの一時コピーを削除できませんでした。コピーは PodWin のプライベート キャッシュ フォルダーにあり、手動で削除できます。</value></data>
   <data name="ImagesStaleAfterLoad" xml:space="preserve"><value>イメージの読み込みにより、このインベントリが変更された可能性があります。最新のイメージを表示するには更新してください。</value></data>
   <data name="ContainersStaleSnapshotAfterLoad" xml:space="preserve"><value>イメージの読み込みにより、このインベントリが変更された可能性があります。最終確認時 ({0}) のスナップショットを表示しています。更新して現在のコンテナーの状態を確認してください。</value></data>
   <data name="ShellSnapshotStaleAfterLoad" xml:space="preserve"><value>前回取得したスナップショット: {0:g}。イメージの読み込みによる変更を反映するには、表示を更新してください。</value></data>
+  <data name="ImageLoadProgressChecking" xml:space="preserve"><value>アーカイブを確認中… {0} 読み取り済み</value></data>
   <data name="ImageLoadProgressCopying" xml:space="preserve"><value>アーカイブを準備中… {0} コピー済み</value></data>
+  <data name="ImageLoadProgressVerifying" xml:space="preserve"><value>コピーを確認中… {0} 読み取り済み</value></data>
   <data name="ImageLoadProgressLoading" xml:space="preserve"><value>イメージをセッションに読み込み中…</value></data>
   <data name="InventoryRowMore" xml:space="preserve"><value>{0} の詳細情報</value><comment>Name of the button that opens a stacked image, network or volume row to show its other fields. {0} is the item's name. UI Automation reports expanded or collapsed separately.</comment></data>
   <data name="OutcomeBar.AutomationProperties.Name" xml:space="preserve"><value>操作の結果</value></data>
@@ -7966,6 +8171,83 @@ ID: {1}
   <data name="ImageLoadCanceledTitle" xml:space="preserve"><value>読み込みをキャンセルしました</value></data>
   <data name="ImageLoadNothingLoaded" xml:space="preserve"><value>何も読み込まれていません。</value></data>
   <data name="ImageLoadCopyFailed" xml:space="preserve"><value>PodWin はアーカイブをコピーできませんでした。この PC の空き領域を確認してください。何も読み込まれていません。</value></data>
+  <data name="ImageLoadNotEnoughSpace" xml:space="preserve"><value>このアーカイブを読み込むための空きディスク領域が足りません。空き領域を増やしてから、もう一度お試しください。何も読み込まれていません。</value></data>
+  <data name="ImageLoadNotEnoughSpaceDrive" xml:space="preserve"><value>{0} には {1} の空き領域が必要ですが、空きは {2} です。</value></data>
+  <data name="ImageLoadSpaceUnknown" xml:space="preserve"><value>PodWin は空きディスク領域を確認できませんでした。何も読み込まれていません。</value></data>
+  <data name="ImageLoadDialogTitle" xml:space="preserve"><value>イメージ アーカイブの読み込み</value></data>
+  <data name="ImageLoadDialogChooseNote" xml:space="preserve"><value>「ファイルを確認」を選択するまで、PodWin はこのファイルを読み取りません。まだ何もコピーも読み込みもされていません。</value></data>
+  <data name="ImageLoadCheckButton" xml:space="preserve"><value>ファイルを確認</value></data>
+  <data name="ImageLoadStopButton" xml:space="preserve"><value>停止</value></data>
+  <data name="ImageLoadChooseAnotherButton" xml:space="preserve"><value>別のファイルを選択</value></data>
+  <data name="ImageLoadDialogStopping" xml:space="preserve"><value>停止しています…</value></data>
+  <data name="ImageLoadDialogStopped" xml:space="preserve"><value>確認を停止しました。何も読み込まれていません。</value></data>
+  <data name="ImageLoadDialogChecked" xml:space="preserve"><value>アーカイブを確認しました。読み込む前に内容を確認してください。</value></data>
+  <data name="ImageLoadFileChanged" xml:space="preserve"><value>選択後にファイルが変更されました。もう一度選択してください。何も読み込まれていません。</value></data>
+  <data name="ImageLoadDialogScroll.AutomationProperties.Name" xml:space="preserve"><value>アーカイブの詳細</value></data>
+  <data name="ImageLoadCheckProgress.AutomationProperties.Name" xml:space="preserve"><value>アーカイブ確認の進行状況</value></data>
+  <data name="ImageLoadRowFile" xml:space="preserve"><value>ファイル</value></data>
+  <data name="ImageLoadRowSize" xml:space="preserve"><value>サイズ</value></data>
+  <data name="ImageLoadRowSession" xml:space="preserve"><value>セッション</value></data>
+  <data name="ImageLoadFactFormat" xml:space="preserve"><value>形式</value></data>
+  <data name="ImageLoadFactTags" xml:space="preserve"><value>タグ</value></data>
+  <data name="ImageLoadFactSystem" xml:space="preserve"><value>システム</value></data>
+  <data name="ImageLoadFactLayers" xml:space="preserve"><value>レイヤー</value></data>
+  <data name="ImageLoadFactUnpacked" xml:space="preserve"><value>展開後のサイズ</value></data>
+  <data name="ImageLoadFactSpace" xml:space="preserve"><value>ディスク領域</value></data>
+  <data name="ImageLoadFactSpaceUnknown" xml:space="preserve"><value>不明</value></data>
+  <data name="ImageLoadFormatFlat" xml:space="preserve"><value>フラット レイアウト</value></data>
+  <data name="ImageLoadFormatDockerBlobs" xml:space="preserve"><value>blobs フォルダーのあるレイアウト</value></data>
+  <data name="ImageLoadFormatDockerLegacy" xml:space="preserve"><value>構成ファイルのあるレイアウト</value></data>
+  <data name="ImageLoadFormatOciLayout" xml:space="preserve"><value>OCI レイアウト</value></data>
+  <data name="ImageLoadCompressionArchive" xml:space="preserve"><value>gzip で圧縮されたファイル</value></data>
+  <data name="ImageLoadCompressionLayers" xml:space="preserve"><value>gzip で圧縮されたレイヤー</value></data>
+  <data name="ImageLoadArchitectureOther" xml:space="preserve"><value>このイメージは {0} 用です。PodWin は保存できますが、この PC では実行できません。</value></data>
+  <data name="ImageLoadArchitectureUnknown" xml:space="preserve"><value>このイメージがこの PC で実行できるかどうか、PodWin には判断できません。</value></data>
+  <data name="ImageLoadTagMoves" xml:space="preserve"><value>{0} は読み込んだイメージを指すようになります。</value></data>
+  <data name="ImageLoadRefusalInLayer" xml:space="preserve"><value>レイヤー {0}: {1}</value></data>
+  <data name="ImageLoadRefusalNotAnArchive" xml:space="preserve"><value>このファイルは tar アーカイブでも gzip ファイルでもありません。</value></data>
+  <data name="ImageLoadRefusalUnsupportedCompression" xml:space="preserve"><value>このアーカイブは {0} で圧縮されています。PodWin が読み取れるのは gzip のみです。圧縮なし、または gzip でイメージをもう一度保存してください。</value></data>
+  <data name="ImageLoadRefusalGzipDamaged" xml:space="preserve"><value>gzip データが破損しているか、途中で終わっています。イメージをもう一度保存してください。</value></data>
+  <data name="ImageLoadRefusalGzipTrailingData" xml:space="preserve"><value>gzip データの終了後に余分なデータがあります。イメージをもう一度保存してください。</value></data>
+  <data name="ImageLoadRefusalGzipSeveralMembers" xml:space="preserve"><value>ファイルに複数の gzip ストリームが含まれており、PodWin が読み取れるのは 1 つだけです。イメージをもう一度保存してください。</value></data>
+  <data name="ImageLoadRefusalExpansionTooLarge" xml:space="preserve"><value>ファイルが元のサイズの {0} 倍を超えて展開されます。これは PodWin が受け入れる上限を超えています。</value></data>
+  <data name="ImageLoadRefusalTarDamaged" xml:space="preserve"><value>tar アーカイブが破損しています。イメージをもう一度保存してください。</value></data>
+  <data name="ImageLoadRefusalTarTruncated" xml:space="preserve"><value>アーカイブがファイルの途中で終わっているため、不完全な可能性があります。イメージをもう一度保存してください。</value></data>
+  <data name="ImageLoadRefusalTarNoEndMarker" xml:space="preserve"><value>tar アーカイブが正しく終了していないため、不完全な可能性があります。イメージをもう一度保存してください。</value></data>
+  <data name="ImageLoadRefusalTarTrailingData" xml:space="preserve"><value>tar アーカイブの終了後に余分なデータがあります。イメージをもう一度保存してください。</value></data>
+  <data name="ImageLoadRefusalExtensionRecordTooLarge" xml:space="preserve"><value>アーカイブに、PodWin が受け入れる上限より大きい拡張レコードが含まれています。</value></data>
+  <data name="ImageLoadRefusalTooManyMembers" xml:space="preserve"><value>アーカイブに {0} 個を超えるファイルが含まれています。これは PodWin が受け入れる上限を超えています。</value></data>
+  <data name="ImageLoadRefusalUnsafeName" xml:space="preserve"><value>アーカイブ内のファイル名が安全ではありません。絶対パスである、アーカイブの外に出る、または無効な名前です。PodWin は読み込みません。</value></data>
+  <data name="ImageLoadRefusalDuplicateName" xml:space="preserve"><value>アーカイブ内の 2 つのファイルが同じ名前です。大文字と小文字だけが異なる名前も同じと見なされます。</value></data>
+  <data name="ImageLoadRefusalMemberTextTooLarge" xml:space="preserve"><value>アーカイブ内のファイル名の合計が、PodWin が受け入れる上限を超えています。</value></data>
+  <data name="ImageLoadRefusalUnsupportedMemberType" xml:space="preserve"><value>アーカイブに、イメージ アーカイブには含まれない種類のファイル (デバイスやパイプなど) が含まれています。</value></data>
+  <data name="ImageLoadRefusalLinkNotAllowed" xml:space="preserve"><value>アーカイブ内のイメージ ファイルがリンクです。PodWin が受け入れるのは通常のファイルのみです。</value></data>
+  <data name="ImageLoadRefusalLinkOutsideArchive" xml:space="preserve"><value>アーカイブ内のリンクが、アーカイブの外、存在しないファイル、または別のリンクを指しています。</value></data>
+  <data name="ImageLoadRefusalNotAnImageArchive" xml:space="preserve"><value>これはイメージ アーカイブではありません。manifest.json も OCI レイアウトもありません。イメージを .tar ファイルとして保存して、もう一度お試しください。</value></data>
+  <data name="ImageLoadRefusalRootFilesystemExport" xml:space="preserve"><value>このアーカイブにはイメージではなく、ルート ファイル システム全体が含まれています。PodWin はイメージ アーカイブのみを読み込みます。</value></data>
+  <data name="ImageLoadRefusalUnsupportedLayout" xml:space="preserve"><value>アーカイブ内のファイルが、PodWin が読み取れるレイアウトの名前になっていません。PodWin が読み取れるレイアウトについては、ユーザー ガイドを参照してください。</value></data>
+  <data name="ImageLoadRefusalManifestInvalid" xml:space="preserve"><value>アーカイブ内のイメージ マニフェストが無効です。</value></data>
+  <data name="ImageLoadRefusalConfigInvalid" xml:space="preserve"><value>アーカイブ内のイメージ構成が無効です。</value></data>
+  <data name="ImageLoadRefusalJsonTooLarge" xml:space="preserve"><value>アーカイブ内の JSON ファイルが、PodWin が受け入れる上限より大きくなっています。</value></data>
+  <data name="ImageLoadRefusalSeveralImages" xml:space="preserve"><value>アーカイブに複数のイメージが含まれています。PodWin は一度に 1 つのイメージを読み込みます。目的のイメージだけを単独で保存してください。</value></data>
+  <data name="ImageLoadRefusalNoImageName" xml:space="preserve"><value>アーカイブ内のイメージに名前がありません。名前とタグを付けて保存してください。</value></data>
+  <data name="ImageLoadRefusalInvalidTag" xml:space="preserve"><value>イメージのタグが、有効なイメージ名ではありません。</value></data>
+  <data name="ImageLoadRefusalTooManyTags" xml:space="preserve"><value>イメージに {0} 個を超えるタグがあります。これは PodWin が受け入れる上限を超えています。</value></data>
+  <data name="ImageLoadRefusalMissingMember" xml:space="preserve"><value>マニフェストに記載されたファイルがアーカイブにないため、アーカイブが不完全な可能性があります。</value></data>
+  <data name="ImageLoadRefusalHashMismatch" xml:space="preserve"><value>アーカイブ内のファイルがハッシュまたはサイズと一致しないため、アーカイブが破損している可能性があります。</value></data>
+  <data name="ImageLoadRefusalDiffIdMismatch" xml:space="preserve"><value>レイヤーがイメージ構成の記載と一致しないため、アーカイブが破損している可能性があります。</value></data>
+  <data name="ImageLoadRefusalLayerCountMismatch" xml:space="preserve"><value>レイヤーの数がイメージ構成と一致しません。</value></data>
+  <data name="ImageLoadRefusalForeignLayer" xml:space="preserve"><value>このイメージのレイヤーがアーカイブになく、URL から取得されることになります。PodWin はこれを読み込みません。</value></data>
+  <data name="ImageLoadRefusalWindowsImage" xml:space="preserve"><value>これは Windows イメージです。WSLc が実行できるのは Linux イメージのみです。</value></data>
+  <data name="ImageLoadRefusalUnsupportedSystem" xml:space="preserve"><value>このイメージは Linux 用ではありません。WSLc が実行できるのは Linux イメージのみです。</value></data>
+  <data name="ImageLoadRefusalNoPlatformForThisPc" xml:space="preserve"><value>アーカイブには {0} 用のイメージが含まれていますが、この PC 用のものはありません。この PC のプラットフォーム用のイメージを保存してください。</value></data>
+  <data name="ImageLoadRefusalFileTooLarge" xml:space="preserve"><value>ファイルが {0} を超えています。これは PodWin が受け入れる上限を超えています。</value></data>
+  <data name="ImageLoadRefusalUnpackedTooLarge" xml:space="preserve"><value>すべてのレイヤーを展開した合計が {0} を超えています。これは PodWin が受け入れる上限を超えています。</value></data>
+  <data name="ImageLoadRefusalLayerTooLarge" xml:space="preserve"><value>1 つのレイヤーを展開すると {0} を超えます。これは PodWin が受け入れる上限を超えています。</value></data>
+  <data name="ImageLoadRefusalTooManyLayers" xml:space="preserve"><value>イメージのレイヤーが {0} 個を超えています。これは PodWin が受け入れる上限を超えています。</value></data>
+  <data name="ImageLoadRefusalTooManyEntries" xml:space="preserve"><value>すべてのレイヤーを合わせると {0} 個を超えるファイルが含まれています。これは PodWin が受け入れる上限を超えています。</value></data>
+  <data name="ImageLoadRefusalSeveralPlatformsTooLarge" xml:space="preserve"><value>アーカイブに複数のプラットフォーム用のイメージが含まれており、合計が PodWin の受け入れる上限を超えています。この PC のプラットフォーム用のイメージだけを保存してください。</value></data>
+  <data name="ImageLoadRefusalSourceChanged" xml:space="preserve"><value>PodWin がコピーしている間にファイルが変更されました。何も読み込まれていません。ファイルをもう一度確認してください。</value></data>
   <data name="ImagePullOutcomeFailedTitle" xml:space="preserve"><value>イメージをプルできませんでした</value></data>
   <data name="ImagePullFailed" xml:space="preserve"><value>イメージ名とタグ、ネットワーク接続、ディスクの空き領域を確認してください。プライベート レジストリにはまだ対応していません。一部のレイヤーが残っている可能性があります。</value></data>
   <data name="ContainersStartFailed" xml:space="preserve"><value>コンテナーを開始できませんでした</value></data>

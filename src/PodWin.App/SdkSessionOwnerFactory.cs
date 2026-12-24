@@ -83,7 +83,7 @@ internal sealed class SdkSessionOwnerFactory(
         }
     }
 
-    private sealed class Owner : ISessionOwner, IImagePullOwner, IContainerRunOwner, IImageLoadOwner
+    private sealed class Owner : ISessionOwner, IImagePullOwner, IContainerRunOwner, IImageLoadOwner, IImageTagRoute
     {
         private readonly Session session;
         private readonly PodWinChannelCapabilities channelCapabilities;
@@ -172,6 +172,10 @@ internal sealed class SdkSessionOwnerFactory(
                 return dispatched ? failed : ImageLoadNativeResult.NotDispatched(failed.Outcome, failed.HResult);
             }
         }
+
+        // The SDK route for a tag exists only on a PC that has a row in ImageTagQualification: that table is the one switch.
+        public IImageTagOwner? CreateImageTagOwner(RuntimeSession target) =>
+            channelCapabilities.SupportsImageTag ? new SdkImageTagOwner(target, session) : null;
 
         public async Task<OrdinaryContainerRunResult> RunContainerAsync(
             OrdinaryContainerRunPlan plan,

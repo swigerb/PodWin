@@ -42,6 +42,8 @@ The full NativeSmoke UIA journeys of ``Build and test``, which add ARM64 and the
 Direct checks, are restricted to ``workflow_dispatch``. They run on both native hosted architectures and cover
 navigation, themes, consent, prerequisite recovery, close behavior, retained
 storage, updates, owned sessions, image pull, and unrecognized-architecture behavior.
+They also run most journeys of the ``UI journeys`` workflow, at 100% text only; the
+comment in the workflow names the few that don't fit its time limits.
 They do not touch real WSL, WSLc, registry data, or Docker Desktop.
 
 Store artifacts are validated for each architecture and combined by MakeAppx

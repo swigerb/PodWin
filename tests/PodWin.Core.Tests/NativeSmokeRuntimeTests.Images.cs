@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PodWin.App;
 using PodWin.App.DirectStartup;
 using PodWin.Core;
+using PodWin.Core.Archives;
 using PodWin.Core.Contracts;
 using PodWin.Presentation;
 
@@ -37,6 +38,45 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task NativeSmokeImageTagFakeHoldsAndTakesNamesTheWayWslcListsThem()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.ImageTagArgument]);
+        using var lease = fake.CreateNew(NativeSmokeRuntime.OwnedRequest);
+        using var owner = fake.Create(NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedStoragePath);
+        owner.Start();
+        var session = new RuntimeSession(70, "PodWin");
+        const string freeLong = "docker.io/library/podwin-long:latest";
+        var port = new NativeSmokeImageMutationPort(fake, session, NativeSmokeRuntime.TagFreeHubName);
+        var inventory = await port.ReadInventoryAsync(default);
+
+        // Another image holds held:hub, and every spelling of it is that name.
+        foreach (var spelling in new[]
+                 {
+                     "held:hub", "library/held:hub", "docker.io/library/held:hub", "index.docker.io/library/held:hub"
+                 })
+        {
+            Assert.Equal(NativeSmokeRuntime.TagHeldHubImageId,
+                ImageTagHolder.Of(inventory, NativeSmokeRuntime.SmokeImageId, spelling)!.Id);
+            Assert.Throws<ArgumentException>(() =>
+                ImageMutationPlanner.CreateTagPlan(inventory, NativeSmokeRuntime.SmokeImageId, spelling));
+        }
+
+        // The fake takes only a name that is written the way WSLc lists it: a caller that sends the typed spelling fails.
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await port.TagImageAsync(NativeSmokeRuntime.SmokeImageId, freeLong, default));
+        Assert.DoesNotContain("owned:image-tag", fake.Trace, StringComparison.Ordinal);
+
+        // The plan of a long spelling is the listed name, so that is what goes out, and the list shows it afterwards.
+        var plan = ImageMutationPlanner.CreateTagPlan(inventory, NativeSmokeRuntime.SmokeImageId, freeLong);
+        Assert.Equal(NativeSmokeRuntime.TagFreeHubName, plan.TargetReference);
+        var service = new ImageMutationService(port);
+        Assert.True((await service.ExecuteAsync(plan, service.Confirm(plan), default)).IsSuccess);
+        var after = await port.ReadInventoryAsync(default);
+        Assert.Contains(after.Images, image => image.Id == NativeSmokeRuntime.SmokeImageId &&
+            image.Repository == "podwin-long" && image.Tag == "latest");
+    }
+
+    [Fact]
     public async Task NativeSmokeImageLoadRunsAloneAndRecordsCleanupForEveryPath()
     {
         var error = Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
@@ -51,10 +91,17 @@ public sealed partial class NativeSmokeRuntimeTests
         var picker = NativeSmokeRuntime.CreateImageArchivePicker();
         var staging = fake.CreateImageLoadStaging();
         using var cancel = new CancellationTokenSource();
-        foreach (var expected in new[] { ImageLoadOutcome.Succeeded, ImageLoadOutcome.Failed, ImageLoadOutcome.Canceled })
+        foreach (var (expected, name) in new[]
         {
-            var pick = (await picker.PickAsync(default))!;
-            var staged = await staging.StageAsync(new(pick.Path, pick.FileName, pick.Length), null, default);
+            (ImageLoadOutcome.Succeeded, NativeSmokeRuntime.ImageLoadOkName),
+            (ImageLoadOutcome.Failed, NativeSmokeRuntime.ImageLoadFailName),
+            (ImageLoadOutcome.Canceled, NativeSmokeRuntime.ImageLoadCancelName)
+        })
+        {
+            var pick = await PickNamedAsync(picker, name);
+            var checkResult = await staging.CheckAsync(new(pick.Path, pick.FileName, pick.Length), null, default);
+            using var check = checkResult.Check!;
+            var staged = await staging.StageAsync(check, ArchiveRun.PlentyOfSpace(check), null, default);
             var pending = load.LoadImageAsync(staged.Staged!.Path, new Progress<ImagePullProgress>(), () => true, cancel.Token);
             if (expected == ImageLoadOutcome.Canceled)
             {
@@ -76,9 +123,9 @@ public sealed partial class NativeSmokeRuntimeTests
         var loaded = Assert.Single(fake.Trace.Split(','), e => e == "owned:images");
         Assert.NotNull(loaded);
 
-        var okPick = (await picker.PickAsync(default))!;
+        var okPick = await PickNamedAsync(picker, NativeSmokeRuntime.ImageLoadOkName);
         Assert.Equal(NativeSmokeRuntime.ImageLoadOkName, okPick.FileName);
-        var failPick = (await picker.PickAsync(default))!;
+        var failPick = await PickNamedAsync(picker, NativeSmokeRuntime.ImageLoadReadFailName);
         Assert.Equal(NativeSmokeRuntime.ImageLoadReadFailName, failPick.FileName);
         var readFail = await load.LoadImageAsync(
             "smoke://staged/" + failPick.FileName, new Progress<ImagePullProgress>(), () => true, default);
@@ -99,6 +146,84 @@ public sealed partial class NativeSmokeRuntimeTests
         var recovered = await client.ReadInventoryAsync(target, default);
         Assert.NotNull(recovered);
         Assert.DoesNotContain(fake.Trace.Split(',').Skip(before), e => e.EndsWith("-fail", StringComparison.Ordinal));
+    }
+
+    // The picker offers the names of the journey in its own order and then starts again. A test takes the next one that it needs.
+    private static async Task<ImageArchivePick> PickNamedAsync(IImageArchivePicker picker, string name)
+    {
+        for (var attempt = 0; attempt < 32; attempt++)
+        {
+            var pick = (await picker.PickAsync(default))!;
+            if (pick.FileName == name)
+                return pick;
+        }
+        throw new InvalidOperationException($"The picker did not offer {name}.");
+    }
+
+    // The journey of Load asks for these names one after the other: it declines the first, cancels at the facts of the second,
+    // and so on. A change of this order breaks the journey, so the order is pinned here and nowhere else.
+    [Fact]
+    public async Task TheImageArchivePickerOffersTheNamesInTheOrderThatTheJourneyAsksForThem()
+    {
+        var picker = NativeSmokeRuntime.CreateImageArchivePicker();
+        var offered = new List<string>();
+        for (var i = 0; i < 11; i++)
+            offered.Add((await picker.PickAsync(default))!.FileName);
+
+        Assert.Equal(
+        [
+            NativeSmokeRuntime.ImageLoadOkName, NativeSmokeRuntime.ImageLoadOkName, NativeSmokeRuntime.ImageLoadRefusedName,
+            NativeSmokeRuntime.ImageLoadOtherArchitectureName, NativeSmokeRuntime.ImageLoadLowDiskName,
+            NativeSmokeRuntime.ImageLoadSlowName, NativeSmokeRuntime.ImageLoadFailName, NativeSmokeRuntime.ImageLoadCancelName,
+            NativeSmokeRuntime.ImageLoadOkName, NativeSmokeRuntime.ImageLoadTaggedName, NativeSmokeRuntime.ImageLoadReadFailName
+        ], offered);
+    }
+
+    [Fact]
+    public async Task TheFakeStagingGivesEachArchiveOfTheJourneyItsOwnBehaviorAndRecordsWhenTheFileIsLetGo()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.ImageLoadArgument]);
+        var staging = fake.CreateImageLoadStaging();
+        static ImageLoadRequest Named(string name) => new("smoke://picked/" + name, name, 1024 * 1024);
+        int Count(string entry) => fake.Trace.Split(',').Count(e => e == entry);
+
+        var refused = await staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadRefusedName), null, default);
+        Assert.Null(refused.Check);
+        Assert.Equal(ImageArchiveRefusal.SeveralImages, refused.Refusal!.Reason);
+
+        using (var other = (await staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadOtherArchitectureName), null, default)).Check!)
+        {
+            Assert.Equal(ArchitectureSupport.NotSupported, other.Facts.ThisPc);
+            Assert.Equal("arm64", other.Facts.Architecture);
+        }
+        Assert.Equal(1, Count("owned:image-check-release"));
+
+        // Only the archive that is made not to fit is short of room, and only on the drive that the fake measures.
+        using (var fits = (await staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadOkName), null, default)).Check!)
+        {
+            Assert.True((await staging.MeasureDiskSpaceAsync(fits, @"C:\", default)).IsEnough);
+            Assert.Equal(["smoke/example:latest"], fits.Facts.Tags);
+        }
+        using (var tight = (await staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadLowDiskName), null, default)).Check!)
+            Assert.False((await staging.MeasureDiskSpaceAsync(tight, @"C:\", default)).IsEnough);
+
+        using (var tagged = (await staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadTaggedName), null, default)).Check!)
+            Assert.Equal([NativeSmokeRuntime.OwnedPullReference], tagged.Facts.Tags);
+
+        // The first check of the slow archive waits for the person to stop it. The next one ends by itself.
+        using var stop = new CancellationTokenSource();
+        var slow = staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadSlowName), null, stop.Token);
+        Assert.False(slow.IsCompleted);
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => slow);
+        Assert.Equal(1, Count("owned:image-check-stop"));
+        using (var again = (await staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadSlowName), null, default)).Check!)
+            Assert.NotNull(again);
+
+        // Every check that was accepted was let go of once, and none twice.
+        Assert.Equal(5, Count("owned:image-check-release"));
+        Assert.Equal(0, Count("owned:image-check-released-twice"));
+        Assert.Equal(0, Count("owned:image-stage"));
     }
 
     [Fact]
@@ -123,10 +248,46 @@ public sealed partial class NativeSmokeRuntimeTests
         foreach (var scenario in new[]
                  {
                      "collision", "already-tagged", "alias success", "stale-plan",
-                     "uncertain outcome"
+                     "uncertain outcome", "Enter in the name box", "long spelling of a held name",
+                     "long spelling already on the image", "long spelling of a free name"
                  })
             Assert.Contains(scenario, script, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("PASS: local tag cancel", script, StringComparison.Ordinal);
+
+        // The journey also runs in the pseudo-locale, where every text of the app is a transformed one: a name that is looked
+        // for must be the transformed text, so no resource is read without Get-ExpectedUiText.
+        foreach (var function in new[]
+                 {
+                     "function Open-ImageTagDialog(", "function Assert-ImageTagReviewStep(",
+                     "function Invoke-ImageTagReview(", "function Assert-ImageTagJourney {"
+                 })
+        {
+            var body = FunctionBody(script, function);
+            Assert.Equal(
+                Regex.Count(body, "Get-ResourceValue", RegexOptions.CultureInvariant),
+                Regex.Count(body, @"Get-ExpectedUiText \(Get-ResourceValue", RegexOptions.CultureInvariant));
+        }
+
+        // What the page does for a person who presses Enter or double-clicks: the first button is waited for, and Enter is
+        // pressed on the element that has the focus.
+        var journey = FunctionBody(script, "function Assert-ImageTagJourney {");
+        Assert.Contains("Invoke-ImageTagReview 'cancel'", journey, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Count(journey, @"Send-ImageTagEnter\r?\n", RegexOptions.CultureInvariant));
+        Assert.Contains("Assert-ConsentFocusedId 'ImageTagTarget' 'the name box before Enter'", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-ImageTagReviewStep $freeListed 'long spelling of a free name' -Listed", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-ImageListShowsName 'podwin-long' 'latest'", journey, StringComparison.Ordinal);
+        // A result of the page has a Close button with the AutomationId of the Close button of a dialog: it is closed before a
+        // dialog is closed with Close.
+        var closedOutcome = journey.IndexOf("Close-ImagesOutcome 'alias success'", StringComparison.Ordinal);
+        Assert.True(closedOutcome > 0 &&
+            journey.IndexOf("Open-ImageTagDialog $heldLong", StringComparison.Ordinal) > closedOutcome);
+        Assert.Contains("Find-OutcomeCloseButton $bar", FunctionBody(script, "function Close-ImagesOutcome("),
+            StringComparison.Ordinal);
+        var review = FunctionBody(script, "function Invoke-ImageTagReview(");
+        Assert.Contains("elseif ($elapsed -lt 150)", review, StringComparison.Ordinal);
+        Assert.Contains("Add local tag to come on after the hold", review, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -152,15 +152,15 @@ public sealed class ImageMutationCommandTests
     }
 
     [Fact]
-    public async Task CliPortKeepsImageTagRouteUnqualified()
+    public async Task CliPortNeverTagsThroughTheCommandLineAndSaysThatNothingWasSent()
     {
         var runner = new FakeRunner(new(0, "", ""));
 
         var result = await new WslcImageMutationPort(runner, session, capable)
             .TagImageAsync(imageId, "example/web:local", CancellationToken.None);
 
-        Assert.Equal(ImageMutationItemStatus.Unknown, result.Status);
-        Assert.Equal("ImageTagCliNotQualified", result.ErrorCode);
+        Assert.Equal(ImageMutationItemStatus.Failed, result.Status);
+        Assert.Equal(ImageTagNotSentReasons.NoOwner, result.ErrorCode);
         Assert.Empty(runner.Arguments);
     }
 

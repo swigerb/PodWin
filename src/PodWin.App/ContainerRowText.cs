@@ -1,3 +1,4 @@
+using PodWin.Core;
 using PodWin.Presentation;
 
 namespace PodWin.App;
@@ -26,7 +27,18 @@ public static class ContainerRowText
 
     public static string StateLabel(string? state) => ContainersViewModel.StateLabel(state, Strings);
 
-    public static string StateStatus(string? status) => ContainersViewModel.Display(status, Strings);
+    public static string StateStatus(string? state, string? status) =>
+        ContainersViewModel.Display(ContainerHealthText.WithoutHealthWord(state, status), Strings);
+
+    // The engine's health word in the status text is shown as a localized word with an icon instead.
+    internal static ContainerHealthState? Health(string? state, string? status) =>
+        ContainerHealth.FromListStatus(state, status);
+
+    public static string HealthLabel(string? state, string? status) =>
+        Health(state, status) is { } health ? ContainerHealthText.Word(health, Strings) : "";
+
+    public static string HealthName(string? state, string? status) =>
+        Health(state, status) is { } health ? ContainerHealthText.Name(health, Strings) : "";
 
     public static string Facts(string? image, string? ports) =>
         ContainersViewModel.RowFacts(image, ports, Strings);
@@ -46,6 +58,8 @@ public static class ContainerRowText
 
     public static string StateCellId(string? id) => ContainersViewModel.RowStateCellAutomationId(id);
 
+    public static string HealthCellId(string? id) => ContainersViewModel.RowHealthCellAutomationId(id);
+
     public static string PortsCellId(string? id) => ContainersViewModel.RowPortsCellAutomationId(id);
 
     public static string ActionsCellId(string? id) => ContainersViewModel.RowActionsCellAutomationId(id);
@@ -53,6 +67,8 @@ public static class ContainerRowText
     public static string CopyIdActionId(string? id) => ContainersViewModel.RowCopyIdAutomationId(id);
 
     public static string LogsActionId(string? id) => ContainersViewModel.RowLogsAutomationId(id);
+    public static string CopyFromActionId(string? id) => ContainersViewModel.RowCopyFromAutomationId(id);
+    public static string CopyToActionId(string? id) => ContainersViewModel.RowCopyToAutomationId(id);
     public static string StartActionId(string? id) => ContainersViewModel.RowStartAutomationId(id);
     public static string StopActionId(string? id) => ContainersViewModel.RowStopAutomationId(id);
     public static string RestartActionId(string? id) => ContainersViewModel.RowRestartAutomationId(id);

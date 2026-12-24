@@ -11,23 +11,29 @@ Exécutez et gérez des conteneurs Linux sous Windows 11 sans saisir de commande
 ```text
 PodWin est une application gratuite et native pour Windows 11 qui permet d’exécuter et de gérer des conteneurs Linux avec WSLc, la fonctionnalité de conteneurs du Sous-système Windows pour Linux (WSL). WSL est fourni par Microsoft et s’installe séparément.
 
-Extrayez une image, exécutez-la, suivez ses journaux et ouvrez-la dans votre navigateur sans saisir une seule commande. PodWin vous montre exactement ce qu’il va faire et demande votre accord avant de télécharger, d’exécuter, de modifier ou de supprimer quoi que ce soit.
+Choisissez une image, exécutez-la, suivez ses journaux et ouvrez-la dans votre navigateur sans saisir une seule commande. PodWin vous montre exactement ce qu’il va faire et demande votre accord avant de télécharger, d’exécuter, de modifier ou de supprimer quoi que ce soit.
+
+DÉMARRER RAPIDEMENT
+• Choisir une image de départ vérifiée ou rechercher dans un registre public
+• Extraire et exécuter un service tel que NGINX ou PostgreSQL en un seul parcours
+• Enregistrer les paramètres d’exécution sous forme de préréglage
 
 EXÉCUTER ET GÉRER DES CONTENEURS
-• Extraire des images publiques et les exécuter avec un nom, des arguments et un port local
-• Démarrer, arrêter, redémarrer et supprimer des conteneurs
-• Ouvrir la page web d’un conteneur dans le navigateur
+• Exécuter avec des ports, des valeurs d’environnement, des dossiers, des volumes et une stratégie de redémarrage
+• Démarrer, arrêter, redémarrer et supprimer des conteneurs, et ouvrir leurs pages web dans le navigateur
+• Copier des fichiers entre Windows et un conteneur
+• Créer des réseaux et des volumes, et connecter des conteneurs à un réseau
 • Essayer une image dans un bac à sable sans réseau (PC x64 pris en charge uniquement)
-• Supprimer les images, les volumes et les réseaux devenus inutiles
 
 TROUVER LES PROBLÈMES PLUS VITE
-• Suivre les journaux des conteneurs, y rechercher du texte et les enregistrer
-• Afficher un instantané de l’utilisation du processeur et de la mémoire
-• Observer les événements de la session en temps réel
+• Voir quels conteneurs fonctionnent correctement
+• Suivre les journaux des conteneurs, les filtrer, y rechercher du texte et les enregistrer
+• Suivre en temps réel l’utilisation du processeur et de la mémoire, ainsi que les événements de la session
 • Vérifier les ports, les montages et les réseaux. Les valeurs des variables d’environnement restent masquées tant que vous ne les affichez pas
+• Voir l’espace disque utilisé par vos sessions et vos bacs à sable
 
 BACS À SABLE POUR AGENTS DE CODAGE IA
-• Connecter un agent de codage local avec le Model Context Protocol (MCP)
+• Connecter GitHub Copilot, Visual Studio Code, Claude Desktop ou un autre agent avec le Model Context Protocol (MCP)
 • Chaque bac à sable est un conteneur Linux distinct dont le réseau est désactivé
 • Vous approuvez chaque bac à sable et chaque commande. La demande d’un agent ne vaut jamais consentement de votre part
 • Arrêter un bac à sable en un clic, sans autre confirmation
@@ -49,7 +55,7 @@ BON À SAVOIR
 
 CONFIGURATION SYSTÈME REQUISE
 • Windows 11 24H2 (build 26100) ou version ultérieure, sur x64 ou Arm64
-• WSL 3.0.5 ou version ultérieure. Pour l’obtenir, exécutez « wsl --update » dans un terminal. WSL 3.0.3 et 3.0.4 fonctionnent avec des limitations.
+• WSL 3.0.5 ou version ultérieure. Pour l’obtenir, exécutez « wsl --update » dans un terminal. WSL 3.0.3 et 3.0.4 fonctionnent avec des limitations. Certaines fonctionnalités nécessitent WSL 3.1.0 ou version ultérieure.
 
 PodWin est développé par Brian Swiger et publié par MightyB.
 ```
@@ -57,24 +63,24 @@ PodWin est développé par Brian Swiger et publié par MightyB.
 ## Feature bullets
 
 ```text
-Extraire des images de conteneurs publiques
-Exécuter une image avec un nom, des arguments et un port local
+Choisir parmi des images de départ vérifiées ou rechercher dans un registre public
+Extraire et exécuter un service en un seul parcours
+Exécuter avec ports, valeurs d’environnement, dossiers, volumes et stratégie de redémarrage
+Enregistrer les paramètres d’exécution sous forme de préréglages
 Démarrer, arrêter, redémarrer et supprimer des conteneurs
 Ouvrir la page web d’un conteneur dans le navigateur
-Suivre les journaux des conteneurs, y rechercher du texte et les enregistrer
-Afficher un instantané de l’utilisation du processeur et de la mémoire
+Copier des fichiers entre Windows et un conteneur
+Voir quels conteneurs fonctionnent correctement
+Suivre les journaux des conteneurs, les filtrer, y rechercher du texte et les enregistrer
+Suivre l’utilisation du processeur et de la mémoire en temps réel
 Observer les événements de la session en temps réel
-Vérifier les ports, les montages et les réseaux
-Les valeurs des variables d’environnement restent masquées tant que vous ne les affichez pas
+Créer des réseaux et des volumes
 Supprimer les images, volumes et réseaux inutilisés
+Voir l’espace disque utilisé par les sessions et les bacs à sable
 Essayer une image dans un bac à sable sans réseau (PC x64 pris en charge)
-Donner un bac à sable à un agent de codage IA local avec MCP
-Approuver vous-même chaque bac à sable et chaque commande d’un agent
-Arrêter le bac à sable d’un agent en un clic
-Vérifier la modification exacte avant de la confirmer
+Donner un bac à sable à un agent de codage IA local, et approuver chaque commande
 Aucun compte et aucune télémétrie
-Design natif de Windows 11 en mode clair, sombre ou à contraste élevé
-Raccourcis clavier et palette de commandes (Ctrl+K)
+Design natif Windows 11 en mode clair, sombre ou à contraste élevé, lisible avec un texte à 200 %
 Disponible en anglais, allemand, espagnol, français et japonais
 Guide de l’utilisateur intégré, utilisable hors connexion (en anglais)
 ```
@@ -82,11 +88,21 @@ Guide de l’utilisateur intégré, utilisable hors connexion (en anglais)
 ## What's new
 
 ```text
-PodWin 1.6.0 est distribué via le Microsoft Store, le canal public pris en charge. L’interface est désormais disponible en anglais, allemand, espagnol, français et japonais, suit la langue d’affichage de Windows et utilise l’anglais pour les autres langues. L’échec de création d’une Agent Sandbox est désormais annoncé de façon fiable sur la page Agent Sandboxes. À l’arrêt de Logs Follow, PodWin attend brièvement les nouvelles sorties, ce qui réduit fortement les risques de couper les dernières lignes. Les dialogues de consentement cessent de déplacer le focus vers Annuler trois secondes après qu’Annuler a reçu le focus pour la première fois, afin de ne plus déplacer le focus depuis l’emplacement choisi par vous ou le lecteur d’écran. Les confirmations pour arrêter, redémarrer et supprimer des conteneurs, ainsi que pour supprimer et nettoyer des images, s’ouvrent désormais avec le focus clavier sur Annuler, le choix par défaut le plus sûr. Lorsqu'il ne reconnaît pas l’architecture du processeur, PodWin affiche désormais un état clair et honnête au lieu d’un élément invisible dans une liste de contrôle.
+PodWin 2.0 facilite la recherche, l’exécution et la gestion des conteneurs.
+
+• Partez d’une liste d’images de départ sûres, ou recherchez dans un registre. PodWin ne contacte un registre qu’après votre autorisation.
+• Extrayez et exécutez un service tel que NGINX ou PostgreSQL en un seul parcours. Vous vérifiez chaque étape.
+• Exécutez des conteneurs avec davantage de ports, de valeurs d’environnement, de dossiers, de volumes et une stratégie de redémarrage, et enregistrez les paramètres sous forme de préréglage.
+• Configurez votre première session en une seule confirmation. Passez d’une session à l’autre sans vous déconnecter d’abord.
+• Créez des réseaux et des volumes, et connectez des conteneurs à un réseau.
+• Consultez l’état de santé d’un conteneur, copiez des fichiers vers un conteneur et depuis un conteneur, suivez l’utilisation du processeur et de la mémoire en temps réel et filtrez les journaux.
+• Consultez l’espace disque utilisé par les sessions et les bacs à sable, et supprimez en une seule fois les données conservées de plusieurs bacs à sable.
+• Connectez GitHub Copilot, Visual Studio Code ou Claude Desktop avec une configuration prête à l’emploi.
+• Les listes et les boîtes de dialogue restent lisibles avec une taille de texte de 200 %.
 ```
 
-## Previous release notes (1.4.1)
+## Previous release notes (1.6.0)
 
 ```text
-PodWin 1.4.1 ne bloque plus les versions plus récentes de WSLc ni les builds Windows plus récents. Il nécessite le client WSLc 3.0.3 ou ultérieur et a été testé avec les versions 3.0.3 à 3.0.5 de WSLc. Après une détection réussie, PodWin vous informe si le client est plus récent que la version 3.0.5 ou si le build Windows est plus récent que ceux examinés par PodWin. PodWin du Microsoft Store nécessite le build 26100 de Windows 11 ou une version ultérieure et fonctionne sur les PC x64 et Arm64. La restriction du SDK à trois builds ne concerne pas les fonctions en ligne de commande de WSLc telles que les listes de conteneurs, d'images et de volumes, les journaux et la suppression d'images et de volumes. Le démarrage, l'arrêt, le redémarrage et la suppression de conteneurs exigent toujours le client WSLc 3.0.3 ou ultérieur. Ces actions, les sessions détenues par PodWin, l'extraction d'images et les Agent Sandboxes exigent aussi tout ce qui suit : Windows 11 build 26100 ou ultérieur ; le SDK WSLc intégré à PodWin, exactement en version 3.0.3 ; et le runtime WSLc installé 3.0.5 ou ultérieur (builds 26100 et 26200) ou 3.0.3 ou ultérieur (builds suivants). Toutes les autres conditions, y compris les exigences de consentement et de propriété, restent en vigueur.
+PodWin 1.6.0 est distribué via le Microsoft Store, le canal public pris en charge. L’interface est désormais disponible en anglais, allemand, espagnol, français et japonais, suit la langue d’affichage de Windows et utilise l’anglais pour les autres langues. L’échec de création d’une Agent Sandbox est désormais annoncé de façon fiable sur la page Agent Sandboxes. À l’arrêt de Logs Follow, PodWin attend brièvement les nouvelles sorties, ce qui réduit fortement les risques de couper les dernières lignes. Les dialogues de consentement cessent de déplacer le focus vers Annuler trois secondes après qu’Annuler a reçu le focus pour la première fois, afin de ne plus déplacer le focus depuis l’emplacement choisi par vous ou le lecteur d’écran. Les confirmations pour arrêter, redémarrer et supprimer des conteneurs, ainsi que pour supprimer et nettoyer des images, s’ouvrent désormais avec le focus clavier sur Annuler, le choix par défaut le plus sûr. Lorsqu'il ne reconnaît pas l’architecture du processeur, PodWin affiche désormais un état clair et honnête au lieu d’un élément invisible dans une liste de contrôle.
 ```

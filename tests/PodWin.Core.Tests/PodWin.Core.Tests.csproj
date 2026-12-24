@@ -70,6 +70,7 @@
     <ProjectReference Include="..\..\src\PodWin.Presentation\PodWin.Presentation.csproj" />
     <Compile Include="..\..\src\PodWin.App\WindowActivation.cs" Link="WindowActivation.cs" />
     <Compile Include="..\..\src\PodWin.App\NativeSmokeRuntime.cs" Link="NativeSmokeRuntime.cs" />
+    <Compile Include="..\..\src\PodWin.App\NativeSmokeRuntime.ContainerCopy.cs" Link="NativeSmokeRuntime.ContainerCopy.cs" />
     <Compile Include="..\..\src\PodWin.App\NativeSmokeShellLauncher.cs" Link="NativeSmokeShellLauncher.cs" />
     <None Include="..\..\src\PodWin.App\Program.cs;..\..\src\PodWin.App\App.xaml.cs"
           Link="StartupSources\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

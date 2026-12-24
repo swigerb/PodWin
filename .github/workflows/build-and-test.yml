@@ -328,6 +328,24 @@ jobs:
         # and 25m step limits; with the ARM64-only 3m WSL-launcher step and the 2m stub-log check also at their
         # limits, the worst case is about 60m, about 5m under the 65m job timeout. The job timeout rose from 60m
         # by the added setup, and the step timeouts are unchanged.
+        # Measured on 2026-12-23 in hosted dispatch 51419241204 on ARM64: setup 14.2m, the first step 12m52s of its
+        # 18m, this step 7m07s of its 25m, the job 34m19s of 65m. In that run the 36 scenarios of both steps took 1.0
+        # to 1.1 times as long on ARM64 as on x64. The 17 journeys after HumanTrialListenerOff are those of
+        # ui-journeys.yml that this run lacked and that fit. Each is counted at 1.3 times its seconds at 100% text on
+        # hosted x64 in run 51501128008 (-ImagePicker and -HumanTrialProbes are red there, so their seconds are those
+        # of the failing runs): 710 s there, about 920 s here. So this step takes about 1,350 s of its 1,500 s.
+        # Left out because they don't fit: -DialogGeometry (about 270 s), -ContainerDetails (180 s), -ImagePicker
+        # -MinimumSize (130 s), -ImagePull -PseudoLocale (95 s), -Volumes -MinimumSize (155 s) and -Volumes -PseudoLocale
+        # (155 s). Left out for the same reason, with guesses for the seconds because they are red in that run after
+        # 19 s: -ManagedPolicy (about 50 s) and -ManagedPolicy -MinimumSize (about 60 s). Left out for the same reason,
+        # with guesses for the seconds because no hosted run has timed them:
+        # -ContainerCopy (about 60 s), -ContainerCopy -Language fr-FR (about 60 s), -ImageTag (about 35 s),
+        # -ImageTag -MinimumSize (about 35 s), -ImageTag -PseudoLocale (about 40 s), -ImageLoad -MinimumSize (about 40 s),
+        # -ImageLoad -PseudoLocale (about 45 s) and -StorageInsights (about 40 s). Together they add about 1,450 s, which
+        # would put this step at about 2,800 s, above its 1,500 s limit. Measure again when the journeys that are red
+        # there pass.
+        # MaintenanceWorkflowContractTests requires that every journey of ui-journeys.yml runs in one of the two smoke
+        # steps or is named here as left out.
         shell: powershell
         run: |
           New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-evidence' -Force | Out-Null
@@ -360,6 +378,22 @@ jobs:
             [pscustomobject]@{ Name = 'HumanTrialStop'; Arguments = @('-HumanTrialStop') }
             [pscustomobject]@{ Name = 'HumanTrialListenerOff'; Arguments = @('-HumanTrialListenerOff') }
             [pscustomobject]@{ Name = 'HumanTrialProbes'; Arguments = @('-HumanTrialProbes') }
+            [pscustomobject]@{ Name = 'MissingGuide'; Arguments = @('-MissingGuide') }
+            [pscustomobject]@{ Name = 'ConsentPreview'; Arguments = @('-ConsentPreview') }
+            [pscustomobject]@{ Name = 'EmptyPicker-OwnedSession'; Arguments = @('-EmptyPicker', '-OwnedSession') }
+            [pscustomobject]@{ Name = 'SessionSwitch'; Arguments = @('-SessionSwitch') }
+            [pscustomobject]@{ Name = 'LateTermination'; Arguments = @('-LateTermination') }
+            [pscustomobject]@{ Name = 'LongSessionName'; Arguments = @('-LongSessionName') }
+            [pscustomobject]@{ Name = 'CommandPalette-RightToLeft'; Arguments = @('-CommandPalette', '-RightToLeft') }
+            [pscustomobject]@{ Name = 'AccessKeyTips'; Arguments = @('-AccessKeyTips') }
+            [pscustomobject]@{ Name = 'ImagePicker'; Arguments = @('-ImagePicker') }
+            [pscustomobject]@{ Name = 'PseudoLocale'; Arguments = @('-PseudoLocale') }
+            [pscustomobject]@{ Name = 'PullAndRun'; Arguments = @('-PullAndRun') }
+            [pscustomobject]@{ Name = 'ContainerShell'; Arguments = @('-ContainerShell') }
+            [pscustomobject]@{ Name = 'ContainerStart'; Arguments = @('-ContainerStart') }
+            [pscustomobject]@{ Name = 'Events'; Arguments = @('-Events') }
+            [pscustomobject]@{ Name = 'AgentSandboxes'; Arguments = @('-AgentSandboxes') }
+            [pscustomobject]@{ Name = 'AgentSandboxMcpEnable'; Arguments = @('-AgentSandboxMcpEnable') }
           )
           $scenarioResults = @()
           foreach ($scenario in $combinedScenarios) {

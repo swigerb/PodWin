@@ -92,13 +92,13 @@ public sealed class ReleaseWorkflowContractTests
     }
 
     [Fact]
-    public void CuratedReleaseNotesHaveA150ExampleWithoutGeneratedValidation()
+    public void CuratedReleaseNotesHaveA160ExampleWithoutGeneratedValidation()
     {
         var notes = File.ReadAllText(
-                Path.Combine(SourceTree.Root(), "release-notes", "1.5.0.md"))
+                Path.Combine(SourceTree.Root(), "release-notes", "1.6.0.md"))
             .ReplaceLineEndings("\n");
 
-        Assert.StartsWith("# PodWin 1.5.0\n", notes, StringComparison.Ordinal);
+        Assert.StartsWith("# PodWin 1.6.0\n", notes, StringComparison.Ordinal);
         Assert.Contains("## What's new", notes, StringComparison.Ordinal);
         Assert.Contains("## What was fixed", notes, StringComparison.Ordinal);
         Assert.DoesNotContain(

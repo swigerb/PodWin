@@ -13,4 +13,12 @@
                       LogicalName="PodWin.Core.Egress.Relay.relay.pl" />
   </ItemGroup>
 
+  <!--
+    The fake runtime of the harness stands in for a measuring of the disk space (ImageLoadDiskSpace.Calculate is internal),
+    and only the NativeSmoke build of the app has that fake. No other build of Core shows its internals to the app.
+  -->
+  <ItemGroup Condition="'$(Configuration)' == 'NativeSmoke'">
+    <InternalsVisibleTo Include="PodWin" />
+  </ItemGroup>
+
 </Project>

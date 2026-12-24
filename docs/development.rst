@@ -26,7 +26,7 @@ PodWin is built with WSLc SDK 3.1.0. On builds 26100 and 26200, owned-session, i
 Agent Sandbox streaming requires installed WSLc runtime 3.0.5 or later on every build.
 Ordinary container actions use ``ContainerCreateStartStopDelete`` and keep every SDK gate:
 a recognized architecture, Direct or Store channel, Windows build 26100 or later, the exact SDK package 3.1.0, and the runtime and client floors.
-CLI-route reads and image, network and volume removal require Windows 11 build 22621 or later,
+CLI-route reads, file copies and image, network and volume removal require Windows 11 build 22621 or later,
 and WSLc client 3.0.3 or later.
 Creating a volume or a network, and connecting or disconnecting a container, use the same route and host gates, and need
 WSLc client 3.1.0 or later:
@@ -74,7 +74,7 @@ mutations or discovery. On builds 26100 and 26200, SDK-owner operations require
 installed runtime 3.0.5 or later; on build 26300 and later, installed runtime 3.0.3 or later
 works for those routes. The exact SDK package pin is 3.1.0. Ordinary container
 actions use ``ContainerCreateStartStopDelete`` and keep every SDK gate, plus the
-WSLc client 3.0.3 or later floor. CLI-route reads and image, network and volume
+WSLc client 3.0.3 or later floor. CLI-route reads, file copies and image, network and volume
 removal require Windows 11 build 22621 or later and WSLc client 3.0.3 or later.
 Callers supply ``InstalledRuntimeVersion`` from independently established installed
 service/runtime version evidence (for example, previously obtained session-manager
@@ -341,7 +341,7 @@ the WSLc registration is released, the disk and ownership record are retained,
 external sessions are not terminated, and the session is not confirmed stopped.
 The default scenario (default 1200 x 800 effective-pixel window) also asserts, on every destination, that the wrapped page description matches its resource text and is fully visible. On Images it opens the image-usage text flyout by keyboard, checks the exact usage note, and requires Escape to restore focus. The separate ``-ContainerDetails`` journey checks the exact visible text and accessible names of the published-port rows, not only their bounds. The default scenario then opens the **WSLc session** flyout from the title-bar **SessionStatusButton**, checks that the flyout lies inside the window with its session picker and every visible flyout action button fitting inside it, and closes the flyout. After connecting to the external fake session, it also verifies the **External · Read-only** capability pill and the create-session guidance; ``-OwnedSession`` verifies the owned pill after an explicit connect and ``-ImagePull`` verifies the held-owner guidance and then the **PodWin-owned** state after switching. With ``-EvidenceDirectory`` the default run saves ``shell-status-<disconnected|connected|owned|unknown>-<light|dark>.png`` for each session state it reaches, ``environment-disconnected-<theme>.png``, and ``prerequisite-checklist-<theme>.png``. Networks also checks its subtitle and saves ``networks-subtitle-<default|minimum>.png``. Agent Sandboxes requires the status beside the **Agent connection** heading to be drawn whole: the NativeSmoke build publishes how its text was laid out (``NativeSmokeTextLayoutProbe``), and the text must not be trimmed at any window or text size. The harness scrolls the status into view first, without moving the focus, because the page stands where the last step left it and UI Automation gives an element that is scrolled out of view an empty rectangle.
 The Default, ``-Maximize``, ``-LargeInventory``, and ``-ContainerDetails`` scenarios require an effective display work area of at least 1920 x 1080, measured from the monitor owning PodWin at its native rasterization scale. The harness fails before scenario checks with ``DisplayTooSmall`` when that minimum is unavailable; qualification covers a clean 1920 x 1080 display at 100% and the 2560 x 1440 effective-pixel runner.
-``-ContainerDetails`` runs alone except with ``-PseudoLocale``.
+``-ContainerDetails`` runs alone except with ``-PseudoLocale`` or ``-Language <locale>``. A run with a language, or with the pseudo-locale, also reads the health value of a container in the details card: it has to sit inside the card, with its icon in a column of its own beside the text.
 
 The scenario switches are ``-OwnedSession``, ``-SessionSwitch``, ``-AltF4Close``, ``-OwnedStartFailure``,
 ``-LateTermination``, ``-MinimumSize``, ``-LargeInventory``, ``-ImagePull``, ``-ImagePicker``, ``-ManagedPolicy``, ``-Volumes``,
@@ -359,7 +359,7 @@ Scenario switches are plain switches: the harness resolves the selected scenario
 runtime and rejects incompatible combinations before launching PodWin. Allowed
 combinations are ``-AgentSandboxes -MinimumSize``,
 ``-LargeInventory -MinimumSize``, ``-AgentSandboxes -PseudoLocale``,
-``-CommandPalette -PseudoLocale``, ``-ContainerDetails -PseudoLocale``,
+``-CommandPalette -PseudoLocale``, ``-ContainerCopy -PseudoLocale``, ``-ContainerDetails -PseudoLocale``,
 ``-ImagePicker -MinimumSize``, ``-ManagedPolicy -MinimumSize``, and
 ``-Volumes -MinimumSize``. Shared modifiers and scoped options are excluded from
 scenario resolution. Maintainers must never add ``ParameterSetName`` to
@@ -461,7 +461,7 @@ It runs alone except with ``-AgentSandboxes``, ``-LargeInventory``, or ``-Volume
 It rejects ``-Maximize``.
 ``-ImagePull`` reuses ``--native-smoke-owned-session``: after create and observe it rediscovers and connects to ``UI smoke``, proves picking ``PodWin`` keeps that connection and inventory with no dispatch, declines **Switch session**, and then confirms the switch to ``PodWin``. The selected switch target is restored after Cancel, and both switch dialogs require the session flyout to be absent. It opens **Pull image…** on Images and cancels that dialog with no dispatch. It then reopens the dialog, enters one synthetic reference, and continues. The consent dialog that follows is declined with no dispatch, then confirmed. It requires the completion status, the exact ``owned:image-pull`` dispatch, and, after the Refresh the status asks for, the synthetic image on screen inside the list. The fake stands in for the SDK pull owner and accepts only a few fixed references. It then pulls a synthetic reference whose next list read fails once, and requires the failed-refresh result described below. It pulls a synthetic failing reference and requires the exact error result, the exact ``owned:image-pull-fail`` dispatch and no completion text, and pulls a synthetic cancelable reference, invokes Cancel pull and requires the exact cancellation result and the ``owned:image-pull-cancel`` dispatch; after a final Refresh neither image is listed. It runs alone.
 
-``-ImagePicker`` launches ``--native-smoke-owned-session --native-smoke-image-picker`` and drives the **Pull image…** dialog. The dialog's sources are fakes in the smoke build: the file of the recent and pinned lists lives in memory and starts damaged, policy comes from a fake registry key that allows only Microsoft Artifact Registry, Docker Hub and the host of the one image that the smoke runtime pulls (so Quay.io is blocked), this PC is ARM64, and the three registries answer from memory. The catalog is the file that ships in the package. Nothing reads the real file, the real registry or the network, there is no HTTP client in the smoke build, and the smoke payload gate refuses the real adapters and the real lookups. After it creates and connects the owned session, it opens the dialog on **Safe starters** and requires the first focus in the filter box, every starter of the catalog in the list, the five category pills and no **Pinned** or **Recent** pill, the damaged-file notice with **Start a new list**, pin buttons that are off, and the accessible name of a row in the order name, publisher, architectures, reference. It filters, changes pills through UI Automation and with the Right arrow, requires the pills to be one group with the name **Starter categories** and one tab stop (Tab from the filter box reaches the chosen pill, the next Tab reaches **Start a new list** in the damaged-file notice, and the one after it reaches the first row), chooses a row with Down and Enter, and requires the line above the buttons to name the exact reference while the dialog remains open. **Review pull…** then opens the confirmation, which names the same reference, takes its first focus on **Cancel** and, when declined, dispatches nothing. An x64-only starter on this ARM64 PC must show the short architecture notice in the line above the buttons, not the sentence in full, and the sentence in full in the confirmation. Under **Type a reference** it requires the reason for an empty, an invalid and a blocked reference and the notice for a typed starter. A blocked row cannot be chosen. Under **Microsoft Artifact Registry** it requires that choosing the registry and typing in its search box dispatch nothing, that **Search** shows the first-use notice instead of asking, with **Not now** focused and the damaged file's note that the choice can't be saved, that **Not now** asks nothing and that **Allow and search** asks exactly once. It opens a repository with Enter, filters and looks up a tag, chooses one with Enter, and requires that the line above the buttons does not carry the digest, shows the short notice for a tag of another architecture, and that the confirmation has the digest and the sentence of the notice in full. It requires the plain answer for no results, for offline, for a rate limit with the time to try again, for a search that is canceled with **Cancel search** and with Escape and is never retried, and for a second page with **Show more**. It presses Escape with the focus in the search box, on **Cancel search** and on **From**, requires the search to stop and the dialog to stay open each time, and requires the next Escape to close the dialog. It holds Enter in the search box and Space on **Show more** the way a person does, a key-down every 30 ms with no key-up, and requires one search and one page, because a repeat of a held key is not another press. Under **Docker Hub** it requires **Look up** in place of **Search**, the three hosts in the notice, that a held Enter in the box shows the first-use notice and leaves **Not now** unpressed, the remaining anonymous pulls with what they count and the window, no tag filter, that a held Enter in the box looks up once, and a permission that the dialog remembers until **Take back**. It requires that policy disables **Quay.io** and that leaving the choice cancels a search that waits. Every call of a registry fake adds a ``lookup:`` entry to the exact fake trace, so each step also proves what was and was not asked. After **Start a new list** it requires the notice gone and the focus back in the filter box, pins and unpins a row and requires the **Pinned** pill to come and go. Before the pull it checks the link to the sandbox trial: the owned session lists one image, the image of Alpine Linux, which the catalog marks for the trial, so that starter and no other has **Try in sandbox…**, named after the starter and keeping the words of its text. Choosing it has to close the dialog, open the review of the trial and, when declined, leave the fake calls grown by the reads of that image only, with no pull. The journey then confirms one synthetic pull (``owned:image-pull``) and requires that image under **Recent**. In Light and Dark it requires the line above the buttons and both buttons fully visible, not overlapping, and at least one whole row inside the scrolling area. The short notice is in the line above the buttons, or at the top of the list when the window leaves the list less than one whole row, and the harness requires it in the line at the default window with the usual text size. Every step that must dispatch nothing asserts the exact fake trace. Run it with ``-MinimumSize`` at 200 percent text size (``-ExpectTextScale 2``) for the 900 x 640 requirement. It writes ``image-picker-starters``, ``image-picker-direct``, ``image-picker-pinned``, ``image-picker-registry-notice``, ``image-picker-registry-tags``, ``image-picker-registry-error``, ``image-picker-registry-results`` and ``image-picker-<light|dark>`` captures. It runs alone except with ``-MinimumSize``, and it needs English.
+``-ImagePicker`` launches ``--native-smoke-owned-session --native-smoke-image-picker`` and drives the **Pull image…** dialog. The dialog's sources are fakes in the smoke build: the file of the recent and pinned lists lives in memory and starts damaged, policy comes from a fake registry key that allows only Microsoft Artifact Registry, Docker Hub and the host of the one image that the smoke runtime pulls (so Quay.io is blocked), this PC is ARM64, and the three registries answer from memory. The catalog is the file that ships in the package. Nothing reads the real file, the real registry or the network, there is no HTTP client in the smoke build, and the smoke payload gate refuses the real adapters and the real lookups. Every time that it opens the dialog it waits five seconds for the list, and when the dialog has not come it presses **Pull image…** once more, as a person does, and prints a ``NOTE: ImagePickerOpenRetry`` line with what the dialog and the page showed, among it how far the opening of the dialog got (the smoke build writes ``created``, ``opened``, ``loaded`` and ``closed`` to the status of the dialog); a dialog that still does not come fails with an ``ImagePickerOpenFailed`` line that says the same. After it creates and connects the owned session, it opens the dialog on **Safe starters** and requires the first focus in the filter box, every starter of the catalog in the list, the five category pills and no **Pinned** or **Recent** pill, the damaged-file notice with **Start a new list**, pin buttons that are off, and the accessible name of a row in the order name, publisher, architectures, reference. It filters, changes pills through UI Automation and with the Right arrow, requires the pills to be one group with the name **Starter categories** and one tab stop (Tab from the filter box reaches the chosen pill, the next Tab reaches **Start a new list** in the damaged-file notice, and the one after it reaches the first row), chooses a row with Down and Enter, and requires the line above the buttons to name the exact reference while the dialog remains open. **Review pull…** then opens the confirmation, which names the same reference, takes its first focus on **Cancel** and, when declined, dispatches nothing. An x64-only starter on this ARM64 PC must show the short architecture notice in the line above the buttons, not the sentence in full, and the sentence in full in the confirmation. Under **Type a reference** it requires the reason for an empty, an invalid and a blocked reference and the notice for a typed starter. A blocked row cannot be chosen. Under **Microsoft Artifact Registry** it requires that choosing the registry and typing in its search box dispatch nothing, that **Search** shows the first-use notice instead of asking, with **Not now** focused and the damaged file's note that the choice can't be saved, that **Not now** asks nothing and that **Allow and search** asks exactly once. It opens a repository with Enter, filters and looks up a tag, chooses one with Enter, and requires that the line above the buttons does not carry the digest, shows the short notice for a tag of another architecture, and that the confirmation has the digest and the sentence of the notice in full. It requires the plain answer for no results, for offline, for a rate limit with the time to try again, for a search that is canceled with **Cancel search** and with Escape and is never retried, and for a second page with **Show more**. It presses Escape with the focus in the search box, on **Cancel search** and on **From**, requires the search to stop and the dialog to stay open each time, and requires the next Escape to close the dialog. It holds Enter in the search box and Space on **Show more** the way a person does, a key-down every 30 ms with no key-up, and requires one search and one page, because a repeat of a held key is not another press. Under **Docker Hub** it requires **Look up** in place of **Search**, the three hosts in the notice, that a held Enter in the box shows the first-use notice and leaves **Not now** unpressed, the remaining anonymous pulls with what they count and the window, no tag filter, that a held Enter in the box looks up once, and a permission that the dialog remembers until **Take back**. It requires that policy disables **Quay.io** and that leaving the choice cancels a search that waits. Every call of a registry fake adds a ``lookup:`` entry to the exact fake trace, so each step also proves what was and was not asked. After **Start a new list** it requires the notice gone and the focus back in the filter box, pins and unpins a row and requires the **Pinned** pill to come and go. Before the pull it checks the link to the sandbox trial: the owned session lists one image, the image of Alpine Linux, which the catalog marks for the trial, so that starter and no other has **Try in sandbox…**, named after the starter and keeping the words of its text. Choosing it has to close the dialog, open the review of the trial and, when declined, leave the fake calls grown by the reads of that image only, with no pull. The journey then confirms one synthetic pull (``owned:image-pull``) and requires that image under **Recent**. In Light and Dark it requires the line above the buttons and both buttons fully visible, not overlapping, and at least one whole row inside the scrolling area. The short notice is in the line above the buttons, or at the top of the list when the window leaves the list less than one whole row, and the harness requires it in the line at the default window with the usual text size. Every step that must dispatch nothing asserts the exact fake trace. Run it with ``-MinimumSize`` at 200 percent text size (``-ExpectTextScale 2``) for the 900 x 640 requirement. It writes ``image-picker-starters``, ``image-picker-direct``, ``image-picker-pinned``, ``image-picker-registry-notice``, ``image-picker-registry-tags``, ``image-picker-registry-error``, ``image-picker-registry-results`` and ``image-picker-<light|dark>`` captures. It runs alone except with ``-MinimumSize``, and it needs English.
 
 ``-ManagedPolicy`` launches ``--native-smoke-managed-policy`` (NativeSmoke build only) and drives **Managed by your organization**. The fixture is an organization that turned off WSL containers, and all of it is fake: the policy key is a registry fake in memory (``AllowWSLContainer`` is 0, the value of the privileged policy is text and so can't be read, and 200 registries are allowed, the first of them 253 characters long), the clipboard of **Copy list** takes only that list and only with the private options, and the fake WSLc accepts the first ``info`` and refuses every later call with ``WSLC_E_CONTAINER_DISABLED``, as WSLc refuses once the policy took effect. The registry key behind ``IWslPolicyRegistry`` is what the smoke build replaces: the production build reads it through ``WindowsPolicyRegistry``, and the smoke payload gate refuses ``NativeSmokePolicy`` and its fakes in every production assembly. Without a scenario argument the smoke build has no policy, so the default scenario proves that the section is hidden, and ``-ImagePicker`` shares its fake key with Environment, so the page and the dialog never disagree about the organization. The harness requires that the setup card offers **Create session** while WSLc accepts, although the policy says **Blocked**, and that opening Environment, **Copy list** and **Refresh** leave that as it is and dispatch nothing (the exact fake trace stays ``gate:Discover,info``). It requires the exact accessible name of each row (**Blocked**, **Couldn't read** and **Allowed**), a list of 200 registries that has no scroll bar of its own and continues down the page, which scrolls to its last name, the longest name wrapped inside the list and not past its edge (measured on the text of the name, because the list item around it has a minimum height and, at 100 percent text, an item of three lines is only about 1.4 times as tall as an item of one line), and the status line after **Copy list** and **Refresh**, in Light and Dark. After **Refresh**, a discovery from Environment takes away the line that said when **Refresh** read the policy, because discovery reads the policy too. That discovery is refused, and the harness requires the notice with the plain reason, the first step of the setup card saying first that containers are turned off, no **Create session** or storage action, and **Check again** as the one action. **Check again** is refused again. A refused call never reaches the fake runtime, so the trace is ``gate:Discover,info,gate:Discover`` after the first refusal and ``gate:Discover,info,gate:Discover,gate:Discover`` after the second. It writes ``environment-managed-policy-<Light|Dark>`` and ``setup-containers-blocked-<Light|Dark>`` captures. It runs alone except with ``-MinimumSize``, and it needs English. The section is the last card of Environment, below the tiles and the capabilities, so it starts off screen. It reads the page as UI Automation sees it at 200 percent text in 900 x 640: an element that is off screen has no rectangle, so it reads down the page a screen at a time, and a text that is taller than the viewport (the long registry name, the message of the setup card) is read by name and never required to lie wholly inside it. The ``-ImagePicker`` journey ends with a visit to Environment where its fixture, which sets only a list of registries, shows **Not configured** for the two switches and **Allowed** for the list. Both scenarios are in the list that runs after every push, at 100 percent text, at 200 percent text and at 200 percent text in High Contrast. Run it in the VM at 100 percent text, with ``-ExpectTextScale 2`` and with ``-ExpectHighContrast``. The unit tests tie the journey to the page, the fake and the resources, but only a run shows how it looks.
 
@@ -577,7 +577,7 @@ Four scenarios also listen for ``LiveRegionChanged``, the event a screen reader 
 ``-CommandPalette`` drives the default fake runtime by keyboard only, with no launch argument. It sends ``SendInput`` only to the launched PodWin window after verifying it is foreground, and fails if Windows declines the foreground request. Ctrl+K opens the palette, and it checks the Pages group header and the Ctrl+1 shortcut name on the first result. Filtering "Volumes" narrows it to one result with its Ctrl+3 shortcut name, and Enter navigates to Volumes. Focusing the title-bar search button and pressing Space reopens the palette; Down moves keyboard focus to the Images result, and Esc restores focus to that button. It asserts zero runtime dispatch. It runs alone except with ``-PseudoLocale``. Narrator is not covered.
 ``-AccessKeyTips`` presses Alt only after the launched window is confirmed foreground. It enumerates the process's visible top-level Win32 windows with ``EnumWindows``, excludes tooltips and the main window, and requires each access-key popup for C, I, V, N, E, 8, and S to lie inside the main window. It checks every visible destination in Light and Dark at 1280 x 800 effective pixels, 900 x 640, and maximized, sends Esc to dismiss every set, then proves that those Alt+letter routes still select their destinations. It is also called after the right-to-left launch in ``-TitleBar``. It requires zero runtime dispatch, and high-contrast runs can combine it with ``-ExpectHighContrast``. It runs alone and rejects ``-Maximize``.
 ``-DialogGeometry`` sizes the window to the app minimum and, in Light and again in Dark (switched through Settings), opens every dialog the default fake runtime reaches without mutation consent: the command palette (Ctrl+K, foreground-gated Esc), the user guide three times per theme, the read-only connection consent, container details on the **Overview**, **Inspect**, and **Logs** tabs, image details on all five tabs, the pull-unavailable warning, and View logs. The connection consent requires the session flyout to be absent when its primary button first appears. In the Dark pass, once connected, it filters the palette for "smoke-web", requires the Containers group header, and captures ``command-palette-groups-Dark.png``. The guide gates selected-item initial focus for 500 ms, Tab to the text, Shift+Tab back, and Down to Getting started. Image details are exercised on all five tabs rather than skipped, and the image-pull check opens the unavailable warning, verifies its visible title and message, requires a disabled Pull button, cancels with focus restoration, and records no dispatch. By UI Automation bounding rectangles it asserts that each dialog lies inside the window client, that its text boxes, tab strip, lists and buttons are on screen and horizontally contained in the dialog content, and that the primary and close buttons are visible. Container and image headers and SelectorBars are checked at minimum size, after resizing to a 1280 x 1000 effective-pixel target scaled by the rasterization scale and clamped to the monitor work area, and after restoring the exact original bounds and position. If no larger size fits, the harness skips the cycle and writes a ``DialogResizeSkipped`` line instead of passing; the scroll check runs only when the dialog host has a vertical range, and either pinned region may move at most 1 px. It then closes each dialog and confirms focus returns to the opener. It also captures the launched window with ``PrintWindow(PW_RENDERFULLCONTENT)`` and requires the dialog background to have mean luminance of at least 0.80 in Light and at most 0.30 in Dark. Session create, terminate, network read, and exit consent are skipped because they need mutation consent or a PodWin-owned session. After View logs in each theme it clears the container selection with its own button, requires the selection area to be gone, and requires the container list not to be lower and to use the room that the area leaves: it is taller, or, at larger text only, it had no room to use, as at 200% text in the smallest window, where the list is one row high before and after and shows all of its rows. A selected row is a little higher than the same row without its selection, so the list of one row follows its row; it is lower only when it cuts a row or is lower by more than its rows are. At 100% text the list must grow. It asserts the expected reads at every step and no other runtime dispatch. It runs alone and rejects ``-Maximize``.
-``-PseudoLocale`` launches with ``--native-smoke-pseudo-locale``, which sets ``ApplicationLanguages.PrimaryLanguageOverride`` to ``qps-ploc`` before any UI, only in the NativeSmoke build. NativeSmoke generates ``Strings\qps-ploc\Resources.resw`` from the canonical en-US file with ``tools\New-PseudoLocale.ps1`` (accented letters, about 40 percent longer, ``[...~~~]`` markers, format placeholders such as ``{0}`` kept, ``.AccessKey`` values untouched). The generated file is ignored by git and never enters the Direct or Store PRI. At the minimum window size it visits every destination and asserts that the navigation item and page title carry the markers, that key controls are on screen and inside the window, and that no runtime dispatch occurs beyond the expected reads. The flyout's session picker and every visible action button must fit inside the flyout even under pseudo text, and the wrapped page description must stay fully visible. On Images it also opens the image details from the row menu and, once they are closed, checks the row itself with the pseudo text: name, ID and actions whole and in reading order, no squeezed cell and no overlap, and the other fields opening with their pseudo-localized labels. Volumes checks its rows the same way under ``-Volumes -PseudoLocale``. It runs alone except with ``-AgentSandboxes``, ``-CommandPalette``, or ``-ContainerDetails`` and rejects ``-Maximize``.
+``-PseudoLocale`` launches with ``--native-smoke-pseudo-locale``, which sets ``ApplicationLanguages.PrimaryLanguageOverride`` to ``qps-ploc`` before any UI, only in the NativeSmoke build. NativeSmoke generates ``Strings\qps-ploc\Resources.resw`` from the canonical en-US file with ``tools\New-PseudoLocale.ps1`` (accented letters, about 40 percent longer, ``[...~~~]`` markers, format placeholders such as ``{0}`` kept, ``.AccessKey`` values untouched). The generated file is ignored by git and never enters the Direct or Store PRI. At the minimum window size it visits every destination and asserts that the navigation item and page title carry the markers, that key controls are on screen and inside the window, and that no runtime dispatch occurs beyond the expected reads. The flyout's session picker and every visible action button must fit inside the flyout even under pseudo text, and the wrapped page description must stay fully visible. On Images it also opens the image details from the row menu and, once they are closed, checks the row itself with the pseudo text: name, ID and actions whole and in reading order, no squeezed cell and no overlap, and the other fields opening with their pseudo-localized labels. Volumes checks its rows the same way under ``-Volumes -PseudoLocale``. It runs alone except with ``-AgentSandboxes``, ``-CommandPalette``, ``-ContainerCopy``, or ``-ContainerDetails`` and rejects ``-Maximize``.
 ``-OffscreenPlacement`` launches with ``--native-smoke-offscreen-placement``, which seeds the in-memory settings (NativeSmoke build only) with a saved window placement at (20000, 15000) on a nonexistent monitor. It simulates a monitor change without touching display settings, and asserts through Win32 (``GetWindowRect`` and ``GetMonitorInfo``, in physical pixels) that the window opens fully inside one monitor's work area at no less than the 900 x 640 effective minimum for its DPI. It runs alone and then requires the normal clean close.
 ``-TitleBar`` proves the custom title bar natively. With PodWin foreground it captures the title text region with ``PrintWindow`` and records its contrast, then activates a small harness-owned window (closed afterward), requires PodWin to lose the foreground, and requires the title contrast to drop (inactive dimming) and to return on reactivation. After a clean close it launches a second run with ``--native-smoke-rtl`` (NativeSmoke build only; sets the window content ``FlowDirection`` to ``RightToLeft``) and requires, through UI Automation, that the back button, pane toggle, icon and title mirror in order, the session button moves left of search, and neither overlaps the other or the system caption buttons. The RTL pass also runs the access-key-tip bounds check on every visible destination. Both runs require the normal clean close. It runs alone and rejects ``-Maximize``. The title bar alignment gate also runs in the ``-MinimumSize``, ``-PseudoLocale`` and ``-Maximize`` layouts and after each ``-TitleBar`` pass. At 100% text size, it requires the search pill to use its 240–360 DIP label state at 1140 DIP and wider and its 40 DIP icon-only state below 1140; the threshold scales with text size up to 2280 DIP. The search and session centers must be within 3 px of the bar center; the session trailing edge must remain 16 ± 2 DIP before the caption buttons; the native non-client report must place both controls in Passthrough while retaining a Caption region at least 48 DIP wide; and the session flyout right edge must stay at that same caption-relative offset inside the minimum window. The existing bar, caption, back, toggle, icon and title geometry gates still apply (a hidden back button is logged, not silently passed). The default run's theme loop also gates caption glyph contrast: it captures the Minimize caption button through ``PrintWindow`` into ``caption-<theme>.png`` and requires at least four stroke pixels at least 0.25 luminance away from the button background (darker in Light, lighter in Dark), sampled inside a 6 px inset so one window-edge pixel cannot pass. If PrintWindow yields no usable capture, the run fails and reports that native pixel evidence is unsupported on the host. ``-ExpectDisplayScale <s>`` works with every scenario except ``-CrashPreview`` (which ignores it) and, right after launch, fails before the scenario checks unless the native RasterizationScale is within 0.01 of ``<s>``. Owners record title bar evidence at 1.0, 1.25, 1.5, 1.75 and 2.0, for example ``tools\Test-Startup.ps1 -TitleBar -ExpectDisplayScale 1.5 -EvidenceDirectory <dir>``. ``-ExpectTextScale <s>`` (within 0.01) and ``-ExpectHighContrast`` likewise fail right after launch when the native TextScale differs or HighContrast is not True (a missing field fails); the harness never changes either setting, so set them in Windows Settings first. Every run prints a ``MEASURED: environment HighContrast=... TextScale=... RasterizationScale=...`` line, and under high contrast the dialog background luminance and caption glyph contrast checks print ``SKIPPED (high contrast)`` because system colors invalidate them.
 ``-ConsentPreview`` launches with ``--native-smoke-consent-preview`` (NativeSmoke build only) and checks the confirmations its channel really has. In the Store build there is one, "Start at sign-in" through the Windows startup task. The harness opens it in Light and Dark, checks its labels, values, geometry, tone, and focus, and always declines, so the in-memory startup task is never asked to enable. The Direct build uses fake update and startup services instead. It checks the update check, then opens the download, restart, and "Start at sign-in" confirmation dialogs in Light and Dark and checks their labels, values, and geometry. Only the download is confirmed, and only in the fake service. The restart and startup dialogs are always declined. Neither build applies an update, registers startup, touches the Windows Run key, runs Velopack, or uses the network. It runs alone and rejects ``-Maximize``.
@@ -751,7 +751,7 @@ Each Release publish explicitly targets its runtime (``win-x64`` or
 fails unless every ``Resources.resw`` key for each approved locale is present
 with its exact value and no unapproved language candidate exists. The
 ``PodWinApprovedLocales`` property in ``src\PodWin.App\PodWin.App.csproj`` is
-the release gate; 1.6.0 ships en-US, de-DE, es-ES, fr-FR, and ja-JP. On x64,
+the release gate; 2.0.0 ships en-US, de-DE, es-ES, fr-FR, and ja-JP. On x64,
 ``tools\Test-PriResourcesGate.ps1`` proves the check rejects changed, extra,
 removed, unapproved-locale, and corrupt input. This does not replace native
 ARM64 or clean-machine release acceptance.
@@ -763,7 +763,13 @@ against the Store build, including ``-Maximize``, ``-AltF4Close``,
 ``-RetainedReusableCancelRaceClose``, ``-RetainedReusableClose``,
 ``-RetainedStorage``, ``-AgentSandboxKill``, ``-OwnedSession``,
 ``-OwnedStartFailure``, and ``-ImagePull``. Only the legacy ``-UpdateRestart`` and
-``-UpdateRestartFailure`` checks run against the Direct build. The job also builds
+``-UpdateRestartFailure`` checks run against the Direct build. The second smoke
+step also runs 17 journeys of ``ui-journeys.yml``, so that a manual run covers
+them on ARM64. A few journeys of that workflow don't fit the time limit of the
+step and don't run on ARM64; the comment above the step names them and gives
+the numbers. ``MaintenanceWorkflowContractTests`` fails when a journey of that
+workflow runs in neither smoke step and isn't named in that comment, so a new
+journey can't skip ARM64 unnoticed. The job also builds
 the Store production assembly without a package, so the payload gate can compare
 each smoke build with its production build. Direct Release and Store payloads must
 exclude the fake types, the fake startup task, and the smoke launch arguments. The
@@ -824,7 +830,7 @@ Create unsigned local preview packages::
 
     .\tools\Package-Direct.ps1 -AllowUnsignedPreview
 
-The script defaults to product version ``1.6.0`` and accepts ``-Version`` for a
+The script defaults to product version ``2.0.0`` and accepts ``-Version`` for a
 different reviewed preview. The release workflow instead derives its version
 from the owner-created tag. The script refuses to reuse an existing publish
 folder. Generated outputs live under artifacts and are excluded from Git. Do
@@ -1615,6 +1621,21 @@ Containers, details, and logs
 
 Environment values are redacted by default.
 
+Container health comes from two places and costs no extra runtime call.
+``ContainerHealth.FromListStatus`` reads the word that WSLc passes on at the end of
+the list's ``Status`` text (" (healthy)", " (unhealthy)" or " (health: starting)"),
+only for a running container, with an exact match at the end of the text. The
+``container list --format json`` output of 3.0.3 and of 3.1.0 also carries a ``HealthStatus`` field, but
+WSLc derives it from the same text (``ContainerService::FormatHealthStatus``, in
+``src/windows/wslc/services/ContainerService.cpp``), so PodWin reads the text, once, for both
+versions. Text that says nothing shows nothing, because the list can't
+tell "no health check" from "not reported". ``ContainerHealth.FromInspect`` reads
+``State.Health`` and ``Config.Healthcheck``. A container has no health check only
+when it has neither object, or when the test is exactly ``["NONE"]``. A result of a
+stopped container reads "not running". The parser checks that the output of a health
+command is text and drops it, and the JSON views hide it, also after the environment
+values are revealed.
+
 Container logs keep at most 2,000 lines of 4,096 characters each. ANSI escape
 sequences are stripped, and each line is labeled ``[stdout]`` or ``[stderr]``.
 
@@ -1675,6 +1696,168 @@ against fake elements in Windows PowerShell.
 Copy and Save are available only after the user acknowledges that the output may
 contain secrets. Open in browser is limited to exact loopback URLs. Multi-select
 supports copying full container IDs.
+
+Copying files
+~~~~~~~~~~~~~
+
+Copying one file or folder to or from a container lives in ``PodWin.Core.ContainerCopy``.
+It uses only the two stream forms of ``container cp``, so that PodWin reads and writes every
+entry itself and WSLc never writes to a folder of this PC. After ``--session <name>`` the
+arguments are ``container cp <full id>:<path> -`` (a TAR on standard output) and
+``container cp - <full id>:<folder>`` (a TAR on standard input). The published WSL source at
+tag 3.1.0 shows that a bare ``-`` is a positional argument
+(``src/windows/wslc/arguments/ArgumentParser.cpp``, lines 253 to 274), that a ``-`` source means standard input and that a
+colon after the first character marks a container path
+(``src/windows/wslc/services/ContainerService.cpp``: ``IsCopyingToContainer``,
+``ParseContainerPath``, ``CopyStdinToContainer``, ``CopyContainerPathToStdout``), and that every
+failure exits with 1 while a declined prompt exits with 0. An exit code of 0 with an archive
+that isn't whole is therefore not a copy. The operation is a CLI route like Logs.
+``WslcCopyProcess`` is the one class that starts ``wslc`` with binary standard streams;
+``CommandRunner`` is unchanged.
+
+The container is untrusted. ``TarReader`` reads USTAR with PAX extended names, bounds every
+size and count, and refuses links, devices, ``..`` and absolute names. ``ContainerCopyNames``
+refuses every name that Windows can't store as it is, and the archive must hold exactly one
+top-level name, the one that was reviewed (``ContainerCopyRefusal`` lists every reason).
+``ContainerFileDownloader`` writes into a ``.podwin-copy-<16 hex digits>`` folder inside the
+chosen folder, created with a private access list in one call (``StagingFolder``), and renames
+the result into place only after the process ended with 0 and the archive ended in order. A name
+that exists is resolved by the person (``ContainerCopyClashChoice``). The mark of the web is written
+into the ``Zone.Identifier`` stream while the file is held open and before its first byte of data, and
+is checked to belong to that file, and the modification time is set through its handle. A mark that
+can't be written is tried again three times, and then the copy is refused
+(``ContainerCopyRefusal.MarkNotSaved``), so a file that has data never exists without its mark on a
+drive that keeps it. A drive that has no named streams, such as FAT and exFAT, is found out before
+the review (``InspectTargetAsync`` reads the volume flags through the held folder). The review says
+so, and the files are counted in the result (``MarksMissing``).
+
+PodWin keeps no record of a copy that is in progress. A power failure or the end of the process
+leaves the ``.podwin-copy-`` folder in the chosen folder, and nothing looks for it at the next start:
+the guide and the troubleshooting page tell the person that it holds only part of a copy and can be
+deleted. A copy that ends any other way removes the folder or names it in the result.
+
+Nothing on disk is trusted after it was checked, because another program that writes in the chosen
+folder, for example a container with a bind mount of it, can exchange a folder between a check and
+its use. ``PinnedFolder`` opens a folder itself and never through a link, checks it (a folder, no
+link, the file ID that PodWin recorded, and the real place that ``GetFinalPathNameByHandleW``
+returns, not the text of the path) and keeps it open without delete sharing. A held folder can't be
+renamed or deleted, and neither can the folders above it. The chosen folder is held from the first
+check until the copy has ended, the staging folder from its creation until it is removed, and each
+folder of the tree while a file is written in it. A folder that is used again later has to be the one
+that PodWin created. Every file is created with ``CREATE_NEW`` and every folder with a call that
+fails when the name exists, and both are opened with the right to delete. Windows has to say that
+they are in the folder that is held; otherwise they are marked for deletion again and the copy is
+refused (``ContainerCopyRefusal.FolderChanged``). Before the rename, the finished tree is walked: it has to
+hold exactly what PodWin created, so nothing may be a link, nothing may be missing and nothing else
+may be there. A reparse point is a link only when it isn't a cloud tag (``IsLink``): a sync client
+such as OneDrive can turn a file that PodWin wrote into a placeholder before the copy ends, and that
+file is still the file. The rename goes through the handle of the staged item, and a name that exists is never
+replaced without the person's answer. A scanner or an indexer can hold a new file for a moment, and
+Windows then answers access denied or a sharing violation; the rename is tried again after 100, 250,
+500 and 1000 ms, checks the target before each try and ends with the cancel, and any other answer is
+final. **Replace** needs the real long name of the file that is there
+to be the name of the copy, so a name that only matches a short name such as ``REPORT~1.PDF`` is
+offered **Keep both** only.
+
+The review says whether the drive can keep the mark of the web, and the copy takes that answer with
+it (``ContainerDownloadRequest.ReviewedCanMarkFiles``). A drive that says yes at the review and no
+when the copy starts is refused with ``ContainerCopyRefusal.DriveChangedSinceReview``, before wslc
+starts, so that the person never gets files without a mark after a review that promised it.
+
+The cleanup opens every item with ``FILE_FLAG_OPEN_REPARSE_POINT``, never enters a link and deletes by
+handle. It says that the folder is gone only when Windows answers "file not found" or "path not
+found" and the folder around it still answers (``ContainerCopyDisk.ProbeFolder``). Every other answer
+names the folder in the result.
+
+Plain Win32 has two limits here. A held folder can still be changed into a link where it stands when it
+is empty, and there is no call to create a file "below this handle" without ``NtCreateFile``, which the
+Store package avoids. So a folder is asked again what it is before something is created in it, and
+the place of every new file is checked afterwards. The reset of the access list of the moved item
+(``InheritedAccess``) also works on a path: Windows passes the new list on to the files only through
+the path, and only when no handle with the right to delete the folder is open, so the item is let go
+first.
+
+``ContainerFileUploader`` plans the source once (``ContainerUploadPlanner``
+and ``ContainerUploadRefusal``) and checks the identity and size of every file again when it
+opens it. The walk holds each folder open from its check until the folder has been listed and its
+items have been opened, and so every folder above it. An item has to be at exactly the place of the
+folder that is held and its name, and a folder that is exchanged meanwhile ends the plan
+(``ContainerUploadRefusal.SourceChanged``). ``PodWinStorageGuard`` keeps copies out of PodWin's own
+storage. The plan also adds up the UTF-8 bytes of every name that it keeps and refuses a source whose
+names take more than 64 MiB together (``ContainerUploadLimits.MaxTotalNameBytes``,
+``ContainerUploadRefusal.NamesTooLong``), because a plan holds all its names in memory.
+``ContainerUploadWriter`` tells the uploader the path of each file that has data just before its
+header is written, and tells it again when the file and its padding are out. When a copy is canceled,
+refused or fails in between, ``ContainerUploadResult.IncompleteEntry`` holds that path: the extractor
+in the container replaces a file when it reads its header and keeps what arrived, so the container
+can hold a cut-off file where a complete one was, and the result says that it may be incomplete.
+
+A file or folder that OneDrive or another Cloud Files provider keeps is a reparse point whose tag
+is ``IO_REPARSE_TAG_CLOUD`` (0x9000001A, with the provider's number in the bits 12 to 15). It is
+a normal file or folder for a person, so ``LocalSources`` reads the tag from the open handle and
+accepts that tag for files and folders; every other tag is a link and is refused. A cloud file is
+opened as a reparse point for the checks, and to be read it is opened again by its name without
+``FILE_FLAG_OPEN_REPARSE_POINT``, which is what makes Windows download it. The second handle has to
+have the file ID of the first. A file with ``FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`` or
+``FILE_ATTRIBUTE_OFFLINE`` is only online: ``ContainerUploadPlan.OnlineOnlyFiles`` counts them, and
+the review says how many. No test machine runs a cloud service. The tests give a file the tag by hand
+(``FolderSwap.SetReparseTag``) and replace the second open (``CloudReader``), and a real OneDrive file
+is a check on a real PC.
+
+``RuntimeOperation.ContainerCopy`` is a CLI operation, and
+``ContainerCopyCommandBuilder.CanCopyWhileStopped`` adds one rule. WSLc 3.0.3 doesn't mount the
+volumes of a container for ``UploadArchive`` and ``DownloadArchive``
+(``src/windows/wslcsession/WSLCContainer.cpp`` at tag 3.0.3, lines 1836 and 1898), and 3.0.4
+does (``AcquireArchiveVolumeMounts``). A container that isn't running is therefore copied only
+with 3.0.4 or later. The row menu and ``ContainerCopyFlow`` ask the same question, the flow after
+it has read the container again.
+
+``ContainerCopyFlow`` in ``PodWin.Presentation`` is the one order of a copy: the session is
+ready, the review, the session is ready again, the container is read again by its full ID, and
+only then the copier runs. ``ContainerCopyText`` holds the review, the progress and every
+result, and no text repeats a name that came out of a container. The diagnostic events
+``ContainerCopyFromCompleted`` to ``ContainerCopyToCanceled`` (46 to 53, after the events of the shell) record the direction and
+the result as fixed event names, like every other event: no name, path, size or count is logged,
+so the published promise of event names and HRESULTs only holds. ``ContainerCopyHost``
+is what the shell provides: the dialogs, the pickers (``WindowContainerCopyPicker``) and the
+inline progress panel. A copy holds the shell's operation gate, so **Refresh** and the row
+actions stay off until it ends.
+
+The ``-ContainerCopy`` harness scenario runs alone, except with ``-PseudoLocale`` or ``-Language <locale>``, which
+only change the texts that it expects (the sizes and the progress text are built from the resources of that language, too).
+The hosted list of ``ui-journeys.yml`` runs it in English and in ``fr-FR``, the longest language, in each of its three modes.
+It launches the NativeSmoke build with
+``--native-smoke-container-copy`` and exactly one ``--native-smoke-copy-root=<existing absolute
+folder>``. ``NativeSmokeRuntime.ContainerCopy.cs`` provides a fake ``wslc`` that accepts only the
+two exact argument lists, a fake picker that reads its choices from files under the scenario
+folder, and three disk hooks: a target folder named ``full`` reports 4 MiB free, removing the
+staging folder fails in a folder named ``locked``, and the drive of a folder named ``nomarks`` can't
+keep the mark of the web. The slow copies (``slow.bin`` from the container, ``/slow`` into it) hand on
+their header and then wait after their first data, until the copy is canceled or two minutes have
+passed (``SlowCopy``), so that no step of the journey depends on how fast the PC is. The scenario covers the review (also with a
+path of about 290 characters that must wrap inside the dialog), a name that
+exists (Esc, **Keep both** and **Replace**), Cancel in the middle of a copy, a path that doesn't
+exist, a link from the container, the size limit, a full drive, a folder that vanishes after the
+review, a folder that can't be cleaned, a drive that can't keep the mark, and the same for a copy
+into the container, where a file that is only online (the offline attribute) is counted in the review, and a
+source that changes after the review ends the copy as "PodWin didn't copy this" before the first byte or as
+"PodWin stopped the copy" after it. A cancel into the container names the file that may be cut off. The review of
+a copy into the container opens with its one line (``ConsentConsequence``), and **Copy** carries it as its description.
+Every review is scrolled to its end and its explanation is read there, with its last line in view; only the long
+value of a field is measured whole, because the explanation can be taller than the view in a long language. A button or a
+list in the scrolling part of a dialog is brought into view before it is used, a menu that the PC dismisses is opened again
+(at most three times), and the problem that a dialog finds when **Review copy…** is refused is read through the id of its bar, has
+to be in view without a scroll from the harness (the dialog brings it there with the reveal that the forms share, ``ScrollReveal``),
+and has the focus on the control that fixes it. When the message does not come, the failure carries the reading that the NativeSmoke
+build publishes in the ``ItemStatus`` of the scrolling part of the dialog (``ContainerCopyToScroll``, ``RevealTrace``).
+The three buttons of
+the name clash must each lie inside the dialog, show their text whole and not overlap, and the **Copy to** dialog, with
+its two choose buttons in a row that wraps, must lie inside the window; both checks run in every language and at every text size. With
+``-EvidenceDirectory`` it saves ``container-copy-<step>.png`` for the dialogs and reviews
+(``from-dialog``, ``from-review``, ``from-review-long-path``, ``from-review-no-marks``,
+``to-dialog``, ``to-review``, ``to-review-online``), the
+name clash (``clash``), the progress (``from-progress``) and the results (``from-done``,
+``from-refused``, ``from-leftover``, ``to-refused-source``, ``to-no-source``, ``to-done``, ``to-canceled``).
 
 Live resource usage
 ~~~~~~~~~~~~~~~~~~~
@@ -1740,25 +1923,358 @@ The SDK cancellation source evidence is microsoft/WSL commit
 and ``Helpers.h``: `commit 42efa52 <https://github.com/microsoft/WSL/commit/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0>`_.
 SDK 3.1.0 does not establish prompt remote cancellation.
 
-Saved-image Load is a separate Store SDK-owner operation. It requires native
-x64, Windows build 26300 and WSLc client and runtime 3.1.0 or later. Load is
-proven per SDK version: ``ImageLoadQualification.QualifiedSdkVersion`` names the
-last SDK that passed on a real host, and Load stays off with any other SDK. It is
-off with SDK 3.1.0 until that check is repeated.
-Discovery controls visibility. The SDK adapter checks the versions again and
-rechecks the exact running owner immediately before dispatch. The owner and
-the private archive lease stay held through native settlement, even on cancel.
+Loading saved images
+~~~~~~~~~~~~~~~~~~~~
 
-Only after confirmation, the adapter stages the local file under
-``LocalCacheFolder\cache\ImageLoadStaging``, not the settings folder. It checks
-the three-member Docker-save layout in the user guide without extracting files.
-The manifest (at most 64 KiB) must reference the SHA-256-named image config
-(at most 1 MiB) and the single uncompressed layer. The config must identify
-Linux/amd64 and its root filesystem digest must match the layer. Only plain
-USTAR regular files and directories are supported in the layer (at most 32,768
-entries). A format check is not a trust check. New formats, hosts or SDK
-versions need separate disposable qualification before enabling them. A newer
-WSLc version does not turn Load off.
+Saved-image Load is a separate Store SDK-owner operation. Discovery controls
+visibility. The SDK adapter checks the versions again and rechecks the exact running
+owner immediately before dispatch. The owner and the private archive lease are held
+through native settlement, even on cancel.
+
+``ImageLoadQualification`` is a table. A row is a type of PC, a Windows build and a
+WSLc SDK version with which Load passed on a real host. Load is on only in the Store
+app, on a PC that is exactly one row, with WSLc client and runtime 3.1.0 or later.
+Parts of different rows do not add up to a row. A new row needs the same real-host
+check with its own combination. Today the table has one row, x64 with Windows build
+26300 and the SDK that Load was last proven with, so Load is off with SDK 3.1.0 until
+that check is repeated. ``ImageLoadUnavailableReason`` names the first part that keeps
+Load off. A newer WSLc version does not turn Load off.
+
+While a feature is off, no Store text and no release note of the version may offer it.
+``SwitchedOffFeatureTextTests`` makes that check for Load, tags and every other feature that
+ships off; add one row to its table for each new one.
+
+``ImageTagQualification`` is the same kind of table for tagging an image, and it is the only
+switch. It is empty, so the tag menu entry stays hidden in production, and only the
+interface-test build counts as proven. A row shows the entry and gives the PodWin session
+an owner of the SDK route: ``SdkSessionOwnerFactory`` makes ``SdkImageTagOwner`` only on a
+PC that has a row, ``OwnedSessionService.ImageTagOwnerFor`` hands it out for the running
+PodWin session and for no other connection, and the window makes ``WslcImageMutationPort``
+with it. For any other connection there is no owner, and the entry is off, with its reason in
+the tooltip and the help text (``ImageTagMenuState``), instead of an action that could not
+finish. The owner looks at its session again at the moment of sending, with the owner gate
+held through the blocking SDK call, and sends nothing when that session is gone, stopped or
+replaced, or when another operation holds the gate.
+
+A tag that was not sent (``ImageTagNotSentReasons``: no owner, the owner of another session,
+a session that is gone, a busy owner, a read of the list that failed right before the send)
+ends as *Tag not added* with its reason, and no list is read after it. *Unknown* is only for
+a call that went out. What follows it is decided by the list alone: the tag must be there with
+the reviewed image ID and the old tags must remain, also when the call threw after it was sent,
+and what the list cannot show is unknown.
+
+**One name, several spellings.** The engine reads ``nginx:latest``, ``library/nginx:latest``,
+``docker.io/library/nginx:latest`` and ``index.docker.io/library/nginx:latest`` as one name and
+lists the short one. ``ImageReferenceName.Listed`` writes a reference the way the list shows it
+(``docker.io/`` and ``index.docker.io/`` go away, a single ``library/`` goes away, and the
+registry host is compared exactly, as Docker does, so ``quay.io/library/nginx`` stays another
+name); it rests on ``RegistryServer.Split``, which is the split of Docker for the registry and
+the path. Every place that compares a name that a person or a file typed with a name that the
+list shows uses it on both sides: ``ImageTagHolder``, ``ImageMutationService.IsMappedTo``, the
+"will point to" note of the Load dialog and the tags that its facts show, and the look-up of the
+pulled image (``PulledImageIdentity``). Two listed names are compared as they are, because
+the list wrote both. A tag plan keeps the listed name, so what the dialog reviews, what
+``ImageTagFlow`` sends and what the list shows afterwards are one text, and the flow stops
+before the first read if its plan names anything else. A reference that Docker would list as
+the name of another registry (``docker.io/localhost/app``) is refused
+(``ImageReferenceName.ListsAsItself``). The NativeSmoke fake accepts only a listed name, so a
+caller that sends the typed spelling fails a journey instead of passing it.
+
+A usage check that finds the image of a container by its ``Image`` text
+(``ImageUsage.ResolveReference``) does not use the function, and does not need to: a spelling
+that it does not know ends as *usage unknown*, and never as *not in use*.
+
+**Check, measure and stage.** ``IImageLoadStaging`` has three calls. *Check* reads the file
+that the person chose, from its first byte to its last, and returns what the archive holds:
+the layout, the tags, the system and the architecture, the number of layers and their
+unpacked size. An accepted check keeps the source file open, with a sharing mode that
+lets others read it and stops them from changing, renaming or deleting it, until the
+check is disposed. *Measure* asks Windows how much space is free on the drive of PodWin's
+private folder and on the drive of the data of the session (the storage folder of the
+owned session), and returns what the load needs on each (*Disk space*, below). *Stage*
+writes PodWin's own archive from that same handle into ``LocalCacheFolder\cache\ImageLoadStaging``,
+not the settings folder, and does not open the person's path again. Checking reads only the
+person's file; the cache folder is resolved when the space is measured or staging starts.
+
+Nothing is written without the result of the measuring. ``Stage`` asks for it as a
+parameter, so that a caller cannot forget it, and writes nothing, not even the private
+folder, unless the result was measured for this check and every drive has what it needs.
+``OwnedSessionService.LoadImageAsync`` with a check and that result is the only call that
+stages. The call that has only a request refuses (``NotChecked``) and checks, writes and
+loads nothing. The dialog of Load archive calls the first two steps and shows what they
+return before the person can choose the third (*The dialog*, below).
+``OwnedSessionService.MeasureDiskSpaceAsync`` asks the staging to measure the folder of the
+data of the session that PodWin owns, and returns ``null`` when PodWin owns no session any
+more, so that the caller finds out and does not guess. The caller keeps the check and releases
+it when the load is over, so that the person's file stays held from the first read to the
+end. When Windows cannot say how much space is free, nothing is written, **Load** stays off
+and the dialog says so, and never that the disk is full. The reader and the writer are in
+``PodWin.Core\Archives`` and work on streams, so they are tested without WinUI and without a
+real WSLc session.
+
+**The dialog.** ``ImageLoadDialogViewModel`` is the whole logic of the dialog of Load
+archive, and ``ImageLoadDialog`` only shows it. It has four steps: *Choose* (the file, its
+size and the session, nothing read), *Checking* (progress in bytes, **Stop**), *Facts* (what
+the file holds, the space, the consent) and *Refused* (the reason, and **Choose another
+file**). Cancel is the default button in every step, and the dialog puts the focus on it
+after each change of step. The first button stays off after each change of step, so that the
+second click of a double click does not press the button of the next step: ``StepGuard``
+holds it for the double-click time of Windows (``DoubleClickGuard`` reads it with
+``GetDoubleClickTime``, at most one second), ``CanPrimary`` is false while it holds, and
+``PrimaryHoldTimer`` turns the button on again. The guard measures with a ``TimeProvider``, so
+the tests move the clock by hand, and a test that does not look at the hold passes
+``StepGuard.Off()``. The model asks the window for four things through
+``ImageLoadDialogPorts``: the check, the measuring of the space for that check, whether the
+session that the person chose is still the running one, and the images of the last list. A
+test gives it the same calls in the same order as the window.
+
+The model owns the open file. The window makes the model and disposes it after the dialog has
+closed, so every way out ends in ``Dispose``: **Cancel**, Escape, **Choose another file**,
+an error, and PodWin closing (the lifetime token ends the read, and the window disposes the
+model). The one way out that keeps the file is **Load**: ``TryLoad`` hands the check and the
+space that were shown to the window, which takes them with ``TakeHandover`` before it
+disposes the model, and the window disposes the check when the load is over. A handover that
+nobody took is disposed with the model. Nothing is read again from the file name after
+**Load**, so what the person saw is what is loaded. The window refuses the load as stale if
+the session is not the one that was shown when the dialog closes, and the load refuses it
+again at its own start.
+
+**Stop** answers at once: the step is *Choose* again when ``Stop`` returns, and the read
+notices the end later. A second check does not start while a read still runs
+(``IsScanRunning``), and a check that arrives after a stop is disposed and not measured. The
+dialog has two lines that speak, the status and the reason, and no moment has text in both:
+the status is cleared before a reason is set, and a step that has a reason has no status.
+``LiveText`` reads the status when its phase changes, and not for every count of bytes.
+
+**What PodWin accepts.** Four layouts, each as a plain tar file or as a ``.tar.gz`` or
+``.tgz`` of itself:
+
+* the flat layout of go-containerregistry (``crane``) and Jib: ``manifest.json``, the
+  config as ``sha256:<hash>``, ``<hash>`` or ``config.json``, and the layers as
+  ``<hash>.tar``, ``<hash>.tar.gz`` or ``<hash>.tar.zst``. A layer that is zstd is refused
+  with its compression named;
+* ``docker save`` since Docker 25 and ``docker buildx build --output type=docker``:
+  ``manifest.json`` and every file that it names as ``blobs/sha256/<hash>``. Depending on
+  the tool, an ``index.json``, an ``oci-layout`` and a ``repositories`` file sit beside
+  them, and PodWin does not read those;
+* the older ``docker save``, and ``podman save`` and ``skopeo copy`` to ``docker-archive``:
+  ``manifest.json``, the config as ``<hash>.json`` and the layers as ``<id>/layer.tar`` or
+  ``<hash>.tar``. A layer ``<id>/layer.tar`` may be a link to the layer file of another
+  folder of the same archive, which Docker before 25 writes for a layer that an image
+  has twice. The link is followed in one step and has to stay inside the archive. A link
+  in the outer archive that a manifest uses in any other place is refused, and one that
+  no manifest uses is ignored;
+* the OCI layout of ``podman save --format oci-archive``, ``skopeo copy`` to
+  ``oci-archive`` and ``docker buildx build --output type=oci``: ``oci-layout``,
+  ``index.json`` and the blobs. The image is the one that the named descriptors of
+  ``index.json`` point to. The names come from ``io.containerd.image.name`` and then from
+  ``org.opencontainers.image.ref.name`` when that is a full reference with a tag; a name
+  with only a digest is no name. An index of platforms is read without its attestations:
+  one image is that image, several give the one for this PC, and none for this PC is
+  refused with the list of what the archive holds. A blob has to match the hash and the
+  size of its descriptor.
+
+A ``manifest.json`` decides when it is next to an OCI index, so that one archive is read
+one way only. A layer is a plain tar or a gzip file, and which one comes from its first
+bytes, not from its media type or its name. An archive holds one image with at least one
+tag. PodWin refuses, each with its own name in ``ImageArchiveRefusal``, archives with
+several images or with an image that has no name, Windows images and other systems,
+layers that are fetched from URLs or are missing, layers packed with zstd, bzip2 or xz,
+a tar of a whole root file system, and archives that are damaged, cut or over a limit.
+An image for another type of PC is accepted; the facts say whether it can run on this PC.
+
+**Reading safely.** PodWin reads tar headers with its own code, because ``TarReader``
+reads a PAX or GNU extension record whole before PodWin can compare its size with a
+limit. It decodes gzip with its own code, because the library stream reads several members
+as one and shows neither the trailer nor what follows it, and PodWin has to check the CRC-32
+and the length of the member and to require that nothing follows it.
+
+The first pass reads the whole file once. It reports how far it got in the file after
+every MiB, or after 250 ms when that comes first, also while it reads one big layer. It
+keeps only small JSON documents in memory, records the name, size and SHA-256 of each
+file, and reads each file that can be a layer as a tar archive, through gzip when it is
+one, to count its entries, check its structure and hash the unpacked bytes. A layer that
+is damaged is not an error of the archive until a manifest names it. The outer archive
+holds regular files and folders (and the layer links above), no absolute name, no ``..``
+part, no backslash, no colon except in ``sha256:``, and
+no two names that differ only by upper and lower case. One leading ``./``, as
+``tar -C folder .`` writes it, is taken off before a name is judged and compared, and the
+entry for the folder itself, ``./``, is skipped. A name that is a hash has to match
+the SHA-256 of the file as it is stored; the folder of a layer ``<id>/layer.tar`` is an ID
+and not such a hash. In a layer, links, long names and device entries are normal, as in
+real images, and WSLc unpacks them inside the session as after a pull. PodWin checks
+structure, sizes and end markers of a layer, refuses a name with a ``..`` part and counts
+the entries. It reads a tar as Go does: a header with the magic ``ustar`` and any version
+is USTAR, and one empty block and the end of the file end an archive as two do. A size
+that cannot be added to the padding of its last block in 63 bits is refused, because a
+skip of it would skip nothing and the data would be read as headers.
+
+In the objects that PodWin reads, no name is repeated, no two names differ
+only by letter case, and every name is plain ASCII: Go folds a few other letters (the
+long s and the Kelvin sign) to ASCII letters that .NET keeps apart, so a name like
+``digeſt`` could be read by WSLc as ``digest`` and not by PodWin. A map of text, such as
+the annotations of a descriptor, is read by the exact name, as Go does, so only a name
+that repeats by letter case is refused there.
+The config lists the hash of every unpacked layer, and the reader compares it with the
+hash that it computed.
+
+The limits are the values of ``ImageArchiveLimits``, which tests lower so that no test
+needs a big file:
+
+* the file: 16 GiB;
+* all layers together, unpacked: 32 GiB, which counts what a layer gave out before it
+  failed, also when no manifest names it; one layer: less than 8 GiB, because PodWin
+  writes USTAR headers; 128 layers; 1,000,000 entries in all layers together; 4,096
+  members of the outer archive; 8 tags;
+* a PAX or GNU extension record: 1 MiB, checked before it is read;
+* the names and link targets of the members of the outer archive: 8 MiB together in
+  memory, two bytes for each character. A link target of more than 4,096 bytes is not
+  kept, because nothing can follow it;
+* JSON: 1 MiB for one document, 8 MiB for all documents held in memory together, and
+  32 levels;
+* lists in a JSON document: the parser knows how long an array is before it reads an
+  element, so a list of layers of more than 128 names (in a ``manifest.json``, a config
+  or an OCI manifest) and a list of entries of an OCI index of more than 4,096 (the
+  limit of members of the outer archive) are refused by their length, before one element
+  is read or kept, with ``TooManyLayers`` and ``TooManyMembers``. A list of tags may
+  repeat a tag, so its length proves nothing: the loop stops at the ninth different tag
+  and does not check or keep the rest;
+* gzip: a stream is stopped when it gave out more than 1 GiB and that is more than 200
+  times its input, so that a layer with a file of 300 MiB of zeros is read. A gzip file
+  may unpack to at most 33 GiB. A check may have 1,024 blocks of any kind that give out
+  nothing, and after that each further block has to bring 1 KiB of output on average.
+  The count is one for the whole check: the outer gzip file and every gzip layer share
+  it, and the output of all of them is credit for the blocks that come after it. A count
+  for each stream would give each of thousands of streams an allowance of its own. The
+  second pass, the copy, starts a count of its own, because it reads a part of the same
+  streams. A block costs the work of its header, a block of dynamic codes also the work
+  for its code tables, and a block of the fixed code or a stored block can be a few bits
+  or five bytes long. Without this rule a file of 16 GiB could keep a check busy for
+  hours without giving out a byte. With it, the blocks of a check are at most one for each
+  KiB that all its streams gave out, which is about 68 million and a few minutes of work.
+  The code tables have two levels, a root of ten bits and small tables for longer codes,
+  so that a block of 31 bytes does not cost 32,768 entries.
+
+The limits for all layers together (32 GiB and 1,000,000 entries) count the layers of every
+platform that an OCI index lists and the archive holds, also those that PodWin would not
+load, because reading them costs the same time and memory. When one of them is reached and
+the archive holds an index with images for several platforms, the refusal is
+``SeveralPlatformsTooLarge``: each image may fit alone, and together they do not. The
+first pass then goes on without reading a layer, only to see what the index lists, so that
+the reason is the same whatever the order of the members. Otherwise the refusal is the
+limit itself, ``UnpackedTooLarge`` or ``TooManyEntries``.
+
+These limits keep the memory of a check below 64 MiB for any input. Until the check is
+over, at most 20 MiB stay: 4 MiB of records for 4,096 members, 8 MiB of names and link
+targets and 8 MiB of JSON. For a moment more is in use: while a layer is read, the
+extension records of one entry and the copies of them, and while the manifest is
+resolved, the three documents that are open at once in an OCI layout with the arrays that
+the JSON parser keeps for them. That is at most 34 MiB, and 54 MiB with what stays. A
+test adds this up from the values of ``ImageArchiveLimits``, so that a limit that is
+raised cannot break it without a test failing.
+
+The second pass is staging. It reads the source from its start once more and writes the
+private archive in the order below: the config, each layer unpacked, and the manifest
+last. It hashes every layer again while it writes it and stops at the first difference to
+the first pass. Staging then fails with ``SourceChanged`` and deletes the output. After
+the write, the staged file is opened again and held open with a sharing mode that denies
+writing and deleting (it is not made read-only). It is read back once more and compared
+with the plan: the headers, the config, the manifest, the hash of every layer and the
+end. Only that pinned file is given to WSLc. A format check is not a trust check.
+
+The write and the read back are two steps with a count each, from nothing to the length of
+the file (``ArchiveCopyProgress.ReadingBack`` tells them apart). The page says **Preparing
+archive… {0} copied** and then **Checking the copy… {0} read**, so a file of 1 GiB never
+reads as 2 GB copied, and the second step is announced once like the first.
+
+**The private archive.** PodWin hands WSLc neither the person's file nor a plain copy of
+it. WSLc sees one layout whatever came in:
+
+* ``sha256:<config hash>``, with the bytes of the config unchanged;
+* one ``<layer hash>.tar`` for each distinct layer in image order, with the unpacked
+  bytes unchanged; the hash is the one that the config lists;
+* ``manifest.json`` last: ``[{"Config":"sha256:<hash>","RepoTags":[...],"Layers":
+  ["<layer hash>.tar",...]}]``, compact, with the tags sorted and without repeats and
+  the layers in image order, a layer that comes twice listed twice.
+
+The headers are plain USTAR with mode 0644, user and group 0 and the time 0. Two empty
+blocks end the archive, and nothing follows them. An image with the same config, layers
+and tags therefore gives the same file, byte for byte, whichever of the layouts above it
+came in, and a test checks this for each layout. Because PodWin writes the archive, WSLc
+does not read the outer part of the file that the person chose (its names, links and
+compression); it reads the one layout above, whose parts PodWin has hashed. The inside of
+a layer goes to WSLc as it is.
+
+The real-host check that adds a row to ``ImageLoadQualification`` loads an image with
+several layers and several tags, because the private archive can hold both. The ID that
+WSLc shows for the loaded image may differ from the ID of the source image when its
+engine uses the containerd image store, which names an image by the digest of its
+manifest and not by the hash of its config. The check records what it sees, and no text
+of PodWin promises that the ID stays the same.
+
+**Disk space.** ``ImageLoadDiskSpace`` is a pure function of the unpacked size and the
+two volumes with their free bytes. PodWin's private copy needs the unpacked size on the
+volume of the private folder. The session needs twice that on the volume of its data,
+because Docker unpacks the archive into a temporary folder before it applies the layers,
+and holds both for a while; the real-host check confirms or corrects this factor. When
+both are on one volume that volume needs all three. Each volume also needs 2 GiB
+that the load does not use. The function returns what each volume needs and has, and
+remembers the unpacked size that it was calculated for. Only ``Calculate`` makes one, so
+there is no result without a drive. ``Calculate`` is internal, and the one code that calls
+it is ``ImageArchiveStaging.MeasureDiskSpaceAsync`` (the fake runtime of the harness makes
+its own, because only the NativeSmoke build of ``PodWin.Core`` shows its internals to the
+app). No public code makes a result, so nothing that stages can take a result that nobody
+measured, and a test lists the public methods that return one. The load compares the size
+with that of its own check: a result for another archive is not used, also when it says
+that there is room.
+``VolumeProbe.Measure`` measures the volume that holds a folder: its root, the bytes free
+for the person, and its identity. It asks Windows, so a junction that leads to another
+drive gives that drive, and the spellings of one path that a test tries (letter case, a
+closing backslash, ``..`` and the ``\\?\`` form) give one volume. When both volumes have
+an identity, it decides whether they are one; the text of two paths does not. A folder
+that does not exist yet is measured on the nearest folder above it, and a failure is an
+``IOException`` and not a volume with no space.
+
+Turning Load and local tags on for a check on a real PC
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Load is off because no row of its table has the SDK that PodWin is built with, and tags
+are off because their table is empty. The check on a real PC needs a build of your own,
+made on the PC where you check. It is never committed, shipped or uploaded.
+
+* **Load.** In ``ImageLoadQualification``, add a row with the type of the PC, its Windows
+  build and ``WslcSdk.PackageVersion`` of that build. The Store app is the only channel
+  that shows Load, so check with the Store build, which has the package identity. The tests
+  that pin the table fail for the new row. That is on purpose: a row is added only with
+  its proof.
+* **Tags.** One change. Add a row to ``ImageTagQualification``, with the type of the PC, its
+  Windows build and ``WslcSdk.PackageVersion`` of that build. The row shows the menu entry
+  and gives the PodWin session its owner of the SDK route, so nothing else is wired. The
+  tests that pin the empty table fail for the new row. That is on purpose: a row is added
+  only with its proof.
+
+The check that proves a row loads an archive of each tool that the guide names, packed and
+unpacked, with one layer and with several, and an archive for another architecture. It
+reads the dialog's facts against the file, presses **Stop** during a check of a large file,
+and closes PodWin during one, and then deletes the file: it must be free at once. It fills
+the drive of the session's data until the dialog refuses, and confirms the factor of two
+for that drive. It records the ID that WSLc shows for the loaded image, and checks that the
+list shows the tags of the archive. For tags it adds a tag, repeats it (the result says
+that nothing changed), asks for a name that another image has (the dialog refuses it and
+names that image), and checks the list after each. It also connects to the session of
+another program and requires the entry to be off, with its reason in the tooltip. The
+synthetic journeys ``-ImageLoad`` and ``-ImageTag`` run in the NativeSmoke build and prove
+the dialogs, not WSLc; they run at 100% and 200% text and at 200% High Contrast on the
+hosted runners. ``-ImageTag -PseudoLocale`` is supported, with every name that it looks for
+transformed, and the list of the workflow does not run it yet. They wait for the first button
+of a step to come on, and the check that Load
+stays off for a drive that is short waits the hold out. They also type the long spellings of
+a name (``docker.io/library/podwin-long:latest``) and require the listed name in the review,
+in the one line, in what is sent and in the list. The hold of the first button is looked at
+right after the click that changes the step, and a PC that is too slow to see it is told so
+with a NOTE and not failed. What only a real PC proves: how Narrator reads the dialogs, that
+Enter in the name box reaches the review inside a ``ContentDialog``, and what WSLc does with
+the long spellings of Docker Hub names.
 
 Networks
 ~~~~~~~~
@@ -1850,7 +2366,9 @@ When the result for an architecture is in, the change is made for good, in one p
   false for Direct and for the other architecture;
 * the guide (*Open a shell* and *Limits*) and the troubleshooting page replace the sentence that
   Open shell is turned off with the kind of PC where it is on;
-* the Store texts change at the release.
+* the Store texts change at the release. The Open shell row of ``SwitchedOffFeatureTextTests`` is on only
+  when both architectures are proven; with one proven, a text that offers Open shell for that architecture
+  needs a change to that row.
 
 Nothing else changes: ``AppServices.SupportsOpenShell`` reads the qualification, and both menus
 and the view model follow it.

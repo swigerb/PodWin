@@ -41,7 +41,8 @@ public sealed class ContainerInspectState : ContainerInspectObject
 
 public sealed class ContainerInspectHealth : ContainerInspectObject
 {
-    public required string Status { get; init; }
+    // A missing word reads as "not reported". It never fails the whole inspect.
+    public string? Status { get; init; }
     public required int FailingStreak { get; init; }
     public required ContainerInspectHealthcheckResult[] Log { get; init; }
 }
@@ -51,7 +52,20 @@ public sealed class ContainerInspectHealthcheckResult : ContainerInspectObject
     public required string Start { get; init; }
     public required string End { get; init; }
     public required int ExitCode { get; init; }
+
+    // The output of a health command can hold secrets. The parser checks that it is text and does not keep it,
+    // so this is always empty and no screen or log can show what the command printed.
+    [JsonConverter(typeof(DroppedTextConverter))]
     public required string Output { get; init; }
+}
+
+internal sealed class DroppedTextConverter : JsonConverter<string>
+{
+    public override string Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        reader.TokenType == JsonTokenType.String ? "" : throw new JsonException();
+
+    public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) =>
+        writer.WriteStringValue("");
 }
 
 public sealed class ContainerInspectHostConfig : ContainerInspectObject

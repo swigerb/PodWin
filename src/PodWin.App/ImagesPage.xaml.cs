@@ -388,6 +388,11 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
             return;
         foreach (var item in menu.Items.OfType<MenuFlyoutItem>())
         {
+            if (item.Tag is ImageListItem tagged && AutomationProperties.GetAutomationId(item) == tagged.AddTagAutomationId)
+            {
+                ShowImageTagEntry(item, tagged);
+                continue;
+            }
             if (item.Tag is not ImageListItem row || !ViewModel.CanUseIdentity(row))
             {
                 item.IsEnabled = false;
@@ -397,7 +402,6 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
             {
                 var id when id == row.CopyReferenceAutomationId => !IsDangling(row),
                 var id when id == row.UsedByAutomationId => row.ContainerCount > 0,
-                var id when id == row.AddTagAutomationId => ShowsImageTag(row),
                 var id when id == row.RunAutomationId => ShowsContainerRun(row),
                 var id when id == row.RemoveAutomationId => ViewModel.CanRemove(row),
                 var id when id == row.TryInSandboxAutomationId => TrialUnavailableReason() is null,
@@ -418,6 +422,18 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
                 ToolTipService.SetToolTip(item, reason);
             }
         }
+    }
+
+    // The entry is hidden while no PC has a row to tag. On a PC that has one, it is off, with its reason, for any connection but the
+    // running PodWin session: only that one has a route that can finish.
+    private void ShowImageTagEntry(MenuFlyoutItem item, ImageListItem row)
+    {
+        var state = ImageTagMenuState.For(
+            pages.ChannelCapabilities.ShowsImageTag, ViewModel.CanUseIdentity(row), pages.ImageTagUnavailableReason());
+        item.Visibility = state.Visible ? Visibility.Visible : Visibility.Collapsed;
+        item.IsEnabled = state.Enabled;
+        AutomationProperties.SetHelpText(item, state.Reason ?? "");
+        ToolTipService.SetToolTip(item, state.Reason);
     }
 
     private async void Details_Click(object sender, RoutedEventArgs e)
@@ -510,7 +526,8 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
 
     private async void AddTag_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuFlyoutItem { Tag: ImageListItem row } || !ShowsImageTag(row))
+        if (sender is not MenuFlyoutItem { Tag: ImageListItem row } || !ShowsImageTag(row) ||
+            pages.ImageTagUnavailableReason() is not null)
             return;
         ImagesActionStatus.Text = "";
         var model = pages.CreateImageTagViewModel(row);
@@ -518,10 +535,12 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         var shown = await ContentDialogPresenter.ShowOwnedAsync(XamlRoot,
             () => dialog = new ImageTagDialog(model) { RequestedTheme = ActualTheme },
             prepare: null, pages.AppLifetimeToken);
-        if (!shown || dialog?.AcceptedPlan is not { } plan)
+        // The dialog was the consent: its second step names the exact image, the exact name and the session. Cancel adds nothing.
+        if (!shown || dialog?.Accepted != true)
             return;
-        var result = await pages.TagImageAsync(model, plan, XamlRoot);
-        LiveText.Say(ImagesActionStatus, model.OutcomeText(result));
+        var run = await pages.TagImageAsync(model);
+        if (!pages.AppLifetimeToken.IsCancellationRequested)
+            ViewModel.Outcome.Show(model.Report(run), model.TargetSession, run.Refresh);
     }
 
     private async void TryInSandbox_Click(object sender, RoutedEventArgs e)
