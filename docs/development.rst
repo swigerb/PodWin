@@ -1402,7 +1402,15 @@ from the buffer snapshot, and uses ``Lines`` for the search count, **Copy** and
 **Save**, so the filter changes nothing that PodWin keeps. ``-ContainerDetails``
 proves each toggle through the UI Automation toggle pattern, which raises no Click, and
 proves with the fake that a stdout-only stream (the ``StdoutOnlyLogSince`` value) shows
-the terminal hint when stderr is shown alone.
+the terminal hint when stderr is shown alone. ``-ContainerDetails`` brings the search box into
+view before it types in it, and waits for the match count to be on screen, because a dialog that
+scrolls to a box that was out of view is still moving when the count appears.
+
+``ContainerLogsViewModel.StartAsync`` replaces a stream that ended by itself, so **Follow** works
+after **Log stream ended**, when **Stop** is off. A stream that still goes is not started twice, and
+a stream whose source failed keeps its failure until **Stop** or leaving the Logs tab releases it.
+``-ContainerDetails`` follows once more after the natural end, for the terminal-style stream, and the
+trace then holds three reads of the logs.
 
 The logs view moves the focus by code, for example to **Follow** after **Stop**, and WinUI does
 not scroll a dialog to such a focus. At 200 percent text the focused button and the state line

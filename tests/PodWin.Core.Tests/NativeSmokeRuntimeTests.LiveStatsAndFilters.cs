@@ -68,6 +68,12 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Matches(
             @"Wait-InViewport \{ By-Id 'ContainerLogsSearch' \}[^\n]*\n\s+\$search\.GetCurrentPattern\(\[System\.Windows\.Automation\.ValuePattern\]::Pattern\)\.SetValue\('needle'\)\n\s+\$null = Wait-LogMatchCountOnScreen '2 matches'",
             details);
+        // The end of the terminal-style stream is read from the state line by the id that the app gives it. The name that the
+        // line once had is gone, and the line need not be on screen: the note above the output scrolls the dialog.
+        Assert.DoesNotContain("Log stream status", details, StringComparison.Ordinal);
+        Assert.Matches(
+            @"\$status = By-Id 'ContainerLogsState'\n\s+if \(\$status -and \(Read-ElementText \$status\)\.Trim\(\) -ceq 'Log stream ended'\) \{ \$status \}\n\s+\} ""completed status after the terminal-style stream",
+            details);
     }
 
     [Fact]

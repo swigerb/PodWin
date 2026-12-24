@@ -789,9 +789,8 @@ function Assert-ContainerDetails {
         Switch-LogToggle 'ContainerLogsStdoutToggle' "stdout stream toggle to show both streams again ($opening)"
         $null = Wait-ForUi { -not (By-Id 'ContainerLogsFilterNote') } "the empty stderr view note to go away ($opening)"
         $null = Wait-ForUi {
-            $status = By-Name 'Log stream status'
-            if ($status -and -not $status.Current.IsOffscreen -and
-                (Read-ElementText $status).Trim() -ceq 'Log stream ended') { $status }
+            $status = By-Id 'ContainerLogsState'
+            if ($status -and (Read-ElementText $status).Trim() -ceq 'Log stream ended') { $status }
         } "completed status after the terminal-style stream ($opening)"
         Assert-Calls 2 $trace
         Write-Host "PASS: stderr alone said that a container with a terminal sends everything to stdout, and the note went away with stdout back on ($opening)."
