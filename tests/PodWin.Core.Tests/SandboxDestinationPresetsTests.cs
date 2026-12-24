@@ -265,6 +265,36 @@ public sealed class SandboxDestinationPresetsTests
         Assert.Equal(["old.example.com"], choice.Removed.ToArray());
     }
 
+    // A saved list that has a host that this version no longer lists is a changed list, also when nothing new was added.
+    [Fact]
+    public void AListThatTheSavedHostsExceedIsAChangedListEvenWhenNothingWasAdded()
+    {
+        var saved = SandboxDestinationPresets.PackageRegistries.Hosts.Append("old.example.com").ToImmutableArray();
+
+        var choice = SandboxDestinationChoice.Evaluate(
+            new(SandboxDestinationPresets.PackageRegistriesName, 1), saved);
+
+        Assert.Equal(SandboxDestinationChoiceKind.PresetChanged, choice.Kind);
+        Assert.Empty(choice.Added);
+        Assert.Equal(["old.example.com"], choice.Removed.ToArray());
+    }
+
+    // A list that grew is a changed list, also when nothing was removed: the new host is announced and never used before the
+    // person has reviewed it.
+    [Fact]
+    public void AListThatGrewIsAChangedListEvenWhenNothingWasRemoved()
+    {
+        var saved = SandboxDestinationPresets.PackageRegistries.Hosts
+            .Where(host => host != "static.crates.io").ToImmutableArray();
+
+        var choice = SandboxDestinationChoice.Evaluate(
+            new(SandboxDestinationPresets.PackageRegistriesName, 1), saved);
+
+        Assert.Equal(SandboxDestinationChoiceKind.PresetChanged, choice.Kind);
+        Assert.Equal(["static.crates.io"], choice.Added.ToArray());
+        Assert.Empty(choice.Removed);
+    }
+
     [Fact]
     public void TheHarnessListsTheSameRegistryHostsInTheSameOrderAsThePreset()
     {
