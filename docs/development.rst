@@ -270,7 +270,10 @@ other names give the other results: ``zz-race`` exists in WSLc but not in the li
 changed), ``zz-unknown`` gets no answer (unknown, and the list is read once), ``zz-lag`` is left out of the
 first list read (the warning that the list doesn't show it yet, and one **Refresh inventory** settles it) and
 ``zz-refresh-fails`` fails the first list read (the failed-refresh warning, which is also checked at 900 x 640,
-and one **Refresh inventory** settles it). ``NativeSmokeNetworkCreateTests`` runs the same services on the same
+and one **Refresh inventory** settles it). The read that settles the result is the first time that the list shows the
+row, and the page brings it into view as it does when the list was read at once, so the harness requires the row in view
+after both of these reads. At 200% text the list shows three rows, and the fourth is below the visible part until the
+page scrolls to it. ``NativeSmokeNetworkCreateTests`` runs the same services on the same
 fake and pins each of these traces and read counts in the script.
 The same run then connects and disconnects containers. In this launch only, the owned fake holds seven more
 containers: ``smoke-web`` (running on the bridge, publishing ``127.0.0.1:8081`` to ``80/tcp``), ``smoke-stopped``
@@ -547,7 +550,10 @@ It creates names for the other results: ``zz-race`` exists in WSLc but not in th
 changed), ``zz-unknown`` gets no answer (unknown, and the list is read once), ``zz-lag`` is left out of the first list
 read (the warning that the list doesn't show it yet, and one **Refresh inventory** settles it) and ``zz-refresh-fails``
 fails the first list read (the failed-refresh warning, which is also checked at 900 x 640, and one **Refresh inventory**
-settles it). Every step compares the exact ordered trace, so no command is repeated. ``NativeSmokeVolumeCreateTests``
+settles it). The read that settles the result is the first time that the list shows the row, and the page selects it and
+brings it into view as it does when the list was read at once, so the same row check follows both of these reads. At 200%
+text the list shows only a few rows, and a row far down the list is below the visible part until the page scrolls to it.
+Every step compares the exact ordered trace, so no command is repeated. ``NativeSmokeVolumeCreateTests``
 runs the same services on the same fake, in the PodWin session, and pins each of these traces and read counts in the
 script, counted from that baseline. It runs
 alone except with ``-MinimumSize``. Only a confirmed Delete or a confirmed Create volume review dispatches a volume mutation:

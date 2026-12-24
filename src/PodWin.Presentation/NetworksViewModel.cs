@@ -449,6 +449,7 @@ public sealed partial class NetworksViewModel(
         IsBusy = true;
         State = NetworkInventoryState.Confirming;
         Status = strings.GetString("NetworksConfirming");
+        string? settledCreate = null;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -493,7 +494,8 @@ public sealed partial class NetworksViewModel(
             capturedAt = now();
             State = NetworkInventoryState.Ready;
             Status = SnapshotCaption();
-            Outcome.NoteRefreshed(target, capturedAt, ObservedResult(target));
+            if (Outcome.NoteRefreshed(target, capturedAt, ObservedResult(target)))
+                settledCreate = SettledCreate(target);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -513,6 +515,11 @@ public sealed partial class NetworksViewModel(
             IsBusy = false;
             Filter();
         }
+
+        // The list is final now, so the row that it shows is the one that the page brings into view, as when the list was
+        // read at once.
+        if (settledCreate is not null)
+            ShowCreated(settledCreate);
     }
 
     public void Apply(NetworkMutationInventory snapshot, RuntimeCapabilityContext capabilities)

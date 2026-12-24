@@ -763,6 +763,89 @@ public sealed class VolumeCreateViewModelTests
             "Inventory refreshed.", false), model.Outcome.Current);
     }
 
+    // The page scrolls to a new row only when it is told. A create whose list read worked at once tells it, and so does the
+    // read that settles a create whose list read failed.
+    [Fact]
+    public async Task TheReadThatSettlesACreateWhoseListReadFailedSelectsTheNewRowOnce()
+    {
+        var model = ReadyModel("alpha");
+        var selected = new List<string>();
+        model.CreatedRowSelected += (_, row) => selected.Add(row.Name);
+        await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.Succeeded, false, "beta")),
+            _ => throw new IOException("The list could not be read."),
+            capable, default));
+        Assert.Empty(selected);
+        Assert.Null(model.SelectedVolume);
+
+        await RunOperationAsync(model, () => model.ReadMutationInventoryAsync(
+            _ => Task.FromResult(InventoryAt(Later, "alpha", "beta")), capable, default));
+
+        Assert.Equal(["beta"], selected);
+        Assert.Equal("beta", model.SelectedVolume?.Name);
+        Assert.Contains(model.SelectedVolume!, model.Items, ReferenceEqualityComparer.Instance);
+        Assert.Equal(new(OutcomeSeverity.Success, "Volume beta created", "Inventory refreshed.", false),
+            model.Outcome.Current);
+
+        // A read after that is no news about the create.
+        await RunOperationAsync(model, () => model.ReadMutationInventoryAsync(
+            _ => Task.FromResult(InventoryAt(Later, "alpha", "beta")), capable, default));
+        Assert.Equal(["beta"], selected);
+    }
+
+    [Fact]
+    public async Task TheReadThatSettlesACreateClearsAFilterThatHidesTheNewRow()
+    {
+        var model = ReadyModel("alpha");
+        await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.Succeeded, false, "beta")),
+            _ => throw new IOException("The list could not be read."),
+            capable, default));
+        model.SearchText = "alpha";
+
+        await RunOperationAsync(model, () => model.ReadMutationInventoryAsync(
+            _ => Task.FromResult(InventoryAt(Later, "alpha", "beta")), capable, default));
+
+        Assert.Equal("", model.SearchText);
+        Assert.Equal(2, model.Items.Count);
+        Assert.Equal("beta", model.SelectedVolume?.Name);
+    }
+
+    [Fact]
+    public async Task AReadThatDoesNotSettleACreateAsCreatedSelectsNoRow()
+    {
+        var model = ReadyModel("alpha");
+        var selected = 0;
+        model.CreatedRowSelected += (_, _) => selected++;
+
+        // The list that lags still lacks the volume when it is read again.
+        await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.Succeeded, false, "beta")),
+            _ => Task.FromResult(Inventory("alpha")),
+            capable, default));
+        await RunOperationAsync(model, () => model.ReadMutationInventoryAsync(
+            _ => Task.FromResult(InventoryAt(Later, "alpha")), capable, default));
+        Assert.Equal(0, selected);
+
+        // A result that WSLc left unknown is never called created, also when the list shows the volume.
+        await RunOperationAsync(model, () => model.CreateAsync(
+            new("gamma"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => throw new TimeoutException(),
+            _ => throw new IOException("The list could not be read."),
+            capable, default));
+        await RunOperationAsync(model, () => model.ReadMutationInventoryAsync(
+            _ => Task.FromResult(InventoryAt(Later, "alpha", "gamma")), capable, default));
+        Assert.Equal(0, selected);
+        Assert.Null(model.SelectedVolume);
+    }
+
     [Theory]
     [InlineData(true, "PodWin couldn't confirm whether WSLc created beta. The list shows it. Inventory refreshed.")]
     [InlineData(false, "PodWin couldn't confirm whether WSLc created beta. The list doesn't show it. Inventory refreshed.")]

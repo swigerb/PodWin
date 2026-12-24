@@ -1089,6 +1089,9 @@ function Assert-VolumeCreateJourney([string] $BaselineTrace, [int] $BaselineRead
     Assert-VolumeCreateOutcome 'Success' (Get-VolumeCreateText 'VolumesCreateSucceeded' @('zz-lag')) `
         (Get-VolumeCreateText 'OutcomeRefreshed') 'Create after the list caught up'
     Assert-Calls ($BaselineReads + 11) $createdLagReadTrace
+    # The read that settled the result is the first time that the list shows the row, and the page brings it into view as it
+    # does when the list was read at once.
+    Assert-NewVolumeRowSelected 'zz-lag' 'guest'
 
     $script:phase = 'Create volume: a failed refresh'
     Confirm-VolumeCreate 'zz-refresh-fails'
@@ -1104,5 +1107,6 @@ function Assert-VolumeCreateJourney([string] $BaselineTrace, [int] $BaselineRead
     Assert-VolumeCreateOutcome 'Success' (Get-VolumeCreateText 'VolumesCreateSucceeded' @('zz-refresh-fails')) `
         (Get-VolumeCreateText 'OutcomeRefreshed') 'Create after Refresh inventory'
     Assert-Calls ($BaselineReads + 13) $createdRecoveredTrace
+    Assert-NewVolumeRowSelected 'zz-refresh-fails' 'guest'
     Write-Host 'PASS: Create volume made a guest and a VHD volume in the PodWin session, refused a taken name, called an unknown result unknown, said when the list lagged or failed, and dispatched each command once.'
 }
