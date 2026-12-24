@@ -740,24 +740,71 @@ Agent Sandboxes and opt-in MCP in this guide.
 native runtime on this PC. On other PCs it stays disabled.** This section describes what
 the flow shows when the action is available.
 
+PodWin turns the action on from a short list of PC types and Windows builds that have a
+recorded result. The list holds x64 PCs with Windows 11 builds 26100, 26200 and 26300. An
+x64 PC with any build from 26100 on is allowed too, a build between those and a build newer
+than 26300. An Arm64 PC has no entry yet, so the action stays off there until a result from
+a real Arm64 PC is recorded. The reason names the PC, for example "The sandbox trial hasn't
+been checked on ARM64 with Windows build 28000 yet."
+
 Before anything is created, a consent dialog names:
 
 * the network pull of the exact image reference into a separate sandbox session. The
   Images cache is not reused;
-* the fixed command ``cat /etc/os-release``, with output kept in memory only;
+* the exact command, with output kept in memory only. It is one of five fixed, read-only
+  commands, and the default is ``cat /etc/os-release``;
 * workload networking set to deny all;
 * a sandbox lifetime of 600 seconds and a command timeout of 60 seconds;
 * a command output limit and a cumulative output limit of 16,384 UTF-8 bytes each.
+
+The first control in the dialog is **What to run**. The command in the review changes with
+your choice:
+
+* **Linux release** (the default): ``cat /etc/os-release``
+* **Kernel and architecture**: ``uname -a``
+* **Current user**: ``id``
+* **Disk space**: ``df -h``
+* **Top-level folders**: ``ls -la /``
+
+PodWin keeps your last choice only while it runs. Each command is a fixed list of arguments
+in PodWin. It is never built from text, and nothing that you or the image provides can
+change it. The five commands only read, and the sandbox has no network. PodWin also runs a
+small helper with the image's shell to track the command. The helper uses ``sh``, ``mkdir``,
+``chmod``, ``mv`` and ``rm`` from the image, keeps a file with the command's process number
+under ``/tmp/.podwin-command-pids`` in the sandbox, and removes the file when the command
+ends. The limits are the same for every choice.
 
 Choose **Run trial** to confirm. **Cancel** creates nothing and runs nothing.
 
 The result dialog shows the observed exit code and the bounded standard output and
 standard error. Output that reaches a limit is marked truncated. A command that runs past
 its timeout is reported as timed out. **Stop sandbox** reports either that a stop was
-requested but not yet confirmed, or that the stop was confirmed.
+requested but not yet confirmed, or that the stop was confirmed. WSLc 3.1.0 doesn't tell
+PodWin that a stopped sandbox has ended, so there the stop stays requested and
+**Stop sandbox** stays available.
 
 Stopping the sandbox, or reaching its lifetime, does not delete retained sandbox storage.
-Cleaning it up needs its own separate consent.
+Cleaning it up needs its own separate consent. Every trial pulls the image again into a new
+sandbox disk, so the storage of each trial stays on this PC and adds up. After you close and
+reopen PodWin, you can remove that storage under **Agent Sandboxes** >
+**Retained sandbox data**. See `Retained sandbox data`_.
+
+An image that does not have the program, or whose engine can't start it, gives a plain
+result, for example "This image doesn't have df." or "This image couldn't start df. It may
+not have it." The exit code (127 or 126) and the engine's own message stay in the result.
+That is not an error in PodWin. Small images leave out programs that larger ones include.
+An image without a shell runs the command directly, and the engine then reports a program
+that is missing as one that couldn't start.
+
+PodWin runs one trial sandbox at a time. The sandbox of a trial keeps the one place until
+you close PodWin, also after you stop it and after its lifetime ends. Until then, a new
+trial says that the sandbox of the last trial holds the single sandbox slot. It says so
+before it shows any review, and it tells you to close PodWin. While that sandbox still
+runs, the new trial tells you to stop it first.
+
+If PodWin can read that an image is built for a different processor than this PC, for
+example an Arm64-only image on an x64 PC, it shows a notice before the review and offers no
+trial for that image.
 
 Run an image as a container
 ---------------------------
@@ -1554,7 +1601,9 @@ feature needs. PodWin is built with WSLc SDK 3.1.0.
   when the Windows build is 26100 or later and not one of the tested ones.
 * **Older or unreadable versions:** PodWin refuses a WSLc version that is older than 3.0.3,
   missing, or malformed, and shows the reason.
-* **x64 only:** The human sandbox trial needs an x64 PC with one of the tested builds.
+* **Sandbox trial:** It is on for x64 PCs with Windows 11 build 26100 or later. Results are
+  recorded for builds 26100, 26200 and 26300. It stays off on Arm64 until a result from a
+  real Arm64 PC is recorded, and the reason names the PC and its build.
 
 Limits
 ------
@@ -1606,6 +1655,10 @@ Limits
   close PodWin. PodWin never writes into another app's files. You paste the configuration
   yourself.
 * Network allowlisting is deny-all only: any listed host is refused.
+* **Try in sandbox** runs one of five fixed, read-only commands with networking off. You can't
+  type a command, mount a folder, set an environment value or publish a port.
+* A trial starts its sandbox with the image's own ``sleep`` program. An image without it
+  can't run a trial, and PodWin shows a general failure message.
 * Token metering and VHDX compaction are unavailable.
 * If a setup request fails after PodWin took its session folder, PodWin keeps the attempt
   until you close it, because it can't prove that WSLc has finished with the disk. Closing and

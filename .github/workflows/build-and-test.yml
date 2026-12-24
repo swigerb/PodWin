@@ -319,8 +319,8 @@ jobs:
         timeout-minutes: 25
         # D3 pre-HumanTrial timings: hosted x64 smoke 13m; hosted ARM64 smoke 29m with the combined step.
         # Measured hosted base step times: hosted x64 10m38s, hosted ARM64 12m10s. Ten combined launches added
-        # about 5.7m x64 / 6.4m ARM64, for 16.3m / 18.6m. Six fake HumanTrial launches are estimated
-        # at 4m / 4.5m from comparable UI-smoke launches, yielding 20.3m / 23.1m for this 25m step.
+        # about 5.7m x64 / 6.4m ARM64, for 16.3m / 18.6m. Seven fake HumanTrial launches are estimated
+        # at 4.7m / 5.3m from comparable UI-smoke launches, yielding 21.0m / 23.9m for this 25m step.
         # Setup was about 9.1m measured on ARM64 before the Store smoke build. The Store restore, the extra Store
         # smoke publish, the unpackaged Store production build, a second resource gate, and the Store payload
         # checks are estimated to add about 3.2m (an estimate, not yet measured; re-measure on the first hosted
@@ -359,6 +359,7 @@ jobs:
             [pscustomobject]@{ Name = 'HumanTrialTimeout'; Arguments = @('-HumanTrialTimeout') }
             [pscustomobject]@{ Name = 'HumanTrialStop'; Arguments = @('-HumanTrialStop') }
             [pscustomobject]@{ Name = 'HumanTrialListenerOff'; Arguments = @('-HumanTrialListenerOff') }
+            [pscustomobject]@{ Name = 'HumanTrialProbes'; Arguments = @('-HumanTrialProbes') }
           )
           $scenarioResults = @()
           foreach ($scenario in $combinedScenarios) {

@@ -8,6 +8,9 @@ internal static class HumanSandboxTrialComposition
 {
     internal static IServiceCollection AddHumanSandboxTrialFactory(this IServiceCollection services)
     {
+        // One memory for the whole launch, so that the review offers the command that was chosen last and the trials know which
+        // sandbox holds the slot.
+        services.AddSingleton<HumanSandboxTrialMemory>();
         services.AddSingleton<Func<HumanSandboxTrialViewModel>>(provider => () =>
         {
             var viewModel = provider.GetRequiredService<HumanSandboxTrialViewModel>();

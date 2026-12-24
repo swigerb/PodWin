@@ -23,7 +23,9 @@ public sealed partial class NativeSmokeRuntimeTests
             (NativeSmokeRuntime.HumanSandboxTrialStopArgument,
                 NativeSmokeHumanSandboxTrialScenario.Stop),
             (NativeSmokeRuntime.HumanSandboxTrialListenerOffArgument,
-                NativeSmokeHumanSandboxTrialScenario.AgentListenerOff)
+                NativeSmokeHumanSandboxTrialScenario.AgentListenerOff),
+            (NativeSmokeRuntime.HumanSandboxTrialProbesArgument,
+                NativeSmokeHumanSandboxTrialScenario.Probes)
         ];
 
     [Fact]
@@ -134,10 +136,12 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.True(fixture.ViewModel.CanStop);
     }
 
+    // As on a real PC with WSLc 3.1.0, the stop is requested and never confirmed: the registry keeps the sandbox as Stopping.
+    // The status says so and keeps the sandbox's storage in view, and the person can still ask again.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task HumanSandboxTrialStopDistinguishesRequestedFromConfirmed(bool store)
+    public async Task HumanSandboxTrialStopIsRequestedAndNotConfirmedAsOnARealPc(bool store)
     {
         var fixture = CreateHumanTrialFixture(
             NativeSmokeRuntime.HumanSandboxTrialStopArgument, store);
@@ -158,10 +162,13 @@ public sealed partial class NativeSmokeRuntimeTests
             StringComparison.Ordinal));
         Assert.Contains(LocalizationTests.English.GetString("HumanSandboxTrialStorageRetained"),
             fixture.ViewModel.Status);
-        Assert.Equal(LocalizationTests.English.GetString("HumanSandboxTrialStopped") + " " +
+        Assert.Equal(LocalizationTests.English.GetString("HumanSandboxTrialStopRequested") + " " +
             LocalizationTests.English.GetString("HumanSandboxTrialStorageRetained"),
             fixture.ViewModel.Status);
-        Assert.Equal(SandboxState.Stopped, fixture.ViewModel.Sandbox!.State);
+        Assert.True(fixture.ViewModel.HasError);
+        Assert.Equal(SandboxState.Stopping, fixture.ViewModel.Sandbox!.State);
+        Assert.False(fixture.ViewModel.IsSandboxRunning);
+        Assert.True(fixture.ViewModel.CanStop);
     }
 
     [Theory]
@@ -192,8 +199,57 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Empty(fixture.Runtime.Trace);
     }
 
+    // The fake answers each fixed command the way a real image would, and its image has no shell and no df: the command runs
+    // directly, and the engine answers 126 with its own message. That comes back as an ordinary result, so that the journey can
+    // see what a person sees.
+    [Theory]
+    [InlineData(false, SandboxTrialProbeId.LinuxRelease, 0, "NAME=NativeSmoke\n", "The command completed with exit code 0.")]
+    [InlineData(true, SandboxTrialProbeId.LinuxRelease, 0, "NAME=NativeSmoke\n", "The command completed with exit code 0.")]
+    [InlineData(false, SandboxTrialProbeId.KernelAndArchitecture, 0,
+        "Linux native-smoke 6.6.0-smoke #1 SMP x86_64 GNU/Linux\n", "The command completed with exit code 0.")]
+    [InlineData(false, SandboxTrialProbeId.CurrentUser, 0, "uid=0(root) gid=0(root) groups=0(root)\n",
+        "The command completed with exit code 0.")]
+    [InlineData(false, SandboxTrialProbeId.TopLevelFolders, 0, "total 8\ndrwxr-xr-x 2 root root 4096 etc\n",
+        "The command completed with exit code 0.")]
+    [InlineData(false, SandboxTrialProbeId.DiskSpace, 126,
+        "OCI runtime exec failed: exec failed: unable to start container process: exec: \"df\": executable file not found in $PATH: unknown\r\n",
+        "This image couldn't start df. It may not have it.")]
+    [InlineData(true, SandboxTrialProbeId.DiskSpace, 126,
+        "OCI runtime exec failed: exec failed: unable to start container process: exec: \"df\": executable file not found in $PATH: unknown\r\n",
+        "This image couldn't start df. It may not have it.")]
+    public async Task HumanSandboxTrialProbesAnswerEveryFixedCommandAndAMissingProgramIsAResult(
+        bool store, SandboxTrialProbeId id, int exitCode, string output, string status)
+    {
+        var fixture = CreateHumanTrialFixture(
+            NativeSmokeRuntime.HumanSandboxTrialProbesArgument, store, new HumanTrialProbeConfirmation(id));
+
+        await fixture.ViewModel.RunAsync(CancellationToken.None);
+
+        var result = Assert.IsType<ExecResult>(fixture.ViewModel.Result);
+        Assert.Equal((exitCode, output), (result.ExitCode, result.StandardOutput));
+        Assert.Equal(status, fixture.ViewModel.Status);
+        Assert.False(fixture.ViewModel.HasError);
+        Assert.Equal(1, fixture.Services.HumanExecuteDispatches);
+        Assert.NotNull(fixture.ViewModel.Sandbox);
+        Assert.True(fixture.ViewModel.CanStop);
+    }
+
+    // The fake only answers the fixed lists. Anything else is refused, as a real approval would be.
+    [Fact]
+    public async Task HumanSandboxTrialProbesFakeRefusesAnyListThatIsNotAProbe()
+    {
+        var fixture = CreateHumanTrialFixture(NativeSmokeRuntime.HumanSandboxTrialProbesArgument, store: false);
+        var operations = (ISandboxUserOperations)fixture.Services;
+        var config = TrialConfig();
+        var created = await operations.CreateAsync(SandboxUserApproval.ForCreate(config), CancellationToken.None);
+
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() => operations.ExecuteAsync(
+            SandboxUserApproval.ForExecute(config, created.Id, ["sh", "-c", "id"]), CancellationToken.None));
+        Assert.Equal(0, fixture.Services.HumanExecuteDispatches);
+    }
+
     private static HumanTrialFixture CreateHumanTrialFixture(
-        string argument, bool store)
+        string argument, bool store, IHumanSandboxTrialConfirmation? confirmation = null)
     {
         var runtime = NativeSmokeRuntime.FromArguments([argument]);
         var session = new AgentSandboxSession();
@@ -203,7 +259,7 @@ public sealed partial class NativeSmokeRuntimeTests
         var channel = HumanSandboxTrialScenarioChannel(store);
         var viewModel = new HumanSandboxTrialViewModel(
             services, consent, LocalizationTests.English, channel,
-            new HumanTrialConfirmation(
+            confirmation ?? new HumanTrialConfirmation(
                 runtime.HumanSandboxTrialScenario != NativeSmokeHumanSandboxTrialScenario.Decline),
             NativeSmokeHumanSandboxTrialAvailability.FakeQualified);
         viewModel.SelectedImage = new(
@@ -227,6 +283,14 @@ public sealed partial class NativeSmokeRuntimeTests
         public Task<HumanSandboxTrialProposal?> ConfirmAsync(
             HumanSandboxTrialProposal proposal, CancellationToken token) =>
             Task.FromResult<HumanSandboxTrialProposal?>(accept ? proposal : null);
+    }
+
+    // The review with one of its choices picked, as the person does with the first control of the dialog.
+    private sealed class HumanTrialProbeConfirmation(SandboxTrialProbeId id) : IHumanSandboxTrialConfirmation
+    {
+        public Task<HumanSandboxTrialProposal?> ConfirmAsync(
+            HumanSandboxTrialProposal proposal, CancellationToken token) =>
+            Task.FromResult<HumanSandboxTrialProposal?>(proposal.Choices.Single(choice => choice.Probe!.Id == id));
     }
 
     private sealed class HumanTrialDialogs : IAgentSandboxDialogs

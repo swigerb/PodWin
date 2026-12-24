@@ -9,12 +9,21 @@ namespace PodWin.Presentation;
 public sealed record HumanSandboxTrialImage(
     string Id, string Repository, string Tag, ImmutableArray<string> RepositoryDigests)
 {
+    /// <summary>The operating system and the processor that the image says it is built for. Null when it did not say.</summary>
+    public string? Os { get; init; }
+
+    public string? Architecture { get; init; }
+
     public static HumanSandboxTrialImage From(ImageSummary image, ImageInspect? inspect = null)
     {
         ArgumentNullException.ThrowIfNull(image);
-        var digests = inspect is not null && string.Equals(image.Id, inspect.Id, StringComparison.Ordinal)
-            ? inspect.RepoDigests ?? [] : [];
-        return new(image.Id, image.Repository, image.Tag, [.. digests]);
+        var same = inspect is not null && string.Equals(image.Id, inspect.Id, StringComparison.Ordinal);
+        var digests = same ? inspect!.RepoDigests ?? [] : [];
+        return new(image.Id, image.Repository, image.Tag, [.. digests])
+        {
+            Os = same ? inspect!.Os : null,
+            Architecture = same ? inspect!.Architecture : null
+        };
     }
 
     internal bool TrySelectReference(out string? reference)
@@ -46,6 +55,25 @@ public sealed record HumanSandboxTrialProposal(
     SandboxConfig Config, ImmutableArray<string> Argv, ConsentContent Confirmation)
 {
     public string Reference => Config.Image;
+
+    /// <summary>The fixed command that this proposal runs. Null for a proposal that was not made from one.</summary>
+    public SandboxTrialProbe? Probe { get; init; }
+
+    /// <summary>
+    /// The proposals for the other fixed commands of the same trial, which the review offers beside this one. Each is whole: it
+    /// shows its own command and runs that command and nothing else.
+    /// </summary>
+    public ImmutableArray<HumanSandboxTrialProposal> Alternatives { get; init; } = [];
+
+    /// <summary>This proposal and its alternatives, in the order of the probes. The review confirms exactly one of them.</summary>
+    public ImmutableArray<HumanSandboxTrialProposal> Choices =>
+        [.. Alternatives.Prepend(this).OrderBy(choice => choice.Probe is null ? -1 : SandboxTrialProbes.All.IndexOf(choice.Probe))];
+
+    /// <summary>
+    /// Told by the review each time the person chooses a probe, also when the review is canceled afterwards, so that the next
+    /// review can start with the last choice.
+    /// </summary>
+    public Action<SandboxTrialProbe>? OnProbeChosen { get; init; }
 }
 public interface IHumanSandboxTrialConfirmation
 {
@@ -55,10 +83,12 @@ public interface IHumanSandboxTrialConfirmation
 public sealed partial class HumanSandboxTrialViewModel(
     ISandboxManager manager, AgentSandboxConsent stopConsent, IUiStrings strings,
     PodWinChannelCapabilities channel, IHumanSandboxTrialConfirmation? confirmation = null,
-    IHumanSandboxTrialAvailability? availability = null) : ObservableObject
+    IHumanSandboxTrialAvailability? availability = null,
+    HumanSandboxTrialMemory? memory = null) : ObservableObject
 {
-    public static readonly ImmutableArray<string> Command = ["cat", "/etc/os-release"];
+    public static readonly ImmutableArray<string> Command = SandboxTrialProbes.Default.Argv;
     private readonly ISandboxUserOperations? human = manager as ISandboxUserOperations;
+    private readonly HumanSandboxTrialMemory launch = memory ?? new();
     private bool createDispatched;
     private bool createCommitted;
     private bool executeDispatched;
@@ -78,6 +108,8 @@ public sealed partial class HumanSandboxTrialViewModel(
     public bool CanStop => !IsBusy && Sandbox is not null &&
         Sandbox.State is not (SandboxState.Stopped or SandboxState.Destroyed);
     public bool HasResult => Result is not null;
+    /// <summary>True while this trial's sandbox is observed running. A sandbox that is stopping or stopped is not.</summary>
+    public bool IsSandboxRunning => Sandbox is { State: SandboxState.Running };
     private bool HasLiveSandbox => Sandbox is not null &&
         Sandbox.State is not (SandboxState.Stopped or SandboxState.Destroyed);
 
@@ -107,8 +139,22 @@ public sealed partial class HumanSandboxTrialViewModel(
     {
         OnPropertyChanged(nameof(CanRun));
         OnPropertyChanged(nameof(CanStop));
+        OnPropertyChanged(nameof(IsSandboxRunning));
         RunCommand.NotifyCanExecuteChanged();
         StopCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>
+    /// Reads the registry again and keeps what it says about this trial's sandbox. A sandbox stops by itself when its lifetime
+    /// ends, and nothing tells this view model, so a person who asks for another trial must not be told that it still runs. A
+    /// sandbox that the registry no longer lists is no longer this trial's. The registry read is cached: it starts nothing.
+    /// </summary>
+    internal async Task RefreshSandboxAsync(CancellationToken token)
+    {
+        if (IsBusy || Sandbox is not { } known)
+            return;
+        var listed = await manager.ListAsync(token);
+        Sandbox = listed.FirstOrDefault(item => item.Id == known.Id);
     }
 
     internal void ActivateAvailability()
@@ -157,14 +203,24 @@ public sealed partial class HumanSandboxTrialViewModel(
             SetError(strings.GetString("HumanSandboxTrialMissingReference"));
             return;
         }
-        var config = new SandboxConfig(reference!, new NetworkPolicy([]), new SandboxLimits(
-            runtimeTtlSeconds: 600, commandTimeoutSeconds: 60, outputLimitBytes: 16384,
-            cumulativeOutputBudgetBytes: 16384));
-        var proposal = new HumanSandboxTrialProposal(config, Command,
-            HumanSandboxTrialText.Consent(strings, config, Command));
+        // An image that is not built for this PC has no trial, however the trial was started. Nothing is created or asked.
+        if (HumanSandboxTrialText.ArchitectureNotice(
+                strings, SelectedImage, availability?.Pc?.Architecture ?? RuntimeArchitecture.Unknown) is { } notice)
+        {
+            SetError(notice);
+            return;
+        }
+        var config = new SandboxConfig(reference!, new NetworkPolicy([]), SandboxTrialProbes.CreateLimits());
+        var proposal = HumanSandboxTrialText.Proposal(strings, config, launch.Selected, launch.Remember);
         IsBusy = true;
         try
         {
+            // The one sandbox slot is checked before the review, so that nobody confirms a trial that can't start.
+            if (SlotRefusal(await manager.ListAsync(token)) is { } held)
+            {
+                SetError(held);
+                return;
+            }
             HumanSandboxTrialProposal? confirmed;
             try
             {
@@ -238,14 +294,17 @@ public sealed partial class HumanSandboxTrialViewModel(
         HumanSandboxTrialProposal proposal, HumanSandboxTrialProposal confirmed,
         CancellationToken token)
     {
-        if (!ReferenceEquals(proposal, confirmed))
+        // Only a proposal that PodWin made for this trial can run, and only with one of the fixed commands.
+        if (!proposal.Choices.Any(choice => ReferenceEquals(choice, confirmed)) ||
+            SandboxTrialProbes.Find(confirmed.Argv) is not { } probe)
             throw new InvalidOperationException("Confirm this exact human sandbox trial proposal.");
         token.ThrowIfCancellationRequested();
         var snapshot = await manager.ListAsync(token);
         token.ThrowIfCancellationRequested();
-        if (snapshot.Length != 0)
+        // A holder can appear while the review is open, so the slot is read again after the confirmation.
+        if (SlotRefusal(snapshot) is { } held)
         {
-            SetError(strings.GetString("HumanSandboxTrialBusy"));
+            SetError(held);
             return;
         }
         token.ThrowIfCancellationRequested();
@@ -255,16 +314,20 @@ public sealed partial class HumanSandboxTrialViewModel(
             SetError(lostAfterInventory);
             return;
         }
-        var createApproval = SandboxUserApproval.ForCreate(proposal.Config);
+        launch.Remember(probe);
+        var createApproval = SandboxUserApproval.ForCreate(confirmed.Config);
         createDispatched = true;
         Sandbox = await human!.CreateAsync(createApproval, token);
+        launch.RememberSandbox(Sandbox.Id, confirmed.Config);
         createCommitted = true;
         token.ThrowIfCancellationRequested();
-        var executeApproval = SandboxUserApproval.ForExecute(proposal.Config, Sandbox.Id, proposal.Argv);
+        var executeApproval = SandboxUserApproval.ForExecute(confirmed.Config, Sandbox.Id, confirmed.Argv);
         executeDispatched = true;
         Result = await human.ExecuteAsync(executeApproval, token);
-        Status = HumanSandboxTrialText.Result(strings, Result);
-        HasError = Result.ExitCode != 0;
+        // A program that the image does not have, or that its engine could not start, is an answer about the image and not a
+        // failure of PodWin.
+        Status = HumanSandboxTrialText.Result(strings, Result, probe);
+        HasError = Result.ExitCode != 0 && !SandboxTrialProbes.IsProgramUnavailable(Result);
     }
 
     [RelayCommand(CanExecute = nameof(CanStop))]
@@ -289,6 +352,9 @@ public sealed partial class HumanSandboxTrialViewModel(
                 return;
             }
             token.ThrowIfCancellationRequested();
+            // Keep what was observed. A sandbox that is stopping may stay that way, and the next trial must not read it as running.
+            if (observed is not null)
+                Sandbox = observed;
             SetError(HumanSandboxTrialText.WithRetainedStorage(
                 strings, "HumanSandboxTrialStopRequested"));
         }
@@ -317,6 +383,9 @@ public sealed partial class HumanSandboxTrialViewModel(
         }
         finally { IsBusy = false; }
     }
+
+    private string? SlotRefusal(ImmutableArray<SandboxInstance> listed) =>
+        HumanSandboxTrialText.SlotRefusal(strings, HumanSandboxTrialSlot.HolderOf(listed, launch.Sandbox?.Id));
 
     private void Reset()
     {
