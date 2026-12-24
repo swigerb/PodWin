@@ -6574,6 +6574,108 @@ ID: {1}
   <data name="WslcFailureRegistryBlocked" xml:space="preserve">
     <value>組織の設定により、このレジストリのイメージは使用できません。許可されているレジストリを使用するか、管理者に問い合わせてください。</value>
   </data>
+  <data name="ManagedPolicyHeading" xml:space="preserve">
+    <value>組織による管理</value>
+  </data>
+  <data name="ManagedPolicyCaption" xml:space="preserve">
+    <value>これらの WSL ポリシーは組織が設定します。PodWin は、このページを開いたとき、[更新] を選んだとき、[イメージをプル] を開いたとき、セッションを確認するときに読み取ります。PodWin がポリシーを変更することはありません。</value>
+  </data>
+  <data name="ManagedPolicyContainersLabel" xml:space="preserve">
+    <value>WSL コンテナー</value>
+  </data>
+  <data name="ManagedPolicyPrivilegedLabel" xml:space="preserve">
+    <value>特権コンテナー</value>
+  </data>
+  <data name="ManagedPolicyRegistriesLabel" xml:space="preserve">
+    <value>許可されたレジストリ</value>
+  </data>
+  <data name="ManagedPolicyStateAllowed" xml:space="preserve">
+    <value>許可</value>
+  </data>
+  <data name="ManagedPolicyStateBlocked" xml:space="preserve">
+    <value>ブロック</value>
+  </data>
+  <data name="ManagedPolicyStateNotConfigured" xml:space="preserve">
+    <value>未構成</value>
+  </data>
+  <data name="ManagedPolicyStateCouldNotRead" xml:space="preserve">
+    <value>読み取れません</value>
+  </data>
+  <data name="ManagedPolicyContainersBlocked" xml:space="preserve">
+    <value>組織が WSL コンテナーを無効にしています。必要な場合は、管理者に問い合わせてください。</value>
+  </data>
+  <data name="ManagedPolicyContainersNotConfigured" xml:space="preserve">
+    <value>ルールが設定されていないため、WSL はコンテナーを許可します。</value>
+  </data>
+  <data name="ManagedPolicyPrivilegedNote" xml:space="preserve">
+    <value>PodWin が特権コンテナーを起動することはありません。</value>
+  </data>
+  <data name="ManagedPolicyRegistriesNotConfigured" xml:space="preserve">
+    <value>リストが設定されていないため、WSL はどのレジストリからでもイメージを取得します。</value>
+  </data>
+  <data name="ManagedPolicyRegistriesAllowedOne" xml:space="preserve">
+    <value>WSL は、このレジストリからのみイメージを取得します。</value>
+  </data>
+  <data name="ManagedPolicyRegistriesAllowedMany" xml:space="preserve">
+    <value>WSL は、これら {0} 件のレジストリからのみイメージを取得します。</value>
+  </data>
+  <data name="ManagedPolicyCouldNotRead" xml:space="preserve">
+    <value>PodWin はこのポリシーを読み取れませんでした。結果は WSLc が決定します。</value>
+  </data>
+  <data name="ManagedPolicyReasonAccessDenied" xml:space="preserve">
+    <value>Windows がアクセスを拒否しました。</value>
+  </data>
+  <data name="ManagedPolicyReasonWrongType" xml:space="preserve">
+    <value>値の型が正しくありません。</value>
+  </data>
+  <data name="ManagedPolicyReasonInvalidValue" xml:space="preserve">
+    <value>値が 0 でも 1 でもありません。</value>
+  </data>
+  <data name="ManagedPolicyReasonFailed" xml:space="preserve">
+    <value>Windows が読み取れませんでした。</value>
+  </data>
+  <data name="ManagedPolicyRowName" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="ManagedPolicyRowNameDetail" xml:space="preserve">
+    <value>{0}: {1}。{2}</value>
+  </data>
+  <data name="ManagedPolicyRefresh" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="ManagedPolicyRefreshName" xml:space="preserve">
+    <value>組織のポリシーを更新</value>
+  </data>
+  <data name="ManagedPolicyCopyList" xml:space="preserve">
+    <value>リストをコピー</value>
+  </data>
+  <data name="ManagedPolicyCopyListName" xml:space="preserve">
+    <value>許可されたレジストリのリストをコピー</value>
+  </data>
+  <data name="ManagedPolicyCopied" xml:space="preserve">
+    <value>許可されたレジストリのリストをコピーしました。</value>
+  </data>
+  <data name="ManagedPolicyCopyFailed" xml:space="preserve">
+    <value>リストをコピーできませんでした。</value>
+  </data>
+  <data name="ManagedPolicyRead" xml:space="preserve">
+    <value>最終読み取り: {0}</value>
+  </data>
+  <data name="ManagedSetupContainersBlocked" xml:space="preserve">
+    <value>組織の設定により、この PC では WSL コンテナーが無効になっています (ポリシー「WSL コンテナーを許可する」)。PodWin はセッションを作成できません。管理者に問い合わせてから、[再確認] を選んでください。</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyContainers" xml:space="preserve">
+    <value>WSL コンテナーのポリシー</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyPrivileged" xml:space="preserve">
+    <value>特権コンテナーのポリシー</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyRegistries" xml:space="preserve">
+    <value>レジストリ許可リストのポリシー</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyConfigured" xml:space="preserve">
+    <value>構成済み</value>
+  </data>
   <data name="AgentSandboxSettingsScopeHeader.Text" xml:space="preserve">
     <value>リスナーとネットワーク</value>
   </data>
@@ -7374,7 +7476,9 @@ ID: {1}
   <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>プル可能なイメージのリポジトリ タグまたはリポジトリ ダイジェストを選択してください。ローカル イメージ ID はプル参照ではありません。</value></data>
   <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>サンドボックス試行はキャンセルされました。何も作成または実行されていません。</value></data>
   <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>別のサンドボックス操作または保持データのクリーンアップが、1 つしかないサンドボックス枠をまだ使用しています。後でもう一度お試しください。</value></data>
+  <data name="HumanSandboxTrialSlotHeld" xml:space="preserve"><value>前回の試行のサンドボックスが、1 つしかないサンドボックス枠をまだ使用しています。PodWin を閉じて枠を解放してから、もう一度試行してください。サンドボックスのストレージはこの PC に残ります。PodWin を閉じてもう一度開くと、エージェント サンドボックス &gt; サンドボックスの保持データ からこのストレージを削除できます。</value></data>
   <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>必要なランタイム機能またはネットワーク制御機能が検証されていないため、サンドボックス試行は利用できません。</value></data>
+  <data name="HumanSandboxTrialHostNotChecked" xml:space="preserve"><value>サンドボックス試行は、{0} 上の Windows ビルド {1} ではまだ確認されていません。</value><comment>{0} is the processor type, x64 or ARM64. {1} is the Windows build number.</comment></data>
   <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>サンドボックスの有効期間が終了しました。</value></data>
   <data name="HumanSandboxTrialTimedOut" xml:space="preserve"><value>サンドボックスのコマンドは、送信後にタイムアウトしました。</value></data>
   <data name="HumanSandboxTrialStopUnconfirmed" xml:space="preserve"><value>サンドボックスのコマンドの停止を確認できませんでした。</value></data>
@@ -7391,15 +7495,24 @@ ID: {1}
   <data name="HumanSandboxTrialFieldCumulative" xml:space="preserve"><value>累積出力の上限</value></data>
   <data name="HumanSandboxTrialValueSeconds" xml:space="preserve"><value>{0} 秒</value><comment>{0} is the exact configured whole-second limit.</comment></data>
   <data name="HumanSandboxTrialValueBytes" xml:space="preserve"><value>{0:N0} UTF-8 バイト</value><comment>{0} is the exact configured byte limit.</comment></data>
-  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin は、指定されたイメージ参照をネットワーク経由で別のサンドボックス セッションにプルします。試行では cat /etc/os-release のみを実行し、ワークロードにはネットワーク アクセスを許可せず、出力はメモリ内にのみ保存します。停止や有効期限切れによって、保持されたサンドボックスのストレージが削除されることはありません。クリーンアップは、別途同意が必要な個別の操作です。</value></data>
+  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin は、指定されたイメージ参照をネットワーク経由で別のサンドボックス セッションにプルします。PodWin は、ここに表示されるコマンドと、それを追跡する小さなヘルパーを実行します。試行では、ワークロードにはネットワーク アクセスを許可せず、出力はメモリ内にのみ保存します。停止や有効期限切れによって、保持されたサンドボックスのストレージが削除されることはありません。クリーンアップは、別途同意が必要な個別の操作です。</value></data>
   <data name="HumanSandboxTrialConsentPrimary" xml:space="preserve"><value>試行を実行</value></data>
+  <data name="HumanSandboxTrialProbeHeader" xml:space="preserve"><value>実行する内容</value></data>
+  <data name="HumanSandboxTrialProbeLinuxRelease" xml:space="preserve"><value>Linux のリリース</value></data>
+  <data name="HumanSandboxTrialProbeKernelAndArchitecture" xml:space="preserve"><value>カーネルとアーキテクチャ</value></data>
+  <data name="HumanSandboxTrialProbeCurrentUser" xml:space="preserve"><value>現在のユーザー</value></data>
+  <data name="HumanSandboxTrialProbeDiskSpace" xml:space="preserve"><value>ディスク容量</value></data>
+  <data name="HumanSandboxTrialProbeTopLevelFolders" xml:space="preserve"><value>最上位のフォルダー</value></data>
+  <data name="HumanSandboxTrialProbeChoice" xml:space="preserve"><value>{0}：{1}</value><comment>{0} is the name of the check. {1} is the exact command that it runs.</comment></data>
+  <data name="HumanSandboxTrialProbeMissing" xml:space="preserve"><value>このイメージには {0} がありません。</value><comment>{0} is the program that the command needs, such as df.</comment></data>
+  <data name="HumanSandboxTrialProbeNotStarted" xml:space="preserve"><value>このイメージは {0} を起動できませんでした。含まれていない可能性があります。</value><comment>{0} is the program that the command needs, such as df. An image without a shell answers a missing program this way.</comment></data>
   <data name="HumanSandboxTrialSucceeded" xml:space="preserve"><value>コマンドは終了コード 0 で完了しました。</value></data>
   <data name="HumanSandboxTrialNonzero" xml:space="preserve"><value>コマンドは、観測された終了コード {0} で完了しました。</value><comment>{0} is the exact nonzero command exit code.</comment></data>
   <data name="HumanSandboxTrialOutputTruncated" xml:space="preserve"><value>返された出力は上限に合わせて切り詰められました。</value></data>
   <data name="HumanSandboxTrialCanceledAfterExecute" xml:space="preserve"><value>コマンドは送信後にキャンセルされました。実行された可能性があります。</value></data>
   <data name="HumanSandboxTrialCanceledDuringCreate" xml:space="preserve"><value>サンドボックスの作成はキャンセルされました。作成の成功は報告されておらず、PodWin は部分的なストレージが残っていないことを証明できません。</value></data>
   <data name="HumanSandboxTrialCanceledBeforeCreate" xml:space="preserve"><value>試行は作成前にキャンセルされました。何も作成または実行されていません。</value></data>
-  <data name="HumanSandboxTrialStorageRetained" xml:space="preserve"><value>停止またはキャンセルしても、保持されたサンドボックスのストレージは削除されません。クリーンアップには別途同意が必要です。</value></data>
+  <data name="HumanSandboxTrialStorageRetained" xml:space="preserve"><value>停止またはキャンセルしても、保持されたサンドボックスのストレージは削除されません。クリーンアップには別途同意が必要です。PodWin を閉じてもう一度開くと、エージェント サンドボックス &gt; サンドボックスの保持データ からこのストレージを削除できます。</value></data>
   <data name="HumanSandboxTrialStopRequested" xml:space="preserve"><value>サンドボックスの停止を要求しましたが、停止はまだ確認されていません。</value></data>
   <data name="HumanSandboxTrialStopped" xml:space="preserve"><value>サンドボックスの停止を確認しました。</value></data>
   <data name="HumanSandboxTrialStopCanceled" xml:space="preserve"><value>停止操作は、結果を確認する前にキャンセルされました。</value></data>
@@ -7433,6 +7546,7 @@ ID: {1}
   <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>試行の前に、正確なプル参照を解決しています。</value></data>
   <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>サンドボックス試行は既に実行中です。結果が出てから、次の試行を開始してください。</value></data>
   <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>プル可能なイメージ参照がありません。</value></data>
+  <data name="ImagesTrialArchitectureNoTrial" xml:space="preserve"><value>PodWin はこのイメージのサンドボックス試行を提供しません。</value><comment>The second sentence of the notice for an image that is not built for this PC. The first sentence is the one of the Pull dialog (ImagePickerArchitectureNotice or ImagePickerArchitectureNoticeNone).</comment></data>
   <data name="ImagesTrialDialogOpen" xml:space="preserve"><value>別のダイアログが開いているため、試行を開始できませんでした。そのダイアログを閉じてから、もう一度 [サンドボックスで試す] を選択してください。</value></data>
   <data name="ImagesTrialResultNotPresented" xml:space="preserve"><value>サンドボックス試行の結果は利用できますが、ダイアログを表示できませんでした。[サンドボックス試行の結果を表示] を選択してください。</value></data>
   <data name="ImagesTrialResultStillLive" xml:space="preserve"><value>以前のサンドボックス試行のサンドボックスがまだ稼働しています。別の試行を開始する前に、[サンドボックス試行の結果を表示] を選択して [サンドボックスを停止] を実行してください。</value></data>

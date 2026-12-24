@@ -6,7 +6,7 @@ using PodWin.Core;
 namespace PodWin.Presentation;
 
 public enum ContainerLogsState { Idle, Reading, Completed, Stopped, Failed }
-public enum ContainerLogsFailure { None, SourceFailed, StopTimedOut }
+public enum ContainerLogsFailure { None, SourceFailed, StopTimedOut, ContainersBlockedByPolicy }
 public sealed record LogMatch(int Start, int Length);
 public sealed record PresentedLogLine(LogLine Line, IReadOnlyList<LogMatch> Matches);
 
@@ -133,6 +133,19 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
     public bool ShowsTopBarFollow => State != ContainerLogsState.Idle;
     public bool ShowsTopBarStop => State != ContainerLogsState.Idle;
 
+    /// <summary>The resource key of the status line for a state. A refusal of WSLc says why, in the one sentence that every place uses.</summary>
+    public static string StatusKey(ContainerLogsState state, ContainerLogsFailure failure) => state switch
+    {
+        ContainerLogsState.Reading => "ContainerLogsStateReading",
+        ContainerLogsState.Completed => "ContainerLogsStateCompleted",
+        ContainerLogsState.Stopped => "ContainerLogsStateStopped",
+        ContainerLogsState.Failed when failure == ContainerLogsFailure.StopTimedOut => "ContainerLogsStateStopTimedOut",
+        ContainerLogsState.Failed when failure == ContainerLogsFailure.ContainersBlockedByPolicy =>
+            WslcSdkFailureText.MessageKey(WslcSdkFailure.ContainersBlockedByPolicy)!,
+        ContainerLogsState.Failed => "ContainerLogsStateFailed",
+        _ => "ContainerLogsStateIdle"
+    };
+
     /// <summary>Shows standard output lines. Turning off the last shown stream is refused.</summary>
     public bool ShowStdout
     {
@@ -224,15 +237,17 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
             ObjectDisposedException.ThrowIf(disposed, this);
             lock (endingGate)
                 if (startGeneration != stopGeneration) return;
-            if (subscription is not null) return;
+            // A stream that still goes is followed already. One that ended or whose source failed is replaced: Stop is off
+            // by then, so Follow is the person's way to read again. PodWin never reads again by itself, and the factory checks
+            // the prerequisites and the exact session again. A stop that timed out keeps its stream and the old process may
+            // still run, so Follow starts nothing then.
+            if (subscription is { } current)
+            {
+                if (Failure == ContainerLogsFailure.StopTimedOut || !current.Completion.IsCompleted) return;
+                await ReleaseEndedAsync(current);
+            }
             lock (snapshotGate)
             {
-                Lines = [];
-                BufferedLineCount = 0;
-                latest = new([], 0, 0);
-                presented = new();
-                presentedSearch = "";
-                DroppedLines = TruncatedLines = 0;
                 Failure = ContainerLogsFailure.None;
                 State = ContainerLogsState.Reading;
                 Completion = Task.CompletedTask;
@@ -260,7 +275,7 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
                 lock (snapshotGate) State = ContainerLogsState.Stopped;
                 return;
             }
-            catch (Exception)
+            catch (Exception exception)
             {
                 lock (endingGate)
                 {
@@ -270,8 +285,11 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
                 lock (snapshotGate)
                 {
                     State = ContainerLogsState.Failed;
+                    // WSLc refuses every call once the organization turned off containers, and the reason is plain.
                     if (Failure != ContainerLogsFailure.StopTimedOut)
-                        Failure = ContainerLogsFailure.SourceFailed;
+                        Failure = PolicyRefusal.Is(exception)
+                            ? ContainerLogsFailure.ContainersBlockedByPolicy
+                            : ContainerLogsFailure.SourceFailed;
                 }
                 return;
             }
@@ -288,12 +306,35 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
             }
             lock (snapshotGate)
             {
+                // The lines of the old stream stay until the new stream exists, so that a check that fails leaves them to read and
+                // copy. They go here, with their counters and caches, in the lock that swaps the stream, so that no refresh shows
+                // the lines of one stream with the counters of the other. The view
+                // refreshes from inside the change of Lines while a stream is read, so Lines changes last, after the snapshot
+                // that such a refresh reads is empty.
+                latest = new([], 0, 0);
+                presented = new();
+                presentedSearch = "";
+                BufferedLineCount = 0;
+                DroppedLines = TruncatedLines = 0;
+                Lines = [];
                 subscription = started;
                 Completion = ObserveAsync(started.Completion);
             }
             if (stop) await FinishStartupStopAsync(started);
         }
         finally { lifecycle.Release(); }
+    }
+
+    // A stream that ended or failed by itself only needs to be disposed: its lines stay until the new stream exists and then
+    // go with it, and the disposal repeats the failure of its source, which is dropped here and never shown.
+    private async Task ReleaseEndedAsync(ContainerLogSubscription ended)
+    {
+        try { await ended.DisposeAsync(); }
+        catch (Exception) { }
+        lock (snapshotGate)
+        {
+            if (ReferenceEquals(subscription, ended)) subscription = null;
+        }
     }
 
     private async Task FinishStartupStopAsync(ContainerLogSubscription started)

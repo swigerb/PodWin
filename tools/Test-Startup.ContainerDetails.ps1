@@ -381,6 +381,15 @@ function Wait-LogMatchCount([string] $Expected, [string] $Description) {
     } $Description
 }
 
+# The count sits beside the search box. A box that the dialog has to scroll to is in view only after the scroll has settled, so
+# the wait is for the count to be on screen, not for one look at it.
+function Wait-LogMatchCountOnScreen([string] $Expected, [string] $Description) {
+    Wait-ForUi {
+        $count = By-Name 'Log search match count'
+        if ($count -and (Read-ElementText $count) -ceq $Expected -and -not $count.Current.IsOffscreen) { $count }
+    } $Description
+}
+
 # The filter changes only the view. The caller proves that it dispatched nothing to the fake runtime.
 function Assert-LogStreamFilters([string] $Opening) {
     $stdoutToggle = Wait-InViewport { By-Id 'ContainerLogsStdoutToggle' } "stdout stream toggle ($Opening)"
@@ -805,16 +814,15 @@ function Assert-ContainerDetails {
             -not ($status -and -not $status.Current.IsOffscreen)
         } 'cleared secrets acknowledgment export warning'
         Assert-Calls 2 $trace
-        $search = Wait-ForUi {
+        $null = Wait-ForUi {
             $element = By-Id 'ContainerLogsSearch'
             if ($element -and $element.Current.IsEnabled) { $element }
         } 'Container logs search after Follow'
+        # A person scrolls to the box before they type in it. The acknowledgment above left the dialog scrolled to the end of
+        # the Logs section, and typing in a box that is out of view makes the dialog scroll to it while the count appears.
+        $search = Wait-InViewport { By-Id 'ContainerLogsSearch' } 'Container logs search box before typing'
         $search.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('needle')
-        $matchCount = Wait-ForUi {
-            $element = By-Name 'Log search match count'
-            if ($element -and (Read-ElementText $element) -eq '2 matches') { $element }
-        } 'two highlighted log search matches'
-        if ($matchCount.Current.IsOffscreen) { throw 'The log match count is offscreen.' }
+        $null = Wait-LogMatchCountOnScreen '2 matches' 'two highlighted log search matches on screen'
         Assert-Calls 2 $trace
         Assert-LogStreamFilters $opening
         Assert-Calls 2 $trace
@@ -893,9 +901,8 @@ function Assert-ContainerDetails {
         Switch-LogToggle 'ContainerLogsStdoutToggle' "stdout stream toggle to show both streams again ($opening)"
         $null = Wait-ForUi { -not (By-Id 'ContainerLogsFilterNote') } "the empty stderr view note to go away ($opening)"
         $null = Wait-ForUi {
-            $status = By-Name 'Log stream status'
-            if ($status -and -not $status.Current.IsOffscreen -and
-                (Read-ElementText $status).Trim() -ceq 'Log stream ended') { $status }
+            $status = By-Id 'ContainerLogsState'
+            if ($status -and (Read-ElementText $status).Trim() -ceq 'Log stream ended') { $status }
         } "completed status after the terminal-style stream ($opening)"
         Assert-Calls 2 $trace
         Write-Host "PASS: stderr alone said that a container with a terminal sends everything to stdout, and the note went away with stdout back on ($opening)."

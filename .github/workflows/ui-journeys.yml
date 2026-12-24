@@ -46,12 +46,14 @@ jobs:
             '-EmptyPicker -OwnedSession', '-SessionSwitch', '-LateTermination', '-LongSessionName', '-RetainedReusableClose'
             '-SandboxDestinations', '-RetainedStorage', '-CommandPalette -RightToLeft', '-AccessKeyTips'
             '-ImagePicker', '-ImagePicker -MinimumSize', '-ImagePull', '-ImagePull -PseudoLocale'
+            '-ManagedPolicy', '-ManagedPolicy -MinimumSize'
             '-ImageLoad', '-ImageRemove', '-ImagePrune', '-PseudoLocale'
             '-Volumes', '-Volumes -MinimumSize', '-Volumes -RightToLeft', '-Volumes -PseudoLocale'
             '-ContainerRun', '-PullAndRun', '-ContainerShell', '-ContainerStart', '-ContainerDetails', '-Events'
             '-ContainerActions', '-ContainerActions -PseudoLocale', '-ContainerCopy', '-ContainerCopy -Language fr-FR'
             '-AgentSandboxes', '-AgentSandboxMcpEnable', '-AgentSandboxKill', '-AgentOperationConsent'
-            '-HumanTrialFull', '-HumanTrialDecline', '-HumanTrialStop', '-CloseWithDialog'
+            '-HumanTrialFull', '-HumanTrialDecline', '-HumanTrialBusy', '-HumanTrialTimeout', '-HumanTrialStop'
+            '-HumanTrialListenerOff', '-HumanTrialProbes', '-CloseWithDialog'
           )
           $modes = @("$env:MODES" -split ',' | ForEach-Object Trim | Where-Object { $_ } | Select-Object -Unique)
           $scenarios = @("$env:SCENARIOS" -split ';' | ForEach-Object Trim | Where-Object { $_ })
@@ -65,8 +67,8 @@ jobs:
               throw "'$scenario' is not a scenario."
             }
           }
-          # At most 11 journeys in a job leave room in the 38-minute step for a journey that hangs.
-          $size = 11
+          # At most 13 journeys in a job leave room in the 38-minute step for a journey that hangs.
+          $size = 13
           $jobs = foreach ($mode in $modes) {
             for ($start = 0; $start -lt $scenarios.Count; $start += $size) {
               $part = $scenarios[$start..([Math]::Min($start + $size, $scenarios.Count) - 1)]

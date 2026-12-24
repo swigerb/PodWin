@@ -63,6 +63,30 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.True(measured > failure && measured < finalizer.IndexOf("Stop-Process -Id $process.Id -Force", StringComparison.Ordinal));
     }
 
+    // The Create journey makes the PodWin session and leaves it running, so closing PodWin asks to release it. Nothing answered
+    // the dialog, and the run ended in "Native smoke left a top-level window or crash dialog after close; HasExited=False"
+    // (the hosted run of 54acb2ea, all four variants of -Volumes at 100%). The close answers it, like the other scenarios that
+    // hold an owned session, and only then waits for the exit.
+    [Fact]
+    public void TheVolumesScenarioAnswersTheExitConsentOfTheSessionThatItMadeBeforeItWaitsForTheExit()
+    {
+        var source = HarnessSource.ReadOutputCode().ReplaceLineEndings("\n");
+        var finalizer = source[source.LastIndexOf("finally {\n    if (Get-Variable closeWithDialogWatchdog", StringComparison.Ordinal)..];
+
+        var request = finalizer.IndexOf("$process.CloseMainWindow()", StringComparison.Ordinal);
+        var branch = finalizer.IndexOf("elseif ($Volumes) {", request, StringComparison.Ordinal);
+        var wait = finalizer.IndexOf("$process.WaitForExit($TimeoutSeconds * 1000)", branch, StringComparison.Ordinal);
+        Assert.True(request > 0 && branch > request && wait > branch,
+            "the close of the Volumes scenario answers the exit consent after it asked for the close and before it waits for the exit");
+
+        var answer = finalizer[branch..wait];
+        Assert.Matches(@"Get-ExpectedUiText \(\s*Get-ResourceValue 'OwnedSessionExitTitle'\)", answer);
+        Assert.Contains("Wait-ForUi { Visible-Name $exitTitle } 'owned-session exit consent'", answer, StringComparison.Ordinal);
+        Assert.Contains("Invoke-Button 'PrimaryButton'", answer, StringComparison.Ordinal);
+        // The journey does make that session, through the session flyout.
+        Assert.Contains("Connect-VolumesOwnedSession", FunctionBody(source, "function Assert-VolumesJourney {"), StringComparison.Ordinal);
+    }
+
     // The Volumes journey ends with the check that clears the filter, which changes the count line once more: the close comes
     // while that line waits. Nothing that takes time comes between the check and the end of the journey but the stop of the
     // listener, so the deleted volume is looked for before the filter is typed.

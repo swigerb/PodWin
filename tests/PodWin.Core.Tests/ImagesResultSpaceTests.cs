@@ -73,8 +73,11 @@ public sealed class ImagesResultSpaceTests
         Assert.Contains("return reportedSpace = null;", measure, StringComparison.Ordinal);
         Assert.Contains("return reportedSpace = SpaceOf(", measure, StringComparison.Ordinal);
 
-        // A result that closes forgets what the page was told, and the toolbar above an open result moves it when it grows.
+        // A result that closes forgets what the page was told, and anything above an open result that grows moves it: the
+        // toolbar, the bar of a session switch and the result are one stack, and the cap follows it (ImagesControlsStack).
         Assert.Contains("shown = null;\n            EndReveal();\n            reportedSpace = null;", bar, StringComparison.Ordinal);
-        Assert.Contains("ImagesToolbar.SizeChanged += (_, _) => UpdateImagesControlsCap();", page, StringComparison.Ordinal);
+        Assert.Matches(
+            @"ImagesControlsStack\.SizeChanged \+= \(_, _\) =>\s*\{\s*UpdateImagesControlsCap\(\);\s*ImagesOutcomeBar\.Reframe\(\);\s*\};",
+            page);
     }
 }

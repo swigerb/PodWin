@@ -1,3 +1,4 @@
+using PodWin.Core.Policy;
 using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
@@ -76,6 +77,24 @@ public sealed class CopyConfirmationTests
             () => model.SetActionStatus("Copied"), () => model.SetActionStatus("Copied"));
 
         AssertEveryResultFollowsAClear(seen, presses: 2);
+    }
+
+    [Fact]
+    public void RefreshingAndCopyingTheRegistryListTwiceEachClearTheLineBetweenTheResults()
+    {
+        var registry = new Policy.FakePolicyRegistry()
+            .Key(WslPolicyReader.RegistryAllowlistKeyName, Policy.FakePolicyRegistry.Text("1", "docker.io"));
+        var model = new ManagedPolicyViewModel(
+            LocalizationTests.English, new ManagedPolicy(() => new WslPolicyReader(registry).Read()),
+            () => new DateTimeOffset(2026, 12, 23, 15, 42, 7, TimeSpan.Zero));
+        model.Refresh(report: false);
+
+        // The clock stands still, so a second Refresh says the same text again.
+        var seen = Record(model, nameof(ManagedPolicyViewModel.Status), () => model.Status,
+            () => model.Refresh(), () => model.Refresh(), () => model.CopyList(new Clipboard()),
+            () => model.CopyList(new Clipboard()));
+
+        AssertEveryResultFollowsAClear(seen, presses: 4);
     }
 
     // The values that the property takes after each change that it reported, in order.

@@ -30,6 +30,18 @@ public static class InventoryRowLayout
     public static bool IsUsableColumnWidth(double width) => double.IsFinite(width) && width > 0;
 
     /// <summary>
+    /// The width that a stacked row is measured with. A list measures a row that it has not realized without any limit, but
+    /// only after it measured the row at its own width, and text that has no limit does not wrap: the row would be as high
+    /// as one line per cell, and the list would scroll for a row that is shorter than it turns out to be, which can leave a
+    /// long name partly below the list. So a measure without a limit is answered as the last measure of the list was, and
+    /// only a row that never had one is measured without a limit (<see cref="StackedDesiredWidth"/>).
+    /// </summary>
+    public static double StackedMeasureWidth(double availableWidth, double? lastListWidth) =>
+        !double.IsFinite(availableWidth) && lastListWidth is double last && double.IsFinite(last) && last > 0
+            ? last
+            : availableWidth;
+
+    /// <summary>
     /// The width that a stacked row reports to its list. It takes the room that it is given. A list measures a row that is
     /// not on screen without any limit, to learn where the row goes before it scrolls there, and a row that answers with
     /// an infinite width breaks that layout: the list fails with an unspecified error, and PodWin closes. Without a limit

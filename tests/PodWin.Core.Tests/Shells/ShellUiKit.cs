@@ -122,3 +122,27 @@ internal sealed class FakeShellLauncher : IContainerShellLauncher
         return Behavior(request, guard, progress, cancellationToken);
     }
 }
+
+// A shell that has begun to start and stays pending until the test lets it go on: the test reports that it opened, and ends it.
+internal sealed class PendingLaunch
+{
+    public IProgress<ShellLaunchState>? Progress { get; private set; }
+
+    public TaskCompletionSource<ShellLaunchResult> End { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public Task<ShellLaunchResult> Run(
+        ShellLaunchRequest request, IShellLaunchGuard guard, IProgress<ShellLaunchState> progress, CancellationToken token)
+    {
+        Progress = progress;
+        progress.Report(ShellLaunchState.Pending);
+        return End.Task;
+    }
+
+    // The shell of the only row: the review is accepted at once, and the launch stays pending.
+    public async Task<ContainerShellOpened> StartAsync(ContainersViewModel model, ShellUiKit kit)
+    {
+        kit.Launcher.Behavior = Run;
+        return await model.OpenShellAsync(
+            Assert.Single(model.Items), (_, _, _) => Task.FromResult(true), CancellationToken.None);
+    }
+}

@@ -253,6 +253,7 @@ function Assert-ContainerActions {
             Save-HoverTooltipScreenshot 'container-delete-confirm-dark' `
                 $confirmationField.Current.BoundingRectangle
         }
+        Assert-ConsentReadable "Container $action consent" 'smoke-web'
         Invoke-Button 'CloseButton'
         $null = Wait-ForUi { -not (By-Id 'ConsentFieldValue0') } `
             "container $action confirmation to close after Cancel"

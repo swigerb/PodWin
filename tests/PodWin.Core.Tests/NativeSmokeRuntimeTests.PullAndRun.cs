@@ -364,18 +364,214 @@ public sealed partial class NativeSmokeRuntimeTests
         });
     }
 
-    // The From choice is a ComboBox: the journey reads it through its selected item, as the sort lists of the other journeys are read, and
-    // never through a Value pattern. So it does not call the helper of the picker journey, which reads one.
+    // The From choice is a ComboBox, which has no Value pattern to read, so the picker journey reads it through its selected item (the
+    // choice is read by Read-ImagePickerSource). This journey chooses it through that helper and never reads a Value pattern itself.
     [Fact]
-    public void PullAndRunScriptReadsTheFromChoiceThroughItsSelectionAndNeverThroughAValue()
+    public void PullAndRunScriptChoosesTheFromChoiceThroughThePickerHelperAndReadsNoValuePattern()
     {
-        var script = SourceTree.Read(pullAndRunScript);
-        var code = string.Join('\n', script.ReplaceLineEndings("\n").Split('\n').Where(line => !line.TrimStart().StartsWith('#')));
+        var code = PullAndRunCode();
+        var picker = HarnessFunction(HarnessSource.ReadSource().ReplaceLineEndings("\n"), "Read-ImagePickerSource");
 
-        Assert.Contains("Select-PullAndRunSource 'ImagePickerSourceDirect'", code, StringComparison.Ordinal);
-        Assert.Contains("[System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()", code, StringComparison.Ordinal);
-        Assert.DoesNotContain("Select-ImagePickerSource", code, StringComparison.Ordinal);
+        Assert.Contains("Select-ImagePickerSource 'ImagePickerSourceDirect'", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("Select-PullAndRunSource", code, StringComparison.Ordinal);
         Assert.DoesNotContain("ValuePattern", code, StringComparison.Ordinal);
+        Assert.Contains("[System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()", picker, StringComparison.Ordinal);
+        Assert.DoesNotContain("ValuePattern", picker, StringComparison.Ordinal);
+    }
+
+    // The script without its comment lines, with LF line ends.
+    private static string PullAndRunCode() =>
+        string.Join('\n', SourceTree.Read(pullAndRunScript).ReplaceLineEndings("\n").Split('\n').Where(line => !line.TrimStart().StartsWith('#')));
+
+    // Identifiers in the XAML of the app that belong to an element that only lays out (a Border, a Grid, a StackPanel) and has no name.
+    // Such an element has no UI Automation element, so a journey that asks for it by its identifier waits for nothing at any text size.
+    private static HashSet<string> XamlIdsWithoutUiAutomationElement()
+    {
+        string[] layoutOnly = ["Border", "Grid", "StackPanel", "RelativePanel", "Canvas", "controls:WrapRow"];
+        var resources = SourceTree.Read(@"src\PodWin.App\Strings\en-US\Resources.resw");
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(SourceTree.Root(), "src", "PodWin.App"), "*.xaml", SearchOption.AllDirectories)
+                     .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") &&
+                         !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")))
+        {
+            foreach (Match tag in Regex.Matches(
+                File.ReadAllText(file), @"<(?<type>[A-Za-z][\w.:]*)(?<attributes>(?:\s+[^\s=<>/]+\s*=\s*(?:""[^""]*""|'[^']*'))*)\s*/?>"))
+            {
+                var attributes = tag.Groups["attributes"].Value;
+                var id = Regex.Match(attributes, @"AutomationProperties\.AutomationId=""(?<id>[^""{][^""]*)""");
+                if (!id.Success || !layoutOnly.Contains(tag.Groups["type"].Value))
+                    continue;
+                var uid = Regex.Match(attributes, @"x:Uid=""(?<uid>[^""]+)""");
+                var named = attributes.Contains("AutomationProperties.Name=", StringComparison.Ordinal) ||
+                    (uid.Success && resources.Contains($"<data name=\"{uid.Groups["uid"].Value}.AutomationProperties.Name\"", StringComparison.Ordinal));
+                if (!named)
+                    ids.Add(id.Groups["id"].Value);
+            }
+        }
+        return ids;
+    }
+
+    // The line above the buttons of the Pull image dialog is a Border, and the journey once waited for it by its identifier: it has no UI
+    // Automation element, so the wait never ended, at any text size. No identifier in the script may be one that has no element.
+    [Fact]
+    public void PullAndRunScriptLooksUpNoElementThatOnlyLaysOutAndHasNoName()
+    {
+        var mentioned = Regex.Matches(PullAndRunCode(), @"'(?<id>[A-Z][A-Za-z0-9_]+)'").Select(match => match.Groups["id"].Value)
+            .ToHashSet(StringComparer.Ordinal);
+        var withoutElement = XamlIdsWithoutUiAutomationElement();
+
+        Assert.Contains("ImagePickerReview", withoutElement);
+        Assert.Empty(mentioned.Intersect(withoutElement));
+    }
+
+    // The line is what its texts cover, as the picker journey reads it. A layout wait ends at the first read that has nothing wrong with
+    // it and does not ask for two reads that are the same, and one that never ends names the parts that are missing or wrong.
+    [Fact]
+    public void PullAndRunLayoutIsReadThroughTheTextsOfTheLineAndSaysWhatIsMissing()
+    {
+        var code = PullAndRunCode();
+        var measure = HarnessFunction(code, "Measure-PullAndRunLayout");
+        var assert = HarnessFunction(code, "Assert-PullAndRunLayout");
+
+        Assert.Contains("Get-ImagePickerLineBounds", measure, StringComparison.Ordinal);
+        foreach (var button in new[] { "'ImagePullAndRun'", "'ImagePullStart'", "'CloseButton'" })
+            Assert.Contains(button, measure, StringComparison.Ordinal);
+        Assert.Contains("$missing.Add(", measure, StringComparison.Ordinal);
+        Assert.Contains("Get-PullAndRunLayoutProblems $read $window.Current.BoundingRectangle", assert, StringComparison.Ordinal);
+        Assert.Contains("$seen.Problems -join '; '", assert, StringComparison.Ordinal);
+        Assert.Contains("PullAndRunLayoutFailed", assert, StringComparison.Ordinal);
+        Assert.DoesNotContain("ImagePickerReview", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("stand still", code, StringComparison.Ordinal);
+    }
+
+    // Every banner is read for its title, its severity and each part of its message, and a banner that never has them all names the ones
+    // that it lacks. It is then brought into view by scrolling the page, as a person does to read it, and it is not asked to be on screen
+    // before that: the page may be scrolled at a large text size.
+    [Fact]
+    public void PullAndRunBannerIsReadForEveryPartScrolledIntoViewAndSaysWhatItLacks()
+    {
+        var code = PullAndRunCode();
+        var missing = HarnessFunction(code, "Get-PullAndRunBannerMissing");
+        var assert = HarnessFunction(code, "Assert-PullAndRunBanner");
+
+        Assert.Contains("Test-ElementText $bar $Title", missing, StringComparison.Ordinal);
+        Assert.Contains("Test-OutcomeSeverity $bar $Severity", missing, StringComparison.Ordinal);
+        Assert.Contains("Test-PullAndRunBannerPart $bar $part", missing, StringComparison.Ordinal);
+        Assert.Contains("$seen.Missing -join '; '", assert, StringComparison.Ordinal);
+        Assert.Contains("PullAndRunBannerFailed", assert, StringComparison.Ordinal);
+        Assert.Contains("Wait-InViewport { Find-DescendantByExactName (By-Id 'ImagesOutcome') $Title }", assert, StringComparison.Ordinal);
+        Assert.DoesNotContain("Test-VisibleBounds", assert, StringComparison.Ordinal);
+        Assert.DoesNotContain("Get-ViewportChain", assert, StringComparison.Ordinal);
+    }
+
+    // A form that opens with a refusal in a group shows the message beside its field in the part of the form that scrolls, below the fields
+    // above it, and the Run journey asks for that message on screen. The journey scrolls to it first, and asks for it in no other way.
+    [Fact]
+    public void PullAndRunScriptScrollsToTheMessageBesideAFieldBeforeItAsksForItOnScreen()
+    {
+        var code = PullAndRunCode();
+        var wrapper = HarnessFunction(code, "Assert-PullAndRunRefusal");
+
+        var scroll = wrapper.IndexOf("Wait-ContainerRunFormElement $MessageId", StringComparison.Ordinal);
+        Assert.True(scroll >= 0, "The refusal does not scroll to its message first.");
+        Assert.True(wrapper.IndexOf("Assert-ContainerRunRefusal $MessageId", StringComparison.Ordinal) > scroll);
+        Assert.Equal(1, Regex.Count(code, @"Assert-ContainerRunRefusal\b"));
+        Assert.Contains("Assert-PullAndRunRefusal (Get-ContainerRunRowId 'EnvValueError' 1)", code, StringComparison.Ordinal);
+    }
+
+    // Runs one function of the journey in Windows PowerShell, as strict as the harness is, on a starter of the shipped catalog, with the English
+    // text of the resources that it asks for. What it prints is what the journey would look for in the window.
+    private static async Task<string> RunPullAndRunFunctionAsync(string function, string call, string starterId, params string[] resourceKeys)
+    {
+        var script = $$"""
+            Set-StrictMode -Version Latest
+            $ErrorActionPreference = 'Stop'
+            $texts = $env:PODWIN_TEST_RESOURCES | ConvertFrom-Json
+            function Get-ResourceValue([string] $Key) { $texts.$Key }
+            {{function}}
+            $catalog = Get-Content -LiteralPath $env:PODWIN_TEST_CATALOG -Raw -Encoding UTF8 | ConvertFrom-Json
+            $starter = @($catalog.items | Where-Object { $_.id -ceq $env:PODWIN_TEST_STARTER })[0]
+            [Console]::Out.Write(({{call}}))
+            """;
+        var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(
+            Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        start.Environment["PSModulePath"] = Path.Combine(Path.GetDirectoryName(start.FileName)!, "Modules");
+        start.Environment["PODWIN_TEST_RESOURCES"] = System.Text.Json.JsonSerializer.Serialize(
+            resourceKeys.ToDictionary(key => key, key => LocalizationTests.English.GetString(key)));
+        start.Environment["PODWIN_TEST_CATALOG"] = Path.Combine(SourceTree.Root(), "src", "PodWin.App", "Assets", "Catalog", "safe-starters.json");
+        start.Environment["PODWIN_TEST_STARTER"] = starterId;
+        foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script })
+            start.ArgumentList.Add(argument);
+
+        using var process = System.Diagnostics.Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        try
+        {
+            await process.WaitForExitAsync(limit.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
+            throw;
+        }
+        Assert.True(process.ExitCode == 0, await error);
+        return await output;
+    }
+
+    // The review shows the environment of PostgreSQL as one block with a line for each value, and an element is looked for by its whole
+    // name. The journey once looked for one line ("POSTGRES_PASSWORD: hidden"), an element that does not exist, and waited 30 seconds
+    // for it. What the journey builds from the catalog is what the app shows, and the typed password is in neither.
+    [Fact]
+    public async Task PullAndRunScriptExpectsTheEnvironmentOfTheReviewAsTheOneBlockThatTheAppShows()
+    {
+        var strings = LocalizationTests.English;
+        var postgres = ShippedSafeStartersCatalogTests.Shipped().Catalog!.Items.Single(item => item.Id == "postgres-17");
+        var model = RunFormFixtures.Create(new PodWin.Presentation.RunFormServices
+        {
+            Ports = new RunFormFixtures.FakePorts([]),
+            Folders = new RunFormFixtures.FakeFolders(_ => RunFolderProblem.None),
+            CurrentVolumeNames = () => []
+        });
+        var applied = model.ApplyStarter(postgres, []);
+        Assert.True(applied.Applied, applied.Problem);
+        const string typed = "typed-by-the-test";
+        model.EnvironmentValues.Single(row => row.Name == "POSTGRES_PASSWORD").Value = typed;
+        Assert.True(model.IsRunEnabled, model.ReviewHint);
+        var review = PodWin.Presentation.ContainerRunConsentText.Review(strings, model.Plan!, afterPull: true);
+        var shown = review.Fields.Single(field => field.Label == strings.GetString("ContainerRunFieldEnvironment")).Value;
+
+        var built = await RunPullAndRunFunctionAsync(
+            HarnessFunction(PullAndRunCode(), "Get-PullAndRunEnvironmentReviewText"), "Get-PullAndRunEnvironmentReviewText $starter",
+            postgres.Id, "ContainerRunReviewEnvironmentHidden", "ContainerRunReviewEnvironmentVisible");
+
+        Assert.Equal(3, shown.ReplaceLineEndings("\n").Split('\n').Length);
+        Assert.Equal(shown.ReplaceLineEndings("\n"), built.ReplaceLineEndings("\n"));
+        Assert.DoesNotContain(typed, shown, StringComparison.Ordinal);
+        Assert.Contains("Assert-ContainerRunReviewTexts @((Get-PullAndRunEnvironmentReviewText $postgres))", PullAndRunCode(), StringComparison.Ordinal);
+    }
+
+    // A failure saves the window as it was, except from the moment that the password is typed until a scan of the window finds it in no text
+    // of UI Automation. The capture comes back right after that scan, so a failure of any wait that follows is captured.
+    [Fact]
+    public void PullAndRunScriptGivesTheFailureCaptureBackRightAfterTheScanThatFindsThePasswordNowhere()
+    {
+        var lines = PullAndRunCode().Split('\n').Select(line => line.Trim()).ToArray();
+        var typed = Array.FindIndex(lines, line => line.StartsWith("Send-ContainerRunHiddenValue ", StringComparison.Ordinal));
+
+        Assert.True(typed >= 0, "The journey never types the password.");
+        Assert.Equal(1, lines.Count(line => line.StartsWith("Send-ContainerRunHiddenValue ", StringComparison.Ordinal)));
+        var scan = Array.FindIndex(lines, typed, line => line.StartsWith("Assert-NoSecretInWindow $secret", StringComparison.Ordinal));
+        Assert.True(scan > typed, "No scan of the window follows the typing.");
+        Assert.Equal("Resume-FailureCapture", lines[scan + 1]);
+        Assert.Equal(1, lines.Count(line => line == "Resume-FailureCapture"));
     }
 
     [Fact]
