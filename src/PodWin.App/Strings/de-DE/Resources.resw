@@ -2189,10 +2189,10 @@ Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt 
     <value>Images in der verbundenen Sitzung untersuchen.</value>
   </data>
   <data name="ShellDescriptionVolumes" xml:space="preserve">
-    <value>Volumeinventar und -details durchsuchen, Volumes erstellen und nicht verwendete Volumes in der verbundenen Sitzung löschen.</value>
+    <value>Volumes durchsuchen, neue erstellen und nicht verwendete Volumes löschen.</value>
   </data>
   <data name="ShellDescriptionNetworks" xml:space="preserve">
-    <value>Überprüfen und erstellen Sie Netzwerke, löschen Sie nicht verwendete und verbinden Sie Container mit ihnen, in der PodWin-Sitzung.</value>
+    <value>Überprüfen und erstellen Sie Netzwerke in der PodWin-Sitzung.</value>
   </data>
   <data name="ShellDescriptionCompose" xml:space="preserve">
     <value>Compose-Dateiunterstützung in PodWin untersuchen.</value>

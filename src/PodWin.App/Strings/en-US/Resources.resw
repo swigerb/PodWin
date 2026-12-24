@@ -772,8 +772,8 @@ No containers will be created, started, stopped, or removed. If a step fails, Po
   <data name="ShellUpdateRestartFailedClose" xml:space="preserve"><value>Close PodWin</value></data>
   <data name="ShellDescriptionContainers" xml:space="preserve"><value>Inspect containers and logs.</value></data>
   <data name="ShellDescriptionImages" xml:space="preserve"><value>Inspect images in the connected session.</value></data>
-  <data name="ShellDescriptionVolumes" xml:space="preserve"><value>Browse volume inventory and details, create volumes, and delete unused volumes in the connected session.</value></data>
-  <data name="ShellDescriptionNetworks" xml:space="preserve"><value>Inspect and create networks, delete unused ones, and connect containers to them, in the PodWin session.</value></data>
+  <data name="ShellDescriptionVolumes" xml:space="preserve"><value>Browse volumes, create new ones, and delete unused volumes.</value></data>
+  <data name="ShellDescriptionNetworks" xml:space="preserve"><value>Inspect and create networks in the PodWin session.</value></data>
   <data name="ShellDescriptionCompose" xml:space="preserve"><value>Review PodWin's Compose file support.</value></data>
   <data name="ShellDescriptionEnvironment" xml:space="preserve"><value>Discovered runtime versions, sessions, and last-known inventory.</value></data>
   <data name="ShellDescriptionSettings" xml:space="preserve"><value>Appearance, sandbox defaults, updates, and privacy.</value></data>
