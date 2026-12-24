@@ -402,11 +402,15 @@ The Run form, and the dialogs that create a volume or a network and connect a co
 message into view when it appears (``ScrollReveal``, see ``development.rst``): the message under
 the field that you work in, with the field when both fit (when they don't, by the smallest scroll,
 so that the lower part of the field, where you type, stays in view), and the result of a preset
-action, with the button that made it. It looks again for up to half a second while the layout
+action, with the button that made it. It looks again for a fraction of a second while the layout
 settles, scrolls without animation and never moves the focus. It ends when you click in the
 dialog, turn the wheel over the form, press a key that moves the focus or the view (Tab and
 Shift+Tab, the arrows, Page Up and Page Down, Home, End and Escape), and when the view moves in a
-way that nothing explains, such as a pan. Typing does not end it, because the message appears
+way that nothing explains, such as a pan with a touchpad or a scroll of a screen reader, which
+send no key, click or wheel. A scroll that WinUI makes by itself to keep the field that you type
+in on screen comes in the first moments, a frame or two after the message, and the reveal goes
+on for it; after that, a view that moves, or that a pan holds where it was, is left alone and is
+not scrolled back at every look. Typing does not end it, because the message appears
 since you typed. A message is followed only while the focus is in its field, a result only while
 the focus stays on its button, and the first message after a refused Review only while the focus
 stays where it was. So focus that Narrator or Voice Access moves, which raises no key or click,
