@@ -650,7 +650,19 @@ public sealed partial class NativeSmokeRuntimeTests
             journey, StringComparison.Ordinal);
         Assert.DoesNotContain(".Current.BoundingRectangle.Top", journey, StringComparison.Ordinal);
         Assert.Contains("RetainedStorageOrderFailed;", journey, StringComparison.Ordinal);
-        Assert.Contains("$Theme retained Copy path $entry", journey, StringComparison.Ordinal);
+        Assert.Contains("$Theme retained Tab stop $stop", journey, StringComparison.Ordinal);
+        // After Refresh, Tab reaches Select all, then the check box, Remove and Copy path of each card that PodWin offers to
+        // remove, and only the Copy path of the cards that it doesn't. Controls that are off are no stops.
+        Assert.Contains(
+            "$tabStops = @('AgentSandboxesRetainedSelectAll')\n" +
+            "        foreach ($entry in @('C', 'A', 'B')) {\n" +
+            "            $tabStops += \"RetainedSandboxSelect_$($ids[$entry])\", \"RetainedSandboxRemove_$($ids[$entry])\",\n" +
+            "                \"RetainedSandboxCopyPath_$($ids[$entry])\"\n" +
+            "        }\n" +
+            "        foreach ($entry in @('D', 'E')) {\n" +
+            "            $tabStops += \"RetainedSandboxCopyPath_$($ids[$entry])\"\n" +
+            "        }\n",
+            journey, StringComparison.Ordinal);
         Assert.Contains(
             "ObservedOrder=$observedOrder; CardCount=$observedCount",
             journey, StringComparison.Ordinal);

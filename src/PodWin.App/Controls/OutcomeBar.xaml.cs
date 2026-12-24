@@ -396,12 +396,16 @@ public sealed partial class OutcomeBar : UserControl
             return;
         var focus = FocusManager.GetFocusedElement(XamlRoot);
         // The page's own changes move the view too: a content that grows or shrinks, a viewport that gets its cap and
-        // focus that scrolls into view. Only a view that moved without any of them was moved by the person.
+        // focus that scrolls into view. WinUI does that when its layout next runs, so also for a moment after the window
+        // began and after a look that found the focus elsewhere (RevealWindow.FocusSettle). Only a view that moved without
+        // any of them was moved by the person.
+        if (revealLook is { } previous && !ReferenceEquals(focus, previous.Focus))
+            revealWindow?.FocusMoved();
         if (revealLook is { } look && ScrollRevealGuard.IsForeignScroll(
                 viewer.VerticalOffset, look.Offset, look.Requested,
                 pageChanged: Math.Abs(viewer.ExtentHeight - look.Extent) >= 0.5 ||
                     Math.Abs(viewer.ViewportHeight - look.Viewport) >= 0.5,
-                focusMoved: !ReferenceEquals(focus, look.Focus)))
+                focusMoved: revealWindow?.FocusScrollMayStillCome() == true))
         {
             TakeOver();
             return;

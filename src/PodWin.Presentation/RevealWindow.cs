@@ -34,9 +34,18 @@ public sealed class RevealWindow
     public static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(500);
     public static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    /// How long after the window began, and after a look that found the focus elsewhere, the scroll of a focus move may still
+    /// come. WinUI scrolls the element that gets the focus into view when its layout next runs, which can be after the look
+    /// that first saw the focus there, and a focus can move just before a result opens: the button that made it is disabled
+    /// while the page reads, and WinUI puts the focus somewhere else. A busy PC needs most of a second for that.
+    /// </summary>
+    public static readonly TimeSpan FocusSettle = TimeSpan.FromSeconds(1);
+
     private readonly Func<TimeSpan> elapsed;
     private RevealLayout? last;
     private TimeSpan changedAt;
+    private TimeSpan focusMovedAt;
 
     /// <summary>A window that begins now, by the clock that keeps running while the thread is busy.</summary>
     public RevealWindow()
@@ -72,4 +81,13 @@ public sealed class RevealWindow
         var now = elapsed();
         return now >= Limit || now >= Minimum && now - changedAt >= Quiet;
     }
+
+    /// <summary>A look found the focus somewhere else than at the look before.</summary>
+    public void FocusMoved() => focusMovedAt = elapsed();
+
+    /// <summary>
+    /// Whether a scroll that nothing else explains may still be the one of a focus move (<see cref="FocusSettle"/>): the
+    /// view moved, the page did not change size, and the person did not press a key or click.
+    /// </summary>
+    public bool FocusScrollMayStillCome() => elapsed() - focusMovedAt < FocusSettle;
 }

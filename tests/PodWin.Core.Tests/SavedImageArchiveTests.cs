@@ -324,8 +324,14 @@ public sealed class SavedImageArchiveTests
         {
             var source = Path.Combine(workspace, "bad.tar");
             await File.WriteAllBytesAsync(source, bytes);
+            // The defects are built for an x64 PC, as ArchiveRun reads them, and the PC decides which image of an index of platforms
+            // is read. So the test names the PC, and the machine that runs it does not decide.
             var staging = new StoreImageLoadStaging(
-                () => throw new InvalidOperationException("A check must not resolve the package cache.")) { Limits = limits };
+                () => throw new InvalidOperationException("A check must not resolve the package cache."))
+            {
+                Limits = limits,
+                Host = RuntimeArchitecture.X64
+            };
 
             var result = await staging.CheckAsync(new(source, "bad.tar", bytes.Length), null, default);
 
