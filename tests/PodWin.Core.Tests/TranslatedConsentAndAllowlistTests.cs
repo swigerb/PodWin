@@ -76,8 +76,9 @@ public sealed class TranslatedConsentAndAllowlistTests
         var english = Load("en-US");
         var translated = Load(locale);
         var keys = ScopeKeys(english);
-        // 121 before #344, which adds SandboxDestinationsRunningNote.Text.
-        Assert.Equal(122, keys.Length);
+        // 121 before #344, which adds SandboxDestinationsRunningNote.Text. The second version adds
+        // SandboxDestinationErrorFullSaved, for a list that is full because of the typed list that is kept.
+        Assert.Equal(123, keys.Length);
 
         var missing = keys.Where(key => !translated.ContainsKey(key)).ToArray();
         Assert.True(missing.Length == 0, $"{locale} lacks: {string.Join(", ", missing)}");

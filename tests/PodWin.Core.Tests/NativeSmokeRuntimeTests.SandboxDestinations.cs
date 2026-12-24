@@ -97,8 +97,12 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal(1, Regex.Count(productionServices,
             @"services\.AddSingleton<SandboxDestinationsViewModel>\(\);",
             RegexOptions.CultureInvariant));
-        Assert.Matches(@"if \(SandboxEgressFeature\.IsEnabled\)\s*\{\s*" +
+        // The shipped composition registers the card's view model by the one answer that the dialogs and the reading of an agent
+        // request ask, and that answer is the switch unless a caller passes another.
+        Assert.Matches(@"if \(destinations\.IsAvailable\)\s*\{\s*" +
             @"services\.AddSingleton<SandboxDestinationsViewModel>\(\);", productionServices);
+        Assert.Contains("destinations ??= new SandboxDestinationsAvailability(static () => SandboxEgressFeature.IsEnabled);",
+            productionServices, StringComparison.Ordinal);
         var page = SourceTree.Read(@"src\PodWin.App\SettingsPage.xaml.cs");
         Assert.Contains(
             "DestinationCardVisibility = Destinations is null ? Visibility.Collapsed : Visibility.Visible;",

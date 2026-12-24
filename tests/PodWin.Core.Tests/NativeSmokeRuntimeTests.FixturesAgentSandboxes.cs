@@ -900,7 +900,7 @@ public sealed partial class NativeSmokeRuntimeTests
             "Read-ConsentTextWithKeyboard \"$Title consent\"",
             "Scroll-ConsentTextWithWheel \"$Title consent\"",
             "Assert-ConsentReadGateOpen $Title $gate $Primary",
-            "if ($gate -ceq 'gated' -and -not $keyboardRead) { Assert-ConsentDialogContained $Title $Theme }"
+            "if ($gate -ceq 'gated' -and $Theme) { Assert-ConsentDialogContained $Title $Theme }"
         ], "the operation dialog");
         Assert.Contains("if (-not $keyboardRead) { Assert-ConsentFocusedId 'CloseButton'", dialog, StringComparison.Ordinal);
 

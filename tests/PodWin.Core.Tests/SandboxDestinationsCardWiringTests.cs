@@ -29,20 +29,23 @@ public sealed class SandboxDestinationsCardWiringTests
     public void FeatureGateKeepsDestinationViewModelOutOfBothCompositionsWhileDisabled()
     {
         Assert.False(SandboxEgressFeature.IsEnabled);
-        foreach (var path in new[]
-        {
-            @"src\PodWin.App\AppServices.cs",
-            @"src\PodWin.App\AppServices.Sandboxes.cs",
-        })
-        {
-            var source = SourceTree.Read(path).ReplaceLineEndings("\n");
-            Assert.Matches(new Regex(
-                @"if \(SandboxEgressFeature\.IsEnabled\)\s*\{\s*" +
-                @"services\.AddSingleton<SandboxDestinationsViewModel>\(\);",
-                RegexOptions.CultureInvariant), source);
-            Assert.Contains("services.AddSingleton<AgentSandboxesViewModel>();",
-                source, StringComparison.Ordinal);
-        }
+        var smoke = SourceTree.Read(@"src\PodWin.App\AppServices.cs").ReplaceLineEndings("\n");
+        Assert.Matches(new Regex(
+            @"if \(SandboxEgressFeature\.IsEnabled\)\s*\{\s*" +
+            @"services\.AddSingleton<SandboxDestinationsViewModel>\(\);",
+            RegexOptions.CultureInvariant), smoke);
+        Assert.Contains("services.AddSingleton<AgentSandboxesViewModel>();", smoke, StringComparison.Ordinal);
+
+        // The shipped composition asks the one answer that the dialogs ask as well, which is the switch unless a caller says
+        // otherwise. SandboxDestinationsCompositionTests builds these registrations and checks the behavior.
+        var shipped = SourceTree.Read(@"src\PodWin.App\AppServices.Sandboxes.cs").ReplaceLineEndings("\n");
+        Assert.Matches(new Regex(
+            @"if \(destinations\.IsAvailable\)\s*\{\s*" +
+            @"services\.AddSingleton<SandboxDestinationsViewModel>\(\);",
+            RegexOptions.CultureInvariant), shipped);
+        Assert.Contains("destinations ??= new SandboxDestinationsAvailability(static () => SandboxEgressFeature.IsEnabled);",
+            shipped, StringComparison.Ordinal);
+        Assert.Contains("services.AddSingleton<AgentSandboxesViewModel>();", shipped, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -116,7 +119,10 @@ public sealed class SandboxDestinationsCardWiringTests
         Assert.Contains(
             "        Destinations?.AttachConfirmation(null);\n" +
             "        if (Destinations is not null)\n" +
-            "            Destinations.PropertyChanged -= Destinations_PropertyChanged;\n",
+            "        {\n" +
+            "            Destinations.PropertyChanged -= Destinations_PropertyChanged;\n" +
+            "            Destinations.ChangeEnded -= Destinations_ChangeEnded;\n" +
+            "        }\n",
             source, StringComparison.Ordinal);
         Assert.Contains(
             "        if (e.PropertyName != nameof(SandboxDestinationsViewModel.CountText))\n" +
