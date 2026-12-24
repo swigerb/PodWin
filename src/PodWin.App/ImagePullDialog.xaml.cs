@@ -35,10 +35,11 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     private bool firstUseShown;
     private bool disposed;
 
-    public ImagePullDialog(ImagePullViewModel viewModel, ImagePickerViewModel picker)
+    public ImagePullDialog(ImagePullViewModel viewModel, ImagePickerViewModel picker, SessionSwitchViewModel sessionSwitch)
     {
         ViewModel = viewModel;
         Picker = picker;
+        SessionSwitch = sessionSwitch;
         InitializeComponent();
         Bindings.Update();
         bodyAllowance = DialogBody.MaxHeight;
@@ -53,7 +54,13 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     }
 
     public ImagePullViewModel ViewModel { get; }
+
+    // The unavailable bar offers the same switch as the Images page, so the dialog never says anything else about it.
+    public SessionSwitchViewModel SessionSwitch { get; }
+
     public ImagePickerViewModel Picker { get; }
+
+    // The person chose the action of the unavailable bar. The page decides between the switch and the session controls.
     public bool OpenSessionControlsRequested { get; private set; }
 
     // True only when the user chose Review pull with a reference that passed the same validation the

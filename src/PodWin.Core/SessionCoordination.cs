@@ -77,9 +77,20 @@ public sealed class SessionLaunchCoordinator(OwnedSessionService ownedSession)
         {
             return Failure(SessionLaunchFailureKind.CapabilityUnavailable);
         }
+        catch (SessionNameInUseException)
+        {
+            // Another program's session has the name, found before anything started: a known result, nothing is held.
+            return Failure(SessionLaunchFailureKind.Failed, WslcSdkFailure.SessionNameInUse);
+        }
         catch (SessionOwnerException exception)
         {
-            return Failure(SessionLaunchFailureKind.OutcomeUnknown, WslcSdkFailures.Classify(exception));
+            // A refused name is a known result: WSLc created nothing. Any other failed call leaves the outcome unknown.
+            var cause = WslcSdkFailures.Classify(exception);
+            return Failure(
+                cause == WslcSdkFailure.SessionNameInUse
+                    ? SessionLaunchFailureKind.Failed
+                    : SessionLaunchFailureKind.OutcomeUnknown,
+                cause);
         }
         catch (OperationCanceledException)
         {
