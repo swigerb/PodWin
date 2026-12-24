@@ -14,7 +14,7 @@ public sealed class WslcCommandException(int exitCode, string details)
 
     // The CLI ends a failure with "Error code: <name>" and names this code the same way in every WSLc version from
     // 3.0.3 to 3.1.0 (the WSLContainerDisabledCli test in microsoft/WSL expects it). The name is not localized.
-    private const string containersBlockedByPolicyToken = "WSLC_E_CONTAINER_DISABLED";
+    internal const string ContainersBlockedByPolicyToken = "WSLC_E_CONTAINER_DISABLED";
     private readonly WslcCommandFailureKind failureKind = Classify(details);
     public int ExitCode { get; } = exitCode;
     public WslcCommandFailureKind FailureKind => failureKind;
@@ -23,7 +23,7 @@ public sealed class WslcCommandException(int exitCode, string details)
     {
         if (details is null)
             return WslcCommandFailureKind.Unknown;
-        if (ContainsToken(details, containersBlockedByPolicyToken))
+        if (ContainsToken(details, ContainersBlockedByPolicyToken))
             return WslcCommandFailureKind.ContainersBlockedByPolicy;
         return ContainsToken(details, sessionVirtualMachineUnavailableToken)
             ? WslcCommandFailureKind.SessionVirtualMachineUnavailable

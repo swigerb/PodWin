@@ -697,6 +697,8 @@ public sealed class HumanSandboxTrialViewModelTests
         await h.Vm.RunAsync(CancellationToken.None);
 
         Assert.Equal(LocalizationTests.English.GetString("HumanSandboxTrialSlotHeld"), h.Vm.Status);
+        // Closing PodWin is the only way out that the text gives, so the text has to say it.
+        Assert.Contains("Close PodWin to release it, then start the trial again.", h.Vm.Status, StringComparison.Ordinal);
         Assert.True(h.Vm.HasError);
         Assert.Empty(h.Confirmation.Proposals);
         Assert.Equal((1, 0, 0), (h.Manager.ListCalls, h.Manager.CreateCalls, h.Manager.ExecuteCalls));

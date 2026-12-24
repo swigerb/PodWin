@@ -218,22 +218,41 @@ function Assert-HumanTrialProbeReview([string] $Command, [string] $Description) 
     Assert-ConsentReadable "Sandbox trial $Description" 'smoke:latest'
 }
 
-# The choice on screen is its name and its exact command, which is long next to a review of about 500 px at 200% text. The text
-# wraps, so the list grows to hold it: the text has to lie inside the list, whatever the size of the text. A text that the list
-# clips would lie beyond it.
+# The choice is its name and its exact command, which is long next to a review of about 500 px at 200% text. The text wraps, so
+# its item in the list grows to hold it: the text has to lie inside the item, whatever the size of the text. A text that the item
+# clips would lie beyond it. A list that is closed and can't be edited shows UI Automation no text, so the list is opened for the
+# measurement and closed again without choosing anything, and the focus goes back to Cancel, where the review opened. Only a
+# screenshot shows the choice in the box of the closed list.
 function Assert-HumanTrialProbeFits($Combo, [string] $Choice, [string] $Description) {
-    $text = Wait-ForUi {
-        $Combo.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
-            [System.Windows.Automation.PropertyCondition]::new(
-                [System.Windows.Automation.AutomationElement]::NameProperty, $Choice))
-    } "the choice '$Choice' on screen in the list of the $Description"
-    $outer = $Combo.Current.BoundingRectangle
-    $inner = $text.Current.BoundingRectangle
-    if ($inner.Left -lt $outer.Left - $dialogTolerance -or $inner.Right -gt $outer.Right + $dialogTolerance -or
-        $inner.Top -lt $outer.Top - $dialogTolerance -or $inner.Bottom -gt $outer.Bottom + $dialogTolerance) {
-        [Console]::Error.WriteLine("HumanTrialProbeCutOffFailed; $Description; Choice=$Choice; Text=$inner; List=$outer; Tolerance=$dialogTolerance")
-        throw "The choice on screen in the list of the $Description is cut off."
+    $list = $Combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+    $list.Expand()
+    try {
+        $item = Wait-ForUi { By-Name $Choice } "the choice '$Choice' in the open list of the $Description"
+        $text = Wait-ForUi {
+            $item.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+                [System.Windows.Automation.PropertyCondition]::new(
+                    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                    [System.Windows.Automation.ControlType]::Text))
+        } "the text of the choice '$Choice' in the open list of the $Description"
+        $outer = $item.Current.BoundingRectangle
+        $inner = $text.Current.BoundingRectangle
+        if ($inner.Left -lt $outer.Left - $dialogTolerance -or $inner.Right -gt $outer.Right + $dialogTolerance -or
+            $inner.Top -lt $outer.Top - $dialogTolerance -or $inner.Bottom -gt $outer.Bottom + $dialogTolerance) {
+            [Console]::Error.WriteLine("HumanTrialProbeCutOffFailed; $Description; Choice=$Choice; Text=$inner; Item=$outer; Tolerance=$dialogTolerance")
+            throw "The choice in the open list of the $Description is cut off."
+        }
     }
+    finally {
+        $list.Collapse()
+    }
+    $null = Wait-ForUi {
+        $list.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Collapsed
+    } "the list of the $Description to close after its choice was measured"
+    (Wait-ForUi { By-Id 'CloseButton' } "Cancel of the $Description").SetFocus()
+    $null = Wait-ForUi {
+        $close = By-Id 'CloseButton'
+        if ($close -and $close.Current.HasKeyboardFocus) { $close }
+    } "$Description Cancel focus after the list closed"
 }
 
 function Select-HumanTrialProbe([string] $Id, [string] $Command) {
@@ -345,15 +364,24 @@ function Assert-HumanSandboxTrialJourney([string] $Scenario) {
         return
     }
     Open-HumanSandboxTrialConsent
-    $null = Wait-HumanTrialAppearance 'IHumanSandboxTrialConfirmation' `
-        "$Scenario consent dialog"
-    if ($Scenario -ceq 'HumanTrialDecline') {
-        Invoke-Button 'CloseButton'
+    if ($Scenario -ceq 'HumanTrialBusy') {
+        # The agent's sandbox is running and holds the one slot. The slot is read before the review, so the result comes first
+        # and no review ever opens: a review would ask the person to confirm a trial that can't start.
+        $null = Wait-HumanTrialAppearance 'HumanSandboxTrialDialog' "$Scenario result dialog"
+        if (By-Id 'IHumanSandboxTrialConfirmation') {
+            throw 'A busy human trial showed its review although a running sandbox holds the slot.'
+        }
     } else {
-        Invoke-Button 'PrimaryButton'
+        $null = Wait-HumanTrialAppearance 'IHumanSandboxTrialConfirmation' `
+            "$Scenario consent dialog"
+        if ($Scenario -ceq 'HumanTrialDecline') {
+            Invoke-Button 'CloseButton'
+        } else {
+            Invoke-Button 'PrimaryButton'
+        }
+        $null = Wait-HumanTrialAppearance 'HumanSandboxTrialDialog' `
+            "$Scenario result dialog"
     }
-    $null = Wait-HumanTrialAppearance 'HumanSandboxTrialDialog' `
-        "$Scenario result dialog"
     Assert-HumanSandboxTrialResult $Scenario
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id 'HumanSandboxTrialDialog') } `

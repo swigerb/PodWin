@@ -414,8 +414,9 @@ public sealed partial class NativeSmokeRuntimeTests
             Assert.Contains("(Get-ContainerRunReviewEnvironmentText)", journey, StringComparison.Ordinal);
         }
 
-        Assert.Equal(1, Regex.Count(source, "ContainerRunReviewEnvironmentHidden"));
-        Assert.Equal(1, Regex.Count(source, "ContainerRunReviewEnvironmentVisible"));
+        // Other journeys build the box of their own review with their own names, so only the names of this form are counted.
+        Assert.Equal(1, Regex.Count(source, @"'ContainerRunReviewEnvironmentHidden'\) -f 'API_TOKEN'"));
+        Assert.Equal(1, Regex.Count(source, @"'ContainerRunReviewEnvironmentVisible'\) -f 'MODE'"));
     }
 
     // The form that the journey fills in with every group, as the review and the fixture's Run take it.

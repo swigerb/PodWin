@@ -449,6 +449,7 @@ public sealed partial class NetworksViewModel(
         IsBusy = true;
         State = NetworkInventoryState.Confirming;
         Status = strings.GetString("NetworksConfirming");
+        string? settledCreate = null;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -493,19 +494,21 @@ public sealed partial class NetworksViewModel(
             capturedAt = now();
             State = NetworkInventoryState.Ready;
             Status = SnapshotCaption();
-            Outcome.NoteRefreshed(target, capturedAt, ObservedResult(target));
+            if (Outcome.NoteRefreshed(target, capturedAt, ObservedResult(target)))
+                settledCreate = SettledCreate(target);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             State = NetworkInventoryState.Canceled;
             Status = strings.GetString("NetworksCanceled");
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            // Runtime payloads and endpoint metadata must not escape through diagnostics.
+            // Runtime payloads and endpoint metadata must not escape through diagnostics. A refusal of WSLc is the exception:
+            // it is one plain sentence, and it says why the read failed.
             ClearInventory();
             State = NetworkInventoryState.Failed;
-            Status = strings.GetString("NetworksReadFailed");
+            Status = PolicyRefusal.Message(strings, exception) ?? strings.GetString("NetworksReadFailed");
             Outcome.NoteRefreshFailed(target);
         }
         finally
@@ -513,6 +516,11 @@ public sealed partial class NetworksViewModel(
             IsBusy = false;
             Filter();
         }
+
+        // The list is final now, so the row that it shows is the one that the page brings into view, as when the list was
+        // read at once.
+        if (settledCreate is not null)
+            ShowCreated(settledCreate);
     }
 
     public void Apply(NetworkMutationInventory snapshot, RuntimeCapabilityContext capabilities)
@@ -583,9 +591,9 @@ public sealed partial class NetworksViewModel(
         }
         catch (CommandNotStartedException stopped)
         {
-            // A check ended it before the command, so nothing was changed and there is no list to read again.
-            Outcome.Show(new OperationReport(OperationResult.NotStarted, strings.GetString("NetworksDeleteFailed"),
-                CommandNotStartedText.For(strings, stopped.Reason)), connectedSession);
+            // A check ended it before the command, so nothing was changed and there is no list to read again. A refusal
+            // of WSLc because of policy says so in its own words.
+            Outcome.Show(CommandNotStartedText.Report(strings, "NetworksDeleteFailed", stopped), connectedSession);
             return false;
         }
         catch

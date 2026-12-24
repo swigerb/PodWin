@@ -541,18 +541,26 @@ public sealed class ConsentDialogContractTests
             Assert.DoesNotContain("StackPanel", code);
             Assert.DoesNotContain("ConsentLayout.Build(", code);
         }
-        // Everything else puts the view straight into its dialog. The review of a shell gives it the choice to show inside of itself,
-        // so nothing sits beside the view there either.
+        // Everything else puts the view straight into its dialog, as the content of the dialog with nothing beside it. A control that
+        // belongs with the view goes into the view: the shell choice of the Open shell review sits between the facts and the
+        // explanation, inside the part that scrolls.
         var builders = Directory.EnumerateFiles(
                 Path.Combine(SourceTree.Root(), "src", "PodWin.App"), "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Contains(@"\obj\", StringComparison.Ordinal) &&
                 !path.Contains(@"\bin\", StringComparison.Ordinal))
             .Where(path => Regex.IsMatch(
                 SourceTree.StripCommentsAndLiterals(File.ReadAllText(path)), @"\bConsentLayout\.Build\("))
-            .Select(path => Path.GetFileName(path)!)
-            .Order(StringComparer.Ordinal)
+            .OrderBy(path => Path.GetFileName(path), StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(["ConsentLayout.cs", "ContentDialogPresenter.cs", "ShellReviewDialog.cs"], builders);
+        Assert.Equal(
+            ["ConsentLayout.cs", "ContentDialogPresenter.cs", "ShellReviewDialog.cs"],
+            builders.Select(path => Path.GetFileName(path)!).ToArray());
+        foreach (var path in builders.Where(path => Path.GetFileName(path) != "ConsentLayout.cs"))
+        {
+            var code = SourceTree.StripCommentsAndLiterals(File.ReadAllText(path));
+            Assert.Matches(@"Content\s*=\s*ConsentLayout\.Build\(", code);
+            Assert.DoesNotContain("StackPanel", code);
+        }
     }
 
     [Fact]

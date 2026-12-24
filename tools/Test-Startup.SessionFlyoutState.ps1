@@ -216,12 +216,19 @@ function Format-OutcomeScroll($Scroll) {
 }
 
 # How the Images page split its height, for a failed run to print: the cap that the controls got, the usual one, the page's
-# height and whether a result is open. Empty for any other page.
+# height and whether a result is open, and what the viewer of the controls measured for itself: its own height, the height
+# of what it shows, its content, where it is scrolled, and for each parent up to the page "type:height:clip:past", the
+# height of the parent, the height of its clip, and how far the bottom of the viewer reaches past it. A viewer that is
+# higher than what shows, or a parent that cuts it, is what this tells. Empty for any other page.
 function Format-OutcomePageSplit([string] $Id) {
     if ($Id -ne 'ImagesOutcome' -or -not (Get-Command Get-ImagesSplit -ErrorAction SilentlyContinue)) { return '' }
     $page = Get-ImagesSplit
     if (-not $page) { return '' }
-    '; Split=[Cap={0}; Usual={1}; Host={2}; ResultOpen={3}]' -f $page.Cap, $page.Usual, $page.Host, $page.ResultOpen
+    $viewer = if ($page.Viewer) {
+        '; Viewer=[Actual={0}; Port={1}; Extent={2}; Offset={3}; Clips={4}]' -f
+            $page.Viewer.Actual, $page.Viewer.Port, $page.Viewer.Extent, $page.Viewer.Offset, $page.Viewer.Clips
+    } else { '' }
+    '; Split=[Cap={0}; Usual={1}; Host={2}; ResultOpen={3}{4}]' -f $page.Cap, $page.Usual, $page.Host, $page.ResultOpen, $viewer
 }
 
 function Test-OutcomeFramingMet([string] $Mode, $Reading) {
@@ -274,7 +281,7 @@ function Assert-OutcomeFraming(
     $reading = Read-OutcomeFraming $Id $Title $Message $Framing $OffersRefresh
     if (-not (Test-OutcomeFramingMet $Mode $reading)) {
         $detail = if ($reading) { Format-OutcomeFramingDetail $reading } else { 'the result is gone' }
-        [Console]::Error.WriteLine("OutcomeFramingFailed; Label=$Label; Mode=$Mode; $detail")
+        [Console]::Error.WriteLine("OutcomeFramingFailed; Label=$Label; Mode=$Mode; $detail$(Format-OutcomePageSplit $Id)")
         throw "The $Label result did not stay in view as '$Mode' requires after the page settled."
     }
     Write-Host ('MEASURED: the {0} result, framing {1}: view={2}; title {3:F0} DIP from the top; bottom edge {4:F0} DIP below its last line; buttons whole={5}; button beside the text={6}.' -f

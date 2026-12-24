@@ -29,6 +29,10 @@ public sealed partial class NetworksViewModel
     partial void OnIsBusyChanged(bool value) => NotifyCreateChanged();
 
     /// <summary>The new row is in the list after a successful create. The page brings it into view.</summary>
+    /// <remarks>
+    /// It is also raised for the read that settles a create whose list read failed or didn't show the network yet, because
+    /// that is the first time that the list can show the row.
+    /// </remarks>
     public event EventHandler<NetworkListItem>? CreatedRowShown;
 
     /// <summary>A menu item or a button may start a delete only while nothing else of the window is running.</summary>
@@ -167,9 +171,9 @@ public sealed partial class NetworksViewModel
         }
         catch (CommandNotStartedException stopped)
         {
-            // A check ended it before the command, so nothing was changed and there is no list to read again.
-            Outcome.Show(new OperationReport(OperationResult.NotStarted, strings.GetString("NetworksCreateFailed"),
-                CommandNotStartedText.For(strings, stopped.Reason)), connectedSession);
+            // A check ended it before the command, so nothing was changed and there is no list to read again. A refusal
+            // of WSLc because of policy says so in its own words.
+            Outcome.Show(CommandNotStartedText.Report(strings, "NetworksCreateFailed", stopped), connectedSession);
             return false;
         }
         catch
@@ -242,6 +246,14 @@ public sealed partial class NetworksViewModel
         unconfirmedCreate is { } pending && read == connectedSession
             ? CreateReport(pending.Status, pending.Name,
                 (observedItems ?? []).Any(row => string.Equals(row.Name, pending.Name, StringComparison.Ordinal)))
+            : null;
+
+    // The network that a read settled, when the list shows it. It is called only for the read that settled the result, so
+    // the page brings the row into view once. A create that WSLc left unknown is not called created, and shows no row.
+    private string? SettledCreate(RuntimeSession read) =>
+        unconfirmedCreate is { Status: ResourceCreateStatus.Succeeded } pending && read == connectedSession &&
+        (observedItems ?? []).Any(row => string.Equals(row.Name, pending.Name, StringComparison.Ordinal))
+            ? pending.Name
             : null;
 
     // The new row must be on screen. A filter that hides it is cleared, because a created network that can't be seen

@@ -2400,6 +2400,40 @@ Metadata:
   <data name="WslcFailureWslUpdateNeeded" xml:space="preserve"><value>The installed version of WSL is too old for this action. Run wsl --update in a terminal, then try again.</value></data>
   <data name="WslcFailureContainersBlocked" xml:space="preserve"><value>Your organization has turned off WSL containers on this PC. Contact your administrator.</value></data>
   <data name="WslcFailureRegistryBlocked" xml:space="preserve"><value>Your organization does not allow images from this registry. Use an allowed registry, or contact your administrator.</value></data>
+  <data name="ManagedPolicyHeading" xml:space="preserve"><value>Managed by your organization</value></data>
+  <data name="ManagedPolicyCaption" xml:space="preserve"><value>Your organization sets these WSL policies. PodWin reads them when this page opens, when you choose Refresh, when you open Pull image, and when it checks for sessions. It never changes them.</value></data>
+  <data name="ManagedPolicyContainersLabel" xml:space="preserve"><value>WSL containers</value></data>
+  <data name="ManagedPolicyPrivilegedLabel" xml:space="preserve"><value>Privileged containers</value></data>
+  <data name="ManagedPolicyRegistriesLabel" xml:space="preserve"><value>Allowed registries</value></data>
+  <data name="ManagedPolicyStateAllowed" xml:space="preserve"><value>Allowed</value></data>
+  <data name="ManagedPolicyStateBlocked" xml:space="preserve"><value>Blocked</value></data>
+  <data name="ManagedPolicyStateNotConfigured" xml:space="preserve"><value>Not configured</value></data>
+  <data name="ManagedPolicyStateCouldNotRead" xml:space="preserve"><value>Couldn't read</value></data>
+  <data name="ManagedPolicyContainersBlocked" xml:space="preserve"><value>Your organization turned off WSL containers. Contact your administrator if you need them.</value></data>
+  <data name="ManagedPolicyContainersNotConfigured" xml:space="preserve"><value>No rule is set, so WSL allows containers.</value></data>
+  <data name="ManagedPolicyPrivilegedNote" xml:space="preserve"><value>PodWin never starts privileged containers.</value></data>
+  <data name="ManagedPolicyRegistriesNotConfigured" xml:space="preserve"><value>No list is set, so WSL pulls images from any registry.</value></data>
+  <data name="ManagedPolicyRegistriesAllowedOne" xml:space="preserve"><value>WSL pulls images only from this registry.</value></data>
+  <data name="ManagedPolicyRegistriesAllowedMany" xml:space="preserve"><value>WSL pulls images only from these {0} registries.</value></data>
+  <data name="ManagedPolicyCouldNotRead" xml:space="preserve"><value>PodWin couldn't read this policy. WSLc decides what happens.</value></data>
+  <data name="ManagedPolicyReasonAccessDenied" xml:space="preserve"><value>Windows refused access to it.</value></data>
+  <data name="ManagedPolicyReasonWrongType" xml:space="preserve"><value>Its value has the wrong type.</value></data>
+  <data name="ManagedPolicyReasonInvalidValue" xml:space="preserve"><value>Its value is not 0 or 1.</value></data>
+  <data name="ManagedPolicyReasonFailed" xml:space="preserve"><value>Windows couldn't read it.</value></data>
+  <data name="ManagedPolicyRowName" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="ManagedPolicyRowNameDetail" xml:space="preserve"><value>{0}: {1}. {2}</value></data>
+  <data name="ManagedPolicyRefresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="ManagedPolicyRefreshName" xml:space="preserve"><value>Refresh organization policy</value></data>
+  <data name="ManagedPolicyCopyList" xml:space="preserve"><value>Copy list</value></data>
+  <data name="ManagedPolicyCopyListName" xml:space="preserve"><value>Copy list of allowed registries</value></data>
+  <data name="ManagedPolicyCopied" xml:space="preserve"><value>Copied the list of allowed registries.</value></data>
+  <data name="ManagedPolicyCopyFailed" xml:space="preserve"><value>Couldn't copy the list.</value></data>
+  <data name="ManagedPolicyRead" xml:space="preserve"><value>Last read: {0}.</value></data>
+  <data name="ManagedSetupContainersBlocked" xml:space="preserve"><value>Your organization turned off WSL containers on this PC (policy "Allow WSL container"). PodWin can't create a session. Contact your administrator, then choose Check again.</value></data>
+  <data name="EnvironmentDiagnosticsPolicyContainers" xml:space="preserve"><value>WSL containers policy</value></data>
+  <data name="EnvironmentDiagnosticsPolicyPrivileged" xml:space="preserve"><value>Privileged containers policy</value></data>
+  <data name="EnvironmentDiagnosticsPolicyRegistries" xml:space="preserve"><value>Registry allowlist policy</value></data>
+  <data name="EnvironmentDiagnosticsPolicyConfigured" xml:space="preserve"><value>Configured</value></data>
   <data name="AgentSandboxSettingsScopeHeader.Text" xml:space="preserve"><value>Listener and network</value></data>
   <data name="AgentSandboxSettingsCpuHeader.Text" xml:space="preserve"><value>Sandbox CPUs</value></data>
   <data name="AgentSandboxSettingsCpuDescription.Text" xml:space="preserve"><value>Virtual processors for each new agent sandbox.</value></data>
