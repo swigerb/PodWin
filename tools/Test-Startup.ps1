@@ -568,6 +568,8 @@ $missingGuideDirectory = $null
 $missingGuideOwned = $false
 # Set from the running app once the shell is ready.
 $script:NativeSmokeChannel = $null
+# Set by a journey that puts a value on screen that must not be saved, until the value is gone (Suspend-FailureCapture).
+$script:failureCaptureHold = $null
 # A crash of the NativeSmoke build leaves a record in the file that this run names in PODWIN_SMOKE_CRASH_RECORD: the exception
 # type, its HRESULT, message and stack. The crash dialog keeps the process alive, so without the record a run would go on and fail
 # with whatever it finds next. The path is new for each run, so a record is always this run's.
@@ -2496,6 +2498,8 @@ catch {
         try { Save-DetailsScreenshot 'details-failure' }
         catch { [Console]::Error.WriteLine('Synthetic window failure capture unavailable.') }
     }
+    # The window as it was when the journey failed, for every journey. It never hides the failure that follows.
+    try { Save-FailureCapture } catch { [Console]::Error.WriteLine('Failure capture unavailable.') }
     [Console]::Error.WriteLine("Startup smoke failed during ${phase}; exception details were withheld.")
     $innermostException = $failure.Exception
     while ($innermostException.InnerException) {

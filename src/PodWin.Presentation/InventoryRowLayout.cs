@@ -29,6 +29,19 @@ public static class InventoryRowLayout
     /// </summary>
     public static bool IsUsableColumnWidth(double width) => double.IsFinite(width) && width > 0;
 
+    /// <summary>
+    /// The width that a stacked row reports to its list. It takes the room that it is given. A list measures a row that is
+    /// not on screen without any limit, to learn where the row goes before it scrolls there, and a row that answers with
+    /// an infinite width breaks that layout: the list fails with an unspecified error, and PodWin closes. Without a limit
+    /// the row reports the width that its content needs.
+    /// </summary>
+    public static double StackedDesiredWidth(double availableWidth, double contentWidth)
+    {
+        if (double.IsFinite(availableWidth))
+            return Math.Max(0, availableWidth);
+        return double.IsFinite(contentWidth) ? Math.Max(0, contentWidth) : 0;
+    }
+
     /// <summary>The width shared by every detail's label. Labels never take more than half of the row.</summary>
     public static double LabelWidth(IEnumerable<double> naturalWidths, double rowWidth, double spacing)
     {

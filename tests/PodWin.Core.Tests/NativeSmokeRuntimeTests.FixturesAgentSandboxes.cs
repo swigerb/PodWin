@@ -699,6 +699,12 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("$element.Current.Name -ceq $ExpectedText", whole, StringComparison.Ordinal);
         Assert.Contains("StartsWith('NativeSmokeTextLayout;', [StringComparison]::Ordinal)", whole, StringComparison.Ordinal);
         Assert.Contains("Assert-NativeSmokeTextElementFits $badge $Label", whole, StringComparison.Ordinal);
+        // The page stands where the last step left it, and UI Automation gives an element that is scrolled out of view an empty
+        // rectangle. The status is scrolled into view first, without moving the focus; the oracle of Test-StartupDiagnostics
+        // runs the check against a badge that is out of view.
+        var scrolled = whole.IndexOf("Wait-InViewport $find \"$Label in view\" -PreserveFocus", StringComparison.Ordinal);
+        var measured = whole.IndexOf("Assert-NativeSmokeTextElementFits $badge $Label", StringComparison.Ordinal);
+        Assert.True(scrolled >= 0 && measured > scrolled, "the status is scrolled into view without moving the focus before it is measured");
 
         var journey = FunctionBody(source, "function Assert-AgentSandboxMcpEnableJourney {");
         var off = journey.IndexOf(
