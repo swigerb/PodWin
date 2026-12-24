@@ -46,8 +46,10 @@ public sealed class ContainerShellJourneyContractTests
         var press = Function(journey, "Invoke-ContainerShellAccessKey");
 
         Assert.DoesNotContain("NOTE", journey, StringComparison.Ordinal);
-        Assert.Equal(2, Regex.Count(press, @"Send-Chord"));
-        Assert.Contains("[uint16] 0x12", press, StringComparison.Ordinal);
+        // The key alone, as a person presses it in an open menu: Alt can close the menu before the letter arrives.
+        Assert.Equal(1, Regex.Count(press, @"Send-Chord"));
+        Assert.Contains("Send-Chord ([uint16[]] @()) ([uint16] [char] $key)", press, StringComparison.Ordinal);
+        Assert.DoesNotContain("0x12", press, StringComparison.Ordinal);
         Assert.Contains("opened no Open shell review", press, StringComparison.Ordinal);
         Assert.Contains("throw", press, StringComparison.Ordinal);
         Assert.Contains("Invoke-ContainerShellAccessKey 'Open shell in the row menu'", journey, StringComparison.Ordinal);
@@ -94,6 +96,29 @@ public sealed class ContainerShellJourneyContractTests
             "Invoke-Button 'DisconnectButton'",
             "Invoke-Button 'PrimaryButton'",
             "SessionFlyoutBadgeDetachedRunning");
+    }
+
+    [Fact]
+    public void TheReviewOfTheJourneyIsMeasuredWithItsLongestReasonShowingAndBeforeThePathIsChanged()
+    {
+        var review = Function(Journey(), "Assert-ContainerShellReview(");
+
+        // A path without a slash gives the longest reason, so the review is as tall as it gets: this is where it has to fit.
+        AssertInOrder(
+            review,
+            "Set-ContainerShellPath 'bin/sh'",
+            "'the message for a path that is not absolute'",
+            "'Open shell to refuse a path that is not absolute'",
+            "Assert-DialogGeometry 'Open shell review'",
+            "Set-ContainerShellPath ' /usr/bin/zsh'");
+        var geometry = Regex.Match(
+            review,
+            @"Assert-DialogGeometry 'Open shell review' '[A-Za-z]+' ` -Ids @\((?<ids>[^)]*)\) ` -Buttons @\((?<buttons>[^)]*)\)");
+        Assert.True(geometry.Success, "The review is not measured with the ids and the buttons that it has to show.");
+        foreach (var id in new[] { "ContainerShellChoices", "ContainerShellPath", "ContainerShellPathMessage", "ConsentExplanation" })
+            Assert.Contains($"'{id}'", geometry.Groups["ids"].Value, StringComparison.Ordinal);
+        foreach (var button in new[] { "PrimaryButton", "CloseButton" })
+            Assert.Contains($"'{button}'", geometry.Groups["buttons"].Value, StringComparison.Ordinal);
     }
 
     [Fact]

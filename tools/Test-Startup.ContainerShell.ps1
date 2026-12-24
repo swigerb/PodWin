@@ -88,19 +88,15 @@ function Assert-ContainerShellExposedAccessKey($Item, [string] $Description) {
     }
 }
 
-# The access key opens the review while the menu is open: the key alone, or with Alt, as people press it. A menu item
-# without the key, or with another one, opens nothing, and this fails.
+# The access key opens the review while the menu is open, pressed alone, as a person does in an open menu. Alt is not pressed
+# first: in an open menu it can close the menu before the letter arrives. A menu item without the key, or with another one,
+# opens nothing, and this fails.
 function Invoke-ContainerShellAccessKey([string] $Description) {
     $key = Get-ResourceValue 'ContainerShellAction.AccessKey'
     if ($key -cnotmatch '^[A-Z0-9]$') { throw "$Description has the access key '$key', which is not one letter or digit." }
-    $code = [uint16] [char] $key
     Initialize-KeyboardInput
-    Send-Chord ([uint16[]] @()) $code
-    $review = Wait-ForUiOptional { By-Id 'ContainerShellReviewDialog' } 3000
-    if (-not $review) {
-        Send-Chord ([uint16[]] @([uint16] 0x12)) $code
-        $review = Wait-ForUiOptional { By-Id 'ContainerShellReviewDialog' } 3000
-    }
+    Send-Chord ([uint16[]] @()) ([uint16] [char] $key)
+    $review = Wait-ForUiOptional { By-Id 'ContainerShellReviewDialog' } 5000
     if (-not $review) { throw "${Description}: the access key $key opened no Open shell review." }
     return $review
 }
@@ -217,6 +213,12 @@ function Assert-ContainerShellReview([string] $ContainerId, [string] $Name, [str
     $invalid = Get-ExpectedUiText ((Get-ResourceValue 'ContainerShellPathInvalid') -f 255)
     $null = Wait-ForUi { Test-ContainerShellPathMessage $invalid } 'the message for a path that is not absolute'
     $null = Wait-ForUi { Test-ContainerShellPrimary $false } 'Open shell to refuse a path that is not absolute'
+    # The review is as tall as it gets here, with the longest reason beside the path. At 200% text this is the check that the
+    # choices, the path, its reason, the explanation and both buttons fit. This journey keeps the default appearance, so the
+    # label only names it and the background is not measured.
+    Assert-DialogGeometry 'Open shell review' 'Default' `
+        -Ids @('ContainerShellChoices', 'ContainerShellPath', 'ContainerShellPathMessage', 'ConsentExplanation') `
+        -Buttons @('PrimaryButton', 'CloseButton')
     # What runs is exactly what the review shows: a space at an end, or a control character such as a tab, is refused with
     # its own reason beside the field, and Open shell stays off.
     Set-ContainerShellPath ' /usr/bin/zsh'
