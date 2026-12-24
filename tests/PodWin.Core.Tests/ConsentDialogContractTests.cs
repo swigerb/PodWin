@@ -336,6 +336,32 @@ public sealed class ConsentDialogContractTests
             "ShowOwnedAsync must call ApplyConfirmationButtonResources(dialog) before await dialog.ShowAsync().");
     }
 
+    // The dialog of Load archive is shown for its owner, and WinUI gives the first focus to the scrolling area of its content when it
+    // opens. So the presenter holds the focus on Cancel for it, as it does for a consent, but only for a dialog that is shown with a
+    // kind that asks for it and has Cancel as its default. The kind of every other owned dialog is Standard.
+    [Fact]
+    public void ShowOwnedAsyncHoldsTheFocusOnCancelOnlyForADialogOfAKindThatAsksForIt()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var owned = ExtractMethodBody(source,
+            "public static async Task<bool> ShowOwnedAsync<T>(");
+
+        Assert.Matches(
+            @"public static async Task<bool> ShowOwnedAsync<T>\([^{]*bool givesResult = false,\s*" +
+            @"ContentDialogPresentationKind kind = ContentDialogPresentationKind\.Standard\)",
+            source);
+        Assert.Matches(
+            @"using var initialCloseFocus = ContentDialogInitialCloseFocusAttachment\.Attach\(\s*" +
+            @"kind,\s*dialog\.DefaultButton == ContentDialogButton\.Close,\s*" +
+            @"\(\) => InitialCloseFocus\.Attach\(dialog, cancellationToken\)\);",
+            owned);
+        // The hold is in place before the dialog opens, because the first focus is given when it does.
+        Assert.True(
+            owned.IndexOf("using var initialCloseFocus", StringComparison.Ordinal) is var attach and > 0 &&
+            attach < owned.IndexOf("await dialog.ShowAsync();", StringComparison.Ordinal),
+            "ShowOwnedAsync attaches the hold of the focus before it opens the dialog.");
+    }
+
     [Fact]
     public void SessionEventsDialogOwnsNeutralButtonResourcesWithoutChangingShowOwnedCallers()
     {

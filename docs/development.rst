@@ -2000,8 +2000,11 @@ real WSLc session.
 archive, and ``ImageLoadDialog`` only shows it. It has four steps: *Choose* (the file, its
 size and the session, nothing read), *Checking* (progress in bytes, **Stop**), *Facts* (what
 the file holds, the space, the consent) and *Refused* (the reason, and **Choose another
-file**). Cancel is the default button in every step, and the dialog puts the focus on it
-after each change of step. The first button stays off after each change of step, so that the
+file**). Cancel is the default button in every step. The dialog puts the focus on it after each
+change of step, and ``ContentDialogPresenter.ShowOwnedAsync`` holds it there when the dialog
+opens (the ``ImageMutation`` kind, as for a consent), because WinUI gives the first focus to
+the scrolling area of the content once the dialog has opened. The first button stays off
+after each change of step, so that the
 second click of a double click does not press the button of the next step: ``StepGuard``
 holds it for the double-click time of Windows (``DoubleClickGuard`` reads it with
 ``GetDoubleClickTime``, at most one second), ``CanPrimary`` is false while it holds, and

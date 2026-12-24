@@ -1632,7 +1632,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             }
             using var dialogModel = model.CreateDialog(pick, target, ports, token, DoubleClickGuard.Create());
             var shown = await ContentDialogPresenter.ShowOwnedAsync(
-                Root.XamlRoot, () => new ImageLoadDialog(dialogModel), null, token);
+                Root.XamlRoot, () => new ImageLoadDialog(dialogModel), null, token,
+                kind: ContentDialogPresentationKind.ImageMutation);
             if (dialogModel.TakeHandover() is { } handover)
                 return new(pick, handover);
             token.ThrowIfCancellationRequested();

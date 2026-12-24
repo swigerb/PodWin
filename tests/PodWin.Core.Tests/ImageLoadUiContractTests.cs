@@ -462,7 +462,8 @@ public sealed class ImageLoadUiContractTests
             "if (pick.Length <= 0) { model.ShowRefusal(strings.GetString(\"ImageLoadSourceRejected\"), target); return null; }",
             "if (pick.Length > ImageLoadLimits.MaximumArchiveBytes) { model.ShowRefusal(model.TooLargeMessage, target); return null; }",
             "using var dialogModel = model.CreateDialog(pick, target, ports, token, DoubleClickGuard.Create());",
-            "await ContentDialogPresenter.ShowOwnedAsync( Root.XamlRoot, () => new ImageLoadDialog(dialogModel), null, token);",
+            "await ContentDialogPresenter.ShowOwnedAsync( Root.XamlRoot, () => new ImageLoadDialog(dialogModel), null, token, " +
+            "kind: ContentDialogPresentationKind.ImageMutation);",
             "if (dialogModel.TakeHandover() is { } handover) return new(pick, handover);",
             "token.ThrowIfCancellationRequested();",
             "if (!shown || dialogModel.Result != ImageLoadDialogResult.ChooseAnother) return null;"
