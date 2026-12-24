@@ -38,6 +38,45 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task NativeSmokeImageTagFakeHoldsAndTakesNamesTheWayWslcListsThem()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.ImageTagArgument]);
+        using var lease = fake.CreateNew(NativeSmokeRuntime.OwnedRequest);
+        using var owner = fake.Create(NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedStoragePath);
+        owner.Start();
+        var session = new RuntimeSession(70, "PodWin");
+        const string freeLong = "docker.io/library/podwin-long:latest";
+        var port = new NativeSmokeImageMutationPort(fake, session, NativeSmokeRuntime.TagFreeHubName);
+        var inventory = await port.ReadInventoryAsync(default);
+
+        // Another image holds held:hub, and every spelling of it is that name.
+        foreach (var spelling in new[]
+                 {
+                     "held:hub", "library/held:hub", "docker.io/library/held:hub", "index.docker.io/library/held:hub"
+                 })
+        {
+            Assert.Equal(NativeSmokeRuntime.TagHeldHubImageId,
+                ImageTagHolder.Of(inventory, NativeSmokeRuntime.SmokeImageId, spelling)!.Id);
+            Assert.Throws<ArgumentException>(() =>
+                ImageMutationPlanner.CreateTagPlan(inventory, NativeSmokeRuntime.SmokeImageId, spelling));
+        }
+
+        // The fake takes only a name that is written the way WSLc lists it: a caller that sends the typed spelling fails.
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await port.TagImageAsync(NativeSmokeRuntime.SmokeImageId, freeLong, default));
+        Assert.DoesNotContain("owned:image-tag", fake.Trace, StringComparison.Ordinal);
+
+        // The plan of a long spelling is the listed name, so that is what goes out, and the list shows it afterwards.
+        var plan = ImageMutationPlanner.CreateTagPlan(inventory, NativeSmokeRuntime.SmokeImageId, freeLong);
+        Assert.Equal(NativeSmokeRuntime.TagFreeHubName, plan.TargetReference);
+        var service = new ImageMutationService(port);
+        Assert.True((await service.ExecuteAsync(plan, service.Confirm(plan), default)).IsSuccess);
+        var after = await port.ReadInventoryAsync(default);
+        Assert.Contains(after.Images, image => image.Id == NativeSmokeRuntime.SmokeImageId &&
+            image.Repository == "podwin-long" && image.Tag == "latest");
+    }
+
+    [Fact]
     public async Task NativeSmokeImageLoadRunsAloneAndRecordsCleanupForEveryPath()
     {
         var error = Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
