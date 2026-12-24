@@ -527,8 +527,12 @@ public sealed class ConsentDialogContractTests
         Assert.Contains(
             "internal FrameworkElement EndOfText => (FrameworkElement)RootPanel.Children[RootPanel.Children.Count - 1];",
             SourceTree.Read(@"src\PodWin.App\ConsentLayoutView.xaml.cs"), StringComparison.Ordinal);
-        // The layout only removes parts that a dialog does not have. Nothing is added after the explanation.
-        Assert.DoesNotMatch(@"RootPanel\.Children\.(Add|Insert)\(", SourceTree.ReadCode(@"src\PodWin.App\ConsentLayoutView.xaml.cs"));
+        // The layout removes parts that a dialog does not have. A control that a caller brings (the choice of a shell) goes in front
+        // of the explanation, so that nothing is added after it and the explanation stays the last element.
+        var code = SourceTree.ReadCode(@"src\PodWin.App\ConsentLayoutView.xaml.cs");
+        Assert.DoesNotMatch(@"RootPanel\.Children\.Add\(", code);
+        foreach (Match insert in Regex.Matches(code, @"RootPanel\.Children\.Insert\((?<at>[^,]+),"))
+            Assert.Equal("RootPanel.Children.IndexOf(ExplanationText)", insert.Groups["at"].Value.Trim());
     }
 
     // The part of the gate that WinUI has to run: a text that asks to be read but has no end to measure is not left without a
