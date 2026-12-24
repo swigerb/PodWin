@@ -67,11 +67,15 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         // The toolbar wraps with the width of the page and the length of the labels, so the line of the Pull and Load buttons
         // is not always its last one.
         ImagesOutcomeBar.RevealButtons = [ImagesPullOpenButton, ImagesLoadOpenButton];
-        ImagesOutcomeBar.SizeChanged += (_, _) => UpdateImagesControlsCap();
-        // The toolbar above an open result wraps with the width of the page, the length of its labels and the style of its
-        // buttons. When it grows, the result moves down without changing size, and the room that the controls need goes
-        // with it.
-        ImagesToolbar.SizeChanged += (_, _) => UpdateImagesControlsCap();
+        // Everything above the list is one stack: the toolbar, which wraps with the width of the page, the length of its labels
+        // and the style of its buttons, the bar that tells that the session changed, and the result. When any of them opens,
+        // closes, wraps or grows, the result moves or changes size, and the room that the controls need goes with it. So the
+        // cap follows the stack, and a result whose reveal already ran out is brought into view again.
+        ImagesControlsStack.SizeChanged += (_, _) =>
+        {
+            UpdateImagesControlsCap();
+            ImagesOutcomeBar.Reframe();
+        };
         ImagesOutcomeBar.ResultChanged += (_, _) =>
         {
             ImagesOutcomeBar.UpdateLayout();
@@ -83,8 +87,6 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         // start, unless the person took over.
         ImagesOutcomeBar.ReframesResult = true;
         ImagesControlsViewport.SizeChanged += (_, _) => ImagesOutcomeBar.Reframe();
-        ImagesToolbar.SizeChanged += (_, _) => ImagesOutcomeBar.Reframe();
-        ImagesOutcomeBar.SizeChanged += (_, _) => ImagesOutcomeBar.Reframe();
     }
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {

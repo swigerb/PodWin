@@ -33,7 +33,8 @@ public sealed partial class OutcomeBar : UserControl
     // that scrolls leaves only a view that moved. Focus that assistive technology moves through UI Automation is
     // programmatic, like the app's own Focus() calls, and raises no key or click, so nothing tells the two apart and it keeps
     // the reveal until the window runs out. A page that changes the room of its result later (ReframesResult) gets the result
-    // shown again when that happens and when the page is back, until the person takes over.
+    // shown again when that happens and when the page is back, until the person takes over, and it keeps listening for the
+    // person for as long as the result is open: the one who scrolls away after the window ran out is not pulled back.
     private static readonly TimeSpan revealInterval = TimeSpan.FromMilliseconds(50);
     // WinUI removes a routed handler by the COM object that it was given, and every new delegate is a new COM object.
     // So the delegates that were added are the ones that are removed.
@@ -293,7 +294,9 @@ public sealed partial class OutcomeBar : UserControl
         }, StopReveal));
     }
 
-    // Ends the checks and keeps what the bar owes: the bar left the window, or a new window starts.
+    // Ends the checks and keeps what the bar owes: the bar left the window, or a new window starts. A page that changes the room
+    // of its result keeps listening for the person while the result is open (KeepsWatching): the person who scrolls away after
+    // the window ran out must not be pulled back by the next change of room.
     private void StopReveal()
     {
         revealGeneration++;
@@ -305,22 +308,28 @@ public sealed partial class OutcomeBar : UserControl
         revealTimer = null;
         revealWindow = null;
         revealLook = null;
-        UnwatchInput();
+        if (!KeepsWatching)
+            UnwatchInput();
     }
 
-    // Over for good: the person took over, or the result went. Nothing is left to show when the bar is back.
+    // A window that is closing is asked nothing: its elements may be gone, and this runs as the stop of a late tick.
+    private bool KeepsWatching =>
+        !AppShutdown.HasBegun && pendingReveal.KeepsWatching(ReframesResult, Bar.IsOpen, IsLoaded);
+
+    // Over for good: the result went. Nothing is left to show when the bar is back, and nobody is listened to.
     private void EndReveal()
     {
         StopReveal();
         pendingReveal.Pay();
+        UnwatchInput();
     }
 
     // The person scrolled, clicked or typed in the page, or the view moved by itself: it is theirs now. Nothing shows the
-    // result again, not a new room and not the page's return, until another result opens.
+    // result again, not a new room and not the page's return, until another result opens, and nobody is listened to.
     private void TakeOver()
     {
-        StopReveal();
         pendingReveal.TakeOver();
+        StopReveal();
     }
 
     // The bar is back in the window. A page that comes back lays itself out before its bar has loaded, and a bar that has

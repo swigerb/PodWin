@@ -124,6 +124,41 @@ public sealed class PendingRevealTests
         Assert.True(reveal.CanReframe(resultIsOpen: true, windowIsClosing: false));
     }
 
+    // The window ran out, but the page still changes the room of its result later. The person who scrolls away after that
+    // must still be heard, or the next change of room pulls them back: until the result closes, the bar leaves the window,
+    // or the person took over. A window that is closing is not asked (the bar checks that before it touches an element).
+    [Fact]
+    public void ABarThatReframesKeepsListeningForThePersonAfterItsWindowRanOutWhileItsResultIsOpen()
+    {
+        var reveal = new PendingReveal();
+        reveal.Owe();
+        reveal.WindowRanOut(barIsOnScreen: true);
+
+        Assert.True(reveal.KeepsWatching(reframes: true, resultIsOpen: true, barIsLoaded: true));
+        // A page that doesn't change the room of its result has nothing to bring back, so nobody needs to be heard.
+        Assert.False(reveal.KeepsWatching(reframes: false, resultIsOpen: true, barIsLoaded: true));
+        Assert.False(reveal.KeepsWatching(reframes: true, resultIsOpen: false, barIsLoaded: true));
+        Assert.False(reveal.KeepsWatching(reframes: true, resultIsOpen: true, barIsLoaded: false));
+    }
+
+    // A key or a click from outside the page only pauses, the person may still scroll the page afterwards. Taking over ends
+    // the listening, and another result starts it again.
+    [Fact]
+    public void OnlyTheTakeOverEndsTheListeningOfABarThatReframes()
+    {
+        var reveal = new PendingReveal();
+        reveal.Owe();
+        reveal.WindowRanOut(barIsOnScreen: true);
+
+        reveal.Pause();
+        Assert.True(reveal.KeepsWatching(true, true, true));
+        reveal.TakeOver();
+        Assert.False(reveal.KeepsWatching(true, true, true));
+
+        reveal.Owe();
+        Assert.True(reveal.KeepsWatching(true, true, true));
+    }
+
     [Fact]
     public void AResultThatClosedWhileThePageWasAwayIsNotShown()
     {

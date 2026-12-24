@@ -253,7 +253,7 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains(
             "ImagesOutcomeBar.ResultChanged += (_, _) =>\n        {\n            ImagesOutcomeBar.UpdateLayout();\n            UpdateImagesControlsCap();\n        };",
             page, StringComparison.Ordinal);
-        Assert.Contains("ImagesOutcomeBar.SizeChanged += (_, _) => UpdateImagesControlsCap();", page, StringComparison.Ordinal);
+        Assert.Contains("ImagesControlsStack.SizeChanged += (_, _) =>", page, StringComparison.Ordinal);
 
         // The split is reported after every update, inside the smoke build and nowhere else.
         var update = page[page.IndexOf("    private void UpdateImagesControlsCap()", StringComparison.Ordinal)..];
