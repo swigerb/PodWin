@@ -1778,6 +1778,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ImageTagTitleAlreadyTagged" xml:space="preserve"><value>Already tagged</value></data>
   <data name="ImageTagResultAlreadyTagged" xml:space="preserve"><value>{0} already points to this image. Nothing was changed.</value></data>
   <data name="ImageTagTitleNotAdded" xml:space="preserve"><value>Tag not added</value></data>
+  <data name="ImageTagListedAs" xml:space="preserve"><value>WSLc lists this name as {0}.</value></data>
   <data name="ImagesActionIdCopied" xml:space="preserve"><value>Image ID copied. It is excluded from clipboard history and not synced to other devices.</value></data>
   <data name="ImagesActionReferenceCopied" xml:space="preserve"><value>Image reference copied. It is excluded from clipboard history and not synced to other devices.</value></data>
   <data name="ImagesActionClipboardUnavailable" xml:space="preserve"><value>The Windows clipboard is unavailable. Nothing was copied.</value></data>
@@ -3262,7 +3263,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ImageLoadRefusalUnpackedTooLarge" xml:space="preserve"><value>The layers are larger than {0} once unpacked, which is more than PodWin accepts.</value></data>
   <data name="ImageLoadRefusalLayerTooLarge" xml:space="preserve"><value>A layer is larger than {0} once unpacked, which is more than PodWin accepts.</value></data>
   <data name="ImageLoadRefusalTooManyLayers" xml:space="preserve"><value>The image has more than {0} layers, which is more than PodWin accepts.</value></data>
-  <data name="ImageLoadRefusalTooManyEntries" xml:space="preserve"><value>A layer holds more than {0} files, which is more than PodWin accepts.</value></data>
+  <data name="ImageLoadRefusalTooManyEntries" xml:space="preserve"><value>The layers hold more than {0} files together, which is more than PodWin accepts.</value></data>
   <data name="ImageLoadRefusalSeveralPlatformsTooLarge" xml:space="preserve"><value>The archive holds images for several platforms, and together they are larger than PodWin accepts. Save only the image for this PC's platform.</value></data>
   <data name="ImageLoadRefusalSourceChanged" xml:space="preserve"><value>The file changed while PodWin was copying it. Nothing was loaded. Check the file again.</value></data>
   <data name="ImagePullOutcomeFailedTitle" xml:space="preserve"><value>Image not pulled</value></data>

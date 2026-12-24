@@ -4618,6 +4618,7 @@ Redes: {11}</value>
   <data name="ImageTagTitleAlreadyTagged" xml:space="preserve"><value>Ya etiquetada</value></data>
   <data name="ImageTagResultAlreadyTagged" xml:space="preserve"><value>{0} ya apunta a esta imagen. No se cambió nada.</value></data>
   <data name="ImageTagTitleNotAdded" xml:space="preserve"><value>Etiqueta no agregada</value></data>
+  <data name="ImageTagListedAs" xml:space="preserve"><value>WSLc muestra este nombre como {0}.</value></data>
   <data name="ImagesActionIdCopied" xml:space="preserve">
     <value>ID de imagen copiado. Se excluye del historial del portapapeles y no se sincroniza con otros dispositivos.</value>
   </data>
@@ -7660,7 +7661,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ImageLoadRefusalUnpackedTooLarge" xml:space="preserve"><value>Las capas descomprimidas son mayores de {0}, lo que supera lo que PodWin acepta.</value></data>
   <data name="ImageLoadRefusalLayerTooLarge" xml:space="preserve"><value>Una capa descomprimida es mayor de {0}, lo que supera lo que PodWin acepta.</value></data>
   <data name="ImageLoadRefusalTooManyLayers" xml:space="preserve"><value>La imagen tiene más de {0} capas, lo que supera lo que PodWin acepta.</value></data>
-  <data name="ImageLoadRefusalTooManyEntries" xml:space="preserve"><value>Una capa contiene más de {0} ficheros, lo que supera lo que PodWin acepta.</value></data>
+  <data name="ImageLoadRefusalTooManyEntries" xml:space="preserve"><value>Las capas contienen juntas más de {0} ficheros, lo que supera lo que PodWin acepta.</value></data>
   <data name="ImageLoadRefusalSeveralPlatformsTooLarge" xml:space="preserve"><value>El archivo contiene imágenes para varias plataformas y, juntas, son mayores de lo que PodWin acepta. Guarde solo la imagen para la plataforma de este PC.</value></data>
   <data name="ImageLoadRefusalSourceChanged" xml:space="preserve"><value>El fichero cambió mientras PodWin lo copiaba. No se cargó nada. Compruebe el fichero de nuevo.</value></data>
   <data name="ImagePullOutcomeFailedTitle" xml:space="preserve"><value>Imagen no extraída</value></data>

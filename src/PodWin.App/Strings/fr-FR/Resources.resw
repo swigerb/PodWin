@@ -4531,13 +4531,13 @@ Réseaux : {11}</value>
     <value>Ajouter une étiquette locale</value>
   </data>
   <data name="ImageTagDialog.PrimaryButtonText" xml:space="preserve">
-    <value>Vérifier l'étiquette…</value>
+    <value>Vérifier l’étiquette…</value>
   </data>
   <data name="ImageTagDialog.CloseButtonText" xml:space="preserve">
     <value>Annuler</value>
   </data>
   <data name="ImageTagDialog.AutomationProperties.Name" xml:space="preserve">
-    <value>Ajouter une étiquette d'image locale</value>
+    <value>Ajouter une étiquette d’image locale</value>
   </data>
   <data name="ImageTagUnavailable.Title" xml:space="preserve">
     <value>Étiquetage local indisponible</value>
@@ -4546,10 +4546,10 @@ Réseaux : {11}</value>
     <value>Étiquetage local indisponible</value>
   </data>
   <data name="ImageTagUnavailableReason" xml:space="preserve">
-    <value>Pour ajouter une étiquette, la session PodWin en cours d'exécution est nécessaire. Passez d'abord à celle-ci.</value>
+    <value>Pour ajouter une étiquette, la session PodWin en cours d’exécution est nécessaire. Passez d’abord à celle-ci.</value>
   </data>
   <data name="ImageTagSourceLabel.Text" xml:space="preserve">
-    <value>ID de l'image source</value>
+    <value>ID de l’image source</value>
   </data>
   <data name="ImageTagTarget.Header" xml:space="preserve">
     <value>Nouveau dépôt et nouvelle étiquette</value>
@@ -4564,60 +4564,61 @@ Réseaux : {11}</value>
     <value>Saisissez un dépôt:étiquette explicite. Les destinations par empreinte ne sont pas acceptées.</value>
   </data>
   <data name="ImageTagValidation.AutomationProperties.Name" xml:space="preserve">
-    <value>Problème d'étiquette d'image locale</value>
+    <value>Problème d’étiquette d’image locale</value>
   </data>
   <data name="ImageTagInvalidReference" xml:space="preserve">
-    <value>Saisissez un dépôt:étiquette explicite et valide. N'utilisez ni une empreinte ni une référence déjà affectée à une autre image.</value>
+    <value>Saisissez un dépôt:étiquette explicite et valide. N’utilisez ni une empreinte ni une référence déjà affectée à une autre image.</value>
   </data>
   <data name="ImageTagDraftError" xml:space="preserve">
-    <value>L'étiquette n'a pas pu être préparée. Vérifiez l'image source, puis réessayez.</value>
+    <value>L’étiquette n’a pas pu être préparée. Vérifiez l’image source, puis réessayez.</value>
   </data>
   <data name="ImageTagConfirmationTitle" xml:space="preserve">
-    <value>Ajouter cette étiquette d'image locale ?</value>
+    <value>Ajouter cette étiquette d’image locale ?</value>
   </data>
   <data name="ImageTagConfirmationMessage" xml:space="preserve">
-    <value>Ajouter {1} à l'image {0} dans la session {2} ? Les étiquettes existantes seront conservées. PodWin n'effectuera aucun envoi, suppression, retrait d'étiquette, nettoyage ni forçage.</value>
+    <value>Ajouter {1} à l’image {0} dans la session {2} ? Les étiquettes existantes seront conservées. PodWin n’effectuera aucun envoi, suppression, retrait d’étiquette, nettoyage ni forçage.</value>
   </data>
   <data name="ImageTagConfirm" xml:space="preserve">
-    <value>Ajouter l'étiquette locale</value>
+    <value>Ajouter l’étiquette locale</value>
   </data>
   <data name="ImageTagCancel" xml:space="preserve">
     <value>Annuler</value>
   </data>
   <data name="ImageTagAlreadyTagged" xml:space="preserve">
-    <value>Déjà étiquetée. La référence demandée pointe déjà vers cette image ; rien n'a changé.</value>
+    <value>Déjà étiquetée. La référence demandée pointe déjà vers cette image ; rien n’a changé.</value>
   </data>
   <data name="ImageTagSucceeded" xml:space="preserve">
-    <value>Étiquette locale ajoutée. La nouvelle référence pointe vers l'image source et ses étiquettes existantes sont conservées.</value>
+    <value>Étiquette locale ajoutée. La nouvelle référence pointe vers l’image source et ses étiquettes existantes sont conservées.</value>
   </data>
   <data name="ImageTagPlanStale" xml:space="preserve">
-    <value>Étiquette refusée. L'inventaire des images a changé après la vérification ; rien n'a été envoyé ni modifié. Actualisez, puis vérifiez de nouveau.</value>
+    <value>Étiquette refusée. L’inventaire des images a changé après la vérification ; rien n’a été envoyé ni modifié. Actualisez, puis vérifiez de nouveau.</value>
   </data>
   <data name="ImageTagSessionUnavailable" xml:space="preserve">
-    <value>Étiquette indisponible. PodWin n'a pas pu confirmer la session active requise ; rien n'a été envoyé.</value>
+    <value>Étiquette indisponible. PodWin n’a pas pu confirmer la session active requise ; rien n’a été envoyé.</value>
   </data>
   <data name="ImageTagUnknownOutcome" xml:space="preserve">
-    <value>Le résultat de l'étiquette est inconnu après l'envoi. PodWin n'a pas pu vérifier la correspondance demandée ni la conservation des étiquettes. Actualisez avant d'inspecter ou de réessayer.</value>
+    <value>Le résultat de l’étiquette est inconnu après l’envoi. PodWin n’a pas pu vérifier la correspondance demandée ni la conservation des étiquettes. Actualisez avant d’inspecter ou de réessayer.</value>
   </data>
   <data name="ImageTagCanceled" xml:space="preserve">
-    <value>Étiquette annulée. Rien n'a été envoyé ; aucune étiquette d'image n'a changé.</value>
+    <value>Étiquette annulée. Rien n’a été envoyé ; aucune étiquette d’image n’a changé.</value>
   </data>
   <data name="ImageTagNotStarted" xml:space="preserve">
-    <value>Étiquetage non démarré. L'opération n'a pas pu commencer ; rien n'a été envoyé ni modifié.</value>
+    <value>Étiquetage non démarré. L’opération n’a pas pu commencer ; rien n’a été envoyé ni modifié.</value>
   </data>
   <data name="ImageTagOwnerBusy" xml:space="preserve">
-    <value>Étiquetage non démarré. La session est occupée par une autre opération ; rien n'a été envoyé ni modifié. Réessayez lorsqu'elle sera terminée.</value>
+    <value>Étiquetage non démarré. La session est occupée par une autre opération ; rien n’a été envoyé ni modifié. Réessayez lorsqu’elle sera terminée.</value>
   </data>
   <data name="ImageTagStepEditTitle" xml:space="preserve"><value>Ajouter une étiquette locale</value></data>
-  <data name="ImageTagReviewButton" xml:space="preserve"><value>Vérifier l'étiquette…</value></data>
+  <data name="ImageTagReviewButton" xml:space="preserve"><value>Vérifier l’étiquette…</value></data>
   <data name="ImageTagBack" xml:space="preserve"><value>Retour</value></data>
-  <data name="ImageTagHeldByAnother" xml:space="preserve"><value>{0} désigne déjà l'image {1} ({2}). Choisissez une autre étiquette.</value></data>
+  <data name="ImageTagHeldByAnother" xml:space="preserve"><value>{0} désigne déjà l’image {1} ({2}). Choisissez une autre étiquette.</value></data>
   <data name="ImageTagHeldByAnotherUnnamed" xml:space="preserve"><value>{0} désigne déjà une autre image ({1}). Choisissez une autre étiquette.</value></data>
   <data name="ImageTagTitleAdded" xml:space="preserve"><value>Étiquette ajoutée</value></data>
-  <data name="ImageTagResultAdded" xml:space="preserve"><value>{0} désigne maintenant l'image {1}. Ses autres étiquettes sont conservées.</value></data>
+  <data name="ImageTagResultAdded" xml:space="preserve"><value>{0} désigne maintenant l’image {1}. Ses autres étiquettes sont conservées.</value></data>
   <data name="ImageTagTitleAlreadyTagged" xml:space="preserve"><value>Déjà étiquetée</value></data>
-  <data name="ImageTagResultAlreadyTagged" xml:space="preserve"><value>{0} désigne déjà cette image. Rien n'a été modifié.</value></data>
+  <data name="ImageTagResultAlreadyTagged" xml:space="preserve"><value>{0} désigne déjà cette image. Rien n’a été modifié.</value></data>
   <data name="ImageTagTitleNotAdded" xml:space="preserve"><value>Étiquette non ajoutée</value></data>
+  <data name="ImageTagListedAs" xml:space="preserve"><value>WSLc affiche ce nom sous la forme {0}.</value></data>
   <data name="ImagesActionIdCopied" xml:space="preserve">
     <value>ID de l'image copié. Il est exclu de l'historique du Presse-papiers et n'est pas synchronisé avec d'autres appareils.</value>
   </data>
@@ -7660,7 +7661,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ImageLoadRefusalUnpackedTooLarge" xml:space="preserve"><value>Les couches décompressées sont plus grandes que {0}, ce qui dépasse ce que PodWin accepte.</value></data>
   <data name="ImageLoadRefusalLayerTooLarge" xml:space="preserve"><value>Une couche décompressée est plus grande que {0}, ce qui dépasse ce que PodWin accepte.</value></data>
   <data name="ImageLoadRefusalTooManyLayers" xml:space="preserve"><value>L’image a plus de {0} couches, ce qui dépasse ce que PodWin accepte.</value></data>
-  <data name="ImageLoadRefusalTooManyEntries" xml:space="preserve"><value>Une couche contient plus de {0} fichiers, ce qui dépasse ce que PodWin accepte.</value></data>
+  <data name="ImageLoadRefusalTooManyEntries" xml:space="preserve"><value>Les couches contiennent ensemble plus de {0} fichiers, ce qui dépasse ce que PodWin accepte.</value></data>
   <data name="ImageLoadRefusalSeveralPlatformsTooLarge" xml:space="preserve"><value>L’archive contient des images pour plusieurs plateformes et, ensemble, elles dépassent ce que PodWin accepte. Enregistrez uniquement l’image pour la plateforme de ce PC.</value></data>
   <data name="ImageLoadRefusalSourceChanged" xml:space="preserve"><value>Le fichier a changé pendant que PodWin le copiait. Rien n’a été chargé. Vérifiez de nouveau le fichier.</value></data>
   <data name="ImagePullOutcomeFailedTitle" xml:space="preserve"><value>Image non extraite</value></data>

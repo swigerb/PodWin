@@ -4617,6 +4617,7 @@ ID: {1}
   <data name="ImageTagTitleAlreadyTagged" xml:space="preserve"><value>既にタグ付け済みです</value></data>
   <data name="ImageTagResultAlreadyTagged" xml:space="preserve"><value>{0} は既にこのイメージを指しています。何も変更されていません。</value></data>
   <data name="ImageTagTitleNotAdded" xml:space="preserve"><value>タグを追加できませんでした</value></data>
+  <data name="ImageTagListedAs" xml:space="preserve"><value>WSLc では、この名前は {0} と表示されます。</value></data>
   <data name="ImagesActionIdCopied" xml:space="preserve">
     <value>イメージ ID をコピーしました。クリップボードの履歴には残らず、他のデバイスにも同期されません。</value>
   </data>
@@ -7659,7 +7660,7 @@ ID: {1}
   <data name="ImageLoadRefusalUnpackedTooLarge" xml:space="preserve"><value>すべてのレイヤーを展開した合計が {0} を超えています。これは PodWin が受け入れる上限を超えています。</value></data>
   <data name="ImageLoadRefusalLayerTooLarge" xml:space="preserve"><value>1 つのレイヤーを展開すると {0} を超えます。これは PodWin が受け入れる上限を超えています。</value></data>
   <data name="ImageLoadRefusalTooManyLayers" xml:space="preserve"><value>イメージのレイヤーが {0} 個を超えています。これは PodWin が受け入れる上限を超えています。</value></data>
-  <data name="ImageLoadRefusalTooManyEntries" xml:space="preserve"><value>1 つのレイヤーに {0} 個を超えるファイルが含まれています。これは PodWin が受け入れる上限を超えています。</value></data>
+  <data name="ImageLoadRefusalTooManyEntries" xml:space="preserve"><value>すべてのレイヤーを合わせると {0} 個を超えるファイルが含まれています。これは PodWin が受け入れる上限を超えています。</value></data>
   <data name="ImageLoadRefusalSeveralPlatformsTooLarge" xml:space="preserve"><value>アーカイブに複数のプラットフォーム用のイメージが含まれており、合計が PodWin の受け入れる上限を超えています。この PC のプラットフォーム用のイメージだけを保存してください。</value></data>
   <data name="ImageLoadRefusalSourceChanged" xml:space="preserve"><value>PodWin がコピーしている間にファイルが変更されました。何も読み込まれていません。ファイルをもう一度確認してください。</value></data>
   <data name="ImagePullOutcomeFailedTitle" xml:space="preserve"><value>イメージをプルできませんでした</value></data>

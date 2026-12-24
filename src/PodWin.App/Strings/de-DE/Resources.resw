@@ -4375,6 +4375,7 @@ Netzwerke: {11}</value>
   <data name="ImageTagTitleAlreadyTagged" xml:space="preserve"><value>Bereits getaggt</value></data>
   <data name="ImageTagResultAlreadyTagged" xml:space="preserve"><value>{0} verweist bereits auf dieses Image. Es wurde nichts geändert.</value></data>
   <data name="ImageTagTitleNotAdded" xml:space="preserve"><value>Tag nicht hinzugefügt</value></data>
+  <data name="ImageTagListedAs" xml:space="preserve"><value>WSLc listet diesen Namen als {0}.</value></data>
   <data name="ImagesActionIdCopied" xml:space="preserve">
     <value>Die Image-ID wurde kopiert. Sie ist aus dem Zwischenablageverlauf ausgeschlossen und wird nicht mit anderen Geräten synchronisiert.</value>
   </data>
@@ -7561,7 +7562,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ImageLoadRefusalUnpackedTooLarge" xml:space="preserve"><value>Die Schichten sind entpackt größer als {0}, und das ist mehr, als PodWin akzeptiert.</value></data>
   <data name="ImageLoadRefusalLayerTooLarge" xml:space="preserve"><value>Eine Schicht ist entpackt größer als {0}, und das ist mehr, als PodWin akzeptiert.</value></data>
   <data name="ImageLoadRefusalTooManyLayers" xml:space="preserve"><value>Das Image hat mehr als {0} Schichten, und das ist mehr, als PodWin akzeptiert.</value></data>
-  <data name="ImageLoadRefusalTooManyEntries" xml:space="preserve"><value>Eine Schicht enthält mehr als {0} Dateien, und das ist mehr, als PodWin akzeptiert.</value></data>
+  <data name="ImageLoadRefusalTooManyEntries" xml:space="preserve"><value>Die Schichten enthalten zusammen mehr als {0} Dateien, und das ist mehr, als PodWin akzeptiert.</value></data>
   <data name="ImageLoadRefusalSeveralPlatformsTooLarge" xml:space="preserve"><value>Das Archiv enthält Images für mehrere Plattformen, die zusammen größer sind, als PodWin akzeptiert. Speichern Sie nur das Image für die Plattform dieses PCs.</value></data>
   <data name="ImageLoadRefusalSourceChanged" xml:space="preserve"><value>Die Datei hat sich geändert, während PodWin sie kopiert hat. Es wurde nichts geladen. Prüfen Sie die Datei erneut.</value></data>
   <data name="ImagePullOutcomeFailedTitle" xml:space="preserve"><value>Image nicht abgerufen</value></data>
