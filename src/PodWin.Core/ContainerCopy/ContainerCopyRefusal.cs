@@ -54,7 +54,14 @@ public enum ContainerCopyRefusal
     /// A folder that PodWin was writing into, or the folder that it chose, was exchanged or moved while the copy ran, or
     /// something was put into PodWin's temporary folder. PodWin stops and keeps nothing.
     /// </summary>
-    FolderChanged
+    FolderChanged,
+
+    /// <summary>
+    /// The review did not say that the drive of the folder can't keep the mark of the web, and the copy found that it
+    /// can't: the folder could not be read during the review, or a link in its path now leads to another drive. PodWin
+    /// refuses before it starts, so that the copy is what the person confirmed.
+    /// </summary>
+    DriveChangedSinceReview
 }
 
 /// <summary>PodWin stopped a copy from a container and kept nothing of it. The message is the fixed reason, never data.</summary>
@@ -77,7 +84,10 @@ public enum ContainerUploadRefusal
     TooManyEntries,
     FileTooLarge,
     NameNotRepresentable,
-    SourceChanged
+    SourceChanged,
+
+    /// <summary>All the names of the files and folders together are longer than PodWin keeps for one copy.</summary>
+    NamesTooLong
 }
 
 /// <summary>PodWin stopped a copy into a container. The message is the fixed reason, never data.</summary>

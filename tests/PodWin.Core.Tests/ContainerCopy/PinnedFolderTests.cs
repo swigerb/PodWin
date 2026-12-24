@@ -155,6 +155,33 @@ public sealed class PinnedFolderTests
         Assert.Empty(Directory.EnumerateFileSystemEntries(outside));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ANewItemThatLandedWhereALinkLeadsIsDeletedAgainAndRefused(bool isFolder)
+    {
+        using var folder = new CopyTestFolder();
+        var outside = folder.Combine("outside");
+        Directory.CreateDirectory(outside);
+        var parentPath = Path.Combine(folder.Target, "parent");
+        Directory.CreateDirectory(parentPath);
+        using var parent = PinnedFolder.OpenOwn(parentPath);
+        // After the folder was checked and before something is created in it, a program turns it into a link where it stands.
+        parent.BeforeCreate = () => FolderSwap.ConvertToJunctionInPlace(parentPath, outside);
+
+        var problem = ProblemOf(() =>
+        {
+            if (isFolder)
+                parent.CreateChild("new")?.Dispose();
+            else
+                parent.CreateFile("new").Dispose();
+        });
+
+        // The item was made where the link leads. It is gone again, so nothing stays outside the folder that PodWin holds.
+        Assert.Equal(PinProblem.Changed, problem);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(outside));
+    }
+
     [Fact]
     public void AHeldFolderCanNotBeMovedOrDeletedAndNeitherCanTheFoldersAboveIt()
     {

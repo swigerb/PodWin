@@ -148,6 +148,9 @@ internal static class NativeFiles
         return handle;
     }
 
+    /// <summary>True when Windows says that the item can't be reached for the moment but is not a different one: access denied or a sharing violation.</summary>
+    internal static bool IsBusy(int error) => error is ErrorAccessDenied or ErrorSharingViolation;
+
     /// <summary>The exception for a Win32 error. An exception of the disk or the file system is an <see cref="IOException"/> that carries the error as its HRESULT.</summary>
     internal static Exception ToException(int error, string message) => error == ErrorAccessDenied
         ? new UnauthorizedAccessException(message, new Win32Exception(error))

@@ -20,9 +20,14 @@ internal static class ContainerUploadWriter
         WriteAsync(plan, output, progress, cloudReader: null, cancellationToken);
 
     /// <param name="cloudReader">How a file that a cloud service keeps is opened to be read. Null opens it the way Windows does.</param>
+    /// <param name="sending">
+    /// Told the path of each file that has data, just before its header goes out, and null once everything of the file went
+    /// out. When the copy ends in between, the container has the file cut off, or nothing of it: its extractor replaces a
+    /// file when it reads the header, and it keeps what arrived when the stream stops.
+    /// </param>
     internal static async Task WriteAsync(
         ContainerUploadPlan plan, Stream output, IProgress<ContainerCopyProgress>? progress, CloudReader? cloudReader,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Action<string?>? sending = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(output);
@@ -43,6 +48,9 @@ internal static class ContainerUploadWriter
 
             using var handle = OpenPlanned(plan.PathOf(entry), entry, cloudReader, out var info);
             // The file is open and checked before its header is written, so nothing is sent for a file that changed.
+            // A file without data can't be cut off, so only a file with data is told.
+            if (entry.Size > 0)
+                sending?.Invoke(entry.Name);
             await output.WriteAsync(
                 TarHeaderWriter.Entry(entry.Name, false, entry.Size, info.ModifiedUnixSeconds), cancellationToken).ConfigureAwait(false);
             await using var source = new FileStream(handle, FileAccess.Read, 81_920, isAsync: false);
@@ -70,6 +78,8 @@ internal static class ContainerUploadWriter
             var padding = TarHeaderWriter.PaddingFor(entry.Size);
             if (padding > 0)
                 await output.WriteAsync(new byte[padding], cancellationToken).ConfigureAwait(false);
+            if (entry.Size > 0)
+                sending?.Invoke(null);
             files++;
         }
 
@@ -122,13 +132,19 @@ public sealed record ContainerUploadRequest(
     RuntimeCapabilityContext Capabilities);
 
 /// <param name="PartialCopyMayRemain">The container may already hold some of the files: the copy started and did not complete.</param>
+/// <param name="IncompleteEntry">
+/// The path of the file whose data may not have reached the container whole, from the top-level name down, or null. The
+/// container's extractor replaces a file as soon as it reads its header and keeps what arrived of it, so a copy that
+/// stops in the middle of a file can leave a cut-off file under the name of a complete one.
+/// </param>
 public sealed record ContainerUploadResult(
     ContainerCopyStatus Status,
     ContainerUploadRefusal? Refusal = null,
     int Files = 0,
     int Folders = 0,
     long Bytes = 0,
-    bool PartialCopyMayRemain = false);
+    bool PartialCopyMayRemain = false,
+    string? IncompleteEntry = null);
 
 /// <summary>
 /// Copies one file or folder from this PC into a folder of a container. The plan was made once, and the review showed
@@ -161,6 +177,7 @@ public sealed class ContainerFileUploader(
             return new ContainerUploadResult(ContainerCopyStatus.Refused, ContainerUploadRefusal.NameNotRepresentable);
 
         var started = false;
+        string? unfinished = null;
         try
         {
             var result = await process.RunAsync(
@@ -168,7 +185,9 @@ public sealed class ContainerFileUploader(
                 new ContainerCopyStreams(WriteInput: (stream, token) =>
                     // Files can only be in the container once a byte was handed to WSLc. A source that changes before
                     // the first header is written has sent nothing.
-                    ContainerUploadWriter.WriteAsync(plan, new FirstWriteStream(stream, () => started = true), progress, token)),
+                    ContainerUploadWriter.WriteAsync(
+                        plan, new FirstWriteStream(stream, () => started = true), progress, cloudReader: null, token,
+                        entry => unfinished = entry)),
                 cancellationToken).ConfigureAwait(false);
 
             // WSLc that stopped reading early did not take the whole TAR, whatever its exit code says.
@@ -181,21 +200,27 @@ public sealed class ContainerFileUploader(
                 _ => ContainerCopyStatus.Failed
             };
             // The engine answers a folder or a container that is not there before it takes any file.
-            return new ContainerUploadResult(status, PartialCopyMayRemain: started && status == ContainerCopyStatus.Failed);
+            var failed = started && status == ContainerCopyStatus.Failed;
+            return new ContainerUploadResult(
+                status, PartialCopyMayRemain: failed, IncompleteEntry: failed ? unfinished : null);
         }
         catch (OperationCanceledException)
         {
-            return new ContainerUploadResult(ContainerCopyStatus.Canceled, PartialCopyMayRemain: started);
+            return new ContainerUploadResult(
+                ContainerCopyStatus.Canceled, PartialCopyMayRemain: started, IncompleteEntry: started ? unfinished : null);
         }
         catch (ContainerUploadRefusedException exception)
         {
-            return new ContainerUploadResult(ContainerCopyStatus.Refused, exception.Reason, PartialCopyMayRemain: started);
+            return new ContainerUploadResult(
+                ContainerCopyStatus.Refused, exception.Reason, PartialCopyMayRemain: started,
+                IncompleteEntry: started ? unfinished : null);
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or TimeoutException or
                 System.ComponentModel.Win32Exception)
         {
-            return new ContainerUploadResult(ContainerCopyStatus.Failed, PartialCopyMayRemain: started);
+            return new ContainerUploadResult(
+                ContainerCopyStatus.Failed, PartialCopyMayRemain: started, IncompleteEntry: started ? unfinished : null);
         }
     }
 }

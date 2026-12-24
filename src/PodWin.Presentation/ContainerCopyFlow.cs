@@ -94,8 +94,9 @@ public sealed class ContainerCopyFlow(IUiStrings strings, IContainerFileCopier c
             return new(ContainerCopyText.StoppedContainerBlocked(strings, container));
 
         var limits = new ContainerCopyLimits { MaxBytes = request.LimitBytes };
+        // What the review said about the mark of the web goes with the request, so that a drive that changed since then ends the copy.
         var download = new ContainerDownloadRequest(
-            request.Session, container.Id, path, request.TargetFolder, limits, request.Capabilities);
+            request.Session, container.Id, path, request.TargetFolder, limits, request.Capabilities, target.CanMarkFiles);
         ContainerDownloadResult? result = null;
         await host.RunWithProgressAsync(
             ContainerCopyText.ProgressTitle(strings, fromContainer: true, container),

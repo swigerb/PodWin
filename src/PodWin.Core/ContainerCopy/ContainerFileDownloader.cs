@@ -40,13 +40,19 @@ public enum ContainerCopyStatus
 }
 
 /// <param name="TargetFolder">The folder that the person chose, as an absolute path of this PC.</param>
+/// <param name="ReviewedCanMarkFiles">
+/// What the review told the person about the drive of the folder: true when it kept quiet, because the drive keeps the
+/// mark of the web, and false when it warned that the drive can't. Null when no review came first. A drive that can't
+/// keep the mark although the review kept quiet is not what the person confirmed, so the copy is refused before it starts.
+/// </param>
 public sealed record ContainerDownloadRequest(
     RuntimeSession Session,
     string ContainerId,
     string LinuxPath,
     string TargetFolder,
     ContainerCopyLimits Limits,
-    RuntimeCapabilityContext Capabilities);
+    RuntimeCapabilityContext Capabilities,
+    bool? ReviewedCanMarkFiles = null);
 
 /// <param name="CanMarkFiles">False when the drive of the folder can't keep the mark of the web, as a FAT or exFAT drive can't.</param>
 public sealed record ContainerCopyTarget(bool CanMarkFiles);
@@ -140,9 +146,14 @@ public sealed class ContainerFileDownloader(
                 return new ContainerDownloadResult(ContainerCopyStatus.Refused, refusal);
 
             var targetText = Path.GetFullPath(request.TargetFolder);
+            // The review told the person whether this drive keeps the mark of the web. A drive that can't, when the review
+            // kept quiet about it, is not what was confirmed, so nothing is asked of WSLc and no folder is made.
+            var canMarkFiles = copyDisk.CanMark(target!, targetText);
+            if (request.ReviewedCanMarkFiles == true && !canMarkFiles)
+                return new ContainerDownloadResult(ContainerCopyStatus.Refused, ContainerCopyRefusal.DriveChangedSinceReview);
             staging = StagingFolder.Create(target!, targetText);
             return await RunAsync(
-                arguments, staging, target!, targetText, top, limits, resolveClash, progress, () => started = true,
+                arguments, staging, target!, targetText, top, limits, canMarkFiles, resolveClash, progress, () => started = true,
                 cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -190,13 +201,13 @@ public sealed class ContainerFileDownloader(
         string targetText,
         string top,
         ContainerCopyLimits limits,
+        bool canMarkFiles,
         Func<ContainerCopyClash, CancellationToken, Task<ContainerCopyClashChoice>> resolveClash,
         IProgress<ContainerCopyProgress>? progress,
         Action markStarted,
         CancellationToken cancellationToken)
     {
-        var extractor = new ContainerDownloadExtractor(
-            staging, top, limits, copyDisk, copyDisk.CanMark(target, targetText), progress);
+        var extractor = new ContainerDownloadExtractor(staging, top, limits, copyDisk, canMarkFiles, progress);
         ExtractedDownload? extracted = null;
         ContainerCopyRefusedException? endedEarly = null;
         // From here on WSLc runs, and a refusal is about what came out of it or about what happened meanwhile.
@@ -363,8 +374,8 @@ internal static class DownloadCommit
         for (var attempt = 0; attempt < 100; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            target.EnsureUnchanged();
-            var error = NativeFiles.Rename(staged.Handle, target.ChildPath(destinationName), replace: false);
+            var error = await RenameAsync(staged.Handle, target, destinationName, replace: false, cancellationToken)
+                .ConfigureAwait(false);
             if (error == 0)
                 return Moved(staging.Pin, target, targetText, staged, item, destinationName, keptBoth, replaced: false, restoreAccess);
             if (error is not (NativeFiles.ErrorAlreadyExists or NativeFiles.ErrorFileExists))
@@ -393,7 +404,8 @@ internal static class DownloadCommit
                     // nothing is replaced and the question is asked again.
                     if (Describe(target, destinationName) is not { } still || !CanReplace(item.IsFolder, still, name))
                         break;
-                    error = NativeFiles.Rename(staged.Handle, target.ChildPath(destinationName), replace: true);
+                    error = await RenameAsync(staged.Handle, target, destinationName, replace: true, cancellationToken)
+                        .ConfigureAwait(false);
                     if (error != 0)
                         throw NativeFiles.ToException(error, "The copy could not replace the file.");
                     return Moved(
@@ -411,6 +423,24 @@ internal static class DownloadCommit
     internal static bool CanReplace(bool newIsFolder, ExistingItem existing, string name) =>
         !newIsFolder && !existing.IsFolder && !existing.IsLink &&
         string.Equals(existing.RealName, name, StringComparison.OrdinalIgnoreCase);
+
+    // A virus scanner or an indexer that has a file of the staged folder open for a moment makes Windows refuse the
+    // rename with "access denied" or a sharing violation. Nobody did anything wrong, and a person can't fix it, so a
+    // valid copy waits for the program to let go before it fails. The chosen folder is asked again before every try, and
+    // a cancel ends the wait.
+    private static async Task<int> RenameAsync(
+        SafeFileHandle staged, PinnedFolder target, string name, bool replace, CancellationToken cancellationToken)
+    {
+        for (var retry = 0; ; retry++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            target.EnsureUnchanged();
+            var error = NativeFiles.Rename(staged, target.ChildPath(name), replace);
+            if (!NativeFiles.IsBusy(error) || retry >= StagingFolder.RetryDelays.Length)
+                return error;
+            await Task.Delay(StagingFolder.RetryDelays[retry], cancellationToken).ConfigureAwait(false);
+        }
+    }
 
     private static DownloadCommitResult Moved(
         PinnedFolder staging, PinnedFolder target, string targetText, StagedItem staged, ExtractedDownload item,
@@ -502,7 +532,8 @@ internal static class DownloadCommit
             try
             {
                 var facts = NativeFiles.Query(handle);
-                if (facts.IsDirectory || facts.IsReparsePoint || !facts.Identity.SameFileAs(item.TopIdentity) ||
+                // A placeholder of a sync client is the file that PodWin wrote: its file ID, size and place are checked.
+                if (facts.IsDirectory || facts.IsLink || !facts.Identity.SameFileAs(item.TopIdentity) ||
                     !staging.IsChildPath(NativeFiles.FinalPath(handle), item.TopLevelName))
                     throw new PinnedFolderException(PinProblem.Changed);
                 return new StagedItem(handle, handle);

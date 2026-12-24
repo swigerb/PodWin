@@ -7,6 +7,9 @@ public sealed record ContainerUploadLimits
 {
     public const long DefaultMaxFileBytes = 8_589_934_591;
 
+    /// <summary>All the names of a plan together, in UTF-8 bytes. See <see cref="MaxTotalNameBytes"/>.</summary>
+    public const long DefaultMaxTotalNameBytes = 64L * 1024 * 1024;
+
     public int MaxEntries { get; init; } = ContainerCopyLimits.DefaultMaxEntries;
 
     /// <summary>The largest file whose size fits the 11 octal digits of a TAR header.</summary>
@@ -17,6 +20,13 @@ public sealed record ContainerUploadLimits
     /// top-level name down, in UTF-8 bytes. Linux stops at 4,096 bytes for a whole path.
     /// </summary>
     public int MaxPathBytes { get; init; } = ContainerCopyCommandBuilder.MaxLinuxPathBytes;
+
+    /// <summary>
+    /// The names of all entries together, in UTF-8 bytes. The plan keeps every name until the copy ends, so this bounds its
+    /// memory: 100,000 entries with names of 4,096 bytes would need about 0.8 GB as text. The walk stops before it keeps
+    /// the name that goes over.
+    /// </summary>
+    public long MaxTotalNameBytes { get; init; } = DefaultMaxTotalNameBytes;
 }
 
 /// <summary>One file or folder of a copy into a container.</summary>
@@ -159,6 +169,7 @@ public static class ContainerUploadPlanner
         // The folder that is walked is held open, and so is every folder above it, from its check until it has been
         // listed and its children have been opened. A folder that is exchanged meanwhile ends the plan.
         var frames = new Stack<WalkFrame>();
+        long nameBytes = strictUtf8.GetByteCount(name);
         try
         {
             frames.Push(WalkFrame.OpenRoot(full, rootInfo.Identity, name, rule.MaxEntries - entries.Count, hooks));
@@ -176,8 +187,13 @@ public static class ContainerUploadPlanner
                     throw new ContainerUploadRefusedException(ContainerUploadRefusal.NameNotRepresentable);
                 // The name is as long as it is in the TAR and in the container, and nothing is kept for a longer one.
                 var childRelative = frame.Relative + "/" + childName;
-                if (strictUtf8.GetByteCount(childRelative) > rule.MaxPathBytes)
+                var pathBytes = strictUtf8.GetByteCount(childRelative);
+                if (pathBytes > rule.MaxPathBytes)
                     throw new ContainerUploadRefusedException(ContainerUploadRefusal.NameNotRepresentable);
+                // Every name is kept until the copy ends, so their total is limited too, before one more is kept.
+                nameBytes += pathBytes;
+                if (nameBytes > rule.MaxTotalNameBytes)
+                    throw new ContainerUploadRefusedException(ContainerUploadRefusal.NamesTooLong);
                 var child = frame.Pin.ChildPath(childName);
                 SourceInfo info;
                 using (var handle = LocalSources.Open(child, forRead: false, out info))

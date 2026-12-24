@@ -134,15 +134,26 @@ internal sealed class PinnedFolder : IDisposable
     }
 
     /// <summary>
-    /// Creates a folder in this folder and pins it. Null when the name exists, whatever it is. The new folder is checked
-    /// like any other, so a folder that something else put in its place before it was opened is refused.
+    /// Creates a folder in this folder and pins it. Null when the name exists, whatever it is. The new folder is opened
+    /// with the right to delete it and is checked like any other. A folder that Windows put somewhere else, because a link
+    /// took the place of this folder at that moment, is deleted again and refused, so that it never stays where the link
+    /// leads.
     /// </summary>
     public PinnedFolder? CreateChild(string name, byte[]? descriptor = null, uint extraAccess = 0)
     {
         var path = ChildPath(name);
         EnsureUnchanged();
-        return NativeFiles.TryCreateFolder(path, descriptor) ? Pin(path, ownFlags, extraAccess, path, null) : null;
+        BeforeCreate?.Invoke();
+        return NativeFiles.TryCreateFolder(path, descriptor)
+            ? Pin(path, ownFlags, extraAccess | NativeFiles.DeleteAccess, path, null, deleteIfRefused: true)
+            : null;
     }
+
+    /// <summary>
+    /// For a test: runs after the folder was checked and right before something is created in it. That is the moment at
+    /// which an empty folder can still be changed into a link where it stands, as a program that writes there could.
+    /// </summary>
+    internal Action? BeforeCreate { get; set; }
 
     /// <summary>
     /// Creates a file in this folder, which must not exist, and returns it open for writing and for deleting, shared with
@@ -153,6 +164,7 @@ internal sealed class PinnedFolder : IDisposable
     {
         var path = ChildPath(name);
         EnsureUnchanged();
+        BeforeCreate?.Invoke();
         var handle = NativeFiles.Open(
             path, NativeFiles.GenericWrite | NativeFiles.DeleteAccess | NativeFiles.FileReadAttributes, NativeFiles.ShareNone,
             NativeFiles.CreateNew, NativeFiles.FlagOpenReparsePoint | NativeFiles.FlagOverlapped, out var error);
@@ -197,7 +209,8 @@ internal sealed class PinnedFolder : IDisposable
     internal static bool IsPlainName(string name) =>
         name.Length > 0 && name is not ("." or "..") && name.IndexOfAny(['\\', '/', ':', '\0']) < 0;
 
-    private static PinnedFolder Pin(string path, uint flags, uint extraAccess, string? expectedPath, SourceIdentity? expected)
+    private static PinnedFolder Pin(
+        string path, uint flags, uint extraAccess, string? expectedPath, SourceIdentity? expected, bool deleteIfRefused = false)
     {
         var handle = NativeFiles.Open(path, pinAccess | extraAccess, pinShare, NativeFiles.OpenExisting, flags, out var error);
         if (error != 0)
@@ -223,8 +236,23 @@ internal sealed class PinnedFolder : IDisposable
         }
         catch
         {
+            if (deleteIfRefused)
+                TryMarkForDeletion(handle);
             handle.Dispose();
             throw;
+        }
+    }
+
+    // The caller made this folder a moment ago and refuses it. It goes when the handle closes, and nothing is left behind
+    // where it landed. A folder that can't be deleted stays, and the refusal still ends the copy.
+    private static void TryMarkForDeletion(SafeFileHandle handle)
+    {
+        try
+        {
+            NativeFiles.MarkForDeletion(handle);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
         }
     }
 }

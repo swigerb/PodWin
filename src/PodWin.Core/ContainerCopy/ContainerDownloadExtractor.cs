@@ -181,7 +181,8 @@ internal sealed class ContainerDownloadExtractor(
         if (error != 0)
             throw NativeFiles.ToException(error, "A file could not be checked.");
         var facts = NativeFiles.Query(file);
-        if (facts.IsDirectory || facts.IsReparsePoint || !facts.Identity.SameFileAs(node.Identity) || facts.Size != node.Size ||
+        // A file that a sync client turned into a placeholder while the copy ran is still the file that PodWin wrote.
+        if (facts.IsDirectory || facts.IsLink || !facts.Identity.SameFileAs(node.Identity) || facts.Size != node.Size ||
             !parent.IsChildPath(NativeFiles.FinalPath(file), name))
             throw new PinnedFolderException(PinProblem.Changed);
     }

@@ -126,6 +126,26 @@ public sealed class ContainerUploadWalkRobustnessTests
                 RefusalOf(() => ContainerUploadPlanner.Plan(source.Folder, PodWinStorageGuard.None, limits)));
     }
 
+    [Theory]
+    [InlineData("a", 53, true)]
+    [InlineData("a", 52, false)]
+    [InlineData("é", 58, true)]
+    [InlineData("é", 57, false)]
+    public void TheNamesOfAllEntriesTogetherAreLimitedInUtf8BytesBeforeMoreAreKept(string letter, long limit, bool accepted)
+    {
+        using var source = new UploadSource();
+        // "src" is 3 bytes. Each of the five paths is "src/" and a name of 6 bytes, or of 7 with "é", which has two: 53 and 58 bytes.
+        for (var index = 1; index <= 5; index++)
+            source.Write($"{letter}{index}.txt", "x");
+        var limits = new ContainerUploadLimits { MaxTotalNameBytes = limit };
+
+        if (accepted)
+            Assert.Equal(5, ContainerUploadPlanner.Plan(source.Folder, PodWinStorageGuard.None, limits).FileCount);
+        else
+            Assert.Equal(ContainerUploadRefusal.NamesTooLong,
+                RefusalOf(() => ContainerUploadPlanner.Plan(source.Folder, PodWinStorageGuard.None, limits)));
+    }
+
     [Fact]
     public void ThePlanKeepsNoPathForAnEntryAndWorksOutWhereEachOneIs()
     {

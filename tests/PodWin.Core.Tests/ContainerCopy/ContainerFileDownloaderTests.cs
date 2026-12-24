@@ -696,4 +696,106 @@ public sealed class ContainerFileDownloaderTests
         Assert.False(asked!.CanReplace);
         Assert.Equal("real", File.ReadAllText(real));
     }
+
+    [Fact]
+    public async Task AFileThatACloudServiceTurnsIntoAPlaceholderIsStillTheFileThatWasCopied()
+    {
+        using var folder = new CopyTestFolder();
+
+        IEnumerable<TarFixtureEntry> Entries()
+        {
+            yield return TarFixtureEntry.File("report.txt", "alpha");
+            // The sync client uploaded the new file and made it a placeholder while PodWin goes on. The stream is read as it
+            // is asked for, so this runs after the file was written and before the copy is checked and moved.
+            FolderSwap.SetReparseTag(Path.Combine(FolderSwap.StagingOf(folder), "report.txt"), 0x9000001A);
+        }
+
+        var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => TarFixtures.Lazy(Entries()) })
+            .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/report.txt"), NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyStatus.Completed, result.Status);
+        Assert.Equal(5, new FileInfo(Path.Combine(folder.Target, "report.txt")).Length);
+    }
+
+    // Windows refuses to rename a folder while a file below it is open, which a virus scanner does for a moment.
+    private static ContainerFileDownloader DownloaderThatHoldsAFileFor(CopyTestFolder folder, TimeSpan holdFor, byte[] tar)
+    {
+        var process = new FakeCopyProcess
+        {
+            Output = () => new MemoryStream(tar),
+            AfterStreams = () =>
+            {
+                var holder = new FileStream(
+                    Path.Combine(FolderSwap.StagingOf(folder), "data", "a.txt"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                _ = Task.Delay(holdFor).ContinueWith(_ => holder.Dispose(), TaskScheduler.Default);
+                return Task.CompletedTask;
+            }
+        };
+        return new ContainerFileDownloader(process);
+    }
+
+    [Fact]
+    public async Task AProgramThatHoldsAFileOfTheCopyForAMomentDoesNotFailTheMoveIntoPlace()
+    {
+        using var folder = new CopyTestFolder();
+        var tar = TarFixtures.Build(TarFixtureEntry.Directory("data"), TarFixtureEntry.File("data/a.txt", "alpha"));
+        // The tries are at 0, 100 and 350 ms, so the program lets go between the second and the third.
+        var downloader = DownloaderThatHoldsAFileFor(folder, TimeSpan.FromMilliseconds(150), tar);
+
+        var result = await downloader.DownloadAsync(
+            CopyTestSession.Download(folder.Target, "/srv/data"), NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyStatus.Completed, result.Status);
+        Assert.Equal("alpha", File.ReadAllText(Path.Combine(folder.Target, "data", "a.txt")));
+        Assert.True(result.Cleanup!.Succeeded);
+    }
+
+    [Fact]
+    public async Task ACancelWhileAProgramHoldsAFileEndsTheCopyInsteadOfWaitingForTheLastTry()
+    {
+        using var folder = new CopyTestFolder();
+        var before = CopyTestFolder.Snapshot(folder.Target);
+        var tar = TarFixtures.Build(TarFixtureEntry.Directory("data"), TarFixtureEntry.File("data/a.txt", "alpha"));
+        // The program holds the file for longer than all the tries last, and lets go after the cancel, so that the folder
+        // of the copy can be removed.
+        var downloader = DownloaderThatHoldsAFileFor(folder, TimeSpan.FromMilliseconds(900), tar);
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
+
+        var result = await downloader.DownloadAsync(
+            CopyTestSession.Download(folder.Target, "/srv/data"), NeverAsked, null, cancellation.Token);
+
+        Assert.Equal(ContainerCopyStatus.Canceled, result.Status);
+        Assert.True(result.Cleanup!.Succeeded);
+        Assert.Equal(before, CopyTestFolder.Snapshot(folder.Target));
+    }
+
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, true)]
+    [InlineData(false, false, true)]
+    [InlineData(null, false, true)]
+    public async Task ADriveThatCannotKeepTheMarkWhenTheReviewKeptQuietIsRefusedBeforeAnythingStarts(
+        bool? reviewedCanMark, bool driveCanMark, bool copies)
+    {
+        using var folder = new CopyTestFolder();
+        var tar = TarFixtures.Build(TarFixtureEntry.File("report.txt", "alpha"));
+        var process = new FakeCopyProcess { Output = () => new MemoryStream(tar) };
+        var disk = new ContainerCopyDisk { CanMarkFilesIn = _ => driveCanMark };
+        var request = CopyTestSession.Download(folder.Target, "/srv/report.txt") with { ReviewedCanMarkFiles = reviewedCanMark };
+
+        var result = await new ContainerFileDownloader(process, disk).DownloadAsync(request, NeverAsked, null, CancellationToken.None);
+
+        if (copies)
+        {
+            Assert.Equal(ContainerCopyStatus.Completed, result.Status);
+            Assert.Equal(driveCanMark ? 0 : 1, result.MarksMissing);
+            return;
+        }
+
+        // Nothing was asked of WSLc and no folder was made, so the result has nothing to clean up.
+        Assert.Equal((ContainerCopyStatus.Refused, ContainerCopyRefusal.DriveChangedSinceReview, false), (result.Status, result.Refusal, result.Started));
+        Assert.Null(result.Cleanup);
+        Assert.Empty(process.Calls);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(folder.Target));
+    }
 }

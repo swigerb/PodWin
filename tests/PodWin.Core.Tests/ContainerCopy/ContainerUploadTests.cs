@@ -637,7 +637,95 @@ public sealed class ContainerFileUploaderTests
 
         var result = await uploader.UploadAsync(Request(plan), null, cancellation.Token);
 
+        // The container replaces a file when it reads its header and keeps what arrived, so the file that was being sent
+        // may be cut off under the name of a complete one.
+        Assert.Equal(
+            new ContainerUploadResult(ContainerCopyStatus.Canceled, PartialCopyMayRemain: true, IncompleteEntry: "src/a.bin"), result);
+    }
+
+    [Fact]
+    public async Task ACopyThatStopsBetweenTwoFilesNamesNoFileAsCutOff()
+    {
+        using var source = new UploadSource();
+        source.Write("a.bin", new byte[1000]);
+        source.Write("b.bin", new byte[1000]);
+        using var cancellation = new CancellationTokenSource();
+        // The header of the folder, then a.bin: its header, 1,000 bytes and 24 bytes of padding. The cancel comes with the
+        // last byte of that file, so the next header is never sent.
+        var process = new FakeCopyProcess { InputFactory = () => new CancelingSink(cancellation, 512 + 512 + 1000 + 24) };
+        var uploader = new ContainerFileUploader(process);
+        var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
+
+        var result = await uploader.UploadAsync(Request(plan), null, cancellation.Token);
+
         Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.Canceled, PartialCopyMayRemain: true), result);
+    }
+
+    [Fact]
+    public async Task AnEmptyFileHasNoDataToCutOffSoItIsNeverNamed()
+    {
+        using var source = new UploadSource();
+        source.Write("empty.txt", "");
+        using var cancellation = new CancellationTokenSource();
+        // The header of the folder and the header of the empty file are all that is sent for them.
+        var process = new FakeCopyProcess { InputFactory = () => new CancelingSink(cancellation, 512 + 512) };
+        var uploader = new ContainerFileUploader(process);
+        var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
+
+        var result = await uploader.UploadAsync(Request(plan), null, cancellation.Token);
+
+        Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.Canceled, PartialCopyMayRemain: true), result);
+    }
+
+    [Fact]
+    public async Task AWriteThatFailsInTheMiddleOfAFileNamesThatFile()
+    {
+        using var source = new UploadSource();
+        source.Write("a.bin", new byte[200_000]);
+        var process = new FakeCopyProcess { InputFactory = () => new BrokenPipeSink(5_000) };
+        var uploader = new ContainerFileUploader(process);
+        var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
+
+        var result = await uploader.UploadAsync(Request(plan), null, CancellationToken.None);
+
+        Assert.Equal(
+            new ContainerUploadResult(ContainerCopyStatus.Failed, PartialCopyMayRemain: true, IncompleteEntry: "src/a.bin"), result);
+    }
+
+    /// <summary>A pipe whose other end went away: it takes bytes up to a limit, and then every write fails.</summary>
+    private sealed class BrokenPipeSink(long capacity) : Stream
+    {
+        private long written;
+
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => written;
+        public override long Position
+        {
+            get => written;
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (written + buffer.Length > capacity)
+                throw new IOException("The pipe has been ended.");
+            written += buffer.Length;
+            return ValueTask.CompletedTask;
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
     }
 
     [Fact]

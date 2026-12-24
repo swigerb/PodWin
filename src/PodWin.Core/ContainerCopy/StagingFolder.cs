@@ -24,7 +24,9 @@ public sealed record ContainerCopyCleanup(bool Succeeded, string? Path = null)
 internal sealed class StagingFolder : IDisposable
 {
     internal const string NamePrefix = ".podwin-copy-";
-    private static readonly TimeSpan[] retryDelays =
+
+    /// <summary>The waits between tries when something else holds an item for a moment: the cleanup and the final move use the same ones.</summary>
+    internal static readonly TimeSpan[] RetryDelays =
         [TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(250), TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1)];
 
     private readonly PinnedFolder parent;
@@ -91,9 +93,9 @@ internal sealed class StagingFolder : IDisposable
             {
             }
 
-            if (attempt >= retryDelays.Length)
+            if (attempt >= RetryDelays.Length)
                 return new ContainerCopyCleanup(false, Path);
-            await Task.Delay(retryDelays[attempt]).ConfigureAwait(false);
+            await Task.Delay(RetryDelays[attempt]).ConfigureAwait(false);
         }
     }
 

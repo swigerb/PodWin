@@ -85,6 +85,20 @@ public sealed class ContainerCopyFlowTests
         Assert.DoesNotContain("can't mark files as downloaded", harness.Review!.Explanation, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhatTheReviewSaidAboutTheMarkOfTheWebGoesWithTheRequest(bool driveCanMark)
+    {
+        var harness = new FlowHarness();
+        harness.Copier.Target = new ContainerCopyTarget(CanMarkFiles: driveCanMark);
+
+        await harness.Flow.CopyFromAsync(FromRequest(), harness.Host, CancellationToken.None);
+
+        // The copy checks the drive again, and it refuses a drive that can't keep the mark when the review kept quiet about it.
+        Assert.Equal(driveCanMark, harness.Copier.LastDownload!.ReviewedCanMarkFiles);
+    }
+
     [Fact]
     public async Task AReviewThatIsDeclinedStartsNothingAndSaysNothing()
     {
