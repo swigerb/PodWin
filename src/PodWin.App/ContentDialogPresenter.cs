@@ -200,6 +200,8 @@ internal static class ContentDialogPresenter
         // Closed never fires for a dialog that never opens, so this owner releases the description on every exit.
         using var description = ConsentDescription.Attach(dialog, content);
         prepare?.Invoke(dialog);
+        // A text that must be read to its end keeps the primary button off until it was. Cancel is never touched.
+        using var readToEnd = ConsentReadToEnd.AttachIfRequired(dialog, content);
         return await ShowAsync(
             dialog, ContentDialogPresentationKind.Consent, cancellationToken) ==
             ContentDialogResult.Primary;

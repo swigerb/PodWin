@@ -187,10 +187,22 @@ internal static partial class AppServices
         services.AddSingleton<IAgentMcpController>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton<IAgentSandboxDispatcher>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton<IRetainedSandboxStore>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
+        // The operation-consent scenario asks for each synthetic request in the layout that the request names, so that the
+        // journey sees both the 1.6.0 layout that ships while the switch is off and the destinations layout.
+        services.AddSingleton(new SandboxDestinationsAvailability(static () =>
+            SandboxEgressFeature.IsEnabled || NativeSmokeRuntime.Instance.AgentOperationDestinations));
+        services.AddSingleton<ISessionStorageMeter>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
+        // The interface-test build counts as proven. Its compactor and its disks are fakes that open nothing.
+        services.AddSingleton(DiskCompactionAvailability.On);
+        services.AddSingleton<IVirtualDiskCompactor>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
+        services.AddSingleton<IDiskCompactionSource>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton(provider => new AgentSandboxes.WinUiSandboxConsent(
             () => provider.GetRequiredService<Core.Contracts.ISandboxManager>(),
             provider.GetRequiredService<IUiStrings>(),
-            provider.GetRequiredService<PodWinChannelCapabilities>()));
+            provider.GetRequiredService<PodWinChannelCapabilities>())
+        {
+            DestinationsAvailable = provider.GetRequiredService<SandboxDestinationsAvailability>()
+        });
         services.AddSingleton<IAgentSandboxDialogs>(provider =>
             provider.GetRequiredService<AgentSandboxes.WinUiSandboxConsent>());
         services.ForwardHumanSandboxTrialConfirmation<AgentSandboxes.WinUiSandboxConsent>();
@@ -211,6 +223,22 @@ internal static partial class AppServices
         }
         services.AddSingleton<AgentSandboxesViewModel>();
 #endif
+        services.AddSingleton<StorageOperationGate>();
+        // PodWin holds the session while it has one, or while an attempt to open it holds the storage until PodWin closes.
+        services.AddSingleton(provider => new DiskCompactionService(
+            provider.GetRequiredService<DiskCompactionAvailability>(),
+            provider.GetRequiredService<RetainedSandboxStorageService>(),
+            provider.GetRequiredService<IDiskCompactionSource>(),
+            provider.GetRequiredService<IVirtualDiskCompactor>(),
+            provider.GetRequiredService<WslcClient>(),
+            provider.GetRequiredService<IRuntimePrerequisites>(),
+            () =>
+            {
+                var owned = provider.GetRequiredService<OwnedSessionService>();
+                return owned.Lifecycle is not null || owned.HoldsUnfinishedAttempt;
+            }));
+        services.AddSingleton<StorageInsightsService>();
+        services.AddSingleton<StorageInsightsViewModel>();
         services.AddSingleton<INetworkReader, OwnedNetworkReader>();
         services.AddSingleton<ConnectionDialogsHost>();
         services.AddSingleton(provider => new ConnectionService(provider.GetRequiredService<WslcClient>(),

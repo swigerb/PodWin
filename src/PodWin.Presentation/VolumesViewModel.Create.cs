@@ -8,6 +8,11 @@ public sealed partial class VolumesViewModel
     // or because it didn't show the volume. The next list that PodWin reads says what it found.
     private (string Name, ResourceCreateStatus Status)? unconfirmedCreate;
 
+    // The read that settles that create selects its row and brings it into view, unless the person has taken the list over
+    // since the result appeared: a filter, a sort or a selection that they changed is theirs, and the settling read clears
+    // and takes none of it. The result settles either way.
+    private bool revealUnconfirmedCreate;
+
     /// <summary>The free space of the drive that holds the session's storage, or null when it isn't known.</summary>
     public Func<long?> FreeBytes { get; set; } = static () => null;
 
@@ -175,6 +180,7 @@ public sealed partial class VolumesViewModel
             (listed is null || notListed)
             ? (request.Name, result.Status)
             : null;
+        revealUnconfirmedCreate = unconfirmedCreate is { Status: ResourceCreateStatus.Succeeded };
         // "The list doesn't show it yet" has its own way forward: read the list again.
         Outcome.Show(CreateReport(result.Status, request.Name, listed), plan.Session,
             notListed ? InventoryRefresh.NotRun : refresh);
@@ -215,10 +221,11 @@ public sealed partial class VolumesViewModel
             ? CreateReport(pending.Status, pending.Name, snapshot)
             : null;
 
-    // The volume that a read settled, when the list shows it. It is called only for the read that settled the result, so the
-    // row is selected and brought into view once. A create that WSLc left unknown is not called created, and selects no row.
+    // The volume that a read settled, when the list shows it and the person has not taken the list over since the result
+    // appeared. It is called only for the read that settled the result, so the row is selected and brought into view once. A
+    // create that WSLc left unknown is not called created, and selects no row.
     private string? SettledCreate(VolumeInventory snapshot) =>
-        unconfirmedCreate is { Status: ResourceCreateStatus.Succeeded } pending &&
+        revealUnconfirmedCreate && unconfirmedCreate is { Status: ResourceCreateStatus.Succeeded } pending &&
         snapshot.Session == connectedSession && Lists(snapshot, pending.Name)
             ? pending.Name
             : null;

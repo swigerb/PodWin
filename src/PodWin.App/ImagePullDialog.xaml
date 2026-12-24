@@ -281,6 +281,17 @@
                                         <TextBlock Text="{x:Bind BlockedText}" TextWrapping="Wrap"
                                                    Style="{StaticResource PodWinCaptionStyle}"
                                                    Visibility="{x:Bind IsBlocked, Mode=OneWay}" />
+                                        <TextBlock Text="{x:Bind TrialNotice, Mode=OneWay}" TextWrapping="Wrap"
+                                                   Style="{StaticResource PodWinCaptionStyle}"
+                                                   Visibility="{x:Bind ShowsTrialNotice, Mode=OneWay}" />
+                                        <!-- The trial of an image that is already on this PC. It closes the dialog and starts the trial,
+                                             and nothing is pulled: only the review of a pull can start one. -->
+                                        <Button x:Uid="ImagePickerTryInSandbox" HorizontalAlignment="Left"
+                                                Style="{ThemeResource SubtleButtonStyle}" MinHeight="32"
+                                                Tag="{x:Bind}" Click="TryInSandbox_Click"
+                                                Visibility="{x:Bind ShowsTrial, Mode=OneWay}"
+                                                AutomationProperties.Name="{x:Bind TrialName, Mode=OneWay}"
+                                                AutomationProperties.AutomationId="{x:Bind TrialAutomationId}" />
                                     </StackPanel>
                                     <!-- An action, not a toggle: its name says Pin or Unpin, so a click, Enter and a screen reader's
                                          default action all do the same thing. -->

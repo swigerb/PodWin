@@ -29,12 +29,16 @@ public static class RetainedSandboxStorageText
         return string.Format(CultureInfo.CurrentCulture, strings.GetString(key), text);
     }
 
+    // The files that a removal deletes, in the order of the review, when the folder holds them.
+    internal static IEnumerable<string> ListedFiles(RetainedSandboxStorageEntry entry) =>
+        fileNames.Where(path => entry.Objects.Any(item => !item.IsDirectory &&
+            item.RelativePath.Equals(path, StringComparison.Ordinal)));
+
     public static ConsentContent Consent(IUiStrings strings, PodWinChannelCapabilities channel,
         RetainedSandboxStorageEntry entry, TimeProvider? clock = null)
     {
         var provider = clock ?? TimeProvider.System;
-        var files = fileNames.Where(path => entry.Objects.Any(item => !item.IsDirectory &&
-            item.RelativePath.Equals(path, StringComparison.Ordinal)));
+        var files = ListedFiles(entry);
         var bytes = entry.AllocatedBytes ?? 0;
         var lastUsed = entry.LastUsed is { } value
             ? TimeZoneInfo.ConvertTime(value, provider.LocalTimeZone).ToString("g", CultureInfo.CurrentCulture)

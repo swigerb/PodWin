@@ -246,7 +246,7 @@ public sealed class SandboxDestinationsViewModelTests
         Assert.Equal(
         [
             "registry.npmjs.org", "pypi.org", "files.pythonhosted.org", "crates.io",
-            "index.crates.io", "static.crates.io", "proxy.golang.org", "sum.golang.org",
+            "index.crates.io", "static.crates.io", "github.com", "codeload.github.com",
         ], h.Vm.Suggestions);
         h.Vm.Input = "crate";
         h.Vm.UpdateSuggestions();
@@ -255,6 +255,31 @@ public sealed class SandboxDestinationsViewModelTests
         Assert.Equal("index.crates.io", h.Vm.Input);
         Assert.Empty(h.Confirmation.Calls);
         Assert.Empty(h.Store.Saves);
+    }
+
+    // The Go mirror and pkg.go.dev can fetch from any origin that a module path names, so they are not suggested. A person
+    // who wants Go can still type them, and the add goes through the same confirmation as any other host.
+    [Theory]
+    [InlineData("proxy.golang.org")]
+    [InlineData("sum.golang.org")]
+    public async Task AGoHostIsNotSuggestedButCanStillBeTypedAndConfirmed(string host)
+    {
+        var h = await Harness.Create();
+        h.Vm.AttachConfirmation(h.Confirmation);
+        h.Vm.Input = "golang";
+        h.Vm.UpdateSuggestions();
+        Assert.Empty(h.Vm.Suggestions);
+        h.Vm.Input = "go.dev";
+        h.Vm.UpdateSuggestions();
+        Assert.Empty(h.Vm.Suggestions);
+
+        h.Vm.Input = host;
+        await h.Vm.AddAsync(CancellationToken.None);
+
+        Assert.Empty(h.Vm.InputError);
+        var asked = Assert.Single(h.Confirmation.Calls);
+        Assert.Equal(host, asked.Fields[0].Value);
+        Assert.Equal([host], h.Settings.CurrentAgentSandboxes.NetworkPolicy.AllowedHosts.ToArray());
     }
 
     [Fact]
@@ -379,13 +404,15 @@ public sealed class SandboxDestinationsViewModelTests
     }
 
     [Fact]
-    public void SetAgentSandboxNetworkPolicyHasOneCaller()
+    public void OnlyTheDestinationsViewModelChangesTheHostsInForce()
     {
         var root = RepositoryRoot();
+        string[] writers = ["SetAgentSandboxNetworkPolicyAsync(", "SetAgentSandboxDestinationsAsync("];
         var callers = Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Select(path => (path, File.ReadAllText(path)))
             .Where(pair => !pair.path.EndsWith("SettingsViewModel.cs", StringComparison.Ordinal) &&
-                pair.Item2.Contains("SetAgentSandboxNetworkPolicyAsync(", StringComparison.Ordinal))
+                writers.Any(writer => pair.Item2.Contains(writer, StringComparison.Ordinal)))
             .Select(pair => Path.GetRelativePath(root, pair.path))
             .ToArray();
         Assert.Equal([@"src\PodWin.Presentation\SandboxDestinationsViewModel.cs"], callers);
@@ -408,11 +435,12 @@ public sealed class SandboxDestinationsViewModelTests
         public required Confirmation Confirmation { get; init; }
         public RecordingReporter? Reporter { get; init; }
 
+        // Hosts that the test passes are hosts that the person typed: Custom Approved Hosts.
         public static async Task<Harness> Create(string[]? hosts = null, bool enabled = false,
             RecordingReporter? reporter = null)
         {
             var sandbox = new AgentSandboxSettings(enabled, new NetworkPolicy(hosts ?? []),
-                new SandboxLimits(), 3, 3072);
+                new SandboxLimits(), 3, 3072, hosts is { Length: > 0 } ? SandboxDestinationSelection.Custom : null);
             var store = new RecordingSettingsStore(new(new AppSettings(
                 Appearance.Light, null, sandbox)));
             var strings = LocalizationTests.English;

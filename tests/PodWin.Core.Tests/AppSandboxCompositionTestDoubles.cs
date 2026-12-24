@@ -57,6 +57,8 @@ namespace PodWin.App.AgentSandboxes
         IUiStrings strings,
         PodWinChannelCapabilities capabilities) : IAgentSandboxDialogs, IHumanSandboxTrialConfirmation
     {
+        public SandboxDestinationsAvailability? DestinationsAvailable { get; init; }
+
         private readonly Func<ISandboxManager> getManager =
             getManager ?? throw new ArgumentNullException(nameof(getManager));
         private readonly IUiStrings strings =

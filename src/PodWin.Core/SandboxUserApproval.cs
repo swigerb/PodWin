@@ -43,6 +43,18 @@ public sealed class SandboxUserApproval
         return new(SandboxOperation.Destroy, config, id, []);
     }
 
+    /// <summary>
+    /// The approval to let go of the stopped sandbox that a person's trial created. It deletes nothing: the sandbox's storage stays
+    /// where it is.
+    /// </summary>
+    public static SandboxUserApproval ForRelease(SandboxConfig config, Guid id)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        if (id == Guid.Empty)
+            throw new ArgumentException("A nonempty sandbox identifier is required.", nameof(id));
+        return new(SandboxOperation.Release, config, id, []);
+    }
+
     public SandboxOperation Operation { get; }
     public SandboxConfig Config { get; }
     public Guid? Id
@@ -101,4 +113,12 @@ public interface ISandboxUserOperations
     Task<SandboxInstance> CreateAsync(SandboxUserApproval approval, CancellationToken token);
     Task<ExecResult> ExecuteAsync(SandboxUserApproval approval, CancellationToken token);
     Task DestroyAsync(SandboxUserApproval approval, CancellationToken token);
+
+    /// <summary>
+    /// Lets go of the stopped sandbox that a person's trial created, so that the one sandbox slot is free again. It does for that
+    /// sandbox what closing PodWin does for every sandbox: it closes PodWin's hold on it. Nothing is deleted, and the sandbox's
+    /// storage stays. A manager that can't do this refuses, and the slot stays held.
+    /// </summary>
+    Task ReleaseAsync(SandboxUserApproval approval, CancellationToken token) =>
+        Task.FromException(new SandboxCapabilityUnavailableException("This sandbox manager can't release a sandbox."));
 }

@@ -48,7 +48,17 @@ Kill Switch tag, and keyboard tab order in Light and Dark without invoking Copy
 or Kill Switch.
 RetainedStorage selects five fake retained-data cards. It checks the verified and
 can't-verify inventory in Light and Dark, default-cancel consent, exact in-memory
-removal dispatch, a registered refusal, and an honest partial result. It runs
+removal dispatch, a registered refusal, and an honest partial result. Then the
+fake lists three more sandboxes, and the scenario selects several of them (a check
+box that refuses one that WSLc still lists, Select all that says how many it left
+out), declines the one review of all of them, confirms it, and checks one result
+for each sandbox, among them one that changed after the review and is refused
+alone. It runs alone at the minimum window size.
+StorageInsights opens the Environment page on fake storage: the PodWin session
+and five retained sandboxes. It checks their sizes, the reason for an item that
+could not be measured, and the total that says so, in Light and Dark. It then
+checks Measure again, Cancel of a measurement that runs, and Enter on the
+button, and requires that nothing but the measurements is recorded. It runs
 alone at the minimum window size.
 AgentSandboxKill drives the shipped row stop authority, its observable failure,
 and its stop-only dispatch. AgentSandboxMcpEnable drives the shipped listener
@@ -228,8 +238,21 @@ the fake settings-store trace to record the confirmed add and removal.
 Launches the NativeSmoke-only retained sandbox storage fixture and checks the
 read-only list, each Remove tag, consent (with the tag above the fields and in
 the description of the primary action), exact fake dispatch, refusal, and
-partial-result journey. It rejects Maximize and any other native-smoke fixture
-argument.
+partial-result journey. After that journey the fake lists three more sandboxes,
+and the scenario checks the selection of several, the one review of the removal of
+all of them and one result for each sandbox. It rejects Maximize and any other
+native-smoke fixture argument.
+.PARAMETER StorageInsights
+Launches the NativeSmoke-only storage fixture (a PodWin session disk of 5 GB
+that can grow to 1 TB, and five fake retained sandboxes) and checks the Storage
+card on the Environment page in Light and Dark. It then measures again, cancels
+a measurement while it runs, and measures by keyboard. The fake records only the
+measurements, and the scenario requires that no discovery, inventory read or
+mutation happens. It then compacts fake disks by keyboard: a declined review, a
+canceled compaction, one that gives space back, one that frees nothing, and a
+disk that is in use. The fake compactor opens nothing, and the scenario requires
+the exact trace after every step. It rejects Maximize and any other native-smoke
+fixture argument.
 .PARAMETER AgentSandboxKill
 Uses two fixed Agent Sandbox cards. It verifies that leaving the focused Kill
 Switch uninvoked dispatches nothing, then confirms one exact stop by keyboard.
@@ -393,6 +416,7 @@ param(
     [switch] $AgentSandboxes,
     [switch] $SandboxDestinations,
     [switch] $RetainedStorage,
+    [switch] $StorageInsights,
     [switch] $AgentSandboxKill,
     [switch] $AgentSandboxMcpEnable,
     [switch] $AgentOperationConsent,
@@ -492,6 +516,14 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
         foreach ($option in @('RightToLeft', 'Language')) {
             if ($BoundParameters.ContainsKey($option)) {
                 throw ("Invalid native smoke scenario combination: -SandboxDestinations -{0}." -f $option)
+            }
+        }
+    }
+    # The app accepts --native-smoke-storage-insights alone, so no other native-smoke argument can go with it.
+    if ($boundScenarios -contains 'StorageInsights') {
+        foreach ($option in @('UnknownArchitecture', 'RightToLeft', 'Language')) {
+            if ($BoundParameters.ContainsKey($option)) {
+                throw ("Invalid native smoke scenario combination: -StorageInsights -{0}." -f $option)
             }
         }
     }
@@ -784,6 +816,10 @@ $SessionFlyoutControlIds = @(
 . (Join-Path $PSScriptRoot 'Test-Startup.AboutSettings.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.Environment.ps1')
+
+. (Join-Path $PSScriptRoot 'Test-Startup.StorageInsights.ps1')
+
+. (Join-Path $PSScriptRoot 'Test-Startup.RetainedBatch.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.Prerequisite.ps1')
 
@@ -1323,6 +1359,7 @@ try {
     if ($AgentSandboxMcpEnable -and $Maximize) { throw 'AgentSandboxMcpEnable cannot be combined with Maximize.' }
     if ($AgentOperationConsent -and $Maximize) { throw 'AgentOperationConsent cannot be combined with Maximize.' }
     if ($RetainedStorage -and $Maximize) { throw 'RetainedStorage cannot be combined with Maximize.' }
+    if ($StorageInsights -and $Maximize) { throw 'StorageInsights cannot be combined with Maximize.' }
     if ($SessionSwitch -and $Maximize) { throw 'SessionSwitch cannot be combined with Maximize.' }
     if ($RetainedReusablePlainClose -and $Maximize) { throw 'RetainedReusablePlainClose cannot be combined with Maximize.' }
     if ($RetainedReusableClose -and $Maximize) { throw 'RetainedReusableClose cannot be combined with Maximize.' }
@@ -1368,6 +1405,7 @@ try {
     if ($AgentSandboxMcpEnable) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-mcp-enable' }
     if ($AgentOperationConsent) { $startInfo.Arguments = '--native-smoke-agent-operation-consent' }
     if ($RetainedStorage) { $startInfo.Arguments = '--native-smoke-retained-sandbox-storage' }
+    if ($StorageInsights) { $startInfo.Arguments = '--native-smoke-storage-insights' }
     if ($OwnedStartFailure) { $startInfo.Arguments = '--native-smoke-owned-start-failure' }
     if ($LateTermination) { $startInfo.Arguments = '--native-smoke-late-termination' }
     if ($RetainedReusablePlainClose -or $RetainedReusableClose -or $RetainedReusableSettingsClose -or $RetainedReusableCancelRaceClose) { $startInfo.Arguments = '--native-smoke-retained-reusable' }
@@ -1484,7 +1522,8 @@ try {
             SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Maximized)
     }
     if ($MinimumSize -or $DialogGeometry -or $PseudoLocale -or $LongSessionName -or $UnknownArchitecture) { Set-MinimumWindow }
-    if ($RetainedStorage) { Set-MinimumWindow }
+    if ($RetainedStorage -or $SandboxDestinations -or $AgentOperationConsent) { Set-MinimumWindow }
+    if ($StorageInsights) { Set-MinimumWindow }
     Write-Host "Maximize=$Maximize; Native window bounds: $($window.Current.BoundingRectangle)"
     if ($Maximize) {
         $null = Wait-ForUi { By-Id 'Restore' } 'the maximized caption state'
@@ -1652,6 +1691,12 @@ try {
     if ($RetainedStorage) {
         $phase = 'retained sandbox storage consent journey'
         Assert-RetainedStorageJourney
+        return
+    }
+
+    if ($StorageInsights) {
+        $phase = 'storage insights journey'
+        Assert-StorageInsightsJourney
         return
     }
 

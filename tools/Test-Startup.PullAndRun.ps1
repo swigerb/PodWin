@@ -125,27 +125,47 @@ function Get-PullAndRunLayoutProblems($Measure, [System.Windows.Rect] $WindowRec
     @($problems)
 }
 
+# What moved between two reads of the dialog, as sentences, or nothing when every part is where it was: the layout stood still between them.
+# Only reads that are whole are compared, so every part is in both.
+function Get-PullAndRunLayoutMoves($Before, $After) {
+    $moves = @(foreach ($part in @($After.Rects.Keys)) {
+        if (-not $Before.Rects.Contains($part)) { "$part was not in the read before" }
+        elseif (-not $Before.Rects[$part].Equals($After.Rects[$part])) {
+            "$part moved from $($Before.Rects[$part]) to $($After.Rects[$part])"
+        }
+    })
+    @($moves)
+}
+
 # The three buttons of the Pull image dialog and the line above them are whole, inside the window, and do not overlap. The buttons
-# wrap their text and the body of the dialog is fitted after the row of buttons has its height, so the layout can move for a moment
-# after a row is chosen: the wait ends at the first measure that has nothing wrong with it, and one that never does names what is.
+# wrap their text and the body of the dialog is fitted after the row of buttons has its height, so a layout that is right before it has
+# settled can pass. A read is returned only when its rectangles equal those of the read before it, which has to be whole too: a read
+# with a problem forgets the one before it. A wait that never ends names what is wrong, or what kept moving.
 function Assert-PullAndRunLayout([string] $Label) {
-    $seen = @{ Problems = @('nothing was read') }
+    $seen = @{ Reason = @('nothing was read'); Clean = $null }
     try {
         $measure = Wait-ForUi {
             $read = Measure-PullAndRunLayout
-            $seen.Problems = @(Get-PullAndRunLayoutProblems $read $window.Current.BoundingRectangle)
-            if ($seen.Problems.Count -eq 0) { $read }
-        } "the $Label dialog with its line above the buttons and its three buttons whole, inside the window and apart"
+            $problems = @(Get-PullAndRunLayoutProblems $read $window.Current.BoundingRectangle)
+            $previous = $seen.Clean
+            $seen.Clean = $null
+            if ($problems.Count -gt 0) { $seen.Reason = $problems; return }
+            $seen.Clean = $read
+            if (-not $previous) { $seen.Reason = @('the dialog was whole in one read, and has to be whole and unchanged in the next'); return }
+            $moves = @(Get-PullAndRunLayoutMoves $previous $read)
+            if ($moves.Count -gt 0) { $seen.Reason = $moves; return }
+            $read
+        } "the $Label dialog with its line above the buttons and its three buttons whole, inside the window, apart and standing still"
     }
     catch {
         if ($_.Exception.Message -notmatch 'timed out') { throw }
-        $reason = $seen.Problems -join '; '
+        $reason = $seen.Reason -join '; '
         [Console]::Error.WriteLine("PullAndRunLayoutFailed; Label=$Label; $reason")
-        throw "The $Label dialog never had its line above the buttons and its three buttons whole, inside the window and apart: $reason."
+        throw "The $Label dialog never had its line above the buttons and its three buttons whole, inside the window, apart and standing still: $reason."
     }
     $rects = $measure.Rects
     Write-Host "MEASURED: $Label card=$($rects['Card']); line=$($rects['Line']); run=$($rects['ImagePullAndRun']); only=$($rects['ImagePullStart']); cancel=$($rects['CloseButton'])."
-    Write-Host "PASS: the $Label line above the buttons and the three buttons are whole, inside the window, and do not overlap."
+    Write-Host "PASS: the $Label line above the buttons and the three buttons are whole, inside the window, do not overlap, and stood still between two reads."
 }
 
 # Opens the Pull image dialog on Safe starters and chooses a starter with the keyboard, as a person without a mouse does.
@@ -305,9 +325,18 @@ function Test-PullAndRunBannerPart($Bar, [string] $Part) {
     $false
 }
 
+# The page brings a result into view by itself, and the journey never scrolls to it: a title that is not inside its scrolling area is a
+# finding about the app, and is said with both rectangles. Nothing here scrolls.
+function Get-PullAndRunBannerViewProblem($TitleElement, [System.Windows.Rect] $View, [string] $Title) {
+    if (Test-VisibleBounds $TitleElement $View) { return }
+    $bounds = if ($TitleElement) { $TitleElement.Current.BoundingRectangle } else { [System.Windows.Rect]::Empty }
+    "the title '$Title' inside its scrolling area, which the page should have scrolled to by itself (the title is at $bounds, the area is $View)"
+}
+
 # What a banner of the Images page still lacks, as sentences, or nothing once it has the title, the severity and every part of its
-# message that was asked for. The bar is looked up again on each read, because it is gone for a moment while it is replaced.
-function Get-PullAndRunBannerMissing([string] $Severity, [string] $Title, [string[]] $MessageParts) {
+# message that was asked for, and its title is inside its scrolling area. The bar is looked up again on each read, because it is gone
+# for a moment while it is replaced.
+function Get-PullAndRunBannerMissing([string] $Severity, [string] $Title, [string[]] $MessageParts, [string] $Label = 'banner') {
     $bar = By-Id 'ImagesOutcome'
     if (-not $bar) { return @('the banner') }
     $missing = [System.Collections.Generic.List[string]]::new()
@@ -316,24 +345,30 @@ function Get-PullAndRunBannerMissing([string] $Severity, [string] $Title, [strin
     foreach ($part in $MessageParts) {
         if (-not (Test-PullAndRunBannerPart $bar $part)) { $missing.Add("the text '$part'") }
     }
+    if ($missing.Count -eq 0) {
+        $view = (Get-ViewportChain $bar { By-Id 'ImagesOutcome' } "the $Label banner").Rect
+        $problem = Get-PullAndRunBannerViewProblem (Find-DescendantByExactName $bar $Title) $view $Title
+        if ($problem) { $missing.Add($problem) }
+    }
     @($missing)
 }
 
 # Every exit after a pull ends in one banner. Its title names what happened to the image and to the container, so a person who reads
 # only the title has both facts, and its severity says how it ended. The message carries the reasons and the words about the list.
-# The banner is read first, and then brought into view by scrolling the page, which a person does to read it. A banner that never has
-# all of its parts says which are missing.
+# The banner has to be in view, with its title inside its scrolling area, without the journey scrolling to it: the result of an
+# operation brings itself into view, and a banner that does not is a finding about the app. A banner that never is as it should be
+# says what it lacks.
 function Assert-PullAndRunBanner([string] $Severity, [string] $Title, [string[]] $MessageParts, [string] $Label, [switch] $OffersRefresh) {
     $seen = @{ Missing = @('the banner') }
     try {
         $null = Wait-ForUi {
-            try { $seen.Missing = @(Get-PullAndRunBannerMissing $Severity $Title $MessageParts) }
+            try { $seen.Missing = @(Get-PullAndRunBannerMissing $Severity $Title $MessageParts $Label) }
             catch {
                 if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
                 $seen.Missing = @('the banner (it went away while it was read)')
             }
             if ($seen.Missing.Count -eq 0) { $true }
-        } "the $Label banner: $Severity, '$Title'"
+        } "the $Label banner on screen: $Severity, '$Title'"
     }
     catch {
         if ($_.Exception.Message -notmatch 'timed out') { throw }
@@ -341,7 +376,6 @@ function Assert-PullAndRunBanner([string] $Severity, [string] $Title, [string[]]
         [Console]::Error.WriteLine("PullAndRunBannerFailed; Label=$Label; Missing=$reason")
         throw "The $Label banner never had all that it was asked for ($Severity, '$Title'). It lacks: $reason."
     }
-    $null = Wait-InViewport { Find-DescendantByExactName (By-Id 'ImagesOutcome') $Title } "the title of the $Label banner" -PreserveFocus
     Set-OutcomeSeen
     # The button is part of the bar, but it is looked for with a wait when it is expected, and an absence is looked for after a pause.
     if ($OffersRefresh) {

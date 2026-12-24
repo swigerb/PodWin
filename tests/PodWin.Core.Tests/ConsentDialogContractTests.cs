@@ -510,6 +510,48 @@ public sealed class ConsentDialogContractTests
         }
     }
 
+    // The gate measures the end of the text, whatever that is: the last element of the layout, chosen by its place and not by
+    // its name. A gate that measured the end of the list of hosts would open before the sentence about data was in view.
+    [Fact]
+    public void TheGateMeasuresTheLastElementOfTheLayoutAndThatElementIsTheExplanation()
+    {
+        var xaml = XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml");
+        var document = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ConsentLayoutView.xaml"));
+        var panel = Assert.Single(document.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Name") == "RootPanel");
+        var last = panel.Elements().Last();
+
+        Assert.Equal("ExplanationText", (string?)last.Attribute(xaml + "Name"));
+        Assert.Equal("ConsentExplanation", (string?)last.Attribute("AutomationProperties.AutomationId"));
+        Assert.Contains(
+            "internal FrameworkElement EndOfText => (FrameworkElement)RootPanel.Children[RootPanel.Children.Count - 1];",
+            SourceTree.Read(@"src\PodWin.App\ConsentLayoutView.xaml.cs"), StringComparison.Ordinal);
+        // The layout removes parts that a dialog does not have. A control that a caller brings (the choice of a shell) goes in front
+        // of the explanation, so that nothing is added after it and the explanation stays the last element.
+        var code = SourceTree.ReadCode(@"src\PodWin.App\ConsentLayoutView.xaml.cs");
+        Assert.DoesNotMatch(@"RootPanel\.Children\.Add\(", code);
+        foreach (Match insert in Regex.Matches(code, @"RootPanel\.Children\.Insert\((?<at>[^,]+),"))
+            Assert.Equal("RootPanel.Children.IndexOf(ExplanationText)", insert.Groups["at"].Value.Trim());
+    }
+
+    // The part of the gate that WinUI has to run: a text that asks to be read but has no end to measure is not left without a
+    // gate. It keeps its primary button off, so that only Cancel is left.
+    [Fact]
+    public void ATextThatAsksToBeReadButHasNoEndToMeasureKeepsItsPrimaryButtonOff()
+    {
+        var code = SourceTree.ReadCode(@"src\PodWin.App\ConsentReadToEnd.cs");
+        var start = code.IndexOf("public static ConsentReadToEnd? AttachIfRequired(", StringComparison.Ordinal);
+        Assert.True(start >= 0, "AttachIfRequired was not found.");
+        var attach = code[start..code.IndexOf("public void Dispose()", start, StringComparison.Ordinal)];
+
+        Assert.Contains("ConsentReadGating.Decide(content, view is not null)", attach, StringComparison.Ordinal);
+        Assert.Matches(
+            @"case ConsentReadGateMode\.Closed:\s*dialog\.IsPrimaryButtonEnabled\s*=\s*false;\s*return null;", attach);
+        Assert.Matches(
+            @"case ConsentReadGateMode\.Measured:\s*return new ConsentReadToEnd\(dialog, view!, content\);", attach);
+    }
+
     // A content dialog never scrolls its content, and the consent view scrolls itself only when its parent gives it a height
     // that ends. A vertical StackPanel does not: it gave the view all the height that it asked for, so at large text the review
     // of a sandbox trial cut off its command, limits and explanation with nothing to scroll to them, and the two removal

@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using PodWin.Core.Catalog;
 
 namespace PodWin.Presentation;
 
@@ -18,6 +19,12 @@ public sealed class ImagePickerSourceOption(ImagePickerSource source, string nam
     public ImagePickerSource Source { get; } = source;
     public string Name { get; } = name;
 }
+
+/// <summary>
+/// What the picker needs to offer the sandbox trial of a starter: the images that are on this PC, as the Images page lists them,
+/// and whether a trial is on for this PC. Without it the picker offers no trial.
+/// </summary>
+public sealed record ImagePickerTrial(Func<IReadOnlyList<ImageListItem>> LocalImages, Func<bool> IsAvailable);
 
 /// <summary>One filter pill: All, Pinned, Recent or a category of the catalog. Exactly one pill is selected.</summary>
 public sealed partial class ImagePickerPill(string id, string label) : ObservableObject
@@ -73,6 +80,7 @@ public sealed partial class ImagePickerRow : ObservableObject
 
     public string AutomationId => "ImagePickerRow_" + IdSuffix;
     public string PinAutomationId => "ImagePickerPin_" + IdSuffix;
+    public string TrialAutomationId => "ImagePickerTrial_" + IdSuffix;
     public bool ShowsReference => Kind == ImagePickerRowKind.Starter;
 
     [ObservableProperty]
@@ -86,6 +94,28 @@ public sealed partial class ImagePickerRow : ObservableObject
 
     [ObservableProperty]
     public partial bool CanPin { get; set; }
+
+    /// <summary>
+    /// What the row shows for the sandbox trial of its image: the link, the notice that the image has no build for this PC, or
+    /// nothing. Only a starter that the catalog marks for the trial can show either, and only once its image is on this PC and
+    /// a trial is on for this PC.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsTrial))]
+    [NotifyPropertyChangedFor(nameof(ShowsTrialNotice))]
+    public partial SandboxTrialOffer TrialOffer { get; set; }
+
+    public bool ShowsTrial => TrialOffer == SandboxTrialOffer.Offered;
+
+    public bool ShowsTrialNotice => TrialOffer == SandboxTrialOffer.ArchitectureNotice;
+
+    /// <summary>The name of the link for assistive technology: it says which image the trial is for.</summary>
+    [ObservableProperty]
+    public partial string TrialName { get; set; } = "";
+
+    /// <summary>The sentence under an image that has no build for this PC, which says that PodWin offers no trial for it.</summary>
+    [ObservableProperty]
+    public partial string TrialNotice { get; set; } = "";
 
     /// <summary>Name, publisher, architectures and reference, in that order, then what is true of the row right now.</summary>
     [ObservableProperty]

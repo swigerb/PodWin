@@ -79,6 +79,11 @@
         <TextBlock Text="{Binding}" TextWrapping="Wrap" />
     </DataTemplate>
 
+    <!-- A choice of a list that a dialog builds in code: a string that wraps instead of being cut off at large text. -->
+    <DataTemplate x:Key="PodWinWrappedChoiceItemTemplate">
+        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+    </DataTemplate>
+
     <Style x:Key="PodWinPageStyle" TargetType="Page">
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
         <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
@@ -216,6 +221,11 @@
            BasedOn="{StaticResource CaptionTextBlockStyle}">
         <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
         <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <!-- A check box with no label of its own: its name says what it selects, and a label's minimum width would waste room. -->
+    <Style x:Key="PodWinSelectBoxStyle" TargetType="CheckBox"
+           BasedOn="{StaticResource DefaultCheckBoxStyle}">
+        <Setter Property="MinWidth" Value="0" />
     </Style>
     <Style x:Key="PodWinStopOnlyButtonStyle" TargetType="Button"
            BasedOn="{StaticResource DefaultButtonStyle}" />

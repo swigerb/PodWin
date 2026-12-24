@@ -34,6 +34,11 @@ public sealed class AccessibilityPageSourceContractTests
             "SettingsAppearanceLight.AutomationProperties.Name", null, null, null),
         ("SettingsPage", null, "SettingsAppearanceDark", "SettingsAppearanceDark",
             "SettingsAppearanceDark.AutomationProperties.Name", null, null, null),
+        ("SettingsPage", "SandboxPresetChoose",
+            "{x:Bind presentation:SandboxDestinationPresetRowViewModel.ActionAutomationId(Key)}",
+            "", "SandboxPresetActionReviewName", null, "ActionName", null),
+        ("SettingsPage", "SandboxPresetUpdateReviewButton", "SettingsSandboxPresetUpdateReview",
+            "SandboxPresetUpdateReview", "SandboxPresetUpdateReviewName", null, null, null),
         ("SettingsPage", "SandboxDestinationInput", "SettingsSandboxDestinationInput",
             "SandboxDestinationsInput", "SandboxDestinationsInput.AutomationProperties.Name",
             null, null, null),
@@ -364,6 +369,28 @@ public sealed class AccessibilityPageSourceContractTests
                         HasResource(localizedResources, "SandboxDestinationRemove.Content"),
                         $"{prefix} localized remove action resources");
                 }
+                else if (controlContract.Name == "SandboxPresetChoose")
+                {
+                    Require((string?)control.Attribute("AutomationProperties.Name") == "{x:Bind ActionName}" &&
+                        (string?)control.Attribute("Content") == "{x:Bind ActionText}",
+                        $"{prefix} localized accessible name");
+                    Require(new[]
+                        {
+                            controlContract.NameResource, "SandboxPresetActionDenyAllName",
+                            "SandboxPresetActionReview", "SandboxPresetActionDenyAll"
+                        }.All(resource => HasResource(localizedResources, resource)),
+                        $"{prefix} localized preset action resources");
+                }
+                else if (controlContract.Name == "SandboxPresetUpdateReviewButton")
+                {
+                    Require((string?)control.Attribute(xaml + "Uid") == controlContract.Uid &&
+                        (string?)control.Attribute("AutomationProperties.Name") ==
+                            "{x:Bind Destinations.PresetUpdateActionName, Mode=OneWay}",
+                        $"{prefix} localized accessible name");
+                    Require(HasResource(localizedResources, controlContract.NameResource) &&
+                        HasResource(localizedResources, "SandboxPresetUpdateReview.Content"),
+                        $"{prefix} localized review action resources");
+                }
                 else if (controlContract.Page == "EnvironmentPage" &&
                     controlContract.Name is "ManagedPolicyRefreshButton" or "ManagedPolicyCopyListButton")
                 {
@@ -492,6 +519,7 @@ public sealed class AccessibilityPageSourceContractTests
                     id.Contains("SessionConnectAutomationId", StringComparison.Ordinal) ||
                     id.Contains("SessionDisconnectAutomationId", StringComparison.Ordinal) ||
                     id.Contains("SandboxDestinationItemViewModel.", StringComparison.Ordinal) ||
+                    id.Contains("SandboxDestinationPresetRowViewModel.", StringComparison.Ordinal) ||
                     id == "{x:Bind AutomationId}" || id == "{x:Bind PolicyAutomationId}")) &&
             automationIds.Distinct(StringComparer.Ordinal).Count() == automationIds.Length,
             "In-scope pages: stable, unique page-prefixed automation IDs");

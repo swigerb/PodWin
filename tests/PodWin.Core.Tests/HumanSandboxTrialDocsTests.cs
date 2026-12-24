@@ -15,7 +15,7 @@ public sealed class HumanSandboxTrialDocsTests
 
         foreach (var phrase in new[]
                  {
-                     "**Try in sandbox**",
+                     "**Try in sandbox…**",
                      "A local image ID is not a pull reference.",
                      "A row without one is refused when you choose it.",
                      "works with the MCP listener off",
@@ -46,8 +46,13 @@ public sealed class HumanSandboxTrialDocsTests
                      "``/tmp/.podwin-command-pids``",
                      "The five commands only read, and the sandbox has no network.",
                      "PodWin runs one trial sandbox at a time.",
-                     "keeps the one place until you close PodWin, also after you stop it and after its lifetime ends.",
+                     "The review of the next trial names that sandbox in its last field, **Closes first**, with the first eight characters of its ID",
+                     "PodWin closes that sandbox first, as closing PodWin does, and then starts the new trial.",
+                     "Closing deletes nothing: the storage of that sandbox stays on this PC",
+                     "**Cancel** closes nothing, and the next review names the same sandbox.",
                      "While that sandbox still runs, the new trial tells you to stop it first.",
+                     "If PodWin can't tell that the sandbox stopped, it does not close it, and the new trial tells you to close PodWin.",
+                     "If PodWin can't close the sandbox, the new trial does not start, and the result says so.",
                      "stays unavailable, with its reason shown, until PodWin observes a qualified native runtime on this PC. On other PCs it stays disabled."
                  })
         {
@@ -85,6 +90,25 @@ public sealed class HumanSandboxTrialDocsTests
         Assert.Contains($"**{heading}**", mcp);
         Assert.Contains("user guide", mcp);
         Assert.Contains("separate from MCP", mcp);
+    }
+
+    // The link under a starter is in the section of the Pull dialog, where a person looks for it, and says what it does and does not.
+    [Fact]
+    public void UserGuideSaysWhatTheTrialLinkUnderAStarterDoes()
+    {
+        var guide = Regex.Replace(Read("docs", "user-guide.rst"), @"\s+", " ");
+        var starters = guide[guide.IndexOf("* **Safe starters** lists", StringComparison.Ordinal)..];
+        starters = starters[..starters.IndexOf("* The pin button on a row", StringComparison.Ordinal)];
+
+        foreach (var phrase in new[]
+                 {
+                     "A starter that is good for a sandbox trial, and whose image is already on this PC, also has **Try in sandbox…** under it.",
+                     "It closes the dialog and starts the trial of that image, which shows its own review.",
+                     "It pulls nothing, and nothing starts until you confirm that review.",
+                     "The link is not there while the trial is off on this PC.",
+                     "If the image has no build for this PC, the row says so and offers no trial."
+                 })
+            Assert.Contains(phrase, starters, StringComparison.Ordinal);
     }
 
     private static string Subsection(string guide)
