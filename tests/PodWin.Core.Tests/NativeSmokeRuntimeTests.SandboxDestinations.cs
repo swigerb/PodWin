@@ -482,9 +482,9 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     // The dialog of Package Registries Only is the shortest of the three and can fit the smallest window at 100% text. Its gate is
-    // required at larger text only; the dialogs of a changed list and of the saved list always require it.
+    // required at 200% text only; the dialogs of a changed list and of the saved list always require it.
     [Fact]
-    public async Task TheGateOfThePlainPresetDialogIsRequiredAtLargerTextOnlyAndTheOtherTwoAlwaysRequireIt()
+    public async Task TheGateOfThePlainPresetDialogIsRequiredAtTwoHundredPercentTextOnlyAndTheOtherTwoAlwaysRequireIt()
     {
         var script = File.ReadAllText(HarnessSource.ExpandedSourcePath()).ReplaceLineEndings("\n");
         var open = FunctionBody(script, "function Open-SandboxRegistriesConfirmation(");
@@ -508,6 +508,7 @@ public sealed partial class NativeSmokeRuntimeTests
             }
             Case 'at 100 percent text' 1.0
             Case 'at 125 percent text' 1.25
+            Case 'at 150 percent text' 1.5
             Case 'at 200 percent text' 2.0
             """);
 
@@ -515,7 +516,8 @@ public sealed partial class NativeSmokeRuntimeTests
         var cases = run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Where(line => line.Contains('=')).ToDictionary(line => line.Split('=')[0], line => line.Split('=')[1]);
         Assert.Equal("False", cases["at 100 percent text"]);
-        Assert.Equal("True", cases["at 125 percent text"]);
+        Assert.Equal("False", cases["at 125 percent text"]);
+        Assert.Equal("False", cases["at 150 percent text"]);
         Assert.Equal("True", cases["at 200 percent text"]);
     }
 

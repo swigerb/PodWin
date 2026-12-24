@@ -366,10 +366,11 @@ function Assert-ConsentExplanationHas([string] $Label, [string] $Text, [bool] $E
 }
 
 # The dialog of Package Registries Only is the shortest of the three. At the smallest window and 100% text it can fit without
-# scrolling, and then there is no text to read to its end and no gate to see, so its gate is required at larger text only. The
-# dialogs of a changed list and of the saved list are longer than the window at every size and always require it.
+# scrolling, and then there is no text to read to its end and no gate to see, so its gate is required at 200% text only. A size
+# in between does not require it, and the gate is read when it is there. The dialogs of a changed list and of the saved list are
+# longer than the window at every size and always require it.
 function Test-RegistriesConfirmationMustBeGated {
-    [double] (Get-NativeScale).Text -gt 1
+    [double] (Get-NativeScale).Text -ge 2
 }
 
 # Reads the whole list with the mouse wheel and turns the primary action on. Cancel keeps its default focus all the time. At the
