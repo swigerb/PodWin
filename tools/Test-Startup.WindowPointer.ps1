@@ -224,14 +224,13 @@ function Read-ElementText($Element) {
         [System.Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(-1)) -join ''
 }
 
-function Save-DetailsScreenshot([string] $Name) {
-    if (-not $EvidenceDirectory) { return }
+function Save-WindowCapture([string] $Path) {
     if (-not ('PodWinDetailsCapture' -as [type])) {
         Add-Type -AssemblyName System.Drawing
         $compiler = [CodeDom.Compiler.CompilerParameters]::new()
         $compiler.GenerateInMemory = $true
         $compiler.TempFiles = [CodeDom.Compiler.TempFileCollection]::new(
-            (Resolve-Path -LiteralPath $EvidenceDirectory).Path, $false)
+            (Resolve-Path -LiteralPath ([System.IO.Path]::GetDirectoryName($Path))).Path, $false)
         Add-Type -CompilerParameters $compiler -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -251,9 +250,14 @@ public static class PodWinDetailsCapture {
             }
         }
         finally { $graphics.ReleaseHdc($dc) }
-        $bitmap.Save((Join-Path $EvidenceDirectory "$Name.png"), [Drawing.Imaging.ImageFormat]::Png)
+        $bitmap.Save($Path, [Drawing.Imaging.ImageFormat]::Png)
     }
     finally { $graphics.Dispose(); $bitmap.Dispose() }
+}
+
+function Save-DetailsScreenshot([string] $Name) {
+    if (-not $EvidenceDirectory) { return }
+    Save-WindowCapture (Join-Path $EvidenceDirectory "$Name.png")
 }
 
 function Initialize-PointerInput {
