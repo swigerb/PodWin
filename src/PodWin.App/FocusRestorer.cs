@@ -26,6 +26,14 @@ internal static class FocusRestorer
         }));
     }
 
+    // Focus goes back to the control that started an operation, while the bar of its result frames the page. It is never
+    // asked for with keyboard focus: WinUI scrolls an element that gets that into view with 20 DIP around it, which moves
+    // the page under the result, and the bar can take that for the person's scroll and stop. Programmatic focus scrolls
+    // nothing, and WinUI still shows the focus rectangle when the last input was the keyboard. Every page with a result
+    // bar gives focus back through here.
+    public static void Return(FocusRestoration state, Control target) =>
+        Restore(state, target, FocusState.Programmatic);
+
     public static void RestoreAfterDialog(
         Control? target,
         Func<XamlRoot?> xamlRoot,

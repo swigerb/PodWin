@@ -133,6 +133,26 @@ function Get-OutcomeElementDip($Element, [double] $Raster) {
     if ($Element) { $Element.Current.BoundingRectangle.Height / $Raster } else { [double]::NaN }
 }
 
+# UI Automation gives a scroll viewer the rectangle of its content, not the one that it shows, so the rectangle can start
+# above the viewer. The controls of Volumes at 200% text, scrolled to a result, start 54 DIP too high: a title that sits
+# 15 DIP below the top of the viewer reads as 69. The viewer is the first row of the layout of its page, and nothing of it
+# is above the top of that layout, so the view starts there at the highest. The top that comes out is never above the true
+# one, which makes the check on the distance from the top no looser than the page shows.
+function Get-OutcomeViewerParent($Viewer) {
+    [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($Viewer)
+}
+
+function Get-OutcomeView($Chain) {
+    $view = $Chain.Rect
+    $viewer = @($Chain.Viewers) | Select-Object -First 1
+    if (-not $viewer -or $view.IsEmpty) { return $view }
+    $parent = Get-OutcomeViewerParent $viewer
+    if (-not $parent) { return $view }
+    $page = $parent.Current.BoundingRectangle
+    if ($page.IsEmpty -or $page.Top -le $view.Top -or $page.Top -ge $view.Bottom) { return $view }
+    [System.Windows.Rect]::new($view.Left, $page.Top, $view.Width, $view.Bottom - $page.Top)
+}
+
 # Where a result and the buttons of its operation are right now. Nothing is scrolled. UI Automation reports only the
 # visible part of an element, so a part that is cut off is shorter than a whole one. The bar's bottom edge is read as
 # Get-OutcomeBottomGap says, and the last line of the text has to be whole whatever the padding is (LastLineWhole). The
@@ -146,7 +166,7 @@ function Read-OutcomeFraming([string] $Id, [string] $Title, [string] $Message, $
         $raster = $scale.Rasterization
         $lineHeight = 14 * [Math]::Max(1, $scale.Text) * $raster
         $chain = Get-ViewportChain $bar { By-Id $Id } "the $Id result"
-        $view = $chain.Rect
+        $view = Get-OutcomeView $chain
         $titleElement = Find-DescendantByExactName $bar $Title
         $messageElement = Find-DescendantByExactName $bar $Message
         $refresh = if ($OffersRefresh) { By-Id "${Id}Refresh" } else { $null }
@@ -165,6 +185,7 @@ function Read-OutcomeFraming([string] $Id, [string] $Title, [string] $Message, $
         $buttons = @($buttonReadings | ForEach-Object { $_.Whole })
         [pscustomobject]@{
             View = $view
+            UiaView = $chain.Rect
             TitleWhole = [bool] ((Test-VisibleBounds $titleElement $view) -and
                 $titleElement.Current.BoundingRectangle.Height -ge $lineHeight)
             MessageWhole = [bool] ((Test-VisibleBounds $messageElement $view) -and
@@ -198,10 +219,12 @@ function Read-OutcomeFraming([string] $Id, [string] $Title, [string] $Message, $
 # What a reading of a result saw, on one line: which parts were whole, where the bar ends, how tall each part is, where the
 # buttons are, and where the viewer is scrolled to. A run that fails prints the last reading, so that it can say why.
 function Format-OutcomeFramingDetail($Reading) {
-    $detail = 'View={0}; TitleWhole={1}; MessageWhole={2}; LastLineWhole={3}; RefreshWhole={4}; BottomGapDip={5:F1}; BottomEdgeShown={6}; ButtonsWhole={7}; TitleTopDip={8:F1}; LeastGapDip={9:F0}; ButtonBeside={10}' -f
+    # The view that UI Automation gave is printed where it differs from the one that the check used (Get-OutcomeView).
+    $uiaView = if ($Reading.UiaView -ne $Reading.View) { "; UiaView=$($Reading.UiaView)" } else { '' }
+    $detail = 'View={0}{11}; TitleWhole={1}; MessageWhole={2}; LastLineWhole={3}; RefreshWhole={4}; BottomGapDip={5:F1}; BottomEdgeShown={6}; ButtonsWhole={7}; TitleTopDip={8:F1}; LeastGapDip={9:F0}; ButtonBeside={10}' -f
         $Reading.View, $Reading.TitleWhole, $Reading.MessageWhole, $Reading.LastLineWhole, $Reading.RefreshWhole,
         $Reading.BottomGapDip, $Reading.BottomEdgeShown, $Reading.ButtonsWhole, $Reading.TitleTopDip,
-        $Reading.LeastGapDip, $Reading.ButtonBeside
+        $Reading.LeastGapDip, $Reading.ButtonBeside, $uiaView
     $buttons = @($Reading.ButtonReadings | ForEach-Object {
         '{0}(whole={1}; inView={2}; heightDip={3:F1})' -f $_.Id, $_.Whole, $_.InView, $_.HeightDip
     }) -join ', '

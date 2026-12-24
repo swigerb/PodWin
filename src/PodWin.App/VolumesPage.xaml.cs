@@ -159,7 +159,7 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
                 ? (Control)VolumeList
                 : VolumesEmptyStateControl;
             target.UpdateLayout();
-            FocusRestorer.Restore(emptyStateReadFocus, target);
+            FocusRestorer.Return(emptyStateReadFocus, target);
         }
     }
 
