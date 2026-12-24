@@ -2367,7 +2367,7 @@ Metadata:
   <data name="ManagedPolicyRegistriesAllowedMany" xml:space="preserve"><value>WSL pulls images only from these {0} registries.</value></data>
   <data name="ManagedPolicyCouldNotRead" xml:space="preserve"><value>PodWin couldn't read this policy. WSLc decides what happens.</value></data>
   <data name="ManagedPolicyReasonAccessDenied" xml:space="preserve"><value>Windows refused access to it.</value></data>
-  <data name="ManagedPolicyReasonWrongType" xml:space="preserve"><value>Its value is not a number.</value></data>
+  <data name="ManagedPolicyReasonWrongType" xml:space="preserve"><value>Its value has the wrong type.</value></data>
   <data name="ManagedPolicyReasonInvalidValue" xml:space="preserve"><value>Its value is not 0 or 1.</value></data>
   <data name="ManagedPolicyReasonFailed" xml:space="preserve"><value>Windows couldn't read it.</value></data>
   <data name="ManagedPolicyRowName" xml:space="preserve"><value>{0}: {1}</value></data>

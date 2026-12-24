@@ -6281,7 +6281,7 @@ Ports : {5}</value>
     <value>Windows a refusé l'accès.</value>
   </data>
   <data name="ManagedPolicyReasonWrongType" xml:space="preserve">
-    <value>La valeur n'est pas un nombre.</value>
+    <value>La valeur n'est pas du bon type.</value>
   </data>
   <data name="ManagedPolicyReasonInvalidValue" xml:space="preserve">
     <value>La valeur n'est ni 0 ni 1.</value>

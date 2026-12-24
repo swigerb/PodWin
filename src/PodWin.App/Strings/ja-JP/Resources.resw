@@ -6280,7 +6280,7 @@ ID: {1}
     <value>Windows がアクセスを拒否しました。</value>
   </data>
   <data name="ManagedPolicyReasonWrongType" xml:space="preserve">
-    <value>値が数値ではありません。</value>
+    <value>値の型が正しくありません。</value>
   </data>
   <data name="ManagedPolicyReasonInvalidValue" xml:space="preserve">
     <value>値が 0 でも 1 でもありません。</value>

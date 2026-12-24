@@ -74,13 +74,21 @@ public sealed partial class ManagedPolicyViewModel : ObservableObject
     private readonly ManagedPolicy policy;
     private readonly Func<DateTimeOffset> now;
 
+    // The reads of the policy that this model has seen, and whether the one that is running now is its own Refresh.
+    private int readsSeen;
+    private bool refreshing;
+
+    // The line that names the time of a read is true only until the next read. A confirmation of a copy stays true.
+    private bool statusNamesARead;
+
     public ManagedPolicyViewModel(IUiStrings strings, ManagedPolicy policy, Func<DateTimeOffset>? now = null)
     {
         this.strings = strings ?? throw new ArgumentNullException(nameof(strings));
         this.policy = policy ?? throw new ArgumentNullException(nameof(policy));
         this.now = now ?? (() => DateTimeOffset.Now);
-        policy.Changed += (_, _) => Project();
+        policy.Changed += (_, _) => PolicyChanged();
         Project();
+        readsSeen = policy.Reads;
     }
 
     public string Heading => strings.GetString("ManagedPolicyHeading");
@@ -115,13 +123,25 @@ public sealed partial class ManagedPolicyViewModel : ObservableObject
 
     public bool IsStatusVisible => Status.Length > 0;
 
-    /// <summary>Reads the policy again. A page that opens passes <paramref name="report"/> false, and says nothing.</summary>
+    /// <summary>
+    /// Reads the policy again. A page that opens passes <paramref name="report"/> false, and says nothing. Discovery reads
+    /// the policy too, so a line that names the time of this read goes when another read follows it.
+    /// </summary>
     public void Refresh(bool report = true)
     {
-        policy.Refresh();
+        refreshing = true;
+        try
+        {
+            policy.Refresh();
+        }
+        finally
+        {
+            refreshing = false;
+        }
+        readsSeen = policy.Reads;
         Say(report
             ? string.Format(CultureInfo.CurrentCulture, strings.GetString("ManagedPolicyRead"), now().ToString("T", CultureInfo.CurrentCulture))
-            : "");
+            : "", namesARead: report);
     }
 
     /// <summary>
@@ -140,10 +160,22 @@ public sealed partial class ManagedPolicyViewModel : ObservableObject
     }
 
     // Every press is confirmed, also a second press with the same result, and the same text again is not a change.
-    private void Say(string text)
+    private void Say(string text, bool namesARead = false)
     {
+        statusNamesARead = namesARead;
         Status = "";
         Status = text;
+    }
+
+    private void PolicyChanged()
+    {
+        Project();
+        // Only a read changes what the line says. The answer of WSLc is no read of the policy.
+        if (policy.Reads == readsSeen)
+            return;
+        readsSeen = policy.Reads;
+        if (!refreshing && statusNamesARead)
+            Say("");
     }
 
     private void Project()

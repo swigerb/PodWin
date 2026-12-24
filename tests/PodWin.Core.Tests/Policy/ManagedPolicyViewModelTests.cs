@@ -107,7 +107,7 @@ public sealed class ManagedPolicyViewModelTests
 
     [Theory]
     [InlineData("denied", "Windows refused access to it.")]
-    [InlineData("wrong type", "Its value is not a number.")]
+    [InlineData("wrong type", "Its value has the wrong type.")]
     [InlineData("two", "Its value is not 0 or 1.")]
     [InlineData("broken", "Windows couldn't read it.")]
     public void ASwitchThatCouldNotBeReadSaysWhyAndLeavesTheDecisionToWslc(string cause, string reason)
@@ -322,6 +322,70 @@ public sealed class ManagedPolicyViewModelTests
         model.Refresh(report: false);
         Assert.Equal("", model.Status);
         Assert.False(model.IsStatusVisible);
+    }
+
+    [Fact]
+    public void ARefreshSaysItsTimeUntilAnotherPartOfTheAppReadsThePolicyAndAnAnswerOfWslcChangesNothing()
+    {
+        var clock = new DateTimeOffset(2026, 12, 23, 15, 42, 7, TimeSpan.Zero);
+        var registry = new FakePolicyRegistry().Key("", FakePolicyRegistry.DWord("AllowWSLContainer", 0));
+        var (policy, model) = Open(registry, () => clock);
+        model.Refresh();
+        var said = model.Status;
+        Assert.StartsWith("Last read: ", said, StringComparison.Ordinal);
+
+        // What WSLc answered is no read of the policy, so the line is still true.
+        policy.NoteAnswer(WslcContainersAnswer.Refused);
+        Assert.Equal(said, model.Status);
+
+        // Discovery reads the policy too (the main model does, at startup, on Check again and on Retry discovery). The
+        // line would name a read that is no longer the last one, so it goes.
+        policy.Refresh();
+        Assert.Equal("", model.Status);
+        Assert.False(model.IsStatusVisible);
+
+        // The next press says its own time again, also when the line was already there.
+        model.Refresh();
+        Assert.Equal(said, model.Status);
+        model.Refresh();
+        Assert.Equal(said, model.Status);
+    }
+
+    [Fact]
+    public void ACopyConfirmationSurvivesAnotherReadBecauseItIsNotAboutTheRead()
+    {
+        var registry = new FakePolicyRegistry().Key(allowlistKey, FakePolicyRegistry.Text("1", "docker.io"));
+        var (policy, model) = Open(registry);
+        model.Refresh(report: false);
+        Assert.True(model.CopyList(new RecordingClipboard()));
+        var said = model.Status;
+        Assert.Equal("Copied the list of allowed registries.", said);
+
+        policy.Refresh();
+
+        Assert.Equal(said, model.Status);
+    }
+
+    [Fact]
+    public void AReadThatFailsAfterAGoodOneShowsCouldNotReadOnEveryRowAndNeverTheOldState()
+    {
+        var failing = false;
+        var good = new WslPolicyReader(new FakePolicyRegistry()
+            .Key("", FakePolicyRegistry.DWord("AllowWSLContainer", 1))
+            .Key(allowlistKey, FakePolicyRegistry.Text("1", "docker.io"))).Read();
+        var policy = new ManagedPolicy(() => failing ? throw new IOException("the key is gone") : good);
+        var model = new ManagedPolicyViewModel(english, policy);
+        model.Refresh(report: false);
+        Assert.Equal(WslPolicyState.Allowed, Row(model, ManagedPolicyKind.Containers).State);
+        Assert.Equal(["docker.io"], model.Registries);
+
+        failing = true;
+        model.Refresh();
+
+        Assert.All(model.Rows, row => Assert.Equal(WslPolicyState.CouldNotRead, row.State));
+        Assert.Empty(model.Registries);
+        Assert.False(model.HasRegistries);
+        Assert.True(model.IsVisible);
     }
 
     [Fact]

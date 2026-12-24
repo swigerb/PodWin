@@ -24,6 +24,16 @@ public sealed class ManagedPolicyLocaleTests
         { "ja-JP", "WSL コンテナーを許可する", "管理者" }
     };
 
+    // Words that suggest a way around the policy, in the language of each file. The words of each stem are enough.
+    private static readonly Dictionary<string, string[]> waysAround = new()
+    {
+        ["en-US"] = ["bypass", "circumvent", "work around", "workaround", "override"],
+        ["de-DE"] = ["umgehen", "umgehung", "überschreib", "workaround"],
+        ["es-ES"] = ["eludir", "sortear", "omitir", "puentear"],
+        ["fr-FR"] = ["contourn", "outrepass", "passer outre"],
+        ["ja-JP"] = ["回避", "迂回", "バイパス", "上書き"]
+    };
+
     private static Dictionary<string, string> Resources(string locale) =>
         XDocument.Load(Path.Combine(SourceTree.Root(), "src", "PodWin.App", "Strings", locale, "Resources.resw"))
             .Root!.Elements("data")
@@ -109,7 +119,36 @@ public sealed class ManagedPolicyLocaleTests
         Assert.Contains(resources["PrerequisiteCheckAgain.Content"], message, StringComparison.Ordinal);
         Assert.Contains("WSL", message, StringComparison.Ordinal);
         Assert.Contains("PodWin", message, StringComparison.Ordinal);
+        // The card says this text and no other one, and it is in the language of the person.
+        var notice = new ManagedSetupNotice(new ManagedPolicy(ManagedPolicy.NothingSet), Strings(locale));
+        Assert.Equal(message, notice.Message);
     }
+
+    [Theory]
+    [MemberData(nameof(Locales))]
+    public void TheNameOfEachManagedButtonContainsItsVisibleLabelInEveryLanguage(
+        string locale, string policyName, string administrator)
+    {
+        Assert.NotEmpty(policyName);
+        Assert.NotEmpty(administrator);
+        var resources = Resources(locale);
+
+        // WCAG 2.5.3: the contract test of the names reads English only, and these two names are not in its form. A name
+        // contains its label as whole words, and Japanese has no spaces between words, so there the characters count.
+        foreach (var (label, name) in new[]
+                 {
+                     ("ManagedPolicyRefresh", "ManagedPolicyRefreshName"),
+                     ("ManagedPolicyCopyList", "ManagedPolicyCopyListName")
+                 })
+            Assert.True(
+                locale == "ja-JP"
+                    ? Squash(resources[name]).Contains(Squash(resources[label]), StringComparison.Ordinal)
+                    : LabelInNameContractTests.Normalize(resources[name]).Contains(
+                        LabelInNameContractTests.Normalize(resources[label]), StringComparison.Ordinal),
+                $"{locale}: the name '{resources[name]}' lacks the visible label '{resources[label]}'.");
+    }
+
+    private static string Squash(string text) => new(text.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
 
     [Theory]
     [MemberData(nameof(Locales))]
@@ -121,7 +160,8 @@ public sealed class ManagedPolicyLocaleTests
         var expected = strings.GetString("WslcFailureContainersBlocked");
         Assert.Contains(administrator, expected, StringComparison.Ordinal);
 
-        // The banners of the page actions: the four container actions, two image actions, a volume and a network.
+        // The banners of the page actions: the four container actions, two image actions, and the volume and network
+        // actions: delete, create, connect and disconnect.
         var banners = new List<OutcomePresentation>();
         foreach (var action in Enum.GetValues<ContainerMutationAction>())
             banners.Add(await (await RefusedPc.OpenAsync(strings)).ContainerAsync(action));
@@ -129,8 +169,12 @@ public sealed class ManagedPolicyLocaleTests
         banners.Add(await (await RefusedPc.OpenAsync(strings)).ImageAsync(prune: true));
         banners.Add(await (await RefusedPc.OpenAsync(strings)).VolumeAsync());
         banners.Add(await (await RefusedPc.OpenAsync(strings)).NetworkAsync());
+        banners.Add(await (await RefusedPc.OpenAsync(strings)).VolumeCreateAsync());
+        banners.Add(await (await RefusedPc.OpenAsync(strings)).NetworkCreateAsync());
+        foreach (var action in Enum.GetValues<NetworkAttachmentAction>())
+            banners.Add(await (await RefusedPc.OpenAsync(strings)).NetworkAttachmentAsync(action));
 
-        Assert.Equal(8, banners.Count);
+        Assert.Equal(12, banners.Count);
         Assert.All(banners, banner =>
         {
             Assert.Equal(expected, banner.Message);
@@ -172,6 +216,9 @@ public sealed class ManagedPolicyLocaleTests
         {
             foreach (var forbidden in new[] { "regedit", "gpedit", "gpupdate", "HKLM", @"Software\Policies", "AllowWSLContainer", "PowerShell", "Intune" })
                 Assert.DoesNotContain(forbidden, resources[key], StringComparison.OrdinalIgnoreCase);
+            // A way around the policy, in the words of the language of the file.
+            foreach (var word in waysAround[locale])
+                Assert.DoesNotContain(word, resources[key], StringComparison.OrdinalIgnoreCase);
         }
     }
 

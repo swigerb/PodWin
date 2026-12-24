@@ -6281,7 +6281,7 @@ Puertos: {5}</value>
     <value>Windows denegó el acceso.</value>
   </data>
   <data name="ManagedPolicyReasonWrongType" xml:space="preserve">
-    <value>El valor no es un número.</value>
+    <value>El valor tiene un tipo incorrecto.</value>
   </data>
   <data name="ManagedPolicyReasonInvalidValue" xml:space="preserve">
     <value>El valor no es 0 ni 1.</value>

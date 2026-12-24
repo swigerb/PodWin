@@ -268,6 +268,30 @@ public sealed class ManagedSetupNoticeTests
         Assert.Equal(WslcContainersAnswer.None, model.Policy.Answer);
     }
 
+    [Theory]
+    [InlineData(0x8004060Bu)]
+    [InlineData(0x8004060Du)]
+    [InlineData(0x80040615u)]
+    public async Task AnotherFailureThatWslcClassifiesIsNotARefusalOfContainersAndNoAnswer(uint hresult)
+    {
+        // PodWin must update (0x8004060B), the registry is refused (0x8004060D), WSL must update (0x80040615): each has
+        // its own sentence, and none of them says that the organization turned off containers.
+        var failure = new IOException("A classified failure.", unchecked((int)hresult));
+        Assert.False(DiscoveryNotice.FromFailure(english, failure).ContainersRefused);
+        Assert.True(DiscoveryNotice.FromFailure(
+            english, new IOException("The refusal.", unchecked((int)0x8004060C))).ContainersRefused);
+
+        var runner = new ScriptedRunner(new CommandResult(0, discoveryJson, ""));
+        var model = Model(runner, new FakePolicyRegistry(), out var prerequisites);
+        prerequisites.Report = new([new(PrerequisiteFailure.SdkProbe, HResult: unchecked((int)hresult))]);
+
+        await Assert.ThrowsAnyAsync<Exception>(() => model.DiscoverCommand.ExecuteAsync(null));
+
+        Assert.False(model.Discovery.ContainersRefused);
+        Assert.Equal(WslcContainersAnswer.None, model.Policy.Answer);
+        Assert.False(model.ManagedSetup.Update());
+    }
+
     [Fact]
     public async Task ACanceledCheckLeavesTheAnswerNoneSoTheReadingStillExplains()
     {

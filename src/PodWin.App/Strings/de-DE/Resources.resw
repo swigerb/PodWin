@@ -6250,7 +6250,7 @@ Ports: {5}</value>
     <value>Windows hat den Zugriff verweigert.</value>
   </data>
   <data name="ManagedPolicyReasonWrongType" xml:space="preserve">
-    <value>Der Wert ist keine Zahl.</value>
+    <value>Der Wert hat den falschen Typ.</value>
   </data>
   <data name="ManagedPolicyReasonInvalidValue" xml:space="preserve">
     <value>Der Wert ist weder 0 noch 1.</value>
@@ -6274,7 +6274,7 @@ Ports: {5}</value>
     <value>Liste kopieren</value>
   </data>
   <data name="ManagedPolicyCopyListName" xml:space="preserve">
-    <value>Liste der zugelassenen Registrierungen kopieren</value>
+    <value>Liste kopieren: zugelassene Registrierungen</value>
   </data>
   <data name="ManagedPolicyCopied" xml:space="preserve">
     <value>Die Liste der zugelassenen Registrierungen wurde kopiert.</value>
