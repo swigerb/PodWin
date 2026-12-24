@@ -898,7 +898,9 @@ apart for a layout that settles late, and the looks end sooner when the message 
 and nothing moved. The view moves without animation and the focus never does. A message is
 followed only while the focus is in its field, and is shown with its field when both fit. When
 they don't, the smallest scroll shows the message, and the lower part of the field stays in view,
-where a person who types has the caret. A result is followed only while the focus stays on the
+where a person who types has the caret. A box that takes several lines is bounded (MaxHeight): Enter in a
+long text then scrolls the text inside the box and not the form, so the reveal sees no change of the page. A
+test requires the bound for every such box of the Run form. A result is followed only while the focus stays on the
 button that made it, and is shown with that button when both fit. After Review is refused, the
 first message comes into view wherever it is, while the focus stays where it was.
 
