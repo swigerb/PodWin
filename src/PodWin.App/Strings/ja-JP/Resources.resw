@@ -212,6 +212,7 @@
   <data name="SessionLaunchBusy" xml:space="preserve">
     <value>別のセッション操作が既に実行中です。</value>
   </data>
+  <data name="SessionLaunchDiskCompacting" xml:space="preserve"><value>PodWin は PodWin セッションのディスクを圧縮しています。終了するまでお待ちいただくか、ストレージのセクションでキャンセルしてください。</value></data>
   <data name="SessionLaunchNotQualified" xml:space="preserve"><value>この PC では未検証です。PodWin はここで PodWin セッションを作成できません。何も開始されず、保持もされていません。</value></data>
   <data name="SessionStorageProfileUnavailable" xml:space="preserve">
     <value>Store 版のセッション データの保存に必要な Windows ユーザー プロファイルのパスを特定できませんでした。今回の起動中、PodWin は PodWin セッションを作成したり、セッションに再接続したりできません。</value>
@@ -540,6 +541,91 @@
   <data name="EnvironmentCapabilityReasonOwner" xml:space="preserve">
     <value>まず PodWin セッションに接続し、実行中であることを確認してください。</value>
   </data>
+  <data name="EnvironmentStorageHeading.Text" xml:space="preserve"><value>ストレージ</value></data>
+  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>PodWin のセッションと、保持されているサンドボックスがこの PC で使用しているディスク領域です。測定では読み取りだけを行います。VM は起動せず、仮想ディスクも開きません。</value></data>
+  <data name="EnvironmentStorageMeasure.Content" xml:space="preserve"><value>もう一度測定</value></data>
+  <data name="EnvironmentStorageCancel.Content" xml:space="preserve"><value>キャンセル</value></data>
+  <data name="EnvironmentStorageCancel.AutomationProperties.Name" xml:space="preserve"><value>ストレージの測定をキャンセル</value></data>
+  <data name="EnvironmentStorageCompact.Content" xml:space="preserve"><value>圧縮…</value></data>
+  <data name="EnvironmentStorageCompact.AutomationProperties.HelpText" xml:space="preserve"><value>ディスクが使用していない領域を返すよう Windows に依頼します。ディスク内のデータは削除されません。先に PodWin が確認画面を表示します。エージェントはこの操作を要求できません。</value></data>
+  <data name="EnvironmentStorageCompactCancel.Content" xml:space="preserve"><value>圧縮をキャンセル</value></data>
+  <data name="EnvironmentStorageCompactCancel.AutomationProperties.Name" xml:space="preserve"><value>ディスクの圧縮をキャンセル</value></data>
+  <data name="EnvironmentStorageCompactBar.AutomationProperties.Name" xml:space="preserve"><value>圧縮の進行状況</value></data>
+  <data name="EnvironmentStorageList.AutomationProperties.Name" xml:space="preserve"><value>ストレージの使用量</value></data>
+  <data name="StorageSessionTitle" xml:space="preserve"><value>PodWin セッション</value></data>
+  <data name="StorageSandboxTitle" xml:space="preserve"><value>サンドボックス {0}</value></data>
+  <data name="StorageSizeUnknown" xml:space="preserve"><value>未測定</value></data>
+  <data name="StorageSizeName" xml:space="preserve"><value>{0}: ディスク上で {1}</value></data>
+  <data name="StorageSizeNameUnknown" xml:space="preserve"><value>{0}: サイズは未測定</value></data>
+  <data name="StorageCaptionMaximum" xml:space="preserve"><value>最大サイズ {0}</value></data>
+  <data name="StoragePartial" xml:space="preserve"><value>削除が完了しませんでした。一部のファイルだけが残っています。</value></data>
+  <data name="StorageSessionNotPresent" xml:space="preserve"><value>この PC に保存されている PodWin セッションはありません。</value></data>
+  <data name="StorageReasonUnavailable" xml:space="preserve"><value>今回の起動では PodWin のセッション ストレージ フォルダーを利用できないため、測定できません。</value></data>
+  <data name="StorageReasonInUse" xml:space="preserve"><value>別のプログラムがこのデータを開いているため、PodWin はサイズを読み取れません。</value></data>
+  <data name="StorageReasonLink" xml:space="preserve"><value>このフォルダーにはリンクが含まれています。PodWin はリンクをたどらないため、測定しませんでした。</value></data>
+  <data name="StorageReasonPermissions" xml:space="preserve"><value>このフォルダーのアクセス許可が PodWin の設定と異なるため、測定しませんでした。</value></data>
+  <data name="StorageReasonUnexpectedContent" xml:space="preserve"><value>このフォルダーには PodWin が作成していないものが含まれているため、測定しませんでした。</value></data>
+  <data name="StorageReasonOwnershipRecord" xml:space="preserve"><value>このフォルダーに有効な PodWin の所有権の記録がないため、測定しませんでした。</value></data>
+  <data name="StorageReasonDiskIdentity" xml:space="preserve"><value>このフォルダーのディスクが所有権の記録と一致しないため、PodWin は測定しませんでした。</value></data>
+  <data name="StorageReasonUnreadable" xml:space="preserve"><value>PodWin はこのフォルダーを読み取れませんでした (0x{0:X8})。</value></data>
+  <data name="StorageTotal" xml:space="preserve"><value>合計 {0}</value></data>
+  <data name="StorageTotalAtLeast" xml:space="preserve"><value>合計 {0} 以上。</value></data>
+  <data name="StorageNotMeasuredOne" xml:space="preserve"><value>1 件を測定できませんでした。</value></data>
+  <data name="StorageNotMeasuredMany" xml:space="preserve"><value>{0} 件を測定できませんでした。</value></data>
+  <data name="StorageMeasured" xml:space="preserve"><value>測定日時: {0}</value></data>
+  <data name="StorageNotMeasuredYet" xml:space="preserve"><value>まだ測定していません。</value></data>
+  <data name="StorageMeasuring" xml:space="preserve"><value>測定中…</value></data>
+  <data name="StorageBusyElsewhere" xml:space="preserve"><value>別のストレージ操作を実行中です。終了するまで「もう一度測定」は使用できません。</value></data>
+  <data name="StorageSandboxesNone" xml:space="preserve"><value>この PC に保持されているサンドボックスのデータはありません。</value></data>
+  <data name="StorageSandboxStorageUnavailable" xml:space="preserve"><value>今回の起動では PodWin のサンドボックス ストレージ フォルダーを利用できないため、保持されているサンドボックスを一覧表示できません。</value></data>
+  <data name="StorageReadFailedTitle" xml:space="preserve"><value>ストレージを測定できませんでした</value></data>
+  <data name="StorageReadFailedNone" xml:space="preserve"><value>PodWin はストレージ フォルダーを読み取れませんでした (0x{0:X8})。何も変更されていません。</value></data>
+  <data name="StorageReadFailedStale" xml:space="preserve"><value>PodWin はストレージ フォルダーを読み取れませんでした (0x{0:X8})。何も変更されていません。下のサイズは前回の測定結果です。</value></data>
+  <data name="StorageMeasureCanceledTitle" xml:space="preserve"><value>測定をキャンセルしました</value></data>
+  <data name="StorageMeasureCanceledNone" xml:space="preserve"><value>何も変更されていません。サイズは測定されていません。</value></data>
+  <data name="StorageMeasureCanceledStale" xml:space="preserve"><value>何も変更されていません。下のサイズは前回の測定結果です。</value></data>
+  <data name="StorageCompactName" xml:space="preserve"><value>{0} のディスクを圧縮</value></data>
+  <data name="StorageCompactTargetSession" xml:space="preserve"><value>PodWin セッション</value></data>
+  <data name="StorageCompactTargetSandbox" xml:space="preserve"><value>サンドボックス {0}</value></data>
+  <data name="StorageCompactOffNotProven" xml:space="preserve"><value>ディスクの圧縮は無効です。PodWin は、実際の PC で動作を確認できてから有効にします。確認はまだ行われていません。</value></data>
+  <data name="StorageCompactOffNotStore" xml:space="preserve"><value>ディスクの圧縮は無効です。この PodWin のビルドでは提供されていません。</value></data>
+  <data name="StorageCompactOffPcType" xml:space="preserve"><value>ディスクの圧縮は無効です。PodWin は、この種類の PC ではまだ動作を確認していません。</value></data>
+  <data name="StorageCompactOffWindowsBuild" xml:space="preserve"><value>ディスクの圧縮は無効です。PodWin は、この Windows のビルドではまだ動作を確認していません。</value></data>
+  <data name="StorageCompactOffSdk" xml:space="preserve"><value>ディスクの圧縮は無効です。PodWin は、この WSLc SDK のバージョンではまだ動作を確認していません。</value></data>
+  <data name="StorageCompactChecking" xml:space="preserve"><value>{0} のディスクを確認しています…</value></data>
+  <data name="StorageCompactRunning" xml:space="preserve"><value>{0} のディスクを圧縮しています…</value></data>
+  <data name="StorageCompactRunningPercent" xml:space="preserve"><value>{0} のディスクを圧縮しています… {1}%</value></data>
+  <data name="StorageCompactCanceling" xml:space="preserve"><value>キャンセルしています… Windows が圧縮を終了します。ディスクのデータは保たれます。</value></data>
+  <data name="StorageCompactTitle" xml:space="preserve"><value>{0} のディスクを圧縮しますか?</value></data>
+  <data name="StorageCompactFieldDisk" xml:space="preserve"><value>ディスク</value></data>
+  <data name="StorageCompactFieldSize" xml:space="preserve"><value>現在のディスク上のサイズ</value></data>
+  <data name="StorageCompactExplanation" xml:space="preserve"><value>PodWin は、このディスクが使用していない領域を返すよう Windows に依頼します。Windows が解放できるのは、ゼロだけが入っているディスクの部分に限られるため、ディスクが大きく小さくなる場合も、わずかな場合も、まったく変わらない場合もあります。ディスク内のデータは削除されず、これまでどおり開けます。PodWin はこのために何も終了しません。セッションは切断したままにしてください。数分かかることがあります。キャンセルすると Windows が安全に終了し、後でもう一度実行できます。スワップは変更されません。PodWin に管理者権限は必要ありません。エージェントはこの操作を要求できません。</value></data>
+  <data name="StorageCompactPrimary" xml:space="preserve"><value>圧縮</value></data>
+  <data name="StorageCompactFreedTitle" xml:space="preserve"><value>ディスクを圧縮しました</value></data>
+  <data name="StorageCompactFreedDetail" xml:space="preserve"><value>{0} のディスクは、圧縮前はディスク上で {1} でしたが、現在は {2} です。PodWin は {3} を解放しました。ディスク内のデータは削除されていません。</value></data>
+  <data name="StorageCompactNothingTitle" xml:space="preserve"><value>解放できる領域はありませんでした</value></data>
+  <data name="StorageCompactNothingDetail" xml:space="preserve"><value>{0} のディスクは、引き続きディスク上で {1} です。Windows は返せる未使用の領域を見つけられませんでした。ディスク内のデータは削除されていません。</value></data>
+  <data name="StorageCompactCanceledTitle" xml:space="preserve"><value>圧縮をキャンセルしました</value></data>
+  <data name="StorageCompactDeclinedDetail" xml:space="preserve"><value>何も変更されていません。</value></data>
+  <data name="StorageCompactCanceledDetail" xml:space="preserve"><value>失われたものはなく、{0} のディスクはこれまでどおり開けます。ディスク上のサイズは、以前は {1}、現在は {2} です。圧縮はもう一度実行できます。</value></data>
+  <data name="StorageCompactCanceledUnchanged" xml:space="preserve"><value>失われたものはなく、{0} のディスクはこれまでどおり開けます。ディスク上のサイズは変わらず {1} です。圧縮はもう一度実行できます。</value></data>
+  <data name="StorageCompactUnknownTitle" xml:space="preserve"><value>圧縮の結果は不明です</value></data>
+  <data name="StorageCompactUnknownDetail" xml:space="preserve"><value>Windows が圧縮を完了したかどうかを PodWin は確認できませんでした。ディスクのデータはそのまま保たれています。もう一度測定してください。</value></data>
+  <data name="StorageCompactFailedTitle" xml:space="preserve"><value>圧縮が完了しませんでした</value></data>
+  <data name="StorageCompactFailedDetail" xml:space="preserve"><value>Windows が {0} のディスクの圧縮を停止しました (0x{1:X8})。失われたものはなく、ディスクはこれまでどおり開けます。ディスク上のサイズは、以前は {2}、現在は {3} です。もう一度お試しください。</value></data>
+  <data name="StorageCompactUnexpectedDetail" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮できませんでした (0x{1:X8})。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedTitle" xml:space="preserve"><value>PodWin はディスクを圧縮しませんでした</value></data>
+  <data name="StorageCompactRefusedSessionHeld" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。PodWin がまだセッションを保持しているためです。PodWin を閉じて開き直し、接続する前に圧縮してください。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedLive" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。このサンドボックスが、この起動中にまだアクティブなためです。破棄された後、または PodWin の再起動後に圧縮してください。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedInUse" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。ほかのものがそのディスクを使用しているためです。ほかの PodWin ウィンドウや、ディスクを使用しているプログラムを閉じ、しばらく待ってから、もう一度お試しください。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedRegistered" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。WSLc がまだ一覧に表示しているためです。しばらく待ってから、もう一度お試しください。一覧に残り続ける場合は、トラブルシューティングを参照してください。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedRegistrationUnknown" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。何も使用していないことを WSLc で確認できなかったためです。WSLc がインストールされて動作していることを確認してから、もう一度お試しください。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedNotFound" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。そのディスクがこの PC にもうないためです。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedNoDisk" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。圧縮するディスクがないためです。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedUnverifiable" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。PodWin が作成したデータであることを確認できないためです。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedStorageUnavailable" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。PodWin のストレージ フォルダーが、この起動では利用できないためです。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedChanged" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。PodWin が測定した後にディスクが変更されたためです。もう一度測定して確認してください。何も変更されていません。</value></data>
+  <data name="StorageCompactRefusedUnreadable" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮しませんでした。ディスクを読み取れなかったためです (0x{1:X8})。何も変更されていません。</value></data>
   <data name="ComposeUnavailableTitle" xml:space="preserve">
     <value>Compose は実行できません</value>
     <comment>Informational notice title; do not imply execution is available.</comment>
@@ -2494,6 +2580,39 @@
   <data name="AgentSandboxesRetainedList.AutomationProperties.Name" xml:space="preserve">
     <value>サンドボックスの保持データ</value>
   </data>
+  <data name="AgentSandboxesRetainedSelectAll.Content" xml:space="preserve">
+    <value>すべて選択</value>
+  </data>
+  <data name="AgentSandboxesRetainedSelectAll.AutomationProperties.Name" xml:space="preserve">
+    <value>すべて選択 (PodWin が削除できるサンドボックスの保持データ)</value>
+  </data>
+  <data name="AgentSandboxesRetainedClearSelection.Content" xml:space="preserve">
+    <value>選択を解除</value>
+  </data>
+  <data name="AgentSandboxesRetainedClearSelection.AutomationProperties.Name" xml:space="preserve">
+    <value>選択を解除 (サンドボックスの保持データ)</value>
+  </data>
+  <data name="AgentSandboxesRetainedRemoveSelected.Content" xml:space="preserve">
+    <value>選択項目を削除…</value>
+  </data>
+  <data name="AgentSandboxesRetainedRemoveSelected.AutomationProperties.Name" xml:space="preserve">
+    <value>選択項目を削除 (サンドボックスの保持データ)</value>
+  </data>
+  <data name="AgentSandboxesRetainedRemoveSelected.AutomationProperties.HelpText" xml:space="preserve">
+    <value>ファイルを完全に削除します。PodWin は先に確認を求めます。エージェントはこの操作を要求できません。</value>
+  </data>
+  <data name="AgentSandboxesRetainedBatchCancel.Content" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="AgentSandboxesRetainedBatchCancel.AutomationProperties.Name" xml:space="preserve">
+    <value>キャンセル (選択したサンドボックスの保持データの削除)</value>
+  </data>
+  <data name="AgentSandboxesRetainedResultsHeading.Text" xml:space="preserve">
+    <value>削除の結果</value>
+  </data>
+  <data name="AgentSandboxesRetainedResults.AutomationProperties.Name" xml:space="preserve">
+    <value>サンドボックスの保持データの削除結果</value>
+  </data>
   <data name="RetainedSandboxRemoveLabel.Text" xml:space="preserve">
     <value>保持データの削除</value>
   </data>
@@ -2701,6 +2820,88 @@
   </data>
   <data name="RetainedSandboxRefusedStorageUnavailable" xml:space="preserve">
     <value>今回の起動では PodWin のサンドボックス ストレージ フォルダーを使用できないため、何も削除されませんでした。</value>
+  </data>
+  <data name="RetainedSandboxSelectName" xml:space="preserve">
+    <value>サンドボックス {0} の保持データを選択</value>
+    <comment>Accessible name of the check box on a retained sandbox card. {0} is the full sandbox GUID in D format.</comment>
+  </data>
+  <data name="RetainedSandboxSelectedNone" xml:space="preserve">
+    <value>サンドボックスが選択されていません。</value>
+  </data>
+  <data name="RetainedSandboxSelectedOne" xml:space="preserve">
+    <value>1 件のサンドボックスを選択しました。</value>
+  </data>
+  <data name="RetainedSandboxSelectedMany" xml:space="preserve">
+    <value>{0} 件のサンドボックスを選択しました。</value>
+    <comment>{0} is the number of selected sandboxes.</comment>
+  </data>
+  <data name="RetainedSandboxLeftOutOne" xml:space="preserve">
+    <value>1 件のサンドボックスは対象外です。PodWin は現在これを削除できません。</value>
+  </data>
+  <data name="RetainedSandboxLeftOutMany" xml:space="preserve">
+    <value>{0} 件のサンドボックスは対象外です。PodWin は現在これらを削除できません。</value>
+    <comment>{0} is the number of sandboxes that Select all left out.</comment>
+  </data>
+  <data name="RetainedSandboxBatchChecking" xml:space="preserve">
+    <value>選択したサンドボックスを確認中…</value>
+  </data>
+  <data name="RetainedSandboxBatchProgress" xml:space="preserve">
+    <value>サンドボックス {1} 件中 {0} 件目を削除中。</value>
+    <comment>{0} is the position of the sandbox that is being removed; {1} is how many PodWin removes.</comment>
+  </data>
+  <data name="RetainedSandboxBatchStopping" xml:space="preserve">
+    <value>削除中のサンドボックスの完了後に停止します…</value>
+  </data>
+  <data name="RetainedSandboxBatchTitleOne" xml:space="preserve">
+    <value>1 件のサンドボックスの保持データを完全に削除しますか？</value>
+  </data>
+  <data name="RetainedSandboxBatchTitleMany" xml:space="preserve">
+    <value>{0} 件のサンドボックスの保持データを完全に削除しますか？</value>
+    <comment>{0} is the number of sandboxes in the review.</comment>
+  </data>
+  <data name="RetainedSandboxBatchFieldSandbox" xml:space="preserve">
+    <value>サンドボックス {0}</value>
+    <comment>{0} is the first eight hexadecimal characters of the compact sandbox ID.</comment>
+  </data>
+  <data name="RetainedSandboxBatchFieldTotal" xml:space="preserve">
+    <value>ディスク領域の合計</value>
+  </data>
+  <data name="RetainedSandboxBatchItemDetail" xml:space="preserve">
+    <value>ディスク領域: {0}。最終使用日時: {1}。</value>
+    <comment>{0} is the formatted disk space with its exact byte count; {1} is the localized local date and time, or "Not recorded".</comment>
+  </data>
+  <data name="RetainedSandboxBatchExplanation" xml:space="preserve">
+    <value>PodWin は、上記のファイルだけを完全に削除してから、各サンドボックスのフォルダーを 1 つずつ削除します。ファイルやフォルダーはごみ箱に移動されず、この操作は元に戻せません。各サンドボックスを削除する直前に、PodWin が作成したデータであること、使用中でないこと、サンドボックスが WSLc の一覧からなくなっていることを再確認します。確認に失敗したサンドボックスはスキップされ、PodWin は残りの処理を続けます。PodWin のセッション、ほかのサンドボックス、サンドボックス ストレージ フォルダー自体には変更を加えません。エージェントはこの操作を要求できません。削除中はキャンセルできます。その場合、PodWin は削除中のサンドボックスの後で停止します。</value>
+  </data>
+  <data name="RetainedSandboxBatchNothingToRemove" xml:space="preserve">
+    <value>選択したサンドボックスはどれも現在削除できません。下の結果をご覧ください。</value>
+  </data>
+  <data name="RetainedSandboxBatchFailed" xml:space="preserve">
+    <value>選択したサンドボックスの削除がエラー (0x{0:X8}) で停止しました。保持データを更新して、残っているものを確認してください。</value>
+    <comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment>
+  </data>
+  <data name="RetainedSandboxBatchResultSkipped" xml:space="preserve">
+    <value>サンドボックス {0} は、キャンセルしたため削除されませんでした。</value>
+    <comment>{0} is the short sandbox ID.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedAllOne" xml:space="preserve">
+    <value>1 件のサンドボックスを削除しました。PodWin は {0} の削除を確認しました。</value>
+    <comment>{0} is the verified size that was removed.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedAllMany" xml:space="preserve">
+    <value>{0} 件のサンドボックスを削除しました。PodWin は {1} の削除を確認しました。</value>
+    <comment>{0} is the number of removed sandboxes; {1} is the verified size that was removed.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedSome" xml:space="preserve">
+    <value>{1} 件中 {0} 件のサンドボックスを削除しました。PodWin は合計 {2} の削除を確認しました。残りは完全には削除されていません。下の結果をご覧ください。</value>
+    <comment>{0} is the number of removed sandboxes; {1} is the number that was selected; {2} is the verified size that was removed.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedPartialOnly" xml:space="preserve">
+    <value>完全に削除されたサンドボックスはありません。PodWin は {0} の削除を確認しました。下の結果をご覧ください。</value>
+    <comment>{0} is the verified size that was removed.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedNothing" xml:space="preserve">
+    <value>何も削除されませんでした。下の結果をご覧ください。</value>
   </data>
   <data name="RetainedSandboxCheckFailed" xml:space="preserve">
     <value>PodWin はサンドボックス {0} の保持データを確認できませんでした (0x{1:X8})。何も削除されませんでした。</value>

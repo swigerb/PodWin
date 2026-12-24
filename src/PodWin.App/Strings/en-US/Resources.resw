@@ -71,6 +71,7 @@
   <data name="SessionLaunchVmUnavailable" xml:space="preserve"><value>WSLc could not make this session's virtual machine available. PodWin could not confirm the session state. Before trying again, check that Virtual Machine Platform is enabled and that Windows has no pending update or restart.</value></data>
   <data name="SessionLaunchCanceled" xml:space="preserve"><value>The action was canceled before it started. PodWin did not change the session.</value></data>
   <data name="SessionLaunchBusy" xml:space="preserve"><value>Another session action is already running.</value></data>
+  <data name="SessionLaunchDiskCompacting" xml:space="preserve"><value>PodWin is compacting the disk of your PodWin session. Wait until it ends, or cancel it on the Storage card.</value><comment>Said while PodWin compacts the disk of its own session: beside the buttons that are off (Create session, Reconnect, Switch to PodWin session) and when one of them is refused. The Storage card is the Storage section of the Environment page.</comment></data>
   <data name="SessionLaunchNotQualified" xml:space="preserve"><value>Not qualified on this PC. PodWin cannot create a PodWin session here, and nothing was started or kept.</value></data>
   <data name="SessionStorageProfileUnavailable" xml:space="preserve"><value>The Windows user profile path needed for retained Store session storage could not be resolved. PodWin cannot create or reconnect the PodWin session on this launch.</value></data>
   <data name="SessionStoragePrivateRootUnavailable" xml:space="preserve"><value>The existing {0} path does not have the required private access policy. Choose Repair access, or open the user guide for manual steps.</value></data>
@@ -181,6 +182,91 @@
   <data name="EnvironmentCapabilityReasonHost" xml:space="preserve"><value>This Windows, architecture, or distribution combination is not qualified.</value></data>
   <data name="EnvironmentCapabilityReasonChannel" xml:space="preserve"><value>This action is not offered by the current distribution channel.</value></data>
   <data name="EnvironmentCapabilityReasonOwner" xml:space="preserve"><value>Connect to a PodWin session and confirm that it is running first.</value></data>
+  <data name="EnvironmentStorageHeading.Text" xml:space="preserve"><value>Storage</value></data>
+  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Disk space that PodWin's session and retained sandboxes use on this PC. Measuring only reads. It starts no VM and opens no virtual disk.</value></data>
+  <data name="EnvironmentStorageMeasure.Content" xml:space="preserve"><value>Measure again</value></data>
+  <data name="EnvironmentStorageCancel.Content" xml:space="preserve"><value>Cancel</value></data>
+  <data name="EnvironmentStorageCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancel measuring storage</value></data>
+  <data name="EnvironmentStorageCompact.Content" xml:space="preserve"><value>Compact…</value></data>
+  <data name="EnvironmentStorageCompact.AutomationProperties.HelpText" xml:space="preserve"><value>Asks Windows to give back space that the disk doesn't use. Nothing in the disk is deleted. PodWin shows a review first. Agents can't request this.</value></data>
+  <data name="EnvironmentStorageCompactCancel.Content" xml:space="preserve"><value>Cancel compaction</value></data>
+  <data name="EnvironmentStorageCompactCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancel compaction of the disk</value></data>
+  <data name="EnvironmentStorageCompactBar.AutomationProperties.Name" xml:space="preserve"><value>Compaction progress</value></data>
+  <data name="EnvironmentStorageList.AutomationProperties.Name" xml:space="preserve"><value>Storage use</value></data>
+  <data name="StorageSessionTitle" xml:space="preserve"><value>PodWin session</value></data>
+  <data name="StorageSandboxTitle" xml:space="preserve"><value>Sandbox {0}</value><comment>{0} is the first eight hexadecimal characters of the compact sandbox ID.</comment></data>
+  <data name="StorageSizeUnknown" xml:space="preserve"><value>Not measured</value></data>
+  <data name="StorageSizeName" xml:space="preserve"><value>{0}: {1} on disk</value><comment>Accessible name of a size. {0} is the item, such as "PodWin session". {1} is the formatted size with its unit.</comment></data>
+  <data name="StorageSizeNameUnknown" xml:space="preserve"><value>{0}: size not measured</value><comment>Accessible name of a size that PodWin couldn't read. {0} is the item.</comment></data>
+  <data name="StorageCaptionMaximum" xml:space="preserve"><value>Largest size {0}</value><comment>{0} is the formatted largest size that the disk can grow to.</comment></data>
+  <data name="StoragePartial" xml:space="preserve"><value>A removal didn't finish. Only some files remain.</value></data>
+  <data name="StorageSessionNotPresent" xml:space="preserve"><value>No PodWin session is stored on this PC.</value></data>
+  <data name="StorageReasonUnavailable" xml:space="preserve"><value>PodWin's session storage folder is unavailable on this launch, so PodWin can't measure it.</value></data>
+  <data name="StorageReasonInUse" xml:space="preserve"><value>Another program has this data open, so PodWin can't read its size.</value></data>
+  <data name="StorageReasonLink" xml:space="preserve"><value>This folder contains a link. PodWin never follows links, so it didn't measure it.</value></data>
+  <data name="StorageReasonPermissions" xml:space="preserve"><value>This folder's permissions differ from the ones PodWin set, so PodWin didn't measure it.</value></data>
+  <data name="StorageReasonUnexpectedContent" xml:space="preserve"><value>This folder contains something PodWin didn't create, so PodWin didn't measure it.</value></data>
+  <data name="StorageReasonOwnershipRecord" xml:space="preserve"><value>This folder has no valid PodWin ownership record, so PodWin didn't measure it.</value></data>
+  <data name="StorageReasonDiskIdentity" xml:space="preserve"><value>This folder's disk doesn't match its ownership record, so PodWin didn't measure it.</value></data>
+  <data name="StorageReasonUnreadable" xml:space="preserve"><value>PodWin couldn't read this folder (0x{0:X8}).</value><comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment></data>
+  <data name="StorageTotal" xml:space="preserve"><value>Total {0}</value><comment>{0} is the formatted total disk space.</comment></data>
+  <data name="StorageTotalAtLeast" xml:space="preserve"><value>At least {0} in total.</value><comment>{0} is the formatted total of the sizes that PodWin could read. Some items couldn't be read.</comment></data>
+  <data name="StorageNotMeasuredOne" xml:space="preserve"><value>1 item couldn't be measured.</value></data>
+  <data name="StorageNotMeasuredMany" xml:space="preserve"><value>{0} items couldn't be measured.</value><comment>{0} is the number of items.</comment></data>
+  <data name="StorageMeasured" xml:space="preserve"><value>Measured {0}</value><comment>{0} is the localized local date and time of the measurement.</comment></data>
+  <data name="StorageNotMeasuredYet" xml:space="preserve"><value>Not measured yet.</value></data>
+  <data name="StorageMeasuring" xml:space="preserve"><value>Measuring…</value></data>
+  <data name="StorageBusyElsewhere" xml:space="preserve"><value>Another storage operation is running. Measure again is off until it ends.</value></data>
+  <data name="StorageSandboxesNone" xml:space="preserve"><value>No retained sandbox data on this PC.</value></data>
+  <data name="StorageSandboxStorageUnavailable" xml:space="preserve"><value>PodWin's sandbox storage folder is unavailable on this launch, so retained sandboxes can't be listed.</value></data>
+  <data name="StorageReadFailedTitle" xml:space="preserve"><value>Storage couldn't be measured</value></data>
+  <data name="StorageReadFailedNone" xml:space="preserve"><value>PodWin couldn't read its storage folders (0x{0:X8}). Nothing was changed.</value><comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment></data>
+  <data name="StorageReadFailedStale" xml:space="preserve"><value>PodWin couldn't read its storage folders (0x{0:X8}). Nothing was changed. The sizes below are from the earlier measurement.</value><comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment></data>
+  <data name="StorageMeasureCanceledTitle" xml:space="preserve"><value>Measuring canceled</value></data>
+  <data name="StorageMeasureCanceledNone" xml:space="preserve"><value>Nothing was changed. No sizes were measured.</value></data>
+  <data name="StorageMeasureCanceledStale" xml:space="preserve"><value>Nothing was changed. The sizes below are from the earlier measurement.</value></data>
+  <data name="StorageCompactName" xml:space="preserve"><value>Compact the disk of {0}</value><comment>Accessible name of the Compact button of one row. {0} is the target, such as "your PodWin session" or "sandbox 9a2b3c4d".</comment></data>
+  <data name="StorageCompactTargetSession" xml:space="preserve"><value>your PodWin session</value><comment>Fits after "the disk of". Other languages may include their own preposition.</comment></data>
+  <data name="StorageCompactTargetSandbox" xml:space="preserve"><value>sandbox {0}</value><comment>Fits after "the disk of". {0} is the first eight characters of the sandbox ID.</comment></data>
+  <data name="StorageCompactOffNotProven" xml:space="preserve"><value>Compacting a disk is off. PodWin turns it on only after it has been proven on a real PC, and that hasn't happened yet.</value></data>
+  <data name="StorageCompactOffNotStore" xml:space="preserve"><value>Compacting a disk is off. This build of PodWin doesn't offer it.</value></data>
+  <data name="StorageCompactOffPcType" xml:space="preserve"><value>Compacting a disk is off. PodWin hasn't proven it on this type of PC yet.</value></data>
+  <data name="StorageCompactOffWindowsBuild" xml:space="preserve"><value>Compacting a disk is off. PodWin hasn't proven it on this build of Windows yet.</value></data>
+  <data name="StorageCompactOffSdk" xml:space="preserve"><value>Compacting a disk is off. PodWin hasn't proven it with this version of the WSLc SDK yet.</value></data>
+  <data name="StorageCompactChecking" xml:space="preserve"><value>Checking the disk of {0}…</value><comment>{0} is the target, such as "your PodWin session".</comment></data>
+  <data name="StorageCompactRunning" xml:space="preserve"><value>Compacting the disk of {0}…</value><comment>{0} is the target, such as "your PodWin session".</comment></data>
+  <data name="StorageCompactRunningPercent" xml:space="preserve"><value>Compacting the disk of {0}… {1}%</value><comment>{0} is the target; {1} is the percentage that Windows reports, from 0 to 100.</comment></data>
+  <data name="StorageCompactCanceling" xml:space="preserve"><value>Canceling… Windows ends the compaction, and the disk keeps its data.</value></data>
+  <data name="StorageCompactTitle" xml:space="preserve"><value>Compact the disk of {0}?</value><comment>Title of the review. {0} is the target, such as "your PodWin session".</comment></data>
+  <data name="StorageCompactFieldDisk" xml:space="preserve"><value>Disk</value></data>
+  <data name="StorageCompactFieldSize" xml:space="preserve"><value>Size on disk now</value></data>
+  <data name="StorageCompactExplanation" xml:space="preserve"><value>PodWin asks Windows to give back space that this disk no longer uses. Windows can release only parts of the disk that hold nothing but zeros, so the disk may shrink a lot, a little, or not at all. Nothing in the disk is deleted, and it opens as before. PodWin ends nothing for this. The session must stay disconnected. This can take a few minutes, and you can cancel it: Windows then ends it safely, and you can run it again later. Swap isn't touched. PodWin needs no administrator rights. Agents can't request this.</value></data>
+  <data name="StorageCompactPrimary" xml:space="preserve"><value>Compact</value></data>
+  <data name="StorageCompactFreedTitle" xml:space="preserve"><value>Disk compacted</value></data>
+  <data name="StorageCompactFreedDetail" xml:space="preserve"><value>The disk of {0} took {1} on disk before and takes {2} now. PodWin freed {3}. Nothing in the disk was deleted.</value><comment>{0} is the target; {1} and {2} are the sizes on disk before and after; {3} is the difference.</comment></data>
+  <data name="StorageCompactNothingTitle" xml:space="preserve"><value>Nothing could be freed</value></data>
+  <data name="StorageCompactNothingDetail" xml:space="preserve"><value>The disk of {0} still takes {1} on disk. Windows found no unused space to give back. Nothing in the disk was deleted.</value><comment>{0} is the target; {1} is the size on disk.</comment></data>
+  <data name="StorageCompactCanceledTitle" xml:space="preserve"><value>Compaction canceled</value></data>
+  <data name="StorageCompactDeclinedDetail" xml:space="preserve"><value>Nothing was changed.</value></data>
+  <data name="StorageCompactCanceledDetail" xml:space="preserve"><value>Nothing was lost, and the disk of {0} opens as before. It took {1} on disk before and takes {2} now. You can run the compaction again.</value><comment>{0} is the target; {1} and {2} are the sizes on disk before and after.</comment></data>
+  <data name="StorageCompactCanceledUnchanged" xml:space="preserve"><value>Nothing was lost, and the disk of {0} opens as before. It still takes {1} on disk. You can run the compaction again.</value><comment>{0} is the target; {1} is the size on disk.</comment></data>
+  <data name="StorageCompactUnknownTitle" xml:space="preserve"><value>Compaction result unknown</value></data>
+  <data name="StorageCompactUnknownDetail" xml:space="preserve"><value>PodWin couldn't tell whether Windows finished. The disk keeps its data. Measure again.</value><comment>Said when Windows could not report the progress of a compaction, so PodWin cannot say how it ended. Measure again is the button of the Storage card.</comment></data>
+  <data name="StorageCompactFailedTitle" xml:space="preserve"><value>Compaction didn't finish</value></data>
+  <data name="StorageCompactFailedDetail" xml:space="preserve"><value>Windows stopped compacting the disk of {0} (0x{1:X8}). Nothing was lost, and the disk opens as before. It took {2} on disk before and takes {3} now. You can try again.</value><comment>{0} is the target; {1} is the HRESULT as hexadecimal; {2} and {3} are the sizes on disk before and after.</comment></data>
+  <data name="StorageCompactUnexpectedDetail" xml:space="preserve"><value>PodWin couldn't compact the disk of {0} (0x{1:X8}). Nothing was changed.</value><comment>{0} is the target; {1} is the HRESULT as hexadecimal.</comment></data>
+  <data name="StorageCompactRefusedTitle" xml:space="preserve"><value>PodWin didn't compact the disk</value></data>
+  <data name="StorageCompactRefusedSessionHeld" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because PodWin still holds the session. Close PodWin, open it again, and compact before you connect. Nothing was changed.</value><comment>{0} is the target.</comment></data>
+  <data name="StorageCompactRefusedLive" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because it is still active in this launch. Compact it after it's destroyed or after PodWin restarts. Nothing was changed.</value><comment>{0} is the target.</comment></data>
+  <data name="StorageCompactRefusedInUse" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because something is using it. Close other PodWin windows and programs that use it, wait a moment, and try again. Nothing was changed.</value><comment>{0} is the target.</comment></data>
+  <data name="StorageCompactRefusedRegistered" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because WSLc still lists it. Wait a moment and try again. If it stays listed, see Troubleshooting. Nothing was changed.</value><comment>{0} is the target.</comment></data>
+  <data name="StorageCompactRefusedRegistrationUnknown" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because it couldn't confirm with WSLc that nothing uses it. Check that WSLc is installed and working, then try again. Nothing was changed.</value><comment>{0} is the target.</comment></data>
+  <data name="StorageCompactRefusedNotFound" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because it is no longer on this PC. Nothing was changed.</value><comment>{0} is the target.</comment></data>
+  <data name="StorageCompactRefusedNoDisk" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because there is no disk to compact. Nothing was changed.</value><comment>{0} is the target.</comment></data>
+  <data name="StorageCompactRefusedUnverifiable" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because it can't verify that the data is its own. Nothing was changed.</value><comment>{0} is the target.</comment></data>
+  <data name="StorageCompactRefusedStorageUnavailable" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because its storage folder is unavailable on this launch. Nothing was changed.</value><comment>{0} is the target.</comment></data>
+  <data name="StorageCompactRefusedChanged" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because the disk changed after PodWin measured it. Measure again and review it. Nothing was changed.</value><comment>{0} is the target.</comment></data>
+  <data name="StorageCompactRefusedUnreadable" xml:space="preserve"><value>PodWin didn't compact the disk of {0}, because it couldn't read the disk (0x{1:X8}). Nothing was changed.</value><comment>{0} is the target; {1} is the HRESULT as hexadecimal.</comment></data>
   <data name="ComposeUnavailableTitle" xml:space="preserve">
     <value>Compose execution unavailable</value>
     <comment>Informational notice title; do not imply execution is available.</comment>
@@ -859,6 +945,17 @@ No containers will be created, started, stopped, or removed. If a step fails, Po
   <data name="AgentSandboxesRetainedRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh retained sandbox data</value></data>
   <data name="AgentSandboxesRetainedRefresh.AccessKey" xml:space="preserve"><value>6</value></data>
   <data name="AgentSandboxesRetainedList.AutomationProperties.Name" xml:space="preserve"><value>Retained sandbox data</value></data>
+  <data name="AgentSandboxesRetainedSelectAll.Content" xml:space="preserve"><value>Select all</value></data>
+  <data name="AgentSandboxesRetainedSelectAll.AutomationProperties.Name" xml:space="preserve"><value>Select all retained sandbox data that PodWin can remove</value></data>
+  <data name="AgentSandboxesRetainedClearSelection.Content" xml:space="preserve"><value>Clear selection</value></data>
+  <data name="AgentSandboxesRetainedClearSelection.AutomationProperties.Name" xml:space="preserve"><value>Clear selection of retained sandbox data</value></data>
+  <data name="AgentSandboxesRetainedRemoveSelected.Content" xml:space="preserve"><value>Remove selected…</value></data>
+  <data name="AgentSandboxesRetainedRemoveSelected.AutomationProperties.Name" xml:space="preserve"><value>Remove selected retained sandbox data</value></data>
+  <data name="AgentSandboxesRetainedRemoveSelected.AutomationProperties.HelpText" xml:space="preserve"><value>Deletes files for good. PodWin asks you to confirm first. Agents can't request this.</value></data>
+  <data name="AgentSandboxesRetainedBatchCancel.Content" xml:space="preserve"><value>Cancel</value></data>
+  <data name="AgentSandboxesRetainedBatchCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancel removing the selected retained sandbox data</value></data>
+  <data name="AgentSandboxesRetainedResultsHeading.Text" xml:space="preserve"><value>Removal results</value></data>
+  <data name="AgentSandboxesRetainedResults.AutomationProperties.Name" xml:space="preserve"><value>Results of removing retained sandbox data</value></data>
   <data name="RetainedSandboxRemoveLabel.Text" xml:space="preserve"><value>Remove retained data</value></data>
   <data name="RetainedSandboxRemoveTag" xml:space="preserve"><value>Deletes files for good.</value></data>
   <data name="RetainedSandboxRemoveHelp" xml:space="preserve"><value>{0} PodWin asks you to confirm first. Agents can't request this.</value><comment>{0} is the Remove retained data tag.</comment></data>
@@ -919,6 +1016,29 @@ No containers will be created, started, stopped, or removed. If a step fails, Po
   <data name="RetainedSandboxRefusedChanged" xml:space="preserve"><value>Retained data for sandbox {0} changed after PodWin measured it, so nothing was removed. Review it and try again.</value><comment>{0} is the short sandbox ID.</comment></data>
   <data name="RetainedSandboxRefusedNotFound" xml:space="preserve"><value>Retained data for sandbox {0} is no longer on this PC. Nothing was removed.</value><comment>{0} is the short sandbox ID.</comment></data>
   <data name="RetainedSandboxRefusedStorageUnavailable" xml:space="preserve"><value>PodWin's sandbox storage folder is unavailable on this launch, so nothing was removed.</value></data>
+  <data name="RetainedSandboxSelectName" xml:space="preserve"><value>Select retained data for sandbox {0}</value><comment>Accessible name of the check box on a retained sandbox card. {0} is the full sandbox GUID in D format.</comment></data>
+  <data name="RetainedSandboxSelectedNone" xml:space="preserve"><value>No sandbox selected.</value></data>
+  <data name="RetainedSandboxSelectedOne" xml:space="preserve"><value>1 sandbox selected.</value></data>
+  <data name="RetainedSandboxSelectedMany" xml:space="preserve"><value>{0} sandboxes selected.</value><comment>{0} is the number of selected sandboxes.</comment></data>
+  <data name="RetainedSandboxLeftOutOne" xml:space="preserve"><value>1 sandbox was left out. PodWin can't remove it now.</value></data>
+  <data name="RetainedSandboxLeftOutMany" xml:space="preserve"><value>{0} sandboxes were left out. PodWin can't remove them now.</value><comment>{0} is the number of sandboxes that Select all left out.</comment></data>
+  <data name="RetainedSandboxBatchChecking" xml:space="preserve"><value>Checking the selected sandboxes…</value></data>
+  <data name="RetainedSandboxBatchProgress" xml:space="preserve"><value>Removing sandbox {0} of {1}.</value><comment>{0} is the position of the sandbox that is being removed; {1} is how many PodWin removes.</comment></data>
+  <data name="RetainedSandboxBatchStopping" xml:space="preserve"><value>Stopping after the sandbox that is being removed…</value></data>
+  <data name="RetainedSandboxBatchTitleOne" xml:space="preserve"><value>Permanently remove retained data for 1 sandbox?</value></data>
+  <data name="RetainedSandboxBatchTitleMany" xml:space="preserve"><value>Permanently remove retained data for {0} sandboxes?</value><comment>{0} is the number of sandboxes in the review.</comment></data>
+  <data name="RetainedSandboxBatchFieldSandbox" xml:space="preserve"><value>Sandbox {0}</value><comment>{0} is the first eight hexadecimal characters of the compact sandbox ID.</comment></data>
+  <data name="RetainedSandboxBatchFieldTotal" xml:space="preserve"><value>Total disk space</value></data>
+  <data name="RetainedSandboxBatchItemDetail" xml:space="preserve"><value>Disk space {0}. Last used {1}.</value><comment>{0} is the formatted disk space with its exact byte count; {1} is the localized local date and time, or "Not recorded".</comment></data>
+  <data name="RetainedSandboxBatchExplanation" xml:space="preserve"><value>PodWin will permanently delete only the files listed above, then each sandbox's folder, one after the other. They don't go to the Recycle Bin, and this can't be undone. Just before deleting each one, PodWin checks again that it created this data, that nothing is using it, and that WSLc no longer lists the sandbox. A sandbox that fails a check is skipped, and PodWin goes on with the others. Your PodWin session, other sandboxes, and the sandbox storage folder itself aren't changed. Agents can't request this action. While PodWin removes them, you can cancel. PodWin then stops after the sandbox that is being removed.</value></data>
+  <data name="RetainedSandboxBatchNothingToRemove" xml:space="preserve"><value>None of the selected sandboxes can be removed now. See the results below.</value></data>
+  <data name="RetainedSandboxBatchFailed" xml:space="preserve"><value>Removing the selected sandboxes stopped with an error (0x{0:X8}). Refresh retained data to see what remains.</value><comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment></data>
+  <data name="RetainedSandboxBatchResultSkipped" xml:space="preserve"><value>Sandbox {0} wasn't removed because you canceled.</value><comment>{0} is the short sandbox ID.</comment></data>
+  <data name="RetainedSandboxBatchRemovedAllOne" xml:space="preserve"><value>Removed 1 sandbox. PodWin verified {0} removed.</value><comment>{0} is the verified size that was removed.</comment></data>
+  <data name="RetainedSandboxBatchRemovedAllMany" xml:space="preserve"><value>Removed {0} sandboxes. PodWin verified {1} removed.</value><comment>{0} is the number of removed sandboxes; {1} is the verified size that was removed.</comment></data>
+  <data name="RetainedSandboxBatchRemovedSome" xml:space="preserve"><value>Removed {0} of {1} sandboxes. PodWin verified {2} removed in total. The others weren't fully removed. See the results below.</value><comment>{0} is the number of removed sandboxes; {1} is the number that was selected; {2} is the verified size that was removed.</comment></data>
+  <data name="RetainedSandboxBatchRemovedPartialOnly" xml:space="preserve"><value>No sandbox was fully removed. PodWin verified {0} removed. See the results below.</value><comment>{0} is the verified size that was removed.</comment></data>
+  <data name="RetainedSandboxBatchRemovedNothing" xml:space="preserve"><value>Nothing was removed. See the results below.</value></data>
   <data name="RetainedSandboxCheckFailed" xml:space="preserve"><value>PodWin couldn't check retained data for sandbox {0} (0x{1:X8}). Nothing was removed.</value><comment>{0} is the short sandbox ID; {1} is the HRESULT as hexadecimal.</comment></data>
   <data name="AgentSandboxIdName" xml:space="preserve"><value>Sandbox ID {0}</value></data>
   <data name="AgentSandboxContainerIdName" xml:space="preserve"><value>Container ID {0}</value></data>

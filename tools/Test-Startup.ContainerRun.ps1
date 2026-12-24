@@ -368,11 +368,38 @@ function Assert-ContainerRunNote([string] $Id, [string] $Text, [string] $What) {
     }
 }
 
+# What the form says about its last reveal, which the NativeSmoke build publishes in the ItemStatus of the scrolling part of the
+# form: how many reveals were asked for and began, what each look saw and asked for, and why the last one ended. A build that
+# publishes nothing, or a form that is gone, gives nothing. It holds numbers and ids and never a text of the form.
+function Get-ContainerRunRevealReading {
+    try {
+        $viewer = By-Id 'ContainerRunScroll'
+        if ($viewer) { [string] $viewer.Current.ItemStatus }
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
+}
+
+# A message that the form brings into view by itself: the harness does not scroll to it. When it does not come, the failure says
+# why the reveal of the form ended, so that a hosted run explains itself. Anything but the timeout of the wait goes on as it was,
+# and a reading that can't be made never hides the failure.
+function Wait-ContainerRunMessage([string] $Id, [string] $Message, [string] $What) {
+    try { $null = Wait-ForUi { Test-ContainerRunText $Id $Message } $What }
+    catch {
+        if ($_.Exception.Message -cne 'Native UI assertion timed out.') { throw }
+        $reading = try { Get-ContainerRunRevealReading } catch { '' }
+        if (-not $reading) { $reading = 'The form published no reading of its reveal.' }
+        [Console]::Error.WriteLine("ContainerRunRevealReading; Message=$What; $reading")
+        throw "$What did not come into view. $reading"
+    }
+}
+
 # One refusal, as a person meets it: the field says what is wrong beside itself, the same words stand next to Review, and
 # Review is off. What stands next to Review is the first message of the form, so only one problem may exist at a time.
 function Assert-ContainerRunRefusal([string] $MessageId, [string] $BesideField, [string] $NextToReview, [string] $What) {
     $null = Wait-ForUi { $review = By-Id 'ContainerRunReview'; if ($review -and -not $review.Current.IsEnabled) { $review } } "Review disabled for $What"
-    $null = Wait-ForUi { Test-ContainerRunText $MessageId $BesideField } "the $What message beside its field"
+    Wait-ContainerRunMessage $MessageId $BesideField "the $What message beside its field"
     $null = Wait-ForUi { Test-ContainerRunText 'ContainerRunReviewHint' $NextToReview } "the $What message next to Review"
 }
 
@@ -673,7 +700,7 @@ function Assert-ContainerRunFormGroups($Form, [int] $Baseline) {
     Set-ContainerRunField 'ContainerRunPresetName' 'smoke-preset'
     Invoke-ContainerRunButton 'ContainerRunPresetSave'
     $saved = (Get-ResourceValue 'ContainerRunPresetSaved') -f 'smoke-preset'
-    $null = Wait-ForUi { Test-ContainerRunText 'ContainerRunPresetMessage' $saved } 'the message that the preset was saved'
+    Wait-ContainerRunMessage 'ContainerRunPresetMessage' $saved 'the message that the preset was saved'
     Save-DetailsScreenshot 'container-run-form-groups'
 
     # Applying the preset in this same form must not bring the hidden value back. The preset left it out, so Review goes off
@@ -708,7 +735,7 @@ function Assert-ContainerRunFormPreset($Form, [int] $Baseline) {
     Select-ContainerRunListItem 'ContainerRunPresetPick' 'smoke-preset'
     Invoke-ContainerRunButton 'ContainerRunPresetApply'
     $applied = (Get-ResourceValue 'ContainerRunPresetApplied') -f 'smoke-preset'
-    $null = Wait-ForUi { Test-ContainerRunText 'ContainerRunPresetMessage' $applied } 'the message that the preset was applied'
+    Wait-ContainerRunMessage 'ContainerRunPresetMessage' $applied 'the message that the preset was applied'
     $null = Wait-ForUi { (Get-ContainerRunField 'ContainerRunWorkingDirectory') -ceq '/app' } 'the working directory of the preset'
     $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'EnvName' 1)) -ceq 'MODE' } 'the first environment name of the preset'
     $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'EnvValue' 1)) -ceq 'smoke' } 'the first environment value of the preset'
