@@ -71,8 +71,9 @@ again**. If you don't manage this PC, ask your administrator.
   off WSL containers on this PC, so the WSLc client stops before it lists anything.
   **Create session** and **Reconnect** show the same reason. So do a container action, the
   removal of an image, creating or deleting a volume or a network, connecting a container to a
-  network or disconnecting it, and the details, logs, networks and resource
-  usage views, when your administrator turns containers off while PodWin is open: nothing
+  network or disconnecting it, and the details, logs and resource usage views, and the
+  networks view of the PodWin session while it is the connection, when your administrator turns
+  containers off while PodWin is open: nothing
   changed, and the result names the policy and your administrator. **Set up PodWin** says so
   first and offers no **Create session**, and **Environment** shows **WSL containers** as
   **Blocked** under **Managed by your organization**. PodWin cannot change the
