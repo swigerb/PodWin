@@ -857,6 +857,8 @@ public sealed class RetainedSandboxSelectionTests
         await h.LoadAsync(Entry(first), Entry(second));
         await h.SelectAsync(first);
         await h.View.RemoveSelectedAsync();
+        // The sandbox that was not ticked is never acquired, so nothing can remove it.
+        Assert.Equal([first], h.Store.Acquired);
         Assert.Single(h.View.BatchResults);
         Assert.True(h.View.HasBatchResults);
 
