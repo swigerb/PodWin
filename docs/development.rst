@@ -924,6 +924,14 @@ the width that its content needs when it has no limit
 rows with InventoryRow, so the rule holds in one place for them. The rows of
 Containers are a plain Grid, which already reports its content width.
 
+Text that has no limit doesn't wrap, so a row that is measured without a limit is
+one line per cell, and the list would scroll for a row that is shorter than it turns
+out to be: a long new name could end partly below the list at 200% text. The list
+measures the row at its own width right before it measures it without a limit, so
+a stacked row that gets no limit measures at the last width that the list gave it,
+and reports that width. Only a row that never had one is measured without a limit
+(InventoryRowLayout.StackedMeasureWidth). The columns keep their content width.
+
 The status lines that screen readers hear follow the same rule. LiveLine in
 src\PodWin.Presentation runs its events and its timer ticks as LateWork, and asks
 its host whether the window is closing (ILiveLineHost.WindowIsClosing, which

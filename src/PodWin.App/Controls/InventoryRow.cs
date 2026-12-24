@@ -35,6 +35,9 @@ public sealed partial class InventoryRow : Grid
     private (TextBlock Cell, int MaxLines, TextWrapping Wrapping)[] columnText = [];
     private RowDetailsToggle? toggle;
     private double labelWidth;
+    // The last width that the list measured this row with. The list measures a row that it has not realized without a limit
+    // right after it measured it at its own width, and the stacked row wraps its text at this width then (MeasureOverride).
+    private double? listWidth;
 
     public static StackedPlace GetPlace(DependencyObject element) => (StackedPlace)element.GetValue(PlaceProperty);
     public static void SetPlace(DependencyObject element, StackedPlace value) => element.SetValue(PlaceProperty, value);
@@ -105,9 +108,12 @@ public sealed partial class InventoryRow : Grid
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        var limit = InventoryRowLayout.StackedMeasureWidth(availableSize.Width, listWidth);
+        if (double.IsFinite(availableSize.Width) && availableSize.Width > 0)
+            listWidth = availableSize.Width;
         if (!IsStacked)
             return base.MeasureOverride(availableSize);
-        var width = StackedWidth(availableSize.Width);
+        var width = StackedWidth(limit);
         var (nameHeight, nameWidth) = MeasureLine(Cell(StackedPlace.Name), [Cell(StackedPlace.Actions), toggle], width);
         var (subtitleHeight, subtitleWidth) = MeasureLine(Cell(StackedPlace.Subtitle), [Cell(StackedPlace.SubtitleEnd)], width);
         var height = nameHeight + RowSpacing + subtitleHeight;
@@ -126,7 +132,7 @@ public sealed partial class InventoryRow : Grid
             }
         }
         return new Size(
-            InventoryRowLayout.StackedDesiredWidth(availableSize.Width, content + StackedChrome),
+            InventoryRowLayout.StackedDesiredWidth(limit, content + StackedChrome),
             height + Padding.Top + Padding.Bottom);
     }
 
