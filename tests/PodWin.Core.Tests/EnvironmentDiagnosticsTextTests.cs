@@ -45,8 +45,8 @@ public sealed class EnvironmentDiagnosticsTextTests
         Assert.Contains("- Inventory state: Ready", text);
         Assert.Contains("- Container count: 1", text);
         Assert.Contains("- Image count: 1", text);
-        Assert.Contains("- Owned-session image pull: Needs a confirmed running owner " +
-            "(Connect to a PodWin-owned session and confirm that it is running first.)", text);
+        Assert.Contains("- Image pull in the PodWin session: Needs a confirmed running owner " +
+            "(Connect to a PodWin session and confirm that it is running first.)", text);
         Assert.DoesNotContain(session.Name, text);
         Assert.DoesNotContain(session.Id.ToString(CultureInfo.InvariantCulture), text);
         Assert.DoesNotContain(path, text);

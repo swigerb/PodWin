@@ -1005,7 +1005,7 @@ public sealed class DocsContractTests
         Assert.DoesNotContain("no current build", combined);
         Assert.DoesNotContain("cannot yet prove", combined);
         Assert.DoesNotContain("not an enabled pull feature", combined);
-        Assert.Contains("consented Check state", combined);
+        Assert.Contains("only after a check that you confirmed", combined);
     }
 
     [Fact]
@@ -2941,7 +2941,7 @@ public sealed class DocsContractTests
         var about = Flat(LocalizationTests.English.GetString("AboutNotesQualifiedBody.Text"));
         var architecture = Flat(LocalizationTests.English.GetString("AboutNotesArchitectureBody.Text"));
         Assert.Contains(
-            "owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later", about);
+            "PodWin session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later", about);
         Assert.Contains("On build 26300 and later, installed runtimes 3.0.3 or later work for those routes", about);
         Assert.Contains("network reads only while that exact owned session is confirmed Running", runbook);
         Assert.Contains("after that session is confirmed Running", about);
@@ -2987,6 +2987,28 @@ public sealed class DocsContractTests
             "**WSLc 3.0.3 and 3.0.4 on builds 26100 and 26200:** You can connect to existing sessions, read their containers, images, volumes and logs, and remove images and volumes.",
             "Your PodWin session, image pull, networks, Run, container actions and agent sandboxes need 3.0.5 or later.",
             "**WSLc 3.0.3 and 3.0.4 on build 26300 or later:** Only streaming output from agent sandboxes is missing.");
+    }
+
+    // The private session has one name in the guide, the troubleshooting page, the accessibility notes and the README.
+    [Theory]
+    [InlineData("docs/user-guide.rst")]
+    [InlineData("docs/troubleshooting.rst")]
+    [InlineData("docs/accessibility.rst")]
+    [InlineData("README.rst")]
+    public void UserDocsNameThePrivateSessionOnlyWithTheOneWord(string path)
+    {
+        var retired = new Regex(
+            @"\b(?:PodWin|Store|app)-owned\s+(?:session|environment)|\bowned[ -]sessions?\b|\bmanaged sessions?\b|\bsessions? owned by PodWin\b|\bowned environment",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var text = Flat(Read(path.Split('/')));
+
+        Assert.DoesNotMatch(retired, text);
+        foreach (var mutant in new[]
+                 {
+                     "Choose the PodWin-owned session.", "Connect to an owned session.", "Open the owned-session root.",
+                     "PodWin's managed session is shown above.", "Create a session owned by PodWin.",
+                 })
+            Assert.Matches(retired, text + " " + mutant);
     }
 
     // Everything that the Store app bundles or links to describes only the Microsoft Store app.
@@ -3058,7 +3080,7 @@ public sealed class DocsContractTests
     [Fact]
     public void Client305CopyKeepsOneShotResourceUsageInEveryReleaseNote()
     {
-        const string scope = "PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as \"Not reported\". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.";
+        const string scope = "PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as \"Not reported\". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.";
         const string oldScope = "Stats and events are Core-only and are not shown in the UI.";
         string[] oldSnapshotPhrases =
         [
@@ -3108,7 +3130,7 @@ public sealed class DocsContractTests
         Assert.Matches(@"(?m)^Continuous integration$", text);
         foreach (var name in new[]
                  {
-                     "OwnedSession", "AltF4Close", "OwnedStartFailure", "LateTermination", "MinimumSize", "LargeInventory",
+                     "OwnedSession", "SessionSwitch", "AltF4Close", "OwnedStartFailure", "LateTermination", "MinimumSize", "LargeInventory",
                      "ImagePull", "Volumes", "AgentSandboxes", "AgentSandboxKill", "AgentSandboxMcpEnable",
                      "RetainedStorage",
                      "RetainedReusablePlainClose", "RetainedReusableClose", "RetainedReusableSettingsClose",
