@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.Windows.Storage.Pickers;
+using PodWin.App.Controls;
 using PodWin.Core;
 using PodWin.Presentation;
 using Windows.UI.ViewManagement;
@@ -325,7 +326,11 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
         try
         {
             ViewModel.Options = new(true, (int)TailInput.Value, since, TimestampsInput.IsChecked == true);
-            await ViewModel.StartAsync(lifetime?.Token ?? CancellationToken.None);
+            // The person asked for this stream, so the state line says what became of it, also when a failed check reads the
+            // same as the failure that it replaced: the line is read once it has been still for a pause, and Failed, Following
+            // and Failed again within that pause would be silent.
+            await LiveText.Confirming(
+                () => ViewModel.StartAsync(lifetime?.Token ?? CancellationToken.None), StateLabel);
             RefreshOutput();
             if (startedFromPrompt && ViewModel.State != ContainerLogsState.Idle)
             {

@@ -1406,11 +1406,17 @@ the terminal hint when stderr is shown alone. ``-ContainerDetails`` brings the s
 view before it types in it, and waits for the match count to be on screen, because a dialog that
 scrolls to a box that was out of view is still moving when the count appears.
 
-``ContainerLogsViewModel.StartAsync`` replaces a stream that ended by itself, so **Follow** works
-after **Log stream ended**, when **Stop** is off. A stream that still goes is not started twice, and
-a stream whose source failed keeps its failure until **Stop** or leaving the Logs tab releases it.
-``-ContainerDetails`` follows once more after the natural end, for the terminal-style stream, and the
-trace then holds three reads of the logs.
+``ContainerLogsViewModel.StartAsync`` replaces a stream that ended by itself or whose source failed, so
+**Follow** works after **Log stream ended** and after **Log following failed**, when **Stop** is off.
+PodWin never reads again by itself: **Follow** is the person's own request, and it goes through the
+factory, which checks the prerequisites and the exact session again. A stream that still goes is not
+started twice. A stop that timed out (``StopTimedOut``) keeps its stream, and the old process may still
+run, so **Follow** starts nothing while the view model holds that stream. ``ContainerLogsView`` hands the
+start to ``LiveText.Confirming`` for the state line, so that a second failure, which reads like the
+first, is said once. The view model tests prove the restart after a failure, the second failure and
+the timed-out stop; no ``-ContainerDetails`` step fails a stream yet. ``-ContainerDetails`` follows once
+more after the natural end, for the terminal-style stream, and the trace then holds three reads of the
+logs.
 
 The logs view moves the focus by code, for example to **Follow** after **Stop**, and WinUI does
 not scroll a dialog to such a focus. At 200 percent text the focused button and the state line
