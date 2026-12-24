@@ -121,8 +121,9 @@ select or remove retained data on **Agent Sandboxes** and the **Compact** button
 while one of those runs, **Measure again** is off. If you open the page while one of them runs,
 the card says so and measures when that one is done.
 
-Measuring reads file sizes only. It starts no VM, opens no virtual disk, and runs no ``wslc``
-command. Each size is the space that the files take on disk. A virtual disk can grow to a
+Measuring only reads. For a retained sandbox it reads the ownership record that shows the data is
+PodWin's, and it checks the size of each file. It starts no VM, opens no virtual disk, and runs no
+``wslc`` command. Each size is the space that the files take on disk. A virtual disk can grow to a
 larger size, and when PodWin knows that largest size, the card shows it under the item.
 
 PodWin never shows a size that it could not read as 0. The item says **Not measured** and gives

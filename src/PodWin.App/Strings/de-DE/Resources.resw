@@ -507,7 +507,7 @@
   <data name="EnvironmentCapabilityReasonChannel" xml:space="preserve"><value>Diese Aktion wird vom aktuellen Vertriebskanal nicht angeboten.</value></data>
   <data name="EnvironmentCapabilityReasonOwner" xml:space="preserve"><value>Verbinden Sie sich zunächst mit einer PodWin-Sitzung und bestätigen Sie, dass sie ausgeführt wird.</value></data>
   <data name="EnvironmentStorageHeading.Text" xml:space="preserve"><value>Speicher</value></data>
-  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Speicherplatz, den die PodWin-Sitzung und aufbewahrte Sandboxes auf diesem PC belegen. Beim Messen liest PodWin nur Dateigrößen. Es startet keinen virtuellen Computer und öffnet keine virtuelle Festplatte.</value></data>
+  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Speicherplatz, den die PodWin-Sitzung und aufbewahrte Sandboxes auf diesem PC belegen. Beim Messen wird nur gelesen. Es startet keine VM und öffnet keine virtuelle Festplatte.</value></data>
   <data name="EnvironmentStorageMeasure.Content" xml:space="preserve"><value>Erneut messen</value></data>
   <data name="EnvironmentStorageCancel.Content" xml:space="preserve"><value>Abbrechen</value></data>
   <data name="EnvironmentStorageCancel.AutomationProperties.Name" xml:space="preserve"><value>Messung des Speichers abbrechen</value></data>

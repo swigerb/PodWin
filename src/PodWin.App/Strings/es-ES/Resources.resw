@@ -543,7 +543,7 @@
     <value>Conéctese a una sesión de PodWin y confirme primero que está en ejecución.</value>
   </data>
   <data name="EnvironmentStorageHeading.Text" xml:space="preserve"><value>Almacenamiento</value></data>
-  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Espacio en disco que usan la sesión de PodWin y los espacios aislados conservados en este equipo. Al medir, PodWin solo lee tamaños de archivo. No inicia ninguna máquina virtual ni abre ningún disco virtual.</value></data>
+  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Espacio en disco que usan la sesión de PodWin y los espacios aislados conservados en este equipo. Al medir, solo se lee. No inicia ninguna VM ni abre ningún disco virtual.</value></data>
   <data name="EnvironmentStorageMeasure.Content" xml:space="preserve"><value>Medir de nuevo</value></data>
   <data name="EnvironmentStorageCancel.Content" xml:space="preserve"><value>Cancelar</value></data>
   <data name="EnvironmentStorageCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancelar la medición del almacenamiento</value></data>

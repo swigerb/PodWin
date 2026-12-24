@@ -542,7 +542,7 @@
     <value>まず PodWin セッションに接続し、実行中であることを確認してください。</value>
   </data>
   <data name="EnvironmentStorageHeading.Text" xml:space="preserve"><value>ストレージ</value></data>
-  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>PodWin のセッションと、保持されているサンドボックスがこの PC で使用しているディスク領域です。測定で読み取るのはファイルのサイズだけです。仮想マシンは起動せず、仮想ディスクも開きません。</value></data>
+  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>PodWin のセッションと、保持されているサンドボックスがこの PC で使用しているディスク領域です。測定では読み取りだけを行います。VM は起動せず、仮想ディスクも開きません。</value></data>
   <data name="EnvironmentStorageMeasure.Content" xml:space="preserve"><value>もう一度測定</value></data>
   <data name="EnvironmentStorageCancel.Content" xml:space="preserve"><value>キャンセル</value></data>
   <data name="EnvironmentStorageCancel.AutomationProperties.Name" xml:space="preserve"><value>ストレージの測定をキャンセル</value></data>

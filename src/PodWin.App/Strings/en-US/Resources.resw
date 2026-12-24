@@ -183,7 +183,7 @@
   <data name="EnvironmentCapabilityReasonChannel" xml:space="preserve"><value>This action is not offered by the current distribution channel.</value></data>
   <data name="EnvironmentCapabilityReasonOwner" xml:space="preserve"><value>Connect to a PodWin session and confirm that it is running first.</value></data>
   <data name="EnvironmentStorageHeading.Text" xml:space="preserve"><value>Storage</value></data>
-  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Disk space that PodWin's session and retained sandboxes use on this PC. Measuring reads file sizes only. It starts no virtual machine and opens no virtual disk.</value></data>
+  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Disk space that PodWin's session and retained sandboxes use on this PC. Measuring only reads. It starts no VM and opens no virtual disk.</value></data>
   <data name="EnvironmentStorageMeasure.Content" xml:space="preserve"><value>Measure again</value></data>
   <data name="EnvironmentStorageCancel.Content" xml:space="preserve"><value>Cancel</value></data>
   <data name="EnvironmentStorageCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancel measuring storage</value></data>

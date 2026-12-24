@@ -543,7 +543,7 @@
     <value>Connectez-vous d'abord à une session PodWin et confirmez qu'elle est en cours d'exécution.</value>
   </data>
   <data name="EnvironmentStorageHeading.Text" xml:space="preserve"><value>Stockage</value></data>
-  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Espace disque utilisé sur ce PC par la session PodWin et les bacs à sable conservés. La mesure lit uniquement la taille des fichiers. Elle ne démarre aucune machine virtuelle et n'ouvre aucun disque virtuel.</value></data>
+  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Espace disque utilisé sur ce PC par la session PodWin et les bacs à sable conservés. La mesure ne fait que lire. Elle ne démarre aucune VM et n'ouvre aucun disque virtuel.</value></data>
   <data name="EnvironmentStorageMeasure.Content" xml:space="preserve"><value>Mesurer à nouveau</value></data>
   <data name="EnvironmentStorageCancel.Content" xml:space="preserve"><value>Annuler</value></data>
   <data name="EnvironmentStorageCancel.AutomationProperties.Name" xml:space="preserve"><value>Annuler la mesure du stockage</value></data>
