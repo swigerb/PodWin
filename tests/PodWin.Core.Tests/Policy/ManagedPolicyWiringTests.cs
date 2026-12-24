@@ -81,6 +81,31 @@ public sealed class ManagedPolicyWiringTests
     }
 
     [Fact]
+    public void TheOnlyCallersOfThePolicyReadInTheWholeSourceAreThePageAndTheDiscovery()
+    {
+        // Any new caller is a new moment at which PodWin reads the policy, whatever it uses to wait, so the callers of
+        // ManagedPolicy.Refresh and of the model's Refresh are counted in every source file of the app.
+        var root = SourceTree.Root();
+        var callers = Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains(@"\obj\", StringComparison.Ordinal) && !path.Contains(@"\bin\", StringComparison.Ordinal))
+            .Select(path => Path.GetRelativePath(root, path))
+            .Select(relative => (File: relative, Calls: Regex.Count(SourceTree.ReadCode(relative), @"(?:[Pp]olicy|Managed)\.Refresh\(")))
+            .Where(source => source.Calls > 0)
+            .OrderBy(source => source.File, StringComparer.Ordinal)
+            .ToArray();
+
+        // The page: when it opens and when the person chooses Refresh. The main model: discovery. The section's model:
+        // the one place that calls the policy itself.
+        Assert.Equal(
+            [
+                (@"src\PodWin.App\EnvironmentPage.xaml.cs", 2),
+                (@"src\PodWin.Presentation\MainViewModel.cs", 1),
+                (@"src\PodWin.Presentation\ManagedPolicyViewModel.cs", 1)
+            ],
+            callers);
+    }
+
+    [Fact]
     public void TheEnvironmentPageReadsThePolicyWhenItOpensAndNowhereElse()
     {
         var code = SourceTree.ReadCode(@"src\PodWin.App\EnvironmentPage.xaml.cs");
@@ -133,6 +158,25 @@ public sealed class ManagedPolicyWiringTests
     }
 
     [Fact]
+    public void EachPolicyRowIsOneTabStopNamedByTheSentenceOfTheModelAndCopyListGoesWithTheList()
+    {
+        var page = XDocument.Load(Path.Combine(SourceTree.Root(), "src", "PodWin.App", "EnvironmentPage.xaml"));
+        var rows = Assert.Single(page.Descendants(presentation + "ItemsControl"), element => Id(element) == "EnvironmentManagedRows");
+        var row = Assert.Single(rows.Descendants(presentation + "ListViewItem"));
+        var copy = Assert.Single(page.Descendants(presentation + "Button"), element => Id(element) == "EnvironmentManagedCopyList");
+        var withList = Assert.IsType<XElement>(copy.Parent);
+
+        // A row is a list item with the whole sentence as its name, and the keyboard stops on it and not on the control around it.
+        Assert.Equal("{x:Bind PolicyAutomationId}", Id(row));
+        Assert.Equal("{x:Bind AccessibleName}", (string?)row.Attribute("AutomationProperties.Name"));
+        Assert.Equal("True", (string?)row.Attribute("IsTabStop"));
+        Assert.Equal("False", (string?)rows.Attribute("IsTabStop"));
+        // Copy list sits with the list, and both are away while no list is set, where the button could do nothing.
+        Assert.Contains("ViewModel.Managed.HasRegistries", (string?)withList.Attribute("Visibility"), StringComparison.Ordinal);
+        Assert.Contains(withList.Elements(presentation + "ListView"), list => Id(list) == "EnvironmentManagedRegistryList");
+    }
+
+    [Fact]
     public void TheStatusLineOfTheSectionSpeaksThroughTheSharedHelperLikeTheOtherCopyStatusLines()
     {
         var page = XDocument.Load(Path.Combine(SourceTree.Root(), "src", "PodWin.App", "EnvironmentPage.xaml"));
@@ -145,7 +189,7 @@ public sealed class ManagedPolicyWiringTests
     }
 
     [Fact]
-    public void TheSetupCardChangesOneLineOfThePageAndTheFirstStepsTextBindingOnly()
+    public void TheSetupCardChangesOneLineOfApplyingTheCardAndTheFirstStepsTextBindingOnly()
     {
         var code = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs").ReplaceLineEndings("\n");
         var shell = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml");
@@ -160,6 +204,24 @@ public sealed class ManagedPolicyWiringTests
             "Text=\"{x:Bind presentation:ManagedSetupNotice.Choose(viewModel.ManagedSetup.IsBlocked, viewModel.ManagedSetup.Message, firstRun.PrerequisiteStatus), Mode=OneWay}\"",
             shell, StringComparison.Ordinal);
         Assert.Equal(1, Regex.Count(shell, @"ManagedSetupNotice"));
+    }
+
+    [Fact]
+    public void AWslcRefusalAtCreateSessionIsHandedToThePolicyBeforeTheCardAppliesItAndNowhereElseInTheShell()
+    {
+        var code = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs").ReplaceLineEndings("\n");
+        var report = Regex.Match(code, @"(?s)private void ReportSessionFlow\(SessionLaunchFlowState state\)\n    \{.*?\n    \}\n");
+
+        Assert.True(report.Success);
+        Assert.Contains(
+            "        if (sessionFlow.RefusedByPolicy)\n" +
+            "        {\n" +
+            "            viewModel.Policy.NoteAnswer(WslcContainersAnswer.Refused);\n" +
+            "            ApplyFirstRunSetup();\n" +
+            "        }\n",
+            report.Value, StringComparison.Ordinal);
+        // The only other answer of WSLc that the policy hears is the one of discovery, in the main model.
+        Assert.Equal(1, Regex.Count(code, @"Policy\.NoteAnswer\("));
     }
 
     [Fact]
@@ -198,7 +260,7 @@ public sealed class ManagedPolicyWiringTests
     }
 
     [Fact]
-    public async Task TheManagedScenarioLetsTheFirstDiscoveryThroughAndRefusesEveryLaterOneAsWslcDoes()
+    public async Task TheManagedScenarioLetsTheFirstDiscoveryThroughAndRefusesEveryLaterCallAsWslcDoes()
     {
         var inner = new RecordingRunner();
         string[] discovery = ["info", "--format", "json"];
@@ -209,20 +271,24 @@ public sealed class ManagedPolicyWiringTests
 
         var first = await runner.RunAsync(discovery, CancellationToken.None);
         var second = await runner.RunAsync(discovery, CancellationToken.None);
-        var third = await runner.RunAsync(discovery, CancellationToken.None);
         var unrelated = await runner.RunAsync(other, CancellationToken.None);
+        var inspect = await runner.RunAsync(["--session", "UI smoke", "image", "list", "--format", "json"], CancellationToken.None);
 
         Assert.Equal(0, first.ExitCode);
-        Assert.All(new[] { second, third }, refused =>
+        // WSLc refuses every call once the policy took effect, not only discovery, so no later step can pass by luck.
+        Assert.All(new[] { second, unrelated, inspect }, refused =>
         {
             Assert.Equal(1, refused.ExitCode);
             Assert.Equal(WslcCommandFailureKind.ContainersBlockedByPolicy,
                 new WslcCommandException(refused.ExitCode, refused.StandardError).FailureKind);
         });
-        Assert.Equal(0, unrelated.ExitCode);
-        Assert.Equal(2, inner.Calls.Count);
-        Assert.Equal(discovery, inner.Calls[0]);
-        Assert.Equal(other, inner.Calls[1]);
+        Assert.Equal([discovery], inner.Calls);
+
+        // Before the first discovery nothing is refused: the scenario starts the way it did before the policy took effect.
+        var earlyInner = new RecordingRunner();
+        var early = NativeSmokePolicy.WrapRunner(earlyInner, [NativeSmokePolicy.ManagedArgument]);
+        Assert.Equal(0, (await early.RunAsync(other, CancellationToken.None)).ExitCode);
+        Assert.Equal([other], earlyInner.Calls);
     }
 
     [Fact]

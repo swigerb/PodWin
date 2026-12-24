@@ -66,6 +66,9 @@ public sealed class SessionLaunchSdkFailureTests
         var untouched = stage == Stage.Capability;
         Assert.Equal(untouched ? SessionLaunchFlowState.Failed : SessionLaunchFlowState.OutcomeUnknown, state);
         Assert.Equal(!untouched, rig.Service.HoldsUnfinishedAttempt);
+        // Containers turned off is WSLc's answer, and only that one: the setup card hears it at once, as a failure or as
+        // an unknown result, at Create session and at Reconnect.
+        Assert.Equal(hresult == unchecked((int)0x8004060C), rig.Flow.RefusedByPolicy);
         Assert.Equal(untouched ? reason : $"{reason} {unknownOutcome} {heldHint}", rig.Flow.StatusText);
         Assert.Equal(
             untouched ? null : LocalizationTests.English.GetString("SessionLaunchOutcomeUnknownRecoveryHeld"),
@@ -90,6 +93,7 @@ public sealed class SessionLaunchSdkFailureTests
         Assert.Equal(untouched ? SessionLaunchFlowState.Failed : SessionLaunchFlowState.OutcomeUnknown, state);
         Assert.Equal(untouched ? LocalizationTests.English.GetString("OwnedSessionUnavailable") : $"{unknownOutcome} {heldHint}",
             rig.Flow.StatusText);
+        Assert.False(rig.Flow.RefusedByPolicy);
     }
 
     [Theory]
@@ -104,6 +108,7 @@ public sealed class SessionLaunchSdkFailureTests
 
         Assert.Equal(SessionLaunchFlowState.Failed, state);
         Assert.Equal(reasons[2].Reason, rig.Flow.StatusText);
+        Assert.True(rig.Flow.RefusedByPolicy);
         Assert.Null(rig.Flow.RecoveryText);
         Assert.DoesNotContain("WSLC_E_", rig.Flow.StatusText, StringComparison.Ordinal);
         Assert.Equal(0, rig.OwnersCreated);

@@ -12,8 +12,8 @@ namespace PodWin.App;
 internal static class NativeSmokePolicy
 {
     // Selects the -ManagedPolicy scenario: containers are blocked, the privileged policy has the wrong type, and 200
-    // registries are allowed. The first discovery works, as it did before the policy took effect, and every later one
-    // is refused the way WSLc refuses once the organization has turned containers off.
+    // registries are allowed. The first discovery works, as it did before the policy took effect, and every later call is
+    // refused the way WSLc refuses once the organization has turned containers off.
     internal const string ManagedArgument = "--native-smoke-managed-policy";
 
     internal static NativeSmokePolicyClipboard Clipboard { get; } = new();
@@ -72,18 +72,23 @@ internal sealed class NativeSmokeManagedPolicyRegistry : IWslPolicyRegistry
     };
 }
 
-// WSLc's answer in the -ManagedPolicy scenario. The first discovery gets through, and every later one is refused with the
-// code name that the CLI prints, the way WSLc refuses a person once the organization has turned containers off. Every
-// other call goes to the fake runtime.
+// WSLc's answer in the -ManagedPolicy scenario. The first discovery gets through, and every call after it is refused with
+// the code name that the CLI prints, the way WSLc refuses a person once the organization has turned containers off. WSLc
+// refuses every call and not only discovery, so a step of a journey that asks anything else can't pass by luck.
 internal sealed class NativeSmokeContainersRefusingRunner(ICommandRunner inner) : ICommandRunner
 {
     private static readonly string[] discovery = ["info", "--format", "json"];
-    private int discoveries;
+    private int discovered;
 
-    public Task<CommandResult> RunAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>
-        arguments.SequenceEqual(discovery) && Interlocked.Increment(ref discoveries) > 1
-            ? Task.FromResult(new CommandResult(1, "", "Error code: WSLC_E_CONTAINER_DISABLED"))
-            : inner.RunAsync(arguments, cancellationToken);
+    public async Task<CommandResult> RunAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    {
+        if (Volatile.Read(ref discovered) == 1)
+            return new CommandResult(1, "", "Error code: WSLC_E_CONTAINER_DISABLED");
+        var result = await inner.RunAsync(arguments, cancellationToken);
+        if (arguments.SequenceEqual(discovery))
+            Volatile.Write(ref discovered, 1);
+        return result;
+    }
 }
 
 // The clipboard of the Copy list button. It takes only the lists of the two scenarios, so a run never writes anything else

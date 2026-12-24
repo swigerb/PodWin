@@ -279,6 +279,13 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         WslcSdkFailureText.MessageKey(launchFailureCause) is { } key ? strings.GetString(key) : null;
 
     /// <summary>
+    /// WSLc refused the last attempt to create or reopen the session because the organization turned off WSL containers.
+    /// That is WSLc's own answer: the shell passes it to the policy, so the setup card says it at once and offers no
+    /// session action, and does not keep an older "accepted" until the person chooses Check again.
+    /// </summary>
+    public bool RefusedByPolicy => launchFailureCause == WslcSdkFailure.ContainersBlockedByPolicy;
+
+    /// <summary>
     /// What the last action or check says. While a result is held, the finding of the last <b>Check again</b> comes
     /// first, so the person hears it also when the check changed nothing.
     /// </summary>
@@ -610,6 +617,8 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                 storageFailureMessage = WslcSdkFailureText.MessageKey(outcome.SdkFailure) is { } cause
                     ? strings.GetString(cause)
                     : null;
+                // A refusal because of policy is WSLc's answer, and the shell passes it on to the setup card.
+                launchFailureCause = outcome.SdkFailure;
                 repairableStoragePath = null;
             }
             return SetFlowState(outcome.FailureKind == SessionLaunchFailureKind.Canceled
