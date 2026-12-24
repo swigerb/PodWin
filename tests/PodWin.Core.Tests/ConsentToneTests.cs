@@ -125,7 +125,9 @@ public sealed class ConsentToneTests
             }
         }
 
-        foreach (var operation in Enum.GetNames<SandboxOperation>())
+        // Release is the person's own action, which the review of a trial names, so no agent can ask for it: there is no agent
+        // consent factory for it, and AgentMcpText.Operation refuses it.
+        foreach (var operation in Enum.GetNames<SandboxOperation>().Where(name => name != nameof(SandboxOperation.Release)))
             names.Add($"Sandbox{operation}");
 
         return names;

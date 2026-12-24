@@ -202,6 +202,25 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
         SandboxTrialProbeId.TopLevelFolders => new(0, "total 8\ndrwxr-xr-x 2 root root 4096 etc\n", "", false),
         _ => throw Refused()
     };
+    // Like the manager: PodWin lets go of a stopped sandbox of the human trial, once, and deletes nothing. A sandbox that runs is
+    // refused. The slot is free afterwards.
+    async Task ISandboxUserOperations.ReleaseAsync(
+        SandboxUserApproval approval, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(approval);
+        token.ThrowIfCancellationRequested();
+        var sandbox = humanSandbox;
+        if (sandbox is null || !slot.IsOwnedBy(NativeSmokeSandboxSlotOwner.Human) ||
+            approval.Id != sandbox.Id)
+            throw Refused();
+        if (sandbox.State == SandboxState.Running)
+            throw new SandboxBusyException("The NativeSmoke human sandbox still runs.");
+        await using var lease = approval.Consume(
+            SandboxOperation.Release, approval.Config, approval.Id!.Value, [], token);
+        humanSandbox = null;
+        humanSandboxConfig = null;
+        slot.Release(NativeSmokeSandboxSlotOwner.Human);
+    }
     async Task ISandboxUserOperations.DestroyAsync(
         SandboxUserApproval approval, CancellationToken token)
     {
