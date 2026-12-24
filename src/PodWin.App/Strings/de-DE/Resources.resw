@@ -79,7 +79,7 @@
     <value>Die Laufzeitermittlung ist fehlgeschlagen oder wurde abgebrochen. Laufzeitversionen und Sitzungsinventar sind unbekannt.</value>
   </data>
   <data name="EnvironmentNotConnected" xml:space="preserve">
-    <value>nicht verbunden</value>
+    <value>Nicht verbunden</value>
   </data>
   <data name="EnvironmentConnectedTo" xml:space="preserve">
     <value>Verbunden mit {0}</value>
@@ -145,7 +145,7 @@
     <value>Wird ausgeführt</value>
   </data>
   <data name="OwnedSessionStateStopped" xml:space="preserve">
-    <value>gestoppt</value>
+    <value>Gestoppt</value>
   </data>
   <data name="OwnedSessionStoppedGuidance" xml:space="preserve">
     <value>PodWin behält diese beendete Sitzung bei, bis Sie PodWin schließen; ihre Datenträger bleiben erhalten. Öffnen Sie PodWin erneut, und wählen Sie „Erneut verbinden“, um sie wiederzuverwenden.</value>
@@ -1151,7 +1151,7 @@
     <value>Die gespeicherten PodWin-Sitzungseinstellungen sind ungültig und wurden ignoriert. Stattdessen werden die Legacy-Sitzungseinstellungen verwendet.</value>
   </data>
   <data name="SessionSetupDialog.Title" xml:space="preserve">
-    <value>Richten Sie Ihre PodWin Sitzung ein</value>
+    <value>Richten Sie Ihre PodWin-Sitzung ein</value>
   </data>
   <data name="SessionSetupDialog.PrimaryButtonText" xml:space="preserve">
     <value>Weiter</value>
@@ -1160,7 +1160,7 @@
     <value>Abbrechen</value>
   </data>
   <data name="SessionSetupDialog.AutomationProperties.Name" xml:space="preserve">
-    <value>Richten Sie Ihre PodWin Sitzung ein</value>
+    <value>Richten Sie Ihre PodWin-Sitzung ein</value>
   </data>
   <data name="SessionSetupDialogIntro.Text" xml:space="preserve">
     <value>Wählen Sie den Namen und die Ressourcen, die PodWin verwenden wird. Sie werden die genauen Werte im nächsten Schritt überprüfen.</value>
@@ -1781,10 +1781,10 @@ Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt 
     <value>Die Voraussetzungsprüfung meldete {0} Elemente, die die Ermittlung blockieren. PodWin hat Windows, WSL oder WSLc nicht geändert.</value>
   </data>
   <data name="PrerequisiteStatusNeedsAttention" xml:space="preserve">
-    <value>braucht Aufmerksamkeit</value>
+    <value>Braucht Aufmerksamkeit</value>
   </data>
   <data name="PrerequisiteStatusNotVerified" xml:space="preserve">
-    <value>konnte nicht überprüft werden</value>
+    <value>Konnte nicht überprüft werden</value>
   </data>
   <data name="PrerequisiteStatusUnavailable" xml:space="preserve">
     <value>Nicht verfügbar in dieser Version</value>
@@ -1988,7 +1988,7 @@ Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt 
     <value>{0:N0} Images</value>
   </data>
   <data name="ShellSnapshotRead" xml:space="preserve">
-    <value>Lesen {0:g}</value>
+    <value>Gelesen {0:g}</value>
   </data>
   <data name="ShellStatusSeparator" xml:space="preserve">
     <value> · </value>
@@ -2009,7 +2009,7 @@ Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt 
     <value>Nicht verbunden. Es wurde kein Inventar gelesen.</value>
   </data>
   <data name="ShellNotConnectedTitle" xml:space="preserve">
-    <value>nicht verbunden</value>
+    <value>Nicht verbunden</value>
   </data>
   <data name="SessionEventsAction.Content" xml:space="preserve">
     <value>Sitzungsereignisse beobachten</value>
@@ -2165,10 +2165,10 @@ Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt 
     <value>PodWin hat seine Verbindung aufgehoben. In der Sitzung wurde nichts gelesen, beendet oder geändert. Wählen Sie „Verbinden“, um eine Sitzung erneut zu lesen.</value>
   </data>
   <data name="SessionStatusOwnedName" xml:space="preserve">
-    <value>PodWin Sitzung</value>
+    <value>PodWin-Sitzung</value>
   </data>
   <data name="SessionStatusConnected" xml:space="preserve">
-    <value>verbunden · {0}</value>
+    <value>Verbunden · {0}</value>
   </data>
   <data name="SessionStatusConnectedStale" xml:space="preserve">
     <value>Verbunden · {0} (veraltet)</value>
@@ -2616,7 +2616,7 @@ Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt 
     <value>Einbehalten</value>
   </data>
   <data name="RetainedSandboxStatusPartiallyRemoved" xml:space="preserve">
-    <value>teilweise entfernt</value>
+    <value>Teilweise entfernt</value>
   </data>
   <data name="RetainedSandboxStatusInUse" xml:space="preserve">
     <value>In Gebrauch</value>
@@ -2715,7 +2715,7 @@ Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt 
     <value>PodWin löscht dauerhaft nur die oben aufgeführten Dateien, dann den Ordner dieser Sandbox. Sie gehen nicht in den Papierkorb, und das kann nicht rückgängig gemacht werden. Kurz vor dem Löschen überprüft PodWin erneut, ob es diese Daten erstellt hat, dass nichts sie verwendet und dass WSLc diese Sandbox nicht mehr auflistet. Ihre PodWin-Sitzung, andere Sandboxes und der Sandbox-Speicherordner selbst werden nicht geändert. Agenten können diese Aktion nicht anfordern.</value>
   </data>
   <data name="RetainedSandboxRemovePrimary" xml:space="preserve">
-    <value>dauerhaft entfernen</value>
+    <value>Dauerhaft entfernen</value>
   </data>
   <data name="RetainedSandboxSizeBytes" xml:space="preserve">
     <value>{0:N0} Bytes</value>
@@ -2899,7 +2899,7 @@ Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt 
     <value>Wird beendet</value>
   </data>
   <data name="AgentSandboxStateStopped" xml:space="preserve">
-    <value>gestoppt</value>
+    <value>Gestoppt</value>
   </data>
   <data name="AgentSandboxStateDestroyed" xml:space="preserve">
     <value>Zerstört</value>
@@ -6602,7 +6602,7 @@ Ports: {5}</value>
     <value>Shutdown unvollständig</value>
   </data>
   <data name="OwnedSessionExitBusyTitle" xml:space="preserve">
-    <value>laufende Operation</value>
+    <value>Laufende Operation</value>
   </data>
   <data name="OwnedSessionExitBusyMessage" xml:space="preserve">
     <value>PodWin wird geschlossen, wenn der aktuelle Vorgang abgeschlossen ist. Wenn PodWin eine Sitzung geöffnet hat, werden Sie vor der Freigabe gefragt.</value>
