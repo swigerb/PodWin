@@ -163,6 +163,26 @@ function Assert-VolumesSnapshotCaption([string] $CaptionPrefix) {
     Reset-VolumesControlsScroll
 }
 
+# The actions button of a volume row, with the row in view. A list that shows hardly more than one row, as at 200% text in the
+# smallest window, holds the other rows with none of them in view, and a row that was never drawn has no buttons yet. A person
+# scrolls to the row, and so does the harness, and then to the button, until it is whole.
+function Show-VolumeRowActions([string] $RowText) {
+    $row = Wait-ForUi {
+        try {
+            $found = Find-RowByTextAnywhere (By-Id 'VolumeInventory') $RowText
+            if ($found) {
+                $found.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+                if (Find-DescendantByIdPrefix $found 'VolumesRowActions_' -IncludeOffscreen) { $found }
+            }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    } "the volume row $RowText, scrolled to"
+    Wait-InViewport { Find-DescendantByIdPrefix $row 'VolumesRowActions_' -IncludeOffscreen } `
+        "the actions of the volume row $RowText" -PreserveFocus
+}
+
 function Assert-VolumesJourney {
     Initialize-KeyboardInput
     Initialize-PointerInput
@@ -468,10 +488,7 @@ function Assert-VolumesJourney {
     } 'the in-use volume row before the deletion guard'
 
     $script:phase = 'in-use volume deletion guard'
-    $usedVolume = Wait-ForUi {
-        Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume-001'
-    } 'in-use volume row in view'
-    $usedActions = Find-DescendantByIdPrefix $usedVolume 'VolumesRowActions_'
+    $usedActions = Show-VolumeRowActions 'smoke-volume-001'
     $usedActions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $usedDeleteId = $usedActions.Current.AutomationId.Replace(
         'VolumesRowActions_', 'VolumesRowDelete_')
