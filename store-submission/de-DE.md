@@ -87,10 +87,10 @@ PodWin 2.0 erleichtert es, Container zu finden, auszuführen und zu verwalten.
 • Beginnen Sie mit einer Liste sicherer Starter-Images oder suchen Sie in einer Registry. PodWin kontaktiert eine Registry erst, nachdem Sie dies erlaubt haben.
 • Rufen Sie einen Dienst wie NGINX oder PostgreSQL ab und führen Sie ihn in einem Ablauf aus. Sie prüfen jeden Schritt.
 • Führen Sie Container mit zusätzlichen Ports, Umgebungswerten, Ordnern, Volumes und einer Neustartrichtlinie aus und speichern Sie die Einstellungen als Voreinstellung.
-• Richten Sie Ihre erste Sitzung mit einer einzigen Bestätigung ein. Wechseln Sie zwischen Sitzungen, ohne sich zuvor zu trennen.
+• Richten Sie Ihre erste Sitzung mit einer einzigen Bestätigung ein. Wechseln Sie zwischen Sitzungen, ohne die Verbindung zuvor zu trennen.
 • Erstellen Sie Netzwerke und Volumes und verbinden Sie Container mit einem Netzwerk.
 • Prüfen Sie den Health-Status eines Containers, kopieren Sie Dateien in Container hinein und aus ihnen heraus, beobachten Sie die CPU- und Speichernutzung live und filtern Sie Protokolle.
-• Sehen Sie, wie viel Speicherplatz Sitzungen und Sandboxes belegen, und entfernen Sie die behaltenen Daten mehrerer Sandboxes auf einmal.
+• Sehen Sie, wie viel Speicherplatz Sitzungen und Sandboxes belegen, und entfernen Sie die beibehaltenen Daten mehrerer Sandboxes auf einmal.
 • Verbinden Sie GitHub Copilot, Visual Studio Code oder Claude Desktop mit einer vorgefertigten Konfiguration.
 • Listen und Dialoge bleiben bei 200 % Textgröße lesbar.
 ```

@@ -92,7 +92,7 @@ PodWin 2.0 facilite la recherche, l’exécution et la gestion des conteneurs.
 • Consultez l’état de santé d’un conteneur, copiez des fichiers vers un conteneur et depuis un conteneur, suivez l’utilisation du processeur et de la mémoire en temps réel et filtrez les journaux.
 • Consultez l’espace disque utilisé par les sessions et les bacs à sable, et supprimez en une seule fois les données conservées de plusieurs bacs à sable.
 • Connectez GitHub Copilot, Visual Studio Code ou Claude Desktop avec une configuration prête à l’emploi.
-• Les listes et les dialogues restent lisibles avec une taille de texte de 200 %.
+• Les listes et les boîtes de dialogue restent lisibles avec une taille de texte de 200 %.
 ```
 
 ## Previous release notes (1.6.0)

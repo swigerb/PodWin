@@ -91,7 +91,7 @@ PodWin 2.0 facilita encontrar, ejecutar y administrar contenedores.
 • Cree redes y volúmenes, y conecte contenedores a una red.
 • Vea el estado de salud de un contenedor, copie archivos hacia y desde un contenedor, observe el uso de CPU y memoria en directo y filtre los registros.
 • Vea cuánto espacio en disco usan las sesiones y los espacios aislados, y quite de una vez los datos conservados de varios espacios aislados.
-• Conecte GitHub Copilot, Visual Studio Code o Claude Desktop con una configuración prediseñada.
+• Conecte GitHub Copilot, Visual Studio Code o Claude Desktop con una configuración lista para usar.
 • Las listas y los cuadros de diálogo siguen siendo legibles con un tamaño de texto del 200 %.
 ```
 
