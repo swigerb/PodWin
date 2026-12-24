@@ -868,9 +868,10 @@ public sealed partial class NativeSmokeRuntimeTests
     // The controls of Volumes at 200% text in the smallest window, scrolled to a result that is taller than the room, with the
     // numbers of a VM run in the pseudo-locale. The result starts at the top of what the viewer shows, its title 15 DIP below.
     // UI Automation gave the viewer a rectangle that starts 54 DIP higher, so the title read as 69 and the check for the top
-    // failed. The app publishes the height that the viewer really shows, 186 DIP, and the view is that much above its lower edge.
+    // failed. The app publishes the height that the viewer really shows, 186 DIP. On Images the rectangle ends 58 DIP lower
+    // instead (the numbers of a hosted run), so the bar tells at which edge the view is: what shows of it is inside the view.
     [Fact]
-    public async Task TheViewOfAScrolledViewerIsTheHeightThatTheAppPublishesAboveItsLowerEdge()
+    public async Task TheViewOfAScrolledViewerHasTheHeightThatTheAppPublishesAtTheEdgeThatHoldsTheResult()
     {
         var run = await RunExtractedHarnessFunctionsAsync(
             OutcomeFramingFunctions,
@@ -896,8 +897,31 @@ public sealed partial class NativeSmokeRuntimeTests
 
             $atTheTop = Check 'at the top'
             $measured = @($script:log | Where-Object { $_ -like 'MEASURED: the at the top result*' })
+
+            # The rectangle of the viewer is 58 DIP too tall at its lower edge.
+            function CheckImages([string] $Label, [string] $Mode, [double] $ViewDip, [double] $ShownDip, [hashtable] $Parts) {
+                Set-Page ($Parts + @{ ViewBottom = 2 * $ViewDip })
+                $viewer.Current.AutomationId = 'ImagesControlsViewport'
+                $viewer.Current.BoundingRectangle = [System.Windows.Rect]::new(0, 0, 1500, 2 * $ViewDip)
+                $extent = [Math]::Round(100 * $ShownDip / $scroll.Current.VerticalViewSize, 1)
+                $script:byId['PageTitle'] = [pscustomobject]@{ Current = [pscustomobject]@{ ItemStatus =
+                    "NativeSmoke;Reads=0;Scrolls=ImagesControlsViewport:Viewport=787x$ShownDip,Extent=787x$extent,Offset=0x181,Scrollable=0x286;Close=" } }
+                try { Assert-OutcomeFraming $Mode 'ImagesOutcome' 'T' 'M' $Label (New-OutcomeFraming @('ImagesPullOpenButton') 93 -Short) $true; 'passed' }
+                catch { $_.Exception.Message }
+            }
+            # A result that is taller than the room fills the view down to the true lower edge, 200 DIP below the top.
+            $filled = @{ Bar = @(0, 400); Title = @(32, 100); Message = @(104, 238); Refresh = @(260, 354, $false); Button = @(0, 0, $true) }
+            $belowTheEdge = CheckImages 'filled view' 'First' 258 200 $filled
+            $belowMeasured = @($script:log | Where-Object { $_ -like 'MEASURED: the filled view result*' })
+            # A bar in the middle fits both edges, so the rectangle stays, and the Pull image button above it is in view.
+            $middle = @{ Bar = @(228, 562); Title = @(260, 328); Message = @(330, 398); Refresh = @(428, 522, $false); Button = @(82, 176, $false) }
+            $inTheMiddle = CheckImages 'middle of the view' 'Pair' 339 281 $middle
+            $viewer.Current.AutomationId = 'VolumesControlsViewport'
+            $viewer.Current.BoundingRectangle = [System.Windows.Rect]::new(0, 0, 1500, 480)
+
             [pscustomobject]@{
                 AtTheTop = $atTheTop; Measured = $measured
+                BelowTheEdge = $belowTheEdge; BelowMeasured = $belowMeasured; InTheMiddle = $inTheMiddle
                 # 60 DIP below the top is not at the top.
                 Low = Check 'low title' @(228, 361)
                 # The first line of the title is scrolled away. What is left is more than a line, and starts where the bar is cut off.
@@ -914,6 +938,10 @@ public sealed partial class NativeSmokeRuntimeTests
         var result = document.RootElement;
         Assert.True("passed" == result.GetProperty("AtTheTop").GetString(), run.Error);
         Assert.Contains("title 15 DIP from the top", Assert.Single(result.GetProperty("Measured").EnumerateArray()).GetString());
+        Assert.True("passed" == result.GetProperty("BelowTheEdge").GetString(), run.Error);
+        Assert.Contains("view=0,0,1500,400; title 16 DIP from the top",
+            Assert.Single(result.GetProperty("BelowMeasured").EnumerateArray()).GetString());
+        Assert.True("passed" == result.GetProperty("InTheMiddle").GetString(), run.Error);
         foreach (var (name, label) in new[]
             { ("Low", "low title"), ("Cut", "cut title"), ("Unknown", "unknown viewer"), ("Stale", "stale height"), ("Taller", "taller height") })
             Assert.Equal($"Timed out waiting for the {label} result in view as 'Top' requires.", result.GetProperty(name).GetString());

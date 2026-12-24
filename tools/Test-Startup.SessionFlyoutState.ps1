@@ -157,17 +157,22 @@ function Get-OutcomeShownHeight($Viewer) {
     $shown
 }
 
-# The part of a page that its scroll viewer shows. The rectangle of UI Automation can start above it, because WinUI calls a
-# drop-down list that is scrolled out of sight on screen, and the rectangle of the viewer reaches up to it: on Volumes at 200%
-# text, a title 15 DIP below the top of the viewer read as 69. The lower edge is right, so the view is the height that the app
-# publishes, measured up from there.
-function Get-OutcomeView($Chain, [double] $Raster) {
+# The part of a page that its scroll viewer shows. The rectangle of UI Automation can be taller than that. On Volumes at 200%
+# text it starts 54 DIP above the viewer, because WinUI calls a drop-down list that is scrolled out of sight on screen, and on
+# Images it ends 58 DIP below it. The app publishes the height that the viewer shows, so the view is that height at the upper or
+# at the lower edge. The bar tells which one: UI Automation reports only the part of it that shows, and that is inside the view.
+# A bar in the middle fits both. It says nothing then, and the rectangle stays as it is.
+function Get-OutcomeView($Chain, $Bar, [double] $Raster) {
     $view = $Chain.Rect
     $viewer = @($Chain.Viewers) | Select-Object -First 1
     if (-not $viewer -or $view.IsEmpty) { return $view }
     $shown = Get-OutcomeShownHeight $viewer
     if (-not $shown -or $shown * $Raster -ge $view.Height) { return $view }
-    [System.Windows.Rect]::new($view.Left, $view.Bottom - $shown * $Raster, $view.Width, $shown * $Raster)
+    $height = $shown * $Raster
+    $holdsTheBar = @(@($view.Top, ($view.Bottom - $height)) |
+        ForEach-Object { [System.Windows.Rect]::new($view.Left, $_, $view.Width, $height) } |
+        Where-Object { Test-RectInside $Bar.Current.BoundingRectangle $_ })
+    if ($holdsTheBar.Count -eq 1) { $holdsTheBar[0] } else { $view }
 }
 
 # Where a result and the buttons of its operation are right now. Nothing is scrolled. UI Automation reports only the
@@ -183,7 +188,7 @@ function Read-OutcomeFraming([string] $Id, [string] $Title, [string] $Message, $
         $raster = $scale.Rasterization
         $lineHeight = 14 * [Math]::Max(1, $scale.Text) * $raster
         $chain = Get-ViewportChain $bar { By-Id $Id } "the $Id result"
-        $view = Get-OutcomeView $chain $raster
+        $view = Get-OutcomeView $chain $bar $raster
         $titleElement = Find-DescendantByExactName $bar $Title
         $messageElement = Find-DescendantByExactName $bar $Message
         $refresh = if ($OffersRefresh) { By-Id "${Id}Refresh" } else { $null }
