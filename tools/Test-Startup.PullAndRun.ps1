@@ -148,28 +148,6 @@ function Assert-PullAndRunLayout([string] $Label) {
     Write-Host "PASS: the $Label line above the buttons and the three buttons are whole, inside the window, and do not overlap."
 }
 
-# The From choice of the picker is a ComboBox. It is read through its selected item, as the sort lists of the other journeys are, and
-# never through a Value pattern. The choice is looked up again on each try, because the popup closes while the choice is made.
-function Select-PullAndRunSource([string] $ResourceKey) {
-    $name = Get-ResourceValue $ResourceKey
-    $combo = Wait-ForUi { $element = By-Id 'ImagePullSource'; if ($element -and $element.Current.IsEnabled) { $element } } 'the From choice'
-    $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
-    (Wait-ForUi { By-Name $name } "the $name choice in From").
-        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $null = Wait-ForUi {
-        try {
-            $element = By-Id 'ImagePullSource'
-            if ($element) {
-                $selected = @($element.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection())
-                if ($selected.Count -eq 1 -and $selected[0].Current.Name -ceq $name) { $element }
-            }
-        }
-        catch {
-            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
-        }
-    } "From showing $name"
-}
-
 # Opens the Pull image dialog on Safe starters and chooses a starter with the keyboard, as a person without a mouse does.
 function Open-PullAndRunChoice($Starter) {
     Open-ImagePickerDialog
@@ -402,7 +380,7 @@ function Assert-PullAndRunJourney {
     Wait-PullAndRunReviewOnly "the starter $($stopsByItself.displayName), which stops by itself"
     Close-ImagePickerDialog
     Open-ImagePickerDialog
-    Select-PullAndRunSource 'ImagePickerSourceDirect'
+    Select-ImagePickerSource 'ImagePickerSourceDirect'
     Set-ImagePickerReference $nginx.pullReference
     Wait-ImagePickerChosen $nginx.pullReference
     Wait-PullAndRunReviewOnly 'a typed reference'

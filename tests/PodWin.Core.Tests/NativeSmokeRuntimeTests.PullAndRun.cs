@@ -364,18 +364,19 @@ public sealed partial class NativeSmokeRuntimeTests
         });
     }
 
-    // The From choice is a ComboBox: the journey reads it through its selected item, as the sort lists of the other journeys are read, and
-    // never through a Value pattern. So it does not call the helper of the picker journey, which reads one.
+    // The From choice is a ComboBox, which has no Value pattern to read, so the picker journey reads it through its selected item (the
+    // choice is read by Read-ImagePickerSource). This journey chooses it through that helper and never reads a Value pattern itself.
     [Fact]
-    public void PullAndRunScriptReadsTheFromChoiceThroughItsSelectionAndNeverThroughAValue()
+    public void PullAndRunScriptChoosesTheFromChoiceThroughThePickerHelperAndReadsNoValuePattern()
     {
-        var script = SourceTree.Read(pullAndRunScript);
-        var code = string.Join('\n', script.ReplaceLineEndings("\n").Split('\n').Where(line => !line.TrimStart().StartsWith('#')));
+        var code = PullAndRunCode();
+        var picker = HarnessFunction(HarnessSource.ReadSource().ReplaceLineEndings("\n"), "Read-ImagePickerSource");
 
-        Assert.Contains("Select-PullAndRunSource 'ImagePickerSourceDirect'", code, StringComparison.Ordinal);
-        Assert.Contains("[System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()", code, StringComparison.Ordinal);
-        Assert.DoesNotContain("Select-ImagePickerSource", code, StringComparison.Ordinal);
+        Assert.Contains("Select-ImagePickerSource 'ImagePickerSourceDirect'", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("Select-PullAndRunSource", code, StringComparison.Ordinal);
         Assert.DoesNotContain("ValuePattern", code, StringComparison.Ordinal);
+        Assert.Contains("[System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()", picker, StringComparison.Ordinal);
+        Assert.DoesNotContain("ValuePattern", picker, StringComparison.Ordinal);
     }
 
     // The script without its comment lines, with LF line ends.
