@@ -355,6 +355,64 @@ launch-at-sign-in confirmation):
 
 These checks stay unchecked until that evidence exists.
 
+Container logs focus (owner-gated)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+WinUI does not scroll a dialog to a focus that code sets. The Logs tab moves the focus by code in
+four places: to **Follow** when **Stop** has the focus and the stream stops or ends, to **Stop** or
+**Follow** after you start from the idle prompt, to **Tail** or **Since (UTC)** when an option is
+invalid, and to the acknowledgment when you copy or save without it. So that you see where the
+focus is and what happened, the view brings the focused control into view. For the first two it brings
+the row of **Follow**, **Stop** and the state line ("Log following stopped") when the row fits the
+visible part of the dialog. For an invalid option it brings the options and the note together when they
+fit. When they do not fit, the focused control wins. The announcement does not change: the state line
+speaks once, through ``controls:LiveText.Announces``. The decision is ``FocusReveal.Choose``. Source
+contracts pin the four places and how each one is shown, and the
+``-ContainerDetails`` harness asks, after **Stop** and after a natural end, that the focused **Follow**
+button and the state line are in view before it scrolls anything. If the two could not fit together in
+the viewport, the button must still be in view, and the script scrolls to the state line once and prints a
+note. These checks do not prove what a person sees at 200 percent text in the 900 by 640 window. An
+authorized owner confirms that at 100 percent, 200 percent and in high contrast.
+
+Session events Pause (owner-gated)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The Session events dialog offers **Pause** while a watch runs. Its status line is the only
+line of the dialog that announces, through ``controls:LiveText.Announces`` (see above): it
+says that the watch is paused or watching once, a moment after you press the button. The
+button's accessible name changes only between Pause and Resume, because a
+name that counted would be read again for every event. The count is in the visible
+label (**Resume (12 new)**) and in the button's description, and a note below the
+status says how many events were dropped when more than the list holds arrived.
+Source contracts and the ``-Events`` harness check these bindings and the order of the
+events. They do not prove what Narrator says. An authorized owner confirms with
+Narrator what pressing Pause or Resume says, and that events arriving while paused say
+nothing. The aim is one message: the status line speaks, and the focused button's own
+name change can add a second one. If it does, the status line should stop speaking for Pause
+and Resume.
+
+Live resource usage (owner-gated)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The Resource usage dialog's status line is the only line of a live run that announces, through
+``controls:LiveText.Announces`` (see above). It changes when the run starts, pauses, resumes, or
+stops, and it names the reason. A failed reading stops the run, so a failure is one change of the
+status line like any other stop. It never changes for a reading. A line takes the text that it
+finds when its dialog opens for old news, so the run that you confirmed starts after the content
+of the reopened dialog has loaded (``ContentLoadedGate``), and "Live usage is on" is a change
+that is read. The **Old values** bar has no ``LiveSetting`` and no automation peer
+(``InfoBarVoice`` is not used for it), so it stays silent while the status line speaks for the
+same event. The values, the chart texts and the row names are not live regions, and a row keeps
+the same name, so Narrator does not read them again for every reading. Each chart is hidden from UI
+Automation, because the text under it gives the current, lowest, and highest value and the
+scale. Charts use theme colors and never animate, so the Windows animation setting does not
+change them. Source contracts and the ``-OwnedSession`` harness check these bindings and the
+one-voice rule. They do not prove what Narrator says or how the charts look. An authorized owner
+confirms with Narrator what turning live usage on, pausing, resuming, and stopping say, and
+that readings say nothing. The aim is one message each: the status line speaks, and the switch
+or button also announces its own state.
+The owner also records the charts in light, dark, and high contrast at 100 and 200 percent text.
+
 Pull image dialog verification (owner-gated)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

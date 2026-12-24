@@ -41,6 +41,8 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
     private readonly TimeZoneInfo localTimeZone;
     private readonly CultureInfo displayCulture;
     private readonly SemaphoreSlim lifetime = new(1, 1);
+    // Events that arrived while paused, oldest first. It never holds more than the buffer limit.
+    private readonly Queue<SessionEventRow> heldEvents = new();
     private RuntimeEventSubscription? subscription;
     private long generation;
     private bool disposed;
@@ -48,6 +50,7 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
     public ObservableCollection<SessionEventRow> Events { get; } = [];
     public string TargetName => target.Name;
     public string TargetId => target.Id.ToString(CultureInfo.CurrentCulture);
+    [NotifyPropertyChangedFor(nameof(CanPause))]
     [ObservableProperty] private bool isRunning;
     [NotifyPropertyChangedFor(nameof(CanCopyEvents))]
     [ObservableProperty] private bool hasNoEvents = true;
@@ -55,6 +58,19 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty] private bool isStreamWarningVisible;
     [ObservableProperty] private string status = "";
     [ObservableProperty] private string emptyMessage = "";
+    /// <summary>Pause stops showing events. The watch keeps reading, and new events are held and counted.</summary>
+    [NotifyPropertyChangedFor(nameof(PauseButtonText))]
+    [NotifyPropertyChangedFor(nameof(PauseActionName))]
+    [NotifyPropertyChangedFor(nameof(PauseCountDescription))]
+    [ObservableProperty] private bool isPaused;
+    /// <summary>Events that arrived since the pause began, including those that no longer fit.</summary>
+    [NotifyPropertyChangedFor(nameof(PauseButtonText))]
+    [NotifyPropertyChangedFor(nameof(PauseCountDescription))]
+    [ObservableProperty] private long newWhilePausedCount;
+    /// <summary>Events that arrived during the pause and were dropped because the buffer limit was reached.</summary>
+    [NotifyPropertyChangedFor(nameof(PausedDroppedNote))]
+    [NotifyPropertyChangedFor(nameof(HasPausedDropped))]
+    [ObservableProperty] private long droppedWhilePausedCount;
 
     public SessionEventsViewModel(
         RuntimeSession target, IRuntimeEventSource source, IUiStrings strings, Action<Action> dispatch)
@@ -97,6 +113,87 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
 
     public bool IsConsentRequired => subscription is null && !disposed;
     public bool CanCopyEvents => !HasNoEvents;
+    /// <summary>Pause and Resume are offered only while a watch is running.</summary>
+    public bool CanPause => IsRunning;
+
+    public string PauseButtonText => !IsPaused
+        ? strings.GetString("SessionEventsPause")
+        : NewWhilePausedCount == 0
+            ? strings.GetString("SessionEventsResume")
+            : string.Format(CultureInfo.CurrentCulture, strings.GetString("SessionEventsResumeNew"), NewWhilePausedCount);
+
+    /// <summary>
+    /// The accessible name changes only between Pause and Resume. A name that counted would be announced again
+    /// for every event, so the count is in the visible label and in <see cref="PauseCountDescription"/>.
+    /// </summary>
+    public string PauseActionName => strings.GetString(IsPaused ? "SessionEventsResume" : "SessionEventsPause");
+
+    public string PauseCountDescription => !IsPaused ? "" : NewWhilePausedCount switch
+    {
+        0 => "",
+        1 => strings.GetString("SessionEventsPausedCountOne"),
+        _ => string.Format(CultureInfo.CurrentCulture,
+            strings.GetString("SessionEventsPausedCount"), NewWhilePausedCount)
+    };
+
+    public string PauseHelpText => strings.GetString("SessionEventsPauseHelp");
+    public bool HasPausedDropped => DroppedWhilePausedCount > 0;
+
+    public string PausedDroppedNote => DroppedWhilePausedCount switch
+    {
+        0 => "",
+        1 => string.Format(CultureInfo.CurrentCulture,
+            strings.GetString("SessionEventsPausedDroppedOne"), EventCapacity),
+        _ => string.Format(CultureInfo.CurrentCulture,
+            strings.GetString("SessionEventsPausedDropped"), DroppedWhilePausedCount, EventCapacity)
+    };
+
+    /// <summary>Stops showing new events. Reading goes on, and Resume shows what arrived.</summary>
+    public void Pause()
+    {
+        if (!IsRunning || IsPaused)
+            return;
+        heldEvents.Clear();
+        NewWhilePausedCount = 0;
+        DroppedWhilePausedCount = 0;
+        IsPaused = true;
+        Status = strings.GetString("SessionEventsPausedStatus");
+        if (Events.Count == 0)
+            EmptyMessage = strings.GetString("SessionEventsPausedEmpty");
+    }
+
+    public void Resume()
+    {
+        if (!IsPaused)
+            return;
+        ShowHeldEvents();
+        Status = strings.GetString("SessionEventsWatchingStatus");
+        EmptyMessage = Events.Count == 0 ? strings.GetString("SessionEventsWatchingEmpty") : "";
+    }
+
+    public void TogglePause()
+    {
+        if (IsPaused)
+            Resume();
+        else
+            Pause();
+    }
+
+    // The watch ended or the person stopped it, so nothing stays hidden: the events that were read are shown.
+    // Returns whether the view was paused.
+    private bool ShowHeldEvents()
+    {
+        var wasPaused = IsPaused;
+        var dropped = DroppedWhilePausedCount > 0;
+        IsPaused = false;
+        while (heldEvents.TryDequeue(out var row))
+            Append(row);
+        if (dropped)
+            DiscardedOlderEvents = true;
+        NewWhilePausedCount = 0;
+        DroppedWhilePausedCount = 0;
+        return wasPaused;
+    }
 
     public string EventsText() => string.Join(
         Environment.NewLine,
@@ -126,6 +223,10 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
             await DispatchAsync(() =>
             {
                 Events.Clear();
+                heldEvents.Clear();
+                IsPaused = false;
+                NewWhilePausedCount = 0;
+                DroppedWhilePausedCount = 0;
                 HasNoEvents = true;
                 DiscardedOlderEvents = false;
                 IsStreamWarningVisible = false;
@@ -176,6 +277,7 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
             subscription = null;
             await DispatchAsync(() =>
             {
+                ShowHeldEvents();
                 IsRunning = false;
                 IsStreamWarningVisible = false;
                 Status = strings.GetString("SessionEventsStoppedStatus");
@@ -217,6 +319,7 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
     {
         dispatch(() =>
         {
+            ShowHeldEvents();
             IsRunning = false;
             IsStreamWarningVisible = false;
             Status = strings.GetString("SessionEventsStoppedStatus");
@@ -247,8 +350,17 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
     {
         var timestamp = SessionEventRow.FormatTimestamp(
             runtimeEvent.Time, runtimeEvent.TimeNano, localTimeZone, displayCulture);
-        Events.Add(new(timestamp.LocalTime, timestamp.UtcTimestamp,
-            runtimeEvent.Type, runtimeEvent.Action, runtimeEvent.Actor.ID));
+        var row = new SessionEventRow(timestamp.LocalTime, timestamp.UtcTimestamp,
+            runtimeEvent.Type, runtimeEvent.Action, runtimeEvent.Actor.ID);
+        if (IsPaused)
+            Hold(row);
+        else
+            Append(row);
+    }
+
+    private void Append(SessionEventRow row)
+    {
+        Events.Add(row);
         HasNoEvents = false;
         while (Events.Count > EventCapacity)
         {
@@ -256,6 +368,18 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
             DiscardedOlderEvents = true;
         }
         EmptyMessage = "";
+    }
+
+    // The buffer limit holds while paused: the newest events are kept, and the ones that fall out are counted.
+    private void Hold(SessionEventRow row)
+    {
+        heldEvents.Enqueue(row);
+        NewWhilePausedCount++;
+        while (heldEvents.Count > EventCapacity)
+        {
+            heldEvents.Dequeue();
+            DroppedWhilePausedCount++;
+        }
     }
 
     private void ScheduleEventDispatch(long generationAtStart, CancellationToken cancellationToken)
@@ -305,9 +429,13 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
         {
             IsRunning = true;
             IsStreamWarningVisible = false;
-            Status = strings.GetString("SessionEventsWatchingStatus");
+            // The first event can arrive after the person paused; the status keeps saying so.
+            Status = strings.GetString(IsPaused ? "SessionEventsPausedStatus" : "SessionEventsWatchingStatus");
             return;
         }
+        // The paused text no longer applies once the watch has ended.
+        if (ShowHeldEvents() && Events.Count == 0)
+            EmptyMessage = strings.GetString("SessionEventsWatchingEmpty");
         IsRunning = false;
         IsStreamWarningVisible = true;
         Status = failure switch

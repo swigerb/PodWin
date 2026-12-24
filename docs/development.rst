@@ -46,13 +46,23 @@ has an SDK product path: no UI or App caller exists, ``EnableGpu`` is false, and
 only through the CLI route above (``volume create --driver vhd``). Consent and ownership
 gates remain unchanged.
 PodWin can read one on-demand, session-wide resource usage snapshot of the running
-containers in the exact PodWin session after consent. This is a single
-snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that
-are not reported are shown as "Not reported". Open Watch session events from the
-session status flyout in the title bar. Choose Start watching in the dialog to
-start the stream; events from before Start are not available. If the stream ends
-or fails, or the PodWin session or owner changes, the dialog marks the watch
-disconnected and the timeline incomplete.
+containers in the exact PodWin session after consent. Live usage is a
+separate switch in that dialog. It is off by default, asks its own consent, and
+repeats the same read about every 2 or 5 seconds only until you stop it, close the
+dialog, minimize the window, change the session or give no input for 10 minutes, or until
+a reading fails; runtime metrics that are not reported are shown as "Not reported". WSLc has no
+stats stream, so live usage repeats the finite read: the next one starts one
+interval after the previous one ended, a turn that finds another owner operation
+running is skipped, and a reading that
+takes longer than 30 seconds fails. Open Watch
+session events from the session status flyout in the title bar. Choose Start
+watching in the dialog to start the stream; events from before Start are not
+available. Pause stops showing events, not reading them: the stream keeps
+running, new events are held (the same 100-event limit applies, and dropped
+events are counted and named) and counted on the Resume button. Stop, a stream
+that ends, or a changed session ends the pause and shows what was read. If the
+stream ends or fails, or the PodWin session or owner changes, the dialog
+marks the watch disconnected and the timeline incomplete.
 An installed CLI alone does not guarantee healthy WSL components.
 
 Core's ``RuntimeCapabilities.Evaluate`` returns operation routes (CLI or SDK owner)
@@ -876,10 +886,11 @@ through an explicitly connected session and consented read because it can start
 the session VM. Environment values are redacted by default; inspect data stays
 in memory and is discarded when the details dialog closes.
 
-No background polling, telemetry, stored registry credentials, automatically
-saved container logs (the Logs tab's Save is an explicit export to a file the
-user chooses), automatic runtime installation, or global WSL configuration
-changes.
+No polling, except live usage in the resource usage dialog: the person turns it on,
+confirms it, and it stops by itself when they leave it. No telemetry, stored
+registry credentials, automatically saved container logs (the Logs tab's Save is
+an explicit export to a file the user chooses), automatic runtime installation,
+or global WSL configuration changes.
 
 Distribution contract
 ---------------------
@@ -1353,9 +1364,83 @@ Environment values are redacted by default.
 Container logs keep at most 2,000 lines of 4,096 characters each. ANSI escape
 sequences are stripped, and each line is labeled ``[stdout]`` or ``[stderr]``.
 
+The **stdout** and **stderr** toggles of the logs view filter the lines that the view
+model already holds. ``ContainerLogsViewModel`` keeps one stream on, builds ``Lines``
+from the buffer snapshot, and uses ``Lines`` for the search count, **Copy** and
+**Save**, so the filter changes nothing that PodWin keeps. ``-ContainerDetails``
+proves each toggle through the UI Automation toggle pattern, which raises no Click, and
+proves with the fake that a stdout-only stream (the ``StdoutOnlyLogSince`` value) shows
+the terminal hint when stderr is shown alone.
+
+The logs view moves the focus by code, for example to **Follow** after **Stop**, and WinUI does
+not scroll a dialog to such a focus. At 200 percent text the focused button and the state line
+("Log following stopped") were out of view. So ``ContainerLogsView`` asks for the view
+(``FocusAndReveal``): ``FocusReveal.Choose`` brings the region around the focused control, such
+as the row of **Follow**, **Stop** and the state line, when its height fits the viewport of the
+scrolled part, and the focused control alone when it does not. The focus moves by code in four
+places in the view. Stop, the end of a stream and the idle prompt use that helper. The two invalid
+options make the request through the status of the option instead of one of their own, so two
+requests never compete. The export note brings the acknowledgment into view itself. A test counts
+the four places, so a fifth has to decide how it is shown. ``-ContainerDetails`` asks, after the keyboard
+**Stop** and after the natural end, that the focused **Follow** button and the state line are in
+view (``Assert-LogFollowAndStateInView``). The verdict (``Get-LogRevealVerdict``) fails when the
+button is out of view, or when the state line is out of view although both fit. Only when both
+could not fit does the script scroll to the state line once, with a note. Tests run the function
+against fake elements in Windows PowerShell.
+
 Copy and Save are available only after the user acknowledges that the output may
 contain secrets. Open in browser is limited to exact loopback URLs. Multi-select
 supports copying full container IDs.
+
+Live resource usage
+~~~~~~~~~~~~~~~~~~~
+
+``LiveStatsSession`` in ``PodWin.Presentation`` is the only timer of live usage. It
+takes a ``TimeProvider``, one read function and the stop signals, so the tests move
+time by hand and never sleep. The next reading starts one interval after the previous
+one ended, a turn that finds the owner busy is skipped, a failed reading ends the run,
+and ten minutes without input stop it. Core drops its Running evidence for a failed or
+canceled admitted read, so after a failed reading the session is no longer confirmed
+and another reading could not get in. For the same reason an ordinary stop never
+cancels a reading in flight: the reading ends by itself and its result is dropped. A
+reading is canceled only when nothing is left to protect, and ``ReadingCancellation``
+says when: ``Now`` once the person has confirmed closing PodWin, when the window is gone
+and when the session no longer runs, and ``AfterGrace`` when PodWin is asked to close and
+the person has not decided yet. A close waits for the owner gate before it asks anything,
+and a reading stuck in ``wsl --version`` holds that gate. A normal reading ends within a
+second or two, so it gets ``LiveStatsSession.ReadingGrace`` (2 seconds on the injected
+``TimeProvider``, counted from the first request) and only one that hangs is canceled.
+A reading can outlive its run, because the dialog closes first and ends the run. So the
+view model keeps the last run, and ``StopLive`` reaches its reading when the caller asks
+for a cancel. The window asks for the grace in ``ReadResourceUsageAsync`` when PodWin is
+closing, and in ``SealDialogPresentation`` for a close that comes after the dialog went.
+A canceled reading leaves the session unconfirmed. A person who then declines to close
+finds **(state unknown)** in the title bar, and **Check state** confirms the session again.
+A reading belongs to the run that began it. ``ContainerResourceUsageViewModel`` passes
+the session into the reading, and a reading that ends after its run stopped, after a
+newer run began, or while its run is paused is dropped.
+The status line of a live run announces through ``controls:LiveText.Announces``, and a
+line takes the text that it finds when its dialog opens for old news. So the window
+confirms live usage and starts nothing: ``ConfirmLiveAsync`` returns the exact confirmed
+session, the next ``ContainerResourceUsageDialog`` gets it, and the dialog calls
+``StartLive`` after its content has loaded (``ContentLoadedGate``), while it is still
+open and the window is not closing. The **Old values** bar has no ``LiveSetting`` and no
+``InfoBarVoice``, so a failed reading is said once, by the status line. The reading
+that fails calls ``RefreshContext``, which the window runs as ``AppShutdown`` late work.
+``ContainerResourceUsageViewModel`` owns the decisions (the switch, Pause, the
+confirmation, the stop reasons and the one status line), and ``UsageSeries`` keeps the
+60 readings of each chart. The fake owner of the unit tests does what Core does: a
+failed reading drops its Running evidence, and the window-like refresh finds the session
+unconfirmed. One test uses the real ``OwnedSessionService``, its helper lease and a
+harmless child process. ``-OwnedSession`` proves the journey against a scripted
+fake: run 1 has three busy turns, run 2 has a failed reading that ends it with the text
+that says how to go on, run 3 is stopped by a
+minimized window and run 4 by closing the dialog. One live-region listener serves the
+runs. It must hear the start, pause, resume and stop of run 1, and the start and the failed
+reading of run 2, from ``ContainerResourceUsageStatus``, once each and in order, and
+nothing for a reading. That fake does not drop Running
+evidence after a failed reading, as Core does, so that the journey can go on with the
+next run. The real host decides what a failed reading does to the session.
 
 Images and pull
 ~~~~~~~~~~~~~~~

@@ -1973,7 +1973,7 @@ No se creará, iniciará, detendrá ni eliminará ningún contenedor. Si un paso
     <value>Ver eventos de la sesión: {0}</value>
   </data>
   <data name="SessionEventsConsentExplanation.Text" xml:space="preserve">
-    <value>Al iniciar, da su consentimiento para observar eventos futuros de esta sesión de PodWin exacta en ejecución mientras este cuadro de diálogo esté abierto. Los eventos anteriores al inicio no están disponibles.</value>
+    <value>Al iniciar, da su consentimiento para observar eventos futuros de esta sesión de PodWin exacta en ejecución mientras este cuadro de diálogo esté abierto. Los eventos anteriores al inicio no están disponibles. Pausar solo deja de mostrar eventos; no deja de leerlos.</value>
   </data>
   <data name="SessionEventsSessionLabel.Text" xml:space="preserve">
     <value>Sesión</value>
@@ -3234,7 +3234,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
     <comment>Release notes group title.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>Después de una detección correcta, PodWin muestra el aviso informativo «Más reciente que lo probado» para un cliente WSLc posterior a 3.1.0 o para una compilación de Windows desde la 26100 que PodWin no ha revisado (las compilaciones revisadas son 26100, 26200, 26300 y 28000). Nunca bloquea las versiones más recientes de WSLc ni las compilaciones más recientes de Windows. PodWin rechaza las versiones de cliente o runtime de WSLc no disponibles, con formato incorrecto o anteriores a 3.0.3 y muestra el motivo. Las restricciones de host y canal se aplican. PodWin se ejecuta en equipos x64 y ARM64. PodWin puede leer una instantánea bajo demanda del uso de recursos de toda la sesión para los contenedores en ejecución en la sesión de PodWin exacta después del consentimiento. Esta es una sola instantánea sin estadísticas en vivo, actualización automática ni streaming; las métricas de runtime que no se informan se muestran como «No informado». Abra Ver eventos de la sesión desde el panel emergente de estado en la barra de título. Elija Iniciar observación en el diálogo para iniciar el streaming; los eventos anteriores a Iniciar observación no están disponibles. Si el streaming termina o falla, o si cambia la sesión de PodWin o su propietario, el diálogo marca el seguimiento como desconectado y la línea de tiempo como incompleta. PodWin puede administrar la sesión de PodWin, extraer imágenes y usar la ruta de Agent Sandboxes. Las lecturas de listas e inspecciones de redes se admiten después de confirmar que esa sesión de PodWin está En ejecución. Las sesiones de PodWin, la extracción de imágenes y Agent Sandboxes necesitan la compilación 26100 de Windows 11 o posterior. En las compilaciones 26100 y 26200, las rutas SDK de sesión de PodWin, extracción de imágenes y Agent Sandboxes requieren el runtime de WSLc 3.0.5 o posterior instalado. Desde la compilación 26300, los runtimes instalados 3.0.3 o posterior funcionan para esas rutas. PodWin se compila con el SDK 3.1.0 de WSLc. Las acciones normales de contenedores usan la ruta SDK propietaria y mantienen todas las restricciones SDK, además del requisito del cliente WSLc 3.0.3 o posterior. Las lecturas de rutas CLI y la eliminación de imágenes, redes y volúmenes necesitan el cliente WSLc 3.0.3 o posterior.</value>
+    <value>Después de una detección correcta, PodWin muestra el aviso informativo «Más reciente que lo probado» para un cliente WSLc posterior a 3.1.0 o para una compilación de Windows desde la 26100 que PodWin no ha revisado (las compilaciones revisadas son 26100, 26200, 26300 y 28000). Nunca bloquea las versiones más recientes de WSLc ni las compilaciones más recientes de Windows. PodWin rechaza las versiones de cliente o runtime de WSLc no disponibles, con formato incorrecto o anteriores a 3.0.3 y muestra el motivo. Las restricciones de host y canal se aplican. PodWin se ejecuta en equipos x64 y ARM64. PodWin puede leer una instantánea bajo demanda del uso de recursos de toda la sesión para los contenedores en ejecución en la sesión de PodWin exacta después del consentimiento. El uso en vivo es un interruptor aparte en ese diálogo. Está desactivado de forma predeterminada, pide su propio consentimiento y repite la misma lectura aproximadamente cada 2 o 5 segundos solo hasta que usted lo detenga, cierre el diálogo, minimice la ventana, cambie la sesión o pase 10 minutos sin actividad, o hasta que falle una lectura; las métricas de runtime que no se informan se muestran como «No informado». Abra Ver eventos de la sesión desde el panel emergente de estado en la barra de título. Elija Iniciar observación en el diálogo para iniciar el streaming; los eventos anteriores a Iniciar observación no están disponibles. Si el streaming termina o falla, o si cambia la sesión de PodWin o su propietario, el diálogo marca el seguimiento como desconectado y la línea de tiempo como incompleta. PodWin puede administrar la sesión de PodWin, extraer imágenes y usar la ruta de Agent Sandboxes. Las lecturas de listas e inspecciones de redes se admiten después de confirmar que esa sesión de PodWin está En ejecución. Las sesiones de PodWin, la extracción de imágenes y Agent Sandboxes necesitan la compilación 26100 de Windows 11 o posterior. En las compilaciones 26100 y 26200, las rutas SDK de sesión de PodWin, extracción de imágenes y Agent Sandboxes requieren el runtime de WSLc 3.0.5 o posterior instalado. Desde la compilación 26300, los runtimes instalados 3.0.3 o posterior funcionan para esas rutas. PodWin se compila con el SDK 3.1.0 de WSLc. Las acciones normales de contenedores usan la ruta SDK propietaria y mantienen todas las restricciones SDK, además del requisito del cliente WSLc 3.0.3 o posterior. Las lecturas de rutas CLI y la eliminación de imágenes, redes y volúmenes necesitan el cliente WSLc 3.0.3 o posterior.</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
     <value>Versiones WSLc no disponibles, incorrectas o antiguas</value>
@@ -3603,6 +3603,33 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerLogsStderrLabel" xml:space="preserve">
     <value>error estándar</value>
   </data>
+  <data name="ContainerLogsFilterLabel.Text" xml:space="preserve">
+    <value>Mostrar</value>
+  </data>
+  <data name="ContainerLogsStreamToggleName" xml:space="preserve">
+    <value>Mostrar líneas de {0}</value>
+  </data>
+  <data name="ContainerLogsStreamLastNote" xml:space="preserve">
+    <value>Siempre queda activado un flujo.</value>
+  </data>
+  <data name="ContainerLogsFilterEmptyStdout" xml:space="preserve">
+    <value>Aún no hay líneas de salida estándar. Muestre el error estándar para ver las demás líneas.</value>
+  </data>
+  <data name="ContainerLogsFilterEmptyStderr" xml:space="preserve">
+    <value>Aún no hay líneas de error estándar. Un contenedor que se ejecuta con terminal (TTY) envía todo a la salida estándar. Muestre la salida estándar para ver esas líneas.</value>
+  </data>
+  <data name="ContainerLogsCopyFilteredText" xml:space="preserve">
+    <value>Copiar líneas filtradas</value>
+  </data>
+  <data name="ContainerLogsSaveFilteredText" xml:space="preserve">
+    <value>Guardar líneas filtradas</value>
+  </data>
+  <data name="ContainerLogsCopyFilteredName" xml:space="preserve">
+    <value>Copiar líneas filtradas</value>
+  </data>
+  <data name="ContainerLogsSaveFilteredName" xml:space="preserve">
+    <value>Guardar líneas filtradas</value>
+  </data>
   <data name="ContainerLogsStateIdle" xml:space="preserve">
     <value>Inactivo</value>
   </data>
@@ -3735,6 +3762,81 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ResourceUsageCancel" xml:space="preserve">
     <value>Cancelar</value>
   </data>
+  <data name="ResourceUsageLiveConsentTitle" xml:space="preserve">
+    <value>¿Activar el uso en vivo de «{0}» (ID {1})?</value>
+  </data>
+  <data name="ResourceUsageLiveIntervalLabel" xml:space="preserve">
+    <value>Intervalo</value>
+  </data>
+  <data name="ResourceUsageLiveIntervalOption" xml:space="preserve">
+    <value>Aproximadamente cada {0} segundos</value>
+  </data>
+  <data name="ResourceUsageLiveConsentExplanation" xml:space="preserve">
+    <value>PodWin leerá la CPU y la memoria de todos los contenedores en ejecución de esta sesión de PodWin exacta aproximadamente cada {0} segundos hasta que lo detenga. Cada lectura consume CPU y puede mantener activa la máquina virtual de la sesión. El uso en vivo también se detiene al cerrar el cuadro de diálogo «Uso de recursos», al minimizar la ventana, si falla una lectura, cuando la sesión cambia o termina y tras {1} minutos sin actividad. PodWin recuerda el intervalo que elija mientras se ejecute, pero no esta confirmación.</value>
+  </data>
+  <data name="ResourceUsageLiveConsentConfirm" xml:space="preserve">
+    <value>Iniciar uso en vivo</value>
+  </data>
+  <data name="ResourceUsageLiveStarted" xml:space="preserve">
+    <value>El uso en vivo está activado. PodWin lee aproximadamente cada {0} segundos hasta que lo detenga.</value>
+  </data>
+  <data name="ResourceUsageLiveResumed" xml:space="preserve">
+    <value>El uso en vivo se reanudó. PodWin lee aproximadamente cada {0} segundos.</value>
+  </data>
+  <data name="ResourceUsageLivePaused" xml:space="preserve">
+    <value>El uso en vivo está en pausa. PodWin no lee hasta que lo reanude.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedPerson" xml:space="preserve">
+    <value>El uso en vivo está desactivado. PodWin solo vuelve a leer cuando usted lo pida.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedDialogClosed" xml:space="preserve">
+    <value>El uso en vivo se detuvo porque se cerró el cuadro de diálogo. Actívelo de nuevo para continuar.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedMinimized" xml:space="preserve">
+    <value>El uso en vivo se detuvo porque se minimizó la ventana. Actívelo de nuevo para continuar.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve">
+    <value>El uso en vivo se detuvo porque la sesión cambió, terminó o ya no se confirma como en ejecución. Cierre este cuadro de diálogo, conecte o compruebe la sesión con el botón de sesión de la barra de título y elija de nuevo Leer el uso de recursos.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedFailed" xml:space="preserve">
+    <value>El uso en vivo se detuvo porque falló una lectura. Cualquier valor mostrado es antiguo. Cierre este cuadro de diálogo, compruebe la sesión con el botón de sesión de la barra de título, elija de nuevo Leer el uso de recursos y vuelva a activar el uso en vivo.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve">
+    <value>El uso en vivo se detuvo tras {0} minutos sin actividad. Actívelo de nuevo para continuar.</value>
+  </data>
+  <data name="ResourceUsageLiveRefreshOff" xml:space="preserve">
+    <value>Actualizar está desactivado mientras el uso en vivo esté activado. Desactive el uso en vivo para tomar una instantánea.</value>
+  </data>
+  <data name="ResourceUsageLiveLockNote" xml:space="preserve">
+    <value>El intervalo y Actualizar están desactivados mientras el uso en vivo esté activado. Desactívelo para cambiarlos.</value>
+  </data>
+  <data name="ResourceUsageLiveBusyNote" xml:space="preserve">
+    <value>PodWin está ocupado con otra operación, así que omite esta lectura.</value>
+  </data>
+  <data name="ResourceUsageLivePause" xml:space="preserve">
+    <value>Pausar</value>
+  </data>
+  <data name="ResourceUsageLiveResume" xml:space="preserve">
+    <value>Reanudar</value>
+  </data>
+  <data name="ResourceUsageLiveRowName" xml:space="preserve">
+    <value>{0}, ID del contenedor {1}</value>
+    <comment>Accessible name of a live usage row. It has no values, because a name that changed with every reading would be announced again. {0} is the container name, {1} is the container ID.</comment>
+  </data>
+  <data name="ResourceUsageChartCpuLabel" xml:space="preserve">
+    <value>CPU</value>
+  </data>
+  <data name="ResourceUsageChartMemoryLabel" xml:space="preserve">
+    <value>Memoria</value>
+  </data>
+  <data name="ResourceUsageChartText" xml:space="preserve">
+    <value>{0}: ahora {1}, mínimo {2}, máximo {3}. Escala de 0 a {4}. Lecturas mostradas: {5}.</value>
+    <comment>Text of a usage chart. {0} is CPU or Memory, {1} is the newest value, {2} the lowest, {3} the highest, {4} the top of the scale, {5} the number of readings the chart shows.</comment>
+  </data>
+  <data name="ResourceUsageChartNoValues" xml:space="preserve">
+    <value>{0}: no informado. Lecturas mostradas: {1}.</value>
+    <comment>{0} is CPU or Memory, {1} is the number of readings the chart shows.</comment>
+  </data>
   <data name="ContainerResourceUsageDialog.Title" xml:space="preserve">
     <value>Uso de recursos</value>
   </data>
@@ -3776,6 +3878,27 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   </data>
   <data name="ContainerResourceUsageClose.AutomationProperties.Name" xml:space="preserve">
     <value>Cerrar el uso de recursos</value>
+  </data>
+  <data name="ContainerResourceUsageLive.Header" xml:space="preserve">
+    <value>Uso en vivo</value>
+  </data>
+  <data name="ContainerResourceUsageLive.AutomationProperties.Name" xml:space="preserve">
+    <value>Uso en vivo</value>
+  </data>
+  <data name="ContainerResourceUsageInterval.Header" xml:space="preserve">
+    <value>Intervalo</value>
+  </data>
+  <data name="ContainerResourceUsageInterval.AutomationProperties.Name" xml:space="preserve">
+    <value>Intervalo del uso en vivo</value>
+  </data>
+  <data name="ContainerResourceUsageLiveOld.Title" xml:space="preserve">
+    <value>Valores antiguos</value>
+  </data>
+  <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve">
+    <value>Estos valores proceden de una lectura anterior. Vuelva a leer para actualizarlos.</value>
+  </data>
+  <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve">
+    <value>Uso de recursos en vivo por contenedor</value>
   </data>
   <data name="ContainerOnlyRunning.Content" xml:space="preserve">
     <value>Solo en ejecución</value>
@@ -4776,6 +4899,40 @@ Puertos: {5}</value>
   <data name="SessionEventsRowAccessibleName" xml:space="preserve">
     <value>{0}, {1} {2}, {3}</value>
     <comment>Accessible name of a session event row. {0} is the local time, {1} is the resource type, {2} is the action, {3} is the short identifier.</comment>
+  </data>
+  <data name="SessionEventsPause" xml:space="preserve">
+    <value>Pausar</value>
+  </data>
+  <data name="SessionEventsResume" xml:space="preserve">
+    <value>Reanudar</value>
+  </data>
+  <data name="SessionEventsResumeNew" xml:space="preserve">
+    <value>Reanudar ({0:N0} nuevos)</value>
+    <comment>Label of the Resume button while events are paused. {0} is the number of events that arrived since the pause.</comment>
+  </data>
+  <data name="SessionEventsPauseHelp" xml:space="preserve">
+    <value>Pausar deja de mostrar eventos. PodWin sigue leyendo y cuenta los nuevos.</value>
+  </data>
+  <data name="SessionEventsPausedStatus" xml:space="preserve">
+    <value>En pausa. PodWin sigue leyendo y cuenta los eventos nuevos.</value>
+  </data>
+  <data name="SessionEventsPausedEmpty" xml:space="preserve">
+    <value>En pausa. Los eventos nuevos aparecen al reanudar.</value>
+  </data>
+  <data name="SessionEventsPausedDropped" xml:space="preserve">
+    <value>Se descartaron {0:N0} eventos nuevos. La lista conserva los {1} eventos más recientes.</value>
+    <comment>{0} is the number of events dropped during the pause, {1} is the number of events the list holds.</comment>
+  </data>
+  <data name="SessionEventsPausedDroppedOne" xml:space="preserve">
+    <value>Se descartó 1 evento nuevo. La lista conserva los {0} eventos más recientes.</value>
+    <comment>{0} is the number of events the list holds.</comment>
+  </data>
+  <data name="SessionEventsPausedCount" xml:space="preserve">
+    <value>{0:N0} eventos nuevos desde la pausa.</value>
+    <comment>Description of the Resume button. {0} is the number of events that arrived since the pause.</comment>
+  </data>
+  <data name="SessionEventsPausedCountOne" xml:space="preserve">
+    <value>1 evento nuevo desde la pausa.</value>
   </data>
   <data name="ContainersRowAccessibleName" xml:space="preserve">
     <value>{0}, {1}, {2}, imagen {3}</value>
