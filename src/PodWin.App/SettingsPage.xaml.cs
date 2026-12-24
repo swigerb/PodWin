@@ -25,6 +25,8 @@ public sealed partial class SettingsPage : Page
     private int aboutRevealGeneration;
     // Counts the changes that were saved or asked for in the card of destinations, so that late work for an older one stops.
     private int destinationChangeGeneration;
+    // Shows the row of a host that was just saved, and keeps it in view while WinUI scrolls for the box that has the focus.
+    private ScrollReveal? destinationReveal;
     private long? aboutExpansionPropertyToken;
     private ShellPages pages = null!;
     private bool ready;
@@ -98,6 +100,7 @@ public sealed partial class SettingsPage : Page
     {
         ready = false;
         destinationChangeGeneration++;
+        destinationReveal?.Stop();
         Destinations?.AttachConfirmation(null);
         if (Destinations is not null)
         {
@@ -153,16 +156,42 @@ public sealed partial class SettingsPage : Page
         // A removed host has no row left to show. The focus that goes to a neighbor brings that into view.
         if (Destinations is null || change.Kind == SandboxDestinationChangeKind.HostRemoved)
             return;
-        var host = change.Kind == SandboxDestinationChangeKind.HostAdded;
-        var list = host ? SandboxDestinationsList : SandboxPresetsList;
-        var index = host
-            ? Destinations.Items.ToList().FindIndex(item => item.Entry == change.Key)
-            : Destinations.Presets.ToList().FindIndex(row => row.Key == change.Key);
+        if (change.Kind == SandboxDestinationChangeKind.HostAdded)
+        {
+            RevealNewHost(change.Key);
+            return;
+        }
+        var index = Destinations.Presets.ToList().FindIndex(row => row.Key == change.Key);
         if (index < 0)
             return;
-        list.UpdateLayout();
-        (list.ContainerFromIndex(index) as FrameworkElement)?.StartBringIntoView(
+        SandboxPresetsList.UpdateLayout();
+        (SandboxPresetsList.ContainerFromIndex(index) as FrameworkElement)?.StartBringIntoView(
             new BringIntoViewOptions { AnimationDesired = false });
+    }
+
+    // The row of a host that was just saved is shown by the reveal that the forms use. It looks after a layout pass and again a
+    // few times, because WinUI scrolls for the caret of the box that has the focus a frame or two after the focus went there, and
+    // that scroll takes the place of the one that brings the row into view: in a long list at large text the box is far above
+    // the new row, and a single request left the view at the box. The reveal scrolls without animation and never moves the focus.
+    // When the box and the row fit in the view together, it shows both.
+    private void RevealNewHost(string entry)
+    {
+        destinationReveal ??= new ScrollReveal(this, SettingsScrollViewer);
+        destinationReveal.Show(() => NewHostToReveal(entry));
+    }
+
+    private ScrollReveal.Target? NewHostToReveal(string entry)
+    {
+        if (Destinations is null || XamlRoot is null)
+            return null;
+        var index = Destinations.Items.ToList().FindIndex(item => item.Entry == entry);
+        if (index < 0 || SandboxDestinationsList.ContainerFromIndex(index) is not FrameworkElement row)
+            return null;
+        // A person who moves the focus on has taken over, so the row is wanted while the focus stays where it was given back.
+        var focus = FocusManager.GetFocusedElement(XamlRoot);
+        return new ScrollReveal.Target(
+            row, SandboxDestinationInput,
+            () => row.IsLoaded && XamlRoot is not null && ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), focus));
     }
 
     // The dialog of a choice took the keyboard focus, and the buttons were off while its question was open, so WinUI could not

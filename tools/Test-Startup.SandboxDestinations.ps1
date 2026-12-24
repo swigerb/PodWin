@@ -203,7 +203,11 @@ function Assert-SandboxChangeInView([scriptblock] $Find, [string] $Description) 
             $chain = Get-ViewportChain $element $Find $Description
             $bounds = $chain.Element.Current.BoundingRectangle
             $offscreen = $chain.Element.Current.IsOffscreen
-            $script:sandboxChangeInView = "IsOffscreen=$offscreen; Bounds=$bounds; Viewport=$($chain.Rect)"
+            # The NativeSmoke build says on the viewer how each reveal went: what each look saw, and why the looks ended.
+            $reveal = @($chain.Viewers | ForEach-Object { [string] $_.Current.ItemStatus } |
+                Where-Object { $_.StartsWith('NativeSmokeReveal;', [StringComparison]::Ordinal) })
+            $script:sandboxChangeInView =
+                "IsOffscreen=$offscreen; Bounds=$bounds; Viewport=$($chain.Rect); Reveal=$($reveal -join ' | ')"
             if (-not $offscreen -and (Test-RectInside $bounds $chain.Rect)) { return $chain.Element }
         }
         catch {
@@ -365,18 +369,19 @@ function Assert-ConsentExplanationHas([string] $Label, [string] $Text, [bool] $E
     }
 }
 
-# The dialog of Package Registries Only is the shortest of the three. At the smallest window and 100% text it can fit without
-# scrolling, and then there is no text to read to its end and no gate to see, so its gate is required at 200% text only. A size
-# in between does not require it, and the gate is read when it is there. The dialogs of a changed list and of the saved list are
-# longer than the window at every size and always require it.
-function Test-RegistriesConfirmationMustBeGated {
+# The dialog of the changed list is longer than the window at every size and always requires its gate. The dialogs of Package
+# Registries Only (seven hosts) and of the saved list (nine hosts and a note about wildcards) are shorter: at the smallest window
+# and 100% text each fits without scrolling (the hosted run of ec41c01e showed it for both), and then there is no text to read to
+# its end and no gate to see. Their gate is required at 200% text only. A size in between does not require it, and the gate is
+# read when it is there.
+function Test-PresetConfirmationMustBeGated {
     [double] (Get-NativeScale).Text -ge 2
 }
 
-# Reads the whole list with the mouse wheel and turns the primary action on. Cancel keeps its default focus all the time. At the
-# smallest window the text is longer than the window, so the gate must be shown, and one wheel notch must not open it, unless
-# the caller says that the text can fit (-RequireGated $false), and then the gate is not asked for. A theme name, or -Measure,
-# has the dialog measured: everything that a person has to read or press is inside it.
+# Reads the whole list with the mouse wheel and turns the primary action on. Cancel keeps its default focus all the time. A
+# dialog that is longer than the window shows its gate, and one wheel notch must not open it. The caller says that the text can
+# fit (-RequireGated $false), and then the gate is read when it is there and not asked for. A theme name, or -Measure, has the
+# dialog measured: everything that a person has to read or press is inside it.
 function Read-SandboxPresetConfirmation([string] $Label, [string] $Primary, [string] $Theme = '', [switch] $Measure,
     [bool] $RequireGated = $true) {
     Assert-FocusedId 'CloseButton' "$Label default focus"
@@ -442,7 +447,7 @@ function Assert-SandboxPresetsIdle([int] $Count, [string] $ExpectedTrace, [strin
 
 function Open-SandboxRegistriesConfirmation([switch] $Measure) {
     # Asked before the dialog opens: the text size is the same for the whole journey.
-    $mustBeGated = Test-RegistriesConfirmationMustBeGated
+    $mustBeGated = Test-PresetConfirmationMustBeGated
     Invoke-Button 'SettingsSandboxPresetChoose_PackageRegistries'
     $name = Get-ResourceValue 'SandboxPresetNamePackageRegistries'
     $title = (Get-ResourceValue 'SandboxPresetConsentTitle') -f $name
@@ -527,12 +532,14 @@ function Assert-SandboxPresetsJourney {
     # the dialog says what a wildcard allows.
     $keptHosts = @((Get-SandboxRegistryHosts) + 'example.com' + '*.githubusercontent.com')
     $keptTitle = Get-ResourceValue 'SandboxCustomConsentTitle'
+    $keptMustBeGated = Test-PresetConfirmationMustBeGated
     foreach ($round in 'cancel', 'allow') {
         Invoke-Button 'SettingsSandboxPresetChoose_Custom'
         $null = Wait-ForUi { Visible-Name $keptTitle } 'the confirmation of the kept list'
         Assert-ConsentHostNames 'the confirmation of the kept list' $keptHosts
         Assert-ConsentExplanationHas 'the confirmation of the kept list' (Get-ResourceValue 'SandboxCustomWildcardNote') $true
-        Read-SandboxPresetConfirmation 'the confirmation of the kept list' (Get-ResourceValue 'SandboxPresetConsentPrimary')
+        Read-SandboxPresetConfirmation 'the confirmation of the kept list' (Get-ResourceValue 'SandboxPresetConsentPrimary') `
+            -RequireGated $keptMustBeGated
         if ($round -ceq 'cancel') {
             Send-Chord @() ([uint16] 0x1B)
             $null = Wait-ForUi { -not (Visible-Name $keptTitle) } 'the confirmation of the kept list to close after Escape'

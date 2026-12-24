@@ -330,6 +330,26 @@ public sealed class RevealLooksTests
         Assert.Equal(RevealEnd.None, looks.Ended);
     }
 
+    // The long list at 200% text that the first hosted run of -SandboxDestinations found (ec41c01e): the box that has the focus
+    // (975..1031) is 400 above the row that was just added (1370..1417), and the view of 371 cannot show both. WinUI scrolls for the
+    // caret of the box a frame or two after the focus went there, and its scroll takes the place of the one that the first look asked
+    // for. The looks ask again, and settle on the row.
+    [Fact]
+    public void ARowFarBelowTheBoxThatHasTheFocusIsShownAfterWinUIScrolledBackToTheBox()
+    {
+        var looks = new RevealLooks();
+        static RevealView At(double offset) => new(offset, 371, 2104, 1733, 1370, 1417, 975, null, 1031);
+
+        // The first look finds the view at the box. The smallest scroll that shows the whole row is 1046, and the box leaves.
+        Assert.Equal(new RevealStep(1046, false), looks.Look(At(975)));
+        // The scroll of WinUI for the caret took its place. The view is where the first look found it, which is not the person's.
+        Assert.Equal(new RevealStep(1046, false), looks.Look(At(975)));
+        // The viewer took the request, and the layout is as it was: two quiet looks settle it.
+        Assert.Equal(new RevealStep(null, false), looks.Look(At(1046)));
+        Assert.Equal(new RevealStep(null, true), looks.Look(At(1046)));
+        Assert.Equal(RevealEnd.Settled, looks.Ended);
+    }
+
     [Fact]
     public void AScrollThatTakesTheFieldOutOfViewIsThePersonsEvenWhenTheMessageWasCloseToIt()
     {

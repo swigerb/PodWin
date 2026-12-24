@@ -8,20 +8,22 @@ using PodWin.Presentation;
 namespace PodWin.App;
 
 /// <summary>
-/// Brings one element of the scroll viewer of a form dialog into view when it appears, such as the message under a field,
-/// and keeps it there for a moment while the layout around it settles. The first look comes after a layout pass, because an
-/// element that has just become visible has no layout before it, and a request to bring it into view then has nothing to
-/// bring. What each look decides is <see cref="RevealLooks"/>: it scrolls without animation, and never moves the focus.
+/// Brings one element of the scroll viewer of a form dialog or of a page into view when it appears, such as the message
+/// under a field or the row that was just added, and keeps it there for a moment while the layout around it settles. The
+/// first look comes after a layout pass, because an element that has just become visible has no layout before it, and a
+/// request to bring it into view then has nothing to bring. What each look decides is <see cref="RevealLooks"/>: it scrolls
+/// without animation, and never moves the focus.
 /// </summary>
 /// <remarks>
 /// The looks end when the person takes over, as the reveal of a result bar does (OutcomeBar): a click anywhere in the
-/// dialog, a key that moves the focus or the view (<see cref="RevealKeys"/>), the wheel in the viewer, a scroll that takes
-/// the view away from the message when nothing else explains it (<see cref="ScrollRevealGuard"/>, applied by
-/// <see cref="RevealLooks"/>), and when the dialog closes. A scroll that WinUI makes by itself for the caret or the focus of
-/// the field that a person types in goes toward the message, is not the person's, and is followed by another look. A dialog
-/// is a popup, so its keys and clicks never reach the root of the window, and the dialog is the root of its form. The keys
-/// of typing do not end the looks, because a message appears since the person typed. A key ends only the looks that run,
-/// never a request that has not begun: such a request decides what to show when it begins, from the focus at that time.
+/// dialog or the page, a key that moves the focus or the view (<see cref="RevealKeys"/>), the wheel in the viewer, a scroll
+/// that takes the view away from the message when nothing else explains it (<see cref="ScrollRevealGuard"/>, applied by
+/// <see cref="RevealLooks"/>), and when the dialog closes or the owner of a page stops them. A scroll that WinUI makes by
+/// itself for the caret or the focus of the field that a person types in goes toward the message, is not the person's, and is
+/// followed by another look. A dialog is a popup, so its keys and clicks never reach the root of the window, and the dialog
+/// is the root of its form. The keys of typing do not end the looks, because a message appears since the person typed. A key
+/// ends only the looks that run, never a request that has not begun: such a request decides what to show when it begins,
+/// from the focus at that time.
 /// Nothing is built on the focus events or on the device that they report: GettingFocus names the last device of the person
 /// and not the device of that move, and the moves that WinUI makes by itself keep the focus state of the old focus. What
 /// the focus does is read at each look instead (<see cref="Target"/>.IsWanted). Focus that Narrator or Voice Access moves
@@ -30,7 +32,7 @@ namespace PodWin.App;
 /// </remarks>
 internal sealed class ScrollReveal
 {
-    private readonly ContentDialog dialog;
+    private readonly UIElement root;
     private readonly ScrollViewer viewer;
     // WinUI removes a routed handler by the COM object that it was given, and every new delegate is a new COM object.
     // So the delegates that were added are the ones that are removed.
@@ -47,16 +49,27 @@ internal sealed class ScrollReveal
     /// <param name="viewer">
     /// The viewer that scrolls. Late work runs only while it is in the window, and it is what asks for the queue and the timer.
     /// </param>
-    internal ScrollReveal(ContentDialog dialog, ScrollViewer viewer)
+    internal ScrollReveal(ContentDialog dialog, ScrollViewer viewer) : this((UIElement)dialog, viewer)
     {
-        this.dialog = dialog;
+        dialog.Closed += (_, _) => Stop();
+    }
+
+    /// <param name="root">
+    /// The element that hears every key and click of the place that holds the viewer, such as a page. Whoever owns the reveal
+    /// calls <see cref="Stop"/> when that place is left.
+    /// </param>
+    /// <param name="viewer">
+    /// The viewer that scrolls. Late work runs only while it is in the window, and it is what asks for the queue and the timer.
+    /// </param>
+    internal ScrollReveal(UIElement root, ScrollViewer viewer)
+    {
+        this.root = root;
         this.viewer = viewer;
         pointerInput = PointerInput;
         keyInput = KeyInput;
 #if PODWIN_UI_SMOKE
         trace.Changed = () => AutomationProperties.SetItemStatus(viewer, trace.ToString());
 #endif
-        dialog.Closed += (_, _) => Stop();
         // Unloaded can come late, after the form was loaded again, so it counts only while the form is out of the tree.
         viewer.Unloaded += (_, _) =>
         {
@@ -228,15 +241,15 @@ internal sealed class ScrollReveal
 
     // The dialog hears every click and key of the form, also the ones that a control handled (handledEventsToo), before WinUI
     // acts on them: Tab from a button of the dialog into the form puts the focus into the viewer without a key that the viewer
-    // sees. The wheel only counts in the viewer.
+    // sees. A page is the root of its own viewer and does the same. The wheel only counts in the viewer.
     private void Watch()
     {
         if (watching)
             return;
         watching = true;
         viewer.AddHandler(UIElement.PointerWheelChangedEvent, pointerInput, true);
-        dialog.AddHandler(UIElement.PointerPressedEvent, pointerInput, true);
-        dialog.AddHandler(UIElement.KeyDownEvent, keyInput, true);
+        root.AddHandler(UIElement.PointerPressedEvent, pointerInput, true);
+        root.AddHandler(UIElement.KeyDownEvent, keyInput, true);
     }
 
     private void Unwatch()
@@ -248,8 +261,8 @@ internal sealed class ScrollReveal
         if (AppShutdown.HasBegun)
             return;
         viewer.RemoveHandler(UIElement.PointerWheelChangedEvent, pointerInput);
-        dialog.RemoveHandler(UIElement.PointerPressedEvent, pointerInput);
-        dialog.RemoveHandler(UIElement.KeyDownEvent, keyInput);
+        root.RemoveHandler(UIElement.PointerPressedEvent, pointerInput);
+        root.RemoveHandler(UIElement.KeyDownEvent, keyInput);
     }
 
     // Whoever clicks in the dialog or turns the wheel over the viewer has taken over, handled or not.

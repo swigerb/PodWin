@@ -86,13 +86,13 @@ public sealed class ScrollRevealWiringTests
         Assert.Contains("private readonly KeyEventHandler keyInput;", code, StringComparison.Ordinal);
         Assert.Contains("pointerInput = PointerInput;\n        keyInput = KeyInput;", code, StringComparison.Ordinal);
         // The dialog is a popup, so it is the root of its form: it hears every click and key, also after a control handled them.
-        // The wheel counts only in the viewer.
+        // A page is the root of its own viewer and does the same. The wheel counts only in the viewer.
         Assert.Contains("viewer.AddHandler(UIElement.PointerWheelChangedEvent, pointerInput, true);", watch, StringComparison.Ordinal);
-        Assert.Contains("dialog.AddHandler(UIElement.PointerPressedEvent, pointerInput, true);", watch, StringComparison.Ordinal);
-        Assert.Contains("dialog.AddHandler(UIElement.KeyDownEvent, keyInput, true);", watch, StringComparison.Ordinal);
+        Assert.Contains("root.AddHandler(UIElement.PointerPressedEvent, pointerInput, true);", watch, StringComparison.Ordinal);
+        Assert.Contains("root.AddHandler(UIElement.KeyDownEvent, keyInput, true);", watch, StringComparison.Ordinal);
         Assert.Contains("viewer.RemoveHandler(UIElement.PointerWheelChangedEvent, pointerInput);", unwatch, StringComparison.Ordinal);
-        Assert.Contains("dialog.RemoveHandler(UIElement.PointerPressedEvent, pointerInput);", unwatch, StringComparison.Ordinal);
-        Assert.Contains("dialog.RemoveHandler(UIElement.KeyDownEvent, keyInput);", unwatch, StringComparison.Ordinal);
+        Assert.Contains("root.RemoveHandler(UIElement.PointerPressedEvent, pointerInput);", unwatch, StringComparison.Ordinal);
+        Assert.Contains("root.RemoveHandler(UIElement.KeyDownEvent, keyInput);", unwatch, StringComparison.Ordinal);
         Assert.Contains("if (AppShutdown.HasBegun)", unwatch, StringComparison.Ordinal);
         Assert.True(unwatch.IndexOf("if (AppShutdown.HasBegun)", StringComparison.Ordinal) <
             unwatch.IndexOf("RemoveHandler(", StringComparison.Ordinal));

@@ -287,9 +287,9 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("Assert-FocusedId 'SettingsSandboxPresetUpdateReview'",
             FunctionBody(script, "function Assert-SandboxPresetUpdateNotice("), StringComparison.Ordinal);
 
-        // The dialogs of a changed list and of the saved list are longer than the window at its smallest, so they must be gated; one
-        // wheel notch must not open the gate, and everything that a person has to read or press is inside the dialog. The dialog
-        // of Package Registries Only is the shortest and can fit at 100% text: it is gated only at larger text.
+        // The dialog of a changed list is longer than the window at its smallest at every size, so it must be gated; one wheel notch
+        // must not open the gate, and everything that a person has to read or press is inside the dialog. The dialogs of Package
+        // Registries Only and of the saved list can fit at 100% text: they are gated at 200% text only.
         var read = FunctionBody(script, "function Read-SandboxPresetConfirmation(");
         AssertOrdered(read,
         [
@@ -481,30 +481,36 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal("failed", cases["focus elsewhere"]);
     }
 
-    // The dialog of Package Registries Only is the shortest of the three and can fit the smallest window at 100% text. Its gate is
-    // required at 200% text only; the dialogs of a changed list and of the saved list always require it.
+    // The dialog of the changed list is longer than the window at every size and always requires its gate. The dialogs of Package
+    // Registries Only and of the saved list fit the smallest window at 100% text (the hosted run of ec41c01e showed it for both), so
+    // they require it at 200% text only.
     [Fact]
-    public async Task TheGateOfThePlainPresetDialogIsRequiredAtTwoHundredPercentTextOnlyAndTheOtherTwoAlwaysRequireIt()
+    public async Task OnlyTheDialogOfTheChangedListRequiresItsGateAtEverySizeAndTheOtherTwoRequireItAtTwoHundredPercentTextOnly()
     {
         var script = File.ReadAllText(HarnessSource.ExpandedSourcePath()).ReplaceLineEndings("\n");
         var open = FunctionBody(script, "function Open-SandboxRegistriesConfirmation(");
         AssertOrdered(open,
         [
-            "$mustBeGated = Test-RegistriesConfirmationMustBeGated",
+            "$mustBeGated = Test-PresetConfirmationMustBeGated",
             "Invoke-Button 'SettingsSandboxPresetChoose_PackageRegistries'",
             "-Measure:$Measure -RequireGated $mustBeGated"
         ], "the plain preset dialog");
         Assert.DoesNotContain("-RequireGated", FunctionBody(script, "function Assert-SandboxPresetUpdateNotice("),
             StringComparison.Ordinal);
-        var presets = FunctionBody(script, "function Assert-SandboxPresetsJourney {");
-        Assert.DoesNotContain("-RequireGated", presets, StringComparison.Ordinal);
+        AssertOrdered(FunctionBody(script, "function Assert-SandboxPresetsJourney {"),
+        [
+            "$keptMustBeGated = Test-PresetConfirmationMustBeGated",
+            "foreach ($round in 'cancel', 'allow')",
+            "Read-SandboxPresetConfirmation 'the confirmation of the kept list'",
+            "-RequireGated $keptMustBeGated"
+        ], "the kept list");
 
         var run = await RunExtractedHarnessFunctionsAsync(
-            ["Test-RegistriesConfirmationMustBeGated"],
+            ["Test-PresetConfirmationMustBeGated"],
             """
             function Case([string] $Name, [double] $Text) {
                 function Get-NativeScale { [pscustomobject]@{ Text = $Text } }
-                "$Name=$(Test-RegistriesConfirmationMustBeGated)"
+                "$Name=$(Test-PresetConfirmationMustBeGated)"
             }
             Case 'at 100 percent text' 1.0
             Case 'at 125 percent text' 1.25
