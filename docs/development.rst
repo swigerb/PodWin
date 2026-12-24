@@ -1597,6 +1597,17 @@ the terminal hint when stderr is shown alone. ``-ContainerDetails`` brings the s
 view before it types in it, and waits for the match count to be on screen, because a dialog that
 scrolls to a box that was out of view is still moving when the count appears.
 
+The rows of the Overview cards of Container details come from an ``ItemsRepeater``, which holds only the
+rows near the part that shows, and UI Automation does not see the others. After the published ports the
+dialog shows a part far from the first rows, and a plain wait for the **Created** row can look for the
+whole timeout and never find it, most often at 200 percent text with High Contrast. ``-ContainerDetails``
+finds that row through ``Find-RuntimeImageRow``: while the row is missing and the Overview is away from its
+top, the lookup asks the Overview to go to its top, as a person scrolls up, and the wait that called it
+looks again until the row is on screen and has settled. A row that the card holds is returned without
+moving anything, and the checks that follow, the localized text, the raw timestamp and the bounds, are the
+same as before. Tests run the lookup and the wait against fake elements in Windows PowerShell and pin the
+order of those checks.
+
 ``ContainerLogsViewModel.StartAsync`` replaces a stream that ended by itself or whose source failed, so
 **Follow** works after **Log stream ended** and after **Log following failed**, when **Stop** is off.
 PodWin never reads again by itself: **Follow** is the person's own request, and it goes through the
