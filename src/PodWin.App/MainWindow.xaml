@@ -10,6 +10,10 @@
           PreviewKeyDown="Root_PreviewKeyDown" KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.Resources>
             <Style x:Key="FlyoutAccentButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}" />
+            <!-- WinUI applies its implicit ContentDialog style, the Windows 11 look, to ContentDialog and not to a class that derives
+                 from it. DialogTheme gives this one to every such dialog, because code of the app can't read the application
+                 resources. -->
+            <Style x:Key="PodWinContentDialogStyle" TargetType="ContentDialog" BasedOn="{StaticResource DefaultContentDialogStyle}" />
         </Grid.Resources>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
