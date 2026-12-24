@@ -24,9 +24,14 @@ public sealed class SwitchedOffFeatureTextTests
     // the feature, so a rename in the app can't leave a row behind. A list of words can't know every wording, so the
     // sentences of ARewordedOfferIsFoundWhileItsFeatureIsOffAndALookAlikeIsNot are kept as data: when a word gets
     // lost, its sentence is no longer found and that test fails. A row with Proven is on by the rule above, from its table.
+    // OffNote is the one line that may name the feature while it is off, because it says exactly that.
     private sealed record Row(
         string Feature, Func<bool> IsOn, string[] Words, string[] Labels, string[]? SameLine = null,
-        Func<IEnumerable<(RuntimeArchitecture Architecture, string SdkVersion)>>? Proven = null);
+        Func<IEnumerable<(RuntimeArchitecture Architecture, string SdkVersion)>>? Proven = null, string? OffNote = null);
+
+    private const string loadIsOff =
+        "- **Load archive…** is turned off in 2.0.0. In 1.6.0 it worked on x64 PCs with Windows 11 build 26300. PodWin turns " +
+        "it on again once it has passed its check with the new WSL Containers SDK.";
 
     private static readonly Row[] rows =
     [
@@ -34,7 +39,7 @@ public sealed class SwitchedOffFeatureTextTests
             ["archive", "saved image", "Archiv laden", "aus einem Archiv", "gespeichertes Image", "gespeicherte Images",
                 "cargar archivo", "cargar un archivo", "imagen guardada", "imágenes guardadas", "アーカイブ",
                 ".tar", "tar file", "tarファイル", "Archiv ", "Archiv.", "Cargue un archivo"],
-            ["ImagesLoadOpenButton.Content"]),
+            ["ImagesLoadOpenButton.Content"]) with { OffNote = loadIsOff },
         ProvenPerPc("Local tags", TagHosts,
             ["local tag", "tagging", "Lokales Tag", "Lokale Tags", "etiqueta local", "etiquetas locales",
                 "étiquette locale", "étiquettes locales", "ローカル タグ", "ローカルタグ",
@@ -130,6 +135,17 @@ public sealed class SwitchedOffFeatureTextTests
             "The labels of the features that ship off differ between the table of this class and $offFeatureLabelKeys in " +
             $@"tools\Capture-SyntheticScreenshots.ps1. Table: {string.Join(", ", inTheTable)}. Tool: {string.Join(", ", inTheTool)}.");
         Assert.Equal(["Sandbox trial on Arm64"], rows.Where(row => row.SameLine is not null).Select(row => row.Feature));
+    }
+
+    // 1.6.0 had Load archive on one type of PC. Whoever used it there learns from the notes of 2.0.0 that it is off, and why.
+    [Fact]
+    public void TheNotesSayThatLoadArchiveIsOffAndOnlyInTheirOwnLine()
+    {
+        var row = rows.Single(candidate => candidate.Feature == "Load archive") with { IsOn = () => false };
+
+        Assert.Contains(loadIsOff, SourceTree.Read("release-notes/2.0.0.md").ReplaceLineEndings("\n").Split('\n'));
+        Assert.Empty(Offered([row], [("test", loadIsOff)]));
+        Assert.Single(Offered([row], [("test", loadIsOff + " Load archives on any PC.")]));
     }
 
     [Theory]
@@ -272,7 +288,7 @@ public sealed class SwitchedOffFeatureTextTests
         var offers = new List<string>();
         var texts = lines.ToArray();
         foreach (var row in table.Where(row => !row.IsOn()))
-        foreach (var (source, line) in texts.Where(entry => Offers(row, entry.Line)))
+        foreach (var (source, line) in texts.Where(entry => entry.Line.Trim() != row.OffNote && Offers(row, entry.Line)))
             offers.Add($"{row.Feature}: {source}: {line.Trim()}");
         return offers;
     }
