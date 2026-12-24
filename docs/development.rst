@@ -270,7 +270,10 @@ other names give the other results: ``zz-race`` exists in WSLc but not in the li
 changed), ``zz-unknown`` gets no answer (unknown, and the list is read once), ``zz-lag`` is left out of the
 first list read (the warning that the list doesn't show it yet, and one **Refresh inventory** settles it) and
 ``zz-refresh-fails`` fails the first list read (the failed-refresh warning, which is also checked at 900 x 640,
-and one **Refresh inventory** settles it). ``NativeSmokeNetworkCreateTests`` runs the same services on the same
+and one **Refresh inventory** settles it). The read that settles the result is the first time that the list shows the
+row, and the page brings it into view as it does when the list was read at once, so the harness requires the row in view
+after both of these reads. At 200% text the list shows three rows, and the fourth is below the visible part until the
+page scrolls to it. ``NativeSmokeNetworkCreateTests`` runs the same services on the same
 fake and pins each of these traces and read counts in the script.
 The same run then connects and disconnects containers. In this launch only, the owned fake holds seven more
 containers: ``smoke-web`` (running on the bridge, publishing ``127.0.0.1:8081`` to ``80/tcp``), ``smoke-stopped``
@@ -522,7 +525,11 @@ requested.
 It checks the stable row name, opens details with one exact inspect dispatch,
 verifies option, label, and status values are redacted, then proves the explicit
 Reveal action changes only the open dialog by reopening details and requiring
-the values to be redacted again. It then disconnects and requires the list and
+the values to be redacted again. The count line of the page (state and count in one line, one line high, at the edge of
+the filter) can lie below the buttons and the notice, outside the area that the page caps for its controls, as at 200%
+text in the pseudo-locale in the smallest window. ``Assert-VolumesSnapshotCaption`` reads down that area from its top to its
+end, as a person does, where the count line (the last element) is whole, because UI Automation reports only the part of an
+element that shows. It measures the line there against the filter and puts the area back. It then disconnects and requires the list and
 details action to clear, reconnects, and requires the page to remain not read
 without stale rows until the next Refresh. It then deletes ``smoke-volume`` with a list read that
 fails once, as described above.
@@ -531,7 +538,9 @@ text and the page text ``VolumesCreateNotice`` give the owner reason, and nothin
 creates and connects the PodWin session through the session flyout, as a person does, opens the Volumes page and reads
 its list. The fake gives that session the same answers and the same trace names as UI smoke, and the owner is only
 registered once the create flow ran. The Create journey counts from the ``Reads`` and ``Trace`` that the page reports
-at that point, because making the session adds calls that the script doesn't spell out.
+at that point, because making the session adds calls that the script doesn't spell out. That session is still running when the
+run ends, so the close at the end asks "Close PodWin and release its session?", and the harness answers it with the primary
+button, as it does in the other scenarios that hold an owned session; ``-OwnedSession`` proves that dialog.
 The last part of the journey creates volumes in the PodWin session through **Create volume…**, with ``zz-`` names that sort after
 the synthetic rows. It runs at the window size of the run, and the form check runs again at 900 x 640 and
 puts the window back. The form refuses a taken name, the same name in other capitals and ``-bad``
@@ -541,12 +550,18 @@ in each review, the review of a guest volume and of a 10 GB VHD volume name ever
 ``PodWin``, and the VHD
 review also names the exact bytes and the fixture's 8 GB of free space), and Cancel dispatches nothing. Then it creates
 a guest volume (``zz-guest``) and a 4 GB VHD volume (``zz-vhd``), and requires the success result, one dispatch
-each, and the new row selected, in view, with the driver that WSLc lists and a **Delete** action that is on.
+each, and the new row selected, in view, with the driver that WSLc lists and a **Delete** action that is on. Where the
+list is too narrow for its columns, as at 200% text, the rows stack and show only their name and path, with the driver
+behind the button that opens the other fields, so there the driver is read from the accessible name of the row, which
+says it at every size (``Assert-NewVolumeRowDriver``).
 It creates names for the other results: ``zz-race`` exists in WSLc but not in the list (already exists, nothing
 changed), ``zz-unknown`` gets no answer (unknown, and the list is read once), ``zz-lag`` is left out of the first list
 read (the warning that the list doesn't show it yet, and one **Refresh inventory** settles it) and ``zz-refresh-fails``
 fails the first list read (the failed-refresh warning, which is also checked at 900 x 640, and one **Refresh inventory**
-settles it). Every step compares the exact ordered trace, so no command is repeated. ``NativeSmokeVolumeCreateTests``
+settles it). The read that settles the result is the first time that the list shows the row, and the page selects it and
+brings it into view as it does when the list was read at once, so the same row check follows both of these reads. At 200%
+text the list shows only a few rows, and a row far down the list is below the visible part until the page scrolls to it.
+Every step compares the exact ordered trace, so no command is repeated. ``NativeSmokeVolumeCreateTests``
 runs the same services on the same fake, in the PodWin session, and pins each of these traces and read counts in the
 script, counted from that baseline. It runs
 alone except with ``-MinimumSize``. Only a confirmed Delete or a confirmed Create volume review dispatches a volume mutation:
@@ -864,7 +879,9 @@ is. A routed handler is removed with the delegate that was added, never with a
 new one. The native smoke scenarios close PodWin at their end, in some of them
 within 1.5 seconds after a result, and require exit code zero. The -Volumes
 scenario ends with the check that clears the filter of the count line, so PodWin
-closes while that line waits its 400 ms to be read. Every run says how long after
+is asked to close while that line waits its 400 ms to be read. The session that
+its Create journey made is released at that close, and the harness answers the
+consent that asks, so the app itself closes a moment after that wait. Every run says how long after
 the last result, and after the last marked status line, it closed, and whether that
 was inside the wait (a PASS) or after it (a NOTE).
 

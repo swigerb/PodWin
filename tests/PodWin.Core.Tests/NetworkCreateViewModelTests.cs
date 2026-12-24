@@ -840,6 +840,94 @@ public sealed class NetworkCreateViewModelTests
             "Inventory refreshed.", false), model.Outcome.Current);
     }
 
+    // The page scrolls to a new row only when it is told. A create whose list read worked at once tells it, and so does the
+    // read that settles a create whose list read failed.
+    [Fact]
+    public async Task TheReadThatSettlesACreateWhoseListReadFailedShowsTheNewRowOnceAndFromTheFinalList()
+    {
+        var clock = new Clock();
+        var model = ReadyModel(clock, "alpha");
+        var shown = new List<NetworkListItem>();
+        model.CreatedRowShown += (_, row) => shown.Add(row);
+        await model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.Succeeded, false, "beta")),
+            _ => throw new IOException("Inventory refresh failed."),
+            capable, default);
+        Assert.Empty(shown);
+
+        clock.Advance();
+        await model.RefreshAsync(capable, new Consent(true), (_, _, _) => Task.FromResult(Inventory("alpha", "beta")), default);
+
+        // The page is asked about a row of the list that is on screen now, not about one that the last pass replaced.
+        var row = Assert.Single(shown);
+        Assert.Equal("beta", row.Name);
+        Assert.Contains(row, model.Items, ReferenceEqualityComparer.Instance);
+        Assert.Equal(new(OutcomeSeverity.Success, "Network beta created", "Inventory refreshed.", false),
+            model.Outcome.Current);
+
+        // A read after that is no news about the create.
+        clock.Advance();
+        await model.RefreshAsync(capable, new Consent(true), (_, _, _) => Task.FromResult(Inventory("alpha", "beta")), default);
+        Assert.Single(shown);
+    }
+
+    [Fact]
+    public async Task TheReadThatSettlesACreateClearsAFilterThatHidesTheNewRow()
+    {
+        var clock = new Clock();
+        var model = ReadyModel(clock, "alpha");
+        NetworkListItem? shown = null;
+        model.CreatedRowShown += (_, row) => shown = row;
+        await model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.Succeeded, false, "beta")),
+            _ => throw new IOException("Inventory refresh failed."),
+            capable, default);
+        model.SearchText = "alpha";
+
+        clock.Advance();
+        await model.RefreshAsync(capable, new Consent(true), (_, _, _) => Task.FromResult(Inventory("alpha", "beta")), default);
+
+        Assert.Equal("", model.SearchText);
+        Assert.Equal(2, model.Items.Count);
+        Assert.Equal("beta", shown!.Name);
+        Assert.Contains(shown, model.Items, ReferenceEqualityComparer.Instance);
+    }
+
+    [Fact]
+    public async Task AReadThatDoesNotSettleACreateAsCreatedShowsNoRow()
+    {
+        var clock = new Clock();
+        var model = ReadyModel(clock, "alpha");
+        var shown = 0;
+        model.CreatedRowShown += (_, _) => shown++;
+
+        // The list that lags still lacks the network when it is read again.
+        await model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.Succeeded, false, "beta")),
+            _ => Task.FromResult(Inventory("alpha")),
+            capable, default);
+        clock.Advance();
+        await model.RefreshAsync(capable, new Consent(true), (_, _, _) => Task.FromResult(Inventory("alpha")), default);
+        Assert.Equal(0, shown);
+
+        // A result that WSLc left unknown is never called created, also when the list shows the network.
+        await model.CreateAsync(
+            new("gamma"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => throw new TimeoutException(),
+            _ => throw new IOException("Inventory refresh failed."),
+            capable, default);
+        clock.Advance();
+        await model.RefreshAsync(capable, new Consent(true), (_, _, _) => Task.FromResult(Inventory("alpha", "gamma")), default);
+        Assert.Equal(0, shown);
+    }
+
     [Theory]
     [InlineData(true, "PodWin couldn't confirm whether WSLc created beta. The list shows it. Inventory refreshed.")]
     [InlineData(false, "PodWin couldn't confirm whether WSLc created beta. The list doesn't show it. Inventory refreshed.")]
