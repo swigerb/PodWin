@@ -95,9 +95,12 @@ public sealed class HumanSandboxTrialProbeReviewTests
                      "AutomationProperties.SetName(probes, header);", "\"HumanSandboxTrialProbe\"",
                      "HumanSandboxTrialText.ProbeChoice(strings, option.Probe!)",
                      // A choice is long at 200 percent text, so it wraps: neither the choice on screen nor one in the list is cut off.
-                     // The template is markup of the design resources, which the build checks.
-                     "ItemTemplate = (DataTemplate)Application.Current.Resources[wrappedChoiceTemplateKey],",
+                     // The template is markup of the design resources, which the build checks. The app never reaches for the
+                     // application-wide resources, so the review loads that file for it.
+                     "ItemTemplate = WrappedChoiceTemplate(),",
                      "private const string wrappedChoiceTemplateKey = \"PodWinWrappedChoiceItemTemplate\";",
+                     "new(\"ms-appx:///Styles/DesignResources.xaml\")",
+                     "(DataTemplate)new ResourceDictionary { Source = designResources }[wrappedChoiceTemplateKey];",
                      "if (choice.TrySelect(probes.SelectedIndex))",
                      "panel.Show(choice.Current.Confirmation);", "dialog.Content = panel;"
                  })
@@ -106,7 +109,8 @@ public sealed class HumanSandboxTrialProbeReviewTests
         // parsed when the review opens: it would fail only when somebody opens it.
         foreach (var forbidden in new[]
                  {
-                     "TextBox", "IsEditable", "AutoSuggestBox", "TextChanged", "RichEditBox", "PasswordBox", "XamlReader", "Markup;"
+                     "TextBox", "IsEditable", "AutoSuggestBox", "TextChanged", "RichEditBox", "PasswordBox", "XamlReader", "Markup;",
+                     "Application.Current"
                  })
             Assert.DoesNotContain(forbidden, source, StringComparison.Ordinal);
     }
@@ -127,6 +131,9 @@ public sealed class HumanSandboxTrialProbeReviewTests
         Assert.Equal(presentation + "TextBlock", text.Name);
         Assert.Equal("{Binding}", (string?)text.Attribute("Text"));
         Assert.Equal("Wrap", (string?)text.Attribute("TextWrapping"));
+        // The review loads that very file by its package path.
+        Assert.Contains("\"ms-appx:///Styles/DesignResources.xaml\"",
+            SourceTree.Read(@"src\PodWin.App\HumanSandboxTrialReview.cs"), StringComparison.Ordinal);
         Assert.Contains("\"PodWinWrappedChoiceItemTemplate\"",
             SourceTree.Read(@"src\PodWin.App\HumanSandboxTrialReview.cs"), StringComparison.Ordinal);
     }
