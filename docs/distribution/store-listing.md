@@ -35,14 +35,14 @@ available in the submitted listing.
 | Category | Exact | Developer tools |
 | Pricing | Exact | Free |
 | Package identity | Exact | MightyB.PodWin |
-| Package version | First section cannot be 0; fourth section must be 0 | 1.6.0.0 |
+| Package version | First section cannot be 0; fourth section must be 0 | 2.0.0.0 |
 | Store package minimum | Read from the Store `TargetDeviceFamily` in `src\PodWin.App\PodWin.App.csproj` | Windows 11 24H2 (build 26100); `10.0.26100.0` |
 | Package architecture | Exact for the first upload | Native x64 and Arm64 packages |
 | Short description | Up to 1,000 characters; 270 or fewer recommended | Use the short description below |
 | Description | Up to 10,000 characters; plain text; no URLs | Use the full description below |
 | Product features | Up to 20 bullets; 200 characters per bullet | Use the product features below |
 | Keywords, formerly Search terms | Up to 7 terms; 40 characters per term; 21 words or fewer | Use the keywords below |
-| What's new in this version | Up to 1,500 characters | Use the 1.6.0 release notes below |
+| What's new in this version | Up to 1,500 characters | Use the 2.0.0 release notes below |
 | Website | Dedicated field | https://podwin.app |
 | Support contact / email | Dedicated field | support@podwin.app |
 | Privacy policy URL | Dedicated field | https://podwin.app/privacy |
@@ -70,23 +70,29 @@ allowed.
 ```text
 PodWin is a free, native Windows 11 app for running and managing Linux containers with WSLc, the container feature in Windows Subsystem for Linux (WSL). WSL comes from Microsoft and is installed separately.
 
-Pull an image, run it, follow its logs, and open it in your browser without typing a command. PodWin shows you exactly what it will do and asks before it downloads, runs, changes, or deletes anything.
+Pick an image, run it, follow its logs, and open it in your browser without typing a command. PodWin shows you exactly what it will do and asks before it downloads, runs, changes, or deletes anything.
+
+START QUICKLY
+• Choose a checked starter image, or search a public registry
+• Pull and run a service such as NGINX or PostgreSQL in one flow
+• Save your run settings as a preset
 
 RUN AND MANAGE CONTAINERS
-• Pull public images and run them with a name, arguments, and a local port
-• Start, stop, restart, and delete containers
-• Open a container's web page in your browser
+• Run with ports, environment values, folders, volumes, and a restart policy
+• Start, stop, restart, and delete containers, and open their web pages in your browser
+• Copy files between Windows and a container
+• Create networks and volumes, and connect containers to a network
 • Try an image in a sandbox with networking off (supported x64 PCs only)
-• Remove images, volumes, and networks you no longer need
 
 FIND PROBLEMS FASTER
-• Follow, search, and save container logs
-• See a snapshot of CPU and memory use
-• Watch session events as they happen
+• See which containers are healthy
+• Follow, filter, search, and save container logs
+• Watch CPU and memory use live, and session events as they happen
 • Check ports, mounts, and networks. Environment values stay hidden until you reveal them
+• See how much disk space your sessions and sandboxes use
 
 SANDBOXES FOR AI CODING AGENTS
-• Connect a local coding agent through the Model Context Protocol (MCP)
+• Connect GitHub Copilot, Visual Studio Code, Claude Desktop, or another agent through the Model Context Protocol (MCP)
 • Each sandbox is a separate Linux container with networking turned off
 • You approve every sandbox and every command. An agent's request never counts as your consent
 • Stop a sandbox with one click, with no extra prompt
@@ -113,57 +119,57 @@ SYSTEM REQUIREMENTS
 PodWin is developed by Brian Swiger and published by MightyB.
 ```
 
-**Character count:** 2425. **Limit:** 10,000 characters.
+**Character count:** 2795. **Limit:** 10,000 characters.
 
 ### Product features
 
 ```text
-Pull public container images
-Run an image with a name, arguments, and a local port
+Choose from checked starter images or search a public registry
+Pull and run a service in one flow
+Run with ports, environment values, folders, volumes, and a restart policy
+Save run settings as presets
 Start, stop, restart, and delete containers
 Open a container's web page in your browser
-Follow, search, and save container logs
-See a snapshot of CPU and memory use
+Copy files between Windows and a container
+See which containers are healthy
+Follow, filter, search, and save container logs
+Watch CPU and memory use live
 Watch session events as they happen
-Check ports, mounts, and networks
-Environment values stay hidden until you reveal them
+Create networks and volumes
 Remove unused images, volumes, and networks
+See how much disk space sessions and sandboxes use
 Try an image in a sandbox with networking off (supported x64 PCs)
-Give a local AI coding agent a sandbox through MCP
-Approve every agent sandbox and command yourself
-Stop an agent sandbox with one click
-Review the exact change before you confirm it
+Give a local AI coding agent a sandbox, and approve every command
 No account and no telemetry
-Native Windows 11 design in light, dark, or high contrast
-Keyboard shortcuts and a command palette (Ctrl+K)
+Native Windows 11 design in light, dark, or high contrast, readable at 200% text size
 Available in English, German, Spanish, French, and Japanese
 Built-in User Guide that works offline
 ```
 
-**Character counts:** 20 entries; 879 characters total without newlines; each
+**Character counts:** 20 entries; 928 characters total without newlines; each
 entry is 200 characters or fewer.
 **Limit:** 20 entries; 200 characters per entry.
 
 | Product feature | Characters |
 |---|---:|
-| Pull public container images | 28 |
-| Run an image with a name, arguments, and a local port | 53 |
+| Choose from checked starter images or search a public registry | 62 |
+| Pull and run a service in one flow | 34 |
+| Run with ports, environment values, folders, volumes, and a restart policy | 74 |
+| Save run settings as presets | 28 |
 | Start, stop, restart, and delete containers | 43 |
 | Open a container's web page in your browser | 43 |
-| Follow, search, and save container logs | 39 |
-| See a snapshot of CPU and memory use | 36 |
+| Copy files between Windows and a container | 42 |
+| See which containers are healthy | 32 |
+| Follow, filter, search, and save container logs | 47 |
+| Watch CPU and memory use live | 29 |
 | Watch session events as they happen | 35 |
-| Check ports, mounts, and networks | 33 |
-| Environment values stay hidden until you reveal them | 52 |
+| Create networks and volumes | 27 |
 | Remove unused images, volumes, and networks | 43 |
+| See how much disk space sessions and sandboxes use | 50 |
 | Try an image in a sandbox with networking off (supported x64 PCs) | 65 |
-| Give a local AI coding agent a sandbox through MCP | 50 |
-| Approve every agent sandbox and command yourself | 48 |
-| Stop an agent sandbox with one click | 36 |
-| Review the exact change before you confirm it | 45 |
+| Give a local AI coding agent a sandbox, and approve every command | 65 |
 | No account and no telemetry | 27 |
-| Native Windows 11 design in light, dark, or high contrast | 57 |
-| Keyboard shortcuts and a command palette (Ctrl+K) | 49 |
+| Native Windows 11 design in light, dark, or high contrast, readable at 200% text size | 85 |
 | Available in English, German, Spanish, French, and Japanese | 59 |
 | Built-in User Guide that works offline | 38 |
 
@@ -195,10 +201,20 @@ OCI containers
 ### What's new
 
 ```text
-PodWin 1.6.0 is available through the Microsoft Store, the supported public distribution channel. The interface is now available in English, German, Spanish, French and Japanese, follows your Windows display language and falls back to English for other languages. A failed agent sandbox creation is now announced reliably on the Agent Sandboxes page. Logs Follow waits briefly for newest output before Stop, so the last lines are less likely to be cut off. Consent dialogs stop moving focus to Cancel three seconds after first focusing it, so they never pull focus away from where you or Narrator put it. The Container Stop, Restart and Delete and Image Remove and Prune confirmations now open with keyboard focus on Cancel, the safe default. On PCs with an unrecognized processor architecture, PodWin shows an honest status instead of an invisible checklist item.
+PodWin 2.0 makes it easier to find, run and manage containers.
+
+• Start from a list of safe starter images, or search a registry. PodWin contacts a registry only after you allow it.
+• Pull and run a service such as NGINX or PostgreSQL in one flow. You review each step.
+• Run with more ports, environment values, folders, volumes and a restart policy, and save the settings as a preset.
+• Set up your first session with one confirmation. Switch between sessions without disconnecting first.
+• Create networks and volumes, and connect containers to a network.
+• See a container's health, copy files in and out, watch live CPU and memory use, and filter logs.
+• See how much disk space sessions and sandboxes use, and remove several retained sandboxes at once.
+• Connect GitHub Copilot, Visual Studio Code or Claude Desktop with a ready-made configuration.
+• Lists and dialogs stay readable at 200% text size.
 ```
 
-**Character count:** 864. **Limit:** 1,500 characters.
+**Character count:** 907. **Limit:** 1,500 characters.
 
 ### Website
 
@@ -426,10 +442,10 @@ This document assigns no regional age rating.
 | Paste-ready block | Characters | Limit |
 |---|---:|---:|
 | Short description | 232 | 270 recommended; 1,000 allowed |
-| Description | 2425 | 10,000 |
-| Product features | 20 entries; 879 characters without newlines | 20 entries; 200 per entry |
+| Description | 2795 | 10,000 |
+| Product features | 20 entries; 928 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
-| What's new | 864 | 1,500 characters |
+| What's new | 907 | 1,500 characters |
 | Website | 18 | Exact field value |
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |
@@ -534,10 +550,10 @@ Testing instructions:
 4. No login credentials, paid subscriptions, or external accounts are required.
 ```
 
-## Previous release notes (1.4.1)
+## Previous release notes (1.6.0)
 
 ```text
-PodWin 1.4.1 no longer blocks newer WSLc versions or newer Windows builds. It requires WSLc client 3.0.3 or later and was tested with WSLc 3.0.3 through 3.0.5. After successful discovery, PodWin shows an informational notice if the client is newer than 3.0.5 or the Windows build is newer than the builds PodWin reviewed. PodWin from the Microsoft Store requires Windows 11 build 26100 or later and runs on x64 and Arm64 PCs. The SDK's three-build restriction does not apply to WSLc command-line features such as container, image and volume lists, logs, and image and volume removal. Container start, stop, restart and delete still require WSLc client 3.0.3 or later. These actions, PodWin-owned sessions, image pulls and Agent Sandboxes also require all of the following: Windows 11 build 26100 or later; PodWin's built-in WSLc SDK at exactly version 3.0.3; and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200, or 3.0.3 or later on later builds. All other conditions, including consent and ownership requirements, still apply.
+PodWin 1.6.0 is available through the Microsoft Store, the supported public distribution channel. The interface is now available in English, German, Spanish, French and Japanese, follows your Windows display language and falls back to English for other languages. A failed agent sandbox creation is now announced reliably on the Agent Sandboxes page. Logs Follow waits briefly for newest output before Stop, so the last lines are less likely to be cut off. Consent dialogs stop moving focus to Cancel three seconds after first focusing it, so they never pull focus away from where you or Narrator put it. The Container Stop, Restart and Delete and Image Remove and Prune confirmations now open with keyboard focus on Cancel, the safe default. On PCs with an unrecognized processor architecture, PodWin shows an honest status instead of an invisible checklist item.
 ```
 
 ## Sources

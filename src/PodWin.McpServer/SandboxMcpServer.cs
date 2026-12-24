@@ -38,7 +38,7 @@ public static class SandboxMcpServer
             ServerInfo = new()
             {
                 Name = "PodWin",
-                Version = typeof(SandboxMcpServer).Assembly.GetName().Version?.ToString(3) ?? "1.6.0"
+                Version = typeof(SandboxMcpServer).Assembly.GetName().Version?.ToString(3) ?? "2.0.0"
             },
             ProtocolVersion = SandboxToolSchemas.ProtocolVersion,
             InitializationTimeout = TimeSpan.FromSeconds(10),

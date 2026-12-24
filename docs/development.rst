@@ -751,7 +751,7 @@ Each Release publish explicitly targets its runtime (``win-x64`` or
 fails unless every ``Resources.resw`` key for each approved locale is present
 with its exact value and no unapproved language candidate exists. The
 ``PodWinApprovedLocales`` property in ``src\PodWin.App\PodWin.App.csproj`` is
-the release gate; 1.6.0 ships en-US, de-DE, es-ES, fr-FR, and ja-JP. On x64,
+the release gate; 2.0.0 ships en-US, de-DE, es-ES, fr-FR, and ja-JP. On x64,
 ``tools\Test-PriResourcesGate.ps1`` proves the check rejects changed, extra,
 removed, unapproved-locale, and corrupt input. This does not replace native
 ARM64 or clean-machine release acceptance.
@@ -763,7 +763,13 @@ against the Store build, including ``-Maximize``, ``-AltF4Close``,
 ``-RetainedReusableCancelRaceClose``, ``-RetainedReusableClose``,
 ``-RetainedStorage``, ``-AgentSandboxKill``, ``-OwnedSession``,
 ``-OwnedStartFailure``, and ``-ImagePull``. Only the legacy ``-UpdateRestart`` and
-``-UpdateRestartFailure`` checks run against the Direct build. The job also builds
+``-UpdateRestartFailure`` checks run against the Direct build. The second smoke
+step also runs 17 journeys of ``ui-journeys.yml``, so that a manual run covers
+them on ARM64. A few journeys of that workflow don't fit the time limit of the
+step and don't run on ARM64; the comment above the step names them and gives
+the numbers. ``MaintenanceWorkflowContractTests`` fails when a journey of that
+workflow runs in neither smoke step and isn't named in that comment, so a new
+journey can't skip ARM64 unnoticed. The job also builds
 the Store production assembly without a package, so the payload gate can compare
 each smoke build with its production build. Direct Release and Store payloads must
 exclude the fake types, the fake startup task, and the smoke launch arguments. The
@@ -824,7 +830,7 @@ Create unsigned local preview packages::
 
     .\tools\Package-Direct.ps1 -AllowUnsignedPreview
 
-The script defaults to product version ``1.6.0`` and accepts ``-Version`` for a
+The script defaults to product version ``2.0.0`` and accepts ``-Version`` for a
 different reviewed preview. The release workflow instead derives its version
 from the owner-created tag. The script refuses to reuse an existing publish
 folder. Generated outputs live under artifacts and are excluded from Git. Do
@@ -1741,6 +1747,10 @@ check with its own combination. Today the table has one row, x64 with Windows bu
 that check is repeated. ``ImageLoadUnavailableReason`` names the first part that keeps
 Load off. A newer WSLc version does not turn Load off.
 
+While a feature is off, no Store text and no release note of the version may offer it.
+``SwitchedOffFeatureTextTests`` makes that check for Load, tags and every other feature that
+ships off; add one row to its table for each new one.
+
 ``ImageTagQualification`` is the same kind of table for tagging an image, and it is the only
 switch. It is empty, so the tag menu entry stays hidden in production, and only the
 interface-test build counts as proven. A row shows the entry and gives the PodWin session
@@ -2163,7 +2173,9 @@ When the result for an architecture is in, the change is made for good, in one p
   false for Direct and for the other architecture;
 * the guide (*Open a shell* and *Limits*) and the troubleshooting page replace the sentence that
   Open shell is turned off with the kind of PC where it is on;
-* the Store texts change at the release.
+* the Store texts change at the release. The Open shell row of ``SwitchedOffFeatureTextTests`` is on only
+  when both architectures are proven; with one proven, a text that offers Open shell for that architecture
+  needs a change to that row.
 
 Nothing else changes: ``AppServices.SupportsOpenShell`` reads the qualification, and both menus
 and the view model follow it.

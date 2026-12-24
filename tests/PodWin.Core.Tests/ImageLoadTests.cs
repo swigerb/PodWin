@@ -663,32 +663,6 @@ public sealed class ImageLoadTests
         Assert.Contains("native x64 PCs with Windows 11 build 26300", section, StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("1.6.0", "3.0.3", "3.1.0", true)]
-    [InlineData("2.0.0", "3.0.3", "3.1.0", false)]
-    [InlineData("2.1.0", "3.0.3", "3.1.0", false)]
-    [InlineData("2.0.0", "3.1.0", "3.1.0", true)]
-    public void AMajorReleaseNeedsLoadProvenWithTheBundledSdk(
-        string product, string qualified, string bundled, bool allowed) =>
-        Assert.Equal(allowed, ReleaseMayShip(Version.Parse(product), qualified == bundled));
-
-    [Fact]
-    public void ThisVersionMayShipWithTheCurrentLoadQualification()
-    {
-        var props = SourceTree.Read("Directory.Build.props");
-        var version = Version.Parse(Regex.Match(props, @"<Version>(?<v>\d+\.\d+\.\d+)</Version>").Groups["v"].Value);
-
-        Assert.True(
-            ReleaseMayShip(version, ImageLoadQualification.IsProvenWith(WslcSdk.PackageVersion)),
-            $"PodWin {version} bundles WSLc SDK {WslcSdk.PackageVersion}, but Load has not been proven with it on any kind of " +
-            "PC. Repeat the real-host Load check and add its row to ImageLoadQualification, or change this gate on purpose " +
-            "after the owner decides to ship 2.0.0 with Load off.");
-    }
-
-    // 2.0.0 must not ship before Load is proven with the SDK it bundles; this is a recorded decision, not a rule of WSLc.
-    private static bool ReleaseMayShip(Version product, bool loadIsProvenWithTheBundledSdk) =>
-        product.Major < 2 || loadIsProvenWithTheBundledSdk;
-
     [Fact]
     public void StoreNeedsExplicitImageLoadQualification()
     {

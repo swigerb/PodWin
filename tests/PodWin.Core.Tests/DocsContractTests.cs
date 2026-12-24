@@ -1155,24 +1155,6 @@ public sealed class DocsContractTests
                 $"{locale}.md What's new must not be empty.");
             Assert.True(whatsNew.Length <= 1500,
                 $"{locale}.md What's new exceeds 1,500 characters.");
-            // The dialogs' Close-role button is labeled with ShellDialogCancel (Cancel, Abbrechen, ...).
-            var (consentFocusFact, closeFocusFact, staleLabel) = locale switch
-            {
-                "en-US" => ("stop moving focus to Cancel three seconds after first focusing it",
-                    "now open with keyboard focus on Cancel", "Close"),
-                "de-DE" => ("nicht erneut auf Abbrechen, nachdem",
-                    "öffnen sich jetzt mit dem Tastaturfokus auf Abbrechen", "Schließen"),
-                "es-ES" => ("dejan de mover el foco a Cancelar tres segundos después de enfocar Cancelar",
-                    "ahora se abren con el foco del teclado en Cancelar", "Cerrar"),
-                "fr-FR" => ("cessent de déplacer le focus vers Annuler trois secondes après qu’Annuler a reçu",
-                    "s’ouvrent désormais avec le focus clavier sur Annuler", "Fermer"),
-                "ja-JP" => ("キャンセルボタンが初めてフォーカスを受けてから3秒後には、キャンセルボタンへフォーカスを移動しなくなります",
-                    "キャンセルボタンにキーボードフォーカスがある状態で開くようになりました", "閉じる"),
-                _ => throw new InvalidOperationException(locale)
-            };
-            Assert.Contains(consentFocusFact, whatsNew, StringComparison.Ordinal);
-            Assert.Contains(closeFocusFact, whatsNew, StringComparison.Ordinal);
-            Assert.DoesNotContain(staleLabel, whatsNew, StringComparison.Ordinal);
             foreach (var fact in new[] { "x64", "Arm64", "24H2", "26100", "3.0.3", "3.0.4", "3.0.5" })
             {
                 Assert.Contains(fact, description);
@@ -1354,7 +1336,7 @@ public sealed class DocsContractTests
                          description.Replace("RUN AND MANAGE CONTAINERS", "WINDOWS 11 24H2",
                              StringComparison.Ordinal)),
                      ("internal terms",
-                         description.Replace("a local port", "a loopback port", StringComparison.Ordinal)),
+                         description.Replace("Run with ports", "Run with loopback ports", StringComparison.Ordinal)),
                      ("a tested version that reads as a ceiling", description + " Tested with 3.1.0."),
                      ("bullets merged into a wall of text",
                          description.Replace("\n• ", " ", StringComparison.Ordinal)),
@@ -1736,7 +1718,7 @@ public sealed class DocsContractTests
                     "Windows 11 24H2 (build 26400) or later", StringComparison.Ordinal)));
         foreach (var (name, original, flipped) in new[]
                  {
-                     ("feature without approval", "Approve every agent sandbox", "Approve never agent sandbox"),
+                     ("feature without approval", "approve every command", "approve never command"),
                      ("feature with networking on", "with networking off", "with networking on "),
                  })
         {
@@ -1842,7 +1824,7 @@ public sealed class DocsContractTests
             $"Keywords contain {keywordWordCount} words.");
 
         Assert.False(string.IsNullOrWhiteSpace(whatsNew),
-            "What's new must not be empty for the 1.6.0 update.");
+            "What's new must not be empty for the 2.0.0 update.");
         Assert.True(whatsNew.Length <= 1500,
             $"What's new exceeds 1,500 characters: {whatsNew.Length}.");
         Assert.Equal("https://podwin.app", website);
@@ -1935,7 +1917,7 @@ public sealed class DocsContractTests
             summary,
             StringComparison.Ordinal);
         Assert.Contains(
-            "| What's new | 864 | 1,500 characters |",
+            "| What's new | 907 | 1,500 characters |",
             summary,
             StringComparison.Ordinal);
         Assert.Contains("| Website | 18 | Exact field value |", summary,
@@ -1982,7 +1964,6 @@ public sealed class DocsContractTests
         var description = FirstTextBlock(raw, "### Description");
         var features = FirstTextBlock(raw, "### Product features");
         var keywords = FirstTextBlock(raw, "### Keywords");
-        var whatsNew = FirstTextBlock(raw, "### What's new");
         var certification = FirstTextBlock(raw, "### Notes for certification");
         Assert.Equal(
             ["WSLc", "WSL containers", "container browser", "MCP server",
@@ -2048,18 +2029,13 @@ public sealed class DocsContractTests
         Assert.Contains("podwin-mcp.exe", FirstTextBlock(raw, "### Notes for certification"),
             StringComparison.OrdinalIgnoreCase);
         Assert.Contains("(Ctrl+K)", description, StringComparison.Ordinal);
-        Assert.Contains("(Ctrl+K)", features, StringComparison.Ordinal);
-        Assert.Contains(
-            "Consent dialogs stop moving focus to Cancel three seconds after first focusing it",
-            whatsNew,
-            StringComparison.Ordinal);
         Assert.Contains(
             "From Images, run a local image. Review and confirm in the dialog; nothing starts before confirmation, with no elevation.",
             certification,
             StringComparison.Ordinal);
         foreach (var fact in storeSafetyFacts.Single(entry => entry.Locale == "en-US").Facts)
             Assert.Contains(fact, description, StringComparison.Ordinal);
-        Assert.Contains("Approve every agent sandbox and command yourself", features, StringComparison.Ordinal);
+        Assert.Contains("approve every command", features, StringComparison.Ordinal);
         Assert.Contains("in a sandbox with networking off", features, StringComparison.Ordinal);
         Assert.DoesNotContain("internet-enabled", defaultCopy, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("zero telemetry", Flat(raw), StringComparison.OrdinalIgnoreCase);
@@ -2418,6 +2394,9 @@ public sealed class DocsContractTests
     {
         var runbook = Read("docs", "distribution", "store-submission-runbook.rst");
         var root = Root();
+        // The identity version on its own. "192.0.0.0" and the package full name in the path of an installed package
+        // (MightyB.PodWin_2.0.0.0_x64__...) only look like a pin.
+        var pin = new Regex(@"(?<![0-9.])(?<!PodWin_)2\.0\.0\.0(?![0-9])", RegexOptions.CultureInvariant);
         var pinFiles = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var directory in new[] { "tools", "tests", "src", "docs" })
         {
@@ -2428,13 +2407,13 @@ public sealed class DocsContractTests
                     relative.Equals("tools/Test-InstallLifecycleEvidenceGate.ps1", StringComparison.OrdinalIgnoreCase) ||
                     relative.Equals("docs/distribution/store-submission-runbook.rst", StringComparison.OrdinalIgnoreCase))
                     continue;
-                if (File.ReadAllText(file).Contains("1.6.0.0", StringComparison.Ordinal))
+                if (pin.IsMatch(File.ReadAllText(file)))
                     pinFiles.Add(relative);
             }
         }
         pinFiles.Add("Directory.Build.props");
 
-        var pinListStart = runbook.IndexOf("The complete 1.6.0.0 pin set is:", StringComparison.Ordinal);
+        var pinListStart = runbook.IndexOf("The complete 2.0.0.0 pin set is:", StringComparison.Ordinal);
         Assert.True(pinListStart >= 0, "Missing the complete Store version pin list.");
         var pinListEnd = runbook.IndexOf("Change every pin together.", pinListStart, StringComparison.Ordinal);
         Assert.True(pinListEnd > pinListStart, "Missing the end of the Store version pin list.");
@@ -2615,7 +2594,7 @@ public sealed class DocsContractTests
         Assert.Contains(
             "Both ``tools\\Test-StorePayload.ps1`` and ``tools\\New-StoreUpload.ps1`` pin",
             runbook);
-        Assert.Contains("The complete 1.6.0.0 pin set is:", runbook);
+        Assert.Contains("The complete 2.0.0.0 pin set is:", runbook);
         Assert.Contains("``tools\\Test-StoreStaging.ps1``", runbook);
         Assert.Contains("``tests\\PodWin.Core.Tests\\StoreManifestAssetContractTests.cs``", runbook);
         Assert.Contains("``tests\\PodWin.Core.Tests\\StoreBundleContractTests.cs``", runbook);
@@ -2633,20 +2612,20 @@ public sealed class DocsContractTests
         Assert.DoesNotContain(
             "Before using that route, dispatch ``wack.yml`` for the same",
             runbook);
-        Assert.Contains("$identity.Version -cne '1.6.0.0'", runbook);
+        Assert.Contains("$identity.Version -cne '2.0.0.0'", runbook);
         Assert.Contains("bump ``<Version>`` in ``Directory.Build.props``", runbook);
         Assert.Contains("``Identity/Version``", runbook);
         Assert.Contains("``src\\PodWin.App\\Package.appxmanifest``", runbook);
-        Assert.Contains("replace both ``1.6.0.0`` script pins together", runbook);
+        Assert.Contains("replace both ``2.0.0.0`` script pins together", runbook);
         Assert.Contains("Revision must remain ``0``.", runbook);
 
-        Assert.Contains("<Version>1.6.0</Version>",
+        Assert.Contains("<Version>2.0.0</Version>",
             Read("Directory.Build.props"), StringComparison.Ordinal);
-        Assert.Contains("Version=\"1.6.0.0\"",
+        Assert.Contains("Version=\"2.0.0.0\"",
             Read("src", "PodWin.App", "Package.appxmanifest"), StringComparison.Ordinal);
-        Assert.Contains("$identity.Version -cne '1.6.0.0'",
+        Assert.Contains("$identity.Version -cne '2.0.0.0'",
             Read("tools", "New-StoreUpload.ps1"), StringComparison.Ordinal);
-        Assert.Contains("$identity.Version -cne '1.6.0.0'",
+        Assert.Contains("$identity.Version -cne '2.0.0.0'",
             Read("tools", "Test-StorePayload.ps1"), StringComparison.Ordinal);
     }
 

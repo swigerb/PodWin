@@ -14,7 +14,7 @@ and control.
    :target: https://apps.microsoft.com/detail/9P48Q1CXZ8KH
    :alt: Get it from Microsoft
 
-The current version is 1.6.0. See `what's new <release-notes/1.6.0.md>`_.
+The current version is 2.0.0. See `what's new <release-notes/2.0.0.md>`_.
 
 What you can do
 ---------------
@@ -94,8 +94,8 @@ Documentation
 Roadmap
 -------
 
-Planned work for 2.0.0 is in its `milestone
-<https://github.com/swigerb/PodWin/milestone/7>`_. Docker API compatibility,
+Planned work is in the `milestones
+<https://github.com/swigerb/PodWin/milestones>`_. Docker API compatibility,
 Kubernetes, and pods are not planned.
 
 Help and contributing
