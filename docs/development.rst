@@ -959,6 +959,16 @@ like the Focus() calls that the app makes with FocusState.Programmatic, and it
 raises no key or click. Nothing tells the two apart, so those moves keep the reveal
 until the window runs out (``docs\accessibility.rst``).
 
+The page that frames a result must not scroll by itself afterwards, and its focus returns after an operation are
+the one scroll that it could cause. WinUI scrolls an element that gets keyboard focus (FocusState.Keyboard) into view
+with 20 DIP around it, and it does so when the call runs, at low priority, after the bar placed the result. At 200%
+text the buttons and the result fit together with no room to spare, so those 20 DIP cut the result off at the bottom,
+and a result that comes first in the smallest window was pushed out of view; the scroll landed between two looks of
+the bar and nothing explained it, so the bar took it for the person's and stopped (the failures read ``Offset=35``,
+the top of **Pull image…** minus 20). The Images page gives the focus back to **Pull image…** and **Load archive…** with
+FocusState.Programmatic (ImagesPage.ReturnFocusTo), which scrolls nothing, and WinUI still draws the focus
+rectangle when the last input was the keyboard. A test fails when a focus call of the page asks for another state.
+
 The Run form and the dialogs that create a volume or a network and connect a container bring the
 message under the field that a person works in, and the result of a preset action, into view in
 the same way, with a shorter window (ScrollReveal in src\PodWin.App, and RevealLooks in
