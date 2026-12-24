@@ -1598,7 +1598,9 @@ When the result for an architecture is in, the change is made for good, in one p
   false for Direct and for the other architecture;
 * the guide (*Open a shell* and *Limits*) and the troubleshooting page replace the sentence that
   Open shell is turned off with the kind of PC where it is on;
-* the Store texts change at the release.
+* the Store texts change at the release. The Open shell row of ``SwitchedOffFeatureTextTests`` is on only
+  when both architectures are proven; with one proven, a text that offers Open shell for that architecture
+  needs a change to that row.
 
 Nothing else changes: ``AppServices.SupportsOpenShell`` reads the qualification, and both menus
 and the view model follow it.

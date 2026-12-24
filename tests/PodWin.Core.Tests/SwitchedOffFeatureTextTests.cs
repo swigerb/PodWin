@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PodWin.Core.Egress;
+using PodWin.Core.Shells;
 using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
@@ -9,8 +10,8 @@ namespace PodWin.Core.Tests;
 // of the release: not in What's new, the short description, the description or the feature bullets of the Store, in
 // any of the five languages, nor in the screenshot captions, nor in the English listing, nor in the release notes of
 // this version. Nothing blocks the release while such a feature waits. When a feature that ships off arrives on dev,
-// add one row to the table. Open shell, compacting a disk and the temporary shell get theirs with the change that
-// adds their switch. The release notes of an earlier version are not read: they still name what was on then.
+// add one row to the table. Compacting a disk and the temporary shell get theirs with the change that adds their
+// switch. The release notes of an earlier version are not read: they still name what was on then.
 public sealed class SwitchedOffFeatureTextTests
 {
     // Words match in any case, as a part of a word too, so a bare word must not be part of another language's word
@@ -46,6 +47,11 @@ public sealed class SwitchedOffFeatureTextTests
                 "サンドボックスで試す"],
             ["HumanSandboxTrialDialog.Title", "ImageTryInSandboxAction.Text"],
             SameLine: ["Arm64"]),
+        new("Open shell", OpenShellIsOnForEveryArchitecture,
+            ["shell", "シェル", "Windows Terminal", "terminal in a container", "terminal in a running container",
+                "Terminal im Container", "terminal en un contenedor", "terminal dans un conteneur",
+                "コンテナーのターミナル"],
+            ["ContainerShellAction.Text"]),
     ];
 
     private static readonly string[] locales = ["en-US", "de-DE", "es-ES", "fr-FR", "ja-JP"];
@@ -158,6 +164,20 @@ public sealed class SwitchedOffFeatureTextTests
     [InlineData("Sandbox trial on Arm64", "Probar en espacio aislado ahora también funciona en los PC Arm64.", true)]
     [InlineData("Sandbox trial on Arm64", "Essayer en bac à sable fonctionne désormais aussi sur les PC Arm64.", true)]
     [InlineData("Sandbox trial on Arm64", "サンドボックスで試すは、Arm64のPCでも使えます。", true)]
+    [InlineData("Open shell", "Open a shell in a running container.", true)]
+    [InlineData("Open shell", "Open a terminal in a container.", true)]
+    [InlineData("Open shell", "Open a terminal in a running container.", true)]
+    [InlineData("Open shell", "Open Windows Terminal from a container.", true)]
+    [InlineData("Open shell", "Öffnen Sie eine Shell in einem laufenden Container.", true)]
+    [InlineData("Open shell", "Öffnen Sie ein Terminal im Container.", true)]
+    [InlineData("Open shell", "Abra una shell en un contenedor en ejecución.", true)]
+    [InlineData("Open shell", "Abra un terminal en un contenedor en ejecución.", true)]
+    [InlineData("Open shell", "Ouvrez un shell dans un conteneur en cours d’exécution.", true)]
+    [InlineData("Open shell", "Ouvrez un terminal dans un conteneur en cours d’exécution.", true)]
+    [InlineData("Open shell", "実行中のコンテナーでシェルを開けます。", true)]
+    [InlineData("Open shell", "実行中のコンテナーのターミナルを開けます。", true)]
+    [InlineData("Open shell", "Run \"wsl --update\" in a terminal.", false)]
+    [InlineData("Open shell", "ターミナルで「wsl --update」を実行してください。", false)]
     public void ARewordedOfferIsFoundWhileItsFeatureIsOffAndALookAlikeIsNot(string feature, string line, bool offers)
     {
         var row = rows.Single(candidate => candidate.Feature == feature);
@@ -241,6 +261,12 @@ public sealed class SwitchedOffFeatureTextTests
         HumanSandboxTrialQualification.IsQualified(new DiscoveredHumanSandboxTrialAvailability(
             () => new RuntimeEnvironment("3.1.0", "3.1.0", []), new NativeRuntimeObservationState(),
             WslcSdk.PackageVersion, 28000, RuntimeArchitecture.Arm64, RuntimeChannel.Store, true));
+
+    // The Store build shows Open shell only on an architecture that the owner proved on a real PC. A release text
+    // names no architecture, so the row is on only when both are proven.
+    private static bool OpenShellIsOnForEveryArchitecture() =>
+        new[] { RuntimeArchitecture.X64, RuntimeArchitecture.Arm64 }
+            .All(architecture => ShellQualification.IsHostQualified(RuntimeChannel.Store, architecture));
 
     private static string Label(string locale, string key) =>
         XDocument.Parse(SourceTree.Read($@"src\PodWin.App\Strings\{locale}\Resources.resw"))
