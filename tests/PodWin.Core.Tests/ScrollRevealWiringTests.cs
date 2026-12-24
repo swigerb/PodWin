@@ -19,6 +19,10 @@ public sealed class ScrollRevealWiringTests
         return code[start..code.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
     }
 
+    // A pin on a whole statement, whatever its line breaks and indentation: a changed operator is a different statement, while
+    // a pin on a part of it stays green when && becomes ||.
+    private static string Squash(string code) => Regex.Replace(code, @"\s+", "");
+
     [Fact]
     public void TheRevealLooksAfterALayoutPassScrollsWithoutAnimationAndNeverMovesTheFocus()
     {
@@ -162,10 +166,16 @@ public sealed class ScrollRevealWiringTests
         // message can be the general one. None of them takes the focus.
         Assert.Contains("ScrollReveal.FocusedFieldMessage(XamlRoot, fieldMessages.Concat(rowMessages))", code, StringComparison.Ordinal);
         Assert.Contains("VisualTree.IsWithin(element, FormPanel) ? element : null", presetResult, StringComparison.Ordinal);
-        Assert.Contains("ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), focus)", presetResult, StringComparison.Ordinal);
         Assert.Contains(".Append(GeneralError)", first, StringComparison.Ordinal);
         Assert.Contains("var focus = FocusManager.GetFocusedElement(XamlRoot);", first, StringComparison.Ordinal);
-        Assert.Contains("ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), focus)", first, StringComparison.Ordinal);
+        // What keeps each of them wanted is pinned whole, as above: the focus check is what protects a person who uses a screen
+        // reader or voice control, and an || in place of an && would keep every part of it in the text.
+        Assert.Contains(
+            Squash("return new ScrollReveal.Target(PresetMessage, button, () => XamlRoot is not null && ScrollReveal.HasText(PresetMessage) && string.Equals(PresetMessage.Text, text, StringComparison.Ordinal) && ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), focus));"),
+            Squash(presetResult), StringComparison.Ordinal);
+        Assert.Contains(
+            Squash("return new ScrollReveal.Target(shown, null, () => XamlRoot is not null && ScrollReveal.HasText(shown) && ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), focus));"),
+            Squash(first), StringComparison.Ordinal);
         Assert.DoesNotMatch(@"\.Focus\(", presetResult + first);
     }
 
@@ -176,9 +186,12 @@ public sealed class ScrollRevealWiringTests
         var reveal = Code("src", "PodWin.App", "ScrollReveal.cs");
         var focused = Member(reveal, "    internal static Target? FocusedFieldMessage(");
 
-        // One decision for the message of the field that has the focus, followed while the focus stays in the field.
-        Assert.Contains("VisualTree.IsWithin(focused, field)", focused, StringComparison.Ordinal);
-        Assert.Contains("VisualTree.IsWithin(FocusManager.GetFocusedElement(root) as DependencyObject, field)", focused, StringComparison.Ordinal);
+        // One decision for the message of the field that has the focus, followed while the focus stays in the field. The
+        // statement is pinned whole, so that && cannot become || with every test green: a message that has no text, or a focus
+        // that is elsewhere, must not be revealed.
+        Assert.Contains(
+            Squash("if (HasText(message) && VisualTree.IsWithin(focused, field)) return new Target(message, field, () => HasText(message) && VisualTree.IsWithin(FocusManager.GetFocusedElement(root) as DependencyObject, field));"),
+            Squash(focused), StringComparison.Ordinal);
         Assert.DoesNotContain("StartBringIntoView", announcer, StringComparison.Ordinal);
         Assert.DoesNotContain("RevealMessageOfFocusedField", announcer, StringComparison.Ordinal);
 
