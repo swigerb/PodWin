@@ -61,11 +61,11 @@ public sealed record RefreshNow(
 /// </remarks>
 public sealed class InventoryRefreshRestore(RefreshPlace before)
 {
-    /// <summary>Two passes when the read is over, then one correction for each change of the layout that follows.</summary>
+    /// <summary>Two passes when the read is over, then one correction for each change of the list's height that follows.</summary>
     public const int PassLimit = 6;
 
-    /// <summary>How long after the read a change of the layout is still corrected.</summary>
-    public const double SettleMilliseconds = 500;
+    /// <summary>How long after the read a change of the list's height is still corrected.</summary>
+    public const double SettleMilliseconds = 1500;
 
     private const double tolerance = 0.5;
 
@@ -100,13 +100,13 @@ public sealed class InventoryRefreshRestore(RefreshPlace before)
     }
 
     /// <summary>
-    /// Whether a change of the layout after the read calls for another pass: the list is lower or higher, or it moved, and
-    /// the settling time is not over. The pass itself decides whether anything has to move.
+    /// Whether a change after the read calls for another pass: the list got lower or higher, and the settling time is not
+    /// over. A list that only moved is left alone: that is someone scrolling, and the person's own scroll, also through
+    /// assistive technology, is not undone. The pass itself decides whether anything has to move.
     /// </summary>
-    public bool ShouldCorrect(
-        double elapsedMilliseconds, double lastOffset, double lastViewportHeight, double offset, double viewportHeight) =>
+    public bool ShouldCorrect(double elapsedMilliseconds, double lastViewportHeight, double viewportHeight) =>
         !UserInteracted && elapsedMilliseconds >= 0 && elapsedMilliseconds < SettleMilliseconds &&
-        (Math.Abs(offset - lastOffset) > tolerance || Math.Abs(viewportHeight - lastViewportHeight) > tolerance);
+        Math.Abs(viewportHeight - lastViewportHeight) > tolerance;
 
     /// <summary>Where the list belongs now, and whether the focus goes back to the row that held it.</summary>
     public InventoryRefreshRestoreDecision Decide(RefreshNow now)

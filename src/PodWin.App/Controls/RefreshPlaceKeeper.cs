@@ -87,7 +87,8 @@ internal sealed class RefreshPlaceKeeper
     }
 
     // The read is over and the refresh button is on again. The first pass waits for the layout of the page, and the second
-    // for the rows to settle after the list recycled them. A layout that changes after that is corrected too, for a short time.
+    // for the rows to settle after the list recycled them. A change of the list's height after that is corrected too, for a
+    // short time.
     private void Settle(Refresh current) =>
         Enqueue(current, () =>
         {
@@ -116,12 +117,8 @@ internal sealed class RefreshPlaceKeeper
             var now = Read(current, viewer);
             var decision = current.Restore.Decide(now);
             if (decision.Offset is double target)
-            {
                 viewer.ChangeView(null, target, null, true);
-                current.Remember(target, now.ViewportHeight);
-            }
-            else
-                current.Remember(now.Offset, now.ViewportHeight);
+            current.LastViewportHeight = now.ViewportHeight;
             if (decision.RestoreFocus && current.AnchorKey is { } key)
                 Enqueue(current, () => RestoreFocus(key));
         }
@@ -131,7 +128,7 @@ internal sealed class RefreshPlaceKeeper
         }
     }
 
-    // A layout that changes after the passes, such as a line above the list that settles late, moves the list again.
+    // A list that gets lower or higher after the passes, such as when a line above it settles late, is corrected again.
     private void OnLayoutUpdated()
     {
         if (active is not { Reading: false, Ended: false, InPass: false, CorrectionQueued: false, SettledAt: > 0 } current)
@@ -149,8 +146,7 @@ internal sealed class RefreshPlaceKeeper
             current.End();
             return;
         }
-        if (!current.Restore.ShouldCorrect(
-                elapsed, current.LastOffset, current.LastViewportHeight, viewer.VerticalOffset, viewer.ViewportHeight))
+        if (!current.Restore.ShouldCorrect(elapsed, current.LastViewportHeight, viewer.ViewportHeight))
             return;
         current.CorrectionQueued = true;
         Enqueue(current, () =>
@@ -247,20 +243,13 @@ internal sealed class RefreshPlaceKeeper
         public bool InPass { get; set; }
         public bool CorrectionQueued { get; set; }
         public long SettledAt { get; set; }
-        public double LastOffset { get; private set; }
-        public double LastViewportHeight { get; private set; }
+        public double LastViewportHeight { get; set; }
 
         // A scroll that is still moving is the person's: the wheel, a touch, a drag of the scroll bar.
         public void Watch()
         {
             if (Viewer is not null)
                 Viewer.ViewChanged += viewChanged;
-        }
-
-        public void Remember(double offset, double viewportHeight)
-        {
-            LastOffset = offset;
-            LastViewportHeight = viewportHeight;
         }
 
         public void End()

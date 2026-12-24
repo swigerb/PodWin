@@ -217,19 +217,19 @@ public sealed class InventoryRefreshRestoreTests
     }
 
     [Theory]
-    [InlineData(0, 45900, 600, 45900, 580, true)]
-    [InlineData(100, 45900, 600, 45920, 600, true)]
-    [InlineData(499, 45900, 600, 45900, 620, true)]
-    [InlineData(100, 45900, 600, 45900.3, 600.2, false)]
-    [InlineData(100, 45900, 600, 45900, 600, false)]
-    [InlineData(500, 45900, 600, 45920, 580, false)]
-    [InlineData(-1, 45900, 600, 45920, 580, false)]
-    public void ALayoutChangeIsCorrectedForAShortTimeAfterTheRead(
-        double elapsed, double lastOffset, double lastViewport, double offset, double viewport, bool expected)
+    [InlineData(0, 600, 580, true)]
+    [InlineData(100, 600, 620, true)]
+    [InlineData(InventoryRefreshRestore.SettleMilliseconds - 1, 600, 620, true)]
+    [InlineData(100, 600, 600.2, false)]
+    [InlineData(100, 600, 600, false)]
+    [InlineData(InventoryRefreshRestore.SettleMilliseconds, 600, 580, false)]
+    [InlineData(-1, 600, 580, false)]
+    public void AListThatGetsLowerOrHigherIsCorrectedForAShortTimeAfterTheRead(
+        double elapsed, double lastViewport, double viewport, bool expected)
     {
         var restore = new InventoryRefreshRestore(Before());
 
-        Assert.Equal(expected, restore.ShouldCorrect(elapsed, lastOffset, lastViewport, offset, viewport));
+        Assert.Equal(expected, restore.ShouldCorrect(elapsed, lastViewport, viewport));
     }
 
     [Fact]
@@ -238,7 +238,7 @@ public sealed class InventoryRefreshRestoreTests
         var restore = new InventoryRefreshRestore(Before());
         restore.MarkUserInteraction();
 
-        Assert.False(restore.ShouldCorrect(0, scrolledTo, viewHeight, scrolledTo + 20, viewHeight - 20));
+        Assert.False(restore.ShouldCorrect(0, viewHeight, viewHeight - 20));
     }
 
     [Theory]

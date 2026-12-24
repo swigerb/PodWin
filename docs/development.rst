@@ -852,8 +852,10 @@ how far the list is scrolled and how high its view is, and the row that holds th
 (ContainerListPlace.ChooseAnchor: the row that has the focus, or else the one selected
 row) with where it starts in the view and whether it had the focus. When the read is
 over it runs two passes as late work through AppShutdown.Run, the first after the
-layout and the second after the rows settle, and corrects a change of the layout (the
-list gets lower or higher, or moves) for 500 ms, with at most six passes in all. The
+layout and the second after the rows settle, and corrects a change of the height of
+the list (it gets lower or higher) for 1.5 seconds, with at most six passes in all. A
+list that only moved in that time is left alone, so a scroll through assistive
+technology is not undone. The
 decision is InventoryRefreshRestore in src\PodWin.Presentation, and InventoryRefreshRestoreTests
 pins its rules: only a refresh that brings the same rows in the same order restores
 anything; a row that was whole in view stays whole, and a row that the edge had cut off

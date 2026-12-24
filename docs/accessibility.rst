@@ -305,8 +305,10 @@ one selected row, stays whole in view if it was. If that row had the focus and t
 that is not selected has it now, the focus goes back to the row. A button, the search box or a selected row
 keeps it. Nothing moves for a person who clicked, pressed a key, used the wheel or dragged the scroll bar
 while it read, except the key or the click that asked for the read, and nothing runs after the window began
-to close. Like the correction of a result banner above, it cannot tell the focus that assistive technology
-moves through UI Automation from the page's own, and no automated check covers Narrator.
+to close. Only the two passes that follow the read, and a change of the height of the list in the 1.5 seconds
+after them, move the list: a scroll that assistive technology makes in between is left alone. Like the correction
+of a result banner above, the passes cannot tell the focus that assistive technology moves through UI Automation
+from the page's own, and no automated check covers Narrator.
 
 **Open shell…** (H) is turned off in this version of PodWin, so no production build shows it; the
 interface-test build shows it with a fake launcher. When it is on, it is in each container row's
