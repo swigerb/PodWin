@@ -414,11 +414,9 @@ public sealed partial class NativeSmokeRuntimeTests
             Assert.Contains("(Get-ContainerRunReviewEnvironmentText)", journey, StringComparison.Ordinal);
         }
 
-        // Other journeys build the box of their own review, so only this script is counted.
-        string script = File.ReadAllText(
-            Path.Combine(Path.GetDirectoryName(HarnessSource.SourceEntry)!, "Test-Startup.ContainerRun.ps1"));
-        Assert.Equal(1, Regex.Count(script, "ContainerRunReviewEnvironmentHidden"));
-        Assert.Equal(1, Regex.Count(script, "ContainerRunReviewEnvironmentVisible"));
+        // Other journeys build the box of their own review with their own names, so only the names of this form are counted.
+        Assert.Equal(1, Regex.Count(source, @"'ContainerRunReviewEnvironmentHidden'\) -f 'API_TOKEN'"));
+        Assert.Equal(1, Regex.Count(source, @"'ContainerRunReviewEnvironmentVisible'\) -f 'MODE'"));
     }
 
     // The form that the journey fills in with every group, as the review and the fixture's Run take it.

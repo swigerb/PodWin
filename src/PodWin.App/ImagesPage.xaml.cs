@@ -189,7 +189,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
                 var clip = parent.Clip is { } geometry
                     ? geometry.Rect.Height.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)
                     : "none";
-                clips.Add(FormattableString.Invariant($"{parent.GetType().Name}:{parent.ActualHeight:0.#}:{clip}:{past:0.#}"));
+                clips.Add(FormattableString.Invariant($"{(parent.Name.Length > 0 ? parent.Name : "-")}:{parent.ActualHeight:0.#}:{clip}:{past:0.#}"));
                 if (parent is Page)
                     break;
             }
