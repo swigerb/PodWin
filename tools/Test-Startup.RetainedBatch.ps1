@@ -190,18 +190,25 @@ function Assert-RetainedBatchBoxes([string] $Label, [string[]] $Present, [string
 }
 
 function Wait-RetainedBatchText([string] $Id, [string] $Expected, [string] $Description) {
-    $state = [pscustomobject]@{ Actual = 'not found' }
+    # Wait-InViewport runs the block below in a scope below its own, and it has variables named $state and $element, so the
+    # block uses names that it does not have.
+    $seen = [pscustomobject]@{ Actual = 'not found' }
     try {
-        $null = Wait-ForUi {
-            $element = By-Id $Id
-            if ($element) {
-                $state.Actual = [string] $element.Current.Name
-                if ($state.Actual -ceq $Expected) { $element }
+        # The text has to be in view, not only in the UI Automation tree: UI Automation also returns text that is cut off, so
+        # at 200 percent a journey could pass although nobody could read the result. The focus stays where it is.
+        $null = Wait-InViewport {
+            try {
+                $found = By-Id $Id
+                if ($found) {
+                    $seen.Actual = [string] $found.Current.Name
+                    if ($seen.Actual -ceq $Expected) { $found }
+                }
             }
-        } $Description
+            catch { if (-not (Test-UiElementUnavailable $_.Exception)) { throw } }
+        } $Description -PreserveFocus
     }
     catch {
-        Stop-RetainedBatch 'RetainedBatchTextFailed;' "$Description was '$($state.Actual)' instead of '$Expected'."
+        Stop-RetainedBatch 'RetainedBatchTextFailed;' "$Description was '$($seen.Actual)' instead of '$Expected', or was not wholly in view."
     }
 }
 
@@ -209,15 +216,29 @@ function Assert-RetainedBatchAbsent([string] $Id, [string] $Description) {
     $null = Wait-ForUi { if (-not (By-Id $Id)) { $true } } "$Description to be absent"
 }
 
-# The notice is the message of its InfoBar, so it is found as the text inside the bar and not by an ID of its own.
+# The text of the notice, which is the message of its InfoBar and has no ID of its own. Unlike InfoBar-Message it also finds
+# the text when it is scrolled out of view, so that Wait-InViewport can bring it into view.
+function Find-RetainedBatchNoticeText([string] $Expected) {
+    try {
+        $bar = By-Id 'AgentSandboxesRetainedNotice'
+        if (-not $bar) { return $null }
+        $textCondition = [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::Text)
+        @($bar.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition)) |
+            Where-Object { $_.Current.Name -ceq $Expected } |
+            Select-Object -First 1
+    }
+    catch { if (-not (Test-UiElementUnavailable $_.Exception)) { throw } }
+}
+
+# The notice has to be in view as well, with the same reason as for the other texts.
 function Wait-RetainedBatchNotice([string] $Expected, [string] $Description) {
     try {
-        $null = Wait-ForUi {
-            if (InfoBar-Message 'AgentSandboxesRetainedNotice' $Expected) { $true }
-        } $Description
+        $null = Wait-InViewport { Find-RetainedBatchNoticeText $Expected } $Description -PreserveFocus
     }
     catch {
-        Stop-RetainedBatch 'RetainedBatchTextFailed;' "$Description did not show '$Expected'."
+        Stop-RetainedBatch 'RetainedBatchTextFailed;' "$Description did not show '$Expected' wholly in view."
     }
 }
 

@@ -142,7 +142,7 @@ function Assert-StorageCard([string] $Theme) {
         Stop-StorageInsights 'StorageTotalFailed;' "$Theme total was '$($total.Current.Name)' instead of '$expectedTotal'."
     }
     $measuredPrefix = ((Get-ExpectedUiText (Get-ResourceValue 'StorageMeasured')) -split '\{0\}')[0]
-    $measured = Wait-ForUi { By-Id 'EnvironmentStorageMeasured' } "$Theme time of the measurement"
+    $measured = Wait-InViewport { By-Id 'EnvironmentStorageMeasured' } "$Theme time of the measurement" -PreserveFocus
     if (-not ([string] $measured.Current.Name).StartsWith($measuredPrefix, [StringComparison]::Ordinal)) {
         Stop-StorageInsights 'StorageMeasuredFailed;' "$Theme measured line was '$($measured.Current.Name)'."
     }
@@ -346,18 +346,25 @@ function Send-StorageKey([string] $Id, [uint16] $Key, [string] $Description) {
 }
 
 function Wait-StorageName([string] $Id, [string] $Expected, [string] $Description) {
-    $state = [pscustomobject]@{ Actual = 'not found' }
+    # Wait-InViewport runs the block below in a scope below its own, and it has variables named $state and $element, so the
+    # block uses names that it does not have.
+    $seen = [pscustomobject]@{ Actual = 'not found' }
     try {
-        $null = Wait-ForUi {
-            $element = By-Id $Id
-            if ($element) {
-                $state.Actual = [string] $element.Current.Name
-                if ($state.Actual -ceq $Expected) { $element }
+        # The text has to be in view, not only in the UI Automation tree, which also returns text that is cut off. The focus
+        # stays where it is: the journey checks it right after.
+        $null = Wait-InViewport {
+            try {
+                $found = By-Id $Id
+                if ($found) {
+                    $seen.Actual = [string] $found.Current.Name
+                    if ($seen.Actual -ceq $Expected) { $found }
+                }
             }
-        } $Description
+            catch { if (-not (Test-UiElementUnavailable $_.Exception)) { throw } }
+        } $Description -PreserveFocus
     }
     catch {
-        Stop-StorageInsights 'StorageCompactionTextFailed;' "$Description was '$($state.Actual)' instead of '$Expected'."
+        Stop-StorageInsights 'StorageCompactionTextFailed;' "$Description was '$($seen.Actual)' instead of '$Expected', or was not wholly in view."
     }
 }
 
@@ -430,7 +437,7 @@ function Assert-StorageCompactionReview([string] $Theme, $Review, $Expected) {
 # status says what runs with the percentage that the fake reports, and the progress bar shows it.
 function Assert-StorageCompactionRunning($Expected) {
     Wait-StorageName 'EnvironmentStorageCompactStatus' $Expected.Running 'the status of the compaction at 35 percent'
-    $bar = Wait-ForUi { By-Id 'EnvironmentStorageCompactProgress' } 'the progress bar of the compaction'
+    $bar = Wait-InViewport { By-Id 'EnvironmentStorageCompactProgress' } 'the progress bar of the compaction' -PreserveFocus
     $range = $bar.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern)
     if ($range.Current.Value -ne 35) {
         Stop-StorageInsights 'StorageCompactionProgressFailed;' "The progress bar showed $($range.Current.Value) instead of 35."
