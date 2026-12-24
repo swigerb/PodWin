@@ -347,8 +347,11 @@ internal sealed partial class NativeSmokeRuntime(
         new(@"\\.\DISPLAY99", 0, 0, 1920, 1040, 1.0));
     internal static readonly TimeSpan OwnedSessionTerminationConfirmationTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan lateTerminationMargin = TimeSpan.FromSeconds(15);
-    internal static NativeSmokeRuntime Instance { get; } =
-        FromArguments(Environment.GetCommandLineArgs(), channel: BuildChannel);
+    // Made on first use and not among the static fields: those get their values in the order of the file, and a scenario that read
+    // one from further down found null and closed the app at its start.
+    private static readonly Lazy<NativeSmokeRuntime> instance =
+        new(static () => FromArguments(Environment.GetCommandLineArgs(), channel: BuildChannel));
+    internal static NativeSmokeRuntime Instance => instance.Value;
     private readonly Lock gate = new();
     private readonly List<string> trace = [];
     private int discoveryChecks;

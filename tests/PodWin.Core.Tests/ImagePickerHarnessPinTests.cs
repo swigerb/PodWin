@@ -23,7 +23,7 @@ public sealed class ImagePickerHarnessPinTests
             "$link.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()",
             "Wait-HumanTrialAppearance 'IHumanSandboxTrialConfirmation'",
             "Invoke-Button 'CloseButton'",
-            "(info|owned:image-inspect)",
+            "'^(,(gate:Inspect|info|owned:image-inspect))+$'",
             "$liveTrace = $afterTrial"
         ];
         var position = 0;

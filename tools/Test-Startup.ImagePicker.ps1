@@ -899,7 +899,8 @@ function Assert-ImagePickerJourney {
     Assert-HumanTrialStatus (Get-ResourceValue 'HumanSandboxTrialCanceled') 'the canceled trial that the link started'
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id 'HumanSandboxTrialDialog') } 'the result of the trial to close'
-    # The trial read the image and nothing else: the calls have grown by the ones that name it, and by no pull and no other change.
+    # The trial read the image and nothing else: the calls have grown by the ones that name it, by PodWin's own look at what WSLc
+    # can do before it inspects (gate:Inspect), and by no pull and no other change.
     $afterTrial = Wait-ForUi {
         $reported = Get-ImagePickerTrace
         if ($reported -and $reported.StartsWith("$liveTrace,", [StringComparison]::Ordinal) -and
@@ -908,7 +909,7 @@ function Assert-ImagePickerJourney {
     Start-Sleep -Milliseconds 1000
     $afterTrial = Get-ImagePickerTrace
     if (-not $afterTrial -or -not $afterTrial.StartsWith("$liveTrace,", [StringComparison]::Ordinal) -or
-        $afterTrial.Substring($liveTrace.Length) -notmatch '^(,(info|owned:image-inspect))+$') {
+        $afterTrial.Substring($liveTrace.Length) -notmatch '^(,(gate:Inspect|info|owned:image-inspect))+$') {
         throw "The trial that the link started did more than read its image: the calls are '$afterTrial', after '$liveTrace'."
     }
     $liveTrace = $afterTrial
