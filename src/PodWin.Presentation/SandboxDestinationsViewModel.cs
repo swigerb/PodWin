@@ -21,6 +21,12 @@ public sealed partial class SandboxDestinationsViewModel(
     private IDestinationConfirmation? confirmation;
 
     internal IUiStrings Strings => strings;
+
+    /// <summary>
+    /// A change that the person asked for has ended: a host was added, or the question about a preset (or Deny All, or the saved
+    /// list) is over, whatever the answer was. The page shows where a saved change landed and looks after the keyboard focus.
+    /// </summary>
+    public event EventHandler<SandboxDestinationChange>? ChangeEnded;
     public ObservableCollection<SandboxDestinationItemViewModel> Items { get; } = [];
     public ObservableCollection<SandboxDestinationPresetRowViewModel> Presets { get; } = [];
     public ObservableCollection<string> Suggestions { get; } = [];
@@ -71,15 +77,29 @@ public sealed partial class SandboxDestinationsViewModel(
         var changed = choice.Kind == SandboxDestinationChoiceKind.PresetChanged;
         // A saved typed list can be reviewed from the Custom row only while Custom Approved Hosts is not in force.
         var kept = choice.Kind == SandboxDestinationChoiceKind.Custom ? 0 : state.Kept.Length;
-        Presets.Clear();
-        foreach (var preset in SandboxDestinationPresets.Listed)
-            Presets.Add(new(this, preset,
-                isCurrent: choice.Kind == SandboxDestinationChoiceKind.DenyAll
-                    ? preset.Hosts.IsEmpty
-                    : choice.Preset?.Name == preset.Name,
-                isChanged: changed && choice.Preset?.Name == preset.Name));
-        Presets.Add(new(this, null, isCurrent: choice.Kind == SandboxDestinationChoiceKind.Custom, isChanged: false,
-            keptCount: kept));
+        var listed = SandboxDestinationPresets.Listed;
+        bool IsCurrent(SandboxDestinationPreset preset) => choice.Kind == SandboxDestinationChoiceKind.DenyAll
+            ? preset.Hosts.IsEmpty
+            : choice.Preset?.Name == preset.Name;
+        bool IsChanged(SandboxDestinationPreset preset) => changed && choice.Preset?.Name == preset.Name;
+        var isCustom = choice.Kind == SandboxDestinationChoiceKind.Custom;
+
+        // The rows keep their objects and are updated where they stand. A row that was replaced would take its button with it,
+        // and WinUI leaves the keyboard focus nowhere when the button that has it is destroyed.
+        if (Presets.Count == listed.Length + 1 && Presets[^1].Key == SandboxDestinationText.CustomKey &&
+            listed.Select((preset, index) => Presets[index].Key == preset.Name).All(same => same))
+        {
+            for (var index = 0; index < listed.Length; index++)
+                Presets[index].Update(IsCurrent(listed[index]), IsChanged(listed[index]), 0);
+            Presets[^1].Update(isCustom, false, kept);
+        }
+        else
+        {
+            Presets.Clear();
+            foreach (var preset in listed)
+                Presets.Add(new(this, preset, IsCurrent(preset), IsChanged(preset)));
+            Presets.Add(new(this, null, isCurrent: isCustom, isChanged: false, keptCount: kept));
+        }
 
         HasPresetUpdate = changed;
         if (changed && choice.Preset is { } updated)
@@ -103,7 +123,7 @@ public sealed partial class SandboxDestinationsViewModel(
     private async Task ReviewUpdateAsync(CancellationToken token)
     {
         if (ReadState().Choice is { Kind: SandboxDestinationChoiceKind.PresetChanged, Preset: { } preset })
-            await ChoosePresetAsync(preset, token);
+            await ChoosePresetAsync(preset, token, SandboxDestinationChangeKind.UpdateReviewed);
     }
 
     private void ClearMessages()
@@ -130,7 +150,9 @@ public sealed partial class SandboxDestinationsViewModel(
 
     // Choosing a preset replaces the list, so it shows the whole new list and asks once. Deny All only narrows, so it asks
     // for nothing. What is saved is the exact preset object that the dialog showed.
-    internal async Task ChoosePresetAsync(SandboxDestinationPreset preset, CancellationToken token)
+    internal async Task ChoosePresetAsync(
+        SandboxDestinationPreset preset, CancellationToken token,
+        SandboxDestinationChangeKind ended = SandboxDestinationChangeKind.PresetChosen)
     {
         if (IsBusy || !SandboxDestinationPresets.Listed.Contains(preset)) return;
         ClearMessages();
@@ -142,6 +164,7 @@ public sealed partial class SandboxDestinationsViewModel(
         var before = settings.CurrentAgentSandboxes;
         var state = before.DestinationState;
         var name = SandboxDestinationText.PresetName(strings, preset.Name);
+        var committed = false;
         IsBusy = true;
         try
         {
@@ -159,7 +182,7 @@ public sealed partial class SandboxDestinationsViewModel(
                     Refresh(); return;
                 }
             }
-            var committed = await settings.SetAgentSandboxDestinationsAsync(
+            committed = await settings.SetAgentSandboxDestinationsAsync(
                 preset.Policy, preset.Hosts.IsEmpty ? null : new SandboxDestinationSelection(preset.Name, preset.Version),
                 KeptAfterLeaving(state), token);
             Status = committed
@@ -173,6 +196,7 @@ public sealed partial class SandboxDestinationsViewModel(
         {
             IsBusy = false;
             OnPropertyChanged(nameof(HasStatus));
+            ChangeEnded?.Invoke(this, new(ended, preset.Name, committed));
         }
     }
 
@@ -190,6 +214,7 @@ public sealed partial class SandboxDestinationsViewModel(
         var before = settings.CurrentAgentSandboxes;
         var state = before.DestinationState;
         if (state.Kept.IsEmpty || state.Choice.Kind == SandboxDestinationChoiceKind.Custom) return;
+        var committed = false;
         IsBusy = true;
         try
         {
@@ -204,7 +229,7 @@ public sealed partial class SandboxDestinationsViewModel(
                 Status = strings.GetString("SandboxPresetChangedMeanwhile");
                 Refresh(); return;
             }
-            var committed = await settings.SetAgentSandboxDestinationsAsync(
+            committed = await settings.SetAgentSandboxDestinationsAsync(
                 new NetworkPolicy(state.Kept), SandboxDestinationSelection.Custom, new NetworkPolicy([]), token);
             Status = committed
                 ? SandboxDestinationText.Format(strings, "SandboxPresetAllowed",
@@ -216,6 +241,7 @@ public sealed partial class SandboxDestinationsViewModel(
         {
             IsBusy = false;
             OnPropertyChanged(nameof(HasStatus));
+            ChangeEnded?.Invoke(this, new(SandboxDestinationChangeKind.PresetChosen, SandboxDestinationText.CustomKey, committed));
         }
     }
     public void UpdateSuggestions()
@@ -287,6 +313,7 @@ public sealed partial class SandboxDestinationsViewModel(
         reporter?.Report(SandboxNetworkEvent.DestinationAdded, null);
         Status = SandboxDestinationText.Format(strings, "SandboxDestinationAdded", proposal.Entry);
         Input = ""; Refresh(); OnPropertyChanged(nameof(HasInputError));
+        ChangeEnded?.Invoke(this, new(SandboxDestinationChangeKind.HostAdded, proposal.Entry, Committed: true));
     }
 
     // A list can hold 64 hosts. The hosts in force and the typed list that is saved but not in force are one budget, because

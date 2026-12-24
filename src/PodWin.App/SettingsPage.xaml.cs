@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using PodWin.Presentation;
 using System.Diagnostics;
@@ -22,6 +23,8 @@ public sealed partial class SettingsPage : Page
     private int aboutStableChecks;
     private bool aboutRevealHandlersAttached;
     private int aboutRevealGeneration;
+    // Counts the changes that were saved or asked for in the card of destinations, so that late work for an older one stops.
+    private int destinationChangeGeneration;
     private long? aboutExpansionPropertyToken;
     private ShellPages pages = null!;
     private bool ready;
@@ -71,6 +74,8 @@ public sealed partial class SettingsPage : Page
             Destinations.AttachConfirmation(new SandboxDestinationConfirmation(this));
             Destinations.PropertyChanged -= Destinations_PropertyChanged;
             Destinations.PropertyChanged += Destinations_PropertyChanged;
+            Destinations.ChangeEnded -= Destinations_ChangeEnded;
+            Destinations.ChangeEnded += Destinations_ChangeEnded;
             Destinations.Refresh();
         }
         if (!pages.ChannelCapabilities.ShowsAgentSandboxSettings)
@@ -92,9 +97,13 @@ public sealed partial class SettingsPage : Page
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         ready = false;
+        destinationChangeGeneration++;
         Destinations?.AttachConfirmation(null);
         if (Destinations is not null)
+        {
             Destinations.PropertyChanged -= Destinations_PropertyChanged;
+            Destinations.ChangeEnded -= Destinations_ChangeEnded;
+        }
         CancelAboutExpansionReveal();
     }
     private void Destinations_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -106,6 +115,106 @@ public sealed partial class SettingsPage : Page
             (FrameworkElementAutomationPeer.FromElement(SandboxDestinationCount)
                 ?? FrameworkElementAutomationPeer.CreatePeerForElement(SandboxDestinationCount))
                 ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged));
+    }
+
+    // A change that was saved shows where it landed, and the end of a choice gives the keyboard focus back. Both are late work,
+    // after the list has settled, and neither runs for a page that was left. The reveal does not run when the person scrolled
+    // away meanwhile, and it never moves the focus.
+    private void Destinations_ChangeEnded(object? sender, SandboxDestinationChange change)
+    {
+        var leftAt = SettingsScrollViewer.VerticalOffset;
+        var generation = ++destinationChangeGeneration;
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Run(this, () =>
+        {
+            if (generation != destinationChangeGeneration || !ready)
+                return;
+            // Judged before anything here can scroll: the focus that is given back scrolls its target into view.
+            var scrolledAway = ScrollRevealGuard.IsForeignScroll(
+                SettingsScrollViewer.VerticalOffset, leftAt, requested: null, pageChanged: false, focusMoved: false);
+            if (change.Kind != SandboxDestinationChangeKind.HostAdded)
+                GiveFocusBackAfterAChoice(change);
+            if (change.Committed && !scrolledAway)
+                BringChangeIntoView(change);
+        }));
+    }
+
+    private void BringChangeIntoView(SandboxDestinationChange change)
+    {
+        if (Destinations is null)
+            return;
+        var host = change.Kind == SandboxDestinationChangeKind.HostAdded;
+        var list = host ? SandboxDestinationsList : SandboxPresetsList;
+        var index = host
+            ? Destinations.Items.ToList().FindIndex(item => item.Entry == change.Key)
+            : Destinations.Presets.ToList().FindIndex(row => row.Key == change.Key);
+        if (index < 0)
+            return;
+        list.UpdateLayout();
+        (list.ContainerFromIndex(index) as FrameworkElement)?.StartBringIntoView(
+            new BringIntoViewOptions { AnimationDesired = false });
+    }
+
+    // The dialog of a choice took the keyboard focus, and the buttons were off while its question was open, so WinUI could not
+    // give the focus back and leaves it nowhere, also when the button that had it is gone now. It goes back to the button that
+    // was pressed if that is still there (the notice's button for a review of the notice), then to the first preset action
+    // that is left, then to the input for a destination.
+    private void GiveFocusBackAfterAChoice(SandboxDestinationChange change)
+    {
+        // An action that has just appeared has not been measured yet, and a control that was not measured cannot take the focus.
+        SandboxPresetsList.UpdateLayout();
+        Control? pressed = null;
+        Control? first = null;
+        if (change.Kind == SandboxDestinationChangeKind.UpdateReviewed &&
+            IsShownAndEnabled(SandboxPresetUpdateReviewButton, SandboxDestinationsCard))
+            pressed = SandboxPresetUpdateReviewButton;
+        foreach (var action in PresetActions())
+        {
+            first ??= action.Button;
+            if (pressed is null && change.Kind == SandboxDestinationChangeKind.PresetChosen && action.Key == change.Key)
+                pressed = action.Button;
+        }
+        foreach (var target in new Control?[] { pressed, first, SandboxDestinationInput })
+            if (target is not null && target.Focus(FocusState.Programmatic))
+                return;
+    }
+
+    // The preset actions that are shown and can be used, in the order of the list.
+    private IEnumerable<(string Key, Button Button)> PresetActions()
+    {
+        if (Destinations is null)
+            yield break;
+        for (var index = 0; index < Destinations.Presets.Count; index++)
+        {
+            if (SandboxPresetsList.ContainerFromIndex(index) is DependencyObject container &&
+                FindButton(container) is { } button && IsShownAndEnabled(button, SandboxDestinationsCard))
+                yield return (Destinations.Presets[index].Key, button);
+        }
+    }
+
+    private static Button? FindButton(DependencyObject parent)
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is Button button)
+                return button;
+            if (FindButton(child) is { } found)
+                return found;
+        }
+        return null;
+    }
+
+    // An element that is collapsed, or sits in a collapsed parent, or is turned off, cannot hold the focus.
+    private static bool IsShownAndEnabled(DependencyObject element, DependencyObject boundary)
+    {
+        for (DependencyObject? current = element; current is not null; current = VisualTreeHelper.GetParent(current))
+        {
+            if (current is UIElement { Visibility: not Visibility.Visible } || current is Control { IsEnabled: false })
+                return false;
+            if (ReferenceEquals(current, boundary))
+                return true;
+        }
+        return false;
     }
     private async void OpenLogsFolder_Click(object sender, RoutedEventArgs e) => await pages.OpenLogsFolderAsync();
     private async void Theme_SelectionChanged(object sender, SelectionChangedEventArgs e)

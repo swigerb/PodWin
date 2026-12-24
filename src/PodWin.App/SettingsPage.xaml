@@ -139,20 +139,20 @@
                                                                        AutomationProperties.AutomationId="{x:Bind presentation:SandboxDestinationPresetRowViewModel.RowAutomationId(Key)}" />
                                                             <Border Style="{StaticResource PodWinPillStyle}"
                                                                     VerticalAlignment="Center"
-                                                                    Visibility="{x:Bind HasState}">
+                                                                    Visibility="{x:Bind HasState, Mode=OneWay}">
                                                                 <TextBlock x:Uid="SandboxPresetRowState"
-                                                                           Text="{x:Bind StateText}" TextWrapping="Wrap"
+                                                                           Text="{x:Bind StateText, Mode=OneWay}" TextWrapping="Wrap"
                                                                            Style="{StaticResource PodWinCaptionStyle}"
                                                                            AutomationProperties.AutomationId="{x:Bind presentation:SandboxDestinationPresetRowViewModel.StateAutomationId(Key)}" />
                                                             </Border>
                                                         </controls:WrapRow>
                                                         <TextBlock x:Uid="SandboxPresetRowDescription"
-                                                                   Text="{x:Bind Description}" TextWrapping="Wrap"
+                                                                   Text="{x:Bind Description, Mode=OneWay}" TextWrapping="Wrap"
                                                                    Style="{StaticResource PodWinCaptionStyle}" />
                                                     </StackPanel>
                                                     <Button x:Name="SandboxPresetChoose" Grid.Column="1" Content="{x:Bind ActionText}"
                                                             Command="{x:Bind ChooseCommand}"
-                                                            Visibility="{x:Bind HasAction}"
+                                                            Visibility="{x:Bind HasAction, Mode=OneWay}"
                                                             VerticalAlignment="Center"
                                                             AutomationProperties.Name="{x:Bind ActionName}"
                                                             AutomationProperties.AutomationId="{x:Bind presentation:SandboxDestinationPresetRowViewModel.ActionAutomationId(Key)}" />

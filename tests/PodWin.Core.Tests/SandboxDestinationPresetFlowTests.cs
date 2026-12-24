@@ -618,6 +618,170 @@ public sealed class SandboxDestinationPresetFlowTests
         Assert.Equal(expected, ConsentReadGating.Decide(content, endCanBeMeasured));
     }
 
+    [Fact]
+    public async Task PresetRowsAreOneObjectEachForAsLongAsTheListIsShownAndSayWhatChangedWhereTheyStand()
+    {
+        var flow = await Flow.Create();
+        var before = flow.Vm.Presets.ToArray();
+        var registries = flow.Row(SandboxDestinationPresets.PackageRegistriesName);
+        var denyAll = flow.Row(SandboxDestinationPresets.DenyAllName);
+        var told = new List<string?>();
+        registries.PropertyChanged += (_, args) => told.Add(args.PropertyName);
+        Assert.True(denyAll.IsCurrent);
+        Assert.True(registries.HasAction);
+
+        await flow.Choose(SandboxDestinationPresets.PackageRegistriesName);
+
+        Assert.All(before.Zip(flow.Vm.Presets), pair => Assert.Same(pair.First, pair.Second));
+        Assert.Equal(before.Length, flow.Vm.Presets.Count);
+        Assert.True(registries.IsCurrent);
+        Assert.Equal("Current", registries.StateText);
+        Assert.True(registries.HasState);
+        Assert.False(registries.HasAction);
+        Assert.False(denyAll.IsCurrent);
+        Assert.True(denyAll.HasAction);
+        Assert.False(denyAll.HasState);
+        Assert.Equal("", denyAll.StateText);
+        foreach (var property in new[] { "IsCurrent", "StateText", "HasState", "HasAction", "Description" })
+            Assert.Contains(property, told);
+        Assert.True(denyAll.ChooseCommand.CanExecute(null));
+        Assert.False(registries.ChooseCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task TheCustomRowGainsItsReviewActionAndTheKeptCountInPlaceWhenATypedListIsKept()
+    {
+        var flow = await Flow.Create(["example.com", "*.example.net"]);
+        var custom = flow.Row(SandboxDestinationText.CustomKey);
+        Assert.False(custom.HasAction);
+
+        await flow.Choose(SandboxDestinationPresets.DenyAllName);
+
+        Assert.Same(custom, flow.Row(SandboxDestinationText.CustomKey));
+        Assert.True(custom.HasAction);
+        Assert.False(custom.IsCurrent);
+        Assert.Contains("Your saved list (2)", custom.Description, StringComparison.Ordinal);
+        Assert.True(custom.ChooseCommand.CanExecute(null));
+
+        await flow.Choose(SandboxDestinationText.CustomKey);
+
+        Assert.Same(custom, flow.Row(SandboxDestinationText.CustomKey));
+        Assert.True(custom.IsCurrent);
+        Assert.False(custom.HasAction);
+        Assert.DoesNotContain("Your saved list", custom.Description, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AChoiceTellsThePageHowItEndedWhateverTheAnswerWasAndOnlyASavedOneIsCommitted()
+    {
+        var flow = await Flow.Create();
+        var seen = new List<SandboxDestinationChange>();
+        flow.Vm.ChangeEnded += (_, change) => seen.Add(change);
+
+        flow.Confirmation.Result = false;
+        await flow.Choose(SandboxDestinationPresets.PackageRegistriesName);
+        flow.Confirmation.Result = true;
+        await flow.Choose(SandboxDestinationPresets.PackageRegistriesName);
+        await flow.Choose(SandboxDestinationPresets.DenyAllName);
+        flow.Store.SaveError = new IOException("disk");
+        await flow.Choose(SandboxDestinationPresets.PackageRegistriesName);
+
+        Assert.Equal(
+            [
+                new SandboxDestinationChange(SandboxDestinationChangeKind.PresetChosen,
+                    SandboxDestinationPresets.PackageRegistriesName, false),
+                new SandboxDestinationChange(SandboxDestinationChangeKind.PresetChosen,
+                    SandboxDestinationPresets.PackageRegistriesName, true),
+                new SandboxDestinationChange(SandboxDestinationChangeKind.PresetChosen,
+                    SandboxDestinationPresets.DenyAllName, true),
+                new SandboxDestinationChange(SandboxDestinationChangeKind.PresetChosen,
+                    SandboxDestinationPresets.PackageRegistriesName, false)
+            ],
+            seen);
+    }
+
+    [Fact]
+    public async Task TheReviewOfTheKeptListAndTheReviewOfAChangedListTellThePageToo()
+    {
+        var kept = await Flow.Create(["example.com"], SandboxDestinationSelection.Custom);
+        await kept.Choose(SandboxDestinationPresets.DenyAllName);
+        var seen = new List<SandboxDestinationChange>();
+        kept.Vm.ChangeEnded += (_, change) => seen.Add(change);
+        kept.Confirmation.Result = false;
+        await kept.Choose(SandboxDestinationText.CustomKey);
+        kept.Confirmation.Result = true;
+        await kept.Choose(SandboxDestinationText.CustomKey);
+
+        Assert.Equal(
+            [
+                new SandboxDestinationChange(SandboxDestinationChangeKind.PresetChosen, SandboxDestinationText.CustomKey, false),
+                new SandboxDestinationChange(SandboxDestinationChangeKind.PresetChosen, SandboxDestinationText.CustomKey, true)
+            ],
+            seen);
+
+        var old = Registries.Hosts.Where(host => host != "static.crates.io").Append("old.example.com").ToArray();
+        var changed = await Flow.Create(old, RegistriesChoice);
+        var reviewed = new List<SandboxDestinationChange>();
+        changed.Vm.ChangeEnded += (_, change) => reviewed.Add(change);
+        await changed.Vm.ReviewUpdateCommand.ExecuteAsync(null);
+
+        Assert.Equal(
+            [new SandboxDestinationChange(SandboxDestinationChangeKind.UpdateReviewed, Registries.Name, true)], reviewed);
+    }
+
+    [Fact]
+    public async Task OnlyAHostThatWasSavedTellsThePageThatItWasAdded()
+    {
+        var flow = await Flow.Create(["pypi.org"]);
+        var seen = new List<SandboxDestinationChange>();
+        flow.Vm.ChangeEnded += (_, change) => seen.Add(change);
+
+        flow.Vm.Input = "example.com";
+        flow.Confirmation.Result = false;
+        await flow.Vm.AddAsync(CancellationToken.None);
+        flow.Vm.Input = "pypi.org";
+        await flow.Vm.AddAsync(CancellationToken.None);
+        flow.Vm.Input = "https://example.com";
+        await flow.Vm.AddAsync(CancellationToken.None);
+        Assert.Empty(seen);
+
+        flow.Confirmation.Result = true;
+        flow.Store.SaveError = new IOException("disk");
+        flow.Vm.Input = "example.com";
+        await flow.Vm.AddAsync(CancellationToken.None);
+        Assert.Empty(seen);
+
+        flow.Store.SaveError = null;
+        flow.Vm.Input = "example.com";
+        await flow.Vm.AddAsync(CancellationToken.None);
+
+        Assert.Equal(
+            [new SandboxDestinationChange(SandboxDestinationChangeKind.HostAdded, "example.com", true)], seen);
+        Assert.Contains(flow.Vm.Items, item => item.Entry == "example.com");
+    }
+
+    [Fact]
+    public async Task ARemovedHostTellsNoOneThatSomethingWasAddedAndABusyChoiceIsNotAnEnd()
+    {
+        var flow = await Flow.Create(["pypi.org", "example.com"]);
+        var seen = new List<SandboxDestinationChange>();
+        flow.Vm.ChangeEnded += (_, change) => seen.Add(change);
+
+        await flow.Vm.RemoveAsync("example.com", CancellationToken.None);
+        Assert.Empty(seen);
+
+        var first = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        flow.Confirmation.OnConfirmAsync = () => first.Task;
+        var open = flow.Choose(SandboxDestinationPresets.PackageRegistriesName);
+        while (!flow.Vm.IsBusy) await Task.Yield();
+        await flow.Vm.ChoosePresetAsync(Registries, CancellationToken.None);
+        Assert.Empty(seen);
+        first.SetResult(false);
+        await open;
+
+        Assert.Single(seen);
+    }
+
     private sealed class Flow
     {
         public required RecordingSettingsStore Store { get; init; }
