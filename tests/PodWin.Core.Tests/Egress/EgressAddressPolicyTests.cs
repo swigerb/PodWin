@@ -94,4 +94,102 @@ public sealed class EgressAddressPolicyTests
     [Fact]
     public void NonzeroScopeIdIsRefused() =>
         Assert.False(EgressAddressPolicy.IsPublic(IPAddress.Parse("2606:4700:4700::1111%7")));
+
+    private static readonly (string First, string Last)[] refusedIpv4Ranges =
+    [
+        ("0.0.0.0", "0.255.255.255"), ("10.0.0.0", "10.255.255.255"), ("100.64.0.0", "100.127.255.255"),
+        ("127.0.0.0", "127.255.255.255"), ("169.254.0.0", "169.254.255.255"), ("172.16.0.0", "172.31.255.255"),
+        ("192.0.0.0", "192.0.0.255"), ("192.0.2.0", "192.0.2.255"), ("192.88.99.0", "192.88.99.255"),
+        ("192.168.0.0", "192.168.255.255"), ("198.18.0.0", "198.19.255.255"), ("198.51.100.0", "198.51.100.255"),
+        ("203.0.113.0", "203.0.113.255"), ("224.0.0.0", "239.255.255.255"), ("240.0.0.0", "255.255.255.255"),
+        // Cloud metadata and management addresses, one by one: the issue names the first two.
+        ("169.254.169.254", "169.254.169.254"), ("168.63.129.16", "168.63.129.16"),
+        ("169.254.170.2", "169.254.170.2"), ("100.100.100.200", "100.100.100.200"), ("192.0.0.192", "192.0.0.192")
+    ];
+
+    // Every way that IPv6 carries an IPv4 address. A mapped or NAT64 address reaches the IPv4 address that it names, so
+    // it follows the IPv4 answer. The other forms are refused as a whole.
+    private static IEnumerable<(string Form, bool FollowsIpv4, IPAddress Address)> Ipv6FormsOf(IPAddress ipv4)
+    {
+        var b = ipv4.GetAddressBytes();
+        var dotted = ipv4.ToString();
+        yield return ("mapped", true, IPAddress.Parse($"::ffff:{dotted}"));
+        yield return ("nat64", true, IPAddress.Parse($"64:ff9b::{dotted}"));
+        yield return ("compatible", false, IPAddress.Parse($"::{dotted}"));
+        yield return ("translated", false, IPAddress.Parse($"::ffff:0:{dotted}"));
+        yield return ("6to4", false, new IPAddress([0x20, 0x02, b[0], b[1], b[2], b[3], 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]));
+        yield return ("teredo", false, new IPAddress(
+            [0x20, 0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, (byte)~b[0], (byte)~b[1], (byte)~b[2], (byte)~b[3]]));
+    }
+
+    private static IEnumerable<IPAddress> Ends(string first, string last)
+    {
+        var low = IPAddress.Parse(first);
+        var high = IPAddress.Parse(last);
+        yield return low;
+        yield return high;
+        var middle = low.GetAddressBytes();
+        var highBytes = high.GetAddressBytes();
+        for (var index = 0; index < 4; index++)
+            middle[index] = (byte)((middle[index] + highBytes[index]) / 2);
+        yield return new IPAddress(middle);
+    }
+
+    [Fact]
+    public void EveryRefusedIpv4AddressIsRefusedInEveryIpv6FormThatCarriesIt()
+    {
+        foreach (var (first, last) in refusedIpv4Ranges)
+            foreach (var ipv4 in Ends(first, last))
+            {
+                Assert.False(EgressAddressPolicy.IsPublic(ipv4), $"{ipv4} as IPv4");
+                foreach (var (form, _, address) in Ipv6FormsOf(ipv4))
+                    Assert.False(EgressAddressPolicy.IsPublic(address), $"{ipv4} as {form}: {address}");
+            }
+    }
+
+    [Theory]
+    [InlineData("1.1.1.1")]
+    [InlineData("8.8.8.8")]
+    [InlineData("140.82.112.3")]
+    [InlineData("151.101.1.69")]
+    [InlineData("168.63.129.15")]
+    [InlineData("168.63.129.17")]
+    [InlineData("169.253.255.255")]
+    [InlineData("100.63.255.255")]
+    [InlineData("100.128.0.0")]
+    [InlineData("172.15.255.255")]
+    [InlineData("172.32.0.0")]
+    [InlineData("223.255.255.255")]
+    public void APublicIpv4AddressIsPublicOnlyInTheIpv6FormsThatNameIt(string text)
+    {
+        var ipv4 = IPAddress.Parse(text);
+
+        Assert.True(EgressAddressPolicy.IsPublic(ipv4));
+        foreach (var (form, followsIpv4, address) in Ipv6FormsOf(ipv4))
+            Assert.Equal(followsIpv4, EgressAddressPolicy.IsPublic(address));
+    }
+
+    [Theory]
+    [InlineData("fd00:ec2::254")]
+    [InlineData("fd20:ce::254")]
+    [InlineData("fe80::a9fe:a9fe")]
+    [InlineData("::ffff:169.254.169.254")]
+    [InlineData("::ffff:a9fe:a9fe")]
+    [InlineData("64:ff9b::a9fe:a9fe")]
+    [InlineData("::ffff:168.63.129.16")]
+    [InlineData("64:ff9b::a83f:8110")]
+    [InlineData("0:0:0:0:0:ffff:a83f:8110")]
+    public void MetadataEndpointsAreRefusedInEveryTextForm(string text) =>
+        Assert.False(EgressAddressPolicy.IsPublic(IPAddress.Parse(text)));
+
+    [Theory]
+    [InlineData("2001:4860:4860::8888", true)]
+    [InlineData("2606:50c0:8000::153", true)]
+    [InlineData("2a00:1450:4001:81b::200e", true)]
+    [InlineData("2001:1ff::1", false)]
+    [InlineData("2001:200::1", true)]
+    [InlineData("1fff:ffff::1", false)]
+    [InlineData("4000::1", false)]
+    public void GlobalIpv6AddressesPassAndTheEdgesOfTheGlobalRangeDoNot(string text, bool expected) =>
+        Assert.Equal(expected, EgressAddressPolicy.IsPublic(IPAddress.Parse(text)));
 }

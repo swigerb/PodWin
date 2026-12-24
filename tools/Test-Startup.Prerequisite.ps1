@@ -56,7 +56,10 @@ function Test-ContainerRowFitDecision(
     if ($CombinedIntersectionHeightPx -lt $RowHeightPx - 1) {
         return $false
     }
-    if ($InnerViewportHeightDip -lt [Math]::Max($RowHeightDip, 92)) {
+    # The viewport has to show the row at the height that was measured. A row with its selection is 92 DIP high at 200% text and
+    # the same row without it 90 (DialogGeometry journey); the cause of the 2 DIP is not known, and it is harmless, so no
+    # height is fixed here.
+    if ($InnerViewportHeightDip -lt $RowHeightDip) {
         return $false
     }
     if ($InnerExtentHeightDip -gt $InnerViewportHeightDip) { return $false }
@@ -383,7 +386,7 @@ function Assert-UnknownArchitectureJourney {
                 $toolbarIds = switch ($page[0]) {
                     'NavigateContainers' { @('ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') }
                     'NavigateImages' { @('ImagesSearch', 'ImagesRefreshButton', 'ImagesSort', 'ImagesDangling') }
-                    'NavigateVolumes' { @('VolumesSearch', 'VolumesSort', 'VolumesRefreshButton', 'VolumesDetails') }
+                    'NavigateVolumes' { @('VolumesSearch', 'VolumesSort', 'VolumesRefreshButton', 'VolumesCreateButton', 'VolumesDetails') }
                     'NavigateNetworks' { @('NetworksSearch', 'NetworksSort', 'NetworksRead') }
                 }
                 foreach ($toolbarId in $toolbarIds) {

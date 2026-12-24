@@ -22,15 +22,21 @@ public sealed class VolumeUiContractTests
         Assert.Equal("VolumesList", (string?)list.Attribute(xaml + "Uid"));
         Assert.Equal("Single", (string?)list.Attribute("SelectionMode"));
         Assert.Equal("{x:Bind ViewModel.IsListVisible, Mode=OneWay}",
-            (string?)list.Attribute("Visibility"));
+            (string?)list.Parent!.Attribute("Visibility"));
         var remove = Assert.Single(page.Descendants(), element =>
             element.Name.LocalName == "MenuFlyoutItem" &&
             (string?)element.Attribute(xaml + "Uid") == "VolumesRowDelete");
         Assert.Equal("Delete_Click", (string?)remove.Attribute("Click"));
         Assert.DoesNotContain(page.Descendants(), element =>
             element.Name.LocalName is "Button" or "MenuFlyoutItem" &&
-            new[] { "Create_Click", "Prune_Click", "Remove_Click" }
+            new[] { "Prune_Click", "Remove_Click" }
                 .Contains((string?)element.Attribute("Click"), StringComparer.Ordinal));
+        var create = Assert.Single(page.Descendants(presentation + "Button"), element =>
+            (string?)element.Attribute("Click") == "CreateVolume_Click");
+        Assert.Equal("VolumesCreate", (string?)create.Attribute(xaml + "Uid"));
+        Assert.Equal("VolumesCreateButton", (string?)create.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("{x:Bind ViewModel.CanCreate, Mode=OneWay}", (string?)create.Attribute("IsEnabled"));
+        Assert.Equal("VolumesToolbar", (string?)create.Parent!.Attribute(xaml + "Name"));
     }
 
     [Fact]
@@ -68,7 +74,7 @@ public sealed class VolumeUiContractTests
         var shell = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs").ReplaceLineEndings("\n");
         var refresh = MethodBody(shell, "private async Task RefreshVolumesAsync()");
         var guard = refresh.IndexOf("connectedSession is not", StringComparison.Ordinal);
-        var read = refresh.IndexOf("ReadMutationInventoryAsync", StringComparison.Ordinal);
+        var read = refresh.IndexOf("ReadVolumesAsync(session, token)", StringComparison.Ordinal);
         Assert.True(guard >= 0 && read > guard);
     }
 
@@ -80,7 +86,7 @@ public sealed class VolumeUiContractTests
         var apply = MethodBody(shell, "private void ApplyInventory(Inventory snapshot)");
         var clear = MethodBody(shell, "private void ClearConnection()");
 
-        Assert.Contains("viewModel.Volumes.SetSessionConnected(true);", apply);
+        Assert.Contains("viewModel.Volumes.SetSessionConnected(true, connectedSession);", apply);
         Assert.Contains("viewModel.Volumes.SetSessionConnected(false);", clear);
     }
 
@@ -156,7 +162,10 @@ public sealed class VolumeUiContractTests
             (string?)element.Attribute("Source") == "Styles/CriticalButtonResources.xaml");
         var criticalButtons = DiscoverCriticalButtons();
         Assert.Equal(
-            ["AgentSandboxKill", "RetainedSandboxRemove", "TerminateOwnedSessionButton", "VolumeDetailsDelete"],
+            [
+                "AgentSandboxesRetainedRemoveSelected", "AgentSandboxKill", "RetainedSandboxRemove", "TerminateOwnedSessionButton",
+                "VolumeDetailsDelete"
+            ],
             criticalButtons.Select(item => item.Identity).Order().ToArray());
         var appStyles = CriticalButtonStyles();
         foreach (var item in criticalButtons)
@@ -294,8 +303,7 @@ public sealed class VolumeUiContractTests
         Assert.Equal("Wrap", (string?)count.Attribute("TextWrapping"));
         var inventoryStatus = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumesInventoryStatus");
-        Assert.Equal("Polite",
-            (string?)inventoryStatus.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Polite", LiveRegionSource.Announces(inventoryStatus));
         Assert.Equal("{x:Bind ViewModel.IsInventoryStatusVisible, Mode=OneWay}",
             (string?)inventoryStatus.Attribute("Visibility"));
         Assert.Equal("Wrap", (string?)inventoryStatus.Attribute("TextWrapping"));
@@ -381,7 +389,7 @@ public sealed class VolumeUiContractTests
                 null),
             ["data"],
             new RuntimeCapabilityContext(
-                "3.0.4", "3.0.4", "3.0.3", 26300,
+                "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300,
                 RuntimeArchitecture.X64, RuntimeChannel.Direct));
         var consent = VolumeConsentText.Remove(LocalizationTests.English, summary, plan);
         Assert.DoesNotContain(consent.Title, consent.Explanation);

@@ -9,10 +9,12 @@ namespace PodWin.App;
 internal static class FocusRestorer
 {
     // Keyboard focus shows the focus rectangle; the user reached the opener by keyboard and returns from a dialog.
-    public static void Restore(FocusRestoration state, Control target)
+    // A caller that knows how the opener had focus passes that state, so a mouse click does not leave a rectangle.
+    public static void Restore(FocusRestoration state, Control target, FocusState focus = FocusState.Keyboard)
     {
         var token = state.Begin();
-        target.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        // The callback is queued behind other work, so the window can be closing by the time that it runs.
+        target.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Run(target, () =>
         {
             var root = target.XamlRoot;
             var loaded = target.IsLoaded && root is not null;
@@ -20,9 +22,17 @@ internal static class FocusRestorer
                 .Any(popup => popup.Child is ContentDialog);
             var usable = target.IsEnabled && target.IsTabStop && target.Visibility == Visibility.Visible;
             if (state.ShouldRestore(token, loaded, usable, dialogOpen))
-                target.Focus(FocusState.Keyboard);
-        });
+                target.Focus(focus);
+        }));
     }
+
+    // Focus goes back to the control that started an operation, while the bar of its result frames the page. It is never
+    // asked for with keyboard focus: WinUI scrolls an element that gets that into view with 20 DIP around it, which moves
+    // the page under the result, and the bar can take that for the person's scroll and stop. Programmatic focus scrolls
+    // nothing, and WinUI still shows the focus rectangle when the last input was the keyboard. Every page with a result
+    // bar gives focus back through here.
+    public static void Return(FocusRestoration state, Control target) =>
+        Restore(state, target, FocusState.Programmatic);
 
     public static void RestoreAfterDialog(
         Control? target,
@@ -39,9 +49,13 @@ internal static class FocusRestorer
                 root.Content is not FrameworkElement content || content.XamlRoot != root)
                 return;
 
-            TryRestoreAfterDialogNow(target, root, static _ => false, closing);
+            TryRestoreAfterDialogNow(target, root, IsParkedByWinUI, closing);
         });
     }
+
+    // WinUI parks focus on the title bar control itself, or on nothing, when a dialog closes or the focused row goes.
+    // Nobody tabs to the control, so neither is a choice. Whoever needs to tell a parked focus from a chosen one asks here.
+    public static bool IsParkedByWinUI(object? focused) => focused is null or TitleBar;
 
     public static bool TryRestoreAfterDialogNow(
         Control? target,

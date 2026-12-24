@@ -11,7 +11,7 @@ namespace PodWin.Core.Tests;
 public sealed class VersionPinContractTests
 {
     // Update to the version being replaced whenever the release version is bumped.
-    private const string previous = "1.5.0";
+    private const string previous = "1.6.0";
 
     [Fact]
     public void CurrentVersionLocationsStayPinnedToDirectoryBuildProps()
@@ -61,43 +61,93 @@ public sealed class VersionPinContractTests
         ".gitattributes",
     };
 
+    // The listing import of this version was never recorded, so only its row may be absent. The import of every later
+    // previous version must be committed, or the scan fails.
+    private const string versionWithoutRecordedImport = "1.6.0";
+
     // Each entry is keyed by file and a line regex (never a line number) and states how many
-    // lines it must match, so a removed or added allowlisted line is itself a failure.
-    private sealed record Allowed(string File, string LinePattern, int Count, string Reason);
+    // lines it must match, so a removed or added allowlisted line is itself a failure. A file that
+    // records an owner action (an import into Partner Center) may be absent only where its entry says so.
+    private sealed record Allowed(
+        string File, string LinePattern, int Count, string Reason, bool MayBeAbsent = false);
+
+    private static int ExpectedCount(Allowed allowed, bool fileExists) =>
+        allowed.MayBeAbsent && !fileExists ? 0 : allowed.Count;
+
+    private const string behaviorReason = "a comment on how the previous release behaved, where the code keeps that behavior";
 
     private static Allowed[] BuildAllowlist(string previousVersion)
     {
         var escaped = Regex.Escape(previousVersion);
         var fixturePattern =
             $@"(\$packageState\.Version = '{escaped}\.0'|New-PeFixture \$exeV2 '{escaped}\.0')";
+        var releasePattern = $@"^(## Previous release notes \({escaped}\)|PodWin {escaped} )";
+        var jaReleasePattern = $@"^(## Previous release notes \({escaped}\)|PodWin {escaped})";
+        var historicalNotesTest = $@"Read\(""release-notes"", ""{escaped}\.md""\)";
+        var withoutImport = previousVersion == versionWithoutRecordedImport;
+        // The comments of those rows name the version whose behavior the code keeps, so the scan finds them only while that
+        // version is the previous one.
+        var behaviorCount = withoutImport ? 1 : 0;
 
         return
         [
+            new("docs/distribution/store-listing.md", releasePattern, 2,
+                "previous-release heading and notes"),
+            new("store-submission/de-DE.md", releasePattern, 2,
+                "previous-release heading and notes"),
+            new("store-submission/en-US.md", releasePattern, 2,
+                "previous-release heading and notes"),
+            new("store-submission/es-ES.md", releasePattern, 2,
+                "previous-release heading and notes"),
+            new("store-submission/fr-FR.md", releasePattern, 2,
+                "previous-release heading and notes"),
+            new("store-submission/ja-JP.md", jaReleasePattern, 2,
+                "previous-release heading and notes"),
             new("tools/Test-InstallLifecycleEvidenceGate.ps1", fixturePattern, 2,
                 "upgrade-from fixtures that model the previous release"),
             new("tests/PodWin.Core.Tests/VersionPinContractTests.cs",
-                @"^\s*private const string previous = ", 1,
-                "the previous-version constant of this test"),
+                @"^\s*private const string (previous|versionWithoutRecordedImport) = ", withoutImport ? 2 : 1,
+                "the version constants of this test"),
+            new("docs/distribution/store-submission-runbook.rst",
+                $@"The {escaped} listing import was never recorded", withoutImport ? 1 : 0,
+                "the update checklist names the one import that was never recorded"),
             new($"release-notes/{previousVersion}.md", escaped, 2,
                 "published previous release notes"),
             new($"store-submission/listing-imports/{previousVersion}/" +
                 $"PodWin-{previousVersion}-listing-en-us-import.csv",
-                escaped, 1, "the exact previous listing import"),
+                escaped, 1, "the exact previous listing import", MayBeAbsent: withoutImport),
             new("tests/PodWin.Core.Tests/ReleaseWorkflowContractTests.cs", escaped, 2,
                 "the historical curated-release-note fixture"),
-            new("tests/PodWin.Core.Tests/StoreListingImportTests.cs", escaped, 2,
-                "the historical listing-import fixture"),
+            new("tests/PodWin.Core.Tests/DocsContractTests.cs", historicalNotesTest, 2,
+                "the tests of the previous release notes"),
+            new("src/PodWin.App/AgentSandboxes/AgentMcpController.cs",
+                $@"saved hosts are read as {escaped} read them", behaviorCount, behaviorReason),
+            new("src/PodWin.App/AppServices.cs", $@"journey sees both the {escaped} layout", behaviorCount, behaviorReason),
+            new("src/PodWin.App/NativeSmokeRuntime.cs", $@"or the {escaped} layout", behaviorCount, behaviorReason),
+            new("src/PodWin.App/SettingsPage.xaml.cs", $@"The {escaped} sentence says", behaviorCount, behaviorReason),
+            new("src/PodWin.McpServer/SandboxMcpTools.cs", $@"keeps the {escaped} behavior", behaviorCount, behaviorReason),
+            new("src/PodWin.Presentation/AgentMcpText.cs", $@"keeps the {escaped} layout", behaviorCount, behaviorReason),
+            new("src/PodWin.Presentation/AgentSandboxConsent.cs",
+                $@"read as it was in {escaped}\.", behaviorCount, behaviorReason),
+            new("src/PodWin.Presentation/AgentSandboxItemViewModel.cs",
+                $@"keep the card of {escaped} as it was", behaviorCount, behaviorReason),
+            new("tests/PodWin.Core.Tests/NativeSmokeRuntimeTests.FixturesAgentSandboxes.cs",
+                $@"in the {escaped} layout", behaviorCount, behaviorReason),
+            new("tests/PodWin.Core.Tests/SandboxDestinationsDarkGateTests.cs",
+                $@"behaves as {escaped} did", behaviorCount, behaviorReason),
+            new("tests/PodWin.Core.Tests/SandboxNetworkTextsFollowTheSwitchTests.cs",
+                $@"legacy text for {escaped}", behaviorCount, behaviorReason),
         ];
     }
 
     private static readonly (string File, string Heading, string Sha256)[] whatsNewHashes =
     [
-        ("store-submission/de-DE.md", "## What's new", "6AFCABA96E5D37079790C695EB8196DB414108795ADF74748CCD8692824689C4"),
-        ("store-submission/en-US.md", "## What's new", "2EABB3434B800982CEF12FF32F53D95E0E65BC42601D695D1C104784821E2A38"),
-        ("store-submission/es-ES.md", "## What's new", "EBA21CBD92253732CEF57D15ED0A02766FD65243D924E1D0C1C389BED84E3F9D"),
-        ("store-submission/fr-FR.md", "## What's new", "4903099420C2476C3422F3B30771E4964B158A3F8EB91EFE26831C9A630457EB"),
-        ("store-submission/ja-JP.md", "## What's new", "EB04DFFA0C86EB2CA9EDA1221F22162B623E0A3197A76D2A9FF05B2D145B02BB"),
-        ("docs/distribution/store-listing.md", "### What's new", "2EABB3434B800982CEF12FF32F53D95E0E65BC42601D695D1C104784821E2A38"),
+        ("store-submission/de-DE.md", "## What's new", "6A22753053E461250A57310D638B26BA354EFE2A56A365D7E645E1BEF709BC07"),
+        ("store-submission/en-US.md", "## What's new", "809C123E9BA584B3075F1D7AE6FB3888AE8411C1597B47690FDD2C70FCE50179"),
+        ("store-submission/es-ES.md", "## What's new", "A348AF56504ABA13EAE9A9F5BDDBEAFE227ADD6C251523B842DABF7D951D87BF"),
+        ("store-submission/fr-FR.md", "## What's new", "809B8FBDFBFBC7525018EA5DCED05475C3C159B6F5979D61EB2C01566B66F5FF"),
+        ("store-submission/ja-JP.md", "## What's new", "1176A32F78F0CC52C5CE08D5655D4D69D98E795E879061CD430DC537C6F95103"),
+        ("docs/distribution/store-listing.md", "### What's new", "809C123E9BA584B3075F1D7AE6FB3888AE8411C1597B47690FDD2C70FCE50179"),
     ];
 
     [Fact]
@@ -148,34 +198,44 @@ public sealed class VersionPinContractTests
 
         for (var entry = 0; entry < allowlist.Length; entry++)
         {
-            Assert.True(allowCounts[entry] == allowlist[entry].Count,
+            var expected = ExpectedCount(allowlist[entry], File.Exists(Path.Combine(root, allowlist[entry].File)));
+            Assert.True(allowCounts[entry] == expected,
                 $"allowlist entry {allowlist[entry].File} /{allowlist[entry].LinePattern}/ matched " +
-                $"{allowCounts[entry]} line(s); expected {allowlist[entry].Count}.");
+                $"{allowCounts[entry]} line(s); expected {expected}.");
         }
     }
 
+    // A comment that names the version whose behavior the code keeps is a stale pin only while that version is the previous one.
+    // At the next bump it names an older version, which the scan no longer looks for, and its row must then expect no line.
+    [Theory]
+    [InlineData(versionWithoutRecordedImport, 1)]
+    [InlineData("0.0.1", 0)]
+    [InlineData("0.0.2", 0)]
+    [InlineData("99.0.0", 0)]
+    public void CommentsOnHowAReleaseBehavedAreCountedOnlyWhileThatReleaseIsThePreviousOne(string previousVersion, int expected)
+    {
+        var rows = BuildAllowlist(previousVersion).Where(allowed => allowed.Reason == behaviorReason).ToArray();
+
+        Assert.NotEmpty(rows);
+        Assert.All(rows, allowed => Assert.Equal(expected, allowed.Count));
+    }
+
     [Fact]
-    public void OneSixWhatsNewMatchesReleaseValueAndLocaleContract()
+    public void WhatsNewNamesTheReleaseAndKeepsOneStructureInEveryLanguage()
     {
         var root = SourceTree.Root();
+        var product = Version.Parse(Regex.Match(
+            File.ReadAllText(Path.Combine(root, "Directory.Build.props")),
+            @"<Version>(?<version>\d+\.\d+\.\d+)</Version>", RegexOptions.CultureInvariant).Groups["version"].Value);
         var en = File.ReadAllText(Path.Combine(root, "store-submission", "en-US.md"))
             .Replace("\r\n", "\n");
         var listing = File.ReadAllText(Path.Combine(root, "docs", "distribution", "store-listing.md"))
             .Replace("\r\n", "\n");
         var enText = WhatsNew(en, "## What's new", "store-submission/en-US.md");
         Assert.Equal(enText, WhatsNew(listing, "### What's new", "docs/distribution/store-listing.md"));
-        Assert.Contains("PodWin 1.6.0", enText, StringComparison.Ordinal);
-        Assert.Contains("Microsoft Store", enText, StringComparison.Ordinal);
-        Assert.Contains("English, German, Spanish, French and Japanese", enText, StringComparison.Ordinal);
-        Assert.Contains(
-            "three seconds after first focusing it",
-            enText,
-            StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "three seconds after opening",
-            enText,
-            StringComparison.Ordinal);
 
+        // Every language names the release and then lists the same things, so a translation can't fall behind.
+        var outline = Outline(enText);
         foreach (var locale in new[] { "en-US", "de-DE", "es-ES", "fr-FR", "ja-JP" })
         {
             var text = File.ReadAllText(Path.Combine(root, "store-submission", locale + ".md"))
@@ -183,21 +243,16 @@ public sealed class VersionPinContractTests
             var whatsNew = WhatsNew(text, "## What's new", locale + ".md");
             Assert.True(whatsNew.Length <= 1500,
                 $"{locale} What's new must be at most 1,500 characters.");
+            Assert.StartsWith($"PodWin {product.Major}.{product.Minor}", whatsNew, StringComparison.Ordinal);
+            Assert.True(outline == Outline(whatsNew), $"{locale} What's new has another structure than en-US: {Outline(whatsNew)}");
+            foreach (var name in new[] { "NGINX", "PostgreSQL", "GitHub Copilot", "Visual Studio Code", "Claude Desktop", "200" })
+                Assert.True(whatsNew.Contains(name, StringComparison.Ordinal), $"{locale} What's new does not name {name}.");
         }
-
-        var es = File.ReadAllText(Path.Combine(root, "store-submission", "es-ES.md"))
-            .Replace("\r\n", "\n");
-        var esText = WhatsNew(es, "## What's new", "store-submission/es-ES.md");
-        Assert.Contains("elemento invisible de una lista de comprobación", esText,
-            StringComparison.Ordinal);
-
-        var fr = File.ReadAllText(Path.Combine(root, "store-submission", "fr-FR.md"))
-            .Replace("\r\n", "\n");
-        var frText = WhatsNew(fr, "## What's new", "store-submission/fr-FR.md");
-        Assert.Contains("Lorsqu'il ne reconnaît pas", frText, StringComparison.Ordinal);
-        Assert.Contains("élément invisible dans une liste de contrôle", frText,
-            StringComparison.Ordinal);
     }
+
+    // The lead sentence is P, a blank line is _, and each bullet is *.
+    private static string Outline(string text) => string.Concat(text.Split('\n').Select(line =>
+        line.Length == 0 ? '_' : line.StartsWith("• ", StringComparison.Ordinal) ? '*' : 'P'));
 
     [Fact]
     public void WhatsNewTextIsPinnedPerLocale()
@@ -300,6 +355,35 @@ public sealed class VersionPinContractTests
         Assert.Contains(@"9\.8\.7\.0", allowlist.Single(entry =>
             entry.File == "tools/Test-InstallLifecycleEvidenceGate.ps1").LinePattern);
         Assert.DoesNotContain(@"1\.4\.1", string.Join("\n", allowlist.Select(entry => entry.LinePattern)));
+    }
+
+    [Fact]
+    public void OnlyTheRecordOfAnOwnerActionMayBeAbsent()
+    {
+        var allowlist = BuildAllowlist(versionWithoutRecordedImport);
+
+        var recorded = Assert.Single(allowlist, entry => entry.MayBeAbsent);
+        Assert.Contains("listing-imports", recorded.File, StringComparison.Ordinal);
+        Assert.Equal(0, ExpectedCount(recorded, fileExists: false));
+        Assert.Equal(recorded.Count, ExpectedCount(recorded, fileExists: true));
+        foreach (var entry in allowlist.Where(entry => !entry.MayBeAbsent))
+        {
+            Assert.Equal(entry.Count, ExpectedCount(entry, fileExists: false));
+            Assert.Equal(entry.Count, ExpectedCount(entry, fileExists: true));
+        }
+    }
+
+    [Theory]
+    [InlineData("1.5.0")]
+    [InlineData("2.0.0")]
+    [InlineData("2.1.0")]
+    public void AMissingListingImportOfAnyOtherPreviousVersionIsNotExcused(string previousVersion)
+    {
+        var allowlist = BuildAllowlist(previousVersion);
+
+        Assert.DoesNotContain(allowlist, entry => entry.MayBeAbsent);
+        var recorded = Assert.Single(allowlist, entry => entry.File.Contains("listing-imports", StringComparison.Ordinal));
+        Assert.Equal(recorded.Count, ExpectedCount(recorded, fileExists: false));
     }
 
     private static string WhatsNew(string text, string heading, string file)

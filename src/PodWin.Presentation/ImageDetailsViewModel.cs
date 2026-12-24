@@ -159,13 +159,14 @@ public sealed partial class ImageDetailsViewModel(
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
             if (currentLoad != loadGeneration)
                 return;
 
             Discard();
-            Status = strings.GetString("ImageDetailsFailed");
+            // WSLc refuses every call once the organization turned off containers, and the reason is plain.
+            Status = PolicyRefusal.Message(strings, exception) ?? strings.GetString("ImageDetailsFailed");
         }
         finally
         {
@@ -271,15 +272,22 @@ public sealed partial class ImageDetailsViewModel(
         UsedByItems.Any(candidate => ReferenceEquals(candidate, item)) &&
         canUseContainer?.Invoke(item.Container) == true;
 
-    public void ReportCopy(bool copied) =>
+    // Every press is confirmed, so the same result is new again after it is cleared.
+    public void ReportCopy(bool copied)
+    {
+        Status = "";
         Status = strings.GetString(copied
             ? "ImageDetailsCopyIdCopied"
             : "ImageDetailsCopyIdFailed");
+    }
 
-    public void ReportValueCopy(bool copied) =>
+    public void ReportValueCopy(bool copied)
+    {
+        Status = "";
         Status = strings.GetString(copied
             ? "ImageDetailsValueCopied"
             : "ImageDetailsValueCopyFailed");
+    }
 
     private string CreateConfiguration(ImageInspect inspect)
     {

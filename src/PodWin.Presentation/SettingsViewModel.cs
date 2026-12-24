@@ -146,22 +146,40 @@ public sealed partial class SettingsViewModel(ISettingsStore store, IUiStrings s
         }
     }
 
-    public async Task<bool> SetAgentSandboxNetworkPolicyAsync(
+    // A change of the hosts by hand makes the choice Custom Approved Hosts, or Deny All when no host is left. The typed list
+    // that is saved but not in force stays as it is.
+    public Task<bool> SetAgentSandboxNetworkPolicyAsync(
         NetworkPolicy policy, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(policy);
+        return SetAgentSandboxNetworkPolicyAsync(
+            policy, policy.AllowedHosts.IsEmpty ? null : SandboxDestinationSelection.Custom, cancellationToken);
+    }
+
+    public Task<bool> SetAgentSandboxNetworkPolicyAsync(
+        NetworkPolicy policy, SandboxDestinationSelection? selection, CancellationToken cancellationToken) =>
+        SetAgentSandboxDestinationsAsync(policy, selection, CurrentAgentSandboxes.CustomHosts, cancellationToken);
+
+    // Saves the hosts, the saved choice and the typed list that is not in force as one change, so that moving a list in or out
+    // of force never leaves the three out of step. Returns whether exactly this state was committed.
+    public async Task<bool> SetAgentSandboxDestinationsAsync(
+        NetworkPolicy policy, SandboxDestinationSelection? selection, NetworkPolicy customHosts,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        ArgumentNullException.ThrowIfNull(customHosts);
         if (!CanEditAppearance)
             return false;
 
-        var current = CurrentAgentSandboxes;
         var beforeSave = loadedSettings;
         await SetAgentSandboxSettingsAsync(
-            new AgentSandboxSettings(current.Enabled, policy, current.Limits,
-                current.CpuCount, current.MemorySizeInMB),
+            CurrentAgentSandboxes.WithDestinations(policy, selection, customHosts),
             cancellationToken);
+        var committed = CurrentAgentSandboxes;
         return !ReferenceEquals(beforeSave, loadedSettings) &&
-            CurrentAgentSandboxes.NetworkPolicy.AllowedHosts.SequenceEqual(
-                policy.AllowedHosts, StringComparer.Ordinal);
+            committed.NetworkPolicy.AllowedHosts.SequenceEqual(policy.AllowedHosts, StringComparer.Ordinal) &&
+            committed.DestinationPreset == selection &&
+            committed.CustomHosts.AllowedHosts.SequenceEqual(customHosts.AllowedHosts, StringComparer.Ordinal);
     }
 
     public async Task<bool> SetOwnedSessionAsync(
@@ -211,9 +229,7 @@ public sealed partial class SettingsViewModel(ISettingsStore store, IUiStrings s
             var cpu = (uint)cpuCount;
             var memory = (uint)memorySizeInMB;
             if (cpu != current.CpuCount || memory != current.MemorySizeInMB)
-                await SetAgentSandboxSettingsAsync(
-                    new AgentSandboxSettings(current.Enabled, current.NetworkPolicy, current.Limits, cpu, memory),
-                    cancellationToken);
+                await SetAgentSandboxSettingsAsync(current.WithResources(cpu, memory), cancellationToken);
             var committed = CurrentAgentSandboxes;
             return committed.CpuCount == cpu && committed.MemorySizeInMB == memory;
         }
@@ -240,10 +256,8 @@ public sealed partial class SettingsViewModel(ISettingsStore store, IUiStrings s
             {
                 var limits = current.Limits;
                 await SetAgentSandboxSettingsAsync(
-                    new AgentSandboxSettings(current.Enabled, current.NetworkPolicy,
-                        new SandboxLimits(limits.RuntimeTtlSeconds, limits.CommandTimeoutSeconds,
-                            limits.OutputLimitBytes, limits.TokenBudget, outputBudgetBytes),
-                        current.CpuCount, current.MemorySizeInMB),
+                    current.WithLimits(new SandboxLimits(limits.RuntimeTtlSeconds, limits.CommandTimeoutSeconds,
+                        limits.OutputLimitBytes, limits.TokenBudget, outputBudgetBytes)),
                     cancellationToken);
             }
             return CurrentAgentSandboxes.Limits.CumulativeOutputBudgetBytes == outputBudgetBytes;

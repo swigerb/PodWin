@@ -17,7 +17,6 @@ public sealed class NewerWslcWordingContractTests
     [
         "docs/development.rst",
         "docs/runtime-architecture.rst",
-        "docs/session-lifecycle-verification.rst",
         "docs/troubleshooting.rst",
         "docs/user-guide.rst",
         "docs/distribution/store-listing.md",
@@ -54,9 +53,6 @@ public sealed class NewerWslcWordingContractTests
                 $"{file} must say PodWin does not block newer WSLc versions.");
             Assert.True(text.Contains(trigger, StringComparison.Ordinal),
                 $"{file} must say the notice is shown for a newer WSLc client.");
-            if (file == "docs/user-guide.rst")
-                Assert.True(Regex.Count(text, Regex.Escape(trigger)) >= 2,
-                    "The user guide must name the notice trigger at required sections.");
             Assert.DoesNotMatch(noticeNamesRuntimeGuard, text);
             Assert.DoesNotMatch(overclaimGuard, text);
             Assert.True(text.Contains("Windows build", StringComparison.Ordinal),

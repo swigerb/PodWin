@@ -49,6 +49,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <AutoSuggestBox x:Name="VolumesSearch" x:Uid="VolumesSearch" VerticalAlignment="Center"
                                     AutomationProperties.AutomationId="VolumesSearch"
@@ -75,18 +76,36 @@
                             AutomationProperties.AutomationId="VolumesRefreshButton"
                             IsEnabled="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
                             Click="Refresh_Click" />
+                    <Button x:Name="VolumesCreateButton" Grid.Column="3" x:Uid="VolumesCreate"
+                            VerticalAlignment="Center"
+                            AutomationProperties.AutomationId="VolumesCreateButton"
+                            AutomationProperties.HelpText="{x:Bind ViewModel.CreateUnavailableReason, Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind ViewModel.CreateUnavailableReason, Mode=OneWay}"
+                            IsEnabled="{x:Bind ViewModel.CanCreate, Mode=OneWay}"
+                            Click="CreateVolume_Click" />
                 </Grid>
                 <ProgressBar x:Uid="VolumesProgress" IsIndeterminate="True"
                              AutomationProperties.AutomationId="VolumesProgress"
                              Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+                <controls:OutcomeBar x:Name="VolumesOutcomeBar" OutcomeId="VolumesOutcome"
+                                     Outcome="{x:Bind ViewModel.Outcome, Mode=OneWay}"
+                                     CanRead="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
+                                     RefreshRequested="Outcome_RefreshRequested" />
+                <TextBlock Text="{x:Bind ViewModel.CreateNotice, Mode=OneWay}" TextWrapping="Wrap"
+                           Style="{StaticResource PodWinDescriptionStyle}"
+                           Visibility="{x:Bind ViewModel.IsCreateNoticeVisible, Mode=OneWay}"
+                           AutomationProperties.AutomationId="VolumesCreateNotice" />
                 <TextBlock Text="{x:Bind ViewModel.DeleteStatus, Mode=OneWay}" TextWrapping="Wrap"
                            Style="{StaticResource PodWinDescriptionStyle}"
+                           Visibility="{x:Bind ViewModel.IsDeleteStatusVisible, Mode=OneWay}"
                            AutomationProperties.AutomationId="VolumesDeleteStatus"
-                           AutomationProperties.LiveSetting="Polite" />
+                           controls:LiveText.Announces="Polite" />
                 <TextBlock Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
                            TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
                            AutomationProperties.AutomationId="VolumesInventoryStatus"
-                           AutomationProperties.LiveSetting="Polite"
+                           controls:LiveText.Announces="Polite"
+                           controls:LiveText.Subject="Read"
+                           controls:LiveText.Page="{x:Bind ViewModel}"
                            Visibility="{x:Bind ViewModel.IsInventoryStatusVisible, Mode=OneWay}" />
                 <Grid x:Name="VolumesInventoryCaption"
                       Visibility="{x:Bind ViewModel.IsStatusVisible, Mode=OneWay}">
@@ -97,14 +116,18 @@
                     <FontIcon Glyph="&#xE7BA;" Style="{StaticResource PodWinCautionStatusGlyphStyle}"
                               Visibility="{x:Bind ViewModel.IsStale, Mode=OneWay}"
                               AutomationProperties.AccessibilityView="Raw" />
-                    <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.InventoryCaption, Mode=OneWay}"
+                    <TextBlock x:Name="VolumesCountLine" Grid.Column="1" Text="{x:Bind ViewModel.InventoryCaption, Mode=OneWay}"
                                TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
                                AutomationProperties.AutomationId="VolumesInventoryCount"
+                               controls:LiveText.Announces="Polite"
+                               controls:LiveText.Subject="Count"
+                               controls:LiveText.Page="{x:Bind ViewModel}"
                                Visibility="{x:Bind ViewModel.IsCountVisible, Mode=OneWay}" />
                 </Grid>
             </StackPanel>
         </ScrollViewer>
-        <Grid x:Name="VolumesInventoryResults" Grid.Row="1">
+        <Grid x:Name="VolumesInventoryResults" Grid.Row="1"
+              Visibility="{x:Bind ViewModel.IsListVisible, Mode=OneWay}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -113,8 +136,7 @@
                   AutomationProperties.AutomationId="VolumeInventoryHeader"
                   AutomationProperties.AccessibilityView="Content"
                   Padding="{StaticResource PodWinListRowPadding}"
-                  ColumnSpacing="{StaticResource PodWinSpaceMedium}"
-                  Visibility="{x:Bind ViewModel.IsListVisible, Mode=OneWay}">
+                  ColumnSpacing="{StaticResource PodWinSpaceMedium}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="{StaticResource PodWinVolumeNameColumnWidth}" />
                     <ColumnDefinition Width="{StaticResource PodWinVolumeDriverColumnWidth}" />
@@ -140,7 +162,6 @@
             <ListView x:Name="VolumeList" Grid.Row="1" x:Uid="VolumesList" SelectionMode="Single"
                       AutomationProperties.AutomationId="VolumeInventory"
                       IsTabStop="True"
-                      Visibility="{x:Bind ViewModel.IsListVisible, Mode=OneWay}"
                       SelectionChanged="VolumeList_SelectionChanged"
                       DoubleTapped="VolumeList_DoubleTapped"
                       ContainerContentChanging="VolumeList_ContainerContentChanging">
@@ -157,7 +178,11 @@
                 </ListView.ItemContainerStyle>
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="presentation:VolumeListItem">
-                    <Grid Padding="{StaticResource PodWinListRowPadding}" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                    <controls:InventoryRow Padding="{StaticResource PodWinListRowPadding}"
+                                           ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                                           RowSpacing="{StaticResource PodWinSpaceXSmall}"
+                                           LabelStyle="{StaticResource PodWinCaptionStyle}"
+                                           ToggleStyle="{StaticResource SubtleButtonStyle}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="{StaticResource PodWinVolumeNameColumnWidth}" />
                             <ColumnDefinition Width="{StaticResource PodWinVolumeDriverColumnWidth}" />
@@ -167,26 +192,30 @@
                             <ColumnDefinition Width="{StaticResource PodWinVolumeActionsColumnWidth}"
                                               MinWidth="{StaticResource PodWinVolumeActionsColumnMinWidth}" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{x:Bind Name}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                        <TextBlock controls:InventoryRow.Place="Name"
+                                   Text="{x:Bind Name}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                   ToolTipService.ToolTip="{x:Bind Name}" VerticalAlignment="Center"
                                    AutomationProperties.AutomationId="{x:Bind NameCellAutomationId}"
                                    AutomationProperties.AccessibilityView="Content"
                                    Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                        <TextBlock Grid.Column="1" Text="{x:Bind Driver}" TextWrapping="Wrap"
+                        <TextBlock Grid.Column="1" Text="{x:Bind Driver}" TextWrapping="Wrap" VerticalAlignment="Center"
                                    AutomationProperties.AutomationId="{x:Bind DriverCellAutomationId}"
                                    AutomationProperties.AccessibilityView="Content" />
-                        <TextBlock Grid.Column="2" Text="{x:Bind Scope}" TextWrapping="Wrap"
+                        <TextBlock Grid.Column="2" Text="{x:Bind Scope}" TextWrapping="Wrap" VerticalAlignment="Center"
                                    AutomationProperties.AutomationId="{x:Bind ScopeCellAutomationId}"
                                    AutomationProperties.AccessibilityView="Content" />
-                        <TextBlock Grid.Column="3" Text="{x:Bind Mountpoint}" TextWrapping="NoWrap"
+                        <TextBlock Grid.Column="3" controls:InventoryRow.Place="Subtitle"
+                                   Text="{x:Bind Mountpoint}" TextWrapping="NoWrap" VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Mountpoint}"
                                    AutomationProperties.AutomationId="{x:Bind MountpointCellAutomationId}"
                                    AutomationProperties.AccessibilityView="Content"
                                    Style="{ThemeResource CaptionTextBlockStyle}" />
-                        <TextBlock Grid.Column="4" Text="{x:Bind Size}" TextWrapping="Wrap"
+                        <TextBlock Grid.Column="4" Text="{x:Bind Size}" TextWrapping="Wrap" VerticalAlignment="Center"
                                    AutomationProperties.AutomationId="{x:Bind SizeCellAutomationId}"
                                    AutomationProperties.AccessibilityView="Content"
                                    Typography.NumeralAlignment="Tabular" />
-                        <Grid Grid.Column="5" ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                        <Grid Grid.Column="5" controls:InventoryRow.Place="Actions"
+                              ColumnSpacing="{StaticResource PodWinSpaceSmall}" VerticalAlignment="Center"
                               MinWidth="{StaticResource PodWinVolumeActionsColumnMinWidth}"
                               HorizontalAlignment="Stretch"
                               x:Uid="VolumesRowActionsCell"
@@ -225,7 +254,7 @@
                                 </Button.Flyout>
                             </Button>
                         </Grid>
-                    </Grid>
+                    </controls:InventoryRow>
                 </DataTemplate>
             </ListView.ItemTemplate>
             </ListView>

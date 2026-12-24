@@ -17,11 +17,15 @@ public sealed partial class AboutSection : UserControl
 
     public AboutViewModel ViewModel { get; }
 
-    public AboutSection(IUiStrings strings, CancellationToken appLifetime)
+    // The note about agent sandboxes says what a sandbox can reach, so it has two texts and shows the one that is true: the same
+    // one that the Settings card and the Agent Sandboxes page show, because it is chosen by the same availability.
+    public AboutSection(IUiStrings strings, CancellationToken appLifetime, bool destinationsAvailable = false)
     {
         this.strings = strings;
         this.appLifetime = appLifetime;
         InitializeComponent();
+        AgentNoteLegacy.Visibility = destinationsAvailable ? Visibility.Collapsed : Visibility.Visible;
+        AgentNoteDestinations.Visibility = destinationsAvailable ? Visibility.Visible : Visibility.Collapsed;
         ViewModel = AboutViewModelFactory.Create(
             strings, new WindowsLegalDocumentLauncher(), WindowsClipboardWriter.Instance);
         Bindings.Update();
@@ -158,23 +162,8 @@ internal static class AboutViewModelFactory
         IClipboardTextWriter clipboard)
     {
 #if PODWIN_STORE
-        string? packageVersion;
-        try
-        {
-            var version = Windows.ApplicationModel.Package.Current.Id.Version;
-            packageVersion = AboutVersionFormatter.FromPackageVersion(
-                version.Major, version.Minor, version.Build, version.Revision);
-        }
-        catch (InvalidOperationException)
-        {
-            packageVersion = null;
-        }
-        catch (COMException)
-        {
-            packageVersion = null;
-        }
         return new AboutViewModel(
-            strings, launcher, AboutVersionChannel.Store, null, packageVersion, clipboard);
+            strings, launcher, AboutVersionChannel.Store, null, StorePackage.Version(), clipboard);
 #else
         var informationalVersion = typeof(AboutSection).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;

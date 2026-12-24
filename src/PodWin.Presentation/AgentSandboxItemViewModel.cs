@@ -30,6 +30,7 @@ public sealed partial class AgentSandboxItemViewModel : ObservableObject
         long? outputBytesUsed = null, SandboxNetworkStatus? networkStatus = null)
     {
         var strings = parent.Strings;
+        var showsNetwork = parent.ShowsNetworkRow;
         expiresAt = instance.ExpiresAt;
         State = instance.State.ToString();
         StateText = strings.GetString(instance.State switch
@@ -54,19 +55,20 @@ public sealed partial class AgentSandboxItemViewModel : ObservableObject
         if (config is null)
         {
             Policy = strings.GetString("AgentSandboxPolicyUnavailable");
-            CaptionToolTip = QualifierHelp;
+            CaptionToolTip = showsNetwork ? "" : QualifierHelp;
         }
         else
         {
             Policy = FormatPolicy(strings, config.NetworkPolicy.AllowedHosts, truncateHosts: false);
-            CaptionToolTip = Policy;
+            CaptionToolTip = showsNetwork ? "" : Policy;
         }
         NetworkStatus = networkStatus;
 
         var facts = new List<string>(4);
         if (isExecuting == true)
             facts.Add(strings.GetString("AgentSandboxExecuting"));
-        if (config is not null)
+        // The network row says what the sandbox can reach, so the caption does not repeat it as a request.
+        if (config is not null && !showsNetwork)
             facts.Add(FormatPolicy(strings, config.NetworkPolicy.AllowedHosts));
         facts.Add(FormatOutput(strings, outputBytesUsed, config?.Limits.CumulativeOutputBudgetBytes));
         if (instance.TokensUsed is { } tokens)
@@ -74,8 +76,58 @@ public sealed partial class AgentSandboxItemViewModel : ObservableObject
                 tokens.ToString("N0", CultureInfo.CurrentCulture)));
         captionFacts = facts;
         HasCaption = true;
+        HasNetworkRow = showsNetwork;
+        if (showsNetwork)
+        {
+            var hosts = config?.NetworkPolicy.AllowedHosts ?? [];
+            DestinationHosts = hosts.IsDefault ? [] : [.. hosts];
+            HasDestinations = DestinationHosts.Count > 0;
+            NetworkText = FormatNetwork(strings, config, networkStatus);
+        }
 
         UpdateRemaining(parent.Now);
+    }
+
+    /// <summary>
+    /// The one network row of a card: "Network: off", or the name of the preset (or Custom Approved Hosts) with the number of
+    /// destinations, the state if the network is not simply active, and how many connections were refused. A sandbox that
+    /// has only some of the hosts of one listed preset is named for that preset with the part: "2 of 7 destinations". Only
+    /// counts and fixed words are shown here. An unknown fact says so instead of reading as zero.
+    /// </summary>
+    public static string FormatNetwork(IUiStrings strings, SandboxConfig? config, SandboxNetworkStatus? status)
+    {
+        if (config is null)
+            return strings.GetString("AgentSandboxNetworkUnknown");
+        var hosts = config.NetworkPolicy.AllowedHosts;
+        if (hosts.IsDefaultOrEmpty)
+            return strings.GetString("AgentSandboxNetworkOff");
+
+        var exact = SandboxDestinationPresets.Match(hosts);
+        var preset = exact ?? SandboxDestinationPresets.Containing(hosts);
+        var name = strings.GetString(SandboxDestinationText.PresetNameKey(preset?.Name ?? SandboxDestinationText.CustomKey));
+        var destinations = preset is not null && exact is null
+            ? string.Format(CultureInfo.CurrentCulture, strings.GetString("AgentSandboxNetworkHostsSubset"),
+                name, hosts.Length, preset.Hosts.Length)
+            : hosts.Length == 1
+                ? string.Format(CultureInfo.CurrentCulture, strings.GetString("AgentSandboxNetworkHostsSingular"), name)
+                : string.Format(CultureInfo.CurrentCulture, strings.GetString("AgentSandboxNetworkHostsPlural"), name, hosts.Length);
+        var stateKey = status?.State switch
+        {
+            SandboxNetworkState.Starting => "AgentSandboxNetworkStarting",
+            SandboxNetworkState.Stopped => "AgentSandboxNetworkStopped",
+            SandboxNetworkState.Failed => "AgentSandboxNetworkFailed",
+            _ => null
+        };
+        if (stateKey is not null)
+            destinations = string.Format(CultureInfo.CurrentCulture, strings.GetString(stateKey), destinations);
+
+        var refused = status is null
+            ? strings.GetString("AgentSandboxNetworkRefusedUnknown")
+            : status.Counts.Blocked == 1
+                ? strings.GetString("AgentSandboxNetworkRefusedSingular")
+                : string.Format(CultureInfo.CurrentCulture, strings.GetString("AgentSandboxNetworkRefusedPlural"),
+                    status.Counts.Blocked.ToString("N0", CultureInfo.CurrentCulture));
+        return destinations + strings.GetString("AgentSandboxCaptionSeparator") + refused;
     }
 
     // Recomputes the TTL badge from the stored deadline on every snapshot, activation, and tick.
@@ -183,6 +235,19 @@ public sealed partial class AgentSandboxItemViewModel : ObservableObject
     public partial string Busy { get; private set; } = "";
     [ObservableProperty]
     public partial SandboxNetworkStatus? NetworkStatus { get; private set; }
+    // The network row and the list behind it exist only where destinations are available. They keep the card of 1.6.0 as it was.
+    [ObservableProperty]
+    public partial bool HasNetworkRow { get; private set; }
+    [ObservableProperty]
+    public partial string NetworkText { get; private set; } = "";
+    [ObservableProperty]
+    public partial bool HasDestinations { get; private set; }
+    [ObservableProperty]
+    public partial IReadOnlyList<string> DestinationHosts { get; private set; } = [];
+    public string ShowDestinationsName => string.Format(
+        CultureInfo.CurrentCulture, parent.Strings.GetString("AgentSandboxNetworkShowName"), ShortIdText);
+    public string DestinationsTitle => parent.Strings.GetString("AgentSandboxNetworkListTitle");
+    public string DestinationsNote => parent.Strings.GetString("AgentSandboxNetworkListNote");
     [ObservableProperty]
     public partial string Policy { get; private set; } = "";
     [ObservableProperty]
@@ -192,8 +257,10 @@ public sealed partial class AgentSandboxItemViewModel : ObservableObject
     [ObservableProperty]
     public partial string CaptionToolTip { get; private set; } = "";
     public string KillName => string.Format(CultureInfo.CurrentCulture, parent.Strings.GetString("AgentSandboxKillName"), Id);
-    public string KillHelp => parent.Strings.GetString(
-        StateTone == ContainerStateTone.Attention ? "AgentSandboxKillRetryHelp" : "AgentSandboxKillHelp");
+    // The tag is the one visible sentence about what Kill Switch does; the help text repeats it so that it is read with the action.
+    public string KillTag => parent.Strings.GetString("AgentSandboxKillTag");
+    public string KillHelp => string.Format(CultureInfo.CurrentCulture, parent.Strings.GetString(
+        StateTone == ContainerStateTone.Attention ? "AgentSandboxKillRetryHelp" : "AgentSandboxKillHelp"), KillTag);
     public string KillProgressName => parent.Strings.GetString("AgentSandboxKillProgressName");
     public string IdName => string.Format(CultureInfo.CurrentCulture, parent.Strings.GetString("AgentSandboxIdName"), IdText);
     public string ContainerIdName =>
@@ -201,8 +268,8 @@ public sealed partial class AgentSandboxItemViewModel : ObservableObject
     public string CopyIdName => string.Format(CultureInfo.CurrentCulture, parent.Strings.GetString("AgentSandboxCopyIdName"), IdText);
     public string CopyContainerIdName => string.Format(
         CultureInfo.CurrentCulture, parent.Strings.GetString("AgentSandboxCopyContainerIdName"), ContainerId);
-    // Policy is requested only; this keeps the not-enforced qualifier on every item.
-    public string QualifierHelp => parent.Strings.GetString("AgentSandboxQualifier");
+    // The page's own qualifier, so that an item never says anything else than the page does about what a sandbox can reach.
+    public string QualifierHelp => parent.PolicyQualifier;
 
     [RelayCommand]
     private Task KillAsync(CancellationToken token) => parent.KillAsync(Id, token);

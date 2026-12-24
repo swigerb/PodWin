@@ -157,14 +157,15 @@ public sealed class EnvironmentActionsTests
         Assert.DoesNotContain("RunConnectAsync", connect);
 
         Assert.Contains(
-            "if (disposed || isSelectingSession || parts.Picker.SelectedItem is not RuntimeSession)",
+            "if (disposed || isSelectingSession || parts.Picker.SelectedItem is not SessionPickerItem)",
             presenter);
         var disconnect = Method(app, "private void DisconnectSession()");
         Assert.Contains("ClearConnection();", disconnect);
         Assert.DoesNotContain("RunOperationAsync", disconnect);
         Assert.DoesNotContain("Confirm", disconnect);
         var pageDisconnect = Method(presenter, "public void DisconnectFromPage()");
-        Assert.Contains("Disconnect();", pageDisconnect);
+        // The question, if a shell is open, is decided by DisconnectFlow; the disconnection itself stays local.
+        Assert.Contains("DisconnectFlow.RunAsync(DisconnectQuestion(), Disconnect)", pageDisconnect);
 
         var navigation = Method(page, "protected override void OnNavigatedTo");
         Assert.DoesNotContain("Connect", navigation);

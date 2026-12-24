@@ -207,4 +207,57 @@ public sealed class ConsentDialogInitialFocusExpiryTests
             ConsentDialogInitialFocusAction.Wait,
             tracker.Advance(ConsentDialogFocus.Footer, closeButtonAvailable: true));
     }
+
+    // The review of a sandbox trial opens on Cancel. A list that UI Automation's Expand opens right after, with no key and no pointer
+    // press, takes the focus, and the hold on the focus ends: nothing moves the focus back to Close, so the list stays open.
+    [Fact]
+    public void AListThatIsOpenedRightAfterTheDialogOpenedEndsTheHoldAndNeverGetsItsFocusBack()
+    {
+        var elapsed = TimeSpan.Zero;
+        var tracker = new ConsentDialogInitialFocusTracker(() => elapsed);
+        tracker.Opened();
+        Assert.Equal(
+            ConsentDialogInitialFocusAction.Wait,
+            tracker.Advance(ConsentDialogFocus.Close, closeButtonAvailable: true));
+
+        elapsed += TimeSpan.FromMilliseconds(300);
+        Assert.Equal(
+            ConsentDialogInitialFocusAction.Detach,
+            tracker.Advance(ConsentDialogFocus.OpenControl, closeButtonAvailable: true));
+
+        // The focus that the list took is in the content and Close has it no more, and it is still inside the settling window.
+        elapsed += TimeSpan.FromMilliseconds(50);
+        Assert.Equal(
+            ConsentDialogInitialFocusAction.Detach,
+            tracker.Advance(ConsentDialogFocus.Content, closeButtonAvailable: true));
+    }
+
+    // A list that is open before Close ever had the focus ends the hold as well: the dialog's own start opens nothing.
+    [Fact]
+    public void AnOpenControlBeforeCloseWasFocusedEndsTheHoldAsWell()
+    {
+        var tracker = new ConsentDialogInitialFocusTracker(() => TimeSpan.Zero);
+        tracker.Opened();
+
+        Assert.Equal(
+            ConsentDialogInitialFocusAction.Detach,
+            tracker.Advance(ConsentDialogFocus.OpenControl, closeButtonAvailable: true));
+    }
+
+    // The hold is still there for what it is for: the focus that moves into the content while nothing is open goes back to Close.
+    [Fact]
+    public void FocusThatMovesIntoTheContentWhileNothingIsOpenStillGoesBackToClose()
+    {
+        var elapsed = TimeSpan.Zero;
+        var tracker = new ConsentDialogInitialFocusTracker(() => elapsed);
+        tracker.Opened();
+        Assert.Equal(
+            ConsentDialogInitialFocusAction.Wait,
+            tracker.Advance(ConsentDialogFocus.Close, closeButtonAvailable: true));
+
+        elapsed += TimeSpan.FromMilliseconds(300);
+        Assert.Equal(
+            ConsentDialogInitialFocusAction.FocusClose,
+            tracker.Advance(ConsentDialogFocus.Content, closeButtonAvailable: true));
+    }
 }

@@ -70,9 +70,19 @@ function Save-AboutScreenshotAtHead([string] $Name) {
 
 function Assert-AboutPublisherAttributionVisible(
     [Diagnostics.Stopwatch] $ExpandedObserved,
-    [int] $MaximumMilliseconds = 1000) {
-    $attribution = Wait-ForAboutRevealElement 'AboutPublisherAttribution' `
-        $ExpandedObserved 'About MightyB publisher attribution' $MaximumMilliseconds
+    [int] $MaximumMilliseconds = 2000) {
+    # The attribution is looked for after the setup link, on the clock that began when About opened, so it gets as long
+    # as the step with Release notes open has. A slow runner took 1,007 ms of the 1,000 that it had.
+    $limit = "limit $MaximumMilliseconds ms"
+    $attribution = if ((Get-NativeScale).Text -gt 1) {
+        # At larger text sizes the setup link and this line don't fit in one small window, so people scroll to it.
+        $limit = 'scrolled to, no time limit'
+        Wait-InViewport { By-Id 'AboutPublisherAttribution' } 'About MightyB publisher attribution' -PreserveFocus
+    }
+    else {
+        Wait-ForAboutRevealElement 'AboutPublisherAttribution' `
+            $ExpandedObserved 'About MightyB publisher attribution' $MaximumMilliseconds
+    }
     $chain = Get-ViewportChain $attribution
     Assert-VisibleBounds $attribution $chain.Rect 'About MightyB publisher attribution'
     $resourcePath = Join-Path $PSScriptRoot '..\src\PodWin.App\Strings\en-US\Resources.resw'
@@ -87,7 +97,7 @@ function Assert-AboutPublisherAttributionVisible(
         throw "About publisher attribution text was '$actualText'; expected '$expectedText'."
     }
     Write-Host ("PASS: AboutPublisherAttribution is visible within the Settings viewport: " +
-        "'$actualText' ($($ExpandedObserved.ElapsedMilliseconds) ms after Expanded observed).")
+        "'$actualText' (measured $($ExpandedObserved.ElapsedMilliseconds) ms after Expanded observed; $limit).")
 }
 
 function Assert-AboutSetupVisibleWithoutScroll(
@@ -350,7 +360,7 @@ function Assert-SecondarySections([string] $Destination) {
         default { @() }
     }
     $requiredChildren = @{
-        SettingsDistributionDetails = @('DirectStartupToggle')
+        SettingsDistributionDetails = @(Get-DistributionControlIds $script:NativeSmokeChannel)
         SettingsSandboxDetails = @('SettingsSandboxCpuBox', 'SettingsSandboxMemoryBox')
         SettingsPrivacyDetails = @('SettingsOpenLogsFolderButton')
         SettingsAboutDetails = @(
@@ -394,6 +404,7 @@ function Assert-SecondarySections([string] $Destination) {
                     if ([string]::IsNullOrWhiteSpace($child.Current.Name)) { throw "$childId has no accessible name." }
                 }
             }
+            if ($id -eq 'SettingsDistributionDetails') { Assert-DistributionChannelControls }
             if ($id -eq 'SettingsAboutDetails' -and $MinimumSize) {
                 Assert-AboutSetupVisibleWithoutScroll 'Light first' $aboutExpandedObserved
                 Assert-AboutPublisherAttributionVisible $aboutExpandedObserved

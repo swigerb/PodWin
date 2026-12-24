@@ -19,7 +19,6 @@ Reference
 * `compose-compatibility-matrix.rst <compose-compatibility-matrix.rst>`_: Core-only Compose parser and preview dispositions, not UI support.
 * `compose-runner.rst <compose-runner.rst>`_: the Core-only Compose runner foundation and its limits.
 * `fluent-presentation.rst <fluent-presentation.rst>`_: Fluent 2 presentation rules for the UI.
-* `session-lifecycle-verification.rst <session-lifecycle-verification.rst>`_: the owner-run native session lifecycle procedure.
 * `architecture diagram <images/architecture/linux-container-runtime-architectures-on-windows.svg>`_: Linux container runtime architectures on Windows.
 
 Contributing and releasing

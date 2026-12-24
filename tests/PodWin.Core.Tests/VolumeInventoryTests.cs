@@ -8,7 +8,7 @@ public sealed class VolumeInventoryTests
 {
     private static readonly RuntimeSession session = new(7, "Dev & Test");
     private static readonly RuntimeCapabilityContext context = new(
-        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
     [Theory]
     [InlineData(RuntimeChannel.Direct)]
@@ -65,8 +65,7 @@ public sealed class VolumeInventoryTests
     }
 
     [Theory]
-    [InlineData("Driver", "vhd")]
-    [InlineData("Driver", "guest")]
+    [InlineData("Driver", "nfs")]
     [InlineData("Scope", "global")]
     public async Task UnreviewedDriverOrScopeDoesNotImplyUnused(string field, string value)
     {
@@ -76,6 +75,22 @@ public sealed class VolumeInventoryTests
         var result = await new WslcClient(runner).ReadVolumeInventoryAsync(session, context, CancellationToken.None);
         Assert.NotNull(result.UsageUnavailableReason);
         Assert.Null(Assert.Single(result.Items).ReferencingContainerCount);
+    }
+
+    // WSLc 3.1.0 lists its own volumes as guest or vhd, so a volume that PodWin created must not hide every count.
+    [Theory]
+    [InlineData("local")]
+    [InlineData("guest")]
+    [InlineData("vhd")]
+    public async Task VolumesThatWslcCreatesKeepTheirUsageCounts(string driver)
+    {
+        var row = JsonNode.Parse(Volumes("data"))!;
+        row["Driver"] = driver;
+        var runner = new ScriptedRunner(Success(row.ToJsonString()), Success(Containers("web")),
+            Success(Inspect("web", ("volume", "data"))));
+        var result = await new WslcClient(runner).ReadVolumeInventoryAsync(session, context, CancellationToken.None);
+        Assert.Null(result.UsageUnavailableReason);
+        Assert.Equal(1, Assert.Single(result.Items).ReferencingContainerCount);
     }
 
     [Fact]
@@ -228,7 +243,7 @@ public sealed class VolumeInventoryTests
         };
         var client = new WslcClient(runner);
         var capable = new RuntimeCapabilityContext(
-            "3.0.3", "3.0.3", "3.0.3", 22621, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+            "3.0.3", "3.0.3", WslcSdk.PackageVersion, 22621, RuntimeArchitecture.X64, RuntimeChannel.Direct);
         var plan = VolumeMutationPlanner.CreateRemovePlan(
             await client.ReadVolumeInventoryAsync(session, capable, CancellationToken.None), names, capable);
         runner.Calls.Clear();

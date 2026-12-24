@@ -2,48 +2,79 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using PodWin.App.Controls;
+using PodWin.Core;
 using PodWin.Presentation;
 
 namespace PodWin.App;
 
 internal static class ContainerRunResultDialog
 {
-    public static async Task PresentAsync(
+    /// <returns>
+    /// What the reads of the list in this dialog said, for the page that follows it: <see cref="InventoryRefresh.NotRun"/> when the
+    /// person read nothing here.
+    /// </returns>
+    public static async Task<InventoryRefresh> PresentAsync(
         XamlRoot? xamlRoot,
-        IUiStrings strings,
-        ContainerRunFlowResult flow,
-        Func<Uri, CancellationToken, Task<PortLinkLaunchResult>> launch,
-        CancellationToken cancellationToken)
+        ShellPages pages,
+        RuntimeSession target,
+        ContainerRunFlowResult flow)
     {
         if (flow.Result is not { } result)
-            return;
-        var presentation = ContainerRunOutcomePresenter.Present(strings, result);
-        var message = flow.PostRun == ContainerRunPostRun.RefreshFailed
-            ? string.Concat(presentation.Message, " ", strings.GetString(ContainerRunOutcomePresenter.PostRunRefreshFailedKey))
-            : presentation.Message;
+            return InventoryRefresh.NotRun;
+        var strings = pages.Strings;
+        var cancellationToken = pages.AppLifetimeToken;
+        var outcome = new OutcomeBannerViewModel(strings);
+        outcome.SetConnectedSession(pages.IsConnectedTo(target) ? target : null);
+        outcome.Show(ContainerRunOutcomePresenter.Report(strings, result), target,
+            ContainerRunOutcomePresenter.Refresh(flow.PostRun));
+        // The dialog title is the result title, so the bar shows the severity, the message and the refresh.
+        var bar = new OutcomeBar
+        {
+            OutcomeId = "ContainerRunOutcome",
+            IsClosable = false,
+            ShowsTitle = false,
+            Outcome = outcome,
+            CanRead = true
+        };
+        // A page that shows its own result after this dialog needs to know what the person's reads here found.
+        var readHere = InventoryRefresh.NotRun;
+        bar.RefreshRequested += async (_, _) =>
+        {
+            bar.CanRead = false;
+            var refresh = await pages.RefreshResultAsync(target);
+            outcome.SetConnectedSession(pages.IsConnectedTo(target) ? target : null);
+            readHere = InventoryRefreshReads.After(readHere, refresh);
+            if (refresh == InventoryRefresh.Succeeded)
+                outcome.NoteRefreshed(target, DateTimeOffset.UtcNow);
+            else if (refresh == InventoryRefresh.Failed)
+                outcome.NoteRefreshFailed(target);
+            bar.CanRead = true;
+        };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         var dialog = new ContentDialog
         {
             XamlRoot = xamlRoot,
             RequestedTheme = DialogTheme.Of(xamlRoot),
-            Title = presentation.Title,
-            Content = new StackPanel
-            {
-                Spacing = 8,
-                Children = { new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true }, status }
-            },
+            Title = outcome.Title,
+            Content = new StackPanel { Spacing = 8, Children = { bar, status } },
             CloseButtonText = strings.GetString("ContainerRunResultClose"),
             DefaultButton = ContentDialogButton.Close
         };
         AutomationProperties.SetAutomationId(dialog, "ContainerRunResultDialog");
-        if (presentation.CanCopyContainerId)
+        outcome.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(OutcomeBannerViewModel.Title))
+                dialog.Title = outcome.Title;
+        };
+        if (result.ContainerId is { Length: > 0 } containerId)
         {
             dialog.PrimaryButtonText = strings.GetString("ContainerDetailsCopyContainerId");
             dialog.PrimaryButtonClick += (_, args) =>
             {
                 args.Cancel = true;
-                ClipboardCopy.TryCopy(WindowsClipboardWriter.Instance, () => presentation.ContainerId!, ClipboardWriteOptions.Private);
+                ClipboardCopy.TryCopy(WindowsClipboardWriter.Instance, () => containerId, ClipboardWriteOptions.Private);
             };
         }
         if (flow.Link?.Url is { } url)
@@ -54,7 +85,7 @@ internal static class ContainerRunResultDialog
                 args.Cancel = true;
                 try
                 {
-                    if (await launch(url, cancellationToken) != PortLinkLaunchResult.Opened)
+                    if (await pages.LaunchPortLinkAsync(url, cancellationToken) != PortLinkLaunchResult.Opened)
                     {
                         status.Text = strings.GetString("PublishedPortLaunchFailed");
                         (FrameworkElementAutomationPeer.FromElement(status)
@@ -68,6 +99,7 @@ internal static class ContainerRunResultDialog
                 }
             };
         }
-        await ContentDialogPresenter.ShowAsync(dialog, cancellationToken);
+        await ContentDialogPresenter.ShowAsync(dialog, ContentDialogPresentationKind.Result, cancellationToken);
+        return readHere;
     }
 }

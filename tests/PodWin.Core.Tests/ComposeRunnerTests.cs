@@ -7,7 +7,7 @@ public sealed class ComposeRunnerTests
 {
     private static readonly RuntimeSession session = new(7, "exact existing session");
     private static readonly RuntimeCapabilityContext capabilities =
-        new("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        new("3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
     private static readonly TimeSpan stepTimeout = TimeSpan.FromSeconds(4);
     private static readonly TimeSpan waitTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan pollInterval = TimeSpan.FromSeconds(1);

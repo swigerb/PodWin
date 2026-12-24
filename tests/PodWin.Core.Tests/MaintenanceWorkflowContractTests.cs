@@ -5,7 +5,9 @@ namespace PodWin.Core.Tests;
 
 public sealed class MaintenanceWorkflowContractTests
 {
-    private const int setupAllowanceMinutes = 12;
+    // About 12.3m of estimated ARM64 setup (9.1m measured before the Store smoke build, plus about 3.2m for it) with margin.
+    private const int setupAllowanceMinutes = 17;
+    private const int nativeSmokeJobTimeoutMinutes = 95;
 
     [Fact]
     public void CoreEvidenceUploadsOnceAfterStrictNativeValidation()
@@ -132,27 +134,28 @@ public sealed class MaintenanceWorkflowContractTests
             perScenarioStart + perScenario.Length,
             StringComparison.Ordinal);
         var perScenarioStep = smoke[perScenarioStart..perScenarioEnd];
-        Assert.Contains("timeout-minutes: 18", perScenarioStep, StringComparison.Ordinal);
-        Assert.Contains("timeout-minutes: 25", smoke, StringComparison.Ordinal);
+        Assert.Contains("timeout-minutes: 30", perScenarioStep, StringComparison.Ordinal);
+        Assert.Contains("timeout-minutes: 40", smoke, StringComparison.Ordinal);
         AssertNativeSmokeStepTimeouts(workflow);
         var stepMutant = workflow.Replace(
-            "        timeout-minutes: 18",
-            "        timeout-minutes: 24",
+            "        timeout-minutes: 30",
+            "        timeout-minutes: 36",
             StringComparison.Ordinal);
         var error = Assert.ThrowsAny<Xunit.Sdk.XunitException>(
             () => AssertNativeSmokeStepTimeouts(stepMutant));
         Assert.Contains(
-            "The native-smoke step timeout sum plus the 12-minute setup allowance " +
+            "The native-smoke step timeout sum plus the 17-minute setup allowance " +
             "must stay within the native-smoke job timeout.",
             error.Message);
-        var jobMutant = workflow.Replace("    timeout-minutes: 60\n", "    timeout-minutes: 45\n",
+        var jobMutant = workflow.Replace(
+                $"    timeout-minutes: {nativeSmokeJobTimeoutMinutes}\n", "    timeout-minutes: 45\n",
                 StringComparison.Ordinal);
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(
             () => AssertNativeSmokeJobTimeout(jobMutant));
         var jobBudgetError = Assert.ThrowsAny<Xunit.Sdk.XunitException>(
             () => AssertNativeSmokeStepTimeouts(jobMutant));
         Assert.Contains(
-            "The native-smoke step timeout sum plus the 12-minute setup allowance " +
+            "The native-smoke step timeout sum plus the 17-minute setup allowance " +
             "must stay within the native-smoke job timeout.",
             jobBudgetError.Message);
     }
@@ -194,6 +197,150 @@ public sealed class MaintenanceWorkflowContractTests
             "-SandboxDestinations', '-EvidenceDirectory",
             smoke,
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task NativeSmokeRunsTheStoreBuildForEveryScenarioExceptTheLegacyDirectOnes()
+    {
+        const string storeSmoke = @".\artifacts\ci\native-smoke\PodWin.exe";
+        const string directSmoke = @".\artifacts\ci\native-smoke-direct\PodWin.exe";
+        string[] legacyDirectScenarios = ["-UpdateRestart", "-UpdateRestartFailure"];
+
+        var perScenario = new List<string>();
+        await RunStepAsync(perScenarioStepName, "none", "", 0, false, 0, perScenario);
+        var combined = new List<string>();
+        await RunStepAsync(combinedStepName, "none", "", 0, false, 0, combined);
+
+        Assert.Equal(20, perScenario.Count);
+        Assert.Equal(36, combined.Count);
+        foreach (var record in perScenario)
+        {
+            var arguments = record.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var scenario = Assert.Single(arguments, argument => argument.StartsWith('-') &&
+                argument is not ("-Executable" or "-ExpectChannel" or "-FailureRecordPath" or "-EvidenceDirectory"));
+            var legacy = legacyDirectScenarios.Contains(scenario);
+            Assert.Equal(legacy ? directSmoke : storeSmoke, arguments[Array.IndexOf(arguments, "-Executable") + 1]);
+            Assert.Equal(legacy ? "Direct" : "Store", arguments[Array.IndexOf(arguments, "-ExpectChannel") + 1]);
+        }
+
+        Assert.Equal(legacyDirectScenarios.Order(), perScenario
+            .Where(record => record.Contains(directSmoke, StringComparison.Ordinal))
+            .Select(record => legacyDirectScenarios.Single(scenario => record.Contains($" {scenario} ", StringComparison.Ordinal)))
+            .Order());
+        Assert.All(combined, record =>
+        {
+            var arguments = record.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            Assert.Equal(storeSmoke, arguments[Array.IndexOf(arguments, "-Executable") + 1]);
+            Assert.Equal("Store", arguments[Array.IndexOf(arguments, "-ExpectChannel") + 1]);
+        });
+    }
+
+    [Fact]
+    public void NativeSmokePublishesTheStoreBuildAsTheMainOneAndGatesBothAgainstTheirProductionBuilds()
+    {
+        var smoke = NativeSmokeJob(ReadBuildWorkflow());
+        var steps = ExtractSteps(smoke);
+        var restore = Assert.Single(steps, step => step.StartsWith("      - name: Restore Store channel\n", StringComparison.Ordinal));
+        var publish = Assert.Single(steps, step => step.StartsWith(
+            "      - name: Publish production and isolated NativeSmoke apps\n", StringComparison.Ordinal));
+        var gate = Assert.Single(steps, step => step.StartsWith(
+            "      - name: Prove compiled smoke boundary rejects regressions\n", StringComparison.Ordinal));
+        var resources = Assert.Single(steps, step => step.StartsWith(
+            "      - name: Prove resource index gate rejects regressions\n", StringComparison.Ordinal));
+
+        Assert.Contains("-r win-${{ matrix.architecture }} -p:PodWinChannel=Store", restore, StringComparison.Ordinal);
+        Assert.Contains(
+            "-c NativeSmoke -p:PodWinChannel=Store -r win-${{ matrix.architecture }} `\n" +
+            "            --no-restore -o artifacts\\ci\\native-smoke\n",
+            publish, StringComparison.Ordinal);
+        Assert.Contains(
+            "-c NativeSmoke -r win-${{ matrix.architecture }} `\n            --no-restore -o artifacts\\ci\\native-smoke-direct\n",
+            publish, StringComparison.Ordinal);
+        Assert.Contains("-p:GenerateAppxPackageOnBuild=false", publish, StringComparison.Ordinal);
+        Assert.Contains("-o artifacts\\ci\\store-production", publish, StringComparison.Ordinal);
+        Assert.True(
+            Array.IndexOf(steps, restore) < Array.IndexOf(steps, publish) &&
+            Array.IndexOf(steps, publish) < Array.IndexOf(steps, resources) &&
+            Array.IndexOf(steps, resources) < Array.IndexOf(steps, gate));
+
+        Assert.Contains(
+            @"-SmokeAssembly artifacts\ci\native-smoke-direct\PodWin.dll `" + "\n" +
+            @"            -ProductionAssembly artifacts\ci\native-production\PodWin.dll `" + "\n" +
+            @"            -StoreSmokeAssembly artifacts\ci\native-smoke\PodWin.dll `" + "\n" +
+            @"            -StoreProductionAssembly artifacts\ci\store-production\PodWin.dll",
+            gate, StringComparison.Ordinal);
+        Assert.Contains(@"-LocalizedPri artifacts\ci\native-smoke\PodWin.pri", resources, StringComparison.Ordinal);
+        Assert.Contains(@"-LocalizedPri artifacts\ci\native-smoke-direct\PodWin.pri", resources, StringComparison.Ordinal);
+
+        // Only the legacy scenarios may start the Direct build.
+        var combinedStep = Assert.Single(steps, step => step.Contains("- name: " + combinedStepName + "\n", StringComparison.Ordinal));
+        Assert.DoesNotContain("native-smoke-direct", combinedStep, StringComparison.Ordinal);
+    }
+
+    // Every push compiles and gates the unpackaged Store NativeSmoke build, so a break in the Store-only smoke code
+    // fails the push instead of waiting for the manual native-smoke job. The Store job already restored the Store
+    // channel and is not the longest job, so the check adds one compile and no second restore or production build.
+    // It runs after the production package's gate proof and upload, so a broken smoke build cannot skip either one.
+    [Fact]
+    public void StoreJobCompilesAndGatesTheStoreSmokeBuildOnEveryPush()
+    {
+        var workflow = ReadBuildWorkflow();
+        var store = Regex.Match(workflow, @"(?ms)^  store:\n.*?(?=^  store-bundle:)").Value;
+        Assert.NotEmpty(store);
+        var steps = ExtractSteps(store);
+        var restore = Assert.Single(steps, step => step.StartsWith("      - name: Restore Store channel\n", StringComparison.Ordinal));
+        var package = Assert.Single(steps, step => step.StartsWith("      - name: Build unsigned Store package\n", StringComparison.Ordinal));
+        var payload = Assert.Single(steps, step => step.StartsWith("      - name: Gate unsigned Store payload\n", StringComparison.Ordinal));
+        var proof = Assert.Single(steps, step => step.StartsWith("      - name: Prove Store gate rejects payload regressions\n", StringComparison.Ordinal));
+        var upload = Assert.Single(steps, step => step.Contains("actions/upload-artifact@", StringComparison.Ordinal));
+        var smoke = Assert.Single(steps, step => step.StartsWith("      - name: Build and gate the Store smoke app\n", StringComparison.Ordinal));
+
+        // A failed step skips the steps after it. No step of the production package may come after the smoke build.
+        var smokeIndex = Array.IndexOf(steps, smoke);
+        Assert.All(
+            new[] { restore, package, payload, proof, upload },
+            step => Assert.True(
+                Array.IndexOf(steps, step) < smokeIndex,
+                "The Store smoke build must run after every step that builds, gates or uploads the Store package."));
+        Assert.All(
+            steps.Skip(smokeIndex + 1),
+            step => Assert.DoesNotMatch(@"STORE_ROOT|store_staging|store-package", step));
+        Assert.DoesNotMatch(@"(?m)^        (?:if|continue-on-error):", smoke);
+        Assert.Contains("- architecture: x64", store, StringComparison.Ordinal);
+        Assert.Contains("- architecture: arm64", store, StringComparison.Ordinal);
+
+        // One warnings-as-errors compile that reuses the job's restore.
+        Assert.Equal(1, Regex.Count(smoke, @"(?m)^          dotnet build "));
+        Assert.Contains(
+            "-c NativeSmoke -p:PodWinChannel=Store -r win-${{ matrix.architecture }} -warnaserror --no-restore",
+            smoke, StringComparison.Ordinal);
+        Assert.Contains("-o artifacts\\ci\\store-native-smoke", smoke, StringComparison.Ordinal);
+        Assert.DoesNotContain("dotnet restore", smoke, StringComparison.Ordinal);
+        Assert.DoesNotContain("dotnet publish", smoke, StringComparison.Ordinal);
+        Assert.DoesNotContain("-c Release", smoke, StringComparison.Ordinal);
+
+        // The gate: the smoke payload check on the compiled assembly, which must name the Store channel.
+        Assert.Contains(
+            @".\tools\Test-UiSmokePayload.ps1 -Assembly artifacts\ci\store-native-smoke\PodWin.dll -Mode NativeSmoke",
+            smoke, StringComparison.Ordinal);
+        Assert.Contains("$report -cnotcontains 'NativeSmokeChannel=Store'", smoke, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LegacyDirectScenarioNamesMatchTheHarnessThatRefusesAStoreBuild()
+    {
+        var smoke = NativeSmokeJob(ReadBuildWorkflow());
+        var legacy = Regex.Match(smoke, @"\$legacyDirectScenarios = @\((?<list>[^)]*)\)").Groups["list"].Value;
+        var workflowLegacy = Regex.Matches(legacy, "'(?<name>-[A-Za-z]+)'").Select(match => match.Groups["name"].Value).ToArray();
+
+        // The harness refuses exactly the scenarios the workflow sends to the Direct build.
+        var harness = HarnessSource.ReadSource();
+        var refusal = Regex.Match(harness, @"if \(\$Channel -eq 'Store' -and \((?<flags>[^)]*)\)\)").Groups["flags"].Value;
+        var harnessLegacy = Regex.Matches(refusal, @"\$(?<name>[A-Za-z]+)")
+            .Select(match => "-" + match.Groups["name"].Value).ToArray();
+
+        Assert.Equal(["-UpdateRestart", "-UpdateRestartFailure"], workflowLegacy);
+        Assert.Equal(workflowLegacy.Order(), harnessLegacy.Order());
     }
 
     [Theory]
@@ -266,6 +413,61 @@ public sealed class MaintenanceWorkflowContractTests
         Assert.NotEqual(workflow, mutated);
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(
             () => AssertNativeSmokeWorkflowPinsCombinedScenariosAndEvidenceBudget(mutated));
+    }
+
+    // Every journey of ui-journeys.yml runs in the manual ARM64 smoke, or the comment above its second step names it as
+    // left out, so a journey that is added there can't skip ARM64 unnoticed.
+    [Fact]
+    public void EveryUiJourneyRunsInTheManualArm64SmokeOrIsNamedAsLeftOut()
+    {
+        var missing = JourneysWithoutArm64(WorkflowText.Load("ui-journeys.yml"), ReadBuildWorkflow());
+
+        Assert.True(missing.Length == 0,
+            "These journeys of ui-journeys.yml run neither in the first smoke step nor in the second, and the comment " +
+            "above the second step doesn't name them as left out. Add each to the second step, or name it in that " +
+            $"comment with its seconds, like the others:\n{string.Join("\n", missing)}");
+    }
+
+    [Theory]
+    [InlineData("a-new-journey")]
+    [InlineData("first-step-entry-dropped")]
+    [InlineData("second-step-entry-dropped")]
+    [InlineData("left-out-name-dropped")]
+    public void AJourneyThatRunsNowhereOnArm64IsFound(string mutation)
+    {
+        var ui = WorkflowText.Load("ui-journeys.yml");
+        var build = ReadBuildWorkflow();
+        var (mutatedUi, mutatedBuild, lost) = mutation switch
+        {
+            "a-new-journey" => (Regex.Replace(ui, @"(\$all = @\(\n\s*)", "$1'-BrandNew', "), build, "-BrandNew"),
+            "first-step-entry-dropped" => (ui, Regex.Replace(build, @"(?m)^ +'-ImageLoad'\n", string.Empty), "-ImageLoad"),
+            "second-step-entry-dropped" => (ui, build.Replace(
+                "            [pscustomobject]@{ Name = 'Events'; Arguments = @('-Events') }\n",
+                string.Empty, StringComparison.Ordinal), "-Events"),
+            "left-out-name-dropped" => (ui, Regex.Replace(
+                build, @"-DialogGeometry \(about \d[\d,]* s\),", string.Empty), "-DialogGeometry"),
+            _ => throw new ArgumentOutOfRangeException(nameof(mutation))
+        };
+
+        Assert.True(mutatedUi != ui || mutatedBuild != build, "The mutation changed nothing.");
+        Assert.Equal(new[] { lost }, JourneysWithoutArm64(mutatedUi, mutatedBuild));
+    }
+
+    // A journey can be named in the comment before it lands in ui-journeys.yml, so that its landing keeps the test green.
+    [Fact]
+    public void AJourneyThatIsNamedBeforeItLandsHasItsPlaceWhenItLands()
+    {
+        var landed = Regex.Replace(
+            WorkflowText.Load("ui-journeys.yml"), @"(\$all = @\(\n\s*)", "$1'-BrandNew -Language fr-FR', ");
+        var build = ReadBuildWorkflow();
+        var named = build.Replace(
+            "is named here as left out.\n",
+            "is named here as left out.\n        # Left out for the same reason, with guesses for the seconds: -BrandNew -Language fr-FR (about 10 s).\n",
+            StringComparison.Ordinal);
+
+        Assert.NotEqual(build, named);
+        Assert.Equal("-BrandNew -Language fr-FR", Assert.Single(JourneysWithoutArm64(landed, build)));
+        Assert.Empty(JourneysWithoutArm64(landed, named));
     }
 
     [Fact]
@@ -693,7 +895,7 @@ public sealed class MaintenanceWorkflowContractTests
         var header = combinedStep[..headerEnd];
         Assert.Contains("        if: ${{ !cancelled() }}", header, StringComparison.Ordinal);
         Assert.DoesNotContain("continue-on-error:", header, StringComparison.Ordinal);
-        Assert.Contains("timeout-minutes: 25", header, StringComparison.Ordinal);
+        Assert.Contains("timeout-minutes: 40", header, StringComparison.Ordinal);
         Assert.Contains("hosted x64 10m38s", combinedStep, StringComparison.Ordinal);
         Assert.Contains("hosted ARM64 12m10s", combinedStep, StringComparison.Ordinal);
 
@@ -714,7 +916,27 @@ public sealed class MaintenanceWorkflowContractTests
             "[pscustomobject]@{ Name = 'HumanTrialBusy'; Arguments = @('-HumanTrialBusy') }",
             "[pscustomobject]@{ Name = 'HumanTrialTimeout'; Arguments = @('-HumanTrialTimeout') }",
             "[pscustomobject]@{ Name = 'HumanTrialStop'; Arguments = @('-HumanTrialStop') }",
-            "[pscustomobject]@{ Name = 'HumanTrialListenerOff'; Arguments = @('-HumanTrialListenerOff') }"
+            "[pscustomobject]@{ Name = 'HumanTrialListenerOff'; Arguments = @('-HumanTrialListenerOff') }",
+            "[pscustomobject]@{ Name = 'HumanTrialProbes'; Arguments = @('-HumanTrialProbes') }",
+            "[pscustomobject]@{ Name = 'MissingGuide'; Arguments = @('-MissingGuide') }",
+            "[pscustomobject]@{ Name = 'ConsentPreview'; Arguments = @('-ConsentPreview') }",
+            "[pscustomobject]@{ Name = 'EmptyPicker-OwnedSession'; Arguments = @('-EmptyPicker', '-OwnedSession') }",
+            "[pscustomobject]@{ Name = 'SessionSwitch'; Arguments = @('-SessionSwitch') }",
+            "[pscustomobject]@{ Name = 'LateTermination'; Arguments = @('-LateTermination') }",
+            "[pscustomobject]@{ Name = 'LongSessionName'; Arguments = @('-LongSessionName') }",
+            "[pscustomobject]@{ Name = 'CommandPalette-RightToLeft'; Arguments = @('-CommandPalette', '-RightToLeft') }",
+            "[pscustomobject]@{ Name = 'AccessKeyTips'; Arguments = @('-AccessKeyTips') }",
+            "[pscustomobject]@{ Name = 'ImagePicker'; Arguments = @('-ImagePicker') }",
+            "[pscustomobject]@{ Name = 'PseudoLocale'; Arguments = @('-PseudoLocale') }",
+            "[pscustomobject]@{ Name = 'PullAndRun'; Arguments = @('-PullAndRun') }",
+            "[pscustomobject]@{ Name = 'ContainerShell'; Arguments = @('-ContainerShell') }",
+            "[pscustomobject]@{ Name = 'ContainerStart'; Arguments = @('-ContainerStart') }",
+            "[pscustomobject]@{ Name = 'Events'; Arguments = @('-Events') }",
+            "[pscustomobject]@{ Name = 'AgentSandboxes'; Arguments = @('-AgentSandboxes') }",
+            "[pscustomobject]@{ Name = 'AgentSandboxMcpEnable'; Arguments = @('-AgentSandboxMcpEnable') }",
+            "[pscustomobject]@{ Name = 'ContainerCopy'; Arguments = @('-ContainerCopy') }",
+            "[pscustomobject]@{ Name = 'StorageInsights'; Arguments = @('-StorageInsights') }",
+            "[pscustomobject]@{ Name = 'ImageTag'; Arguments = @('-ImageTag') }"
         };
         var table = Regex.Match(
             combinedStep,
@@ -744,6 +966,53 @@ public sealed class MaintenanceWorkflowContractTests
         Assert.Contains("if ($failedScenarios.Count -gt 0)", combinedStep, StringComparison.Ordinal);
         Assert.Contains("throw \"NativeSmoke scenarios failed:", combinedStep, StringComparison.Ordinal);
         Assert.DoesNotContain("LargeInventoryMinimumSizeFailureRecord", combinedStep, StringComparison.Ordinal);
+    }
+
+    // The journeys of ui-journeys.yml that the manual ARM64 smoke runs in neither step and does not name as left out.
+    private static string[] JourneysWithoutArm64(string uiJourneys, string buildWorkflow)
+    {
+        var list = Regex.Match(uiJourneys, @"(?s)\$all = @\(\n(?<body>.*?)\n\s*\)\n");
+        Assert.True(list.Success, "ui-journeys.yml must keep its $all list of journeys.");
+        var all = Regex.Matches(list.Groups["body"].Value, "'(?<journey>[^']+)'")
+            .Select(match => Regex.Replace(match.Groups["journey"].Value.Trim(), @"\s+", " ")).ToArray();
+
+        var smoke = NativeSmokeJob(buildWorkflow);
+        var firstStep = Regex.Match(smoke, @"(?ms)^\s*\$scenarios = @\(\n(?<body>.*?)^\s*\)").Groups["body"].Value;
+        var first = Regex.Matches(firstStep, @"(?m)^\s*'(?<journey>-[A-Za-z0-9]+)'\s*$")
+            .Select(match => match.Groups["journey"].Value).ToArray();
+
+        var secondStep = Assert.Single(
+            ExtractSteps(smoke),
+            step => step.Contains("- name: Smoke native combined NativeSmoke scenarios\n", StringComparison.Ordinal));
+        var runStart = secondStep.IndexOf("        run:", StringComparison.Ordinal);
+        Assert.True(runStart >= 0);
+        var table = Regex.Match(
+            secondStep[runStart..], @"(?ms)\$combinedScenarios = @\(\n(?<body>.*?)^\s*\)$").Groups["body"].Value;
+        var second = Regex.Matches(table, @"\[pscustomobject\]@\{ Name = '[^']+'; Arguments = @\((?<arguments>[^)]*)\) \}")
+            .Select(match => SecondStepJourney(match.Groups["arguments"].Value)).ToArray();
+
+        var comment = Regex.Replace(secondStep[..runStart], @"\n\s*# ?", " ");
+        var leftOut = Regex.Matches(comment, @"Left out (?:because they don't fit|for the same reason[^:]*): (?<list>.+?\))\.")
+            .SelectMany(sentence => Regex.Matches(
+                sentence.Groups["list"].Value,
+                @"(?<journey>-[A-Za-z]+(?: (?:-[A-Za-z]+|[a-z]{2}-[A-Z]{2}))*) \((?:about )?\d[\d,]* s\)"))
+            .Select(match => match.Groups["journey"].Value).ToArray();
+
+        Assert.True(
+            all.Length > 0 && first.Length > 0 && second.Length > 0 && leftOut.Length > 0,
+            "The journeys of ui-journeys.yml, of both smoke steps and of the left-out sentence must all be readable.");
+        return all.Where(journey => !first.Contains(journey) && !second.Contains(journey) && !leftOut.Contains(journey))
+            .ToArray();
+    }
+
+    // The switches of one entry of the second step, without the evidence folder: the same text as in ui-journeys.yml.
+    private static string SecondStepJourney(string arguments)
+    {
+        var parts = Regex.Matches(arguments, "'(?<argument>[^']*)'").Select(match => match.Groups["argument"].Value).ToList();
+        var evidence = parts.IndexOf("-EvidenceDirectory");
+        if (evidence >= 0)
+            parts.RemoveRange(evidence, Math.Min(2, parts.Count - evidence));
+        return parts.Count == 0 ? "default" : string.Join(' ', parts);
     }
 
     [Fact]
@@ -825,7 +1094,8 @@ public sealed class MaintenanceWorkflowContractTests
     }
 
     private static async Task<int> RunStepAsync(
-        string stepName, string mode, string line, int startupExit, bool expectFailure, int lastStartup)
+        string stepName, string mode, string line, int startupExit, bool expectFailure, int lastStartup,
+        List<string>? records = null)
     {
         var step = Assert.Single(
             WorkflowText.Steps(WorkflowText.Load("build-and-test.yml")),
@@ -864,7 +1134,7 @@ public sealed class MaintenanceWorkflowContractTests
                 if ($env:STUB_MODE -eq 'watch') {
                     for ($i = 0; $i -lt 300 -and -not (Test-Path $env:STUB_MARKER); $i++) { Start-Sleep -Milliseconds 100 }
                 }
-                Add-Content -Path $env:STUB_COUNTER -Value 'run'
+                Add-Content -Path $env:STUB_COUNTER -Value ('run ' + ($args -join ' '))
                 exit ([int] $env:STUB_STARTUP_EXIT)
                 """);
             var start = new ProcessStartInfo(step.Contains("shell: powershell", StringComparison.Ordinal) ? "powershell.exe" : "pwsh.exe")
@@ -889,7 +1159,8 @@ public sealed class MaintenanceWorkflowContractTests
             using var process = Process.Start(start) ?? throw new InvalidOperationException("powershell did not start.");
             var stdout = process.StandardOutput.ReadToEndAsync();
             var stderr = process.StandardError.ReadToEndAsync();
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(170));
+            // The step starts one fake for each scenario of its list, which takes minutes on a busy ARM64 runner.
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(300));
             try
             {
                 await process.WaitForExitAsync(timeout.Token);
@@ -897,6 +1168,7 @@ public sealed class MaintenanceWorkflowContractTests
             catch (OperationCanceledException)
             {
                 process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync(CancellationToken.None);
                 throw;
             }
 
@@ -914,7 +1186,9 @@ public sealed class MaintenanceWorkflowContractTests
             }
 
             var counter = Path.Combine(dir, "counter.txt");
-            return File.Exists(counter) ? File.ReadAllLines(counter).Length : 0;
+            var recorded = File.Exists(counter) ? File.ReadAllLines(counter) : [];
+            records?.AddRange(recorded);
+            return recorded.Length;
         }
         finally
         {
@@ -936,7 +1210,7 @@ public sealed class MaintenanceWorkflowContractTests
         var finallyIndex = step.IndexOf("finally {", StringComparison.Ordinal);
         Assert.True(start >= 0 && start < firstSweep && firstSweep < loop && loop < finallyIndex,
             "The combined step must start the intruder watcher before its sweeps and scenarios, and clean up in finally.");
-        Assert.Contains("& $ScriptPath -WatchSeconds 1500", step, StringComparison.Ordinal);
+        Assert.Contains("& $ScriptPath -WatchSeconds 2400", step, StringComparison.Ordinal);
         Assert.Contains("Stop-Job -Job $intruderWatcher", step[finallyIndex..], StringComparison.Ordinal);
         Assert.Contains("Receive-Job -Job $intruderWatcher", step[finallyIndex..], StringComparison.Ordinal);
         Assert.Contains("throw \"NativeSmoke scenarios failed:", step[..finallyIndex], StringComparison.Ordinal);
@@ -944,7 +1218,7 @@ public sealed class MaintenanceWorkflowContractTests
 
     private static void AssertNativeSmokeJobTimeout(string workflow)
     {
-        Assert.Equal(60, ReadNativeSmokeJobTimeout(workflow));
+        Assert.Equal(nativeSmokeJobTimeoutMinutes, ReadNativeSmokeJobTimeout(workflow));
     }
 
     private static void AssertNativeSmokeStepTimeouts(string workflow)
@@ -959,7 +1233,7 @@ public sealed class MaintenanceWorkflowContractTests
         Assert.True(stepTimeouts.Length == 4,
             "The native-smoke step timeout contract must remain observable.");
         Assert.True(stepTimeouts.Sum() + setupAllowanceMinutes <= jobTimeout,
-            "The native-smoke step timeout sum plus the 12-minute setup allowance " +
+            "The native-smoke step timeout sum plus the 17-minute setup allowance " +
             "must stay within the native-smoke job timeout.");
     }
 

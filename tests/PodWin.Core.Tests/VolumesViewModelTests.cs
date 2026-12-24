@@ -663,6 +663,39 @@ public sealed class VolumesViewModelTests
     }
 
     [Fact]
+    public async Task DeleteIsAvailableAfterEveryReadWithoutSortingOrSearching()
+    {
+        var model = new VolumesViewModel(LocalizationTests.English);
+        model.SetSessionConnected(true, mutationSession);
+        model.CanRefresh = true;
+
+        await RunOperationAsync(model, () => model.ReadMutationInventoryAsync(
+            _ => Task.FromResult(MutationInventory(0)), capableVolumeDelete, default));
+        AssertCanDelete();
+
+        // CanRefresh is off for the whole deletion, as in the app, and the deletion still has to run.
+        Assert.True(await DeleteSuccessfullyAsync(model));
+        AssertCanDelete();
+
+        var row = Assert.Single(model.Items);
+        await RunOperationAsync(model, () =>
+        {
+            Assert.False(model.CanDelete(row));
+            return Task.CompletedTask;
+        });
+        Assert.Same(row, Assert.Single(model.Items));
+        AssertCanDelete();
+
+        void AssertCanDelete()
+        {
+            var current = Assert.Single(model.Items);
+            Assert.Equal("", current.DeleteUnavailableReason);
+            Assert.True(current.CanDelete);
+            Assert.True(model.CanDelete(current));
+        }
+    }
+
+    [Fact]
     public void DeleteIsUnavailableWithAReasonWhenVolumeIsInUse()
     {
         var model = MutationModel(1);
@@ -712,9 +745,9 @@ public sealed class VolumesViewModelTests
     {
         var model = MutationModel(0);
 
-        await Assert.ThrowsAsync<IOException>(() => model.ReadMutationInventoryAsync(
+        await Assert.ThrowsAsync<IOException>(() => RunOperationAsync(model, () => model.ReadMutationInventoryAsync(
             _ => Task.FromException<VolumeInventory>(new IOException()),
-            capableVolumeDelete, default));
+            capableVolumeDelete, default)));
 
         var row = Assert.Single(model.Items);
         Assert.Equal(VolumeInventoryState.Stale, model.InventoryState);
@@ -728,7 +761,7 @@ public sealed class VolumesViewModelTests
         var model = MutationModel(0);
         var mutations = 0;
 
-        var deleted = await model.DeleteAsync(
+        var deleted = await RunOperationAsync(model, () => model.DeleteAsync(
             Assert.Single(model.Items),
             (_, _) => Task.FromResult(false),
             (_, _, _) =>
@@ -737,7 +770,7 @@ public sealed class VolumesViewModelTests
                 return Task.FromResult(new VolumeMutationExecutionResult([], false));
             },
             _ => Task.FromResult(MutationInventory(0)),
-            capableVolumeDelete, default);
+            capableVolumeDelete, default));
 
         Assert.False(deleted);
         Assert.Equal(0, mutations);
@@ -749,7 +782,7 @@ public sealed class VolumesViewModelTests
         var model = MutationModel(0);
         var reads = 0;
 
-        var deleted = await model.DeleteAsync(
+        var deleted = await RunOperationAsync(model, () => model.DeleteAsync(
             Assert.Single(model.Items),
             (_, _) => Task.FromResult(true),
             (plan, consent, _) =>
@@ -763,11 +796,44 @@ public sealed class VolumesViewModelTests
                 reads++;
                 return Task.FromResult(MutationInventory(0));
             },
-            capableVolumeDelete, default);
+            capableVolumeDelete, default));
 
         Assert.False(deleted);
         Assert.Equal(1, reads);
-        Assert.Equal("Volume deletion failed. The inventory was refreshed.", model.DeleteStatus);
+        Assert.Equal(new(OutcomeSeverity.Error, "Volume not deleted",
+            "WSLc reported a failure for data. Its state may have changed. Inventory refreshed.", false), model.Outcome.Current);
+    }
+
+    [Theory]
+    [InlineData(CommandNotStartedReason.Connection,
+        "PodWin ran no command, because the connection to the session changed. Nothing was changed.")]
+    [InlineData(CommandNotStartedReason.Session,
+        "PodWin ran no command, because the session changed or is gone. Nothing was changed. Choose Discover and connect to the exact session again.")]
+    [InlineData(CommandNotStartedReason.Requirements,
+        "PodWin ran no command, because this PC or WSLc no longer meets a requirement. Nothing was changed.")]
+    [InlineData(CommandNotStartedReason.Unchecked,
+        "PodWin ran no command, because it couldn't check the session first. Nothing was changed.")]
+    public async Task ACheckThatStopsTheDeleteBeforeItsCommandSaysThatNothingRanAndWhyAndReadsNothing(
+        CommandNotStartedReason reason, string message)
+    {
+        var model = MutationModel(0);
+        var reads = 0;
+
+        var deleted = await RunOperationAsync(model, () => model.DeleteAsync(
+            Assert.Single(model.Items),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => throw new CommandNotStartedException(reason, new IOException()),
+            _ =>
+            {
+                reads++;
+                return Task.FromResult(MutationInventory(0));
+            },
+            capableVolumeDelete, default));
+
+        Assert.False(deleted);
+        Assert.Equal(0, reads);
+        Assert.Equal(new(OutcomeSeverity.Informational, "Volume not deleted", message, false), model.Outcome.Current);
+        Assert.Equal("data", Assert.Single(model.Items).Name);
     }
 
     [Fact]
@@ -776,7 +842,7 @@ public sealed class VolumesViewModelTests
         var model = MutationModel(0);
         var reads = 0;
 
-        var deleted = await model.DeleteAsync(
+        var deleted = await RunOperationAsync(model, () => model.DeleteAsync(
             Assert.Single(model.Items),
             (_, _) => Task.FromResult(true),
             (_, _, _) => throw new InvalidOperationException("Executor failed."),
@@ -785,13 +851,12 @@ public sealed class VolumesViewModelTests
                 reads++;
                 return Task.FromResult(MutationInventory(0));
             },
-            capableVolumeDelete, default);
+            capableVolumeDelete, default));
 
         Assert.False(deleted);
         Assert.Equal(1, reads);
-        Assert.Equal(
-            "Volume deletion outcome is unknown. Review the refreshed inventory before continuing.",
-            model.DeleteStatus);
+        Assert.Equal("Result unknown", model.Outcome.Title);
+        Assert.DoesNotContain("Executor failed", model.Outcome.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -799,37 +864,48 @@ public sealed class VolumesViewModelTests
     {
         var model = MutationModel(0);
 
-        var deleted = await model.DeleteAsync(
+        var deleted = await RunOperationAsync(model, () => model.DeleteAsync(
             Assert.Single(model.Items),
             (_, _) => Task.FromResult(true),
             (_, _, _) => Task.FromResult(new VolumeMutationExecutionResult(
                 [new("data", VolumeMutationItemStatus.Unknown, "unknown")], false)),
             _ => Task.FromResult(MutationInventory(0)),
-            capableVolumeDelete, default);
+            capableVolumeDelete, default));
 
         Assert.False(deleted);
-        Assert.Equal(
-            "Volume deletion outcome is unknown. Review the refreshed inventory before continuing.",
-            model.DeleteStatus);
+        Assert.Equal("Result unknown", model.Outcome.Title);
     }
 
     [Fact]
-    public async Task SuccessfulDeleteWithFailedRefreshLeavesRefreshOutcomeUnknown()
+    public async Task SuccessfulDeleteWithFailedRefreshNamesBothResults()
     {
         var model = MutationModel(0);
 
-        var deleted = await model.DeleteAsync(
+        var deleted = await RunOperationAsync(model, () => model.DeleteAsync(
             Assert.Single(model.Items),
             (_, _) => Task.FromResult(true),
             (_, _, _) => Task.FromResult(new VolumeMutationExecutionResult(
                 [new("data", VolumeMutationItemStatus.Succeeded, "removed")], false)),
             _ => throw new IOException("Inventory refresh failed."),
-            capableVolumeDelete, default);
+            capableVolumeDelete, default));
 
         Assert.False(deleted);
-        Assert.Equal(
-            "Volume deletion succeeded, but the inventory refresh failed. Current inventory is unknown.",
-            model.DeleteStatus);
+        var warning = new OutcomePresentation(OutcomeSeverity.Warning, "Volume deleted. Inventory refresh failed.",
+            "Refresh inventory to see the current list.", true);
+        Assert.Equal(warning, model.Outcome.Current);
+
+        // Refresh inventory can fail again, and people who listen need to hear that it did.
+        var announced = 0;
+        model.Outcome.OpenResultChanged += (_, _) => announced++;
+        await Assert.ThrowsAsync<IOException>(() => RunOperationAsync(model, () => model.ReadMutationInventoryAsync(
+            _ => Task.FromException<VolumeInventory>(new IOException()), capableVolumeDelete, default)));
+        Assert.Equal(1, announced);
+        Assert.Equal(warning, model.Outcome.Current);
+
+        await RunOperationAsync(model, () => model.ReadMutationInventoryAsync(
+            _ => Task.FromResult(MutationInventory(0)), capableVolumeDelete, default));
+        Assert.Equal(new(OutcomeSeverity.Success, "Volume deleted", "Inventory refreshed.", false), model.Outcome.Current);
+        Assert.Equal(2, announced);
     }
 
     [Fact]
@@ -838,7 +914,7 @@ public sealed class VolumesViewModelTests
         var model = MutationModel(0);
         var target = Assert.Single(model.Items);
 
-        var deleted = await model.DeleteAsync(
+        var deleted = await RunOperationAsync(model, () => model.DeleteAsync(
             target,
             (_, _) => Task.FromResult(true),
             (plan, consent, _) =>
@@ -851,7 +927,7 @@ public sealed class VolumesViewModelTests
                     [new("data", VolumeMutationItemStatus.Succeeded, "removed")], false));
             },
             _ => Task.FromResult(MutationInventory(0)),
-            capableVolumeDelete, default);
+            capableVolumeDelete, default));
 
         Assert.True(deleted);
     }
@@ -862,7 +938,7 @@ public sealed class VolumesViewModelTests
         var model = MutationModel(0);
         var reads = 0;
 
-        var deleted = await model.DeleteAsync(
+        var deleted = await RunOperationAsync(model, () => model.DeleteAsync(
             Assert.Single(model.Items),
             (_, _) => Task.FromResult(true),
             (_, _, _) => Task.FromResult(new VolumeMutationExecutionResult(
@@ -873,52 +949,52 @@ public sealed class VolumesViewModelTests
                 return Task.FromResult(new VolumeInventory(
                     mutationSession, [], DateTimeOffset.UtcNow, null));
             },
-            capableVolumeDelete, default);
+            capableVolumeDelete, default));
 
         Assert.True(deleted);
         Assert.Equal(1, reads);
         Assert.Empty(model.Items);
-        Assert.Equal("Volume deleted. The inventory was refreshed.", model.DeleteStatus);
+        Assert.Equal(new(OutcomeSeverity.Success, "Volume deleted", "Inventory refreshed.", false), model.Outcome.Current);
     }
 
     [Fact]
-    public async Task DeclineAfterSuccessfulDeleteClearsPreviousStatus()
+    public async Task StartingAnotherDeleteClosesThePreviousResult()
     {
         var model = MutationModel(0);
         await DeleteSuccessfullyAsync(model);
-        Assert.NotEmpty(model.DeleteStatus);
+        Assert.True(model.Outcome.IsOpen);
 
-        await model.DeleteAsync(
+        await RunOperationAsync(model, () => model.DeleteAsync(
             Assert.Single(model.Items),
             (_, _) => Task.FromResult(false),
             (_, _, _) => throw new InvalidOperationException("Mutation must not run."),
             _ => Task.FromResult(MutationInventory(0)),
-            capableVolumeDelete, default);
+            capableVolumeDelete, default));
 
-        Assert.Equal("", model.DeleteStatus);
+        Assert.False(model.Outcome.IsOpen);
     }
 
     [Fact]
-    public async Task DisconnectAfterSuccessfulDeleteClearsPreviousStatus()
+    public async Task DisconnectAfterSuccessfulDeleteClosesTheResult()
     {
         var model = MutationModel(0);
         await DeleteSuccessfullyAsync(model);
-        Assert.NotEmpty(model.DeleteStatus);
+        Assert.True(model.Outcome.IsOpen);
 
         model.SetSessionConnected(false);
 
-        Assert.Equal("", model.DeleteStatus);
+        Assert.False(model.Outcome.IsOpen);
         Assert.Equal("Not connected. Volume inventory is unknown.", model.InventoryStatus);
     }
 
     private static Task<bool> DeleteSuccessfullyAsync(VolumesViewModel model) =>
-        model.DeleteAsync(
+        RunOperationAsync(model, () => model.DeleteAsync(
             Assert.Single(model.Items),
             (_, _) => Task.FromResult(true),
             (_, _, _) => Task.FromResult(new VolumeMutationExecutionResult(
                 [new("data", VolumeMutationItemStatus.Succeeded, "removed")], false)),
             _ => Task.FromResult(MutationInventory(0)),
-            capableVolumeDelete, default);
+            capableVolumeDelete, default));
 
     private static VolumeSummary Volume(
         string name, string driver = "local", string scope = "local",
@@ -936,13 +1012,34 @@ public sealed class VolumesViewModelTests
             Status = "N/A"
         };
 
+    // The app turns CanRefresh off for the length of every read and deletion, so rows are always built while it is off.
+    private static async Task<T> RunOperationAsync<T>(VolumesViewModel model, Func<Task<T>> operation)
+    {
+        model.CanRefresh = false;
+        try
+        {
+            return await operation();
+        }
+        finally
+        {
+            model.CanRefresh = true;
+        }
+    }
+
+    private static async Task RunOperationAsync(VolumesViewModel model, Func<Task> operation) =>
+        await RunOperationAsync(model, async () =>
+        {
+            await operation();
+            return true;
+        });
+
     private static VolumesViewModel MutationModel(
         int references, RuntimeCapabilityContext? capabilities = null)
     {
         var model = new VolumesViewModel(LocalizationTests.English);
-        model.SetSessionConnected(true);
-        model.CanRefresh = true;
+        model.SetSessionConnected(true, mutationSession);
         model.Apply(MutationInventory(references), capabilities ?? capableVolumeDelete);
+        model.CanRefresh = true;
         return model;
     }
 

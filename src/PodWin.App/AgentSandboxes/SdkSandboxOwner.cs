@@ -31,13 +31,14 @@ internal sealed class SdkSandboxOwnerFactory : ISessionOwnerFactory
     public ISessionOwner Create(SessionCreationRequest request, string storagePath)
     {
         PreflightAfterStorage();
+        var settings = SandboxSessionSettings.For(request);
         return new NativeSandboxOwner(new SdkNativeSession(
             new Session(new SessionSettings(request.Name, storagePath)
             {
-                CpuCount = request.CpuCount,
-                MemorySizeInMB = request.MemorySizeInMB,
-                Timeout = TimeSpan.FromSeconds(90),
-                EnableGpu = false
+                CpuCount = settings.CpuCount,
+                MemorySizeInMB = settings.MemorySizeInMB,
+                Timeout = settings.BootTimeout,
+                EnableGpu = settings.EnableGpu
             }),
             CapabilityContext));
     }
@@ -65,7 +66,7 @@ internal sealed class SdkSandboxOwnerFactory : ISessionOwnerFactory
 
     private RuntimeCapabilityContext CapabilityContext() =>
         new(
-            null, null, "3.0.3",
+            null, null, WslcSdk.PackageVersion,
             Environment.OSVersion.Version.Build,
             HostArchitecture.Current(),
             channelCapabilities.Channel);

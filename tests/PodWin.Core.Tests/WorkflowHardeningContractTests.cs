@@ -14,11 +14,11 @@ public sealed class WorkflowHardeningContractTests
     }
 
     [Fact]
-    public void AllEightWorkflowsAreLinked() =>
+    public void AllNineWorkflowsAreLinked() =>
         Assert.Equal(
             ["artifact-retention.yml", "build-and-test.yml", "release.yml",
              "squad-heartbeat.yml", "squad-issue-assign.yml", "squad-triage.yml",
-             "sync-squad-labels.yml", "wack.yml"],
+             "sync-squad-labels.yml", "ui-journeys.yml", "wack.yml"],
             WorkflowText.Files);
 
     [Theory]
@@ -949,7 +949,7 @@ public sealed class WorkflowHardeningContractTests
             smoke,
             StringComparison.Ordinal);
         Assert.Contains(
-            "& $ScriptPath -WatchSeconds 1200",
+            "& $ScriptPath -WatchSeconds 1800",
             smoke,
             StringComparison.Ordinal);
         Assert.Contains("finally {", smoke, StringComparison.Ordinal);

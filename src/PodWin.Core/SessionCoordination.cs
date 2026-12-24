@@ -33,7 +33,7 @@ public enum SessionLaunchFailureKind
 
 public sealed record SessionLaunchOutcome(
     SessionLaunchFailureKind FailureKind, RuntimeSession? Target, string Message,
-    string? RepairableStoragePath = null)
+    string? RepairableStoragePath = null, WslcSdkFailure SdkFailure = WslcSdkFailure.None)
 {
     public bool Succeeded => FailureKind == SessionLaunchFailureKind.None;
 }
@@ -77,9 +77,20 @@ public sealed class SessionLaunchCoordinator(OwnedSessionService ownedSession)
         {
             return Failure(SessionLaunchFailureKind.CapabilityUnavailable);
         }
-        catch (SessionOwnerException)
+        catch (SessionNameInUseException)
         {
-            return Failure(SessionLaunchFailureKind.OutcomeUnknown);
+            // Another program's session has the name, found before anything started: a known result, nothing is held.
+            return Failure(SessionLaunchFailureKind.Failed, WslcSdkFailure.SessionNameInUse);
+        }
+        catch (SessionOwnerException exception)
+        {
+            // A refused name is a known result: WSLc created nothing. Any other failed call leaves the outcome unknown.
+            var cause = WslcSdkFailures.Classify(exception);
+            return Failure(
+                cause == WslcSdkFailure.SessionNameInUse
+                    ? SessionLaunchFailureKind.Failed
+                    : SessionLaunchFailureKind.OutcomeUnknown,
+                cause);
         }
         catch (OperationCanceledException)
         {
@@ -106,13 +117,15 @@ public sealed class SessionLaunchCoordinator(OwnedSessionService ownedSession)
         {
             return Failure(SessionLaunchFailureKind.StorageUnavailable);
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            return Failure(SessionLaunchFailureKind.Failed);
+            return Failure(SessionLaunchFailureKind.Failed, WslcSdkFailures.Classify(exception));
         }
     }
 
-    private static SessionLaunchOutcome Failure(SessionLaunchFailureKind kind) => new(kind, null, kind switch
+    // A classified failure names a cause the user can fix. The kind still says what PodWin knows about the session.
+    private static SessionLaunchOutcome Failure(
+        SessionLaunchFailureKind kind, WslcSdkFailure sdkFailure = WslcSdkFailure.None) => new(kind, null, kind switch
     {
         SessionLaunchFailureKind.ConsentRequired =>
             "Confirm these exact session settings before creating or reconnecting.",
@@ -122,7 +135,7 @@ public sealed class SessionLaunchCoordinator(OwnedSessionService ownedSession)
         SessionLaunchFailureKind.RetainedSessionExists =>
             "A retained PodWin session already exists on this PC. Choose Reconnect to use it. " +
             "To start a new session instead, first remove the retained session; " +
-            "see the Install channels section of the user guide.",
+            "see the Stored data section of the user guide.",
         SessionLaunchFailureKind.RetainedSessionUnusable => string.Empty,
         SessionLaunchFailureKind.OutcomeUnknown =>
             "The session operation outcome is unknown. Check the session before retrying.",
@@ -130,5 +143,5 @@ public sealed class SessionLaunchCoordinator(OwnedSessionService ownedSession)
         SessionLaunchFailureKind.CapabilityUnavailable =>
             "This PC is not qualified to create an owned session. Nothing was started or kept.",
         _ => "The session could not be created or reconnected."
-    });
+    }, null, sdkFailure);
 }

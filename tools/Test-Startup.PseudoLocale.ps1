@@ -65,9 +65,27 @@
         $maskedHeight, $revealedHeight)
     Close-Dialog 'pseudo image details' 'ImagesRowActions_' -OpenerPrefix -GoneId 'ImageDetailsTabs'
     Write-Host 'PASS: qps-ploc Image details opened from the row menu, closed, and restored focus to its row menu button.'
+
+    # The row itself, with the long text: name, identifier and actions whole and in reading order, no squeezed cell and
+    # no overlap, and its other fields open and close with their pseudo-localized labels.
+    $script:phase = 'pseudo image row cells'
+    $cellRow = Wait-ForUi {
+        $row = Find-RowByText $imageList 'smoke'
+        if ($row -and (Test-VisibleBounds $row $imageList.Current.BoundingRectangle)) { $row }
+    } 'pseudo image row after its details closed'
+    Assert-InventoryHeaderColumnsAligned 'ImageInventoryHeader' $imageList $cellRow
 }
 
 function Assert-PseudoLocaleUserGuide {
+    # The guide isn't localized, so the pseudo-locale shows the English text. What to look for in it is read from the
+    # section that the app ships, so a rewrite of the guide doesn't leave this check looking for words that are gone.
+    $shipped = Get-UserGuideSectionSamples 'Getting started'
+    $samples = [ordered]@{ Paragraph = $shipped.Start; List = $shipped.Bullet; Monospace = $shipped.Literal }
+    foreach ($sample in $samples.Keys) {
+        if (-not $samples[$sample]) {
+            throw "The Getting started section of the shipped guide has no $sample content, so the pseudo guide can't be asked to show it."
+        }
+    }
     Open-AboutUserGuide
     $guideText = Wait-ForUi {
         $element = By-Id 'UserGuideText'
@@ -91,17 +109,12 @@ function Assert-PseudoLocaleUserGuide {
     $guideText = Wait-ForUi {
         $element = By-Id 'UserGuideText'
         if ($element -and
-            (Read-ElementText $element).StartsWith(
-                '• Platform:', [StringComparison]::Ordinal)) { $element }
+            (Remove-UserGuideLinkGlyphs (Read-ElementText $element)).StartsWith(
+                $samples['Paragraph'], [StringComparison]::Ordinal)) { $element }
     } 'pseudo guide list and paragraph content'
     $document = $guideText.GetCurrentPattern(
         [System.Windows.Automation.TextPattern]::Pattern).DocumentRange
-    $body = Read-ElementText $guideText
-    $samples = [ordered]@{
-        Paragraph = 'The separately installed Microsoft WSLc client is required.'
-        List = '• Platform:'
-        Monospace = '%LOCALAPPDATA%'
-    }
+    $body = Remove-UserGuideLinkGlyphs (Read-ElementText $guideText)
     foreach ($sample in $samples.Keys) {
         if ($body.IndexOf($samples[$sample], [StringComparison]::OrdinalIgnoreCase) -lt 0) {
             throw "The pseudo guide did not render its $sample sample."

@@ -56,7 +56,9 @@ internal sealed class SdkNativeSession : ISandboxNativeSession
             {
                 CommandLine = new List<string>(InitCommand),
                 OutputMode = ProcessOutputMode.Discard,
-                EnableStandardInput = false
+                EnableStandardInput = false,
+                EnvironmentVariables = new Dictionary<string, string>(
+                    SandboxContainerEnvironment.ProxyFree, StringComparer.Ordinal)
             },
             EnableAutoRemove = false,
             EnableGpu = false,

@@ -49,19 +49,11 @@ public sealed partial class NativeSmokeRuntimeTests
             invokeButton, StringComparison.Ordinal);
 
         var ownedSession = FunctionBody(source, "function Assert-OwnedSessionJourney");
-        Assert.Contains(
-            "Invoke-Button 'NetworkDelete_cccccccccccc' -Popup",
-            ownedSession, StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "Invoke-Button 'NetworkDelete_cccccccccccc'\n",
-            source,
-            StringComparison.Ordinal);
-        Assert.Equal(
-            1,
-            Regex.Count(
-                ownedSession,
-                @"Invoke-Button\s+'NetworkDelete_cccccccccccc'",
-                RegexOptions.CultureInvariant));
+        // One Delete is canceled and one is confirmed. Both open from the popup menu.
+        var deletes = Regex.Matches(source, @"Invoke-Button\s+'NetworkDelete_cccccccccccc'[^\n]*");
+        Assert.Equal(2, deletes.Count);
+        Assert.All(deletes, delete => Assert.Equal("Invoke-Button 'NetworkDelete_cccccccccccc' -Popup", delete.Value));
+        Assert.All(deletes, delete => Assert.Contains(delete.Value, ownedSession, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -1561,18 +1553,25 @@ public sealed partial class NativeSmokeRuntimeTests
             .ReplaceLineEndings("\n");
 
         Assert.DoesNotContain("By-Name 'smoke'", source, StringComparison.Ordinal);
-        Assert.Equal(6, Regex.Count(
+        Assert.Equal(7, Regex.Count(
             source, @"Find-RowByText \$\w+ 'smoke'", RegexOptions.CultureInvariant));
         var humanTrial = FunctionBody(source, "function Open-HumanSandboxTrialConsent {");
         Assert.Contains("Find-RowByText $imageList 'smoke'", humanTrial, StringComparison.Ordinal);
         var openTagDialog = FunctionBody(source, "function Open-ImageTagDialog(");
-        Assert.Contains("foreach ($item in Get-RealizedListItems $imageList)", openTagDialog,
+        var realizedRow = FunctionBody(source, "function Find-RealizedImageRow(");
+        Assert.Contains("foreach ($item in Get-RealizedListItems $List)", realizedRow, StringComparison.Ordinal);
+        Assert.Contains("if ((Get-RowTexts $item) -contains $Repository) { return $item }", realizedRow,
             StringComparison.Ordinal);
-        Assert.Contains("if ((Get-RowTexts $item) -contains 'smoke')", openTagDialog,
+        // The list keeps only the rows near its view, so the row is looked for by scrolling, and it is brought into view.
+        var rowSearch = FunctionBody(source, "function Find-ImageRowByRepository(");
+        Assert.Contains("foreach ($percent in 0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100)", rowSearch,
             StringComparison.Ordinal);
-        Assert.Contains(
-            "Scroll-ElementIntoView $item 'the source image row'\n                return $item",
-            openTagDialog, StringComparison.Ordinal);
+        Assert.Contains("$scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, $percent)",
+            rowSearch, StringComparison.Ordinal);
+        Assert.Contains("$item = Find-ImageRowByRepository 'smoke'", openTagDialog, StringComparison.Ordinal);
+        Assert.Contains("Scroll-ElementIntoView $item 'the source image row'", openTagDialog, StringComparison.Ordinal);
+        Assert.Contains("Find-DescendantByIdPrefix $item 'ImagesRowActions_' -IncludeOffscreen", openTagDialog,
+            StringComparison.Ordinal);
         Assert.Contains(
             "Assert-InventoryHeaderColumnsAligned 'ImageInventoryHeader' $imageList $imageRow",
             source, StringComparison.Ordinal);

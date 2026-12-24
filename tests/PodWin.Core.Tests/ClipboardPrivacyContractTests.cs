@@ -42,7 +42,7 @@ public sealed class ClipboardPrivacyContractTests
     {
         var source = ReadAppSource("AgentSandboxesPage.xaml.cs");
         var copy = Compact(MethodBody(source, "private void CopyContainerId_Click",
-            "public static InfoBarSeverity McpSeverity"));
+            "private void KillButton_Loading"));
 
         Assert.Contains("ViewModel.ReportContainerIdCopied", copy);
         Assert.Contains("ClipboardCopy.TryCopy(WindowsClipboardWriter.Instance,()=>item.ContainerId," +

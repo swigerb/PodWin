@@ -17,6 +17,7 @@ public sealed class LocalDiagnosticsTests : IDisposable
     [InlineData("{\"inspect\":\"private payload\"}")]
     [InlineData("container stdout and stderr")]
     [InlineData("C:\\private\\path --private-command")]
+    [InlineData("HTTPS_PROXY=http://synthetic-user:synthetic-password@proxy.example:8080")]
     public void AllowedEventsDiscardAllFreeTextAndPreserveOnlyNumericError(string sensitive)
     {
         using var diagnostics = new LocalDiagnostics(directory);

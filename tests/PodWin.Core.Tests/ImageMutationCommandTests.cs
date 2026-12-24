@@ -8,7 +8,7 @@ public sealed class ImageMutationCommandTests
         "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private static readonly RuntimeSession session = new(7, "Dev & Test");
     private static readonly RuntimeCapabilityContext capable = new(
-        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
     [Theory]
     [InlineData(false)]
@@ -152,15 +152,15 @@ public sealed class ImageMutationCommandTests
     }
 
     [Fact]
-    public async Task CliPortKeepsImageTagRouteUnqualified()
+    public async Task CliPortNeverTagsThroughTheCommandLineAndSaysThatNothingWasSent()
     {
         var runner = new FakeRunner(new(0, "", ""));
 
         var result = await new WslcImageMutationPort(runner, session, capable)
             .TagImageAsync(imageId, "example/web:local", CancellationToken.None);
 
-        Assert.Equal(ImageMutationItemStatus.Unknown, result.Status);
-        Assert.Equal("ImageTagCliNotQualified", result.ErrorCode);
+        Assert.Equal(ImageMutationItemStatus.Failed, result.Status);
+        Assert.Equal(ImageTagNotSentReasons.NoOwner, result.ErrorCode);
         Assert.Empty(runner.Arguments);
     }
 

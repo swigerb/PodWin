@@ -86,7 +86,7 @@ public sealed partial class RuntimePrerequisites(
             if (!discovery.IsAvailable)
                 return Blocked(PrerequisiteFailure.Configuration, string.Join(" ", discovery.UnavailableReasons));
             if (!RuntimeCapabilities.IsReviewedSdkVersion(context.SdkPackageVersion))
-                return Blocked(PrerequisiteFailure.Configuration, "The SDK package is not reviewed; PodWin requires pinned SDK 3.0.3.");
+                return Blocked(PrerequisiteFailure.Configuration, $"The SDK package is not reviewed; PodWin requires SDK {WslcSdk.PackageVersion}.");
             if (!requested.IsAvailable)
                 return Blocked(PrerequisiteFailure.Configuration, string.Join(" ", requested.UnavailableReasons));
 

@@ -10,7 +10,7 @@ public sealed class ContainerRunViewModelTests
     private static readonly ImageSummary image = new(imageId, "synthetic/run", "latest", "1");
     private static readonly RuntimeSession target = new(7, "owned");
     private static readonly RuntimeCapabilityContext capabilities = new(
-        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
     [Fact]
     public void ParserPreservesLiteralArgumentsAndToleratesOneTrailingLineBreak()
@@ -59,7 +59,8 @@ public sealed class ContainerRunViewModelTests
         Assert.False(model.IsRunEnabled);
         Assert.Null(model.ReviewContent);
         Assert.Contains(model.Errors, error => error.Code == RunConfigurationErrorCode.CommandArgumentEmpty);
-        Assert.Contains("An argument can't be an empty line.", model.ErrorMessages);
+        Assert.Matches(@"^Line \d is blank\. Enter an argument or remove the line\.$", model.Messages.Arguments);
+        Assert.Equal(model.Messages.Arguments, model.ReviewHint);
     }
 
     [Fact]

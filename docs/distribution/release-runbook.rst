@@ -15,7 +15,7 @@ posts comments or touches WSL.
 
 Press **O** to open File Explorer. For a published release, the standalone
 launcher always opens **its own folder**, for example
-``C:\PodWinRelease\1.6.0``. Open ``START-HERE.txt`` there. Rerunning the
+``C:\PodWinRelease\2.0.0``. Open ``START-HERE.txt`` there. Rerunning the
 check updates that guide without resetting checklists or screenshots.
 Any other key closes the window.
 
@@ -37,11 +37,11 @@ Use the tracked ``tools\Check-StoreRelease.cmd`` and
 newer checker with a previously published release, keep the clean ``main``
 checkout at the tagged commit in a folder named ``PodWin``. From the
 repository containing the updated tools, copy the pair **beside**, not
-inside, that folder. For example, for an existing 1.6.0 release checkout:
+inside, that folder. For example, for an existing 2.0.0 release checkout:
 
 .. code-block:: powershell
 
-   $folder = 'C:\PodWinRelease\1.6.0'
+   $folder = 'C:\PodWinRelease\2.0.0'
    git -C "$folder\PodWin" status --short --branch
    git -C "$folder\PodWin" rev-parse HEAD
    # Check the branch, clean status and exact release commit before copying.
@@ -151,23 +151,28 @@ Prepare localized screenshots
 Do this once per release on a build PC, not on every check. Use the release's
 app sources and approved language resources. Close PodWin first. The capture
 tool uses the native interface with fictional data, not a Store install or
-real WSLc. From the repository root, set the output folder to the one beside
+real WSLc. ``PodWinChannel=Store`` makes the pictures show the Store app. From the
+repository root, set the output folder to the one beside
 ``START-HERE.txt``. For example:
 
 .. code-block:: powershell
 
-   $images = 'C:\PodWinRelease\1.6.0\Screenshots'
-   dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -r win-x64 -o artifacts\native-smoke
+   $images = 'C:\PodWinRelease\2.0.0\Screenshots'
+   dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -p:PodWinChannel=Store -r win-x64 -o artifacts\native-smoke
    if ($LASTEXITCODE) { throw 'NativeSmoke publish failed.' }
    foreach ($language in 'en-US','de-DE','es-ES','fr-FR','ja-JP') {
        powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Capture-SyntheticScreenshots.ps1 `
-           -Store -Language $language -OutputDirectory $images -WindowWidth 1536 -WindowHeight 864 -MaxWidth 1920
+           -Store -Language $language -OutputDirectory $images
        if ($LASTEXITCODE) { throw "Capture failed for $language." }
    }
 
-Each capture copies ``store-submission\screenshot-captions\<locale>.txt``
-to ``Screenshots\<locale>\CAPTIONS.txt`` unless it already exists. Review
-the six PNGs and captions per language for accuracy, legibility and privacy.
+Start with an empty ``Screenshots`` folder, or old captions stay. Each capture
+copies ``store-submission\screenshot-captions\<locale>.txt``
+to ``Screenshots\<locale>\CAPTIONS.txt`` unless it already exists. The tool refuses
+a picture that has a black edge, that shows a feature that 2.0.0 ships off (Load
+archive, Add tag, Open shell, Compact, or approved destinations), or that shows test
+text. It names that picture at the end and keeps the others. Review
+the six PNGs and captions per language for accuracy, legibility, and privacy.
 Keep each numbered filename on its own line followed by one caption of
 1-200 characters. Once any caption file is present, the checker requires
 all five sets. It stages only the 30 PNGs and one UTF-8 CSV in ``ListingImport``.

@@ -23,6 +23,7 @@ public sealed record ImageListItem(
     // Unique, stable automation identifiers for the repeated row, actions button and menu item.
     public string RowAutomationId => ImageRowKeys.Row(EffectiveKey);
     public string ActionsAutomationId => ImageRowKeys.Actions(EffectiveKey);
+    public string MoreAutomationId => ImageRowKeys.More(EffectiveKey);
     public string DetailsAutomationId => ImageRowKeys.Details(EffectiveKey);
     public string CopyIdAutomationId => ImageRowKeys.CopyId(EffectiveKey);
     public string CopyReferenceAutomationId => ImageRowKeys.CopyReference(EffectiveKey);

@@ -35,6 +35,8 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
     private readonly TimeProvider timeProvider;
     private ContainerResourceUsageContext context = new(null, null, SessionState.Unknown, false);
     private int contextVersion;
+    // WSLc refused the read because the organization turned off containers, and the status says so.
+    private bool failureRefused;
 
     public ContainerResourceUsageViewModel(
         IUiStrings strings,
@@ -57,12 +59,14 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
         ? string.Format(CultureInfo.CurrentCulture, strings.GetString("ResourceUsageCaptured"),
             TimeZoneInfo.ConvertTime(value, timeProvider.LocalTimeZone))
         : "";
-    public string Status => strings.GetString(State switch
+    public string Status => liveStatusShown ? liveStatus : strings.GetString(State switch
     {
         ContainerResourceUsageState.Reading => "ResourceUsageReading",
         ContainerResourceUsageState.Ready => "ResourceUsageRead",
         ContainerResourceUsageState.Empty => "ResourceUsageEmpty",
         ContainerResourceUsageState.Canceled => "ResourceUsageCanceled",
+        ContainerResourceUsageState.Failed when failureRefused =>
+            WslcSdkFailureText.MessageKey(WslcSdkFailure.ContainersBlockedByPolicy)!,
         ContainerResourceUsageState.Failed => "ResourceUsageFailed",
         ContainerResourceUsageState.Stale => HasRows || CaptureTime is not null
             ? "ResourceUsageStale"
@@ -70,10 +74,12 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
         _ => "ResourceUsageNotRead"
     });
     public bool CanRead =>
-        !IsBusy && TargetIsEligible;
+        !IsBusy && !IsLive && TargetIsEligible;
     public string UnavailableReason => CanRead
         ? ""
-        : context.UnavailableReason ?? strings.GetString("ResourceUsageUnavailable");
+        : IsLive
+            ? strings.GetString("ResourceUsageLiveRefreshOff")
+            : context.UnavailableReason ?? strings.GetString("ResourceUsageUnavailable");
 
     public void UpdateContext(ContainerResourceUsageContext value)
     {
@@ -82,6 +88,11 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
         if (changed)
         {
             contextVersion++;
+            // A session that no longer runs has no proof left to keep, so a reading in flight is canceled and not
+            // waited for, also when its run ended earlier with the dialog. If it still runs, the person only connected
+            // somewhere else, and the reading ends by itself.
+            StopLive(LiveStopReason.SessionChanged,
+                value.OwnerState != SessionState.Running ? ReadingCancellation.Now : ReadingCancellation.Never);
             if (State is ContainerResourceUsageState.Ready or ContainerResourceUsageState.Empty or
                 ContainerResourceUsageState.Failed or ContainerResourceUsageState.Canceled)
                 MarkStale();
@@ -107,6 +118,7 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
         var target = context.ConnectedTarget;
         if (!CanRead || target is null)
             return false;
+        EndLiveStatus();
         if (!await confirm(Consent(target), cancellationToken))
         {
             if (HasRows || CaptureTime is not null)
@@ -150,9 +162,9 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
             MarkStale(ContainerResourceUsageState.Canceled);
             throw;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            MarkStale(ContainerResourceUsageState.Failed);
+            MarkStale(ContainerResourceUsageState.Failed, PolicyRefusal.Is(exception));
             return true;
         }
         finally
@@ -204,16 +216,19 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
         context.ConnectedTarget == context.OwnerTarget &&
         context.OwnerState == SessionState.Running && context.IsQualified;
 
-    private void MarkStale(ContainerResourceUsageState state = ContainerResourceUsageState.Stale) =>
-        SetState(state, stale: state == ContainerResourceUsageState.Stale || HasRows || CaptureTime is not null);
+    private void MarkStale(ContainerResourceUsageState state = ContainerResourceUsageState.Stale, bool refused = false) =>
+        SetState(state, stale: state == ContainerResourceUsageState.Stale || HasRows || CaptureTime is not null, refused: refused);
 
-    private void SetState(ContainerResourceUsageState state, bool stale = false)
+    private void SetState(ContainerResourceUsageState state, bool stale = false, bool refused = false)
     {
         State = state;
         IsStale = stale;
+        failureRefused = refused;
         OnPropertyChanged(nameof(State));
         OnPropertyChanged(nameof(Status));
         OnPropertyChanged(nameof(IsStale));
+        OnPropertyChanged(nameof(IsSnapshotStale));
+        OnPropertyChanged(nameof(IsLiveValuesOld));
         OnPropertyChanged(nameof(Rows));
         OnPropertyChanged(nameof(HasRows));
         OnPropertyChanged(nameof(CaptureTime));
@@ -224,6 +239,8 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
     private void NotifyCanReadChanged()
     {
         OnPropertyChanged(nameof(CanRead));
+        OnPropertyChanged(nameof(CanToggleLive));
+        OnPropertyChanged(nameof(LiveTarget));
         OnPropertyChanged(nameof(UnavailableReason));
         OnPropertyChanged(nameof(IsBusy));
     }

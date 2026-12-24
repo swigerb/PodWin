@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
+using PodWin.App.Controls;
 using PodWin.Presentation;
 using Windows.Foundation;
 using Windows.UI.ViewManagement;
@@ -15,6 +16,8 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
     internal const double WideContentWidth = 880;
     private readonly UISettings uiSettings = new();
     private readonly FocusRestoration emptyStateReadFocus = new();
+    private readonly InventoryRows rows;
+    private readonly RefreshPlaceKeeper refreshPlace;
     private ShellPages pages = null!;
     private bool focusEmptyStateReadResult;
     private bool synchronizingRows;
@@ -27,6 +30,11 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
         RefreshFocusReturn.Attach(RefreshButton);
         BoundedViewport.Attach(VolumesControlsViewport, VolumesLayout);
         InventoryColumnHeaders.Attach(VolumeInventoryHeader, VolumeList);
+        rows = new(VolumeInventoryHeader, VolumeList, InventoryRowLayout.VolumesColumnsWidth,
+            item => InventoryRowIdentity.For((VolumeListItem)item, pages.Strings));
+        // Create scrolls to the new row, so a refresh that brings that row must not put the list back.
+        refreshPlace = new(this, VolumeList, item => InventoryRowIdentity.KeyOf((VolumeListItem)item),
+            RefreshRowsPolicy.SameRowsOnly);
         VolumesLayout.SizeChanged += (_, args) => UpdateContentLayout(args.NewSize);
     }
 
@@ -35,6 +43,7 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
         pages = (ShellPages)e.Parameter;
         ViewModel = pages.Main.Volumes;
         ViewModel.PropertyChanged += Volumes_PropertyChanged;
+        ViewModel.CreatedRowSelected += Volumes_CreatedRowSelected;
         uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
         Bindings.Update();
         SynchronizeRows();
@@ -45,6 +54,7 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
     {
         emptyStateReadFocus.Cancel();
         ViewModel.PropertyChanged -= Volumes_PropertyChanged;
+        ViewModel.CreatedRowSelected -= Volumes_CreatedRowSelected;
         uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;
         base.OnNavigatedFrom(e);
     }
@@ -57,6 +67,7 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
     {
         var wide = size.Width >= WideContentWidth * Math.Max(1, uiSettings.TextScaleFactor);
         VisualStateManager.GoToState(this, wide ? "WideVolumes" : "NarrowVolumes", false);
+        rows.Update(size.Width, uiSettings.TextScaleFactor);
     }
 
     private void Volumes_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -125,6 +136,12 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
         }
     }
 
+    private async void Outcome_RefreshRequested(object? sender, EventArgs e)
+    {
+        if (ViewModel.Outcome.Session is { } session)
+            await pages.RefreshVolumesResultAsync(session);
+    }
+
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await ExecuteAsync();
 
     public bool CanExecute => ViewModel?.CanRefresh == true;
@@ -133,14 +150,16 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
     {
         var focusResult = focusEmptyStateReadResult;
         focusEmptyStateReadResult = false;
-        await pages.RefreshVolumesAsync();
+        // The person asked for this read, so the line that reports it says it even when it reads the same as the last one,
+        // for as long as the request lasts. The list is looked at first, and put back when the read brought the same rows.
+        await LiveText.Confirming(() => refreshPlace.KeepAsync(pages.RefreshVolumesAsync), VolumesCountLine);
         if (focusResult)
         {
             var target = ViewModel.Items.Count > 0
                 ? (Control)VolumeList
                 : VolumesEmptyStateControl;
             target.UpdateLayout();
-            FocusRestorer.Restore(emptyStateReadFocus, target);
+            FocusRestorer.Return(emptyStateReadFocus, target);
         }
     }
 
@@ -170,6 +189,46 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
         await Task.Yield();
         await pages.DeleteVolumeAsync(row, XamlRoot);
     }
+
+    private int createInFlight;
+
+    private async void CreateVolume_Click(object sender, RoutedEventArgs e)
+    {
+        if (Interlocked.CompareExchange(ref createInFlight, 1, 0) != 0)
+            return;
+        try
+        {
+            if (!ViewModel.CanCreate || ViewModel.CreateForm() is not { } form)
+                return;
+            var xamlRoot = XamlRoot;
+            VolumeCreateDialog? dialog = null;
+            await ContentDialogPresenter.ShowOwnedAsync(
+                xamlRoot, () => dialog = new VolumeCreateDialog(form) { RequestedTheme = ActualTheme },
+                prepare: null, pages.AppLifetimeToken);
+            if (dialog?.Accepted != true)
+                return;
+            await Task.Yield();
+            await pages.CreateVolumeAsync(form.Request, xamlRoot);
+        }
+        catch (OperationCanceledException) when (pages.AppLifetimeToken.IsCancellationRequested)
+        {
+            // Window closure cancels this dialog flow.
+        }
+        finally
+        {
+            Volatile.Write(ref createInFlight, 0);
+        }
+    }
+
+    // The new row is selected. It has to be on screen, so the list scrolls to it once its rows are laid out. It is late
+    // work: the window can close before the list is asked.
+    private void Volumes_CreatedRowSelected(object? sender, VolumeListItem row) =>
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            AppShutdown.Run(VolumeList, () =>
+            {
+                if (ReferenceEquals(VolumeList.SelectedItem, row))
+                    VolumeList.ScrollIntoView(row);
+            }));
 
     private async void VolumeList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {

@@ -82,7 +82,8 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("$sentinelDeadline = $discoveryDeadline", waitVisible, StringComparison.Ordinal);
         Assert.Contains("$cardDeadline = $discoveryDeadline", waitVisible, StringComparison.Ordinal);
         Assert.Contains("[DateTime]::UtcNow -lt $cardDeadline", waitVisible, StringComparison.Ordinal);
-        Assert.Contains("if ($Destination -eq 'Containers')", waitVisible, StringComparison.Ordinal);
+        Assert.Contains("if ($Destination -eq 'Containers' -or ($shellCardIds -and (By-Id 'RuntimeUnavailableActions')))",
+            waitVisible, StringComparison.Ordinal);
         Assert.Contains("did not become stable and visible after scale-aware scroll", waitVisible,
             StringComparison.Ordinal);
         Assert.Contains("{ By-Id $Sentinel }", waitVisible, StringComparison.Ordinal);
@@ -152,7 +153,7 @@ public sealed partial class NativeSmokeRuntimeTests
             }
             function Scroll-ElementIntoView($Element, [string] $Description) {
                 $script:scrollCalls++
-                if ($Element.Current.AutomationId -eq 'ContainersPageReady') {
+                if ($Element.Current.AutomationId -in 'ContainersPageReady', 'ImagesPageReady') {
                     return
                 }
                 $Element.Current.IsOffscreen = $false
@@ -261,6 +262,22 @@ public sealed partial class NativeSmokeRuntimeTests
 
             $script:elements.Remove('ContainerFilter')
             $script:elements.Remove('FirstRunSetupCard')
+
+            # On a PC that can't run containers the page is blank and the support card is its content.
+            $script:elements['ImagesPageReady'] =
+                Element 'ImagesPageReady' $false 0 0 0 0
+            $blankRejected = $false
+            try {
+                $null = Wait-VisiblePageContent 'Images' 'ImagesPageReady' 'blank Images probe'
+            }
+            catch {
+                $blankRejected = $true
+            }
+            $script:elements['RuntimeUnavailableActions'] =
+                Element 'RuntimeUnavailableActions' $true 10 20 80 20
+            $supportCard = Wait-VisiblePageContent 'Images' 'ImagesPageReady' 'Images support card probe'
+            $script:elements.Remove('RuntimeUnavailableActions')
+
             $sentinelRejected = $false
             try {
                 $null = Wait-VisiblePageContent 'Environment' 'SentinelNeverVisible' 'Sentinel timeout probe'
@@ -275,6 +292,8 @@ public sealed partial class NativeSmokeRuntimeTests
                 CardElapsedMilliseconds = $cardElapsedMilliseconds
                 ConnectRejected = $connectRejected
                 ToolbarRejected = $toolbarRejected
+                BlankRejected = $blankRejected
+                SupportCardSource = $supportCard.Current.AutomationId
                 SentinelRejected = $sentinelRejected
             } | ConvertTo-Json -Compress
             """);
@@ -289,6 +308,8 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.True(document.RootElement.GetProperty("CardElapsedMilliseconds").GetInt64() < 750);
         Assert.True(document.RootElement.GetProperty("ConnectRejected").GetBoolean());
         Assert.True(document.RootElement.GetProperty("ToolbarRejected").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("BlankRejected").GetBoolean());
+        Assert.Equal("RuntimeUnavailableActions", document.RootElement.GetProperty("SupportCardSource").GetString());
         Assert.True(document.RootElement.GetProperty("SentinelRejected").GetBoolean());
         Assert.Contains("VisiblePageContentFailed", run.Error, StringComparison.Ordinal);
     }
@@ -910,7 +931,9 @@ public sealed partial class NativeSmokeRuntimeTests
 
         Assert.DoesNotContain("'1 selected'", source, StringComparison.Ordinal);
         var journey = FunctionBody(source, "function Assert-DialogGeometryJourney {");
-        Assert.Contains("(By-Id 'ContainerInspectorName') -and", journey,
+        Assert.Contains("Assert-ContainerListAfterSelectionClears ", journey, StringComparison.Ordinal);
+        var afterClear = FunctionBody(source, "function Assert-ContainerListAfterSelectionClears(");
+        Assert.Contains("(By-Id 'ContainerInspectorName') -and", afterClear,
             StringComparison.Ordinal);
         Assert.Contains("-not (By-Id 'ContainerInspectorName')", journey,
             StringComparison.Ordinal);

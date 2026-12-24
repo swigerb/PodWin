@@ -90,7 +90,7 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.DoesNotContain("Invoke-Button", network, StringComparison.Ordinal);
 
         var ownedJourney = FunctionBody(source, "function Assert-OwnedSessionJourney {");
-        Assert.Contains("$button.Current.Name -ceq 'Refresh networks of the owned session'",
+        Assert.Contains("$button.Current.Name -ceq 'Refresh networks of the PodWin session'",
             ownedJourney, StringComparison.Ordinal);
         Assert.Contains("^Snapshot · 2 of 2 networks · ", ownedJourney, StringComparison.Ordinal);
         Assert.Contains("^Snapshot · 0 of 2 networks · ", ownedJourney, StringComparison.Ordinal);
@@ -515,8 +515,10 @@ public sealed partial class NativeSmokeRuntimeTests
             "$endpoint = Wait-InViewport { By-Id 'AgentMcpEndpoint' }",
             journey, StringComparison.Ordinal);
         Assert.Contains(
-            "\"command\": \"PodWin.McpServer.exe\"",
+            "\"command\": \"{COMMAND}\"",
             journey, StringComparison.Ordinal);
+        Assert.Contains(".Replace('{COMMAND}', (Get-ExpectedAgentCommandJson))", journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("PodWin.McpServer.exe", journey, StringComparison.Ordinal);
         Assert.Contains("$pendingEnable.Current.IsEnabled", journey, StringComparison.Ordinal);
         Assert.Contains("$pendingLabel.Current.Name", journey, StringComparison.Ordinal);
         Assert.Contains("$pendingBadge.Current.Name -cne $expectedOff", journey, StringComparison.Ordinal);
@@ -648,7 +650,19 @@ public sealed partial class NativeSmokeRuntimeTests
             journey, StringComparison.Ordinal);
         Assert.DoesNotContain(".Current.BoundingRectangle.Top", journey, StringComparison.Ordinal);
         Assert.Contains("RetainedStorageOrderFailed;", journey, StringComparison.Ordinal);
-        Assert.Contains("$Theme retained Copy path $entry", journey, StringComparison.Ordinal);
+        Assert.Contains("$Theme retained Tab stop $stop", journey, StringComparison.Ordinal);
+        // After Refresh, Tab reaches Select all, then the check box, Remove and Copy path of each card that PodWin offers to
+        // remove, and only the Copy path of the cards that it doesn't. Controls that are off are no stops.
+        Assert.Contains(
+            "$tabStops = @('AgentSandboxesRetainedSelectAll')\n" +
+            "        foreach ($entry in @('C', 'A', 'B')) {\n" +
+            "            $tabStops += \"RetainedSandboxSelect_$($ids[$entry])\", \"RetainedSandboxRemove_$($ids[$entry])\",\n" +
+            "                \"RetainedSandboxCopyPath_$($ids[$entry])\"\n" +
+            "        }\n" +
+            "        foreach ($entry in @('D', 'E')) {\n" +
+            "            $tabStops += \"RetainedSandboxCopyPath_$($ids[$entry])\"\n" +
+            "        }\n",
+            journey, StringComparison.Ordinal);
         Assert.Contains(
             "ObservedOrder=$observedOrder; CardCount=$observedCount",
             journey, StringComparison.Ordinal);
@@ -749,6 +763,66 @@ public sealed partial class NativeSmokeRuntimeTests
             "became reachable by scrolling at text scale 2.00",
             run.Output,
             StringComparison.Ordinal);
+    }
+
+    // The notice of a mirrored palette at 200% text, as the hosted run of bbdd0076 measured it: the first line was 620 wide in
+    // a text box of 614, because the blank after "WSLc" hangs outside. A word that hangs outside is still a failure.
+    [Theory]
+    [InlineData(614, true)]
+    [InlineData(620, false)]
+    public async Task CommandPaletteHarnessMeasuresALineWithoutTheBlankAtItsEnd(int widthWithoutBlank, bool fits)
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-LineRectanglesWithoutEndBlanks", "Assert-CommandPaletteTextFit"],
+            $$"""
+            Add-Type -AssemblyName WindowsBase, UIAutomationClient, UIAutomationTypes
+            $script:first = 'Connect to a WSLc '
+            $script:text = $script:first + 'session.'
+            function New-Range([int] $From, [int] $To) {
+                $range = [pscustomobject]@{ From = $From; To = $To }
+                $range | Add-Member ScriptMethod Clone { New-Range $this.From $this.To }
+                $range | Add-Member ScriptMethod GetText { param($Limit) $script:text.Substring($this.From, $this.To - $this.From) }
+                $range | Add-Member ScriptMethod MoveEndpointByRange { param($Endpoint, $Other, $OtherEndpoint) $this.To = $Other.From }
+                $range | Add-Member ScriptMethod MoveEndpointByUnit { param($Endpoint, $Unit, $Count) $this.To += $Count; $Count }
+                $range | Add-Member ScriptMethod ExpandToEnclosingUnit {
+                    param($Unit)
+                    if ($this.From -lt $script:first.Length) { $this.From = 0; $this.To = $script:first.Length }
+                    else { $this.From = $script:first.Length; $this.To = $script:text.Length }
+                }
+                $range | Add-Member ScriptMethod Move {
+                    param($Unit, $Count)
+                    if ($this.From -ge $script:first.Length) { return 0 }
+                    $this.From = $script:first.Length; $this.To = $script:text.Length
+                    1
+                }
+                $range | Add-Member ScriptMethod GetBoundingRectangles {
+                    if ($this.From -lt $script:first.Length) {
+                        $width = if ($this.To -ge $script:first.Length) { 620 } else { {{widthWithoutBlank}} }
+                        [System.Windows.Rect]::new(653, 258, $width, 33)
+                    }
+                    if ($this.To -gt $script:first.Length) { [System.Windows.Rect]::new(900, 292, 367, 33) }
+                }
+                $range
+            }
+            $box = [System.Windows.Rect]::new(653, 258, 614, 67)
+            $notice = [pscustomobject]@{ Current = [pscustomobject]@{ BoundingRectangle = $box } }
+            $notice | Add-Member ScriptMethod GetCurrentPattern {
+                param($Pattern) [pscustomobject]@{ DocumentRange = New-Range 0 $script:text.Length }
+            }
+            function Assert-VisibleBounds {}
+            function Assert-RectInside($Inner, $Outer, [double] $Tolerance, [string] $Label) {
+                if ($Inner.Left -lt $Outer.Left - $Tolerance -or $Inner.Right -gt $Outer.Right + $Tolerance -or
+                    $Inner.Top -lt $Outer.Top - $Tolerance -or $Inner.Bottom -gt $Outer.Bottom + $Tolerance) {
+                    throw "$Label is outside."
+                }
+            }
+
+            Assert-CommandPaletteTextFit $notice $box 'Notice' $script:text
+            """);
+
+        Assert.True((run.ExitCode == 0) == fits, $"{run.Output}\n{run.Error}");
+        if (!fits)
+            Assert.Contains("Notice rendered line is outside.", run.Output + run.Error, StringComparison.Ordinal);
     }
 
     [Fact]

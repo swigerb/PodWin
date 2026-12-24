@@ -16,13 +16,16 @@ public enum RetainedStorageNoticeKind { None, Informational, Success, Warning, E
 
 public sealed partial class RetainedSandboxStorageViewModel(
     RetainedSandboxStorageService service, ISandboxManager manager, IAgentSandboxDispatcher dispatcher,
-    IUiStrings strings, PodWinChannelCapabilities channel, TimeProvider? timeProvider = null)
+    IUiStrings strings, PodWinChannelCapabilities channel, TimeProvider? timeProvider = null,
+    StorageOperationGate? operationGate = null)
     : ObservableObject, IDisposable
 {
     private readonly TimeProvider clock = timeProvider ?? TimeProvider.System;
+    private readonly StorageOperationGate gate = operationGate ?? new();
     private readonly CancellationTokenSource lifetime = new();
     private volatile CancellationTokenSource? activation;
     private CancellationTokenSource? operation;
+    private IDisposable? gateHold;
     private RetainedSandboxStorageItemViewModel? operationItem;
     private NoticeOrigin noticeOrigin;
     private IRetainedStorageConfirmation? confirmation;
@@ -30,6 +33,12 @@ public sealed partial class RetainedSandboxStorageViewModel(
     private volatile bool disposed;
 
     public event Action<Guid>? OperationEnded;
+
+    /// <summary>
+    /// The notice was already open and another one replaced it, also when the text is the same, so people who listen
+    /// must hear it. Opening the notice is announced by its bar itself.
+    /// </summary>
+    public event EventHandler? OpenNoticeChanged;
     public ObservableCollection<RetainedSandboxStorageItemViewModel> Items { get; } = [];
     [ObservableProperty] public partial bool IsAvailable { get; private set; } = service.IsAvailable;
     [ObservableProperty] public partial bool IsEmpty { get; private set; }
@@ -41,6 +50,8 @@ public sealed partial class RetainedSandboxStorageViewModel(
     [ObservableProperty] public partial bool HasSummary { get; private set; }
     public bool HasItems => IsAvailable && Items.Count > 0;
     public bool HasNotice => Notice.Length > 0;
+    /// <summary>True while this list or another storage operation, on any page, runs. Every command waits for it.</summary>
+    public bool IsBlocked => IsBusy || gate.IsBusy;
     public string EmptyTitle { get; } = strings.GetString("AgentSandboxesRetainedEmptyTitle");
     public string EmptySubtitle { get; } = strings.GetString("AgentSandboxesRetainedEmptySubtitle");
     internal IUiStrings Strings => strings;
@@ -54,14 +65,24 @@ public sealed partial class RetainedSandboxStorageViewModel(
         if (activation is not null) return;
         activation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         manager.Changed += Changed;
+        gate.Changed += GateChanged;
         Changed(this, EventArgs.Empty);
     }
     public void Deactivate()
     {
         var current = activation;
         if (current is null) return;
-        activation = null; manager.Changed -= Changed;
+        activation = null; manager.Changed -= Changed; gate.Changed -= GateChanged;
         current.Cancel(); current.Dispose();
+    }
+    // Another page started or ended a storage operation: this list's commands follow it.
+    private void GateChanged(object? sender, EventArgs args) => NotifyBlockedChanged();
+    private void NotifyBlockedChanged()
+    {
+        OnPropertyChanged(nameof(IsBlocked));
+        RefreshCommand.NotifyCanExecuteChanged();
+        foreach (var item in Items) item.NotifyCommands();
+        NotifySelectionCommands();
     }
     private void Changed(object? sender, EventArgs args)
     {
@@ -91,7 +112,7 @@ public sealed partial class RetainedSandboxStorageViewModel(
             if (Volatile.Read(ref pending) != 0 && activation is not null && !disposed) Schedule();
         }
     }
-    private bool CanRefresh() => IsAvailable && !IsBusy;
+    private bool CanRefresh() => IsAvailable && !IsBlocked;
     [RelayCommand(CanExecute = nameof(CanRefresh))]
     public Task RefreshAsync(CancellationToken token) => RefreshCoreAsync(true, token);
     private async Task RefreshCoreAsync(bool clearNotice, CancellationToken token)
@@ -111,6 +132,7 @@ public sealed partial class RetainedSandboxStorageViewModel(
             {
                 token.ThrowIfCancellationRequested(); ObjectDisposedException.ThrowIf(disposed, this);
                 ReplaceItems(snapshot);
+                if (clearNotice) ClearBatchResults();
                 if (clearNotice || noticeOrigin == NoticeOrigin.RefreshReadFailure)
                     SetNotice("", RetainedStorageNoticeKind.None, NoticeOrigin.None);
                 UpdateCollectionState(); return Task.FromResult(true);
@@ -147,6 +169,9 @@ public sealed partial class RetainedSandboxStorageViewModel(
     {
         IsEmpty = IsAvailable && Items.Count == 0;
         OnPropertyChanged(nameof(HasItems));
+        // The page binds the buttons before the first read, and a button keeps the answer of its command until the command
+        // says that it changed. Select all follows what the list holds, so it is told whenever the list was read.
+        NotifySelectionCommands();
         var measured = Items.Where(item => item.Entry.State is
             RetainedSandboxStorageState.Removable or RetainedSandboxStorageState.PartiallyRemoved &&
             item.Entry.AllocatedBytes.HasValue).ToArray();
@@ -157,7 +182,7 @@ public sealed partial class RetainedSandboxStorageViewModel(
     internal async Task RemoveAsync(RetainedSandboxStorageItemViewModel item)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
-        if (IsBusy) return;
+        if (IsBlocked) return;
         if (item.Id == Guid.Empty)
         {
             SetNotice(RetainedSandboxStorageText.Refusal(strings, item.Id,
@@ -237,14 +262,25 @@ public sealed partial class RetainedSandboxStorageViewModel(
             NoticeOrigin.Operation);
     private void SetBusy(bool value)
     {
-        IsBusy = value; RefreshCommand.NotifyCanExecuteChanged();
+        if (value) gateHold ??= gate.TryEnter();
+        else { gateHold?.Dispose(); gateHold = null; }
+        IsBusy = value; OnPropertyChanged(nameof(IsBlocked)); RefreshCommand.NotifyCanExecuteChanged();
         foreach (var item in Items) item.NotifyCommands();
+        NotifySelectionCommands();
     }
     private void SetNotice((string Text, RetainedStorageNoticeKind Kind) value, NoticeOrigin origin) =>
         SetNotice(value.Text, value.Kind, origin);
     private void SetNotice(string text, RetainedStorageNoticeKind kind, NoticeOrigin origin)
     {
-        Notice = text; NoticeKind = kind; noticeOrigin = origin;
+        // The bar says its severity and message when it opens, so the severity comes first. A notice that replaces an
+        // open one keeps the bar open and is said through OpenNoticeChanged, also when the text is the same, because the
+        // bar never says it again by itself.
+        var replaced = HasNotice && text.Length > 0;
+        noticeOrigin = origin;
+        NoticeKind = kind;
+        Notice = text;
+        if (replaced)
+            OpenNoticeChanged?.Invoke(this, EventArgs.Empty);
     }
     private string Format(string key, params object[] values) =>
         string.Format(CultureInfo.CurrentCulture, strings.GetString(key), values);
@@ -252,6 +288,7 @@ public sealed partial class RetainedSandboxStorageViewModel(
     {
         if (disposed) return;
         disposed = true; operation?.Cancel(); lifetime.Cancel(); Deactivate(); lifetime.Dispose();
+        gateHold?.Dispose(); gateHold = null;
     }
     private sealed class InlineProgress(Action<RetainedSandboxRemovalPhase> report) : IProgress<RetainedSandboxRemovalPhase>
     {
@@ -274,6 +311,9 @@ public sealed partial class RetainedSandboxStorageItemViewModel : ObservableObje
     public string FolderName => Format("RetainedSandboxFolderName", FolderText);
     public string StatusName => Format("RetainedSandboxStatusName", StatusText);
     public string RemoveName => Format("RetainedSandboxRemoveName", IdText);
+    // The tag is the one visible sentence about what removal does; the help text repeats it so that it is read with the action.
+    public string RemoveTag => Strings.GetString("RetainedSandboxRemoveTag");
+    public string RemoveHelp => Format("RetainedSandboxRemoveHelp", RemoveTag);
     public string CancelName => Format("RetainedSandboxCancelName", IdText);
     public string CopyPathName => Format("RetainedSandboxCopyPathName", FolderText);
     [ObservableProperty] public partial string StatusText { get; private set; } = "";
@@ -301,6 +341,7 @@ public sealed partial class RetainedSandboxStorageItemViewModel : ObservableObje
         Caption = RetainedSandboxStorageText.Caption(Strings, entry, parent.LocalTimeZone);
         BaseDetail = RetainedSandboxStorageText.Detail(Strings, entry);
         CanRemove = entry.State is RetainedSandboxStorageState.Removable or RetainedSandboxStorageState.PartiallyRemoved;
+        ReconcileSelection();
         OnPropertyChanged(nameof(IdText)); OnPropertyChanged(nameof(ShortIdText)); OnPropertyChanged(nameof(FolderText));
         OnPropertyChanged(nameof(StatusName)); OnPropertyChanged(nameof(IdName)); OnPropertyChanged(nameof(FolderName));
         NotifyCommands();
@@ -311,8 +352,12 @@ public sealed partial class RetainedSandboxStorageItemViewModel : ObservableObje
         OnPropertyChanged(nameof(IsWorking)); OnPropertyChanged(nameof(IsCancelable)); OnPropertyChanged(nameof(PhaseText));
         NotifyCommands();
     }
-    internal void NotifyCommands() { RemoveCommand.NotifyCanExecuteChanged(); CancelCommand.NotifyCanExecuteChanged(); }
-    private bool CanExecuteRemove() => CanRemove && !parent.IsBusy;
+    internal void NotifyCommands()
+    {
+        RemoveCommand.NotifyCanExecuteChanged(); CancelCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanSelect));
+    }
+    private bool CanExecuteRemove() => CanRemove && !parent.IsBlocked;
     private bool CanExecuteCancel() => IsCancelable;
     [RelayCommand(CanExecute = nameof(CanExecuteRemove))]
     private Task RemoveAsync() => parent.RemoveAsync(this);
@@ -322,6 +367,7 @@ public sealed partial class RetainedSandboxStorageItemViewModel : ObservableObje
         string.Format(CultureInfo.CurrentCulture, Strings.GetString(key), values);
     public static string StatusAutomationId(Guid id) => "RetainedSandboxStatus_" + id.ToString("N");
     public static string RemoveAutomationId(Guid id) => "RetainedSandboxRemove_" + id.ToString("N");
+    public static string RemoveTagAutomationId(Guid id) => "RetainedSandboxRemoveTag_" + id.ToString("N");
     public static string CancelAutomationId(Guid id) => "RetainedSandboxCancel_" + id.ToString("N");
     public static string CopyPathAutomationId(Guid id) => "RetainedSandboxCopyPath_" + id.ToString("N");
     public static string FolderAutomationId(Guid id) => "RetainedSandboxFolder_" + id.ToString("N");

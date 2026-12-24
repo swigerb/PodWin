@@ -244,7 +244,7 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
    changed, or unknown, stop before Create, Reconnect, or any container action.
 
 7. Create or reconnect the PodWin-owned session. Detect retained data by the
-   flyout text **A retained PodWin session exists on this PC. Choose Reconnect to use it, or follow the Install channels section of the user guide to remove it before creating a new session.**
+   flyout text **A retained PodWin session exists on this PC. Choose Reconnect to use it, or follow the Stored data section of the user guide to remove it before creating a new session.**
    or if **Reconnect** is enabled. If no retained PodWin session exists,
    choose **Create session** (Alt+M). In **Set up your PodWin session**, enter
    ``podwin-qual-x64``, 2 CPUs, and 2048 MiB in **Session name**, **CPUs**,
@@ -265,14 +265,16 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
    Stop rule: on a different name, an unknown outcome, or either retained-data
    message, stop before any image or container mutation.
 
-8. Pull alpine. On Images, choose **Pull image…**, type ``alpine:latest`` into
+8. Pull alpine. On Images, choose **Pull image…**, choose **Type a reference** in
+   **From**, type ``alpine:latest`` into
    **Image reference**, choose **Review pull…**, verify **Pull this image?**
    names ``alpine:latest``, then choose **Pull image** after approval. Expected
    result: ``alpine:latest`` appears in Images. Stop rule: if the typed image
    differs, the confirmation shows a different reference, or the pull outcome
    is unknown, record it and do not continue.
 
-9. Pull nginx. On Images, choose **Pull image…**, type ``nginx:alpine`` into
+9. Pull nginx. On Images, choose **Pull image…**, choose **Type a reference** in
+   **From**, type ``nginx:alpine`` into
    **Image reference**, choose **Review pull…**, verify **Pull this image?**
    names ``nginx:alpine``, then choose **Pull image** after approval.
    Expected result: ``nginx:alpine`` appears in Images. Stop rule: on a
@@ -304,8 +306,10 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
       three separate lines and an enabled **Review**. Then, with Name and both
       ports valid, press Enter at the end of line 1 to insert an empty line
       (and separately paste text containing an empty line between lines 1 and
-      2): expect **An argument can't be an empty line.** and disabled
-      **Review**. Remove the empty line and verify the error clears and
+      2): expect **Line {0} is blank. Enter an argument or remove the line.**
+      with the line number 2 in place of ``{0}``, both directly under
+      **Arguments** and next to the disabled
+      **Review**. Remove the empty line and verify that both messages clear and
       **Review** is enabled again.
     * Host port 0 while Container port is 80: the NumberBox clamps to 1 and
       **Review** remains enabled because both ports are then valid.
@@ -453,6 +457,14 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
     remove each image separately. Open the row menu for ``nginx:alpine``,
     choose **Remove…**, verify **Remove {0}?** names that image, and choose
     **Remove image** without the force option. Repeat for ``alpine:latest``.
+
+    Close PodWin while ``podwin-qual-x64`` is open. Verify that **Close PodWin and
+    release its session?** names that exact session, choose **Cancel**, and
+    confirm that the window stays open. Close again and choose **Release and
+    close**. PodWin must exit without an error dialog. Open it, choose
+    **Reconnect** (Alt+F), then **Reconnect & connect**, and confirm that the
+    same session connects.
+
     Terminate only ``podwin-qual-x64`` if this track created or reconnected
     that exact fixture. If the selected session is not ``podwin-qual-x64``,
     STOP: do not terminate it and leave it unchanged. Never terminate any
@@ -546,7 +558,7 @@ Use a physical ARM64 Windows PC. Create
    session mutation.
 
 6. Create or reconnect the PodWin-owned session. Detect retained data by the
-   flyout text **A retained PodWin session exists on this PC. Choose Reconnect to use it, or follow the Install channels section of the user guide to remove it before creating a new session.**
+   flyout text **A retained PodWin session exists on this PC. Choose Reconnect to use it, or follow the Stored data section of the user guide to remove it before creating a new session.**
    or if **Reconnect** is enabled. If none exists, choose **Create session**
    (Alt+M). In **Set up your PodWin session**, enter ``podwin-qual-arm64``,
    2 CPUs, and 2048 MiB in **Session name**, **CPUs**, and **Memory (MiB)**.
@@ -566,13 +578,15 @@ Use a physical ARM64 Windows PC. Create
    on a different name, unknown result, or retained-data message, stop before
    any image or container mutation.
 
-7. Pull alpine. Choose **Pull image…**, type ``alpine:latest`` into
+7. Pull alpine. Choose **Pull image…**, choose **Type a reference** in **From**,
+   type ``alpine:latest`` into
    **Image reference**, choose **Review pull…**, verify **Pull this image?**
    names ``alpine:latest``, then choose **Pull image** after approval.
    Expected result: ``alpine:latest`` appears in Images. Stop rule: on a
    different reference, confirmation, or unknown pull outcome, do not open Run.
 
-8. Pull nginx. Choose **Pull image…**, type ``nginx:alpine`` into
+8. Pull nginx. Choose **Pull image…**, choose **Type a reference** in **From**,
+   type ``nginx:alpine`` into
    **Image reference**, choose **Review pull…**, verify **Pull this image?**
    names ``nginx:alpine``, then choose **Pull image** after approval.
    Expected result: ``nginx:alpine`` appears. Stop rule: on a different
@@ -603,7 +617,8 @@ Use a physical ARM64 Windows PC. Create
      three separate lines and an enabled **Review**. Then, with Name and ports
      valid, press Enter at the end of line 1 to insert an empty line (and
      separately paste text containing an empty line between lines 1 and 2):
-     expect **An argument can't be an empty line.** and disabled **Review**.
+     expect **Line {0} is blank. Enter an argument or remove the line.** with
+     the line number 2 in place of ``{0}``, and disabled **Review**.
      Remove the empty line and verify the error clears and **Review** is
      enabled again.
    * Host port 0 while Container port is 80: expect the box clamps to 1 and
@@ -728,6 +743,14 @@ Use a physical ARM64 Windows PC. Create
     separately. Open the row menu for ``nginx:alpine``, choose **Remove…**,
     verify **Remove {0}?** names that image, and choose **Remove image**
     without force. Repeat for ``alpine:latest``.
+
+    Close PodWin while ``podwin-qual-arm64`` is open. Verify that **Close PodWin and
+    release its session?** names that exact session, choose **Cancel**, and
+    confirm that the window stays open. Close again and choose **Release and
+    close**. PodWin must exit without an error dialog. Open it, choose
+    **Reconnect** (Alt+F), then **Reconnect & connect**, and confirm that the
+    same session connects.
+
     Terminate only ``podwin-qual-arm64`` if this track created or reconnected
     that exact fixture. If the selected session is not ``podwin-qual-arm64``,
     STOP: do not terminate it and leave it unchanged. Never terminate any other

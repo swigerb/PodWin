@@ -90,31 +90,38 @@ public sealed class HumanSandboxTrialQualificationTests
         Assert.False(HumanSandboxTrialQualification.IsQualified(Discovered(store, null)));
 
         var oldBuild = new DiscoveredHumanSandboxTrialAvailability(
-            () => new RuntimeEnvironment("3.0.5", "3.0.5", []), Observed(store), "3.0.3", 19045,
+            () => new RuntimeEnvironment("3.0.5", "3.0.5", []), Observed(store), WslcSdk.PackageVersion, 19045,
             RuntimeArchitecture.X64, RuntimeChannelOf(store), true);
         Assert.Equal(EnvironmentCapabilityReason.HostNotQualified, oldBuild.Evaluate()!.Reason);
         var unsupportedChannel = new DiscoveredHumanSandboxTrialAvailability(
-            () => new RuntimeEnvironment("3.0.5", "3.0.5", []), Observed(store), "3.0.3", 26300,
+            () => new RuntimeEnvironment("3.0.5", "3.0.5", []), Observed(store), WslcSdk.PackageVersion, 26300,
             RuntimeArchitecture.X64, RuntimeChannelOf(store), false);
         Assert.Equal(EnvironmentCapabilityReason.ChannelNotSupported, unsupportedChannel.Evaluate()!.Reason);
     }
 
-    // #302: the ARM64 and newer-build enablement must not widen the human sandbox trial.
+    // The trial stays off on ARM64 whatever the build, because the table has no ARM64 row. An x64 build from the oldest row on is
+    // on, between the rows and newer, because the owner's rule lets a newer Windows build run like a newer WSLc version.
+    // HumanSandboxTrialGateTests holds every row.
     [Theory]
-    [InlineData(RuntimeArchitecture.Arm64, 26300)]
-    [InlineData(RuntimeArchitecture.Arm64, 28000)]
-    [InlineData(RuntimeArchitecture.X64, 28000)]
-    [InlineData(RuntimeArchitecture.X64, 26400)]
-    [InlineData(RuntimeArchitecture.X64, 28100)]
-    public void TrialStaysX64AndLimitedToTheOriginallyReviewedBuilds(RuntimeArchitecture architecture, int build)
+    [InlineData(RuntimeArchitecture.Arm64, 26300, false)]
+    [InlineData(RuntimeArchitecture.Arm64, 28000, false)]
+    [InlineData(RuntimeArchitecture.X64, 26000, false)]
+    [InlineData(RuntimeArchitecture.X64, 26120, true)]
+    [InlineData(RuntimeArchitecture.X64, 26220, true)]
+    [InlineData(RuntimeArchitecture.X64, 28000, true)]
+    [InlineData(RuntimeArchitecture.X64, 26400, true)]
+    [InlineData(RuntimeArchitecture.X64, 28100, true)]
+    public void TrialStaysOffOnArm64AndAllowsAnX64BuildFromTheOldestRowOn(
+        RuntimeArchitecture architecture, int build, bool qualified)
     {
         foreach (var store in new[] { false, true })
         {
             var provider = new DiscoveredHumanSandboxTrialAvailability(
-                () => new RuntimeEnvironment("3.0.5", "3.0.5", []), Observed(store), "3.0.3", build,
+                () => new RuntimeEnvironment("3.0.5", "3.0.5", []), Observed(store), WslcSdk.PackageVersion, build,
                 architecture, RuntimeChannelOf(store), true);
-            Assert.False(HumanSandboxTrialQualification.IsQualified(provider));
-            Assert.Equal(EnvironmentCapabilityReason.HostNotQualified, provider.Evaluate()!.Reason);
+            Assert.Equal(qualified, HumanSandboxTrialQualification.IsQualified(provider));
+            if (!qualified)
+                Assert.Equal(EnvironmentCapabilityReason.HostNotQualified, provider.Evaluate()!.Reason);
         }
     }
 
@@ -127,7 +134,7 @@ public sealed class HumanSandboxTrialQualificationTests
         foreach (var store in new[] { false, true })
         {
             var provider = new DiscoveredHumanSandboxTrialAvailability(
-                () => new RuntimeEnvironment("3.0.5", "3.0.5", []), Observed(store), "3.0.3", build,
+                () => new RuntimeEnvironment("3.0.5", "3.0.5", []), Observed(store), WslcSdk.PackageVersion, build,
                 architecture, RuntimeChannelOf(store), false);
             Assert.Equal(EnvironmentCapabilityReason.ChannelNotSupported, provider.Evaluate()!.Reason);
         }
@@ -142,7 +149,7 @@ public sealed class HumanSandboxTrialQualificationTests
         foreach (var store in new[] { false, true })
         {
             var provider = new DiscoveredHumanSandboxTrialAvailability(
-                () => new RuntimeEnvironment("3.0.5", "3.0.5", []), Observed(store), "3.0.3", build,
+                () => new RuntimeEnvironment("3.0.5", "3.0.5", []), Observed(store), WslcSdk.PackageVersion, build,
                 RuntimeArchitecture.X64, RuntimeChannelOf(store), true);
             Assert.True(HumanSandboxTrialQualification.IsQualified(provider));
         }
@@ -257,7 +264,7 @@ public sealed class HumanSandboxTrialQualificationTests
 
     private static DiscoveredHumanSandboxTrialAvailability Discovered(
         bool store, RuntimeEnvironment? environment, NativeRuntimeObservationState? observation = null) =>
-        new(() => environment, observation ?? new(), "3.0.3", 26300, RuntimeArchitecture.X64,
+        new(() => environment, observation ?? new(), WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64,
             RuntimeChannelOf(store), true);
 
     // An observation under the state's current generation; observedChannel defaults to the provider's.
@@ -334,7 +341,7 @@ public sealed class HumanSandboxTrialQualificationTests
         var prerequisites = new FakeRuntimePrerequisites();
         var client = new WslcClient(runner);
         var observer = new NativeRuntimeObserver(probe, channel,
-            new(26300, RuntimeArchitecture.X64, "3.0.3"), TimeProvider.System, TimeSpan.FromSeconds(5));
+            new(26300, RuntimeArchitecture.X64, WslcSdk.PackageVersion), TimeProvider.System, TimeSpan.FromSeconds(5));
         var main = new MainViewModel(client, NullLogger<MainViewModel>.Instance, LocalizationTests.English,
             prerequisites, null, observer)
         {
@@ -348,7 +355,7 @@ public sealed class HumanSandboxTrialQualificationTests
             .AddSingleton<ICommandRunner>(runner)
             .AddSingleton<ISdkPrerequisiteProbe>(probe)
             .AddSingleton<IRuntimePrerequisites>(prerequisites)
-            .AddHumanSandboxTrialAvailability("3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannelOf(store))
+            .AddHumanSandboxTrialAvailability(WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannelOf(store))
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
         var availability = services.GetRequiredService<IHumanSandboxTrialAvailability>();
 
@@ -457,7 +464,7 @@ public sealed class HumanSandboxTrialQualificationTests
     {
         const string registration = "services.AddHumanSandboxTrialFactory();\n" +
             "        services.AddHumanSandboxTrialAvailability(\n" +
-            "            \"3.0.3\", Environment.OSVersion.Version.Build, HostArchitecture.Current(), " +
+            "            WslcSdk.PackageVersion, Environment.OSVersion.Version.Build, HostArchitecture.Current(), " +
             "DistributionChannel);";
         var app = Path.Combine(SourceTree.Root(), "src", "PodWin.App");
         var sandboxes = SourceTree.Read(@"src\PodWin.App\AppServices.Sandboxes.cs").ReplaceLineEndings("\n");
@@ -512,14 +519,14 @@ public sealed class HumanSandboxTrialQualificationTests
         var prerequisites = new FakeRuntimePrerequisites();
         var client = new WslcClient(runner);
         var observer = new NativeRuntimeObserver(probe, channel,
-            new(26300, RuntimeArchitecture.X64, "3.0.3"), TimeProvider.System, TimeSpan.FromSeconds(5));
+            new(26300, RuntimeArchitecture.X64, WslcSdk.PackageVersion), TimeProvider.System, TimeSpan.FromSeconds(5));
         var main = new MainViewModel(client, NullLogger<MainViewModel>.Instance, LocalizationTests.English,
             prerequisites, null, observer) { Environment = new("3.0.5", "3.0.5", []) };
         var services = new ServiceCollection()
             .AddSingleton(main).AddSingleton(channel).AddSingleton(observer).AddSingleton(client)
             .AddSingleton<ICommandRunner>(runner).AddSingleton<ISdkPrerequisiteProbe>(probe)
             .AddSingleton<IRuntimePrerequisites>(prerequisites)
-            .AddHumanSandboxTrialAvailability("3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannelOf(store))
+            .AddHumanSandboxTrialAvailability(WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannelOf(store))
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
         return new(main, services.GetRequiredService<IHumanSandboxTrialAvailability>(), channel,
             probe, runner, prerequisites, services);

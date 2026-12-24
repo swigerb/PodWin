@@ -1,7 +1,8 @@
 <UserControl
     x:Class="PodWin.App.ContainerLogsView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:PodWin.App.Controls">
     <Grid RowSpacing="{StaticResource PodWinSpaceXSmall}" MinWidth="420">
         <VisualStateManager.VisualStateGroups>
             <VisualStateGroup x:Name="ContainerLogsExportLayoutStates">
@@ -42,7 +43,7 @@
                   Visibility="Collapsed" />
         <FontIcon x:Name="SearchMatchBrush" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                   Visibility="Collapsed" />
-        <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
+        <StackPanel x:Name="StateRow" Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
             <Button x:Name="FollowButton" x:Uid="ContainerLogsFollow" Click="Follow_Click" AccessKey="F"
                     Visibility="{x:Bind ViewModel.ShowsTopBarFollow, Mode=OneWay}"
                     AutomationProperties.AutomationId="ContainerLogsFollow">
@@ -60,27 +61,48 @@
                     <TextBlock x:Uid="ContainerLogsStopLabel" />
                 </StackPanel>
             </Button>
-            <TextBlock x:Name="StateLabel" x:Uid="ContainerLogsStateLabel" Text="{x:Bind StatusText, Mode=OneWay}"
-                       VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock x:Name="StateLabel" Text="{x:Bind StatusText, Mode=OneWay}"
+                       VerticalAlignment="Center" AutomationProperties.AutomationId="ContainerLogsState"
+                       controls:LiveText.Announces="Polite" />
         </StackPanel>
-        <Grid Grid.Row="1" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBox x:Name="SearchInput" x:Uid="ContainerLogsSearch"
-                     IsEnabled="{x:Bind ViewModel.HasLines, Mode=OneWay}"
-                     Text="{x:Bind ViewModel.Search, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                     AutomationProperties.AutomationId="ContainerLogsSearch" />
-            <TextBlock Grid.Column="1" x:Uid="ContainerLogsMatchCountLabel"
-                       Text="{x:Bind MatchCountText, Mode=OneWay}"
-                       Visibility="{x:Bind MatchCountVisibility, Mode=OneWay}"
-                       VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
-        </Grid>
+        <StackPanel Grid.Row="1" Spacing="{StaticResource PodWinSpaceXSmall}">
+            <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="SearchInput" x:Uid="ContainerLogsSearch"
+                         IsEnabled="{x:Bind ViewModel.HasLines, Mode=OneWay}"
+                         Text="{x:Bind ViewModel.Search, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.AutomationId="ContainerLogsSearch" />
+                <TextBlock Grid.Column="1" x:Uid="ContainerLogsMatchCountLabel"
+                           Text="{x:Bind MatchCountText, Mode=OneWay}"
+                           Visibility="{x:Bind MatchCountVisibility, Mode=OneWay}"
+                           VerticalAlignment="Center" />
+            </Grid>
+            <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                              RowSpacing="{StaticResource PodWinSpaceXSmall}">
+                <TextBlock x:Uid="ContainerLogsFilterLabel" VerticalAlignment="Center" />
+                <ToggleButton x:Name="StdoutToggle"
+                              Checked="StdoutToggle_Changed" Unchecked="StdoutToggle_Changed"
+                              Content="{x:Bind StdoutToggleText, Mode=OneWay}"
+                              IsChecked="{x:Bind ViewModel.ShowStdout, Mode=OneWay}"
+                              AutomationProperties.Name="{x:Bind StdoutToggleName, Mode=OneWay}"
+                              AutomationProperties.HelpText="{x:Bind LastStreamNote, Mode=OneWay}"
+                              AutomationProperties.AutomationId="ContainerLogsStdoutToggle" />
+                <ToggleButton x:Name="StderrToggle"
+                              Checked="StderrToggle_Changed" Unchecked="StderrToggle_Changed"
+                              Content="{x:Bind StderrToggleText, Mode=OneWay}"
+                              IsChecked="{x:Bind ViewModel.ShowStderr, Mode=OneWay}"
+                              AutomationProperties.Name="{x:Bind StderrToggleName, Mode=OneWay}"
+                              AutomationProperties.HelpText="{x:Bind LastStreamNote, Mode=OneWay}"
+                              AutomationProperties.AutomationId="ContainerLogsStderrToggle" />
+            </controls:WrapRow>
+        </StackPanel>
         <Expander x:Name="OptionsExpander" Grid.Row="2" x:Uid="ContainerLogsOptions"
                   AutomationProperties.AutomationId="ContainerLogsOptions" IsExpanded="False"
                   HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-            <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+            <StackPanel x:Name="OptionsContent" Spacing="{StaticResource PodWinSpaceSmall}">
                 <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -104,7 +126,7 @@
                 </StackPanel>
                 <TextBlock x:Uid="ContainerLogsReadOptionsNextFollowNote"
                            Style="{StaticResource PodWinCaptionStyle}" />
-                <TextBlock x:Name="OptionsStatus" x:Uid="ContainerLogsActionStatus"
+                <TextBlock x:Name="OptionsStatus" AutomationProperties.AutomationId="ContainerLogsOptionsStatus"
                            TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                            Visibility="Collapsed" />
             </StackPanel>
@@ -114,10 +136,14 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <TextBlock x:Name="BufferLimit" x:Uid="ContainerLogsBufferLimit"
-                       Text="{x:Bind BufferText, Mode=OneWay}"
-                       TextWrapping="Wrap" Visibility="{x:Bind BufferVisibility, Mode=OneWay}"
-                       AutomationProperties.LiveSetting="Polite" />
+            <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                <TextBlock x:Name="BufferLimit" x:Uid="ContainerLogsBufferLimit"
+                           Text="{x:Bind BufferText, Mode=OneWay}"
+                           TextWrapping="Wrap" Visibility="{x:Bind BufferVisibility, Mode=OneWay}" />
+                <TextBlock x:Name="FilterNote" Visibility="Collapsed" TextWrapping="Wrap"
+                           AutomationProperties.AutomationId="ContainerLogsFilterNote"
+                           AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
             <ScrollViewer x:Name="OutputScroll" Grid.Row="1" MaxHeight="280"
                           HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                           AutomationProperties.AutomationId="ContainerLogsOutput">
@@ -176,7 +202,7 @@
                         </StackPanel>
                     </Grid>
                 </Border>
-                <TextBlock x:Name="ActionStatus" x:Uid="ContainerLogsActionStatus"
+                <TextBlock x:Name="ActionStatus" AutomationProperties.AutomationId="ContainerLogsActionStatus"
                            TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                            Visibility="Collapsed" />
             </StackPanel>
@@ -186,7 +212,7 @@
                     AutomationProperties.AutomationId="ContainerLogsCopy">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
                     <FontIcon Glyph="&#xE8C8;" FontFamily="Segoe Fluent Icons" />
-                    <TextBlock x:Uid="ContainerLogsCopyLabel" />
+                    <TextBlock x:Name="CopyLabel" x:Uid="ContainerLogsCopyLabel" />
                 </StackPanel>
             </Button>
             <Button x:Name="SaveLogsButton" Grid.Column="2" x:Uid="ContainerLogsSave"
@@ -195,7 +221,7 @@
                     AutomationProperties.AutomationId="ContainerLogsSave">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
                     <FontIcon Glyph="&#xE74E;" FontFamily="Segoe Fluent Icons" />
-                    <TextBlock x:Uid="ContainerLogsSaveLabel" />
+                    <TextBlock x:Name="SaveLabel" x:Uid="ContainerLogsSaveLabel" />
                 </StackPanel>
             </Button>
         </Grid>

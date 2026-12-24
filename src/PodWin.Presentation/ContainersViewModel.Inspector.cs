@@ -77,6 +77,7 @@ public sealed partial class ContainersViewModel
     public static string RowActionsAutomationId(string? id) => RowAutomationId("ContainerActions", id);
     public static string RowNameCellAutomationId(string? id) => RowAutomationId("ContainerNameCell", id);
     public static string RowStateCellAutomationId(string? id) => RowAutomationId("ContainerStateCell", id);
+    public static string RowHealthCellAutomationId(string? id) => RowAutomationId("ContainerHealthCell", id);
     public static string RowPortsCellAutomationId(string? id) => RowAutomationId("ContainerPortsCell", id);
     public static string RowActionsCellAutomationId(string? id) => RowAutomationId("ContainerActionsCell", id);
     public static string RowCopyIdAutomationId(string? id) => RowAutomationId("ContainerCopyIdAction", id);
@@ -86,6 +87,8 @@ public sealed partial class ContainersViewModel
     public static string RowRestartAutomationId(string? id) => RowAutomationId("ContainerRestartAction", id);
     public static string RowDeleteAutomationId(string? id) => RowAutomationId("ContainerDeleteAction", id);
     public static string RowActionReasonAutomationId(string? id) => RowAutomationId("ContainerActionReason", id);
+    public static string RowShellAutomationId(string? id) => RowAutomationId("ContainerShellAction", id);
+    public static string RowShellReasonAutomationId(string? id) => RowAutomationId("ContainerShellReason", id);
     public static ContainerMutationAction? RowMutationAction(string? automationId)
     {
         if (automationId?.StartsWith("ContainerStartAction_", StringComparison.Ordinal) == true)
@@ -100,6 +103,10 @@ public sealed partial class ContainersViewModel
     }
     public static bool IsRowActionReason(string? automationId) =>
         automationId?.StartsWith("ContainerActionReason_", StringComparison.Ordinal) == true;
+    public static bool IsRowShell(string? automationId) =>
+        automationId?.StartsWith("ContainerShellAction_", StringComparison.Ordinal) == true;
+    public static bool IsRowShellReason(string? automationId) =>
+        automationId?.StartsWith("ContainerShellReason_", StringComparison.Ordinal) == true;
     public static string ImageUsedByAutomationId(string? id) => RowAutomationId("ImageUsedByView", id);
 
     public static string RowPorts(string? ports, IUiStrings strings) =>

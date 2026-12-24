@@ -7,9 +7,9 @@ namespace PodWin.Core.Tests;
 
 public sealed class RuntimePrerequisiteTests
 {
-    private static readonly string[] approvedHelpHosts = ["learn.microsoft.com", "github.com"];
+    private static readonly string[] approvedHelpHosts = ["learn.microsoft.com", "github.com", "apps.microsoft.com"];
     private static readonly RuntimeCapabilityContext qualified = new(
-        "3.0.4.0", null, "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.4.0", null, WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
     [Theory]
     [InlineData("WSL version: 2.9.3.0\r\nKernel version: 6.6.1", "2.9.3.0")]
@@ -24,19 +24,22 @@ public sealed class RuntimePrerequisiteTests
         Assert.Equal(expected, RuntimePrerequisites.ParseWslVersion(text)?.ToString());
 
     [Theory]
-    [InlineData("3.1.0.0", 26300, "3.1.0", 1, true)]
-    [InlineData("3.1.0", 26300, "3.1.0.1", 1, false)]
-    [InlineData("3.1.1", 26300, "3.1.0", 0, false)]
-    [InlineData("3.1.0", 28000, "3.1.0", 0, false)]
+    [InlineData("3.1.0.0", 26300, "3.1.0", true, true)]
+    [InlineData("3.1.1", 26300, "3.1.0.1", true, true)]
+    [InlineData("3.1.0", 26300, "3.0.5", true, false)]
+    [InlineData("3.0.5", 26300, "3.1.0", false, false)]
+    [InlineData("3.1.0", 28000, "3.1.0", false, false)]
     public async Task StoreLoadDefersOnlyTheInstalledRuntimeCheck(
-        string client, int build, string runtime, int expectedProbes, bool expectedReady)
+        string client, int build, string runtime, bool readsTheRuntime, bool ready)
     {
-        var context = new RuntimeCapabilityContext(client, null, "3.0.3", build, RuntimeArchitecture.X64, RuntimeChannel.Store);
+        // Load reads nothing from the runtime until it is proven with the bundled SDK.
+        var proven = ImageLoadQualification.IsProvenWith(WslcSdk.PackageVersion);
+        var context = new RuntimeCapabilityContext(client, null, WslcSdk.PackageVersion, build, RuntimeArchitecture.X64, RuntimeChannel.Store);
         var sdk = new FakeSdk { Version = runtime };
         var report = await new RuntimePrerequisites(() => context, new FakeWsl(), sdk)
             .CheckAsync(RuntimeOperation.LoadImage, default);
-        Assert.Equal(expectedProbes, sdk.Calls);
-        Assert.Equal(expectedReady, report.IsReady);
+        Assert.Equal(proven && readsTheRuntime ? 1 : 0, sdk.Calls);
+        Assert.Equal(proven && ready, report.IsReady);
     }
 
     [Theory]
@@ -73,7 +76,7 @@ public sealed class RuntimePrerequisiteTests
     [InlineData(PrerequisiteFailure.WslTooOld, "2.9.3 minimum")]
     [InlineData(PrerequisiteFailure.PlatformMissing, "Virtual Machine Platform")]
     [InlineData(PrerequisiteFailure.WslPackageMissing, "Microsoft WSL package is missing")]
-    [InlineData(PrerequisiteFailure.SdkNeedsUpdate, "supported version change is required")]
+    [InlineData(PrerequisiteFailure.SdkNeedsUpdate, "Check the Microsoft Store for a PodWin update")]
     [InlineData(PrerequisiteFailure.UnknownComponent, "missing component PodWin does not recognize")]
     [InlineData(PrerequisiteFailure.HostProbe, "could not read Windows or WSLc system details")]
     [InlineData(PrerequisiteFailure.WslProbe, "version query failed or timed out")]
@@ -99,7 +102,7 @@ public sealed class RuntimePrerequisiteTests
         Assert.Equal(3, notice.Checklist.Count);
         Assert.Contains(notice.Checklist, item => item.Detail.Contains("Virtual Machine Platform", StringComparison.Ordinal));
         Assert.Contains(notice.Checklist, item => item.Detail.Contains("Microsoft WSL package", StringComparison.Ordinal));
-        Assert.Contains(notice.Checklist, item => item.Detail.Contains("supported version change", StringComparison.Ordinal));
+        Assert.Contains(notice.Checklist, item => item.Detail.Contains("PodWin update", StringComparison.Ordinal));
     }
 
     [Theory]

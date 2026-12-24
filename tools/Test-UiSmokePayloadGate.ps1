@@ -1,18 +1,42 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$SmokeAssembly,
-    [Parameter(Mandatory)][string]$ProductionAssembly
+    [Parameter(Mandatory)][string]$ProductionAssembly,
+    [string]$StoreSmokeAssembly,
+    [string]$StoreProductionAssembly
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+if ([bool]$StoreSmokeAssembly -ne [bool]$StoreProductionAssembly) {
+    throw 'Pass both -StoreSmokeAssembly and -StoreProductionAssembly, or neither.'
+}
+$checkStore = [bool]$StoreSmokeAssembly
 Add-Type -AssemblyName System.Reflection.Metadata
 $gate = Join-Path $PSScriptRoot 'Test-UiSmokePayload.ps1'
-& $gate -Assembly $SmokeAssembly -Mode NativeSmoke
+# -SmokeAssembly and -ProductionAssembly are the Direct pair; the Store pair is checked the same way against its own
+# smoke and production builds. A smoke build must compile the channel it is named for.
+function Assert-SmokeBuild([string] $Assembly, [string] $Channel) {
+    $report = @(& $gate -Assembly $Assembly -Mode NativeSmoke)
+    $report | ForEach-Object { Write-Output $_ }
+    if ($report -cnotcontains "NativeSmokeChannel=$Channel") {
+        throw "The smoke assembly $Assembly must compile the $Channel channel."
+    }
+}
+Assert-SmokeBuild $SmokeAssembly 'Direct'
 & $gate -Assembly $ProductionAssembly -Mode Production
+if ($checkStore) {
+    Assert-SmokeBuild $StoreSmokeAssembly 'Store'
+    & $gate -Assembly $StoreProductionAssembly -Mode Production
+}
 # The gate must never change the assemblies it checks; verified again before it reports.
 $inputHashes = [ordered]@{}
 foreach ($inputPath in $SmokeAssembly, $ProductionAssembly) {
     $inputHashes[$inputPath] = (Get-FileHash -LiteralPath $inputPath -Algorithm SHA256).Hash
+}
+if ($checkStore) {
+    foreach ($inputPath in $StoreSmokeAssembly, $StoreProductionAssembly) {
+        $inputHashes[$inputPath] = (Get-FileHash -LiteralPath $inputPath -Algorithm SHA256).Hash
+    }
 }
 $repo = Split-Path -Parent $PSScriptRoot
 $scratchRoot = Join-Path $repo 'artifacts\ui-smoke-payload-gate'
@@ -38,6 +62,40 @@ function Replace-TypeName([byte[]] $Bytes, [string] $OldName, [string] $NewName)
     }
     finally { $pe.Dispose(); $stream.Dispose() }
 }
+# Overwrites the start of the first #US user string that is long enough, so a production build appears to carry a launch argument.
+function Replace-UserString([byte[]] $Bytes, [string] $NewText) {
+    $replacement = [Text.Encoding]::Unicode.GetBytes($NewText)
+    $stream = [IO.MemoryStream]::new($Bytes)
+    $pe = [System.Reflection.PortableExecutable.PEReader]::new($stream)
+    try {
+        $reader = [System.Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($pe)
+        $heapOffset = $pe.PEHeaders.MetadataStartOffset +
+            [System.Reflection.Metadata.Ecma335.MetadataReaderExtensions]::GetHeapMetadataOffset(
+                $reader, [System.Reflection.Metadata.Ecma335.HeapIndex]::UserString)
+        $heapSize = [System.Reflection.Metadata.Ecma335.MetadataReaderExtensions]::GetHeapSize(
+            $reader, [System.Reflection.Metadata.Ecma335.HeapIndex]::UserString)
+        $offset = 1
+        while ($offset -lt $heapSize) {
+            $first = $Bytes[$heapOffset + $offset]
+            $offset++
+            if ($first -eq 0) { break }
+            if (($first -band 0x80) -eq 0) { $length = [int] $first }
+            elseif (($first -band 0xC0) -eq 0x80) {
+                $length = (($first -band 0x3F) -shl 8) -bor $Bytes[$heapOffset + $offset]
+                $offset++
+            }
+            else { throw 'The compiled mutation does not walk #US strings longer than 16 KB.' }
+            # The last byte of each #US blob is a flag, not text.
+            if ($length - 1 -ge $replacement.Length) {
+                [Array]::Copy($replacement, 0, $Bytes, $heapOffset + $offset, $replacement.Length)
+                return
+            }
+            $offset += $length
+        }
+        throw 'No #US user string is long enough for the compiled mutation.'
+    }
+    finally { $pe.Dispose(); $stream.Dispose() }
+}
 $outerPrimaryFailure = $null
 $outerCleanupFailure = $null
 try {
@@ -50,21 +108,41 @@ try {
         @{ Source = $ProductionAssembly; Mode = 'Production'; Old = 'DirectStartupRegistrationFacade'; New = 'NativeSmokeSandboxServices'; Expected = 'Test-only smoke type found in production payload: NativeSmokeSandboxServices' }
         @{ Source = $ProductionAssembly; Mode = 'Production'; Old = 'PrivateSessionStorage'; New = 'NativeSmokeStartup'; Expected = 'Test-only smoke type found in production payload: NativeSmokeStartup' }
         @{ Source = $ProductionAssembly; Mode = 'Production'; Old = 'DirectStartupRegistrationFacade'; New = 'NativeSmokeCrashPreview'; Expected = 'Test-only smoke type found in production payload: NativeSmokeCrashPreview' }
+        @{ Source = $ProductionAssembly; Mode = 'Production'; UserString = '--native-smoke-consent-preview'; Expected = 'Production payload contains a NativeSmoke launch argument in a #US user string.' }
     )
+    if ($checkStore) {
+        # The Store smoke and Store production assemblies are separate compilations, so each boundary is proven on its own pair.
+        # DispatcherQueueSynchronizationContext is referenced by every configuration and is long enough to carry each fake's name.
+        $cases += @(
+            @{ Source = $StoreProductionAssembly; Mode = 'NativeSmoke'; Old = ''; New = ''; Expected = 'test-only runtime is absent' }
+            @{ Source = $StoreSmokeAssembly; Mode = 'Production'; Old = ''; New = ''; Expected = 'Test-only runtime found' }
+            @{ Source = $StoreProductionAssembly; Mode = 'Production'; Old = 'DispatcherQueueSynchronizationContext'; New = 'NativeSmokeRuntime'; Expected = 'Test-only runtime found' }
+            @{ Source = $StoreProductionAssembly; Mode = 'Production'; Old = 'DispatcherQueueSynchronizationContext'; New = 'NativeSmokeStartupTaskSource'; Expected = 'Test-only smoke type found in production payload: NativeSmokeStartupTaskSource' }
+            @{ Source = $StoreProductionAssembly; Mode = 'Production'; Old = 'DispatcherQueueSynchronizationContext'; New = 'NativeSmokeStartupTask'; Expected = 'Test-only smoke type found in production payload: NativeSmokeStartupTask' }
+            @{ Source = $StoreProductionAssembly; Mode = 'Production'; UserString = '--native-smoke-consent-preview'; Expected = 'Production payload contains a NativeSmoke launch argument in a #US user string.' }
+            @{ Source = $StoreSmokeAssembly; Mode = 'NativeSmoke'; Old = 'DispatcherQueueSynchronizationContext'; New = 'WindowsStartupTaskSource'; Expected = 'Package-identity adapter found in native smoke: WindowsStartupTaskSource' }
+            @{ Source = $StoreSmokeAssembly; Mode = 'NativeSmoke'; Old = 'DispatcherQueueSynchronizationContext'; New = 'UpdatesSection'; Expected = 'must compile exactly one channel' }
+            @{ Source = $StoreSmokeAssembly; Mode = 'NativeSmoke'; Old = 'NativeSmokeStartupTaskSource'; New = 'NativeSmokeStartupTaskSourc'; Expected = 'lacks its in-memory startup task' }
+        )
+    }
     $requiredAdapters = 'CommandRunner', 'SdkSessionOwnerFactory', 'SdkOrdinaryRunNativeSession', 'SdkOrdinaryRunNativeContainer',
         'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
         'SdkPrerequisiteProbe', 'RuntimePrerequisites', 'WslcService',
         'AgentMcpHost', 'AgentMcpController',
         'WslcSandboxManager', 'SdkSandboxOwnerFactory', 'SdkRelayProcess',
         'SystemEgressResolver', 'SocketEgressConnector',
-        'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore'
+        'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore', 'SessionFolderSizeReader',
+        'VirtualDiskCompactor', 'DiskCompactionSource',
+        'JsonImageShortListsStore', 'WindowsPolicyRegistry', 'RegistryLookups', 'WindowsContainerShellLauncher'
     $independentRequiredAdapters = 'CommandRunner', 'SdkSessionOwnerFactory', 'SdkOrdinaryRunNativeSession', 'SdkOrdinaryRunNativeContainer',
         'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
         'SdkPrerequisiteProbe', 'RuntimePrerequisites', 'WslcService',
         'AgentMcpHost', 'AgentMcpController',
         'WslcSandboxManager', 'SdkSandboxOwnerFactory', 'SdkRelayProcess',
         'SystemEgressResolver', 'SocketEgressConnector',
-        'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore'
+        'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore', 'SessionFolderSizeReader',
+        'VirtualDiskCompactor', 'DiskCompactionSource',
+        'JsonImageShortListsStore', 'WindowsPolicyRegistry', 'RegistryLookups', 'WindowsContainerShellLauncher'
     $adapters = $requiredAdapters
     # WinUiSandboxConsent and WinUiSandboxDispatcher are intentionally compiled into NativeSmoke
     # since aa41975; NativeSmoke wires the real presentation consent dialog.
@@ -213,22 +291,20 @@ function Invoke-CompiledMutation(
         'services.AddSingleton<AgentSandboxesViewModel>();',
         '#endif'
     ) -join $lineEnding
-    $dispatchAnchor = $dispatchBoundary + $lineEnding + '        services.AddSingleton<INetworkReader, OwnedNetworkReader>();'
     $dispatchReplacement = @(
         $dispatchBoundary,
         '#if PODWIN_UI_SMOKE',
         '        services.AddSingleton<Core.Contracts.ISandboxManager>(p => ActivatorUtilities.CreateInstance<PodWin.Core.WslcSandboxManager>(p));',
-        '#endif',
-        '        services.AddSingleton<INetworkReader, OwnedNetworkReader>();'
+        '#endif'
     ) -join $lineEnding
     Invoke-CompiledMutation `
         -RelativePath 'src\PodWin.App\AppServices.cs' `
-        -OldText $dispatchAnchor `
+        -OldText $dispatchBoundary `
         -NewText $dispatchReplacement `
         -Expected 'Production adapter found in native smoke: WslcSandboxManager'
     Invoke-CompiledMutation `
         -RelativePath 'src\PodWin.App\PodWin.App.csproj' `
-        -OldText '<Compile Remove="SdkOrdinaryContainerRunner.cs" />' `
+        -OldText '<Compile Remove="SdkOrdinaryContainerRunner.cs;SdkOrdinaryContainerSettings.cs;SdkOrdinaryContainerObservation.cs" />' `
         -NewText '' `
         -Expected 'Production adapter found in native smoke: SdkOrdinaryRunNativeSession'
     Invoke-CompiledMutation `
@@ -243,7 +319,8 @@ internal static class Program$lineEnding{$lineEnding    private static string Pa
         -ReportFailure
     foreach ($case in $cases) {
         $bytes = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $case.Source).Path)
-        if ($case.Old) { Replace-TypeName $bytes $case.Old $case.New }
+        if ($case.ContainsKey('Old') -and $case.Old) { Replace-TypeName $bytes $case.Old $case.New }
+        if ($case.ContainsKey('UserString')) { Replace-UserString $bytes $case.UserString }
         [IO.File]::WriteAllBytes($scratch, $bytes)
         $failure = $null
         try { & $gate -Assembly $scratch -Mode $case.Mode } catch { $failure = $_.Exception.Message }

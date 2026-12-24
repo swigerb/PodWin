@@ -8,7 +8,7 @@ public sealed class RunConfigurationErrorCodeTests
     private static readonly ImageSummary image = new(imageId, "synthetic/run", "latest", "1");
     private static readonly RuntimeSession target = new(7, "owned");
     private static readonly RuntimeCapabilityContext known = new(
-        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
     private const string imageField = "Image";
     private const string portField = "Ports[0]";
@@ -56,8 +56,69 @@ public sealed class RunConfigurationErrorCodeTests
             "Select an exact existing session.", RunConfigurationErrorCode.SessionInvalid, none),
         new(() => Run(Cfg(hostname: "host")), "Hostname",
             "Field is not supported in this version", RunConfigurationErrorCode.FieldNotSupported, none),
-        new(() => Run(Cfg(ports: [Port(), Port()])), "Ports",
-            "Only one port mapping is supported.", RunConfigurationErrorCode.PortsTooMany, none),
+        new(() => Run(Cfg(ports: ManyPorts(11))), "Ports",
+            "At most 10 port mappings are supported.", RunConfigurationErrorCode.PortsTooMany, none),
+        new(() => Run(Cfg(ports: [Port(), Port(containerPort: 81)])), "Ports[1].HostPort",
+            "This host port is used twice.", RunConfigurationErrorCode.PortHostPortDuplicate, none),
+        new(() => Run(Cfg(ports: [Port()]), host: new() { Ports = new HostPortSnapshot([8080]) }), "Ports[0].HostPort",
+            "This host port is in use.", RunConfigurationErrorCode.PortHostPortInUse, none),
+        new(() => Run(Cfg(ports: [Port()]), host: new() { Ports = new HostPortSnapshot([], _ => HostPortState.Reserved) }), "Ports[0].HostPort",
+            "Windows doesn't let PodWin use this host port.", RunConfigurationErrorCode.PortHostPortReserved, none),
+        new(() => Run(Cfg(workingDirectory: "app")), "WorkingDirectory",
+            "Use an absolute Linux working directory.", RunConfigurationErrorCode.WorkingDirectoryInvalid, none),
+        new(() => Run(Cfg(environment: Variables(51))), "Environment",
+            "At most 50 environment values are supported.", RunConfigurationErrorCode.EnvironmentTooMany, none),
+        new(() => Run(Cfg(environment: [Variable("")])), "Environment[0].Name",
+            "Enter a variable name.", RunConfigurationErrorCode.EnvironmentNameRequired, none),
+        new(() => Run(Cfg(environment: [Variable("1A")])), "Environment[0].Name",
+            "Use letters, digits and underscores, and don't start with a digit.",
+            RunConfigurationErrorCode.EnvironmentNameInvalid, none),
+        new(() => Run(Cfg(environment: [Variable("A"), Variable("A")])), "Environment[1].Name",
+            "This name is already used.", RunConfigurationErrorCode.EnvironmentNameDuplicate, none),
+        new(() => Run(Cfg(environment: [Variable("A", "a\0b")])), "Environment[0].Value",
+            "This value can't be sent.", RunConfigurationErrorCode.EnvironmentValueInvalid, none),
+        new(() => Run(Cfg(environment: [Variable("A", required: true)])), "Environment[0].Value",
+            "This value is required.", RunConfigurationErrorCode.EnvironmentValueRequired, none),
+        new(() => Run(Cfg(environment: [Variable("A", "x", license: "EULA")])), "Environment[0].License",
+            "Accept the license to continue.", RunConfigurationErrorCode.EnvironmentLicenseNotAccepted, none),
+        new(() => Run(Cfg(mounts: Mounts(11)), host: Facts()), "Mounts",
+            "At most 10 mounts are supported.", RunConfigurationErrorCode.MountsTooMany, none),
+        new(() => Run(Cfg(mounts: [Folder("")]), host: Facts()), "Mounts[0].Source",
+            sourceMessage, RunConfigurationErrorCode.MountSourceRequired, none),
+        new(() => Run(Cfg(mounts: [Folder(@"C:\x")]), host: Facts(RunFolderProblem.Invalid)), "Mounts[0].Source",
+            sourceMessage, RunConfigurationErrorCode.MountFolderInvalid, none),
+        new(() => Run(Cfg(mounts: [Folder(@"C:\x")]), host: Facts(RunFolderProblem.NotLocal)), "Mounts[0].Source",
+            sourceMessage, RunConfigurationErrorCode.MountFolderNotLocal, none),
+        new(() => Run(Cfg(mounts: [Folder(@"C:\x")]), host: Facts(RunFolderProblem.DriveRoot)), "Mounts[0].Source",
+            sourceMessage, RunConfigurationErrorCode.MountFolderDriveRoot, none),
+        new(() => Run(Cfg(mounts: [Folder(@"C:\x")]), host: Facts(RunFolderProblem.Protected)), "Mounts[0].Source",
+            sourceMessage, RunConfigurationErrorCode.MountFolderProtected, none),
+        new(() => Run(Cfg(mounts: [Folder(@"C:\x")]), host: Facts(RunFolderProblem.Link)), "Mounts[0].Source",
+            sourceMessage, RunConfigurationErrorCode.MountFolderLink, none),
+        new(() => Run(Cfg(mounts: [Folder(@"C:\x")]), host: Facts(RunFolderProblem.Missing)), "Mounts[0].Source",
+            sourceMessage, RunConfigurationErrorCode.MountFolderMissing, none),
+        new(() => Run(Cfg(mounts: [Folder(@"C:\x")]), host: Facts(RunFolderProblem.Unreadable)), "Mounts[0].Source",
+            sourceMessage, RunConfigurationErrorCode.MountFolderUnreadable, none),
+        new(() => Run(Cfg(mounts: [Folder(@"C:\x")]), host: Facts(RunFolderProblem.RealPathUnknown)), "Mounts[0].Source",
+            sourceMessage, RunConfigurationErrorCode.MountFolderRealPathUnknown, none),
+        new(() => Run(Cfg(mounts: [Volume("gone")]), host: Facts()), "Mounts[0].Source",
+            sourceMessage, RunConfigurationErrorCode.MountVolumeUnknown, none),
+        new(() => Run(Cfg(mounts: [Volume("data", "/")]), host: Facts()), "Mounts[0].Target",
+            "Use an absolute Linux path other than /.", RunConfigurationErrorCode.MountTargetInvalid, none),
+        new(() => Run(Cfg(mounts: [Volume("data", "/a"), Volume("data", "/a")]), host: Facts()), "Mounts[1].Target",
+            "Another mount already uses this path.", RunConfigurationErrorCode.MountTargetDuplicate, none),
+        new(() => Run(Cfg(mounts: [new() { Kind = ContainerMountKind.Tmpfs, Target = "/t" }]), host: Facts()), "Mounts[0].Kind",
+            "Field is not supported in this version", RunConfigurationErrorCode.FieldNotSupported, none),
+        new(() => Run(Cfg(restartPolicy: "always")), "RestartPolicy",
+            "The WSLc client must be version 3.1.0 or later. The installed WSLc runtime must be version 3.1.0 or later.",
+            RunConfigurationErrorCode.RestartPolicyUnavailable, none),
+        new(() => Run(Cfg(restartPolicy: "never"), capabilities: known310), "RestartPolicy",
+            "Field is not supported in this version", RunConfigurationErrorCode.FieldNotSupported, none),
+        new(() => Run(Cfg(restartPolicy: "always", environment: [Variable("A", "x\ny")]), capabilities: known310), "Environment[0].Value",
+            "A value with a line break can't be sent with a restart policy.",
+            RunConfigurationErrorCode.EnvironmentValueLineBreak, none),
+        new(() => Run(Cfg(environment: [Variable("A", "x\u001Ay")])), "Environment[0].Value",
+            "A value with Ctrl+Z (U+001A) can't be sent.", RunConfigurationErrorCode.EnvironmentValueControlZ, none),
         new(() => Run(Cfg(ports: [null!])), portField,
             "Provide a port mapping.", RunConfigurationErrorCode.PortMappingRequired,
             [(portField, RunConfigurationErrorCode.PortMappingInvalid)]),
@@ -97,8 +158,12 @@ public sealed class RunConfigurationErrorCodeTests
              ("Ports[0].ContainerPort", RunConfigurationErrorCode.PortContainerPortOutOfRange)])
     ];
 
+    private static readonly RuntimeCapabilityContext known310 = known with { ClientVersion = "3.1.0", InstalledRuntimeVersion = "3.1.0" };
+
     private const string canonicalPort =
         "Use an explicit canonical IPv4/IPv6 address, ascending matching port ranges in 1-65535 (or null host port), and TCP or UDP.";
+
+    private const string sourceMessage = "This mount source can't be used.";
 
     private static ContainerRunConfiguration Cfg(
         string? image = "synthetic/run:latest",
@@ -107,15 +172,52 @@ public sealed class RunConfigurationErrorCodeTests
         IReadOnlyList<ContainerPortMapping>? ports = null,
         string? hostname = null,
         bool nullCommand = false,
-        bool nullPorts = false) =>
+        bool nullPorts = false,
+        string? workingDirectory = null,
+        IReadOnlyList<ContainerEnvironmentVariable>? environment = null,
+        IReadOnlyList<ContainerMount>? mounts = null,
+        string? restartPolicy = null) =>
         new()
         {
             Image = image!,
             Name = name,
             Command = nullCommand ? null! : command ?? [],
             Ports = nullPorts ? null! : ports ?? [],
-            Hostname = hostname
+            Hostname = hostname,
+            WorkingDirectory = workingDirectory,
+            Environment = environment ?? [],
+            Mounts = mounts ?? [],
+            RestartPolicy = restartPolicy
         };
+
+    private static ContainerMount Folder(string source) =>
+        new() { Kind = ContainerMountKind.Bind, Source = source, Target = "/t", ReadOnly = true };
+
+    private static ContainerMount Volume(string name, string target = "/t") =>
+        new() { Kind = ContainerMountKind.NamedVolume, Source = name, Target = target };
+
+    private static ContainerMount[] Mounts(int count) =>
+        [.. Enumerable.Range(0, count).Select(offset => new ContainerMount
+        {
+            Kind = ContainerMountKind.NamedVolume,
+            Source = "data",
+            Target = "/m" + offset
+        })];
+
+    private sealed class FixedFolders(RunFolderProblem problem) : IRunFolderChecker
+    {
+        public RunFolderCheck Check(string path) => RunFormFixtures.FolderAnswer(problem, path);
+    }
+
+    private static OrdinaryRunHostFacts Facts(RunFolderProblem problem = RunFolderProblem.None) =>
+        new() { Folders = new FixedFolders(problem), Volumes = new HostVolumeSnapshot(["data"]) };
+
+    private static ContainerEnvironmentVariable Variable(
+        string name, string value = "", bool required = false, string? license = null) =>
+        new() { Name = name, Value = value, Required = required, License = license };
+
+    private static ContainerEnvironmentVariable[] Variables(int count) =>
+        [.. Enumerable.Range(0, count).Select(offset => Variable("NAME_" + offset))];
 
 
     public static IEnumerable<object[]> RowIndexes() => rows.Select((_, index) => new object[] { index });
@@ -336,13 +438,17 @@ public sealed class RunConfigurationErrorCodeTests
         Assert.Empty(expected.Except(produced));
     }
 
+    private static ContainerPortMapping[] ManyPorts(int count) =>
+        [.. Enumerable.Range(0, count).Select(offset => Port(hostPort: 8000 + offset))];
+
     private static OrdinaryContainerRunValidation Run(
         ContainerRunConfiguration value,
         ImageSummary? image = null,
         RuntimeSession? session = null,
-        RuntimeCapabilityContext? capabilities = null) =>
+        RuntimeCapabilityContext? capabilities = null,
+        OrdinaryRunHostFacts? host = null) =>
         OrdinaryContainerRunPolicy.Validate(
-            value, image ?? RunConfigurationErrorCodeTests.image, session ?? target, capabilities ?? known);
+            value, image ?? RunConfigurationErrorCodeTests.image, session ?? target, capabilities ?? known, host);
 
     private static ContainerPortMapping Port(
         string address = "127.0.0.1",

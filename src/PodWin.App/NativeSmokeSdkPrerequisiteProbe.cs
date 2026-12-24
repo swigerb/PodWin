@@ -8,10 +8,11 @@ internal sealed class NativeSmokeSdkPrerequisiteProbe : ISdkPrerequisiteProbe
 {
     // Equals the smoke "wslc info" client version in NativeSmokeRuntime.
     internal const string RuntimeVersion = "3.0.4";
-    internal const string SdkPackageVersion = "3.0.3";
+    internal const string SdkPackageVersion = WslcSdk.PackageVersion;
     internal const int QualifiedWindowsBuild = 26300;
     internal const RuntimeArchitecture QualifiedArchitecture = RuntimeArchitecture.X64;
 
     public Task<SdkPrerequisiteSnapshot> ReadAsync(CancellationToken cancellationToken) =>
-        Task.FromResult(new SdkPrerequisiteSnapshot(RuntimeVersion, []));
+        Task.FromResult(new SdkPrerequisiteSnapshot(
+            NativeSmokeRuntime.Instance.IsListing ? NativeSmokeRuntime.ListingWslcVersion : RuntimeVersion, []));
 }

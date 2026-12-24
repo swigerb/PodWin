@@ -4,13 +4,29 @@ Runs native UIA checks against a compiled, fake-only NativeSmoke payload.
 .DESCRIPTION
 ContainerDetails selects a bounded Light-theme details check instead of the
 general startup checks, including the exact three-tab set and visible text of
-published-port rows.
+published-port rows. Its container list also carries one container for each
+health state. After the general checks it opens the details of each of them and
+checks the Health, Failures in a row and Last health check values, and that no
+health command output reaches the inspect JSON.
 ContainerActions selects a full-ID, running synthetic container in Dark theme,
 opens and cancels Stop and Delete confirmations, verifies their exact target and
-default-off Delete options, and requires zero container mutations.
+default-off Delete options, and requires zero container mutations. Its list also
+carries the health containers. Before the confirmations it checks that three
+rows show Healthy, Unhealthy and Starting as an icon and a word, and that two
+rows show nothing.
 ContainerStart selects a full-ID, exited synthetic container, verifies Start is
 offered in row and details actions, accepts exact-target consent, and requires one
 Start and a refresh that observes Running.
+ContainerShell drives Open shell against a fake launcher that starts no terminal and no process. In the connected PodWin
+session it checks the row menu (the access key, pressed in the access key mode of the open menu, on a running container, and the reason on an
+exited one), the same item in Container details (by its key and by choosing it, with the focus back on the Details
+button), the review (exact session, container, full ID and user, the choice of shell, Cancel as the default, the review
+whole inside its dialog with the longest reason of a path showing, and a path
+that can't be used, with its own reason for a space at an end and for a control character), Esc and Cancel with no
+launch, a shell that is not found, a container that stopped after the list was read, a shell that opens with its status
+line, Windows Terminal that goes missing, Disconnect with a shell open (it asks, Cancel keeps PodWin connected, and
+Disconnect leaves the shell open), and the question on closing PodWin with a shell open. It is the scenario for
+-ExpectTextScale 2 and -ExpectHighContrast.
 Copy buttons use a fixture-whitelisted in-memory sink; the Windows clipboard is
 neither read nor changed. Close/reopen resets reveal.
 EvidenceDirectory, when supplied, must already exist and receives only images
@@ -33,11 +49,22 @@ opens a keyboard-focusable text flyout and returns focus on Escape. On x64 it th
 connects, re-reads through the mutation-inventory path, and cancels the Delete dialog.
 AgentSandboxes selects a populated fake MCP snapshot and checks the three
 sandbox deadline captions, container-ID copy buttons, copy-button adjacency to
-the container ID without overlapping the TTL pill or Kill Switch, and keyboard
-tab order in Light and Dark without invoking Copy or Kill Switch.
+the container ID without overlapping the TTL pill or Kill Switch, each card's
+Kill Switch tag, and keyboard tab order in Light and Dark without invoking Copy
+or Kill Switch.
 RetainedStorage selects five fake retained-data cards. It checks the verified and
 can't-verify inventory in Light and Dark, default-cancel consent, exact in-memory
-removal dispatch, a registered refusal, and an honest partial result. It runs
+removal dispatch, a registered refusal, and an honest partial result. Then the
+fake lists three more sandboxes, and the scenario selects several of them (a check
+box that refuses one that WSLc still lists, Select all that says how many it left
+out), declines the one review of all of them, confirms it, and checks one result
+for each sandbox, among them one that changed after the review and is refused
+alone. It runs alone at the minimum window size.
+StorageInsights opens the Environment page on fake storage: the PodWin session
+and five retained sandboxes. It checks their sizes, the reason for an item that
+could not be measured, and the total that says so, in Light and Dark. It then
+checks Measure again, Cancel of a measurement that runs, and Enter on the
+button, and requires that nothing but the measurements is recorded. It runs
 alone at the minimum window size.
 AgentSandboxKill drives the shipped row stop authority, its observable failure,
 and its stop-only dispatch. AgentSandboxMcpEnable drives the shipped listener
@@ -149,9 +176,20 @@ On x64 it reconnects, re-reads through the production mutation-inventory path,
 then opens the unused synthetic network's Dark Delete confirmation, verifies
 Cancel is the default, and requires zero network mutations. Non-x64 hosts skip
 the network read and Delete step with an explicit log line.
+.PARAMETER SessionSwitch
+Drives Switch to PodWin session against fake-only fixtures, one process per journey. It connects to the external session,
+then checks that the flyout, Networks, Images and the Pull dialog all offer the same switch. It cancels at the settings form
+(Networks, Pull dialog) and at the review (Images) and requires the exact trace of the connection (no new call) and the
+connection to the external session to stay. It accepts from the flyout: the review names the connection that closes and the
+PodWin session and opens on Cancel, the PodWin session is created and checked while the external connection is open, and then
+PodWin connects to it. The picker lists the PodWin session as the connection and the external session after it. A second launch
+(--native-smoke-session-switch-connect-failure) fails the read of the PodWin session after the external connection closed. The
+notice says that the connection closed and offers one action that connects again. A third launch (--native-smoke-retained-reusable)
+reviews reopening a kept session that cannot be opened. The switch fails before the connection closes, and PodWin stays connected.
+No journey stops, ends, or changes the external session. It cannot be combined with other scenarios or Maximize.
 .PARAMETER EmptyPicker
 Uses a NativeSmoke runtime with no external WSLc sessions. With -OwnedSession,
-also verifies that the connected PodWin-owned session is excluded.
+also verifies that the picker with only the connected PodWin session stays disabled and shows that session.
 .PARAMETER AltF4Close
 Starts without an owned session, opens and dismisses the session flyout with
 Escape, then closes with SendInput Alt+F4 and requires a clean exit. It relaunches
@@ -173,9 +211,16 @@ Drives the shipped Images pull journey against the owned-session fixture (it reu
 rediscovers and connects to the exact PodWin session, then on Images enters one synthetic reference and declines the pull confirmation with no dispatch. It confirms
 the second attempt and requires the completion status, the exact fake dispatch (owned:image-pull), and, after the Refresh the status asks for, the synthetic pulled image
 on screen inside the inventory list. It then pulls a synthetic failing reference (owned:image-pull-fail) and requires the single shell Operation failed notice with the exact failure message, no page failure banner, and no completion text, then pulls a synthetic cancelable reference, invokes Cancel pull, and requires the exact cancellation status (owned:image-pull-cancel). After a final Refresh neither reference may be listed. The owner is released by the normal-close consent. Fake-only; it never touches real WSL or a registry.
+.PARAMETER ImagePicker
+Drives the Pull image dialog against the owned-session fixture. The launch starts the dialog's lists file damaged, lets policy block Quay.io and makes this PC ARM64, all from memory: no file, registry key or network is touched, and the three registries answer from memory. It opens the dialog and checks the Safe starters list, its pills, the filter, the reading order of a row, the damaged-file notice with Start a new list, and that every one of these dispatches nothing (the exact fake trace stays as it was). It chooses a starter with Down and Enter, reviews it and declines the confirmation with no dispatch, then chooses an x64-only starter and requires the short architecture notice in the line above the buttons, not the sentence in full, and the sentence in full in the confirmation. Under Type a reference it requires the reason for an empty, an invalid and a blocked reference and the notice for a typed starter. It requires a blocked row that cannot be chosen. Under Microsoft Artifact Registry it requires that choosing it and typing ask nothing, that Search shows the first-use notice with Not now focused, that Not now asks nothing, and that Allow asks once; then it opens a repository with Enter, filters and looks up a tag, chooses one, and requires that the line above the buttons does not carry the digest, and that the review does, with the sentence of the architecture notice for a tag of another architecture. It requires the answers for no results, offline, a rate limit with the time to try again, a canceled search (Cancel search and Escape, with no retry) and a second page. Under Docker Hub it requires Look up instead of Search, the three hosts in the notice, the remaining anonymous pulls, a permission that is remembered, Take back, and a tag of another architecture. It requires that policy disables Quay.io and that leaving the choice cancels a running search. Every lookup is a lookup: entry in the exact fake trace, so the run proves that nothing asked a registry before Allow. After Start a new list it requires the focus back in the filter box, pins and unpins, confirms one synthetic pull (owned:image-pull) and requires it under Recent. In Light and Dark it requires the line above the buttons and both buttons fully visible and at least one whole row. The short notice about the architecture is in the line above the buttons, or at the top of the list when the window leaves the list less than one whole row, and it is in the line at the default window with the usual text size. Add -MinimumSize, and run it at 200 percent text size with -ExpectTextScale 2, for the 900 x 640 requirement. Fake-only.
+.PARAMETER ManagedPolicy
+Launches --native-smoke-managed-policy, a NativeSmoke-only fixture of an organization that turned off WSL containers. The policy key is a fake in memory (containers Blocked, the privileged policy a text value, 200 allowed registries and the first of them 253 characters long), and the fake WSLc accepts the first discovery and refuses every later call with WSLC_E_CONTAINER_DISABLED, as WSLc refuses once the policy took effect. Nothing real is read, asked or changed. The harness requires that the setup card offers Create session while WSLc accepts, although the policy says Blocked. It opens Environment and requires Managed by your organization with the exact name of each row (Blocked, Couldn't read and Allowed), a list of 200 registries that has no scroll bar of its own and continues down the page, which scrolls to its last name, the longest name wrapped inside the list, and that Copy list and Refresh say what they did and dispatch nothing, in Light and Dark. Reading the policy again must leave Create session in place. A Refresh followed by an explicit discovery must take away the line that said when Refresh read the policy, because discovery reads the policy too. That discovery is refused: the notice names the policy plainly, the first step of the setup card says first that containers are turned off, no session or storage action remains and Check again is the one action, and Check again is refused again with the same result. It needs English and runs alone or with -MinimumSize. It reads the page as UI Automation sees it at 200 percent text in 900 x 640: an element that is off screen has no rectangle, so it reads down the page a screen at a time, and a text that is taller than the viewport is read by name. Run it at 200 percent text size with -ExpectTextScale 2 and with -ExpectHighContrast. Fake-only. The -ImagePicker journey ends with a visit to Environment, where its fixture (only a list of registries is set) shows Not configured for the two switches and Allowed for the list.
+.PARAMETER PullAndRun
+Drives "Pull & run" against the owned-session fixture (launch argument --native-smoke-pull-and-run, which runs alone and takes no -Language, -RightToLeft or -UnknownArchitecture). It creates and connects the PodWin-owned session and checks, on the Images page, that Pull & run and Pull only are offered only for a starter that keeps running, and Review pull only for any other starter and for a typed reference; that the review of Pull only has no second step; that declining the review of step 1 pulls nothing; and that declining the form of step 2, or declining its review, keeps the image and creates nothing. Nine synthetic starters then end in their own ways: one runs and shows its link, one exits at once, one is created and cannot start, one has its ID changed before the run, one cannot be pulled, one has a pull that ends without an answer, one is pulled but is not in the list, one is pulled and its list cannot be read, and PostgreSQL needs a password that the harness types with the keyboard. Each launch must end in one banner that names what happened to the image and to the container. The exact fake trace is the oracle: owned:image-pull, owned:image-pull-fail and owned:image-pull-unknown count the pulls, and owned:run-create and owned:run-start must stay as they were for every exit before the second confirmation. The port 8080 is in use on the fixture's PC, so the forms move to 8081 and say so. Last, at the 900 x 640 minimum window, the three buttons of the dialog and the line above them must be whole and not overlap. Run it once at 100 percent text, once with -ExpectTextScale 2, and once with -ExpectHighContrast. It rejects -Maximize. Fake-only.
 .PARAMETER ImageLoad
-Drives the dark image archive load journey against the owned-session fixture with a fake file picker and fake staging (no real picker, disk copy or WSLc). On Images it declines the load confirmation (no owned:image-load), then loads a synthetic archive that fails (owned:image-load-fail), one that is canceled with Cancel load (owned:image-load-cancel), and one that succeeds (owned:image-load), requiring the exact outcome text each time and one owned:image-load-cleanup per dispatched load.
-It checks the after-load snapshot message and verifies that the synthetic image appears only after Refresh. Fake-only.
+Drives the dark Load archive journey against the owned-session fixture with a fake file picker and fake staging (no real picker, disk copy or WSLc). One dialog with the steps of the load: the file, the check and the facts with the consent. It declines the dialog at its first step (nothing is read), checks a synthetic archive and cancels at the facts (the file is read and the space measured once and the file is let go of), and shows a refusal with Choose another file, an archive for another architecture (Load stays on), an archive that does not fit on the drive (the reason is the one line above the buttons and Load is off), and Stop while the file is read followed by a second check. The first button of a step is off for the double-click time of Windows after the step changed, so the journey waits for Load and reads it off only after the hold. Then it loads a synthetic archive that fails (owned:image-load-fail), one that is canceled with Cancel load (owned:image-load-cancel), and one that succeeds (owned:image-load), and requires the exact outcome text each time, one owned:image-load-cleanup per dispatched load, and one automatic inventory read per settled load. It shows the facts of an archive with a tag that the list has, and a load whose automatic read fails, with Refresh inventory that never loads again. The journey runs at the default window, at the smallest window with -MinimumSize and with -PseudoLocale, where every name that it looks for is the transformed text. Fake-only.
+.PARAMETER ImageTag
+Drives the Add a local tag journey against the owned-session fixture (--native-smoke-image-tag, which runs alone). It opens the dialog from the More button of the smoke image, and requires the review with the exact image, the exact name and the session, with Cancel in focus. The first button of the review is off for the double-click time of Windows after the step changed and then comes on: the journey looks at it right after the click and says so with a NOTE when the PC is too slow to see it. Cancel, Back, and Enter (in the name box it reviews, in the review it presses Cancel) add nothing (the exact trace of owned:image-tag stays). A name that another image has is refused beside the field with the short ID of that image; the image that has the name already reports Already tagged; a free name is added, one list read follows, and the list shows it. Docker reads docker.io/library/nginx:mine as nginx:mine, so the journey types the long spellings of a name that another image has (refused), of one that this image has (Already tagged) and of a free one (added), and requires that the review names the listed name, says so in one line, and that exactly that name goes out and appears in the list. A list that changed after the review sends nothing, and a tag whose check fails is reported as unknown and never repeated. It runs at the default window, at the smallest window with -MinimumSize and with -PseudoLocale. Fake-only.
 .PARAMETER Volumes
 Launches --native-smoke-volumes, a fixture that never fails an inventory read
 and can run alone or with -MinimumSize or -Maximize. It connects to the fake session, opens Volumes, proves
@@ -197,8 +242,23 @@ through its confirmation dialog, verifies the item, removes it, and requires
 the fake settings-store trace to record the confirmed add and removal.
 .PARAMETER RetainedStorage
 Launches the NativeSmoke-only retained sandbox storage fixture and checks the
-read-only list, consent, exact fake dispatch, refusal, and partial-result journey.
-It rejects Maximize and any other native-smoke fixture argument.
+read-only list, each Remove tag, consent (with the tag above the fields and in
+the description of the primary action), exact fake dispatch, refusal, and
+partial-result journey. After that journey the fake lists three more sandboxes,
+and the scenario checks the selection of several, the one review of the removal of
+all of them and one result for each sandbox. It rejects Maximize and any other
+native-smoke fixture argument.
+.PARAMETER StorageInsights
+Launches the NativeSmoke-only storage fixture (a PodWin session disk of 5 GB
+that can grow to 1 TB, and five fake retained sandboxes) and checks the Storage
+card on the Environment page in Light and Dark. It then measures again, cancels
+a measurement while it runs, and measures by keyboard. The fake records only the
+measurements, and the scenario requires that no discovery, inventory read or
+mutation happens. It then compacts fake disks by keyboard: a declined review, a
+canceled compaction, one that gives space back, one that frees nothing, and a
+disk that is in use. The fake compactor opens nothing, and the scenario requires
+the exact trace after every step. It rejects Maximize and any other native-smoke
+fixture argument.
 .PARAMETER AgentSandboxKill
 Uses two fixed Agent Sandbox cards. It verifies that leaving the focused Kill
 Switch uninvoked dispatches nothing, then confirms one exact stop by keyboard.
@@ -207,12 +267,16 @@ card in place, and never dispatches Destroy.
 .PARAMETER AgentSandboxMcpEnable
 Uses a fresh Disabled Agent Sandboxes listener snapshot. Light declines the
 per-launch enable dialog without dispatch. Dark confirms it, requires the
-synthetic client configuration, and then disables the listener again. A fresh
-process always starts Disabled because this fake stores no consent across launches.
+synthetic client configuration, requires the result line and the notice to say
+that earlier configurations no longer work, and then disables the listener
+again, which closes the notice. A fresh process always starts Disabled because
+this fake stores no consent across launches.
 .PARAMETER AgentOperationConsent
 Dispatches synthetic Create, Execute, and Destroy requests through the shipped
 AgentSandboxConsent and WinUiSandboxConsent path. It cancels every request,
-checks the exact command and sandbox summary, proves Close is the safe default,
+checks the exact command and sandbox summary, requires the Destroy tag above the
+fields and in the description of the primary action (and no tag on Cancel, Create
+or Execute), proves Close is the safe default,
 then confirms one Create and requires exactly one fake operation. No sandbox,
 listener, WSLc session, or network is created.
 .PARAMETER OwnedStartFailure
@@ -259,25 +323,39 @@ opens the Connect consent for that session without confirming it. The harness
 asserts the exact value wraps at character boundaries and that TAIL stays inside
 the dialog content viewport, then cancels. Any runtime read against it throws.
 .PARAMETER ConsentPreview
-Opts into the NativeSmoke-only consent preview fixture. The fake update feed
-reports version 1.2.3 and records only check and download calls. The harness
-opens the update download, restart, and startup confirmations, checks their
-labels, badges, and command text, then declines restart and startup. Only the
-download is confirmed. It never applies an update, never writes the Windows Run
-key, and never touches Velopack or the network. It launches alone and at
-minimum window size.
+Opts into the NativeSmoke-only consent preview fixture. It checks what the build's
+channel really has. In a Store build there is one confirmation, Start at sign-in through
+the Windows startup task. The harness opens it in Light and Dark, checks its labels,
+values, geometry, tone and focus, and always declines, so the in-memory startup task is
+never asked to enable. A Direct build is a legacy check of code that is not distributed.
+Its fake update feed reports version 1.2.3 and
+records only check and download calls. The harness opens the update download, restart,
+and startup confirmations, checks their labels, badges, and command text, then declines
+restart and startup. Only the download is confirmed. It never applies an update, never
+writes the Windows Run key, and never touches Velopack or the network. It launches alone
+and at minimum window size.
 .PARAMETER UpdateRestart
-Opts into a synthetic pending Direct update and accepts "Restart and apply".
+Legacy check of code that is not distributed: the Direct updater. It runs only against a
+Direct NativeSmoke build and refuses a Store build before launch. It opts into a synthetic
+pending Direct update and accepts "Restart and apply".
 The NativeSmoke fake records one apply-on-exit request, while the production
 close and shutdown path must exit with code zero, no crash dialog, and no
 remaining top-level windows. It never runs Velopack or uses the network, runs
 alone, and cannot be combined with Maximize.
 .PARAMETER UpdateRestartFailure
-Opts into the NativeSmoke-only Direct update apply failure after an accepted
+Legacy check of code that is not distributed: the Direct updater. It runs only against a
+Direct NativeSmoke build and refuses a Store build before launch. It opts into the
+NativeSmoke-only Direct update apply failure after an accepted
 restart. The harness reaches the dark restart-failed dialog, verifies its
 resource text and close button, captures it through PrintWindow when evidence
 is requested, and requires a clean exit after Close. It runs alone and cannot
 be combined with Maximize.
+.PARAMETER ExpectChannel
+Direct or Store. Fails the run when the NativeSmoke build is the other channel. Without it
+the harness drives whichever channel the build compiles. Either way the harness reads the
+channel from the running app (the smoke status line) and checks the footer label and the
+Settings update controls against it. A Store build shows the Microsoft Store retained-storage
+folder text; a Direct build shows the Direct one. Both name a new owned session PodWin.
 .PARAMETER MissingGuide
 Copies the already compiled NativeSmoke payload into a fresh, exclusively
 acquired PodWinMissingGuide-<id> directory under the user's temporary folder,
@@ -310,6 +388,9 @@ param(
     [switch] $ContainerActions,
     [switch] $ContainerStart,
     [switch] $ContainerRun,
+    [switch] $ContainerCopy,
+    [switch] $PullAndRun,
+    [switch] $ContainerShell,
     [switch] $PrerequisiteRetry,
     [switch] $UnknownArchitecture,
     [switch] $RightToLeft,
@@ -318,6 +399,7 @@ param(
     [ValidateSet('Dark', 'Light')]
     [string] $CrashPreviewAppearance = 'Dark',
     [switch] $OwnedSession,
+    [switch] $SessionSwitch,
     [switch] $EmptyPicker,
     [switch] $Events,
     [switch] $AltF4Close,
@@ -331,6 +413,8 @@ param(
     [switch] $CloseDialogOwnedSession,
     [switch] $CloseDialogFast,
     [switch] $ImagePull,
+    [switch] $ImagePicker,
+    [switch] $ManagedPolicy,
     [switch] $ImageTag,
     [switch] $ImageLoad,
     [switch] $Volumes,
@@ -339,6 +423,7 @@ param(
     [switch] $AgentSandboxes,
     [switch] $SandboxDestinations,
     [switch] $RetainedStorage,
+    [switch] $StorageInsights,
     [switch] $AgentSandboxKill,
     [switch] $AgentSandboxMcpEnable,
     [switch] $AgentOperationConsent,
@@ -348,6 +433,7 @@ param(
     [switch] $HumanTrialTimeout,
     [switch] $HumanTrialStop,
     [switch] $HumanTrialListenerOff,
+    [switch] $HumanTrialProbes,
     [switch] $OwnedStartFailure,
     [switch] $LateTermination,
     [switch] $RetainedReusablePlainClose,
@@ -373,6 +459,8 @@ param(
     [switch] $UpdateRestart,
     [switch] $UpdateRestartFailure,
     [switch] $MissingGuide,
+    [ValidateSet('Direct', 'Store')]
+    [string] $ExpectChannel,
     [string] $EvidenceDirectory,
     [string] $FailureRecordPath
 )
@@ -380,7 +468,8 @@ param(
 function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundParameters) {
     $nonScenarioParameters = @(
         'Executable', 'TimeoutSeconds', 'Language', 'Maximize', 'UnknownArchitecture', 'RightToLeft',
-        'ExpectDisplayScale', 'ExpectHighContrast', 'ExpectTextScale', 'EvidenceDirectory', 'FailureRecordPath',
+        'ExpectDisplayScale', 'ExpectHighContrast', 'ExpectTextScale', 'ExpectChannel', 'EvidenceDirectory',
+        'FailureRecordPath',
         'CrashPreviewAppearance', 'CloseDialog', 'CloseDialogPath',
         'CloseDialogRepeatCount', 'CloseDialogOwnedSession', 'CloseDialogFast')
     $boundScenarios = @(
@@ -412,6 +501,28 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
             throw ("Invalid native smoke scenario combination: -ContainerRun -{0}." -f $option)
         }
     }
+    # The app accepts --native-smoke-container-copy with the folder of its scenario. A language or the pseudo-locale only
+    # changes the text that it shows. Another architecture and right-to-left layout are not part of this scenario.
+    foreach ($option in @('UnknownArchitecture', 'RightToLeft')) {
+        if ($boundScenarios -contains 'ContainerCopy' -and $BoundParameters.ContainsKey($option)) {
+            throw ("Invalid native smoke scenario combination: -ContainerCopy -{0}." -f $option)
+        }
+    }
+    # The app accepts --native-smoke-pull-and-run alone as well, and compares the English text of its dialogs.
+    if ($boundScenarios -contains 'PullAndRun' -and $BoundParameters.ContainsKey('UnknownArchitecture')) {
+        throw 'Invalid native smoke scenario combination: -PullAndRun -UnknownArchitecture.'
+    }
+    foreach ($option in @('RightToLeft', 'Language')) {
+        if ($boundScenarios -contains 'PullAndRun' -and $BoundParameters.ContainsKey($option)) {
+            throw ("Invalid native smoke scenario combination: -PullAndRun -{0}." -f $option)
+        }
+    }
+    # The same holds for --native-smoke-container-shell.
+    foreach ($option in @('UnknownArchitecture', 'RightToLeft', 'Language')) {
+        if ($boundScenarios -contains 'ContainerShell' -and $BoundParameters.ContainsKey($option)) {
+            throw ("Invalid native smoke scenario combination: -ContainerShell -{0}." -f $option)
+        }
+    }
     if ($boundScenarios -contains 'SandboxDestinations') {
         if ($BoundParameters.ContainsKey('UnknownArchitecture')) {
             throw 'Invalid native smoke scenario combination: -SandboxDestinations -UnknownArchitecture.'
@@ -419,6 +530,14 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
         foreach ($option in @('RightToLeft', 'Language')) {
             if ($BoundParameters.ContainsKey($option)) {
                 throw ("Invalid native smoke scenario combination: -SandboxDestinations -{0}." -f $option)
+            }
+        }
+    }
+    # The app accepts --native-smoke-storage-insights alone, so no other native-smoke argument can go with it.
+    if ($boundScenarios -contains 'StorageInsights') {
+        foreach ($option in @('UnknownArchitecture', 'RightToLeft', 'Language')) {
+            if ($BoundParameters.ContainsKey($option)) {
+                throw ("Invalid native smoke scenario combination: -StorageInsights -{0}." -f $option)
             }
         }
     }
@@ -444,9 +563,16 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
         'AgentSandboxes+PseudoLocale' = 'AgentSandboxesPseudoLocale'
         'CommandPalette+PseudoLocale' = 'CommandPalettePseudoLocale'
         'ContainerActions+PseudoLocale' = 'ContainerActions'
+        'ContainerCopy+PseudoLocale' = 'ContainerCopy'
         'ContainerDetails+PseudoLocale' = 'ContainerDetailsPseudoLocale'
         'EmptyPicker+OwnedSession' = 'OwnedSessionEmptyPicker'
         'ImagePull+PseudoLocale' = 'ImagePull'
+        'ImagePicker+MinimumSize' = 'ImagePicker'
+        'ImageLoad+MinimumSize' = 'ImageLoad'
+        'ImageLoad+PseudoLocale' = 'ImageLoad'
+        'ImageTag+MinimumSize' = 'ImageTag'
+        'ImageTag+PseudoLocale' = 'ImageTag'
+        'ManagedPolicy+MinimumSize' = 'ManagedPolicy'
         'MinimumSize+Volumes' = 'Volumes'
         'PseudoLocale+Volumes' = 'Volumes'
     }
@@ -498,8 +624,73 @@ $crashPreviewDirectory = $null
 $crashPreviewOwned = $false
 $missingGuideDirectory = $null
 $missingGuideOwned = $false
+$containerCopyOwned = $false
+$script:ContainerCopyRoot = $null
+# Set from the running app once the shell is ready.
+$script:NativeSmokeChannel = $null
+# Set by a journey that puts a value on screen that must not be saved, until the value is gone (Suspend-FailureCapture).
+$script:failureCaptureHold = $null
+# A crash of the NativeSmoke build leaves a record in the file that this run names in PODWIN_SMOKE_CRASH_RECORD: the exception
+# type, its HRESULT, message and stack. The crash dialog keeps the process alive, so without the record a run would go on and fail
+# with whatever it finds next. The path is new for each run, so a record is always this run's.
+$script:PodWinCrashRecordPath = $null
+function Enable-PodWinCrashRecord {
+    $script:PodWinCrashRecordPath = Join-Path ([IO.Path]::GetTempPath()) ('podwin-smoke-crash-{0}.txt' -f [Guid]::NewGuid().ToString('N'))
+    $env:PODWIN_SMOKE_CRASH_RECORD = $script:PodWinCrashRecordPath
+    # A UI thread that doesn't answer leaves the stacks of all threads beside the evidence (Write-UiThreadProbe).
+    $env:PODWIN_SMOKE_HANG_DUMP = if ($EvidenceDirectory) {
+        Join-Path (Resolve-Path -LiteralPath $EvidenceDirectory).ProviderPath 'hang.dmp'
+    } else { $null }
+}
+
+function Remove-PodWinCrashRecord {
+    $path = Get-PodWinCrashRecordPath
+    if ($path) {
+        try { [IO.File]::Delete($path) } catch { }
+    }
+    $script:PodWinCrashRecordPath = $null
+    $env:PODWIN_SMOKE_CRASH_RECORD = $null
+    $env:PODWIN_SMOKE_HANG_DUMP = $null
+}
+
+# Strict mode refuses a variable that was never set, so a run that did not start the record asks like this.
+function Get-PodWinCrashRecordPath {
+    $variable = Get-Variable -Name PodWinCrashRecordPath -Scope Script -ErrorAction SilentlyContinue
+    if ($variable -and $variable.Value) { return [string] $variable.Value }
+    ''
+}
+
+# The record of a crash, or nothing while the app has not crashed. A file that is not complete yet is nothing either.
+function Get-PodWinCrashRecord {
+    $path = Get-PodWinCrashRecordPath
+    if (-not $path) { return $null }
+    try {
+        if (-not [IO.File]::Exists($path)) { return $null }
+        $text = ([IO.File]::ReadAllText($path, [Text.Encoding]::UTF8)).Trim()
+    }
+    catch { return $null }
+    if ($text.StartsWith('NativeSmokeCrash; ', [StringComparison]::Ordinal)) { return $text }
+    $null
+}
+
+# The record with the first frames of each stack: what a line of a failure has room for.
+function Get-PodWinCrashSummary([string] $Record) {
+    $parts = [regex]::Match(
+        $Record, '^(?<head>.*?)(?:; Stack=(?<stack>.*?))?(?:; InnerStack=(?<inner>.*))?$',
+        [System.Text.RegularExpressions.RegexOptions]::Singleline)
+    if (-not $parts.Success -or -not $parts.Groups['stack'].Success) { return $Record }
+    $frames = { param([string] $Text) ($Text -split ' \| ' | Select-Object -First 4) -join ' | ' }
+    $summary = $parts.Groups['head'].Value + '; Stack=' + (& $frames $parts.Groups['stack'].Value)
+    if ($parts.Groups['inner'].Success) { $summary += '; InnerStack=' + (& $frames $parts.Groups['inner'].Value) }
+    $summary
+}
+
 function Assert-Running {
     $process.Refresh()
+    $crash = Get-PodWinCrashRecord
+    if ($crash) {
+        throw "PodWin crashed during $phase. $(Get-PodWinCrashSummary $crash)"
+    }
     if ($process.HasExited) {
         throw "PodWin exited during $phase (exit code $($process.ExitCode))."
     }
@@ -634,7 +825,7 @@ $wslc305OnlySdkHostBuilds = @(26100, 26200)
 $SessionFlyoutControlIds = @(
     'SessionPicker', 'DiscoverButton', 'ConnectButton', 'SwitchSessionButton', 'DisconnectButton', 'SessionFlyoutStatusBadge',
     'SessionCapabilityText', 'SessionFlyoutGuidance', 'OwnedSessionStatusText', 'OwnedSessionRecoveryText',
-    'CreateOwnedSessionButton', 'ReconnectOwnedSessionButton',
+    'CreateOwnedSessionButton', 'ReconnectOwnedSessionButton', 'SwitchToPodWinSessionButton', 'CheckAgainButton',
     'ObserveOwnedSessionButton', 'TerminateOwnedSessionButton', 'RemoveEmptySessionRoot', 'RuntimeText'
 )
 
@@ -647,6 +838,10 @@ $SessionFlyoutControlIds = @(
 . (Join-Path $PSScriptRoot 'Test-Startup.AboutSettings.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.Environment.ps1')
+
+. (Join-Path $PSScriptRoot 'Test-Startup.StorageInsights.ps1')
+
+. (Join-Path $PSScriptRoot 'Test-Startup.RetainedBatch.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.Prerequisite.ps1')
 
@@ -981,9 +1176,15 @@ function Stop-CloseWithDialogWatchdog {
 
 . (Join-Path $PSScriptRoot 'Test-Startup.LateTermination.ps1')
 
+. (Join-Path $PSScriptRoot 'Test-Startup.SessionSwitch.ps1')
+
 . (Join-Path $PSScriptRoot 'Test-Startup.SessionFlyoutState.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.Images.ps1')
+
+. (Join-Path $PSScriptRoot 'Test-Startup.ImagePicker.ps1')
+
+. (Join-Path $PSScriptRoot 'Test-Startup.ManagedPolicy.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ImageLoad.ps1')
 
@@ -1000,6 +1201,10 @@ function Stop-CloseWithDialogWatchdog {
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerRun.ps1')
 
+. (Join-Path $PSScriptRoot 'Test-Startup.ContainerCopy.ps1')
+. (Join-Path $PSScriptRoot 'Test-Startup.PullAndRun.ps1')
+. (Join-Path $PSScriptRoot 'Test-Startup.ContainerShell.ps1')
+
 . (Join-Path $PSScriptRoot 'Test-Startup.TextFit.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerDetails.ps1')
@@ -1013,6 +1218,8 @@ function Stop-CloseWithDialogWatchdog {
 . (Join-Path $PSScriptRoot 'Test-Startup.KeyboardPalette.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.Volumes.ps1')
+
+. (Join-Path $PSScriptRoot 'Test-Startup.LiveRegions.ps1')
 
 $startupTrace = if ($UnknownArchitecture) {
     'gate:Discover,prerequisite:UnsupportedArchitecture'
@@ -1030,6 +1237,8 @@ $dialogMargins = [System.Collections.Generic.List[double]]::new()
 . (Join-Path $PSScriptRoot 'Test-Startup.DialogPrimitives.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.TitleBar.ps1')
+
+. (Join-Path $PSScriptRoot 'Test-Startup.Channel.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ConsentUpdate.ps1')
 
@@ -1113,7 +1322,8 @@ $assertSelectionBesideList = {
         $scale = Get-NativeScale
         if ($scale.Text -ge 2) {
             $inspectorViewport = Wait-ForUi { By-Id 'ContainerSelectionViewport' } 'the Text200 narrow selection viewport'
-            $inspectorTopElement = Wait-ForUi { By-Id 'ContainerInspectorId' } 'the Text200 narrow container inspector top row'
+            # The checks above scrolled to the pane's last item. An element that is scrolled away has no bounds.
+            $inspectorTopElement = Wait-InViewport { By-Id 'ContainerInspectorId' } 'the Text200 narrow container inspector top row'
             $viewportRect = $inspectorViewport.Current.BoundingRectangle
             $inspectorTopRect = $inspectorTopElement.Current.BoundingRectangle
             $visibleTop = [Math]::Max($viewportRect.Top, $inspectorTopRect.Top)
@@ -1147,12 +1357,17 @@ $assertSelectionBesideList = {
 try {
     $path = (Resolve-Path -LiteralPath $Executable).Path
     $crashPreviewDirectory = Join-Path (Split-Path -Parent $path) 'NativeSmokeCrashPreview'
-    & (Join-Path $PSScriptRoot 'Test-UiSmokePayload.ps1') -Assembly (Join-Path (Split-Path -Parent $path) 'PodWin.dll') -Mode NativeSmoke
+    $payloadReport = @(& (Join-Path $PSScriptRoot 'Test-UiSmokePayload.ps1') -Assembly (Join-Path (Split-Path -Parent $path) 'PodWin.dll') -Mode NativeSmoke)
+    $payloadReport | ForEach-Object { Write-Host $_ }
+    $payloadChannel = Get-PayloadChannel $payloadReport
+    Assert-ScenarioSupportsChannel $payloadChannel
     if ($CrashPreview -and $Maximize) { throw 'CrashPreview cannot be combined with Maximize.' }
     if ($MinimumSize -and $Maximize) { throw 'MinimumSize cannot be combined with Maximize.' }
     if ($DialogGeometry -and $Maximize) { throw 'DialogGeometry cannot be combined with Maximize.' }
     if ($AccessKeyTips -and $Maximize) { throw 'AccessKeyTips cannot be combined with Maximize.' }
     if ($LongSessionName -and $Maximize) { throw 'LongSessionName cannot be combined with Maximize.' }
+    if ($ContainerRun -and $Maximize) { throw 'ContainerRun cannot be combined with Maximize.' }
+    if ($PullAndRun -and $Maximize) { throw 'PullAndRun cannot be combined with Maximize.' }
     if ($PseudoLocale -and $Maximize) { throw 'PseudoLocale cannot be combined with Maximize.' }
     if ($PseudoLocale -and $Language -and $Language -ine 'qps-ploc') {
         throw 'PseudoLocale cannot be combined with a non-qps-ploc -Language override.'
@@ -1167,6 +1382,8 @@ try {
     if ($AgentSandboxMcpEnable -and $Maximize) { throw 'AgentSandboxMcpEnable cannot be combined with Maximize.' }
     if ($AgentOperationConsent -and $Maximize) { throw 'AgentOperationConsent cannot be combined with Maximize.' }
     if ($RetainedStorage -and $Maximize) { throw 'RetainedStorage cannot be combined with Maximize.' }
+    if ($StorageInsights -and $Maximize) { throw 'StorageInsights cannot be combined with Maximize.' }
+    if ($SessionSwitch -and $Maximize) { throw 'SessionSwitch cannot be combined with Maximize.' }
     if ($RetainedReusablePlainClose -and $Maximize) { throw 'RetainedReusablePlainClose cannot be combined with Maximize.' }
     if ($RetainedReusableClose -and $Maximize) { throw 'RetainedReusableClose cannot be combined with Maximize.' }
     if ($RetainedReusableSettingsClose -and $Maximize) { throw 'RetainedReusableSettingsClose cannot be combined with Maximize.' }
@@ -1184,7 +1401,14 @@ try {
         $phase = 'missing guide payload'
         $path = New-MissingGuidePayload $path
     }
+    if ($ContainerCopy) {
+        $phase = 'container copy fixture'
+        $script:ContainerCopyRoot = New-ContainerCopyFixture
+        $containerCopyOwned = $true
+    }
     $phase = 'launch'
+    # The crash preview crashes on purpose and expects its dialog, so only the other runs ask for a record.
+    if (-not $CrashPreview) { Enable-PodWinCrashRecord }
     $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
     $startInfo.FileName = $path
     $startInfo.WorkingDirectory = Split-Path -Parent $path
@@ -1194,11 +1418,14 @@ try {
     if ($PrerequisiteRetry) { $startInfo.Arguments = '--native-smoke-prerequisite-retry' }
     if ($UnknownArchitecture) { $startInfo.Arguments = '--native-smoke-unknown-architecture' }
     if ($OwnedSession) { $startInfo.Arguments = '--native-smoke-owned-session' }
+    if ($SessionSwitch) { $startInfo.Arguments = '--native-smoke-session-switch' }
     if ($EmptyPicker) {
         $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-empty-picker').Trim()
     }
     if ($Events) { $startInfo.Arguments = '--native-smoke-events' }
     if ($ImagePull) { $startInfo.Arguments = '--native-smoke-owned-session' }
+    if ($ImagePicker) { $startInfo.Arguments = '--native-smoke-owned-session --native-smoke-image-picker' }
+    if ($ManagedPolicy) { $startInfo.Arguments = '--native-smoke-managed-policy' }
     if ($resolvedScenario -eq 'ImageTag') { $startInfo.Arguments = '--native-smoke-image-tag' }
     if ($resolvedScenario -eq 'ImageLoad') { $startInfo.Arguments = '--native-smoke-image-load' }
     if ($AgentSandboxes) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-populated' }
@@ -1206,13 +1433,20 @@ try {
     if ($AgentSandboxMcpEnable) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-mcp-enable' }
     if ($AgentOperationConsent) { $startInfo.Arguments = '--native-smoke-agent-operation-consent' }
     if ($RetainedStorage) { $startInfo.Arguments = '--native-smoke-retained-sandbox-storage' }
+    if ($StorageInsights) { $startInfo.Arguments = '--native-smoke-storage-insights' }
     if ($OwnedStartFailure) { $startInfo.Arguments = '--native-smoke-owned-start-failure' }
     if ($LateTermination) { $startInfo.Arguments = '--native-smoke-late-termination' }
     if ($RetainedReusablePlainClose -or $RetainedReusableClose -or $RetainedReusableSettingsClose -or $RetainedReusableCancelRaceClose) { $startInfo.Arguments = '--native-smoke-retained-reusable' }
     if ($LargeInventory) { $startInfo.Arguments = '--native-smoke-large-inventory' }
     if ($ContainerActions) { $startInfo.Arguments = '--native-smoke-container-actions' }
+    if ($ContainerDetails -and -not $PseudoLocale) { $startInfo.Arguments = '--native-smoke-container-health' }
     if ($ContainerStart) { $startInfo.Arguments = '--native-smoke-container-start' }
     if ($ContainerRun) { $startInfo.Arguments = '--native-smoke-container-run' }
+    if ($ContainerCopy) {
+        $startInfo.Arguments = '--native-smoke-container-copy "--native-smoke-copy-root=' + $script:ContainerCopyRoot + '"'
+    }
+    if ($PullAndRun) { $startInfo.Arguments = '--native-smoke-pull-and-run' }
+    if ($ContainerShell) { $startInfo.Arguments = '--native-smoke-container-shell' }
     if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }
     if ($ImageRemove) { $startInfo.Arguments = '--native-smoke-image-remove' }
     if ($ImagePrune) { $startInfo.Arguments = '--native-smoke-image-prune' }
@@ -1273,6 +1507,8 @@ try {
     }
     $phase = 'initial shell readiness'
     $null = Wait-ForInitialShellReadiness
+    $phase = 'distribution channel'
+    Confirm-NativeSmokeChannel $payloadChannel
     if ($Language) { Assert-LanguageResources $Language }
     Save-DetailsScreenshot '001-environment'
     $phase = 'environment'
@@ -1318,7 +1554,10 @@ try {
             SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Maximized)
     }
     if ($MinimumSize -or $DialogGeometry -or $PseudoLocale -or $LongSessionName -or $UnknownArchitecture) { Set-MinimumWindow }
-    if ($RetainedStorage) { Set-MinimumWindow }
+    if ($RetainedStorage -or $SandboxDestinations) { Set-MinimumWindow }
+    # The first request of the agent opens its dialog while PodWin starts.
+    if ($AgentOperationConsent) { Set-MinimumWindow -UnderDialog }
+    if ($StorageInsights) { Set-MinimumWindow }
     Write-Host "Maximize=$Maximize; Native window bounds: $($window.Current.BoundingRectangle)"
     if ($Maximize) {
         $null = Wait-ForUi { By-Id 'Restore' } 'the maximized caption state'
@@ -1328,6 +1567,12 @@ try {
     $phase = 'gated startup discovery'
     Assert-Calls 0 $startupTrace
     Write-Host "PASS: startup ran the fake Discover gate before info; zero inventory reads."
+    # With large text the minimum window closes the navigation pane, and its footer with it.
+    if ($resolvedScenario -eq 'Startup' -and -not $UnknownArchitecture) {
+        $phase = 'channel footer'
+        Assert-PaneFooterChannel
+    }
+
     if ($EmptyPicker) {
         $phase = 'disconnected empty session picker'
         Assert-EmptySessionPicker 'Disconnected with no external sessions'
@@ -1393,6 +1638,12 @@ try {
         return
     }
 
+    if ($SessionSwitch) {
+        $phase = 'session switch journey'
+        Assert-SessionSwitchJourney
+        return
+    }
+
     if ($Events) {
         $phase = 'owned-session event watch journey'
         Assert-EventsJourney
@@ -1414,6 +1665,18 @@ try {
     if ($ImagePull) {
         $phase = 'owned image pull journey'
         Assert-ImagePullJourney
+        return
+    }
+
+    if ($ImagePicker) {
+        $phase = 'pull image dialog journey'
+        Assert-ImagePickerJourney
+        return
+    }
+
+    if ($ManagedPolicy) {
+        $phase = 'managed by your organization journey'
+        Assert-ManagedPolicyJourney
         return
     }
 
@@ -1465,6 +1728,12 @@ try {
         return
     }
 
+    if ($StorageInsights) {
+        $phase = 'storage insights journey'
+        Assert-StorageInsightsJourney
+        return
+    }
+
     if ($AgentSandboxKill) {
         $phase = 'Agent Sandbox Kill Switch action journey'
         Assert-AgentSandboxKillJourney
@@ -1479,7 +1748,7 @@ try {
 
     if ($AgentOperationConsent) {
         $phase = 'Agent sandbox operation consent journey'
-        Assert-AgentOperationConsentJourney
+        Assert-AgentOperationConsentJourney -SmallestWindow
         return
     }
 
@@ -1521,7 +1790,8 @@ try {
 
     if ($ConsentPreview) {
         $phase = 'channel consent preview'
-        Assert-ConsentPreviewJourney
+        if ($script:NativeSmokeChannel -eq 'Store') { Assert-StoreConsentPreviewJourney }
+        else { Assert-ConsentPreviewJourney }
         return
     }
 
@@ -1562,6 +1832,7 @@ try {
     if ($ContainerDetails) {
         $phase = 'synthetic container details'
         if ($PseudoLocale) { Assert-PseudoLocaleContainerDetails }
+        elseif ($Language) { Assert-ContainerDetailsInLanguage }
         else { Assert-ContainerDetails }
         return
     }
@@ -1579,6 +1850,21 @@ try {
     if ($ContainerRun) {
         $phase = 'synthetic container run'
         Assert-ContainerRun
+        return
+    }
+    if ($ContainerCopy) {
+        $phase = 'synthetic container copy'
+        Assert-ContainerCopy
+        return
+    }
+    if ($PullAndRun) {
+        $phase = 'synthetic pull and run'
+        Assert-PullAndRunJourney
+        return
+    }
+    if ($ContainerShell) {
+        $phase = 'synthetic container shell'
+        Assert-ContainerShell
         return
     }
 
@@ -1646,7 +1932,7 @@ try {
             $disconnectedToolbarIds = switch ($destination) {
                 'Containers' { @('ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') }
                 'Images' { @('ImagesSearch', 'ImagesRefreshButton', 'ImagesSort', 'ImagesDangling') }
-                'Volumes' { @('VolumesSearch', 'VolumesSort', 'VolumesRefreshButton', 'VolumesDetails') }
+                'Volumes' { @('VolumesSearch', 'VolumesSort', 'VolumesRefreshButton', 'VolumesCreateButton', 'VolumesDetails') }
                 'Networks' { @('NetworksSearch', 'NetworksSort', 'NetworksRead') }
                 default { @() }
             }
@@ -1761,6 +2047,16 @@ try {
 
                         Write-Host "PASS: Tab from the first-run card's first control focused Create session and made it fully visible inside the card viewport at 900x640."
                         Write-Host "MEASURED: first-run Tab path=$($tabPath -join '>>'); CreateSession bounds=$createSessionBounds; viewport=$createSessionViewportRect"
+                        # The card's scroll bar must not draw over the button. The card keeps the same 12 DIP gutter that a
+                        # stacked list row keeps, so the button ends at least that far inside the viewport.
+                        $scrollBarGutter = 12 * $scale.Rasterization
+                        $gutterMeasured = $createSessionViewportRect.Right - $createSessionBounds.Right
+                        if ($gutterMeasured -lt $scrollBarGutter - 1) {
+                            [Console]::Error.WriteLine("FirstRunScrollBarGutterFailed; CreateSession=$createSessionBounds; Viewport=$createSessionViewportRect; Required=$scrollBarGutter")
+                            throw 'The first-run card scroll bar can cover the Create session button.'
+                        }
+                        Write-Host ('PASS: the first-run card keeps {0:F1}px (at least {1:F1}px) between Create session and the scroll bar edge.' -f
+                            $gutterMeasured, $scrollBarGutter)
 
                         $scrollPattern = $null
                         $scrollSource = $setupCard
@@ -1811,6 +2107,9 @@ try {
                     $state = By-Id 'AgentMcpState'
                     $state -and $state.Current.Name -eq 'MCP is unavailable'
                 } 'the Agent Sandboxes MCP state reads MCP is unavailable'
+                # The status beside the heading wraps below it when they don't fit, so it is whole at every window size and text
+                # size. It is asked for before anything that lies below the fold.
+                Assert-AgentMcpBadgeWhole (Get-ResourceValue 'AgentSandboxesMcpBadgeUnavailable') 'the Agent Sandboxes MCP unavailable badge'
                 if (By-Id 'AgentMcpEndpoint') { throw 'Agent Sandboxes showed the MCP endpoint preview while MCP is unavailable.' }
                 if ($MinimumSize -and $EvidenceDirectory) {
                     foreach ($mcpTheme in 'Light', 'Dark') {
@@ -1829,11 +2128,7 @@ try {
                         $state = By-Id 'AgentMcpState'
                         Assert-VisibleBounds $state $window.Current.BoundingRectangle "AgentMcpState $mcpTheme"
                         Save-DetailsScreenshot "agentsandboxes-mcp-unavailable-$mcpTheme"
-                        $emptyTitle = By-Id 'AgentSandboxesEmptyStateTitle'
-                        if (-not $emptyTitle -or $emptyTitle.Current.IsOffscreen) {
-                            throw "The $mcpTheme Agent Sandboxes empty-state title is below the fold at 900x640."
-                        }
-                        Assert-VisibleBounds $emptyTitle $window.Current.BoundingRectangle "AgentSandboxesEmptyStateTitle $mcpTheme"
+                        Assert-AgentSandboxesEmptyStateTitleReachable $mcpTheme
                     }
                     Set-DialogAppearance 'Light'
                     (Wait-ForUi { By-Id 'NavigateAgentSandboxes' } 'Agent Sandboxes navigation').
@@ -1860,7 +2155,13 @@ try {
                     $null = Wait-ForUi { By-Id 'EnvironmentPageReady' } "the $envTheme Environment inventory card is visible"
                     Start-Sleep -Milliseconds 300
                     foreach ($value in 'Not reported', '3.0.4', 'Not read yet') {
-                        Assert-VisibleBounds (Visible-Name $value) $window.Current.BoundingRectangle "Environment value '$value' ($envTheme)"
+                        # Every value fits on screen at 100% text. At larger text the page scrolls to it.
+                        if ((Get-NativeScale).Text -gt 1) {
+                            $null = Wait-InViewport { By-Name $value } "Environment value '$value' ($envTheme)"
+                        }
+                        else {
+                            Assert-VisibleBounds (Visible-Name $value) $window.Current.BoundingRectangle "Environment value '$value' ($envTheme)"
+                        }
                     }
                     Save-DetailsScreenshot "environment-disconnected-$envTheme"
                 }
@@ -1890,8 +2191,7 @@ try {
                 $scale = Get-NativeScale
                 $titleRect = $title.Current.BoundingRectangle
                 $paneRect = $pane.Current.BoundingRectangle
-                $paneEdgeDip = $paneRect.Left / $scale.Rasterization +
-                    (Get-NavigationPaneOpenWidth $scale.Text)
+                $paneEdgeDip = $paneRect.Left / $scale.Rasterization + $scale.OpenPaneLength
                 $gapDip = [Math]::Abs(($titleRect.Left / $scale.Rasterization) - $paneEdgeDip)
                 Write-Host "MEASURED: $destination PageTitle-to-pane gap=$($gapDip.ToString('F1')) DIP"
                 if ([Math]::Abs($gapDip - 24) -gt 4) {
@@ -2046,15 +2346,19 @@ try {
 
     $script:phase = 'external network session action'
     Select-Navigation 'NavigateNetworks' 'Networks navigation for the external session'
-    $externalAction = Wait-ForUi { By-Id 'NetworksOpenSessionControls' } 'Networks external-session empty-state action'
-    if ($externalAction.Current.Name -ne 'Open session controls') {
-        throw "Networks external-session action name changed: '$($externalAction.Current.Name)'."
+    $externalAction = Wait-ForUi { By-Id 'NetworksSwitchToPodWinSession' } 'Networks external-session empty-state action'
+    $switchActionName = Get-ExpectedUiText (Get-ResourceValue 'SessionSwitchActionName')
+    if ($externalAction.Current.Name -cne $switchActionName) {
+        throw "Networks external-session action name changed: '$($externalAction.Current.Name)', expected '$switchActionName'."
     }
-    Invoke-Button 'NetworksOpenSessionControls'
-    $null = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionFlyout' } 'session flyout from the Networks empty state'
+    Save-DetailsScreenshot 'networks-external-session-switch'
+    Invoke-Button 'NetworksSwitchToPodWinSession'
+    $setupFormTitle = Get-ExpectedUiText (Get-ResourceValue 'SessionSetupDialog.Title')
+    $null = Wait-ForUi { Visible-Name $setupFormTitle } 'the session settings form from the Networks empty state'
     Assert-Calls 2 $connectedTrace
-    Close-SessionFlyout
-    Write-Host "PASS: Networks external-session action opened only the session flyout; $connectedTrace"
+    Invoke-Button 'CloseButton'
+    Assert-Calls 2 $connectedTrace
+    Write-Host "PASS: Networks external-session action started the switch at its settings form; Cancel dispatched nothing; $connectedTrace"
 
     $phase = 'synthetic image inventory'
     Select-Navigation 'NavigateImages' 'Images navigation after synthetic connection'
@@ -2285,6 +2589,7 @@ try {
 catch {
     $failed = $true
     $failure = $_
+    try { Write-UiThreadProbe } catch { [Console]::Error.WriteLine('UI thread probe unavailable.') }
     if ($window -and $process -and -not $process.HasExited) {
         Write-WindowCloseDiagnostics 'startup smoke failure'
     }
@@ -2299,6 +2604,8 @@ catch {
         try { Save-DetailsScreenshot 'details-failure' }
         catch { [Console]::Error.WriteLine('Synthetic window failure capture unavailable.') }
     }
+    # The window as it was when the journey failed, for every journey. It never hides the failure that follows.
+    try { Save-FailureCapture } catch { [Console]::Error.WriteLine('Failure capture unavailable.') }
     [Console]::Error.WriteLine("Startup smoke failed during ${phase}; exception details were withheld.")
     $innermostException = $failure.Exception
     while ($innermostException.InnerException) {
@@ -2318,6 +2625,8 @@ finally {
     }
     try {
     if ($process) {
+        $closeAfterStatusLineMs = $null
+        $closeAfterResultMs = $null
         try {
             if (-not $failed -and -not $CrashPreview) {
                 $phase = 'normal close and async teardown'
@@ -2331,6 +2640,13 @@ finally {
                         $null = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionFlyout' } `
                             'owned-session flyout before normal close'
                     }
+                    # How long ago the scenario's last result appeared: a close within its 1.5 second reveal is the worst
+                    # moment for a timer or a queued callback of that result.
+                    $resultSeen = Get-Variable -Name OutcomeSeenAt -Scope Script -ErrorAction SilentlyContinue
+                    $closeAfterResultMs = if ($resultSeen -and $resultSeen.Value) { [long] $resultSeen.Value.ElapsedMilliseconds } else { $null }
+                    # The same for a status line, which waits 400 ms before it speaks.
+                    $statusLineChanged = Get-Variable -Name StatusLineChangedAt -Scope Script -ErrorAction SilentlyContinue
+                    $closeAfterStatusLineMs = if ($statusLineChanged -and $statusLineChanged.Value) { [long] $statusLineChanged.Value.ElapsedMilliseconds } else { $null }
                     if (-not $process.CloseMainWindow()) { throw 'Native smoke could not request normal close.' }
                     if ($OwnedStartFailure) {
                         $unknownExitTitle = Get-ExpectedUiText (
@@ -2339,8 +2655,8 @@ finally {
                         Assert-ConsentTone 'Unknown-outcome exit consent' -Caution
                         Invoke-Button 'PrimaryButton'
                     }
-                    elseif ($OwnedSession -or $Events -or $ImagePull -or
-                            $resolvedScenario -eq 'ImageTag' -or $resolvedScenario -eq 'ImageLoad' -or $LateTermination -or $ContainerRun) {
+                    elseif ($OwnedSession -or $Events -or $ImagePull -or $ImagePicker -or
+                            $resolvedScenario -eq 'ImageTag' -or $resolvedScenario -eq 'ImageLoad' -or $LateTermination -or $ContainerRun -or $PullAndRun -or $ContainerShell -or $ContainerCopy) {
                         $exitTitle = Get-ExpectedUiText (
                             Get-ResourceValue 'OwnedSessionExitTitle')
                         $null = Wait-ForUi { Visible-Name $exitTitle } 'owned-session exit consent'
@@ -2356,6 +2672,14 @@ finally {
                         }
                         Invoke-Button 'PrimaryButton'
                     }
+                    elseif ($Volumes) {
+                        # The Create journey made the PodWin session and left it running, so closing PodWin asks to release it.
+                        # That dialog is -OwnedSession's to prove. Here it is answered, as a person does, so that PodWin closes.
+                        $exitTitle = Get-ExpectedUiText (
+                            Get-ResourceValue 'OwnedSessionExitTitle')
+                        $null = Wait-ForUi { Visible-Name $exitTitle } 'owned-session exit consent'
+                        Invoke-Button 'PrimaryButton'
+                    }
                     $null = $process.WaitForExit($TimeoutSeconds * 1000)
                 }
                 $hasExited = $process.HasExited
@@ -2366,11 +2690,21 @@ finally {
                         [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)).Count
                 Assert-NativeSmokeExit -HasExited $hasExited -ExitCode $exitCode -RemainingWindows $remainingWindows
                 Write-Host 'PASS: normal close exited with code zero and no remaining top-level windows.'
+                $closeAfterResultText = Get-CloseAfterResultText $closeAfterResultMs $true
+                if ($closeAfterResultText) { Write-Host $closeAfterResultText }
+                $closeAfterStatusLineText = Get-CloseAfterStatusLineText $closeAfterStatusLineMs $true
+                if ($closeAfterStatusLineText) { Write-Host $closeAfterStatusLineText }
             }
         }
         catch {
             $failed = $true
             [Console]::Error.WriteLine("Native smoke failed during ${phase}; non-clean exit recorded before cleanup.")
+            # The app's own exit code is the only trace of a crash at close: the cleanup below kills a process that is still up.
+            [Console]::Error.WriteLine((Get-NativeSmokeExitFailureText $_ $process))
+            $closeAfterResultText = Get-CloseAfterResultText $closeAfterResultMs $false
+            if ($closeAfterResultText) { [Console]::Error.WriteLine($closeAfterResultText) }
+            $closeAfterStatusLineText = Get-CloseAfterStatusLineText $closeAfterStatusLineMs $false
+            if ($closeAfterStatusLineText) { [Console]::Error.WriteLine($closeAfterStatusLineText) }
         }
         finally {
             if (-not $process.HasExited) {
@@ -2387,6 +2721,7 @@ finally {
     }
     }
     finally {
+        Remove-PodWinCrashRecord
         if ($crashPreviewOwned) {
             try { Remove-OwnedCrashPreviewFixture $crashPreviewDirectory }
             catch { Write-Warning "Crash preview fixture cleanup failed; inspect and remove it manually: $crashPreviewDirectory" }
@@ -2394,6 +2729,10 @@ finally {
         if ($missingGuideOwned) {
             try { Remove-OwnedMissingGuidePayload $missingGuideDirectory }
             catch { Write-Warning "Missing-guide payload cleanup failed; inspect and remove it manually: $missingGuideDirectory" }
+        }
+        if ($containerCopyOwned) {
+            try { Remove-ContainerCopyFixture $script:ContainerCopyRoot }
+            catch { Write-Warning "Container copy fixture cleanup failed; inspect and remove it manually: $($script:ContainerCopyRoot)" }
         }
     }
     if ($failed) { exit 1 }

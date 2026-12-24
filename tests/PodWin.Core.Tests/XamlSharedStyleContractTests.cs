@@ -102,15 +102,21 @@ public sealed class XamlSharedStyleContractTests
     {
         var dialog = XDocument.Load(Path.Combine(
             SourceTree.Root(), "src", "PodWin.App", "ContainerResourceUsageDialog.xaml"));
-        var id = Assert.Single(dialog.Descendants(), element =>
+        // The snapshot table and the live table each show the short ID.
+        var ids = dialog.Descendants().Where(element =>
             element.Name.LocalName == "TextBlock" &&
             (string?)element.Attribute("Grid.Column") == "1" &&
-            element.Attribute("FontFamily") is not null);
+            element.Attribute("FontFamily") is not null).ToArray();
 
-        Assert.Equal("{x:Bind ShortId}", (string?)id.Attribute("Text"));
-        Assert.Equal("{x:Bind Id}", (string?)id.Attribute("ToolTipService.ToolTip"));
-        Assert.Equal("{x:Bind AccessibleName}",
-            (string?)id.Parent!.Attribute("AutomationProperties.Name"));
+        Assert.Equal(2, ids.Length);
+        Assert.All(ids, id =>
+        {
+            Assert.Equal("{x:Bind ShortId}", (string?)id.Attribute("Text"));
+            Assert.Equal("{x:Bind Id}", (string?)id.Attribute("ToolTipService.ToolTip"));
+            Assert.Equal("{x:Bind AccessibleName}", (string?)id.Ancestors()
+                .First(ancestor => ancestor.Attribute("AutomationProperties.Name") is not null)
+                .Attribute("AutomationProperties.Name"));
+        });
     }
 
     [Fact]
@@ -152,7 +158,7 @@ public sealed class XamlSharedStyleContractTests
         var warning = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") ==
                 "ContainersStaleSnapshotWarning");
-        Assert.Equal("{x:Bind ViewModel.IsSnapshotStale, Mode=OneWay}",
+        Assert.Equal("{x:Bind ViewModel.IsStaleNoticeVisible, Mode=OneWay}",
             (string?)warning.Attribute("IsOpen"));
         Assert.Equal("{x:Bind ViewModel.StaleSnapshotMessage, Mode=OneWay}",
             (string?)warning.Attribute("Message"));

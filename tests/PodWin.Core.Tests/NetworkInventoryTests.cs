@@ -11,12 +11,10 @@ public sealed class NetworkInventoryTests
     private const string containerId = "container-id";
     private static readonly RuntimeSession session = new(7, "Dev & Test");
     private static readonly RuntimeCapabilityContext capable = new(
-        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
     [Theory]
-    [InlineData("mode-name")]
     [InlineData("networks-name")]
-    [InlineData("mode-id")]
     [InlineData("networks-id")]
     public async Task StoppedContainerReferencesBlockDelete(string reference)
     {
@@ -33,6 +31,28 @@ public sealed class NetworkInventoryTests
         Assert.Equal(1, Assert.Single(inventory.Items).AttachedContainerCount);
         Assert.Contains(plan.BlockedReasons, block => block.Code == NetworkMutationBlockCode.Attached);
         Assert.False(plan.IsExecutable);
+    }
+
+    // Docker keeps the mode of a container when it is disconnected, and the entry of the network goes. A stopped
+    // container that is still on a network lists it, so the mode counts for nothing, here as in Connect and Disconnect.
+    [Theory]
+    [InlineData("mode-name")]
+    [InlineData("mode-id")]
+    public async Task AStoppedContainerWhoseModeNamesTheNetworkButThatLeftItDoesNotBlockDelete(string reference)
+    {
+        var runner = new ScriptedRunner(
+            Success(NetworkList("data")),
+            Success(NetworkInspect("data")),
+            Success(ContainerList(containerId)),
+            Success(ContainerInspect(reference)));
+
+        var inventory = await new WslcClient(runner).ReadNetworkInventoryAsync(
+            session, capable, CancellationToken.None);
+        var plan = NetworkMutationPlanner.CreateRemovePlan(inventory, "data", capable);
+
+        Assert.Equal(0, Assert.Single(inventory.Items).AttachedContainerCount);
+        Assert.Empty(plan.BlockedReasons);
+        Assert.True(plan.IsExecutable);
     }
 
     [Theory]
@@ -127,6 +147,72 @@ public sealed class NetworkInventoryTests
         Assert.Contains(plan.BlockedReasons, block => block.Code == NetworkMutationBlockCode.BuiltIn);
     }
 
+    [Fact]
+    public async Task EveryContainerIsListedWithOnlyWhatConnectAndDisconnectNeed()
+    {
+        var runner = new ScriptedRunner(
+            Success(NetworkList("data")),
+            Success(NetworkInspect("data")),
+            Success(ContainerList(containerId)),
+            Success(ContainerInspect("networks-name")));
+
+        var inventory = await new WslcClient(runner).ReadNetworkInventoryAsync(
+            session, capable, CancellationToken.None);
+
+        var fact = Assert.Single(inventory.Containers!);
+        Assert.Equal(containerId, fact.Id);
+        Assert.Equal(containerId, fact.Name);
+        Assert.Equal("exited", fact.State);
+        Assert.Equal("data", fact.NetworkMode);
+        Assert.Equal(["data"], fact.Networks);
+        Assert.Equal([new NetworkPublishedPort("192.0.2.1", "8080", "8080/tcp")], fact.PublishedPorts);
+        // The fixture holds an environment value and a command. Neither leaves the reader.
+        var text = JsonSerializer.Serialize(inventory.Containers);
+        Assert.DoesNotContain("FIXTURE", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("REDACTED", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AContainerThatSharesAnotherNetworkIsListedEvenThoughTheCountsAreUnknown()
+    {
+        var runner = new ScriptedRunner(
+            Success(NetworkList("data")),
+            Success(NetworkInspect("data")),
+            Success(ContainerList(containerId)),
+            Success(ContainerInspect("container-mode")));
+
+        var inventory = await new WslcClient(runner).ReadNetworkInventoryAsync(
+            session, capable, CancellationToken.None);
+
+        Assert.Null(Assert.Single(inventory.Items).AttachedContainerCount);
+        Assert.Equal("container:other-container", Assert.Single(inventory.Containers!).NetworkMode);
+    }
+
+    [Fact]
+    public async Task AContainerReadThatFailsLeavesTheListUnknownAndNeverEmpty()
+    {
+        var runner = new ScriptedRunner(
+            Success(NetworkList("data")), Success(NetworkInspect("data")),
+            new CommandResult(5, "private output", "private error"));
+
+        var inventory = await new WslcClient(runner).ReadNetworkInventoryAsync(
+            session, capable, CancellationToken.None);
+
+        Assert.Null(inventory.Containers);
+    }
+
+    [Fact]
+    public async Task ASessionWithoutContainersHasAnEmptyListNotAnUnknownOne()
+    {
+        var runner = new ScriptedRunner(
+            Success(NetworkList("data")), Success(NetworkInspect("data")), Success(""));
+
+        var inventory = await new WslcClient(runner).ReadNetworkInventoryAsync(
+            session, capable, CancellationToken.None);
+
+        Assert.Empty(inventory.Containers!);
+    }
+
     private static CommandResult Success(string output) => new(0, output, "");
 
     private static string NetworkList(string name)
@@ -162,11 +248,12 @@ public sealed class NetworkInventoryTests
         row["State"]!["Status"] = "exited";
         row["HostConfig"]!["NetworkMode"] = reference switch
         {
-            "mode-name" => "data",
-            "mode-id" => networkId,
+            "mode-name" or "networks-name" => "data",
+            "mode-id" or "networks-id" => networkId,
             "container-mode" => "container:other-container",
             _ => "none"
         };
+        // A container that was made on the network lists it, and keeps the mode when it leaves the network.
         var networks = new JsonObject();
         if (reference is "networks-name" or "networks-id")
         {

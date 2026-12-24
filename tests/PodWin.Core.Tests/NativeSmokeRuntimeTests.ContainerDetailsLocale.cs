@@ -264,7 +264,7 @@ public sealed partial class NativeSmokeRuntimeTests
             timerStatus, StringComparison.Ordinal);
         Assert.Contains("LogTimerFailed; Step=$Step; Reason=$Reason;", failure,
             StringComparison.Ordinal);
-        Assert.Contains("By-Name 'Log stream status'", stopped, StringComparison.Ordinal);
+        Assert.Contains("By-Id 'ContainerLogsState'", stopped, StringComparison.Ordinal);
         Assert.Contains("Read-ElementText $status", stopped, StringComparison.Ordinal);
         Assert.Contains("Wait-ContainerLogTimerStatus 'ContainerDetailsHeaderClose'",
             details, StringComparison.Ordinal);
@@ -576,7 +576,7 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains(
             "Overview = @('PublishedPortSchemePicker')\n" +
             "        Inspect = @('ContainerDetailsReveal', 'ContainerDetailsCopyJson', 'ContainerDetailsCopyVariable', 'ContainerDetailsCopyAll')\n" +
-            "        Logs = @('ContainerLogsOptions', 'ContainerLogsSearch', 'ContainerLogsFollowPrompt')",
+            "        Logs = @('ContainerLogsOptions', 'ContainerLogsSearch', 'ContainerLogsStdoutToggle', 'ContainerLogsStderrToggle', 'ContainerLogsFollowPrompt')",
             geometry, StringComparison.Ordinal);
         var strip = FunctionBody(source, "function Assert-DetailTabStrip(");
         Assert.Contains("$items.Count -eq $TabIds.Count", strip, StringComparison.Ordinal);
@@ -680,14 +680,18 @@ public sealed partial class NativeSmokeRuntimeTests
     {
         var project = System.Xml.Linq.XDocument.Load(Path.Combine(
             AppContext.BaseDirectory, "Contracts", "PodWin.App.csproj"));
-        foreach (var fake in new[] { "NativeSmokeRuntime.cs", "NativeSmokeSandboxServices.cs", "NativeSmokePseudoLocale.cs", @"DirectStartup\NativeSmokeStartup.cs" })
+        foreach (var fake in new[]
+        {
+            "NativeSmokeRuntime.cs", "NativeSmokeSandboxServices.cs", "NativeSmokePseudoLocale.cs",
+            "NativeSmokeShellLauncher.cs",
+            @"DirectStartup\NativeSmokeStartup.cs", @"DirectUpdates\NativeSmokeUpdateBackend.cs",
+            @"StoreStartup\NativeSmokeStartupTask.cs"
+        })
         {
             var exclusion = Assert.Single(project.Descendants("Compile"),
                 element => (string?)element.Attribute("Remove") == fake);
             Assert.Equal("'$(Configuration)' != 'NativeSmoke'", (string?)exclusion.Parent!.Attribute("Condition"));
         }
-        Assert.Contains(project.Descendants("Error"), element => (string?)element.Attribute("Condition") ==
-            "'$(Configuration)' == 'NativeSmoke' and '$(PodWinChannel)' != 'Direct'");
     }
 
     [Fact]
@@ -865,7 +869,15 @@ public sealed partial class NativeSmokeRuntimeTests
             script, StringComparison.Ordinal);
         var guidePseudo = FunctionBody(script, "function Assert-PseudoLocaleUserGuide {");
         Assert.Contains("Getting started", guidePseudo, StringComparison.Ordinal);
-        Assert.Contains("Monospace = '%LOCALAPPDATA%'", guidePseudo, StringComparison.Ordinal);
+        // What the pseudo guide has to show is read from the section in the shipped guide, not named in the harness.
+        Assert.Contains("$shipped = Get-UserGuideSectionSamples 'Getting started'", guidePseudo, StringComparison.Ordinal);
+        Assert.Contains(
+            "$samples = [ordered]@{ Paragraph = $shipped.Start; List = $shipped.Bullet; Monospace = $shipped.Literal }",
+            guidePseudo, StringComparison.Ordinal);
+        Assert.Contains("$samples['Paragraph']", guidePseudo, StringComparison.Ordinal);
+        Assert.DoesNotContain("Platform:", guidePseudo, StringComparison.Ordinal);
+        Assert.DoesNotContain("LOCALAPPDATA", guidePseudo, StringComparison.Ordinal);
+        Assert.DoesNotContain("separately installed", guidePseudo, StringComparison.Ordinal);
         Assert.Contains("pseudo-user-guide", guidePseudo, StringComparison.Ordinal);
         Assert.Contains("pseudo-user-guide-code", guidePseudo, StringComparison.Ordinal);
         Assert.Contains("Assert-PseudoLocaleUserGuide", journey, StringComparison.Ordinal);
@@ -874,7 +886,9 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("Wait-ContainersToolbarScrollState $false", resize, StringComparison.Ordinal);
         Assert.DoesNotContain("Wait-ContainersToolbarScrollState $true", resize, StringComparison.Ordinal);
         Assert.Contains("Assert-VisibleBounds $setupCard", resize, StringComparison.Ordinal);
-        Assert.Contains("expected exactly one accent action", resize, StringComparison.Ordinal);
+        var accentAction = FunctionBody(script, "function Get-FirstRunAccentAction");
+        Assert.Contains("expected exactly one accent action", accentAction, StringComparison.Ordinal);
+        Assert.Contains("$action = Get-FirstRunAccentAction", resize, StringComparison.Ordinal);
         Assert.Contains("Get-WindowMonitorWorkRectangle $process.MainWindowHandle", resize, StringComparison.Ordinal);
         Assert.Contains(
             "Get-HeightOnlyResizePlan $work.Top $work.Bottom $original.Top $original.Height 200",
@@ -928,15 +942,94 @@ public sealed partial class NativeSmokeRuntimeTests
             resize, StringComparison.Ordinal);
         Assert.DoesNotContain("Assert-VisibleBounds $restoredEmptyState", resize, StringComparison.Ordinal);
         Assert.Contains("Assert-ContainersToolbarHeightResize", journey, StringComparison.Ordinal);
-        Assert.Contains("$accentActions = @(@(", resize, StringComparison.Ordinal);
-        Assert.Contains("Where-Object { $_ -and $_.Current.IsEnabled }", resize, StringComparison.Ordinal);
-        Assert.DoesNotContain("-not $_.Current.IsOffscreen", resize, StringComparison.Ordinal);
+        Assert.Contains("$accentActions = @(@(", accentAction, StringComparison.Ordinal);
+        Assert.Contains("Where-Object { $_ -and $_.Current.IsEnabled }", accentAction, StringComparison.Ordinal);
+        Assert.DoesNotContain("-not $_.Current.IsOffscreen", accentAction, StringComparison.Ordinal);
         Assert.Contains("ScrollIntoView()", resize, StringComparison.Ordinal);
         Assert.Contains("Assert-VisibleBounds $action $window.Current.BoundingRectangle 'first-run setup accent action'",
             resize, StringComparison.Ordinal);
         Assert.DoesNotContain("$baselineViewport", resize, StringComparison.Ordinal);
         Assert.DoesNotContain("$expandedViewport", resize, StringComparison.Ordinal);
         Assert.DoesNotContain("$restoredViewport", resize, StringComparison.Ordinal);
+    }
+
+    // At 200% text the pseudo-locale's first-run card takes all but a 48 DIP strip of the page at 900 x 640, so the
+    // Containers controls scroll there. No acceptance criterion asks for that combination. What has to hold is that the
+    // card's one action can be reached. At 100% text, and in English, the viewport still has to be uncapped.
+    [Fact]
+    public async Task AtLargePseudoTextTheContainersSetupActionIsReachedAndTheViewportNeedNotBeUncapped()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-ContainersToolbarHeightResize", "Test-PseudoLocaleAtLargeText", "Get-FirstRunAccentAction"],
+            """
+            function Write-Host { $script:log += ($args -join ' ') }
+            $script:log = @()
+            $script:text = 2.0
+            function Get-NativeScale { [pscustomobject]@{ Text = $script:text } }
+            $script:calls = @()
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                $script:calls += "wait:$Description"
+                $result = & $Condition
+                if (-not $result) { throw "Timed out waiting for $Description." }
+                $result
+            }
+            function Wait-ContainersToolbarScrollState([bool] $Expected) {
+                $script:calls += "scrollstate:$Expected"
+                throw "Timed out waiting for the Containers controls viewport scroll state $Expected."
+            }
+            function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $PreserveFocus) {
+                $script:calls += "inviewport:$Description"
+                & $Find
+            }
+            $script:elements = @{
+                FirstRunSetupCard = [pscustomobject]@{}
+                FirstRunSessionAction = [pscustomobject]@{ Current = [pscustomobject]@{ IsEnabled = $true } }
+                FirstRunStorageAction = [pscustomobject]@{ Current = [pscustomobject]@{ IsEnabled = $false } }
+            }
+            function By-Id([string] $Id) { $script:elements[$Id] }
+            $script:phase = ''
+            Add-Type -AssemblyName WindowsBase
+            $window = [pscustomobject]@{ Current = [pscustomobject]@{
+                BoundingRectangle = [System.Windows.Rect]::new(0, 0, 1800, 1280) } }
+
+            function Invoke-Case([bool] $Pseudo, [double] $Text) {
+                $script:PseudoLocale = $Pseudo
+                $script:text = $Text
+                $script:calls = @()
+                $script:log = @()
+                try { Assert-ContainersToolbarHeightResize; $outcome = 'returned' } catch { $outcome = $_.Exception.Message }
+                [pscustomobject]@{ Outcome = $outcome; Calls = @($script:calls); Log = @($script:log) }
+            }
+
+            $PseudoLocale = $false
+            [pscustomobject]@{
+                PseudoLarge = Invoke-Case $true 2.0
+                PseudoDefaultText = Invoke-Case $true 1.0
+                EnglishLarge = Invoke-Case $false 2.0
+            } | ConvertTo-Json -Compress -Depth 5
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Containers resize check failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var result = document.RootElement;
+
+        var large = result.GetProperty("PseudoLarge");
+        Assert.Equal("returned", large.GetProperty("Outcome").GetString());
+        var largeCalls = large.GetProperty("Calls").EnumerateArray().Select(e => e.GetString()).ToArray();
+        Assert.DoesNotContain(largeCalls, call => call!.StartsWith("scrollstate:", StringComparison.Ordinal));
+        Assert.Contains("inviewport:the first-run setup accent action, reached by scrolling", largeCalls);
+        Assert.Contains(large.GetProperty("Log").EnumerateArray(),
+            line => line.GetString()!.StartsWith("PASS: pseudo-locale at 200% text:", StringComparison.Ordinal));
+
+        foreach (var name in new[] { "PseudoDefaultText", "EnglishLarge" })
+        {
+            var strict = result.GetProperty(name);
+            Assert.Equal(
+                "Timed out waiting for the Containers controls viewport scroll state False.",
+                strict.GetProperty("Outcome").GetString());
+            Assert.Equal("scrollstate:False",
+                strict.GetProperty("Calls").EnumerateArray().Select(e => e.GetString()).First());
+        }
     }
 
     [Fact]

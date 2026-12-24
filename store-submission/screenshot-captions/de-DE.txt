@@ -1,17 +1,17 @@
 01-containers-light.png
-Sieh auf einen Blick, welche Container laufen, welche gestoppt sind und welches Image sie jeweils verwenden.
+Sehen Sie, welche Container laufen, wie es um ihre Integrität steht und welche Ports sie nutzen.
 
-02-container-logs-dark.png
-Entscheide selbst, wann du die Containerprotokolle mitverfolgen möchtest, und durchsuche die Ausgabe.
+02-pull-image-light.png
+Rufen Sie ein Image aus einer Liste fertiger Starter ab, zum Beispiel PostgreSQL.
 
-03-session-flyout-light.png
-Prüfe die WSLc-Version und sieh nach, ob die verbundene Sitzung schreibgeschützt ist.
+03-run-container-light.png
+Geben Sie Umgebungswerte ein, halten Sie Kennwörter verborgen und überprüfen Sie alles vor dem Start.
 
-04-images-light.png
-Suche ein Image nach Repository, Tag oder ID und prüfe seine Größe.
+04-live-usage-dark.png
+Verfolgen Sie live, wie viel CPU und Arbeitsspeicher Ihre Container nutzen.
 
 05-networks-light.png
-Verbinde dich über das Sitzungsmenü mit einer laufenden PodWin-eigenen Sitzung, um ihre Netzwerke zu prüfen.
+Sehen Sie, wie viele Container jedes Netzwerk nutzen, erstellen Sie ein Netzwerk und verbinden Sie Container damit.
 
 06-agentsandboxes-dark.png
-Prüfe die Restlaufzeit jeder Agent-Sandbox. Mit dem Not-Aus stoppst du ihren Container, ohne gespeicherte Daten zu löschen.
+Sehen Sie die Sandboxes Ihrer KI-Agenten und stoppen Sie eine davon sofort mit „Killswitch“.

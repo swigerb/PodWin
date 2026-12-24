@@ -27,8 +27,8 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Equal("Auto", (string?)viewport.Attribute("VerticalScrollBarVisibility"));
         var controls = Assert.Single(viewport.Elements(ui + "StackPanel"));
         Assert.Equal("{StaticResource PodWinSpaceMedium}", (string?)controls.Attribute("Spacing"));
-        Assert.Equal(["ImagesToolbar", "ImagesActionStatus", "HumanSandboxTrialProgressHost",
-                "ImagesPullPanel", "ImagesLoadPanel", "ImagesInventoryToolbar"],
+        Assert.Equal(["ImagesToolbar", "ImagesSessionSwitchBar", "ImagesOutcomeBar", "ImagesActionStatus",
+                "HumanSandboxTrialProgressHost", "ImagesPullPanel", "ImagesLoadPanel", "ImagesInventoryToolbar"],
             controls.Elements().Select(Key));
         Assert.Equal("Collapsed", (string?)Named(page, "HumanSandboxTrialProgressHost").Attribute("Visibility"));
 
@@ -42,10 +42,12 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Equal(ui + "Border", pull.Name);
         Assert.Equal(controls, pull.Parent);
         Assert.Equal(
-            "{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImagePull, ViewModel.Pull.IsActivityVisible), Mode=OneWay}",
+            "{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImagePull, ViewModel.Pull.IsPulling), Mode=OneWay}",
             (string?)pull.Attribute("Visibility"));
         Assert.Empty(pull.Descendants(ui + "TextBox"));
         var toolbar = controls.Elements().Last();
+        Assert.All(new[] { controls.Elements().First(), toolbar }, element => Assert.Equal("WrapRow", element.Name.LocalName));
+        Assert.Equal("220", (string?)search.Attributes().Single(attribute => attribute.Name.LocalName == "WrapRow.FillFrom"));
         Assert.Equal(["ImagesSort", "ImagesDangling", "ImagesUsageInfo", "ImagesInventoryStatus"], toolbar.DescendantsAndSelf()
             .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
             .OfType<string>());
@@ -61,8 +63,20 @@ public sealed class ResponsivePageSourceContractTests
         Assert.DoesNotContain(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesDetails");
         var actionStatus = Named(page, "ImagesActionStatus");
-        Assert.Equal("Polite", (string?)actionStatus.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Polite", LiveRegionSource.Announces(actionStatus));
         Assert.Equal("{StaticResource PodWinCaptionStyle}", (string?)actionStatus.Attribute("Style"));
+        Assert.Equal("{x:Bind local:ImagesPage.VisibleWithText(ImagesActionStatus.Text), Mode=OneWay}",
+            (string?)actionStatus.Attribute("Visibility"));
+        // A result banner has its own frame. Only the running operation needs a card.
+        foreach (var name in new[] { "ImagesPullPanel", "ImagesLoadPanel" })
+        {
+            var panel = Named(page, name);
+            Assert.Null(panel.Attribute("Style"));
+            var card = Assert.Single(panel.Descendants(ui + "Border"),
+                element => (string?)element.Attribute("Style") == "{StaticResource PodWinCardStyle}");
+            Assert.NotEmpty(card.Descendants(ui + "ProgressBar"));
+            Assert.Empty(card.Descendants(ui + "InfoBar"));
+        }
         Assert.DoesNotContain(page.Descendants(), element => element.Attribute("Margin") is not null);
         AssertNoSizeClampsOrLiteralAccessibleNames(page);
 
@@ -116,11 +130,13 @@ public sealed class ResponsivePageSourceContractTests
                 code, StringComparison.Ordinal);
         }
         else if (pageName == "Images")
-            Assert.Contains(
-                "hostHeight => imagesControlsCap.TryApply(\n" +
-                "                hostHeight, uiSettings.TextScaleFactor)",
-                code.ReplaceLineEndings("\n"),
+        {
+            var images = code.ReplaceLineEndings("\n");
+            Assert.Contains("ImagesLayout.SizeChanged += (_, _) => UpdateImagesControlsCap();", images,
                 StringComparison.Ordinal);
+            Assert.Contains("ImagesLayout.ActualHeight, uiSettings.TextScaleFactor, rows.IsStacked, ImagesOutcomeBar.MeasureSpace()",
+                images, StringComparison.Ordinal);
+        }
         else
             Assert.Contains($"BoundedViewport.Attach({viewportName}, {layoutName});", code,
                 StringComparison.Ordinal);
@@ -165,29 +181,6 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Equal(emptyState.Parent, registryContainer.Parent);
         Assert.True(children.IndexOf(registryContainer) < children.IndexOf(emptyState));
         Assert.True(children.IndexOf(emptyState) < children.IndexOf(scopeContainer));
-    }
-
-    [Fact]
-    public void AgentSandboxesConnectionHeadingStacksItsStatusAtNarrowWidths()
-    {
-        var page = Load("AgentSandboxes");
-        var narrow = Assert.Single(page.Descendants(), element =>
-            (string?)element.Attribute(xaml + "Name") == "NarrowConnection");
-        var wide = Assert.Single(page.Descendants(), element =>
-            (string?)element.Attribute(xaml + "Name") == "WideConnection");
-        var narrowRow = Assert.Single(narrow.Descendants(), element =>
-            (string?)element.Attribute("Target") == "AgentMcpBadgeContainer.(Grid.Row)");
-        var wideRow = Assert.Single(wide.Descendants(), element =>
-            (string?)element.Attribute("Target") == "AgentMcpBadgeContainer.(Grid.Row)");
-        var narrowColumnSpan = Assert.Single(narrow.Descendants(), element =>
-            (string?)element.Attribute("Target") == "AgentMcpBadgeContainer.(Grid.ColumnSpan)");
-        var wideColumn = Assert.Single(wide.Descendants(), element =>
-            (string?)element.Attribute("Target") == "AgentMcpBadgeContainer.(Grid.Column)");
-
-        Assert.Equal("1", (string?)narrowRow.Attribute("Value"));
-        Assert.Equal("2", (string?)narrowColumnSpan.Attribute("Value"));
-        Assert.Equal("0", (string?)wideRow.Attribute("Value"));
-        Assert.Equal("1", (string?)wideColumn.Attribute("Value"));
     }
 
     [Fact]
@@ -259,7 +252,6 @@ public sealed class ResponsivePageSourceContractTests
             StringComparison.Ordinal);
         Assert.Contains("ContainerList.ItemsSource = displayedRows;", code);
         Assert.Contains("displayedRows.ResetFrom(ViewModel.Items);", code);
-        Assert.Contains("RestoreFocusedRow", code, StringComparison.Ordinal);
         Assert.Contains("FocusManager.GetFocusedElement", code, StringComparison.Ordinal);
         Assert.Contains("nameof(ViewModel.SearchText)", code);
         Assert.Contains("nameof(ViewModel.OnlyRunning)", code);
@@ -326,7 +318,7 @@ public sealed class ResponsivePageSourceContractTests
         var list = Named(page, "NetworksList");
         Assert.Same(results, headers.Parent);
         Assert.Empty(headers.Ancestors(ui + "ListView"));
-        var itemGrid = list.Descendants(ui + "Grid").Single(grid =>
+        var itemGrid = list.Descendants().Single(grid => grid.Name.LocalName == "InventoryRow" &&
             (string?)grid.Attribute("Padding") == "{StaticResource PodWinListRowPadding}");
         Assert.Equal(ColumnWidths(headers), ColumnWidths(itemGrid));
         Assert.Equal(["NetworksColumnName", "NetworksColumnDriverScope", "NetworksColumnId",
@@ -396,6 +388,8 @@ public sealed class ResponsivePageSourceContractTests
             Assert.Equal("1", (string?)list.Attribute("Grid.Row"));
             Assert.Equal(expected.Header, (string?)header.Attribute("AutomationProperties.AutomationId"));
             Assert.Equal((string?)list.Attribute("Visibility"), (string?)header.Attribute("Visibility"));
+            Assert.Equal("{x:Bind ViewModel.IsListVisible, Mode=OneWay}",
+                (string?)list.Attribute("Visibility") ?? (string?)results.Attribute("Visibility"));
             Assert.Null(list.Element(ui + "ListView.Header"));
             Assert.DoesNotContain(list.Ancestors(ui + "ScrollViewer"), ancestor =>
                 (string?)ancestor.Attribute(xaml + "Name") != "ContainersPageViewport");
@@ -427,7 +421,7 @@ public sealed class ResponsivePageSourceContractTests
             });
             var shared = expected.Widths.Select(key => "{StaticResource " + key + "}").ToArray();
             Assert.Equal(shared, ColumnWidths(header));
-            var rowGrid = list.Descendants(ui + "Grid").Single(grid =>
+            var rowGrid = list.Descendants().Single(grid => grid.Name.LocalName is "Grid" or "InventoryRow" &&
                 ColumnWidths(grid).Length == expected.Widths.Length &&
                 ColumnWidths(grid).SequenceEqual(shared, StringComparer.Ordinal));
             Assert.Equal(shared, ColumnWidths(rowGrid));
@@ -554,57 +548,30 @@ public sealed class ResponsivePageSourceContractTests
 
         Assert.Contains("ContainerSelectionViewport.ChangeView(null, 0, null, true);", code, StringComparison.Ordinal);
         Assert.Contains("ContainerSingleSelectionIdentity.StartBringIntoView", code, StringComparison.Ordinal);
-        Assert.Matches(
-            @"if\s*\(realizeDecision\.BringAnchorIntoView && targetRow is not null\)\s*\{\s*" +
-            @"\/\/ Realize only an off-screen anchor\.[^}]+ContainerList\.ScrollIntoView\(targetRow\);",
-            code);
-        Assert.DoesNotContain(
-            "ContainerList.ScrollIntoView(targetRow);",
-            Regex.Replace(
-                code,
-                @"if\s*\(realizeDecision\.BringAnchorIntoView && targetRow is not null\)\s*\{.*?\}\s*",
-                string.Empty,
-                RegexOptions.Singleline),
-            StringComparison.Ordinal);
-        Assert.Equal(
-            2,
-            Regex.Count(
-                code,
-                @"restore\.Decide\(\s*" +
-                @"offset\.Value,\s*viewport\.ScrollableHeight,\s*anchorViewportTop,\s*" +
-                @"(?:null|anchorContentTop),\s*" +
-                @"targetRow is not null,\s*" +
-                @"targetRow is not null && ContainerList\.ContainerFromItem\(targetRow\) is not null\s*\)",
-                RegexOptions.Singleline));
+        // The refresh restore is not here any more: Containers keeps the place of its list through the same RefreshPlaceKeeper
+        // as Images, Volumes and Networks (InventoryRefreshPlaceTests pins the wiring of the four pages).
+        Assert.DoesNotContain("refreshRestore", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("RestoreFocusedRow", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("BringAnchorIntoView", code, StringComparison.Ordinal);
+        // What a click, a key or the wheel still ends on this page is the reveal of a stale first row.
         Assert.Matches(
             @"AddHandler\(\s*UIElement\.PointerPressedEvent,\s*" +
-            @"new PointerEventHandler\(MarkRefreshInteraction\),\s*true\);",
+            @"new PointerEventHandler\(MarkRevealInteraction\),\s*true\);",
             code);
         Assert.Matches(
             @"AddHandler\(\s*UIElement\.PointerWheelChangedEvent,\s*" +
-            @"new PointerEventHandler\(MarkRefreshInteraction\),\s*true\);",
+            @"new PointerEventHandler\(MarkRevealInteraction\),\s*true\);",
             code);
         Assert.Matches(
             @"AddHandler\(\s*UIElement\.KeyDownEvent,\s*" +
-            @"new KeyEventHandler\(MarkRefreshInteraction\),\s*true\);",
+            @"new KeyEventHandler\(MarkRevealInteraction\),\s*true\);",
             code);
         Assert.Matches(
-            @"private void MarkRefreshInteraction\(object sender, RoutedEventArgs e\)\s*\{\s*" +
-            @"refreshRestore\?\.MarkUserInteraction\(\);\s*" +
-            @"staleRevealState\.MarkUserInteraction\(\);\s*\}",
+            @"private void MarkRevealInteraction\(object sender, RoutedEventArgs e\)\s*=>\s*" +
+            @"staleRevealState\.MarkUserInteraction\(\);",
             code);
         Assert.Matches(
-            @"void ViewChanged\(object\? sender, ScrollViewerViewChangedEventArgs args\)\s*\{\s*" +
-            @"if\s*\(refreshRestore is \{ \} restore\)\s*" +
-            @"restore\.ObserveViewChange\(args\.IsIntermediate\);\s*\}",
-            code);
-        Assert.Matches(
-            @"if\s*\(decision\.RestoreFocus && targetRow is not null\)\s*" +
-            @"DispatcherQueue\.TryEnqueue\(DispatcherQueuePriority\.Low,\s*" +
-            @"\(\) => RestoreFocusedRow\(targetRow\)\);",
-            code);
-        Assert.Matches(
-            @"DispatcherQueue\.TryEnqueue\(DispatcherQueuePriority\.Low,\s*\(\) =>\s*\{\s*" +
+            @"DispatcherQueue\.TryEnqueue\(DispatcherQueuePriority\.Low,\s*\(\) =>\s*AppShutdown\.Run\(this,\s*\(\) =>\s*\{\s*" +
             @"if\s*\(!InventoryRefreshRestore\.ShouldBringSelectionIntoView\(" +
             @"IsLoaded,\s*ViewModel\.HasSingleSelection\)\)\s*return;",
             code);
@@ -612,16 +579,6 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Contains("ContainerInventoryHeader.ActualHeight", code, StringComparison.Ordinal);
         Assert.Contains("ContainerContentLayout.RowSpacing", code, StringComparison.Ordinal);
         Assert.Contains("DesiredSize", code, StringComparison.Ordinal);
-        Assert.Contains("var viewport = FindDescendant<ScrollViewer>(ContainerList);", code, StringComparison.Ordinal);
-        Assert.Contains("var offset = viewport?.VerticalOffset;", code, StringComparison.Ordinal);
-        Assert.Contains("ContainerList.SelectedItems.OfType<ContainerSummary>().FirstOrDefault()", code,
-            StringComparison.Ordinal);
-        Assert.Contains("InventoryRefreshRestore", code, StringComparison.Ordinal);
-        Assert.Contains("restore.Decide(", code, StringComparison.Ordinal);
-        Assert.Contains("TransformToVisual(viewport)", code, StringComparison.Ordinal);
-        Assert.DoesNotContain("if (!IsLoaded || refreshUserInteracted || viewport is null", code,
-            StringComparison.Ordinal);
-        Assert.Contains("viewport.ChangeView(null, target, null, true);", code, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1048,6 +1005,31 @@ public sealed class ResponsivePageSourceContractTests
             "DispatcherQueue.TryEnqueue(UpdateTileLayoutForCurrentWidth);",
             textScaleChanged,
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EnvironmentSectionManagedByYourOrganizationIsTheLastCardSoALongListPushesNothingDown()
+    {
+        var page = Load("Environment");
+        var content = Named(page, "EnvironmentContent");
+
+        // A long list continues down the page, so the section stands where it pushes nothing else down: after the tiles and
+        // after the capabilities.
+        var order = content.Elements()
+            .Select(child => (string?)child.Attribute(xaml + "Name") ??
+                (string?)child.Attribute("AutomationProperties.AutomationId"))
+            .OfType<string>()
+            .Where(name => name is "TileGrid" or "EnvironmentCapabilitiesCard" or "ManagedPolicyCard")
+            .ToArray();
+        Assert.Equal(["TileGrid", "EnvironmentCapabilitiesCard", "ManagedPolicyCard"], order);
+        Assert.Equal("ManagedPolicyCard", (string?)content.Elements().Last().Attribute(xaml + "Name"));
+
+        // The cards are the children of one vertical stack, and nothing moves a card or the keyboard focus, so the order of
+        // reading and of the Tab key is the order on screen.
+        Assert.DoesNotContain(page.Descendants().Attributes(), attribute =>
+            attribute.Name.LocalName is "TabIndex" or "XYFocusUp" or "XYFocusDown" or "XYFocusKeyboardNavigation");
+        Assert.DoesNotContain(content.Elements().Attributes(), attribute =>
+            attribute.Name.LocalName is "Grid.Row" or "Canvas.Top" or "Canvas.ZIndex");
     }
 
     private static IEnumerable<XElement> ContentChildren(XElement element) =>

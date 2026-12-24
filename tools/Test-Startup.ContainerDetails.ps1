@@ -190,7 +190,7 @@ function Assert-ContainerStart {
     }
     Invoke-Button 'PrimaryButton'
     $containerStartId = [string]::new([char] 'a', 64)
-    $expectedStartStatus = Get-ResourceValue 'ContainersStartSucceeded'
+    $expectedStartStatus = Get-OutcomeText 'ContainersStartSucceeded'
     $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     $observedStartSucceeded = $false
     $lastStateDiagnostic = '<unset>'
@@ -203,19 +203,18 @@ function Assert-ContainerStart {
             } else {
                 By-Id "ContainerStateCell_$containerStartId"
             }
-            $status = By-Id 'ContainerActionStatus'
+            $status = By-Id 'ContainersOutcome'
             $stateDiagnostic = if ($state) {
                 "$($state.Current.AutomationId)=$($state.Current.Name)"
             } else { '<missing>' }
-            $statusDiagnostic = if ($status) {
-                Read-ElementText $status
-            } else { '<missing>' }
+            $statusDiagnostic = if (Test-ElementText $status $expectedStartStatus) { $expectedStartStatus }
+                elseif ($status) { '<another result>' } else { '<missing>' }
             if ($stateDiagnostic -cne $lastStateDiagnostic) {
                 Write-Host "DIAG: Container Start state changed: $stateDiagnostic"
                 $lastStateDiagnostic = $stateDiagnostic
             }
             if ($statusDiagnostic -cne $lastStatusDiagnostic) {
-                Write-Host "DIAG: ContainerActionStatus changed: $statusDiagnostic"
+                Write-Host "DIAG: ContainersOutcome changed: $statusDiagnostic"
                 $lastStatusDiagnostic = $statusDiagnostic
             }
             if ($state -and $state.Current.Name -ceq 'Running' -and $status -and
@@ -236,18 +235,266 @@ function Assert-ContainerStart {
                         'ContainerStateCell_', [StringComparison]::Ordinal)
                 } |
                 ForEach-Object { "$($_.Current.AutomationId)=$($_.Current.Name)" })
-        $status = By-Id 'ContainerActionStatus'
-        $statusText = if ($status) {
-            Read-ElementText $status
-        } else { '<missing>' }
-        Write-Host "DIAG: Container Start timeout. State cells: $($stateNames -join ', '). Action status: $statusText"
-        throw "Timed out waiting for the Start success outcome. State cells: $($stateNames -join ', '). Action status: $statusText"
+        Write-Host "DIAG: Container Start timeout. State cells: $($stateNames -join ', '). Result: $lastStatusDiagnostic"
+        throw "Timed out waiting for the Start success outcome. State cells: $($stateNames -join ', '). Result: $lastStatusDiagnostic"
     }
+    Assert-OperationOutcome 'ContainersOutcome' 'Success' $expectedStartStatus (Get-OutcomeText 'OutcomeRefreshed') 'container Start'
     $trace += ',gate:ContainerCreateStartStopDelete,info,container-start,gate:Inventory,info,containers,images'
     Assert-Calls 4 $trace
     Write-Host "PASS: row and details offered Start; one exact Start produced an observed Running refresh with no Restart; $trace"
 }
 
+
+# What the place of a health word says about its icon. The inset is how far the word starts after the other values, in DIP. The
+# icon is text in the icon font, in a column of its own, and the app leaves a gap of 8 DIP behind it (PodWinPropertyGlyphMargin),
+# so the width of the icon that a person sees is the inset less that gap. It grows with the text size, as the word does: at 200%
+# text it is 32 DIP wide, and an icon that kept its 16 DIP would stand as a tiny icon beside a large word. A state without an icon
+# has no column, so its word lines up with the other values. The result is what is wrong, or nothing.
+function Get-HealthIconProblem([double] $InsetDip, [bool] $HasIcon, [double] $TextScale) {
+    $gapDip = 8
+    if (-not $HasIcon) {
+        if ([Math]::Abs($InsetDip) -gt 1) { return 'it has no icon, so its word has to line up with them.' }
+        return
+    }
+    $iconDip = $InsetDip - $gapDip
+    # Text below 100% asks no more than 100% does. Math.Max would round a scale like 1.5 to a whole number here.
+    $scale = if ($TextScale -gt 1) { $TextScale } else { 1.0 }
+    $smallestDip = 12 * $scale
+    if ($iconDip -lt $smallestDip) {
+        return ('its icon is {0:F1} DIP wide, and at this text size it has to be at least {1:F1} DIP wide to grow with the word.' -f $iconDip, $smallestDip)
+    }
+}
+
+# One container for each health state. Overview names the state in a word. The failures in a row and the time of the last
+# check appear only when the inspect data has a health result. What the health command printed is on no screen.
+function Assert-ContainerHealthDetails([string] $Trace) {
+    $language = Get-SmokeResourceLanguage
+    $notReported = Get-ResourceValue 'ContainerDetailsNotReported' $language
+    $redacted = Get-ResourceValue 'SensitiveValueRedacted' $language
+    $inspectJsonName = Get-ExpectedUiText (Get-ResourceValue 'ContainerDetailsJson.AutomationProperties.Name' $language)
+    # Read while the main window is the only thing on screen: the details dialogs that follow cover it.
+    $nativeScale = Get-NativeScale
+    $healthContainers = @(
+        @{ Name = 'smoke-web-healthy'; Id = ('5' * 64); Word = 'ContainersHealthHealthy'; Failures = '0'; LastCheck = 'time'; HasOutput = $true; Icon = $true },
+        @{ Name = 'smoke-web-unhealthy'; Id = ('6' * 64); Word = 'ContainersHealthUnhealthy'; Failures = '3'; LastCheck = 'time'; HasOutput = $true; Icon = $true },
+        @{ Name = 'smoke-web-starting'; Id = ('7' * 64); Word = 'ContainersHealthStarting'; Failures = '0'; LastCheck = 'none'; HasOutput = $false; Icon = $true },
+        @{ Name = 'smoke-web-unreported'; Id = ('8' * 64); Word = 'ContainerDetailsNotReported'; Failures = $null; LastCheck = $null; HasOutput = $false; Icon = $false },
+        @{ Name = 'smoke-web-stopped'; Id = ('9' * 64); Word = 'ContainerDetailsHealthNotRunning'; Failures = '0'; LastCheck = 'time'; HasOutput = $true; Icon = $false }
+    )
+    foreach ($healthContainer in $healthContainers) {
+        $containerName = [string] $healthContainer.Name
+        Set-UiValue 'ContainerFilter' $containerName "the container filter for $containerName"
+        Invoke-Button ('ContainerDetails_' + $healthContainer.Id)
+        $Trace += ',gate:Inspect,info,inspect'
+        Assert-Calls 2 $Trace
+        $expectedWord = Get-ResourceValue $healthContainer.Word $language
+        $healthValue = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageValue_Health' } "the health value of $containerName"
+        $healthText = Read-ElementText $healthValue
+        if ($healthText -cne $expectedWord) {
+            throw "The health of $containerName reads '$healthText' instead of '$expectedWord'."
+        }
+        # The word and its icon stay inside the dialog, in every language and at every text size.
+        $healthCard = Get-DialogCardRect (Get-DialogParts)
+        Assert-VisibleBounds $healthValue $healthCard.Rect "the health value of $containerName in the details dialog"
+        # A word is never broken in the middle: the text has no more lines than it has words. A value that doesn't expose its
+        # lines is skipped, because its bounds were checked above.
+        $healthPattern = $null
+        if ($healthValue.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref] $healthPattern)) {
+            $healthLines = @($healthPattern.DocumentRange.GetBoundingRectangles() | Where-Object { -not $_.IsEmpty } |
+                ForEach-Object { [Math]::Round($_.Top) } | Sort-Object -Unique).Count
+            $healthWords = @($expectedWord -split '\s+' | Where-Object { $_ }).Count
+            if ($healthLines -gt $healthWords) {
+                throw "The health of $containerName ('$healthText') takes $healthLines lines for $healthWords word(s), so a word is broken in the middle."
+            }
+        }
+        Save-DetailsScreenshot "details-health-$($healthContainer.Name)"
+        # The icon has a column of its own. A state with an icon starts its word after the icon, and a state without one lines up
+        # with the other values. Both values are read again in view, because bringing the state into view can move the health.
+        $stateValue = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageValue_State' } "the state value of $containerName"
+        $healthValue = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageValue_Health' } "the health value of $containerName, beside the state" -PreserveFocus
+        $stateRect = $stateValue.Current.BoundingRectangle
+        $healthRect = $healthValue.Current.BoundingRectangle
+        if ($stateRect.IsEmpty -or $healthRect.IsEmpty) {
+            throw "The state and the health of $containerName can't be measured together: the state is $stateRect and the health is $healthRect."
+        }
+        $insetDip = ($healthRect.Left - $stateRect.Left) / $nativeScale.Rasterization
+        $iconProblem = Get-HealthIconProblem $insetDip ([bool] $healthContainer.Icon) $nativeScale.Text
+        if ($iconProblem) {
+            throw ('The health word of {0} starts {1:F1} DIP after the other values, but {2}' -f $containerName, $insetDip, $iconProblem)
+        }
+        if ($null -eq $healthContainer.Failures) {
+            if ((By-Id 'ContainerDetailsRuntimeImageValue_HealthFailures') -or
+                (By-Id 'ContainerDetailsRuntimeImageValue_HealthLastCheck')) {
+                throw "The details of $containerName show failures or a last check, but its inspect data has no health result."
+            }
+        }
+        else {
+            $failuresValue = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageValue_HealthFailures' } "the failures in a row of $containerName"
+            $failuresText = Read-ElementText $failuresValue
+            if ($failuresText -cne $healthContainer.Failures) {
+                throw "The failures in a row of $containerName read '$failuresText' instead of '$($healthContainer.Failures)'."
+            }
+            $lastCheckValue = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageValue_HealthLastCheck' } "the last health check of $containerName"
+            $lastCheckText = Read-ElementText $lastCheckValue
+            if ($healthContainer.LastCheck -ceq 'time') {
+                if ($lastCheckText -ceq $notReported -or $lastCheckText -match '^\d{4}-\d{2}-\d{2}T') {
+                    throw "The last health check of $containerName reads '$lastCheckText' instead of a local time."
+                }
+            }
+            elseif ($lastCheckText -cne $notReported) {
+                throw "The last health check of $containerName reads '$lastCheckText' instead of '$notReported'."
+            }
+        }
+        Select-DialogTab 'ContainerDetailsInspectTab'
+        $healthJson = Wait-ForUi { By-Name $inspectJsonName } "the inspect JSON of $containerName"
+        $healthJsonText = Read-ElementText $healthJson
+        if ($healthJsonText.Contains('synthetic-health-output-secret')) {
+            throw "The inspect JSON of $containerName shows what its health command printed."
+        }
+        if ($healthContainer.HasOutput -and -not $healthJsonText.Contains('"Output": "' + $redacted + '"')) {
+            throw "The inspect JSON of $containerName does not hide the health command output behind '$redacted'."
+        }
+        Invoke-Button 'CloseButton' -DialogFooter
+        $null = Wait-ForUi { -not (By-Id 'ContainerDetailsTabs') } "the details of $containerName to close"
+        $Trace += ',details:closed'
+        Assert-Calls 2 $Trace
+    }
+    Set-UiValue 'ContainerFilter' '' 'the cleared container filter'
+    Write-Host "PASS: Overview shows Healthy, Unhealthy, Starting, Not reported and Not running with their failures and last check, and no health output; $Trace"
+}
+
+# The health states of Details in the language of the run (-Language), where the words are longer than in English: each
+# one, with its icon, has to fit the state column. The rest of Details is checked in English by Assert-ContainerDetails.
+function Assert-ContainerDetailsInLanguage {
+    (Wait-ForUi { By-Id 'NavigateContainers' } 'the Containers navigation item').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    (Open-SessionPickerReady).GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name 'UI smoke' } 'fake session').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'ConnectButton'
+    Invoke-Button 'PrimaryButton'
+    $trace = $connectedTrace
+    Assert-Calls 2 $trace
+    Assert-ContainerHealthDetails $trace
+    Write-Host "PASS: the health states of Details in $(Get-SmokeResourceLanguage) fit the state column; $(Get-UiDiagnosticItemStatus)"
+}
+
+function Get-LogToggleState($Toggle) {
+    [string] $Toggle.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState
+}
+
+# The toggle pattern is what assistive technology uses; it raises no Click, so this proves the Checked and Unchecked path.
+function Switch-LogToggle([string] $Id, [string] $Description) {
+    $toggle = Wait-InViewport { By-Id $Id } $Description
+    $toggle.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+}
+
+function Wait-LogOutput([string] $Description, [scriptblock] $Predicate) {
+    $outputName = 'Container log output with standard output and standard error labels'
+    Wait-ForUi {
+        $output = By-Name $outputName
+        if ($output -and (& $Predicate (Read-ElementText $output))) { $output }
+    } $Description
+}
+
+function Wait-LogMatchCount([string] $Expected, [string] $Description) {
+    Wait-ForUi {
+        $count = By-Name 'Log search match count'
+        if ($count -and (Read-ElementText $count) -ceq $Expected) { $count }
+    } $Description
+}
+
+# The count sits beside the search box. A box that the dialog has to scroll to is in view only after the scroll has settled, so
+# the wait is for the count to be on screen, not for one look at it.
+function Wait-LogMatchCountOnScreen([string] $Expected, [string] $Description) {
+    Wait-ForUi {
+        $count = By-Name 'Log search match count'
+        if ($count -and (Read-ElementText $count) -ceq $Expected -and -not $count.Current.IsOffscreen) { $count }
+    } $Description
+}
+
+# The filter changes only the view. The caller proves that it dispatched nothing to the fake runtime.
+function Assert-LogStreamFilters([string] $Opening) {
+    $stdoutToggle = Wait-InViewport { By-Id 'ContainerLogsStdoutToggle' } "stdout stream toggle ($Opening)"
+    $stderrToggle = Wait-InViewport { By-Id 'ContainerLogsStderrToggle' } "stderr stream toggle ($Opening)"
+    if ($stdoutToggle.Current.Name -cne 'Show stdout lines' -or $stderrToggle.Current.Name -cne 'Show stderr lines') {
+        throw "The stream toggles were named '$($stdoutToggle.Current.Name)' and '$($stderrToggle.Current.Name)'."
+    }
+    if ((Get-LogToggleState $stdoutToggle) -cne 'On' -or (Get-LogToggleState $stderrToggle) -cne 'On') {
+        throw 'Both stream toggles must start on.'
+    }
+    $copy = Wait-InViewport { By-Id 'ContainerLogsCopy' } "unfiltered Copy action ($Opening)"
+    if ($copy.Current.Name -cne 'Copy displayed logs') { throw "Unfiltered Copy was named '$($copy.Current.Name)'." }
+
+    Switch-LogToggle 'ContainerLogsStdoutToggle' "stdout stream toggle to hide stdout ($Opening)"
+    $null = Wait-LogOutput "only stderr after hiding stdout ($Opening)" {
+        param($text) $text.Contains('[stderr] smoke-web diagnostic: needle') -and -not $text.Contains('[stdout]')
+    }
+    $null = Wait-LogMatchCount '1 match' "one search match after hiding stdout ($Opening)"
+    $null = Wait-ForUi {
+        $element = By-Id 'ContainerLogsCopy'
+        if ($element -and $element.Current.Name -ceq 'Copy filtered logs') { $element }
+    } "the Copy filtered action name ($Opening)"
+    $null = Wait-ForUi { By-Name 'Copy filtered' } "the visible Copy filtered label ($Opening)"
+    $null = Wait-ForUi {
+        $element = By-Id 'ContainerLogsSave'
+        if ($element -and $element.Current.Name -ceq 'Save filtered logs to a file') { $element }
+    } "the Save filtered action name ($Opening)"
+    $null = Wait-ForUi { By-Name 'Save filtered' } "the visible Save filtered label ($Opening)"
+    Save-DetailsScreenshot "details-logs-filtered-$Opening"
+
+    # Turning the last stream off is refused, and the toggle goes back to on.
+    Switch-LogToggle 'ContainerLogsStderrToggle' "stderr stream toggle, the last one on ($Opening)"
+    $null = Wait-ForUi {
+        $element = By-Id 'ContainerLogsStderrToggle'
+        $element -and (Get-LogToggleState $element) -ceq 'On'
+    } "the last stream toggle staying on ($Opening)"
+    $null = Wait-LogOutput "the stderr line still shown after the refused toggle ($Opening)" {
+        param($text) $text.Contains('[stderr] smoke-web diagnostic: needle') -and -not $text.Contains('[stdout]')
+    }
+
+    Switch-LogToggle 'ContainerLogsStdoutToggle' "stdout stream toggle to show stdout again ($Opening)"
+    Switch-LogToggle 'ContainerLogsStderrToggle' "stderr stream toggle to hide stderr ($Opening)"
+    $null = Wait-LogOutput "only stdout after hiding stderr ($Opening)" {
+        param($text) $text.Contains('[stdout] smoke-web ready: needle') -and -not $text.Contains('[stderr]')
+    }
+    $null = Wait-LogMatchCount '1 match' "one search match after hiding stderr ($Opening)"
+
+    Switch-LogToggle 'ContainerLogsStderrToggle' "stderr stream toggle to show both streams ($Opening)"
+    $null = Wait-LogOutput "both streams after turning stderr on ($Opening)" {
+        param($text) $text.Contains('[stdout] smoke-web ready: needle') -and $text.Contains('[stderr] smoke-web diagnostic: needle')
+    }
+    $null = Wait-LogMatchCount '2 matches' "two search matches with both streams ($Opening)"
+    $null = Wait-ForUi {
+        $element = By-Id 'ContainerLogsCopy'
+        if ($element -and $element.Current.Name -ceq 'Copy displayed logs') { $element }
+    } "the unfiltered Copy action name again ($Opening)"
+    Write-Host "PASS: stdout and stderr toggles filtered the view, kept one stream on, named Copy and Save filtered, and changed nothing else ($Opening)."
+}
+
+# The rows of the Runtime and image card come from an ItemsRepeater, which holds only the rows near the part of the Overview that
+# shows, and UI Automation does not see the rows that it does not hold. After the published ports the dialog shows a part far from
+# the first rows, and the Created row stayed out of the tree for the whole wait (hosted run of 4507de07 at 200% text with High
+# Contrast, second opening). A person scrolls up to read it, so this lookup does the same when the row is missing: it asks the
+# Overview to go to its top and answers nothing, and the wait that called it looks again until the row is on screen and has
+# settled. A row that the card holds is returned as it is, and the Overview is not moved.
+function Find-RuntimeImageRow([string] $Id) {
+    $row = By-Id $Id
+    if ($row) { return $row }
+    try {
+        $card = By-Id 'ContainerDetailsRuntimeImageCard'
+        $viewer = if ($card) { Get-ScrollViewport $card }
+        $scroll = $null
+        if ($viewer -and $viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+                $scroll.Current.VerticallyScrollable -and $scroll.Current.VerticalScrollPercent -gt 0) {
+            Write-Host "NOTE: RuntimeImageRowNotHeld; Id=$Id; OverviewScrolledToTop"
+            $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+        }
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
+}
 
 function Assert-ContainerDetails {
     (Wait-ForUi { By-Id 'NavigateSettings' } 'Settings navigation').
@@ -284,6 +531,7 @@ function Assert-ContainerDetails {
             ContainerDetailsRuntimeImageValue_Id = 'smoke-contai'
             ContainerDetailsRuntimeImageValue_Image = 'example.invalid/podwin/smoke:fixture'
             ContainerDetailsRuntimeImageValue_State = 'Running'
+            ContainerDetailsRuntimeImageValue_Health = (Get-ResourceValue 'ContainerDetailsHealthNoCheck')
             ContainerDetailsRuntimeImageValue_User = 'synthetic-user'
             ContainerDetailsRuntimeImageValue_WorkingDirectory = '/synthetic'
             ContainerDetailsNetworkingMountsValue_Ports = '5432/tcp, 80/tcp'
@@ -324,7 +572,7 @@ function Assert-ContainerDetails {
             throw 'Published ports did not default the browser URL scheme to http.'
         }
         $created = Wait-InViewport {
-            By-Id 'ContainerDetailsRuntimeImageValue_Created'
+            Find-RuntimeImageRow 'ContainerDetailsRuntimeImageValue_Created'
         } 'localized Created value'
         if ((Read-ElementText $created).Contains('T00:00:00Z')) {
             throw 'Container created time was not localized.'
@@ -547,8 +795,8 @@ function Assert-ContainerDetails {
             $element -and $element.Current.HasKeyboardFocus
         } 'invalid Since must move focus to the Since box'
         $null = Wait-ForUi {
-            $status = Visible-Name 'Log action status'
-            if (-not $status) { return $null }
+            $status = By-Id 'ContainerLogsOptionsStatus'
+            if (-not $status -or $status.Current.IsOffscreen) { return $null }
             try {
                 $text = $status.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(-1)
             } catch {
@@ -600,26 +848,30 @@ function Assert-ContainerDetails {
         } 'enabled container logs Copy action after Follow'
         Invoke-Button 'ContainerLogsCopy'
         $null = Wait-ForUi {
-            $status = Visible-Name 'Log action status'
-            if (-not $status) { return $null }
+            $status = By-Id 'ContainerLogsActionStatus'
+            if (-not $status -or $status.Current.IsOffscreen) { return $null }
             if ((Read-ElementText $status).Trim() -eq 'Acknowledge the secrets warning before copying or saving logs.') {
                 $status
             }
         } 'secrets acknowledgment export warning'
         $acknowledgment = Wait-InViewport { By-Id 'ContainerLogsSecretsAcknowledgment' } 'logs export acknowledgment'
         $acknowledgment.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
-        $null = Wait-ForUi { -not (Visible-Name 'Log action status') } 'cleared secrets acknowledgment export warning'
+        $null = Wait-ForUi {
+            $status = By-Id 'ContainerLogsActionStatus'
+            -not ($status -and -not $status.Current.IsOffscreen)
+        } 'cleared secrets acknowledgment export warning'
         Assert-Calls 2 $trace
-        $search = Wait-ForUi {
+        $null = Wait-ForUi {
             $element = By-Id 'ContainerLogsSearch'
             if ($element -and $element.Current.IsEnabled) { $element }
         } 'Container logs search after Follow'
+        # A person scrolls to the box before they type in it. The acknowledgment above left the dialog scrolled to the end of
+        # the Logs section, and typing in a box that is out of view makes the dialog scroll to it while the count appears.
+        $search = Wait-InViewport { By-Id 'ContainerLogsSearch' } 'Container logs search box before typing'
         $search.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('needle')
-        $matchCount = Wait-ForUi {
-            $element = By-Name 'Log search match count'
-            if ($element -and (Read-ElementText $element) -eq '2 matches') { $element }
-        } 'two highlighted log search matches'
-        if ($matchCount.Current.IsOffscreen) { throw 'The log match count is offscreen.' }
+        $null = Wait-LogMatchCountOnScreen '2 matches' 'two highlighted log search matches on screen'
+        Assert-Calls 2 $trace
+        Assert-LogStreamFilters $opening
         Assert-Calls 2 $trace
         Save-DetailsScreenshot "details-logs-follow-$opening"
         $stop = By-Id 'ContainerLogsStop'
@@ -658,11 +910,11 @@ function Assert-ContainerDetails {
         $naturalEndStop.SetFocus()
         Assert-FocusedId 'ContainerLogsStop' 'Stop focus before natural stream end'
         $null = Wait-ForUi {
-            $status = By-Name 'Log stream status'
-            if ($status -and -not $status.Current.IsOffscreen -and
-                (Read-ElementText $status).Trim() -ceq 'Log stream ended') { $status }
+            $status = By-Id 'ContainerLogsState'
+            if ($status -and (Read-ElementText $status).Trim() -ceq 'Log stream ended') { $status }
         } 'completed status after natural stream end'
         Assert-FocusedId 'ContainerLogsFollow' 'Follow focus after natural stream end'
+        Assert-LogFollowAndStateInView 'Log stream ended' "NaturalEnd-$opening"
         $naturalEndTimer = Wait-ContainerLogTimerStatus 'ContainerDetailsHeaderClose' "NaturalEnd-$opening"
         if ($naturalEndTimer.Ticks -le $stoppedStableTimer.Ticks -or $naturalEndTimer.Running) {
             Throw-LogTimerFailure "NaturalEnd-$opening" 'NaturalEndTimerDidNotStop' `
@@ -670,6 +922,37 @@ function Assert-ContainerDetails {
         }
         Assert-Calls 2 $trace
         Write-Host "PASS: focused Stop reached Completed and handed focus to Follow when the stream ended naturally ($opening)."
+        # A container with a terminal sends everything to stdout. Stderr alone then shows nothing, and the view says why.
+        $optionsPattern.Expand()
+        $null = Wait-ForUi { $optionsPattern.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Expanded } 'expanded container log options for the terminal-style stream'
+        $terminalSince = Wait-InViewport { By-Id 'ContainerLogsSince' } 'Container logs Since for the terminal-style stream'
+        $terminalSince.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('2031-01-02T03:04:05Z')
+        $optionsPattern.Collapse()
+        $null = Wait-ForUi { $optionsPattern.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Collapsed } 'collapsed container log options for the terminal-style stream'
+        Invoke-Button 'ContainerLogsFollow'
+        $trace += ',gate:Logs,info,logs:follow'
+        Assert-Calls 2 $trace
+        $null = Wait-LogOutput "the stdout-only line of the terminal-style stream ($opening)" {
+            param($text) $text.Contains('[stdout] smoke-web ready: needle') -and -not $text.Contains('[stderr]')
+        }
+        Switch-LogToggle 'ContainerLogsStdoutToggle' "stdout stream toggle to show stderr alone ($opening)"
+        $terminalNote = Wait-ForUi {
+            $element = By-Id 'ContainerLogsFilterNote'
+            if ($element -and -not $element.Current.IsOffscreen) { $element }
+        } "the empty stderr view note ($opening)"
+        $terminalNoteText = (Read-ElementText $terminalNote).Trim()
+        if ($terminalNoteText -cne 'No stderr lines so far. A container that runs with a terminal (TTY) sends everything to stdout. Show stdout to see those lines.') {
+            throw "The empty stderr view note read '$terminalNoteText'."
+        }
+        Save-DetailsScreenshot "details-logs-terminal-hint-$opening"
+        Switch-LogToggle 'ContainerLogsStdoutToggle' "stdout stream toggle to show both streams again ($opening)"
+        $null = Wait-ForUi { -not (By-Id 'ContainerLogsFilterNote') } "the empty stderr view note to go away ($opening)"
+        $null = Wait-ForUi {
+            $status = By-Id 'ContainerLogsState'
+            if ($status -and (Read-ElementText $status).Trim() -ceq 'Log stream ended') { $status }
+        } "completed status after the terminal-style stream ($opening)"
+        Assert-Calls 2 $trace
+        Write-Host "PASS: stderr alone said that a container with a terminal sends everything to stdout, and the note went away with stdout back on ($opening)."
         foreach ($beforeInspectId in 'ContainerInspectorCommand', 'ContainerInspectorMounts') {
             $beforeInspect = By-Id $beforeInspectId
             if ($beforeInspect -and -not $beforeInspect.Current.IsOffscreen) {
@@ -792,7 +1075,8 @@ function Assert-ContainerDetails {
                 $null = Wait-ForUi { (Read-ElementText $json).Contains('SMOKE_TOKEN=synthetic-inspect-secret') } 'explicit reveal'
                 $null = Wait-ForUi {
                     $status = By-Id 'ContainerDetailsInspectStatus'
-                    if ($status -and $status.Current.Name -ceq 'Inspect status') {
+                    if ($status -and $status.Current.Name -ceq
+                        (Get-ExpectedUiText (Get-ResourceValue 'ContainerDetailsRevealed'))) {
                         $status
                     }
                 } 'sane reveal status'
@@ -853,5 +1137,6 @@ function Assert-ContainerDetails {
     $trace += ',details:closed'
     Assert-Calls 2 $trace
     Write-Host "PASS: reset details overview, three tabs, redaction and fake clipboard projections."
+    Assert-ContainerHealthDetails $trace
     Write-Host "PASS: Light details reveal and close/reopen reset; Windows clipboard untouched; $(Get-UiDiagnosticItemStatus)"
 }

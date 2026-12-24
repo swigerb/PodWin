@@ -24,55 +24,82 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Equal("{x:Bind ViewModel.IsStatusInfoVisible, Mode=OneWay}", (string?)infoBar.Attribute("IsOpen"));
     }
 
+    // The status beside the heading is never cut: it has no line limit and no ellipsis, and it wraps when the row it stands in
+    // is narrower than it is. (It used to be trimmed to one line, and it read "MCP..." next to a heading at large text.)
     [Fact]
-    public void McpBadgeKeepsOneLineAndExposesItsFullTextInATooltip()
+    public void McpBadgeNeverTrimsItsTextAndWrapsWhenTheRowIsNarrowerThanIt()
     {
         var page = Load();
         var badge = Assert.Single(page.Descendants(ui + "TextBlock"), element =>
         (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpBadge");
 
-        Assert.Equal("1", (string?)badge.Attribute("MaxLines"));
-        Assert.Equal("CharacterEllipsis", (string?)badge.Attribute("TextTrimming"));
-        Assert.Equal("{x:Bind ViewModel.McpBadgeText, Mode=OneWay}",
-        (string?)badge.Attribute("ToolTipService.ToolTip"));
+        Assert.Equal("Wrap", (string?)badge.Attribute("TextWrapping"));
+        Assert.Null(badge.Attribute("MaxLines"));
+        Assert.Null(badge.Attribute("TextTrimming"));
+        Assert.Equal("{x:Bind ViewModel.McpBadgeText, Mode=OneWay}", (string?)badge.Attribute("Text"));
     }
 
+    // The heading, the status and the action of the connection card stand in one WrapRow, as the toolbars of the pages do. Each
+    // keeps its natural width, whatever the text size or the language, and what doesn't fit moves to the next line, so the
+    // heading is not squeezed into a few letters per line and the status is not cut. The action stays at the end of the row
+    // when it shares it. No Grid column, no horizontal StackPanel around the status and no visual state decides how wide any of
+    // them may be. (Visual states that once moved the action never applied: they were declared on a Grid inside the page's
+    // ScrollViewer, and a page looks for its states on the root of its content, which is the ScrollViewer.)
     [Fact]
-    public void McpBadgeUsesAStarColumnSoItsBorderCanTrimWithinAvailableWidth()
+    public void TheHeadingTheMcpStatusAndTheActionShareOneWrapRowSoNoneIsSqueezedByAnother()
     {
         var page = Load();
-        var heading = Assert.Single(page.Descendants(ui + "Grid"), element =>
-            (string?)element.Attribute(xaml + "Name") == "AgentConnectionHeading");
-        var badgeContainer = Assert.Single(heading.Descendants(ui + "Border"), element =>
+        var header = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Name") == "AgentConnectionHeader");
+        var badgeContainer = Assert.Single(header.Descendants(ui + "Border"), element =>
             (string?)element.Attribute(xaml + "Name") == "AgentMcpBadgeContainer");
         var badge = Assert.Single(badgeContainer.Descendants(ui + "TextBlock"), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpBadge");
 
-        Assert.Equal("Auto,*", (string?)heading.Attribute("ColumnDefinitions"));
-        Assert.Equal("1", (string?)badgeContainer.Attribute("Grid.Column"));
-        Assert.Equal("Left", (string?)badgeContainer.Attribute("HorizontalAlignment"));
+        Assert.Equal("WrapRow", header.Name.LocalName);
+        Assert.Equal(
+            ["AgentSandboxesConnectionHeading", "AgentMcpBadgeContainer", "AgentConnectionActions"],
+            header.Elements().Select(child =>
+                (string?)child.Attribute(xaml + "Uid") ?? (string?)child.Attribute(xaml + "Name")));
+        Assert.Null(header.Attribute("ColumnDefinitions"));
+        Assert.All(header.Elements(), child => Assert.DoesNotContain(
+            child.Attributes(), attribute => attribute.Name.LocalName.StartsWith("Grid.", StringComparison.Ordinal)));
         Assert.DoesNotContain(
-            badge.Ancestors(ui + "StackPanel"),
-            ancestor => string.Equals(
-                (string?)ancestor.Attribute("Orientation"),
-                "Horizontal",
-                StringComparison.Ordinal));
+            badge.Ancestors().TakeWhile(ancestor => ancestor != header),
+            ancestor => ancestor.Name.LocalName == "Grid" ||
+                string.Equals((string?)ancestor.Attribute("Orientation"), "Horizontal", StringComparison.Ordinal));
+        Assert.Equal("{StaticResource PodWinPillStyle}", (string?)badgeContainer.Attribute("Style"));
+
+        // Only the action asks for the end of the row.
+        var atEnd = Assert.Single(page.Descendants(), element =>
+            element.Attributes().Any(attribute => attribute.Name.LocalName == "WrapRow.AlignEnd"));
+        Assert.Equal("AgentConnectionActions", (string?)atEnd.Attribute(xaml + "Name"));
+        Assert.Equal("True", atEnd.Attributes().Single(attribute => attribute.Name.LocalName == "WrapRow.AlignEnd").Value);
+        Assert.Same(atEnd, header.Elements().Last());
+
+        // The page has no visual state for the card and no code that lays it out: the row does.
+        Assert.DoesNotContain(
+            page.Descendants(), element => element.Name.LocalName.StartsWith("VisualState", StringComparison.Ordinal));
+        var code = SourceTree.ReadCode(@"src\PodWin.App\AgentSandboxesPage.xaml.cs");
+        foreach (var layoutCode in new[] { "GoToState", "UISettings", "TextScaleFactor" })
+            Assert.DoesNotContain(layoutCode, code, StringComparison.Ordinal);
     }
 
     [Fact]
     public void ConnectionActionsShareTheHeadingRowAndTheScopeUsesOneCaption()
     {
         var page = Load();
-        var headerGrid = page.Descendants(ui + "Grid").Single(element =>
+        var header = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute(xaml + "Name") == "AgentConnectionHeader");
-        var actions = Assert.Single(headerGrid.Elements(ui + "StackPanel"), element =>
+        Assert.Equal("WrapRow", header.Name.LocalName);
+        var actions = Assert.Single(header.Elements(ui + "StackPanel"), element =>
             (string?)element.Attribute(xaml + "Name") == "AgentConnectionActions");
         Assert.Contains(actions.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpEnable");
         Assert.Contains(actions.Descendants(), element =>
-            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpCopyConfig");
-        Assert.Contains(actions.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpDisable");
+        Assert.DoesNotContain(actions.Descendants(), element =>
+            ((string?)element.Attribute("AutomationProperties.AutomationId") ?? "").StartsWith("AgentMcpCopy", StringComparison.Ordinal));
         Assert.DoesNotContain(page.Descendants(ui + "InfoBar"), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesScopeInfo");
         var qualifier = Assert.Single(page.Descendants(), element =>
@@ -203,12 +230,10 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Equal(
             "{x:Bind ViewModel.McpEndpointPreview, Mode=OneWay}",
             (string?)endpoint.Attribute("ToolTipService.ToolTip"));
-        Assert.Contains(page.Descendants(), element =>
+        Assert.DoesNotContain(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpCopyConfig");
-        var rawToggle = Assert.Single(page.Descendants(), element =>
+        Assert.DoesNotContain(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpRawConfiguration");
-        Assert.Equal("{x:Bind ViewModel.ShowRawClientConfiguration, Mode=TwoWay}",
-            (string?)rawToggle.Attribute("IsOn"));
         Assert.DoesNotContain(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpClientConfiguration");
     }
@@ -314,9 +339,17 @@ public sealed class AgentSandboxesPageSourceContractTests
         var cancel = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute("Command") == "{x:Bind CancelCommand}");
         Assert.Equal("{x:Bind IsCancelable, Mode=OneWay}", (string?)cancel.Attribute("Visibility"));
-        Assert.Contains(page.Descendants(), element =>
-            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesRetainedNoticeText" &&
-            (string?)element.Attribute("AutomationProperties.LiveSetting") == "Polite");
+        // The notice is the InfoBar's own message, so it is read when the bar opens. The bar says nothing until its
+        // automation peer exists, so the page prepares the bar when it is built, as it does for the action result.
+        var notice = Assert.Single(page.Descendants(ui + "InfoBar"), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesRetainedNotice");
+        Assert.Equal("{x:Bind ViewModel.RetainedStorage.Notice, Mode=OneWay}", (string?)notice.Attribute("Message"));
+        Assert.Null(notice.Attribute("Title"));
+        Assert.DoesNotContain(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesRetainedNoticeText");
+        var pageCode = SourceTree.ReadCode(@"src\PodWin.App\AgentSandboxesPage.xaml.cs");
+        Assert.Contains("InfoBarVoice.Prepare(RetainedNotice)", pageCode, StringComparison.Ordinal);
+        Assert.Contains("InfoBarVoice.Prepare(AgentSandboxesLastAction)", pageCode, StringComparison.Ordinal);
         var copyPath = Assert.Single(page.Descendants(ui + "Button"), element =>
             (string?)element.Attribute("Click") == "CopyRetainedPath_Click");
         Assert.Equal("{x:Bind presentation:RetainedSandboxStorageItemViewModel.CopyPathAutomationId(Id)}",

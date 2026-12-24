@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using PodWin.Core;
+using PodWin.Core.Policy;
 
 namespace PodWin.Presentation;
 
@@ -16,7 +17,22 @@ public sealed record EnvironmentDiagnosticsInput(
     RuntimeSession? ConnectedSession,
     Inventory? Inventory,
     ContainerInventoryState InventoryState,
-    IReadOnlyList<EnvironmentCapabilitySummary> Capabilities);
+    IReadOnlyList<EnvironmentCapabilitySummary> Capabilities,
+    PolicyDiagnostics? Policy = null);
+
+/// <summary>
+/// The state of each WSL policy and nothing else. The type holds no registry name and no count, so a diagnostic text cannot
+/// carry one.
+/// </summary>
+public sealed record PolicyDiagnostics(
+    WslPolicyState Containers, WslPolicyState PrivilegedContainers, RegistryAllowlistState Registries)
+{
+    public static PolicyDiagnostics From(WslPolicySnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return new(snapshot.Containers.State, snapshot.PrivilegedContainers.State, snapshot.Registries.State);
+    }
+}
 
 public static class EnvironmentDiagnosticsText
 {
@@ -61,6 +77,12 @@ public static class EnvironmentDiagnosticsText
         if (input.PrerequisiteFailures.Count > 0)
             lines.Insert(9, Line(strings, "EnvironmentDiagnosticsPrerequisiteFailures",
                 string.Join(", ", input.PrerequisiteFailures.Select(failure => failure.ToString()))));
+        if (input.Policy is { } policy)
+        {
+            lines.Add(Line(strings, "EnvironmentDiagnosticsPolicyContainers", ManagedPolicyText.State(strings, policy.Containers)));
+            lines.Add(Line(strings, "EnvironmentDiagnosticsPolicyPrivileged", ManagedPolicyText.State(strings, policy.PrivilegedContainers)));
+            lines.Add(Line(strings, "EnvironmentDiagnosticsPolicyRegistries", ManagedPolicyText.Registries(strings, policy.Registries)));
+        }
         foreach (var capability in input.Capabilities)
         {
             lines.Add(Line(

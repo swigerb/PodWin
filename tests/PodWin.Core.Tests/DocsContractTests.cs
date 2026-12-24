@@ -15,11 +15,8 @@ public sealed class DocsContractTests
         var title = LocalizationTests.English.GetString(
             "DiscoveryRuntimeUnavailableTitle");
 
-        Assert.Contains($"**{title}**", troubleshooting);
-        Assert.Contains(
-            "shell-level architecture-specific notice (shown only when PodWin cannot recognize the processor architecture) replaces the prerequisite checklist",
-            troubleshooting);
-        Assert.Contains("hides **Check again**", troubleshooting);
+        Assert.Contains($"**{title}:**", troubleshooting);
+        Assert.Contains("could not recognize this PC's processor architecture", troubleshooting);
         Assert.DoesNotContain("runs natively on this Arm64 PC", troubleshooting);
     }
 
@@ -209,23 +206,10 @@ public sealed class DocsContractTests
     }
 
     [Fact]
-    public void LifecycleVerificationQualifiesPullInBothChannels()
-    {
-        var text = Flat(Read("docs", "session-lifecycle-verification.rst"));
-
-        Assert.DoesNotContain("shows no **Pull unavailable** notice", text);
-        Assert.DoesNotContain("shows **Pull unavailable** and", text);
-        Assert.Contains("shows no **Pull unavailable** warning", text);
-        Assert.Contains("In either build", text);
-        Assert.DoesNotContain("A Store build cannot create", text);
-    }
-
-    [Fact]
     public void RetainedSessionGuidanceMatchesMessagesStatesAndRunbookPrecedence()
     {
         var guide = Flat(Read("docs", "user-guide.rst"));
         var troubleshooting = Flat(Read("docs", "troubleshooting.rst"));
-        var runbook = Flat(Read("docs", "session-lifecycle-verification.rst"));
 
         foreach (var key in new[]
         {
@@ -234,15 +218,9 @@ public sealed class DocsContractTests
             "SessionStorageUnavailable"
         })
             Assert.Contains($"**{LocalizationTests.English.GetString(key)}**", troubleshooting);
-        foreach (var state in new[] { "**None**", "**Reusable**", "**Unusable**", "**Unknown**" })
+        foreach (var state in new[] { "**None:**", "**Reusable:**", "**Unusable**", "**Unknown:**" })
             Assert.Contains(state, guide);
         Assert.Contains("**Unusable** hides both Create session and Reconnect", guide);
-        Assert.Contains("**Retained PodWin session available** with Create hidden means go to step 9", runbook);
-        Assert.Contains("**Reusable** retained session hides **Create session**", runbook);
-        Assert.Contains("Store validates ``PodWinStore`` under the Store root", runbook);
-        Assert.Contains(
-            "**Retained PodWin session data cannot be reused** means stop and report instead",
-            runbook);
         Assert.DoesNotContain(
             "report the message with local diagnostic evidence",
             troubleshooting);
@@ -331,69 +309,39 @@ public sealed class DocsContractTests
     }
 
     [Fact]
-    public void GuideAndTroubleshootingDocumentRetainedSettingsAndManualRemoval()
+    public void TheGuideAndTroubleshootingSayWhatAnUninstallKeeps()
     {
         var guide = Flat(Read("docs", "user-guide.rst"));
         var troubleshooting = Flat(Read("docs", "troubleshooting.rst"));
-        const string legacy = @"%LOCALAPPDATA%\PodWin\settings.json";
 
-        Assert.Contains(@"%LOCALAPPDATA%\PodWin.Settings.Direct", guide);
-        Assert.Contains(@"%LOCALAPPDATA%\PodWin.Settings.Direct", troubleshooting);
-        Assert.Matches(@"(?i)do not delete[^.]*PodWin\.Sessions\.Direct", troubleshooting);
-        foreach (var text in new[] { guide, troubleshooting })
-        {
-            for (var index = text.IndexOf(legacy, StringComparison.Ordinal); index >= 0;
-                 index = text.IndexOf(legacy, index + legacy.Length, StringComparison.Ordinal))
-            {
-                var start = Math.Max(0, index - 120);
-                Assert.Contains("legacy", text.Substring(start, index - start), StringComparison.OrdinalIgnoreCase);
-            }
-        }
+        Assert.Contains("Windows removes them when you uninstall or reset PodWin", guide);
+        Assert.Contains("Both stay when you uninstall or reset PodWin", guide);
+        Assert.Contains("Windows removes both when you uninstall or reset PodWin", troubleshooting);
+        Assert.Contains(@"Do not delete ``%USERPROFILE%\.podwin`` as a settings reset, because it holds those disks.",
+            troubleshooting);
     }
 
     [Fact]
-    public void UserGuideDescribesTheUpdateSessionTerminationAndRetainedData()
+    public void UserGuideGivesExactSessionRemovalSteps()
     {
         var guide = Flat(Read("docs", "user-guide.rst"));
 
-        Assert.Contains(
-            "PodWin-owned session will be terminated before exit, with its disk and ownership record retained for Reconnect.",
-            guide,
-            StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "registration will be released for the update",
-            guide,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "No owned session is terminated unless you created or reconnected one in this run.",
-            guide,
-            StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void UserGuideGivesExactChannelSessionRemovalSteps()
-    {
-        var guide = Read("docs", "user-guide.rst");
-        var storeStart = guide.IndexOf("* **Microsoft Store:**", StringComparison.Ordinal);
-        var direct = Flat(guide[..storeStart]);
-        var store = Flat(guide[storeStart..]);
-
         AssertOrdered(
-            direct,
-            "To remove retained Direct session data:",
-            "1. Close or uninstall PodWin.",
-            "Use a read-only WSLc session list to confirm that ``PodWin`` is not registered.",
-            @"remove only the ``%LOCALAPPDATA%\PodWin.Sessions.Direct`` folder.");
-        AssertOrdered(
-            store,
-            "To remove retained Store session data:",
-            "1. Close or uninstall PodWin.",
-            "Use a read-only WSLc session list to confirm that ``PodWinStore`` is not registered.",
-            @"remove only the ``%USERPROFILE%\.podwin\PodWin.Sessions.Store`` folder.");
-        Assert.DoesNotContain(
-            "first remove only the exact ``PodWinStore`` registration through the supported WSLc process",
             guide,
-            StringComparison.Ordinal);
+            "To remove your PodWin session's data:",
+            "1. Close or uninstall PodWin.",
+            "Run ``wslc info`` in a terminal.",
+            "If it is still registered, do not remove any files.",
+            "Restart Windows and run ``wslc info`` again.",
+            "If your session is still listed after the restart, keep the folder and",
+            @"remove only the ``%USERPROFILE%\.podwin\PodWin.Sessions.Store`` folder.",
+            "Never remove the whole ``.podwin`` directory.");
+
+        // People look for the session by name, so the guide must use the names that the app gives it.
+        var setup = new SessionSetupViewModel(LocalizationTests.English, SessionResourceLimits.Persistence, []);
+        Assert.Contains($"Its name is ``{setup.Name}`` unless you chose another one.", guide);
+        Assert.Contains(
+            $"A session from an early version is named ``{PodWinChannelCapabilities.Store.LegacyOwnedSessionName}``.", guide);
     }
 
     [Fact]
@@ -411,7 +359,7 @@ public sealed class DocsContractTests
             troubleshooting,
             StringComparison.Ordinal);
         Assert.Contains(
-            "which Direct or Store file or folder to repair from the path in PodWin's error message",
+            "The path in PodWin's message tells you which file or folder to repair.",
             troubleshooting,
             StringComparison.Ordinal);
         Assert.DoesNotContain(
@@ -426,82 +374,6 @@ public sealed class DocsContractTests
             "Replace all child object permission entries",
             troubleshooting,
             StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void LifecycleVerificationUsesSingleSpacingBetweenSteps()
-    {
-        var verification = Read("docs", "session-lifecycle-verification.rst");
-
-        Assert.Contains(
-            "Choose **Connect**. **Pull image…** appears",
-            verification,
-            StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "Choose **Connect**.  **Pull image…** appears",
-            verification,
-            StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void RunBookQuotesOnlyShippedOwnedSessionResourceText()
-    {
-        var runbook = Flat(Read("docs", "session-lifecycle-verification.rst"));
-        var resources = LocalizationTests.resources;
-        string[] resourceKeys =
-        [
-            "OwnedSessionExitTitle",
-            "OwnedSessionExitExplanation",
-            "OwnedSessionExitConfirm",
-            "OwnedSessionUnknownExitTitle",
-            "OwnedSessionObserveTitle",
-            "OwnedSessionStateStopped",
-            "OwnedSessionStateRunning",
-            "SessionLaunchConsentDeclined",
-            "SessionLaunchWorking",
-            "SessionLaunchReadyForObservation",
-            "SessionLaunchOutcomeUnknown",
-            "SessionLaunchOutcomeUnknownRecovery",
-            "SessionLaunchTerminating",
-            "SessionLaunchCreateConnectTitle",
-            "SessionLaunchReconnectConnectTitle",
-            "SessionLaunchTerminateTitle",
-            "SessionLaunchTerminateConfirm",
-            "SessionStatusWslcUnknown",
-            "SessionStatusNone",
-            "SessionStatusUnavailable",
-            "SessionStatusCheckingWslc",
-            "SessionStatusStopped",
-            "SessionStatusStoppedStale",
-            "SessionFlyoutBadgeDetachedStopped",
-            "ImagePullDialogUnavailable.Title",
-        ];
-
-        foreach (var key in resourceKeys)
-            Assert.Contains(Flat(resources[key]), runbook, StringComparison.Ordinal);
-
-        Assert.DoesNotContain(
-            "Closing releases PodWin's owner of '{0}' (ID {1})",
-            runbook,
-            StringComparison.Ordinal);
-
-        var normalizedResourceValues = resources.Values
-            .Select(NormalizeQuotedResourceText)
-            .ToHashSet(StringComparer.Ordinal);
-        var recordingLabels = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "could not be run",
-            "not applicable",
-        };
-        foreach (Match quote in Regex.Matches(runbook, @"""([^""\r\n]+)"""))
-        {
-            var text = quote.Groups[1].Value.Trim();
-            if (recordingLabels.Contains(text))
-                continue;
-            Assert.True(
-                normalizedResourceValues.Contains(NormalizeQuotedResourceText(text)),
-                $"The run book quotes text absent from Resources.resw: {text}");
-        }
     }
 
     [Fact]
@@ -546,63 +418,140 @@ public sealed class DocsContractTests
     }
 
     [Fact]
-    public void UserGuideUsesThreeStepSandboxRemovalPattern()
+    public void UserGuideGivesExactSandboxRemovalSteps()
     {
         var guide = Flat(Read("docs", "user-guide.rst"));
-        var storeStart = guide.IndexOf(
-            "Consented agent sandboxes use separate per-sandbox directories",
-            StringComparison.Ordinal);
-        var generalStart = guide.IndexOf(
-            "Sandbox storage is channel-specific:",
-            StringComparison.Ordinal);
-        Assert.True(storeStart >= 0);
-        Assert.True(generalStart >= storeStart);
-        var storeInstructions = guide.Substring(storeStart, generalStart - storeStart);
-        var generalInstructions = guide[generalStart..];
-        foreach (var instructions in new[] { storeInstructions, generalInstructions })
-        {
-            Assert.Contains("Close or uninstall PodWin.", instructions, StringComparison.Ordinal);
-            Assert.Contains("Use a read-only WSLc session list", instructions, StringComparison.Ordinal);
-            Assert.Contains("If it is still registered, do not remove any files;", instructions, StringComparison.Ordinal);
-            Assert.Contains("use the supported WSLc process to remove only", instructions, StringComparison.Ordinal);
-            Assert.Contains("After that exact registration is absent", instructions, StringComparison.Ordinal);
-            Assert.Contains("remove only the exact", instructions, StringComparison.Ordinal);
-        }
 
-        Assert.Equal(
-            2,
-            Regex.Count(guide, @"sandbox's exact ``<32-hex ID>`` registration"));
-        Assert.Contains(
-            "If it is still registered, do not remove any files;",
+        AssertOrdered(
             guide,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "use the supported WSLc process to remove only that exact registration",
-            guide,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "After that exact registration is absent",
-            guide,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "remove only the exact",
-            guide,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "Never remove the whole ``.podwin`` directory",
-            guide,
-            StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "remains neither active nor required",
-            guide,
-            StringComparison.Ordinal);
+            "Retained sandbox data ~~~",
+            "If PodWin can't verify an item, you can remove its folder yourself:",
+            "1. Close or uninstall PodWin.",
+            "Run ``wslc info`` in a terminal.",
+            "Confirm that the sandbox's exact ``<32-hex ID>`` is not in the list.",
+            "If it is still registered, do not remove any files.",
+            "Restart Windows and run ``wslc info`` again.",
+            "If the ID is still listed after the restart, keep the folder and",
+            @"remove only the exact ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store\<32-hex ID>`` folder.",
+            "Never remove the whole ``.podwin`` directory.");
+        Assert.Equal(1, Regex.Count(guide, Regex.Escape("``<32-hex ID>`` is not in the list")));
     }
 
+    // One procedure everywhere: look with wslc info, restart Windows if the session is listed, and keep the folder
+    // and ask for help if the restart does not clear it. WSLc keeps its session list in memory, so a restart does clear it.
     [Fact]
-    public void AboutTextDoesNotRelistAgentSandboxesAsUnavailable()
+    public void EveryRemovalProcedureGivesTheSameSafeSteps()
+    {
+        var guide = Flat(Read("docs", "user-guide.rst"));
+        string Between(string text, string start, string end)
+        {
+            var from = text.IndexOf(start, StringComparison.Ordinal);
+            Assert.True(from >= 0, $"Missing: {start}");
+            var to = text.IndexOf(end, from, StringComparison.Ordinal);
+            Assert.True(to > from, $"Missing: {end}");
+            return text[from..to];
+        }
+
+        var procedures = new Dictionary<string, string>
+        {
+            ["the guide's session steps"] = Between(guide, "To remove your PodWin session's data:", "Never remove the whole"),
+            ["the guide's sandbox steps"] = Between(
+                guide, "If PodWin can't verify an item, you can remove its folder yourself:", "Never remove the whole"),
+            ["troubleshooting"] = Flat(Read("docs", "troubleshooting.rst")),
+            ["the installer lifecycle"] = Flat(Read("docs", "distribution", "installer-lifecycle.rst")),
+        };
+        foreach (var (name, text) in procedures)
+        {
+            Assert.True(text.Contains("``wslc info``", StringComparison.Ordinal), $"{name} must name wslc info.");
+            Assert.True(text.Contains("restart Windows", StringComparison.OrdinalIgnoreCase),
+                $"{name} must say to restart Windows.");
+            Assert.True(
+                text.Contains("still listed after the restart, keep the folder and", StringComparison.OrdinalIgnoreCase),
+                $"{name} must say what to do when the restart does not help.");
+            Assert.True(text.Contains("ask for help", StringComparison.OrdinalIgnoreCase),
+                $"{name} must say where to get help.");
+            Assert.DoesNotMatch(@"(?i)supported (?:WSLc )?process|read-only WSLc session list|remove (?:only )?that (?:exact )?(?:sandbox )?registration", text);
+        }
+
+        // Nobody removes anything before the restart step and the way out.
+        foreach (var name in new[] { "the guide's session steps", "the guide's sandbox steps" })
+            AssertOrdered(procedures[name], "Restart Windows", "still listed after the restart", "remove only the");
+    }
+
+    // PodWin shows these messages when it cannot verify a folder. The folder can hold the person's session or sandbox
+    // disks, so the advice is to rename it, which keeps every file. Windows refuses a rename while a disk is in use.
+    [Fact]
+    public void FolderRepairAdviceSaysRenameAndNeverDelete()
+    {
+        string[] keys =
+        [
+            "SessionStorageRepairOwnerMessage", "SessionStorageRepairReparseMessage", "SessionStorageRepairNotDirectoryMessage"
+        ];
+        var advice = new Dictionary<string, string[]>
+        {
+            ["en-US"] =
+            [
+                "Rename the folder in File Explorer, then choose Retry.",
+                "Rename the link in File Explorer, then choose Retry.",
+                "Rename that item in File Explorer, then choose Retry."
+            ],
+            ["de-DE"] =
+            [
+                "Benennen Sie den Ordner im Datei-Explorer um, und wählen Sie dann „Erneut versuchen“.",
+                "Benennen Sie die Verknüpfung im Datei-Explorer um, und wählen Sie dann „Erneut versuchen“.",
+                "Benennen Sie dieses Element im Datei-Explorer um, und wählen Sie dann „Erneut versuchen“."
+            ],
+            ["es-ES"] =
+            [
+                "Cambie el nombre de la carpeta en el Explorador de archivos y, a continuación, elija Reintentar.",
+                "Cambie el nombre del vínculo en el Explorador de archivos y, a continuación, elija Reintentar.",
+                "Cambie el nombre de ese elemento en el Explorador de archivos y, a continuación, elija Reintentar."
+            ],
+            ["fr-FR"] =
+            [
+                "Renommez le dossier dans l'Explorateur de fichiers, puis choisissez Réessayer.",
+                "Renommez le lien dans l'Explorateur de fichiers, puis choisissez Réessayer.",
+                "Renommez cet élément dans l'Explorateur de fichiers, puis choisissez Réessayer."
+            ],
+            ["ja-JP"] =
+            [
+                "エクスプローラーでフォルダーの名前を変更してから、[再試行] を選択してください。",
+                "エクスプローラーでリンクの名前を変更してから、[再試行] を選択してください。",
+                "エクスプローラーでこの項目の名前を変更してから、[再試行] を選択してください。"
+            ],
+        };
+        foreach (var (locale, sentences) in advice)
+        {
+            var values = XDocument.Parse(Read("src", "PodWin.App", "Strings", locale, "Resources.resw")).Root!
+                .Elements("data").ToDictionary(e => (string)e.Attribute("name")!, e => (string)e.Element("value")!);
+            for (var index = 0; index < keys.Length; index++)
+                Assert.True(values[keys[index]].Contains(sentences[index], StringComparison.Ordinal),
+                    $"{locale} {keys[index]} must tell people to rename it and nothing else: {values[keys[index]]}");
+        }
+
+        foreach (var (name, text) in new[]
+                 {
+                     ("The user guide", Flat(Read("docs", "user-guide.rst"))),
+                     ("Troubleshooting", Flat(Read("docs", "troubleshooting.rst")))
+                 })
+        {
+            Assert.DoesNotMatch(@"(?i)rename or (?:delete|remove)", text);
+            Assert.True(text.Contains("rename the folder in File Explorer, for example by adding ``.old`` to its name",
+                StringComparison.OrdinalIgnoreCase), $"{name} must say how to rename the folder.");
+            Assert.True(text.Contains("Don't delete the renamed folder", StringComparison.Ordinal),
+                $"{name} must say not to delete the renamed folder.");
+            Assert.True(text.Contains("won't let you rename it, ask the PC's administrator", StringComparison.Ordinal),
+                $"{name} must say what to do when Windows refuses the rename.");
+        }
+    }
+
+    [Theory]
+    [InlineData("AboutNotesAgentBody.Text")]
+    [InlineData("AboutNotesAgentBodyDestinations.Text")]
+    public void AboutTextDoesNotRelistAgentSandboxesAsUnavailable(string agentNoteKey)
     {
         var qualified = Flat(LocalizationTests.English.GetString("AboutNotesQualifiedBody.Text"));
-        var agent = Flat(LocalizationTests.English.GetString("AboutNotesAgentBody.Text"));
+        var agent = Flat(LocalizationTests.English.GetString(agentNoteKey));
 
         Assert.Contains("use the Agent Sandbox route", qualified, StringComparison.Ordinal);
         Assert.Contains("Agent MCP is available", agent, StringComparison.Ordinal);
@@ -624,7 +573,7 @@ public sealed class DocsContractTests
         var guide = Flat(Read("docs", "user-guide.rst"));
 
         Assert.Contains(
-            "If it is still registered, do not remove any files;",
+            "If it is still registered, do not remove any files.",
             guide,
             StringComparison.Ordinal);
         Assert.DoesNotContain(
@@ -643,7 +592,7 @@ public sealed class DocsContractTests
         var guide = Flat(Read("docs", "user-guide.rst"));
         var start = guide.IndexOf("Retained session storage access repair", StringComparison.Ordinal);
         Assert.True(start >= 0);
-        var end = guide.IndexOf("Connect to an existing session", start, StringComparison.Ordinal);
+        var end = guide.IndexOf("Sessions --------", start, StringComparison.Ordinal);
         Assert.True(end > start);
         var repair = guide[start..end];
         var storageError =
@@ -651,15 +600,7 @@ public sealed class DocsContractTests
 
         Assert.Contains("{0}", storageError, StringComparison.Ordinal);
         Assert.Contains(
-            @"For Direct, the error can name",
-            repair,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            @"``%LOCALAPPDATA%\PodWin.Sessions.Direct``",
-            repair,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            @"For Store, it can also name",
+            @"The message can name ``%USERPROFILE%\.podwin``",
             repair,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -712,7 +653,6 @@ public sealed class DocsContractTests
         AssertOrdered(
             guide,
             "The retained session path named by PodWin does not have the required private access policy.",
-            @"``%LOCALAPPDATA%\PodWin.Sessions.Direct``",
             @"``%USERPROFILE%\.podwin``",
             "Close PodWin.",
             "Properties > Security > Advanced** for **the path named in the error message**",
@@ -722,7 +662,7 @@ public sealed class DocsContractTests
             "remove every **Deny** entry",
             "The validator rejects",
             "signed-in Windows account **Full control**",
-            "Do not delete or replace a Direct or Store ownership record");
+            "Do not delete, rename, or replace an ownership record or a VHDX to repair access.");
         Assert.Contains(
             "Leave **Replace all child object permission entries with inheritable permission entries from this object** cleared.",
             guide,
@@ -792,7 +732,7 @@ public sealed class DocsContractTests
         Assert.Contains("empty state", guide, StringComparison.Ordinal);
         Assert.Contains("unavailable notice", guide, StringComparison.Ordinal);
         Assert.Contains("unavailable on this launch", guide, StringComparison.Ordinal);
-        Assert.Contains("a Store install may have no local user profile", guide,
+        Assert.Contains("Windows may have no local user profile", guide,
             StringComparison.Ordinal);
         Assert.Contains("If the folder exists but PodWin can't read it", guide,
             StringComparison.Ordinal);
@@ -1030,27 +970,37 @@ public sealed class DocsContractTests
     public void AgentSandboxesFigureAltTextMatchesTheCurrentImage()
     {
         var guide = Read("docs", "user-guide.rst");
+        var alt = Regex.Match(guide, @"\.\. figure:: images/synthetic/agentsandboxes-light\.png\s+:alt: (?<alt>[^\r\n]+)")
+            .Groups["alt"].Value;
 
-        Assert.Contains(
-            "Local agents, sandboxes, and MCP.",
-            guide,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "Preview scope",
-            guide,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "This panel does not destroy sandboxes or reclaim storage.",
-            guide,
-            StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "Supported scope",
-            guide,
-            StringComparison.Ordinal);
+        Assert.NotEmpty(alt);
+        foreach (var shown in new[]
+                 { "Local agents, sandboxes, and MCP.", "Owned sandboxes", "Kill Switch: Stops now. Keeps data.", "Running", "Stopped" })
+            Assert.Contains(shown, alt, StringComparison.Ordinal);
+        foreach (var gone in new[] { "Preview scope", "Supported scope", "NativeSmoke", "fake only", "UI smoke", "No agent sandboxes are active" })
+            Assert.DoesNotContain(gone, guide, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "Destroy and Reclaim storage are unavailable",
             guide,
             StringComparison.Ordinal);
+    }
+
+    // The pictures show the listing scenario: a snapshot caption reads "N of N" (the count of what is shown, and of what is
+    // there), and the Environment page has one Runtime versions card.
+    [Fact]
+    public void VolumesNetworksAndEnvironmentFigureAltTextsSayWhatTheirPicturesShow()
+    {
+        var guide = Read("docs", "user-guide.rst");
+        string Alt(string picture) =>
+            Regex.Match(guide, @"\.\. figure:: images/synthetic/" + picture + @"\s+:alt: (?<alt>[^\r\n]+)").Groups["alt"].Value;
+
+        var volumes = PodWin.App.NativeSmokeRuntime.ListingVolumeNames.Count;
+        Assert.Contains($"Snapshot · {volumes} of {volumes} volumes", Alt("volumes-light.png"), StringComparison.Ordinal);
+        var networks = PodWin.App.NativeSmokeRuntime.ListingNetworkNames.Count;
+        Assert.Contains($"Snapshot · {networks} of {networks} networks", Alt("networks-light.png"), StringComparison.Ordinal);
+        var environment = Alt("environment-light.png");
+        Assert.Contains("a Runtime versions card", environment, StringComparison.Ordinal);
+        Assert.DoesNotContain("Runtime versions cards", environment, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1065,7 +1015,7 @@ public sealed class DocsContractTests
         Assert.DoesNotContain("no current build", combined);
         Assert.DoesNotContain("cannot yet prove", combined);
         Assert.DoesNotContain("not an enabled pull feature", combined);
-        Assert.Contains("consented Check state", combined);
+        Assert.Contains("only after a check that you confirmed", combined);
     }
 
     [Fact]
@@ -1127,27 +1077,27 @@ public sealed class DocsContractTests
             ],
             CharacterCountSummaryLabels(summary));
         Assert.Contains(
-            "| Certification notes | 3972 | PodWin ceiling 4,000; no verified Partner Center limit |",
+            "| Certification notes | 3987 | PodWin ceiling 4,000; no verified Partner Center limit |",
             summary,
             StringComparison.Ordinal);
 
         AssertSummaryMutationRejected(
             "extra summary row",
             raw.Replace(
-                "| Certification notes | 3972 | PodWin ceiling 4,000; no verified Partner Center limit |",
-                "| Certification notes | 3972 | PodWin ceiling 4,000; no verified Partner Center limit |\n| Extra summary row | 1 | 1 allowed |",
+                "| Certification notes | 3987 | PodWin ceiling 4,000; no verified Partner Center limit |",
+                "| Certification notes | 3987 | PodWin ceiling 4,000; no verified Partner Center limit |\n| Extra summary row | 1 | 1 allowed |",
                 StringComparison.Ordinal));
         AssertSummaryMutationRejected(
             "renamed summary label",
             raw.Replace(
-                "| Certification notes | 3972 | PodWin ceiling 4,000; no verified Partner Center limit |",
-                "| Certification summary | 3972 | PodWin ceiling 4,000; no verified Partner Center limit |",
+                "| Certification notes | 3987 | PodWin ceiling 4,000; no verified Partner Center limit |",
+                "| Certification summary | 3987 | PodWin ceiling 4,000; no verified Partner Center limit |",
                 StringComparison.Ordinal));
         AssertSummaryMutationRejected(
             "certification limit cell changed",
             raw.Replace(
-                "| Certification notes | 3972 | PodWin ceiling 4,000; no verified Partner Center limit |",
-                "| Certification notes | 3972 | 10,000 characters |",
+                "| Certification notes | 3987 | PodWin ceiling 4,000; no verified Partner Center limit |",
+                "| Certification notes | 3987 | 10,000 characters |",
                 StringComparison.Ordinal));
     }
 
@@ -1215,24 +1165,6 @@ public sealed class DocsContractTests
                 $"{locale}.md What's new must not be empty.");
             Assert.True(whatsNew.Length <= 1500,
                 $"{locale}.md What's new exceeds 1,500 characters.");
-            // The dialogs' Close-role button is labeled with ShellDialogCancel (Cancel, Abbrechen, ...).
-            var (consentFocusFact, closeFocusFact, staleLabel) = locale switch
-            {
-                "en-US" => ("stop moving focus to Cancel three seconds after first focusing it",
-                    "now open with keyboard focus on Cancel", "Close"),
-                "de-DE" => ("nicht erneut auf Abbrechen, nachdem",
-                    "öffnen sich jetzt mit dem Tastaturfokus auf Abbrechen", "Schließen"),
-                "es-ES" => ("dejan de mover el foco a Cancelar tres segundos después de enfocar Cancelar",
-                    "ahora se abren con el foco del teclado en Cancelar", "Cerrar"),
-                "fr-FR" => ("cessent de déplacer le focus vers Annuler trois secondes après qu’Annuler a reçu",
-                    "s’ouvrent désormais avec le focus clavier sur Annuler", "Fermer"),
-                "ja-JP" => ("キャンセルボタンが初めてフォーカスを受けてから3秒後には、キャンセルボタンへフォーカスを移動しなくなります",
-                    "キャンセルボタンにキーボードフォーカスがある状態で開くようになりました", "閉じる"),
-                _ => throw new InvalidOperationException(locale)
-            };
-            Assert.Contains(consentFocusFact, whatsNew, StringComparison.Ordinal);
-            Assert.Contains(closeFocusFact, whatsNew, StringComparison.Ordinal);
-            Assert.DoesNotContain(staleLabel, whatsNew, StringComparison.Ordinal);
             foreach (var fact in new[] { "x64", "Arm64", "24H2", "26100", "3.0.3", "3.0.4", "3.0.5" })
             {
                 Assert.Contains(fact, description);
@@ -1263,53 +1195,92 @@ public sealed class DocsContractTests
         Assert.Contains("10.0.26100.0", project, StringComparison.Ordinal);
     }
 
-    // Each language states these facts in this order: networking is off, every sandbox and command is approved, an
-    // agent request is not consent, agent access is off by default, isolation is unverified, disks stay after uninstall
-    // or Reset, no telemetry, not a Docker client.
+    // Each language states these facts in this order: WSL is separate, networking is off, every sandbox and command is
+    // approved, an agent request is not consent, agent access is off by default, isolation is unverified, disks stay
+    // after uninstall or Reset, no telemetry, reading only when asked or while live usage is on, not a Docker client.
     private static readonly (string Locale, string RequirementsHeading, string[] Facts)[] storeSafetyFacts =
     [
         ("en-US", "SYSTEM REQUIREMENTS",
         [
+            "WSL comes from Microsoft and is installed separately.",
             "with networking turned off", "You approve every sandbox and every command",
             "never counts as your consent", "Agent access is off by default",
             "Sandbox isolation has not been independently verified.",
-            "stay on your PC if you uninstall or reset PodWin", "sends no telemetry", "PodWin is not a Docker client."
+            "stay on your PC if you uninstall or reset PodWin", "sends no telemetry",
+            "reads your containers only when you ask, or while you keep live usage on",
+            "PodWin is not a Docker client. It does not support the Docker API or Kubernetes."
         ]),
         ("de-DE", "SYSTEMANFORDERUNGEN",
         [
+            "WSL stammt von Microsoft und wird separat installiert.",
             "mit deaktiviertem Netzwerk", "Sie genehmigen jede Sandbox und jeden Befehl",
             "gilt nie als Ihre Zustimmung", "Der Agentenzugriff ist standardmäßig ausgeschaltet",
             "Die Isolation der Sandboxes wurde nicht unabhängig geprüft.",
             "bleiben auf Ihrem PC, wenn Sie PodWin deinstallieren oder zurücksetzen", "sendet keine Telemetrie",
-            "PodWin ist kein Docker-Client."
+            "liest Ihre Container nur, wenn Sie es verlangen, oder solange Sie die Live-Nutzung eingeschaltet lassen",
+            "PodWin ist kein Docker-Client. Die Docker-API und Kubernetes werden nicht unterstützt."
         ]),
         ("es-ES", "REQUISITOS DEL SISTEMA",
         [
+            "WSL es de Microsoft y se instala por separado.",
             "con la red desactivada", "Usted aprueba cada espacio aislado y cada comando",
             "nunca cuenta como su consentimiento",
             "El acceso de los agentes está desactivado de forma predeterminada",
             "El aislamiento de estos espacios no se ha verificado de forma independiente.",
             "permanecen en su equipo si desinstala o restablece PodWin", "no envía telemetría",
-            "PodWin no es un cliente de Docker."
+            "solo lee sus contenedores cuando usted lo pide o mientras mantenga activado el uso en vivo",
+            "PodWin no es un cliente de Docker. No es compatible con la API de Docker ni con Kubernetes."
         ]),
         ("fr-FR", "CONFIGURATION SYSTÈME REQUISE",
         [
+            "WSL est fourni par Microsoft et s’installe séparément.",
             "dont le réseau est désactivé", "Vous approuvez chaque bac à sable et chaque commande",
-            "ne vaut jamais consentement de votre part", "L'accès des agents est désactivé par défaut",
-            "L'isolement des bacs à sable n'a pas été vérifié de manière indépendante.",
-            "restent sur votre PC si vous désinstallez ou réinitialisez PodWin", "n'envoie aucune télémétrie",
-            "PodWin n'est pas un client Docker."
+            "ne vaut jamais consentement de votre part", "L’accès des agents est désactivé par défaut",
+            "L’isolement des bacs à sable n’a pas été vérifié de manière indépendante.",
+            "restent sur votre PC si vous désinstallez ou réinitialisez PodWin", "n’envoie aucune télémétrie",
+            "ne lit vos conteneurs que lorsque vous le demandez ou tant que vous gardez l’utilisation en temps réel activée",
+            "PodWin n’est pas un client Docker. Il ne prend en charge ni l’API Docker ni Kubernetes."
         ]),
         ("ja-JP", "システム要件",
         [
+            "WSLはMicrosoftが提供しており、別途インストールが必要です。",
             "ネットワークを無効にした独立したLinuxコンテナー",
             "サンドボックスの作成もコマンドの実行も、毎回ユーザーが承認します",
             "ユーザーの同意とみなされることはありません", "エージェントのアクセスは既定でオフです",
             "サンドボックスの分離は、独立した検証を受けていません。",
             "アンインストールまたはリセットしても、セッションとサンドボックスのディスクはPCに残ります",
-            "テレメトリを送信せず", "PodWinはDockerクライアントではありません。"
+            "テレメトリを送信せず",
+            "コンテナーを読み取るのは、ユーザーが依頼したときと、ライブ使用状況をオンにしている間だけです",
+            "PodWinはDockerクライアントではありません。Docker APIとKubernetesには対応していません。"
         ]),
     ];
+
+    // PodWin reads on a timer while live usage is on, so no listing may promise that nothing runs in the background.
+    // The owner's original copy at the end of store-listing.md is history, and says so.
+    [Fact]
+    public void StoreTextNoLongerPromisesThatNothingRunsInTheBackground()
+    {
+        var retired = new (string Locale, string[] Phrases)[]
+        {
+            ("en-US", ["in the background", "background polling"]),
+            ("de-DE", ["im Hintergrund"]),
+            ("es-ES", ["en segundo plano"]),
+            ("fr-FR", ["en arrière-plan"]),
+            ("ja-JP", ["バックグラウンド"]),
+        };
+        foreach (var (locale, phrases) in retired)
+        {
+            var listing = Read("store-submission", $"{locale}.md");
+            foreach (var phrase in phrases)
+                Assert.DoesNotContain(phrase, listing, StringComparison.OrdinalIgnoreCase);
+        }
+
+        var canonical = Read("docs", "distribution", "store-listing.md");
+        var history = canonical.IndexOf("## Owner's original copy (for reference)", StringComparison.Ordinal);
+        Assert.True(history > 0, "The owner's original copy section moved.");
+        foreach (var phrase in retired[0].Phrases)
+            Assert.DoesNotContain(phrase, canonical[..history], StringComparison.OrdinalIgnoreCase);
+    }
 
     [Fact]
     public void StoreDescriptionsLeadWithThePurposeAndEndWithRequirements()
@@ -1327,6 +1298,8 @@ public sealed class DocsContractTests
             var description = StoreDescription(locale);
             foreach (var fact in facts)
                 Assert.True(description.Contains(fact, StringComparison.Ordinal), $"{locale}: missing '{fact}'.");
+            // Only the disclaimer above names Docker. Anywhere else would read as a compatibility claim.
+            Assert.Equal(2, Regex.Count(Read("store-submission", $"{locale}.md"), "Docker"));
             // The same paragraphs and bullets in the same places, so a translation can't fall behind the English text.
             Assert.Equal(outline, Outline(description));
 
@@ -1335,6 +1308,20 @@ public sealed class DocsContractTests
             Assert.Equal(20, features.Count);
             foreach (var feature in features)
                 Assert.True(feature.Length <= 100, $"{locale}: keep features to a few words: {feature}");
+        }
+    }
+
+    [Fact]
+    public void ScreenshotCaptionsNameTheKillSwitchButtonAsTheAppDoes()
+    {
+        foreach (var (locale, _, _) in storeSafetyFacts)
+        {
+            var label = XDocument.Parse(Read("src", "PodWin.App", "Strings", locale, "Resources.resw"))
+                .Descendants("data").Single(data => data.Attribute("name")?.Value == "AgentSandboxKillLabel.Text")
+                .Element("value")!.Value;
+            var caption = Read("store-submission", "screenshot-captions", $"{locale}.txt").TrimEnd().Split('\n')[^1];
+            Assert.True(caption.Replace('’', '\'').Contains(label.Replace('’', '\''), StringComparison.Ordinal),
+                $"{locale}: '{caption}' doesn't name '{label}'.");
         }
     }
 
@@ -1359,8 +1346,10 @@ public sealed class DocsContractTests
                          description.Replace("RUN AND MANAGE CONTAINERS", "WINDOWS 11 24H2",
                              StringComparison.Ordinal)),
                      ("internal terms",
-                         description.Replace("a local port", "a loopback port", StringComparison.Ordinal)),
+                         description.Replace("Run with ports", "Run with loopback ports", StringComparison.Ordinal)),
                      ("a tested version that reads as a ceiling", description + " Tested with 3.1.0."),
+                     ("the WSL version that some features need left out",
+                         description.Replace(" Some features need WSL 3.1.0 or later.", "", StringComparison.Ordinal)),
                      ("bullets merged into a wall of text",
                          description.Replace("\n• ", " ", StringComparison.Ordinal)),
                  })
@@ -1389,12 +1378,26 @@ public sealed class DocsContractTests
                 $"{name}: '{fact}' belongs under '{requirementsHeading}'.");
         }
 
-        // Naming the newest tested version reads like a ceiling. PodWin never blocks newer versions.
-        Assert.DoesNotContain("3.1.0", description, StringComparison.Ordinal);
+        // Networks, volumes and restart policies are off below WSL 3.1.0, and "wsl --update" can bring an older one, so the
+        // requirements say it once, as a minimum. Anywhere else the newest tested version reads like a ceiling, and PodWin never
+        // blocks newer versions.
+        var minimum = Assert.Single(someFeaturesNeed, sentence => description.Contains(sentence, StringComparison.Ordinal));
+        Assert.True(description.IndexOf(minimum, StringComparison.Ordinal) > requirements,
+            $"{name}: '{minimum}' belongs under '{requirementsHeading}'.");
+        Assert.DoesNotContain("3.1.0", description.Replace(minimum, "", StringComparison.Ordinal), StringComparison.Ordinal);
         Assert.DoesNotMatch(@"\b(?:SDK|CLI|VHDX|OCI|HRESULT)\b|loopback|sidecar|PodWin-owned|malformed", description);
         foreach (var line in description.Split('\n'))
             Assert.True(line.Length <= 300, $"{name}: split this paragraph: {line}");
     }
+
+    private static readonly string[] someFeaturesNeed =
+    [
+        "Some features need WSL 3.1.0 or later.",
+        "Einige Funktionen erfordern WSL 3.1.0 oder neuer.",
+        "Algunas funciones requieren WSL 3.1.0 o posterior.",
+        "Certaines fonctionnalités nécessitent WSL 3.1.0 ou version ultérieure.",
+        "一部の機能にはWSL 3.1.0以降が必要です。",
+    ];
 
     private static string StoreDescription(string locale) =>
         FirstTextBlock(Read("store-submission", $"{locale}.md"), "## Description");
@@ -1429,7 +1432,7 @@ public sealed class DocsContractTests
 
         static bool Available(string version, int build, RuntimeOperation operation) =>
             RuntimeCapabilities.Evaluate(new RuntimeCapabilityContext(
-                version, version, "3.0.3", build, RuntimeArchitecture.X64, RuntimeChannel.Store), operation).IsAvailable;
+                version, version, WslcSdk.PackageVersion, build, RuntimeArchitecture.X64, RuntimeChannel.Store), operation).IsAvailable;
     }
 
     [Fact]
@@ -1563,16 +1566,19 @@ public sealed class DocsContractTests
         var plan = Flat(HeadingSection(raw, "## Screenshot and asset plan"));
 
         Assert.Contains("fake-runtime NativeSmoke build", plan, StringComparison.Ordinal);
-        Assert.Contains("1920 × 1080 PNG", plan, StringComparison.Ordinal);
-        Assert.Contains("session name is \"UI smoke\"", plan, StringComparison.Ordinal);
+        // The pictures are 1366 × 768, the size that the capture tool makes with -Store, and no other size is promised.
+        Assert.Contains("1366 × 768 PNG", plan, StringComparison.Ordinal);
+        Assert.DoesNotContain("1920 × 1080 PNG", plan, StringComparison.Ordinal);
+        Assert.Contains("are made up; do not present them as a real WSLc session", plan, StringComparison.Ordinal);
+        Assert.DoesNotContain("UI smoke", plan, StringComparison.Ordinal);
         Assert.Contains("real-WSLc Store-build captures", plan, StringComparison.Ordinal);
         Assert.Contains("follow-up after the first submission", plan, StringComparison.Ordinal);
         AssertOrdered(
             plan,
             "containers-light.png",
-            "container-logs-dark.png",
-            "session-flyout-light.png",
-            "images-light.png",
+            "pull-image-light.png",
+            "run-container-light.png",
+            "live-usage-dark.png",
             "networks-light.png",
             "agentsandboxes-dark.png");
         Assert.Contains("Do not show personal names", plan, StringComparison.Ordinal);
@@ -1654,7 +1660,7 @@ public sealed class DocsContractTests
         Assert.True(notes.IndexOf(enableTitle, StringComparison.Ordinal) <
                     notes.IndexOf(enablePrimary, StringComparison.Ordinal));
         Assert.Contains("Enablement applies only to that launch", notes, StringComparison.Ordinal);
-        Assert.Contains(resources["AgentSandboxesCopyConfig.Content"], notes, StringComparison.Ordinal);
+        Assert.Contains(resources["AgentSandboxesCopyJson.Content"], notes, StringComparison.Ordinal);
         Assert.Contains("podwin-mcp.exe alias", notes, StringComparison.Ordinal);
         Assert.Contains("Use a stdio MCP client", notes, StringComparison.Ordinal);
         Assert.Contains(
@@ -1741,7 +1747,7 @@ public sealed class DocsContractTests
                     "Windows 11 24H2 (build 26400) or later", StringComparison.Ordinal)));
         foreach (var (name, original, flipped) in new[]
                  {
-                     ("feature without approval", "Approve every agent sandbox", "Approve never agent sandbox"),
+                     ("feature without approval", "approve every command", "approve never command"),
                      ("feature with networking on", "with networking off", "with networking on "),
                  })
         {
@@ -1847,7 +1853,7 @@ public sealed class DocsContractTests
             $"Keywords contain {keywordWordCount} words.");
 
         Assert.False(string.IsNullOrWhiteSpace(whatsNew),
-            "What's new must not be empty for the 1.6.0 update.");
+            "What's new must not be empty for the 2.0.0 update.");
         Assert.True(whatsNew.Length <= 1500,
             $"What's new exceeds 1,500 characters: {whatsNew.Length}.");
         Assert.Equal("https://podwin.app", website);
@@ -1940,7 +1946,7 @@ public sealed class DocsContractTests
             summary,
             StringComparison.Ordinal);
         Assert.Contains(
-            "| What's new | 864 | 1,500 characters |",
+            "| What's new | 907 | 1,500 characters |",
             summary,
             StringComparison.Ordinal);
         Assert.Contains("| Website | 18 | Exact field value |", summary,
@@ -1954,7 +1960,7 @@ public sealed class DocsContractTests
             summary,
             StringComparison.Ordinal);
         Assert.Contains(
-            "| Certification notes | 3972 | PodWin ceiling 4,000; no verified Partner Center limit |",
+            "| Certification notes | 3987 | PodWin ceiling 4,000; no verified Partner Center limit |",
             summary,
             StringComparison.Ordinal);
         foreach (var duplicateLabel in summaryLabels
@@ -1987,7 +1993,6 @@ public sealed class DocsContractTests
         var description = FirstTextBlock(raw, "### Description");
         var features = FirstTextBlock(raw, "### Product features");
         var keywords = FirstTextBlock(raw, "### Keywords");
-        var whatsNew = FirstTextBlock(raw, "### What's new");
         var certification = FirstTextBlock(raw, "### Notes for certification");
         Assert.Equal(
             ["WSLc", "WSL containers", "container browser", "MCP server",
@@ -2002,12 +2007,12 @@ public sealed class DocsContractTests
         var nativeArm64 = HostArchitecture.Map(Architecture.Arm64, Architecture.Arm64);
         Assert.Equal(RuntimeArchitecture.Arm64, nativeArm64);
         var armCapabilities = RuntimeCapabilities.Evaluate(new RuntimeCapabilityContext(
-            "3.0.4", "3.0.4", "3.0.3", 26300, nativeArm64, RuntimeChannel.Store));
+            "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, nativeArm64, RuntimeChannel.Store));
         Assert.All(armCapabilities, capability =>
             Assert.DoesNotContain("architecture",
                 string.Join(" ", capability.UnavailableReasons), StringComparison.OrdinalIgnoreCase));
         var unknownCapabilities = RuntimeCapabilities.Evaluate(new RuntimeCapabilityContext(
-            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.Unknown, RuntimeChannel.Store));
+            "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.Unknown, RuntimeChannel.Store));
         Assert.All(unknownCapabilities, capability => Assert.False(capability.IsAvailable));
         var fieldMap = Flat(HeadingSection(raw, "## Partner Center field map"));
         Assert.Contains(
@@ -2053,18 +2058,13 @@ public sealed class DocsContractTests
         Assert.Contains("podwin-mcp.exe", FirstTextBlock(raw, "### Notes for certification"),
             StringComparison.OrdinalIgnoreCase);
         Assert.Contains("(Ctrl+K)", description, StringComparison.Ordinal);
-        Assert.Contains("(Ctrl+K)", features, StringComparison.Ordinal);
-        Assert.Contains(
-            "Consent dialogs stop moving focus to Cancel three seconds after first focusing it",
-            whatsNew,
-            StringComparison.Ordinal);
         Assert.Contains(
             "From Images, run a local image. Review and confirm in the dialog; nothing starts before confirmation, with no elevation.",
             certification,
             StringComparison.Ordinal);
         foreach (var fact in storeSafetyFacts.Single(entry => entry.Locale == "en-US").Facts)
             Assert.Contains(fact, description, StringComparison.Ordinal);
-        Assert.Contains("Approve every agent sandbox and command yourself", features, StringComparison.Ordinal);
+        Assert.Contains("approve every command", features, StringComparison.Ordinal);
         Assert.Contains("in a sandbox with networking off", features, StringComparison.Ordinal);
         Assert.DoesNotContain("internet-enabled", defaultCopy, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("zero telemetry", Flat(raw), StringComparison.OrdinalIgnoreCase);
@@ -2114,12 +2114,6 @@ public sealed class DocsContractTests
             @"%USERPROFILE%\.podwin\PodWin.Sessions.Store",
             @"%USERPROFILE%\.podwin\PodWin.Sandboxes.Store"
         };
-        var directPaths = new[]
-        {
-            @"%LOCALAPPDATA%\PodWin.Sessions.Direct",
-            @"%LOCALAPPDATA%\PodWin.Sandboxes.Direct"
-        };
-
         Assert.Contains("Your session and sandbox disks stay on your PC if you uninstall or reset PodWin.",
             description, StringComparison.Ordinal);
         Assert.Contains("The built-in User Guide and the PodWin website explain how to remove them.",
@@ -2127,7 +2121,9 @@ public sealed class DocsContractTests
         foreach (var section in new[] { privacy, certification })
         {
             Assert.Contains("outside the package", section, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("PodWin never deletes them", section, StringComparison.Ordinal);
+            // Not "never deletes them": Remove retained data deletes one sandbox's disk after its own confirmation.
+            Assert.Contains("PodWin never deletes them on its own.", section, StringComparison.Ordinal);
+            Assert.DoesNotContain(@"%LOCALAPPDATA%\PodWin.", section, StringComparison.Ordinal);
             Assert.Contains(removal, section, StringComparison.Ordinal);
             Assert.Contains("ownership records", section, StringComparison.Ordinal);
             Assert.Contains("WSLc registration", section, StringComparison.Ordinal);
@@ -2146,10 +2142,6 @@ public sealed class DocsContractTests
             certification, StringComparison.Ordinal);
         Assert.Contains("roams with classic roaming profiles", privacy, StringComparison.Ordinal);
         Assert.Contains("ExcludeProfileDirs", privacy, StringComparison.Ordinal);
-        foreach (var path in directPaths)
-            Assert.Contains(path, privacy, StringComparison.Ordinal);
-        foreach (var path in directPaths)
-            Assert.DoesNotContain(path, certification, StringComparison.Ordinal);
         Assert.DoesNotContain("owned-session disk and ownership record survive Destroy", certification,
             StringComparison.OrdinalIgnoreCase);
     }
@@ -2158,7 +2150,7 @@ public sealed class DocsContractTests
     {
         var notes = FirstTextBlock(raw, "### Notes for certification");
         var firstParagraph = notes.Split("\n\n", 2)[0];
-        const string scope = "The x64 and Arm64 packages require Windows 11 24H2 (build 26100) or later. Hands-on verification covers x64 and one Arm64 device (build 28000, WSLc 3.1.0). PodWin requires WSLc 3.0.3 or later. Tested versions: 3.0.3, 3.0.4, 3.0.5 and 3.1.0. PodWin does not block newer WSLc versions. After successful discovery, it shows the informational \"Newer than tested\" notice when the WSLc client is newer than 3.1.0 or the Windows build is unreviewed; it never blocks. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin-owned sessions, image pull, Run and Agent Sandboxes are SDK-owner routes that require Windows 11 build 26100 or later, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300 and later, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. PodWin never installs WSL or WSLc and never changes Windows features.";
+        const string scope = $"The x64 and Arm64 packages require Windows 11 24H2 (build 26100) or later. Hands-on verification covers x64 and one Arm64 device (build 28000, WSLc 3.1.0). PodWin requires WSLc 3.0.3 or later. Tested versions: 3.0.3, 3.0.4, 3.0.5 and 3.1.0. PodWin does not block newer WSLc versions. After successful discovery, it shows the informational \"Newer than tested\" notice when the WSLc client is newer than 3.1.0 or the Windows build is unreviewed; it never blocks. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin-owned sessions, image pull, Run and Agent Sandboxes are SDK-owner routes that require Windows 11 build 26100 or later, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300 and later, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to {WslcSdk.PackageVersion}. PodWin never installs WSL or WSLc and never changes Windows features.";
         Assert.Equal(scope, firstParagraph);
         Assert.Contains(
             "On a host without a qualified WSLc runtime, launch PodWin",
@@ -2183,8 +2175,8 @@ public sealed class DocsContractTests
             notes,
             StringComparison.Ordinal);
         Assert.Contains(
-            "Most user-initiated operations that change state ask for confirmation. Kill Switch is the " +
-            "deliberate exception: one click stops the exact owned sandbox with no second dialog and no disk deletion.",
+            "Most user-initiated operations that change state ask for confirmation. Kill Switch and Stop sandbox are " +
+            "the exceptions: one click stops the exact owned sandbox with no second dialog and no disk deletion.",
             notes, StringComparison.Ordinal);
         Assert.DoesNotContain("Features that change state ask for consent", notes,
             StringComparison.Ordinal);
@@ -2196,8 +2188,6 @@ public sealed class DocsContractTests
             "The create confirmation says, \"Create pulls this image from its registry into a new private " +
             "WSLc session and starts one container with networking disabled.\"",
             notes, StringComparison.Ordinal);
-        Assert.DoesNotContain("%LOCALAPPDATA%\\PodWin.Sessions.Direct", notes, StringComparison.Ordinal);
-        Assert.DoesNotContain("%LOCALAPPDATA%\\PodWin.Sandboxes.Direct", notes, StringComparison.Ordinal);
         Assert.Contains("Test only the Store build", notes, StringComparison.Ordinal);
         Assert.Contains("PodWin never installs WSL or WSLc", notes, StringComparison.Ordinal);
         Assert.Contains("PodWin refused this MCP sidecar", notes,
@@ -2369,7 +2359,6 @@ public sealed class DocsContractTests
     {
         AssertS311aFacts(
             Read("docs", "README.rst"),
-            Read("docs", "user-guide.rst"),
             Read("docs", "distribution", "signing-design.rst"));
 
         AssertS311aMutationRejected(
@@ -2378,20 +2367,10 @@ public sealed class DocsContractTests
                 "code signing design (superseded)",
                 "code signing design",
                 StringComparison.Ordinal),
-            Read("docs", "user-guide.rst"),
-            Read("docs", "distribution", "signing-design.rst"));
-        AssertS311aMutationRejected(
-            "SDK-gate client floor restored",
-            Read("docs", "README.rst"),
-            Read("docs", "user-guide.rst").Replace(
-                "a recognized architecture, Direct or Store channel, Windows 11 build 26100 or later, the exact SDK package 3.0.3, and the installed-runtime floor",
-                "a recognized architecture, Direct or Store channel, Windows 11 build 26100 or later, the exact SDK package 3.0.3, the installed-runtime floor, and the WSLc client 3.0.3 or later floor",
-                StringComparison.Ordinal),
             Read("docs", "distribution", "signing-design.rst"));
         AssertS311aMutationRejected(
             "Signing design superseded status removed",
             Read("docs", "README.rst"),
-            Read("docs", "user-guide.rst"),
             Read("docs", "distribution", "signing-design.rst").Replace(
                 "Status: Superseded, not planned.",
                 "Status: Proposed.",
@@ -2444,6 +2423,9 @@ public sealed class DocsContractTests
     {
         var runbook = Read("docs", "distribution", "store-submission-runbook.rst");
         var root = Root();
+        // The identity version on its own. "192.0.0.0" and the package full name in the path of an installed package
+        // (MightyB.PodWin_2.0.0.0_x64__...) only look like a pin.
+        var pin = new Regex(@"(?<![0-9.])(?<!PodWin_)2\.0\.0\.0(?![0-9])", RegexOptions.CultureInvariant);
         var pinFiles = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var directory in new[] { "tools", "tests", "src", "docs" })
         {
@@ -2454,13 +2436,13 @@ public sealed class DocsContractTests
                     relative.Equals("tools/Test-InstallLifecycleEvidenceGate.ps1", StringComparison.OrdinalIgnoreCase) ||
                     relative.Equals("docs/distribution/store-submission-runbook.rst", StringComparison.OrdinalIgnoreCase))
                     continue;
-                if (File.ReadAllText(file).Contains("1.6.0.0", StringComparison.Ordinal))
+                if (pin.IsMatch(File.ReadAllText(file)))
                     pinFiles.Add(relative);
             }
         }
         pinFiles.Add("Directory.Build.props");
 
-        var pinListStart = runbook.IndexOf("The complete 1.6.0.0 pin set is:", StringComparison.Ordinal);
+        var pinListStart = runbook.IndexOf("The complete 2.0.0.0 pin set is:", StringComparison.Ordinal);
         Assert.True(pinListStart >= 0, "Missing the complete Store version pin list.");
         var pinListEnd = runbook.IndexOf("Change every pin together.", pinListStart, StringComparison.Ordinal);
         Assert.True(pinListEnd > pinListStart, "Missing the end of the Store version pin list.");
@@ -2594,9 +2576,7 @@ public sealed class DocsContractTests
     public void SigningClaimsStayStoreOnly()
     {
         var development = Flat(Read("docs", "development.rst"));
-        var troubleshooting = Flat(Read("docs", "troubleshooting.rst"));
         var authenticity = Flat(Read("docs", "distribution", "update-authenticity.rst"));
-        var userGuide = Flat(Read("docs", "user-guide.rst"));
 
         Assert.Contains("Release gates: a public repository, anonymous endpoint availability, signed update manifests, and real clean-machine update verification", development, StringComparison.Ordinal);
         Assert.Contains("PodWin applies no Authenticode code signing", development, StringComparison.Ordinal);
@@ -2606,18 +2586,12 @@ public sealed class DocsContractTests
         Assert.DoesNotContain("signed release assets", development, StringComparison.Ordinal);
         Assert.DoesNotContain("private repository", development, StringComparison.Ordinal);
 
-        Assert.Contains("Store package signing and signed update manifest verification remain release controls", troubleshooting, StringComparison.Ordinal);
-        Assert.DoesNotContain("Code signing and native update verification remain release gates", troubleshooting, StringComparison.Ordinal);
-
         Assert.Contains("Authenticode signing of Direct executables is out of scope", authenticity, StringComparison.Ordinal);
         Assert.Contains("The signed whole-package manifest is the package authorization and authenticity control for Direct updates", authenticity, StringComparison.Ordinal);
         Assert.Contains("Direct executables are unsigned", authenticity, StringComparison.Ordinal);
         Assert.Contains("The Microsoft Store signs the Store package after certification", authenticity, StringComparison.Ordinal);
         Assert.Contains("the signed update manifest is the authenticity control for Direct updates", authenticity, StringComparison.Ordinal);
         Assert.DoesNotContain("Authenticode remains defense in depth", authenticity, StringComparison.Ordinal);
-
-        Assert.Contains("Store package signing and signed update manifest verification remain release controls", userGuide, StringComparison.Ordinal);
-        Assert.DoesNotContain("Signing and native update verification remain release gates", userGuide, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -2649,7 +2623,7 @@ public sealed class DocsContractTests
         Assert.Contains(
             "Both ``tools\\Test-StorePayload.ps1`` and ``tools\\New-StoreUpload.ps1`` pin",
             runbook);
-        Assert.Contains("The complete 1.6.0.0 pin set is:", runbook);
+        Assert.Contains("The complete 2.0.0.0 pin set is:", runbook);
         Assert.Contains("``tools\\Test-StoreStaging.ps1``", runbook);
         Assert.Contains("``tests\\PodWin.Core.Tests\\StoreManifestAssetContractTests.cs``", runbook);
         Assert.Contains("``tests\\PodWin.Core.Tests\\StoreBundleContractTests.cs``", runbook);
@@ -2667,20 +2641,20 @@ public sealed class DocsContractTests
         Assert.DoesNotContain(
             "Before using that route, dispatch ``wack.yml`` for the same",
             runbook);
-        Assert.Contains("$identity.Version -cne '1.6.0.0'", runbook);
+        Assert.Contains("$identity.Version -cne '2.0.0.0'", runbook);
         Assert.Contains("bump ``<Version>`` in ``Directory.Build.props``", runbook);
         Assert.Contains("``Identity/Version``", runbook);
         Assert.Contains("``src\\PodWin.App\\Package.appxmanifest``", runbook);
-        Assert.Contains("replace both ``1.6.0.0`` script pins together", runbook);
+        Assert.Contains("replace both ``2.0.0.0`` script pins together", runbook);
         Assert.Contains("Revision must remain ``0``.", runbook);
 
-        Assert.Contains("<Version>1.6.0</Version>",
+        Assert.Contains("<Version>2.0.0</Version>",
             Read("Directory.Build.props"), StringComparison.Ordinal);
-        Assert.Contains("Version=\"1.6.0.0\"",
+        Assert.Contains("Version=\"2.0.0.0\"",
             Read("src", "PodWin.App", "Package.appxmanifest"), StringComparison.Ordinal);
-        Assert.Contains("$identity.Version -cne '1.6.0.0'",
+        Assert.Contains("$identity.Version -cne '2.0.0.0'",
             Read("tools", "New-StoreUpload.ps1"), StringComparison.Ordinal);
-        Assert.Contains("$identity.Version -cne '1.6.0.0'",
+        Assert.Contains("$identity.Version -cne '2.0.0.0'",
             Read("tools", "Test-StorePayload.ps1"), StringComparison.Ordinal);
     }
 
@@ -2771,7 +2745,7 @@ public sealed class DocsContractTests
         Assert.DoesNotContain("published or draft release tag", store);
     }
 
-    private static void AssertS311aFacts(string readme, string guide, string design)
+    private static void AssertS311aFacts(string readme, string design)
     {
         Assert.Contains(
             "`signing-design.rst <distribution/signing-design.rst>`_: code signing design (superseded)",
@@ -2781,25 +2755,16 @@ public sealed class DocsContractTests
             "Status: Superseded, not planned.",
             Flat(design),
             StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "keep every SDK gate: a recognized architecture, Direct or Store channel, Windows 11 build 26100 or later, the exact SDK package 3.0.3, the installed-runtime floor, and the WSLc client 3.0.3 or later floor.",
-            Flat(guide),
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "ordinary container actions use the SDK-owner route and keep every SDK gate:",
-            Flat(guide),
-            StringComparison.OrdinalIgnoreCase);
     }
 
     private static void AssertS311aMutationRejected(
         string name,
         string readme,
-        string guide,
         string design)
     {
         try
         {
-            AssertS311aFacts(readme, guide, design);
+            AssertS311aFacts(readme, design);
         }
         catch (Xunit.Sdk.XunitException)
         {
@@ -2940,7 +2905,7 @@ public sealed class DocsContractTests
         Assert.Contains("Kubernetes, or Compose files", readme);
         foreach (var link in new[]
                  {
-                     "docs/README.rst", "docs/user-guide.rst#getting-started", "docs/troubleshooting.rst",
+                     "docs/README.rst", "docs/user-guide.rst#compatibility", "docs/troubleshooting.rst",
                      "docs/mcp-integration.rst", "docs/development.rst", "CONTRIBUTING.rst", "SUPPORT.rst", "SECURITY.md",
                      "docs/user-guide.rst#settings-navigation-and-keyboard"
                  })
@@ -3003,52 +2968,165 @@ public sealed class DocsContractTests
     [Fact]
     public void PublicDocsStateTheClient305Scope()
     {
-        const string reads = "PodWin requires WSLc 3.0.3 or later";
-        const string networks = "never blocks";
-        const string ownership = "After successful discovery, PodWin shows the informational";
-        const string unavailable = "PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions";
         foreach (var text in new[] {
                      Flat(Read("docs", "troubleshooting.rst")),
                      Flat(Read("docs", "development.rst"))
                  })
         {
-            Assert.Contains(reads, text);
-            Assert.Contains(networks, text);
-            Assert.Contains(ownership, text);
-            Assert.Contains(unavailable, text);
+            Assert.Contains("PodWin requires WSLc 3.0.3 or later", text);
+            Assert.Contains("After successful discovery, PodWin shows the", text);
+            Assert.Contains("PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions", text);
         }
-        var troubleshooting = Flat(Read("docs", "troubleshooting.rst"));
-        var guide = Flat(Read("docs", "user-guide.rst"));
         var runbook = Flat(Read("docs", "distribution", "installer-lifecycle.rst"));
         var about = Flat(LocalizationTests.English.GetString("AboutNotesQualifiedBody.Text"));
         var architecture = Flat(LocalizationTests.English.GetString("AboutNotesArchitectureBody.Text"));
-        foreach (var text in new[] { troubleshooting, guide, about })
-        {
-            Assert.Contains(
-                "owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later",
-                text);
-            Assert.Contains(
-                "On build 26300 and later, installed runtimes 3.0.3 or later work for those routes",
-                text);
-        }
-        Assert.Contains("The Store bundle contains native x64 and Arm64 packages", guide);
-        Assert.Contains("PodWin runs on x64 and Arm64. Hands-on verification covers x64", guide);
-        Assert.DoesNotContain("every WSLc operation remains unavailable", guide);
-        Assert.Contains("Store bundle has a build 26100 minimum and contains native x64 and Arm64 packages", troubleshooting);
-        Assert.Contains("PodWin runs natively on Arm64. Builds newer than the reviewed set show an informational notice", troubleshooting);
-        Assert.Contains("Create session and Reconnect are shown in both Direct and Store builds", guide);
-        Assert.Contains("exact PodWin-owned session confirmed Running", guide);
+        Assert.Contains(
+            "PodWin session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later", about);
+        Assert.Contains("On build 26300 and later, installed runtimes 3.0.3 or later work for those routes", about);
         Assert.Contains("network reads only while that exact owned session is confirmed Running", runbook);
-        Assert.Contains("after that channel-owned session is confirmed Running", about);
+        Assert.Contains("after that session is confirmed Running", about);
         Assert.Contains("The Store package requires Windows 11 24H2 (build 26100) or later on x64 or ARM64 PCs", architecture);
         Assert.Contains("PodWin runs on x64 and ARM64. Hands-on verification covers x64 and one ARM64 device", architecture);
         Assert.Contains("Newer Windows builds run with an informational notice", architecture);
     }
 
-    [Fact]
-    public void Client305CopyKeepsOneShotResourceUsageInEveryReleaseNote()
+    // The guide's Compatibility section in the code's terms. If a gate moves, the section must change too.
+    [Theory]
+    [InlineData(26100, "3.0.3", false, false)]
+    [InlineData(26200, "3.0.4", false, false)]
+    [InlineData(26300, "3.0.3", true, false)]
+    [InlineData(28000, "3.0.4", true, false)]
+    [InlineData(26100, "3.0.5", true, true)]
+    [InlineData(26200, "3.1.0", true, true)]
+    public void TheGuidesCompatibilitySectionMatchesTheGates(int build, string version, bool createsAndRuns, bool streams)
     {
-        const string scope = "PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as \"Not reported\". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.";
+        var context = new RuntimeCapabilityContext(
+            version, version, WslcSdk.PackageVersion, build, RuntimeArchitecture.X64, RuntimeChannel.Store);
+        bool Available(RuntimeOperation operation) => RuntimeCapabilities.Evaluate(context, operation).IsAvailable;
+
+        Assert.All(new[]
+        {
+            RuntimeOperation.Discover, RuntimeOperation.Inventory, RuntimeOperation.Inspect, RuntimeOperation.Logs,
+            RuntimeOperation.ImageRemove, RuntimeOperation.VolumeRemove
+        }, operation => Assert.True(Available(operation), operation.ToString()));
+        Assert.All(new[]
+        {
+            RuntimeOperation.CreateStartEnvironment, RuntimeOperation.PullImage,
+            RuntimeOperation.ContainerCreateStartStopDelete
+        }, operation => Assert.Equal(createsAndRuns, Available(operation)));
+        Assert.Equal(streams, Available(RuntimeOperation.SandboxStreamProcess));
+
+        var guide = Flat(Read("docs", "user-guide.rst"));
+        AssertOrdered(
+            guide,
+            "Compatibility -------------",
+            $"PodWin is built with WSLc SDK {WslcSdk.PackageVersion}.",
+            "**Tested WSLc versions:** 3.0.3, 3.0.4, 3.0.5 and 3.1.0.",
+            "x64 PCs with Windows 11 builds 26100, 26200 and 26300, and one Arm64 PC",
+            "**WSLc 3.0.5 or later:** Every feature is available",
+            "**WSLc 3.0.3 and 3.0.4 on builds 26100 and 26200:** You can connect to existing sessions, read their containers, images, volumes and logs, and remove images and volumes.",
+            "Your PodWin session, image pull, networks, Run, container actions and agent sandboxes need 3.0.5 or later.",
+            "**WSLc 3.0.3 and 3.0.4 on build 26300 or later:** Only streaming output from agent sandboxes is missing.");
+    }
+
+    // The private session has one name in the guide, the troubleshooting page, the accessibility notes and the README.
+    [Theory]
+    [InlineData("docs/user-guide.rst")]
+    [InlineData("docs/troubleshooting.rst")]
+    [InlineData("docs/accessibility.rst")]
+    [InlineData("README.rst")]
+    public void UserDocsNameThePrivateSessionOnlyWithTheOneWord(string path)
+    {
+        var retired = new Regex(
+            @"\b(?:PodWin|Store|app)-owned\s+(?:session|environment)|\bowned[ -]sessions?\b|\bmanaged sessions?\b|\bsessions? owned by PodWin\b|\bowned environment",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var text = Flat(Read(path.Split('/')));
+
+        Assert.DoesNotMatch(retired, text);
+        foreach (var mutant in new[]
+                 {
+                     "Choose the PodWin-owned session.", "Connect to an owned session.", "Open the owned-session root.",
+                     "PodWin's managed session is shown above.", "Create a session owned by PodWin.",
+                 })
+            Assert.Matches(retired, text + " " + mutant);
+    }
+
+    // Everything that the Store app bundles or links to describes only the Microsoft Store app.
+    [Theory]
+    [InlineData("docs/user-guide.rst")]
+    [InlineData("docs/troubleshooting.rst")]
+    [InlineData("docs/mcp-integration.rst")]
+    [InlineData("README.rst")]
+    [InlineData("SUPPORT.rst")]
+    [InlineData("SECURITY.md")]
+    public void DocsForStoreUsersDescribeOnlyTheStoreApp(string path)
+    {
+        var text = Read(path.Split('/'));
+
+        AssertStoreOnly(text);
+        foreach (var mutant in new[]
+                 {
+                     "Optional unsigned Velopack Direct Setup and Portable assets are published for x64 and Arm64.",
+                     "Optional unsigned Direct Setup and Portable packages are published for x64 and Arm64 on GitHub Releases.",
+                     "In the Direct build, use ``PodWin.McpServer.exe`` from the Direct distribution.",
+                     "Direct start at sign-in",
+                     "Optional Setup assets are published on the releases page.",
+                     @"The disk is under ``%LOCALAPPDATA%\PodWin.Sessions.Direct``.",
+                     @"PodWin writes its logs to ``%LOCALAPPDATA%\PodWin\logs``.",
+                     "Or run ``winget install PodWin``.",
+                     "WinGet install PodWin",
+                     "The community WinGet package updates PodWin.",
+                 })
+            Assert.True(Record.Exception(() => AssertStoreOnly(text + "\n" + mutant)) is Xunit.Sdk.XunitException, mutant);
+    }
+
+    // Ordinary sentences that share a word with the Direct text: direct, Directory, setup and Setup.
+    [Theory]
+    [InlineData("Follow the official WSLc setup guide.")]
+    [InlineData("Setup is complete when the **Set up PodWin** card closes.")]
+    [InlineData("The Windows setup installer for WSL is not part of PodWin.")]
+    [InlineData("Open the web page directly in your browser, or check the working directory.")]
+    public void TheStoreDocsCheckLeavesOrdinarySentencesAlone(string sentence) => AssertStoreOnly(sentence);
+
+    // The word Direct names the unpublished channel. Everything else here is something only that channel had.
+    // Setup names its installer only with a capital S next to a word for a download. The lowercase noun is ordinary.
+    // The one WinGet command a Store user may see installs from the Store source.
+    private static void AssertStoreOnly(string text)
+    {
+        var direct = Regex.Match(
+            text,
+            @"\bDirect\b|\bSetup (?:assets?|packages?|installers?)\b" +
+            @"|(?i:velopack|\bportable\b|\bsetup\.exe\b|\bGitHub Releases\b|%LOCALAPPDATA%\\PodWin\b)");
+        Assert.False(direct.Success, $"This text describes the Direct distribution: '{direct.Value}'.");
+        var winget = Regex.Match(text, @"(?i)\bwinget\b(?! install --id 9P48Q1CXZ8KH --source msstore)");
+        Assert.False(winget.Success, $"This text names WinGet outside the Store command: '{winget.Value}'.");
+    }
+
+    // A contributor's development build has no alias, so the guide keeps the command that publishes the sidecar.
+    [Fact]
+    public void McpGuideSaysHowToPublishTheSidecarFromASourceBuild()
+    {
+        var mcp = Flat(Read("docs", "mcp-integration.rst"));
+        var project = Read("src", "PodWin.McpServer", "PodWin.McpServer.csproj");
+
+        Assert.Contains(
+            @"dotnet publish src\PodWin.McpServer\PodWin.McpServer.csproj -c Release -p:PublishMcpSidecar=true -o artifacts\mcp",
+            mcp, StringComparison.Ordinal);
+        Assert.Contains("keep the whole publish output together", mcp, StringComparison.Ordinal);
+        Assert.Contains("full path of the published ``PodWin.McpServer.exe``", mcp, StringComparison.Ordinal);
+        Assert.Contains("PublishMcpSidecar", project, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Client305CopyKeepsTheResourceUsageScopeInEveryReleaseNote()
+    {
+        // The scope in the code's own numbers: the intervals and the inactivity limit are not retyped here.
+        string snapshotScope = "PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin session after consent.";
+        string liveScope = "Live usage is a separate switch in that dialog. It is off by default, asks its own consent, and repeats the same read about every " +
+            $"{ContainerResourceUsageViewModel.ShortLiveIntervalSeconds} or {ContainerResourceUsageViewModel.LongLiveIntervalSeconds} seconds only until you stop it, close the dialog, minimize the window, change the session or give no input for {(int)LiveStatsSession.InactivityLimit.TotalMinutes} minutes, or until a reading fails; " +
+            "runtime metrics that are not reported are shown as \"Not reported\".";
+        string eventsScope = "Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available.";
+        string endScope = "If the stream ends or fails, or the PodWin session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.";
         const string oldScope = "Stats and events are Core-only and are not shown in the UI.";
         string[] oldSnapshotPhrases =
         [
@@ -3057,23 +3135,38 @@ public sealed class DocsContractTests
             "each container's snapshot",
             "exact container row",
         ];
-        (string Name, string Text)[] releaseNotes =
+        // Live usage exists, so no note may still say that nothing live or streaming is available.
+        string[] retiredNoLiveClaims =
         [
-            ("user guide", Read("docs", "user-guide.rst")),
-            ("troubleshooting", Read("docs", "troubleshooting.rst")),
-            ("session lifecycle verification", Read("docs", "session-lifecycle-verification.rst")),
-            ("development", Read("docs", "development.rst")),
-            ("About", LocalizationTests.English.GetString("AboutNotesQualifiedBody.Text")),
+            "single snapshot with no live",
+            "does not live-update or stream stats",
+            "no live statistics",
+            "no live, auto-refreshing, or streaming stats",
+        ];
+        // The user guide has its own words for this: one bullet about resource usage and a section about events.
+        (string Name, string Text, string[] Facts)[] releaseNotes =
+        [
+            ("user guide", Read("docs", "user-guide.rst"),
+            [
+                "The dialog keeps that one snapshot until you turn on **Live usage**", "**Not reported**",
+                "**Watch session events** in the session flyout", "Select **Start watching** to begin.",
+                "Earlier events are not available.", "the dialog says that the list is incomplete"
+            ]),
+            ("development", Read("docs", "development.rst"), [snapshotScope, liveScope, eventsScope, endScope]),
+            ("About", LocalizationTests.English.GetString("AboutNotesQualifiedBody.Text"),
+                [snapshotScope, liveScope, eventsScope, endScope]),
         ];
 
         foreach (var releaseNote in releaseNotes)
         {
             string flat = Flat(releaseNote.Text);
-            Assert.Contains(scope, flat, StringComparison.Ordinal);
+            Assert.All(releaseNote.Facts, fact => Assert.Contains(fact, flat, StringComparison.Ordinal));
             Assert.DoesNotContain(oldScope, flat, StringComparison.Ordinal);
             Assert.DoesNotContain("Events remain Core-only.", flat, StringComparison.Ordinal);
             foreach (string oldSnapshotPhrase in oldSnapshotPhrases)
                 Assert.DoesNotContain(oldSnapshotPhrase, flat, StringComparison.OrdinalIgnoreCase);
+            foreach (string retired in retiredNoLiveClaims)
+                Assert.DoesNotContain(retired, flat, StringComparison.OrdinalIgnoreCase);
             foreach (string sentence in Regex.Split(flat, @"(?<=[.!?])\s+"))
             {
                 bool mentionsLive = sentence.Contains("live", StringComparison.OrdinalIgnoreCase);
@@ -3086,6 +3179,37 @@ public sealed class DocsContractTests
         }
     }
 
+    // The messages that the troubleshooting guide quotes are the app's own first sentences, so a reworded message
+    // in the app fails here until the guide says it too.
+    [Fact]
+    public void TroubleshootingQuotesTheLiveUsageMessagesAsTheAppSaysThem()
+    {
+        var troubleshooting = Flat(Read("docs", "troubleshooting.rst"));
+        var quoted = new[]
+        {
+            "ResourceUsageLiveStoppedDialogClosed", "ResourceUsageLiveStoppedMinimized",
+            "ResourceUsageLiveStoppedSessionChanged", "ResourceUsageLiveStoppedInactive",
+            "ResourceUsageLiveStoppedFailed", "ResourceUsageLiveBusyNote",
+            "ResourceUsageLiveRefreshOff"
+        };
+
+        foreach (var key in quoted)
+        {
+            var message = string.Format(
+                System.Globalization.CultureInfo.InvariantCulture, LocalizationTests.English.GetString(key),
+                (int)LiveStatsSession.InactivityLimit.TotalMinutes);
+            var firstSentence = message[..(message.IndexOf(". ", StringComparison.Ordinal) is var end and >= 0
+                ? end + 1
+                : message.Length)];
+            Assert.Contains($"**{firstSentence}**", troubleshooting, StringComparison.Ordinal);
+        }
+
+        // A reading that hangs fails after the limit of the read itself, so the guide names that number.
+        var seconds = (int)OwnedRuntimeTelemetry.StatsReadLimit.TotalSeconds;
+        Assert.Contains($"took longer than {seconds} seconds", troubleshooting, StringComparison.Ordinal);
+        Assert.Contains($"takes longer than {seconds} seconds", Flat(Read("docs", "user-guide.rst")), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void DevelopmentGuideKeepsBuildHeadingsAndEveryTestStartupScenario()
     {
@@ -3094,7 +3218,7 @@ public sealed class DocsContractTests
         Assert.Matches(@"(?m)^Continuous integration$", text);
         foreach (var name in new[]
                  {
-                     "OwnedSession", "AltF4Close", "OwnedStartFailure", "LateTermination", "MinimumSize", "LargeInventory",
+                     "OwnedSession", "SessionSwitch", "AltF4Close", "OwnedStartFailure", "LateTermination", "MinimumSize", "LargeInventory",
                      "ImagePull", "Volumes", "AgentSandboxes", "AgentSandboxKill", "AgentSandboxMcpEnable",
                      "RetainedStorage",
                      "RetainedReusablePlainClose", "RetainedReusableClose", "RetainedReusableSettingsClose",
@@ -3166,6 +3290,52 @@ public sealed class DocsContractTests
             Assert.Contains(startupPath, text);
             Assert.DoesNotContain("Settings > Start at sign-in", text);
         }
+    }
+
+    [Fact]
+    public void RunConfigurationDatesTheClientRestartAndCapabilityFlagsTo305()
+    {
+        var text = Flat(Read("docs", "run-configuration.rst"));
+
+        Assert.Contains(
+            "The WSLc client has ``--restart``, ``--cap-add`` and ``--cap-drop`` on ``run`` and ``create`` from 3.0.5 on. " +
+            "3.0.3 and 3.0.4 do not have them, and none of 3.0.3 to 3.1.0 has ``--privileged``.",
+            text,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("The WSLc 3.1.0 client has", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Earlier clients do not", text, StringComparison.Ordinal);
+        // The evidence names the 3.0.5 and 3.1.0 tags that define the options.
+        Assert.Contains("e7ef9a88db1e5e5745ed93bdce3eb9d8ee5f8aee", text, StringComparison.Ordinal);
+        Assert.Contains("abb47e97b490c78ceefb931a824c52c3d0a47fb7", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TroubleshootingNamesTheNoticeThatAPolicyBlockShows()
+    {
+        var troubleshooting = Flat(Read("docs", "troubleshooting.rst"));
+
+        Assert.Contains(
+            $"**{LocalizationTests.English.GetString("DiscoveryNoticeContainersBlockedTitle")}:** A Windows policy",
+            troubleshooting,
+            StringComparison.Ordinal);
+        Assert.Contains("choose **Retry discovery**", troubleshooting, StringComparison.Ordinal);
+        Assert.Contains("**Create session** and **Reconnect** show the same reason.", troubleshooting,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("or does not allow images from a registry:", troubleshooting, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TroubleshootingNamesThePodWinUpdateNoticeInsteadOfTheOldSdkTitle()
+    {
+        var troubleshooting = Flat(Read("docs", "troubleshooting.rst"));
+        var title = LocalizationTests.English.GetString("DiscoveryPrerequisiteSdkNeedsUpdateTitle");
+        var message = LocalizationTests.English.GetString("DiscoveryPrerequisiteSdkNeedsUpdateMessage");
+        var reason = message[..(message.IndexOf(". ", StringComparison.Ordinal) + 1)];
+
+        Assert.Equal("PodWin needs an update", title);
+        Assert.Contains($"**{title}**,", troubleshooting, StringComparison.Ordinal);
+        Assert.Contains($"**{title}:** {reason}", troubleshooting, StringComparison.Ordinal);
+        Assert.DoesNotContain("WSLc SDK needs attention", troubleshooting, StringComparison.Ordinal);
     }
 
     private static string Read(params string[] relative) =>

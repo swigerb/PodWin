@@ -3,13 +3,18 @@ namespace PodWin.Core;
 public enum WslcCommandFailureKind
 {
     Unknown = 0,
-    SessionVirtualMachineUnavailable
+    SessionVirtualMachineUnavailable,
+    ContainersBlockedByPolicy
 }
 
 public sealed class WslcCommandException(int exitCode, string details)
     : IOException($"WSLc exited with code {exitCode}.{Environment.NewLine}{details}")
 {
     private const string sessionVirtualMachineUnavailableToken = "HCS_E_SERVICE_NOT_AVAILABLE";
+
+    // The CLI ends a failure with "Error code: <name>" and names this code the same way in every WSLc version from
+    // 3.0.3 to 3.1.0 (the WSLContainerDisabledCli test in microsoft/WSL expects it). The name is not localized.
+    internal const string ContainersBlockedByPolicyToken = "WSLC_E_CONTAINER_DISABLED";
     private readonly WslcCommandFailureKind failureKind = Classify(details);
     public int ExitCode { get; } = exitCode;
     public WslcCommandFailureKind FailureKind => failureKind;
@@ -18,17 +23,25 @@ public sealed class WslcCommandException(int exitCode, string details)
     {
         if (details is null)
             return WslcCommandFailureKind.Unknown;
+        if (ContainsToken(details, ContainersBlockedByPolicyToken))
+            return WslcCommandFailureKind.ContainersBlockedByPolicy;
+        return ContainsToken(details, sessionVirtualMachineUnavailableToken)
+            ? WslcCommandFailureKind.SessionVirtualMachineUnavailable
+            : WslcCommandFailureKind.Unknown;
+    }
+
+    private static bool ContainsToken(string details, string token)
+    {
         var index = 0;
-        while ((index = details.IndexOf(
-            sessionVirtualMachineUnavailableToken, index, StringComparison.Ordinal)) >= 0)
+        while ((index = details.IndexOf(token, index, StringComparison.Ordinal)) >= 0)
         {
-            var end = index + sessionVirtualMachineUnavailableToken.Length;
+            var end = index + token.Length;
             if ((index == 0 || !IsIdentifierCharacter(details[index - 1])) &&
                 (end == details.Length || !IsIdentifierCharacter(details[end])))
-                return WslcCommandFailureKind.SessionVirtualMachineUnavailable;
+                return true;
             index = end;
         }
-        return WslcCommandFailureKind.Unknown;
+        return false;
     }
 
     private static bool IsIdentifierCharacter(char value) =>

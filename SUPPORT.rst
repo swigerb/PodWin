@@ -25,9 +25,9 @@ visibility change.
 What to include safely
 ----------------------
 
-Include the PodWin About version or source commit, Direct/Store/source-build
-context, Windows edition/build, OS and app architecture, steps using synthetic
-names/data, expected behavior, and actual behavior. Include a relevant WSL/WSLc
+Include the PodWin version from **Settings > About PodWin** (or the source commit
+if you built it yourself), Windows edition/build, OS and app architecture, steps
+using synthetic names/data, expected behavior, and actual behavior. Include a relevant WSL/WSLc
 version only if already known; say "unknown" otherwise. Do not run runtime
 commands merely to fill the form. Summarize fixed app error labels/codes and
 what safe troubleshooting you already tried. For an Agent Sandbox or MCP

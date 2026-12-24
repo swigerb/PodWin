@@ -117,9 +117,13 @@ public sealed class DialogLayoutContractTests
     [InlineData("CommandPaletteDialog")]
     [InlineData("UserGuideDialog")]
     [InlineData("ContainerRunDialog")]
+    [InlineData("ImagePullDialog")]
     [InlineData("ContainerDetailsDialog")]
     [InlineData("ImageDetailsDialog")]
     [InlineData("VolumeDetailsDialog")]
+    [InlineData("VolumeCreateDialog")]
+    [InlineData("NetworkCreateDialog")]
+    [InlineData("NetworkAttachDialog")]
     public void DialogContentIsBoundedAndScrollable(string name)
     {
         var doc = Dialog(name);
@@ -289,7 +293,7 @@ public sealed class DialogLayoutContractTests
 
         Assert.Contains("(dialog as IDialogViewport)?.Viewport.Fit(xamlRoot);", source);
         Assert.Contains("DialogNativeSmokeGeometry.Attach(dialog);", source);
-        Assert.Contains("closeButton = FindByName(dialog, \"CloseButton\");", source);
+        Assert.Contains("closeButton = FindByName(dialog, \"CommandSpace\") is { } footer ? FindByName(footer, \"CloseButton\") : null;", source);
         Assert.DoesNotContain("FindByAutomationId(dialog, \"CloseButton\")", source);
         Assert.Contains("backgroundElement = FindByName(dialog, \"BackgroundElement\");", source);
         Assert.Contains("dialog.LayoutUpdated += Dialog_LayoutUpdated;", source);

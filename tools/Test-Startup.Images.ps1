@@ -1,29 +1,191 @@
 ﻿function Open-ImagePullDialog([string]$reference) {
     Invoke-Button 'ImagesPullOpenButton'
+    # The dialog opens on Safe starters. These journeys type their synthetic reference, so they choose Type a reference first.
+    $directName = Get-ExpectedUiText (Get-ResourceValue 'ImagePickerSourceDirect')
+    $source = Wait-ForUi {
+        $element = By-Id 'ImagePullSource'
+        if ($element -and $element.Current.IsEnabled) { $element }
+    } 'the From choice in the Pull image dialog'
+    $source.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name $directName } 'the Type a reference choice in From').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $box = Wait-ForUi { By-Id 'ImagePullReference' } 'the pull reference box in the Pull image dialog'
     $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($reference)
     return $box
 }
 
-function Open-ImageTagDialog([string]$reference) {
-    $imageList = Wait-ForUi { By-Id 'ImageInventory' } 'the image inventory list'
-    $row = Wait-ForUi {
-        foreach ($item in Get-RealizedListItems $imageList) {
-            if ((Get-RowTexts $item) -contains 'smoke') {
-                Scroll-ElementIntoView $item 'the source image row'
-                return $item
-            }
+# Where the Images page split its height between the controls and the list. The smoke build reports it on the page
+# (ImagesPage.PublishSplit): the cap that the controls got, the cap that they get at this height with no result open, the
+# page's height, what the list keeps (one whole stacked row and its gap, and half of that), and whether a result is open.
+# It also says what the viewer of the controls measured for itself: its own height, the height of what it shows, its
+# content, where it is scrolled, and for each parent up to the page its type, height, clip and how far the viewer reaches
+# past it (Format-OutcomePageSplit prints them for a failed run).
+function Get-ImagesSplit {
+    try {
+        $page = By-Id 'ImagesPageReady'
+        if (-not $page) { return }
+        $number = '[-+0-9.eE]+'
+        $viewer = '(?:;Viewer=(?<Viewer>{0});Port=(?<Port>{0});Extent=(?<Extent>{0});Offset=(?<Offset>{0});Clips=(?<Clips>[^;]*))?' -f $number
+        $pattern = '^NativeSmokeImagesSplit;Cap=(?<Cap>[0-9.]+|Infinity);Usual=(?<Usual>[0-9.]+);Host=(?<Host>[0-9.]+);Room=(?<Room>[0-9.]+);Floor=(?<Floor>[0-9.]+);Result=(?<Result>open|closed)' + $viewer + '$'
+        $match = [regex]::Match([string] $page.Current.ItemStatus, $pattern,
+            [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+        if (-not $match.Success) { return }
+        $invariant = [Globalization.CultureInfo]::InvariantCulture
+        [pscustomobject]@{
+            Cap = if ($match.Groups['Cap'].Value -ceq 'Infinity') { [double]::PositiveInfinity } else {
+                [double]::Parse($match.Groups['Cap'].Value, $invariant) }
+            Usual = [double]::Parse($match.Groups['Usual'].Value, $invariant)
+            Host = [double]::Parse($match.Groups['Host'].Value, $invariant)
+            Room = [double]::Parse($match.Groups['Room'].Value, $invariant)
+            Floor = [double]::Parse($match.Groups['Floor'].Value, $invariant)
+            ResultOpen = $match.Groups['Result'].Value -ceq 'open'
+            Viewer = if ($match.Groups['Viewer'].Success) {
+                [pscustomobject]@{
+                    Actual = [double]::Parse($match.Groups['Viewer'].Value, $invariant)
+                    Port = [double]::Parse($match.Groups['Port'].Value, $invariant)
+                    Extent = [double]::Parse($match.Groups['Extent'].Value, $invariant)
+                    Offset = [double]::Parse($match.Groups['Offset'].Value, $invariant)
+                    Clips = $match.Groups['Clips'].Value
+                }
+            } else { $null }
         }
-    } 'the source image row'
-    $buttons = @($row.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-        [System.Windows.Automation.Condition]::TrueCondition))
-    $more = @($buttons | Where-Object {
-        $_.Current.AutomationId.StartsWith('ImagesRowActions_', [StringComparison]::Ordinal)
-    })[0]
-    if (-not $more) { throw 'The source image row did not expose its More button.' }
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
+}
+
+# An open result takes the room that it needs, and never less than the usual split. A result that needs more than the usual
+# split gets it, and the page gives it back when the result closes (Assert-ImagesSplitReturns). One that needs no more
+# leaves the split as it is: a failed pull does at 100% text, where the usual split is far taller than the result. The split
+# has to be the usual one then. The function says so with a NOTE, and it returns $false so that the caller skips the checks
+# that only a larger split can show. It returns $true when the result got more than the usual split.
+function Assert-ImagesSplitGivesTheResultRoom([string] $Label) {
+    $split = Wait-ForUi {
+        $reading = Get-ImagesSplit
+        if ($reading -and $reading.ResultOpen -and $reading.Cap -ge $reading.Usual - 0.6) { $reading }
+    } "the Images page to give the $Label result its room"
+    if ([Math]::Abs($split.Cap - $split.Usual) -le 0.6) {
+        Write-Host ('NOTE: the {0} result needs no more than the usual {1:F1} DIP for the controls, so the split stays the usual one ({2:F1} DIP; the page is {3:F1} DIP high). The checks that the page gives it more room, and takes that back when it closes, are skipped.' -f
+            $Label, $split.Usual, $split.Cap, $split.Host)
+        return $false
+    }
+    Write-Host ('MEASURED: the {0} result has {1:F1} DIP for the controls, which is {2:F1} more than the usual {3:F1}; the page is {4:F1} DIP high.' -f
+        $Label, $split.Cap, ($split.Cap - $split.Usual), $split.Usual, $split.Host)
+    return $true
+}
+
+# The list keeps one whole stacked row wherever the open result leaves the room for it, and half a row at the least, by the
+# rule on ImagesVerticalBudget: the whole result wins over the second half of the row. The cap is an upper bound for the
+# controls, so what is left of the page is the least that the list has. A result that is shown whole tells how much room it
+# leaves, and its padding may be cut by 6 DIP, so only a result that clears that is held to a whole row. A result that is
+# cut off is held to half a row only.
+function Assert-ImagesListKeepsItsRow([string] $Label, [double] $ResultDip) {
+    $split = Wait-ForUi {
+        $reading = Get-ImagesSplit
+        if ($reading -and $reading.ResultOpen) { $reading }
+    } "the Images page to report its split while the $Label result is open"
+    $listDip = $split.Host - $split.Cap
+    $detail = 'the list has {0:F1} DIP of a {1:F1} DIP page; a whole row with its gap is {2:F1}, half of it {3:F1}.' -f
+        $listDip, $split.Host, $split.Room, $split.Floor
+    if ($listDip -lt $split.Floor - 0.6) {
+        [Console]::Error.WriteLine("ImagesListEmptied; Label=$Label; $detail")
+        throw "The $Label result left the list less than half a row: $detail"
+    }
+    $leavesARow = -not [double]::IsNaN($ResultDip) -and $ResultDip + 6 -le $split.Host - $split.Room
+    if ($leavesARow -and $listDip -lt $split.Room - 0.6) {
+        [Console]::Error.WriteLine("ImagesListLostItsRow; Label=$Label; ResultDip=$ResultDip; $detail")
+        throw "The $Label result is $([Math]::Round($ResultDip, 1)) DIP and leaves the room for a whole row, but $detail"
+    }
+    $kept = if ($listDip -ge $split.Room - 0.6) { 'a whole row' } else { 'at least half a row' }
+    Write-Host ('MEASURED: with the {0} result open the list keeps {1}: it has {2:F1} DIP of a {3:F1} DIP page.' -f
+        $Label, $kept, $listDip, $split.Host)
+}
+
+# A bar that closes is collapsed, and a collapsed element is not laid out, so it raises no SizeChanged and the page would
+# keep the larger cap until the next resize. Once the result is closed the controls have the usual split again.
+function Assert-ImagesSplitReturns([string] $Label) {
+    $seen = @{ Last = $null }
+    try {
+        $null = Wait-ForUi {
+            $reading = Get-ImagesSplit
+            if ($reading) { $seen.Last = $reading }
+            if ($reading -and -not $reading.ResultOpen -and [Math]::Abs($reading.Cap - $reading.Usual) -le 0.6) { $reading }
+        } "the Images page to take the usual split back after the $Label result closed"
+    }
+    catch {
+        $last = $seen.Last
+        $text = if ($last) {
+            'Cap={0}; Usual={1}; Host={2}; ResultOpen={3}' -f $last.Cap, $last.Usual, $last.Host, $last.ResultOpen
+        } else { 'no reading' }
+        [Console]::Error.WriteLine("ImagesSplitNotReturned; Label=$Label; Last=$text")
+        throw
+    }
+    Write-Host "PASS: the Images page took the usual split back after the $Label result closed."
+}
+
+# The first row of the image list that is realized and has this repository. A row that is replaced while the list scrolls can no
+# longer be read, and it is no row.
+function Find-RealizedImageRow($List, [string] $Repository) {
+    foreach ($item in Get-RealizedListItems $List) {
+        try {
+            if ((Get-RowTexts $item) -contains $Repository) { return $item }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    }
+}
+
+# The row of an image repository. The list keeps only the rows near its view, and how many that are depends on the window and on
+# the text size, so the list is scrolled from the top in steps until the row is realized. The row stays where the search found it.
+function Find-ImageRowByRepository([string] $Repository) {
+    $list = By-Id 'ImageInventory'
+    if (-not $list) { return }
+    $found = Find-RealizedImageRow $list $Repository
+    if ($found) { return $found }
+    $scroll = $null
+    if (-not $list.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -or
+        -not $scroll.Current.VerticallyScrollable) { return }
+    foreach ($percent in 0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100) {
+        $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, $percent)
+        Start-Sleep -Milliseconds 150
+        $found = Find-RealizedImageRow $list $Repository
+        if ($found) { return $found }
+    }
+}
+
+# The image list shows a name: a row with this repository and this tag, as the page lists it.
+function Assert-ImageListShowsName([string] $Repository, [string] $Tag, [string] $Description) {
+    $row = Wait-ForUi { Find-ImageRowByRepository $Repository } "$Description row of $Repository in the image list"
+    $texts = @(Get-RowTexts $row)
+    if ($texts -cnotcontains $Tag) {
+        throw "$Description row of $Repository showed '$($texts -join "', '")' and not the tag '$Tag'."
+    }
+    Write-Host "PASS: $Description the image list shows ${Repository}:${Tag}."
+}
+
+function Open-ImageTagDialog([string]$reference) {
+    $null = Wait-ForUi { By-Id 'ImageInventory' } 'the image inventory list'
+    # The row of the source image is brought into view, and its More button is looked up in that row and used by its pattern.
+    $more = Wait-ForUi {
+        $item = Find-ImageRowByRepository 'smoke'
+        if (-not $item) { return }
+        try {
+            Scroll-ElementIntoView $item 'the source image row'
+            $action = Find-DescendantByIdPrefix $item 'ImagesRowActions_' -IncludeOffscreen
+            if ($action -and $action.Current.IsEnabled) { $action }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    } 'the More button of the source image row'
     $more.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    $addName = Get-ResourceValue 'ImageAddTagAction.AutomationProperties.Name'
-    $add = Wait-ForUi { By-Name $addName } 'Add local tag menu item'
+    $addName = Get-ExpectedUiText (Get-ResourceValue 'ImageAddTagAction.AutomationProperties.Name')
+    $add = Wait-ForUi {
+        $candidate = By-Name $addName
+        if ($candidate -and $candidate.Current.IsEnabled) { $candidate }
+    } 'Add local tag menu item'
     $add.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $box = Wait-ForUi { By-Id 'ImageTagTarget' } 'the local tag target box'
     $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($reference)
@@ -63,27 +225,87 @@ function Assert-ImageTagMutationDelta(
     }
 }
 
-function Assert-ImageTagStatusCleared([string] $Description) {
-    $null = Wait-ForUi {
-        $status = By-Id 'ImagesActionStatus'
-        if ($status -and $status.Current.Name -ceq '') { $status }
-    } "$Description cleared status"
+# A result of the page has a Close button of its own. It has the AutomationId of the Close button of a dialog, and it is found first,
+# so a journey that closes a dialog with Close closes the result first, and then the one Close button is the dialog's.
+function Close-ImagesOutcome([string] $Description) {
+    $bar = By-Id 'ImagesOutcome'
+    if (-not $bar) { return }
+    $close = Find-OutcomeCloseButton $bar
+    if (-not $close) { throw "The $Description result has no Close button that the harness can invoke." }
+    $close.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $null = Wait-ForUi { -not (By-Id 'ImagesOutcome') } "the $Description result to close"
 }
 
-function Assert-ImageTagStatus([string] $ResourceKey, [string] $Description) {
-    $expected = Get-ResourceValue $ResourceKey
-    $status = Wait-ForUi {
-        $candidate = By-Id 'ImagesActionStatus'
-        if ($candidate -and $candidate.Current.Name -ceq $expected) { $candidate }
-    } "$Description exact resource status"
-    Assert-StatusText $status $window.Current.BoundingRectangle $Description
+# A result of a tag is shown by the page's result banner, and a dialog that was declined leaves none.
+function Assert-ImageTagNoResult([string] $Description) {
+    $null = Wait-ForUi { -not (By-Id 'ImagesOutcome') } "$Description leaves no result"
+}
+
+# The second step of the dialog is the consent: the exact image, the exact name and the session, with Cancel in focus. A name that
+# was typed in a longer spelling than the one that WSLc lists is reviewed, sent and listed as the listed one, and the review says
+# so in one line; with -Listed the line is required, and without it the line must not be there.
+function Assert-ImageTagReviewStep([string] $Reference, [string] $Description, [switch] $Listed) {
+    $consentTitle = Get-ExpectedUiText (Get-ResourceValue 'ImageTagConfirmationTitle')
+    $null = Wait-ForUi { Visible-Name $consentTitle } "$Description review step"
+    $sourceId = 'sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210'
+    $consentMessage = (Get-ExpectedUiText (Get-ResourceValue 'ImageTagConfirmationMessage')) -f $sourceId, $Reference, 'PodWin'
+    $null = Wait-ForUi { Visible-Name $consentMessage } "$Description exact source, destination, and session"
+    if ($Listed) {
+        $listedNote = (Get-ExpectedUiText (Get-ResourceValue 'ImageTagListedAs')) -f $Reference
+        $null = Wait-ForUi {
+            $note = By-Id 'ImageTagListedNote'
+            if ($note -and $note.Current.Name -ceq $listedNote) { $note }
+        } "$Description note that WSLc lists the name as $Reference"
+    }
+    elseif (By-Id 'ImageTagListedNote') {
+        throw "$Description showed a note about the listed name, and the name is listed the way it was typed."
+    }
+    Assert-ConsentFocusedId 'CloseButton' "$Description review step: Cancel has the focus"
+}
+
+# Enter, as a person presses it at the keyboard. The key goes to the element that has the focus.
+function Send-ImageTagEnter {
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+}
+
+# Review tag…, with a look at the first button of the review. It stays off for the double-click time of Windows after the step
+# changed, so that the second click of a double click does not land on Add local tag, and it comes on again. The reading is made as
+# soon as the click returns, so it is never later than the time since the step changed. A PC that is slow enough to read it only
+# after the hold ran out can't say anything about the hold, and the check says so and stands down: a double-click time is at least
+# 200 ms, so a reading within 150 ms that finds the button on is a fault.
+function Invoke-ImageTagReview([string] $Description) {
+    $review = Wait-ForUi {
+        $candidate = By-Id 'ImageTagReview'
+        if ($candidate -and $candidate.Current.IsEnabled) { $candidate }
+    } "$Description Review tag to be on"
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    $review.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $confirm = By-Id 'ImageTagConfirm'
+    $isOn = [bool] ($confirm -and $confirm.Current.IsEnabled)
+    $elapsed = $clock.ElapsedMilliseconds
+    if (-not $confirm) {
+        Write-Host "NOTE: $Description review had no Add local tag button to read after $elapsed ms, so the hold of the first button was not looked at."
+    }
+    elseif (-not $isOn) {
+        Write-Host "PASS: $Description Add local tag was off $elapsed ms after the step changed, and it is waited for."
+    }
+    elseif ($elapsed -lt 150) {
+        throw "$Description Add local tag was on $elapsed ms after the step changed: the first button must stay off for the double-click time."
+    }
+    else {
+        Write-Host "NOTE: $Description Add local tag was read after $elapsed ms, too late to see the hold of the first button."
+    }
+    $null = Wait-ForUi {
+        $candidate = By-Id 'ImageTagConfirm'
+        if ($candidate -and $candidate.Current.IsEnabled) { $candidate }
+    } "$Description Add local tag to come on after the hold"
 }
 
 function Assert-ImageTagJourney {
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'Image tag create'
-    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $createTitle = (Get-ExpectedUiText (Get-ResourceValue 'SessionLaunchCreateConnectTitle')) -f 'PodWin'
     $null = Wait-ForUi { Visible-Name $createTitle } 'image tag create consent title'
     Invoke-Button 'PrimaryButton'
     Assert-RunningOwnedSessionFlyout 'image-tag owned session' 'Connected · PodWin session'
@@ -92,67 +314,158 @@ function Assert-ImageTagJourney {
     $null = Wait-ForUi { By-Id 'ImageInventory' } 'local tag image inventory'
 
     $alias = 'example.invalid/podwin/alias:fixture'
+    $existing = 'example.invalid/podwin/existing:fixture'
+    $collision = 'example.invalid/podwin/collision:fixture'
+    $stale = 'example.invalid/podwin/stale:fixture'
+    $uncertain = 'example.invalid/podwin/uncertain:fixture'
+    # Names on Docker Hub in the long spellings that Docker reads as the short ones. The list shows the short ones: another image
+    # has held:hub, the image of the journey has smoke:latest, and podwin-long:latest is free.
+    $heldLong = 'index.docker.io/library/held:hub'
+    $heldListed = 'held:hub'
+    $smokeLong = 'docker.io/library/smoke:latest'
+    $smokeListed = 'smoke:latest'
+    $freeLong = 'docker.io/library/podwin-long:latest'
+    $freeListed = 'podwin-long:latest'
+    $sourceShort = 'fedcba987654'
+    $collisionHolderShort = 'bbbbbbbbbbbb'
+    $heldHolderShort = 'dddddddddddd'
+    $consentTitle = Get-ExpectedUiText (Get-ResourceValue 'ImageTagConfirmationTitle')
+    # The page has no button of its own to keep in view with the result of a tag.
+    $tagFraming = New-OutcomeFramingWithoutButtons
+
+    # Cancel in the review step adds nothing and leaves no result. The first button of the review is off for a moment and comes on.
     $before = Get-ImageTagMutationCount
     $null = Open-ImageTagDialog $alias
-    Assert-ImageTagStatusCleared 'cancel'
-    Invoke-Button 'ImageTagReview'
-    $consentTitle = Get-ResourceValue 'ImageTagConfirmationTitle'
-    $null = Wait-ForUi { Visible-Name $consentTitle } 'local tag consent'
-    $sourceId = 'sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210'
-    $consentMessage = (Get-ResourceValue 'ImageTagConfirmationMessage') -f $sourceId, $alias, 'PodWin'
-    $null = Wait-ForUi { Visible-Name $consentMessage } 'consent exact source, destination, and session'
+    Assert-ImageTagNoResult 'cancel'
+    Invoke-ImageTagReview 'cancel'
+    Assert-ImageTagReviewStep $alias 'cancel'
     Invoke-Button 'CloseButton'
-    Assert-ImageTagStatus 'ImageTagCanceled' 'cancel'
+    $null = Wait-ForUi { -not (By-Id 'ContentScrollViewer') } 'the canceled local tag dialog to close'
+    Assert-ImageTagNoResult 'cancel after the dialog closed'
     Assert-ImageTagMutationDelta $before 0 'cancel'
 
+    # Back from the review keeps what was typed, and Cancel there adds nothing either.
     $before = Get-ImageTagMutationCount
-    $null = Open-ImageTagDialog 'example.invalid/podwin/collision:fixture'
-    Assert-ImageTagStatusCleared 'collision'
+    $box = Open-ImageTagDialog $alias
     Invoke-Button 'ImageTagReview'
-    $null = Wait-ForUi { By-Id 'ImageTagValidation' } 'collision validation'
-    $null = Wait-ForUi {
-        By-Name (Get-ResourceValue 'ImageTagInvalidReference')
-    } 'collision exact validation resource'
+    Assert-ImageTagReviewStep $alias 'back'
+    Invoke-Button 'SecondaryButton'
+    $box = Wait-ForUi { By-Id 'ImageTagTarget' } 'the local tag name box after Back'
+    if ($box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -cne $alias) {
+        throw 'Back from the review did not keep the name that was typed.'
+    }
+    $null = Wait-ForUi { -not (Visible-Name $consentTitle) } 'the consent to leave the screen after Back'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'ContentScrollViewer') } 'the local tag dialog to close after Back'
+    Assert-ImageTagMutationDelta $before 0 'back'
+
+    # Enter in the name box reviews the name, as Review tag does, and the dialog stays open. In the review Cancel is the default, so
+    # Enter there closes the dialog and adds nothing.
+    $before = Get-ImageTagMutationCount
+    $box = Open-ImageTagDialog $alias
+    Show-Element $box
+    Assert-ConsentFocusedId 'ImageTagTarget' 'the name box before Enter'
+    Send-ImageTagEnter
+    Assert-ImageTagReviewStep $alias 'Enter in the name box'
+    Send-ImageTagEnter
+    $null = Wait-ForUi { -not (By-Id 'ContentScrollViewer') } 'the local tag dialog to close after Enter in the review'
+    Assert-ImageTagNoResult 'Enter in the review'
+    Assert-ImageTagMutationDelta $before 0 'Enter in the review'
+
+    # A name that another image has is refused beside the field with that image's short ID. The dialog stays on its first step.
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog $collision
+    Assert-ImageTagNoResult 'collision'
+    Invoke-Button 'ImageTagReview'
+    $heldText = (Get-ExpectedUiText (Get-ResourceValue 'ImageTagHeldByAnotherUnnamed')) -f $collision, $collisionHolderShort
+    $heldReason = Wait-ForUi {
+        $candidate = By-Id 'ImageTagTargetError'
+        if ($candidate -and $candidate.Current.Name -ceq $heldText) { $candidate }
+    } 'the collision reason beside the field, with the short ID of the other image'
     if (Visible-Name $consentTitle) { throw 'A colliding local tag opened confirmation.' }
     Assert-ImageTagMutationDelta $before 0 'collision'
     Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'ContentScrollViewer') } 'the local tag dialog to close after the collision'
 
+    # The image has the name already: the review is the consent, and the result says that nothing changed.
     $before = Get-ImageTagMutationCount
-    $null = Open-ImageTagDialog 'example.invalid/podwin/existing:fixture'
-    Assert-ImageTagStatusCleared 'already-tagged'
+    $null = Open-ImageTagDialog $existing
     Invoke-Button 'ImageTagReview'
-    $null = Wait-ForUi { Visible-Name $consentTitle } 'already-tagged confirmation'
-    Invoke-Button 'PrimaryButton'
-    Assert-ImageTagStatus 'ImageTagAlreadyTagged' 'already-tagged'
+    Assert-ImageTagReviewStep $existing 'already-tagged'
+    Invoke-Button 'ImageTagConfirm'
+    Assert-OperationOutcome 'ImagesOutcome' 'Success' (Get-OutcomeText 'ImageTagTitleAlreadyTagged') (
+        (Get-OutcomeText 'ImageTagResultAlreadyTagged') -f $existing) 'already-tagged' -Framing $tagFraming
     Assert-ImageTagMutationDelta $before 0 'already-tagged'
 
+    # A tag that goes out: one list read follows it, and the result says both.
     $before = Get-ImageTagMutationCount
     $null = Open-ImageTagDialog $alias
-    Assert-ImageTagStatusCleared 'alias success'
     Invoke-Button 'ImageTagReview'
-    $null = Wait-ForUi { Visible-Name $consentTitle } 'alias success confirmation'
-    Invoke-Button 'PrimaryButton'
-    Assert-ImageTagStatus 'ImageTagSucceeded' 'alias success'
+    Assert-ImageTagReviewStep $alias 'alias success'
+    Invoke-Button 'ImageTagConfirm'
+    Assert-OperationOutcome 'ImagesOutcome' 'Success' (Get-OutcomeText 'ImageTagTitleAdded') (
+        ((Get-OutcomeText 'ImageTagResultAdded') -f $alias, $sourceShort) + ' ' + (Get-OutcomeText 'OutcomeRefreshed')) 'alias success' -Framing $tagFraming
     Assert-ImageTagMutationDelta $before 1 'alias success'
 
+    # The long spelling of a name that another image has is that name: the list shows held:hub, so the dialog refuses it beside
+    # the field with the name as listed and the short ID of the other image, and nothing is sent. The result of the alias is closed
+    # first, so that the one Close button is the dialog's.
+    Close-ImagesOutcome 'alias success'
     $before = Get-ImageTagMutationCount
-    $null = Open-ImageTagDialog 'example.invalid/podwin/stale:fixture'
-    Assert-ImageTagStatusCleared 'stale-plan'
+    $null = Open-ImageTagDialog $heldLong
     Invoke-Button 'ImageTagReview'
-    $null = Wait-ForUi { Visible-Name $consentTitle } 'stale-plan confirmation'
-    Invoke-Button 'PrimaryButton'
-    Assert-ImageTagStatus 'ImageTagPlanStale' 'stale-plan'
+    $heldHubText = (Get-ExpectedUiText (Get-ResourceValue 'ImageTagHeldByAnotherUnnamed')) -f $heldListed, $heldHolderShort
+    $null = Wait-ForUi {
+        $candidate = By-Id 'ImageTagTargetError'
+        if ($candidate -and $candidate.Current.Name -ceq $heldHubText) { $candidate }
+    } 'the reason beside the field for the long spelling of a name that another image has'
+    if (Visible-Name $consentTitle) { throw 'The long spelling of a name that another image has opened confirmation.' }
+    Assert-ImageTagMutationDelta $before 0 'long spelling of a held name'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'ContentScrollViewer') } 'the local tag dialog to close after the long spelling of a held name'
+
+    # The long spelling of a name that this image has is that name: the review names it as listed and says so in one line, and
+    # the result says that nothing changed.
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog $smokeLong
+    Invoke-Button 'ImageTagReview'
+    Assert-ImageTagReviewStep $smokeListed 'long spelling already on the image' -Listed
+    Invoke-Button 'ImageTagConfirm'
+    Assert-OperationOutcome 'ImagesOutcome' 'Success' (Get-OutcomeText 'ImageTagTitleAlreadyTagged') (
+        (Get-OutcomeText 'ImageTagResultAlreadyTagged') -f $smokeListed) 'long spelling already on the image' -Framing $tagFraming
+    Assert-ImageTagMutationDelta $before 0 'long spelling already on the image'
+
+    # The long spelling of a free name: the review names it as listed, exactly that name goes out, and the list shows it.
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog $freeLong
+    Invoke-Button 'ImageTagReview'
+    Assert-ImageTagReviewStep $freeListed 'long spelling of a free name' -Listed
+    Invoke-Button 'ImageTagConfirm'
+    Assert-OperationOutcome 'ImagesOutcome' 'Success' (Get-OutcomeText 'ImageTagTitleAdded') (
+        ((Get-OutcomeText 'ImageTagResultAdded') -f $freeListed, $sourceShort) + ' ' + (Get-OutcomeText 'OutcomeRefreshed')) 'long spelling of a free name' -Framing $tagFraming
+    Assert-ImageTagMutationDelta $before 1 'long spelling of a free name'
+    Assert-ImageListShowsName 'podwin-long' 'latest' 'long spelling of a free name'
+
+    # The list changed after the review: nothing is sent.
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog $stale
+    Invoke-Button 'ImageTagReview'
+    Assert-ImageTagReviewStep $stale 'stale-plan'
+    Invoke-Button 'ImageTagConfirm'
+    Assert-OperationOutcome 'ImagesOutcome' 'Error' (Get-OutcomeText 'ImageTagTitleNotAdded') (
+        Get-OutcomeText 'ImageTagPlanStale') 'stale-plan' -Framing $tagFraming
     Assert-ImageTagMutationDelta $before 0 'stale-plan'
 
+    # The tag went out and the check of the result failed: unknown, never a repeat.
     $before = Get-ImageTagMutationCount
-    $null = Open-ImageTagDialog 'example.invalid/podwin/uncertain:fixture'
-    Assert-ImageTagStatusCleared 'uncertain outcome'
+    $null = Open-ImageTagDialog $uncertain
     Invoke-Button 'ImageTagReview'
-    $null = Wait-ForUi { Visible-Name $consentTitle } 'uncertain outcome confirmation'
-    Invoke-Button 'PrimaryButton'
-    Assert-ImageTagStatus 'ImageTagUnknownOutcome' 'uncertain outcome'
+    Assert-ImageTagReviewStep $uncertain 'uncertain outcome'
+    Invoke-Button 'ImageTagConfirm'
+    Assert-OperationOutcome 'ImagesOutcome' 'Warning' (Get-OutcomeText 'OutcomeUnknownTitle') (
+        ((Get-OutcomeText 'OutcomeUnknownMessage') -f $uncertain) + ' ' + (Get-OutcomeText 'OutcomeRefreshed')) 'uncertain outcome' -Framing $tagFraming
     Assert-ImageTagMutationDelta $before 1 'uncertain outcome'
-    Write-Host 'PASS: local tag cancel, collision, already-present, alias, stale-plan, and uncertain-outcome journeys completed.'
+    Write-Host 'PASS: local tag cancel, back, Enter, collision, already-present, alias, long spellings of a held, a present and a free name, stale-plan, and uncertain-outcome journeys completed.'
 }
 
 function Assert-ImagePullSignpostNoOverlap(
@@ -292,6 +605,11 @@ function Assert-ImagePullJourney {
         $open = By-Id 'ImagesPullOpenButton'
         if ($open -and $open.Current.Name -ceq $idlePullName) { $open }
     } "the Pull image button named '$idlePullName' while idle"
+    $idlePull = Wait-InViewport { By-Id 'ImagesPullOpenButton' } 'the whole idle Pull image button' -PreserveFocus
+    $wholePullHeight = $idlePull.Current.BoundingRectangle.Height
+    # A failed pull is the longest result. Every other one is short enough for the smallest window.
+    $pullFraming = New-OutcomeFraming @('ImagesPullOpenButton') $wholePullHeight -Short
+    $failedPullFraming = New-OutcomeFraming @('ImagesPullOpenButton') $wholePullHeight
     $lightAccentFill = Measure-CommandPaletteAccentFill 'Light'
     if (By-Id 'ImagePullReference') {
         throw 'The Pull image dialog must stay closed until the Pull image button is invoked.'
@@ -341,7 +659,8 @@ function Assert-ImagePullJourney {
     Assert-ConfirmationCloseIsNeutral 'Image pull consent' 'Light' $lightAccentFill
     Invoke-Button 'CloseButton'
     Assert-Calls 2 $connectTrace
-    $pullCompleted = Get-ExpectedUiText (Get-ResourceValue 'ImagePullSucceeded')
+    $pullCompleted = Get-OutcomeText 'ImagePullOutcomeSucceededTitle'
+    $refreshNeeded = Get-OutcomeText 'OutcomeRefreshNeeded'
     if (By-Name $pullCompleted) { throw 'Declined pull reported completion.' }
 
     # Cancel on the Pull image dialog closes it without opening consent or dispatching anything.
@@ -369,15 +688,11 @@ function Assert-ImagePullJourney {
     Invoke-Button 'ImagePullStart'
     $null = Wait-ForUi { Visible-Name $pullConsentTitle } 'pull consent title (confirm)'
     Invoke-Button 'PrimaryButton'
-    $done = Wait-ForUi { By-Name $pullCompleted } 'pull completion status'
+    $null = Wait-ForUi { By-Name $pullCompleted } 'pull completion status'
     # The confirmed pull must leave the unrelated owned-session state message intact; close the flyout so it cannot obscure later checks.
     $null = Read-OwnedStatus $declinedMessage 'after the confirmed pull'
     Close-SessionFlyout
-    Assert-StatusText $done $viewport 'pull completion status'
-    $completedOutcome = Wait-InViewport { By-Id 'ImagePullOutcome' } 'the pull completed result notice'
-    Assert-OutcomeText (Get-ExpectedUiText (Get-ResourceValue 'ImagePullOutcomeSucceededTitle')) `
-        $pullCompleted 'completed pull'
-    $null = Wait-InViewport { By-Id 'ImagePullRefresh' } 'the inline refresh in the completed result'
+    Assert-OperationOutcome 'ImagesOutcome' 'Success' $pullCompleted $refreshNeeded 'completed pull' -OffersRefresh -Framing $pullFraming
     $null = Wait-ForUi {
         $status = By-Id 'ImagesInventoryStatus'
         -not $status -or $status.Current.IsOffscreen
@@ -393,18 +708,24 @@ function Assert-ImagePullJourney {
             -not $snapshot.Current.Name.Contains($failedOperation)
     } 'the shell snapshot marked stale after the completed pull without claiming failure'
     # Scope self-checks: text present elsewhere in the window must not satisfy either matcher.
-    if (Test-ElementText (By-Id 'ImagePullOutcome') $declinedMessage) { throw 'The outcome matcher accepted the shell notice message from outside ImagePullOutcome.' }
+    if (Test-ElementText (By-Id 'ImagesOutcome') $declinedMessage) { throw 'The outcome matcher accepted the shell notice message from outside ImagesOutcome.' }
     if (Test-ShellNotice (Get-ExpectedUiText (Get-ResourceValue 'OwnedSessionStateNotice')) $pullCompleted) {
         throw 'The shell notice matcher accepted the pull status text from outside the notice.'
     }
-    $null = Wait-InViewport { By-Id 'ImagesPullOpenButton' } 'the Pull image button in the completed framing'
-    $null = Wait-InViewport { By-Id 'ImagePullOutcome' } 'the pull completed result notice in the completed framing'
-    $null = Wait-ForUi {
-        $chain = Get-ViewportChain (By-Id 'ImagePullOutcome')
-        $inside = @('ImagesPullOpenButton', 'ImagePullOutcome') |
-            Where-Object { Test-VisibleBounds (By-Id $_) $chain.Rect }
-        @($inside).Count -eq 2
-    } 'the Pull image button and result notice share one viewport'
+    # Without a framing of its own (an unusual window below 200% text) the old check applies: the harness brings both into view.
+    if ((Get-OutcomeFramingNow $pullFraming) -eq 'Legacy') {
+        $null = Wait-InViewport { By-Id 'ImagesPullOpenButton' } 'the Pull image button in the completed framing'
+        $null = Wait-InViewport { By-Id 'ImagesOutcome' } 'the pull completed result notice in the completed framing'
+        $null = Wait-ForUi {
+            $chain = Get-ViewportChain (By-Id 'ImagesOutcome')
+            $inside = @('ImagesPullOpenButton', 'ImagesOutcome') |
+                Where-Object { Test-VisibleBounds (By-Id $_) $chain.Rect }
+            # UI Automation reports only the visible part of an element, so a clipped button looks shorter.
+            $pull = By-Id 'ImagesPullOpenButton'
+            @($inside).Count -eq 2 -and $pull -and
+                $pull.Current.BoundingRectangle.Height -ge $wholePullHeight - 2
+        } 'the Pull image button and result notice share one viewport'
+    }
     Save-DetailsScreenshot 'image-pull-completed'
     Assert-Calls 2 $pullTrace
     if (By-Name 'example.invalid/podwin/pulled') { throw 'The pulled image appeared before inventory was refreshed.' }
@@ -430,8 +751,9 @@ function Assert-ImagePullJourney {
     } "the cached Pull image button restored its '$idlePullName' name"
 
     # The result refresh is explicit and uses the same one-read path as the Images toolbar.
-    Invoke-Button 'ImagePullRefresh'
+    Invoke-Button 'ImagesOutcomeRefresh'
     Assert-Calls 2 $refreshTrace
+    Assert-OperationOutcome 'ImagesOutcome' 'Success' $pullCompleted (Get-OutcomeText 'OutcomeRefreshed') 'pull after Refresh inventory' -Framing $pullFraming
     $imageList = Assert-InventoryViewport 'ImageInventory'
     $row = Wait-ForUi {
         $element = By-Name 'example.invalid/podwin/pulled'
@@ -440,23 +762,41 @@ function Assert-ImagePullJourney {
     Assert-VisibleBounds $row $imageList.Current.BoundingRectangle 'pulled image row'
     Write-Host "PASS: image pull declined without dispatch, then confirmed, completed, and listed after refresh; $refreshTrace"
 
+    $script:phase = 'owned image pull with a failed refresh'
+    $null = Open-ImagePullDialog 'example.invalid/podwin/refresh-failed:fixture'
+    Invoke-Button 'ImagePullStart'
+    $null = Wait-ForUi { Visible-Name $pullConsentTitle } 'pull consent title (failed refresh)'
+    Invoke-Button 'PrimaryButton'
+    Assert-OperationOutcome 'ImagesOutcome' 'Success' $pullCompleted $refreshNeeded 'pull before its failed refresh' -OffersRefresh -Framing $pullFraming
+    Invoke-Button 'ImagesOutcomeRefresh'
+    $failedRefreshTrace = "$refreshTrace,owned:image-pull,gate:Inventory,info,owned:containers,owned:images-fail"
+    $refreshTrace = "$failedRefreshTrace,gate:Inventory,info,owned:containers,owned:images"
+    Assert-FooterReportsFailedRefresh 'pull'
+    Assert-FailedRefreshRecovery 'ImagesOutcome' 'ImagePullOutcomeSucceededTitle' '' 'pull' 'image-pull-refresh-failed' `
+        $failedRefreshTrace $refreshTrace 2 2 -AtMinimumSize -Framing $pullFraming
+
     $completed = $pullCompleted
     $failTrace = "$refreshTrace,owned:image-pull-fail"
     $cancelTrace = "$failTrace,owned:image-pull-cancel"
     $finalTrace = "$cancelTrace,gate:Inventory,info,owned:containers,owned:images"
-    $failedNotice = Get-ExpectedUiText (Get-ResourceValue 'OperationFailedImagePull')
-    $canceledStatus = Get-ExpectedUiText (Get-ResourceValue 'ImagePullCanceled')
+    $failedNotice = (Get-OutcomeText 'ImagePullFailed') + ' ' + $refreshNeeded
+    $canceledStatus = (Get-OutcomeText 'ImagePullCanceled') + ' ' + $refreshNeeded
 
     $script:phase = 'owned image pull failure'
     $null = Open-ImagePullDialog 'example.invalid/podwin/failing:fixture'
     Invoke-Button 'ImagePullStart'
     $null = Wait-ForUi { Visible-Name $pullConsentTitle } 'pull consent title (failure)'
     Invoke-Button 'PrimaryButton'
-    $null = Wait-ForUi { By-Id 'ImagePullOutcome' } 'visible failure outcome'
-    $operationFailedTitle = Get-ExpectedUiText (Get-ResourceValue 'OperationFailedTitle')
-    $null = Wait-ForUi { Visible-Name $operationFailedTitle } 'visible failure outcome title'
-    $null = Wait-ForUi { By-Name $failedNotice } 'the honest image pull failure message'
-    $null = Wait-InViewport { By-Id 'ImagePullRefresh' } 'the failed pull refresh action'
+    $operationFailedTitle = Get-OutcomeText 'ImagePullOutcomeFailedTitle'
+    Assert-OperationOutcome 'ImagesOutcome' 'Error' $operationFailedTitle $failedNotice 'failed pull' -OffersRefresh -Framing $failedPullFraming
+    # This is the longest result of the page. Where it needs more than the usual split for the controls, the page gives it
+    # that, and gives it back when the result closes (below). Where it needs no more, as at 100% text, the split has to be
+    # the usual one and those two checks are skipped. The framing checked the result as the room allows. Where the harness
+    # checks no framing, all of it has to show.
+    $failedPullNeededRoom = Assert-ImagesSplitGivesTheResultRoom 'failed pull'
+    if ((Get-OutcomeFramingNow $failedPullFraming) -eq 'Legacy' -and -not $PseudoLocale) {
+        Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull' $failedNotice
+    }
     $null = Wait-ForUi {
         $status = By-Id 'ImagesInventoryStatus'
         -not $status -or $status.Current.IsOffscreen
@@ -468,6 +808,22 @@ function Assert-ImagePullJourney {
     $script:phase = 'owned image pull cancellation'
     Set-DialogAppearance 'Dark'
     Select-Navigation 'NavigateImages' 'Images navigation for Dark pull consent'
+    # The failed pull result stayed open while Images was away. A page that comes back lays itself out before its result bar
+    # has loaded, and the bar tells the page that it can be measured when it loads. Without that, the controls keep only the
+    # usual split and the result is cut off. So the result is checked as it was before the trip: in view as the room allows,
+    # with the split that gave it that room.
+    $afterTheTrip = 'failed pull (after Settings)'
+    $framingBack = Get-OutcomeFramingNow $failedPullFraming
+    if ($framingBack -ne 'Legacy') {
+        Assert-OutcomeFraming $framingBack 'ImagesOutcome' $operationFailedTitle $failedNotice $afterTheTrip $failedPullFraming $true
+    }
+    elseif (-not $PseudoLocale) {
+        Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' $afterTheTrip $failedNotice
+    }
+    if ($failedPullNeededRoom -and -not (Assert-ImagesSplitGivesTheResultRoom $afterTheTrip)) {
+        [Console]::Error.WriteLine("ImagesResultLostItsRoom; Label=$afterTheTrip")
+        throw "The $afterTheTrip result lost the room that it had before the trip."
+    }
     $darkAccentFill = Measure-CommandPaletteAccentFill 'Dark'
     $null = Open-ImagePullDialog 'example.invalid/podwin/cancelable:fixture'
     Invoke-Button 'ImagePullStart'
@@ -475,8 +831,9 @@ function Assert-ImagePullJourney {
     Assert-ConfirmationCloseIsNeutral 'Image pull consent' 'Dark' $darkAccentFill
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi {
-        -not (By-Id 'ImagePullOutcome') -and -not (By-Name $failedNotice)
+        -not (By-Id 'ImagesOutcome') -and -not (By-Name $failedNotice)
     } 'the declined new pull draft leaves no stale outcome'
+    if ($failedPullNeededRoom) { Assert-ImagesSplitReturns 'failed pull' }
     Assert-Calls 2 $failTrace
     $null = Open-ImagePullDialog 'example.invalid/podwin/cancelable:fixture'
     Invoke-Button 'ImagePullStart'
@@ -499,9 +856,8 @@ function Assert-ImagePullJourney {
     # The fake settles as soon as its token is cancelled and the activity strip then collapses Cancel, so the
     # one-request waiting state is pinned by unit tests rather than polled here.
     $null = Wait-ForUi { By-Name $canceledStatus } 'the shipped cancellation status'
-    $canceledOutcome = Wait-InViewport { By-Id 'ImagePullOutcome' } 'the cancellation result notice'
-    Assert-OutcomeText (Get-ExpectedUiText (Get-ResourceValue 'ImagePullOutcomeCanceledTitle')) `
-        $canceledStatus 'canceled pull'
+    Assert-OperationOutcome 'ImagesOutcome' 'Warning' (Get-OutcomeText 'ImagePullOutcomeCanceledTitle') `
+        $canceledStatus 'canceled pull' -OffersRefresh -Framing $pullFraming
     $null = Wait-ForUi {
         $status = By-Id 'ImagesInventoryStatus'
         -not $status -or $status.Current.IsOffscreen
@@ -526,7 +882,7 @@ function Assert-ImagePullJourney {
         Set-DialogAppearance $theme
         Select-Navigation 'NavigateImages' "Images navigation ($($theme.ToLowerInvariant()))"
         $null = Wait-ForUi { By-Id 'ImagesPullOpenButton' } "the Pull image button ($($theme.ToLowerInvariant()))"
-        $null = Wait-InViewport { By-Id 'ImagePullOutcome' } "the canceled result notice ($theme)"
+        $null = Wait-InViewport { By-Id 'ImagesOutcome' } "the canceled result notice ($theme)"
         Save-DetailsScreenshot "image-pull-canceled-$($theme.ToLowerInvariant())"
     }
 }

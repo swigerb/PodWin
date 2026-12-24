@@ -10,7 +10,7 @@
     <PackageVersion Include="ModelContextProtocol" Version="2.4.0" />
     <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.6.5" />
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
-    <PackageVersion Include="Microsoft.WSL.Containers" Version="3.0.3" />
+    <PackageVersion Include="Microsoft.WSL.Containers" Version="3.1.0" />
     <PackageVersion Include="Velopack" Version="1.2.161" />
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />

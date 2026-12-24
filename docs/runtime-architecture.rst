@@ -253,7 +253,7 @@ malformed or older-than-3.0.3 versions fail closed with the reason shown.
 The executable location remains the Microsoft WSL installation under Program
 Files; PodWin does not search arbitrary PATH entries or other runtimes.
 
-The pinned SDK 3.0.3 bridge reads ``GetMissingComponents()`` as a collection
+The SDK bridge reads ``GetMissingComponents()`` as a collection
 of ``Component`` values, not newer documentation's flags API. Missing Virtual
 Machine Platform, WSL package and SDK update requirements receive distinct
 help. Unknown components and failed activation/component queries block SDK-owner operations;
@@ -266,11 +266,11 @@ The host architecture, channel and Windows build gates remain unchanged. CLI rea
 never activate the SDK. A missing runtime component surfaces through a typed CLI
 error, never an empty successful inventory.
 
-SDK-owner operations retain the exact pinned SDK 3.0.3, Windows build 26100 or later and Direct/Store channel gates. On builds 26100/26200, installed
+SDK-owner operations require the exact SDK 3.1.0 that PodWin is built with, Windows build 26100 or later and Direct/Store channel gates. On builds 26100/26200, installed
 runtime 3.0.5 or later is required; on build 26300 and later, 3.0.3 or later is required.
 Agent Sandbox streaming requires installed runtime 3.0.5 or later on every build.
 Ordinary container actions use ``ContainerCreateStartStopDelete`` and keep every
-SDK gate plus the WSLc client 3.0.3 or later floor. CLI-route reads and removals
+SDK gate plus the WSLc client 3.0.3 or later floor. CLI-route reads, file copies and removals
 require Windows 11 build 22621 or later and WSLc client 3.0.3 or later.
 The GPU and VHD volume route-table entries have no product path: no UI or App caller
 uses them, ``EnableGpu`` is false, and ``RuntimeOperation.VhdVolumes`` is only a
@@ -292,7 +292,9 @@ Follow. The stream is canceled when the Logs tab or dialog closes and when the
 main window exits. The in-memory view keeps at most 2,000 lines of 4,096
 characters each, reports evictions and truncation, strips ANSI control
 sequences before display/export, and never reconnects after owner or process
-failure. Copy and save require a visible secrets-warning acknowledgment;
+failure. **Follow** after a failure is the person's own request for a new stream,
+and the factory checks the prerequisites and the exact session again. Copy and
+save require a visible secrets-warning acknowledgment;
 acknowledgment is not required to start **Follow**. Fake-backed tests cover
 stream framing, cancellation, bounds, and the connection gate. On November 23,
 2026, a qualification run on x64 Windows build 26300 with real WSLc 3.0.5
@@ -377,8 +379,11 @@ per line. These are source observations, not installed-runtime equivalence.
 Core now binds ``WslcProcessStreamReader`` to ``OwnedRuntimeTelemetry`` for
 ``RuntimeOperation.JsonStats`` and ``RuntimeOperation.JsonEvents``. The App
 binds the one-shot resource usage snapshot through its consent flow and binds
-the user-started event watch dialog with consent per watch. Continuous stats,
-live/stale inventory refresh driven by events and charts remain unshipped.
+the user-started event watch dialog with consent per watch. Live usage repeats
+the same one-shot read from ``LiveStatsSession`` in ``PodWin.Presentation``, the
+only timer of the feature, after its own consent in the resource usage dialog.
+The adapter itself adds no repeat loop. Live/stale inventory refresh driven by
+events remains unshipped.
 Logs remain on their unrelated text path. The separate ``WslcJsonLineStreamReader`` parses the
 stdout rows using a parser supplied by the caller; choosing an operation does
 not itself choose a typed parser. Its default bounds are 65,536 UTF-16
@@ -448,7 +453,26 @@ test children, not runtime shell invocation.
 The fixed commands are ``--session <name> container stats --no-trunc --format
 json`` and ``--session <name> system events --format json``. Stats never adds a
 follow flag, repeat loop or chart-counter conversion; the complete bounded list
-is returned only after a successful exit. Events remain provisional until
+is returned only after a successful exit. A stats read stops after 30 seconds,
+like every other one-shot WSLc read, and fails with a ``TimeoutException``, so a
+hung process cannot freeze a live run. A stats read never waits for another
+owner operation: while one holds the owner gate it refuses with
+``SessionOperationBusyException``, which a live turn counts as skipped, not as
+a failure. Because a failed or canceled admitted read drops the Running
+evidence, a failed reading ends a live run instead of repeating a read that
+cannot be admitted, and an ordinary stop never cancels a reading: the reading
+ends by itself and its result is dropped. A reading is canceled only when nothing
+is left to protect. That is at once once the person has confirmed closing PodWin
+and when the session no longer runs, and two seconds after a close request that the
+person has not answered yet, so that a reading stuck in the readiness check, which
+holds the owner gate that a close waits for, does not hold up the close. A reading
+that ends within those two seconds is left alone. A close that does not go on, because
+the person declines it or it stops for another reason, takes those two seconds back, so a
+slow but healthy reading is not canceled afterwards. A close that is asked again gives
+the reading two new seconds. After a failed reading the
+window looks at the session again. A
+reading belongs to the run that began it: one that ends after its run stopped,
+after a newer run began, or while its run is paused is dropped. Events remain provisional until
 successful completion. The typed adapter turns even one malformed/truncated
 record diagnostic into a content-free failure rather than skipping it.
 A complete final JSON record without a trailing newline is still valid.
@@ -708,6 +732,114 @@ recommends Linux-resident bind-mount data for better performance than
 Windows-host paths. See `Docker file performance`_.
 The diagram supplies no comparative benchmark or zero-overhead claim.
 
+Compose boundary for multi-container stacks
+-------------------------------------------
+
+This section is for a developer who plans multi-container stacks for 2.1 or
+later. It records what exists, what is switched off and what has to be true
+before anyone connects the two. It is a boundary and not a design, and it
+promises no version.
+
+**What exists, and what can be reused.** ``src\PodWin.Compose`` has a parser for
+a subset of the Compose file format, a project parser that reads only the files
+it is given, a planner that turns a parsed project into an in-memory preview,
+and ``ComposeRunner``. The library depends on ``PodWin.Core`` and on the
+YamlDotNet package, which reads the YAML. A plan
+reuses Core's reviewed exact-session command builders, so it names the session
+and never holds shell text. The runner takes its executor, inspector, gate and
+delay as injected ports, so a later adapter changes neither the parser nor the
+planner. The subset, the dispositions and the runner's rules are in
+`compose-supported-subset.rst <compose-supported-subset.rst>`_,
+`compose-compatibility-matrix.rst <compose-compatibility-matrix.rst>`_ and
+`compose-runner.rst <compose-runner.rst>`_.
+
+**What stays switched off.** The library is tested, and nothing in the app
+reaches it:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 60 40
+
+   * - Switch
+     - Test that holds it
+   * - The app, the presentation layer, Core and the MCP server do not
+       reference ``PodWin.Compose``. Only the test project does.
+     - ``ComposeBoundaryTests``
+   * - The Compose page is hidden in every channel, and the page itself is an
+       unavailable placeholder.
+     - ``StoreReadinessTests.ComposeCapabilityHidesTheDestinationEverywhere``
+   * - The runner's default gate denies before any port is called.
+     - ``ComposeRunnerTests.DefaultGateDeniesBeforeAnyPortCall``
+   * - A parsed document and a plan are never ready to run:
+       ``IsExecutionReady`` is always false.
+     - ``ComposeParserTests`` and ``ComposePlannerTests``
+
+**What WSLc lacks.** WSLc 3.1.0, the version PodWin is built with, has no
+``compose`` command. The command list in `WSLc commands`_ has container, image,
+network, registry, settings, system and volume commands and a few shortcuts,
+and nothing for Compose (checked on December 23, 2026). A stack would have to be
+made of ordinary commands that PodWin sends itself, one container, network or
+volume at a time. For PodWin to hand a stack to WSLc instead, a ``compose``
+command or SDK type would have to:
+
+- take the exact session name and never use a default session;
+- print its plan without changing anything, so that PodWin can show every
+  container before anyone confirms;
+- report a result for each container in machine-readable form; and
+- refuse because of policy as the other commands do, with ``0x8004060C`` and
+  ``0x8004060D``.
+
+**How consent would work.** A stack is one decision with many effects, so the
+person confirms one plan that shows all of them:
+
+1. One plan. The dialog names the exact session, then every container in start
+   order with its image, ports, mounts and the names of its environment
+   variables, and every network and volume that would be created. The values of
+   variables stay hidden.
+2. Every container named. The list never says "and 3 more": it scrolls, and each
+   name is the exact name that WSLc would use.
+3. One confirmation for that plan and that session. A changed plan, another
+   session or a changed file voids it and asks again. The gate approves the plan
+   and the session before the inspection and again just before the first
+   container is started, as ``ComposeRunner`` already does.
+4. A result for each container, not one for the stack: started, started from
+   stopped, skipped because it was already running, failed, timed out, canceled
+   or not attempted. The run stops at the first failure and has no rollback, so
+   the result says which containers were left running. It then says whether the
+   list was read again, as every result banner does.
+
+WSLc's answer wins for a stack as it does for one container. A refusal because
+of policy ends in the result of that container with the plain message, and the
+rest are not attempted. If the organization turned off WSL containers, there is
+nothing to confirm.
+
+**What has to exist before code starts.**
+
+- A decision between PodWin's own runner on ordinary commands and a WSLc
+  ``compose`` command, if WSLc has one by then. Only the first exists today.
+- A production executor and inspector for the runner's ports on the reviewed
+  routes. The library has none, and neither may boot a VM or select a default
+  session.
+- An owner-held exact session that is confirmed Running, and the production
+  consent and ownership qualification that ``compose-runner.rst`` names.
+- The consent dialog above, with journeys at 200% text and in High Contrast, and
+  its strings in all five languages.
+- A decision on rollback. The runner has no cleanup port.
+- Checks on real x64 and ARM64 PCs, kept apart from the fake journeys.
+- In the same change that connects the app: an update of
+  ``ComposeBoundaryTests`` and of every statement that says PodWin does not load or run
+  Compose files. Those are the README, the *Limits* and the other statements of the user
+  guide, and ``docs\distribution\store-listing.md``. The files in ``store-submission`` say
+  nothing about Compose today, and they stay that way until a release connects the library.
+
+**What PodWin must not claim.** That it is compatible with Docker Compose, in
+full or in part; that it loads, runs or understands a ``compose.yaml`` today;
+that it provides a Docker API, a Docker Engine or Kubernetes; that WSLc has a
+``compose`` command; or that every Compose key works. The subset in the
+compatibility matrix is all that the parser and planner handle. Until a release
+connects the library, the README, the user guide and ``store-listing.md`` keep
+saying that PodWin does not load or run Compose files.
+
 Provenance and scope
 --------------------
 
@@ -763,6 +895,7 @@ For implemented app workflows and error recovery, see the
 .. _WSLc guest channels: https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/wslcsession/WSLCVirtualMachine.cpp#L730-L775
 .. _WSLc internal client: https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/wslcsession/WSLCSessionRuntime.cpp#L433-L448
 .. _WSLc settings: https://learn.microsoft.com/windows/wsl/wsl-container-settings
+.. _WSLc commands: https://github.com/microsoft/WSL/blob/3.1.0/src/windows/wslc/commands/RootCommand.cpp
 .. _WSLc lifetime: https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/wslcsession/WSLCSession.cpp#L361-L451
 .. _WSLc VM source: https://github.com/microsoft/WSL/blob/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0/src/windows/wslcsession/WSLCVirtualMachine.cpp
 .. _WSL security: https://wsl.dev/technical-documentation/security/

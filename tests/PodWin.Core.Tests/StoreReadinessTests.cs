@@ -87,13 +87,13 @@ public sealed class StoreReadinessTests
     }
 
     [Fact]
-    public void StoreUsesAStableDistinctOwnedSessionName()
+    public void LegacyOwnedSessionNamesAreTheReconnectFallbackOfEachChannel()
     {
-        Assert.Equal("PodWin", PodWinChannelCapabilities.Direct.OwnedSessionName);
-        Assert.Equal("PodWinStore", PodWinChannelCapabilities.Store.OwnedSessionName);
+        Assert.Equal("PodWin", PodWinChannelCapabilities.Direct.LegacyOwnedSessionName);
+        Assert.Equal("PodWinStore", PodWinChannelCapabilities.Store.LegacyOwnedSessionName);
         Assert.NotEqual(
-            PodWinChannelCapabilities.Direct.OwnedSessionName,
-            PodWinChannelCapabilities.Store.OwnedSessionName);
+            PodWinChannelCapabilities.Direct.LegacyOwnedSessionName,
+            PodWinChannelCapabilities.Store.LegacyOwnedSessionName);
         var composition = SourceTree.Read(@"src\PodWin.App\AppServices.Sessions.cs");
         Assert.Contains("new OwnedSessionRequestDefaults(", composition, StringComparison.Ordinal);
         Assert.Contains(
@@ -102,14 +102,13 @@ public sealed class StoreReadinessTests
     }
 
     [Fact]
-    public void StoreAndDirectCapabilityMembersMatchExceptOwnedSessionIdentity()
+    public void StoreAndDirectCapabilityMembersMatchExceptTheLegacyOwnedSession()
     {
         var direct = PodWinChannelCapabilities.Direct;
         var store = PodWinChannelCapabilities.Store;
         var exception = new[]
         {
             nameof(PodWinChannelCapabilities.Channel),
-            nameof(PodWinChannelCapabilities.OwnedSessionName),
             nameof(PodWinChannelCapabilities.LegacyOwnedSessionName),
             nameof(PodWinChannelCapabilities.LegacyOwnedSessionRequest)
         };
@@ -121,8 +120,8 @@ public sealed class StoreReadinessTests
 
         Assert.Equal(RuntimeChannel.Direct, direct.Channel);
         Assert.Equal(RuntimeChannel.Store, store.Channel);
-        Assert.Equal("PodWin", direct.OwnedSessionName);
-        Assert.Equal("PodWinStore", store.OwnedSessionName);
+        Assert.Equal("PodWin", direct.LegacyOwnedSessionName);
+        Assert.Equal("PodWinStore", store.LegacyOwnedSessionName);
     }
 
     [Fact]
@@ -149,7 +148,7 @@ public sealed class StoreReadinessTests
             StringComparison.Ordinal);
         Assert.DoesNotContain("launchable = false;", source, StringComparison.Ordinal);
         Assert.Contains(
-            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch,\n            sessionFlyout.IsRetainedSessionProbeInFlight,\n            sessionFlyout.RetainedSessionProbeExhausted);",
+            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch,\n            sessionFlyout.IsRetainedSessionProbeInFlight,\n            sessionFlyout.RetainedSessionProbeExhausted,\n            sessionFlow.SetupHold,\n            sessionFlow.SetupHoldHeldByPodWin,\n            sessionFlow.IsStartBlocked,\n            sessionFlow.IsSessionDiskUnknown);",
             source.ReplaceLineEndings("\n"),
             StringComparison.Ordinal);
 
@@ -200,7 +199,8 @@ public sealed class StoreReadinessTests
         Assert.Contains("private static bool SupportsImageTag", services, StringComparison.Ordinal);
         Assert.Contains("DistributionChannel, SupportsImageTag", services, StringComparison.Ordinal);
         var port = SourceTree.Read(@"src\PodWin.Core\WslcImageMutationPort.cs");
-        Assert.Contains("\"ImageTagCliNotQualified\"", port, StringComparison.Ordinal);
+        // A port that has no owner of the SDK route sends no tag, and says so: the table is the one switch.
+        Assert.Contains("ImageTagNotSentReasons.NoOwner", port, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -224,7 +224,7 @@ public sealed class StoreReadinessTests
     public void StoreNetworkReadsRemainAvailableWithoutSessionMutations()
     {
         var context = new RuntimeCapabilityContext(
-            "3.0.5", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Store);
+            "3.0.5", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Store);
         Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.NetworkInventory).IsAvailable);
         Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.NetworkInspect).IsAvailable);
     }
@@ -260,8 +260,8 @@ public sealed class StoreReadinessTests
             services.ReplaceLineEndings("\n"),
             StringComparison.Ordinal);
         Assert.Contains(
-            "new SdkSessionOwnerFactory(provider.GetRequiredService<PodWinChannelCapabilities>())",
-            appServices,
+            "new SdkSessionOwnerFactory(\n            provider.GetRequiredService<PodWinChannelCapabilities>(),",
+            appServices.ReplaceLineEndings("\n"),
             StringComparison.Ordinal);
         Assert.DoesNotContain("PodWinChannelCapabilities.Direct", services, StringComparison.Ordinal);
         Assert.DoesNotContain("PodWinChannelCapabilities.Direct", host, StringComparison.Ordinal);
@@ -279,7 +279,7 @@ public sealed class StoreReadinessTests
             SourceTree.Read(@"src\PodWin.App\AppServices.cs"), "PODWIN_STORE");
 
         Assert.Contains(
-            "services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag, SupportsContainerRun, SupportsImageLoad));",
+            "services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag, SupportsContainerRun, SupportsImageLoad, SupportsOpenShell));",
             storeServices,
             StringComparison.Ordinal);
         Assert.DoesNotContain(
@@ -312,9 +312,9 @@ public sealed class StoreReadinessTests
             "context with { InstalledRuntimeVersion = installedRuntimeVersion }",
             sessionFactory,
             StringComparison.Ordinal);
-        Assert.Contains("new(\n            null, null, \"3.0.3\",", sessionFactory, StringComparison.Ordinal);
+        Assert.Contains("new(\n            null, null, WslcSdk.PackageVersion,", sessionFactory, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"CapabilityContext\s*\(\s*""", sessionFactory);
-        Assert.DoesNotMatch(@"InstalledRuntimeVersion\s*=\s*""3\.0\.", sessionFactory);
+        Assert.DoesNotMatch(@"InstalledRuntimeVersion\s*=\s*""\d", sessionFactory);
     }
 
     [Fact]
@@ -348,9 +348,9 @@ public sealed class StoreReadinessTests
             "context with { InstalledRuntimeVersion = installedRuntimeVersion }",
             sandboxFactory,
             StringComparison.Ordinal);
-        Assert.Contains("new(\n            null, null, \"3.0.3\",", sandboxFactory, StringComparison.Ordinal);
-        Assert.DoesNotMatch(@"RequireCapabilities\s*\(\s*""3\.0\.", sandboxFactory);
-        Assert.DoesNotMatch(@"InstalledRuntimeVersion\s*=\s*""3\.0\.", sandboxFactory);
+        Assert.Contains("new(\n            null, null, WslcSdk.PackageVersion,", sandboxFactory, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"RequireCapabilities\s*\(\s*""\d", sandboxFactory);
+        Assert.DoesNotMatch(@"InstalledRuntimeVersion\s*=\s*""\d", sandboxFactory);
         Assert.Contains(
             "var rootPath = Path.Combine(sandboxDirectory, sandboxId.ToString(\"N\"));",
             sandboxFactory,
@@ -416,7 +416,9 @@ public sealed class StoreReadinessTests
             "provider.GetRequiredService<IUiStrings>()," +
             "provider.GetRequiredService<PodWinChannelCapabilities>()," +
             "provider.GetService<LocalDiagnostics>()," +
-            "provider.GetRequiredService<ISessionOwnerFactory>().IsCreateQualifiedOnHost))",
+            "provider.GetRequiredService<ISessionOwnerFactory>().IsCreateQualifiedOnHost," +
+            "provider.GetService<OpenShellList>()," +
+            "provider.GetService<StorageOperationGate>()))",
             string.Concat(sessions.Where(character => !char.IsWhiteSpace(character))),
             StringComparison.Ordinal);
         Assert.Contains(

@@ -78,11 +78,14 @@ public interface IContainerRunOwner
         OrdinaryContainerRunPlan plan, CancellationToken cancellationToken);
 }
 
-public sealed class SessionOwnerException(string operation, Exception innerException)
+public sealed class SessionOwnerException(string operation, Exception innerException, bool startingSession = false)
     : IOException($"SDK session operation '{operation}' failed; the outcome is unknown.", innerException)
 {
     public string Operation { get; } = operation;
     public int NativeHResult { get; } = innerException.HResult;
+
+    /// <summary>True only when the failed call was the one that starts the session.</summary>
+    public bool StartingSession { get; } = startingSession;
 }
 
 /// <summary>
@@ -109,6 +112,14 @@ public sealed class SessionStorageOperationException(
 
 public sealed class SessionOperationBusyException()
     : InvalidOperationException("An owner operation is already in progress.");
+
+/// <summary>
+/// Another program's session holds the name that PodWin asked for. Raised before storage is locked and before anything
+/// starts, so nothing was created and PodWin holds nothing. The cause is known and a person can fix it, so it is not an
+/// unknown outcome.
+/// </summary>
+public sealed class SessionNameInUseException()
+    : InvalidOperationException("A registered session already has the requested name.");
 
 /// <summary>
 /// Holds one SDK owner and consented exact-session helper leases. Disposal releases but never deletes storage.
@@ -145,6 +156,16 @@ public sealed class OwnedSessionService(
 
     public SessionLifecycle? Lifecycle { get; private set; }
 
+    /// <summary>
+    /// True while this service still holds the storage lease or the owner of a create or reopen that produced no session.
+    /// PodWin lets go of both only when it closes, because nothing proves that WSLc has finished with the disk. While
+    /// this is true, PodWin itself keeps the kept-session folder locked, so a read of that folder says nothing and a
+    /// second create or reopen can't work.
+    /// </summary>
+    public bool HoldsUnfinishedAttempt =>
+        !Volatile.Read(ref disposed) && Lifecycle is null &&
+        (Volatile.Read(ref lease) is not null || Volatile.Read(ref owner) is not null);
+
     public async Task<SessionLifecycle> CreateAsync(
         SessionCreationRequest request, SessionCreationRequest? confirmedRequest, CancellationToken cancellationToken)
     {
@@ -171,9 +192,10 @@ public sealed class OwnedSessionService(
                     UnavailableReasons = [reason]
                 };
             }
-            if (!MeetsClientBaseline(before) || before.Sessions.Any(s =>
-                string.Equals(s.Name, request.Name, StringComparison.OrdinalIgnoreCase)))
-                throw new InvalidOperationException("Unsupported runtime or session name collision.");
+            if (!MeetsClientBaseline(before))
+                throw new InvalidOperationException("Unsupported runtime; the session was not created.");
+            if (before.Sessions.Any(s => string.Equals(s.Name, request.Name, StringComparison.OrdinalIgnoreCase)))
+                throw new SessionNameInUseException();
             factory.EnsureCreateCapability();
             cancellationToken.ThrowIfCancellationRequested();
             lease = await Task.Run(() =>
@@ -197,7 +219,7 @@ public sealed class OwnedSessionService(
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 try { owner.Start(); }
-                catch (Exception ex) { throw new SessionOwnerException("start", ex); }
+                catch (Exception ex) { throw new SessionOwnerException("start", ex, startingSession: true); }
             }, CancellationToken.None).ConfigureAwait(false);
             try
             {
@@ -256,7 +278,12 @@ public sealed class OwnedSessionService(
                 var retainedDisk = !before.Sessions.Any(s => s.Id == target.Id ||
                     string.Equals(s.Name, request.Name, StringComparison.OrdinalIgnoreCase));
                 if (!retainedDisk)
+                {
+                    // PodWin's own ID is not registered, so the session that holds the name is another program's.
+                    if (!before.Sessions.Any(s => s.Id == target.Id))
+                        throw new SessionNameInUseException();
                     RequireExactRegistration(before, target);
+                }
 
                 var storagePath = recoveredLease.StoragePath;
                 lease = recoveredLease;
@@ -268,23 +295,20 @@ public sealed class OwnedSessionService(
                 }, CancellationToken.None).ConfigureAwait(false);
                 ownerRequest = request;
                 AttachOwnerCallbacks();
-                var lifecycle = retainedDisk
-                    ? null
-                    : new SessionLifecycle(new Runtime(this, target), () => State, InvalidateStartEvidence);
-                Lifecycle = lifecycle;
                 cancellationToken.ThrowIfCancellationRequested();
 
                 // This explicit settings confirmation authorizes reconnect's potentially VM-starting action.
                 await Task.Run(() =>
                 {
                     try { owner.Start(); }
-                    catch (Exception ex) { throw new SessionOwnerException("reconnect", ex); }
+                    catch (Exception ex) { throw new SessionOwnerException("reconnect", ex, startingSession: true); }
                 }, CancellationToken.None).ConfigureAwait(false);
                 try
                 {
                     cancellationToken.ThrowIfCancellationRequested();
 
                     var after = await discovery.DiscoverAsync(cancellationToken).ConfigureAwait(false);
+                    var registered = target;
                     if (retainedDisk)
                     {
                         if (!MeetsClientBaseline(after))
@@ -295,15 +319,19 @@ public sealed class OwnedSessionService(
                             throw new InvalidOperationException("The reopened registration could not be identified.");
                         cancellationToken.ThrowIfCancellationRequested();
                         lease!.Rebind(named[0]);
-                        lifecycle = new SessionLifecycle(
-                            new Runtime(this, named[0]), () => State, InvalidateStartEvidence);
-                        Lifecycle = lifecycle;
+                        registered = named[0];
                     }
                     else
                         RequireExactRegistration(after, target);
                     cancellationToken.ThrowIfCancellationRequested();
                     MarkStartSucceeded();
-                    return lifecycle!;
+                    // The session counts as PodWin's only now that its registration is proven again, as after a create.
+                    // A reopen that fails before this point leaves an attempt that PodWin holds and no session: no check
+                    // can succeed on a session whose start was never validated.
+                    var lifecycle = new SessionLifecycle(
+                        new Runtime(this, registered), () => State, InvalidateStartEvidence);
+                    Lifecycle = lifecycle;
+                    return lifecycle;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException and not SessionOwnerException)
                 {
@@ -346,17 +374,63 @@ public sealed class OwnedSessionService(
     private static ImageLoadResult Refused(ImageLoadRefusal refusal) =>
         new(ImageLoadOutcome.Refused, refusal, ArchiveStageFailure.None, null, new(ArchiveCleanupState.NotNeeded));
 
-    public async Task<ImageLoadResult> LoadImageAsync(ImageLoadRequest request, ImageLoadRequest? confirmedRequest,
+    /// <summary>The folder that holds the data of the session that PodWin owns, or null while PodWin owns none.</summary>
+    public string? SessionDataFolder => lease?.StoragePath;
+
+    /// <summary>
+    /// The second step of a load, after the check of the file: measures the free space of the drive of PodWin's private folder and
+    /// of the drive of the data of the session that PodWin owns, and says what loading this archive needs on each.
+    /// </summary>
+    /// <returns>The result, or null when PodWin owns no session any more: there is no folder to measure then.</returns>
+    /// <exception cref="IOException">Windows cannot say which drive a folder is on, or how much space is free on it.</exception>
+    public async Task<ImageLoadDiskSpace?> MeasureDiskSpaceAsync(
+        IImageLoadStaging staging, IImageArchiveCheck check, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(staging);
+        ArgumentNullException.ThrowIfNull(check);
+        if (SessionDataFolder is not { } sessionDataFolder)
+            return null;
+        return await staging.MeasureDiskSpaceAsync(check, sessionDataFolder, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Refuses. A request alone is not a way to load an archive: PodWin checks the file first and measures the disk space, and
+    /// loads only with both results, through the call that takes them. Nothing is checked, written or loaded here.
+    /// </summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822:Mark members as static",
+        Justification = "It is the call of a caller that has only a request, and it sits beside the call that loads.")]
+    public Task<ImageLoadResult> LoadImageAsync(ImageLoadRequest request, ImageLoadRequest? confirmedRequest,
         RuntimeSession? confirmedTarget, IImageLoadStaging? staging, IProgress<ImageLoadProgress> progress,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(progress);
+        return Task.FromResult(Refused(ImageLoadRefusal.NotChecked));
+    }
+
+    /// <summary>
+    /// The only way to write PodWin's copy of an archive and to load it: with the check of the file and the disk-space result
+    /// that was measured for that check, which the dialog of Load shows to the person before it hands them over. The caller
+    /// keeps the check, and with it the open source file, and disposes it when the load is over. Nothing is written unless the
+    /// result is for this check and says that every drive has what the load needs.
+    /// </summary>
+    public async Task<ImageLoadResult> LoadImageAsync(IImageArchiveCheck check, ImageLoadDiskSpace diskSpace,
+        ImageLoadRequest? confirmedRequest, RuntimeSession? confirmedTarget, IImageLoadStaging? staging,
+        IProgress<ImageLoadProgress> progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        ArgumentNullException.ThrowIfNull(diskSpace);
+        ArgumentNullException.ThrowIfNull(progress);
+        var request = check.Request;
         if (staging is null)
             return Refused(ImageLoadRefusal.Unavailable);
         var lifecycle = Lifecycle;
         if (request != confirmedRequest || confirmedTarget is null || lifecycle?.Target != confirmedTarget)
             return Refused(ImageLoadRefusal.StalePlan);
+        if (diskSpace.UnpackedBytes != check.Facts.UnpackedBytes)
+            return Refused(ImageLoadRefusal.NotChecked);
+        if (!diskSpace.IsEnough)
+            return Refused(ImageLoadRefusal.NotEnoughSpace) with { Space = diskSpace };
         if (cancellationToken.IsCancellationRequested)
             return new(ImageLoadOutcome.Canceled, ImageLoadRefusal.None, ArchiveStageFailure.Canceled, null,
                 new(ArchiveCleanupState.NotNeeded));
@@ -371,16 +445,19 @@ public sealed class OwnedSessionService(
                 return Refused(ImageLoadRefusal.StalePlan);
             if (owner is not IImageLoadOwner loadOwner)
                 return Refused(ImageLoadRefusal.Unavailable);
-            var stage = await staging.StageAsync(request,
+            // The copy is made from the same open file that the check read, so the file cannot change in between. Reading the
+            // copy back to compare it is a step of its own, and its count starts from nothing.
+            var stage = await staging.StageAsync(check, diskSpace,
                 new InlineProgress<ArchiveCopyProgress>(p => progress.Report(
-                    new(ImageLoadPhase.Staging, p.BytesCopied, p.TotalBytes, null))), cancellationToken)
+                    new(p.ReadingBack ? ImageLoadPhase.Verifying : ImageLoadPhase.Staging, p.BytesCopied, p.TotalBytes, null))),
+                cancellationToken)
                 .ConfigureAwait(false);
             var notNeeded = new ArchiveCleanupResult(ArchiveCleanupState.NotNeeded);
             if (stage.StalePlan)
                 return Refused(ImageLoadRefusal.StalePlan) with { Cleanup = stage.Cleanup ?? notNeeded };
             if (stage.Failure != ArchiveStageFailure.None || stage.Staged is not { } staged)
                 return new(stage.Failure == ArchiveStageFailure.Canceled ? ImageLoadOutcome.Canceled : ImageLoadOutcome.Failed,
-                    ImageLoadRefusal.None, stage.Failure, null, stage.Cleanup ?? notNeeded);
+                    ImageLoadRefusal.None, stage.Failure, null, stage.Cleanup ?? notNeeded, Archive: stage.Refusal);
             ArchiveCleanupResult cleanup;
             ImageLoadNativeResult native;
             try
@@ -413,11 +490,6 @@ public sealed class OwnedSessionService(
                 native.Dispatched);
         }
         finally { gate.Release(); }
-    }
-
-    private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
-    {
-        public void Report(T value) => report(value);
     }
 
     public async Task<OrdinaryContainerRunResult> RunContainerAsync(
@@ -484,11 +556,26 @@ public sealed class OwnedSessionService(
         finally { gate.Release(); }
     }
 
+    /// <summary>
+    /// The way to send a tag to the session that PodWin owns, or null. There is none for any other session, for a session that is
+    /// not running, and for an owner that has no SDK route to tag (the PC has no row in <see cref="ImageTagQualification"/>). The
+    /// owner that it gives looks at the session again at the moment of sending, under the owner gate: when that session is gone,
+    /// stopped or replaced, or when another operation holds the owner, it sends nothing and says so with
+    /// <see cref="ImageTagNotSentException"/>, which is never an unknown outcome.
+    /// </summary>
+    public IImageTagOwner? ImageTagOwnerFor(RuntimeSession? target)
+    {
+        if (target is null || disposed || shuttingDown || Lifecycle is not { } lifecycle || lifecycle.Target != target ||
+            lifecycle.State != SessionState.Running || owner is not IImageTagRoute route)
+            return null;
+        return route.CreateImageTagOwner(target) is { } inner ? new GuardedImageTagOwner(this, lifecycle, inner) : null;
+    }
+
     public async Task<OwnedSessionHelperLease> AcquireHelperLeaseAsync(
         RuntimeSession? confirmedTarget, CancellationToken cancellationToken)
     {
         if (!await gate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
-            throw new InvalidOperationException("An owner operation is already in progress.");
+            throw new SessionOperationBusyException();
         try
         {
             ObjectDisposedException.ThrowIf(disposed || shuttingDown, this);
@@ -961,5 +1048,30 @@ public sealed class OwnedSessionService(
         public Task<SessionState> StartAsync(CancellationToken token) => service.ExecuteAsync("start", null, token);
         public Task<SessionState> TerminateAsync(CancellationToken token) =>
             service.ExecuteAsync("terminate", o => o.Terminate(), token);
+    }
+
+    // The owner of the SDK route, held to the session that it was made for. The session is looked at again at the moment of
+    // sending, with the owner gate held, so the owner is not released while the blocking SDK call is in flight.
+    private sealed class GuardedImageTagOwner(
+        OwnedSessionService service, SessionLifecycle lifecycle, IImageTagOwner inner) : IImageTagOwner
+    {
+        public RuntimeSession Target => lifecycle.Target;
+
+        public async Task<ImageMutationPortResult> TagImageAsync(
+            string exactImageId, string targetReference, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            // Nothing waits for the gate: an operation that holds it is a reason to send nothing, and to say so.
+            if (!await service.gate.WaitAsync(0, CancellationToken.None).ConfigureAwait(false))
+                throw new ImageTagNotSentException(ImageTagNotSentReasons.OwnerBusy);
+            try
+            {
+                if (service.disposed || service.shuttingDown || !ReferenceEquals(lifecycle, service.Lifecycle) ||
+                    lifecycle.State != SessionState.Running || service.owner is not IImageTagRoute)
+                    throw new ImageTagNotSentException(ImageTagNotSentReasons.SessionGone);
+                return await inner.TagImageAsync(exactImageId, targetReference, cancellationToken).ConfigureAwait(false);
+            }
+            finally { service.gate.Release(); }
+        }
     }
 }

@@ -403,6 +403,47 @@ public sealed class SandboxMcpProtocolTests
         Assert.DoesNotContain("SECRET", Encoding.UTF8.GetString(harness.ServerWire.Written), StringComparison.Ordinal);
     }
 
+    public static TheoryData<int, string> FixableFailures => new()
+    {
+        { unchecked((int)0x8004060B), "PodWinUpdateNeeded" },
+        { unchecked((int)0x80040615), "WslUpdateNeeded" },
+        { unchecked((int)0x8004060C), "ContainersBlockedByPolicy" },
+        { unchecked((int)0x8004060D), "RegistryBlockedByPolicy" }
+    };
+
+    [Theory]
+    [MemberData(nameof(FixableFailures))]
+    public async Task FailuresThatTheUserCanFixKeepRedactedFixedCodes(int hresult, string code)
+    {
+        await using var harness = await McpHarness.StartAsync();
+        // PodWin wraps SDK failures, so the code sits on an inner exception.
+        harness.Manager.Failure = new SessionOwnerException(
+            "create", new IOException(@"SECRET at C:\private\path", hresult));
+
+        var result = await harness.CallAsync("create_sandbox", """{"image":"nginx"}""");
+
+        Assert.True(result.IsError);
+        Assert.Equal(code, Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
+        Assert.Null(result.StructuredContent);
+        var wire = Encoding.UTF8.GetString(harness.ServerWire.Written);
+        Assert.DoesNotContain("SECRET", wire, StringComparison.Ordinal);
+        Assert.DoesNotContain(@"private", wire, StringComparison.Ordinal);
+        Assert.DoesNotContain("800406", wire, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task SdkFailuresWithoutAFixableCauseStayGeneral()
+    {
+        await using var harness = await McpHarness.StartAsync();
+        harness.Manager.Failure = new SessionOwnerException(
+            "create", new IOException("SECRET", unchecked((int)0x80040609)));
+
+        var result = await harness.CallAsync("create_sandbox", """{"image":"nginx"}""");
+
+        Assert.True(result.IsError);
+        Assert.Equal("SandboxOperationFailed", Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
+    }
+
     [Fact]
     public async Task SdkRejectsUnknownMethodWithoutDispatch()
     {

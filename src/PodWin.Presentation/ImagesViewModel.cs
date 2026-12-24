@@ -6,10 +6,11 @@ using PodWin.Core;
 
 namespace PodWin.Presentation;
 
-public sealed partial class ImagesViewModel : ObservableObject
+public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
 {
     private readonly IUiStrings strings;
     private readonly ContainersViewModel? inventory;
+    private readonly ImagePickerServices? picker;
     private ImageListItem[]? images;
     private IReadOnlyList<ImageSummary>? imageSnapshot;
     private IReadOnlyList<ContainerSummary>? containerSnapshot;
@@ -18,25 +19,47 @@ public sealed partial class ImagesViewModel : ObservableObject
     private RuntimeSession? mutationSession;
     private DateTimeOffset? capturedAt;
 
-    public ImagesViewModel(IUiStrings strings, ContainersViewModel? inventory = null, TimeProvider? timeProvider = null)
+    public ImagesViewModel(IUiStrings strings, ContainersViewModel? inventory = null, TimeProvider? timeProvider = null,
+        ImagePickerServices? picker = null)
     {
         this.strings = strings;
-        Pull = new ImagePullViewModel(strings, timeProvider);
+        this.picker = picker;
+        Outcome = new(strings, timeProvider is null ? null : timeProvider.GetUtcNow);
+        Outcome.PropertyChanged += OnOutcomePropertyChanged;
+        Pull = new ImagePullViewModel(strings, Outcome, picker?.Lists);
         Pull.PropertyChanged += OnPullPropertyChanged;
-        Load = new ImageLoadViewModel(strings);
+        Load = new ImageLoadViewModel(strings, Outcome);
         Load.PropertyChanged += OnLoadPropertyChanged;
         this.inventory = inventory;
         if (inventory is not null)
         {
             inventory.PropertyChanged += OnInventoryPropertyChanged;
+            inventory.ReadFailed += (_, read) => Outcome.NoteRefreshFailed(read);
             InventoryState = inventory.InventoryState;
         }
         UpdateStatus();
         Filter();
     }
 
+    /// <summary>The latest pull, load or removal and the list read that followed it.</summary>
+    public OutcomeBannerViewModel Outcome { get; }
     public ImagePullViewModel Pull { get; }
     public ImageLoadViewModel Load { get; }
+
+    /// <summary>
+    /// The chooser of one opening of the Pull image dialog. It fills in <see cref="Pull"/>'s reference and nothing else, and
+    /// the page disposes it when the dialog closes. The app always gives the page its services. With <paramref name="trialAvailable"/>
+    /// the dialog also offers the sandbox trial of a starter whose image is already on this PC.
+    /// </summary>
+    public ImagePickerViewModel CreatePicker(Func<bool>? trialAvailable = null) => picker is null
+        ? throw new InvalidOperationException("The images page has no picker services.")
+        : new ImagePickerViewModel(
+            strings, Pull, picker.Lists, picker.LoadCatalog, picker.ReadPolicy, picker.Host, registries: picker.Registries?.Invoke(),
+            trial: trialAvailable is null ? null : new ImagePickerTrial(TrialCandidates, trialAvailable));
+
+    // The images that the page itself starts a trial from, whatever its search hides: the list is current and the identity is full.
+    private IReadOnlyList<ImageListItem> TrialCandidates() =>
+        images is { } rows ? [.. rows.Where(row => CanUseIdentity(row.Image))] : [];
     public IReadOnlyList<ImageListItem>? InventoryItems => images;
 
     [ObservableProperty]
@@ -63,6 +86,9 @@ public sealed partial class ImagesViewModel : ObservableObject
     public partial bool IsImageLoadAvailable { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStatusVisible))]
+    [NotifyPropertyChangedFor(nameof(IsToolbarStatusVisible))]
+    [NotifyPropertyChangedFor(nameof(IsPullInventoryStatusVisible))]
     public partial ContainerInventoryState InventoryState { get; private set; }
 
     [ObservableProperty]
@@ -123,13 +149,22 @@ public sealed partial class ImagesViewModel : ObservableObject
     public bool IsEmptyStateVisible =>
         Items.Count == 0 && RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc;
     public bool IsListVisible => Items.Count > 0;
+    // A result that offers the refresh already says that the list is out of date, and any other result takes the place
+    // of the caption. When a read fails after a read confirmed the result, only this notice says that the list is old.
     public bool IsStatusVisible =>
-        !Pull.IsOutcomeBannerVisible && !Load.IsOutcomeBannerVisible &&
+        !Outcome.OffersRefresh &&
+        (!Outcome.IsOpen || InventoryState is ContainerInventoryState.Stale or ContainerInventoryState.Failed) &&
         EmptyStateKind is not (InventoryEmptyKind.NotConnected or InventoryEmptyKind.Loading
             or InventoryEmptyKind.NoItems or InventoryEmptyKind.NoMatches);
     public bool IsToolbarStatusVisible => IsStatusVisible && !Pull.IsPulling && !Load.IsLoading;
     public bool IsPullInventoryStatusVisible => IsStatusVisible && Pull.IsPulling;
     public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
+
+    // What VoiceOrder needs to know about this page.
+    public bool IsTransferRunning => Pull.IsPulling || Load.IsLoading;
+    public bool IsListCurrent => InventoryState == ContainerInventoryState.Ready;
+    public bool IsListOutOfDate => InventoryState is ContainerInventoryState.Stale or ContainerInventoryState.Failed;
+    public bool IsReadLineShown => IsToolbarStatusVisible;
 
     // Shared by the Usage header tooltip and its keyboard-accessible information flyout.
     public string UsageNote => strings.GetString("ImagesUsageNote");
@@ -138,7 +173,6 @@ public sealed partial class ImagesViewModel : ObservableObject
     public bool IsCountVisible => images is not null;
     public bool CanUseRows => CanRefresh && InventoryState == ContainerInventoryState.Ready;
     public bool CanInspectSelected => SelectedImage is { } row && CanUseIdentity(row);
-    public string MutationStatus { get; private set; } = "";
     public bool CanPruneImages => InventoryState == ContainerInventoryState.Ready &&
         CurrentMutationInventory() is not null &&
         mutationCapabilities is not null &&
@@ -177,6 +211,7 @@ public sealed partial class ImagesViewModel : ObservableObject
         mutationInventory = snapshot;
         mutationSession = session;
         mutationCapabilities = capabilities;
+        Outcome.SetConnectedSession(session);
     }
 
     public void Apply(IReadOnlyList<ImageSummary>? rows, IReadOnlyList<ContainerSummary>? containers = null,
@@ -195,10 +230,11 @@ public sealed partial class ImagesViewModel : ObservableObject
         if (rows is null)
         {
             Pull.ResetIfIdle();
-            Load.ResetIfIdle();
+            Load.DismissCleanupWarning();
+            Outcome.SetConnectedSession(null);
         }
         else
-            Pull.NoteInventory(capturedAt);
+            Outcome.NoteRefreshed(mutationSession, capturedAt);
         var counts = rows is null ? null : ImageUsage.CountContainers(rows, containers);
         var keys = rows is null ? null : ImageRowKeys.Assign(rows);
         var previousItems = new Dictionary<ImageSummary, ImageListItem>(ReferenceEqualityComparer.Instance);
@@ -257,10 +293,11 @@ public sealed partial class ImagesViewModel : ObservableObject
             ? TryCreatePrunePlan() ?? throw new InvalidOperationException("Prune preview is unavailable.")
             : ImageMutationPlanner.CreateRemovePlan(
                 currentInventory, [row.Id]);
+        Outcome.Dismiss();
         if (plan.Targets.Count == 0)
         {
-            MutationStatus = strings.GetString("ImagesPruneNothingToRemove");
-            OnPropertyChanged(nameof(MutationStatus));
+            Outcome.Show(new(OperationResult.NotStarted, strings.GetString("ImagesPruneNothingTitle"),
+                strings.GetString("ImagesPruneNothingToRemove")), session);
             return;
         }
         if (!PlanMatchesCurrentInventory(plan, row, currentInventory))
@@ -324,6 +361,14 @@ public sealed partial class ImagesViewModel : ObservableObject
                     ImageMutationErrorCodes.ConfirmationRequired)).ToArray(),
                 false);
         }
+        catch (Exception exception) when (PolicyRefusal.Report(
+            strings, plan.Targets.Count == 1 ? "ImagesRemoveFailedOne" : "ImagesRemoveFailed", exception) is { } refusal)
+        {
+            // WSLc refused at its first call, before it ran anything, and it says why. Like a check that ends a command
+            // first, this changed nothing, and WSLc would refuse the read too, so no list is read again.
+            Outcome.Show(refusal, session);
+            return;
+        }
         catch (Exception)
         {
             result = new(plan.Targets.Select(target =>
@@ -333,13 +378,23 @@ public sealed partial class ImagesViewModel : ObservableObject
                 false);
         }
 
-        bool refreshed = false;
+        await RefreshAndShowAsync(result, statusInventory, session, capabilities, read, cancellationToken);
+    }
+
+    private async Task RefreshAndShowAsync(
+        ImageMutationExecutionResult result,
+        Inventory? statusInventory,
+        RuntimeSession session,
+        RuntimeCapabilityContext capabilities,
+        Func<CancellationToken, Task<Inventory>> read,
+        CancellationToken cancellationToken)
+    {
+        var refresh = InventoryRefresh.Succeeded;
         try
         {
             var fresh = await read(cancellationToken);
             SetMutationContext(fresh, session, capabilities);
             Apply(fresh.Images, fresh.Containers, fresh.CapturedAt);
-            refreshed = true;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -348,13 +403,31 @@ public sealed partial class ImagesViewModel : ObservableObject
         catch
         {
             SetState(ContainerInventoryState.Stale);
+            refresh = InventoryRefresh.Failed;
         }
+        Outcome.Show(RemovalReport(result.Items, statusInventory), session, refresh);
+    }
 
-        MutationStatus = string.Join(Environment.NewLine,
-            result.Items.Select(item => MutationItemStatus(item, statusInventory)));
-        if (!refreshed)
-            MutationStatus += Environment.NewLine + strings.GetString("ImagesMutationRefreshUnknown");
-        OnPropertyChanged(nameof(MutationStatus));
+    private OperationReport RemovalReport(IReadOnlyList<ImageMutationItemResult> items, Inventory? statusInventory)
+    {
+        var removed = items.Count(item => item.Status == ImageMutationItemStatus.Succeeded);
+        // One image gets its line. In a group, the title counts the removals and the lines explain the rest.
+        var detail = string.Join(Environment.NewLine, items
+            .Where(item => items.Count == 1 || item.Status != ImageMutationItemStatus.Succeeded)
+            .Select(item => MutationItemStatus(item, statusInventory)));
+        if (items.Any(item => item.Status == ImageMutationItemStatus.Unknown))
+            return new(OperationResult.Unknown, strings.GetString("OutcomeUnknownTitle"), detail);
+        if (removed == items.Count)
+            return new(OperationResult.Succeeded, removed == 1
+                ? strings.GetString("ImagesRemoveSucceededOne")
+                : string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagesRemoveSucceeded"), removed), detail);
+        if (removed > 0)
+            return new(OperationResult.NeedsAttention, string.Format(CultureInfo.CurrentCulture,
+                strings.GetString("ImagesRemovePartial"), removed, items.Count), detail);
+        return new(
+            items.All(item => item.Status == ImageMutationItemStatus.NotAttempted)
+                ? OperationResult.NotStarted : OperationResult.Failed,
+            strings.GetString(items.Count == 1 ? "ImagesRemoveFailedOne" : "ImagesRemoveFailed"), detail);
     }
 
     private static bool PlanMatchesCurrentInventory(
@@ -390,27 +463,7 @@ public sealed partial class ImagesViewModel : ObservableObject
         var result = new ImageMutationExecutionResult(plan.Targets.Select(target =>
             new ImageMutationItemResult(
                 target.ImageId, ImageMutationItemStatus.NotAttempted, errorCode)).ToArray(), false);
-        var refreshed = false;
-        try
-        {
-            var fresh = await read(cancellationToken);
-            SetMutationContext(fresh, session, capabilities);
-            Apply(fresh.Images, fresh.Containers, fresh.CapturedAt);
-            refreshed = true;
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch
-        {
-            SetState(ContainerInventoryState.Stale);
-        }
-        MutationStatus = string.Join(Environment.NewLine,
-            result.Items.Select(item => MutationItemStatus(item, null)));
-        if (!refreshed)
-            MutationStatus += Environment.NewLine + strings.GetString("ImagesMutationRefreshUnknown");
-        OnPropertyChanged(nameof(MutationStatus));
+        await RefreshAndShowAsync(result, null, session, capabilities, read, cancellationToken);
     }
 
     private string? MutationUnavailableReason()
@@ -491,24 +544,27 @@ public sealed partial class ImagesViewModel : ObservableObject
 
     private void OnPullPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ImagePullViewModel.IsPulling) or
-            nameof(ImagePullViewModel.IsOutcomeBannerVisible))
-        {
-            OnPropertyChanged(nameof(IsStatusVisible));
-            OnPropertyChanged(nameof(IsToolbarStatusVisible));
-            OnPropertyChanged(nameof(IsPullInventoryStatusVisible));
-        }
+        if (e.PropertyName == nameof(ImagePullViewModel.IsPulling))
+            NotifyStatusVisibility();
     }
 
     private void OnLoadPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ImageLoadViewModel.IsLoading) or
-            nameof(ImageLoadViewModel.IsOutcomeBannerVisible))
-        {
-            OnPropertyChanged(nameof(IsStatusVisible));
-            OnPropertyChanged(nameof(IsToolbarStatusVisible));
-            OnPropertyChanged(nameof(IsPullInventoryStatusVisible));
-        }
+        if (e.PropertyName == nameof(ImageLoadViewModel.IsLoading))
+            NotifyStatusVisibility();
+    }
+
+    private void OnOutcomePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(OutcomeBannerViewModel.IsOpen) or nameof(OutcomeBannerViewModel.OffersRefresh))
+            NotifyStatusVisibility();
+    }
+
+    private void NotifyStatusVisibility()
+    {
+        OnPropertyChanged(nameof(IsStatusVisible));
+        OnPropertyChanged(nameof(IsToolbarStatusVisible));
+        OnPropertyChanged(nameof(IsPullInventoryStatusVisible));
     }
 
     private void OnInventoryPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -632,7 +688,6 @@ public sealed partial class ImagesViewModel : ObservableObject
         OnPropertyChanged(nameof(CanInspectSelected));
         OnPropertyChanged(nameof(CanPruneImages));
         OnPropertyChanged(nameof(PruneUnavailableReason));
-        OnPropertyChanged(nameof(MutationStatus));
     }
 
     private string MutationItemStatus(ImageMutationItemResult result, Inventory? inventory)

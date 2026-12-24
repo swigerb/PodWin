@@ -1,0 +1,826 @@
+{
+  "schemaVersion": "1.0",
+  "catalogRevision": "2026-12-23",
+  "categories": [
+    {
+      "id": "microsoft-dotnet",
+      "labelKey": "CatalogCategory_MicrosoftDotNet",
+      "defaultLabel": "Microsoft & .NET"
+    },
+    {
+      "id": "web-proxies",
+      "labelKey": "CatalogCategory_WebProxies",
+      "defaultLabel": "Web & Proxies"
+    },
+    {
+      "id": "databases-caches",
+      "labelKey": "CatalogCategory_DatabasesCaches",
+      "defaultLabel": "Databases & Caches"
+    },
+    {
+      "id": "languages-tools",
+      "labelKey": "CatalogCategory_LanguagesTools",
+      "defaultLabel": "Languages & Tools"
+    },
+    {
+      "id": "sandboxes-os",
+      "labelKey": "CatalogCategory_SandboxesOs",
+      "defaultLabel": "Base OS & Agent Sandboxes"
+    }
+  ],
+  "items": [
+    {
+      "id": "dotnet-aspnet-10",
+      "displayName": "ASP.NET Core 10 Runtime",
+      "categoryId": "microsoft-dotnet",
+      "registry": "mcr.microsoft.com",
+      "repository": "dotnet/aspnet",
+      "defaultTag": "10.0",
+      "pullReference": "mcr.microsoft.com/dotnet/aspnet:10.0",
+      "trustBadge": "microsoft-official",
+      "publisher": "Microsoft",
+      "summary": "Official Microsoft ASP.NET Core 10 LTS web runtime.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "pull-only",
+      "sandboxFriendly": false,
+      "runPreset": {
+        "defaultContainerName": "aspnet-app",
+        "args": [],
+        "ports": [
+          { "containerPort": 8080, "suggestedHostPort": 8080, "protocol": "tcp", "browserScheme": "http", "label": "HTTP" }
+        ],
+        "environment": [
+          { "name": "ASPNETCORE_ENVIRONMENT", "defaultValue": "Development", "required": false, "isSecret": false, "description": "Runtime hosting environment." }
+        ],
+        "mounts": [
+          { "containerPath": "/app", "purpose": "Published application directory" }
+        ]
+      }
+    },
+    {
+      "id": "dotnet-sdk-10",
+      "displayName": ".NET 10 SDK",
+      "categoryId": "microsoft-dotnet",
+      "registry": "mcr.microsoft.com",
+      "repository": "dotnet/sdk",
+      "defaultTag": "10.0",
+      "pullReference": "mcr.microsoft.com/dotnet/sdk:10.0",
+      "trustBadge": "microsoft-official",
+      "publisher": "Microsoft",
+      "summary": "Official .NET 10 LTS SDK for building and testing C# apps in Linux. Includes PowerShell (pwsh).",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "shell",
+      "sandboxFriendly": true,
+      "runPreset": {
+        "defaultContainerName": "dotnet-sdk",
+        "args": [],
+        "ports": [],
+        "environment": [],
+        "mounts": [
+          { "containerPath": "/workspace", "purpose": "Source repository folder" }
+        ]
+      }
+    },
+    {
+      "id": "dotnet-runtime-10",
+      "displayName": ".NET 10 Runtime",
+      "categoryId": "microsoft-dotnet",
+      "registry": "mcr.microsoft.com",
+      "repository": "dotnet/runtime",
+      "defaultTag": "10.0",
+      "pullReference": "mcr.microsoft.com/dotnet/runtime:10.0",
+      "trustBadge": "microsoft-official",
+      "publisher": "Microsoft",
+      "summary": "Lightweight official .NET 10 LTS console and worker runtime.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "pull-only",
+      "sandboxFriendly": false,
+      "runPreset": {
+        "defaultContainerName": "dotnet-worker",
+        "args": [],
+        "ports": [],
+        "environment": [],
+        "mounts": [
+          { "containerPath": "/app", "purpose": "Published worker binaries" }
+        ]
+      }
+    },
+    {
+      "id": "aspire-dashboard",
+      "displayName": ".NET Aspire Dashboard",
+      "categoryId": "microsoft-dotnet",
+      "registry": "mcr.microsoft.com",
+      "repository": "dotnet/aspire-dashboard",
+      "defaultTag": "latest",
+      "pullReference": "mcr.microsoft.com/dotnet/aspire-dashboard:latest",
+      "trustBadge": "microsoft-official",
+      "publisher": "Microsoft",
+      "summary": "Standalone local OpenTelemetry viewer for traces, logs, and metrics.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "service",
+      "sandboxFriendly": false,
+      "runPreset": {
+        "defaultContainerName": "aspire-dashboard",
+        "args": [],
+        "ports": [
+          { "containerPort": 18888, "suggestedHostPort": 18888, "protocol": "tcp", "browserScheme": "http", "label": "Dashboard UI" },
+          { "containerPort": 18889, "suggestedHostPort": 4317, "protocol": "tcp", "browserScheme": null, "label": "OTLP gRPC" }
+        ],
+        "environment": [],
+        "mounts": []
+      }
+    },
+    {
+      "id": "mssql-server-2022",
+      "displayName": "SQL Server 2022 (Linux)",
+      "categoryId": "microsoft-dotnet",
+      "registry": "mcr.microsoft.com",
+      "repository": "mssql/server",
+      "defaultTag": "2022-latest",
+      "pullReference": "mcr.microsoft.com/mssql/server:2022-latest",
+      "trustBadge": "microsoft-official",
+      "publisher": "Microsoft",
+      "summary": "Microsoft SQL Server 2022 Developer Edition on Linux (x64 only).",
+      "architectures": ["linux/amd64"],
+      "launchKind": "service",
+      "sandboxFriendly": false,
+      "runPreset": {
+        "defaultContainerName": "sql-server",
+        "args": [],
+        "ports": [
+          { "containerPort": 1433, "suggestedHostPort": 1433, "protocol": "tcp", "browserScheme": null, "label": "TDS / SQL" }
+        ],
+        "environment": [
+          { "name": "ACCEPT_EULA", "defaultValue": "", "required": true, "isSecret": false, "description": "Your acceptance of the SQL Server license terms.", "licenseUrl": "https://www.microsoft.com/content/dam/microsoft/usetm/documents/sql-server/sql-server-2022-developer-express-evaluation/retail-packaged/SQLServer2022_SQLServer2022DeveloperExpressEvaluation_English.pdf", "acceptedValue": "Y" },
+          { "name": "MSSQL_SA_PASSWORD", "defaultValue": "", "required": true, "isSecret": true, "description": "Strong SA password (8+ chars, mixed complexity)." },
+          { "name": "MSSQL_PID", "defaultValue": "Developer", "required": false, "isSecret": false, "description": "SQL Server edition identifier." }
+        ],
+        "mounts": [
+          { "containerPath": "/var/opt/mssql", "purpose": "Database files and transaction logs" }
+        ]
+      }
+    },
+    {
+      "id": "azurite",
+      "displayName": "Azurite Storage Emulator",
+      "categoryId": "microsoft-dotnet",
+      "registry": "mcr.microsoft.com",
+      "repository": "azure-storage/azurite",
+      "defaultTag": "latest",
+      "pullReference": "mcr.microsoft.com/azure-storage/azurite:latest",
+      "trustBadge": "microsoft-official",
+      "publisher": "Microsoft",
+      "summary": "Azure Storage emulator. Uses Microsoft's public development account, so anything on this PC that reaches it can read and change its data.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "service",
+      "sandboxFriendly": false,
+      "runPreset": {
+        "defaultContainerName": "azurite",
+        "args": [],
+        "ports": [
+          { "containerPort": 10000, "suggestedHostPort": 10000, "protocol": "tcp", "browserScheme": null, "label": "Blob service" },
+          { "containerPort": 10001, "suggestedHostPort": 10001, "protocol": "tcp", "browserScheme": null, "label": "Queue service" },
+          { "containerPort": 10002, "suggestedHostPort": 10002, "protocol": "tcp", "browserScheme": null, "label": "Table service" }
+        ],
+        "environment": [],
+        "mounts": [
+          { "containerPath": "/data", "purpose": "Persisted emulator storage data" }
+        ]
+      }
+    },
+    {
+      "id": "azure-linux-3",
+      "displayName": "Microsoft Azure Linux 3.0",
+      "categoryId": "microsoft-dotnet",
+      "registry": "mcr.microsoft.com",
+      "repository": "azurelinux/base/core",
+      "defaultTag": "3.0",
+      "pullReference": "mcr.microsoft.com/azurelinux/base/core:3.0",
+      "trustBadge": "microsoft-official",
+      "publisher": "Microsoft",
+      "summary": "Minimal Microsoft-maintained Azure Linux 3.0 base image.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "shell",
+      "sandboxFriendly": true,
+      "runPreset": {
+        "defaultContainerName": "azurelinux",
+        "args": [],
+        "ports": [],
+        "environment": [],
+        "mounts": []
+      }
+    },
+    {
+      "id": "nginx-alpine",
+      "displayName": "NGINX (Alpine)",
+      "categoryId": "web-proxies",
+      "registry": "docker.io",
+      "repository": "library/nginx",
+      "defaultTag": "alpine",
+      "pullReference": "docker.io/library/nginx:alpine",
+      "trustBadge": "docker-official",
+      "publisher": "Docker",
+      "summary": "Fast, lightweight HTTP server and reverse proxy on Alpine Linux.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "service",
+      "sandboxFriendly": false,
+      "runPreset": {
+        "defaultContainerName": "nginx-web",
+        "args": [],
+        "ports": [
+          { "containerPort": 80, "suggestedHostPort": 8080, "protocol": "tcp", "browserScheme": "http", "label": "HTTP" }
+        ],
+        "environment": [],
+        "mounts": [
+          { "containerPath": "/usr/share/nginx/html", "purpose": "Static site files" }
+        ]
+      }
+    },
+    {
+      "id": "caddy-alpine",
+      "displayName": "Caddy Web Server",
+      "categoryId": "web-proxies",
+      "registry": "docker.io",
+      "repository": "library/caddy",
+      "defaultTag": "alpine",
+      "pullReference": "docker.io/library/caddy:alpine",
+      "trustBadge": "docker-official",
+      "publisher": "Docker",
+      "summary": "Modern web server and reverse proxy with simple configuration.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "service",
+      "sandboxFriendly": false,
+      "runPreset": {
+        "defaultContainerName": "caddy-web",
+        "args": [],
+        "ports": [
+          { "containerPort": 80, "suggestedHostPort": 8080, "protocol": "tcp", "browserScheme": "http", "label": "HTTP" }
+        ],
+        "environment": [],
+        "mounts": [
+          { "containerPath": "/usr/share/caddy", "purpose": "Static site content" }
+        ]
+      }
+    },
+    {
+      "id": "httpd-alpine",
+      "displayName": "Apache HTTP Server",
+      "categoryId": "web-proxies",
+      "registry": "docker.io",
+      "repository": "library/httpd",
+      "defaultTag": "alpine",
+      "pullReference": "docker.io/library/httpd:alpine",
+      "trustBadge": "docker-official",
+      "publisher": "Docker",
+      "summary": "Classic Apache HTTP Server (httpd) on Alpine Linux.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "service",
+      "sandboxFriendly": false,
+      "runPreset": {
+        "defaultContainerName": "apache-web",
+        "args": [],
+        "ports": [
+          { "containerPort": 80, "suggestedHostPort": 8080, "protocol": "tcp", "browserScheme": "http", "label": "HTTP" }
+        ],
+        "environment": [],
+        "mounts": [
+          { "containerPath": "/usr/local/apache2/htdocs", "purpose": "Web document root" }
+        ]
+      }
+    },
+    {
+      "id": "prometheus",
+      "displayName": "Prometheus",
+      "categoryId": "web-proxies",
+      "registry": "quay.io",
+      "repository": "prometheus/prometheus",
+      "defaultTag": "latest",
+      "pullReference": "quay.io/prometheus/prometheus:latest",
+      "trustBadge": "publisher",
+      "publisher": "Prometheus",
+      "summary": "CNCF time-series metrics collection and query server.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "service",
+      "sandboxFriendly": false,
+      "runPreset": {
+        "defaultContainerName": "prometheus",
+        "args": [],
+        "ports": [
+          { "containerPort": 9090, "suggestedHostPort": 9090, "protocol": "tcp", "browserScheme": "http", "label": "Web UI" }
+        ],
+        "environment": [],
+        "mounts": [
+          { "containerPath": "/prometheus", "purpose": "Time-series storage data" }
+        ]
+      }
+    },
+    {
+      "id": "postgres-17",
+      "displayName": "PostgreSQL 17",
+      "categoryId": "databases-caches",
+      "registry": "docker.io",
+      "repository": "library/postgres",
+      "defaultTag": "17-alpine",
+      "pullReference": "docker.io/library/postgres:17-alpine",
+      "trustBadge": "docker-official",
+      "publisher": "Docker",
+      "summary": "Open-source relational database on Alpine Linux.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "service",
+      "sandboxFriendly": false,
+      "runPreset": {
+        "defaultContainerName": "postgres-dev",
+        "args": [],
+        "ports": [
+          { "containerPort": 5432, "suggestedHostPort": 5432, "protocol": "tcp", "browserScheme": null, "label": "PostgreSQL" }
+        ],
+        "environment": [
+          { "name": "POSTGRES_PASSWORD", "defaultValue": "", "required": true, "isSecret": true, "description": "Superuser password for the postgres role." },
+          { "name": "POSTGRES_USER", "defaultValue": "postgres", "required": false, "isSecret": false, "description": "Default database superuser name." },
+          { "name": "POSTGRES_DB", "defaultValue": "appdb", "required": false, "isSecret": false, "description": "Initial database created at startup." }
+        ],
+        "mounts": [
+          { "containerPath": "/var/lib/postgresql/data", "purpose": "PostgreSQL data directory" }
+        ]
+      }
+    },
+    {
+      "id": "redis-7",
+      "displayName": "Redis 7",
+      "categoryId": "databases-caches",
+      "registry": "docker.io",
+      "repository": "library/redis",
+      "defaultTag": "7-alpine",
+      "pullReference": "docker.io/library/redis:7-alpine",
+      "trustBadge": "docker-official",
+      "publisher": "Docker",
+      "summary": "In-memory key-value store, cache, and message broker.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "service",
+      "sandboxFriendly": false,
+      "runPreset": {
+        "defaultContainerName": "redis-dev",
+        "args": [],
+        "ports": [
+          { "containerPort": 6379, "suggestedHostPort": 6379, "protocol": "tcp", "browserScheme": null, "label": "Redis" }
+        ],
+        "environment": [],
+        "mounts": [
+          { "containerPath": "/data", "purpose": "Optional RDB/AOF persistence" }
+        ]
+      }
+    },
+    {
+      "id": "valkey-8",
+      "displayName": "Valkey 8",
+      "categoryId": "databases-caches",
+      "registry": "docker.io",
+      "repository": "valkey/valkey",
+      "defaultTag": "8-alpine",
+      "pullReference": "docker.io/valkey/valkey:8-alpine",
+      "trustBadge": "docker-sponsored",
+      "publisher": "Valkey",
+      "summary": "Linux Foundation open-source Redis-compatible in-memory store.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "service",
+      "sandboxFriendly": false,
+      "runPreset": {
+        "defaultContainerName": "valkey-dev",
+        "args": [],
+        "ports": [
+          { "containerPort": 6379, "suggestedHostPort": 6379, "protocol": "tcp", "browserScheme": null, "label": "Valkey" }
+        ],
+        "environment": [],
+        "mounts": [
+          { "containerPath": "/data", "purpose": "Optional persistence directory" }
+        ]
+      }
+    },
+    {
+      "id": "mariadb-11",
+      "displayName": "MariaDB 11",
+      "categoryId": "databases-caches",
+      "registry": "docker.io",
+      "repository": "library/mariadb",
+      "defaultTag": "11",
+      "pullReference": "docker.io/library/mariadb:11",
+      "trustBadge": "docker-official",
+      "publisher": "Docker",
+      "summary": "Community-developed relational database compatible with MySQL.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "service",
+      "sandboxFriendly": false,
+      "runPreset": {
+        "defaultContainerName": "mariadb-dev",
+        "args": [],
+        "ports": [
+          { "containerPort": 3306, "suggestedHostPort": 3306, "protocol": "tcp", "browserScheme": null, "label": "MariaDB" }
+        ],
+        "environment": [
+          { "name": "MARIADB_ROOT_PASSWORD", "defaultValue": "", "required": true, "isSecret": true, "description": "Password for the MariaDB root account." },
+          { "name": "MARIADB_DATABASE", "defaultValue": "appdb", "required": false, "isSecret": false, "description": "Initial database to create." }
+        ],
+        "mounts": [
+          { "containerPath": "/var/lib/mysql", "purpose": "Database storage volume" }
+        ]
+      }
+    },
+    {
+      "id": "mysql-8-4",
+      "displayName": "MySQL 8.4 LTS",
+      "categoryId": "databases-caches",
+      "registry": "docker.io",
+      "repository": "library/mysql",
+      "defaultTag": "8.4",
+      "pullReference": "docker.io/library/mysql:8.4",
+      "trustBadge": "docker-official",
+      "publisher": "Docker",
+      "summary": "MySQL 8.4 long-term support relational database server.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "service",
+      "sandboxFriendly": false,
+      "runPreset": {
+        "defaultContainerName": "mysql-dev",
+        "args": [],
+        "ports": [
+          { "containerPort": 3306, "suggestedHostPort": 3306, "protocol": "tcp", "browserScheme": null, "label": "MySQL" }
+        ],
+        "environment": [
+          { "name": "MYSQL_ROOT_PASSWORD", "defaultValue": "", "required": true, "isSecret": true, "description": "Password for the MySQL root user." },
+          { "name": "MYSQL_DATABASE", "defaultValue": "appdb", "required": false, "isSecret": false, "description": "Initial database to create." }
+        ],
+        "mounts": [
+          { "containerPath": "/var/lib/mysql", "purpose": "Database storage volume" }
+        ]
+      }
+    },
+    {
+      "id": "mongo-8",
+      "displayName": "MongoDB 8",
+      "categoryId": "databases-caches",
+      "registry": "docker.io",
+      "repository": "library/mongo",
+      "defaultTag": "8",
+      "pullReference": "docker.io/library/mongo:8",
+      "trustBadge": "docker-official",
+      "publisher": "Docker",
+      "summary": "Document-oriented NoSQL database server.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "service",
+      "sandboxFriendly": false,
+      "runPreset": {
+        "defaultContainerName": "mongo-dev",
+        "args": [],
+        "ports": [
+          { "containerPort": 27017, "suggestedHostPort": 27017, "protocol": "tcp", "browserScheme": null, "label": "MongoDB" }
+        ],
+        "environment": [
+          { "name": "MONGO_INITDB_ROOT_USERNAME", "defaultValue": "admin", "required": true, "isSecret": false, "description": "Root username. The image needs it together with the password." },
+          { "name": "MONGO_INITDB_ROOT_PASSWORD", "defaultValue": "", "required": true, "isSecret": true, "description": "Root password. The image needs it together with the username." }
+        ],
+        "mounts": [
+          { "containerPath": "/data/db", "purpose": "MongoDB data directory" }
+        ]
+      }
+    },
+    {
+      "id": "rabbitmq-4",
+      "displayName": "RabbitMQ 4 (Management)",
+      "categoryId": "databases-caches",
+      "registry": "docker.io",
+      "repository": "library/rabbitmq",
+      "defaultTag": "4-management-alpine",
+      "pullReference": "docker.io/library/rabbitmq:4-management-alpine",
+      "trustBadge": "docker-official",
+      "publisher": "Docker",
+      "summary": "AMQP message broker bundled with the web management console.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "service",
+      "sandboxFriendly": false,
+      "runPreset": {
+        "defaultContainerName": "rabbitmq-dev",
+        "args": [],
+        "ports": [
+          { "containerPort": 15672, "suggestedHostPort": 15672, "protocol": "tcp", "browserScheme": "http", "label": "Management UI" },
+          { "containerPort": 5672, "suggestedHostPort": 5672, "protocol": "tcp", "browserScheme": null, "label": "AMQP" }
+        ],
+        "environment": [
+          { "name": "RABBITMQ_DEFAULT_USER", "defaultValue": "dev", "required": true, "isSecret": false, "description": "Initial management username. Required, because the image would otherwise create the user guest." },
+          { "name": "RABBITMQ_DEFAULT_PASS", "defaultValue": "", "required": true, "isSecret": true, "description": "Initial management password. Required, because the image would otherwise use the well-known password guest." }
+        ],
+        "mounts": [
+          { "containerPath": "/var/lib/rabbitmq", "purpose": "Broker state and queues" }
+        ]
+      }
+    },
+    {
+      "id": "memcached-alpine",
+      "displayName": "Memcached",
+      "categoryId": "databases-caches",
+      "registry": "docker.io",
+      "repository": "library/memcached",
+      "defaultTag": "alpine",
+      "pullReference": "docker.io/library/memcached:alpine",
+      "trustBadge": "docker-official",
+      "publisher": "Docker",
+      "summary": "Lightweight distributed memory object caching daemon.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "service",
+      "sandboxFriendly": false,
+      "runPreset": {
+        "defaultContainerName": "memcached",
+        "args": [],
+        "ports": [
+          { "containerPort": 11211, "suggestedHostPort": 11211, "protocol": "tcp", "browserScheme": null, "label": "Memcached" }
+        ],
+        "environment": [],
+        "mounts": []
+      }
+    },
+    {
+      "id": "python-3-13",
+      "displayName": "Python 3.13 (Slim)",
+      "categoryId": "languages-tools",
+      "registry": "docker.io",
+      "repository": "library/python",
+      "defaultTag": "3.13-slim",
+      "pullReference": "docker.io/library/python:3.13-slim",
+      "trustBadge": "docker-official",
+      "publisher": "Docker",
+      "summary": "Official Python 3.13 slim runtime, ideal for scripts and agent sandboxes.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "shell",
+      "sandboxFriendly": true,
+      "runPreset": {
+        "defaultContainerName": "python-dev",
+        "args": [],
+        "ports": [],
+        "environment": [],
+        "mounts": [
+          { "containerPath": "/workspace", "purpose": "Python project directory" }
+        ]
+      }
+    },
+    {
+      "id": "node-22-alpine",
+      "displayName": "Node.js 22 LTS (Alpine)",
+      "categoryId": "languages-tools",
+      "registry": "docker.io",
+      "repository": "library/node",
+      "defaultTag": "22-alpine",
+      "pullReference": "docker.io/library/node:22-alpine",
+      "trustBadge": "docker-official",
+      "publisher": "Docker",
+      "summary": "Official Node.js 22 LTS runtime with npm on Alpine Linux.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "shell",
+      "sandboxFriendly": true,
+      "runPreset": {
+        "defaultContainerName": "node-dev",
+        "args": [],
+        "ports": [
+          { "containerPort": 3000, "suggestedHostPort": 3000, "protocol": "tcp", "browserScheme": "http", "label": "Dev server" }
+        ],
+        "environment": [],
+        "mounts": [
+          { "containerPath": "/workspace", "purpose": "Node.js project directory" }
+        ]
+      }
+    },
+    {
+      "id": "golang-1-27",
+      "displayName": "Go 1.27 (Alpine)",
+      "categoryId": "languages-tools",
+      "registry": "docker.io",
+      "repository": "library/golang",
+      "defaultTag": "1.27-alpine",
+      "pullReference": "docker.io/library/golang:1.27-alpine",
+      "trustBadge": "docker-official",
+      "publisher": "Docker",
+      "summary": "Official Go 1.27 compiler and toolchain on Alpine Linux.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "shell",
+      "sandboxFriendly": true,
+      "runPreset": {
+        "defaultContainerName": "go-dev",
+        "args": [],
+        "ports": [],
+        "environment": [],
+        "mounts": [
+          { "containerPath": "/workspace", "purpose": "Go module directory" }
+        ]
+      }
+    },
+    {
+      "id": "rust-slim",
+      "displayName": "Rust (Slim)",
+      "categoryId": "languages-tools",
+      "registry": "docker.io",
+      "repository": "library/rust",
+      "defaultTag": "slim",
+      "pullReference": "docker.io/library/rust:slim",
+      "trustBadge": "docker-official",
+      "publisher": "Docker",
+      "summary": "Official Rust and Cargo toolchain on Debian slim.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "shell",
+      "sandboxFriendly": true,
+      "runPreset": {
+        "defaultContainerName": "rust-dev",
+        "args": [],
+        "ports": [],
+        "environment": [],
+        "mounts": [
+          { "containerPath": "/workspace", "purpose": "Rust crate directory" }
+        ]
+      }
+    },
+    {
+      "id": "temurin-21-jre",
+      "displayName": "Eclipse Temurin 21 JRE",
+      "categoryId": "languages-tools",
+      "registry": "docker.io",
+      "repository": "library/eclipse-temurin",
+      "defaultTag": "21-jre-alpine",
+      "pullReference": "docker.io/library/eclipse-temurin:21-jre-alpine",
+      "trustBadge": "docker-official",
+      "publisher": "Docker",
+      "summary": "Adoptium OpenJDK 21 LTS Java runtime on Alpine Linux.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "pull-only",
+      "sandboxFriendly": false,
+      "runPreset": {
+        "defaultContainerName": "java-app",
+        "args": [],
+        "ports": [
+          { "containerPort": 8080, "suggestedHostPort": 8080, "protocol": "tcp", "browserScheme": "http", "label": "HTTP" }
+        ],
+        "environment": [],
+        "mounts": [
+          { "containerPath": "/app", "purpose": "Application JAR directory" }
+        ]
+      }
+    },
+    {
+      "id": "keycloak",
+      "displayName": "Keycloak Identity Server",
+      "categoryId": "languages-tools",
+      "registry": "quay.io",
+      "repository": "keycloak/keycloak",
+      "defaultTag": "latest",
+      "pullReference": "quay.io/keycloak/keycloak:latest",
+      "trustBadge": "publisher",
+      "publisher": "Keycloak",
+      "summary": "Local OIDC and OAuth2 identity provider for testing app auth.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "service",
+      "sandboxFriendly": false,
+      "runPreset": {
+        "defaultContainerName": "keycloak-dev",
+        "args": ["start-dev"],
+        "ports": [
+          { "containerPort": 8080, "suggestedHostPort": 8080, "protocol": "tcp", "browserScheme": "http", "label": "Admin UI & OIDC" }
+        ],
+        "environment": [
+          { "name": "KC_BOOTSTRAP_ADMIN_USERNAME", "defaultValue": "admin", "required": true, "isSecret": false, "description": "Initial Keycloak admin username." },
+          { "name": "KC_BOOTSTRAP_ADMIN_PASSWORD", "defaultValue": "", "required": true, "isSecret": true, "description": "Initial Keycloak admin password." }
+        ],
+        "mounts": []
+      }
+    },
+    {
+      "id": "alpine-latest",
+      "displayName": "Alpine Linux",
+      "categoryId": "sandboxes-os",
+      "registry": "docker.io",
+      "repository": "library/alpine",
+      "defaultTag": "latest",
+      "pullReference": "docker.io/library/alpine:latest",
+      "trustBadge": "docker-official",
+      "publisher": "Docker",
+      "summary": "Ultra-small (~8 MB) Linux base for fast tests and agent sandboxes.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "shell",
+      "sandboxFriendly": true,
+      "runPreset": {
+        "defaultContainerName": "alpine-box",
+        "args": [],
+        "ports": [],
+        "environment": [],
+        "mounts": []
+      }
+    },
+    {
+      "id": "ubuntu-24-04",
+      "displayName": "Ubuntu 24.04 LTS",
+      "categoryId": "sandboxes-os",
+      "registry": "docker.io",
+      "repository": "library/ubuntu",
+      "defaultTag": "24.04",
+      "pullReference": "docker.io/library/ubuntu:24.04",
+      "trustBadge": "docker-official",
+      "publisher": "Docker",
+      "summary": "Official Ubuntu 24.04 LTS base image for general Linux workloads.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "shell",
+      "sandboxFriendly": true,
+      "runPreset": {
+        "defaultContainerName": "ubuntu-box",
+        "args": [],
+        "ports": [],
+        "environment": [],
+        "mounts": []
+      }
+    },
+    {
+      "id": "debian-trixie-slim",
+      "displayName": "Debian Trixie (Slim)",
+      "categoryId": "sandboxes-os",
+      "registry": "docker.io",
+      "repository": "library/debian",
+      "defaultTag": "trixie-slim",
+      "pullReference": "docker.io/library/debian:trixie-slim",
+      "trustBadge": "docker-official",
+      "publisher": "Docker",
+      "summary": "Minimal Debian 13 (Trixie) image with apt tooling.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "shell",
+      "sandboxFriendly": true,
+      "runPreset": {
+        "defaultContainerName": "debian-box",
+        "args": [],
+        "ports": [],
+        "environment": [],
+        "mounts": []
+      }
+    },
+    {
+      "id": "busybox-latest",
+      "displayName": "BusyBox",
+      "categoryId": "sandboxes-os",
+      "registry": "docker.io",
+      "repository": "library/busybox",
+      "defaultTag": "latest",
+      "pullReference": "docker.io/library/busybox:latest",
+      "trustBadge": "docker-official",
+      "publisher": "Docker",
+      "summary": "Tiny single-binary UNIX utilities image for quick smoke checks.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "shell",
+      "sandboxFriendly": true,
+      "runPreset": {
+        "defaultContainerName": "busybox-test",
+        "args": [],
+        "ports": [],
+        "environment": [],
+        "mounts": []
+      }
+    },
+    {
+      "id": "fedora-latest",
+      "displayName": "Fedora Linux",
+      "categoryId": "sandboxes-os",
+      "registry": "quay.io",
+      "repository": "fedora/fedora",
+      "defaultTag": "latest",
+      "pullReference": "quay.io/fedora/fedora:latest",
+      "trustBadge": "publisher",
+      "publisher": "Fedora Project",
+      "summary": "Official Fedora Linux base image hosted on Quay.io.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "shell",
+      "sandboxFriendly": true,
+      "runPreset": {
+        "defaultContainerName": "fedora-box",
+        "args": [],
+        "ports": [],
+        "environment": [],
+        "mounts": []
+      }
+    },
+    {
+      "id": "devcontainers-ubuntu",
+      "displayName": "Dev Containers Base (Ubuntu)",
+      "categoryId": "sandboxes-os",
+      "registry": "mcr.microsoft.com",
+      "repository": "devcontainers/base",
+      "defaultTag": "ubuntu",
+      "pullReference": "mcr.microsoft.com/devcontainers/base:ubuntu",
+      "trustBadge": "microsoft-official",
+      "publisher": "Microsoft",
+      "summary": "Microsoft Dev Container base with git and common CLI tools for coding agents.",
+      "architectures": ["linux/amd64", "linux/arm64"],
+      "launchKind": "shell",
+      "sandboxFriendly": true,
+      "runPreset": {
+        "defaultContainerName": "agent-sandbox-ubuntu",
+        "args": [],
+        "ports": [],
+        "environment": [],
+        "mounts": [
+          { "containerPath": "/workspace", "purpose": "Project workspace" }
+        ]
+      }
+    }
+  ]
+}

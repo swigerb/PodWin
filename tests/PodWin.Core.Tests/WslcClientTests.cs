@@ -83,6 +83,35 @@ public sealed class WslcClientTests
         Assert.Equal(WslcCommandFailureKind.Unknown, failure.FailureKind);
     }
 
+    // What wslc prints when AllowWSLContainer is 0: the message, then "Error code: <name>", then a support link.
+    private const string containersDisabledStderr =
+        "Your organization has turned off WSL containers on this PC.\r\nError code: WSLC_E_CONTAINER_DISABLED\r\n" +
+        "If this error was unexpected, please consider searching for existing issues or filing a new issue at " +
+        "https://github.com/microsoft/WSL/issues\r\n";
+
+    [Theory]
+    [InlineData(containersDisabledStderr, WslcCommandFailureKind.ContainersBlockedByPolicy)]
+    [InlineData("WSLC_E_CONTAINER_DISABLED", WslcCommandFailureKind.ContainersBlockedByPolicy)]
+    [InlineData("HCS_E_SERVICE_NOT_AVAILABLE and WSLC_E_CONTAINER_DISABLED",
+        WslcCommandFailureKind.ContainersBlockedByPolicy)]
+    [InlineData("XWSLC_E_CONTAINER_DISABLED", WslcCommandFailureKind.Unknown)]
+    [InlineData("WSLC_E_CONTAINER_DISABLEDx", WslcCommandFailureKind.Unknown)]
+    [InlineData("_WSLC_E_CONTAINER_DISABLED_", WslcCommandFailureKind.Unknown)]
+    [InlineData("wslc_e_container_disabled", WslcCommandFailureKind.Unknown)]
+    [InlineData("Error code: WSLC_E_REGISTRY_BLOCKED_BY_POLICY", WslcCommandFailureKind.Unknown)]
+    public async Task DiscoveryFailureNamesAPolicyBlockOnlyByTheWholeCodeNameInStderr(
+        string stderr, WslcCommandFailureKind expected)
+    {
+        var runner = new FakeRunner(new CommandResult(1, "WSLC_E_CONTAINER_DISABLED", stderr));
+
+        var failure = await Assert.ThrowsAsync<WslcCommandException>(
+            () => new WslcClient(runner).DiscoverAsync(CancellationToken.None));
+
+        Assert.Equal(1, failure.ExitCode);
+        Assert.Equal(expected, failure.FailureKind);
+        Assert.Equal(["info", "--format", "json"], Assert.Single(runner.Calls));
+    }
+
     [Fact]
     public async Task LogCommandUsesTheSameStderrOnlyClassificationRule()
     {
@@ -143,7 +172,7 @@ public sealed class WslcClientTests
         var client = new WslcClient(runner);
         var session = new RuntimeSession(4, "Dev & Test");
         var capabilities = new RuntimeCapabilityContext(
-            "3.0.3", "3.0.3", "3.0.3", 22621, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+            "3.0.3", "3.0.3", WslcSdk.PackageVersion, 22621, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
         var succeeded = await client.RemoveVolumeAsync(
             session, "data", capabilities, CancellationToken.None);
@@ -163,7 +192,7 @@ public sealed class WslcClientTests
         var runner = new FakeRunner(new CommandResult(0, id + "\n", ""));
         var session = new RuntimeSession(4, "Dev & Test");
         var capabilities = new RuntimeCapabilityContext(
-            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+            "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
         var status = await new WslcClient(runner).RemoveContainerAsync(
             session, id, capabilities, force, removeVolumes, CancellationToken.None);
@@ -192,7 +221,7 @@ public sealed class WslcClientTests
         var runner = new FakeRunner(new CommandResult(exitCode, output, error));
         var session = new RuntimeSession(4, "Dev & Test");
         var capabilities = new RuntimeCapabilityContext(
-            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+            "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
         var status = await new WslcClient(runner).RemoveContainerAsync(
             session, id, capabilities, false, false, CancellationToken.None);

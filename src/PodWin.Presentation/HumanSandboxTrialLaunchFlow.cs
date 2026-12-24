@@ -37,6 +37,15 @@ internal sealed class HumanSandboxTrialResultState
     internal bool HasTrial => viewModel is not null;
     internal bool CanStop => viewModel?.CanStop == true;
 
+    /// <summary>True when the last trial's sandbox is observed running now. Stopping and stopped sandboxes are not running.</summary>
+    internal bool IsRunning => viewModel?.IsSandboxRunning == true;
+
+    /// <summary>
+    /// Asks the registry again about the last trial's sandbox. It may have stopped by itself when its lifetime ended, and the
+    /// result that the page keeps was not told.
+    /// </summary>
+    internal Task RefreshAsync(CancellationToken token) => viewModel?.RefreshSandboxAsync(token) ?? Task.CompletedTask;
+
     internal void Retain(HumanSandboxTrialViewModel trial, string trialReference)
     {
         if (viewModel is not null && !ReferenceEquals(viewModel, trial))
@@ -61,7 +70,8 @@ internal sealed class HumanSandboxTrialResultState
 
 public static class HumanSandboxTrialLaunchFlow
 {
-    // Refuses before any image inspection when the trial is not qualified.
+    // Refuses before any image inspection when the trial is not qualified, and before any review when the image is not built
+    // for this PC.
     internal static async Task<(string? UnavailableText, HumanSandboxTrialImage? Image)> InspectIfQualifiedAsync(
         IUiStrings strings,
         IHumanSandboxTrialAvailability? availability,
@@ -73,7 +83,11 @@ public static class HumanSandboxTrialLaunchFlow
         if (HumanSandboxTrialQualification.UnavailableText(strings, availability) is { } unavailable)
             return (unavailable, null);
         onQualified();
-        return (null, HumanSandboxTrialImage.From(summary, await inspect(cancellationToken)));
+        var image = HumanSandboxTrialImage.From(summary, await inspect(cancellationToken));
+        if (HumanSandboxTrialText.ArchitectureNotice(
+                strings, image, availability?.Pc?.Architecture ?? RuntimeArchitecture.Unknown) is { } notice)
+            return (notice, null);
+        return (null, image);
     }
 
     internal static bool TrySelectReference(HumanSandboxTrialImage image, out string? reference) =>
@@ -88,6 +102,13 @@ public static class HumanSandboxTrialLaunchFlow
         HumanSandboxTrialLaunchOutcome.BlockedByDialog => "ImagesTrialDialogOpen",
         _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null)
     };
+
+    /// <summary>
+    /// The result dialog showed the trial status, and people who listen heard it there. The status line on the page
+    /// shows the same text afterwards, so it must not say it again. Any other outcome has only the line to say it.
+    /// </summary>
+    internal static bool DialogGaveTheStatus(HumanSandboxTrialLaunchOutcome outcome) =>
+        outcome == HumanSandboxTrialLaunchOutcome.Presented;
 
     internal static async Task<HumanSandboxTrialLaunchOutcome> RunAndShowResultAsync(
         HumanSandboxTrialViewModel trial,

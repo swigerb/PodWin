@@ -98,11 +98,11 @@ public sealed class ShellAccessibilityTests
             ("DiscoverButton", "Discover sessions", "D"),
             ("ConnectButton", "Connect to selected session", "T"),
             ("SwitchSessionButton", "Switch session: connect to the selected session", "J"),
-            ("CreateOwnedSessionButton", "Create session owned by PodWin", "M"),
-            ("ReconnectOwnedSessionButton", "Reconnect to the retained PodWin-owned session", "F"),
+            ("CreateOwnedSessionButton", "Create session for PodWin", "M"),
+            ("ReconnectOwnedSessionButton", "Reconnect to the retained PodWin session", "F"),
             ("CheckAgainButton", "Check again for a retained PodWin session", "1"),
-            ("ObserveOwnedSessionButton", "Check state of the PodWin-owned session", "H"),
-            ("TerminateOwnedSessionButton", "Terminate the PodWin-owned session", "Y")
+            ("ObserveOwnedSessionButton", "Check state of the PodWin session", "H"),
+            ("TerminateOwnedSessionButton", "Terminate the PodWin session", "Y")
         })
         {
             var control = Named(shell, name);
@@ -177,7 +177,26 @@ public sealed class ShellAccessibilityTests
             "RestoreFocus();returnaccepted;}",
             compact);
         Assert.DoesNotContain("ConfirmOwnedSessionActionAsync", compact);
-        Assert.DoesNotContain("Task.FromResult(true)", compact);
+        // The only answer-yes-at-once confirm is the switch's, and it runs only after the one review was accepted:
+        // SessionSwitchFlow calls PrepareAsync after ReviewAsync returns true, and Cancel never reaches it. It lives in
+        // SessionSwitchPreparation, and only that port of the presenter calls it.
+        Assert.Equal(0, Regex.Count(compact, Regex.Escape("Task.FromResult(true)")));
+        Assert.DoesNotContain("PrepareSwitchTargetAsync", compact);
+        var preparation = Regex.Replace(SourceTree.Read(@"src\PodWin.App\Shell\SessionSwitchPreparation.cs"), @"\s+", "");
+        Assert.Equal(1, Regex.Count(preparation, Regex.Escape("Task.FromResult(true)")));
+        Assert.Contains(
+            "staticTask<bool>Reviewed(SessionLaunchConfirmationconfirmation,CancellationTokentoken)=>Task.FromResult(true);",
+            preparation);
+        Assert.Contains("publicasyncTask<RuntimeSession>PrepareAsync(SessionSwitchReviewreview,", preparation);
+        var appRoot = Path.Combine(SourceTree.Root(), "src", "PodWin.App");
+        var users = Directory.EnumerateFiles(appRoot, "*.cs", SearchOption.AllDirectories)
+            .Where(file => !file.Contains(@"\obj\", StringComparison.Ordinal) &&
+                !file.Contains(@"\bin\", StringComparison.Ordinal))
+            .Where(file => Regex.IsMatch(File.ReadAllText(file), @"\bSessionSwitchPreparation\b"))
+            .Select(file => Path.GetRelativePath(appRoot, file))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal([@"Shell\SessionFlyoutPresenter.cs", @"Shell\SessionSwitchPreparation.cs"], users);
     }
 
     [Fact]
@@ -522,8 +541,13 @@ public sealed class ShellAccessibilityTests
         Assert.DoesNotContain("ScheduleSnapshotAnnouncement", ShellMethod(
             source, "private void ApplySessionStatus()"));
 
-        var announcement = ShellMethod(
+        // The footer waits for the end of the operation and for the pause of a status line, then asks the voice order.
+        var scheduled = ShellMethod(
             source, "private void ScheduleSnapshotAnnouncement(string expectedText)");
+        Assert.Contains("footerAnnouncementText = expectedText;", scheduled);
+        Assert.DoesNotContain("RaiseAutomationEvent", scheduled);
+
+        var announcement = ShellMethod(source, "private void AnnounceSnapshot()");
         var layout = announcement.IndexOf("SnapshotText.UpdateLayout();", StringComparison.Ordinal);
         var liveEvent = announcement.IndexOf(
             "RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);", StringComparison.Ordinal);
@@ -532,7 +556,7 @@ public sealed class ShellAccessibilityTests
         Assert.Contains(
             "viewModel.Containers.InventoryState != ContainerInventoryState.Ready", announcement);
         Assert.Contains(
-            "!string.Equals(SnapshotText.Text, expectedText, StringComparison.Ordinal)", announcement);
+            "!string.Equals(SnapshotText.Text, footerAnnouncementText, StringComparison.Ordinal)", announcement);
         Assert.Equal(1, Regex.Count(announcement,
             @"RaiseAutomationEvent\(AutomationEvents\.LiveRegionChanged\)",
             RegexOptions.CultureInvariant));
@@ -618,7 +642,7 @@ public sealed class ShellAccessibilityTests
     {
         var source = File.ReadAllText(SourcePath("MainWindow.xaml.cs")).Replace("\r\n", "\n", StringComparison.Ordinal);
         Assert.Contains("if (busy)\n        {\n            ShowOperationFailureNotice(new InvalidOperationException());\n            return;\n        }", source);
-        Assert.Contains("if (SessionPicker.SelectedItem is not RuntimeSession selected || client is null)\n        {\n            ShowOperationFailureNotice(new InvalidOperationException());\n            return;\n        }", source);
+        Assert.Contains("if (sessionFlyout.SelectedSession is not { } selected || client is null)\n        {\n            ShowOperationFailureNotice(new InvalidOperationException());\n            return;\n        }", source);
         Assert.Contains("if (connectedSession is not { } session || client is null)\n        {\n            ShowOperationFailureNotice(new InvalidOperationException());\n            return;\n        }", source);
     }
 
@@ -635,7 +659,7 @@ public sealed class ShellAccessibilityTests
         }
 
         Assert.Contains(Squeeze("""
-            Notice.IsOpen = severity is InfoBarSeverity.Warning or InfoBarSeverity.Error ||
+            Notice.IsOpen = alwaysOpen || severity is InfoBarSeverity.Warning or InfoBarSeverity.Error ||
                 discoveryNotice && viewModel.Discovery.RuntimeAvailability == RuntimeAvailability.UnavailableOnThisPc;
             """), Method("SetNotice"));
         Assert.DoesNotContain("SessionContextToggle", source);
@@ -761,7 +785,7 @@ public sealed class ShellAccessibilityTests
 
         Assert.Contains("channelCapabilities.SupportsOwnedSessions && flowIdle", store);
         Assert.Contains(
-            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch,\n            sessionFlyout.IsRetainedSessionProbeInFlight,\n            sessionFlyout.RetainedSessionProbeExhausted);",
+            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch,\n            sessionFlyout.IsRetainedSessionProbeInFlight,\n            sessionFlyout.RetainedSessionProbeExhausted,\n            sessionFlow.SetupHold,\n            sessionFlow.SetupHoldHeldByPodWin,\n            sessionFlow.IsStartBlocked,\n            sessionFlow.IsSessionDiskUnknown);",
             store);
         Assert.DoesNotContain("launchable = false;", store);
         Assert.Contains("viewModel.Images.Pull.IsOwnerRunning = channelCapabilities.SupportsImagePull", store);
@@ -769,7 +793,7 @@ public sealed class ShellAccessibilityTests
 
         var direct = StoreStartupContractTests.ChannelView(source, "PODWIN_DIRECT");
         Assert.Contains(
-            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch,\n            sessionFlyout.IsRetainedSessionProbeInFlight,\n            sessionFlyout.RetainedSessionProbeExhausted);",
+            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch,\n            sessionFlyout.IsRetainedSessionProbeInFlight,\n            sessionFlyout.RetainedSessionProbeExhausted,\n            sessionFlow.SetupHold,\n            sessionFlow.SetupHoldHeldByPodWin,\n            sessionFlow.IsStartBlocked,\n            sessionFlow.IsSessionDiskUnknown);",
             direct);
         Assert.DoesNotContain("launchable = false;", direct);
     }
@@ -782,6 +806,8 @@ public sealed class ShellAccessibilityTests
     [InlineData("var hasTarget = flowIdle && sessionFlow.Target is not null;", "var hasTarget = flowIdle;")]
     [InlineData("ownedSession.Lifecycle is { State: SessionState.Running } owner &&", "ownedSession.Lifecycle is { } owner &&")]
     [InlineData("owner.Target == connectedSession;", "owner.Target is not null;")]
+    // While PodWin compacts the disk of its session, nothing that would open that disk is on.
+    [InlineData("!sessionFlow.IsStartBlocked;", "true;")]
     [InlineData(
         "viewModel.Images.Pull.IsOwnerRunning = channelCapabilities.SupportsImagePull &&",
         "viewModel.Images.Pull.IsOwnerRunning =")]
@@ -825,7 +851,9 @@ public sealed class ShellAccessibilityTests
             "var flowIdle = canUseRuntime && !sessionFlow.IsBusy;",
             "var hasTarget = flowIdle && sessionFlow.Target is not null;",
             "var launchable = channelCapabilities.SupportsOwnedSessions && flowIdle &&",
-            "sessionFlow.Target is null && viewModel.Environment?.MeetsBaseline == true;",
+            "sessionFlow.Target is null && viewModel.Environment?.MeetsBaseline == true &&",
+            "!sessionFlow.IsStartBlocked;",
+            "SwitchToPodWinSessionButton.IsEnabled = canUseRuntime && !sessionFlow.IsStartBlocked;",
             "ObserveOwnedSessionButton.IsEnabled = hasTarget;",
             "TerminateOwnedSessionButton.IsEnabled = hasTarget && sessionFlow.State != SessionState.Stopped;",
             "viewModel.Images.Pull.IsOwnerRunning = channelCapabilities.SupportsImagePull &&",
@@ -996,7 +1024,7 @@ public sealed class ShellAccessibilityTests
         Assert.Contains("viewModel.Images.Apply(snapshot.Images, snapshot.Containers, snapshot.CapturedAt);", source);
         var connect = source.Split("private Task RunConnectAsync", 2)[1]
             .Split("// Only the retained owner", 2)[0];
-        Assert.Contains("viewModel.Containers.Invalidate();", connect);
+        Assert.Contains("viewModel.Containers.Invalidate(InventoryStaleReason.ReadFailed, selected);", connect);
     }
 
     [Fact]

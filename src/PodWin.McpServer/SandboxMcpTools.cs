@@ -14,10 +14,25 @@ public enum SandboxMcpDiagnosticEvent
     NetworkPolicyRejected
 }
 
+/// <summary>
+/// How a create request is read when it names hosts.
+/// <see cref="Legacy"/> keeps the 1.6.0 behavior: a request that omits the hosts inherits the saved hosts, and a host
+/// that the person did not allow rejects the whole request.
+/// <see cref="NarrowToAllowed"/> reads a request as exactly what the agent named. A request without hosts has no network.
+/// A host that the person did not allow is not rejected and not added: the sandbox starts without it, and the approval
+/// dialog shows the host as not allowed. Either way a request can only narrow what the person allowed.
+/// </summary>
+public enum SandboxHostRequestMode
+{
+    Legacy,
+    NarrowToAllowed
+}
+
 // The App supplies a fresh immutable snapshot. No Presentation dependency or client-held consent.
 public sealed record SandboxServerDefaults(NetworkPolicy NetworkPolicy, SandboxLimits Limits,
     uint CpuCount = 2, uint MemorySizeInMB = 2048,
-    Action<SandboxMcpDiagnosticEvent>? Diagnostic = null);
+    Action<SandboxMcpDiagnosticEvent>? Diagnostic = null,
+    SandboxHostRequestMode HostRequests = SandboxHostRequestMode.Legacy);
 
 public sealed class SandboxMcpTools(ISandboxManager manager, Func<SandboxServerDefaults> defaultsProvider)
 {
@@ -117,7 +132,15 @@ public sealed class SandboxMcpTools(ISandboxManager manager, Func<SandboxServerD
                 SandboxTtlExpiredException or TimeoutException => "Timeout",
                 SandboxTokenBudgetException => "TokenBudgetUnavailable",
                 OperationCanceledException => "Canceled",
-                _ => "SandboxOperationFailed"
+                _ => WslcSdkFailures.Classify(ex) switch
+                {
+                    // Causes that the user or an administrator can fix. The code carries no number or message.
+                    WslcSdkFailure.PodWinUpdateNeeded => "PodWinUpdateNeeded",
+                    WslcSdkFailure.WslUpdateNeeded => "WslUpdateNeeded",
+                    WslcSdkFailure.ContainersBlockedByPolicy => "ContainersBlockedByPolicy",
+                    WslcSdkFailure.RegistryBlockedByPolicy => "RegistryBlockedByPolicy",
+                    _ => "SandboxOperationFailed"
+                }
             });
         }
     }
@@ -145,6 +168,11 @@ public sealed class SandboxMcpTools(ISandboxManager manager, Func<SandboxServerD
                 budget = Narrow(args, "token_budget", budget ?? SandboxLimits.MaxTokenBudget);
         }
         var policy = defaults.NetworkPolicy;
+        // NarrowToAllowed starts from no network and keeps what the agent named, so that the dialog can show it.
+        var narrowing = defaults.HostRequests == SandboxHostRequestMode.NarrowToAllowed;
+        var requestedHosts = ImmutableArray<string>.Empty;
+        if (narrowing)
+            policy = new NetworkPolicy([]);
         if (args.TryGetProperty("allowed_hosts", out var hosts))
         {
             if (hosts.ValueKind != JsonValueKind.Array || hosts.GetArrayLength() > 64)
@@ -164,20 +192,39 @@ public sealed class SandboxMcpTools(ISandboxManager manager, Func<SandboxServerD
                 defaults.Diagnostic?.Invoke(SandboxMcpDiagnosticEvent.NetworkPolicyRejected);
                 throw;
             }
-            if (requested.AllowedHosts.Any(host => !defaults.NetworkPolicy.Covers(host)))
+            if (narrowing)
             {
-                defaults.Diagnostic?.Invoke(SandboxMcpDiagnosticEvent.NetworkPolicyRejected);
-                throw new ArgumentException("Cannot widen network policy.");
+                requestedHosts = requested.AllowedHosts;
+                // A host that was not allowed is not added and does not reject the request. It is counted as refused.
+                if (requested.AllowedHosts.Any(host => !defaults.NetworkPolicy.Covers(host)))
+                    defaults.Diagnostic?.Invoke(SandboxMcpDiagnosticEvent.NetworkPolicyRejected);
+                policy = new NetworkPolicy(requested.AllowedHosts.Where(defaults.NetworkPolicy.Covers).ToArray());
+                if (policy.AllowedHosts.Length != defaults.NetworkPolicy.AllowedHosts.Length ||
+                    policy.AllowedHosts.Except(
+                        defaults.NetworkPolicy.AllowedHosts, StringComparer.Ordinal).Any())
+                    defaults.Diagnostic?.Invoke(SandboxMcpDiagnosticEvent.NetworkPolicyNarrowed);
             }
-            if (requested.AllowedHosts.Length != defaults.NetworkPolicy.AllowedHosts.Length ||
-                requested.AllowedHosts.Except(
-                    defaults.NetworkPolicy.AllowedHosts, StringComparer.Ordinal).Any())
+            else
             {
-                defaults.Diagnostic?.Invoke(SandboxMcpDiagnosticEvent.NetworkPolicyNarrowed);
+                if (requested.AllowedHosts.Any(host => !defaults.NetworkPolicy.Covers(host)))
+                {
+                    defaults.Diagnostic?.Invoke(SandboxMcpDiagnosticEvent.NetworkPolicyRejected);
+                    throw new ArgumentException("Cannot widen network policy.");
+                }
+                if (requested.AllowedHosts.Length != defaults.NetworkPolicy.AllowedHosts.Length ||
+                    requested.AllowedHosts.Except(
+                        defaults.NetworkPolicy.AllowedHosts, StringComparer.Ordinal).Any())
+                {
+                    defaults.Diagnostic?.Invoke(SandboxMcpDiagnosticEvent.NetworkPolicyNarrowed);
+                }
+                policy = requested;
             }
-            policy = requested;
         }
-        return new(name, policy, new SandboxLimits(ttl, timeout, output, budget, outputBudget), checked((uint)cpu), checked((uint)memory));
+        var config = new SandboxConfig(
+            name, policy, new SandboxLimits(ttl, timeout, output, budget, outputBudget), checked((uint)cpu), checked((uint)memory));
+        if (narrowing)
+            SandboxRequestedDestinations.Record(config, requestedHosts);
+        return config;
     }
 
     private static int Narrow(JsonElement args, string name, int maximum)

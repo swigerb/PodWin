@@ -964,10 +964,16 @@ public sealed class PrivateSessionStorageTests
             @"src/PodWin.Core/Archives/ArchiveStager.cs|Directory.Delete",
             @"src/PodWin.Core/Archives/ArchiveStager.cs|File.Delete",
             @"src/PodWin.Core/Archives/ArchiveStager.cs|File.Delete",
+            // The private file of environment values: PodWin deletes it after the command, and at startup if one was left.
+            @"src/PodWin.Core/RunEnvironmentFiles.cs|File.Delete",
+            @"src/PodWin.Presentation/ImageShortListsStore.cs|File.Delete",
             @"src/PodWin.Presentation/LegacySettingsMigration.cs|File.Delete",
             @"src/PodWin.Presentation/LegacySettingsMigration.cs|File.Move",
             @"src/PodWin.Presentation/LocalDiagnostics.cs|File.Move",
             @"src/PodWin.Presentation/LocalDiagnostics.cs|File.Move",
+            // The presets file: the staging file is removed after a save, and a file that PodWin can't read is moved aside, never deleted.
+            @"src/PodWin.Presentation/RunPresetStore.cs|File.Delete",
+            @"src/PodWin.Presentation/RunPresetStore.cs|File.Move",
             @"src/PodWin.Presentation/SettingsStore.cs|File.Delete",
             @"src/PodWin.Presentation/SettingsStore.cs|File.Move",
             @"src/PodWin.Presentation/SettingsStore.cs|File.Replace",
@@ -993,6 +999,11 @@ public sealed class PrivateSessionStorageTests
                     @"var lines = text.Replace(""\r\n"", ""\n"", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');",
                     "Replace")] =
                     (2, "Both receivers are string environment text; Replace normalizes line endings."),
+                [CallKey(
+                    "src/PodWin.Core/ContainerCopy/ContainerUploadPlan.cs",
+                    @"return slash < 0 ? SourcePath : Path.Combine(SourcePath, entry.Name[(slash + 1)..].Replace('/', '\\'));",
+                    "Replace")] =
+                    (1, "The receiver is the string name of an entry; Replace turns its slashes into path separators."),
                 [CallKey(
                     "src/PodWin.Core/ContainerRunPaths.cs",
                     "field.Contains(',') || field.Contains('\"') ? \"\\\"\" + field.Replace(\"\\\"\", \"\\\"\\\"\", StringComparison.Ordinal) + \"\\\"\" : field;",
@@ -1061,7 +1072,12 @@ public sealed class PrivateSessionStorageTests
             @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle",
             @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle",
             @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle",
-            @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle"
+            @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle",
+            // A copy of files moves a finished item into place and deletes only what it holds open, through the handle:
+            // one rename, and two ways to delete (the modern disposition, and the old one for a drive that lacks it).
+            @"src/PodWin.Core/ContainerCopy/NativeFiles.cs|Win32.SetFileInformationByHandle",
+            @"src/PodWin.Core/ContainerCopy/NativeFiles.cs|Win32.SetFileInformationByHandle",
+            @"src/PodWin.Core/ContainerCopy/NativeFiles.cs|Win32.SetFileInformationByHandle"
         ], win32Mutations.Order(StringComparer.Ordinal));
         Assert.Equal(
             approvedFileSystemCalls.Order(StringComparer.Ordinal),

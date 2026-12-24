@@ -1055,6 +1055,82 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Tests.** Sentence-by-sentence pins became checks on structure, length and safety facts in all five languages. They fail on the old text.
 - **Evidence boundary.** Core 9,125/9,125 locally. The German, Spanish, French and Japanese text has no native-speaker review. The live Store listing changes only when the owner submits it.
 
+### 2026-12-22: WSLc SDK 3.1.0 is bundled and its version lives in one place
+
+**By:** Copilot session working #333, corrected in the revision after review
+**Status:** Provisional. These are defaults that let the work continue. The owner was told the two defaults below and did not object, but has not confirmed them. The real-host checks in #333 are also pending.
+
+- **One source.** `WslcSdk.PackageVersion` is the only SDK version in code. Tests keep it equal to `Directory.Packages.props`, reject a second literal, and scan the docs and all five languages of text for a stated SDK version. The exact SDK gate stays, because PodWin ships the SDK.
+- **Owner decisions 1 and 2 above stay open.** The package moved to 3.1.0 on the default that NuGet's stable listing is enough, although GitHub marked the WSL 3.1.0 release as a pre-release on 2026-12-22. The minimums below are also a default: 3.0.3, or 3.0.5 for SDK routes on Windows builds 26100 and 26200. Newer WSLc versions are never blocked. If the owner decides differently, the package or the minimums change.
+- **Load archive is off with SDK 3.1.0.** Its x64 proof used SDK 3.0.3. `ImageLoadQualification.QualifiedSdkVersion` records that. Repeating the check and changing that one line turns Load back on. The user guide says Load is off while it is. A session wrote that 2.0.0 must not ship before Load is proven again, and no owner decision records that. `ImageLoadTests` holds 2.0.0 to it, and the owner can change that test on purpose.
+- **Load now accepts WSLc 3.1.0 or later** instead of exactly 3.1.0, to follow the rule that newer versions are not blocked.
+- **No new SDK capability is switched on.** Host loopback, named networks and capability settings stay unused until their own issues.
+
+### 2026-12-23: Routes for the 2.0.0 features
+
+**By:** Copilot session working the 2.0.0 backlog
+**Status:** Accepted for development, except where an owner decision is named. Based on the published WSLc 3.1.0 source. Nothing here was tried on a real session.
+
+- **Run (#337).** The SDK stays the route. The CLI is used only when a restart policy is set, because the SDK has none. On the CLI route every environment value goes through a private temporary `--env-file`, never the command line.
+- **Create and connect (#340).** The CLI for all four actions. WSLc accepts only the `bridge` network driver, so PodWin shows it and offers no choice. The SDK can't create `guest` volumes.
+- **Local tags (#341).** The SDK's `Session.TagImage`, once. A list read after it decides whether the tag is there.
+- **Usage and events (#342).** The CLI (`container stats`, `system events`), as in 1.6.0. The SDK has neither.
+- **Copy (#339).** Only the stream forms of `container cp` (`-`). With file paths, WSLc unpacks a container's files with `tar.exe` before PodWin can check them. With a stream, PodWin checks every entry before anything is written.
+- **Open shell (#338).** An independent review approved the design with changes, and they are in. The broker is a mode of the packaged MCP program (`podwin-mcp.exe --shell-broker <token>`), because MakeAppx refuses a second program alias in one package (error 80080204). It can't be reached through MCP. PodWin uses the exact package path of Windows Terminal, and an identity check runs on both ends of a local pipe. The core is built and reviewed; the user interface follows after #336. The token isn't a secret, because WSLc lets every normal program of a user open that user's sessions by name. **Owner decision needed:** if someone closes PodWin while a shell is open, the session runs until the shell ends and then stops with all its containers. PodWin asks first. This departs from the 2026-11-03 rule that PodWin holds the session for as long as an exec runs.
+- **Compaction (#343).** WSLc mounts its data disk with `discard`. WSL 3.1.0 compacts distributions with `CompactVirtualDisk` on a detached disk, with the rights of the person who asked. PodWin takes the same route for its own stopped disks. It stays off until a real-host check on each architecture shows that it is safe and frees space.
+- **Registry lookups (#334).** Microsoft Artifact Registry never receives the search text, because PodWin reads the public list and searches it on the PC. Docker Hub receives the exact repository name, and Quay.io the search text. Before the first lookup in each registry, PodWin says so and asks.
+- **Guide screenshots (#332)** are taken again at the release candidate, because Waves 2 to 4 change those pages.
+
+### 2026-12-23: 2.0.0 real-PC checks move to #351, and issues close before them
+
+**By:** Owner (Brian Swiger), recorded by the Copilot session working the 2.0.0 backlog
+**Status:** Accepted for milestone 2.0.0
+
+- **Owner decision (verbatim).** Question: "May I move all real-PC checks into one checklist issue, and close each issue as soon as its code is reviewed, on dev and passing the automated tests? 2.0.0 would still ship only after you have worked through that checklist." Brian Swiger answered "Yes". The checklist is #351; "you" in the question is the owner.
+- **Older rule.** This replaces the 2026-12-15 rule that left closing an issue whose owner qualification is unmet to the owner, for milestone 2.0.0 only.
+- **Session rule.** #351 marks some features "Off until checked": 2.0.0 ships with such a feature switched off on every PC type whose box stays open. The session that wrote #351 made this rule; the owner's "Yes" didn't cover it, and he hasn't confirmed it.
+
+### 2026-12-23: Hosted UI 200% checks add a 2.0.0 closure route
+
+**By:** Copilot session working the 2.0.0 backlog
+**Status:** Provisional. The owner hasn't confirmed it and can veto it.
+
+- **Hosted workflow.** The GitHub workflow `ui-journeys.yml` runs PodWin's UI journeys with the fake runtime on hosted x64 Windows runners at 100% text, at 200% text and at 200% text in High Contrast. Every push to `dev` starts it, except pushes that change only `.squad`, `store-submission` or Markdown files in the root; it can be started by hand only once the file is on `main`. It was added because the test VM runs one journey at a time and blocks all builds on the owner's PC.
+- **Closing rule.** For closing a 2.0.0 feature issue, a green hosted run of its UI journeys in `Text200` and `HighContrastText200` replaces their run in the test VM.
+- **Lower evidence.** The hosted run proves less than the test VM: 100% display scale instead of 200%, Windows Server instead of Windows 11, and High Contrast switched on without a restart: through the API, or through the theme file when the API doesn't bring the colors within 30 seconds.
+- **Release gate.** For closing only, this changes the 2026-12-22 rule that `Text200` and `HighContrastText200` run in the QA VM. #351 still requires every UI scenario to pass in the test VM at 100% text, at 200% text and at 200% text in High Contrast before the release.
+
+### 2026-12-23: Load archive no longer blocks 2.0.0, and no release text offers a feature that ships off
+
+**By:** Copilot session preparing the 2.0.0 release candidate
+**Status:** Provisional. The owner hasn't confirmed it and can veto it.
+
+- **What changed.** `ImageLoadTests` no longer holds 2.0.0 to a Load archive that was proven with the bundled SDK. The theory `AMajorReleaseNeedsLoadProvenWithTheBundledSdk`, the test `ThisVersionMayShipWithTheCurrentLoadQualification` and the helper `ReleaseMayShip` are gone. Load stays off with SDK 3.1.0 until the real-host check is repeated.
+- **Why.** The 2026-12-22 entry "WSLc SDK 3.1.0 is bundled and its version lives in one place" says that no owner decision stands behind that block. #351 lets a feature ship switched off while its box is open; a session made that rule and the owner hasn't confirmed it. A test that stops the whole release for one such feature contradicts that. It also stopped the version bump to 2.0.0.
+- **What protects people instead.** When Load isn't proven with the bundled SDK, it is off (`LoadIsAvailableOnlyWhenItWasProvenWithTheBundledSdk`), and the user guide says so (`TheUserGuideSaysWhetherLoadIsOnOrOff`). Both stay. New: a table in `SwitchedOffFeatureTextTests` lists each feature that ships off, its switch or qualification and the words that must not appear while it is off. It reads What's new, the short description, the description and the feature bullets in all five languages, the screenshot captions, the English listing and the release notes of this version (`release-notes/<version>.md`). It doesn't read the release notes of earlier versions, because they still name what was on then. The rows today are Load archive, local tags (`SupportsImageTag`), approved destinations (`SandboxEgressFeature.IsEnabled`), the sandbox trial on Arm64 and Open shell (`ShellQualification`, on only when both architectures are proven). Compacting a disk and the temporary shell get a row, one line each, with the change that adds their switch.
+- **Veto.** To make 2.0.0 wait for Load again, restore the three members from the history of `ImageLoadTests.cs`. To allow a feature's words, turn its switch on after its check on a real PC, or remove its row.
+
+### 2026-12-24: The UI thread waits for a lock without letting messages in
+
+**By:** Copilot session preparing the 2.0.0 release candidate
+**Status:** Active. A workaround for .NET 11.0.0.
+
+- **What happened.** In High Contrast, the window froze for good in three hosted runs of the pull and run journey. The last one, run 51562588921, left a dump that shows the cause. The released app would have the same fault, only more rarely, because the test build creates more WinRT objects.
+- **Cause.** .NET 11 keeps its table of WinRT objects behind a `ReaderWriterLockSlim`; .NET 10 used a lock that lets nothing in. The UI thread waited to write into that table, because another thread, most likely the finalizer, held the lock for a moment. While a UI thread waits, .NET delivers messages to it. A timer ran in the middle of the wait and had to read the same table, and a new reader has to wait while a writer is waiting. Both were the same thread.
+- **Decision.** `UiThreadSynchronizationContext` replaces WinUI's context on the UI thread. It waits without messages for up to one second (`QuietWait`), and then as .NET does. That holds for every wait that .NET makes on that thread, also for `lock`. The lock of the table is held for far less than a second. A longer wait may be for a thread that needs an answer from the UI thread, so messages come in again after that second.
+- **Cost.** A wait on the UI thread that really needs messages ends up to one second later, and a wait of one second or less never lets messages in. If another thread holds the lock of the table for more than a second, for example because it gets no processor time, messages come in again and the freeze can still happen. PodWin never waits on the UI thread for work: the rule against `.Result`, `.Wait()` and `Thread.Sleep` there stays.
+- **When it can go.** When the table of WinRT objects in .NET (`ComWrappers`, `RcwCache`) no longer uses a lock whose wait lets messages in. Look at it with each .NET update. `QuietWaitTests` repeats the freeze with a message in the place of the timer.
+- **Not reported yet.** No report to dotnet/runtime was found. The owner decides whether to file one.
+
+### 2026-12-24: The UI journeys of the 2.0.0 release candidate run on hosted machines
+
+**By:** Copilot session preparing the 2.0.0 release candidate
+**Status:** Provisional. The owner hasn't confirmed it and can veto it.
+
+- **Change.** #351 asks for every UI journey on the hosted runners at 100% text, at 200% text and at 200% text in High Contrast. This replaces the release gate of the 2026-12-23 entry "Hosted UI 200% checks add a 2.0.0 closure route", which asked for the same runs in the test VM.
+- **Why.** The test VM runs one journey at a time and would need most of a day for each release candidate. It is still used for journeys that fail and for changes that depend on the display scale or on Windows 11.
+- **No UX audit by routine.** The owner said on 2026-12-23: "We should NOT be doing a UX audit EVERY time, but only when requested." An audit with screenshots of the whole app runs only when he asks for it.
+
 ## Governance
 
 - All meaningful changes require team consensus

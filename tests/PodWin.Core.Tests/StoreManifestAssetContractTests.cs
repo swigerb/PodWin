@@ -7,6 +7,8 @@ namespace PodWin.Core.Tests;
 public sealed class StoreManifestAssetContractTests
 {
     private const int maxPackageImageBytes = 204_800;
+    private const string storePackagingCondition =
+        "'$(PodWinChannel)' == 'Store' and '$(Configuration)' != 'NativeSmoke'";
 
     private static readonly XNamespace foundation = "http://schemas.microsoft.com/appx/manifest/foundation/windows10";
     private static readonly XNamespace uap = "http://schemas.microsoft.com/appx/manifest/uap/windows10";
@@ -120,10 +122,10 @@ public sealed class StoreManifestAssetContractTests
             group => group.Descendants("TargetPlatformMinVersion").Any() && group.Attribute("Condition") is null);
         Assert.Equal("10.0.22621.0", direct.Element("TargetPlatformMinVersion")!.Value);
         var store = Assert.Single(project.Elements("PropertyGroup"),
-            group => (string?)group.Attribute("Condition") == "'$(PodWinChannel)' == 'Store'");
+            group => (string?)group.Attribute("Condition") == storePackagingCondition);
         Assert.Equal("false", store.Element("AppxAddDefaultTargetDeviceFamilyItem")!.Value);
         var family = Assert.Single(project.Elements("ItemGroup"),
-            group => (string?)group.Attribute("Condition") == "'$(PodWinChannel)' == 'Store'" &&
+            group => (string?)group.Attribute("Condition") == storePackagingCondition &&
                 group.Element("TargetDeviceFamily") is not null)
             .Element("TargetDeviceFamily")!;
         Assert.Equal("Windows.Desktop", (string?)family.Attribute("Include"));
@@ -139,7 +141,8 @@ public sealed class StoreManifestAssetContractTests
     {
         var project = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Contracts", "PodWin.App.csproj")).Root!;
         var store = Assert.Single(project.Elements("PropertyGroup"),
-            group => (string?)group.Attribute("Condition") == "'$(PodWinChannel)' == 'Store'");
+            group => (string?)group.Attribute("Condition") == storePackagingCondition &&
+                group.Elements("Platform").Any());
         Assert.Equal(
             ["arm64", "x64"],
             store.Elements("Platform")
@@ -160,8 +163,8 @@ public sealed class StoreManifestAssetContractTests
         var product = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Contracts", "Directory.Build.props"))
             .Descendants("Version").Single().Value;
         var numeric = product.Split('-', '+')[0];
-        Assert.Equal("1.6.0", product);
-        Assert.Equal("1.6.0.0", (string?)Manifest().Element(foundation + "Identity")!.Attribute("Version"));
+        Assert.Equal("2.0.0", product);
+        Assert.Equal("2.0.0.0", (string?)Manifest().Element(foundation + "Identity")!.Attribute("Version"));
         Assert.Equal($"{numeric}.0", (string?)Manifest().Element(foundation + "Identity")!.Attribute("Version"));
     }
 
@@ -197,6 +200,22 @@ public sealed class StoreManifestAssetContractTests
             "podwin-mcp.exe",
             (string?)Assert.Single(extension.Descendants(desktop + "ExecutionAlias")).Attribute("Alias"));
     }
+
+    // MakeAppx refuses a second windows.appExecutionAlias extension on one application ("error 80080204 ... must only be
+    // declared once"), so the shell broker of #338 is a mode of the MCP program and has no alias or program of its own.
+    [Fact]
+    public void ManifestDeclaresOneAppExecutionAliasExtensionInTotal() =>
+        Assert.Single(Manifest().Descendants(), element => (string?)element.Attribute("Category") == "windows.appExecutionAlias");
+
+    [Fact]
+    public void ManifestDeclaresOneExecutionAliasInTotal() =>
+        Assert.Single(Manifest().Descendants(desktop + "ExecutionAlias"));
+
+    [Fact]
+    public void ManifestNamesNoSeparateShellBroker() =>
+        Assert.DoesNotContain(
+            Manifest().DescendantsAndSelf().Attributes(),
+            attribute => attribute.Value.Contains("ShellBroker", StringComparison.OrdinalIgnoreCase));
 
     private static XElement MainApplication(XElement package) =>
         package.Descendants(foundation + "Application").Single(application =>

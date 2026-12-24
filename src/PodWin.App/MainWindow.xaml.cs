@@ -41,6 +41,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private long rootFlowDirectionChangedToken;
     private readonly NavigationViewModel navigation;
     private readonly FirstRunSetupViewModel firstRun;
+    private readonly SessionSwitchViewModel sessionSwitch;
     private readonly ConnectionService connection;
     private readonly SessionLaunchFlowViewModel sessionFlow;
     private readonly IPrivateStorageRepairer storageRepairer;
@@ -50,9 +51,13 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private Inventory? inventory;
     private bool busy;
     private bool closing;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? footerAnnouncement;
+    private string footerAnnouncementText = "";
+    private bool footerConfirmsRead;
     private bool discoveryInProgress;
     private bool discoveryFailed;
     private readonly SessionStatusViewModel sessionStatus;
+    private readonly TitleBarStatusVoice titleBarVoice = new();
     private readonly WindowCloseCoordinator close;
     private bool closePending => close.IsActive;
     private bool noticeIsClose;
@@ -61,6 +66,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private readonly Windows.UI.ViewManagement.UISettings uiSettings = new();
     private double navigationPaneBaseWidth;
     private double navigationPaneMaximumWidth;
+    private FrameworkElement? shownFirstRunStep;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer titleBarActivationRefresh = null!;
     private readonly AppServiceLifetime serviceLifetime;
     private readonly OwnedSessionService ownedSession;
@@ -70,6 +76,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private readonly IRunUiThread runUi;
     private readonly IImageArchivePicker? imageArchivePicker;
     private readonly IImageLoadStaging? imageLoadStaging;
+    private readonly OpenShellList openShells;
+    private readonly RunFormServices runFormServices;
 #if PODWIN_DIRECT
     private RuntimeSession? updateConfirmedTarget;
     private readonly SessionShutdownCoordinator shutdown;
@@ -88,8 +96,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         OwnedSessionService ownedSession,
         OwnedRuntimeTelemetry telemetry,
         AppServiceLifetime serviceLifetime, ConnectionService connection, ConnectionDialogsHost connectionDialogs,
-        AgentSandboxesViewModel agentSandboxes, IPrivateStorageRepairer storageRepairer,
-        IPortLinkLauncher portLinkLauncher
+        AgentSandboxesViewModel agentSandboxes, StorageInsightsViewModel storageInsights, IPrivateStorageRepairer storageRepairer,
+        IPortLinkLauncher portLinkLauncher, OpenShellList openShells, IContainerShellLauncher shellLauncher,
+        RunFormServices runFormServices
 #if PODWIN_UI_SMOKE
         , NativeSmokeSandboxServices agentOperationConsent
         , AgentSandboxConsent agentSandboxConsent
@@ -105,6 +114,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         )
     {
         this.imageLoadStaging = imageLoadStaging;
+        this.runFormServices = runFormServices;
 #if PODWIN_UI_SMOKE
         this.imageArchivePicker = imageArchivePicker;
 #else
@@ -123,6 +133,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         this.channelCapabilities = channelCapabilities;
         this.storageRepairer = storageRepairer;
         this.ownedSession = ownedSession;
+        this.openShells = openShells;
         runUi = new DispatcherRunUiThread(DispatcherQueue);
         this.ownedTelemetry = telemetry;
         resourceUsage = new(strings, (target, token) =>
@@ -132,18 +143,37 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 #else
             return telemetry.ReadStatsSnapshotAsync(target, token);
 #endif
-        });
+        })
+        {
+            // A minimized window ends a live run. The run asks before every reading, and the window also tells it.
+            IsWindowMinimized = () => IsMinimized(AppWindow),
+            // A failed reading leaves the owner unconfirmed. Looking again shows the dialog what is still possible. The
+            // reading can end after the window is gone, so the look is late work: it does nothing in a closing window.
+            RefreshContext = () => AppShutdown.Run(Root, UpdateResourceUsageContext)
+        };
+#if PODWIN_UI_SMOKE
+        resourceUsage.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ContainerResourceUsageViewModel.IsLive) && !resourceUsage.IsLive)
+                NativeSmokeRuntime.Instance.NoteLiveUsageEnded();
+        };
+#endif
         this.serviceLifetime = serviceLifetime;
         close = new(this, ownedSession, serviceLifetime, diagnostics);
         this.connection = connection;
+        sessionSwitch = new(strings);
+        viewModel.Volumes.FreeBytes = SessionStorageFreeBytes;
         connectionDialogs.Attach(this);
         pages = new(viewModel, settings, RefreshAsync, LogsAsync, OpenLogsFolderAsync, PullImageAsync,
             InspectContainerAsync);
         pages = pages with
         {
             AgentSandboxes = agentSandboxes,
+            StorageInsights = storageInsights,
             ConnectOrOpenSession = ConnectOrOpenSession,
             OpenSessionControls = () => sessionFlyout.Open(),
+            SwitchToPodWinSession = SwitchToPodWinSession,
+            SessionSwitch = sessionSwitch,
             ShowContainer = ShowContainer,
             CreatePortLinks = createPortLinks,
             ChannelCapabilities = channelCapabilities,
@@ -154,17 +184,31 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             AppLifetimeToken = lifetime.Token,
             GetWindowId = () => AppWindow.Id,
             RefreshVolumesAsync = RefreshVolumesAsync,
+            RefreshResultAsync = RefreshResultAsync,
+            RefreshVolumesResultAsync = RefreshVolumesResultAsync,
+            IsConnectedTo = session => connectedSession == session,
             MutateContainerAsync = MutateContainerAsync,
+            CopyFromContainerAsync = CopyFromContainerAsync,
+            CopyToContainerAsync = CopyToContainerAsync,
+            IsCopyOwnerReady = () => CopyOwnerReady(),
+            OpenCopiedFolderAsync = OpenCopiedFolderAsync,
             InspectVolumeAsync = InspectVolumeAsync,
             DeleteVolumeAsync = DeleteVolumeAsync,
+            CreateVolumeAsync = CreateVolumeAsync,
             MutateImagesAsync = MutateImagesAsync,
             ReadNetworkInventoryAsync = (session, context, token) =>
                 connection.ReadNetworkInventoryAsync(session, context, token),
             DeleteNetworkAsync = DeleteNetworkAsync,
+            CreateNetworkAsync = CreateNetworkAsync,
+            ConnectNetworkAsync = ConnectNetworkAsync,
+            DisconnectNetworkAsync = DisconnectNetworkAsync,
             CreateImageTagViewModel = CreateImageTagViewModel,
+            ImageTagUnavailableReason = ImageTagUnavailableReason,
             TagImageAsync = TagImageAsync,
             CreateContainerRunViewModel = CreateContainerRunViewModel,
             RunContainerAsync = RunContainerAsync,
+            RunStarterLaunchAsync = RunStarterLaunchAsync,
+            CanOfferPullAndRun = CanOfferPullAndRun,
             LaunchPortLinkAsync = portLinkLauncher.LaunchAsync,
             PodWinVersion = CurrentPodWinVersion(channelCapabilities.Channel),
             DiagnosticsChannel = channelCapabilities.Channel,
@@ -200,9 +244,23 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             InspectImageAsync = InspectImageAsync,
             LoadImageAsync = LoadImageAsync,
             ResourceUsage = resourceUsage,
-            ReadResourceUsageAsync = ReadResourceUsageAsync
+            ReadResourceUsageAsync = ReadResourceUsageAsync,
+            OpenShellAsync = OpenShellAsync
         };
+        viewModel.Containers.ConfigureShells(new ContainerShellHost(
+            openShells,
+            shellLauncher,
+            () => channelCapabilities.ShowsOpenShell,
+            () => ownedSession.Lifecycle is { State: SessionState.Running } owner ? owner.Target : null,
+            () => connection.Generation,
+            (session, containerId, token) => connection.ReadInspectJsonAsync(session, containerId, token),
+            // A shell can end at any time, also while PodWin closes. Late work never touches a window that is closing.
+            ContainerShellHost.PostUnlessClosing(action => DispatcherQueue.TryEnqueue(() => action()), () => closing)));
         InitializeComponent();
+        // The notice can show a new result while it is open, such as a second failed check, and WinUI says nothing for
+        // that. It gets its automation peer once it has loaded, so a result that opens it is heard, and SetNotice says a
+        // result that replaces an open one.
+        Controls.InfoBarVoice.Prepare(Notice);
         navigationPaneBaseWidth = Navigation.OpenPaneLength;
         navigationPaneMaximumWidth = (double)Navigation.Tag;
         ApplyNavigationPaneTextScale(uiSettings.TextScaleFactor);
@@ -269,6 +327,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 SessionCapabilityText,
                 SessionFlyoutGuidancePanel,
                 SessionFlyoutGuidance,
+                SwitchToPodWinSessionButton,
                 RetainedSessionStatusText,
                 OwnedSessionStatusText,
                 OwnedSessionStatusPanel,
@@ -295,6 +354,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 DisconnectSession,
                 () => ShowOperationFailureNotice(new InvalidOperationException()),
                 ClearConnection,
+                CloseConnectionForSwitch,
+                ReportSwitchResult,
+                SetSwitching,
                 () => SetNotice(InfoBarSeverity.Informational, strings.GetString("ShellNotConnectedTitle"),
                     strings.GetString("ShellNotConnectedMessage")),
                 DiscoverAsync,
@@ -306,7 +368,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 ApplySessionStatus,
                 UpdateControls,
                 close.NotifyIdle,
-                lifetime.Token));
+                lifetime.Token,
+                DisconnectQuestion));
         paletteHost = new(
             commandPalette,
             viewModel,
@@ -399,7 +462,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 ? AutomationProperties.GetAutomationId(focused)
                 : "";
             var status = FormattableString.Invariant(
-                $"NativeSmoke;Reads={NativeSmokeRuntime.Instance.InventoryReads};Trace={NativeSmokeRuntime.Instance.Trace};Theme={Root.ActualTheme};CaptionTheme={AppWindow.TitleBar.PreferredTheme};Viewport={Root.ActualWidth}x{Root.ActualHeight};RasterizationScale={Root.XamlRoot?.RasterizationScale};TextScale={new Windows.UI.ViewManagement.UISettings().TextScaleFactor};HighContrast={new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast};Frame={ContentFrame.ActualWidth}x{ContentFrame.ActualHeight};Scrolls={scrolls};Close={close.NativeSmokeState};PassthroughRegions={passthroughRegions};CaptionRegions={captionRegions};Focus={focusedId};EndpointClipboard={NativeSmokeRuntime.Instance.EndpointClipboardText};EndpointClipboardWrites={NativeSmokeRuntime.Instance.EndpointClipboardWrites}");
+                $"NativeSmoke;Reads={NativeSmokeRuntime.Instance.InventoryReads};Trace={NativeSmokeRuntime.Instance.Trace};Theme={Root.ActualTheme};CaptionTheme={AppWindow.TitleBar.PreferredTheme};Viewport={Root.ActualWidth}x{Root.ActualHeight};RasterizationScale={Root.XamlRoot?.RasterizationScale};TextScale={new Windows.UI.ViewManagement.UISettings().TextScaleFactor};HighContrast={new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast};OpenPaneLength={Navigation.OpenPaneLength};Frame={ContentFrame.ActualWidth}x{ContentFrame.ActualHeight};Scrolls={scrolls};Close={close.NativeSmokeState};PassthroughRegions={passthroughRegions};CaptionRegions={captionRegions};Focus={focusedId};EndpointClipboard={NativeSmokeRuntime.Instance.EndpointClipboardText};EndpointClipboardWrites={NativeSmokeRuntime.Instance.EndpointClipboardWrites};Channel={AppServices.DistributionChannel}");
             if (!string.Equals(AutomationProperties.GetItemStatus(PageTitle), status, StringComparison.Ordinal))
                 AutomationProperties.SetItemStatus(PageTitle, status);
         });
@@ -417,6 +480,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         ShellTitleBar.LayoutUpdated += (_, _) => ScheduleTitleBarRegionRefresh();
         ContentFrame.LayoutUpdated += (_, _) => ReportSmokeState();
         ReportSmokeState();
+        NativeSmokeHangRecord.Watch(DispatcherQueue);
 #endif
         ApplyNavigationKeyTipPlacement();
         rootFlowDirectionChangedToken = Root.RegisterPropertyChangedCallback(
@@ -444,11 +508,16 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         windowPlacement = new WindowPlacementCoordinator(settings, new AppWindowFrame(AppWindow,
             WinRT.Interop.WindowNative.GetWindowHandle(this)), new Win32MonitorProvider());
         AppWindow.Closing += Window_Closing;
+        AppWindow.Changed += AppWindow_Changed;
         Closed += (_, _) =>
         {
             closing = true;
+            AppShutdown.Begin();
+            // PodWin is closing, so the proof that the session runs no longer matters: a reading is canceled.
+            resourceUsage.StopLive(LiveStopReason.DialogClosed, ReadingCancellation.Now);
             titleBarActivationRefresh.Stop();
             titleBarPassthroughRefresh.Stop();
+            footerAnnouncement?.Stop();
 #if PODWIN_UI_SMOKE
             titleBarRegionRefresh.Stop();
 #endif
@@ -508,27 +577,41 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         ;
 
     Task<bool?> IWindowCloseHost.ConfirmExitAsync(RuntimeSession target) =>
-        ConfirmCloseAsync(SessionConsentText.Exit(strings, target, sessionFlow.State));
+        ConfirmCloseAsync(SessionConsentText.Exit(strings, target, sessionFlow.State, openShells.Counts));
+
+    ShellCounts IWindowCloseHost.OpenShells => openShells.Counts;
+
+    Task<bool?> IWindowCloseHost.ConfirmShellsExitAsync(ShellCounts shells) =>
+        ConfirmCloseAsync(SessionConsentText.ExitWithShells(strings, shells));
 
     Task<bool?> IWindowCloseHost.ConfirmUnknownExitAsync(SessionCreationRequest request) =>
-        ConfirmCloseAsync(SessionConsentText.UnknownExit(strings, request));
+        ConfirmCloseAsync(SessionConsentText.UnknownExit(strings, request, openShells.Counts));
 
     private async Task<bool?> ConfirmCloseAsync(ConsentContent content)
     {
         var root = Root.XamlRoot;
         if (root is null || ContentDialogPresenter.IsShowing(root))
             return null;
-        return await ContentDialogPresenter.ConfirmAsync(root, content, CancellationToken.None,
+        var confirmed = await ContentDialogPresenter.ConfirmAsync(root, content, CancellationToken.None,
             dialog =>
             {
                 AutomationProperties.SetAutomationId(dialog, nameof(IWindowCloseHost.ConfirmExitAsync));
                 dialog.Closing += (_, _) => close.NotifyCloseConsentClosing();
             });
+        // Alt+F4 can come from the open session flyout. The flyout is gone when the person cancels, so WinUI has nothing to
+        // give the focus back to and can park it on the title bar. The focus then goes to the button that opens the flyout.
+        if (!confirmed)
+            FocusRestorer.RestoreAfterDialog(SessionStatusButton, () => Root.XamlRoot, () => closing);
+        return confirmed;
     }
 
     async Task IWindowCloseHost.BeginTeardownAsync()
     {
         closing = true;
+        AppShutdown.Begin();
+        // The person confirmed closing PodWin. A reading that may hang is canceled at once, also when its run ended with
+        // its dialog earlier: the proof that the session runs no longer matters, and the close waits for owner work.
+        resourceUsage.StopLive(LiveStopReason.DialogClosed, ReadingCancellation.Now);
         UpdateControls();
         await CapturePlacementAsync();
         if (!disposed)
@@ -804,9 +887,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         return true;
     }
 
-    // Disconnect only clears PodWin's own connection state: no runtime call, no termination, no consent dialog, because
-    // nothing in any session is read or changed. A retained PodWin-owned session stays retained and is reported as
-    // detached; the pages fall back to their existing not-connected state through the same path as a picker change.
+    // Disconnect only clears PodWin's own connection state: no runtime call, no termination, because nothing in any session
+    // is read or changed. The one question is for a shell that is open or opening: an open shell stays open and keeps the
+    // session running, and a shell that is still opening may not open. A retained PodWin-owned session stays retained and is
+    // reported as detached; the pages fall back to their existing not-connected state through the same path as a picker change.
+    private Task<bool>? DisconnectQuestion(RuntimeSession session) =>
+        SessionConsentText.DisconnectQuestion(strings, session, openShells) is { } question
+            ? ContentDialogPresenter.ConfirmAsync(Root.XamlRoot, question, lifetime.Token)
+            : null;
+
     private void DisconnectSession()
     {
         ClearConnection();
@@ -816,23 +905,85 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         UpdateControls();
     }
 
+    // Every entry point of Switch to PodWin session calls this. The presenter owns the command and its review.
+    private async void SwitchToPodWinSession()
+    {
+        if (closing)
+            return;
+        try
+        {
+            await sessionFlyout.SwitchToPodWinSessionAsync();
+        }
+        catch (OperationCanceledException) when (closing)
+        {
+        }
+    }
+
+    // The switch closes the old connection only after the PodWin session is proven to run. This clears PodWin's own
+    // connection state and nothing else: the connection's session keeps running, and nothing is stopped or changed.
+    private void CloseConnectionForSwitch()
+    {
+        ClearConnection();
+        viewModel.Networks.UpdateAvailability();
+        ApplySessionStatus();
+    }
+
+    // The switch runs the connection closed and open again. Until it ends, every page that needs the PodWin session
+    // names the wait and offers nothing, so a click can't start a second operation in the middle of it.
+    private void SetSwitching(bool switching)
+    {
+        sessionSwitch.SetSwitching(switching);
+        viewModel.Networks.IsSwitching = switching;
+    }
+
+    // Cancel and a switch that completed say nothing more: Cancel changed nothing, and a success has its own connected
+    // notice. Everything else says what happened, names the connection that really exists now, and what to do next. The
+    // person who chose Switch must see why nothing happened, so "Nothing was switched" opens although it is informational.
+    private void ReportSwitchResult(SessionSwitchResult result)
+    {
+        if (SessionSwitchNotices.For(result, connectedSession, strings, SwitchFailureDetail) is { } notice)
+        {
+            SetNotice(
+                notice.Tone == SessionSwitchNoticeTone.Warning ? InfoBarSeverity.Warning : InfoBarSeverity.Informational,
+                notice.Title, notice.Message, alwaysOpen: true);
+            // One action that connects again. It reads the lists of the PodWin session, which is proven to run.
+            if (notice.OffersConnect)
+                NoticeConnectPodWinSessionButton.Visibility = Visibility.Visible;
+        }
+        UpdateControls();
+    }
+
+    private string SwitchFailureDetail(Exception failure) =>
+        OperationErrorBoundary.OperationFailureNotice(failure, strings).Message;
+
+    private async void NoticeConnectPodWinSession_Click(object sender, RoutedEventArgs e) =>
+        await ConnectSessionAsync();
+
     // Shell entry point for every explicit inventory Connect, including an Environment row. Nothing calls it on
     // navigation, discovery, picker change, or flyout open.
     private async Task ConnectSessionAsync()
     {
         sessionFlyout.Dismiss();
+        // Another operation owns the connection right now, for example a switch that closed one and opens the next. A
+        // click then changes nothing, and the notice says so instead of reporting a failure that never happened.
+        if (busy)
+        {
+            SetNotice(InfoBarSeverity.Informational, strings.GetString("ShellBusyTitle"),
+                strings.GetString("ShellBusyMessage"), alwaysOpen: true);
+            return;
+        }
         if (!HasConnectTarget)
         {
             ShowOperationFailureNotice(new InvalidOperationException());
             return;
         }
         // An explicit picker selection always wins, so an external target is never swapped for the owner.
-        if (client is not null && SessionPicker.SelectedItem is null && RunningOwnerTarget() is { } owner)
+        if (client is not null && sessionFlyout.SelectedSession is null && RunningOwnerTarget() is { } owner)
         {
             await RunConnectAsync(owner);
             return;
         }
-        if (SessionPicker.SelectedItem is not RuntimeSession selected || client is null)
+        if (sessionFlyout.SelectedSession is not { } selected || client is null)
         {
             ShowOperationFailureNotice(new InvalidOperationException());
             return;
@@ -853,7 +1004,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         }
         catch
         {
-            viewModel.Containers.Invalidate();
+            viewModel.Containers.Invalidate(InventoryStaleReason.ReadFailed, selected);
             throw;
         }
         if (snapshot is null)
@@ -861,6 +1012,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         connectedSession = selected;
         ApplyInventory(snapshot);
         viewModel.Networks.UpdateAvailability();
+        // Whatever connected, the picker shows it, so the flyout never pairs a connection with an empty picker.
+        sessionFlyout.SelectConnectedSession(selected);
+        // A step that failed before this connection is over, so a later Disconnect doesn't show it again.
+        sessionFlow.ConnectionSucceeded(selected);
     }
 
     private async Task ConnectOwnedAfterConsentAsync(
@@ -891,11 +1046,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private bool HasConnectTarget =>
         sessionFlow.SessionDiscoveryState == SessionDiscoveryState.Succeeded &&
-        (SessionPicker.SelectedItem is RuntimeSession || (SessionPicker.SelectedItem is null && RunningOwnerTarget() is not null));
+        (sessionFlyout.SelectedSession is not null || RunningOwnerTarget() is not null);
 
     private bool HasPendingSessionSwitch =>
         connectedSession is not null &&
-        SessionPicker.SelectedItem is RuntimeSession selected &&
+        sessionFlyout.SelectedSession is { } selected &&
         selected != connectedSession;
 
     async Task<bool> IConnectionDialogs.ConfirmConnectionAsync(RuntimeSession selected, CancellationToken cancellationToken)
@@ -906,9 +1061,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var current = connectedSession;
         var accepted = await ContentDialogPresenter.ConfirmAsync(
             Root.XamlRoot,
-            current is not null && current != selected
-                ? SessionConsentText.Switch(strings, selected, current)
-                : SessionConsentText.Connect(strings, selected),
+            SessionConsentText.ConnectOrSwitch(strings, selected, current, openShells),
             cancellationToken);
         if (accepted)
         {
@@ -941,13 +1094,23 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ShowOperationFailureNotice(new InvalidOperationException());
             return;
         }
-        await RunOperationAsync(async token =>
+        // The person pressed Refresh, so the footer says the read when it is the one that does, also when the read says
+        // the same as the last one.
+        footerConfirmsRead = true;
+        try
         {
-            var read = viewModel.Containers.ReadInventoryAsync(
-                readToken => connection.RefreshAsync(session, readToken), token);
-            viewModel.EnvironmentPage.ApplyInventory(connectedSession, inventory, viewModel.Containers.InventoryState);
-            ApplyInventory(await read);
-        });
+            await RunOperationAsync(async token =>
+            {
+                var read = viewModel.Containers.ReadInventoryAsync(
+                    readToken => connection.RefreshAsync(session, readToken), token);
+                viewModel.EnvironmentPage.ApplyInventory(connectedSession, inventory, viewModel.Containers.InventoryState);
+                ApplyInventory(await read);
+            });
+        }
+        finally
+        {
+            footerConfirmsRead = false;
+        }
     }
 
     private async Task RefreshVolumesAsync()
@@ -957,13 +1120,82 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ShowOperationFailureNotice(new InvalidOperationException());
             return;
         }
+        await RunOperationAsync(token => ReadVolumesAsync(session, token));
+    }
+
+    private Task<VolumeInventory> ReadVolumesAsync(RuntimeSession session, CancellationToken token)
+    {
+        var context = VolumeCapabilityContext();
+        return viewModel.Volumes.ReadMutationInventoryAsync(
+            readToken => connection.ReadVolumeInventoryAsync(session, context, readToken), context, token);
+    }
+
+    // "Refresh inventory" in a result banner. It reads the operation's own session once and never repeats the operation.
+    private async Task<InventoryRefresh> RefreshResultAsync(RuntimeSession session)
+    {
+        var refresh = InventoryRefresh.NotRun;
         await RunOperationAsync(async token =>
+            refresh = await TryReadResultInventoryAsync(session, () => connectedSession == session, token));
+        return refresh;
+    }
+
+    private Task RefreshVolumesResultAsync(RuntimeSession session) => RunOperationAsync(async token =>
+    {
+        if (connectedSession != session)
+            return;
+        try
         {
-            var context = VolumeCapabilityContext();
-            await viewModel.Volumes.ReadMutationInventoryAsync(
-                readToken => connection.ReadVolumeInventoryAsync(session, context, readToken),
-                context, token);
-        });
+            await ReadVolumesAsync(session, token);
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            // The view model marked the list and the result, so there is no second notice.
+        }
+    });
+
+    private async Task<InventoryRefresh> TryReadResultInventoryAsync(
+        RuntimeSession session, Func<bool> isCurrent, CancellationToken token)
+    {
+        if (!isCurrent())
+            return InventoryRefresh.NotRun;
+        try
+        {
+            await ReadResultInventoryAsync(session, isCurrent, token);
+            return InventoryRefresh.Succeeded;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return InventoryRefresh.NotRun;
+        }
+        catch
+        {
+            return InventoryRefresh.Failed;
+        }
+    }
+
+    // The read that belongs to a result. It is applied only while that session is still current. A failure marks every
+    // list as out of date, and the caller makes it part of the result.
+    private async Task<Inventory> ReadResultInventoryAsync(
+        RuntimeSession session, Func<bool> isCurrent, CancellationToken token)
+    {
+        try
+        {
+            var fresh = await viewModel.Containers.ReadInventoryAsync(async readToken =>
+            {
+                var read = await connection.RefreshAsync(session, readToken);
+                return isCurrent()
+                    ? read
+                    : throw new InvalidOperationException("The session changed while its inventory was read.");
+            }, token);
+            ApplyInventory(fresh);
+            return fresh;
+        }
+        catch
+        {
+            viewModel.EnvironmentPage.ApplyInventory(
+                connectedSession, inventory, viewModel.Containers.InventoryState);
+            throw;
+        }
     }
 
     private async Task<bool> MutateContainerAsync(
@@ -1000,9 +1232,27 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     if (connectedSession == session)
                         ApplyContainerMutationInventory(refreshed);
                 });
+            viewModel.EnvironmentPage.ApplyInventory(
+                connectedSession, inventory, viewModel.Containers.InventoryState);
         });
         return success;
     }
+
+    // The review runs inside the page's operation, like every other confirmation. The shell itself does not: once the
+    // person confirms, the operation ends and the launch goes on in the background. It ends with the window.
+    private Task OpenShellAsync(ContainerSummary row, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var session = connectedSession;
+            viewModel.Containers.SetManagedContainerIds(
+                pages.AgentSandboxes.Items.Select(item => item.ContainerId));
+            viewModel.Containers.SetMutationContext(session, session, ContainerCapabilityContext());
+            await viewModel.Containers.OpenShellAsync(
+                row,
+                (content, model, cancellation) =>
+                    ShellReviewDialog.ConfirmAsync(xamlRoot, content, model, strings, cancellation),
+                token);
+        });
 
     private Task DeleteVolumeAsync(VolumeListItem row, XamlRoot? xamlRoot) =>
         RunOperationAsync(async token =>
@@ -1014,6 +1264,39 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
                 (plan, consent, cancellation) =>
                     connection.RemoveVolumeAsync(plan, consent, context, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session ||
+                        !viewModel.Volumes.IsSessionConnected)
+                        throw new InvalidOperationException();
+                    return connection.ReadVolumeInventoryAsync(session, context, readToken);
+                },
+                context, token);
+        });
+
+    // A VHD volume's disk is a file under the session's own storage. PodWin knows that folder only for the session
+    // that it owns, so the free space of any other session is not known.
+    private long? SessionStorageFreeBytes()
+    {
+#if PODWIN_UI_SMOKE
+        return NativeSmokeRuntime.Instance.VolumeFreeBytes;
+#else
+        return connectedSession is { } session && sessionFlow.Target == session
+            ? StorageFreeSpace.Of(AppServices.ResolveStoragePaths().SessionDirectory)
+            : null;
+#endif
+    }
+
+    private Task CreateVolumeAsync(VolumeCreateRequest request, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var context = VolumeCapabilityContext();
+            await viewModel.Volumes.CreateAsync(
+                request,
+                (content, cancellation) =>
+                    ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
+                (plan, consent, cancellation) =>
+                    connection.CreateVolumeAsync(plan, consent, context, cancellation),
                 readToken =>
                 {
                     if (connectedSession is not { } session ||
@@ -1043,6 +1326,63 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 context, token);
         });
 
+    private Task CreateNetworkAsync(NetworkCreateRequest request, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var context = NetworkCapabilityContext();
+            await viewModel.Networks.CreateAsync(
+                request,
+                (content, cancellation) =>
+                    ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
+                (plan, consent, cancellation) =>
+                    connection.CreateNetworkAsync(plan, consent, context, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session)
+                        throw new InvalidOperationException();
+                    return connection.ReadNetworkInventoryAsync(session, context, readToken);
+                },
+                context, token);
+        });
+
+    private Task ConnectNetworkAsync(NetworkAttachmentRequest request, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var context = NetworkCapabilityContext();
+            await viewModel.Networks.ConnectAsync(
+                request,
+                (content, cancellation) =>
+                    ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
+                (plan, consent, cancellation) =>
+                    connection.ConnectNetworkAsync(plan, consent, context, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session)
+                        throw new InvalidOperationException();
+                    return connection.ReadNetworkInventoryAsync(session, context, readToken);
+                },
+                context, token);
+        });
+
+    private Task DisconnectNetworkAsync(NetworkAttachmentRequest request, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var context = NetworkCapabilityContext();
+            await viewModel.Networks.DisconnectAsync(
+                request,
+                (content, cancellation) =>
+                    ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
+                (plan, consent, cancellation) =>
+                    connection.DisconnectNetworkAsync(plan, consent, context, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session)
+                        throw new InvalidOperationException();
+                    return connection.ReadNetworkInventoryAsync(session, context, readToken);
+                },
+                context, token);
+        });
+
     private Task MutateImagesAsync(ImageListItem? row, XamlRoot? xamlRoot) =>
         RunOperationAsync(async token =>
         {
@@ -1055,12 +1395,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     ImageMutationDialog.ConfirmAsync(xamlRoot, prompt, strings, cancellation),
                 (plan, cancellation) =>
                     connection.RemoveImagesAsync(session, plan, context, cancellation),
-                async cancellation =>
-                {
-                    var fresh = await connection.RefreshAsync(session, cancellation);
-                    ApplyInventory(fresh);
-                    return fresh;
-                },
+                cancellation => ReadResultInventoryAsync(session, () => connectedSession == session, cancellation),
                 token);
         });
 
@@ -1082,91 +1417,72 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             viewModel.Environment?.ClientVersion,
             viewModel.NativeRuntime.VersionFor(
                 viewModel.Environment, AppServices.DistributionChannel),
-            "3.0.3",
+            WslcSdk.PackageVersion,
             Environment.OSVersion.Version.Build,
             HostArchitecture.Current(),
             AppServices.DistributionChannel);
 #endif
     }
 
+    // The PodWin session is the one connection with an SDK route to tag through, and only while it runs, on a PC that has a row in
+    // ImageTagQualification. Any other connection has no owner: adding a tag is off for it, with its reason, instead of an action
+    // that could not finish.
+    private bool ImageTagOwnerAvailable(RuntimeSession? target) =>
+#if PODWIN_UI_SMOKE
+        // The synthetic runtime tags through its own port, so the owner only has to be the running PodWin session.
+        channelCapabilities.SupportsImageTag &&
+        ownedSession.Lifecycle is { State: SessionState.Running } lifecycle && lifecycle.Target == target;
+#else
+        channelCapabilities.SupportsImageTag && ownedSession.ImageTagOwnerFor(target) is not null;
+#endif
+
+    private string? ImageTagUnavailableReason() =>
+        ImageTagOwnerAvailable(connectedSession) ? null : strings.GetString("ImageTagUnavailableReason");
+
     private ImageTagViewModel CreateImageTagViewModel(ImageListItem row)
     {
         var target = connectedSession ?? new RuntimeSession(0, "");
-        var available = channelCapabilities.SupportsImageTag &&
-            inventory is not null &&
-            ownedSession.Lifecycle is { State: SessionState.Running } owner &&
-            owner.Target == connectedSession &&
+        var available = inventory is not null &&
+            ImageTagOwnerAvailable(connectedSession) &&
             viewModel.Images.CanUseIdentity(row.Image);
         var reason = available ? "" : strings.GetString("ImageTagUnavailableReason");
         return new(strings, inventory ?? new([], [], DateTimeOffset.MinValue),
-            row.Image, target, available, reason);
+            row.Image, target, available, reason, DoubleClickGuard.Create());
     }
 
-    private async Task<ImageMutationExecutionResult> TagImageAsync(
-        ImageTagViewModel model, ImageMutationPlan plan, XamlRoot? xamlRoot)
+    private async Task<ImageTagRun> TagImageAsync(ImageTagViewModel model)
     {
-        ImageMutationExecutionResult? outcome = null;
+        ImageTagRun? run = null;
         await RunOperationAsync(async token =>
         {
+            // The dialog's review step was the consent, for this image, this name and this session. What can still have changed
+            // is read again here: the session, and the list, right before the change.
             if (!channelCapabilities.SupportsImageTag ||
                 ownedSession.Lifecycle is not { State: SessionState.Running } owner ||
                 owner.Target != model.TargetSession ||
                 model.TargetSession != connectedSession)
             {
-                outcome = ImageTagOutcomeFactory.SessionUnavailable(model.SourceId);
-                return;
-            }
-            var content = string.Format(System.Globalization.CultureInfo.CurrentCulture,
-                strings.GetString("ImageTagConfirmationMessage"),
-                model.SourceId, plan.TargetReference, model.TargetSession.Name);
-            var dialog = new ContentDialog
-            {
-                XamlRoot = Root.XamlRoot,
-                RequestedTheme = DialogTheme.Of(Root.XamlRoot),
-                Title = strings.GetString("ImageTagConfirmationTitle"),
-                Content = content,
-                PrimaryButtonText = strings.GetString("ImageTagConfirm"),
-                CloseButtonText = strings.GetString("ImageTagCancel"),
-                DefaultButton = ContentDialogButton.Close
-            };
-            if (await ContentDialogPresenter.ShowAsync(dialog, token) != ContentDialogResult.Primary)
-            {
-                outcome = ImageTagOutcomeFactory.ConsentCanceled(model.SourceId);
-                return;
-            }
-
-            token.ThrowIfCancellationRequested();
-            if (ownedSession.Lifecycle is not { State: SessionState.Running } current ||
-                current.Target != model.TargetSession ||
-                model.TargetSession != connectedSession)
-            {
-                outcome = ImageTagOutcomeFactory.SessionUnavailable(model.SourceId);
+                run = new(ImageTagOutcomeFactory.SessionUnavailable(model.SourceId), InventoryRefresh.NotRun);
                 return;
             }
 #if PODWIN_UI_SMOKE
-            var port = new NativeSmokeImageMutationPort(
-                mutationRunner, model.TargetSession, plan.TargetReference!);
+            var port = new NativeSmokeImageMutationPort(mutationRunner, model.TargetSession, model.Reference);
 #else
+            // The route is the PodWin session's SDK owner, which looks at its session again at the moment of sending. For any
+            // other connection there is no owner: the port then sends nothing, and the result says so.
             var port = new WslcImageMutationPort(
-                mutationRunner, model.TargetSession, ContainerCapabilityContext());
+                mutationRunner, model.TargetSession, ContainerCapabilityContext(),
+                ownedSession.ImageTagOwnerFor(model.TargetSession));
 #endif
-            var service = new ImageMutationService(port);
-            try
-            {
-                outcome = await service.ExecuteAsync(plan, service.Confirm(plan), token);
-            }
-            catch (ImageMutationPlanStaleException)
-            {
-                outcome = ImageTagOutcomeFactory.PlanStale(model.SourceId);
-                return;
-            }
-            if (outcome.IsSuccess)
-            {
-                var refreshed = await port.ReadInventoryAsync(token);
-                ApplyInventory(refreshed);
-            }
+            var flow = await ImageTagFlow.RunAsync(port, model.SourceId, model.Reference, token);
+            // One list read follows a tag that can have gone out, and its failure belongs to the result and not to the tag.
+            run = await ImageTagFlow.ReadAfterAsync(
+                flow,
+                cancellation => TryReadResultInventoryAsync(
+                    model.TargetSession, () => connectedSession == model.TargetSession, cancellation),
+                token);
         });
-        return outcome ?? ImageTagOutcomeFactory.NotStarted(model.SourceId);
+        return run ?? new(ImageTagOutcomeFactory.NotStarted(model.SourceId), InventoryRefresh.NotRun);
     }
 
     private ContainerRunViewModel CreateContainerRunViewModel(ImageListItem row)
@@ -1185,15 +1501,29 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 #else
         var context = ContainerCapabilityContext();
 #endif
-        return new(strings, row.Image, target, context, isAvailable, reason);
+        // The form chooses a volume from the list that this window has read, and the window owns the folder picker.
+        var form = runFormServices with
+        {
+            CurrentVolumeNames = () => viewModel.Volumes.CurrentVolumeNames(target),
+#if !PODWIN_UI_SMOKE
+            FolderPicker = new WindowRunFolderPicker(() => AppWindow.Id)
+#endif
+        };
+        return new(strings, row.Image, target, context, isAvailable, reason, form);
     }
 
-    private async Task<ContainerRunFlowResult> RunContainerAsync(ContainerRunViewModel model, XamlRoot? xamlRoot)
+    private Task<ContainerRunFlowResult> RunContainerAsync(ContainerRunViewModel model, XamlRoot? xamlRoot) =>
+        RunContainerAsync(model, xamlRoot, observe: null);
+
+    // The run of a plain Run and the run of step 2 of Pull & run are the same run. Step 2 passes a decorator for the ports, so its flow
+    // sees the review and the dispatch. The ports themselves are the same for both.
+    private async Task<ContainerRunFlowResult> RunContainerAsync(
+        ContainerRunViewModel model, XamlRoot? xamlRoot, Func<ContainerRunHostPorts, ContainerRunHostPorts>? observe)
     {
         ContainerRunFlowResult? outcome = null;
         await RunOperationAsync(async token =>
         {
-            outcome = await ContainerRunComposition.RunAsync(containerRunFlow, model, new ContainerRunHostPorts(
+            var host = new ContainerRunHostPorts(
                 IsOwnerReady: () => channelCapabilities.SupportsContainerRun &&
                     ownedSession.Lifecycle is { State: SessionState.Running } owner &&
                     owner.Target == model.Target &&
@@ -1202,19 +1532,17 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     dialog => AutomationProperties.SetAutomationId(dialog, "ContainerRunReviewDialog")),
                 ReadInventory: connection.RefreshAsync,
                 Run: ownedSession.RunContainerAsync,
-                RefreshContainers: async t =>
-                {
-                    var refreshed = await connection.RefreshAsync(model.Target, t);
-                    ApplyInventory(refreshed);
-                    return refreshed;
-                },
+                RefreshContainers: t => ReadResultInventoryAsync(
+                    model.Target, () => connectedSession == model.Target, t),
                 InspectContainer: async (id, t) =>
                 {
                     var summary = inventory?.Containers.FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.Ordinal));
                     return summary is null
                         ? null
                         : WslcJson.ParseContainerInspect(await connection.ReadInspectJsonAsync(model.Target, summary, t));
-                }), runUi, token);
+                });
+            outcome = await ContainerRunComposition.RunAsync(
+                containerRunFlow, model, observe is null ? host : observe(host), runUi, token);
         });
         return outcome ?? new(ContainerRunFlowStatus.Completed,
             new(OrdinaryContainerRunOutcome.NotStarted, OrdinaryContainerRunFailure.None, null, null, null),
@@ -1237,97 +1565,108 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         {
             var model = viewModel.Images.Load;
             var picker = imageArchivePicker;
-            if (!ImageLoadAvailable() || imageLoadStaging is null || picker is null)
+            if (!ImageLoadAvailable() || imageLoadStaging is not { } staging || picker is null)
                 return;
             var lifecycle = ownedSession.Lifecycle;
             if (lifecycle?.State != SessionState.Running || lifecycle.Target != connectedSession)
             {
-                model.ShowRefusal(model.UnavailableMessage);
+                model.ShowRefusal(model.UnavailableMessage, connectedSession);
                 return;
             }
             var target = lifecycle.Target;
-            if (await picker.PickAsync(token) is not { } pick)
+            // The dialog reads nothing until the person chooses Check file, measures the space after the check, and gives the
+            // check away only with Load. This is what it asks of the window.
+            var ports = new ImageLoadDialogPorts(
+                (request, progress, cancellation) => staging.CheckAsync(request, progress, cancellation),
+                (check, cancellation) => ownedSession.MeasureDiskSpaceAsync(staging, check, cancellation),
+                () => !closing && !closePending && ImageLoadAvailable() &&
+                    ownedSession.Lifecycle is { State: SessionState.Running } current &&
+                    ReferenceEquals(current, lifecycle) && current.Target == target && target == connectedSession,
+                () => viewModel.Containers.InventoryState == ContainerInventoryState.Ready ? inventory?.Images : null);
+            if (await ChooseImageArchiveAsync(picker, model, target, ports, token) is not { } choice)
                 return;
-            if (pick.Length <= 0)
+            try
             {
-                model.ShowRefusal(strings.GetString("ImageLoadSourceRejected"));
-                return;
+                // The consent covers the file, the facts and the session that the dialog showed. Read the owner again so that a
+                // change since the dialog closed is refused.
+                if (ownedSession.Lifecycle is not { State: SessionState.Running } confirmed ||
+                    !ReferenceEquals(confirmed, lifecycle) || confirmed.Target != target || target != connectedSession ||
+                    !ImageLoadAvailable())
+                {
+                    model.ShowRefusal(model.StaleMessage, connectedSession);
+                    return;
+                }
+                var request = new ImageLoadRequest(choice.Pick.Path, choice.Pick.FileName, choice.Pick.Length);
+                var before = viewModel.Containers.InventoryState == ContainerInventoryState.Ready ? inventory : null;
+                await model.RunAsync(
+                    target,
+                    (progress, cancellation) => ownedSession.LoadImageAsync(
+                        choice.Handover.Check, choice.Handover.Space, request, target, staging, progress, cancellation),
+                    cancellation => RefreshAfterLoadAsync(confirmed, target, before, cancellation),
+                    token);
             }
-            if (pick.Length > ImageLoadLimits.MaximumArchiveBytes)
+            finally
             {
-                model.ShowRefusal(model.TooLargeMessage);
-                return;
+                // The file stays open until the load is over, and is let go of here on every way out.
+                choice.Handover.Check.Dispose();
             }
-            var request = new ImageLoadRequest(pick.Path, pick.FileName, pick.Length);
-            var dialog = new ContentDialog
-            {
-                XamlRoot = Root.XamlRoot,
-                RequestedTheme = DialogTheme.Of(Root.XamlRoot),
-                Title = model.ConfirmationTitle,
-                Content = model.ConfirmationMessage(pick, target),
-                PrimaryButtonText = model.ConfirmButton,
-                CloseButtonText = model.CancelButton,
-                DefaultButton = ContentDialogButton.Close
-            };
-            if (await ContentDialogPresenter.ShowAsync(dialog, token) != ContentDialogResult.Primary)
-                return;
-            token.ThrowIfCancellationRequested();
-            // Consent covers only the file and session shown; re-read the owner so a change while the dialog was open is refused.
-            if (ownedSession.Lifecycle is not { State: SessionState.Running } confirmed ||
-                !ReferenceEquals(confirmed, lifecycle) || confirmed.Target != target || target != connectedSession ||
-                !ImageLoadAvailable())
-            {
-                model.ShowRefusal(model.StaleMessage);
-                return;
-            }
-            var before = viewModel.Containers.InventoryState == ContainerInventoryState.Ready ? inventory : null;
-            await model.RunAsync((progress, cancellation) =>
-                ownedSession.LoadImageAsync(request, request, target, imageLoadStaging, progress, cancellation), token);
-            if (!model.DispatchSettled || connectedSession != target || !ReferenceEquals(confirmed, ownedSession.Lifecycle))
-                return;
-            viewModel.Containers.Invalidate(InventoryStaleReason.ImageLoad);
-            viewModel.EnvironmentPage.ApplyInventory(
-                connectedSession, inventory, viewModel.Containers.InventoryState);
-            await RefreshAfterLoadAsync(model, confirmed, target, before, token);
         }, validation: false);
     }
 
-    // Runs inside the load operation (busy is still held) so it never re-enters RunOperationAsync. The read is only
-    // issued and applied while the same running owner is still connected; otherwise the stale state stays as is.
-    private async Task RefreshAfterLoadAsync(
-        ImageLoadViewModel model, SessionLifecycle confirmed, RuntimeSession target, Inventory? before,
+    private sealed record ArchiveChoice(ImageArchivePick Pick, ImageLoadHandover Handover);
+
+    // Asks for a file and shows its dialog. A file is asked for again only when the person chooses another one after a refusal.
+    // What comes back is the file and what the person agreed to load: the caller disposes its check when the load is over. The
+    // dialog's model is the window's, so the open file is let go of when the dialog has closed, whichever way it closed.
+    private async Task<ArchiveChoice?> ChooseImageArchiveAsync(
+        IImageArchivePicker picker, ImageLoadViewModel model, RuntimeSession target, ImageLoadDialogPorts ports,
         CancellationToken token)
+    {
+        while (true)
+        {
+            if (await picker.PickAsync(token) is not { } pick)
+                return null;
+            if (pick.Length <= 0)
+            {
+                model.ShowRefusal(strings.GetString("ImageLoadSourceRejected"), target);
+                return null;
+            }
+            if (pick.Length > ImageLoadLimits.MaximumArchiveBytes)
+            {
+                model.ShowRefusal(model.TooLargeMessage, target);
+                return null;
+            }
+            using var dialogModel = model.CreateDialog(pick, target, ports, token, DoubleClickGuard.Create());
+            var shown = await ContentDialogPresenter.ShowOwnedAsync(
+                Root.XamlRoot, () => new ImageLoadDialog(dialogModel), null, token,
+                kind: ContentDialogPresentationKind.ImageMutation);
+            if (dialogModel.TakeHandover() is { } handover)
+                return new(pick, handover);
+            token.ThrowIfCancellationRequested();
+            if (!shown || dialogModel.Result != ImageLoadDialogResult.ChooseAnother)
+                return null;
+        }
+    }
+
+    // Runs inside the load operation (busy is still held) so it never re-enters RunOperationAsync. The read is only
+    // issued and applied while the same running owner is still connected.
+    private async Task<ImageLoadRefresh> RefreshAfterLoadAsync(
+        SessionLifecycle confirmed, RuntimeSession target, Inventory? before, CancellationToken token)
     {
         bool SameOwner() =>
             !closing && !closePending && !token.IsCancellationRequested &&
             ReferenceEquals(ownedSession.Lifecycle, confirmed) && confirmed.State == SessionState.Running &&
             confirmed.Target == target && connectedSession == target;
-        if (!SameOwner())
-            return;
-        Inventory fresh;
-        try
+        if (connectedSession == target && ReferenceEquals(confirmed, ownedSession.Lifecycle))
         {
-            fresh = await connection.RefreshAsync(target, token);
+            viewModel.Containers.Invalidate(InventoryStaleReason.ImageLoad);
+            viewModel.EnvironmentPage.ApplyInventory(
+                connectedSession, inventory, viewModel.Containers.InventoryState);
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-            return;
-        }
-        catch
-        {
-            if (SameOwner())
-            {
-                viewModel.Containers.Invalidate(InventoryStaleReason.ReadFailed);
-                viewModel.EnvironmentPage.ApplyInventory(
-                    connectedSession, inventory, viewModel.Containers.InventoryState);
-                model.NoteRefreshFailed();
-            }
-            return;
-        }
-        if (!SameOwner())
-            return;
-        ApplyInventory(fresh);
-        model.NoteRefresh(ImageLoadInventoryComparison.Compare(before, fresh));
+        var refresh = await TryReadResultInventoryAsync(target, SameOwner, token);
+        return refresh == InventoryRefresh.Succeeded
+            ? new(refresh, ImageLoadInventoryComparison.Compare(before, inventory))
+            : new(refresh);
     }
 
     private async Task PullImageAsync()
@@ -1366,7 +1705,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             viewModel.Containers.Invalidate(InventoryStaleReason.ImagePull);
             viewModel.EnvironmentPage.ApplyInventory(
                 connectedSession, inventory, viewModel.Containers.InventoryState);
-            await model.RunAsync((progress, cancellation) =>
+            await model.RunAsync(target, (progress, cancellation) =>
                 ownedSession.PullImageAsync(current, request, target, progress, cancellation), token);
         }, validation: true);
     }
@@ -1385,16 +1724,26 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 (!resourceUsage.HasRows || !resourceUsage.HasCapture))
                 return;
 
+            // What the person confirmed for live usage. The dialog that opens next starts it once it is on screen.
+            RuntimeSession? confirmedLive = null;
             while (!lifetime.IsCancellationRequested)
             {
                 ContainerResourceUsageDialog? completed = null;
+                var startLive = confirmedLive;
+                confirmedLive = null;
                 if (!await ContentDialogPresenter.ShowOwnedAsync(
                         Root.XamlRoot,
-                        () => completed = new(resourceUsage),
+                        () => completed = new(resourceUsage, startLive),
                         null, lifetime.Token))
                     return;
-                if (completed is not { RefreshRequested: true } ||
-                    lifetime.IsCancellationRequested)
+                if (lifetime.IsCancellationRequested)
+                    return;
+                if (completed is { LiveRequested: true })
+                {
+                    confirmedLive = await ConfirmLiveUsageStartAsync();
+                    continue;
+                }
+                if (completed is not { RefreshRequested: true })
                     return;
                 UpdateResourceUsageContext();
                 if (!await resourceUsage.ReadWithConsentAsync(
@@ -1408,7 +1757,51 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             }
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        finally
+        {
+            // The dialog is the only place that shows a live run and can stop it. When no dialog is left, the run ends.
+            // When that is because PodWin is closing, a reading that hangs would hold the close for as long as a read may
+            // take, because the close first waits for owner work. The reading gets a moment to end by itself, which a
+            // normal one does, and is canceled if it has not. The person has not said yet that the session may go.
+            resourceUsage.StopLive(LiveStopReason.DialogClosed,
+                closePending ? ReadingCancellation.AfterGrace : ReadingCancellation.Never);
+        }
     }
+
+    // Live usage asks its own confirmation after the dialog stepped aside. It starts nothing: it returns the exact session
+    // that the person confirmed, or nothing when they said no. The dialog that opens next starts the run when its status
+    // line is on screen, for that session and the interval that the confirmation named.
+    private async Task<RuntimeSession?> ConfirmLiveUsageStartAsync()
+    {
+        UpdateResourceUsageContext();
+        return await resourceUsage.ConfirmLiveAsync(ConfirmLiveUsageAsync, lifetime.Token);
+    }
+
+    private async Task<bool> ConfirmLiveUsageAsync(ConsentContent content, CancellationToken token)
+    {
+        if (!await ContentDialogPresenter.ConfirmAsync(
+                Root.XamlRoot, content, token, dialog =>
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(
+                        dialog, ContainerResourceUsageDialog.LiveConsentAutomationId)))
+            return false;
+        // The session may have changed while the confirmation was open. The run starts only if it still matches.
+        UpdateResourceUsageContext();
+        return true;
+    }
+
+    private void AppWindow_Changed(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowChangedEventArgs args)
+    {
+        // A window that is closing has no run left to stop, and its AppWindow may already be going away.
+        if (closing)
+            return;
+        if (IsMinimized(sender))
+            resourceUsage.StopLive(LiveStopReason.WindowMinimized);
+    }
+
+    // The decision is WindowStates', which the unit tests move through every state of the presenter.
+    private static bool IsMinimized(Microsoft.UI.Windowing.AppWindow window) =>
+        window.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter &&
+        WindowStates.IsMinimized(presenter.State);
 
     private async Task LogsAsync()
     {
@@ -1427,6 +1820,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         {
             RequestedTheme = DialogTheme.Of(Root.XamlRoot)
         }, dialog => dialog.SelectLogsTab(), lifetime.Token);
+        if (viewModel.Containers.TakeRequestedShell(container) &&
+            !lifetime.IsCancellationRequested &&
+            viewModel.Containers.CanOpenShell(container))
+            await OpenShellAsync(container, Root.XamlRoot);
         if (viewModel.Containers.TakeRequestedMutation(container) is { } action &&
             !lifetime.IsCancellationRequested &&
             viewModel.Containers.CanMutate(container, action))
@@ -1537,13 +1934,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private void ApplyInventory(Inventory snapshot)
     {
         var previousSnapshotText = SnapshotText.Text;
+        var confirmed = footerConfirmsRead;
         inventory = snapshot;
-        viewModel.Containers.Apply(snapshot.Containers, snapshot.CapturedAt);
+        // The session goes first, so a result that waits for this read can tell whose list it is.
         viewModel.Containers.SetMutationContext(
             connectedSession, connectedSession, ContainerCapabilityContext());
+        viewModel.Containers.Apply(snapshot.Containers, snapshot.CapturedAt);
         viewModel.Images.SetMutationContext(snapshot, connectedSession!, VolumeCapabilityContext());
         viewModel.Images.Apply(snapshot.Images, snapshot.Containers, snapshot.CapturedAt);
-        viewModel.Volumes.SetSessionConnected(true);
+        viewModel.Volumes.SetSessionConnected(true, connectedSession);
         viewModel.Networks.SetSessionConnected(connectedSession);
         viewModel.EnvironmentPage.ApplyInventory(
             connectedSession, snapshot, viewModel.Containers.InventoryState);
@@ -1554,7 +1953,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 : strings.GetString("ShellConnectedMessage"));
         var snapshotText = SnapshotText.Text;
         if (viewModel.Containers.InventoryState == ContainerInventoryState.Ready &&
-            !string.Equals(previousSnapshotText, snapshotText, StringComparison.Ordinal))
+            (confirmed || !string.Equals(previousSnapshotText, snapshotText, StringComparison.Ordinal)))
             ScheduleSnapshotAnnouncement(snapshotText);
     }
 
@@ -1578,22 +1977,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private static string CurrentPodWinVersion(RuntimeChannel channel)
     {
 #if PODWIN_STORE
-        string? packageVersion;
-        try
-        {
-            var version = Windows.ApplicationModel.Package.Current.Id.Version;
-            packageVersion = AboutVersionFormatter.FromPackageVersion(
-                version.Major, version.Minor, version.Build, version.Revision);
-        }
-        catch (InvalidOperationException)
-        {
-            packageVersion = null;
-        }
-        catch (COMException)
-        {
-            packageVersion = null;
-        }
-        return AboutVersionFormatter.Format(AboutVersionChannel.Store, null, packageVersion) ?? string.Empty;
+        return AboutVersionFormatter.Format(AboutVersionChannel.Store, null, StorePackage.Version()) ?? string.Empty;
 #else
         var informationalVersion = typeof(MainWindow).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
@@ -1616,10 +2000,25 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private void ReportSessionFlow(SessionLaunchFlowState state)
     {
+        // A request that PodWin refused while it compacts the disk of its session changed nothing, and the flow's own text
+        // is about something else. The notice says why and what to do, and it opens, because the person asked.
+        if (state == SessionLaunchFlowState.DiskCompacting)
+        {
+            SetNotice(InfoBarSeverity.Informational, strings.GetString("OwnedSessionStateNotice"),
+                sessionFlow.StartBlockedText, alwaysOpen: true);
+            return;
+        }
         if (state == SessionLaunchFlowState.Stopped &&
             connectedSession is { } session &&
             session == sessionFlow.Target)
             viewModel.Containers.MarkSessionStopped(DateTimeOffset.Now);
+        // WSLc refused Create session because the organization turned off WSL containers. That is its answer, so the setup
+        // card says it now and offers no session action, instead of keeping an older "accepted" until Check again.
+        if (sessionFlow.RefusedByPolicy)
+        {
+            viewModel.Policy.NoteAnswer(WslcContainersAnswer.Refused);
+            ApplyFirstRunSetup();
+        }
         var severity = state switch
         {
             SessionLaunchFlowState.Running => InfoBarSeverity.Success,
@@ -1718,8 +2117,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             case FirstRunSetupAction.Reconnect:
                 await sessionFlyout.ReconnectOwnedSessionAsync();
                 break;
-            case FirstRunSetupAction.CheckState:
-                await sessionFlyout.ObserveOwnedSessionAsync();
+            case FirstRunSetupAction.CheckAndConnect:
+                await sessionFlyout.CheckAndConnectOwnedSessionAsync();
                 break;
             case FirstRunSetupAction.Connect:
                 await ConnectSessionAsync();
@@ -1728,7 +2127,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 await OpenUserGuideAsync();
                 break;
             case FirstRunSetupAction.CheckAgain:
-                await sessionFlyout.RefreshRetainedSessionAsync(lifetime.Token);
+                await sessionFlyout.CheckAgainAsync();
                 break;
         }
     }
@@ -1830,12 +2229,17 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         DiscoverButton.IsEnabled = canUseRuntime;
         PrerequisiteCheckAgain.IsEnabled = DiscoverButton.IsEnabled;
         DisconnectButton.IsEnabled = canUseRuntime && connectedSession is not null;
+        SwitchToPodWinSessionButton.IsEnabled = canUseRuntime && !sessionFlow.IsStartBlocked;
         ConnectButton.IsEnabled = canUseRuntime && viewModel.Environment?.MeetsBaseline == true && HasConnectTarget;
         SwitchSessionButton.IsEnabled = canUseRuntime &&
             viewModel.Environment?.MeetsBaseline == true && HasPendingSessionSwitch;
         var flowIdle = canUseRuntime && !sessionFlow.IsBusy;
+        // While PodWin compacts the disk of its session, nothing that would open that disk is on: Create session, Reconnect
+        // and Switch to PodWin session. The flyout and the setup card say why. The buttons return when the compaction ends,
+        // and not after an end that PodWin couldn't tell: then they stay off until PodWin closes.
         var launchable = channelCapabilities.SupportsOwnedSessions && flowIdle &&
-            sessionFlow.Target is null && viewModel.Environment?.MeetsBaseline == true;
+            sessionFlow.Target is null && viewModel.Environment?.MeetsBaseline == true &&
+            !sessionFlow.IsStartBlocked;
         CreateOwnedSessionButton.IsEnabled = launchable &&
             sessionFlyout.RetainedSessionState == RetainedSessionProbeResult.None;
         RemoveEmptySessionRootButton.IsEnabled = launchable &&
@@ -1852,6 +2256,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         viewModel.Containers.SetMutationContext(
             connectedSession, connectedSession, ContainerCapabilityContext());
         viewModel.Volumes.CanRefresh = canRefresh;
+        // PodWin creates a volume only in the session that it created, and only while that session runs.
+        viewModel.Volumes.IsOwnedSession = ownedSession.Lifecycle is { State: SessionState.Running } volumesOwner &&
+            volumesOwner.Target == connectedSession;
+        viewModel.Networks.IsOperationRunning = !canUseRuntime;
         viewModel.Images.Pull.IsOwnerRunning = channelCapabilities.SupportsImagePull &&
             ownedSession.Lifecycle is { State: SessionState.Running } owner &&
             owner.Target == connectedSession;
@@ -1904,7 +2312,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             connectedSession?.Name,
             connectedSession is not null && owner == connectedSession,
             viewModel.Containers.InventoryState,
-            (SessionPicker.SelectedItem as RuntimeSession)?.Name,
+            sessionFlyout.SelectedSession?.Name,
             owner is not null,
             sessionFlow.State,
             flow switch
@@ -1924,13 +2332,19 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             sessionFlyout.RetainedSessionState,
             HasPendingSessionSwitch,
             sessionFlyout.IsRetainedSessionProbeInFlight,
-            sessionFlyout.RetainedSessionProbeExhausted);
+            sessionFlyout.RetainedSessionProbeExhausted,
+            sessionFlow.SetupHold,
+            sessionFlow.SetupHoldHeldByPodWin,
+            sessionFlow.IsStartBlocked,
+            sessionFlow.IsSessionDiskUnknown);
         sessionStatus.Update(input);
         sessionFlyout.ApplyState(input);
+        // The pages that need the PodWin session read the same plan as the flyout, so every entry point agrees.
+        sessionSwitch.Update(input);
+        viewModel.Networks.IsSwitchOffered = sessionSwitch.IsOffered;
         viewModel.EnvironmentPage.ApplySessionActions(
             input, viewModel.Discovery.ActionLabel, CanUseRuntime(), owner);
         var status = sessionStatus.Summary;
-        var changed = !string.Equals(AutomationProperties.GetName(SessionStatusButton), status.AutomationName, StringComparison.Ordinal);
         var compactStatus = status.Text == strings.GetString("SessionStatusRetainedUnusable")
             ? strings.GetString("SessionStatusRetainedUnusableCompact")
             : status.Text;
@@ -1946,12 +2360,23 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         SessionStatusCriticalGlyph.Visibility = status.Tone == SessionStatusTone.Critical ? Visibility.Visible : Visibility.Collapsed;
         if (status.Tone == SessionStatusTone.Neutral)
             SessionStatusNeutralGlyph.Glyph = status.Glyph;
-        if (changed)
+        ApplyFirstRunSetup();
+        // One voice per moment: while the setup card is on screen it says the session, so the title bar stays silent, and
+        // a failure is said once, by the notice that the operation ends with. The new name counts as read either way, so
+        // the title bar doesn't repeat it later.
+        if (titleBarVoice.Speaks(
+                input, status.AutomationName, FirstRunSetupCard.Visibility == Visibility.Visible, OperationWorks,
+                NoticeShowsFailure))
             (FrameworkElementAutomationPeer.FromElement(SessionStatusButton)
                 ?? FrameworkElementAutomationPeer.CreatePeerForElement(SessionStatusButton))
                 ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-        ApplyFirstRunSetup();
     }
+
+    // The result of an operation comes as a notice when it ends, so a failure that shows before that is covered.
+    private bool OperationWorks => busy || sessionFlow.IsBusy;
+
+    private bool NoticeShowsFailure =>
+        Notice.IsOpen && Notice.Severity is InfoBarSeverity.Warning or InfoBarSeverity.Error;
 
     private void ApplyFirstRunSetup()
     {
@@ -1960,6 +2385,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             : viewModel.Environment?.MeetsBaseline == true
                 ? FirstRunPrerequisiteState.Ready
                 : FirstRunPrerequisiteState.NeedsAttention;
+        // The organization may have turned off WSL containers. The first step says so, and no session action is offered.
+        prerequisites = ManagedSetupNotice.Gate(prerequisites, viewModel.ManagedSetup.Update());
         var retained = sessionFlyout.RetainedSessionState;
         var retainedProbeUnknown = retained == RetainedSessionProbeResult.Unknown;
         var retainedProbeExhausted =
@@ -1986,7 +2413,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 SessionLaunchFlowState.Failed or SessionLaunchFlowState.OutcomeUnknown,
             Retained = retained,
             IsRetainedProbeInFlight = sessionFlyout.IsRetainedSessionProbeInFlight,
-            IsRetainedProbeExhausted = retainedProbeExhausted
+            IsRetainedProbeExhausted = retainedProbeExhausted,
+            Step = sessionFlow.SetupStep,
+            FailedStep = sessionFlow.FailedStep,
+            Hold = sessionFlow.SetupHold,
+            HoldHeldByPodWin = sessionFlow.SetupHoldHeldByPodWin
         });
         var prerequisitePanelVisible = PrerequisiteNoticeVisibility.For(
             noticeIsDiscovery, viewModel.Discovery.HasChecklist,
@@ -2002,7 +2433,12 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             session == FirstRunSessionSetupState.Unusable
                 ? sessionFlyout.RetainedSessionBlockingPath
                 : null,
-            PrerequisitePanelVisible: prerequisitePanelVisible));
+            PrerequisitePanelVisible: prerequisitePanelVisible,
+            SessionName: sessionFlow.SetupHoldName,
+            CheckReport: sessionFlow.SetupCheckReport,
+            CheckSerial: sessionFlow.SetupCheckSerial,
+            SessionStartBlocked: sessionFlow.IsStartBlocked,
+            SessionDiskUnknown: sessionFlow.IsSessionDiskUnknown));
         viewModel.Containers.SuppressDisconnectedEmptyState = firstRun.SuppressDisconnectedEmptyState;
         viewModel.Containers.SuppressPrerequisiteBlockedEmptyState =
             firstRun.SuppressPrerequisiteBlockedEmptyState;
@@ -2017,10 +2453,54 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 ? Visibility.Visible
                 : Visibility.Collapsed;
         UpdateFirstRunFrameMargin();
+        if (CurrentFirstRunStep()?.Step is { } step && step != shownFirstRunStep)
+            QueueShowFirstRunStep();
     }
 
-    private void FirstRunSetupCard_SizeChanged(object sender, SizeChangedEventArgs e) =>
+    private void FirstRunSetupCard_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
         UpdateFirstRunFrameMargin();
+        QueueShowFirstRunStep();
+    }
+
+    private void FirstRunSetupContent_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        QueueShowFirstRunStep();
+
+    private (FrameworkElement Step, FrameworkElement Button)? CurrentFirstRunStep() => firstRun switch
+    {
+        { PrerequisiteActionVisible: true } => (FirstRunPrerequisiteStep, FirstRunPrerequisiteButton),
+        { StorageActionVisible: true } => (FirstRunStorageStep, FirstRunStorageButton),
+        { SessionActionVisible: true } => (FirstRunSessionStep, FirstRunSessionButton),
+        // While the steps run, the session step has no button. The step itself comes into view.
+        { SessionStepWorking: true } => (FirstRunSessionStep, FirstRunSessionStep),
+        _ => null
+    };
+
+    private void QueueShowFirstRunStep() =>
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, ShowCurrentFirstRunStep);
+
+    // A small window or large text can't show every step, so the card opens at the one that needs the user.
+    private void ShowCurrentFirstRunStep()
+    {
+        if (closing || FirstRunSetupCard.Visibility != Visibility.Visible ||
+            FirstRunSetupScrollViewer.ViewportHeight <= 0 || CurrentFirstRunStep() is not var (step, button))
+            return;
+        shownFirstRunStep = step;
+        // Someone working elsewhere in the card keeps their place.
+        if (FocusManager.GetFocusedElement(FirstRunSetupCard.XamlRoot) is DependencyObject focused &&
+            focused != button && VisualTree.IsWithin(focused, FirstRunSetupContent))
+            return;
+        var stepTop = TopInCard(step);
+        var buttonTop = TopInCard(button);
+        FirstRunSetupScrollViewer.ChangeView(null, FirstRunCardLayout.OffsetToShow(
+            Math.Min(stepTop, buttonTop),
+            Math.Max(stepTop + step.ActualHeight, buttonTop + button.ActualHeight),
+            FirstRunSetupScrollViewer.ViewportHeight,
+            FirstRunSetupScrollViewer.VerticalOffset), null, disableAnimation: true);
+
+        double TopInCard(FrameworkElement element) =>
+            element.TransformToVisual(FirstRunSetupContent).TransformPoint(default).Y;
+    }
 
     private void PageContentHost_SizeChanged(object sender, SizeChangedEventArgs e) =>
         UpdateFirstRunFrameMargin();
@@ -2060,21 +2540,54 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         PaneFooterContext.Text = PaneFooterText.Compose(version, channelCapabilities.Channel, strings);
     }
 
+    // The footer is the last voice. It waits until no operation runs and then for the pause that every status line waits,
+    // so that a dialog or a result that the same operation ends in speaks first. Only the latest text is kept. A tick of a
+    // window that is closing ends the timer and touches nothing.
     private void ScheduleSnapshotAnnouncement(string expectedText)
     {
-        _ = DispatcherQueue.TryEnqueue(() =>
+        if (AppShutdown.HasBegun)
+            return;
+        footerAnnouncementText = expectedText;
+        if (footerAnnouncement is null)
         {
-            if (closing || inventory is null ||
-                viewModel.Containers.InventoryState != ContainerInventoryState.Ready ||
-                !string.Equals(SnapshotText.Text, expectedText, StringComparison.Ordinal))
-                return;
-            SnapshotText.UpdateLayout();
-            if (SnapshotText.ActualHeight <= 0)
-                return;
-            (FrameworkElementAutomationPeer.FromElement(SnapshotText)
-                ?? FrameworkElementAutomationPeer.CreatePeerForElement(SnapshotText))
-                ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-        });
+            footerAnnouncement = DispatcherQueue.CreateTimer();
+            footerAnnouncement.IsRepeating = false;
+            footerAnnouncement.Tick += (_, _) => AppShutdown.Tick(AnnounceSnapshot, () => footerAnnouncement?.Stop());
+        }
+        footerAnnouncement.Stop();
+        footerAnnouncement.Interval = StatusLineAnnouncement.Pause;
+        footerAnnouncement.Start();
+    }
+
+    private void AnnounceSnapshot()
+    {
+        if (closing || inventory is null ||
+            viewModel.Containers.InventoryState != ContainerInventoryState.Ready ||
+            !string.Equals(SnapshotText.Text, footerAnnouncementText, StringComparison.Ordinal))
+            return;
+        if (busy)
+        {
+            footerAnnouncement!.Start();
+            return;
+        }
+        // It stays silent when the page or a dialog says the same read. Any other dialog hides it, so it waits for that
+        // dialog to close, and for the pause after it.
+        var cover = VoiceOrder.FooterCover(
+            viewModel.PageThatSpeaksForFooter(navigation.Current), ContentDialogPresenter.IsShowingOrJustClosed(Root.XamlRoot),
+            ContentDialogPresenter.IsGivingResult(Root.XamlRoot));
+        if (cover == StatusLineCover.Dialog)
+        {
+            footerAnnouncement!.Start();
+            return;
+        }
+        if (cover == StatusLineCover.Said)
+            return;
+        SnapshotText.UpdateLayout();
+        if (SnapshotText.ActualHeight <= 0)
+            return;
+        (FrameworkElementAutomationPeer.FromElement(SnapshotText)
+            ?? FrameworkElementAutomationPeer.CreatePeerForElement(SnapshotText))
+            ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     private void Containers_PropertyChanged(object? sender, PropertyChangedEventArgs args)
@@ -2159,6 +2672,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             }, token);
         ClearConnection();
         closing = true;
+        AppShutdown.Begin();
         UpdateControls();
         await CapturePlacementAsync();
         lifetime.Cancel();
@@ -2179,8 +2693,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         Notice.IsOpen = false;
     }
 
+    // alwaysOpen: the person asked for something that changed nothing and must see why, so the notice opens although it is
+    // informational. A notice that is open stays open, and the result that replaces it is said through the bar's peer.
     private void SetNotice(
-        InfoBarSeverity severity, string title, string message, bool discoveryNotice = false)
+        InfoBarSeverity severity, string title, string message, bool discoveryNotice = false,
+        bool alwaysOpen = false)
     {
         noticeIsDiscovery = discoveryNotice;
         noticeIsPullFailure = false;
@@ -2188,13 +2705,24 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         noticeIsStorageRepairSuccess = false;
         NoticeRepairAccessButton.Visibility = Visibility.Collapsed;
         NoticeUserGuideLink.Visibility = Visibility.Collapsed;
+        NoticeConnectPodWinSessionButton.Visibility = Visibility.Collapsed;
         ApplyNoticeChrome();
         ApplyFirstRunSetup();
+        var wasOpen = Notice.IsOpen;
         Notice.Severity = severity;
         Notice.Title = title;
         Notice.Message = message;
-        Notice.IsOpen = severity is InfoBarSeverity.Warning or InfoBarSeverity.Error ||
+        Notice.IsOpen = alwaysOpen || severity is InfoBarSeverity.Warning or InfoBarSeverity.Error ||
             discoveryNotice && viewModel.Discovery.RuntimeAvailability == RuntimeAvailability.UnavailableOnThisPc;
+        // WinUI says a bar that opens and nothing for a result that replaces an open one, such as a second failed check.
+        // That result is said through the bar's peer, as the result banner does.
+        if (wasOpen && Notice.IsOpen)
+            Controls.InfoBarVoice.SayChange(Notice, title, message, Controls.InfoBarVoice.ShellNotice);
+        // The notice is the result banner of what the person just did, so it says a failure. The card shows the same
+        // failure in its own words, and its line stays silent: what it shows counts as read.
+        if (Notice.IsOpen && severity is InfoBarSeverity.Warning or InfoBarSeverity.Error &&
+            FirstRunSetupCard.Visibility == Visibility.Visible)
+            Controls.LiveText.ShowQuietly(FirstRunSessionStatusText, firstRun.SessionStatus);
         if (severity == InfoBarSeverity.Error)
             DispatcherQueue.TryEnqueue(() => Notice.StartBringIntoView(new BringIntoViewOptions
             {

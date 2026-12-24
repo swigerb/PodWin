@@ -61,6 +61,7 @@
         $primary.Current.Name -cne 'Remove image') {
         throw 'The opted-out image Remove confirmation did not restore its accessible force state and action.'
     }
+    Assert-ConsentReadable 'Image Remove consent' 'smoke:latest (fedcba987654)'
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id 'ConsentFieldValue0') } `
         'image Remove confirmation to close after Cancel'
@@ -76,10 +77,9 @@
     $force = Wait-ForUi { By-Id 'ImageRemoveForce' } 'reopened explicit image force option'
     $force.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
     Invoke-Button 'PrimaryButton'
-    $null = Wait-ForUi {
-        $status = By-Id 'ImagesActionStatus'
-        if ($status -and $status.Current.Name.Contains('removed')) { $status }
-    } 'successful image Remove result'
+    Assert-OperationOutcome 'ImagesOutcome' 'Success' (Get-OutcomeText 'ImagesRemoveSucceededOne') (
+        ((Get-OutcomeText 'ImagesMutationItemSucceeded') -f 'fedcba987654 smoke:latest') + ' ' +
+        (Get-OutcomeText 'OutcomeRefreshed')) 'image Remove'
     $removedTrace = "$connectedTrace,gate:ImageRemove,info,containers,images,image-remove:sha256:fedcba987654,gate:Inventory,info,containers,images"
     Assert-Calls 6 $removedTrace
     Write-Host "PASS: image Remove canceled without mutation, then recorded exactly one consented fake mutation; $removedTrace"
@@ -126,20 +126,20 @@ function Assert-ImagePruneJourney {
     Invoke-Button 'ImagesPruneButton'
     $null = Wait-ForUi { By-Id 'ConsentFieldValue0' } 'reopened image prune confirmation'
     Invoke-Button 'PrimaryButton'
-    $null = Wait-ForUi {
-        $status = By-Id 'ImagesActionStatus'
-        if ($status -and $status.Current.Name.Contains('removed')) { $status }
-    } 'successful image prune result'
-    $prunedTrace = "$connectedTrace,gate:ImageRemove,info,containers,images,image-prune:sha256:fedcba987654,gate:Inventory,info,containers,images"
-    Assert-Calls 6 $prunedTrace
+    $failedRefreshTrace = "$connectedTrace,gate:ImageRemove,info,containers,images,image-prune:sha256:fedcba987654,gate:Inventory,info,containers-fail"
+    $prunedTrace = "$failedRefreshTrace,gate:Inventory,info,containers,images"
+    Assert-FooterReportsFailedRefresh 'unused-image removal'
+    Assert-FailedRefreshRecovery 'ImagesOutcome' 'ImagesRemoveSucceededOne' (
+        (Get-OutcomeText 'ImagesMutationItemSucceeded') -f 'fedcba987654 <none>:<none>') `
+        'unused-image removal' 'image-prune-refresh-failed' $failedRefreshTrace $prunedTrace 5 7
 
     Invoke-Button 'ImagesPruneButton'
-    $nothing = Wait-ForUi {
-        $status = By-Id 'ImagesActionStatus'
-        if ($status -and $status.Current.Name.Contains('Nothing to remove')) { $status }
-    } 'empty image prune preview'
+    Assert-OperationOutcome 'ImagesOutcome' 'Informational' (Get-OutcomeText 'ImagesPruneNothingTitle') `
+        (Get-OutcomeText 'ImagesPruneNothingToRemove') 'empty unused-image preview'
     if (By-Id 'ConsentFieldValue0') { throw 'An empty prune preview opened a confirmation dialog.' }
-    Assert-Calls 6 $prunedTrace
+    Assert-Calls 7 $prunedTrace
     Write-Host "PASS: image prune showed the exact preview; Cancel made zero mutations; consent recorded exactly one; $prunedTrace"
     Write-Host 'PASS: empty image prune preview showed Nothing to remove without another mutation.'
+    # The scenario ends with that result shown again, so that the close comes while its reveal runs.
+    Show-ResultAgainBeforeTheClose 'ImagesOutcome' { Invoke-Button 'ImagesPruneButton' } 'empty unused-image preview'
 }

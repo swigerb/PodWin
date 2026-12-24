@@ -11,6 +11,10 @@
     <GenerateRuntimeConfigurationFiles Condition="'$(PublishMcpSidecar)' != 'true'">false</GenerateRuntimeConfigurationFiles>
     <GenerateDependencyFile Condition="'$(PublishMcpSidecar)' != 'true'">false</GenerateDependencyFile>
   </PropertyGroup>
+  <!-- The shell broker is a mode of the packaged sidecar. The Direct and NativeSmoke builds never contain it. -->
+  <PropertyGroup Condition="'$(PublishMcpSidecar)' == 'true'">
+    <DefineConstants>$(DefineConstants);PODWIN_SHELL_BROKER</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="PodWin.Core.Tests" />
     <PackageReference Include="ModelContextProtocol" />

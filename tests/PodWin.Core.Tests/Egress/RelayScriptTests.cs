@@ -34,7 +34,7 @@ public sealed class RelayScriptTests
     private static readonly HttpResponse[] httpResponses =
     [
         new(1, "NotAllowed", 403, "Forbidden",
-            "PodWin blocked this connection: the host is not an allowed destination for this sandbox. Ask the user to allow it (MCP tool request_destination)."),
+            "PodWin blocked this connection: the host is not an allowed destination for this sandbox. Only the person who uses this PC can allow it, in PodWin settings, for new sandboxes."),
         new(2, "PortNotAllowed", 403, "Forbidden",
             "PodWin allows only port 443."),
         new(3, "IpLiteral", 403, "Forbidden",
@@ -77,6 +77,16 @@ public sealed class RelayScriptTests
             int newline = script.Text.IndexOf('\n');
             Assert.True(newline > 0, $"{script.Name} has no LF after the first line.");
             Assert.Equal(headerLine, script.Text[..newline]);
+        }
+    }
+
+    [Fact]
+    public void NoRelayMessageSendsAnAgentToATool()
+    {
+        foreach (Script script in LoadScripts())
+        {
+            Assert.DoesNotContain("request_destination", script.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("MCP", script.Text, StringComparison.Ordinal);
         }
     }
 

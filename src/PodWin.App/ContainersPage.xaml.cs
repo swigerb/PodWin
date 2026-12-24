@@ -14,6 +14,7 @@ using Microsoft.UI.Xaml.Navigation;
 using Microsoft.UI.Dispatching;
 using Windows.Foundation;
 using Windows.UI.ViewManagement;
+using PodWin.App.Controls;
 using PodWin.Core;
 using PodWin.Presentation;
 using Windows.ApplicationModel.DataTransfer;
@@ -37,8 +38,9 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
     private readonly double paneColumnSpacing;
     private readonly double selectionActionRowSpacing;
     private ShellPages pages = null!;
+    private DateTimeOffset? countSnapshot;
     private bool synchronizingSelection;
-    private InventoryRefreshRestore? refreshRestore;
+    private readonly RefreshPlaceKeeper refreshPlace;
     private StackPanel? emptyStateRoot;
     private FontIcon? emptyStateIcon;
     private Thickness emptyStatePadding;
@@ -58,6 +60,9 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         selectionActionRowSpacing = ContainerSelectionActions.RowSpacing;
         ContainerList.ItemsSource = displayedRows;
         InventoryColumnHeaders.Attach(ContainerInventoryHeader, ContainerList);
+        // Containers keep their place also when containers appear or disappear in a refresh, as before the shared keeper.
+        refreshPlace = new(this, ContainerList, item => ((ContainerSummary)item).Id,
+            RefreshRowsPolicy.AlsoWhenRowsChange);
         RefreshFocusReturn.Attach(RefreshButton);
         ContainersPageViewport.SizeChanged += (_, _) => UpdatePageLayout();
         ContainersPageViewport.LayoutUpdated += (_, _) => ScheduleStaleRowReveal();
@@ -75,15 +80,16 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         ContainerSelectionStack.SizeChanged += (_, _) => UpdatePageLayout();
         ContainerSelectionHeading.SizeChanged += (_, _) => UpdatePageLayout();
         ContainersEmptyStateView.SizeChanged += (_, _) => UpdateEmptyStateAnatomy();
-        AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(MarkRefreshInteraction), true);
-        AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(MarkRefreshInteraction), true);
-        AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(MarkRefreshInteraction), true);
+        AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(MarkRevealInteraction), true);
+        AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(MarkRevealInteraction), true);
+        AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(MarkRevealInteraction), true);
     }
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         pages = (ShellPages)e.Parameter;
         ContainerRowText.Use(pages.Strings);
         ViewModel = pages.Main.Containers;
+        countSnapshot = ViewModel.CapturedAt;
         ViewModel.PropertyChanged += Inventory_PropertyChanged;
         uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
         Bindings.Update();
@@ -267,10 +273,16 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         }
         if (e.PropertyName == nameof(ViewModel.ItemCountText) &&
             ViewModel.InventoryState == ContainerInventoryState.Ready)
-            ScheduleStatusAnnouncement(ItemCount);
+        {
+            // A new snapshot is a read, and the footer says it. The page says only what filtering did to the count.
+            var filtered = VoiceOrder.PageSpeaksForCount(countSnapshot, ViewModel.CapturedAt);
+            countSnapshot = ViewModel.CapturedAt;
+            if (filtered)
+                ScheduleStatusAnnouncement(ItemCount);
+        }
         else if (e.PropertyName == nameof(ViewModel.InventoryStatus) &&
             ViewModel.InventoryState != ContainerInventoryState.Ready)
-            ScheduleStatusAnnouncement(InventoryStatus);
+            ScheduleStatusAnnouncement(InventoryStatus, VoiceSubject.Read);
         if (e.PropertyName == nameof(ViewModel.Items))
             SynchronizeRows();
         else if (e.PropertyName == nameof(ViewModel.SelectedContainers))
@@ -381,7 +393,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
 
     public static Visibility StateStatusVisibility(string? state, string? status) =>
         ContainersViewModel.IsSecondaryStatusDistinct(
-            ContainerRowText.StateLabel(state), ContainerRowText.StateStatus(status))
+            ContainerRowText.StateLabel(state), ContainerRowText.StateStatus(state, status))
             ? Visibility.Visible
             : Visibility.Collapsed;
 
@@ -423,8 +435,14 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
     {
         if (synchronizingSelection || ViewModel is null)
             return;
+        // Opening the selection area under the list makes the list lower, so what holds the place is looked at first.
+        var place = CaptureListPlace();
         ViewModel.SetSelection(ContainerList.SelectedItems.Cast<ContainerSummary>());
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        if (place is { Anchor: not null, AnchorWasWhollyVisible: true })
+            DispatcherQueue.TryEnqueue(
+                DispatcherQueuePriority.Low, () => AppShutdown.Run(this, () => BringAnchorRowBack(place)));
+        // The window can be closing by the time that this runs, and the page may already be out of it.
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Run(this, () =>
         {
             if (!InventoryRefreshRestore.ShouldBringSelectionIntoView(IsLoaded, ViewModel.HasSingleSelection))
                 return;
@@ -435,8 +453,62 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
                 AnimationDesired = false,
                 VerticalAlignmentRatio = 0
             });
-        });
+        }));
     }
+
+    // The row that holds the person's place: the row that has the focus, selected or not, or else the one selected row.
+    private ListPlace CaptureListPlace()
+    {
+        var selected = ContainerList.SelectedItems.OfType<ContainerSummary>().ToArray();
+        var anchor = ContainerListPlace.ChooseAnchor(GetRowHoldingFocus(), selected);
+        return new(ContainerList.ActualHeight, anchor, anchor is not null && IsRowWhollyVisible(anchor));
+    }
+
+    // The row whose container, or an element in it such as its Details button, has the focus. A click that deselects a row
+    // leaves the focus on it, so the row is not always one that is selected.
+    private ContainerSummary? GetRowHoldingFocus()
+    {
+        if (XamlRoot is not { } root || FocusManager.GetFocusedElement(root) is not DependencyObject focused)
+            return null;
+        for (var node = focused; node is not null && !ReferenceEquals(node, ContainerList);
+             node = VisualTreeHelper.GetParent(node))
+            if (ContainerList.ItemFromContainer(node) is ContainerSummary row)
+                return row;
+        return null;
+    }
+
+    // The selection area took height from the list, which keeps its scroll offset, so a row that was in view can lie below
+    // the visible part. It goes back to the top of the list. Scrolling into view doesn't animate, so the row is there with
+    // the layout. A row that was not in view before is left alone: the person had scrolled it away.
+    private void BringAnchorRowBack(ListPlace place)
+    {
+        if (place.Anchor is not { } anchor || !ViewModel.Items.Any(item => ReferenceEquals(item, anchor)))
+            return;
+        // Fitting the page to the selection area takes more than one layout pass, so the list is read when it holds still.
+        var height = ContainerList.ActualHeight;
+        for (var pass = 0; pass < 3; pass++)
+        {
+            ContainerList.UpdateLayout();
+            if (Math.Abs(ContainerList.ActualHeight - height) < 0.5)
+                break;
+            height = ContainerList.ActualHeight;
+        }
+        if (ContainerListPlace.ShouldBringBack(
+                place.Height, ContainerList.ActualHeight, place.AnchorWasWhollyVisible, IsRowWhollyVisible(anchor)))
+            ContainerList.ScrollIntoView(anchor, ScrollIntoViewAlignment.Leading);
+    }
+
+    private bool IsRowWhollyVisible(ContainerSummary row)
+    {
+        if (ContainerList.ContainerFromItem(row) is not FrameworkElement container || container.ActualHeight <= 0)
+            return false;
+        var bounds = container.TransformToVisual(ContainerList)
+            .TransformBounds(new Rect(0, 0, container.ActualWidth, container.ActualHeight));
+        return bounds.Top >= -0.5 && bounds.Bottom <= ContainerList.ActualHeight + 0.5;
+    }
+
+    // What the list looked like when the selection changed.
+    private sealed record ListPlace(double Height, ContainerSummary? Anchor, bool AnchorWasWhollyVisible);
 
     private void RowActions_Loading(FrameworkElement sender, object args) =>
         sender.SetBinding(IsEnabledProperty, new Binding
@@ -452,6 +524,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             return;
         ViewModel.SetManagedContainerIds(
             pages.AgentSandboxes.Items.Select(item => item.ContainerId));
+        ViewModel.SetCopyContext(pages.IsCopyOwnerReady());
         var row = menu.Items.OfType<MenuFlyoutItem>()
             .Select(item => item.Tag as ContainerSummary)
             .FirstOrDefault(item => item is not null);
@@ -460,6 +533,18 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         foreach (var item in menu.Items.OfType<MenuFlyoutItem>().Where(item => item.Tag is not null))
         {
             var id = AutomationProperties.GetAutomationId(item);
+            // Open shell is decided below, last, by ShellMenuItems: nothing here touches its item.
+            if (ContainersViewModel.IsRowShell(id))
+                continue;
+            if (ContainersViewModel.IsRowCopyAction(id))
+            {
+                // A disabled copy item says why, to a screen reader and to a mouse.
+                var copyReason = ViewModel.CopyUnavailableReason(row);
+                item.IsEnabled = copyReason.Length == 0;
+                AutomationProperties.SetHelpText(item, copyReason);
+                ToolTipService.SetToolTip(item, copyReason.Length == 0 ? null : copyReason);
+                continue;
+            }
             var action = ContainersViewModel.RowMutationAction(id);
             if (action is null)
             {
@@ -478,6 +563,43 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             reasonItem.Text = reason;
             reasonItem.Visibility = reason.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
+        UpdateShellItem(menu, row);
+    }
+
+    // Open shell is shown or hidden by the host qualification. When it can't be used, the menu says why, and so does the
+    // help text of the item. The view model decides all of it, and ShellMenuItems puts it on the items. This is the last
+    // thing that the menu does when it opens, and it writes nothing else.
+    private void UpdateShellItem(MenuFlyout menu, ContainerSummary row)
+    {
+        var item = menu.Items.OfType<MenuFlyoutItem>().FirstOrDefault(candidate =>
+            ContainersViewModel.IsRowShell(AutomationProperties.GetAutomationId(candidate)));
+        var reasonItem = menu.Items.OfType<MenuFlyoutItem>().FirstOrDefault(candidate =>
+            ContainersViewModel.IsRowShellReason(AutomationProperties.GetAutomationId(candidate)));
+        if (item is not null)
+            ShellMenuItems.Apply(item, reasonItem, ViewModel.ShellMenu(row));
+    }
+
+    private async void RowShell_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: ContainerSummary row } || !ViewModel.CanOpenShell(row))
+            return;
+        await Task.Yield();
+        await pages.OpenShellAsync(row, XamlRoot);
+        RestoreFocusAfterShell(row);
+    }
+
+    // The review gives the focus back to where it came from. If something else took it, it goes to the row.
+    private void RestoreFocusAfterShell(ContainerSummary row)
+    {
+        if (!IsLoaded || pages.AppLifetimeToken.IsCancellationRequested || XamlRoot is not { } root)
+            return;
+        var focused = FocusManager.GetFocusedElement(root) as DependencyObject;
+        if (VisualTree.IsWithin(focused, ContainerList))
+            return;
+        if (FindItemByIdentity(row.Id) is { } current && ContainerList.ContainerFromItem(current) is Control container)
+            container.Focus(FocusState.Programmatic);
+        else
+            _ = TryFocus(RefreshButton) || TryFocus(ContainerFilter) || TryFocus(ContainerList);
     }
 
     private async void Start_Click(object sender, RoutedEventArgs e) =>
@@ -549,8 +671,13 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             RequestedTheme = ActualTheme
         }, dialog => dialog.SelectSection(section), pages.AppLifetimeToken);
         var requestedMutation = ViewModel.TakeRequestedMutation(row);
+        var shellRequested = ViewModel.TakeRequestedShell(row);
         var mutationRan = false;
         var mutationSucceeded = false;
+        if (shellRequested &&
+            !pages.AppLifetimeToken.IsCancellationRequested &&
+            ViewModel.CanOpenShell(row))
+            await pages.OpenShellAsync(row, XamlRoot);
         if (requestedMutation is { } action &&
             !pages.AppLifetimeToken.IsCancellationRequested &&
             ViewModel.CanMutate(row, action))
@@ -634,18 +761,57 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             ScheduleStatusAnnouncement(ActionStatus);
     }
 
-    private void ScheduleStatusAnnouncement(TextBlock status) =>
-        DispatcherQueue.TryEnqueue(() =>
+    // The page decides when it speaks at the moment of speaking: a result banner that appeared since the change already
+    // tells the person this, and so does a dialog that reports the read. Any other dialog hides the line, which then
+    // waits for it to close, and for the pause after it, and is said then. A newer change of the same line takes over from
+    // an older one that waits.
+    private readonly Dictionary<TextBlock, int> announcementVersions = [];
+
+    private void ScheduleStatusAnnouncement(TextBlock status, string? subject = null)
+    {
+        var version = announcementVersions[status] = announcementVersions.GetValueOrDefault(status) + 1;
+        DispatcherQueue.TryEnqueue(() => AnnounceStatus(status, version, subject));
+    }
+
+    // The queue and the wait for a dialog deliver this late, so it is late work: it runs only while the window is open and
+    // the page is in it, and the wait ends with either.
+    private void AnnounceStatus(TextBlock status, int version, string? subject) => AppShutdown.Run(this, () =>
+    {
+        if (announcementVersions[status] != version)
+            return;
+        status.UpdateLayout();
+        if (status.Visibility != Visibility.Visible || string.IsNullOrEmpty(status.Text) ||
+            status.ActualHeight <= 0)
+            return;
+        var cover = VoiceOrder.Cover(
+            subject ?? "", subject is null ? null : ViewModel, ContentDialogPresenter.IsShowingOrJustClosed(XamlRoot),
+            ContentDialogPresenter.IsGivingResult(XamlRoot), lineIsInsideDialog: false);
+        if (cover == StatusLineCover.Said)
+            return;
+        if (cover == StatusLineCover.Dialog)
         {
-            status.UpdateLayout();
-            if (status.Visibility != Visibility.Visible || string.IsNullOrEmpty(status.Text) ||
-                status.ActualHeight <= 0)
-                return;
-            status.StartBringIntoView();
-            (FrameworkElementAutomationPeer.FromElement(status)
-                ?? FrameworkElementAutomationPeer.CreatePeerForElement(status))
-                ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-        });
+            AskAgainAfterThePause(status, version, subject);
+            return;
+        }
+        status.StartBringIntoView();
+        (FrameworkElementAutomationPeer.FromElement(status)
+            ?? FrameworkElementAutomationPeer.CreatePeerForElement(status))
+            ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    });
+
+    // The pause runs on a pool thread. It takes the queue now, while the page can still say it, and a closing window gets
+    // nothing from it.
+    private void AskAgainAfterThePause(TextBlock status, int version, string? subject)
+    {
+        var queue = DispatcherQueue;
+        _ = Task.Delay(StatusLineAnnouncement.Pause).ContinueWith(
+            _ =>
+            {
+                if (!AppShutdown.HasBegun)
+                    queue.TryEnqueue(() => AnnounceStatus(status, version, subject));
+            },
+            TaskScheduler.Default);
+    }
 
     private void ClearSelection_Click(object sender, RoutedEventArgs e)
     {
@@ -659,6 +825,30 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             return;
         ViewModel.SelectedContainer = row;
         await pages.LogsAsync();
+    }
+
+    private async void RowCopyFrom_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: ContainerSummary row } || !ViewModel.CanCopy(row))
+            return;
+        await Task.Yield();
+        await pages.CopyFromContainerAsync(row);
+    }
+
+    private async void RowCopyTo_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: ContainerSummary row } || !ViewModel.CanCopy(row))
+            return;
+        await Task.Yield();
+        await pages.CopyToContainerAsync(row);
+    }
+
+    private void CopyCancel_Click(object sender, RoutedEventArgs e) => ViewModel.CopyProgress.Cancel();
+
+    private async void CopyOpenFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.CopiedFolderToOpen is { } folder)
+            await pages.OpenCopiedFolderAsync(folder);
     }
 
     public static string EmptyStateActionAutomationId(EmptyStateActionKind action) => action switch
@@ -688,101 +878,16 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
 
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await ExecuteAsync();
 
+    private async void Outcome_RefreshRequested(object? sender, EventArgs e)
+    {
+        if (ViewModel.Outcome.Session is { } session)
+            await pages.RefreshResultAsync(session);
+    }
+
     public bool CanExecute => ViewModel?.CanRefresh == true;
 
-    public async Task ExecuteAsync()
-    {
-        var focusedRow = GetFocusedRow();
-        var anchorRow = focusedRow ?? ContainerList.SelectedItems.OfType<ContainerSummary>().FirstOrDefault();
-        var viewport = FindDescendant<ScrollViewer>(ContainerList);
-        var offset = viewport?.VerticalOffset;
-        var anchorViewportTop = GetRowViewportTop(anchorRow, viewport);
-        refreshRestore = new InventoryRefreshRestore();
-        void ViewChanged(object? sender, ScrollViewerViewChangedEventArgs args)
-        {
-            if (refreshRestore is { } restore)
-                restore.ObserveViewChange(args.IsIntermediate);
-        }
-        if (viewport is not null)
-            viewport.ViewChanged += ViewChanged;
-        await pages.RefreshAsync();
-        if (anchorRow is not null || (viewport is not null && offset is not null))
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
-            {
-                // The first pass realizes the collection; the second runs after container recycling settles.
-                RestoreRefreshContext(anchorRow, anchorViewportTop, viewport, offset);
-                DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
-                {
-                    RestoreRefreshContext(anchorRow, anchorViewportTop, viewport, offset);
-                    if (viewport is not null)
-                        viewport.ViewChanged -= ViewChanged;
-                    refreshRestore = null;
-                });
-            });
-        else
-        {
-            if (viewport is not null)
-                viewport.ViewChanged -= ViewChanged;
-            refreshRestore = null;
-        }
-    }
-
-    private void RestoreRefreshContext(
-        ContainerSummary? anchorRow,
-        double? anchorViewportTop,
-        ScrollViewer? viewport,
-        double? offset)
-    {
-        if (!IsLoaded || viewport is null || offset is null)
-            return;
-
-        var restore = refreshRestore;
-        if (restore is null || !restore.TryStartPass())
-            return;
-
-        var targetRow = anchorRow is null ? null : FindItemByIdentity(anchorRow.Id);
-        ContainerList.UpdateLayout();
-        var realizeDecision = restore.Decide(
-            offset.Value, viewport.ScrollableHeight, anchorViewportTop, null,
-            targetRow is not null,
-            targetRow is not null && ContainerList.ContainerFromItem(targetRow) is not null);
-        if (realizeDecision.BringAnchorIntoView && targetRow is not null)
-        {
-            // Realize only an off-screen anchor. Scrolling before the calculation regresses #85 for realized rows.
-            ContainerList.ScrollIntoView(targetRow);
-            ContainerList.UpdateLayout();
-        }
-        double? anchorContentTop = null;
-        // Virtualization can still leave an anchor unrealized; the policy then restores the clamped raw offset.
-        if (targetRow is not null && ContainerList.ContainerFromItem(targetRow) is UIElement container)
-        {
-            var currentViewportTop = container.TransformToVisual(viewport).TransformPoint(new Point());
-            anchorContentTop = viewport.VerticalOffset + currentViewportTop.Y;
-        }
-        var decision = restore.Decide(
-            offset.Value,
-            viewport.ScrollableHeight,
-            anchorViewportTop,
-            anchorContentTop,
-            targetRow is not null,
-            targetRow is not null && ContainerList.ContainerFromItem(targetRow) is not null);
-        if (decision.Offset is not double target)
-            return;
-        viewport.ChangeView(null, target, null, true);
-        if (decision.RestoreFocus && targetRow is not null)
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => RestoreFocusedRow(targetRow));
-    }
-
-    private ContainerSummary? GetFocusedRow()
-    {
-        if (XamlRoot is not { } root ||
-            FocusManager.GetFocusedElement(root) is not DependencyObject focused)
-            return null;
-        return ContainerList.ItemFromContainer(focused) is ContainerSummary row &&
-            ContainerList.SelectedItems.Contains(row)
-                ? row
-                : null;
-    }
+    // The place in the list: Containers, Images, Volumes and Networks keep it through one shared RefreshPlaceKeeper.
+    public Task ExecuteAsync() => refreshPlace.KeepAsync(pages.RefreshAsync);
 
     private ContainerSummary? FindItemByIdentity(string? id) =>
         id is { Length: > 0 }
@@ -790,37 +895,9 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
                 string.Equals(item.Id, id, StringComparison.Ordinal))
             : null;
 
-    private double? GetRowViewportTop(ContainerSummary? row, ScrollViewer? viewport)
-    {
-        if (row is null || viewport is null ||
-            !ViewModel.Items.Any(item => ReferenceEquals(item, row)) ||
-            ContainerList.ContainerFromItem(row) is not UIElement container)
-            return null;
-        return container.TransformToVisual(viewport).TransformPoint(new Point()).Y;
-    }
-
-    private void MarkRefreshInteraction(object sender, RoutedEventArgs e)
-    {
-        refreshRestore?.MarkUserInteraction();
+    // A click, a key or the wheel ends the reveal of a stale first row: the person is working in the list.
+    private void MarkRevealInteraction(object sender, RoutedEventArgs e) =>
         staleRevealState.MarkUserInteraction();
-    }
-
-    private void RestoreFocusedRow(ContainerSummary row)
-    {
-        if (!IsLoaded || XamlRoot is not { } root ||
-            !ViewModel.Items.Any(item => ReferenceEquals(item, row)) ||
-            ContainerList.ContainerFromItem(row) is not Control target ||
-            target.FocusState != FocusState.Unfocused)
-            return;
-        var focused = FocusManager.GetFocusedElement(root);
-        var focusedRow = focused is DependencyObject element
-            ? ContainerList.ItemFromContainer(element) as ContainerSummary
-            : null;
-        if (focusedRow is null ? !ReferenceEquals(focused, ContainerList) :
-            ContainerList.SelectedItems.Contains(focusedRow))
-            return;
-        target.Focus(FocusState.Programmatic);
-    }
 
     private static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
     {

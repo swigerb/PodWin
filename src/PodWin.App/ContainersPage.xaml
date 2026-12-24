@@ -121,8 +121,34 @@
             </StackPanel>
         </Border>
         <StackPanel x:Name="ContainerStatusPanel" Grid.Row="1" Spacing="{StaticResource PodWinSpaceSmall}">
+            <controls:OutcomeBar x:Name="ContainersOutcomeBar" OutcomeId="ContainersOutcome"
+                                 Outcome="{x:Bind ViewModel.Outcome, Mode=OneWay}"
+                                 CanRead="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
+                                 RefreshRequested="Outcome_RefreshRequested" />
+            <Button x:Name="ContainerCopyOpenFolder" x:Uid="ContainerCopyOpenFolder"
+                    HorizontalAlignment="Left" Click="CopyOpenFolder_Click"
+                    Visibility="{x:Bind ViewModel.IsOpenFolderVisible, Mode=OneWay}"
+                    AutomationProperties.AutomationId="ContainerCopyOpenFolder" />
+            <StackPanel x:Name="ContainerCopyProgressPanel" x:Uid="ContainerCopyProgressPanel"
+                        Spacing="{StaticResource PodWinSpaceSmall}"
+                        Visibility="{x:Bind ViewModel.CopyProgress.IsRunning, Mode=OneWay}"
+                        AutomationProperties.AutomationId="ContainerCopyProgress">
+                <TextBlock Text="{x:Bind ViewModel.CopyProgress.Title, Mode=OneWay}" TextWrapping="Wrap"
+                           Style="{StaticResource PodWinSectionTitleStyle}"
+                           AutomationProperties.AutomationId="ContainerCopyProgressTitle" />
+                <ProgressBar x:Uid="ContainerCopyProgressBar"
+                             Value="{x:Bind ViewModel.CopyProgress.Value, Mode=OneWay}"
+                             IsIndeterminate="{x:Bind ViewModel.CopyProgress.IsIndeterminate, Mode=OneWay}"
+                             AutomationProperties.AutomationId="ContainerCopyProgressBar" />
+                <TextBlock Text="{x:Bind ViewModel.CopyProgress.Detail, Mode=OneWay}" TextWrapping="Wrap"
+                           Style="{StaticResource PodWinCaptionStyle}"
+                           AutomationProperties.AutomationId="ContainerCopyProgressDetail" />
+                <Button x:Uid="ContainerCopyProgressCancel" Click="CopyCancel_Click"
+                        IsEnabled="{x:Bind ViewModel.CopyProgress.CanCancel, Mode=OneWay}"
+                        AutomationProperties.AutomationId="ContainerCopyCancel" />
+            </StackPanel>
             <InfoBar x:Name="ContainersStaleSnapshotWarning" Severity="Warning" IsClosable="False"
-                     IsOpen="{x:Bind ViewModel.IsSnapshotStale, Mode=OneWay}"
+                     IsOpen="{x:Bind ViewModel.IsStaleNoticeVisible, Mode=OneWay}"
                      Message="{x:Bind ViewModel.StaleSnapshotMessage, Mode=OneWay}"
                      AutomationProperties.AutomationId="ContainersStaleSnapshotWarning"
                      AutomationProperties.Name="{x:Bind ViewModel.StaleSnapshotMessage, Mode=OneWay}"
@@ -141,6 +167,7 @@
                            Text="{x:Bind ViewModel.ItemCountText, Mode=OneWay}"
                            ToolTipService.ToolTip="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
                            AutomationProperties.AutomationId="ContainersInventoryCount"
+                           AutomationProperties.LiveSetting="Polite"
                            Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap" />
             </Grid>
             <ProgressBar x:Uid="ContainerProgress" IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
@@ -150,6 +177,10 @@
             <TextBlock x:Name="ActionStatus" Text="{x:Bind ViewModel.ContainerActionStatus, Mode=OneWay}"
                        TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                        AutomationProperties.AutomationId="ContainerActionStatus" />
+            <TextBlock x:Name="ShellStatus" Text="{x:Bind ViewModel.ShellStatus, Mode=OneWay}"
+                       TextWrapping="Wrap" controls:LiveText.Announces="Polite"
+                       Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(ViewModel.ShellStatus), Mode=OneWay}"
+                       AutomationProperties.AutomationId="ContainerShellStatus" />
         </StackPanel>
         <Grid x:Name="ContainerContentLayout" Grid.Row="2" RowSpacing="{StaticResource PodWinSpaceSmall}"
               ColumnSpacing="{StaticResource PodWinSpaceMedium}">
@@ -279,11 +310,39 @@
                                            Style="{ThemeResource CaptionTextBlockStyle}" MaxLines="1"
                                            TextTrimming="CharacterEllipsis" />
                             </Border>
-                            <TextBlock Text="{x:Bind local:ContainerRowText.StateStatus(Status)}"
-                                       ToolTipService.ToolTip="{x:Bind local:ContainerRowText.StateStatus(Status)}"
+                            <TextBlock Text="{x:Bind local:ContainerRowText.StateStatus(State, Status)}"
+                                       ToolTipService.ToolTip="{x:Bind local:ContainerRowText.StateStatus(State, Status)}"
                                        Visibility="{x:Bind local:ContainersPage.StateStatusVisibility(State, Status)}"
                                        Style="{StaticResource PodWinCaptionStyle}" MaxLines="1"
                                        TextTrimming="CharacterEllipsis" />
+                            <Grid ColumnSpacing="{StaticResource PodWinSpaceXSmall}"
+                                  Visibility="{x:Bind local:ContainerStateVisibility.HealthChip(State, Status)}"
+                                  AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.HealthCellId(Id)}"
+                                  AutomationProperties.Name="{x:Bind local:ContainerRowText.HealthName(State, Status)}"
+                                  AutomationProperties.AccessibilityView="Content">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE930;" FontFamily="Segoe Fluent Icons" FontSize="14"
+                                          VerticalAlignment="Top" Margin="0,2,0,0"
+                                          Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                          Visibility="{x:Bind local:ContainerStateVisibility.Healthy(State, Status)}"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                                <FontIcon Glyph="&#xEA39;" FontFamily="Segoe Fluent Icons" FontSize="14"
+                                          VerticalAlignment="Top" Margin="0,2,0,0"
+                                          Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                          Visibility="{x:Bind local:ContainerStateVisibility.Unhealthy(State, Status)}"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                                <FontIcon Glyph="&#xE823;" FontFamily="Segoe Fluent Icons" FontSize="14"
+                                          VerticalAlignment="Top" Margin="0,2,0,0"
+                                          Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                          Visibility="{x:Bind local:ContainerStateVisibility.Starting(State, Status)}"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock Grid.Column="1" Text="{x:Bind local:ContainerRowText.HealthLabel(State, Status)}"
+                                           ToolTipService.ToolTip="{x:Bind local:ContainerRowText.HealthName(State, Status)}"
+                                           Style="{StaticResource PodWinCaptionStyle}" />
+                            </Grid>
                         </StackPanel>
                         <TextBlock Grid.Column="2" Text="{x:Bind local:ContainerRowText.Display(Ports)}"
                                    ToolTipService.ToolTip="{x:Bind local:ContainerRowText.Display(Ports)}"
@@ -314,6 +373,18 @@
                                         <MenuFlyoutItem x:Uid="ContainerLogsAction" Tag="{x:Bind}"
                                                         AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.LogsActionId(Id)}"
                                                         Click="RowLogs_Click" />
+                                        <MenuFlyoutItem x:Uid="ContainerCopyFromAction" Tag="{x:Bind}"
+                                                        AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.CopyFromActionId(Id)}"
+                                                        Click="RowCopyFrom_Click" />
+                                        <MenuFlyoutItem x:Uid="ContainerCopyToAction" Tag="{x:Bind}"
+                                                        AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.CopyToActionId(Id)}"
+                                                        Click="RowCopyTo_Click" />
+                                        <MenuFlyoutItem x:Uid="ContainerShellAction" Tag="{x:Bind}"
+                                                        AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.ShellActionId(Id)}"
+                                                        Click="RowShell_Click" />
+                                        <MenuFlyoutItem x:Uid="ContainerShellUnavailableReason"
+                                                        IsEnabled="False" Visibility="Collapsed"
+                                                        AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.ShellReasonId(Id)}" />
                                         <MenuFlyoutSeparator />
                                         <MenuFlyoutItem x:Uid="ContainerStartAction" Tag="{x:Bind}"
                                                         AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.StartActionId(Id)}"

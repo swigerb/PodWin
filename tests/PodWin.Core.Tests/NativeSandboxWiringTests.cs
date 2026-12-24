@@ -124,7 +124,7 @@ public class NativeSandboxWiringTests
             "RuntimePrerequisites", "WslcService", "AgentMcpHost",
             "AgentMcpController", "WslcSandboxManager", "SdkSandboxOwnerFactory", "SdkRelayProcess",
             "SystemEgressResolver", "SocketEgressConnector", "SystemLocalAddressSource",
-            "NetworkPolicyEnforcer", "VhdxReclaimer", "RetainedSandboxStore"
+            "NetworkPolicyEnforcer", "VhdxReclaimer", "RetainedSandboxStore", "WindowsContainerShellLauncher"
         };
         var directNames = QuotedNames(directList.Groups["list"].Value);
         var mutationNames = QuotedNames(mutationList.Groups["list"].Value);
@@ -166,6 +166,49 @@ public class NativeSandboxWiringTests
         Assert.DoesNotContain("OrdinaryRunRelease", block);
     }
 
+    // The gate changes these places of the sources and builds the result. When a change of the sources moved one of them, only
+    // the CI noticed, after twenty minutes.
+    [Fact]
+    public void EveryPlaceThatThePayloadGateMutatesIsInTheSourcesOnce()
+    {
+        string gate = ReadRepoFile("tools", "Test-UiSmokePayloadGate.ps1").ReplaceLineEndings("\n");
+        string boundary = string.Join('\n', QuotedNames(Assert.Single(System.Text.RegularExpressions.Regex.Matches(
+            gate, @"(?s)\$dispatchBoundary = @\((?<list>.*?)\n    \) -join \$lineEnding")).Groups["list"].Value));
+        string appServices = ReadRepoFile("src", "PodWin.App", "AppServices.cs").ReplaceLineEndings("\n");
+        string program = ReadRepoFile("src", "PodWin.App", "Program.cs").ReplaceLineEndings("\n");
+
+        Assert.EndsWith("\n#endif", boundary, StringComparison.Ordinal);
+        Assert.Contains("-OldText $dispatchBoundary `", gate, StringComparison.Ordinal);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(appServices, System.Text.RegularExpressions.Regex.Escape(boundary)));
+        Assert.Contains("-OldText \"internal static class Program$lineEnding{\" `", gate, StringComparison.Ordinal);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(program, @"internal static class Program\n\{"));
+    }
+
+    // Every hosted journey starts with this gate. It once refused the real source, because it found the name of the real
+    // compactor inside the name of its interface, and no test had run the gate's own list over the real registrations.
+    [Fact]
+    public void ThePayloadGateAcceptsTheRealRegistrationsAndFindsARealAdapterAmongThem()
+    {
+        string gate = ReadRepoFile("tools", "Test-UiSmokePayload.ps1").ReplaceLineEndings("\n");
+        string appServices = ReadRepoFile("src", "PodWin.App", "AppServices.cs").ReplaceLineEndings("\n");
+        string block = Assert.Single(System.Text.RegularExpressions.Regex.Matches(
+            appServices, @"(?s)#if\s+!PODWIN_UI_SMOKE.*?#else(?<block>.*?)#endif")).Groups["block"].Value;
+        var realTypes = QuotedNames(Assert.Single(System.Text.RegularExpressions.Regex.Matches(
+            gate, @"(?s)foreach \(\$realType in (?<list>.*?)\) \{")).Groups["list"].Value);
+        string required = Assert.Single(System.Text.RegularExpressions.Regex.Matches(
+            gate, @"(?s)\$requiredRegistrations = @\((?<list>.*?)\n        \)")).Groups["list"].Value;
+        Assert.Contains("if ($block -cmatch ('(?<![A-Za-z0-9_])' + [regex]::Escape($realType))) {", gate, StringComparison.Ordinal);
+
+        Assert.Contains("VirtualDiskCompactor", realTypes);
+        Assert.All(realTypes, name => Assert.False(Finds(block, name), $"The gate refuses the real registrations: {name}"));
+        Assert.All(realTypes, name => Assert.True(Finds($"{block}\n        services.AddSingleton(new {name}());", name)));
+        foreach (string registration in required.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            Assert.Contains(registration.TrimEnd(',').Trim('\''), block, StringComparison.Ordinal);
+
+        static bool Finds(string text, string name) => System.Text.RegularExpressions.Regex.IsMatch(
+            text, "(?<![A-Za-z0-9_])" + System.Text.RegularExpressions.Regex.Escape(name));
+    }
+
     // Deliberate inversion of the S5 pin that the smoke payload has no IContainerRunOwner: the synthetic owner
     // now lives in NativeSmokeRuntime.cs, which only the NativeSmoke configuration compiles.
     [Fact]
@@ -199,8 +242,10 @@ public class NativeSandboxWiringTests
         string runViewModel = window[start..end];
 
         Assert.Matches(
-            @"#if PODWIN_UI_SMOKE\n\s+var context = NativeSmokeRuntime\.Instance\.ContainerRunCapabilityContext\(AppServices\.DistributionChannel\);\n#else\n\s+var context = ContainerCapabilityContext\(\);\n#endif\n\s+return new\(strings, row\.Image, target, context, isAvailable, reason\);",
+            @"#if PODWIN_UI_SMOKE\n\s+var context = NativeSmokeRuntime\.Instance\.ContainerRunCapabilityContext\(AppServices\.DistributionChannel\);\n#else\n\s+var context = ContainerCapabilityContext\(\);\n#endif\n[\s\S]*?\n\s+return new\(strings, row\.Image, target, context, isAvailable, reason, form\);",
             runViewModel);
+        // The real folder picker needs the window, so the window supplies it. The smoke build gets a fake from the services.
+        Assert.Matches(@"#if !PODWIN_UI_SMOKE\n\s+FolderPicker = new WindowRunFolderPicker\(\(\) => AppWindow\.Id\)\n#endif", runViewModel);
         Assert.DoesNotContain("OrdinaryRunRelease", runViewModel);
         Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(window, @"ContainerRunCapabilityContext\("));
         Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(window, @"NativeSmokeRuntime\.Instance\.ContainerRunCapabilityContext\("));
@@ -212,35 +257,11 @@ public class NativeSandboxWiringTests
         string text = ReadRepoFile(
             "src", "PodWin.App", "SdkOrdinaryContainerRunner.cs").ReplaceLineEndings("\n");
 
-        Assert.Contains("new ContainerSettings(spec.ImageName)", text);
-        Assert.Contains("Name = spec.Name", text);
-        Assert.Contains("ContainerNetworkingMode.Bridged", text);
-        Assert.Contains("EnableAutoRemove = false", text);
-        Assert.Contains("EnableGpu = false", text);
-        Assert.Contains("Privileged = false", text);
-        Assert.Contains("HostName = string.Empty", text);
-        Assert.Contains("DomainName = string.Empty", text);
-        Assert.Contains("PortMappings = spec.Port is null", text);
-        Assert.Matches(
-            @"new ContainerPortMapping\(\s*\(ushort\)spec\.Port\.HostPort,\s*" +
-            @"\(ushort\)spec\.Port\.ContainerPort,\s*PortProtocol\.TCP\)",
-            text);
-        Assert.Single(
-            System.Text.RegularExpressions.Regex.Matches(
-                text, @"new ContainerPortMapping\("));
-        Assert.Contains(
-            "WindowsAddress = new Windows.Networking.HostName(\"127.0.0.1\")",
-            text);
-        Assert.Contains("\n                Volumes = [],\n", text);
-        Assert.Contains("NamedVolumes = []", text);
-        Assert.Contains("if (!spec.Command.IsEmpty)", text);
-        Assert.Contains("CommandLine = [.. spec.Command]", text);
-        Assert.Contains("OutputMode = ProcessOutputMode.Discard", text);
-        Assert.Contains("EnableStandardInput = false", text);
-        Assert.Contains("WorkingDirectory = string.Empty", text);
-        Assert.Contains(
-            "EnvironmentVariables = new Dictionary<string, string>()",
-            text);
+        // The settings themselves are compared whole in SdkOrdinaryContainerSettingsTests. This pins that the
+        // adapter builds them in that one place and creates exactly one container from them.
+        Assert.Contains("SdkOrdinaryContainerSettings.Build(spec)", text);
+        Assert.DoesNotContain("new ContainerSettings(", text);
+        Assert.DoesNotContain("new ProcessSettings", text);
         Assert.Contains(
             "public void Start() => InvokeNative(container.Start)",
             text);
@@ -250,6 +271,21 @@ public class NativeSandboxWiringTests
         Assert.Single(
             System.Text.RegularExpressions.Regex.Matches(
                 text, @"session\.CreateContainer\(settings\)"));
+    }
+
+    [Fact]
+    public void SdkOrdinaryRunAdapterTellsEachContainerWhetherItHasAFirstProcessAndReadsItsCodeOnlyThroughTheObservation()
+    {
+        string text = ReadRepoFile(
+            "src", "PodWin.App", "SdkOrdinaryContainerRunner.cs").ReplaceLineEndings("\n");
+
+        // The behavior is tested in SdkOrdinaryContainerObservationTests. This pins that both ways to get a container decide
+        // it, which the missing default of the parameter forces, and that nothing reads the exit code around the observation.
+        Assert.Contains("public SdkOrdinaryRunNativeContainer(Container container, bool hasInitProcess)", text);
+        Assert.Contains("hasInitProcess: settings.InitProcess is not null", text);
+        Assert.Contains("ProcessOutputMode.Discard), hasInitProcess: true)", text);
+        Assert.Contains("SdkOrdinaryContainerObservation.From(", text);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(text, @"InitProcess\.ExitCode"));
     }
 
     [Fact]
@@ -307,8 +343,8 @@ public class NativeSandboxWiringTests
             "src", "PodWin.App", "SdkSessionOwnerFactory.cs").ReplaceLineEndings("\n");
         Assert.Contains(
             "() => IsCapabilityAvailable(\n" +
-            "                                    RuntimeOperation.ContainerCreateStartStopDelete,\n" +
-            "                                    channelCapabilities)",
+            "                    RuntimeOperation.ContainerCreateStartStopDelete,\n" +
+            "                    channelCapabilities)",
             owner);
     }
 
@@ -349,10 +385,10 @@ public class NativeSandboxWiringTests
         var names = declaredTypes.Select(match => match.Groups["name"].Value).ToArray();
 
         Assert.Contains(
-            "<Compile Remove=\"SdkOrdinaryContainerRunner.cs\" />",
+            "<Compile Remove=\"SdkOrdinaryContainerRunner.cs;SdkOrdinaryContainerSettings.cs;SdkOrdinaryContainerObservation.cs\" />",
             project);
         Assert.Contains(
-            "-OldText '<Compile Remove=\"SdkOrdinaryContainerRunner.cs\" />'",
+            "-OldText '<Compile Remove=\"SdkOrdinaryContainerRunner.cs;SdkOrdinaryContainerSettings.cs;SdkOrdinaryContainerObservation.cs\" />'",
             gate);
         Assert.Equal(
             ["SdkOrdinaryRunNativeSession", "SdkOrdinaryRunNativeContainer"],
@@ -460,6 +496,40 @@ public class NativeSandboxWiringTests
         Assert.DoesNotContain("\"sh\"", text);
         Assert.DoesNotContain("\"-c\"", text);
         Assert.DoesNotContain("string.Join", text);
+    }
+
+    [Fact]
+    public void SandboxContainerSetsEveryWindowsProxyVariableToEmptyThroughItsInitProcess()
+    {
+        var text = System.Text.RegularExpressions.Regex.Replace(
+            ReadRepoFile("src", "PodWin.App", "AgentSandboxes", "SdkNativeSandbox.cs"), @"\s+", " ");
+
+        Assert.Contains(
+            "InitProcess = new ProcessSettings { CommandLine = new List<string>(InitCommand), " +
+            "OutputMode = ProcessOutputMode.Discard, EnableStandardInput = false, " +
+            "EnvironmentVariables = new Dictionary<string, string>( " +
+            "SandboxContainerEnvironment.ProxyFree, StringComparer.Ordinal) },",
+            text);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(text, @"new ContainerSettings\("));
+    }
+
+    [Fact]
+    public void SandboxSessionIsBuiltFromTheSettingsRecordAndNoAppFileNamesHostLoopback()
+    {
+        var owner = System.Text.RegularExpressions.Regex.Replace(
+            ReadRepoFile("src", "PodWin.App", "AgentSandboxes", "SdkSandboxOwner.cs"), @"\s+", " ");
+
+        Assert.Contains("var settings = SandboxSessionSettings.For(request);", owner);
+        Assert.Contains(
+            "new Session(new SessionSettings(request.Name, storagePath) { CpuCount = settings.CpuCount, " +
+            "MemorySizeInMB = settings.MemorySizeInMB, Timeout = settings.BootTimeout, " +
+            "EnableGpu = settings.EnableGpu }),",
+            owner);
+        foreach (var file in Directory.EnumerateFiles(
+                     RepoDirectory("src", "PodWin.App"), "*.cs", SearchOption.AllDirectories)
+                     .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") &&
+                                    !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")))
+            Assert.DoesNotContain("HostLoopback", File.ReadAllText(file), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

@@ -859,11 +859,8 @@ public sealed class ImageMutationUiTests
 
         var name = "fedcba987654 <none>:<none>";
         var expected = LocalizationTests.English.GetString(resourceKey).Replace("{0}", name);
-        Assert.Equal(expected, model.MutationStatus);
-        Assert.DoesNotContain(
-            LocalizationTests.English.GetString("ImagesMutationItemSucceeded"),
-            model.MutationStatus,
-            StringComparison.Ordinal);
+        Assert.Equal(new(OutcomeSeverity.Error, "Image not removed", expected + " Inventory refreshed.", false),
+            model.Outcome.Current);
     }
 
     [Fact]
@@ -893,10 +890,10 @@ public sealed class ImageMutationUiTests
             _ => Task.FromResult(inventory),
             CancellationToken.None);
 
-        var lines = model.MutationStatus.Split('\n');
-        Assert.Equal(2, lines.Length);
-        Assert.Equal(1, lines.Count(line => line.Contains("removed", StringComparison.Ordinal)));
-        Assert.Equal(1, lines.Count(line => line.Contains("removal failed", StringComparison.Ordinal)));
+        // The title counts what was removed, so only the image that needs an explanation gets a line.
+        Assert.Equal(OutcomeSeverity.Warning, model.Outcome.Severity);
+        Assert.Equal("1 of 2 images removed", model.Outcome.Title);
+        Assert.Matches("^[0-9a-f]{12} [^ ]+: removal failed. Inventory refreshed.$", model.Outcome.Message);
     }
 
     [Fact]
@@ -920,7 +917,7 @@ public sealed class ImageMutationUiTests
                 callerToken));
 
         Assert.Equal(0, reads);
-        Assert.DoesNotContain("removed", model.MutationStatus, StringComparison.Ordinal);
+        Assert.False(model.Outcome.IsOpen);
     }
 
     [Fact]
@@ -1075,12 +1072,11 @@ public sealed class ImageMutationUiTests
         Assert.Equal(force ? 1 : 0, arguments.Count(argument => argument == "--force"));
         if (force)
         {
-            Assert.Contains("removed", model.MutationStatus, StringComparison.Ordinal);
+            Assert.Equal("Image removed", model.Outcome.Title);
         }
         else
         {
-            Assert.Contains("not attempted", model.MutationStatus, StringComparison.Ordinal);
-            Assert.DoesNotContain("removed", model.MutationStatus, StringComparison.Ordinal);
+            AssertNotAttempted(model);
         }
     }
 
@@ -1104,8 +1100,8 @@ public sealed class ImageMutationUiTests
 
         Assert.Equal(0, confirms);
         Assert.Equal(0, executions);
-        Assert.Equal("Nothing to remove. No unused image matched the exact preview.",
-            model.MutationStatus);
+        Assert.Equal(new(OutcomeSeverity.Informational, "Nothing to remove",
+            "No unused image matched the exact preview.", false), model.Outcome.Current);
     }
 
     [Fact]
@@ -1121,8 +1117,8 @@ public sealed class ImageMutationUiTests
             _ => Task.FromResult(inventory),
             CancellationToken.None);
 
-        Assert.Contains("outcome unknown", model.MutationStatus, StringComparison.Ordinal);
-        Assert.DoesNotContain("removed", model.MutationStatus, StringComparison.Ordinal);
+        Assert.Equal("Result unknown", model.Outcome.Title);
+        Assert.Contains("outcome unknown", model.Outcome.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -1155,7 +1151,7 @@ public sealed class ImageMutationUiTests
             CancellationToken.None);
 
         Assert.Equal(1, reads);
-        Assert.Contains("not attempted", model.MutationStatus, StringComparison.Ordinal);
+        AssertNotAttempted(model);
     }
 
     [Fact]
@@ -1182,7 +1178,7 @@ public sealed class ImageMutationUiTests
 
         Assert.Equal(0, executions);
         Assert.Equal(1, reads);
-        Assert.Contains("not attempted", model.MutationStatus, StringComparison.Ordinal);
+        AssertNotAttempted(model);
     }
 
     [Fact]
@@ -1196,8 +1192,9 @@ public sealed class ImageMutationUiTests
             _ => throw new IOException("fake refresh failure"),
             CancellationToken.None);
 
-        Assert.Contains("Current inventory is unknown",
-            model.MutationStatus, StringComparison.Ordinal);
+        Assert.Equal(OutcomeSeverity.Warning, model.Outcome.Severity);
+        Assert.Equal("Image removed. Inventory refresh failed.", model.Outcome.Title);
+        Assert.True(model.Outcome.OffersRefresh);
         Assert.Equal(ContainerInventoryState.Stale, model.InventoryState);
     }
 
@@ -1212,8 +1209,7 @@ public sealed class ImageMutationUiTests
             _ => Task.FromResult(inventory),
             CancellationToken.None);
 
-        Assert.Contains("not attempted", model.MutationStatus, StringComparison.Ordinal);
-        Assert.DoesNotContain("outcome unknown", model.MutationStatus, StringComparison.Ordinal);
+        AssertNotAttempted(model);
     }
 
     [Fact]
@@ -1227,8 +1223,7 @@ public sealed class ImageMutationUiTests
             _ => Task.FromResult(inventory),
             CancellationToken.None);
 
-        Assert.Contains("not attempted", model.MutationStatus, StringComparison.Ordinal);
-        Assert.DoesNotContain("outcome unknown", model.MutationStatus, StringComparison.Ordinal);
+        AssertNotAttempted(model);
     }
 
     [Fact]
@@ -1320,5 +1315,13 @@ public sealed class ImageMutationUiTests
                 return Task.FromResult(new CommandResult(1, "", "image is in use"));
             return Task.FromResult(new CommandResult(0, $"Deleted: {imageId}\n", ""));
         }
+    }
+
+    private static void AssertNotAttempted(ImagesViewModel model)
+    {
+        Assert.Equal(OutcomeSeverity.Informational, model.Outcome.Severity);
+        Assert.Equal("Image not removed", model.Outcome.Title);
+        Assert.Contains("not attempted", model.Outcome.Message, StringComparison.Ordinal);
+        Assert.False(model.Outcome.OffersRefresh);
     }
 }

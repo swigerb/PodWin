@@ -1,17 +1,17 @@
 01-containers-light.png
-Comprueba qué contenedores están en ejecución, cuáles se han detenido y qué imagen utiliza cada uno.
+Compruebe qué contenedores están en ejecución, cuál es su estado de salud y qué puertos usan.
 
-02-container-logs-dark.png
-Elige cuándo empezar a seguir los registros del contenedor y busca texto en ellos.
+02-pull-image-light.png
+Extraiga una imagen de una lista de imágenes iniciales listas para usar, como PostgreSQL.
 
-03-session-flyout-light.png
-Consulta la versión de WSLc y comprueba si la sesión actual es de solo lectura.
+03-run-container-light.png
+Escriba los valores de entorno, mantenga ocultas las contraseñas y revise todo antes de ejecutar.
 
-04-images-light.png
-Busca una imagen por repositorio, etiqueta o identificador y consulta su tamaño.
+04-live-usage-dark.png
+Vea en directo el uso de CPU y memoria de sus contenedores.
 
 05-networks-light.png
-Abre los controles de sesión y conéctate a una sesión activa propiedad de PodWin para inspeccionar sus redes.
+Consulte cuántos contenedores usan cada red, cree una red y conecte contenedores a ella.
 
 06-agentsandboxes-dark.png
-Consulta el tiempo restante de cada espacio aislado de agente. Con Parada inmediata puedes detener su contenedor sin borrar los datos almacenados.
+Consulte los espacios aislados de sus agentes de IA y detenga cualquiera al instante con Parada inmediata.

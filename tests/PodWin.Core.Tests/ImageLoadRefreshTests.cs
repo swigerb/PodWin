@@ -13,17 +13,14 @@ public sealed class ImageLoadRefreshTests
 
     private static ImageSummary Image(string id, string repository, string tag) => new(id, repository, tag, "1 MB");
 
-    private static ImageLoadViewModel Create() => new(new ResourceStrings(key => key switch
+    private static readonly RuntimeSession session = new(70, "PodWin");
+    private readonly OutcomeBannerViewModel outcome = new(LocalizationTests.English);
+
+    private ImageLoadViewModel Create()
     {
-        "ImageLoadSucceeded" => "loaded",
-        "ImageLoadFailed" => "failed {0}",
-        "ImageLoadCanceled" => "canceled",
-        "ImageLoadRefreshedChanged" => "changed {0}",
-        "ImageLoadRefreshedNoChange" => "nochange",
-        "ImageLoadRefreshedUnverified" => "unverified",
-        "ImageLoadRefreshFailed" => "readfail",
-        _ => key,
-    }));
+        outcome.SetConnectedSession(session);
+        return new(LocalizationTests.English, outcome);
+    }
 
     private static ImageLoadResult Result(ImageLoadOutcome outcome, bool dispatched,
         ArchiveCleanupState cleanup = ArchiveCleanupState.Succeeded) =>
@@ -56,58 +53,66 @@ public sealed class ImageLoadRefreshTests
     }
 
     [Theory]
-    [InlineData(ImageLoadOutcome.Succeeded, true, true)]
-    [InlineData(ImageLoadOutcome.Failed, true, true)]
-    [InlineData(ImageLoadOutcome.Canceled, true, true)]
-    [InlineData(ImageLoadOutcome.Failed, false, false)]
-    [InlineData(ImageLoadOutcome.Canceled, false, false)]
-    [InlineData(ImageLoadOutcome.Refused, false, false)]
-    public async Task OnlyProvenDispatchSettlesForRefresh(ImageLoadOutcome outcome, bool dispatched, bool expected)
+    [InlineData(ImageLoadOutcome.Succeeded, true, 1)]
+    [InlineData(ImageLoadOutcome.Failed, true, 1)]
+    [InlineData(ImageLoadOutcome.Canceled, true, 1)]
+    [InlineData(ImageLoadOutcome.Failed, false, 0)]
+    [InlineData(ImageLoadOutcome.Canceled, false, 0)]
+    [InlineData(ImageLoadOutcome.Refused, false, 0)]
+    public async Task TheListIsReadOnceAndOnlyWhenWslcStartedTheLoad(ImageLoadOutcome result, bool dispatched, int expected)
     {
         var model = Create();
-        await model.RunAsync((_, _) => Task.FromResult(Result(outcome, dispatched)), default);
-        Assert.Equal(expected, model.DispatchSettled);
+        var reads = 0;
+        await model.RunAsync(session, (_, _) => Task.FromResult(Result(result, dispatched)), _ =>
+        {
+            reads++;
+            Assert.False(outcome.IsOpen);
+            Assert.True(model.IsRefreshing);
+            Assert.False(model.CanCancel);
+            return Task.FromResult(new ImageLoadRefresh(InventoryRefresh.Succeeded));
+        }, default);
+
+        Assert.Equal(expected, reads);
+        Assert.True(outcome.IsOpen);
+        Assert.True(model.IsIdle);
     }
 
     [Fact]
-    public async Task ThrownOperationNeverSettlesForRefresh()
+    public async Task ALoadThatThrowsIsNotFollowedByARead()
     {
-        var model = Create();
-        await model.RunAsync((_, _) => throw new IOException("x"), default);
-        Assert.False(model.DispatchSettled);
+        await Create().RunAsync(session, (_, _) => throw new IOException("x"),
+            _ => throw new InvalidOperationException("No read expected."), default);
+        Assert.Equal(OutcomeSeverity.Error, outcome.Severity);
+        Assert.True(outcome.OffersRefresh);
     }
 
     [Fact]
-    public async Task RefreshStatusIsSeparateFromOutcomeAndCleanupAndAppendsOnce()
+    public async Task AFailedReadNeverTurnsAFinishedLoadIntoAFailure()
     {
         var model = Create();
-        await model.RunAsync((_, _) => Task.FromResult(
-            Result(ImageLoadOutcome.Failed, true, ArchiveCleanupState.Failed)), default);
+        await model.RunAsync(session,
+            (_, _) => Task.FromResult(Result(ImageLoadOutcome.Succeeded, true, ArchiveCleanupState.Failed)),
+            _ => throw new IOException("private runtime output"), default);
 
-        model.NoteRefreshFailed();
-        model.NoteRefresh(new(ImageTagComparisonKind.Changed, 3));
+        Assert.Equal(new(OutcomeSeverity.Warning, "Archive loaded. Inventory refresh failed.",
+            "Refresh inventory to see the current list.", true), outcome.Current);
+        Assert.True(model.CleanupWarningVisible);
 
-        Assert.Equal(ImageLoadViewOutcome.Failed, model.Outcome);
-        Assert.True(model.HasCleanupFailure);
-        Assert.EndsWith(" readfail", model.Status, StringComparison.Ordinal);
-        Assert.DoesNotContain("changed", model.Status, StringComparison.Ordinal);
-
-        model.DismissOutcome();
-        Assert.False(model.DispatchSettled);
-        model.NoteRefresh(new(ImageTagComparisonKind.Changed, 3));
-        Assert.Equal("", model.Status);
+        outcome.NoteRefreshed(session, DateTimeOffset.UtcNow.AddSeconds(1));
+        Assert.Equal(new(OutcomeSeverity.Success, "Archive loaded", "Inventory refreshed.", false), outcome.Current);
+        model.DismissCleanupWarning();
+        Assert.False(model.IsActivityVisible);
     }
 
     [Theory]
-    [InlineData(ImageTagComparisonKind.Changed, "loaded changed 2")]
-    [InlineData(ImageTagComparisonKind.NoChange, "loaded nochange")]
-    [InlineData(ImageTagComparisonKind.Unverified, "loaded unverified")]
-    public async Task RefreshStatusDescribesTagComparison(ImageTagComparisonKind kind, string expected)
+    [InlineData(ImageTagComparisonKind.Changed, "Inventory refreshed. New or changed image tags since the previous inventory: 2.")]
+    [InlineData(ImageTagComparisonKind.NoChange, "Inventory refreshed. No new or changed image tags were seen.")]
+    [InlineData(ImageTagComparisonKind.Unverified, "Inventory refreshed. Image tag changes could not be compared.")]
+    public async Task TheResultSaysWhatTheListShowed(ImageTagComparisonKind kind, string expected)
     {
-        var model = Create();
-        await model.RunAsync((_, _) => Task.FromResult(Result(ImageLoadOutcome.Succeeded, true)), default);
-        model.NoteRefresh(new(kind, 2));
-        Assert.Equal(expected, model.Status);
+        await Create().RunAsync(session, (_, _) => Task.FromResult(Result(ImageLoadOutcome.Succeeded, true)),
+            _ => Task.FromResult(new ImageLoadRefresh(InventoryRefresh.Succeeded, new(kind, 2))), default);
+        Assert.Equal(new(OutcomeSeverity.Success, "Archive loaded", expected, false), outcome.Current);
     }
 
     [Fact]

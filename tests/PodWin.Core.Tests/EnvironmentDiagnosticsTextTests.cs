@@ -45,8 +45,8 @@ public sealed class EnvironmentDiagnosticsTextTests
         Assert.Contains("- Inventory state: Ready", text);
         Assert.Contains("- Container count: 1", text);
         Assert.Contains("- Image count: 1", text);
-        Assert.Contains("- Owned-session image pull: Needs a confirmed running owner " +
-            "(Connect to a PodWin-owned session and confirm that it is running first.)", text);
+        Assert.Contains("- Image pull in the PodWin session: Needs a confirmed running owner " +
+            "(Connect to a PodWin session and confirm that it is running first.)", text);
         Assert.DoesNotContain(session.Name, text);
         Assert.DoesNotContain(session.Id.ToString(CultureInfo.InvariantCulture), text);
         Assert.DoesNotContain(path, text);
@@ -95,7 +95,7 @@ public sealed class EnvironmentDiagnosticsTextTests
         var secretSessionName = "private-session-DO-NOT-COPY";
         var model = new EnvironmentViewModel(LocalizationTests.English);
         model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
-            new("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+            new("3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
         model.ApplyDiscovery(new("3.0.4", "3.0.4", [new(69, secretSessionName)]));
         model.ApplyNativeRuntime("3.0.4");
         model.ApplyInventory(new(69, secretSessionName), null, ContainerInventoryState.Failed);

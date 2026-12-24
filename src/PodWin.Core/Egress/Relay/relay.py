@@ -8,7 +8,7 @@ REASONS = {
  "BadRequest": 14, "RelayShutdown": 15, "DestinationError": 16, "EchRefused": 17,
  "ListenFailed": 18, "ProtocolError": 19}
 RESPONSES = {
- 1: ("403 Forbidden", "NotAllowed", "PodWin blocked this connection: the host is not an allowed destination for this sandbox. Ask the user to allow it (MCP tool request_destination)."),
+ 1: ("403 Forbidden", "NotAllowed", "PodWin blocked this connection: the host is not an allowed destination for this sandbox. Only the person who uses this PC can allow it, in PodWin settings, for new sandboxes."),
  2: ("403 Forbidden", "PortNotAllowed", "PodWin allows only port 443."),
  3: ("403 Forbidden", "IpLiteral", "PodWin allows host names only, not IP addresses."),
  4: ("403 Forbidden", "InvalidName", "PodWin couldn't read that host name."),

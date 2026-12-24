@@ -14,15 +14,17 @@ and control.
    :target: https://apps.microsoft.com/detail/9P48Q1CXZ8KH
    :alt: Get it from Microsoft
 
-The current version is 1.6.0. See `what's new <release-notes/1.6.0.md>`_.
+The current version is 2.0.0. See `what's new <release-notes/2.0.0.md>`_.
 
 What you can do
 ---------------
 
 * **Run containers.** Pull a public image, run it, and open its web page in your
-  browser. Start, stop, restart, and delete containers.
-* **Find problems.** Follow and search logs, inspect settings, watch session
-  events, and check CPU and memory use.
+  browser. Start, stop, restart, and delete containers. Copy a file or folder
+  into or out of a container after you review it. A copy into a container can
+  replace or delete items that have the same names there.
+* **Find problems.** Follow and search logs, inspect settings, see container
+  health, watch session events, and check CPU and memory use.
 * **Clean up.** Browse images, volumes, and networks, and remove the ones you no
   longer need.
 * **Give an AI agent a sandbox.** Connect a local coding agent through MCP. You
@@ -38,10 +40,11 @@ Requirements
 * Windows 11 24H2 (build 26100) or later, on x64 or Arm64
 * WSL 3.0.5 or later (`setup guide
   <https://learn.microsoft.com/windows/wsl/wsl-container>`_). To get the latest
-  version, run ``wsl --update``.
+  version, run ``wsl --update``. Some features need WSL 3.1.0 or
+  later.
 
 WSL 3.0.3 and 3.0.4 also work, with limits. The user guide lists the `tested
-versions and feature requirements <docs/user-guide.rst#getting-started>`_.
+versions and feature requirements <docs/user-guide.rst#compatibility>`_.
 
 Get started
 -----------
@@ -50,31 +53,36 @@ Get started
    <https://apps.microsoft.com/detail/9P48Q1CXZ8KH>`_, or run
    ``winget install --id 9P48Q1CXZ8KH --source msstore``.
 2. Open PodWin. On the setup card, select **Create session**, then **Continue**,
-   then **Create & connect**. PodWin creates a private WSL environment for your
-   containers and connects to it. If the card shows **Reconnect** instead,
-   select that. If the card stays open, use **Check state**, then **Connect**.
-3. On **Images**, select **Pull image…**. Enter a public image, such as
-   ``docker.io/library/nginx:alpine``, then select **Review pull…** and
-   **Pull image**. When the pull finishes, select **Refresh inventory**.
-4. Open the image's menu, select **Run…**, and enter a container name. To see
-   this example in your browser, turn on **Publish one port to this PC only**
-   and set host port 8080 and container port 80. Then select **Review**,
-   **Run**, and **Open in browser**.
+   then **Create & connect**. This sets up your private PodWin session. If the
+   card shows **Reconnect** instead, select that, then **Reconnect & connect**.
+3. On **Images**, select **Pull image…**. Under **Safe starters**, choose NGINX,
+   then **Pull & run…**. PodWin asks before it pulls the image, and again before
+   it runs it.
+4. When the container runs, select **Open in browser**.
 
-Press **F1** in PodWin to open the built-in user guide.
+The user guide shows `every step, and how to run any other image
+<docs/user-guide.rst#start-an-app-from-a-starter>`_. In PodWin, press **F1** to
+open it.
 
 Privacy and safety
 ------------------
 
 * PodWin has no account and sends no telemetry. Its own logs stay on your PC and
   never contain container output.
-* PodWin asks before it downloads an image, or runs, changes, or deletes a
-  container, image, volume, or network. The only exception is stopping a
+* PodWin reads a session only when you ask, or while live usage is on. Live usage
+  is off each time PodWin starts, asks first, and ends after 10 minutes without
+  input at the latest.
+* PodWin looks up images at a public registry only when you ask it to, and only
+  after you allow that registry. See `what PodWin sends
+  <docs/user-guide.rst#what-podwin-sends>`_.
+* PodWin asks before it downloads an image, copies a file into or out of a
+  container, or runs, changes, or deletes a container, image, volume, or
+  network. The only exception is stopping a
   sandbox: **Kill Switch** and **Stop sandbox** act at once.
 * Agent access is off by default. You turn it on for one launch at a time.
 * Sandbox isolation has not been independently verified.
 * Your session and sandbox disks stay on your PC if you uninstall or reset
-  PodWin. See `how to remove them <docs/user-guide.rst#install-channels>`_.
+  PodWin. See `how to remove them <docs/user-guide.rst#stored-data>`_.
 * To report a vulnerability, follow the `security policy <SECURITY.md>`_.
 
 Documentation
@@ -90,8 +98,8 @@ Documentation
 Roadmap
 -------
 
-Planned work for 2.0.0 is in its `milestone
-<https://github.com/swigerb/PodWin/milestone/7>`_. Docker API compatibility,
+Planned work is in the `milestones
+<https://github.com/swigerb/PodWin/milestones>`_. Docker API compatibility,
 Kubernetes, and pods are not planned.
 
 Help and contributing

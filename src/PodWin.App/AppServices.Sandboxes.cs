@@ -14,8 +14,14 @@ internal static partial class AppServices
     // uses the SDK owner for deny-all sandboxes and still requires fresh UI consent.
     // Nothing here starts, discovers,
     // or touches a WSLc session.
-    internal static IServiceCollection AddSandboxServices(this IServiceCollection services, ChannelStoragePaths storagePaths)
+    // destinations is the one answer to "are approved destinations available?" for the dialogs, the reading of an agent request
+    // and the check of the hosts that the person allows. It is the switch unless a caller says otherwise.
+    internal static IServiceCollection AddSandboxServices(
+        this IServiceCollection services, ChannelStoragePaths storagePaths,
+        SandboxDestinationsAvailability? destinations = null)
     {
+        destinations ??= new SandboxDestinationsAvailability(static () => SandboxEgressFeature.IsEnabled);
+        services.AddSingleton(destinations);
         // The sandbox scope must use the SDK sandbox owner factory, not the regular session
         // owner factory, so AcquireSandboxOwnerLease succeeds after a normal native session
         // starts. The sandbox factory checks capability before allocation.
@@ -33,9 +39,19 @@ internal static partial class AppServices
         services.AddSingleton<IAgentSandboxDispatcher, WinUiSandboxDispatcher>();
         services.AddSingleton(provider => new WinUiSandboxConsent(() => provider.GetRequiredService<ISandboxManager>(),
             provider.GetRequiredService<IUiStrings>(),
-            provider.GetRequiredService<PodWinChannelCapabilities>()));
+            provider.GetRequiredService<PodWinChannelCapabilities>())
+        {
+            DestinationsAvailable = provider.GetRequiredService<SandboxDestinationsAvailability>()
+        });
         services.AddSingleton<IAgentSandboxDialogs>(provider => provider.GetRequiredService<WinUiSandboxConsent>());
-        services.AddSingleton<AgentSandboxConsent>();
+        services.AddSingleton(provider => new AgentSandboxConsent(
+            provider.GetRequiredService<AgentSandboxSession>(),
+            provider.GetRequiredService<IAgentSandboxDialogs>(),
+            provider.GetRequiredService<IAgentSandboxDispatcher>(),
+            // The hosts that the person allows at the moment of the question. Without destinations there is nothing to compare.
+            () => provider.GetRequiredService<SandboxDestinationsAvailability>().IsAvailable
+                ? provider.GetRequiredService<SettingsViewModel>().CurrentAgentSandboxes.InForce
+                : null));
         services.AddSingleton<ISandboxAuthorizer>(provider => provider.GetRequiredService<AgentSandboxConsent>());
         services.AddSandboxNetworkPolicyEnforcer(
             static policy => new SandboxEgressLease(policy, new EgressServices(
@@ -57,7 +73,7 @@ internal static partial class AppServices
         services.AddTransient<HumanSandboxTrialViewModel>();
         services.AddHumanSandboxTrialFactory();
         services.AddHumanSandboxTrialAvailability(
-            "3.0.3", Environment.OSVersion.Version.Build, HostArchitecture.Current(), DistributionChannel);
+            WslcSdk.PackageVersion, Environment.OSVersion.Version.Build, HostArchitecture.Current(), DistributionChannel);
         services.AddSingleton(provider => new AgentMcpHost(
             provider.GetRequiredService<ISandboxManager>(),
             provider.GetRequiredService<PodWinChannelCapabilities>()));
@@ -66,7 +82,8 @@ internal static partial class AppServices
             provider.GetRequiredService<AgentSandboxSession>(),
             provider.GetRequiredService<IUiStrings>(),
             provider.GetRequiredService<PodWinChannelCapabilities>(),
-            provider.GetRequiredService<LocalDiagnostics>()));
+            provider.GetRequiredService<LocalDiagnostics>(),
+            provider.GetRequiredService<SandboxDestinationsAvailability>()));
         services.AddSingleton<IRetainedSandboxStore>(_ => new PrivateSessionStorage.RetainedSandboxStore(
             storagePaths.SandboxDirectory, storagePaths.SessionDirectory,
             storagePaths.PrivateStoreDirectory is { } privateStore
@@ -75,7 +92,18 @@ internal static partial class AppServices
         services.AddSingleton<IRetainedSandboxStorageReporter, RetainedSandboxStorageDiagnostics>();
         services.AddSingleton<RetainedSandboxStorageService>();
         services.AddSingleton<RetainedSandboxStorageViewModel>();
-        if (SandboxEgressFeature.IsEnabled)
+        // The Storage card reads the session folder with attribute-only opens: it never opens the disk itself.
+        services.AddSingleton<ISessionStorageMeter>(_ => new SessionFolderSizeReader(
+            storagePaths.SessionDirectory,
+            storagePaths.PrivateStoreDirectory is { } privateStoreRoot ? [privateStoreRoot] : []));
+        // Compacting a disk is off until it has been proven on a real PC: DiskCompactionQualification has no row yet, so the
+        // card says why and offers nothing. The adapters are registered anyway, and nothing opens a disk without a review.
+        services.AddSingleton(_ => DiskCompactionAvailability.Evaluate(
+            DistributionChannel, HostArchitecture.Current(), Environment.OSVersion.Version.Build, WslcSdk.PackageVersion));
+        services.AddSingleton<IVirtualDiskCompactor, VirtualDiskCompactor>();
+        services.AddSingleton<IDiskCompactionSource>(provider => new DiskCompactionSource(
+            provider.GetRequiredService<ISessionStorage>(), storagePaths.SessionDirectory, storagePaths.SandboxDirectory));
+        if (destinations.IsAvailable)
         {
             services.AddSingleton<SandboxDestinationsViewModel>();
         }
@@ -97,8 +125,7 @@ internal static partial class AppServices
         {
             if (operation == SandboxFailureOperation.AgentCreate)
             {
-                diagnostics.Record(DiagnosticEvent.AgentSandboxCreateFailed, errorCode);
-                session.ReportCreateFailure();
+                ReportAgentCreate(errorCode, WslcSdkFailure.None);
                 return;
             }
             var diagnostic = operation switch
@@ -109,6 +136,12 @@ internal static partial class AppServices
                 _ => throw new ArgumentOutOfRangeException(nameof(operation))
             };
             diagnostics.Record(diagnostic, errorCode);
+        }
+
+        public void ReportAgentCreate(int errorCode, WslcSdkFailure cause)
+        {
+            diagnostics.Record(DiagnosticEvent.AgentSandboxCreateFailed, errorCode);
+            session.ReportCreateFailure(cause);
         }
     }
 #endif

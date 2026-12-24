@@ -199,7 +199,7 @@ public sealed class MainViewModelTests
         var wsl = new FakeRunner(_ => Task.FromResult(
             new CommandResult(0, "WSL version: 3.1.0.0\r\nKernel version: 6.6.0", "")));
         var prerequisites = new RuntimePrerequisites(
-            () => new(clientVersion, "3.1.0", "3.0.3", 26300,
+            () => new(clientVersion, "3.1.0", WslcSdk.PackageVersion, 26300,
                 RuntimeArchitecture.X64, RuntimeChannel.Store),
             wsl, new ForbiddenSdkProbe());
         var report = await prerequisites.CheckAsync(RuntimeOperation.Discover, default);
@@ -395,6 +395,32 @@ public sealed class MainViewModelTests
         Assert.Equal((LogLevel.Warning, $"Runtime discovery failed. HResult={failure.HResult}.", (Exception?)null), logger.Entries[1]);
         Assert.False(model.DiscoverCommand.IsRunning);
         Assert.True(model.DiscoverCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task DiscoveryExplainsThatPolicyTurnedWslContainersOffWithoutShowingRuntimeText()
+    {
+        // The wslc client fails before it lists anything when AllowWSLContainer is 0 and prints the code by name.
+        const string stderr = "private policy text for contoso\r\nError code: WSLC_E_CONTAINER_DISABLED\r\n";
+        var runner = new FakeRunner(_ => Task.FromResult(new CommandResult(1, "", stderr)));
+        var logger = new RecordingLogger();
+        var model = new MainViewModel(new WslcClient(runner), logger, LocalizationTests.English, new FakeRuntimePrerequisites());
+
+        var failure = await Assert.ThrowsAsync<WslcCommandException>(() => model.DiscoverCommand.ExecuteAsync(null));
+
+        Assert.Null(model.Environment);
+        Assert.True(model.Discovery.IsError);
+        Assert.Equal("WSL containers are turned off", model.Discovery.Title);
+        Assert.Equal("Your organization has turned off WSL containers on this PC. Contact your administrator.",
+            model.Discovery.Message);
+        Assert.Equal("Retry discovery", model.Discovery.ActionLabel);
+        var shown = model.Discovery.Title + model.Discovery.Message;
+        Assert.DoesNotContain("WSLC_E_", shown);
+        Assert.DoesNotContain("private", shown);
+        Assert.DoesNotContain("contoso", shown);
+        Assert.Equal((LogLevel.Warning, $"Runtime discovery failed. HResult={failure.HResult}.", (Exception?)null),
+            Assert.Single(logger.Entries));
+        Assert.Equal(["info", "--format", "json"], Assert.Single(runner.Calls));
     }
 
     [Theory]

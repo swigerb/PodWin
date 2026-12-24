@@ -44,8 +44,12 @@ public sealed class StartupDiagnosticsTests
         var errors = await stderr;
         Assert.True(process.ExitCode == 0, $"Diagnostic contract failed: {output}\n{errors}");
         Assert.Contains("PASS: native smoke exit classifier rejects nonzero, timeout, missing exit code, and remaining windows.", output);
+        Assert.Contains("PASS: a close that does not end cleanly reports the app exit code and how long after its last result it came.", output);
         Assert.Contains("PASS: actual native finalizer rejects non-clean exits before fake cleanup; seven cases, no app launch.", output);
         Assert.Contains("PASS: prerequisite retry: 18 availability cases, 6 readiness cases, prior null failure, 6 enabled-guard mutation detections; original helpers restored.", output);
+        Assert.Contains("PASS: Agent MCP badge: a badge in view, out of view and never in view; the check without the scroll fails as the hosted run did; the scroll never moves the focus.", output);
+        Assert.Contains("PASS: footer snapshot: a footer that is late, empty or still an earlier count is waited for; one that stays wrong or missing fails with the text read last; the single read fails as the hosted run did.", output);
+        Assert.Contains("PASS: Invoke-Button: a button that the page scrolls away after it was seen is scrolled to again and pressed in view; one that is cut off or never stays in place fails unpressed; the two looks that were there fail as the hosted run did.", output);
         Assert.Contains("PASS: startup diagnostics, redaction, malformed PE, probe failures, original exception, no retry, unchanged success, Environment content negative/mutation cases, and native viewport oracle cases.", output);
     }
 

@@ -20,7 +20,7 @@ try {
     function New-Staging([string]$Attempt = '1', [string]$Scope = 'bundle') {
         & "$PSScriptRoot\New-StoreStaging.ps1" -Parent $scratch -RunId 123 -RunAttempt $Attempt -Scope $Scope
     }
-    function New-Package([string]$Path, [string]$Architecture, [int]$StartupTaskCount = 1) {
+    function New-Package([string]$Path, [string]$Architecture, [int]$StartupTaskCount = 1, [int]$AliasExtensionCount = 1) {
         $zip = [IO.Compression.ZipFile]::Open($Path, [IO.Compression.ZipArchiveMode]::Create)
         try {
             $startupExtension = @'
@@ -42,7 +42,7 @@ try {
          xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
          IgnorableNamespaces="uap3 uap5 desktop rescap">
-  <Identity Name="MightyB.PodWin" Publisher="CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166" Version="1.6.0.0" ProcessorArchitecture="{0}" />
+  <Identity Name="MightyB.PodWin" Publisher="CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166" Version="2.0.0.0" ProcessorArchitecture="{0}" />
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.26100.0" MaxVersionTested="10.0.26300.0" />
   </Dependencies>
@@ -63,7 +63,7 @@ try {
     <rescap:Capability Name="runFullTrust" />
   </Capabilities>
 </Package>
-'@ -f $Architecture, ($startupExtension * $StartupTaskCount), $aliasExtension
+'@ -f $Architecture, ($startupExtension * $StartupTaskCount), ($aliasExtension * $AliasExtensionCount)
             $appRuntimeConfig = @'
 {
   "runtimeOptions": {
@@ -123,7 +123,7 @@ try {
                 'PodWin.dll' = [Text.Encoding]::UTF8.GetBytes('Synthetic Store payload: LaunchAtSignInViewModel')
                 'PodWin.deps.json' = [Text.Encoding]::UTF8.GetBytes('{ "targets": {}, "libraries": {} }')
                 'PodWin.runtimeconfig.json' = [Text.Encoding]::UTF8.GetBytes($appRuntimeConfig)
-                'PodWin.McpServer.dll' = [Text.Encoding]::UTF8.GetBytes('Synthetic MCP sidecar')
+                'PodWin.McpServer.dll' = [Text.Encoding]::UTF8.GetBytes('Synthetic MCP sidecar with ShellBrokerHost')
                 'PodWin.McpServer.deps.json' = [Text.Encoding]::UTF8.GetBytes($sidecarDeps)
                 'PodWin.McpServer.runtimeconfig.json' = [Text.Encoding]::UTF8.GetBytes($sidecarRuntimeConfig)
                 'ModelContextProtocol.dll' = [Text.Encoding]::UTF8.GetBytes('Synthetic MCP dependency')
@@ -157,15 +157,15 @@ try {
     }
     function New-Bundle([string]$Path, [string[]]$Architectures, [switch]$IncludeResourcePackage) {
         $packageElements = @($Architectures | ForEach-Object {
-            '      <Package Type="application" Architecture="{0}" Version="1.6.0.0" ResourceId="" FileName="{0}.msix" Offset="0" Size="1" />' -f $_
+            '      <Package Type="application" Architecture="{0}" Version="2.0.0.0" ResourceId="" FileName="{0}.msix" Offset="0" Size="1" />' -f $_
         })
         if ($IncludeResourcePackage) {
-            $packageElements += '      <Package Type="resource" Architecture="neutral" Version="1.6.0.0" ResourceId="en-US" FileName="resources.msix" Offset="0" Size="1" />'
+            $packageElements += '      <Package Type="resource" Architecture="neutral" Version="2.0.0.0" ResourceId="en-US" FileName="resources.msix" Offset="0" Size="1" />'
         }
         $packages = $packageElements -join "`n"
         $manifest = @"
 <Bundle xmlns="http://schemas.microsoft.com/appx/2013/bundle">
-  <Identity Name="MightyB.PodWin" Publisher="CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166" Version="1.6.0.0" />
+  <Identity Name="MightyB.PodWin" Publisher="CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166" Version="2.0.0.0" />
   <Packages>
 $packages
   </Packages>
@@ -226,6 +226,11 @@ $packages
             Remove-Item -LiteralPath "$r\downloads\x64\same-name.msix"
             New-Package "$r\downloads\x64\same-name.msix" 'x64' 2
         }; Expected = 'exactly one startup task extension; found 2' }
+        @{ Name = 'second alias extension'; Mutate = {
+            param($r)
+            Remove-Item -LiteralPath "$r\downloads\x64\same-name.msix"
+            New-Package "$r\downloads\x64\same-name.msix" 'x64' 1 2
+        }; Expected = 'exactly one MCP app execution alias; found 2' }
         @{ Name = 'stale output'; Mutate = { param($r) Set-Content "$r\output\old.msixbundle" 'stale' }; Expected = 'staging must be empty' }
     )
     foreach ($case in $cases) {

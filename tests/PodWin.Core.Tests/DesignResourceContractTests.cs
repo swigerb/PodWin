@@ -243,7 +243,8 @@ public sealed class DesignResourceContractTests
             var owned = controls.Where(control => control.Ancestors().Contains(card)).ToArray();
             if ((string?)card.Attribute(xaml + "Name") == "SandboxDestinationsCard")
             {
-                Assert.Equal(3, owned.Length);
+                // The input, Add, Remove, the choose button of a preset row and the review button of the changed-list notice.
+                Assert.Equal(5, owned.Length);
                 continue;
             }
             Assert.True(owned.Length <= 1);
@@ -380,10 +381,10 @@ public sealed class DesignResourceContractTests
         var files = Directory.EnumerateFiles(source, "*.xaml", SearchOption.AllDirectories)
             .Where(file => Path.GetDirectoryName(file) != source && !file.EndsWith(Path.Combine("Styles", Path.GetFileName(file)), StringComparison.Ordinal))
             .Select(file => Path.GetFileName(file)).Order().ToArray();
-        Assert.Equal(["ContainerStatePill.xaml", "EmptyStateView.xaml", "LaunchAtSignInSection.xaml", "PropertyGridControl.xaml", "StartupSection.xaml", "StoreUpdatesCard.xaml", "UpdatesSection.xaml"], files);
+        Assert.Equal(["ContainerStatePill.xaml", "EmptyStateView.xaml", "LaunchAtSignInSection.xaml", "OutcomeBar.xaml", "PropertyGridControl.xaml", "StartupSection.xaml", "StorageCard.xaml", "StoreUpdatesCard.xaml", "UpdatesSection.xaml", "UsageChart.xaml"], files);
         foreach (var file in Directory.EnumerateFiles(source, "*.xaml", SearchOption.AllDirectories)
             .Where(file => Path.GetFileName(file) is "ContainerStatePill.xaml" or "EmptyStateView.xaml" or "LaunchAtSignInSection.xaml" or "StartupSection.xaml"
-                or "PropertyGridControl.xaml" or "StoreUpdatesCard.xaml" or "UpdatesSection.xaml"))
+                or "OutcomeBar.xaml" or "PropertyGridControl.xaml" or "StorageCard.xaml" or "StoreUpdatesCard.xaml" or "UpdatesSection.xaml" or "UsageChart.xaml"))
             AssertThemeNative(file);
     }
 

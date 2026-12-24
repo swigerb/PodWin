@@ -3,7 +3,9 @@ namespace PodWin.Presentation;
 internal sealed class DialogGate
 {
     private static readonly TimeSpan defaultWaitForExitTimeout = TimeSpan.FromSeconds(1);
+    private const long never = long.MinValue;
     private int active;
+    private long exitedAt = never;
     private readonly TimeSpan waitForExitTimeout;
     private readonly TimeProvider timeProvider;
 
@@ -24,9 +26,26 @@ internal sealed class DialogGate
 
     public bool IsActive => Volatile.Read(ref active) != 0;
 
+    /// <summary>
+    /// A dialog is open, or the last one closed less than <paramref name="grace"/> ago. A dialog that opens another one
+    /// leaves a moment between them with none open, and a voice that waits for a dialog must not speak in it.
+    /// </summary>
+    public bool IsActiveWithin(TimeSpan grace)
+    {
+        if (IsActive)
+            return true;
+        var closedAt = Volatile.Read(ref exitedAt);
+        return closedAt != never && timeProvider.GetElapsedTime(closedAt) < grace;
+    }
+
     public bool TryEnter() => Interlocked.CompareExchange(ref active, 1, 0) == 0;
 
-    public void Exit() => Volatile.Write(ref active, 0);
+    public void Exit()
+    {
+        // The time is written first, so that a look between the two writes never finds an open gate with an old time.
+        Volatile.Write(ref exitedAt, timeProvider.GetTimestamp());
+        Volatile.Write(ref active, 0);
+    }
 
     public async Task<bool> TryEnterAsync(CancellationToken cancellationToken)
     {

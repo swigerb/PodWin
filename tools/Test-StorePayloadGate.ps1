@@ -49,6 +49,10 @@ try {
         @{ Entry = 'PodWin.dll'; Mode = 'SmokeRuntime'; Expected = 'Test-only runtime found in Store payload' }
         @{ Entry = 'PodWin.dll'; Mode = 'SmokeType'; Text = 'NativeSmokeSandboxServices'; Expected = 'Test-only smoke type found in Store payload: NativeSmokeSandboxServices' }
         @{ Entry = 'PodWin.dll'; Mode = 'SmokeType'; Text = 'NativeSmokeStartup'; Expected = 'Test-only smoke type found in Store payload: NativeSmokeStartup' }
+        @{ Entry = 'PodWin.dll'; Mode = 'SmokeType'; Text = 'NativeSmokeStartupTaskSource'; Expected = 'Test-only smoke type found in Store payload: NativeSmokeStartup' }
+        @{ Entry = 'PodWin.dll'; Mode = 'SmokeType'; Text = 'NativeSmokeShellLauncher'; Expected = 'Test-only smoke type found in Store payload: NativeSmokeShellLauncher' }
+        @{ Entry = 'PodWin.dll'; Mode = 'SmokeArgument'; Expected = 'Test-only launch argument found in Store payload' }
+        @{ Entry = 'PodWin.dll'; Mode = 'SmokeArgumentOdd'; Expected = 'Test-only launch argument found in Store payload' }
         @{ Entry = 'AppxSignature.p7x'; Mode = 'Add'; Expected = 'Expected an unsigned' }
         @{ Entry = 'PodWin.exe'; Mode = 'Machine'; Expected = 'architecture mismatch.*PodWin.exe' }
         @{ Entry = 'Microsoft.ui.xaml.dll'; Mode = 'Machine'; Expected = 'architecture mismatch.*Microsoft.ui.xaml.dll' }
@@ -76,6 +80,13 @@ try {
         @{ Entry = 'AppxManifest.xml'; Mode = 'Manifest'; Pattern = '(?s)\s*<uap3:Extension Category="windows\.appExecutionAlias".*?</uap3:Extension>'; Replacement = ''; Expected = 'exactly one MCP app execution alias; found 0' }
         @{ Entry = 'AppxManifest.xml'; Mode = 'Manifest'; Name = 'AliasTargetsPodWin'; Pattern = '(<uap3:Extension Category="windows\.appExecutionAlias"[^>]*Executable=")PodWin\.McpServer\.exe(")'; Replacement = '${1}PodWin.exe${2}'; Expected = 'execution alias must target PodWin\.McpServer\.exe' }
         @{ Entry = 'AppxManifest.xml'; Mode = 'Manifest'; Name = 'AliasMissingExecutable'; Pattern = '\s+Executable="PodWin\.McpServer\.exe"(?=\s+EntryPoint="Windows\.FullTrustApplication")'; Replacement = ''; Expected = 'execution alias must target PodWin\.McpServer\.exe' }
+        # MakeAppx refuses a second windows.appExecutionAlias extension on one application (error 80080204), so the
+        # gate must never let one through. The shell broker is a mode of the MCP program and has no alias of its own.
+        @{ Entry = 'AppxManifest.xml'; Mode = 'Manifest'; Name = 'SecondAliasExtension'; Pattern = '(?s)(<uap3:Extension Category="windows\.appExecutionAlias".*?</uap3:Extension>)'; Replacement = '$1<uap3:Extension Category="windows.appExecutionAlias" Executable="PodWin.ShellBroker.exe" EntryPoint="Windows.FullTrustApplication"><uap3:AppExecutionAlias><desktop:ExecutionAlias Alias="podwin-shell.exe" /></uap3:AppExecutionAlias></uap3:Extension>'; Expected = 'exactly one MCP app execution alias; found 2' }
+        @{ Entry = 'AppxManifest.xml'; Mode = 'Manifest'; Name = 'SecondAliasInTheSameExtension'; Pattern = '(<desktop:ExecutionAlias Alias="podwin-mcp\.exe" />)'; Replacement = '$1<desktop:ExecutionAlias Alias="podwin-shell.exe" />'; Expected = "MCP execution alias must be 'podwin-mcp\.exe'" }
+        @{ Entry = 'PodWin.ShellBroker.exe'; Mode = 'Empty'; Name = 'SeparateShellBrokerProgram'; Expected = 'Unexpected PodWin program in Store payload: PodWin\.ShellBroker\.exe' }
+        @{ Entry = 'PodWin.Extra.exe'; Mode = 'Empty'; Name = 'ExtraPodWinProgram'; Expected = 'Unexpected PodWin program in Store payload: PodWin\.Extra\.exe' }
+        @{ Entry = 'PodWin.McpServer.dll'; Mode = 'Feature'; Expected = 'lacks the shell broker mode' }
     )
     foreach ($case in $cases) {
         $name = if ($case.ContainsKey('Name')) { $case.Name } else { "$($case.Entry)/$($case.Mode)" }
@@ -115,6 +126,10 @@ try {
             elseif ($case.Mode -eq 'UpdaterEndpoint') { $bytes = [Text.Encoding]::Unicode.GetBytes('https://github.com/swigerb/PodWin') }
             elseif ($case.Mode -eq 'SmokeRuntime') { $bytes = [Text.Encoding]::UTF8.GetBytes('NativeSmokeRuntime') }
             elseif ($case.Mode -eq 'SmokeType') { $bytes = [Text.Encoding]::UTF8.GetBytes($case.Text) }
+            elseif ($case.Mode -eq 'SmokeArgument') { $bytes = [Text.Encoding]::Unicode.GetBytes('--native-smoke-consent-preview') }
+            elseif ($case.Mode -eq 'SmokeArgumentOdd') {
+                $bytes = [byte[]] (@([byte] 0) + [Text.Encoding]::Unicode.GetBytes('--native-smoke-consent-preview'))
+            }
             elseif ($case.Mode -eq 'Empty') { $bytes = [byte[]]::new(0) }
             else { $bytes = [Text.Encoding]::Unicode.GetBytes('Velopack.VelopackApp SetAutoApplyOnStartup') }
             if ($entry) { $entry.Delete() }

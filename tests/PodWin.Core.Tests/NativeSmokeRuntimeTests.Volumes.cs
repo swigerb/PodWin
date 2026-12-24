@@ -211,20 +211,22 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("$largestFirst", journey, StringComparison.Ordinal);
         Assert.Contains("$smallestFirst", journey, StringComparison.Ordinal);
         Assert.Contains("'smoke-volume-002'", journey, StringComparison.Ordinal);
-        Assert.Contains("$captionEdgeDelta", journey, StringComparison.Ordinal);
-        Assert.Contains("$captionHeightDip", journey, StringComparison.Ordinal);
-        Assert.Contains("$singleLineMaxDip = 24 * $captionScale.Text", journey,
+        // The count line is measured by its own step; NativeSmokeRuntimeTests.VolumesCaption pins where the journey calls it.
+        var caption = FunctionBody(source, "function Assert-VolumesSnapshotCaption(");
+        Assert.Contains("$captionEdgeDelta", caption, StringComparison.Ordinal);
+        Assert.Contains("$captionHeightDip", caption, StringComparison.Ordinal);
+        Assert.Contains("$singleLineMaxDip = 24 * $captionScale.Text", caption,
             StringComparison.Ordinal);
-        Assert.Contains("volume caption window=", journey, StringComparison.Ordinal);
-        Assert.Contains("$captionWindow.Width, $captionWindow.Height", journey,
+        Assert.Contains("volume caption window=", caption, StringComparison.Ordinal);
+        Assert.Contains("$captionWindow.Width, $captionWindow.Height", caption,
             StringComparison.Ordinal);
+        Assert.Contains("'VolumesInventoryStatus'", caption, StringComparison.Ordinal);
         Assert.Contains("name sort restored after volume size checks", journey,
             StringComparison.Ordinal);
         Assert.Contains("the smoke volume row after restoring name sort",
             journey, StringComparison.Ordinal);
-        Assert.Contains("foreach ($elementId in @($optionsId, $labelsId, $statusId))",
+        Assert.Contains("foreach ($card in Get-VolumeDetailsCards)",
             journey, StringComparison.Ordinal);
-        Assert.Contains("'VolumesInventoryStatus'", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("Invoke-Button 'VolumesDetails'", journey, StringComparison.Ordinal);
         Assert.Contains("in-use volume deletion guard", journey, StringComparison.Ordinal);
         Assert.Contains("dark volume delete confirmation", journey, StringComparison.Ordinal);
@@ -255,6 +257,194 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains(
             "if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }",
             source, StringComparison.Ordinal);
+    }
+
+    // The rows of the Options, Labels and Status data cards are realized only near the visible part of the dialog, and an
+    // element that is off screen has no rectangle to scroll to. At 900 x 640 and at 200% text a card below the visible
+    // part has no row at all until a person has scrolled to it, which is where the reopened details timed out
+    // (wave1g-t200, -Volumes -MinimumSize and -Volumes -PseudoLocale). The harness reads down the dialog a page at a
+    // time until some of the card shows.
+    [Fact]
+    public async Task TheVolumeDetailsAreReadDownAPageAtATimeUntilTheCardShowsAndThenItsRowIsThere()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            [
+                "Get-VolumeDetailsCards", "Get-VolumeDetailsScroll", "Show-VolumeDetailsElement",
+                "Show-VolumeDetailsValue", "Show-VolumeDetailsOverview"
+            ],
+            """
+            $TimeoutSeconds = 5
+            $script:log = [System.Collections.Generic.List[string]]::new()
+            # Four pages of content: the overview, then the Options, Labels and Status data cards.
+            $script:pages = @{
+                VolumeDetailsOverviewValue_Mountpoint = 0; VolumeDetailsOptions = 1; VolumeDetailsLabels = 2
+                VolumeDetailsInspectStatus = 3
+            }
+            $script:cardOfRow = @{
+                VolumeDetailsOverviewValue_Mountpoint = 'VolumeDetailsOverviewValue_Mountpoint'
+                VolumeDetailsOptionsValue_0 = 'VolumeDetailsOptions'; VolumeDetailsLabelsValue_0 = 'VolumeDetailsLabels'
+                VolumeDetailsInspectStatusValue_0 = 'VolumeDetailsInspectStatus'
+            }
+            $script:page = 3
+            $script:scrollable = $true
+            function Start-Sleep { param([int] $Milliseconds) }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) { & $Condition }
+            function New-Fake([int] $Page) {
+                $element = [pscustomobject]@{ Page = $Page }
+                $element | Add-Member ScriptProperty Current { [pscustomobject]@{ IsOffscreen = ($script:page -ne $this.Page) } }
+                $element
+            }
+            # A heading is always there. A row is realized only while its card is on the page that the dialog shows.
+            function By-Id([string] $Id) {
+                if ($Id -eq 'VolumeDetailsStatus') { return New-Fake 0 }
+                if ($script:cardOfRow.ContainsKey($Id)) {
+                    $page = $script:pages[$script:cardOfRow[$Id]]
+                    if ($script:page -eq $page) { return New-Fake $page }
+                    return $null
+                }
+                New-Fake $script:pages[$Id]
+            }
+            $script:scrollPattern = [pscustomobject]@{}
+            $script:scrollPattern | Add-Member ScriptProperty Current {
+                [pscustomobject]@{ VerticallyScrollable = $script:scrollable; VerticalScrollPercent = 100.0 * $script:page / 3 } }
+            $script:scrollPattern | Add-Member ScriptMethod SetScrollPercent {
+                param($Horizontal, $Vertical) $script:log.Add("to-top:${Horizontal},${Vertical}"); if ($Vertical -eq 0) { $script:page = 0 } }
+            $script:scrollPattern | Add-Member ScriptMethod ScrollVertical {
+                param($Amount) $script:log.Add("page-down:$Amount"); $script:page = [Math]::Min($script:page + 1, 3) }
+            $script:viewer = [pscustomobject]@{}
+            $script:viewer | Add-Member ScriptMethod TryGetCurrentPattern {
+                param($Pattern, [ref] $Out) $Out.Value = $script:scrollPattern; $true }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Label) {
+                [pscustomobject]@{ Element = $Element; Rect = $null; Viewers = @($script:viewer) }
+            }
+            function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $PreserveFocus) {
+                $element = & $Find
+                if (-not $element -or $element.Current.IsOffscreen) { throw "$Description is not on screen." }
+                $script:log.Add("in-view:$Description$(if ($PreserveFocus) { '|focus-kept' })")
+                $element
+            }
+            function Try-Show([scriptblock] $Show, [int] $StartPage, [bool] $Scrollable = $true) {
+                $script:log.Clear()
+                $script:page = $StartPage
+                $script:scrollable = $Scrollable
+                $failure = ''
+                try { $null = & $Show } catch { $failure = $_.Exception.Message }
+                [pscustomobject]@{ Log = @($script:log); Failure = $failure; Page = $script:page }
+            }
+
+            [pscustomobject]@{
+                Cards = @(Get-VolumeDetailsCards | ForEach-Object { "$($_.Heading)|$($_.Value)" })
+                FromTheTop = Try-Show { Show-VolumeDetailsValue 'VolumeDetailsLabels' 'VolumeDetailsLabelsValue_0' 'redacted volume labels' } 0
+                FromTheBottom = Try-Show { Show-VolumeDetailsValue 'VolumeDetailsOptions' 'VolumeDetailsOptionsValue_0' 'redacted volume options' } 3
+                TheLastCard = Try-Show { Show-VolumeDetailsValue 'VolumeDetailsInspectStatus' 'VolumeDetailsInspectStatusValue_0' 'redacted volume status data' } 0
+                Overview = Try-Show { Show-VolumeDetailsOverview } 3
+                NothingToScroll = Try-Show { Show-VolumeDetailsValue 'VolumeDetailsOptions' 'VolumeDetailsOptionsValue_0' 'redacted volume options' } 1 $false
+                WrongRow = Try-Show { Show-VolumeDetailsValue 'VolumeDetailsLabels' 'VolumeDetailsOptionsValue_0' 'a row of another card' } 0
+            } | ConvertTo-Json -Depth 6 -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Volume details scrolling run failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var result = document.RootElement;
+        string[] Log(string name) => result.GetProperty(name).GetProperty("Log").EnumerateArray().Select(e => e.GetString()!).ToArray();
+        string Failure(string name) => result.GetProperty(name).GetProperty("Failure").GetString()!;
+
+        Assert.Equal(
+            [
+                "VolumeDetailsOptions|VolumeDetailsOptionsValue_0", "VolumeDetailsLabels|VolumeDetailsLabelsValue_0",
+                "VolumeDetailsInspectStatus|VolumeDetailsInspectStatusValue_0"
+            ],
+            result.GetProperty("Cards").EnumerateArray().Select(e => e.GetString()!));
+
+        // From the top, two pages down show the Labels heading, and its row is there once the heading is in view. Focus stays.
+        Assert.Equal(
+            [
+                "to-top:-1,0", "page-down:LargeIncrement", "page-down:LargeIncrement",
+                "in-view:the redacted volume labels card|focus-kept", "in-view:redacted volume labels|focus-kept"
+            ],
+            Log("FromTheTop"));
+        Assert.Equal("", Failure("FromTheTop"));
+        // Wherever the dialog was left, the look starts from the top, so the result doesn't depend on it.
+        Assert.Equal(
+            [
+                "to-top:-1,0", "page-down:LargeIncrement", "in-view:the redacted volume options card|focus-kept",
+                "in-view:redacted volume options|focus-kept"
+            ],
+            Log("FromTheBottom"));
+        Assert.Equal(3, Log("TheLastCard").Count(entry => entry == "page-down:LargeIncrement"));
+        Assert.Equal("", Failure("TheLastCard"));
+        // The overview is at the top already: nothing is paged.
+        Assert.Equal(
+            ["to-top:-1,0", "in-view:the structured volume mountpoint|focus-kept"], Log("Overview"));
+        // A dialog that needs no scrolling is not scrolled.
+        Assert.Equal(
+            ["in-view:the redacted volume options card|focus-kept", "in-view:redacted volume options|focus-kept"],
+            Log("NothingToScroll"));
+        // A row that its card doesn't show fails, and the failure says which element it was.
+        Assert.Equal("a row of another card is not on screen.", Failure("WrongRow"));
+    }
+
+    // Every look at a row of the three cards goes through the helper, so that none of them depends on where the dialog was
+    // left: the first look, the look after Reveal and the look at the reopened details.
+    [Fact]
+    public void EveryLookAtAVolumeDetailsRowScrollsToItsCardFirst()
+    {
+        var source = File.ReadAllText(HarnessSource.ExpandedOutputPath()).ReplaceLineEndings("\n");
+        var journey = FunctionBody(source, "function Assert-VolumesJourney {");
+        var first = journey.IndexOf("$script:phase = 'volume details and default redaction'", StringComparison.Ordinal);
+        var reveal = journey.IndexOf("Invoke-Button 'VolumeDetailsReveal'", first, StringComparison.Ordinal);
+        var reopened = journey.IndexOf("$script:phase = 'reopened volume details remain redacted'", reveal, StringComparison.Ordinal);
+        var rows = journey.IndexOf("$script:phase = 'row volume details'", reopened, StringComparison.Ordinal);
+        Assert.True(first > 0 && reveal > first && reopened > reveal && rows > reopened);
+
+        Assert.Contains("Show-VolumeDetailsValue $card.Heading $card.Value \"redacted $($card.What)\"", journey[first..reveal], StringComparison.Ordinal);
+        Assert.Contains("Show-VolumeDetailsValue $card.Heading $card.Value \"revealed $($card.What)\"", journey[reveal..reopened], StringComparison.Ordinal);
+        Assert.Contains("Show-VolumeDetailsValue $card.Heading $card.Value \"redacted reopened $($card.What)\"", journey[reopened..rows], StringComparison.Ordinal);
+        Assert.Contains("$null = Show-VolumeDetailsOverview", journey[first..reveal], StringComparison.Ordinal);
+
+        // The ids of the rows are named in one place, and the journey no longer finds a row without scrolling to it.
+        foreach (var id in new[] { "VolumeDetailsOptionsValue_0", "VolumeDetailsLabelsValue_0", "VolumeDetailsInspectStatusValue_0" })
+            Assert.DoesNotContain(id, journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("Wait-ForUi { By-Id $elementId }", journey, StringComparison.Ordinal);
+
+        // The helper names what the dialog has: the heading of each card and the prefix of its rows.
+        var xaml = File.ReadAllText(RepoFile("src", "PodWin.App", "VolumeDetailsDialog.xaml"));
+        foreach (var heading in new[] { "VolumeDetailsOptions", "VolumeDetailsLabels", "VolumeDetailsInspectStatus" })
+        {
+            Assert.Contains($"AutomationProperties.AutomationId=\"{heading}\"", xaml, StringComparison.Ordinal);
+            Assert.Contains($"AutomationIdPrefix=\"{heading}\"", xaml, StringComparison.Ordinal);
+            Assert.Contains($"'{heading}'; Value = '{heading}Value_0'", source, StringComparison.Ordinal);
+        }
+    }
+
+    // Pressing Reveal disables it, and the page then puts focus on the Options heading. The looks at the revealed values page
+    // through the dialog for seconds, and the check that waited behind them found focus on Delete (-Volumes at 100% text,
+    // wave1k-light100). So the focus is asserted first, directly after the press, and nothing that scrolls or reads comes
+    // between the two. The looks only measure where the focus is afterwards.
+    [Fact]
+    public void TheFocusAfterRevealIsAssertedRightAfterThePressBeforeAnyLookScrollsOrReads()
+    {
+        var source = File.ReadAllText(HarnessSource.ExpandedOutputPath()).ReplaceLineEndings("\n");
+        var journey = FunctionBody(source, "function Assert-VolumesJourney {");
+        const string press = "Invoke-Button 'VolumeDetailsReveal'\n";
+        var reveal = journey.IndexOf(press, StringComparison.Ordinal);
+        Assert.True(reveal > 0);
+
+        // The first statement after the press is the check, comments aside.
+        var afterPress = journey[(reveal + press.Length)..].Split('\n').Select(line => line.Trim())
+            .First(line => line.Length > 0 && !line.StartsWith('#'));
+        Assert.Equal("Assert-FocusedId 'VolumeDetailsOptions' 'volume details options after Reveal'", afterPress);
+
+        // It is the only check of that focus, so that no copy of it waits behind the looks.
+        Assert.Equal(1, Regex.Count(journey, @"Assert-FocusedId 'VolumeDetailsOptions'"));
+        var check = journey.IndexOf("Assert-FocusedId 'VolumeDetailsOptions'", reveal, StringComparison.Ordinal);
+        var looks = journey.IndexOf(
+            "Show-VolumeDetailsValue $card.Heading $card.Value \"revealed $($card.What)\"", reveal, StringComparison.Ordinal);
+        var measured = journey.IndexOf(
+            "MEASURED: after the looks at the revealed values the focus is on", looks, StringComparison.Ordinal);
+        Assert.True(check > reveal && looks > check && measured > looks);
+        var close = journey.IndexOf("Close-Dialog 'Volume details' 'VolumesRowDetails_' -OpenerPrefix", reveal, StringComparison.Ordinal);
+        Assert.True(close > measured);
     }
 
     [Fact]

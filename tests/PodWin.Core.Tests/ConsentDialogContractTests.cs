@@ -79,6 +79,29 @@ public sealed class ConsentDialogContractTests
         Assert.DoesNotContain("?.Focus(FocusState.Programmatic) == true)", source);
     }
 
+    // The sandbox trial review has a list, and UI Automation's Expand opens it with no key and no pointer press, which are the only
+    // two things that the dialog counts as a person's. The list takes the focus, and a hold that reads that as a stray move gives
+    // it back to Close, which closes the list. So an open control is classified first, before the focus is, and Close in focus
+    // does not hide it.
+    [Fact]
+    public void AControlThatIsOpenInTheContentIsAPersonsAndTheFocusItTookIsNotPulledBack()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var classify = ExtractMethodBody(source,
+            "private static ConsentDialogFocus ClassifyFocus(ContentDialog dialog)");
+        var isOpen = ExtractMethodBody(source, "private static bool IsControlOpen(ContentDialog dialog)");
+        var dropDown = ExtractMethodBody(source, "private static bool HasOpenDropDown(DependencyObject parent)");
+
+        var open = classify.IndexOf("IsControlOpen(dialog)", StringComparison.Ordinal);
+        var focused = classify.IndexOf("FocusManager.GetFocusedElement", StringComparison.Ordinal);
+        Assert.True(open >= 0 && focused > open, "An open control is classified before the focus is read.");
+        Assert.Contains("return ConsentDialogFocus.OpenControl;", classify);
+        Assert.Contains("VisualTreeHelper.GetOpenPopupsForXamlRoot(dialog.XamlRoot)", isOpen);
+        Assert.Contains("IsDescendantOrSelf(popup, content)", isOpen);
+        Assert.Contains("HasOpenDropDown(content)", isOpen);
+        Assert.Contains("ComboBox { IsDropDownOpen: true }", dropDown);
+    }
+
     [Fact]
     public void CloseDefaultShowAsyncInstallsDialogScopedInitialCloseFocus()
     {
@@ -99,6 +122,38 @@ public sealed class ConsentDialogContractTests
         Assert.Contains("dialog.Opened += Dialog_Opened;", source);
         Assert.Contains("FindCloseButton(current)", source);
         Assert.DoesNotContain("VisualTreeHelper.GetParent(root)", source);
+    }
+
+    // Closed never fires for a dialog that never opens: another dialog stays open past the gate's wait, the presentation
+    // can't show, the call is canceled, or ShowAsync throws. LayoutUpdated reaches every layout pass in the process, so a
+    // description that only Closed releases keeps describing that dialog until PodWin exits.
+    [Fact]
+    public void TheConsentDescriptionIsReleasedOnEveryExitEvenWhenTheDialogNeverOpens()
+    {
+        var source = SourceTree.ReadCode(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var confirm = ExtractMethodBody(source,
+            "public static async Task<bool> ConfirmAsync(");
+
+        var attach = Regex.Match(confirm,
+            @"\busing\s+var\s+\w+\s*=\s*ConsentDescription\.Attach\(dialog,\s*content\);");
+        Assert.True(attach.Success,
+            "ConfirmAsync must hold the ConsentDescription in a using declaration.");
+        // At the top level of the method, so that it ends after the awaited show and also covers a failing prepare callback.
+        var preceding = confirm[..attach.Index];
+        Assert.Equal(1, preceding.Count(c => c == '{') - preceding.Count(c => c == '}'));
+        var prepare = confirm.IndexOf("prepare?.Invoke(dialog);", StringComparison.Ordinal);
+        var show = confirm.IndexOf("await ShowAsync(", StringComparison.Ordinal);
+        Assert.True(attach.Index < prepare && prepare < show,
+            "The using declaration comes before the caller's preparation and the awaited show.");
+
+        var start = source.IndexOf("private sealed class ConsentDescription", StringComparison.Ordinal);
+        var description = source[start..source.IndexOf(
+            "private sealed class InitialCloseFocus", start, StringComparison.Ordinal)];
+        Assert.Matches(@"class ConsentDescription\s*:\s*IDisposable", description);
+        Assert.Matches(@"public void Dispose\(\)\s*=>\s*Unsubscribe\(\);", description);
+        var unsubscribe = ExtractMethodBody(description, "private void Unsubscribe()");
+        foreach (var handler in new[] { "Opened", "LayoutUpdated", "Closed" })
+            Assert.Contains($"dialog.{handler} -= Dialog_{handler};", unsubscribe);
     }
 
     [Fact]
@@ -279,6 +334,32 @@ public sealed class ConsentDialogContractTests
             "ShowOwnedAsync must call prepare?.Invoke(dialog) before ApplyConfirmationButtonResources(dialog).");
         Assert.True(neutral >= 0 && show > neutral,
             "ShowOwnedAsync must call ApplyConfirmationButtonResources(dialog) before await dialog.ShowAsync().");
+    }
+
+    // The dialog of Load archive is shown for its owner, and WinUI gives the first focus to the scrolling area of its content when it
+    // opens. So the presenter holds the focus on Cancel for it, as it does for a consent, but only for a dialog that is shown with a
+    // kind that asks for it and has Cancel as its default. The kind of every other owned dialog is Standard.
+    [Fact]
+    public void ShowOwnedAsyncHoldsTheFocusOnCancelOnlyForADialogOfAKindThatAsksForIt()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var owned = ExtractMethodBody(source,
+            "public static async Task<bool> ShowOwnedAsync<T>(");
+
+        Assert.Matches(
+            @"public static async Task<bool> ShowOwnedAsync<T>\([^{]*bool givesResult = false,\s*" +
+            @"ContentDialogPresentationKind kind = ContentDialogPresentationKind\.Standard\)",
+            source);
+        Assert.Matches(
+            @"using var initialCloseFocus = ContentDialogInitialCloseFocusAttachment\.Attach\(\s*" +
+            @"kind,\s*dialog\.DefaultButton == ContentDialogButton\.Close,\s*" +
+            @"\(\) => InitialCloseFocus\.Attach\(dialog, cancellationToken\)\);",
+            owned);
+        // The hold is in place before the dialog opens, because the first focus is given when it does.
+        Assert.True(
+            owned.IndexOf("using var initialCloseFocus", StringComparison.Ordinal) is var attach and > 0 &&
+            attach < owned.IndexOf("await dialog.ShowAsync();", StringComparison.Ordinal),
+            "ShowOwnedAsync attaches the hold of the focus before it opens the dialog.");
     }
 
     [Fact]
@@ -478,6 +559,101 @@ public sealed class ConsentDialogContractTests
         }
     }
 
+    // The gate measures the end of the text, whatever that is: the last element of the layout, chosen by its place and not by
+    // its name. A gate that measured the end of the list of hosts would open before the sentence about data was in view.
+    [Fact]
+    public void TheGateMeasuresTheLastElementOfTheLayoutAndThatElementIsTheExplanation()
+    {
+        var xaml = XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml");
+        var document = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ConsentLayoutView.xaml"));
+        var panel = Assert.Single(document.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Name") == "RootPanel");
+        var last = panel.Elements().Last();
+
+        Assert.Equal("ExplanationText", (string?)last.Attribute(xaml + "Name"));
+        Assert.Equal("ConsentExplanation", (string?)last.Attribute("AutomationProperties.AutomationId"));
+        Assert.Contains(
+            "internal FrameworkElement EndOfText => (FrameworkElement)RootPanel.Children[RootPanel.Children.Count - 1];",
+            SourceTree.Read(@"src\PodWin.App\ConsentLayoutView.xaml.cs"), StringComparison.Ordinal);
+        // The layout removes parts that a dialog does not have. A control that a caller brings (the choice of a shell) goes in front
+        // of the explanation, so that nothing is added after it and the explanation stays the last element.
+        var code = SourceTree.ReadCode(@"src\PodWin.App\ConsentLayoutView.xaml.cs");
+        Assert.DoesNotMatch(@"RootPanel\.Children\.Add\(", code);
+        foreach (Match insert in Regex.Matches(code, @"RootPanel\.Children\.Insert\((?<at>[^,]+),"))
+            Assert.Equal("RootPanel.Children.IndexOf(ExplanationText)", insert.Groups["at"].Value.Trim());
+    }
+
+    // The part of the gate that WinUI has to run: a text that asks to be read but has no end to measure is not left without a
+    // gate. It keeps its primary button off, so that only Cancel is left.
+    [Fact]
+    public void ATextThatAsksToBeReadButHasNoEndToMeasureKeepsItsPrimaryButtonOff()
+    {
+        var code = SourceTree.ReadCode(@"src\PodWin.App\ConsentReadToEnd.cs");
+        var start = code.IndexOf("public static ConsentReadToEnd? AttachIfRequired(", StringComparison.Ordinal);
+        Assert.True(start >= 0, "AttachIfRequired was not found.");
+        var attach = code[start..code.IndexOf("public void Dispose()", start, StringComparison.Ordinal)];
+
+        Assert.Contains("ConsentReadGating.Decide(content, view is not null)", attach, StringComparison.Ordinal);
+        Assert.Matches(
+            @"case ConsentReadGateMode\.Closed:\s*dialog\.IsPrimaryButtonEnabled\s*=\s*false;\s*return null;", attach);
+        Assert.Matches(
+            @"case ConsentReadGateMode\.Measured:\s*return new ConsentReadToEnd\(dialog, view!, content\);", attach);
+    }
+
+    // A content dialog never scrolls its content, and the consent view scrolls itself only when its parent gives it a height
+    // that ends. A vertical StackPanel does not: it gave the view all the height that it asked for, so at large text the review
+    // of a sandbox trial cut off its command, limits and explanation with nothing to scroll to them, and the two removal
+    // dialogs could do the same. The panel gives each control its own height and the view the rest.
+    [Fact]
+    public void AControlBesideTheConsentViewNeverTakesTheLimitOnItsHeightAway()
+    {
+        var panel = SourceTree.ReadCode(@"src\PodWin.App\ConsentLayout.cs");
+
+        Assert.Matches(@"class ConsentPanel\s*:\s*Grid\b", panel);
+        Assert.DoesNotContain("StackPanel", panel);
+        Assert.Equal(1, Regex.Count(panel, @"GridUnitType\.Star"));
+        Assert.Matches(@"Add\(ConsentLayout\.Build\(content\),\s*new GridLength\(1,\s*GridUnitType\.Star\)\)", panel);
+        Assert.Matches(@"Add\(above,\s*GridLength\.Auto\)", panel);
+        Assert.Matches(@"Add\(control,\s*GridLength\.Auto\)", panel);
+        // The row and the place in the Tab order belong to the view, so a new view takes both of the old one.
+        var show = ExtractMethodBody(panel, "public void Show(ConsentContent content)");
+        Assert.Contains("SetRow(view, viewRow);", show);
+        Assert.Contains("Children[viewIndex] = view;", show);
+
+        foreach (var path in new[]
+                 {
+                     @"src\PodWin.App\HumanSandboxTrialReview.cs", @"src\PodWin.App\ImageMutationDialog.cs",
+                     @"src\PodWin.App\ContainerMutationDialog.cs"
+                 })
+        {
+            var code = SourceTree.ReadCode(path);
+            Assert.Contains("ConsentLayout.Around(", code);
+            Assert.DoesNotContain("StackPanel", code);
+            Assert.DoesNotContain("ConsentLayout.Build(", code);
+        }
+        // Everything else puts the view straight into its dialog, as the content of the dialog with nothing beside it. A control that
+        // belongs with the view goes into the view: the shell choice of the Open shell review sits between the facts and the
+        // explanation, inside the part that scrolls.
+        var builders = Directory.EnumerateFiles(
+                Path.Combine(SourceTree.Root(), "src", "PodWin.App"), "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains(@"\obj\", StringComparison.Ordinal) &&
+                !path.Contains(@"\bin\", StringComparison.Ordinal))
+            .Where(path => Regex.IsMatch(
+                SourceTree.StripCommentsAndLiterals(File.ReadAllText(path)), @"\bConsentLayout\.Build\("))
+            .OrderBy(path => Path.GetFileName(path), StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(
+            ["ConsentLayout.cs", "ContentDialogPresenter.cs", "ShellReviewDialog.cs"],
+            builders.Select(path => Path.GetFileName(path)!).ToArray());
+        foreach (var path in builders.Where(path => Path.GetFileName(path) != "ConsentLayout.cs"))
+        {
+            var code = SourceTree.StripCommentsAndLiterals(File.ReadAllText(path));
+            Assert.Matches(@"Content\s*=\s*ConsentLayout\.Build\(", code);
+            Assert.DoesNotContain("StackPanel", code);
+        }
+    }
+
     [Fact]
     public void ConsentCallersUseTheSharedHelper()
     {
@@ -485,7 +661,7 @@ public sealed class ConsentDialogContractTests
         var networks = SourceTree.Read(@"src\PodWin.App\NetworksPage.xaml.cs");
         var sandbox = SourceTree.Read(@"src\PodWin.App\AgentSandboxes\WinUiSandboxConsent.cs");
 
-        Assert.Contains("SessionConsentText.Connect(", mainWindow);
+        Assert.Contains("SessionConsentText.ConnectOrSwitch(", mainWindow);
         Assert.Contains("SessionConsentText.NetworkRead(", networks);
         Assert.Matches(@"ContentDialogPresenter\.ConfirmAsync\(\s*XamlRoot,", networks);
         Assert.Matches(@"ContentDialogPresenter\.ConfirmAsync\(\s*xamlRoot,", sandbox);

@@ -86,6 +86,7 @@ public sealed partial class PropertyGridControl : UserControl
         value.Style = (Style)Resources[row.IsMonospace
             ? "PropertyGridMonospaceValueStyle"
             : "PropertyGridValueStyle"];
+        ApplyGlyph(root, row);
         AutomationProperties.SetName(value, row.Value);
         AutomationProperties.SetLabeledBy(value, label);
         AutomationProperties.SetAutomationId(label, AutomationIdPrefix + "Label_" + row.Key);
@@ -104,7 +105,9 @@ public sealed partial class PropertyGridControl : UserControl
             : Visibility.Collapsed;
         expander.IsExpanded = false;
         expander.Visibility = isLongValue ? Visibility.Visible : Visibility.Collapsed;
-        value.Visibility = isLongValue ? Visibility.Collapsed : Visibility.Visible;
+        // The value and its state icon are one cell. A long value is shown in the expander instead.
+        if (value.Parent is UIElement valueCell)
+            valueCell.Visibility = isLongValue ? Visibility.Collapsed : Visibility.Visible;
         preview.Text = row.Value;
         longValue.Text = row.Value;
         AutomationProperties.SetName(longValue, row.Value);
@@ -119,6 +122,28 @@ public sealed partial class PropertyGridControl : UserControl
         ToolTipService.SetToolTip(longCopy, row.CopyName);
         longCopy.Tag = row;
         longCopy.Visibility = copyVisible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // An icon and a word say the state together. The icon is text in the icon font, so it grows with the text size as the word
+    // does, and it has a column of its own that only a visible icon fills, so it can't cover the word at any text size. Rows
+    // without a glyph, including recycled ones, keep the plain value.
+    private static void ApplyGlyph(FrameworkElement root, PropertyRow row)
+    {
+        if (root.FindName("PropertyGlyphSuccess") is not TextBlock success ||
+            root.FindName("PropertyGlyphCaution") is not TextBlock caution ||
+            root.FindName("PropertyGlyphCritical") is not TextBlock critical)
+            return;
+        var shown = string.IsNullOrEmpty(row.Glyph) ? null : row.GlyphTone switch
+        {
+            PropertyRowTone.Success => success,
+            PropertyRowTone.Caution => caution,
+            PropertyRowTone.Critical => critical,
+            _ => null
+        };
+        foreach (var icon in new[] { success, caution, critical })
+            icon.Visibility = ReferenceEquals(icon, shown) ? Visibility.Visible : Visibility.Collapsed;
+        if (shown is not null)
+            shown.Text = row.Glyph;
     }
 
     private void Copy_Click(object sender, RoutedEventArgs e)

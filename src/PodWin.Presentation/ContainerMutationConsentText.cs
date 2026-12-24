@@ -19,15 +19,16 @@ public static class ContainerMutationConsentText
         Lifecycle(strings, session, container, ContainerMutationAction.Start);
 
     public static ContainerMutationPrompt Stop(
-        IUiStrings strings, RuntimeSession session, ContainerSummary container) =>
-        Lifecycle(strings, session, container, ContainerMutationAction.Stop);
+        IUiStrings strings, RuntimeSession session, ContainerSummary container, ShellCounts shells = default) =>
+        Lifecycle(strings, session, container, ContainerMutationAction.Stop, shells);
 
     public static ContainerMutationPrompt Restart(
-        IUiStrings strings, RuntimeSession session, ContainerSummary container) =>
-        Lifecycle(strings, session, container, ContainerMutationAction.Restart);
+        IUiStrings strings, RuntimeSession session, ContainerSummary container, ShellCounts shells = default) =>
+        Lifecycle(strings, session, container, ContainerMutationAction.Restart, shells);
 
+    /// <param name="shells">The shells that are open or opening in this container. The confirmation says that they end.</param>
     public static ContainerMutationPrompt Remove(
-        IUiStrings strings, RuntimeSession session, ContainerSummary container)
+        IUiStrings strings, RuntimeSession session, ContainerSummary container, ShellCounts shells = default)
     {
         var running = IsRunning(container);
         var name = DisplayName(container, strings);
@@ -42,9 +43,11 @@ public static class ContainerMutationConsentText
                     new(strings.GetString("ContainersDeleteFieldRunning"),
                         strings.GetString(running ? "ContainersDeleteStateRunning" : "ContainersDeleteStateNotRunning"))
                 ],
-                string.Format(CultureInfo.CurrentCulture,
-                    strings.GetString("ContainersDeleteExplanation"), name,
-                    ContainersViewModel.ShortId(container.Id)),
+                OpenShellText.Append(
+                    string.Format(CultureInfo.CurrentCulture,
+                        strings.GetString("ContainersDeleteExplanation"), name,
+                        ContainersViewModel.ShortId(container.Id)),
+                    OpenShellText.Container(strings, shells)),
                 strings.GetString("ContainersDeleteConfirm"),
                 strings.GetString("ShellDialogCancel"),
                 ConsentTone.Caution),
@@ -54,7 +57,7 @@ public static class ContainerMutationConsentText
 
     private static ContainerMutationPrompt Lifecycle(
         IUiStrings strings, RuntimeSession session, ContainerSummary container,
-        ContainerMutationAction action)
+        ContainerMutationAction action, ShellCounts shells = default)
     {
         var verb = action switch
         {
@@ -73,9 +76,11 @@ public static class ContainerMutationConsentText
                     new(strings.GetString("ContainersActionFieldId"), ContainersViewModel.ShortId(container.Id), true),
                     new(strings.GetString("ConsentFieldSession"), session.Name)
                 ],
-                string.Format(CultureInfo.CurrentCulture,
-                    strings.GetString($"Containers{verb}Explanation"), name,
-                    ContainersViewModel.ShortId(container.Id)),
+                OpenShellText.Append(
+                    string.Format(CultureInfo.CurrentCulture,
+                        strings.GetString($"Containers{verb}Explanation"), name,
+                        ContainersViewModel.ShortId(container.Id)),
+                    action == ContainerMutationAction.Start ? "" : OpenShellText.Container(strings, shells)),
                 strings.GetString($"Containers{verb}Confirm"),
                 strings.GetString("ShellDialogCancel"),
                 ConsentTone.Caution),

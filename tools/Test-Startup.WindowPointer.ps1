@@ -224,14 +224,13 @@ function Read-ElementText($Element) {
         [System.Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(-1)) -join ''
 }
 
-function Save-DetailsScreenshot([string] $Name) {
-    if (-not $EvidenceDirectory) { return }
+function Save-WindowCapture([string] $Path) {
     if (-not ('PodWinDetailsCapture' -as [type])) {
         Add-Type -AssemblyName System.Drawing
         $compiler = [CodeDom.Compiler.CompilerParameters]::new()
         $compiler.GenerateInMemory = $true
         $compiler.TempFiles = [CodeDom.Compiler.TempFileCollection]::new(
-            (Resolve-Path -LiteralPath $EvidenceDirectory).Path, $false)
+            (Resolve-Path -LiteralPath ([System.IO.Path]::GetDirectoryName($Path))).Path, $false)
         Add-Type -CompilerParameters $compiler -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -251,9 +250,14 @@ public static class PodWinDetailsCapture {
             }
         }
         finally { $graphics.ReleaseHdc($dc) }
-        $bitmap.Save((Join-Path $EvidenceDirectory "$Name.png"), [Drawing.Imaging.ImageFormat]::Png)
+        $bitmap.Save($Path, [Drawing.Imaging.ImageFormat]::Png)
     }
     finally { $graphics.Dispose(); $bitmap.Dispose() }
+}
+
+function Save-DetailsScreenshot([string] $Name) {
+    if (-not $EvidenceDirectory) { return }
+    Save-WindowCapture (Join-Path $EvidenceDirectory "$Name.png")
 }
 
 function Initialize-PointerInput {
@@ -431,6 +435,15 @@ function Invoke-PointerDoubleClick([int] $X, [int] $Y) {
         [PodWinSmoke.Pointer]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
         Start-Sleep -Milliseconds 60
     }
+}
+
+function Invoke-PointerWheel([int] $X, [int] $Y, [int] $Notches) {
+    Assert-ForegroundWindow
+    Set-PointerPosition $X $Y
+    # A negative amount scrolls down. mouse_event takes the same bits as an unsigned value.
+    $amount = [BitConverter]::ToUInt32([BitConverter]::GetBytes([int] (120 * $Notches)), 0)
+    [PodWinSmoke.Pointer]::mouse_event(0x0800, 0, 0, $amount, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 60
 }
 
 function Get-RowBodyPointerPoint($Bounds) {

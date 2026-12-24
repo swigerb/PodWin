@@ -12,11 +12,16 @@ public sealed class ReadmeContractTests
     private static readonly (string Fact, string Fragment)[] safetyFacts =
     [
         ("PodWin asks before it changes anything", "PodWin asks before it downloads"),
+        ("two actions don't ask", "The only exception is"),
         ("the consent covers networks too", "volume, or network"),
         ("agent access is off by default", "Agent access is off by default"),
         ("agent access lasts for one launch", "for one launch at a time"),
         ("sandboxes have no network", "networking is off"),
         ("there is no telemetry", "sends no telemetry"),
+        ("PodWin reads only when you ask", "PodWin reads a session only when you ask"),
+        ("live usage is the one read that repeats", "or while live usage is on"),
+        ("live usage is off each time PodWin starts", "Live usage is off each time PodWin starts"),
+        ("live usage asks first", "Live usage is off each time PodWin starts, asks first"),
         ("sandbox isolation is not verified", "isolation has not been independently verified"),
         ("retained disks survive uninstall", "disks stay on your PC if you uninstall"),
     ];
@@ -40,10 +45,16 @@ public sealed class ReadmeContractTests
                      ("agent access for every launch", "for one launch at a time", "for every launch"),
                      ("sandbox networking on", "networking is off", "networking is on"),
                      ("telemetry sent", "sends no telemetry", "sends telemetry"),
+                     ("reading in the background", "reads a session only when you ask", "reads a session in the background"),
+                     ("a second repeating read", "or while live usage is on", "or while live usage or events are on"),
+                     ("live usage on at every start", "Live usage is off each time PodWin starts", "Live usage is on each time PodWin starts"),
+                     ("live usage off only until its first start", "Live usage is off each time PodWin starts", "Live usage is off until you start it"),
+                     ("live usage without asking", "starts, asks first", "starts, never asks"),
                      ("PodWin never asks", "PodWin asks before it downloads", "PodWin never asks before it downloads"),
                      ("network consent dropped", "volume, or network", "or volume"),
                      ("an exception the app does not have", "**Stop sandbox**", "**Stop container**"),
                      ("a one-click stop left out", "**Kill Switch**", "the switch"),
+                     ("no exception at all", "The only exception is", "There is no exception to"),
                      ("isolation verified", "has not been independently verified", "has been independently verified"),
                      ("disks deleted", "stay on your PC if you uninstall", "are deleted if you uninstall"),
                  })
@@ -52,6 +63,33 @@ public sealed class ReadmeContractTests
             Assert.NotEqual(readme, mutant);
             Assert.True(Record.Exception(() => AssertSafetyFacts(mutant)) is Xunit.Sdk.XunitException,
                 $"The flipped README fact '{name}' was accepted.");
+        }
+    }
+
+    // Live usage is the one read that PodWin repeats by itself. The README gives its longest time, and the guide says every
+    // way that ends it earlier, so a new stop reason or a changed limit fails here until the texts say it too.
+    [Fact]
+    public void TheGuideNamesEveryWayLiveUsageStopsByItselfAndTheReadmeItsLongestTime()
+    {
+        var guide = Flat(Read(Path.Combine("docs", "user-guide.rst")));
+        var minutes = (int)LiveStatsSession.InactivityLimit.TotalMinutes;
+        var words = new Dictionary<LiveStopReason, string>
+        {
+            [LiveStopReason.DialogClosed] = "close the dialog, minimize the window",
+            [LiveStopReason.WindowMinimized] = "minimize the window, a reading fails",
+            [LiveStopReason.SessionChanged] = "you change or lose the session",
+            [LiveStopReason.ReadingFailed] = "a reading fails, you change",
+            [LiveStopReason.Inactive] = $"you give no input for {minutes} minutes",
+        };
+        Assert.Contains(
+            $"Live usage is off each time PodWin starts, asks first, and ends after {minutes} minutes without input at the latest.",
+            Flat(Read("README.rst")), StringComparison.Ordinal);
+
+        // The person's own Stop is not "by itself".
+        foreach (var reason in Enum.GetValues<LiveStopReason>().Where(reason => reason != LiveStopReason.Person))
+        {
+            Assert.True(words.TryGetValue(reason, out var fragment), $"The guide must say when {reason} stops live usage.");
+            Assert.Contains(fragment, guide, StringComparison.Ordinal);
         }
     }
 
@@ -73,8 +111,9 @@ public sealed class ReadmeContractTests
         Assert.Equal(callers.Length, oneClickStopLabels.Length);
     }
 
-    // The setup card offers Create session first. Its one consent creates the session, checks it and connects. If the
-    // card stays open, it offers Check state, then Connect. Pull image… appears only after the connection.
+    // The setup card offers Create session first. Its one consent creates the session, checks it and connects. If a step
+    // fails, the card itself offers the next action, and the guide names both. Pull image… appears only after the
+    // connection. The first app is a starter that keeps running, so one flow leads from it to its web page.
     [Fact]
     public void GetStartedNamesTheAppsRealButtonsInTheOrderYouPressThem()
     {
@@ -84,18 +123,18 @@ public sealed class ReadmeContractTests
             Bold(CardButton(FirstRunSessionSetupState.None, FirstRunSetupAction.Create)),
             Bold(Label("SessionSetupDialog.PrimaryButtonText")),
             Bold(Label("SessionLaunchCreateConnectConfirm")),
-            Bold(CardButton(FirstRunSessionSetupState.Started, FirstRunSetupAction.CheckState)),
-            Bold(CardButton(FirstRunSessionSetupState.Running, FirstRunSetupAction.Connect)),
             Bold(Label("ImagesPullOpenIdleLabel")),
-            Bold(Label("ImagePullDialog.PrimaryButtonText")),
-            Bold(Label("ImagePullConfirmButton")),
-            Bold(Label("ImagePullRefresh.Content")),
-            Bold(Label("ImageRunAction.Text")),
-            Bold(Label("ContainerRunPublish.Header")),
-            Bold(Label("ContainerRunDialog.PrimaryButtonText")),
-            Bold(Label("ContainerRunConsentPrimary")),
+            Bold(Label("ImagePickerSourceStarters")),
+            Bold(Label("StarterLaunchPullAndRunText")),
             Bold(Label("ContainerRunResultOpenInBrowser")));
-        Assert.Contains(Bold(CardButton(FirstRunSessionSetupState.Retained, FirstRunSetupAction.Reconnect)), steps);
+        var guide = Flat(Read(Path.Combine("docs", "user-guide.rst")));
+        Assert.Contains(Bold(CardButton(FirstRunSessionSetupState.VerifyFailed, FirstRunSetupAction.CheckAndConnect)), guide,
+            StringComparison.Ordinal);
+        Assert.Contains(Bold(CardButton(FirstRunSessionSetupState.ReadFailed, FirstRunSetupAction.Connect)), guide,
+            StringComparison.Ordinal);
+        AssertInOrder(steps,
+            Bold(CardButton(FirstRunSessionSetupState.Retained, FirstRunSetupAction.Reconnect)),
+            Bold(Label("SessionLaunchReconnectConnectConfirm")));
     }
 
     private static void AssertSafetyFacts(string readme)

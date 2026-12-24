@@ -5,6 +5,9 @@ namespace PodWin.Core.Tests;
 
 public sealed class ImagePullTests
 {
+    private static readonly RuntimeSession session = new(70, "PodWin");
+    private readonly OutcomeBannerViewModel outcome = new(LocalizationTests.English);
+
     [Theory]
     [InlineData("alpine")]
     [InlineData("docker.io/library/alpine:latest")]
@@ -100,9 +103,9 @@ public sealed class ImagePullTests
     [Fact]
     public async Task PublicPullDisplaysOnlyLatestProgressAndNativeCompletionControlsSuccess()
     {
-        var model = new ImagePullViewModel(LocalizationTests.English) { HasRunningOwner = true };
+        var model = new ImagePullViewModel(LocalizationTests.English, outcome) { HasRunningOwner = true };
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var pending = model.RunAsync((progress, _) =>
+        var pending = model.RunAsync(session, (progress, _) =>
         {
             for (var index = 0; index < 10000; index++)
                 progress.Report(ImagePullProgress.FromNative(3, (ulong)index, 0));
@@ -118,24 +121,51 @@ public sealed class ImagePullTests
         Assert.False(model.CanPull);
         Assert.Equal("Pulling…", model.OpenButtonText);
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            model.RunAsync((_, _) => Task.CompletedTask, CancellationToken.None));
+            model.RunAsync(session, (_, _) => Task.CompletedTask, CancellationToken.None));
         completion.SetResult();
         await pending;
         model.UpdateProgress();
-        Assert.Contains("Image pull completed", model.Status);
+        Assert.Equal("Image pulled", outcome.Title);
         Assert.False(model.IsPulling);
         Assert.True(model.CanPull);
         Assert.Equal("Pull image…", model.OpenButtonText);
     }
 
     [Fact]
+    public async Task TheStatusNamesItsPhaseSoAMovingByteCountIsNotAnnouncedEachTime()
+    {
+        var model = new ImagePullViewModel(LocalizationTests.English, outcome) { HasRunningOwner = true };
+        Assert.Equal("", model.StatusPhase);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        IProgress<ImagePullProgress>? updates = null;
+        var pending = model.RunAsync(session, (progress, _) => { updates = progress; return completion.Task; },
+            CancellationToken.None);
+        Assert.Equal("Starting", model.StatusPhase);
+
+        updates!.Report(ImagePullProgress.FromNative(6, 1024, 2048));
+        model.UpdateProgress();
+        var earlier = model.Status;
+        updates.Report(ImagePullProgress.FromNative(6, 2048, 4096));
+        model.UpdateProgress();
+        Assert.NotEqual(earlier, model.Status);
+        Assert.Equal("Pulling", model.StatusPhase);
+
+        model.CancelCommand.Execute(null);
+        Assert.Equal("Canceling", model.StatusPhase);
+
+        completion.SetResult();
+        await pending;
+        Assert.Equal("", model.StatusPhase);
+    }
+
+    [Fact]
     public async Task CancellationKeepsBusyUntilSettledAndDoesNotClaimSuccess()
     {
-        var model = new ImagePullViewModel(LocalizationTests.English);
+        var model = new ImagePullViewModel(LocalizationTests.English, outcome);
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         IProgress<ImagePullProgress>? updates = null;
         var cancelCalls = 0;
-        var pending = model.RunAsync((progress, token) =>
+        var pending = model.RunAsync(session, (progress, token) =>
         {
             updates = progress;
             return ImagePullCompletion.WaitAsync(completion.Task, () => cancelCalls++, token);
@@ -149,24 +179,24 @@ public sealed class ImagePullTests
         Assert.Equal(1, cancelCalls);
         completion.SetResult();
         await pending;
-        Assert.Contains("may have been pulled", model.Status);
+        Assert.Contains("may already have been pulled", outcome.Message);
         Assert.False(model.IsPulling);
     }
 
     [Fact]
     public async Task FailureIsNotEmptySuccessAndLifetimeCancellationIsPropagated()
     {
-        var model = new ImagePullViewModel(LocalizationTests.English);
+        var model = new ImagePullViewModel(LocalizationTests.English, outcome);
         var failure = new ImagePullException(unchecked((int)0x81234567));
-        await model.RunAsync((_, _) => Task.FromException(failure), CancellationToken.None);
-        Assert.Contains("Image pull failed", model.Status);
+        await model.RunAsync(session, (_, _) => Task.FromException(failure), CancellationToken.None);
+        Assert.Equal("Image not pulled", outcome.Title);
         Assert.Contains("0x81234567", failure.Message);
         Assert.Contains("registry", failure.Message);
         Assert.Null(failure.InnerException);
 
         using var cancellation = new CancellationTokenSource();
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var pending = model.RunAsync((_, token) =>
+        var pending = model.RunAsync(session, (_, token) =>
             ImagePullCompletion.WaitAsync(completion.Task, () => { }, token), cancellation.Token);
         cancellation.Cancel();
         Assert.False(pending.IsCompleted);
@@ -180,29 +210,29 @@ public sealed class ImagePullTests
     [InlineData("alpine", ImagePullDraftIssue.None)]
     public void CheckDraftClassifiesTheReferenceWithoutStartingAPull(string reference, ImagePullDraftIssue expected)
     {
-        var model = new ImagePullViewModel(LocalizationTests.English) { Reference = reference, HasRunningOwner = true };
+        var model = new ImagePullViewModel(LocalizationTests.English, outcome) { Reference = reference, HasRunningOwner = true };
 
         Assert.Equal(expected, model.CheckDraft());
         Assert.False(model.IsPulling);
-        Assert.Equal(ImagePullOutcome.None, model.Outcome);
+        Assert.False(outcome.IsOpen);
     }
 
     [Fact]
     public void CheckDraftRefusesAllTagsForAnyReferenceWithoutStartingAPull()
     {
-        var model = new ImagePullViewModel(LocalizationTests.English) { Reference = "alpine", AllTags = true, HasRunningOwner = true };
+        var model = new ImagePullViewModel(LocalizationTests.English, outcome) { Reference = "alpine", AllTags = true, HasRunningOwner = true };
 
         Assert.Equal(ImagePullDraftIssue.InvalidReference, model.CheckDraft());
         Assert.False(model.IsPulling);
-        Assert.Equal(ImagePullOutcome.None, model.Outcome);
+        Assert.False(outcome.IsOpen);
     }
 
     [Fact]
     public async Task ResetIfIdleKeepsTheDraftWhilePullIsInFlight()
     {
-        var model = new ImagePullViewModel(LocalizationTests.English) { Reference = "alpine", AllTags = false, HasRunningOwner = true };
+        var model = new ImagePullViewModel(LocalizationTests.English, outcome) { Reference = "alpine", AllTags = false, HasRunningOwner = true };
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var pending = model.RunAsync((_, _) => completion.Task, CancellationToken.None);
+        var pending = model.RunAsync(session, (_, _) => completion.Task, CancellationToken.None);
 
         model.ResetIfIdle();
 
@@ -213,14 +243,15 @@ public sealed class ImagePullTests
         await pending;
         model.ResetIfIdle();
 
+        // Only the draft is dropped. The result has its own session and decides for itself.
         Assert.Equal("", model.Reference);
-        Assert.Equal(ImagePullOutcome.None, model.Outcome);
+        Assert.Equal("Image pulled", outcome.Title);
     }
 
     [Fact]
     public void PullAvailabilityRequiresProvenRunningOwnerAndStartsUnavailable()
     {
-        var model = new ImagePullViewModel(LocalizationTests.English);
+        var model = new ImagePullViewModel(LocalizationTests.English, outcome);
         Assert.False(model.CanPull);
         Assert.Equal(model.UnavailableMessage, model.Status);
         model.HasRunningOwner = true;
@@ -232,7 +263,7 @@ public sealed class ImagePullTests
     [Fact]
     public void AccentReadinessTracksTheOwnerWithoutFollowingTransientRuntimeBusyState()
     {
-        var model = new ImagePullViewModel(LocalizationTests.English);
+        var model = new ImagePullViewModel(LocalizationTests.English, outcome);
         model.IsOwnerRunning = true;
         model.HasRunningOwner = false;
 
@@ -250,10 +281,10 @@ public sealed class ImagePullTests
     [Fact]
     public async Task OwnerLossDuringPullStillAllowsSettledCancellationAndKeepsPullUnavailable()
     {
-        var model = new ImagePullViewModel(LocalizationTests.English) { HasRunningOwner = true };
+        var model = new ImagePullViewModel(LocalizationTests.English, outcome) { HasRunningOwner = true };
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var cancelCalls = 0;
-        var pending = model.RunAsync((_, token) =>
+        var pending = model.RunAsync(session, (_, token) =>
             ImagePullCompletion.WaitAsync(completion.Task, () => cancelCalls++, token), CancellationToken.None);
         model.HasRunningOwner = false;
         model.CancelCommand.Execute(null);
@@ -262,8 +293,8 @@ public sealed class ImagePullTests
         Assert.False(model.CanPull);
         completion.SetResult();
         await pending;
-        Assert.Contains("may have been pulled", model.Status);
-        Assert.DoesNotContain("completed", model.Status);
+        Assert.Contains("may already have been pulled", outcome.Message);
+        Assert.DoesNotContain("Image pulled", outcome.Title);
         Assert.False(model.IsPulling);
         Assert.False(model.CanPull);
     }
@@ -271,12 +302,12 @@ public sealed class ImagePullTests
     [Fact]
     public async Task FailedPullSettlesAndAllowsRetryOnlyWithRunningOwner()
     {
-        var model = new ImagePullViewModel(LocalizationTests.English) { HasRunningOwner = true };
-        await model.RunAsync((_, _) => throw new InvalidOperationException("consent changed"), CancellationToken.None);
-        Assert.Contains("Image pull failed", model.Status);
+        var model = new ImagePullViewModel(LocalizationTests.English, outcome) { HasRunningOwner = true };
+        await model.RunAsync(session, (_, _) => throw new InvalidOperationException("consent changed"), CancellationToken.None);
+        Assert.Contains("Check the image name and tag", outcome.Message);
         Assert.False(model.IsPulling);
-        Assert.True(model.IsOutcomeBannerVisible);
-        Assert.Equal("Operation failed", model.OutcomeTitle);
+        Assert.True(outcome.IsOpen);
+        Assert.Equal("Image not pulled", outcome.Title);
         Assert.True(model.CanPull);
         model.HasRunningOwner = false;
         Assert.False(model.CanPull);
@@ -284,31 +315,36 @@ public sealed class ImagePullTests
 
     [Theory]
     [MemberData(nameof(PullFailureMessages))]
-    public async Task FailedPullPreservesSpecificOperationFailureMessages(Exception failure, string expected)
+    public async Task FailedPullSaysWhatWentWrongAndAsksForARead(Exception failure, OutcomeSeverity severity, string expected)
     {
-        var model = new ImagePullViewModel(LocalizationTests.English) { HasRunningOwner = true };
+        var model = new ImagePullViewModel(LocalizationTests.English, outcome) { Reference = "alpine", HasRunningOwner = true };
 
-        await model.RunAsync((_, _) => Task.FromException(failure), CancellationToken.None);
+        await model.RunAsync(session, (_, _) => Task.FromException(failure), CancellationToken.None);
 
-        Assert.Equal(expected, model.Status);
-        Assert.Equal(ImagePullOutcome.Failed, model.Outcome);
+        Assert.Equal(severity, outcome.Severity);
+        Assert.StartsWith(expected, outcome.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("private", outcome.Message, StringComparison.Ordinal);
+        Assert.True(outcome.OffersRefresh);
     }
 
-    public static TheoryData<Exception, string> PullFailureMessages => new()
+    // A timeout or an unreadable answer proves nothing, so those results are unknown and never called failures.
+    public static TheoryData<Exception, OutcomeSeverity, string> PullFailureMessages => new()
     {
-        { new UnauthorizedAccessException(), "Access was denied. Review permissions with your administrator before trying again. PodWin will not elevate." },
-        { new TimeoutException(), "The operation did not finish in time. Its outcome is unknown. Refresh the exact session before deciding whether to retry." },
-        { new IOException(), "PodWin could not complete the input or output operation. Choose Discover and reconnect to the exact session before trying again." },
-        { new WslcCommandException(5, "private stderr"), "WSLc reported a failure. Its outcome is unknown. Refresh the exact session before deciding whether to retry." },
+        { new UnauthorizedAccessException(), OutcomeSeverity.Error, "Access was denied. Review permissions with your administrator before trying again. PodWin will not elevate." },
+        { new TimeoutException(), OutcomeSeverity.Warning, "PodWin couldn't confirm what happened to alpine. Check the list before you continue." },
+        { new IOException(), OutcomeSeverity.Error, "PodWin could not complete the input or output operation." },
+        { new WslcCommandException(5, "private stderr"), OutcomeSeverity.Warning, "PodWin couldn't confirm what happened to alpine." },
+        { new InvalidDataException("private payload"), OutcomeSeverity.Warning, "PodWin couldn't confirm what happened to alpine." },
+        { new ImagePullException(unchecked((int)0x80070057)), OutcomeSeverity.Error, "Check the image name and tag" },
     };
 
     [Fact]
     public async Task CancelRequestDisablesCancelButKeepsOutcomeUnknownUntilNativeSettles()
     {
-        var model = new ImagePullViewModel(LocalizationTests.English) { HasRunningOwner = true };
+        var model = new ImagePullViewModel(LocalizationTests.English, outcome) { HasRunningOwner = true };
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var cancelCalls = 0;
-        var pending = model.RunAsync((_, token) =>
+        var pending = model.RunAsync(session, (_, token) =>
             ImagePullCompletion.WaitAsync(completion.Task, () => cancelCalls++, token), CancellationToken.None);
 
         model.CancelCommand.Execute(null);
@@ -316,14 +352,13 @@ public sealed class ImagePullTests
         Assert.True(model.IsCancelRequested);
         Assert.False(model.CanCancel);
         Assert.True(model.IsPulling);
-        Assert.Equal(ImagePullOutcome.None, model.Outcome);
-        Assert.False(model.HasOutcome);
+        Assert.False(outcome.IsOpen);
 
         completion.SetResult();
         await pending;
-        Assert.Equal(ImagePullOutcome.Canceled, model.Outcome);
-        Assert.Equal("Cancellation finished", model.OutcomeTitle);
-        Assert.Contains("may have been pulled", model.Status);
+        Assert.Equal(OutcomeSeverity.Warning, outcome.Severity);
+        Assert.Equal("Pull canceled", outcome.Title);
+        Assert.Contains("may already have been pulled", outcome.Message);
         Assert.False(model.IsPulling);
         Assert.False(model.IsCancelRequested);
         Assert.False(model.CanCancel);
@@ -332,70 +367,58 @@ public sealed class ImagePullTests
     [Fact]
     public async Task OutcomeFollowsNativeResultAndResetsOnTheNextPull()
     {
-        var model = new ImagePullViewModel(LocalizationTests.English) { HasRunningOwner = true };
-        Assert.False(model.IsOutcomeBannerVisible);
-        Assert.False(model.IsActivityVisible);
+        var model = new ImagePullViewModel(LocalizationTests.English, outcome) { HasRunningOwner = true };
+        Assert.False(outcome.IsOpen);
 
-        await model.RunAsync((_, _) => Task.CompletedTask, CancellationToken.None);
-        Assert.Equal(ImagePullOutcome.Succeeded, model.Outcome);
-        Assert.Equal("Pull completed", model.OutcomeTitle);
-        Assert.False(model.IsStatusVisible);
+        await model.RunAsync(session, (_, _) => Task.CompletedTask, CancellationToken.None);
+        Assert.Equal(OutcomeSeverity.Success, outcome.Severity);
+        Assert.Equal("Image pulled", outcome.Title);
         Assert.False(model.IsPulling);
-        Assert.True(model.IsOutcomeBannerVisible);
-        Assert.True(model.IsActivityVisible);
+        Assert.True(outcome.IsOpen);
 
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var pending = model.RunAsync((_, token) =>
+        var pending = model.RunAsync(session, (_, token) =>
             ImagePullCompletion.WaitAsync(completion.Task, () => { }, token), CancellationToken.None);
-        Assert.Equal(ImagePullOutcome.None, model.Outcome);
-        Assert.True(model.IsStatusVisible);
+        Assert.False(outcome.IsOpen);
         Assert.True(model.IsPulling);
-        Assert.False(model.IsOutcomeBannerVisible);
-        Assert.True(model.IsActivityVisible);
+        Assert.False(outcome.IsOpen);
         completion.SetException(new InvalidOperationException("registry rejected the reference"));
         await pending;
-        Assert.Equal(ImagePullOutcome.Failed, model.Outcome);
-        Assert.Equal("Operation failed", model.OutcomeTitle);
-        Assert.True(model.IsOutcomeBannerVisible);
-        Assert.True(model.IsActivityVisible);
+        Assert.Equal(OutcomeSeverity.Error, outcome.Severity);
+        Assert.Equal("Image not pulled", outcome.Title);
+        Assert.True(outcome.IsOpen);
 
         using var cancellation = new CancellationTokenSource();
         var second = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var lifetime = model.RunAsync((_, token) =>
+        var lifetime = model.RunAsync(session, (_, token) =>
             ImagePullCompletion.WaitAsync(second.Task, () => { }, token), cancellation.Token);
         cancellation.Cancel();
         second.SetResult();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => lifetime);
-        Assert.Equal(ImagePullOutcome.Canceled, model.Outcome);
-        Assert.Equal("Cancellation finished", model.OutcomeTitle);
-        Assert.True(model.IsOutcomeBannerVisible);
-        Assert.True(model.IsActivityVisible);
+        // The window is closing, so there is nobody to show a result to.
+        Assert.False(outcome.IsOpen);
+        Assert.True(model.IsIdle);
     }
 
     [Fact]
     public async Task IdleReferenceEditClearsThePreviousResult()
     {
-        var model = new ImagePullViewModel(LocalizationTests.English)
+        var model = new ImagePullViewModel(LocalizationTests.English, outcome)
         {
             HasRunningOwner = true,
             Reference = "docker.io/library/alpine:latest",
         };
         var calls = 0;
-        await model.RunAsync((_, _) => { calls++; return Task.CompletedTask; }, CancellationToken.None);
-        var succeeded = model.Status;
-        Assert.Equal(ImagePullOutcome.Succeeded, model.Outcome);
+        await model.RunAsync(session, (_, _) => { calls++; return Task.CompletedTask; }, CancellationToken.None);
+        Assert.Equal(OutcomeSeverity.Success, outcome.Severity);
         Assert.Equal(1, calls);
 
         model.Reference = "INVALID REF";
-        Assert.Equal(ImagePullOutcome.None, model.Outcome);
-        Assert.False(model.HasOutcome);
-        Assert.True(model.IsStatusVisible);
-        Assert.NotEqual(succeeded, model.Status);
-        Assert.Equal(model.UnavailableMessage, model.Status);
+        Assert.False(outcome.IsOpen);
         Assert.Equal(1, calls);
 
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var pending = model.RunAsync((_, token) =>
+        var pending = model.RunAsync(session, (_, token) =>
         {
             calls++;
             return ImagePullCompletion.WaitAsync(completion.Task, () => { }, token);
@@ -403,7 +426,7 @@ public sealed class ImagePullTests
         var pendingStatus = model.Status;
         model.Reference = "docker.io/library/busybox:latest";
         Assert.True(model.IsPulling);
-        Assert.Equal(ImagePullOutcome.None, model.Outcome);
+        Assert.False(outcome.IsOpen);
         Assert.Equal(pendingStatus, model.Status);
         completion.SetResult();
         await pending;
@@ -413,18 +436,18 @@ public sealed class ImagePullTests
     [Fact]
     public async Task FaultAfterCancelRequestReportsFailure()
     {
-        var model = new ImagePullViewModel(LocalizationTests.English) { HasRunningOwner = true };
+        var model = new ImagePullViewModel(LocalizationTests.English, outcome) { HasRunningOwner = true };
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var pending = model.RunAsync((_, token) =>
+        var pending = model.RunAsync(session, (_, token) =>
             ImagePullCompletion.WaitAsync(completion.Task, () => { }, token), CancellationToken.None);
         model.CancelCommand.Execute(null);
         Assert.True(model.IsCancelRequested);
 
         completion.SetException(new InvalidOperationException("native pull faulted during cancellation"));
         await pending;
-        Assert.Equal(ImagePullOutcome.Failed, model.Outcome);
-        Assert.Equal("Operation failed", model.OutcomeTitle);
-        Assert.True(model.IsOutcomeBannerVisible);
+        Assert.Equal(OutcomeSeverity.Error, outcome.Severity);
+        Assert.Equal("Image not pulled", outcome.Title);
+        Assert.True(outcome.IsOpen);
         Assert.False(model.IsPulling);
         Assert.False(model.CanCancel);
     }

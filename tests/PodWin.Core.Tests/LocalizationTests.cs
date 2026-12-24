@@ -22,11 +22,12 @@ public sealed class LocalizationTests
     private static readonly Dictionary<string, string[]> intentionallyIdenticalResourceKeys = new()
     {
         ["de-DE"] = [
+            "SandboxPresetNameGitHubDocs",
             "EnvironmentImagesLabel.Text", "EnvironmentVolumesLabel.Text", "EnvironmentDiagnosticsChannelStore", "VolumesColumnName.Text",
             "VolumesRowDetails.Content", "VolumesRowDetails.AutomationProperties.Name", "VolumesDeleteFieldVolume", "VolumeDetailsPropertyName",
             "VolumeDetailsLabelsLabel.Text", "SessionSetupName.PlaceholderText", "SessionSetupCpu.Header", "ShellNavImages.Content",
             "ShellNavImages.AutomationProperties.Name", "ShellNavVolumes.Content", "ShellNavVolumes.AutomationProperties.Name", "ShellNavCompose.Content",
-            "ShellNavCompose.AutomationProperties.Name", "ShellPaneFooterChannelStore", "DiscoveryNoticeWithHResult", "ShellRuntimeVersion",
+            "ShellNavCompose.AutomationProperties.Name", "ShellPaneFooterFree.Text", "ShellPaneFooterChannelStore", "DiscoveryNoticeWithHResult", "ShellRuntimeVersion",
             "CommandPaletteImages", "CommandPaletteVolumes", "CommandPaletteCompose", "AgentSandboxIdName",
             "AgentSandboxContainerIdName", "AgentSandboxIdLabel.Text", "AgentSandboxContainerIdLabel.Text", "CommandPaletteImageTitle",
             "LaunchAtSignInConsentBadge", "AboutAppName", "AboutVersionLine", "PodWinChannelStore",
@@ -37,10 +38,14 @@ public sealed class LocalizationTests
             "ImageTagTarget.PlaceholderText", "ImageDetailsOverviewTagsLabel", "ImagesMutationFieldTarget", "ImagesMutationFieldTargets",
             "ContainersRowFacts", "ContainersRowPorts", "ImagePullReference.PlaceholderText", "NetworksColumnName.Text",
             "ConsentFieldCpus", "AgentSandboxFieldContainer", "AgentSandboxFieldImage", "CommandPaletteGroupImages",
-            "ImageDetailsConfigurationEntrypointLabel", "ImageDetailsConfigurationLabelsLabel", "ImageDetailsConfigurationVolumesLabel", "AgentSandboxesRawClientConfiguration.OffContent",
-            "ShellUpdateDownloadSourceEffect", "ContainerRunFieldImage", "ContainerRunFieldName", "ContainerRunImageLabel.Text"
+            "ImageDetailsConfigurationEntrypointLabel", "ImageDetailsConfigurationLabelsLabel", "ImageDetailsConfigurationVolumesLabel",
+            "ShellUpdateDownloadSourceEffect", "ContainerRunFieldImage", "ContainerRunFieldName", "ContainerRunImageLabel.Text",
+            "StorageSandboxTitle", "RetainedSandboxBatchFieldSandbox", "NetworksAttachFieldContainer", "NetworksAttachFieldAlias",
+            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay", "ImagePickerTagList.AutomationProperties.Name",
+            "ImageLoadFactFormat", "ImageLoadFactSystem", "ImageLoadFactTags"
         ],
         ["es-ES"] = [
+            "SandboxPresetNameGitHubDocs",
             "EnvironmentDiagnosticsChannelDirect", "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "SessionSetupCpu.Header",
             "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text", "ShellNavContainers.AutomationProperties.HelpText", "ShellNavImages.AutomationProperties.HelpText",
             "ShellNavVolumes.AutomationProperties.HelpText", "ShellNavNetworks.AutomationProperties.HelpText", "ShellNavCompose.Content", "ShellNavCompose.AutomationProperties.Name",
@@ -51,13 +56,15 @@ public sealed class LocalizationTests
             "PodWinChannelDirect", "PodWinChannelStore", "AboutLicenseName", "AboutStoreLink.Content",
             "AboutStoreWebLink.Content", "AboutWebsiteLink.Content", "PublishedPortHttpScheme.Content", "PublishedPortHttpsScheme.Content",
             "ImageTagTarget.PlaceholderText", "ImageDetailsSizeFormat", "ImagePullReference.PlaceholderText", "ConsentFieldCpus",
-            "AgentSandboxValueBytes", "CommandPaletteShortcut", "CommandPaletteShortcutComma", "AgentSandboxesRawClientConfiguration.OffContent",
-            "AboutLegalGroup.Text", "ShellUpdateDownloadSourceEffect"
+            "AgentSandboxValueBytes", "CommandPaletteShortcut", "CommandPaletteShortcutComma",
+            "AboutLegalGroup.Text", "ShellUpdateDownloadSourceEffect", "NetworksAttachFieldAlias",
+            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay"
         ],
         ["fr-FR"] = [
+            "SandboxPresetNameGitHubDocs",
             "EnvironmentImageCount", "EnvironmentImageCountOne", "EnvironmentImagesLabel.Text", "EnvironmentVolumesLabel.Text",
             "EnvironmentDiagnosticsChannelDirect", "EnvironmentDiagnosticsChannelStore", "VolumesColumnActions.Text", "VolumesDeleteFieldVolume",
-            "VolumeDetailsOptionsLabel.Text", "SessionSetupName.PlaceholderText", "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellNavContainers.AutomationProperties.HelpText",
+            "VolumeDetailsOptionsLabel.Text", "SessionSetupName.PlaceholderText", "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text", "ShellNavContainers.AutomationProperties.HelpText",
             "ShellNavImages.Content", "ShellNavImages.AutomationProperties.Name", "ShellNavImages.AutomationProperties.HelpText", "ShellNavVolumes.Content",
             "ShellNavVolumes.AutomationProperties.Name", "ShellNavVolumes.AutomationProperties.HelpText", "ShellNavNetworks.AutomationProperties.HelpText", "ShellNavCompose.Content",
             "ShellNavCompose.AutomationProperties.Name", "ShellNavEnvironment.AutomationProperties.HelpText", "AgentSandboxesNavigation.AutomationProperties.HelpText", "ShellPaneFooterFree.Text",
@@ -75,20 +82,25 @@ public sealed class LocalizationTests
             "ImageDetailsOverviewArchitectureLabel", "ImageDetailsOverviewParentLabel", "ImagesMutationFieldTarget", "ImagesMutationFieldTargets",
             "ContainersRowAccessibleName", "ImagePullReference.PlaceholderText", "NetworksColumnActions.Text", "ConsentFieldSession",
             "AgentSandboxFieldImage", "CommandPaletteGroupPages", "CommandPaletteGroupActions", "CommandPaletteGroupImages",
-            "CommandPaletteShortcut", "CommandPaletteShortcutComma", "ImageDetailsConfigurationVolumesLabel", "AgentSandboxesRawClientConfiguration.OffContent",
+            "CommandPaletteShortcut", "CommandPaletteShortcutComma", "ImageDetailsConfigurationVolumesLabel",
             "ShellUpdateDownloadSourceEffect", "SandboxDestinationFieldDestination", "ContainerRunFieldImage", "ContainerRunFieldCommand",
-            "ContainerRunImageLabel.Text", "ContainerRunArguments.Header"
+            "ContainerRunImageLabel.Text", "ContainerRunArguments.Header", "StorageTotal", "NetworksAttachFieldAlias",
+            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay",
+            "ImagePickerWindowMinute", "ImagePickerWindowMinutes",
+            "ImageLoadFactFormat", "ImageLoadRowSession"
         ],
         ["ja-JP"] = [
+            "SandboxPresetNameGitHubDocs",
             "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text",
             "ShellNavContainers.AutomationProperties.HelpText", "ShellNavImages.AutomationProperties.HelpText", "ShellNavVolumes.AutomationProperties.HelpText", "ShellNavNetworks.AutomationProperties.HelpText",
             "ShellNavCompose.Content", "ShellNavCompose.AutomationProperties.Name", "ShellNavEnvironment.AutomationProperties.HelpText", "AgentSandboxesNavigation.AutomationProperties.HelpText",
-            "ShellPaneFooterChannelStore", "DiscoveryNoticeWithHResult", "ShellNavSettingsHelpText", "ShellRuntimeVersion",
+            "ShellPaneFooterFree.Text", "ShellPaneFooterChannelStore", "DiscoveryNoticeWithHResult", "ShellNavSettingsHelpText", "ShellRuntimeVersion",
             "CommandPaletteCompose", "LaunchAtSignInConsentBadge", "AboutAppName", "PodWinChannelStore",
             "AboutLicenseName", "AboutStoreLink.Content", "AboutStoreWebLink.Content", "AboutWebsiteLink.Content",
             "ContainerLogsStdoutLabel", "ContainerLogsStderrLabel", "PublishedPortHttpScheme.Content", "PublishedPortHttpsScheme.Content",
             "ImageTagTarget.PlaceholderText", "ImagePullReference.PlaceholderText", "CommandPaletteShortcut", "CommandPaletteShortcutComma",
-            "AgentSandboxesRawClientConfiguration.OffContent", "ShellUpdateDownloadSourceEffect"
+            "ShellUpdateDownloadSourceEffect",
+            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay"
         ],
     };
 
@@ -217,6 +229,123 @@ public sealed class LocalizationTests
 
             Assert.Equal(value, actual);
         }
+    }
+
+    // Text that tells people to choose a button must use the name that the button shows in their language.
+    [Theory]
+    [InlineData("PrerequisiteCheckAgain.Content")]
+    [InlineData("OwnedSessionObserveButton.Content")]
+    [InlineData("SessionLaunchReconnectButton.Content")]
+    [InlineData("SessionLaunchCreateButton.Content")]
+    [InlineData("SessionStorageRepairAction.Content")]
+    [InlineData("RetainedSandboxRemoveLabel.Text")]
+    public void EveryLanguageNamesTheseButtonsAsTheyAreLabeled(string button)
+    {
+        Dictionary<string, string> Read(string locale) => ReadResources(Path.Combine(
+            RepositoryRoot(), "src", "PodWin.App", "Strings", locale, "Resources.resw"));
+        var english = Read("en-US");
+        var instruction = new Regex(@"\b(?:[Cc]hoose|[Ss]elect|[Uu]se|then) " + Regex.Escape(english[button]) + @"\b");
+        var keys = english.Where(pair => instruction.IsMatch(pair.Value)).Select(pair => pair.Key).ToArray();
+
+        Assert.NotEmpty(keys);
+        foreach (var locale in new[] { "de-DE", "es-ES", "fr-FR", "ja-JP" })
+        {
+            var translated = Read(locale);
+            Assert.All(keys, key => Assert.Contains(
+                translated[button], translated[key], StringComparison.CurrentCultureIgnoreCase));
+        }
+    }
+
+    // The private session has one name in every language. The patterns match the retired names of that session
+    // and nothing about sandboxes, folder ownership or the capability pill.
+    private static readonly Dictionary<string, (Regex Retired, string Term)> podWinSessionWords = new()
+    {
+        ["en-US"] = (new Regex(
+            @"\b(?:PodWin|Store|app)-owned\s+(?:session|environment)|\bowned[ -]sessions?\b|\bmanaged sessions?\b|\bsessions? owned by PodWin\b|\bowned,? running session|\bowned environment",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), "PodWin session"),
+        ["de-DE"] = (new Regex(
+            @"PodWin-eigen\w*\s+(?:Sitzung|Umgebung)|\beigen\w*,?\s+(?:laufende\s+)?(?:Sitzung|Umgebung)|besessen\w*|Besitzsitzung|Sitzung(?:en)?\s+im Besitz\s+(?:von PodWin|des Store)|PodWin gehörend\w*|verwaltete Sitzung|exakten eigenen|genauen eigenen",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), "PodWin-Sitzung"),
+        ["es-ES"] = (new Regex(
+            @"sesi(?:ón|ones)\s+(?:exacta\s+)?(?:conservada\s+)?propi(?:a|as|edad)\b|\bpropia sesión|sesión (?:administrada|gestionada)|pertenec\w*\s+a\s+PodWin|entorno\s+(?:exacto\s+)?propiedad",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), "sesión de PodWin"),
+        ["fr-FR"] = (new Regex(
+            @"sessions?\s+(?:exacte\s+)?(?:conservée\s+)?(?:appartenant\s+(?:à\s+(?:PodWin|l'application)|au Store)|détenues?\s+par\s+PodWin|gérées?\s+par\s+PodWin)|sa propre session|session propre|environnement\s+(?:exact\s+)?appartenant",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), "session PodWin"),
+        ["ja-JP"] = (new Regex(
+            @"所有(?:する)?(?:現在)?(?:実行中の)?(?:この)?(?:特定の)?(?:保存済み)?セッション|所有環境|管理するセッション",
+            RegexOptions.CultureInvariant), "PodWin セッション"),
+    };
+
+    private static readonly string[] podWinSessionWordKeys =
+    [
+        "OwnedSessionStatus", "OwnedSessionStateNotice", "OwnedSessionObserveButton.AutomationProperties.Name",
+        "SessionLaunchReconnectButton.AutomationProperties.Name", "SessionLaunchTerminateButton.AutomationProperties.Name",
+        "ShellUpdateRestartOwned", "ResourceUsageDisconnected", "NetworksConfirmTitle", "ImagePullSignpost.Text",
+        "EnvironmentNoExternalSessionsConnected", "FirstRunSetupIntro.Text", "SessionEventsAction.AutomationProperties.Name",
+    ];
+
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("es-ES")]
+    [InlineData("fr-FR")]
+    [InlineData("ja-JP")]
+    public void EveryLanguageNamesThePrivateSessionOnlyWithTheOneWord(string locale)
+    {
+        var resources = ReadResources(Path.Combine(
+            RepositoryRoot(), "src", "PodWin.App", "Strings", locale, "Resources.resw"));
+        var (retired, term) = podWinSessionWords[locale];
+
+        var offenders = resources
+            .Where(pair => retired.IsMatch(pair.Value))
+            .Select(pair => $"{pair.Key}: {retired.Match(pair.Value).Value}")
+            .ToArray();
+        Assert.True(offenders.Length == 0,
+            $"{locale} still names the private session with a retired word: {string.Join("; ", offenders)}");
+
+        foreach (var key in podWinSessionWordKeys)
+            Assert.True(resources[key].Contains(term, StringComparison.OrdinalIgnoreCase),
+                $"{locale} {key} must say '{term}': {resources[key]}");
+    }
+
+    [Theory]
+    [InlineData("en-US", "No PodWin-owned session is held.")]
+    [InlineData("en-US", "Inspect networks in an owned session.")]
+    [InlineData("en-US", "Create session owned by PodWin")]
+    [InlineData("en-US", "PodWin's managed session is shown above.")]
+    [InlineData("en-US", "confirm the exact running PodWin-owned environment")]
+    [InlineData("de-DE", "Die PodWin-eigene Sitzung erfordert Aufmerksamkeit")]
+    [InlineData("de-DE", "Von PodWin besessene Sitzung erstellen")]
+    [InlineData("de-DE", "die Sitzung im Besitz des Store")]
+    [InlineData("de-DE", "Netzwerke der eigenen Sitzung lesen?")]
+    [InlineData("es-ES", "Crear sesión propiedad de PodWin")]
+    [InlineData("es-ES", "Inspeccione las redes de una sesión propia.")]
+    [InlineData("es-ES", "La sesión administrada de PodWin se muestra arriba.")]
+    [InlineData("fr-FR", "Créer une session appartenant à PodWin")]
+    [InlineData("fr-FR", "La session gérée par PodWin est affichée ci-dessus.")]
+    [InlineData("fr-FR", "les sessions détenues par PodWin")]
+    [InlineData("ja-JP", "PodWin が所有するセッションを作成する")]
+    [InlineData("ja-JP", "所有セッションのネットワークを更新")]
+    [InlineData("ja-JP", "アプリが所有するセッション '{0}' を終了します。")]
+    [InlineData("ja-JP", "PodWin が管理するセッションは上に表示されています。")]
+    public void TheRetiredNamePatternsCatchTheOldWords(string locale, string retiredPhrase)
+    {
+        Assert.Matches(podWinSessionWords[locale].Retired, retiredPhrase);
+    }
+
+    [Theory]
+    [InlineData("en-US", "Owned sandboxes")]
+    [InlineData("en-US", "Destroy deletes the exact owned container; its ownership record is kept.")]
+    [InlineData("en-US", "{0} is owned by {1}. Rename the folder in File Explorer.")]
+    [InlineData("de-DE", "Im Besitz von PodWin")]
+    [InlineData("es-ES", "Propiedad de PodWin")]
+    [InlineData("es-ES", "una carpeta de sesión privada vacía propiedad de su cuenta")]
+    [InlineData("fr-FR", "Bacs à sable appartenant à PodWin")]
+    [InlineData("ja-JP", "PodWin が所有するサンドボックスの対象が見つからなくなりました。")]
+    public void TheRetiredNamePatternsLeaveSandboxesAndFolderOwnershipAlone(string locale, string text)
+    {
+        Assert.DoesNotMatch(podWinSessionWords[locale].Retired, text);
     }
 
     [Fact]
@@ -650,17 +779,17 @@ public sealed class LocalizationTests
         [("de-DE", "RuntimeVersionNotice.Title")] = ["Informationshinweis „{0}“,"],
         [("es-ES", "SessionEventsAction.Content")] = ["Abra {0} desde el panel emergente"],
         [("es-ES", "SessionEventsStart")] = ["Elija {0} en el diálogo", "eventos anteriores a {0}"],
-        [("es-ES", "OwnedSessionStateRunning")] = ["canal está {0}."],
+        [("es-ES", "OwnedSessionStateRunning")] = ["de PodWin está {0}."],
         [("es-ES", "ResourceUsageNotReported")] = ["se muestran como «{0}»."],
         [("es-ES", "RuntimeVersionNotice.Title")] = ["aviso informativo «{0}» para"],
         [("fr-FR", "SessionEventsAction.Content")] = ["Ouvrez {0} depuis le panneau contextuel"],
         [("fr-FR", "SessionEventsStart")] = ["Choisissez {0} dans la boîte de dialogue", "événements antérieurs à {0}"],
-        [("fr-FR", "OwnedSessionStateRunning")] = ["canal est {0}."],
+        [("fr-FR", "OwnedSessionStateRunning")] = ["session est {0}."],
         [("fr-FR", "ResourceUsageNotReported")] = ["sont indiquées comme « {0} »."],
         [("fr-FR", "RuntimeVersionNotice.Title")] = ["avis informatif « {0} » pour"],
         [("ja-JP", "SessionEventsAction.Content")] = ["「{0}」を開きます"],
         [("ja-JP", "SessionEventsStart")] = ["ダイアログで「{0}」を選択", "「{0}」より前のイベント"],
-        [("ja-JP", "OwnedSessionStateRunning")] = ["チャネル所有セッションが{0}であることを確認", "{0}のコンテナー"],
+        [("ja-JP", "OwnedSessionStateRunning")] = ["PodWin セッションが{0}であることを確認", "{0}のコンテナー"],
         [("ja-JP", "ResourceUsageNotReported")] = ["「{0}」と表示されます"],
         [("ja-JP", "RuntimeVersionNotice.Title")] = ["「{0}」という通知"],
     };
@@ -1229,6 +1358,7 @@ public sealed class LocalizationTests
             ["ContentDialog"] = ["Title", "PrimaryButtonText", "CloseButtonText"],
             ["Grid"] = ["AutomationProperties.Name"],
             ["InfoBar"] = ["Title", "Message", "AutomationProperties.Name"],
+            ["ItemsControl"] = ["AutomationProperties.Name"],
             ["MenuFlyoutItem"] = ["Text", "AutomationProperties.Name"],
             ["ProgressBar"] = ["AutomationProperties.Name"],
             ["TextBlock"] = ["Text", "AutomationProperties.Name", "AutomationProperties.HelpText"],
@@ -1368,7 +1498,7 @@ public sealed class LocalizationTests
         Assert.Equal(
             "A retained PodWin session already exists on this PC. Choose Reconnect to use it. " +
             "To start a new session instead, first remove the retained session; " +
-            "see the Install channels section of the user guide.",
+            "see the Stored data section of the user guide.",
             resources["SessionStorageRetainedSessionExists"]);
         Assert.Equal(
             "PodWin could not create or open its private session storage. " +
@@ -1378,7 +1508,7 @@ public sealed class LocalizationTests
             "PodWin found retained session data or an incomplete session folder " +
             "on this PC that it can't reuse. " +
             "PodWin never deletes it. To start over, close PodWin and follow the " +
-            "Install channels section of the user guide for removal steps.",
+            "Stored data section of the user guide for removal steps.",
             resources["SessionStorageRetainedSessionUnusable"]);
         Assert.Equal(
             "Retained PodWin session data cannot be reused",
@@ -1500,7 +1630,9 @@ public sealed class LocalizationTests
             "ContainerDetailsCopyContainerId", "ContainerDetailsCopyImage", "ContainerDetailsFailed",
             "ContainerDetailsLoading", "ContainerDetailsNoEnvironment", "ContainerDetailsNotReported",
             "ContainerDetailsOverviewFormat", "ContainerDetailsPropertyCreated",
-            "ContainerDetailsPropertyExitCode", "ContainerDetailsPropertyId",
+            "ContainerDetailsPropertyExitCode", "ContainerDetailsPropertyHealth",
+            "ContainerDetailsPropertyHealthFailures", "ContainerDetailsPropertyHealthLastCheck",
+            "ContainerDetailsPropertyId",
             "ContainerDetailsPropertyImage", "ContainerDetailsPropertyMountDestinations",
             "ContainerDetailsPropertyName", "ContainerDetailsPropertyNetworkMode",
             "ContainerDetailsPropertyNetworks", "ContainerDetailsPropertyPorts",
@@ -1573,10 +1705,13 @@ public sealed class LocalizationTests
         Assert.Equal("Supported scope", title);
         Assert.Equal(title, resources["AgentSandboxesScopeInfo.AutomationProperties.Name"]);
         Assert.DoesNotContain("preview", title, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("until native safety is qualified",
-            resources["AgentSandboxesScopeInfoMessage.Text"], StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("keeps its storage", resources["AgentSandboxesScopeCaption"], StringComparison.Ordinal);
+        // The caption and the flyout lines are built from the action tags, so the sentence about an action exists once.
+        Assert.Equal("Kill Switch: {0}", resources["AgentSandboxesScopeCaption"]);
         Assert.DoesNotContain("enforcement isn't qualified", resources["AgentSandboxesScopeCaption"], StringComparison.Ordinal);
+        Assert.Contains("{0}", resources["AgentSandboxesScopeKillLine"], StringComparison.Ordinal);
+        Assert.Contains("{0}", resources["AgentSandboxesScopeDestroyLine"], StringComparison.Ordinal);
+        Assert.Contains("{0}", resources["AgentSandboxesScopeRemoveLine"], StringComparison.Ordinal);
+        Assert.DoesNotContain(resources.Keys, key => key.StartsWith("AgentSandboxesScopeInfoMessage", StringComparison.Ordinal));
         Assert.Contains("not qualified",
             resources["AgentSandboxQualifier"], StringComparison.OrdinalIgnoreCase);
     }
@@ -1629,10 +1764,10 @@ public sealed class LocalizationTests
         var overview = Assert.Single(dialog.Descendants(), element =>
             element.Name.LocalName == "ScrollViewer" && (string?)element.Attribute(xaml + "Name") == "OverviewSection");
         var status = Assert.Single(overview.Descendants(), element =>
-            (string?)element.Attribute(xaml + "Uid") == "ContainerDetailsStatus");
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ContainerDetailsOverviewStatus");
         Assert.Equal("{x:Bind ViewModel.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
-        Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
-        Assert.False(string.IsNullOrWhiteSpace(resources["ContainerDetailsStatus.AutomationProperties.Name"]));
+        Assert.Equal("Polite", LiveRegionSource.Announces(status));
+        Assert.DoesNotContain("ContainerDetailsStatus.AutomationProperties.Name", resources.Keys);
     }
 
     [Fact]
@@ -1646,7 +1781,7 @@ public sealed class LocalizationTests
             "PublishedPortHttpScheme.Content", "PublishedPortHttpsScheme.Content",
             "PublishedPortCandidates.AutomationProperties.Name",
             "PublishedPortCandidateMessage.AutomationProperties.Name",
-            "PublishedPortSelectedUrl.AutomationProperties.Name", "PublishedPortStatus.AutomationProperties.Name",
+            "PublishedPortSelectedUrl.AutomationProperties.Name",
             "PublishedPortOpen.AutomationProperties.Name", "PublishedPortOpen.AccessKey",
             "PublishedPortOpenLabel.Text"
         })
@@ -1849,13 +1984,18 @@ public sealed class LocalizationTests
         Assert.Contains("\"ImagePullStart\"", dialogCode, StringComparison.Ordinal);
         Assert.Equal("Review pull…", resources["ImagePullDialog.PrimaryButtonText"]);
         Assert.Equal("Pull unavailable", resources["ImagePullDialogUnavailable.Title"]);
-        Assert.Equal(resources["ImagePullDialogUnavailable.AutomationProperties.Name"],
-            resources["ImagePullDialogUnavailable.Title"]);
-        Assert.Contains("disabled", new ImagePullViewModel(English).Status);
-        Assert.False(new ImagePullViewModel(English).CanPull);
-        Assert.Equal("Refresh inventory", resources["ImagePullRefresh.Content"]);
-        Assert.Equal("Refresh inventory from this pull result",
-            resources["ImagePullRefresh.AutomationProperties.Name"]);
+        // The bar opens together with the dialog, so WinUI never says it and a screen reader hears only what has the
+        // focus. Its accessible name therefore carries the reason and is bound from the view model. A fixed resource
+        // name would replace that binding, so none exists, and the button carries the reason as its help text too.
+        Assert.DoesNotContain("ImagePullDialogUnavailable.AutomationProperties.Name", resources.Keys);
+        var unavailable = Assert.Single(dialog.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Uid") == "ImagePullDialogUnavailable");
+        Assert.Equal("{x:Bind SessionSwitch.PullName, Mode=OneWay}",
+            (string?)unavailable.Attribute("AutomationProperties.Name"));
+        Assert.Equal("Pull unavailable. {0}", resources["ImagePullUnavailableName"]);
+        Assert.Contains("needs the PodWin session", new ImagesViewModel(English).Pull.Status);
+        Assert.False(new ImagesViewModel(English).Pull.CanPull);
+        Assert.Equal("Refresh inventory", resources["OutcomeRefresh.Content"]);
         Assert.Equal("Pulling…", resources["ImagesPullOpenPullingLabel"]);
         Assert.Equal("{0}: latest layer {1} / {2} (not overall progress)",
             resources["ImagePullProgressKnownFormatted"]);
@@ -1874,53 +2014,62 @@ public sealed class LocalizationTests
         Assert.Equal("Close", (string?)dialog.Root!.Attribute("DefaultButton"));
         Assert.Equal("ImagePullSignpost",
             (string?)signpost.Attribute("AutomationProperties.AutomationId"));
-        Assert.Equal("Next, you'll confirm the image and the PodWin-owned session. Nothing downloads until you confirm.",
+        Assert.Equal("Next, you'll confirm the image and the PodWin session. Nothing downloads until you confirm.",
             resources["ImagePullSignpost.Text"]);
         Assert.Equal(resources["ImagePullSignpost.Text"],
             resources["ImagePullReference.AutomationProperties.HelpText"]);
         var openSession = Assert.Single(dialog.Descendants(), element =>
-            (string?)element.Attribute(xaml + "Uid") == "ImagePullOpenSessionControls");
-        Assert.Equal("ImagePullOpenSessionControls",
-            (string?)openSession.Attribute("AutomationProperties.AutomationId"));
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagePullOpenSessionControls");
+        // The unavailable bar offers the same label and accessible name as every other entry point.
+        Assert.Equal("{x:Bind SessionSwitch.ActionText, Mode=OneWay}", (string?)openSession.Attribute("Content"));
+        Assert.Equal("{x:Bind SessionSwitch.ActionName, Mode=OneWay}",
+            (string?)openSession.Attribute("AutomationProperties.Name"));
+        // The focused button is what a screen reader reads when the dialog opens, so it gives the reason as help text.
+        Assert.Equal("{x:Bind SessionSwitch.PullMessage, Mode=OneWay}",
+            (string?)openSession.Attribute("AutomationProperties.HelpText"));
         Assert.Equal("OpenSessionControls_Click", (string?)openSession.Attribute("Click"));
-        Assert.Equal("Open session controls",
-            resources["ImagePullOpenSessionControls.Content"]);
-        Assert.Equal("Open session controls in the title bar",
-            resources["ImagePullOpenSessionControls.AutomationProperties.Name"]);
+        Assert.Equal("Switch to PodWin session", resources["SessionSwitchActionText"]);
+        Assert.Equal(resources["SessionSwitchActionText"], resources["SessionSwitchActionName"]);
+        Assert.Equal(resources["SessionSwitchActionText"], resources["SessionSwitchButton.Content"]);
+        Assert.Equal(resources["SessionSwitchActionText"],
+            resources["SessionSwitchButton.AutomationProperties.Name"]);
         foreach (var stage in Enum.GetNames<PodWin.Core.ImagePullStage>())
             Assert.False(string.IsNullOrWhiteSpace(resources["ImagePullStage" + stage]));
     }
 
     [Fact]
-    public void ImagePullSectionOrdersStatusCancelProgressAndOutcome()
+    public void ImagePullSectionOrdersStatusCancelAndProgress()
     {
         var page = XDocument.Load(SourcePath("ImagesPage.xaml"));
         var section = Assert.Single(page.Descendants(), element => element.Name.LocalName == "Border" &&
             (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesPullSection");
         Assert.Equal(
-            "{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImagePull, ViewModel.Pull.IsActivityVisible), Mode=OneWay}",
+            "{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImagePull, ViewModel.Pull.IsPulling), Mode=OneWay}",
             (string?)section.Attribute("Visibility"));
         var panel = Assert.Single(section.Elements());
         var children = panel.Elements().ToList();
         var ids = children.Select(element => (string?)element.Attribute("AutomationProperties.AutomationId")).ToList();
-        Assert.Equal(new[] { null, "ImagePullProgress", "ImagesPullInventoryStatus", "ImagePullOutcome" }, ids);
+        Assert.Equal(new[] { null, "ImagesPullInventoryStatus" }, ids);
         Assert.DoesNotContain(page.Descendants(), element => (string?)element.Attribute(xaml + "Uid") == "ImagesPullPanelHeading");
 
-        var statusRow = children[0];
+        var running = children[0];
+        var runningParts = Assert.Single(running.Elements()).Elements().ToArray();
+        Assert.Equal(2, runningParts.Length);
+        var statusRow = runningParts[0];
         var status = Assert.Single(statusRow.Elements(), element => (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagePullStatus");
         Assert.Equal("{x:Bind ViewModel.Pull.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
-        Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
-        Assert.Equal("{x:Bind ViewModel.Pull.IsPulling, Mode=OneWay}",
-            (string?)statusRow.Attribute("Visibility"));
+        Assert.Equal("Polite", LiveRegionSource.Announces(status));
+        // The text carries a byte count, so the line is read when the step changes and not for every count.
+        Assert.Equal("{x:Bind ViewModel.Pull.StatusPhase, Mode=OneWay}", LiveRegionSource.Phase(status));
         var cancel = Assert.Single(statusRow.Elements(), element => (string?)element.Attribute(xaml + "Uid") == "ImagePullCancel");
         Assert.Equal("{x:Bind ViewModel.Pull.CanCancel, Mode=OneWay}", (string?)cancel.Attribute("IsEnabled"));
         Assert.DoesNotContain(section.Descendants(), element => element.Name.LocalName == "ProgressRing");
 
-        var progress = children[1];
-        Assert.Equal("{x:Bind ViewModel.Pull.IsPulling, Mode=OneWay}", (string?)progress.Attribute("Visibility"));
+        var progress = runningParts[1];
+        Assert.Equal("ImagePullProgress", (string?)progress.Attribute("AutomationProperties.AutomationId"));
         Assert.Equal("True", (string?)progress.Attribute("IsIndeterminate"));
 
-        var inventoryStatus = children[2];
+        var inventoryStatus = children[1];
         Assert.Equal("{x:Bind ViewModel.IsPullInventoryStatusVisible, Mode=OneWay}",
             (string?)inventoryStatus.Attribute("Visibility"));
         Assert.Equal("{x:Bind ViewModel.InventoryStatus, Mode=OneWay}",
@@ -1928,21 +2077,10 @@ public sealed class LocalizationTests
         Assert.Equal("{StaticResource PodWinCaptionStyle}",
             (string?)inventoryStatus.Attribute("Style"));
         Assert.Equal("Wrap", (string?)inventoryStatus.Attribute("TextWrapping"));
-        Assert.Equal("Polite", (string?)inventoryStatus.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Polite", LiveRegionSource.Announces(inventoryStatus));
 
-        var outcome = children[3];
-        Assert.Equal("True", (string?)outcome.Attribute("IsClosable"));
-        Assert.Equal("ImagePullOutcome_Closed", (string?)outcome.Attribute("Closed"));
-        Assert.Equal("{x:Bind ViewModel.Pull.IsOutcomeBannerVisible, Mode=OneWay}", (string?)outcome.Attribute("IsOpen"));
-        Assert.Equal("{x:Bind ViewModel.Pull.Status, Mode=OneWay}", (string?)outcome.Attribute("Message"));
-        Assert.Equal("{x:Bind ViewModel.Pull.OutcomeTitle, Mode=OneWay}", (string?)outcome.Attribute("Title"));
-        Assert.Equal("{x:Bind local:ImagesPage.OutcomeSeverity(ViewModel.Pull.Outcome), Mode=OneWay}", (string?)outcome.Attribute("Severity"));
-        var action = Assert.Single(outcome.Descendants(), element => element.Name.LocalName == "Button");
-        Assert.Equal("ImagePullRefresh", (string?)action.Attribute("AutomationProperties.AutomationId"));
-        Assert.Equal("{x:Bind ViewModel.CanRefresh, Mode=OneWay}", (string?)action.Attribute("IsEnabled"));
-        Assert.Equal("Refresh_Click", (string?)action.Attribute("Click"));
         Assert.False(string.IsNullOrWhiteSpace(resources["ImagePullBusy.AutomationProperties.Name"]));
-        Assert.False(string.IsNullOrWhiteSpace(resources["ImagePullOutcome.AutomationProperties.Name"]));
+        Assert.False(string.IsNullOrWhiteSpace(resources["OutcomeBar.AutomationProperties.Name"]));
     }
 
     [Fact]
@@ -1976,7 +2114,7 @@ public sealed class LocalizationTests
         var pull = controls.Descendants(presentation + "Border").Single(element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesPullSection");
         Assert.Equal(
-            "{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImagePull, ViewModel.Pull.IsActivityVisible), Mode=OneWay}",
+            "{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImagePull, ViewModel.Pull.IsPulling), Mode=OneWay}",
             (string?)pull.Attribute("Visibility"));
         Assert.Equal("ImagesPullSection", (string?)pull.Attribute(xaml + "Uid"));
         Assert.Equal("Image pull status", resources["ImagesPullSection.AutomationProperties.Name"]);
@@ -2242,7 +2380,7 @@ public sealed class LocalizationTests
             PodWin.App.ContainerRowText.Summary("running", "Up"),
             PodWin.App.ContainerRowText.Facts("nginx", " "),
             PodWin.App.ContainerRowText.StateLabel("running"),
-            PodWin.App.ContainerRowText.StateStatus("Up")
+            PodWin.App.ContainerRowText.StateStatus("running", "Up")
         ]);
     }
 
@@ -2309,9 +2447,13 @@ public sealed class LocalizationTests
             Assert.Equal(ttlAndBudgetNotice + capability, actual.Explanation);
         }
 
-        foreach (var operation in Enum.GetValues<SandboxOperation>())
+        // Release is the person's own action (the review of a new trial names it), so no agent can ask for it and there is no agent
+        // consent text for it, which AgentMcpText refuses as it does for any operation it has no wording for.
+        foreach (var operation in Enum.GetValues<SandboxOperation>().Where(operation => operation != SandboxOperation.Release))
             Assert.EndsWith(capability, AgentMcpText.Operation(
                 English, operation, config, id, "c1", consentArgv, RuntimeChannel.Direct).Explanation);
+        Assert.Throws<ArgumentOutOfRangeException>(() => AgentMcpText.Operation(
+            English, SandboxOperation.Release, config, id, "c1", consentArgv, RuntimeChannel.Direct));
 
         Assert.Equal(
             ["Listener serving for this launch.", "Listener disabled for this launch.", "PipeAccessDenied"],
@@ -2327,9 +2469,9 @@ public sealed class LocalizationTests
     public void DestroyConsentNamesTheRetainedChannelStoragePath(RuntimeChannel channel)
     {
         const string directNote =
-            @"Destroy deletes the exact owned container; it is not the row Kill action. Its VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sandboxes.Direct\<id>, where <id> is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}";
+            @"Destroy deletes the exact owned container; it is not the Kill Switch action. Its VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sandboxes.Direct\<id>, where <id> is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}";
         const string storeNote =
-            @"Destroy deletes the exact owned container; it is not the row Kill action. Its VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\<id>, where <id> is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}";
+            @"Destroy deletes the exact owned container; it is not the Kill Switch action. Its VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\<id>, where <id> is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}";
         var expectedNote = channel == RuntimeChannel.Direct ? directNote : storeNote;
         var expectedPath = channel == RuntimeChannel.Direct
             ? @"%LOCALAPPDATA%\PodWin.Sandboxes.Direct\<id>"
@@ -2543,6 +2685,11 @@ public sealed class LocalizationTests
             (new WslcCommandException(1, "x"), "RuntimeFailed"), (new IOException(), "Unknown")
         })
             Assert.Equal(N(stem, true, true), DiscoveryNotice.FromFailure(strings, error));
+        Assert.Equal(
+            new DiscoveryNotice(pseudo["DiscoveryNoticeContainersBlockedTitle"], pseudo["WslcFailureContainersBlocked"],
+                true, pseudo["DiscoveryNoticeRetry"]) { ContainersRefused = true },
+            DiscoveryNotice.FromFailure(strings,
+                new WslcCommandException(1, "Error code: WSLC_E_CONTAINER_DISABLED")));
 
         var helpLabels = pseudo.Where(pair => pair.Key.StartsWith("DiscoveryHelp", StringComparison.Ordinal))
             .Select(pair => pair.Value).ToArray();
@@ -2635,7 +2782,6 @@ public sealed class LocalizationTests
             ("UpdatesCancelCheck.AutomationProperties.Name", "Cancel check for updates"),
             ("UpdatesCancelDownload.Content", "Cancel download"),
             ("UpdatesCancelDownload.AutomationProperties.Name", "Cancel download of the update"),
-            ("UpdatesStatus.AutomationProperties.Name", "Update status"),
         };
         var uids = section.Descendants().Attributes(xaml + "Uid").Select(a => a.Value).ToArray();
         Assert.Equal(expected.Select(e => e.Key).Order(StringComparer.Ordinal),
@@ -2644,10 +2790,11 @@ public sealed class LocalizationTests
             Assert.Equal(english, resources[key]);
 
         var ids = section.Descendants().Attributes("AutomationProperties.AutomationId").Select(a => a.Value);
-        Assert.Equal(["CheckUpdates", "DownloadUpdate", "UpdatesCancelCheck", "ApplyUpdate", "UpdatesCancelDownload"], ids);
-        var status = section.Descendants().Single(e => (string?)e.Attribute(xaml + "Uid") == "UpdatesStatus");
+        Assert.Equal(["CheckUpdates", "DownloadUpdate", "UpdatesCancelCheck", "ApplyUpdate", "UpdatesCancelDownload", "UpdatesStatus"], ids);
+        var status = section.Descendants().Single(e =>
+            (string?)e.Attribute("AutomationProperties.AutomationId") == "UpdatesStatus");
         Assert.Equal("{x:Bind ViewModel.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
-        Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Polite", LiveRegionSource.Announces(status));
 
         var shell = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\MainWindow.xaml"));
         string[] settingsPageKeys = ["SettingsAppearancePicker.AccessKey", "SettingsOpenLogsFolder.AccessKey",
@@ -2710,7 +2857,7 @@ public sealed class LocalizationTests
             ("ShellNavEnvironment.AutomationProperties.Name", "Environment"),
             ("ShellNavEnvironment.AutomationProperties.HelpText", "Ctrl+5"),
             ("AgentSandboxesNavigation.AutomationProperties.HelpText", "Ctrl+6"),
-            ("ShellPaneFooterFree.Text", "Direct"),
+            ("ShellPaneFooterFree.Text", "Microsoft Store"),
             ("ShellPageTitle.Text", "Containers"),
             ("ShellPageDescription.Text", "Your WSLc environment."),
             ("ShellSessionStatusButton.AutomationProperties.Name", "WSLc session status"),
@@ -2755,6 +2902,8 @@ public sealed class LocalizationTests
             ("ShellDiscoverButton", ["AutomationProperties.HelpText"]),
             ("ShellConnectButton", ["Content", "AutomationProperties.Name"]),
             ("ShellSwitchSessionButton", ["Content", "AutomationProperties.Name", "AccessKey"]),
+            ("SessionSwitchButton", ["Content", "AutomationProperties.Name"]),
+            ("SessionSwitchConnectAction", ["Content", "AutomationProperties.Name"]),
             ("ShellDisconnectButton", ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText", "AccessKey"]),
             ("ShellActionNotices", ["AutomationProperties.Name"]),
             ("ShellSettingsNotice", ["Title"]),
@@ -2792,16 +2941,18 @@ public sealed class LocalizationTests
             "SessionFlyoutScroll", "SessionFlyoutHeading",
             "SessionFlyoutStatusBadge", "SessionCapabilityText", "SessionPickerHeader", "SessionPicker",
             "RuntimeText",
-            "SessionFlyoutGuidance", "RetainedSessionStatusText", "OwnedSessionStatusText",
+            "SessionFlyoutGuidance", "SwitchToPodWinSessionButton", "RetainedSessionStatusText",
+            "OwnedSessionStatusText",
             "OwnedSessionRecoveryText", "ConnectButton", "SwitchSessionButton",
             "ObserveOwnedSessionButton", "DisconnectButton", "CreateOwnedSessionButton", "RemoveEmptySessionRoot",
             "ReconnectOwnedSessionButton", "CheckAgainButton",
             "DiscoverButton", "TerminateOwnedSessionButton", "WatchSessionEventsButton",
             "ShellNavigation", "NavigateContainers", "NavigateImages", "NavigateVolumes", "NavigateNetworks",
             "NavigateCompose", "NavigateEnvironment", "NavigateAgentSandboxes", "NavigateHelp",
-            "PageTitle", "PageDescription", "ShellActionNotices", "SessionStorageRepairAction",
+            "PaneFooterContext", "PageTitle", "PageDescription", "ShellActionNotices", "SessionStorageRepairAction",
             "PrerequisiteChecklist", "{x:Bind HelpAutomationId}",
-            "NoticeHelpLink", "SessionStorageUserGuideLink", "RuntimeUnavailableActions",
+            "NoticeHelpLink", "SessionStorageUserGuideLink", "SessionSwitchConnectAction",
+            "RuntimeUnavailableActions",
             "Arm64LearnAboutSupport", "RuntimeUnavailableSettingsLink",
             "RuntimeUnavailableUserGuideLink", "PrerequisiteCheckAgain",
             "RuntimeVersionNotice",
@@ -2871,17 +3022,20 @@ public sealed class LocalizationTests
         Assert.Equal("PodWin-owned", resources["SessionCapabilityOwned"]);
         Assert.Equal("{0}. {1}", resources["SessionCapabilityBadgeName"]);
         Assert.Equal(
-            "Networks and image pull need a PodWin-owned session. Disconnect, then choose Create session.",
+            "Pull, Load, Run, and Networks need the PodWin session. PodWin will create it when you switch.",
             resources["SessionFlyoutGuidanceExternalCreate"]);
         Assert.Equal(
-            "Networks and image pull need a PodWin-owned session. Disconnect, then choose Reconnect.",
+            "Pull, Load, Run, and Networks need the PodWin session. PodWin will reopen it when you switch.",
             resources["SessionFlyoutGuidanceExternalReconnect"]);
         Assert.Equal(
-            "Networks and image pull need a PodWin-owned session. PodWin can't reuse its retained session. Disconnect to see how to fix it.",
+            "Pull, Load, Run, and Networks need the PodWin session. PodWin can't reuse its retained session. Disconnect to see how to fix it.",
             resources["SessionFlyoutGuidanceExternalUnusable"]);
         Assert.Equal(
-            "Networks need Check state to confirm the PodWin session is running. Image pull also needs a connection to it: pick it in the list, then choose Switch session.",
+            "Pull, Load, Run, and Networks need the PodWin session. Switch to it. This connection keeps running.",
             resources["SessionFlyoutGuidanceOwned"]);
+        Assert.Equal(
+            "Pull, Load, Run, and Networks need the PodWin session. PodWin must check for it first. Disconnect, then choose Check again.",
+            resources["SessionFlyoutGuidanceExternalCheck"]);
     }
 
     [Fact]
@@ -2900,7 +3054,7 @@ public sealed class LocalizationTests
             ("ShellDialogCancel", "Cancel"),
             ("ShellUpdateBusyTitle", "Update in progress"),
             ("ShellUpdateBusyMessage", "Finish or cancel the update action before using WSLc."),
-            ("ShellSnapshotStale", "Stale - last successful snapshot: {0:g}. The failed operation did not replace it."),
+            ("ShellSnapshotStale", "Last known snapshot: {0:g}. The last refresh failed."),
             ("ShellSnapshotContainersOne", "1 container"),
             ("ShellSnapshotContainersMany", "{0:N0} containers"),
             ("ShellSnapshotImagesOne", "1 image"),
@@ -2918,15 +3072,15 @@ public sealed class LocalizationTests
             ("ShellUpdateDownloadTitle", "Download PodWin {0}?"),
             ("ShellUpdateDownloadMessage", "Download this stable release from GitHub Releases? GitHub receives the request and your network address. No account or token is sent. Downloading does not install or restart PodWin."),
             ("ShellUpdateDownloadConfirm", "Download"),
-            ("ShellUpdateRestartNoOwned", "No PodWin-owned session is held. External WSLc sessions will not be stopped."),
-            ("ShellUpdateRestartOwned", "The PodWin-owned session '{0}' (ID {1}) and its workloads will be terminated before exit. Disks are retained. External sessions will not be stopped."),
+            ("ShellUpdateRestartNoOwned", "No PodWin session is held. External WSLc sessions will not be stopped."),
+            ("ShellUpdateRestartOwned", "The PodWin session '{0}' (ID {1}) and its workloads will be terminated before exit. Disks are retained. External sessions will not be stopped."),
             ("ShellUpdateRestartTitle", "Restart and apply PodWin {0}?"),
             ("ShellUpdateRestartMessage", "PodWin will close, apply the downloaded update, and restart. This is not a container-by-container graceful shutdown."),
             ("ShellUpdateRestartConfirm", "Restart and apply"),
             ("ShellDescriptionContainers", "Inspect containers and logs."),
             ("ShellDescriptionImages", "Inspect images in the connected session."),
-            ("ShellDescriptionVolumes", "Browse volume inventory and details, and delete unused volumes in the connected session."),
-            ("ShellDescriptionNetworks", "Inspect networks in an owned session."),
+            ("ShellDescriptionVolumes", "Browse volumes, create new ones, and delete unused volumes."),
+            ("ShellDescriptionNetworks", "Create networks and connect containers in the PodWin session."),
             ("ShellDescriptionCompose", "Review PodWin's Compose file support."),
             ("ShellDescriptionEnvironment", "Discovered runtime versions, sessions, and last-known inventory."),
             ("ShellDescriptionSettings", "Appearance, sandbox defaults, updates, and privacy."),
@@ -3076,7 +3230,7 @@ public sealed class LocalizationTests
             ("ShellSessionStatusUnknown", "Session state unknown"),
             ("ShellSessionStatusAttention", "Session needs attention"),
             ("ShellSessionStatusName", "WSLc session details: {0}"),
-            ("ShellSessionStatusOwnedAttention", "{0}. The PodWin-owned session needs attention; see the session panel."),
+            ("ShellSessionStatusOwnedAttention", "{0}. The PodWin session needs attention; see the session panel."),
         };
         foreach (var (key, english) in expected)
             Assert.Equal(english, resources[key]);
@@ -3142,7 +3296,7 @@ public sealed class LocalizationTests
             "AboutNotesUnsupportedHeader.Text", "AboutNotesUnsupportedBody.Text",
             "AboutNotesArchitectureHeader.Text", "AboutNotesArchitectureBody.Text",
             "AboutNotesActivationHeader.Text", "AboutNotesActivationBody.Text",
-            "AboutNotesAgentHeader.Text", "AboutNotesAgentBody.Text",
+            "AboutNotesAgentHeader.Text", "AboutNotesAgentBody.Text", "AboutNotesAgentBodyDestinations.Text",
             "AboutNotesComposeHeader.Text", "AboutNotesComposeBody.Text",
             "AboutNotesPrivacyHeader.Text", "AboutNotesPrivacyBody.Text",
             "AboutNotesUpdatesHeader.Text", "AboutNotesUpdatesBody.Text"
@@ -3322,6 +3476,23 @@ public sealed class LocalizationTests
             StringComparison.Ordinal);
     }
 
+    // The page region of a destination (from the end of its description to the status row) has to stay above half of the
+    // 900 x 640 window at 200% text in the pseudo-locale, and every line that the description wraps to takes 33 pixels of it.
+    // The pseudo-locale is 40 percent longer, and its closing run of tildes can't break, so a description of 104 characters
+    // took four lines and left the page exactly half (the hosted run of 5f62352f). A longer English description needs a
+    // measurement of its lines in that run.
+    [Fact]
+    public void ShellDescriptionsAreShortEnoughToLeaveThePageMoreThanHalfOfTheSmallestWindow()
+    {
+        var english = ReadResources(Path.Combine(
+            RepositoryRoot(), "src", "PodWin.App", "Strings", "en-US", "Resources.resw"));
+
+        var descriptions = english.Where(pair => pair.Key.StartsWith("ShellDescription", StringComparison.Ordinal)).ToArray();
+        Assert.NotEmpty(descriptions);
+        foreach (var (key, value) in descriptions)
+            Assert.True(value.Length <= 70, $"{key} has {value.Length} characters: {value}");
+    }
+
     [Fact]
     public void FrenchDestinationAddExplanationKeepsOnlyYouMeaning()
     {
@@ -3380,7 +3551,7 @@ public sealed class LocalizationTests
             Assert.Equal(resources[$"{sectionId}.AutomationProperties.Name"], resources[$"{titleId}.Text"]);
         }
         Assert.Equal(
-            "Defaults apply to new agent sandboxes only. Running sandboxes and the PodWin-owned session aren't resized.",
+            "Defaults apply to new agent sandboxes only. Running sandboxes and the PodWin session aren't resized.",
             resources["AgentSandboxSettingsDefaultsNote.Text"]);
     }
 
@@ -3436,7 +3607,7 @@ public sealed class LocalizationTests
         Assert.Equal("MCP setup guide", resources["AgentSandboxesMcpSetupGuideLink"]);
         Assert.Contains("connect a local MCP client",
             resources["AgentSandboxesEmptySubtitleDisabled"], StringComparison.Ordinal);
-        Assert.Contains("Copy client config", resources["AgentSandboxesEmptySubtitleServing"],
+        Assert.Contains("Copy a configuration", resources["AgentSandboxesEmptySubtitleServing"],
             StringComparison.Ordinal);
     }
     [Fact]

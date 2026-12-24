@@ -8,7 +8,7 @@ public sealed class RuntimeCapabilitiesTests
         "SDK execution on this OS build requires the installed WSLc runtime 3.0.5 or later.";
 
     private static RuntimeCapabilityContext Known => new(
-        "3.0.3", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.3", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
     private static readonly RuntimeOperation[] cliReadOperations =
         [RuntimeOperation.Discover, RuntimeOperation.Inventory, RuntimeOperation.Inspect, RuntimeOperation.Logs,
@@ -121,9 +121,9 @@ public sealed class RuntimeCapabilitiesTests
             Known with { ClientVersion = version }, RuntimeOperation.ImageRemove).IsAvailable);
 
     [Theory]
-    [InlineData("3.0.3", true)]
-    [InlineData("3.0.3.0", true)]
-    [InlineData("3.0.4", false)]
+    [InlineData(WslcSdk.PackageVersion, true)]
+    [InlineData(WslcSdk.PackageVersion + ".0", true)]
+    [InlineData("3.0.3", false)]
     [InlineData("4.0.0", false)]
     [InlineData("invalid", false)]
     [InlineData(null, false)]
@@ -274,7 +274,7 @@ public sealed class RuntimeCapabilitiesTests
             {
                 ClientVersion = null,
                 InstalledRuntimeVersion = null,
-                SdkPackageVersion = "3.0.3",
+                SdkPackageVersion = WslcSdk.PackageVersion,
                 WindowsBuild = build,
                 Architecture = RuntimeArchitecture.X64,
                 Channel = channel
@@ -290,10 +290,10 @@ public sealed class RuntimeCapabilitiesTests
     }
 
     [Theory]
-    [InlineData(26099, RuntimeArchitecture.X64, RuntimeChannel.Direct, "3.0.3")]
-    [InlineData(26300, RuntimeArchitecture.Unknown, RuntimeChannel.Direct, "3.0.3")]
-    [InlineData(26300, RuntimeArchitecture.X64, RuntimeChannel.Unknown, "3.0.3")]
-    [InlineData(26300, RuntimeArchitecture.X64, RuntimeChannel.Direct, "3.0.4")]
+    [InlineData(26099, RuntimeArchitecture.X64, RuntimeChannel.Direct, WslcSdk.PackageVersion)]
+    [InlineData(26300, RuntimeArchitecture.Unknown, RuntimeChannel.Direct, WslcSdk.PackageVersion)]
+    [InlineData(26300, RuntimeArchitecture.X64, RuntimeChannel.Unknown, WslcSdk.PackageVersion)]
+    [InlineData(26300, RuntimeArchitecture.X64, RuntimeChannel.Direct, "3.0.3")]
     public void BeforeRuntimeReadStillAppliesHostChannelAndSdkPackageGates(
         int build, RuntimeArchitecture architecture, RuntimeChannel channel, string sdkPackage)
     {
@@ -839,7 +839,7 @@ public sealed class RuntimeCapabilitiesTests
     }
 
     [Fact]
-    public void ChannelParityExceptForQualifiedStoreImageLoad()
+    public void ChannelParityExceptForImageLoad()
     {
         RuntimeCapabilityContext[] directCells =
         [
@@ -869,12 +869,11 @@ public sealed class RuntimeCapabilitiesTests
             {
                 var directResult = RuntimeCapabilities.Evaluate(direct, operation);
                 var storeResult = RuntimeCapabilities.Evaluate(store, operation);
-                if (operation == RuntimeOperation.LoadImage && store.ClientVersion == "3.1.0")
+                if (operation == RuntimeOperation.LoadImage)
                 {
+                    // Store only. ImageLoadTests covers the one configuration that allows it.
                     Assert.False(directResult.IsAvailable);
                     Assert.Equal(RuntimeRoute.None, directResult.Route);
-                    Assert.True(storeResult.IsAvailable);
-                    Assert.Equal(RuntimeRoute.SdkOwner, storeResult.Route);
                     continue;
                 }
                 Assert.Equal(directResult.Route, storeResult.Route);
@@ -889,7 +888,6 @@ public sealed class RuntimeCapabilitiesTests
     [InlineData(RuntimeOperation.HostLoopback)]
     [InlineData(RuntimeOperation.SdkNetworkInventory)]
     [InlineData(RuntimeOperation.SdkTty)]
-    [InlineData(RuntimeOperation.ExternalTerminal)]
     public void UnsupportedOperationsNeverBecomeAvailable(RuntimeOperation operation)
     {
         foreach (var client in new[] { "3.0.3", "3.0.4", "4.0.0" })
@@ -1037,13 +1035,13 @@ public sealed class RuntimeCapabilitiesTests
     }
 
     [Fact]
-    public void SdkPackageRemainsExactly303()
+    public void SdkPackageMustBeTheBundledVersion()
     {
         var context = Known with { ClientVersion = "3.1.0", InstalledRuntimeVersion = "3.1.0" };
-        foreach (var version in new[] { "3.0.3", "3.0.3.0" })
+        foreach (var version in new[] { WslcSdk.PackageVersion, WslcSdk.PackageVersion + ".0" })
             Assert.True(RuntimeCapabilities.Evaluate(
                 context with { SdkPackageVersion = version }, RuntimeOperation.PullImage).IsAvailable);
-        foreach (var version in new string?[] { "3.0.4", "3.0.5", "3.1.0", "3.0.2", null })
+        foreach (var version in new string?[] { "3.0.3", WslcSdk.PackageVersion + ".1", "4.0.0", null })
         {
             var reason = Assert.Single(RuntimeCapabilities.Evaluate(
                 context with { SdkPackageVersion = version }, RuntimeOperation.PullImage).UnavailableReasons);
@@ -1090,7 +1088,7 @@ public sealed class RuntimeCapabilitiesTests
     }
 
     [Fact]
-    public void StoreCapabilityAvailabilityIsMonotonicExceptForExactImageLoadQualification() =>
+    public void StoreCapabilityAvailabilityIsMonotonic() =>
         AssertVersionGrid(RuntimeChannel.Store);
 
     [Fact]
@@ -1130,7 +1128,7 @@ public sealed class RuntimeCapabilitiesTests
                     {
                         ClientVersion = axis is "runtime" ? "3.0.5" : pair.Text,
                         InstalledRuntimeVersion = axis is "client" ? "3.0.5" : pair.Text,
-                        SdkPackageVersion = "3.0.3", WindowsBuild = build, Channel = channel
+                        SdkPackageVersion = WslcSdk.PackageVersion, WindowsBuild = build, Channel = channel
                     };
                     return (pair.Text, pair.Version, Result: entryPoint.Item2(context));
                 }).ToArray();
@@ -1139,11 +1137,10 @@ public sealed class RuntimeCapabilitiesTests
                 foreach (var right in results.Where(right => right.Version >= left.Version))
                 {
                     if (operation == RuntimeOperation.LoadImage)
-                    {
-                        Assert.Equal(build == 26300 && channel == RuntimeChannel.Store && axis == "both" &&
-                            left.Version == new Version(3, 1, 0, 0), left.Result.IsAvailable);
-                    }
-                    else if (left.Result.IsAvailable)
+                        Assert.Equal(ImageLoadQualification.IsProvenWith(WslcSdk.PackageVersion) &&
+                            build == 26300 && channel == RuntimeChannel.Store && axis == "both" &&
+                            left.Version >= new Version(3, 1, 0, 0), left.Result.IsAvailable);
+                    if (left.Result.IsAvailable)
                         Assert.True(right.Result.IsAvailable,
                             $"{operation} {entryPoint.Name} build {build} channel {channel} axis {axis} {left.Text} -> {right.Text}");
                     if (left.Version == right.Version)

@@ -201,6 +201,152 @@
     Write-Host "PASS: late Terminated changed the unknown outcome to Stopped without input; Check state made no runtime dispatch; $terminateTrace"
 }
 
+function Get-EventRowNames {
+    $list = By-Id 'SessionEventsList'
+    if (-not $list) { throw 'The session event list was not available.' }
+    @(Get-ListItems $list | ForEach-Object { $_.Current.Name })
+}
+
+# The rows that the list holds as containers, on screen or not. With a viewport of a row or two the realized rows at the two
+# ends of the list are still its first and its last events.
+function Get-RealizedEventRowNames {
+    $list = By-Id 'SessionEventsList'
+    if (-not $list) { throw 'The session event list was not available.' }
+    @(Get-RealizedListItems $list | ForEach-Object { $_.Current.Name } | Where-Object { $_ })
+}
+
+# Takes the list to its first or its last event with the key that a person uses, Home or End, which moves the focus and the view
+# together. A scroll through UI Automation gives the focus to the first row, and WinUI brings that row back into view a moment
+# later: the check at the end of the list then read its start (hosted run 51539311766, and in the VM). A list that still takes in
+# events moves its view once more after the key, so whoever waits for a row at an end presses it again with each look.
+function Move-EventsList([ValidateSet('Start', 'End')] [string] $To) {
+    Initialize-KeyboardInput
+    $list = Wait-ForUi { By-Id 'SessionEventsList' } 'the session event list'
+    $list.SetFocus()
+    Assert-FocusWithin 'SessionEventsList' "the session event list before it goes to its $To"
+    Send-Chord ([uint16[]] @()) ([uint16] $(if ($To -eq 'End') { 0x23 } else { 0x24 }))
+}
+
+function Wait-EventsPauseButton([string] $Name, [string] $Description) {
+    Wait-ForUi {
+        $button = By-Id 'SessionEventsPause'
+        if ($button -and $button.Current.Name -ceq $Name) { $button }
+    } $Description
+}
+
+function Wait-EventsStatus([string] $Expected, [string] $Description) {
+    Wait-ForUi {
+        $status = By-Id 'SessionEventsStatus'
+        if ($status -and (Read-ElementText $status) -ceq $Expected) { $status }
+    } $Description
+}
+
+# The names of the rows that the list holds at one of its ends once they meet the test, or the last rows seen when they do not
+# within a short bound.
+function Wait-EventRows([string] $At, [scriptblock] $Meets) {
+    $deadline = [DateTime]::UtcNow.AddSeconds([Math]::Min($TimeoutSeconds, 5))
+    $names = @()
+    do {
+        Assert-Running
+        Move-EventsList $At
+        $names = @(Get-RealizedEventRowNames)
+        if ($names.Count -gt 0 -and (& $Meets $names)) { return [pscustomobject]@{ Met = $true; Names = $names } }
+        Start-Sleep -Milliseconds 200
+    } while ([DateTime]::UtcNow -lt $deadline)
+    [pscustomobject]@{ Met = $false; Names = $names }
+}
+
+# Which rows are on screen depends on the layout, and the paused status line and the count on Resume change the layout of the
+# dialog, at large text sizes by a whole row. So the list is compared at its two ends: the oldest event is still the first row,
+# the newest is still the last, and no held event is in sight. The list goes back to its start for the next step.
+function Assert-EventsListKept([string] $Oldest, [string] $Newest) {
+    $atStart = Wait-EventRows Start { param($names) $names[0] -clike "*$Oldest" }
+    $atEnd = Wait-EventRows End { param($names) $names[$names.Count - 1] -clike "*$Newest" }
+    Move-EventsList Start
+    $held = @(@($atStart.Names) + @($atEnd.Names) | Where-Object { $_ -clike '*native-smoke-held-*' })
+    if (-not $atStart.Met -or -not $atEnd.Met -or $held.Count -gt 0) {
+        [Console]::Error.WriteLine(
+            "EventsListChanged; Oldest=$Oldest; Newest=$Newest; AtStart=$($atStart.Names -join ' | '); AtEnd=$($atEnd.Names -join ' | ')")
+        throw 'Events were shown while paused.'
+    }
+}
+
+# The fake delivers 12 events after the first Pause and 130 after the second, so the list must stay as it was while
+# paused, the button must count them, and the overflow must say how many events were dropped.
+function Assert-EventsPauseJourney {
+    $pauseName = Get-ResourceValue 'SessionEventsPause'
+    $resumeName = Get-ResourceValue 'SessionEventsResume'
+    $pausedStatus = Get-ResourceValue 'SessionEventsPausedStatus'
+    $watchingStatus = Get-ResourceValue 'SessionEventsWatchingStatus'
+    $resumeNew = Get-ResourceValue 'SessionEventsResumeNew'
+    $droppedNote = Get-ResourceValue 'SessionEventsPausedDropped'
+
+    # The cap notice appears with the 101st event, so the list is full and quiet before the first Pause.
+    $null = Wait-ForUi { By-Id 'SessionEventsCapNotice' } 'event cap notice before Pause'
+    $pause = Wait-EventsPauseButton $pauseName 'Pause offered while the watch runs'
+    if (-not $pause.Current.IsKeyboardFocusable) { throw 'The Pause button was not keyboard reachable.' }
+    $before = @(Get-EventRowNames)
+    if ($before.Count -eq 0 -or $before[0] -cnotlike '*native-smoke-event-2') {
+        throw "The list did not start with the oldest event that fits: '$($before -join ' | ')'."
+    }
+
+    Invoke-Button 'SessionEventsPause'
+    $null = Wait-EventsPauseButton $resumeName 'Resume offered while paused'
+    $null = Wait-EventsStatus $pausedStatus 'paused status line'
+    $null = Wait-ForUi { Visible-Name ($resumeNew -f 12) } 'Resume counts the 12 events read while paused'
+    if ((Read-ElementText (By-Id 'SessionEventsStatus')) -cne $pausedStatus) {
+        throw 'The status line changed when events arrived while paused.'
+    }
+    if (By-Id 'SessionEventsPausedDropped') { throw 'A dropped-event note appeared although the 12 events fit.' }
+    Assert-EventsListKept 'native-smoke-event-2' 'native-smoke-event-101'
+    Save-DetailsScreenshot 'session-events-paused'
+
+    Invoke-Button 'SessionEventsPause'
+    $null = Wait-EventsPauseButton $pauseName 'Pause offered again after Resume'
+    $null = Wait-EventsStatus $watchingStatus 'watching status line after Resume'
+    $null = Wait-ForUi {
+        Move-EventsList Start
+        $names = @(Get-EventRowNames)
+        if ($names.Count -gt 0 -and $names[0] -clike '*native-smoke-event-14') { $true }
+    } 'the 12 held events shown after Resume, the 12 oldest dropped by the list limit'
+    $null = Wait-ForUi {
+        Move-EventsList End
+        Find-RowByText (By-Id 'SessionEventsList') 'native-smoke-held-12'
+    } 'newest held event after Resume'
+
+    Invoke-Button 'SessionEventsPause'
+    $null = Wait-EventsPauseButton $resumeName 'Resume offered during the second pause'
+    $null = Wait-ForUi { Visible-Name ($resumeNew -f 130) } 'Resume counts the 130 events of the second pause'
+    $note = Wait-ForUi { By-Id 'SessionEventsPausedDropped' } 'dropped-event note'
+    $expectedNote = $droppedNote -f 30, 100
+    if ($note.Current.Name -cne $expectedNote) {
+        throw "Unexpected dropped-event note: '$($note.Current.Name)'; expected '$expectedNote'."
+    }
+    if ((Read-ElementText (By-Id 'SessionEventsStatus')) -cne $pausedStatus) {
+        throw 'The status line changed when the held events overflowed.'
+    }
+    Save-DetailsScreenshot 'session-events-paused-dropped'
+
+    Invoke-Button 'SessionEventsPause'
+    $null = Wait-EventsPauseButton $pauseName 'Pause offered after the second Resume'
+    $null = Wait-ForUi { -not (By-Id 'SessionEventsPausedDropped') } 'dropped-event note cleared by Resume'
+    $null = Wait-ForUi {
+        Move-EventsList End
+        Find-RowByText (By-Id 'SessionEventsList') 'native-smoke-held-142'
+    } 'newest event after the second Resume'
+    $null = Wait-ForUi {
+        Move-EventsList Start
+        $names = @(Get-EventRowNames)
+        if ($names.Count -gt 0 -and $names[0] -clike '*native-smoke-held-43') { $true }
+    } 'only the 100 newest events kept after the overflow'
+
+    # The journey ends paused, so Stop is proven to end the pause.
+    Invoke-Button 'SessionEventsPause'
+    $null = Wait-EventsPauseButton $resumeName 'Resume offered before Stop'
+    $null = Wait-EventsStatus $pausedStatus 'paused status line before Stop'
+    Write-Host 'PASS: event pause kept reading, held 12 then 130 events out of the list, counted them on Resume, named the 30 dropped events, and resumed in order.'
+}
+
 function Assert-EventsJourney {
     $createTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70"
     $observeTrace = "$createTrace,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images"
@@ -250,11 +396,13 @@ function Assert-EventsJourney {
         if ($status -and (Read-ElementText $status).StartsWith('Watching this exact session.')) { $status }
     } 'fresh Start after the disconnected watch'
     if (-not $stopped) { throw 'A fresh watch did not Start explicitly.' }
+    Assert-EventsPauseJourney
     Invoke-Button 'PrimaryButton'
     $null = Wait-ForUi {
         $status = By-Id 'SessionEventsStatus'
         if ($status -and (Read-ElementText $status).StartsWith('Watch stopped.')) { $status }
     } 'explicitly stopped event watch'
+    $null = Wait-ForUi { -not (By-Id 'SessionEventsPause') } 'Pause removed once Stop ended the paused watch'
     Invoke-Button 'CloseButton'
     Open-SessionFlyout
     Invoke-Button 'WatchSessionEventsButton'
@@ -282,6 +430,12 @@ function Assert-EventsJourney {
 function Assert-OwnedStartFailure {
     $viewport = $window.Current.BoundingRectangle
     $startFailureTrace = "$startupTrace,info,storage:create,owner:create,owner:start-fail"
+    # The start failed after PodWin took its storage, so PodWin holds the attempt until it closes. Every place that speaks
+    # says so and says what to do. The fake storage behaves like real storage here: while the lease is held, the folder
+    # can't answer, so no check lifts the hold.
+    $unknownHeldText = (Get-ExpectedUiText (Get-ResourceValue 'SessionLaunchOutcomeUnknown')) + ' ' +
+        (Get-ExpectedUiText (Get-ResourceValue 'SessionAttemptHeldHint'))
+    $recoveryHeldText = Get-ExpectedUiText (Get-ResourceValue 'SessionLaunchOutcomeUnknownRecoveryHeld')
 
     Set-DialogAppearance 'Light'
     (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers navigation').
@@ -292,7 +446,7 @@ function Assert-OwnedStartFailure {
     $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
     $null = Wait-ForUi { Visible-Name $createTitle } 'create and connect consent title'
     Invoke-Button 'PrimaryButton'
-    $failed = Wait-ForUi { By-Name 'PodWin could not confirm the outcome. The session state is unknown.' } 'start failure status'
+    $failed = Wait-ForUi { By-Name $unknownHeldText } 'start failure status'
     Assert-StatusText $failed $viewport 'start failure status'
     Assert-SessionStatusName 'Session state unknown'
     Save-ShellStatusScreenshots 'shell-status-unknown' 'Session state unknown'
@@ -300,11 +454,63 @@ function Assert-OwnedStartFailure {
     Open-SessionFlyout
     $recovery = Wait-ForUi { Find-VisibleSessionFlyoutElement 'OwnedSessionRecoveryText' } 'recovery text'
     Assert-StatusText $recovery $viewport 'recovery text'
+    if ($recovery.Current.Name -cne $recoveryHeldText) {
+        throw "The recovery text says '$($recovery.Current.Name)' while PodWin holds the attempt, expected '$recoveryHeldText'."
+    }
     Assert-Calls 0 $startFailureTrace
     Open-SessionFlyout
     Assert-ButtonAbsentOrDisabled 'ObserveOwnedSessionButton' 'Observe enabled after an unknown start outcome.'
     Assert-ButtonAbsentOrDisabled 'TerminateOwnedSessionButton' 'Terminate enabled after an unknown start outcome.'
     Write-Host "PASS: owned-session start failure shows unknown state, recovery text, and disabled follow-up; $startFailureTrace"
+
+    # An unknown result never leads to Create. While PodWin holds the attempt, the flyout and the card say so, say to
+    # close and reopen PodWin, and offer only Check again.
+    $script:phase = 'unknown create result holds Create session back'
+    Assert-SessionFlyoutActions -Present 'CheckAgainButton' -Absent 'CreateOwnedSessionButton', 'ReconnectOwnedSessionButton' `
+        'unknown create result'
+    Close-SessionFlyout
+    Select-Navigation 'NavigateContainers' 'Containers navigation for the unknown create result card'
+    $cardStatus = Wait-ForUi { By-Id 'FirstRunSessionStatus' } 'the setup card status after an unknown create result'
+    $unknownCardText = Get-ExpectedUiText (Get-ResourceValue 'FirstRunSessionResultUnknownHeld')
+    if ($cardStatus.Current.Name -cne $unknownCardText) {
+        throw "The setup card says '$($cardStatus.Current.Name)' after an unknown create result, expected '$unknownCardText'."
+    }
+    $checkAgainName = Get-ExpectedUiText (Get-ResourceValue 'FirstRunActionCheckAgain')
+    $cardAction = Wait-ForUi { By-Id 'FirstRunSessionAction' } 'the setup card action after an unknown create result'
+    if ($cardAction.Current.Name -cne $checkAgainName) {
+        throw "The setup card offers '$($cardAction.Current.Name)' after an unknown create result, expected '$checkAgainName'."
+    }
+    Save-DetailsScreenshot 'owned-start-failure-card-check-again'
+    Write-Host 'PASS: after an unknown create result the card says that PodWin still holds the attempt, says to close and reopen PodWin, and offers only Check again.'
+
+    # Check again reads the folders and runs discovery. It starts no VM. PodWin still holds the attempt, so the folder
+    # can't answer, nothing lifts the hold, and Create session never comes back. Every press reports what it found, also
+    # when nothing changed. The text is the same each time, so the harness counts the discoveries.
+    $script:phase = 'Check again reports and cannot lift the hold while PodWin holds the attempt'
+    $afterCheckTrace = "$startFailureTrace,gate:Discover,info"
+    Invoke-Button 'FirstRunSessionAction'
+    Assert-Calls 0 $afterCheckTrace
+    $reportedText = (Get-ExpectedUiText (Get-ResourceValue 'SessionCheckNothingChanged')) + ' ' + $unknownCardText
+    $null = Wait-ForUi {
+        $status = By-Id 'FirstRunSessionStatus'
+        if ($status -and $status.Current.Name -ceq $reportedText) { $status }
+    } 'the setup card to report what the first check found'
+    $heldAction = Wait-ForUi { By-Id 'FirstRunSessionAction' } 'the setup card action after the first check'
+    if ($heldAction.Current.Name -cne $checkAgainName) {
+        throw "The setup card offers '$($heldAction.Current.Name)' after a check that could not lift the hold, expected '$checkAgainName'."
+    }
+    Save-DetailsScreenshot 'owned-start-failure-card-reported'
+    $afterSecondCheckTrace = "$afterCheckTrace,gate:Discover,info"
+    Invoke-Button 'FirstRunSessionAction'
+    Assert-Calls 0 $afterSecondCheckTrace
+    $null = Wait-ForUi {
+        $status = By-Id 'FirstRunSessionStatus'
+        if ($status -and $status.Current.Name -ceq $reportedText) { $status }
+    } 'the setup card to keep reporting after the second check'
+    Assert-SessionFlyoutActions -Present 'CheckAgainButton' -Absent 'CreateOwnedSessionButton', 'ReconnectOwnedSessionButton' `
+        'after checks while PodWin holds the attempt'
+    Close-SessionFlyout
+    Write-Host "PASS: Check again ran discovery only, reported each time, and never offered Create session while PodWin holds the attempt; $afterSecondCheckTrace"
 
     if (-not $process.CloseMainWindow()) { throw 'Native smoke could not request close after the unknown start outcome.' }
     $null = Wait-ForUi { Visible-Name 'Close PodWin and release its session after an unknown outcome?' } 'unknown-outcome close title'
@@ -318,6 +524,6 @@ function Assert-OwnedStartFailure {
         -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
     Invoke-Button 'CloseButton'
     Assert-Running
-    Assert-Calls 0 $startFailureTrace
-    Write-Host "PASS: declining the unknown-outcome close keeps PodWin running with no owner release; $startFailureTrace"
+    Assert-Calls 0 $afterSecondCheckTrace
+    Write-Host "PASS: declining the unknown-outcome close keeps PodWin running with no owner release; $afterSecondCheckTrace"
 }

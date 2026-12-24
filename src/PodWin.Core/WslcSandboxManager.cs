@@ -11,7 +11,8 @@ namespace PodWin.Core;
 /// control lane that bypasses the work gate; disposal closes global admission first and releases in
 /// order without faking success. Native outputs never imply Running or Destroyed without an
 /// observation; agent input is not consent; network policy is enforced before workload dispatch.
-/// List reads the cached registry only and never starts a VM.
+/// List reads the cached registry only and never starts a VM. A person's trial can let go of its own
+/// stopped sandbox (<see cref="ISandboxUserOperations.ReleaseAsync"/>), which frees the slot and deletes nothing.
 /// </summary>
 public sealed class WslcSandboxManager(
     ISandboxOwnerScopeFactory scopeFactory, SandboxRuntimeServices services, TimeProvider timeProvider,
@@ -160,6 +161,7 @@ public sealed class WslcSandboxManager(
                         Id = id, Config = config, ContainerId = containerId, State = MapState(observed),
                         CreatedAt = admittedAt, ExpiresAt = expiresAt, TokensUsed = usage, Resources = resources,
                         NetworkStatus = (resources.Network as SandboxEgressLease)?.Status,
+                        HumanOwned = !agentInitiated,
                     };
                     if (resources.Network is SandboxEgressLease egressLease)
                     {
@@ -387,6 +389,56 @@ public sealed class WslcSandboxManager(
             (operation, config, target, argv, admissionToken) =>
                 AdmitApprovedAsync(approval, operation, config, target, argv, admissionToken),
             token).ConfigureAwait(false);
+    }
+
+    // Lets go of the stopped sandbox that a person's trial created: what DisposeAsync does for every record when PodWin closes,
+    // for this one. The container is not deleted and nothing on the disk is touched. A sandbox that an agent made, that was not
+    // stopped, that runs a command, or that is being deleted is refused. A failure leaves the record where it is, with its
+    // admission closed, and a later release or DisposeAsync finishes it, as for a failed destroy: the slot is never reported free
+    // while PodWin still holds the sandbox.
+    async Task ISandboxUserOperations.ReleaseAsync(
+        SandboxUserApproval approval, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(approval);
+        if (approval.Id is not { } id)
+            throw new SandboxConsentRequiredException("The human sandbox approval does not target a sandbox.");
+        EnterCall();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token, shutdown.Token);
+        try
+        {
+            var record = GetRecord(id);
+            if (!await record.ExecGate.WaitAsync(0, cancellation.Token).ConfigureAwait(false))
+                throw new SandboxBusyException("An operation is in progress; release is refused.");
+            try
+            {
+                await record.ControlGate.WaitAsync(cancellation.Token).ConfigureAwait(false);
+                try
+                {
+                    lock (registryLock)
+                    {
+                        RevalidateRecord(record, cancellation.Token);
+                        if (!record.HumanOwned || !record.StopSignaled || record.CleanupPending || record.NativeDeleteProven)
+                            throw new SandboxBusyException(
+                                "Only a stopped sandbox of a human trial that nothing uses can be released.");
+                        approval.Consume(SandboxOperation.Release, record.Config, id, [], cancellation.Token);
+                        record.AdmissionClosed = true;
+                    }
+                    // Stop the retained lifetime before releasing its owner; no callback can register new work after this drain.
+                    // A watcher that waits for this gate stops with its token, so holding the gate here cannot deadlock the drain.
+                    await CancelLifetimeAsync(record).ConfigureAwait(false);
+                    await record.Resources.ReleaseAsync().ConfigureAwait(false);
+                    lock (registryLock)
+                    {
+                        record.Disposed = true;
+                        registry.Remove(id);
+                    }
+                }
+                finally { record.ControlGate.Release(); }
+                PublishChanged();
+            }
+            finally { record.ExecGate.Release(); }
+        }
+        finally { ExitCall(); }
     }
 
     private async Task DestroyCoreAsync(
@@ -819,17 +871,19 @@ public sealed class WslcSandboxManager(
             // Covers all disposed-state failures, including the shutdown override.
             ObjectDisposedException)
             return;
-        Report(SandboxFailureOperation.AgentCreate, failure.HResult);
+        Report(SandboxFailureOperation.AgentCreate, failure.HResult, WslcSdkFailures.Classify(failure));
     }
 
-    private void Report(SandboxFailureOperation operation, int errorCode)
+    private void Report(SandboxFailureOperation operation, int errorCode, WslcSdkFailure cause = WslcSdkFailure.None)
     {
         try
         {
-            if (failureReporter is not null)
-                failureReporter.Report(operation, errorCode);
-            else
+            if (failureReporter is null)
                 System.Diagnostics.Trace.TraceError("Sandbox{0} HResult={1}", operation, errorCode);
+            else if (operation == SandboxFailureOperation.AgentCreate)
+                failureReporter.ReportAgentCreate(errorCode, cause);
+            else
+                failureReporter.Report(operation, errorCode);
         }
         catch (Exception ex)
         {
@@ -860,6 +914,8 @@ public sealed class WslcSandboxManager(
         public bool CleanupPending { get; set; }
         public bool NativeDeleteProven { get; set; }
         public bool StopSignaled { get; set; }
+        // A person's trial created this sandbox, so a person can let go of it after it stopped. An agent's sandbox never is.
+        public bool HumanOwned { get; init; }
         public CancellationTokenSource LifetimeStop { get; } = new();
         public Task LifetimeTask { get; set; } = Task.CompletedTask;
         public Task? LifetimeDrain { get; set; }

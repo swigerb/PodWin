@@ -27,8 +27,8 @@ $site = "https://github.com/$repo"
 $source = (Resolve-Path -LiteralPath $Checkout).Path
 $tools = Join-Path $source 'tools'
 $locales = 'en-US', 'de-DE', 'es-ES', 'fr-FR', 'ja-JP'
-$shots = '01-containers-light.png', '02-container-logs-dark.png', '03-session-flyout-light.png',
-    '04-images-light.png', '05-networks-light.png', '06-agentsandboxes-dark.png'
+$shots = '01-containers-light.png', '02-pull-image-light.png', '03-run-container-light.png',
+    '04-live-usage-dark.png', '05-networks-light.png', '06-agentsandboxes-dark.png'
 
 function Get-Api([string]$Route) {
     $json = gh api --hostname github.com --method GET "repos/$repo/$Route"
@@ -97,7 +97,7 @@ function Assert-Checkout([string]$Commit) {
     }
     # NativeSmoke requires unpackaged test binaries. Pin the entire validation workflow,
     # not just its Store commands, so changes to jobs or artifact boundaries need review.
-    if ((Get-Sha256 '.github\workflows\build-and-test.yml') -cne '0e6faf2b22c0fc2d627508a20f95a8ac8b17834fbe36e9b75efd80aba33240d4') {
+    if ((Get-Sha256 '.github\workflows\build-and-test.yml') -cne 'c38a20c1517e5156db11eec74228907e099db026c9f10e7b92a21545c6911199') {
         throw 'STOP: build-and-test.yml changed. Review native smoke and Store artifact isolation before tagging.'
     }
 }

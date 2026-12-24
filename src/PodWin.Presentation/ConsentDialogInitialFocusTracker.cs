@@ -41,6 +41,9 @@ public sealed class ConsentDialogInitialFocusTracker(Func<TimeSpan> elapsedSince
     public ConsentDialogInitialFocusAction Advance(
         ConsentDialogFocus focus, bool closeButtonAvailable)
     {
+        // An open control is a person's: the hold on the focus ends, and the focus that the control took stays where it went.
+        if (focus == ConsentDialogFocus.OpenControl)
+            UserInteracted();
         if (detached || expired)
             return ConsentDialogInitialFocusAction.Detach;
 

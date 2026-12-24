@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PodWin.App;
 using PodWin.App.DirectStartup;
 using PodWin.Core;
+using PodWin.Core.Archives;
 using PodWin.Core.Contracts;
 using PodWin.Presentation;
 
@@ -37,6 +38,45 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task NativeSmokeImageTagFakeHoldsAndTakesNamesTheWayWslcListsThem()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.ImageTagArgument]);
+        using var lease = fake.CreateNew(NativeSmokeRuntime.OwnedRequest);
+        using var owner = fake.Create(NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedStoragePath);
+        owner.Start();
+        var session = new RuntimeSession(70, "PodWin");
+        const string freeLong = "docker.io/library/podwin-long:latest";
+        var port = new NativeSmokeImageMutationPort(fake, session, NativeSmokeRuntime.TagFreeHubName);
+        var inventory = await port.ReadInventoryAsync(default);
+
+        // Another image holds held:hub, and every spelling of it is that name.
+        foreach (var spelling in new[]
+                 {
+                     "held:hub", "library/held:hub", "docker.io/library/held:hub", "index.docker.io/library/held:hub"
+                 })
+        {
+            Assert.Equal(NativeSmokeRuntime.TagHeldHubImageId,
+                ImageTagHolder.Of(inventory, NativeSmokeRuntime.SmokeImageId, spelling)!.Id);
+            Assert.Throws<ArgumentException>(() =>
+                ImageMutationPlanner.CreateTagPlan(inventory, NativeSmokeRuntime.SmokeImageId, spelling));
+        }
+
+        // The fake takes only a name that is written the way WSLc lists it: a caller that sends the typed spelling fails.
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await port.TagImageAsync(NativeSmokeRuntime.SmokeImageId, freeLong, default));
+        Assert.DoesNotContain("owned:image-tag", fake.Trace, StringComparison.Ordinal);
+
+        // The plan of a long spelling is the listed name, so that is what goes out, and the list shows it afterwards.
+        var plan = ImageMutationPlanner.CreateTagPlan(inventory, NativeSmokeRuntime.SmokeImageId, freeLong);
+        Assert.Equal(NativeSmokeRuntime.TagFreeHubName, plan.TargetReference);
+        var service = new ImageMutationService(port);
+        Assert.True((await service.ExecuteAsync(plan, service.Confirm(plan), default)).IsSuccess);
+        var after = await port.ReadInventoryAsync(default);
+        Assert.Contains(after.Images, image => image.Id == NativeSmokeRuntime.SmokeImageId &&
+            image.Repository == "podwin-long" && image.Tag == "latest");
+    }
+
+    [Fact]
     public async Task NativeSmokeImageLoadRunsAloneAndRecordsCleanupForEveryPath()
     {
         var error = Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
@@ -51,10 +91,17 @@ public sealed partial class NativeSmokeRuntimeTests
         var picker = NativeSmokeRuntime.CreateImageArchivePicker();
         var staging = fake.CreateImageLoadStaging();
         using var cancel = new CancellationTokenSource();
-        foreach (var expected in new[] { ImageLoadOutcome.Succeeded, ImageLoadOutcome.Failed, ImageLoadOutcome.Canceled })
+        foreach (var (expected, name) in new[]
         {
-            var pick = (await picker.PickAsync(default))!;
-            var staged = await staging.StageAsync(new(pick.Path, pick.FileName, pick.Length), null, default);
+            (ImageLoadOutcome.Succeeded, NativeSmokeRuntime.ImageLoadOkName),
+            (ImageLoadOutcome.Failed, NativeSmokeRuntime.ImageLoadFailName),
+            (ImageLoadOutcome.Canceled, NativeSmokeRuntime.ImageLoadCancelName)
+        })
+        {
+            var pick = await PickNamedAsync(picker, name);
+            var checkResult = await staging.CheckAsync(new(pick.Path, pick.FileName, pick.Length), null, default);
+            using var check = checkResult.Check!;
+            var staged = await staging.StageAsync(check, ArchiveRun.PlentyOfSpace(check), null, default);
             var pending = load.LoadImageAsync(staged.Staged!.Path, new Progress<ImagePullProgress>(), () => true, cancel.Token);
             if (expected == ImageLoadOutcome.Canceled)
             {
@@ -76,9 +123,9 @@ public sealed partial class NativeSmokeRuntimeTests
         var loaded = Assert.Single(fake.Trace.Split(','), e => e == "owned:images");
         Assert.NotNull(loaded);
 
-        var okPick = (await picker.PickAsync(default))!;
+        var okPick = await PickNamedAsync(picker, NativeSmokeRuntime.ImageLoadOkName);
         Assert.Equal(NativeSmokeRuntime.ImageLoadOkName, okPick.FileName);
-        var failPick = (await picker.PickAsync(default))!;
+        var failPick = await PickNamedAsync(picker, NativeSmokeRuntime.ImageLoadReadFailName);
         Assert.Equal(NativeSmokeRuntime.ImageLoadReadFailName, failPick.FileName);
         var readFail = await load.LoadImageAsync(
             "smoke://staged/" + failPick.FileName, new Progress<ImagePullProgress>(), () => true, default);
@@ -99,6 +146,84 @@ public sealed partial class NativeSmokeRuntimeTests
         var recovered = await client.ReadInventoryAsync(target, default);
         Assert.NotNull(recovered);
         Assert.DoesNotContain(fake.Trace.Split(',').Skip(before), e => e.EndsWith("-fail", StringComparison.Ordinal));
+    }
+
+    // The picker offers the names of the journey in its own order and then starts again. A test takes the next one that it needs.
+    private static async Task<ImageArchivePick> PickNamedAsync(IImageArchivePicker picker, string name)
+    {
+        for (var attempt = 0; attempt < 32; attempt++)
+        {
+            var pick = (await picker.PickAsync(default))!;
+            if (pick.FileName == name)
+                return pick;
+        }
+        throw new InvalidOperationException($"The picker did not offer {name}.");
+    }
+
+    // The journey of Load asks for these names one after the other: it declines the first, cancels at the facts of the second,
+    // and so on. A change of this order breaks the journey, so the order is pinned here and nowhere else.
+    [Fact]
+    public async Task TheImageArchivePickerOffersTheNamesInTheOrderThatTheJourneyAsksForThem()
+    {
+        var picker = NativeSmokeRuntime.CreateImageArchivePicker();
+        var offered = new List<string>();
+        for (var i = 0; i < 11; i++)
+            offered.Add((await picker.PickAsync(default))!.FileName);
+
+        Assert.Equal(
+        [
+            NativeSmokeRuntime.ImageLoadOkName, NativeSmokeRuntime.ImageLoadOkName, NativeSmokeRuntime.ImageLoadRefusedName,
+            NativeSmokeRuntime.ImageLoadOtherArchitectureName, NativeSmokeRuntime.ImageLoadLowDiskName,
+            NativeSmokeRuntime.ImageLoadSlowName, NativeSmokeRuntime.ImageLoadFailName, NativeSmokeRuntime.ImageLoadCancelName,
+            NativeSmokeRuntime.ImageLoadOkName, NativeSmokeRuntime.ImageLoadTaggedName, NativeSmokeRuntime.ImageLoadReadFailName
+        ], offered);
+    }
+
+    [Fact]
+    public async Task TheFakeStagingGivesEachArchiveOfTheJourneyItsOwnBehaviorAndRecordsWhenTheFileIsLetGo()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.ImageLoadArgument]);
+        var staging = fake.CreateImageLoadStaging();
+        static ImageLoadRequest Named(string name) => new("smoke://picked/" + name, name, 1024 * 1024);
+        int Count(string entry) => fake.Trace.Split(',').Count(e => e == entry);
+
+        var refused = await staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadRefusedName), null, default);
+        Assert.Null(refused.Check);
+        Assert.Equal(ImageArchiveRefusal.SeveralImages, refused.Refusal!.Reason);
+
+        using (var other = (await staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadOtherArchitectureName), null, default)).Check!)
+        {
+            Assert.Equal(ArchitectureSupport.NotSupported, other.Facts.ThisPc);
+            Assert.Equal("arm64", other.Facts.Architecture);
+        }
+        Assert.Equal(1, Count("owned:image-check-release"));
+
+        // Only the archive that is made not to fit is short of room, and only on the drive that the fake measures.
+        using (var fits = (await staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadOkName), null, default)).Check!)
+        {
+            Assert.True((await staging.MeasureDiskSpaceAsync(fits, @"C:\", default)).IsEnough);
+            Assert.Equal(["smoke/example:latest"], fits.Facts.Tags);
+        }
+        using (var tight = (await staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadLowDiskName), null, default)).Check!)
+            Assert.False((await staging.MeasureDiskSpaceAsync(tight, @"C:\", default)).IsEnough);
+
+        using (var tagged = (await staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadTaggedName), null, default)).Check!)
+            Assert.Equal([NativeSmokeRuntime.OwnedPullReference], tagged.Facts.Tags);
+
+        // The first check of the slow archive waits for the person to stop it. The next one ends by itself.
+        using var stop = new CancellationTokenSource();
+        var slow = staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadSlowName), null, stop.Token);
+        Assert.False(slow.IsCompleted);
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => slow);
+        Assert.Equal(1, Count("owned:image-check-stop"));
+        using (var again = (await staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadSlowName), null, default)).Check!)
+            Assert.NotNull(again);
+
+        // Every check that was accepted was let go of once, and none twice.
+        Assert.Equal(5, Count("owned:image-check-release"));
+        Assert.Equal(0, Count("owned:image-check-released-twice"));
+        Assert.Equal(0, Count("owned:image-stage"));
     }
 
     [Fact]
@@ -123,10 +248,46 @@ public sealed partial class NativeSmokeRuntimeTests
         foreach (var scenario in new[]
                  {
                      "collision", "already-tagged", "alias success", "stale-plan",
-                     "uncertain outcome"
+                     "uncertain outcome", "Enter in the name box", "long spelling of a held name",
+                     "long spelling already on the image", "long spelling of a free name"
                  })
             Assert.Contains(scenario, script, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("PASS: local tag cancel", script, StringComparison.Ordinal);
+
+        // The journey also runs in the pseudo-locale, where every text of the app is a transformed one: a name that is looked
+        // for must be the transformed text, so no resource is read without Get-ExpectedUiText.
+        foreach (var function in new[]
+                 {
+                     "function Open-ImageTagDialog(", "function Assert-ImageTagReviewStep(",
+                     "function Invoke-ImageTagReview(", "function Assert-ImageTagJourney {"
+                 })
+        {
+            var body = FunctionBody(script, function);
+            Assert.Equal(
+                Regex.Count(body, "Get-ResourceValue", RegexOptions.CultureInvariant),
+                Regex.Count(body, @"Get-ExpectedUiText \(Get-ResourceValue", RegexOptions.CultureInvariant));
+        }
+
+        // What the page does for a person who presses Enter or double-clicks: the first button is waited for, and Enter is
+        // pressed on the element that has the focus.
+        var journey = FunctionBody(script, "function Assert-ImageTagJourney {");
+        Assert.Contains("Invoke-ImageTagReview 'cancel'", journey, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Count(journey, @"Send-ImageTagEnter\r?\n", RegexOptions.CultureInvariant));
+        Assert.Contains("Assert-ConsentFocusedId 'ImageTagTarget' 'the name box before Enter'", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-ImageTagReviewStep $freeListed 'long spelling of a free name' -Listed", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-ImageListShowsName 'podwin-long' 'latest'", journey, StringComparison.Ordinal);
+        // A result of the page has a Close button with the AutomationId of the Close button of a dialog: it is closed before a
+        // dialog is closed with Close.
+        var closedOutcome = journey.IndexOf("Close-ImagesOutcome 'alias success'", StringComparison.Ordinal);
+        Assert.True(closedOutcome > 0 &&
+            journey.IndexOf("Open-ImageTagDialog $heldLong", StringComparison.Ordinal) > closedOutcome);
+        Assert.Contains("Find-OutcomeCloseButton $bar", FunctionBody(script, "function Close-ImagesOutcome("),
+            StringComparison.Ordinal);
+        var review = FunctionBody(script, "function Invoke-ImageTagReview(");
+        Assert.Contains("elseif ($elapsed -lt 150)", review, StringComparison.Ordinal);
+        Assert.Contains("Add local tag to come on after the hold", review, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -141,6 +302,16 @@ public sealed partial class NativeSmokeRuntimeTests
             pseudo, StringComparison.Ordinal);
         Assert.Contains("PASS: qps-ploc Image details opened from the row menu, closed, and restored focus to its row menu button.",
             pseudo, StringComparison.Ordinal);
+
+        // The row itself is checked with the long text once its details are closed: name, identifier and actions whole and
+        // in reading order, no squeezed cell, no overlap. A call that is only commented out doesn't count.
+        var code = FunctionBody(HarnessSource.ReadOutputCode().ReplaceLineEndings("\n"),
+            "function Assert-PseudoLocaleImageEnvironmentFit {");
+        var detailsClosed = code.IndexOf("Close-Dialog 'pseudo image details'", StringComparison.Ordinal);
+        var rowChecked = code.IndexOf(
+            "Assert-InventoryHeaderColumnsAligned 'ImageInventoryHeader' $imageList $cellRow", StringComparison.Ordinal);
+        Assert.True(detailsClosed > 0 && rowChecked > detailsClosed,
+            "The pseudo-locale Images check looks at the row's own cells after the details dialog closed.");
 
         var headers = FunctionBody(source, "function Assert-ImageHeaderSingleLine(");
         Assert.Contains("$singleLineMaxDip = 24 * $HeaderScale.Text", headers,
@@ -603,7 +774,7 @@ public sealed partial class NativeSmokeRuntimeTests
         var pullTrace = journey.IndexOf("Assert-Calls 2 $pullTrace", completion, StringComparison.Ordinal);
         var absentBeforeRefresh = journey.IndexOf("if (By-Name 'example.invalid/podwin/pulled') { throw 'The pulled image appeared before inventory was refreshed.' }",
             pullTrace, StringComparison.Ordinal);
-        var refresh = journey.IndexOf("Invoke-Button 'ImagePullRefresh'", absentBeforeRefresh, StringComparison.Ordinal);
+        var refresh = journey.IndexOf("Invoke-Button 'ImagesOutcomeRefresh'", absentBeforeRefresh, StringComparison.Ordinal);
         var refreshTrace = journey.IndexOf("Assert-Calls 2 $refreshTrace", refresh, StringComparison.Ordinal);
         var imageList = journey.IndexOf("Assert-InventoryViewport 'ImageInventory'", refreshTrace, StringComparison.Ordinal);
         var withinList = journey.IndexOf("Test-VisibleBounds $element $imageList.Current.BoundingRectangle", imageList, StringComparison.Ordinal);
@@ -650,6 +821,79 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task AResultCutOffAtItsBottomEdgeFailsTheBottomEdgeCheck()
+    {
+        // wave1c-t200: the failed pull's refresh button ends at 918 px and the visible part of the bar at 922. A whole bar
+        // ends 38 px below the button (18 DIP of padding and the border). Twelve DIP at 2x are the least that must show.
+        // A button beside the text, as InfoBar lays out a short result at 100% text, has 8 DIP under it, and 6 are the least
+        // there. The check knows which one it reads only from the text of the result.
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-OutcomeBottomEdgeOnScreen", "Get-OutcomeBottomGap", "Save-OutcomeTimeoutScreenshot"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            function Write-Host { }
+            function Get-NativeScale { [pscustomobject]@{ Text = 2.0; Rasterization = 2.0 } }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                if (-not (& $Condition)) { throw "Timed out waiting for $Description." }
+            }
+            function New-Element([double] $Top, [double] $Bottom) {
+                [pscustomobject]@{ Current = [pscustomobject]@{
+                    BoundingRectangle = [System.Windows.Rect]::new(0, $Top, 100, $Bottom - $Top) } }
+            }
+            $script:found = @{}
+            $script:text = $null
+            function By-Id([string] $Id) { $script:found[$Id] }
+            function Find-DescendantByExactName($Bar, [string] $Name) { $script:text }
+            function Try-Check($Bar, $Refresh, $Text = $null, [string] $Message = '') {
+                $script:found = @{ ImagesOutcome = $Bar; ImagesOutcomeRefresh = $Refresh }
+                $script:text = $Text
+                try {
+                    if ($Message) { Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull' $Message }
+                    else { Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull' }
+                    'passed'
+                }
+                catch { $_.Exception.Message }
+            }
+            $refresh = New-Element 830 918
+            # One line of text with the button beside it: the button starts above the end of the text.
+            $line = New-Element 700 740
+            $besideButton = New-Element 690 754
+            [pscustomobject]@{
+                Cut = Try-Check (New-Element 443 922) $refresh
+                OneBelowTheLeastThatMustShow = Try-Check (New-Element 443 941) $refresh
+                TheLeastThatMustShow = Try-Check (New-Element 443 942) $refresh
+                Whole = Try-Check (New-Element 443 956) $refresh
+                NoBar = Try-Check $null $refresh
+                NoButton = Try-Check (New-Element 443 956) $null
+                BesideWhole = Try-Check (New-Element 640 770) $besideButton $line 'M'
+                BesideTheLeastThatMustShow = Try-Check (New-Element 640 766) $besideButton $line 'M'
+                BesideOneBelow = Try-Check (New-Element 640 765) $besideButton $line 'M'
+                BesideWithoutItsText = Try-Check (New-Element 640 770) $besideButton
+                BelowTheTextCutLikeBeside = Try-Check (New-Element 443 934) $refresh (New-Element 760 800) 'M'
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Bottom edge check run failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var result = document.RootElement;
+        const string timeout = "Timed out waiting for the bottom edge of the failed pull result on screen below its refresh button.";
+        Assert.Equal(timeout, result.GetProperty("Cut").GetString());
+        Assert.Equal(timeout, result.GetProperty("OneBelowTheLeastThatMustShow").GetString());
+        Assert.Equal("passed", result.GetProperty("TheLeastThatMustShow").GetString());
+        Assert.Equal("passed", result.GetProperty("Whole").GetString());
+        Assert.Equal(timeout, result.GetProperty("NoBar").GetString());
+        Assert.Equal(timeout, result.GetProperty("NoButton").GetString());
+        // Beside the text, 8 DIP (16 px) are whole, and 6 DIP (12 px) are the least. Without the text, the layout is not
+        // known, and the button is taken as below it.
+        Assert.Equal("passed", result.GetProperty("BesideWhole").GetString());
+        Assert.Equal("passed", result.GetProperty("BesideTheLeastThatMustShow").GetString());
+        Assert.Equal(timeout, result.GetProperty("BesideOneBelow").GetString());
+        Assert.Equal(timeout, result.GetProperty("BesideWithoutItsText").GetString());
+        // A button below its text still needs 12 DIP, with the text given.
+        Assert.Equal(timeout, result.GetProperty("BelowTheTextCutLikeBeside").GetString());
+    }
+
+    [Fact]
     public void OwnedImagePullFailureAndCancelContractIsPinnedThroughTheHarnessAndFake()
     {
         var source = File.ReadAllText(Path.Combine(
@@ -663,10 +907,10 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains(
             "$completed = $pullCompleted", journey, StringComparison.Ordinal);
         Assert.Contains(
-            "$failedNotice = Get-ExpectedUiText (Get-ResourceValue 'OperationFailedImagePull')",
+            "$failedNotice = (Get-OutcomeText 'ImagePullFailed') + ' ' + $refreshNeeded",
             journey, StringComparison.Ordinal);
         Assert.Contains(
-            "$canceledStatus = Get-ExpectedUiText (Get-ResourceValue 'ImagePullCanceled')",
+            "$canceledStatus = (Get-OutcomeText 'ImagePullCanceled') + ' ' + $refreshNeeded",
             journey, StringComparison.Ordinal);
         Assert.DoesNotContain("$failedStatus", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("the image pull failure status", journey, StringComparison.Ordinal);
@@ -678,7 +922,8 @@ public sealed partial class NativeSmokeRuntimeTests
             return index;
         }
 
-        var completedOutcome = Step("$completedOutcome = Wait-InViewport { By-Id 'ImagePullOutcome' } 'the pull completed result notice'", 0);
+        var completedOutcome = Step(
+            "Assert-OperationOutcome 'ImagesOutcome' 'Success' $pullCompleted $refreshNeeded 'completed pull' -OffersRefresh", 0);
         var framingFocus = Step("$null = Wait-InViewport { By-Id 'ImagesPullOpenButton' } 'the Pull image button in the completed framing'", completedOutcome);
         var framingJoint = Step("'the Pull image button and result notice share one viewport'", framingFocus);
         var completedShot = Step("Save-DetailsScreenshot 'image-pull-completed'", framingJoint);
@@ -686,16 +931,16 @@ public sealed partial class NativeSmokeRuntimeTests
         var failBox = Step("Open-ImagePullDialog 'example.invalid/podwin/failing:fixture'", completedCalls);
         var failConsent = Step("'pull consent title (failure)'", failBox);
         var failNotice = Step(
-            "Wait-ForUi { Visible-Name $operationFailedTitle } 'visible failure outcome title'",
+            "Assert-OperationOutcome 'ImagesOutcome' 'Error' $operationFailedTitle $failedNotice 'failed pull' -OffersRefresh",
             failConsent);
-        var failMessage = Step("Wait-ForUi { By-Name $failedNotice } 'the honest image pull failure message'", failNotice);
-        var failAbsent = Step("Wait-InViewport { By-Id 'ImagePullRefresh' } 'the failed pull refresh action'", failMessage);
-        var failStatus = Step("'the duplicate stale inventory sentence hidden behind the failed pull outcome'", failAbsent);
+        var failEdge = Step(
+            "if ((Get-OutcomeFramingNow $failedPullFraming) -eq 'Legacy' -and -not $PseudoLocale) {", failNotice);
+        var failStatus = Step("'the duplicate stale inventory sentence hidden behind the failed pull outcome'", failEdge);
         var failCalls = Step("Assert-Calls 2 $failTrace", failStatus);
         var failNoCompletion = Step("if (By-Name $completed) { throw 'A failed pull reported completion.' }", failCalls);
         var cancelBox = Step("Open-ImagePullDialog 'example.invalid/podwin/cancelable:fixture'", failNoCompletion);
         var declineConsent = Step("'pull consent title (decline before cancel)'", cancelBox);
-        var declineNotice = Step("-not (By-Id 'ImagePullOutcome') -and -not (By-Name $failedNotice)", declineConsent);
+        var declineNotice = Step("-not (By-Id 'ImagesOutcome') -and -not (By-Name $failedNotice)", declineConsent);
         var declineMessage = Step("'the declined new pull draft leaves no stale outcome'", declineNotice);
         var declineCalls = Step("Assert-Calls 2 $failTrace", declineMessage);
         var cancelConfirm = Step("'pull consent title (cancel)'", declineCalls);
@@ -715,13 +960,12 @@ public sealed partial class NativeSmokeRuntimeTests
         var notListed = Step("if ((By-Name 'example.invalid/podwin/failing') -or (By-Name 'example.invalid/podwin/cancelable')) {", finalCalls);
         var shown = Step("Write-Host \"PASS: failed pull showed the honest error", notListed);
         int[] steps = [completedOutcome, framingFocus, framingJoint, completedShot, completedCalls, failBox, failConsent,
-            failNotice, failMessage, failAbsent, failStatus, failCalls, failNoCompletion, cancelBox, declineConsent, declineNotice,
+            failNotice, failEdge, failStatus, failCalls, failNoCompletion, cancelBox, declineConsent, declineNotice,
             declineMessage, declineCalls, cancelConfirm, cancelProgress, clearedNotice, inProgressShot, cancelInvoke,
             cancelStatus, cancelAbsent, canceledShot, cancelCalls, cancelNoCompletion, finalRefresh, finalCalls, notListed, shown];
         Assert.True(steps.Zip(steps.Skip(1)).All(pair => pair.First < pair.Second),
             "completed framing, failure, decline, cancel, cleared-notice, absence, final refresh, and not-listed steps must run in harness order");
-        var outcomeNotice = Step("ImagePullOutcome", 0);
-        Step("ImagePullProgress", outcomeNotice);
+        Step("ImagePullProgress", completedOutcome);
 
         var fake = File.ReadAllText(RepoFile("src", "PodWin.App", "NativeSmokeRuntime.cs")).ReplaceLineEndings("\n");
         Assert.Contains("internal const string FailingPullReference = \"example.invalid/podwin/failing:fixture\";", fake,

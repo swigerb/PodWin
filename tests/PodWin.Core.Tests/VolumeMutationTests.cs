@@ -6,7 +6,7 @@ public sealed class VolumeMutationTests
 {
     private static readonly RuntimeSession session = new(7, "Dev & Test");
     private static readonly RuntimeCapabilityContext capable = new(
-        "3.0.3", "3.0.3", "3.0.3", 22621, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.3", "3.0.3", WslcSdk.PackageVersion, 22621, RuntimeArchitecture.X64, RuntimeChannel.Direct);
     private static readonly RuntimeCapabilityContext unavailable = capable with { ClientVersion = "2.9.9" };
 
     [Theory]

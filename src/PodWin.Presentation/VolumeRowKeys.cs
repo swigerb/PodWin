@@ -9,6 +9,7 @@ public static class VolumeRowKeys
     public const string RowPrefix = "VolumesRow_";
     public const string DetailsPrefix = "VolumesRowDetails_";
     public const string ActionsPrefix = "VolumesRowActions_";
+    public const string MorePrefix = "VolumesRowMore_";
     public const string DeletePrefix = "VolumesRowDelete_";
     public const string ActionsCellPrefix = "VolumesRowActionsCell_";
     public const string NameCellPrefix = "VolumesNameCell_";
@@ -20,6 +21,7 @@ public static class VolumeRowKeys
     public static string Row(string key) => RowPrefix + key;
 
     public static string Details(string key) => DetailsPrefix + key;
+    public static string More(string key) => MorePrefix + key;
     public static string NameCell(string key) => NameCellPrefix + key;
     public static string DriverCell(string key) => DriverCellPrefix + key;
     public static string ScopeCell(string key) => ScopeCellPrefix + key;

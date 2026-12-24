@@ -11,7 +11,7 @@ public sealed class NetworkMutationTests
         "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
     private static readonly RuntimeSession session = new(7, "Dev & Test");
     private static readonly RuntimeCapabilityContext capable = new(
-        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
     [Fact]
     public void BuilderUsesExactSessionOneTargetInFixedOrderAndNeverForce()
@@ -238,6 +238,21 @@ public sealed class NetworkMutationTests
                 return Task.FromException<NetworkMutationPortStatus>(RemoveError());
             return Task.FromResult(RemoveStatus);
         }
+
+        public Task<ResourceCreatePortStatus> CreateNetworkAsync(
+            RuntimeSession target, NetworkCreateRequest request, RuntimeCapabilityContext context,
+            CancellationToken token) =>
+            throw new InvalidOperationException("Removing a network must never create one.");
+
+        public Task<NetworkMutationPortStatus> ConnectNetworkAsync(
+            RuntimeSession target, NetworkAttachmentRequest request, RuntimeCapabilityContext context,
+            CancellationToken token) =>
+            throw new InvalidOperationException("Removing a network must never connect a container.");
+
+        public Task<NetworkMutationPortStatus> DisconnectNetworkAsync(
+            RuntimeSession target, NetworkAttachmentRequest request, RuntimeCapabilityContext context,
+            CancellationToken token) =>
+            throw new InvalidOperationException("Removing a network must never disconnect a container.");
     }
 
     private sealed class FakeRunner(CommandResult result) : ICommandRunner

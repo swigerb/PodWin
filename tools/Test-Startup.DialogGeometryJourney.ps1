@@ -41,12 +41,110 @@ function Wait-ImageDetailsEnvironmentValue([string] $ExpectedName, [double] $Tex
     throw "Image details environment value '$ExpectedName' did not become stable inside the environment list."
 }
 
+# What the container list shows now: its bounds, the height of its rows and whether it shows all of them. UI Automation says
+# how much of the content the viewport shows, as a percent of the content: 100 when nothing scrolls. A pixel of rounding is no
+# more content.
+function Get-ContainerListFit {
+    try {
+        $list = By-Id 'ContainerInventory'
+        if (-not $list) { return }
+        $bounds = $list.Current.BoundingRectangle
+        $rowsHeight = 0.0
+        foreach ($row in @(Get-ListItems $list)) { $rowsHeight += $row.Current.BoundingRectangle.Height }
+        $showsAllRows = $false
+        $pattern = $null
+        if ($list.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $pattern)) {
+            $viewSize = [double] $pattern.Current.VerticalViewSize
+            $showsAllRows = $viewSize -gt 0 -and ($bounds.Height * 100 / $viewSize - $bounds.Height) -le 1
+        }
+        [pscustomobject]@{ Bounds = $bounds; RowsHeight = $rowsHeight; ShowsAllRows = $showsAllRows }
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
+}
+
+# The container list after the selection area has closed. It is never lower than before, and it uses the room that the area
+# leaves: it is taller, or wider where the area was beside it, or, at larger text only, it had no room to use. It had none
+# when it showed all its rows and was no higher than they are. That is how the page leaves it at 200% text in the smallest
+# window: one row (92 DIP) in the least room that the page gives, and nothing to grow into. At 100% text the list must grow,
+# also when it was no higher than its rows, and so must a list that had room beyond its rows at any text size.
+# A list that follows its rows is not lower. A selected row is a little higher than one that is not (92 and 90 DIP at 200%
+# text), so the list of one row is 90 DIP after the clear. It is lower when it cuts a row, or when it lost more than its rows
+# lost: it must still show all its rows whole, and it may be lower by no more than they are.
+function Test-ContainerListUsesTheClosedArea($Before, $After, [bool] $AreaWasBeside) {
+    $tolerance = 1.0
+    if ($AreaWasBeside) {
+        $wider = $After.Bounds.Width -gt $Before.Bounds.Width + $tolerance
+        return [pscustomobject]@{ Passed = $wider; Grew = $wider; Smaller = $false; HadNoRoom = $false }
+    }
+    $lower = $After.Bounds.Height -lt $Before.Bounds.Height - $tolerance
+    $followsItsRows = $After.ShowsAllRows -and $After.Bounds.Height -ge $After.RowsHeight - $tolerance -and
+        ($Before.Bounds.Height - $After.Bounds.Height) -le ($Before.RowsHeight - $After.RowsHeight) + $tolerance
+    $smaller = $lower -and -not $followsItsRows
+    $grew = $After.Bounds.Height -gt $Before.Bounds.Height + $tolerance
+    $hadNoRoom = (Get-NativeScale).Text -gt 1 -and $Before.ShowsAllRows -and $After.ShowsAllRows -and
+        $Before.Bounds.Height -le $Before.RowsHeight + $tolerance
+    [pscustomobject]@{
+        Passed = (-not $smaller) -and ($grew -or $hadNoRoom); Grew = $grew; Smaller = $smaller; HadNoRoom = $hadNoRoom
+    }
+}
+
+# Clears the selection with its own button. The space of the selection area is free again when none of its parts is left, and
+# the list is read when it holds still, so that it is not judged before the page has laid it out.
+function Assert-ContainerListAfterSelectionClears([string] $Theme, [string] $Arrangement) {
+    $areaWasBeside = $Arrangement -eq 'Wide'
+    $before = Wait-ForUi { Get-ContainerListFit } 'container inventory before clearing selection'
+    Invoke-Button 'ContainerClearSelection'
+    $null = Wait-ForUi {
+        -not (By-Id 'ContainerInspectorName') -and -not (By-Id 'ContainerSelectionCount') -and
+            -not (By-Id 'ContainerSelectionViewport')
+    } 'selection pane collapsed after clear'
+    foreach ($id in 'ContainerInspectorId', 'ContainerInspectorCopyId', 'ContainerInspectorLogs', 'ContainerInspectorInspect', 'ContainerInspectorLoadHint') {
+        if (By-Id $id) { throw "Inspector control $id must not be present after the selection is cleared." }
+    }
+    $description = if ($areaWasBeside) {
+        'container inventory to widen after the Wide selection pane collapses'
+    } else {
+        'container inventory to use the room of the Narrow selection pane after it collapses'
+    }
+    $seen = @{ Fit = $null; Verdict = $null }
+    $state = @{ Previous = $null }
+    try {
+        $after = Wait-ForUi {
+            $fit = Get-ContainerListFit
+            if (-not $fit) { return }
+            $previous = $state.Previous
+            $state.Previous = $fit.Bounds
+            $holdsStill = $null -ne $previous -and [Math]::Abs($fit.Bounds.Height - $previous.Height) -le 0.5 -and
+                [Math]::Abs($fit.Bounds.Width - $previous.Width) -le 0.5
+            $verdict = Test-ContainerListUsesTheClosedArea $before $fit $areaWasBeside
+            $seen.Fit = $fit
+            $seen.Verdict = $verdict
+            if ($holdsStill -and $verdict.Passed) { $fit }
+        } $description
+    }
+    catch {
+        if ($_.Exception.Message -match 'timed out' -and $seen.Fit) {
+            [Console]::Error.WriteLine(('ContainerListAfterClearFailed; Theme={0}; Arrangement={1}; Before={2}x{3}; After={4}x{5}; RowsHeight={6}; ShowedAllRowsBefore={7}; ShowsAllRowsAfter={8}; Grew={9}; Smaller={10}; HadNoRoom={11}; RowsHeightAfter={12}' -f
+                $Theme, $Arrangement, $before.Bounds.Width, $before.Bounds.Height, $seen.Fit.Bounds.Width, $seen.Fit.Bounds.Height,
+                $before.RowsHeight, $before.ShowsAllRows, $seen.Fit.ShowsAllRows, $seen.Verdict.Grew, $seen.Verdict.Smaller,
+                $seen.Verdict.HadNoRoom, $seen.Fit.RowsHeight))
+        }
+        throw
+    }
+    $verdict = Test-ContainerListUsesTheClosedArea $before $after $areaWasBeside
+    Write-Host ('MEASURED: container list after the {0} selection area closed ({1}): before={2}x{3}, after={4}x{5}; rows={6} -> {9}; grew={7}; had no room={8}.' -f
+        $Arrangement, $Theme, $before.Bounds.Width, $before.Bounds.Height, $after.Bounds.Width, $after.Bounds.Height,
+        $before.RowsHeight, $verdict.Grew, $verdict.HadNoRoom, $after.RowsHeight)
+}
+
 function Assert-DialogGeometryJourney {
     Initialize-KeyboardInput
     $containerTabs = [ordered]@{
         Overview = @('PublishedPortSchemePicker')
         Inspect = @('ContainerDetailsReveal', 'ContainerDetailsCopyJson', 'ContainerDetailsCopyVariable', 'ContainerDetailsCopyAll')
-        Logs = @('ContainerLogsOptions', 'ContainerLogsSearch', 'ContainerLogsFollowPrompt')
+        Logs = @('ContainerLogsOptions', 'ContainerLogsSearch', 'ContainerLogsStdoutToggle', 'ContainerLogsStderrToggle', 'ContainerLogsFollowPrompt')
     }
     $containerOverviewCards = @(
         'ContainerDetailsRuntimeImageCard',
@@ -148,13 +246,13 @@ function Assert-DialogGeometryJourney {
                     $combinedIntersectionHeightPx,
                     $rowHeightDip, $innerViewportHeightDip, $innerExtentHeightDip,
                     ([Convert]::ToInt32($innerScrollable)), $innerScrollableHeightDip,
-                    ([Math]::Max($rowHeightDip, 92)),
+                    $rowHeightDip,
                     ($ancestorRectsPx -join '|'),
                     ($scrollPatternValues -join '|'))))
                 throw "Light container row is not fully visible in the inner container-list viewport ($State, $Theme)."
             }
             Write-Host ('MEASURED: Text200 inventory list viewport={0:F1} DIP row={1:F1} DIP required={2:F1} DIP' -f `
-                ($innerViewportHeightDip - 0), $rowHeightDip, ([Math]::Max($rowHeightDip, 92)))
+                ($innerViewportHeightDip - 0), $rowHeightDip, $rowHeightDip)
         }
         Write-Host ('MEASURED: container row fit state={0} theme={1} viewport={2:F1} row={3:F1}' -f
             $State, $Theme, $viewport.Height, $rowRect.Height)
@@ -284,7 +382,7 @@ function Assert-DialogGeometryJourney {
                 throw 'The selected user guide item did not retain focus for 500 milliseconds.'
             }
 
-            $guideFirstText = Read-ElementText $guideText
+            $guideFirstText = (Read-ElementText $guideText) -join ''
             Send-Chord ([uint16[]] @()) ([uint16] 0x09)
             Assert-FocusedId 'UserGuideText' "$theme user guide text after Tab (open $guideAttempt)"
             Send-Chord @([uint16] 0x10) ([uint16] 0x09)
@@ -301,18 +399,23 @@ function Assert-DialogGeometryJourney {
                 throw 'Shift+Tab did not return from the guide text to its selected first section.'
             }
             $guideSections = Wait-ForUi { By-Id 'UserGuideSections' } 'the user guide section strip'
+            $gettingStartedStart = Get-UserGuideSectionStart 'Getting started'
+            # The first hyperlink that Tab reaches in the section is the first link in the shipped guide that the window
+            # opens. Its name is the app's format with that label, so the guide can change its first link.
+            $firstLinkName = Get-UserGuideFirstLinkName 'Getting started' `
+                (Get-ExpectedUiText (Get-ResourceValue 'UserGuideExternalLinkName'))
             $stripKey = Get-UserGuideStripDirection $guideSections
             Send-Chord ([uint16[]] @()) $stripKey
             $gettingStartedFocused = Wait-ForUiOptional {
                 try {
                     $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
                     $guideBody = By-Id 'UserGuideText'
-                    $text = if ($guideBody) { (Read-ElementText $guideBody) -join '' } else { '' }
+                    $text = if ($guideBody) { Remove-UserGuideLinkGlyphs ((Read-ElementText $guideBody) -join '') } else { '' }
                     if ($focused -and (Test-PodWinOwnedElement $focused) -and
                         $focused.Current.ClassName -eq 'ListViewItem' -and
                         $focused.Current.Name -eq 'Getting started' -and
-                        $text.StartsWith('• Platform: Direct installs require Windows 11 22H2',
-                            [StringComparison]::Ordinal)) { $focused }
+                        $text.StartsWith($gettingStartedStart, [StringComparison]::Ordinal) -and
+                        $text -cne $guideFirstText) { $focused }
                 }
                 catch {
                     if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
@@ -327,7 +430,7 @@ function Assert-DialogGeometryJourney {
                 try {
                     $guideBody = By-Id 'UserGuideText'
                     if ($guideBody) {
-                        $text = Read-ElementText $guideBody
+                        $text = (Read-ElementText $guideBody) -join ''
                         if (-not [string]::IsNullOrWhiteSpace($text)) { $text }
                     }
                 }
@@ -347,7 +450,7 @@ function Assert-DialogGeometryJourney {
                 $element = By-Id 'UserGuideExternalLink'
                 if ($element -and $element.Current.ControlType -eq
                     [System.Windows.Automation.ControlType]::Hyperlink -and
-                    $element.Current.Name -ceq 'official WSLc setup guide, opens in your browser') {
+                    $element.Current.Name -ceq $firstLinkName) {
                     $element
                 }
             } "$theme user guide external hyperlink"
@@ -357,7 +460,7 @@ function Assert-DialogGeometryJourney {
                 "$theme user guide hyperlink retained focus without launching"
             $stillPresent = By-Id 'UserGuideExternalLink'
             if (-not $stillPresent -or
-                $stillPresent.Current.Name -cne 'official WSLc setup guide, opens in your browser') {
+                $stillPresent.Current.Name -cne $firstLinkName) {
                 throw 'Focusing the user guide hyperlink launched it or changed its accessible name.'
             }
             Write-Host ("PASS: $theme user guide hyperlink reached with Tab and retained focus " +
@@ -536,26 +639,38 @@ function Assert-DialogGeometryJourney {
         } 'smoke image row for details'
         (Get-SelectionItemFromAncestor $smokeImage 'The smoke image row').Select()
         $inspectBefore = Get-ImageInspectCount
-        Invoke-Button 'ImagesRowActions_' -Prefix
-        Invoke-Button 'ImageDetailsAction_' -Prefix -Popup
-        $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'the image details tabs'
-        $imageTabIds = @('ImageDetailsOverviewTab', 'ImageDetailsConfigurationTab', 'ImageDetailsEnvironmentTab', 'ImageDetailsLayersTab', 'ImageDetailsUsedByTab')
-        Assert-DialogGeometry "Image details/Overview" $theme `
-            -Ids (@('ImageDetailsTabs') + $imageTabIds) -CheckTheme
-        Assert-ReadOnlyDialogCloseIsNeutral 'Image details' $theme $accentButtonFills[$theme]
-        $overviewId = Wait-ForUi { By-Id 'ImageDetailsOverviewValue_Id' } 'the full image ID overview value'
-        if ($overviewId.Current.Name -cne 'sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210') {
-            throw "Image details did not expose the full digest in the ID value."
+        # The listener is stopped in the finally below. The dialog's own status line is the announcement that proves that
+        # it hears, and it must come whichever of ContentDialog.Opened and the content's Loaded event comes first.
+        Start-LiveRegionListener
+        try {
+            Invoke-Button 'ImagesRowActions_' -Prefix
+            Invoke-Button 'ImageDetailsAction_' -Prefix -Popup
+            $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'the image details tabs'
+            $imageTabIds = @('ImageDetailsOverviewTab', 'ImageDetailsConfigurationTab', 'ImageDetailsEnvironmentTab', 'ImageDetailsLayersTab', 'ImageDetailsUsedByTab')
+            Assert-DialogGeometry "Image details/Overview" $theme `
+                -Ids (@('ImageDetailsTabs') + $imageTabIds) -CheckTheme
+            Assert-ReadOnlyDialogCloseIsNeutral 'Image details' $theme $accentButtonFills[$theme]
+            $overviewId = Wait-ForUi { By-Id 'ImageDetailsOverviewValue_Id' } 'the full image ID overview value'
+            if ($overviewId.Current.Name -cne 'sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210') {
+                throw "Image details did not expose the full digest in the ID value."
+            }
+            $overviewSize = Wait-ForUi { By-Id 'ImageDetailsOverviewValue_Size' } 'the image size overview value'
+            if ($overviewSize.Current.Name -cne '1 MB (1,048,576 bytes)') {
+                throw "Image details did not expose the readable image size."
+            }
+            Assert-DetailTabStrip 'Image details' 'ImageDetailsTabs' $imageTabIds
+            Assert-DetailDialogPinnedResizeCycle 'Image details' $theme `
+                'ImageDetailsHeaderName' 'ImageDetailsTabs'
+            Assert-ImageDetailsStatusAnnounced $theme
+            $imageTabMark = Get-LiveRegionMark
+            Select-DialogTab 'ImageDetailsConfigurationTab'
+            $null = Wait-ForUi { By-Id 'ImageDetailsConfigurationValue_Command' } 'the image command configuration value'
+            Assert-LiveRegionSilent @('ImageDetailsOverviewStatus', 'ImageDetailsConfigurationStatus', 'ImageDetailsEnvironmentStatus') `
+                "$theme image details after another tab was shown" -Since $imageTabMark
         }
-        $overviewSize = Wait-ForUi { By-Id 'ImageDetailsOverviewValue_Size' } 'the image size overview value'
-        if ($overviewSize.Current.Name -cne '1 MB (1,048,576 bytes)') {
-            throw "Image details did not expose the readable image size."
+        finally {
+            Stop-LiveRegionListener
         }
-        Assert-DetailTabStrip 'Image details' 'ImageDetailsTabs' $imageTabIds
-        Assert-DetailDialogPinnedResizeCycle 'Image details' $theme `
-            'ImageDetailsHeaderName' 'ImageDetailsTabs'
-        Select-DialogTab 'ImageDetailsConfigurationTab'
-        $null = Wait-ForUi { By-Id 'ImageDetailsConfigurationValue_Command' } 'the image command configuration value'
         foreach ($tabAndList in @(
                 @('ImageDetailsEnvironmentTab', 'ImageDetailsEnvironmentList'),
                 @('ImageDetailsLayersTab', 'ImageDetailsLayerList'),
@@ -693,7 +808,7 @@ function Assert-DialogGeometryJourney {
         Invoke-Button 'ContainerInspectorLogs'
         $trace += ',gate:Inspect,info,inspect'
         Assert-Calls 2 $trace
-        Assert-DialogGeometry 'View logs' $theme -Ids @('ContainerDetailsTabs', 'ContainerLogsOptions', 'ContainerLogsSearch', 'ContainerLogsFollowPrompt') -CheckTheme
+        Assert-DialogGeometry 'View logs' $theme -Ids @('ContainerDetailsTabs', 'ContainerLogsOptions', 'ContainerLogsSearch', 'ContainerLogsStdoutToggle', 'ContainerLogsStderrToggle', 'ContainerLogsFollowPrompt') -CheckTheme
         $viewLogsPrompt = Wait-InViewport { By-Id 'ContainerLogsFollowPrompt' } 'View logs idle Follow prompt'
         if ($viewLogsPrompt.Current.Name -ne 'Start following logs for this container') {
             throw 'View logs idle prompt accessible name changed.'
@@ -706,50 +821,7 @@ function Assert-DialogGeometryJourney {
         # Clear the selection so the next theme starts unselected.
         $script:phase = "$theme clear selection"
         # Narrow collapses the whole pane once nothing is selected (no empty card); the row keeps Details.
-        $beforeClear = Wait-ForUi {
-            try {
-                $list = By-Id 'ContainerInventory'
-                if ($list) { $list.Current.BoundingRectangle }
-            }
-            catch {
-                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
-            }
-        } 'container inventory before clearing selection'
-        $listBeforeClear = $beforeClear
-        $paneWasBeside = $selectionArrangement -eq 'Wide'
-        Invoke-Button 'ContainerClearSelection'
-        $null = Wait-ForUi { -not (By-Id 'ContainerInspectorName') -and
-            -not (By-Id 'ContainerSelectionCount') } 'selection pane collapsed after clear'
-        foreach ($id in 'ContainerInspectorId', 'ContainerInspectorCopyId', 'ContainerInspectorLogs', 'ContainerInspectorInspect', 'ContainerInspectorLoadHint') {
-            if (By-Id $id) { throw "Inspector control $id must not be present after the selection is cleared." }
-        }
-        $expandedListDescription = if ($paneWasBeside) {
-            'container inventory to widen after the Wide selection pane collapses'
-        } else {
-            'container inventory to grow taller after the Narrow selection pane collapses'
-        }
-        $listAfterClearElement = Wait-ForUi {
-            try {
-                $list = By-Id 'ContainerInventory'
-                if ($list) {
-                    $bounds = $list.Current.BoundingRectangle
-                    if (($paneWasBeside -and $bounds.Width -gt $listBeforeClear.Width + 1) -or
-                        (-not $paneWasBeside -and $bounds.Height -gt $listBeforeClear.Height + 1)) {
-                        $list
-                    }
-                }
-            }
-            catch {
-                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
-            }
-        } $expandedListDescription
-        $listAfterClear = $listAfterClearElement.Current.BoundingRectangle
-        if ($paneWasBeside -and $listAfterClear.Width -le $listBeforeClear.Width + 1) {
-            throw "The container list must widen when the Wide selection pane collapses ($theme): before=$($listBeforeClear.Width), after=$($listAfterClear.Width)."
-        }
-        if (-not $paneWasBeside -and $listAfterClear.Height -le $listBeforeClear.Height + 1) {
-            throw "The container list must grow taller when the Narrow selection pane collapses ($theme): before=$($listBeforeClear.Height), after=$($listAfterClear.Height)."
-        }
+        Assert-ContainerListAfterSelectionClears $theme $selectionArrangement
         $null = & $assertContainerRowFit 'Cleared' $theme
     }
     Write-Host ('MEASURED: smallest dialog margin across all assertions={0:F1}px (tolerance {1}px)' -f

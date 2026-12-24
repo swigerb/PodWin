@@ -64,6 +64,9 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
     $row = if ($rows.Count -gt 0) { $rows[0] } else { $null }
     $endpointId = 'NetworkEndpoints_0123456789ab'
     $copyId = 'NetworkCopyId_0123456789ab'
+    # A stacked row keeps its endpoints with the other fields, after the button that opens them.
+    $stacked = Test-StackedRowsExpected 'NetworksColumnName' $NetworkList
+    if ($stacked -and $row) { Set-StackedRowExpanded $row 'NetworkMore_' $true "$Theme owned network" }
     $resolvableCopyId = "NetworkEndpointCopyId_0123456789ab_$($resolvableId.Substring(0, 12))"
     $resolvableViewId = "NetworkEndpointViewContainer_0123456789ab_$($resolvableId.Substring(0, 12))"
     $missingCopyId = "NetworkEndpointCopyId_0123456789ab_$($missingId.Substring(0, 12))"
@@ -97,18 +100,26 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
         [Console]::Error.WriteLine("NetworkEndpointsTabFailed; Theme=$Theme; Step=RowFocus; Expected=podwin-smoke")
         throw 'The network row could not take keyboard focus for the Tab-order check.'
     }
-    try { Send-Chord ([uint16[]] @()) ([uint16] 0x09) }
-    catch {
-        [Console]::Error.WriteLine("NetworkEndpointsTabFailed; Theme=$Theme; Step=RowToEndpoints; Expected=$endpointId")
-        throw
+    if ($stacked) {
+        foreach ($stop in $copyId, 'NetworkActions_0123456789ab', 'NetworkMore_0123456789ab', $endpointId) {
+            Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+            Assert-FocusedId $stop "$Theme stacked network row Tab stop $stop"
+        }
     }
-    Assert-FocusedId $endpointId "$Theme network endpoints button after Tab from the row"
-    try { Send-Chord ([uint16[]] @()) ([uint16] 0x09) }
-    catch {
-        [Console]::Error.WriteLine("NetworkEndpointsTabFailed; Theme=$Theme; Step=EndpointsToCopy; Expected=$copyId")
-        throw
+    else {
+        try { Send-Chord ([uint16[]] @()) ([uint16] 0x09) }
+        catch {
+            [Console]::Error.WriteLine("NetworkEndpointsTabFailed; Theme=$Theme; Step=RowToEndpoints; Expected=$endpointId")
+            throw
+        }
+        Assert-FocusedId $endpointId "$Theme network endpoints button after Tab from the row"
+        try { Send-Chord ([uint16[]] @()) ([uint16] 0x09) }
+        catch {
+            [Console]::Error.WriteLine("NetworkEndpointsTabFailed; Theme=$Theme; Step=EndpointsToCopy; Expected=$copyId")
+            throw
+        }
+        Assert-FocusedId $copyId "$Theme network Copy ID button after Tab from endpoints"
     }
-    Assert-FocusedId $copyId "$Theme network Copy ID button after Tab from endpoints"
 
     Assert-InfoFlyoutKeyboard $endpointId '2 endpoints on network podwin-smoke' @(
         ((Get-ResourceValue 'NetworksEndpointsTitle') -f 'podwin-smoke'),
@@ -260,20 +271,37 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
     } else { throw "$Theme endpoint clipboard write count was missing before Copy ID." }
     $resolvableCopy.SetFocus()
     Assert-FocusedId $resolvableCopyId "$Theme endpoint Copy ID focus"
-    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
-    $null = Wait-ForUi {
-        $status = Get-UiDiagnosticItemStatus
-        $clipboardMatch = [regex]::Match(
-            $status, '(?:^|;)EndpointClipboard=(?<Id>[0-9a-f]{64});EndpointClipboardWrites=(?<Writes>\d+)(?:;|$)')
-        if ($clipboardMatch.Success -and $clipboardMatch.Groups['Id'].Value -ceq $resolvableId -and
-            [int]$clipboardMatch.Groups['Writes'].Value -eq $beforeClipboardWrites + 1) { $resolvableCopy }
-    } "$Theme endpoint Copy ID full clipboard projection"
-    Assert-Calls 0 $Trace
+    # In the owned-session journey the listener that checked the silent reopen is still running, so this announcement is
+    # the proof that the same listener hears. Started here alone, it is stopped here in any case.
+    Start-LiveRegionListener
+    try {
+        $copyMark = Get-LiveRegionMark
+        Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+        $null = Wait-ForUi {
+            $status = Get-UiDiagnosticItemStatus
+            $clipboardMatch = [regex]::Match(
+                $status, '(?:^|;)EndpointClipboard=(?<Id>[0-9a-f]{64});EndpointClipboardWrites=(?<Writes>\d+)(?:;|$)')
+            if ($clipboardMatch.Success -and $clipboardMatch.Groups['Id'].Value -ceq $resolvableId -and
+                [int]$clipboardMatch.Groups['Writes'].Value -eq $beforeClipboardWrites + 1) { $resolvableCopy }
+        } "$Theme endpoint Copy ID full clipboard projection"
+        Assert-Calls 0 $Trace
+        Assert-LiveRegionAnnouncedOnce 'NetworksCopyStatus' `
+            ((Get-ExpectedUiText (Get-ResourceValue 'NetworksEndpointCopyIdCopied')) -f 'smoke-endpoint') `
+            "$Theme network endpoint Copy ID" -Since $copyMark -Final
+    }
+    finally {
+        Stop-LiveRegionListener
+    }
     Write-Host "PASS: $Theme endpoint Copy ID projected the full 64-character ID through the fake clipboard seam with zero runtime calls."
 
 }
 
 function Assert-NetworkColumnAlignment($NetworkList) {
+    if (Test-StackedRowsExpected 'NetworksColumnName' $NetworkList) {
+        $row = Wait-ForUi { Find-RowByText $NetworkList 'podwin-smoke' } 'the stacked owned network row'
+        Assert-StackedRow 'NetworksColumnName' $NetworkList $row
+        return
+    }
     $cells = @(
         @{ Header = 'NetworksColumnName'; GetCell = { By-Name 'podwin-smoke' }; Label = 'Name' },
         @{ Header = 'NetworksColumnDriverScope'; GetCell = { By-Name 'bridge / local' }; Label = 'Driver / Scope' },
@@ -437,4 +465,659 @@ function Open-CloseWithDialog([string] $DialogKind, [switch] $Fast, [switch] $Ow
         }
         default { throw "Unknown close-with-dialog kind '$DialogKind'." }
     }
+}
+
+# Create network. A person opens the form from the toolbar, so the harness does too. A form, a refusal and Cancel dispatch
+# nothing, and every command that is dispatched is dispatched once. The traces are the ones that the same services leave
+# on the same fake; NativeSmokeNetworkCreateTests pins every one of them.
+function Test-NetworkCreateText([string] $Id, [string] $Message) {
+    try {
+        $element = By-Id $Id
+        [bool] ($element -and $element.Current.Name -ceq $Message -and -not $element.Current.IsOffscreen)
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        $false
+    }
+}
+
+function Test-NetworkCreateReview([bool] $Enabled) {
+    try {
+        $review = By-Id 'NetworkCreateReview'
+        [bool] ($review -and $review.Current.IsEnabled -eq $Enabled)
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        $false
+    }
+}
+
+function Get-NetworkCreateText([string] $Key, [object[]] $Values = @()) {
+    $text = Get-ExpectedUiText (Get-ResourceValue $Key)
+    if ($Values.Count -gt 0) { $text -f $Values } else { $text }
+}
+
+function Open-NetworkCreateForm {
+    Invoke-Button 'NetworksCreateButton'
+    $null = Wait-ForUi { By-Id 'NetworkCreateDialog' } 'the Create network form'
+    $needsName = Get-NetworkCreateText 'NetworkCreateErrorNameRequired'
+    $null = Wait-ForUi { Test-NetworkCreateText 'NetworkCreateReviewHint' $needsName } 'the reason that Review is disabled in a new Create network form'
+    $null = Wait-ForUi { Test-NetworkCreateReview $false } 'Review disabled in a new Create network form'
+}
+
+function Close-NetworkCreateForm {
+    Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
+    $null = Wait-ForUi { -not (By-Id 'NetworkCreateDialog') } 'Esc to close the Create network form without effect'
+}
+
+# The advanced group is closed until it is opened, and its fields are not on screen before.
+function Expand-NetworkCreateAdvanced {
+    $group = Wait-ForUi { By-Id 'NetworkCreateAdvanced' } 'the advanced settings of the Create network form'
+    $pattern = $group.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+    if ($pattern.Current.ExpandCollapseState -ne [System.Windows.Automation.ExpandCollapseState]::Expanded) {
+        $pattern.Expand()
+    }
+    $null = Wait-ForUi { By-Id 'NetworkCreateSubnet' } 'the subnet box of the Create network form'
+}
+
+# The field has the focus when it gets its value, like when a person types, so that a message that appears beside it is
+# brought into view.
+function Set-NetworkCreateField([string] $Id, [string] $Value) {
+    $box = Wait-ForUi { By-Id $Id } "the $Id box"
+    $box.SetFocus()
+    $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Value)
+}
+
+function Set-NetworkCreateToggle([string] $Id, [bool] $On) {
+    $box = Wait-ForUi { By-Id $Id } "the $Id check box"
+    $pattern = $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+    $isOn = $pattern.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::On
+    if ($isOn -ne $On) { $pattern.Toggle() }
+}
+
+# One value, one message: the same text beside the field and next to Review, and Review stays off.
+function Assert-NetworkCreateMessage([string] $FieldId, [string] $Value, [string] $MessageId, [string] $Message, [string] $Label) {
+    Set-NetworkCreateField $FieldId $Value
+    foreach ($id in $MessageId, 'NetworkCreateReviewHint') {
+        $null = Wait-ForUi { Test-NetworkCreateText $id $Message } "the $Label message in $id"
+    }
+    $null = Wait-ForUi { Test-NetworkCreateReview $false } "Review disabled for the $Label"
+}
+
+function Assert-NetworkCreateRefusals([string] $Trace) {
+    $nameError = 'NetworkCreateNameError'
+    Open-NetworkCreateForm
+    Assert-NetworkCreateMessage 'NetworkCreateName' 'podwin-smoke' $nameError (Get-NetworkCreateText 'NetworkCreateErrorNameExists' @('podwin-smoke')) 'taken name'
+    Assert-NetworkCreateMessage 'NetworkCreateName' 'bridge' $nameError (Get-NetworkCreateText 'NetworkCreateErrorNameReserved' @('bridge')) 'name that WSLc keeps'
+    Assert-NetworkCreateMessage 'NetworkCreateName' '-bad' $nameError (Get-NetworkCreateText 'NetworkCreateErrorNameInvalid') 'name that starts with a hyphen'
+    Save-DetailsScreenshot 'network-create-refused'
+    Set-NetworkCreateField 'NetworkCreateName' 'zz-net'
+    $null = Wait-ForUi { Test-NetworkCreateReview $true } 'Review enabled for a valid name'
+    $null = Wait-ForUi { -not (By-Id $nameError) -and -not (By-Id 'NetworkCreateReviewHint') } 'the messages to clear for a valid name'
+
+    Expand-NetworkCreateAdvanced
+    Assert-NetworkCreateMessage 'NetworkCreateSubnet' '10.20.0.5/24' 'NetworkCreateSubnetError' (Get-NetworkCreateText 'NetworkCreateErrorSubnetHostBits') 'subnet with host bits'
+    Save-DetailsScreenshot 'network-create-invalid-subnet'
+    Assert-NetworkCreateMessage 'NetworkCreateSubnet' 'nope' 'NetworkCreateSubnetError' (Get-NetworkCreateText 'NetworkCreateErrorSubnetInvalid') 'subnet that is no address'
+    Set-NetworkCreateField 'NetworkCreateSubnet' '10.20.0.0/24'
+    Assert-NetworkCreateMessage 'NetworkCreateGateway' '10.30.0.1' 'NetworkCreateGatewayError' (Get-NetworkCreateText 'NetworkCreateErrorGatewayOutside' @('10.20.0.0/24')) 'gateway outside the subnet'
+    Set-NetworkCreateField 'NetworkCreateGateway' ''
+    Assert-NetworkCreateMessage 'NetworkCreateSubnet' 'fd00:1::/64' 'NetworkCreateSubnetError' (Get-NetworkCreateText 'NetworkCreateErrorIpv6Required') 'IPv6 subnet without IPv6'
+    Set-NetworkCreateField 'NetworkCreateSubnet' ''
+    Assert-NetworkCreateMessage 'NetworkCreateOptions' 'broken' 'NetworkCreateOptionsError' (Get-NetworkCreateText 'NetworkCreateErrorOptionInvalid' @(1)) 'driver option without an equals sign'
+    Set-NetworkCreateField 'NetworkCreateOptions' ''
+    $null = Wait-ForUi { Test-NetworkCreateReview $true } 'Review enabled again once every field is valid'
+    $null = Wait-ForUi { -not (By-Id 'NetworkCreateReviewHint') } 'the messages to clear once every field is valid'
+    Close-NetworkCreateForm
+    Assert-Calls 0 $Trace
+    Write-Host 'PASS: the Create network form refused a taken name, a name that WSLc keeps, a bad name, a subnet with host bits, a gateway outside the subnet, an IPv6 subnet without IPv6 and a bad driver option beside the field and next to Review, and dispatched nothing.'
+}
+
+# At the smallest window the reason that Review is off stays in view, with Review and Cancel beside it, however tall the
+# text is. The form with its advanced settings open is the longest one.
+function Assert-NetworkCreateFormFitsTheWindow {
+    Open-NetworkCreateForm
+    Set-NetworkCreateField 'NetworkCreateName' 'zz-net'
+    Expand-NetworkCreateAdvanced
+    Set-NetworkCreateField 'NetworkCreateOptions' 'broken'
+    $message = Get-NetworkCreateText 'NetworkCreateErrorOptionInvalid' @(1)
+    $null = Wait-ForUi { Test-NetworkCreateText 'NetworkCreateReviewHint' $message } 'the reason that Review is off in the Create network form'
+    $bounds = $window.Current.BoundingRectangle
+    foreach ($id in 'NetworkCreateReviewHint', 'NetworkCreateReview', 'CloseButton') {
+        $element = Wait-ForUi { By-Id $id } "$id in the Create network form"
+        Assert-VisibleBounds $element $bounds "the Create network form's $id"
+    }
+    Save-DetailsScreenshot 'network-create-form-minimum'
+    Close-NetworkCreateForm
+    Write-Host 'PASS: at 900 x 640 the Create network form shows why Review is off, with Review and Cancel, wholly inside the window.'
+}
+
+function Open-NetworkCreateReview(
+    [string] $Name, [string] $Subnet = '', [string] $Gateway = '', [bool] $Internal = $false, [string] $Options = '') {
+    Open-NetworkCreateForm
+    Set-NetworkCreateField 'NetworkCreateName' $Name
+    if ($Subnet -or $Gateway -or $Internal -or $Options) {
+        Expand-NetworkCreateAdvanced
+        if ($Subnet) { Set-NetworkCreateField 'NetworkCreateSubnet' $Subnet }
+        if ($Gateway) { Set-NetworkCreateField 'NetworkCreateGateway' $Gateway }
+        if ($Internal) { Set-NetworkCreateToggle 'NetworkCreateInternal' $true }
+        if ($Options) { Set-NetworkCreateField 'NetworkCreateOptions' $Options }
+    }
+    $null = Wait-ForUi { Test-NetworkCreateReview $true } "Review enabled for $Name"
+    Invoke-Button 'NetworkCreateReview'
+    $title = Get-NetworkCreateText 'NetworksCreateConsentTitle' @($Name)
+    $null = Wait-ForUi { Visible-Name $title } "the Create network review for $Name"
+    Assert-FocusedId 'CloseButton' "Cancel is the default action in the review of $Name"
+}
+
+function Assert-NetworkCreateReviewValues([string[]] $Expected, [string] $Label) {
+    for ($index = 0; $index -lt $Expected.Count; $index++) {
+        $want = $Expected[$index]
+        $null = Wait-ForUi {
+            $value = By-Id "ConsentFieldValue$index"
+            $value -and ((Read-ElementText $value) -ceq $want)
+        } "the $Label review value $index '$want'"
+    }
+    if (By-Id "ConsentFieldValue$($Expected.Count)") {
+        throw "The $Label review showed more values than the command sends."
+    }
+}
+
+# Cancel in the review changes nothing and leaves no result.
+function Assert-NetworkCreateCanceled(
+    [hashtable] $Fields, [string[]] $Expected, [string] $Explanation, [string] $Trace, [string] $Label) {
+    Open-NetworkCreateReview @Fields
+    Assert-NetworkCreateReviewValues $Expected $Label
+    $null = Wait-ForUi { Visible-Name $Explanation } "the $Label review explanation"
+    Save-DetailsScreenshot "network-create-review-$Label"
+    Invoke-Button 'CloseButton'
+    $title = Get-NetworkCreateText 'NetworksCreateConsentTitle' @($Fields.Name)
+    $null = Wait-ForUi { -not (Visible-Name $title) } "Cancel to close the $Label review"
+    if (By-Id 'NetworksOutcome') { throw "Cancel in the $Label review left a result." }
+    Assert-Calls 0 $Trace
+    Write-Host "PASS: the $Label review named every value that is sent, Cancel was the default, and Cancel dispatched nothing."
+}
+
+function Confirm-NetworkCreate([hashtable] $Fields) {
+    Open-NetworkCreateReview @Fields
+    Invoke-Button 'PrimaryButton'
+    $title = Get-NetworkCreateText 'NetworksCreateConsentTitle' @($Fields.Name)
+    $null = Wait-ForUi { -not (Visible-Name $title) } "the review of $($Fields.Name) to close"
+}
+
+function Assert-NetworkCreateOutcome(
+    [string] $Severity, [string] $Title, [string] $Message, [string] $Label, [switch] $OffersRefresh) {
+    Assert-OperationOutcome 'NetworksOutcome' $Severity $Title $Message $Label -OffersRefresh:$OffersRefresh
+}
+
+# A network read always asks first, from the result as well as from the toolbar.
+function Invoke-NetworkOutcomeRefresh {
+    Invoke-Button 'NetworksOutcomeRefresh'
+    $null = Wait-ForUi { Visible-Name (Get-OutcomeText 'NetworksConfirmTitle') } 'the network read consent from the result'
+    Invoke-Button 'PrimaryButton'
+}
+
+# The new row is in the list and in view, and it can be deleted: nothing uses a network that was just made.
+function Assert-NewNetworkRowShown([string] $Name) {
+    $row = Wait-ForUi {
+        try {
+            $list = By-Id 'NetworkInventory'
+            if ($list) { Find-RowByText $list $Name }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    } "the new network row $Name in view"
+    $list = Wait-ForUi { By-Id 'NetworkInventory' } 'the network list after the create'
+    Assert-VisibleBounds $row $list.Current.BoundingRectangle "the new network row $Name in the list"
+    $actions = Find-DescendantByIdPrefix $row 'NetworkActions_'
+    $deleteId = $actions.Current.AutomationId.Replace('NetworkActions_', 'NetworkDelete_')
+    $actions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $delete = Wait-ForUi { By-Id $deleteId } "the Delete action of the new network $Name"
+    if (-not $delete.Current.IsEnabled) { throw "Delete was off for the new network $Name, which nothing uses." }
+    Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
+    $null = Wait-ForUi { -not (By-Id $deleteId) } "the row menu of $Name to close"
+}
+
+function Assert-NetworkCreateJourney([string] $TraceAfterDelete) {
+    $script:phase = 'Create network'
+    $networkRead1 = 'owned:networks,owned:network-inspect,owned:containers,owned:container-inspect'
+    $networkRead2 = 'owned:networks,owned:network-inspect,owned:network-inspect,owned:containers,owned:container-inspect'
+    $networkRead3 = 'owned:networks,owned:network-inspect,owned:network-inspect,owned:network-inspect,owned:containers,owned:container-inspect'
+    $networkRead4 = 'owned:networks,owned:network-inspect,owned:network-inspect,owned:network-inspect,owned:network-inspect,owned:containers,owned:container-inspect'
+    $yes = Get-NetworkCreateText 'NetworksCreateYes'
+    $no = Get-NetworkCreateText 'NetworksCreateNo'
+    $chosen = Get-NetworkCreateText 'NetworksCreateChosenByWslc'
+    $plain = @{ Name = 'zz-plain' }
+    $full = @{
+        Name = 'zz-net'; Subnet = '10.20.0.0/24'; Gateway = '10.20.0.1'; Internal = $true
+        Options = 'com.docker.network.driver.mtu=1400'
+    }
+    $plainValues = @('PodWin', 'zz-plain', 'bridge', $chosen, $chosen, $no, $no, (Get-NetworkCreateText 'NetworksCreateNone'))
+    $fullValues = @('PodWin', 'zz-net', 'bridge', '10.20.0.0/24', '10.20.0.1', $yes, $no, 'com.docker.network.driver.mtu=1400')
+
+    Assert-NetworkCreateRefusals $TraceAfterDelete
+    Invoke-AtMinimumWindowSize { Assert-NetworkCreateFormFitsTheWindow } 'Create network form'
+    Assert-NetworkCreateCanceled $plain $plainValues (Get-NetworkCreateText 'NetworksCreateExplanationOpen') `
+        $TraceAfterDelete 'open'
+    Assert-NetworkCreateCanceled $full $fullValues (Get-NetworkCreateText 'NetworksCreateExplanationInternal') `
+        $TraceAfterDelete 'internal'
+
+    $script:phase = 'Create network: every option'
+    Confirm-NetworkCreate $full
+    $createdNetTrace = "$TraceAfterDelete,gate:NetworkRemove,info,$networkRead1,owned:network-create:zz-net,gate:NetworkInspect,info,$networkRead2"
+    Assert-NetworkCreateOutcome 'Success' (Get-NetworkCreateText 'NetworksCreateSucceeded' @('zz-net')) `
+        (Get-NetworkCreateText 'OutcomeRefreshed') 'network Create'
+    Assert-Calls 0 $createdNetTrace
+    Assert-NewNetworkRowShown 'zz-net'
+    Save-DetailsScreenshot 'network-created'
+
+    $script:phase = 'Create network: a name that was taken meanwhile'
+    Confirm-NetworkCreate @{ Name = 'zz-race' }
+    $createdRaceTrace = "$createdNetTrace,gate:NetworkRemove,info,$networkRead2,owned:network-create:zz-race,gate:NetworkInspect,info,$networkRead2"
+    Assert-NetworkCreateOutcome 'Error' (Get-NetworkCreateText 'NetworksCreateFailed') `
+        (Get-NetworkCreateText 'NetworksCreateExistsDetail' @('zz-race')) 'Create of a name that was taken meanwhile'
+    Assert-Calls 0 $createdRaceTrace
+
+    $script:phase = 'Create network: an unknown result'
+    Confirm-NetworkCreate @{ Name = 'zz-unknown' }
+    $createdUnknownTrace = "$createdRaceTrace,gate:NetworkRemove,info,$networkRead2,owned:network-create:zz-unknown,gate:NetworkInspect,info,$networkRead2"
+    $unknownMessage = (Get-NetworkCreateText 'NetworksCreateUnknownMissing' @('zz-unknown')) + ' ' +
+        (Get-NetworkCreateText 'OutcomeRefreshed')
+    Assert-NetworkCreateOutcome 'Warning' (Get-NetworkCreateText 'OutcomeUnknownTitle') $unknownMessage `
+        'Create with an unknown result'
+    Assert-Calls 0 $createdUnknownTrace
+
+    $script:phase = 'Create network: a list that lags behind'
+    Confirm-NetworkCreate @{ Name = 'zz-lag' }
+    $createdLagTrace = "$createdUnknownTrace,gate:NetworkRemove,info,$networkRead2,owned:network-create:zz-lag,gate:NetworkInspect,info,$networkRead2"
+    Assert-NetworkCreateOutcome 'Warning' (Get-NetworkCreateText 'NetworksCreateNotListedTitle' @('zz-lag')) `
+        (Get-NetworkCreateText 'OutcomeRefreshNeeded') 'Create with a list that lags behind' -OffersRefresh
+    Assert-Calls 0 $createdLagTrace
+    Invoke-NetworkOutcomeRefresh
+    $createdLagReadTrace = "$createdLagTrace,gate:NetworkInspect,info,$networkRead3"
+    Assert-NetworkCreateOutcome 'Success' (Get-NetworkCreateText 'NetworksCreateSucceeded' @('zz-lag')) `
+        (Get-NetworkCreateText 'OutcomeRefreshed') 'Create after the list caught up'
+    Assert-Calls 0 $createdLagReadTrace
+    Assert-NewNetworkRowShown 'zz-lag'
+
+    $script:phase = 'Create network: a failed refresh'
+    Confirm-NetworkCreate @{ Name = 'zz-refresh-fails' }
+    $createdFailedRefreshTrace = "$createdLagReadTrace,gate:NetworkRemove,info,$networkRead3,owned:network-create:zz-refresh-fails,gate:NetworkInspect,info,owned:networks-fail"
+    $failedTitle = Get-NetworkCreateText 'OutcomeRefreshFailedTitle' @((Get-NetworkCreateText 'NetworksCreateSucceeded' @('zz-refresh-fails')))
+    $failedMessage = Get-NetworkCreateText 'OutcomeRefreshNeeded'
+    Assert-NetworkCreateOutcome 'Warning' $failedTitle $failedMessage 'Create with a failed refresh' -OffersRefresh
+    Assert-Calls 0 $createdFailedRefreshTrace
+    # The list closes with the focused row, and the search box above would scroll the result away.
+    Assert-FocusedId 'NetworksOutcomeRefresh' 'keyboard focus on Refresh inventory after the network list closed'
+    Save-DetailsScreenshot 'network-create-refresh-failed'
+    Assert-OperationOutcomeAtMinimumSize 'NetworksOutcome' 'Warning' $failedTitle $failedMessage 'Create with a failed refresh'
+    Invoke-NetworkOutcomeRefresh
+    $createdRecoveredTrace = "$createdFailedRefreshTrace,gate:NetworkInspect,info,$networkRead4"
+    Assert-NetworkCreateOutcome 'Success' (Get-NetworkCreateText 'NetworksCreateSucceeded' @('zz-refresh-fails')) `
+        (Get-NetworkCreateText 'OutcomeRefreshed') 'Create after Refresh inventory'
+    Assert-Calls 0 $createdRecoveredTrace
+    Assert-NewNetworkRowShown 'zz-refresh-fails'
+    $script:networkCreateFinalTrace = $createdRecoveredTrace
+    Write-Host 'PASS: Create network made a network with every option, refused a taken name, called an unknown result unknown, said when the list lagged or failed, and dispatched each command once.'
+}
+
+# Connect and Disconnect. Both start from a network: from its actions menu, and Disconnect also from its endpoint list. A
+# dialog lists the containers of the session, a review follows, and only a confirmed review dispatches a command, once.
+# NativeSmokeNetworkAttachTests pins every trace below on the same fake and the same services.
+# The full ID that the fake gives each container of the journey.
+function Get-AttachContainerId([string] $Name) {
+    $ids = @{
+        'smoke-endpoint' = ('a' * 64); 'smoke-web' = ('d' * 64); 'smoke-stopped' = ('7' * 64); 'smoke-host' = ('e' * 64)
+        'smoke-fails' = ('1' * 64); 'smoke-unknown' = ('2' * 64); 'smoke-lag' = ('3' * 64); 'smoke-refresh-fails' = ('4' * 64)
+    }
+    if (-not $ids.ContainsKey($Name)) { throw "The fake has no container named $Name." }
+    $ids[$Name]
+}
+
+# The fake names a created network by the SHA-256 of its name, so the review's network ID is known.
+function Get-SmokeNetworkId([string] $Name) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { (($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($Name)) | ForEach-Object { $_.ToString('x2') }) -join '') }
+    finally { $sha.Dispose() }
+}
+
+# The accessible name of a row says the name of its network first, then its kind. A row that is not realized has no cells, and
+# that name is all that says whose row it is.
+function Get-NetworkRowNamePrefix([string] $Name) {
+    $format = Get-ExpectedUiText (Get-ResourceValue 'NetworksRowAccessibleName')
+    $format.Substring(0, $format.IndexOf('{1}', [StringComparison]::Ordinal)) -f $Name
+}
+
+# A row of the list by its network, whether it is in view or not. Only the rows in view are children that are not offscreen, and
+# a row that was scrolled out is still in the list. A row that is not realized has no cells, so its name says whose it is.
+function Find-NetworkRowAnywhere($List, [string] $Name) {
+    $row = Find-RowByTextAnywhere $List $Name
+    if ($row) { return $row }
+    $prefix = Get-NetworkRowNamePrefix $Name
+    foreach ($item in Get-RealizedListItems $List) {
+        if ($item.Current.Name.StartsWith($prefix, [StringComparison]::Ordinal)) { return $item }
+    }
+}
+
+# The row of a network in the list, found by its name and scrolled to. The page leaves the list where its last change put it, at
+# the new row after a create, so at larger text a row that the next step needs can be above or below what shows. A person
+# scrolls to it, and so does the harness. A row that was scrolled out is in the list, and one that was never drawn has no
+# buttons yet, so the row is scrolled to until it has them.
+function Get-NetworkRow([string] $Name) {
+    Wait-ForUi {
+        try {
+            $list = By-Id 'NetworkInventory'
+            $row = if ($list) { Find-NetworkRowAnywhere $list $Name }
+            if ($row) {
+                $row.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+                if (Find-DescendantByIdPrefix $row 'NetworkActions_' -IncludeOffscreen) { $row }
+            }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    } "the network row $Name, scrolled to"
+}
+
+# A button of a row, in view. A row that is open can push its last button below what shows, and a row that is taller than its
+# list never shows all of its buttons at once, so the list is scrolled until the button is whole.
+function Get-NetworkRowButton($Row, [string] $Prefix, [string] $Description) {
+    Wait-InViewport { Find-DescendantByIdPrefix $Row $Prefix -IncludeOffscreen } $Description -PreserveFocus
+}
+
+# The actions menu of a row, opened. The result is the part of the automation IDs that the controls of the row share.
+function Open-NetworkRowMenu([string] $Name) {
+    $row = Get-NetworkRow $Name
+    $actions = Get-NetworkRowButton $row 'NetworkActions_' "the actions button of the row of $Name"
+    $suffix = $actions.Current.AutomationId.Replace('NetworkActions_', '')
+    $actions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $null = Wait-ForUi { By-Id "NetworkDelete_$suffix" } "the actions menu of $Name"
+    $suffix
+}
+
+function Test-NetworkAttachReview([bool] $Enabled) {
+    try {
+        $review = By-Id 'NetworkAttachReview'
+        [bool] ($review -and $review.Current.IsEnabled -eq $Enabled)
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        $false
+    }
+}
+
+function Open-NetworkAttachPicker([string] $Network, [string] $Action) {
+    $suffix = Open-NetworkRowMenu $Network
+    Invoke-Button "Network${Action}_$suffix" -Popup
+    # The title is the same for every network. The network is the first line of the scrolling body, so a long name never
+    # pushes the buttons or the reason that Review is off out of view. The line may be scrolled away once the list has
+    # the focus, so it is found by its ID and read, and never asked to be on screen.
+    $title = Get-NetworkCreateText "Networks${Action}DialogTitle"
+    $line = Get-NetworkCreateText 'NetworkAttachNetworkLine' @($Network)
+    $null = Wait-ForUi { By-Id 'NetworkAttachDialog' } "the $Action dialog of $Network"
+    $null = Wait-ForUi { Visible-Name $title } "the title of the $Action dialog"
+    $null = Wait-ForUi {
+        try {
+            $element = By-Id 'NetworkAttachNetwork'
+            if ($element -and $element.Current.Name -ceq $line) { $element }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    } "the network $Network in the $Action dialog"
+}
+
+function Close-NetworkAttachPicker([string] $Label) {
+    Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
+    $null = Wait-ForUi { -not (By-Id 'NetworkAttachDialog') } "Esc to close the $Label dialog without effect"
+}
+
+function Select-NetworkAttachContainer([string] $Name) {
+    $shortId = (Get-AttachContainerId $Name).Substring(0, 12)
+    $item = Wait-ForUi { By-Id "NetworkAttachCandidate_$shortId" } "the container $Name in the list"
+    $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+}
+
+# The dialog with one container chosen, then Review, so that the review of that change is on screen.
+function Open-NetworkAttachReview([string] $Network, [string] $Action, [string] $Container, [string] $Alias = '') {
+    Open-NetworkAttachPicker $Network $Action
+    Select-NetworkAttachContainer $Container
+    if ($Alias) { Set-NetworkCreateField 'NetworkAttachAlias' $Alias }
+    $null = Wait-ForUi { Test-NetworkAttachReview $true } "Review enabled for $Container"
+    Invoke-Button 'NetworkAttachReview'
+    $title = Get-NetworkCreateText "Networks${Action}ConsentTitle" @($Container, $Network)
+    $null = Wait-ForUi { Visible-Name $title } "the $Action review of $Container"
+    Assert-FocusedId 'CloseButton' "Cancel is the default action in the $Action review of $Container"
+}
+
+# Every sentence of the explanation is there, and none that must not be.
+function Assert-NetworkAttachExplanation([string[]] $Present, [string[]] $Absent, [string] $Label) {
+    $null = Wait-ForUi {
+        $element = By-Id 'ConsentExplanation'
+        if ($element) {
+            $text = Read-ElementText $element
+            $missing = @($Present | Where-Object { -not $text.Contains($_) })
+            $unwanted = @($Absent | Where-Object { $text.Contains($_) })
+            if ($missing.Count -eq 0 -and $unwanted.Count -eq 0) { $element }
+        }
+    } "the $Label explanation"
+}
+
+# Cancel in the review changes nothing and leaves no result.
+function Assert-NetworkAttachCanceled(
+    [string] $Network, [string] $Action, [string] $Container, [string] $Alias, [string[]] $Expected,
+    [string[]] $Present, [string[]] $Absent, [string] $Trace, [string] $Label) {
+    Open-NetworkAttachReview $Network $Action $Container $Alias
+    Assert-NetworkCreateReviewValues $Expected $Label
+    Assert-NetworkAttachExplanation $Present $Absent $Label
+    Save-DetailsScreenshot "network-attach-review-$Label"
+    Invoke-Button 'CloseButton'
+    $title = Get-NetworkCreateText "Networks${Action}ConsentTitle" @($Container, $Network)
+    $null = Wait-ForUi { -not (Visible-Name $title) } "Cancel to close the $Label review"
+    if (By-Id 'NetworksOutcome') { throw "Cancel in the $Label review left a result." }
+    Assert-Calls 0 $Trace
+    Write-Host "PASS: the $Label review named every value that is sent, Cancel was the default, and Cancel dispatched nothing."
+}
+
+function Confirm-NetworkAttach([string] $Network, [string] $Action, [string] $Container, [string] $Alias = '') {
+    Open-NetworkAttachReview $Network $Action $Container $Alias
+    Invoke-Button 'PrimaryButton'
+    $title = Get-NetworkCreateText "Networks${Action}ConsentTitle" @($Container, $Network)
+    $null = Wait-ForUi { -not (Visible-Name $title) } "the review of $Container to close"
+}
+
+# The dialog says why a container can't be chosen, and an alias that is no DNS label is said beside its field.
+function Assert-NetworkAttachRefusals([string] $Trace) {
+    Open-NetworkAttachPicker 'zz-net' 'Connect'
+    $hint = 'NetworkAttachReviewHint'
+    $null = Wait-ForUi { Test-NetworkCreateText $hint (Get-NetworkCreateText 'NetworkAttachHintChoose') } 'the reason that Review is off before a container is chosen'
+    $null = Wait-ForUi { Test-NetworkAttachReview $false } 'Review disabled before a container is chosen'
+    Save-DetailsScreenshot 'network-attach-picker'
+
+    Select-NetworkAttachContainer 'smoke-host'
+    $refused = Get-NetworkCreateText 'NetworksConnectRefusedHost'
+    $null = Wait-ForUi { Test-NetworkCreateText $hint $refused } 'the reason that smoke-host can not be chosen'
+    $null = Wait-ForUi { Test-NetworkAttachReview $false } 'Review disabled for a container in the host network'
+    $hostItem = Wait-ForUi { By-Id ('NetworkAttachCandidate_' + (Get-AttachContainerId 'smoke-host').Substring(0, 12)) } 'the smoke-host row'
+    $hostName = Get-NetworkCreateText 'NetworksAttachCandidateNameRefused' @('smoke-host', (Get-AttachContainerId 'smoke-host').Substring(0, 12), 'running', $refused)
+    if ($hostItem.Current.Name -cne $hostName) { throw "The smoke-host row was named '$($hostItem.Current.Name)', not '$hostName'." }
+    Save-DetailsScreenshot 'network-attach-refused'
+
+    Select-NetworkAttachContainer 'smoke-web'
+    $null = Wait-ForUi { Test-NetworkAttachReview $true } 'Review enabled for a container that can be chosen'
+    foreach ($bad in '-bad', 'bad-', 'a b') {
+        Set-NetworkCreateField 'NetworkAttachAlias' $bad
+        $invalid = Get-NetworkCreateText 'NetworkAttachErrorAliasInvalid'
+        foreach ($id in 'NetworkAttachAliasError', $hint) {
+            $null = Wait-ForUi { Test-NetworkCreateText $id $invalid } "the alias message for '$bad' in $id"
+        }
+        $null = Wait-ForUi { Test-NetworkAttachReview $false } "Review disabled for the alias '$bad'"
+    }
+    Save-DetailsScreenshot 'network-attach-invalid-alias'
+    Set-NetworkCreateField 'NetworkAttachAlias' 'web-1'
+    $null = Wait-ForUi { Test-NetworkAttachReview $true } 'Review enabled again for a valid alias'
+    $null = Wait-ForUi { -not (By-Id $hint) -and -not (By-Id 'NetworkAttachAliasError') } 'the messages to clear for a valid alias'
+    Close-NetworkAttachPicker 'Connect'
+    Assert-Calls 0 $Trace
+    Write-Host 'PASS: the Connect dialog said why a container in the host network can not be chosen and refused an alias that is no DNS label beside its field, and dispatched nothing.'
+}
+
+# At the smallest window the reason that Review is off stays in view, with Review and Cancel beside it.
+function Assert-NetworkAttachDialogFitsTheWindow {
+    Open-NetworkAttachPicker 'zz-net' 'Connect'
+    Select-NetworkAttachContainer 'smoke-host'
+    $null = Wait-ForUi { Test-NetworkCreateText 'NetworkAttachReviewHint' (Get-NetworkCreateText 'NetworksConnectRefusedHost') } 'the reason that Review is off in the Connect dialog'
+    $bounds = $window.Current.BoundingRectangle
+    foreach ($id in 'NetworkAttachReviewHint', 'NetworkAttachReview', 'CloseButton') {
+        $element = Wait-ForUi { By-Id $id } "$id in the Connect dialog"
+        Assert-VisibleBounds $element $bounds "the Connect dialog's $id"
+    }
+    Save-DetailsScreenshot 'network-attach-picker-minimum'
+    Close-NetworkAttachPicker 'Connect'
+    Write-Host 'PASS: at 900 x 640 the Connect dialog shows why Review is off, with Review and Cancel, wholly inside the window.'
+}
+
+# The endpoint list of a network: its flyout. Disconnect starts there with the container already chosen.
+function Open-NetworkEndpointList([string] $Network) {
+    $row = Get-NetworkRow $Network
+    $list = Wait-ForUi { By-Id 'NetworkInventory' } 'the network list'
+    # A stacked row keeps its endpoints with the other fields, after the button that opens them.
+    if (Test-StackedRowsExpected 'NetworksColumnName' $list) {
+        Set-StackedRowExpanded $row 'NetworkMore_' $true "network $Network"
+    }
+    $button = Get-NetworkRowButton $row 'NetworkEndpoints_' "the endpoint list button of $Network"
+    $button.SetFocus()
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    $null = Wait-ForUi { Find-VisibleSessionFlyoutElement 'PodWinInfoFlyout' } "the endpoint list of $Network"
+    $button.Current.AutomationId.Replace('NetworkEndpoints_', '')
+}
+
+function Assert-NetworkAttachJourney([string] $TraceAfterCreate) {
+    $script:phase = 'Connect and Disconnect'
+    $read = 'owned:networks,owned:network-inspect,owned:network-inspect,owned:network-inspect,owned:network-inspect,owned:containers,owned:container-inspect'
+    $net = 'zz-net'
+    $netId = Get-SmokeNetworkId $net
+    $webId = Get-AttachContainerId 'smoke-web'
+    $stateRunning = 'running'
+    $session = 'PodWin'
+    $none = Get-NetworkCreateText 'NetworksAttachNone'
+    $port = Get-NetworkCreateText 'NetworksAttachPortFormat' @('127.0.0.1:8081', '80/tcp')
+    $connectExplanation = Get-NetworkCreateText 'NetworksConnectExplanation'
+    # What the network opens up: zz-net is internal only, podwin-smoke is not.
+    $internalSentence = Get-NetworkCreateText 'NetworksCreateExplanationInternal'
+    $openSentence = Get-NetworkCreateText 'NetworksCreateExplanationOpen'
+    $disconnectExplanation = Get-NetworkCreateText 'NetworksDisconnectExplanation'
+    $lastNetwork = Get-NetworkCreateText 'NetworksDisconnectLastNetwork'
+    $portsSentence = Get-NetworkCreateText 'NetworksDisconnectPorts' @($port)
+
+    Assert-NetworkAttachRefusals $TraceAfterCreate
+    Invoke-AtMinimumWindowSize { Assert-NetworkAttachDialogFitsTheWindow } 'Connect dialog'
+
+    $script:phase = 'Connect and Disconnect: reviews'
+    Assert-NetworkAttachCanceled $net 'Connect' 'smoke-web' 'web-1' @($session, $net, $netId, 'smoke-web', $webId, $stateRunning, 'web-1') `
+        @($connectExplanation, $internalSentence) @($openSentence) $TraceAfterCreate 'connect'
+    # smoke-web is on the bridge as well, so leaving zz-net is not its last network, but its published port may stop answering.
+    $script:phase = 'Connect and Disconnect: connect'
+    Confirm-NetworkAttach $net 'Connect' 'smoke-web' 'web-1'
+    $connectedTrace = "$TraceAfterCreate,gate:NetworkRemove,info,$read,owned:network-connect:${net}:smoke-web,gate:NetworkInspect,info,$read"
+    Assert-NetworkCreateOutcome 'Success' (Get-NetworkCreateText 'NetworksConnectSucceeded' @('smoke-web', $net)) `
+        (Get-NetworkCreateText 'OutcomeRefreshed') 'Connect'
+    Assert-Calls 0 $connectedTrace
+    Save-DetailsScreenshot 'network-connected'
+    $suffix = Open-NetworkEndpointList $net
+    $endpointControl = Wait-ForUi { By-Id "NetworkEndpointDisconnect_${suffix}_$($webId.Substring(0, 12))" } 'Disconnect in the endpoint list of the network that smoke-web joined'
+    if (-not $endpointControl.Current.IsEnabled) { throw 'Disconnect was off for smoke-web in the endpoint list of zz-net.' }
+    Save-DetailsScreenshot 'network-endpoint-disconnect'
+
+    $script:phase = 'Connect and Disconnect: disconnect review'
+    $endpointControl.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $title = Get-NetworkCreateText 'NetworksDisconnectConsentTitle' @('smoke-web', $net)
+    $null = Wait-ForUi { Visible-Name $title } 'the Disconnect review that starts from the endpoint list'
+    Assert-FocusedId 'CloseButton' 'Cancel is the default action in the Disconnect review from the endpoint list'
+    Assert-NetworkCreateReviewValues @($session, $net, $netId, 'smoke-web', $webId, $stateRunning, $port) 'disconnect'
+    Assert-NetworkAttachExplanation @($disconnectExplanation, $portsSentence) @($lastNetwork) 'disconnect'
+    Save-DetailsScreenshot 'network-attach-review-disconnect'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (Visible-Name $title) } 'Cancel to close the Disconnect review'
+    if (By-Id 'NetworksOutcome') { throw 'Cancel in the Disconnect review left a result.' }
+    Assert-Calls 0 $connectedTrace
+
+    $script:phase = 'Connect and Disconnect: last network'
+    Assert-NetworkAttachCanceled 'podwin-smoke' 'Disconnect' 'smoke-endpoint' '' `
+        @($session, 'podwin-smoke', '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef', 'smoke-endpoint', (Get-AttachContainerId 'smoke-endpoint'), $stateRunning, $none) `
+        @($disconnectExplanation, $lastNetwork) @($portsSentence) $connectedTrace 'last-network'
+
+    $script:phase = 'Connect and Disconnect: disconnect'
+    $suffix = Open-NetworkEndpointList $net
+    Invoke-Button "NetworkEndpointDisconnect_${suffix}_$($webId.Substring(0, 12))"
+    $null = Wait-ForUi { Visible-Name $title } 'the Disconnect review before the confirmation'
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi { -not (Visible-Name $title) } 'the Disconnect review to close'
+    $disconnectedTrace = "$connectedTrace,gate:NetworkRemove,info,$read,owned:network-disconnect:${net}:smoke-web,gate:NetworkInspect,info,$read"
+    Assert-NetworkCreateOutcome 'Success' (Get-NetworkCreateText 'NetworksDisconnectSucceeded' @('smoke-web', $net)) `
+        (Get-NetworkCreateText 'OutcomeRefreshed') 'Disconnect'
+    Assert-Calls 0 $disconnectedTrace
+
+    $script:phase = 'Connect and Disconnect: WSLc refuses'
+    Confirm-NetworkAttach $net 'Connect' 'smoke-fails'
+    $failedTrace = "$disconnectedTrace,gate:NetworkRemove,info,$read,owned:network-connect:${net}:smoke-fails,gate:NetworkInspect,info,$read"
+    $failedMessage = (Get-NetworkCreateText 'OutcomeFailedMessage' @('smoke-fails')) + ' ' + (Get-NetworkCreateText 'OutcomeRefreshed')
+    Assert-NetworkCreateOutcome 'Error' (Get-NetworkCreateText 'NetworksConnectFailed') $failedMessage 'Connect that WSLc refused'
+    Assert-Calls 0 $failedTrace
+
+    $script:phase = 'Connect and Disconnect: an unknown result'
+    Confirm-NetworkAttach $net 'Connect' 'smoke-unknown'
+    $unknownTrace = "$failedTrace,gate:NetworkRemove,info,$read,owned:network-connect:${net}:smoke-unknown,gate:NetworkInspect,info,$read"
+    $unknownMessage = (Get-NetworkCreateText 'NetworksConnectUnknownNotDone' @('smoke-unknown', $net)) + ' ' + (Get-NetworkCreateText 'OutcomeRefreshed')
+    Assert-NetworkCreateOutcome 'Warning' (Get-NetworkCreateText 'OutcomeUnknownTitle') $unknownMessage 'Connect with an unknown result'
+    Assert-Calls 0 $unknownTrace
+
+    $script:phase = 'Connect and Disconnect: a list that lags behind'
+    Confirm-NetworkAttach $net 'Connect' 'smoke-lag'
+    $lagTrace = "$unknownTrace,gate:NetworkRemove,info,$read,owned:network-connect:${net}:smoke-lag,gate:NetworkInspect,info,$read"
+    Assert-NetworkCreateOutcome 'Warning' (Get-NetworkCreateText 'NetworksConnectNotListedTitle' @('smoke-lag', $net)) `
+        (Get-NetworkCreateText 'OutcomeRefreshNeeded') 'Connect with a list that lags behind' -OffersRefresh
+    Assert-Calls 0 $lagTrace
+    Invoke-NetworkOutcomeRefresh
+    $lagReadTrace = "$lagTrace,gate:NetworkInspect,info,$read"
+    Assert-NetworkCreateOutcome 'Success' (Get-NetworkCreateText 'NetworksConnectSucceeded' @('smoke-lag', $net)) `
+        (Get-NetworkCreateText 'OutcomeRefreshed') 'Connect after the list caught up'
+    Assert-Calls 0 $lagReadTrace
+
+    $script:phase = 'Connect and Disconnect: a failed refresh'
+    Confirm-NetworkAttach $net 'Connect' 'smoke-refresh-fails'
+    $failedRefreshTrace = "$lagReadTrace,gate:NetworkRemove,info,$read,owned:network-connect:${net}:smoke-refresh-fails,gate:NetworkInspect,info,owned:networks-fail"
+    $failedTitle = Get-NetworkCreateText 'OutcomeRefreshFailedTitle' @((Get-NetworkCreateText 'NetworksConnectSucceeded' @('smoke-refresh-fails', $net)))
+    $failedRefreshMessage = Get-NetworkCreateText 'OutcomeRefreshNeeded'
+    Assert-NetworkCreateOutcome 'Warning' $failedTitle $failedRefreshMessage 'Connect with a failed refresh' -OffersRefresh
+    Assert-Calls 0 $failedRefreshTrace
+    Assert-FocusedId 'NetworksOutcomeRefresh' 'keyboard focus on Refresh inventory after the network list closed'
+    Save-DetailsScreenshot 'network-attach-refresh-failed'
+    Assert-OperationOutcomeAtMinimumSize 'NetworksOutcome' 'Warning' $failedTitle $failedRefreshMessage 'Connect with a failed refresh'
+    Invoke-NetworkOutcomeRefresh
+    $recoveredTrace = "$failedRefreshTrace,gate:NetworkInspect,info,$read"
+    Assert-NetworkCreateOutcome 'Success' (Get-NetworkCreateText 'NetworksConnectSucceeded' @('smoke-refresh-fails', $net)) `
+        (Get-NetworkCreateText 'OutcomeRefreshed') 'Connect after Refresh inventory'
+    Assert-Calls 0 $recoveredTrace
+
+    # smoke-endpoint was made on podwin-smoke. Docker keeps the mode of a container when it is disconnected, so the list
+    # has to show the container off the network afterwards, and Connect has to offer it again.
+    $script:phase = 'Connect and Disconnect: the network that the container was made on'
+    Confirm-NetworkAttach 'podwin-smoke' 'Disconnect' 'smoke-endpoint'
+    $leftTrace = "$recoveredTrace,gate:NetworkRemove,info,$read,owned:network-disconnect:podwin-smoke:smoke-endpoint,gate:NetworkInspect,info,$read"
+    Assert-NetworkCreateOutcome 'Success' (Get-NetworkCreateText 'NetworksDisconnectSucceeded' @('smoke-endpoint', 'podwin-smoke')) `
+        (Get-NetworkCreateText 'OutcomeRefreshed') 'Disconnect from the network that the container was made on'
+    Assert-Calls 0 $leftTrace
+    # podwin-smoke is not internal only, so its review says that the container can reach your network and the internet.
+    Assert-NetworkAttachCanceled 'podwin-smoke' 'Connect' 'smoke-endpoint' '' `
+        @($session, 'podwin-smoke', '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef', 'smoke-endpoint', (Get-AttachContainerId 'smoke-endpoint'), $stateRunning, $none) `
+        @($connectExplanation, $openSentence) @($internalSentence) $leftTrace 'connect-open'
+    Confirm-NetworkAttach 'podwin-smoke' 'Connect' 'smoke-endpoint'
+    $backTrace = "$leftTrace,gate:NetworkRemove,info,$read,owned:network-connect:podwin-smoke:smoke-endpoint,gate:NetworkInspect,info,$read"
+    Assert-NetworkCreateOutcome 'Success' (Get-NetworkCreateText 'NetworksConnectSucceeded' @('smoke-endpoint', 'podwin-smoke')) `
+        (Get-NetworkCreateText 'OutcomeRefreshed') 'Connect to the network that the container was made on'
+    Assert-Calls 0 $backTrace
+    $script:networkAttachFinalTrace = $backTrace
+    Write-Host 'PASS: Connect and Disconnect listed the containers, refused a container in the host network, reviewed every change with Cancel as the default, and dispatched each command once, including a refusal, an unknown result, a list that lagged, a failed refresh, and a container that left the network that it was made on and joined it again.'
 }

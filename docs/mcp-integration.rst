@@ -13,29 +13,15 @@ ModelContextProtocol 2.4.0 SDK.
 The human **Try an image in a sandbox** flow is separate from MCP and needs none of
 this setup; see the Images section of the user guide.
 
-Sidecar by channel
-------------------
+The sidecar
+-----------
 
-For the **Direct** channel, ``src\PodWin.McpServer`` remains a separate, opt-in
-console sidecar. Publish it explicitly, and keep the complete publish output
-together::
-
-    dotnet publish src\PodWin.McpServer\PodWin.McpServer.csproj -c Release -p:PublishMcpSidecar=true -o artifacts\mcp
-
-The Direct App publish and Velopack payload continue to use
-``PodWin.McpServer.dll`` as an in-process implementation dependency; they do
-not publish the Direct sidecar executable. Configure the MCP client with the
-published sidecar's full path, or place ``PodWin.McpServer.exe`` where the
-client can resolve it.
-
-For the **Store** channel, the MSIX includes ``PodWin.McpServer.exe``, its
-runtime files, and its dependency closure. The package has a single PodWin
-``Application``. Its full-trust ``windows.appExecutionAlias`` extension
-registers ``podwin-mcp.exe`` and selects ``PodWin.McpServer.exe`` with the
-extension's ``Executable`` attribute. Invoking that alias therefore launches
-the sidecar with PodWin's package identity
-(``MightyB.PodWin_d0y5j9g26c5nc``), rather than launching ``PodWin.exe``. It is
-installed with PodWin, but Windows never starts it automatically.
+An MCP client talks to PodWin through a small console program, the *sidecar*. It is installed with
+PodWin, but Windows never starts it automatically. The app package registers the alias
+``podwin-mcp.exe`` for it (a ``windows.appExecutionAlias`` extension that starts
+``PodWin.McpServer.exe``), so the sidecar runs with PodWin's package identity,
+``MightyB.PodWin_d0y5j9g26c5nc``. Your MCP client starts the alias. The alias never starts
+PodWin itself.
 
 Enable the listener and configure a client
 ------------------------------------------
@@ -43,40 +29,176 @@ Enable the listener and configure a client
 The listener is off by default. Confirm **Enable MCP for this launch** in
 **Agent Sandboxes** to enable it for the current launch only. The App then
 returns an ephemeral endpoint through the ``Endpoint`` property of
-``AgentMcpHost.EnableFromUserAction``. While the listener is serving, the view
-shows the sidecar command and its issued arguments on one line. **Copy client
-config** copies the full client configuration as JSON.
+``AgentMcpHost.EnableFromUserAction``. While the listener is serving, the page
+shows what its last copy action copies, and three actions copy it:
 
-Configure a trusted local MCP client to launch the channel's sidecar with these
-exact arguments issued by the App::
+* **Copy JSON config** copies the server entry as JSON: the command and its
+  arguments.
+* **Copy raw command** copies the same command as one command line. An argument
+  that needs quotes is double-quoted, so that Command Prompt and PowerShell both
+  run the line as one command. A quoted program path needs ``&`` and a space in
+  front of it in PowerShell. If a character in the line can't be quoted for both
+  shells (a ``%`` for Command Prompt, or a ``$``, a backtick or a curly double
+  quote for PowerShell), PodWin writes the line for the shell that takes it and
+  says which shell that is.
+* **Copy for** copies the complete configuration for GitHub Copilot, Visual
+  Studio Code or Claude Desktop. The message afterwards names the file that the
+  configuration belongs in.
+
+The buttons are off while MCP is off, and say why. Copying changes nothing: it
+doesn't turn MCP on, it never writes to another app's files, and PodWin saves
+nothing about it. The message afterwards names the format and says how long the
+configuration works. If the clipboard is unavailable, the message says so and
+nothing was copied.
+
+Configure a trusted local MCP client to start the sidecar with these exact
+arguments issued by the App::
 
     --pipe <exact-issued-name> --app-executable <absolute-trusted-PodWin.exe>
 
-The Store configuration uses the bundled alias's absolute WindowsApps path::
+The configuration uses the alias's full path::
 
     {
       "command": "C:\\Users\\<account>\\AppData\\Local\\Microsoft\\WindowsApps\\MightyB.PodWin_d0y5j9g26c5nc\\podwin-mcp.exe",
       "args": [
         "--pipe", "<exact-issued-name>",
-        "--app-executable", "<absolute-Store-PodWin.exe>"
+        "--app-executable", "<absolute-PodWin.exe>"
       ]
     }
 
-The Direct command and argument shape stay unchanged::
+Do not change the arguments that PodWin issues. Open PodWin and enable MCP for the current launch
+first.
+
+A copied configuration works only until you turn off MCP or close PodWin. Each
+time MCP starts, PodWin issues a new pipe name, so a configuration that you
+copied before no longer works. Whenever MCP turns on, the page says so: a
+configuration from an earlier launch no longer works, and neither does one that
+you copied in this launch before MCP started again. A notice on the connection card
+says it, and the result line doesn't repeat it. The notice also appears when PodWin
+starts after it closed with MCP on. PodWin saves nothing for this except the MCP
+preference that it already keeps, and it never saves a pipe name.
+
+Any program that has the configuration can ask for sandboxes while MCP is on.
+Creating a sandbox, running a command in it and destroying it still need your
+approval in PodWin. Listing sandboxes doesn't: ``list_sandboxes`` reads only the
+sandboxes that PodWin keeps in memory for this launch. For each sandbox, it
+returns the ID, the container ID, the state, the time it was created, the time it
+expires and the token count, and nothing else.
+
+Client presets
+--------------
+
+**Copy for** writes the complete JSON for one client and names its file. You
+paste it yourself. If that file already lists other servers, add only the
+``podwin`` entry to them. PodWin isn't affiliated with these vendors. Each
+preset follows only what the vendor's own page says, as read on 2026-12-23.
+File names and JSON shapes have changed several times, so read the vendor's page
+before you paste.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 18 32 50
+
+   * - Client
+     - File
+     - Documentation
+   * - GitHub Copilot
+     - ``%USERPROFILE%\.copilot\mcp-config.json``, or
+       ``%COPILOT_HOME%\mcp-config.json`` when ``COPILOT_HOME`` is set
+     - `Adding MCP servers (GitHub Copilot CLI)
+       <https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers>`_
+       and `Customizing the GitHub Copilot app
+       <https://docs.github.com/en/copilot/how-tos/github-copilot-app/customize-github-copilot-app>`_
+   * - Visual Studio Code
+     - ``%USERPROFILE%\.copilot\mcp-config.json``, or
+       ``%COPILOT_HOME%\mcp-config.json`` when ``COPILOT_HOME`` is set
+     - `MCP servers in Visual Studio Code
+       <https://code.visualstudio.com/docs/agent-customization/mcp-servers>`_
+       and `MCP configuration reference
+       <https://code.visualstudio.com/docs/agents/reference/mcp-configuration>`_
+   * - Claude Desktop
+     - ``%APPDATA%\Claude\claude_desktop_config.json``
+     - `Connect to local MCP servers
+       <https://modelcontextprotocol.io/docs/develop/connect-local-servers>`_
+
+GitHub's CLI command reference and the Visual Studio Code page both say that
+the file is in the folder that ``COPILOT_HOME`` names when that variable is set.
+So for GitHub Copilot and Visual Studio Code, PodWin names
+``<COPILOT_HOME>\mcp-config.json`` when ``COPILOT_HOME`` is set in PodWin's own
+environment to a full path, such as ``D:\Tools\Copilot`` or
+``\\server\share\copilot``. One pair of quotes around the value doesn't matter.
+If the variable holds anything else, such as a name with no drive or ``C:``
+alone, PodWin can't tell which folder it means, so it names
+``%COPILOT_HOME%\mcp-config.json`` instead. When the variable isn't set, PodWin
+names the first path in the table. PodWin reads the variable when it builds the
+message and only shows the path. It never opens, checks or writes it. If you set
+the variable only in a terminal or only for the client, PodWin can't see it and
+names the default path, so use the folder that your client reads.
+
+GitHub Copilot and Visual Studio Code get the same text, because both pages name
+the same user file. It has a top-level ``mcpServers`` object::
 
     {
-      "command": "PodWin.McpServer.exe",
-      "args": [
-        "--pipe", "<exact-issued-name>",
-        "--app-executable", "<absolute-Direct-PodWin.exe>"
-      ]
+      "mcpServers": {
+        "podwin": {
+          "type": "stdio",
+          "command": "<command>",
+          "args": [
+            "--pipe",
+            "<exact-issued-name>",
+            "--app-executable",
+            "<absolute-PodWin.exe>"
+          ],
+          "tools": ["*"]
+        }
+      }
     }
 
-You can replace the Direct command with that sidecar's absolute publish path if
-the MCP client cannot resolve ``PodWin.McpServer.exe``. Do not replace either
-endpoint argument from the JSON that PodWin issues. The Store alias does not
-find or launch PodWin; both channels still require you to open PodWin and
-enable MCP for the current launch first.
+Claude Desktop gets the shape of the Model Context Protocol page, with no
+``type`` and no ``tools``::
+
+    {
+      "mcpServers": {
+        "podwin": {
+          "command": "<command>",
+          "args": [
+            "--pipe",
+            "<exact-issued-name>",
+            "--app-executable",
+            "<absolute-PodWin.exe>"
+          ]
+        }
+      }
+    }
+
+What the vendors' pages settle, and what they leave open:
+
+* GitHub's CLI page documents ``~/.copilot/mcp-config.json`` with a top-level
+  ``mcpServers`` object, and its JSON example writes ``"type": "local"``. Its
+  `CLI command reference
+  <https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference>`_
+  settles the type name: ``type`` accepts ``"local"`` or ``"stdio"``, and
+  ``"local"`` is the default. The reference also says that ``COPILOT_HOME``
+  replaces ``~/.copilot``. PodWin writes ``"type": "stdio"``, the standard
+  protocol name, which is compatible with Visual Studio Code. GitHub's page about
+  the GitHub Copilot app says that servers configured for the CLI are available
+  in the app. GitHub's page for
+  `Copilot Chat in an IDE
+  <https://docs.github.com/en/copilot/how-tos/provide-context/use-mcp/extend-copilot-chat-with-mcp>`_
+  still shows ``.vscode/mcp.json`` with ``servers``, which disagrees with the
+  Visual Studio Code page.
+* The Visual Studio Code page lists ``$COPILOT_HOME/mcp-config.json``, or
+  ``~/.copilot/mcp-config.json`` when ``COPILOT_HOME`` is unset, and a
+  ``.mcp.json`` file in the workspace root for the Copilot harness, both with
+  ``mcpServers``. It calls the older ``.vscode/mcp.json`` format with ``servers``
+  deprecated. PodWin doesn't write that format.
+* The Model Context Protocol page opens the file with **Settings**,
+  **Developer**, **Edit Config**, puts it at
+  ``%APPDATA%\Claude\claude_desktop_config.json`` on Windows, and says that
+  Claude Desktop has to be quit and started again. No page that was read says
+  where a Microsoft Store installation of Claude Desktop keeps the file, or
+  documents a ``type`` field for a local server. If **Edit Config** opens a
+  different file, paste into that one.
 
 Run the MCP client as the same Windows user and at the same elevation as PodWin.
 If PodWin runs as administrator, start the MCP client as administrator too.
@@ -84,11 +206,59 @@ Otherwise, PodWin refuses the sidecar before MCP bytes are sent. Running the
 client at the same elevation never substitutes for the per-request UI
 confirmation: an agent request is not user consent.
 
+Run the sidecar from a source build
+-----------------------------------
+
+A development build has no ``podwin-mcp.exe`` alias, because only the app package registers
+it. Publish the sidecar yourself, and keep the whole publish output together::
+
+    dotnet publish src\PodWin.McpServer\PodWin.McpServer.csproj -c Release -p:PublishMcpSidecar=true -o artifacts\mcp
+
+The app's own publish uses ``PodWin.McpServer.dll`` as a library and does not publish the
+sidecar program. The configuration that a development build copies names
+``PodWin.McpServer.exe``. Replace that command with the full path of the published
+``PodWin.McpServer.exe``, or put its folder where the MCP client can find it. Do not change
+the arguments that PodWin issues.
+
+What each stop or erase action does
+-----------------------------------
+
+Three actions sound alike. Each carries one short tag, and the same tag appears
+next to the action on the page, in its dialog, in the user guide and here.
+
+* **Kill Switch**: *Stops now. Keeps data.* One click on a sandbox card, with no
+  second dialog. PodWin closes the sandbox to new requests, cancels the running
+  command, releases the sandbox's network relay, and sends the container a kill
+  signal. It then checks that the container is no longer running. The container
+  and its disk stay. If PodWin can't confirm the stop, the page says that it
+  couldn't stop the sandbox. While a card shows **Stopping**, Kill Switch is off
+  for it, and PodWin never infers a stopped state from a stop request.
+* **Destroy**: *Deletes the container. Keeps its disk.* Only an agent can request
+  it, through ``destroy_sandbox``, and the page has no Destroy button. You approve
+  each request in a dialog whose default is **Cancel**. PodWin then force-deletes
+  the exact container, which ends anything still running in it, and keeps the
+  sandbox folder with its VHDX and ownership record. PodWin refuses while a
+  command is running or the sandbox's identity is unproven. If the deletion
+  fails, PodWin reports the failure and the sandbox stays closed to new requests.
+* **Remove retained data**: *Deletes files for good.* Only you can do it, from the
+  retained data list, never through MCP. PodWin first checks that the sandbox
+  isn't active in this launch, that nothing is using its files and that WSLc no
+  longer lists it. The dialog names the files, and its default is **Cancel**.
+  **Remove permanently** deletes ``owner-v2.json``, ``storage\storage.vhdx``,
+  ``storage\swap.vhdx`` and the sandbox folder. The files don't go to the
+  Recycle Bin. If removal stops partway, the notice reports the verified bytes
+  that were removed, and you can try again.
+
+Other things stop sandboxes, or don't. TTL expiry and the token-budget limit stop
+the container the way Kill Switch does. A command that is canceled or times out
+stops only its own process. **Disable MCP** closes the listener and cancels
+pending requests, but it stops and deletes no sandbox. Closing PodWin releases
+its owners without proving that native cleanup happened.
+
 Sandbox data lifecycle
 ----------------------
 
-Direct and Store use separate per-sandbox roots:
-``%LOCALAPPDATA%\PodWin.Sandboxes.Direct`` and
+Each sandbox has its own folder under
 ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store``. The App creates a GUID-named
 directory only after the user confirms a sandbox create request. The sandbox
 directory, its ownership record, and its disk directory use a private
@@ -100,12 +270,14 @@ fresh consent and deletes that container, but it does not delete the retained
 GUID directory or reclaim the VHDX. Closing PodWin releases the manager's
 owners and clears the process-local registry without proving native deletion.
 The next launch does not scan, reconnect, or clean stale sandbox directories.
-VHDX compaction is unavailable with the pinned SDK.
+The SDK has no compaction call. The **Storage** card can ask Windows to compact
+one stopped disk after a review, but that is off until it has been proven on a
+real PC, and MCP has no tool for it.
 
-Store uninstall and Reset remove package-local settings and diagnostics but do
+Uninstalling or resetting PodWin removes its settings and diagnostics but does
 not remove ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store``. Use
 **Remove retained data** on **Agent Sandboxes** to remove one stopped sandbox
-folder. This app action is user-only: MCP has no remove or reclaim tool, and an
+folder, or select several and use **Remove selected**. This app action is user-only: MCP has no remove or reclaim tool, and an
 agent request cannot start it. The action requires specific UI confirmation,
 rechecks ownership and WSLc registration, and deletes only the exact retained
 sandbox folder. If PodWin cannot verify the folder, close PodWin and follow the
@@ -134,6 +306,12 @@ Exactly four tools are exposed:
 Create, execute, and destroy each need UI confirmation. Failures use protocol
 errors or fixed, redacted tool errors, never an empty success. Command exit
 codes, including nonzero codes, remain command results.
+
+When WSLc refuses a call for a reason that the user or an administrator can fix,
+the tool error names it: ``ContainersBlockedByPolicy``, ``RegistryBlockedByPolicy``,
+``WslUpdateNeeded`` or ``PodWinUpdateNeeded``. Any other failure stays
+``SandboxOperationFailed``. These codes carry no number, message or path. The
+Agent Sandboxes page tells the user what to do about an agent's failed create.
 
 ``exec_command`` preserves the exact argv array across the MCP boundary. When
 the image provides POSIX ``sh`` and the required private-tmp operations, PodWin
@@ -218,8 +396,8 @@ The Windows-only named pipe uses:
 * a pipe owner matching the token's default owner, as required by .NET's
   ``PipeOptions.CurrentUserOnly`` client check;
 * matching peer account and elevation checks;
-* channel and user fingerprints in each endpoint name, so Direct and Store
-  sidecars for the same user use distinct pipes;
+* fingerprints of the build type and the user in each endpoint name, so the Store app and a
+  development build use different pipes;
 * one instance per client;
 * ``FILE_FLAG_FIRST_PIPE_INSTANCE``;
 * native ``PIPE_REJECT_REMOTE_CLIENTS`` (CreateNamedPipe pipe-mode bit 0x8), so
@@ -228,11 +406,8 @@ The Windows-only named pipe uses:
   server PID embedded in the nonce-bearing name and its exact configured App
   image path.
 
-Before connecting, the sidecar verifies that the endpoint belongs to the same
-distribution channel and current user. The App listener independently checks the
-peer account and elevation, not its distribution channel. This sidecar-side
-channel check prevents a Direct sidecar from connecting to a Store endpoint and
-a Store sidecar from connecting to a Direct endpoint.
+Before connecting, the sidecar verifies that the endpoint belongs to the same build type and
+the current user. The App listener independently checks the peer account and elevation.
 
 Windows API contracts:
 `CreateNamedPipeW <https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-createnamedpipew>`_
@@ -257,8 +432,9 @@ error. The sidecar writes one sanitized category line to stderr:
   again.
 * ``AppUnavailable: PodWin's MCP listener is not reachable (enable MCP for this launch and copy fresh client configuration)``
   means that the listener is closed, unavailable, or the issued endpoint is no
-  longer current. Open PodWin, enable MCP for that launch, and copy fresh
-  client configuration.
+  longer current. This is what an old configuration reports after MCP was
+  turned off, after PodWin closed, or after MCP started again. Open PodWin,
+  enable MCP for that launch, and copy fresh client configuration.
 
 These diagnostics never include the pipe name, nonce, process ID, path, or
 exception message. They do not grant consent or authorize a sandbox operation.
@@ -286,10 +462,9 @@ Current limitations
 * Native ARM64 hands-on verification covers one device only (build 28000, WSLc 3.1.0;
   container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and
   Agent Sandbox). The human sandbox trial stays x64-only.
-* Direct and Store expose the same Agent Sandboxes page, Ctrl+6 route, consent
-  model, four MCP tools, and WSLc sandbox lifecycle.
-* Network allowlisting beyond deny-all, token metering, and VHDX compaction
-  aren't available yet.
+* Network allowlisting beyond deny-all and token metering aren't available yet.
+  Compacting a disk is off until it has been proven on a real PC, and only the
+  **Storage** card can do it.
 * MCP-initiated retained-data removal is intentionally unsupported. The MCP
-  tools have no removal or reclamation call, and only the consent-gated
-  **Remove retained data** user action removes one stopped sandbox folder.
+  tools have no removal, reclamation, or compaction call, and only the consent-gated
+  **Remove retained data** user action removes stopped sandbox folders.

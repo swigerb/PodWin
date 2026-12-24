@@ -92,6 +92,9 @@ public sealed class OwnedSessionTests
         Assert.Equal(kind, outcome.FailureKind);
         Assert.Equal(message, outcome.Message);
         Assert.Null(outcome.Target);
+        // A name that another program's session holds is a known cause, so the card can say it and offer Check again.
+        if (failure == "collision")
+            Assert.Equal(WslcSdkFailure.SessionNameInUse, outcome.SdkFailure);
         var dispatches = failure is not ("consent" or "canceled");
         var ownerCalls = failure is "owner" or "cancel-after-start";
         var storageCalls = failure == "storage" || ownerCalls || (reconnect && failure == "collision");
@@ -729,7 +732,7 @@ public sealed class OwnedSessionTests
             return null;
         };
         var read = new OwnedNetworkReader(service).ReadAsync(
-            lifecycle.Target, new("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct),
+            lifecycle.Target, new("3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct),
             default);
 
         var inspects = factory.Discovery.Arguments
@@ -1059,13 +1062,57 @@ public sealed class OwnedSessionTests
         try
         {
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            await Assert.ThrowsAsync<InvalidOperationException>(() => service.AcquireHelperLeaseAsync(lifecycle.Target, default));
+            await Assert.ThrowsAsync<SessionOperationBusyException>(() => service.AcquireHelperLeaseAsync(lifecycle.Target, default));
             factory.Owner.SignalTerminated();
             Assert.Equal(SessionState.Stopped, lifecycle.State);
         }
         finally { release.TrySetResult(); }
         Assert.Equal(SessionState.Stopped, await pending);
         Assert.Equal(SessionState.Stopped, lifecycle.State);
+    }
+
+    [Fact]
+    public async Task AReadThatSkipsWhenBusyRefusesInsteadOfWaitingForAnOwnerOperation()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var factory = new Factory();
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        var coordinator = new SessionLaunchCoordinator(service);
+        await using var helper = await service.AcquireHelperLeaseAsync(lifecycle.Target, default);
+        factory.Discovery.OnRunAsync = async arguments =>
+        {
+            if (arguments[0] == "--session" && arguments[2] == "container")
+            {
+                entered.TrySetResult();
+                await release.Task;
+            }
+        };
+        static async IAsyncEnumerable<WslcJsonLineStreamItem<ContainerStatsSample>> EmptyStream()
+        {
+            await Task.CompletedTask;
+            yield break;
+        }
+        static async Task ReadAsync(OwnedSessionHelperLease helper)
+        {
+            await foreach (var _ in helper.ReadTelemetryAsync((started, token) => EmptyStream(), default, skipWhenBusy: true))
+            {
+            }
+        }
+
+        var pending = coordinator.ObserveAsync(lifecycle.Target, default);
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            // The owner gate is held by the observe, so a repeating read does not queue behind it.
+            await Assert.ThrowsAsync<SessionOperationBusyException>(
+                () => ReadAsync(helper).WaitAsync(TimeSpan.FromSeconds(10)));
+        }
+        finally { release.TrySetResult(); }
+        await pending;
+
+        await ReadAsync(helper);
     }
 
     [Theory]
@@ -1762,6 +1809,192 @@ public sealed class OwnedSessionTests
         Assert.Equal(1, factory.Owner.RunCalls);
     }
 
+    private static readonly string tagImageId = "sha256:" + new string('a', 64);
+
+    [Fact]
+    public async Task ImageTagOwnerIsGivenOnlyForTheRunningPodWinSession()
+    {
+        var factory = new Factory();
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        Assert.Null(service.ImageTagOwnerFor(new RuntimeSession(29, Request.Name)));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        // The session is not known to run before an observation says so.
+        Assert.Null(service.ImageTagOwnerFor(lifecycle.Target));
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+
+        var owner = Assert.IsAssignableFrom<IImageTagOwner>(service.ImageTagOwnerFor(lifecycle.Target));
+
+        Assert.Equal(lifecycle.Target, owner.Target);
+        // Any other connection has no owner: not nothing, not another ID, not another name.
+        Assert.Null(service.ImageTagOwnerFor(null));
+        Assert.Null(service.ImageTagOwnerFor(lifecycle.Target with { Id = lifecycle.Target.Id + 1 }));
+        Assert.Null(service.ImageTagOwnerFor(lifecycle.Target with { Name = "Other" }));
+        factory.Owner.OffersTagRoute = false;
+        Assert.Null(service.ImageTagOwnerFor(lifecycle.Target));
+    }
+
+    [Fact]
+    public async Task AnOwnerWithoutASdkRouteGivesNoImageTagOwner()
+    {
+        var factory = new NoRunFactory();
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+
+        Assert.Null(service.ImageTagOwnerFor(lifecycle.Target));
+    }
+
+    [Fact]
+    public async Task TheImageTagOwnerSendsOnceWithTheExactNamesAndHoldsTheOwnerGateWhileTheCallIsInFlight()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var factory = new Factory();
+        factory.Owner.OnTagAsync = async _ =>
+        {
+            entered.TrySetResult();
+            await release.Task;
+        };
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        var owner = service.ImageTagOwnerFor(lifecycle.Target)!;
+
+        var pending = owner.TagImageAsync(tagImageId, "example/web:local", default);
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            // The SDK call is blocking, so the gate is held through it: nothing else reaches the owner meanwhile.
+            var plan = RunPlan(lifecycle.Target);
+            var other = await service.RunContainerAsync(plan, plan, lifecycle.Target, default);
+            Assert.Equal(OrdinaryContainerRunFailure.OwnerBusy, other.Failure);
+            Assert.Equal(0, factory.Owner.RunCalls);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        Assert.Equal(ImageMutationItemStatus.Succeeded, (await pending).Status);
+        Assert.Equal([(lifecycle.Target, tagImageId, "example/web:local")], factory.Owner.Tags);
+        // The gate is free again: the next send goes out.
+        await owner.TagImageAsync(tagImageId, "example/web:other", default);
+        Assert.Equal(2, factory.Owner.Tags.Count);
+    }
+
+    [Fact]
+    public async Task TheImageTagOwnerSendsNothingWhenTheSessionStoppedAfterItWasMade()
+    {
+        var factory = new Factory();
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        var owner = service.ImageTagOwnerFor(lifecycle.Target)!;
+        factory.Owner.SignalTerminated();
+
+        var error = await Assert.ThrowsAsync<ImageTagNotSentException>(() =>
+            owner.TagImageAsync(tagImageId, "example/web:local", default));
+
+        Assert.Equal(ImageTagNotSentReasons.SessionGone, error.Reason);
+        Assert.Empty(factory.Owner.Tags);
+    }
+
+    [Fact]
+    public async Task TheImageTagOwnerSendsNothingAfterTheServiceIsDisposed()
+    {
+        var factory = new Factory();
+        var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        var owner = service.ImageTagOwnerFor(lifecycle.Target)!;
+        await service.DisposeAsync();
+
+        var error = await Assert.ThrowsAsync<ImageTagNotSentException>(() =>
+            owner.TagImageAsync(tagImageId, "example/web:local", default));
+
+        Assert.Equal(ImageTagNotSentReasons.SessionGone, error.Reason);
+        Assert.Empty(factory.Owner.Tags);
+        Assert.Null(service.ImageTagOwnerFor(lifecycle.Target));
+    }
+
+    [Fact]
+    public async Task TheImageTagOwnerSendsNothingWhileAnotherOwnerOperationHoldsTheGate()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var factory = new Factory();
+        factory.Owner.OnRunAsync = async _ =>
+        {
+            entered.TrySetResult();
+            await release.Task;
+            return RunResult(OrdinaryContainerRunOutcome.Running);
+        };
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        var owner = service.ImageTagOwnerFor(lifecycle.Target)!;
+        var plan = RunPlan(lifecycle.Target);
+        var run = service.RunContainerAsync(plan, plan, lifecycle.Target, default);
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+            var error = await Assert.ThrowsAsync<ImageTagNotSentException>(() =>
+                owner.TagImageAsync(tagImageId, "example/web:local", default));
+
+            Assert.Equal(ImageTagNotSentReasons.OwnerBusy, error.Reason);
+            Assert.Empty(factory.Owner.Tags);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+        await run;
+    }
+
+    [Fact]
+    public async Task AnExceptionFromACallThatWentOutIsNotNotSentAndTheGateIsReleased()
+    {
+        var factory = new Factory();
+        factory.Owner.TagFailureAfterSending = new IOException("The SDK call came back with an error after it went out.");
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        var owner = service.ImageTagOwnerFor(lifecycle.Target)!;
+
+        await Assert.ThrowsAsync<IOException>(() => owner.TagImageAsync(tagImageId, "example/web:local", default));
+
+        Assert.Single(factory.Owner.Tags);
+        factory.Owner.TagFailureAfterSending = null;
+        Assert.Equal(ImageMutationItemStatus.Succeeded,
+            (await owner.TagImageAsync(tagImageId, "example/web:local", default)).Status);
+    }
+
+    [Fact]
+    public async Task ACancellationBeforeTheImageTagOwnerSendsSendsNothing()
+    {
+        var factory = new Factory();
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        var owner = service.ImageTagOwnerFor(lifecycle.Target)!;
+        using var canceled = new CancellationTokenSource();
+        await canceled.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            owner.TagImageAsync(tagImageId, "example/web:local", canceled.Token));
+
+        Assert.Empty(factory.Owner.Tags);
+    }
+
     [Theory]
     [InlineData("invalid-reference", "missing-request")]
     [InlineData("invalid-reference", "different-request")]
@@ -1984,9 +2217,9 @@ public sealed class OwnedSessionTests
         Assert.Equal("reconnect", failure.Operation);
         Assert.Equal(error.HResult, failure.NativeHResult);
         Assert.Same(error, failure.InnerException);
-        var recovered = Assert.IsType<SessionLifecycle>(service.Lifecycle);
-        Assert.Equal(SessionState.Unknown, await recovered.ObserveAsync(CancellationToken.None));
-        Assert.NotEqual(SessionState.Running, await recovered.ObserveAsync(CancellationToken.None));
+        // The start was never validated, so no session counts as PodWin's. PodWin holds the attempt and nothing else.
+        Assert.Null(service.Lifecycle);
+        Assert.True(service.HoldsUnfinishedAttempt);
         Assert.Equal(["start"], factory.Owner.Calls);
         Assert.False(factory.Owner.Disposed);
         Assert.False(storage.Disposed);
@@ -2009,8 +2242,8 @@ public sealed class OwnedSessionTests
         await Assert.ThrowsAsync<SessionOwnerException>(() =>
             service.ReconnectAsync(Request, Request, CancellationToken.None));
 
-        var recovered = Assert.IsType<SessionLifecycle>(service.Lifecycle);
-        Assert.Equal(SessionState.Unknown, await recovered.ObserveAsync(CancellationToken.None));
+        Assert.Null(service.Lifecycle);
+        Assert.True(service.HoldsUnfinishedAttempt);
         Assert.Equal(2, factory.Discovery.Calls);
         Assert.Equal(["start"], factory.Owner.Calls);
         Assert.False(factory.Owner.Disposed);
@@ -2036,7 +2269,9 @@ public sealed class OwnedSessionTests
         };
         await using var service = new OwnedSessionService(storage, factory, new(factory.Discovery));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ReconnectAsync(Request, Request, cancellation.Token));
-        Assert.Equal(SessionState.Unknown, await Assert.IsType<SessionLifecycle>(service.Lifecycle).ObserveAsync(default));
+        // The registration was read but not proven again before the cancel, so no session counts as PodWin's.
+        Assert.Null(service.Lifecycle);
+        Assert.True(service.HoldsUnfinishedAttempt);
     }
 
     [Fact]
@@ -2103,12 +2338,13 @@ public sealed class OwnedSessionTests
         Assert.Equal(0, storage.OpenCalls);
 
         factory.Discovery.SessionId++;
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        await Assert.ThrowsAsync<SessionNameInUseException>(() =>
             service.ReconnectAsync(Request, Request, CancellationToken.None));
         Assert.Equal(1, storage.OpenCalls);
         Assert.True(storage.Disposed);
         Assert.Null(factory.Settings);
         Assert.Empty(factory.Owner.Calls);
+        Assert.False(service.HoldsUnfinishedAttempt);
     }
 
     private static CommandResult Info(params (long Id, string Name)[] sessions) => new(0,
@@ -2160,22 +2396,26 @@ public sealed class OwnedSessionTests
     }
 
     [Theory]
-    [InlineData(50, "podwin direct & EXACT")]
-    [InlineData(29, "unrelated")]
-    public async Task ReconnectRefusesNameCollisionOrIdConflictBeforeStartWithoutCreatingOwner(long id, string name)
+    [InlineData(50, "podwin direct & EXACT", typeof(SessionNameInUseException))]
+    [InlineData(29, "unrelated", typeof(InvalidOperationException))]
+    public async Task ReconnectRefusesNameCollisionOrIdConflictBeforeStartWithoutCreatingOwner(
+        long id, string name, Type expected)
     {
         var storage = await RetainedStorageAsync();
         var factory = new Factory();
         factory.Discovery.OnRun = arguments => IsInfo(arguments) ? Info((id, name)) : null;
         await using var service = new OwnedSessionService(storage, factory, new(factory.Discovery));
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.ReconnectAsync(Request, Request, CancellationToken.None));
+        // Another program's session holds the name under another ID, which is a known cause. An ID that is registered
+        // under another name is a conflict that PodWin can't name.
+        var error = await Record.ExceptionAsync(() => service.ReconnectAsync(Request, Request, CancellationToken.None));
+        Assert.IsType(expected, error);
 
         Assert.Null(factory.Settings);
         Assert.Empty(factory.Owner.Calls);
         Assert.Empty(storage.Rebinds);
         Assert.True(storage.Disposed);
         Assert.Null(service.Lifecycle);
+        Assert.False(service.HoldsUnfinishedAttempt);
     }
 
     [Theory]
@@ -2252,7 +2492,7 @@ public sealed class OwnedSessionTests
         var calls = factory.Discovery.Calls;
         var ownerCalls = factory.Owner.Calls.ToArray();
         RuntimeCapabilityContext context = new(
-            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+            "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
         Func<Task>[] reads =
         [
             () => helper.ReadInventoryAsync(CancellationToken.None),
@@ -2611,7 +2851,7 @@ public sealed class OwnedSessionTests
         await using var service = new OwnedSessionService(storage, factory, new(runner));
         var error = await Record.ExceptionAsync(() => service.CreateAsync(Request, Request, CancellationToken.None));
         Assert.NotNull(error);
-        if (collision) Assert.IsType<InvalidOperationException>(error);
+        if (collision) Assert.IsType<SessionNameInUseException>(error);
         Assert.Equal(0, storage.Calls);
         Assert.Null(factory.Settings);
     }
@@ -3071,22 +3311,26 @@ public sealed class OwnedSessionTests
         Assert.Equal(SessionLaunchFlowState.OutcomeUnknown, result);
         Assert.Null(flow.Target);
         Assert.Equal(SessionState.Unknown, flow.State);
-        var recovery = LocalizationTests.English.GetString("SessionLaunchOutcomeUnknownRecovery");
-        Assert.Equal(recovery, flow.RecoveryText);
+        // The start failed after PodWin took its storage, so PodWin holds the attempt until it releases the owner.
+        var held = LocalizationTests.English.GetString("SessionLaunchOutcomeUnknownRecoveryHeld");
+        Assert.True(service.HoldsUnfinishedAttempt);
+        Assert.Equal(held, flow.RecoveryText);
 
         factory.Owner.SignalTerminated();
 
         Assert.Equal(SessionLaunchFlowState.OutcomeUnknown, flow.FlowState);
         Assert.Equal(SessionState.Unknown, flow.State);
-        Assert.Equal(recovery, flow.RecoveryText);
+        Assert.Equal(held, flow.RecoveryText);
         Assert.Equal(Request, await service.GetUnconfirmedOwnerRequestAsync(CancellationToken.None));
 
         await new SessionShutdownCoordinator(service)
             .ShutdownAsync(null, CancellationToken.None, Request);
         Assert.True(factory.Owner.Disposed);
         Assert.True(storage.Disposed);
+        Assert.False(service.HoldsUnfinishedAttempt);
         Assert.Equal(SessionLaunchFlowState.OutcomeUnknown, flow.FlowState);
-        Assert.Equal(recovery, flow.RecoveryText);
+        // PodWin let go of the attempt, so a check can answer again.
+        Assert.Equal(LocalizationTests.English.GetString("SessionLaunchOutcomeUnknownRecovery"), flow.RecoveryText);
     }
 
     [Fact]
@@ -3340,7 +3584,10 @@ public sealed class OwnedSessionTests
         public Exception? CreateError { get; set; }
         public RetainedSessionProbeResult ProbeResult { get; set; } = RetainedSessionProbeResult.None;
         private SessionCreationRequest? request;
-        public RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request) => ProbeResult;
+        private bool leaseHeld;
+        // Real storage can't answer while PodWin holds its lease: the ownership record is open without sharing.
+        public RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request) =>
+            leaseHeld ? RetainedSessionProbeResult.Unknown : ProbeResult;
         public ISessionStorageLease CreateNew(SessionCreationRequest request)
         {
             Calls++;
@@ -3349,6 +3596,7 @@ public sealed class OwnedSessionTests
             this.request = request;
             ExpectedSession = null;
             Disposed = false;
+            leaseHeld = true;
             return this;
         }
         public ISessionStorageLease OpenExisting(SessionCreationRequest request)
@@ -3359,6 +3607,7 @@ public sealed class OwnedSessionTests
             if (ExpectedSession is null || this.request != request)
                 throw new IOException("No matching retained session exists.");
             Disposed = false;
+            leaseHeld = true;
             OnOpen?.Invoke();
             return this;
         }
@@ -3375,7 +3624,11 @@ public sealed class OwnedSessionTests
             Rebinds.Add(session);
             ExpectedSession = session;
         }
-        public void Dispose() => Disposed = true;
+        public void Dispose()
+        {
+            Disposed = true;
+            leaseHeld = false;
+        }
     }
 
     private sealed class Factory : ISessionOwnerFactory
@@ -3404,7 +3657,7 @@ public sealed class OwnedSessionTests
         }
     }
 
-    private sealed class Owner : ISessionOwner, IImagePullOwner, IContainerRunOwner
+    private sealed class Owner : ISessionOwner, IImagePullOwner, IContainerRunOwner, IImageTagRoute
     {
         public event Action? Terminated;
         public bool Registered { get; set; }
@@ -3419,7 +3672,28 @@ public sealed class OwnedSessionTests
         public Func<CancellationToken, Task>? OnPullTokenAsync { get; set; }
         public Func<CancellationToken, Task<OrdinaryContainerRunResult>>? OnRunAsync { get; set; }
         public int RunCalls { get; private set; }
+        public bool OffersTagRoute { get; set; } = true;
+        public List<(RuntimeSession Target, string ImageId, string Reference)> Tags { get; } = [];
+        public Func<CancellationToken, Task>? OnTagAsync { get; set; }
+        public Exception? TagFailureAfterSending { get; set; }
         public SessionState ObservedState { get; set; }
+        public IImageTagOwner? CreateImageTagOwner(RuntimeSession target) =>
+            OffersTagRoute ? new TagOwner(this, target) : null;
+        private sealed class TagOwner(Owner owner, RuntimeSession target) : IImageTagOwner
+        {
+            public RuntimeSession Target => target;
+            public async Task<ImageMutationPortResult> TagImageAsync(
+                string exactImageId, string targetReference, CancellationToken token)
+            {
+                owner.Calls.Add("tag");
+                owner.Tags.Add((target, exactImageId, targetReference));
+                if (owner.OnTagAsync is not null)
+                    await owner.OnTagAsync(token);
+                if (owner.TagFailureAfterSending is not null)
+                    throw owner.TagFailureAfterSending;
+                return new(ImageMutationItemStatus.Succeeded);
+            }
+        }
         public void Start()
         {
             Calls.Add("start");
@@ -3541,6 +3815,7 @@ public sealed class OwnedSessionTests
             TaskCreationOptions.RunContinuationsAsynchronously);
         public RuntimeSession? Target => actions.Target;
         public SessionState State => actions.State;
+        public bool HoldsUnfinishedAttempt => actions.HoldsUnfinishedAttempt;
 
         public Task<SessionLaunchOutcome> CreateAsync(
             SessionCreationRequest request,
@@ -3591,6 +3866,7 @@ public sealed class OwnedSessionTests
 
         public RuntimeSession? Target => actions.Target;
         public SessionState State => actions.State;
+        public bool HoldsUnfinishedAttempt => actions.HoldsUnfinishedAttempt;
         public Task<SessionLaunchOutcome> CreateAsync(
             SessionCreationRequest request,
             SessionCreationRequest? confirmedRequest,

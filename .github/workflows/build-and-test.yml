@@ -147,7 +147,7 @@ jobs:
     name: Native UI smoke (${{ matrix.architecture }})
     if: github.event_name == 'workflow_dispatch'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 95
     strategy:
       fail-fast: false
       matrix:
@@ -171,22 +171,39 @@ jobs:
           global-json-file: global.json
       - name: Restore native app
         run: dotnet restore src\PodWin.App\PodWin.App.csproj -r win-${{ matrix.architecture }}
+      - name: Restore Store channel
+        run: dotnet restore src\PodWin.App\PodWin.App.csproj -r win-${{ matrix.architecture }} -p:PodWinChannel=Store
       - name: Publish production and isolated NativeSmoke apps
+        # The Store NativeSmoke build is the main smoke build: unpackaged and test-only, it compiles the real Store UI
+        # and runs every scenario except the legacy Direct ones. The Direct NativeSmoke build is published separately
+        # and runs only those legacy scenarios. The Store production assembly is built without packaging because only
+        # the payload gate inspects it.
         run: |
           dotnet publish src\PodWin.App\PodWin.App.csproj -c Release -r win-${{ matrix.architecture }} `
             --no-restore -warnaserror -o artifacts\ci\native-production
           if ($LASTEXITCODE -ne 0) { throw 'Production native publish failed.' }
-          dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -r win-${{ matrix.architecture }} `
+          dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -p:PodWinChannel=Store -r win-${{ matrix.architecture }} `
             --no-restore -o artifacts\ci\native-smoke
-          if ($LASTEXITCODE -ne 0) { throw 'NativeSmoke publish failed.' }
+          if ($LASTEXITCODE -ne 0) { throw 'Store NativeSmoke publish failed.' }
+          dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -r win-${{ matrix.architecture }} `
+            --no-restore -o artifacts\ci\native-smoke-direct
+          if ($LASTEXITCODE -ne 0) { throw 'Direct NativeSmoke publish failed.' }
+          dotnet build src\PodWin.App\PodWin.App.csproj -c Release -p:PodWinChannel=Store -r win-${{ matrix.architecture }} `
+            -p:GenerateAppxPackageOnBuild=false --no-restore -warnaserror -nodeReuse:false -p:UseSharedCompilation=false `
+            -o artifacts\ci\store-production
+          if ($LASTEXITCODE -ne 0) { throw 'Store production build failed.' }
       - name: Prove resource index gate rejects regressions
         run: |
           .\tools\Test-PriResourcesGate.ps1 -Pri artifacts\ci\native-production\PodWin.pri `
             -LocalizedPri artifacts\ci\native-smoke\PodWin.pri
+          .\tools\Test-PriResourcesGate.ps1 -Pri artifacts\ci\native-production\PodWin.pri `
+            -LocalizedPri artifacts\ci\native-smoke-direct\PodWin.pri
       - name: Prove compiled smoke boundary rejects regressions
         run: |
-          .\tools\Test-UiSmokePayloadGate.ps1 -SmokeAssembly artifacts\ci\native-smoke\PodWin.dll `
-            -ProductionAssembly artifacts\ci\native-production\PodWin.dll
+          .\tools\Test-UiSmokePayloadGate.ps1 -SmokeAssembly artifacts\ci\native-smoke-direct\PodWin.dll `
+            -ProductionAssembly artifacts\ci\native-production\PodWin.dll `
+            -StoreSmokeAssembly artifacts\ci\native-smoke\PodWin.dll `
+            -StoreProductionAssembly artifacts\ci\store-production\PodWin.dll
       - name: Configure hosted desktop for NativeSmoke
         run: .\tools\Set-HostedDisplay.ps1 -Width 1920 -Height 1080
       - name: Disable hosted ARM64 WSL launchers
@@ -199,11 +216,11 @@ jobs:
           # #320: Windows PowerShell 5.1 compiles the windowless wsl.exe IFEO stub (Add-Type -OutputType WindowsApplication).
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Register-WslIfeoStub.ps1 -PostSampleSeconds 30
       - name: Smoke native navigation themes consent prerequisites and failure
-        timeout-minutes: 18
-        # Local 2026-12-02 wall times: x64 Maximize 63.3s, LargeInventory 15.1s/16.2s minimum, AltF4 16.5s,
-        # Prerequisite 24.3s, retained races/close 6.0s/6.0s, storage 49.5s, update/update failure/kill 7.5s/8.0s/7.7s, owned/session 42.3s/8.5s, image pull 46.7s, volumes 23.4s.
-        # Arm64 fixture timed out at 35.8s (#89), a lower bound pending re-measurement; total >=376.8s, at most 703.2s below the 18m timeout.
-        # Hosted runners are slower than local (Maximize 73.3s vs 63.3s).
+        timeout-minutes: 30
+        # Measured at 100% text on hosted x64 in UI run 51526211383 on 2026-12-24: these 20 scenarios take about 1,200 s. ARM64
+        # took 1.0 to 1.1 times as long as x64 (dispatch 51419241204), so 1,800 s leave room for a slow runner.
+        # The Store build runs every scenario here except the legacy -UpdateRestart and -UpdateRestartFailure, which
+        # run against the Direct build.
         run: |
           New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-evidence' -Force | Out-Null
           New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-failures' -Force | Out-Null
@@ -212,7 +229,7 @@ jobs:
           $watcherStopped = $false
           $intruderWatcher = Start-Job -ScriptBlock {
             param($ScriptPath)
-            & $ScriptPath -WatchSeconds 1200
+            & $ScriptPath -WatchSeconds 1800
           } -ArgumentList (Resolve-Path '.\tools\Stop-HostedForegroundIntruders.ps1').Path
           try {
             $scenarios = @(
@@ -238,15 +255,20 @@ jobs:
               '-ContainerRun'
             )
             $scenarioResults = @()
+            # The Store build runs every scenario. Only these legacy checks of the Direct updater, which is not
+            # distributed, need the Direct build.
+            $legacyDirectScenarios = @('-UpdateRestart', '-UpdateRestartFailure')
             foreach ($scenario in $scenarios) {
               & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
               if ($LASTEXITCODE -ne 0) { $intruderFailure = $true }
+              $smokeBuild = if ($scenario -in $legacyDirectScenarios) { 'Direct' } else { 'Store' }
+              $smokeFolder = if ($smokeBuild -eq 'Direct') { 'native-smoke-direct' } else { 'native-smoke' }
               $extra = if ($scenario -in @('-RetainedStorage', '-OwnedSession', '-Volumes', '-UpdateRestartFailure', '-CloseWithDialog')) {
                 @('-EvidenceDirectory', 'artifacts\ci\native-smoke-evidence')
               } else { @() }
               $arguments = @(
                 '-NoProfile', '-NonInteractive', '-STA', '-File', '.\tools\Test-Startup.ps1',
-                '-Executable', '.\artifacts\ci\native-smoke\PodWin.exe', $scenario,
+                '-Executable', ".\artifacts\ci\$smokeFolder\PodWin.exe", $scenario, '-ExpectChannel', $smokeBuild,
                 '-FailureRecordPath',
                 "artifacts\ci\native-smoke-failures\${{ matrix.architecture }}-$($scenario.TrimStart('-')).json"
               ) + $extra
@@ -292,14 +314,20 @@ jobs:
           }
       - name: Smoke native combined NativeSmoke scenarios
         if: ${{ !cancelled() }}
-        timeout-minutes: 25
-        # D3 pre-HumanTrial timings: hosted x64 smoke 13m; hosted ARM64 smoke 29m with the combined step.
-        # Measured hosted base step times: hosted x64 10m38s, hosted ARM64 12m10s. Ten combined launches added
-        # about 5.7m x64 / 6.4m ARM64, for 16.3m / 18.6m. Six fake HumanTrial launches are estimated
-        # at 4m / 4.5m from comparable UI-smoke launches, yielding 20.3m / 23.1m for this 25m step.
-        # Including about 9.1m of measured ARM64 setup, the projected ARM64 total is about 44m typical
-        # and about 52m at the 18m and 25m step limits; with the ARM64-only 3m WSL-launcher step and the
-        # 2m stub-log check also at their limits, the worst case is about 57m, about 3m under the 60m job timeout.
+        timeout-minutes: 40
+        # First measured in the hosted base step: hosted x64 10m38s, hosted ARM64 12m10s. In dispatch 51419241204 the setup took
+        # 14.2m on ARM64. Measured at 100% text on hosted x64 in UI run 51526211383 on 2026-12-24: this step takes about 1,290 s
+        # without -ContainerCopy, which takes about 120 s in the test VM, so about 1,400 s, or 1,550 s at 1.1 times that on
+        # ARM64. The limit is 2,400 s. The job has 95m: both steps at their limits, 5m for the two ARM64-only WSL steps and 17m
+        # for the setup.
+        # Left out because they don't fit: -DialogGeometry (about 200 s), -ContainerDetails (about 173 s), -ImagePicker
+        # -MinimumSize (about 91 s), -ImagePull -PseudoLocale (about 69 s), -Volumes -MinimumSize (about 118 s), -Volumes
+        # -PseudoLocale (about 121 s), -ManagedPolicy (about 89 s), -ManagedPolicy -MinimumSize (about 90 s), -ContainerCopy
+        # -Language fr-FR (about 120 s), -ImageTag -MinimumSize (about 34 s), -ImageTag -PseudoLocale (about 35 s), -ImageLoad
+        # -MinimumSize (about 49 s) and -ImageLoad -PseudoLocale (about 49 s). Together they add about 1,240 s. They run on
+        # hosted x64 after every push, at three text and contrast settings.
+        # MaintenanceWorkflowContractTests requires that every journey of ui-journeys.yml runs in one of the two smoke
+        # steps or is named here as left out.
         shell: powershell
         run: |
           New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-evidence' -Force | Out-Null
@@ -309,7 +337,7 @@ jobs:
           $watcherStopped = $false
           $intruderWatcher = Start-Job -ScriptBlock {
             param($ScriptPath)
-            & $ScriptPath -WatchSeconds 1500
+            & $ScriptPath -WatchSeconds 2400
           } -ArgumentList (Resolve-Path '.\tools\Stop-HostedForegroundIntruders.ps1').Path
           try {
           & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
@@ -331,6 +359,26 @@ jobs:
             [pscustomobject]@{ Name = 'HumanTrialTimeout'; Arguments = @('-HumanTrialTimeout') }
             [pscustomobject]@{ Name = 'HumanTrialStop'; Arguments = @('-HumanTrialStop') }
             [pscustomobject]@{ Name = 'HumanTrialListenerOff'; Arguments = @('-HumanTrialListenerOff') }
+            [pscustomobject]@{ Name = 'HumanTrialProbes'; Arguments = @('-HumanTrialProbes') }
+            [pscustomobject]@{ Name = 'MissingGuide'; Arguments = @('-MissingGuide') }
+            [pscustomobject]@{ Name = 'ConsentPreview'; Arguments = @('-ConsentPreview') }
+            [pscustomobject]@{ Name = 'EmptyPicker-OwnedSession'; Arguments = @('-EmptyPicker', '-OwnedSession') }
+            [pscustomobject]@{ Name = 'SessionSwitch'; Arguments = @('-SessionSwitch') }
+            [pscustomobject]@{ Name = 'LateTermination'; Arguments = @('-LateTermination') }
+            [pscustomobject]@{ Name = 'LongSessionName'; Arguments = @('-LongSessionName') }
+            [pscustomobject]@{ Name = 'CommandPalette-RightToLeft'; Arguments = @('-CommandPalette', '-RightToLeft') }
+            [pscustomobject]@{ Name = 'AccessKeyTips'; Arguments = @('-AccessKeyTips') }
+            [pscustomobject]@{ Name = 'ImagePicker'; Arguments = @('-ImagePicker') }
+            [pscustomobject]@{ Name = 'PseudoLocale'; Arguments = @('-PseudoLocale') }
+            [pscustomobject]@{ Name = 'PullAndRun'; Arguments = @('-PullAndRun') }
+            [pscustomobject]@{ Name = 'ContainerShell'; Arguments = @('-ContainerShell') }
+            [pscustomobject]@{ Name = 'ContainerStart'; Arguments = @('-ContainerStart') }
+            [pscustomobject]@{ Name = 'Events'; Arguments = @('-Events') }
+            [pscustomobject]@{ Name = 'AgentSandboxes'; Arguments = @('-AgentSandboxes') }
+            [pscustomobject]@{ Name = 'AgentSandboxMcpEnable'; Arguments = @('-AgentSandboxMcpEnable') }
+            [pscustomobject]@{ Name = 'ContainerCopy'; Arguments = @('-ContainerCopy') }
+            [pscustomobject]@{ Name = 'StorageInsights'; Arguments = @('-StorageInsights') }
+            [pscustomobject]@{ Name = 'ImageTag'; Arguments = @('-ImageTag') }
           )
           $scenarioResults = @()
           foreach ($scenario in $combinedScenarios) {
@@ -339,7 +387,7 @@ jobs:
             $recordName = @(($scenario.Name -split '\s+') | ForEach-Object { $_.Trim().TrimStart('-') } | Where-Object { $_ }) -join '-'
             $arguments = @(
               '-NoProfile', '-NonInteractive', '-STA', '-File', '.\tools\Test-Startup.ps1',
-              '-Executable', '.\artifacts\ci\native-smoke\PodWin.exe'
+              '-Executable', '.\artifacts\ci\native-smoke\PodWin.exe', '-ExpectChannel', 'Store'
             ) + $scenario.Arguments + @(
               '-FailureRecordPath',
               "artifacts\ci\native-smoke-failures\${{ matrix.architecture }}-$recordName.json"
@@ -467,6 +515,20 @@ jobs:
           path: ${{ steps.store_staging.outputs.root }}\input\*
           if-no-files-found: error
           retention-days: 1
+      - name: Build and gate the Store smoke app
+        # The unpackaged Store NativeSmoke build compiles the Store UI and the code that only it uses: the in-memory
+        # startup task and the package-identity fakes. A break there must fail the push, not wait for a manual smoke
+        # run. This job already restored the Store channel and sits off the critical path (the build job takes
+        # longer), so the check adds one compile and no second restore or production build. The build job's native
+        # builds took about 35 s on x64 and 90 s on Arm64 each, and the payload check takes under a second. The gate
+        # is the payload check that the manual native-smoke job also runs on this assembly. The step runs last, so a
+        # broken smoke build cannot skip the production package's gate proof or its upload.
+        run: |
+          dotnet build src\PodWin.App\PodWin.App.csproj -c NativeSmoke -p:PodWinChannel=Store -r win-${{ matrix.architecture }} -warnaserror --no-restore -nodeReuse:false -p:UseSharedCompilation=false -o artifacts\ci\store-native-smoke
+          if ($LASTEXITCODE -ne 0) { throw 'Store NativeSmoke build failed.' }
+          $report = @(.\tools\Test-UiSmokePayload.ps1 -Assembly artifacts\ci\store-native-smoke\PodWin.dll -Mode NativeSmoke)
+          $report | ForEach-Object { Write-Output $_ }
+          if ($report -cnotcontains 'NativeSmokeChannel=Store') { throw 'The Store smoke build must compile the Store channel.' }
 
   store-bundle:
     name: Store unsigned bundle

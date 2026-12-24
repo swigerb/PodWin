@@ -105,12 +105,13 @@ public sealed partial class VolumeDetailsViewModel(
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
             if (currentLoad != loadGeneration)
                 return;
             Discard();
-            Status = strings.GetString("VolumeDetailsFailed");
+            // WSLc refuses every call once the organization turned off containers, and the reason is plain.
+            Status = PolicyRefusal.Message(strings, exception) ?? strings.GetString("VolumeDetailsFailed");
         }
         finally
         {
@@ -147,10 +148,14 @@ public sealed partial class VolumeDetailsViewModel(
         Status = "";
     }
 
-    public void ReportCopyResult(bool copied) =>
+    public void ReportCopyResult(bool copied)
+    {
+        // Every press is confirmed, so the same result is new again after it is cleared.
+        Status = "";
         Status = strings.GetString(copied
             ? "VolumeDetailsMountpointCopied"
             : "VolumeDetailsClipboardUnavailable");
+    }
 
     private void RenderValues()
     {

@@ -6,7 +6,7 @@ using PodWin.Core;
 namespace PodWin.Presentation;
 
 public enum ContainerLogsState { Idle, Reading, Completed, Stopped, Failed }
-public enum ContainerLogsFailure { None, SourceFailed, StopTimedOut }
+public enum ContainerLogsFailure { None, SourceFailed, StopTimedOut, ContainersBlockedByPolicy }
 public sealed record LogMatch(int Start, int Length);
 public sealed record PresentedLogLine(LogLine Line, IReadOnlyList<LogMatch> Matches);
 
@@ -29,6 +29,8 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
     private bool stopStartupRequested;
     private volatile bool disposed;
     private bool secretsAcknowledged;
+    private bool showStdout = true;
+    private bool showStderr = true;
     private string exportErrorMessage = "";
     private bool exportErrorRequiresSecretsAcknowledgment;
     private static readonly TimeSpan stopTimeout = TimeSpan.FromSeconds(5);
@@ -108,7 +110,14 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
     [NotifyPropertyChangedFor(nameof(LineCount))]
     [NotifyPropertyChangedFor(nameof(HasLines))]
     [NotifyPropertyChangedFor(nameof(ShowsIdlePrompt))]
+    [NotifyPropertyChangedFor(nameof(FilterHidesAllLines))]
+    [NotifyPropertyChangedFor(nameof(ShowsTerminalHint))]
     public partial IReadOnlyList<PresentedLogLine> Lines { get; private set; } = [];
+    /// <summary>Lines the viewer holds before the stream filter. The filter changes only what is shown.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilterHidesAllLines))]
+    [NotifyPropertyChangedFor(nameof(ShowsTerminalHint))]
+    public partial int BufferedLineCount { get; private set; }
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsBufferLimited))]
     public partial long DroppedLines { get; private set; }
@@ -123,6 +132,79 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
     public bool ShowsIdlePrompt => State == ContainerLogsState.Idle && !HasLines;
     public bool ShowsTopBarFollow => State != ContainerLogsState.Idle;
     public bool ShowsTopBarStop => State != ContainerLogsState.Idle;
+
+    /// <summary>The resource key of the status line for a state. A refusal of WSLc says why, in the one sentence that every place uses.</summary>
+    public static string StatusKey(ContainerLogsState state, ContainerLogsFailure failure) => state switch
+    {
+        ContainerLogsState.Reading => "ContainerLogsStateReading",
+        ContainerLogsState.Completed => "ContainerLogsStateCompleted",
+        ContainerLogsState.Stopped => "ContainerLogsStateStopped",
+        ContainerLogsState.Failed when failure == ContainerLogsFailure.StopTimedOut => "ContainerLogsStateStopTimedOut",
+        ContainerLogsState.Failed when failure == ContainerLogsFailure.ContainersBlockedByPolicy =>
+            WslcSdkFailureText.MessageKey(WslcSdkFailure.ContainersBlockedByPolicy)!,
+        ContainerLogsState.Failed => "ContainerLogsStateFailed",
+        _ => "ContainerLogsStateIdle"
+    };
+
+    /// <summary>Shows standard output lines. Turning off the last shown stream is refused.</summary>
+    public bool ShowStdout
+    {
+        get => showStdout;
+        set => SetStream(ref showStdout, value, nameof(ShowStdout), showStderr);
+    }
+
+    /// <summary>Shows standard error lines. Turning off the last shown stream is refused.</summary>
+    public bool ShowStderr
+    {
+        get => showStderr;
+        set => SetStream(ref showStderr, value, nameof(ShowStderr), showStdout);
+    }
+
+    public bool IsFiltered => !showStdout || !showStderr;
+    public bool FilterHidesAllLines => IsFiltered && BufferedLineCount > 0 && LineCount == 0;
+    /// <summary>Stderr alone shows nothing while other lines exist. A container with a TTY sends everything to stdout.</summary>
+    public bool ShowsTerminalHint => FilterHidesAllLines && !showStdout;
+
+    public string FilterNote(IUiStrings strings)
+    {
+        ArgumentNullException.ThrowIfNull(strings);
+        return ShowsTerminalHint ? strings.GetString("ContainerLogsFilterEmptyStderr")
+            : FilterHidesAllLines ? strings.GetString("ContainerLogsFilterEmptyStdout")
+            : "";
+    }
+
+    // Copy and Save use the lines that are shown, so their text and names say so while a stream is hidden.
+    // Without a filter they return what the view passes in, which is the text its resources gave.
+    public string CopyActionText(IUiStrings strings, string unfiltered) =>
+        IsFiltered ? Required(strings).GetString("ContainerLogsCopyFilteredText") : unfiltered;
+
+    public string SaveActionText(IUiStrings strings, string unfiltered) =>
+        IsFiltered ? Required(strings).GetString("ContainerLogsSaveFilteredText") : unfiltered;
+
+    public string CopyActionName(IUiStrings strings, string unfiltered) =>
+        IsFiltered ? Required(strings).GetString("ContainerLogsCopyFilteredName") : unfiltered;
+
+    public string SaveActionName(IUiStrings strings, string unfiltered) =>
+        IsFiltered ? Required(strings).GetString("ContainerLogsSaveFilteredName") : unfiltered;
+
+    private static IUiStrings Required(IUiStrings strings) =>
+        strings ?? throw new ArgumentNullException(nameof(strings));
+
+    private void SetStream(ref bool field, bool value, string name, bool otherStream)
+    {
+        if (!value && !otherStream)
+        {
+            // Both off would show nothing. Notify again so a bound toggle returns to on.
+            OnPropertyChanged(name);
+            return;
+        }
+        if (!SetProperty(ref field, value, name))
+            return;
+        OnPropertyChanged(nameof(IsFiltered));
+        OnPropertyChanged(nameof(FilterHidesAllLines));
+        OnPropertyChanged(nameof(ShowsTerminalHint));
+        Refresh();
+    }
 
     public static string FormatMatchCount(string search, int count, IUiStrings strings)
     {
@@ -155,14 +237,17 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
             ObjectDisposedException.ThrowIf(disposed, this);
             lock (endingGate)
                 if (startGeneration != stopGeneration) return;
-            if (subscription is not null) return;
+            // A stream that still goes is followed already. One that ended or whose source failed is replaced: Stop is off
+            // by then, so Follow is the person's way to read again. PodWin never reads again by itself, and the factory checks
+            // the prerequisites and the exact session again. A stop that timed out keeps its stream and the old process may
+            // still run, so Follow starts nothing then.
+            if (subscription is { } current)
+            {
+                if (Failure == ContainerLogsFailure.StopTimedOut || !current.Completion.IsCompleted) return;
+                await ReleaseEndedAsync(current);
+            }
             lock (snapshotGate)
             {
-                Lines = [];
-                latest = new([], 0, 0);
-                presented = new();
-                presentedSearch = "";
-                DroppedLines = TruncatedLines = 0;
                 Failure = ContainerLogsFailure.None;
                 State = ContainerLogsState.Reading;
                 Completion = Task.CompletedTask;
@@ -190,7 +275,7 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
                 lock (snapshotGate) State = ContainerLogsState.Stopped;
                 return;
             }
-            catch (Exception)
+            catch (Exception exception)
             {
                 lock (endingGate)
                 {
@@ -200,8 +285,11 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
                 lock (snapshotGate)
                 {
                     State = ContainerLogsState.Failed;
+                    // WSLc refuses every call once the organization turned off containers, and the reason is plain.
                     if (Failure != ContainerLogsFailure.StopTimedOut)
-                        Failure = ContainerLogsFailure.SourceFailed;
+                        Failure = PolicyRefusal.Is(exception)
+                            ? ContainerLogsFailure.ContainersBlockedByPolicy
+                            : ContainerLogsFailure.SourceFailed;
                 }
                 return;
             }
@@ -218,12 +306,35 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
             }
             lock (snapshotGate)
             {
+                // The lines of the old stream stay until the new stream exists, so that a check that fails leaves them to read and
+                // copy. They go here, with their counters and caches, in the lock that swaps the stream, so that no refresh shows
+                // the lines of one stream with the counters of the other. The view
+                // refreshes from inside the change of Lines while a stream is read, so Lines changes last, after the snapshot
+                // that such a refresh reads is empty.
+                latest = new([], 0, 0);
+                presented = new();
+                presentedSearch = "";
+                BufferedLineCount = 0;
+                DroppedLines = TruncatedLines = 0;
+                Lines = [];
                 subscription = started;
                 Completion = ObserveAsync(started.Completion);
             }
             if (stop) await FinishStartupStopAsync(started);
         }
         finally { lifecycle.Release(); }
+    }
+
+    // A stream that ended or failed by itself only needs to be disposed: its lines stay until the new stream exists and then
+    // go with it, and the disposal repeats the failure of its source, which is dropped here and never shown.
+    private async Task ReleaseEndedAsync(ContainerLogSubscription ended)
+    {
+        try { await ended.DisposeAsync(); }
+        catch (Exception) { }
+        lock (snapshotGate)
+        {
+            if (ReferenceEquals(subscription, ended)) subscription = null;
+        }
     }
 
     private async Task FinishStartupStopAsync(ContainerLogSubscription started)
@@ -311,8 +422,10 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
             }
             presented = next;
             presentedSearch = search;
-            if (!SameLines(Lines, lines))
-                Lines = lines;
+            BufferedLineCount = lines.Length;
+            var shown = showStdout && showStderr ? lines : VisibleLines(lines);
+            if (!SameLines(Lines, shown))
+                Lines = shown;
             DroppedLines = snapshot.DroppedLines;
             TruncatedLines = snapshot.TruncatedLines;
             if (subscription?.Completion.IsFaulted == true)
@@ -324,6 +437,9 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
                 State = subscription.Completion.IsCanceled ? ContainerLogsState.Stopped : ContainerLogsState.Completed;
         }
     }
+
+    private PresentedLogLine[] VisibleLines(PresentedLogLine[] lines) =>
+        [.. lines.Where(line => line.Line.Stream == LogOutput.StandardOutput ? showStdout : showStderr)];
 
     private static bool SameLines(IReadOnlyList<PresentedLogLine> current, PresentedLogLine[] next)
     {

@@ -5,20 +5,30 @@ using PodWin.Core;
 
 namespace PodWin.Presentation;
 
-public enum ImagePullOutcome { None, Succeeded, Canceled, Failed }
-
 // What is wrong with the reference typed into the pull dialog, before any consent is requested.
 public enum ImagePullDraftIssue { None, InvalidReference }
 
-public sealed partial class ImagePullViewModel(IUiStrings strings, TimeProvider? timeProvider = null) : ObservableObject
+/// <summary>
+/// What the pull dialog knows about the reference that it fills in, so the exact-reference review can repeat it. It applies
+/// to that exact reference and to no other. A tag can move, so the digest that the registry reported is only what the tag
+/// pointed to when the person looked.
+/// </summary>
+public sealed record ChosenImageFacts(string Reference, string? ArchitectureNotice, string? Digest = null);
+
+public sealed partial class ImagePullViewModel(
+    IUiStrings strings, OutcomeBannerViewModel outcome, ImageShortListsKeeper? shortLists = null) : ObservableObject
 {
-    private readonly TimeProvider clock = timeProvider ?? TimeProvider.System;
-    private DateTimeOffset? succeededAt;
     private CancellationTokenSource? cancellation;
     private ImagePullProgress? latestProgress;
 
     [ObservableProperty]
     public partial string Reference { get; set; } = "";
+
+    /// <summary>
+    /// Notes of the picker about <see cref="Reference"/>. The review shows them, so a person who typed or chose an image
+    /// that has no build for this PC hears that once more before anything downloads. The dialog is closed by then.
+    /// </summary>
+    public ChosenImageFacts? ChosenFacts { get; set; }
 
     [ObservableProperty]
     public partial bool AllTags { get; set; }
@@ -27,17 +37,8 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, TimeProvider?
     [NotifyPropertyChangedFor(nameof(IsIdle))]
     [NotifyPropertyChangedFor(nameof(CanPull))]
     [NotifyPropertyChangedFor(nameof(CanCancel))]
-    [NotifyPropertyChangedFor(nameof(IsActivityVisible))]
     [NotifyPropertyChangedFor(nameof(OpenButtonText))]
     public partial bool IsPulling { get; private set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasOutcome))]
-    [NotifyPropertyChangedFor(nameof(IsOutcomeBannerVisible))]
-    [NotifyPropertyChangedFor(nameof(IsStatusVisible))]
-    [NotifyPropertyChangedFor(nameof(IsActivityVisible))]
-    [NotifyPropertyChangedFor(nameof(OutcomeTitle))]
-    public partial ImagePullOutcome Outcome { get; private set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanCancel))]
@@ -54,72 +55,35 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, TimeProvider?
     [ObservableProperty]
     public partial string Status { get; private set; } = strings.GetString("ImagePullUnavailable");
 
+    // The status carries a byte count that keeps changing, so assistive technology is told when the step changes
+    // and not for every count.
+    [ObservableProperty]
+    public partial string StatusPhase { get; private set; } = "";
+
     public bool IsIdle => !IsPulling;
     public bool CanPull => HasRunningOwner && !IsPulling;
     // Why the pull dialog cannot continue: there is no confirmed running owned environment.
     public bool LacksRunningOwner => !HasRunningOwner;
-    public bool HasOutcome => Outcome != ImagePullOutcome.None;
-    public bool IsOutcomeBannerVisible => Outcome is
-        ImagePullOutcome.Succeeded or ImagePullOutcome.Canceled or ImagePullOutcome.Failed;
-    public bool IsStatusVisible => !HasOutcome;
-    // The page shows pull activity only while a pull runs or its result is still current.
-    public bool IsActivityVisible => IsPulling || IsOutcomeBannerVisible;
     public bool CanCancel => IsPulling && !IsCancelRequested;
     public string OpenButtonText => strings.GetString(IsPulling
         ? "ImagesPullOpenPullingLabel" : "ImagesPullOpenIdleLabel");
-    public string OutcomeTitle => Outcome switch
-    {
-        ImagePullOutcome.Succeeded => strings.GetString("ImagePullOutcomeSucceededTitle"),
-        ImagePullOutcome.Canceled => strings.GetString("ImagePullOutcomeCanceledTitle"),
-        ImagePullOutcome.Failed => strings.GetString("OperationFailedTitle"),
-        _ => "",
-    };
 
-    // An idle edit must not leave the previous reference's result beside the new reference.
+    // A new reference is the start of a new pull, so the previous result must not stay beside it.
     partial void OnReferenceChanged(string value)
     {
-        DismissOutcome();
+        if (!IsPulling && value.Length > 0)
+            outcome.Dismiss();
     }
     public string UnavailableMessage => strings.GetString("ImagePullUnavailable");
 
-    // The success card's only ask is "Refresh inventory". An inventory read that finished after the
-    // pull settled satisfies it. Canceled and Failed cards carry information a refresh does not
-    // replace, so only the user (or a later pull or reset) clears them.
-    public void NoteInventory(DateTimeOffset? capturedAt)
-    {
-        if (IsPulling || Outcome != ImagePullOutcome.Succeeded ||
-            succeededAt is not { } settled || capturedAt is not { } captured || captured <= settled)
-            return;
-        ClearOutcome();
-    }
-
-    // Closing the outcome card clears it. A pull in flight owns the status, so it is left alone.
-    public void DismissOutcome()
-    {
-        if (IsPulling || Outcome == ImagePullOutcome.None)
-            return;
-        ClearOutcome();
-    }
-
-    private void ClearOutcome()
-    {
-        succeededAt = null;
-        Outcome = ImagePullOutcome.None;
-        Status = strings.GetString("ImagePullUnavailable");
-    }
-
-    // An in-flight pull owns its state until it settles. Otherwise a session change or disconnect
-    // drops the draft request and any finished result so neither is shown against another session.
+    // An in-flight pull keeps its request until it settles. Otherwise a session change or disconnect drops the draft,
+    // so it can't be sent to another session.
     public void ResetIfIdle()
     {
         if (IsPulling)
             return;
-        // Clear the outcome first: editing the reference while an outcome is shown would reset it anyway.
-        succeededAt = null;
-        Outcome = ImagePullOutcome.None;
         AllTags = false;
         Reference = "";
-        Status = strings.GetString("ImagePullUnavailable");
     }
 
     // Checks the draft without requesting consent or starting anything.
@@ -151,65 +115,112 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, TimeProvider?
     public string ConfirmButton => strings.GetString("ImagePullConfirmButton");
     public string CancelButton => strings.GetString("ImagePullCancelButton");
 
-    public string ConfirmationMessage(ImagePullRequest request, RuntimeSession target) =>
-        string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagePullConfirmationMessage"),
-            request.Reference, target.Name);
+    /// <summary>The title of the review while the pull is step 1 of "Pull &amp; run": "Step 1 of 2: Pull this image?".</summary>
+    public string StarterConfirmationTitle => StarterLaunchText.WithStep(strings, 1, ConfirmationTitle);
 
-    public async Task RunAsync(Func<IProgress<ImagePullProgress>, CancellationToken, Task> operation,
-        CancellationToken lifetime)
+    /// <param name="startsRun">
+    /// True when the pull is step 1 of "Pull &amp; run". The review then says what follows the pull: PodWin reads the list and asks
+    /// again before it creates or starts anything. The plain review says that no environment starts and that the list needs a refresh.
+    /// </param>
+    public string ConfirmationMessage(ImagePullRequest request, RuntimeSession target, bool startsRun = false)
     {
+        var message = string.Format(CultureInfo.CurrentCulture,
+            strings.GetString(startsRun ? "StarterLaunchPullMessage" : "ImagePullConfirmationMessage"),
+            request.Reference, target.Name);
+        // What the dialog knows applies to the exact reference that it filled in, and to no other.
+        if (ChosenFacts is not { } facts || !string.Equals(facts.Reference, request.Reference, StringComparison.Ordinal))
+            return message;
+        if (facts.ArchitectureNotice is { Length: > 0 } notice)
+            message += "\n\n" + notice;
+        if (facts.Digest is { Length: > 0 } digest)
+            message += "\n\n" + string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagePullConfirmationDigest"), digest);
+        return message;
+    }
+
+    /// <param name="continuesOnSuccess">
+    /// True when a flow goes on after a pull that finished. Its own result then says what happened to the image, so the pull shows
+    /// none. A pull that failed, was canceled or has an unknown outcome still shows its result.
+    /// </param>
+    /// <returns>What the pull did, whether or not it showed it.</returns>
+    public async Task<OperationReport> RunAsync(
+        RuntimeSession target,
+        Func<IProgress<ImagePullProgress>, CancellationToken, Task> operation,
+        CancellationToken lifetime,
+        bool continuesOnSuccess = false)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(operation);
         if (IsPulling)
             throw new InvalidOperationException("An image pull is already in progress.");
         using var source = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
         cancellation = source;
         latestProgress = null;
-        succeededAt = null;
-        Outcome = ImagePullOutcome.None;
+        outcome.Dismiss();
         IsCancelRequested = false;
         IsPulling = true;
         Status = strings.GetString("ImagePullStarting");
+        // The reference that was confirmed, whatever the text box holds when the pull ends.
+        var pulledReference = Reference;
+        var finished = false;
+        StatusPhase = "Starting";
         // Callbacks only replace one slot. The UI samples it, avoiding an unbounded
         // dispatcher queue if the native SDK reports progress faster than rendering.
         var progress = new LatestProgress(value => Interlocked.Exchange(ref latestProgress, value));
+        OperationReport report;
         try
         {
             await operation(progress, source.Token);
             source.Token.ThrowIfCancellationRequested();
-            Status = strings.GetString("ImagePullSucceeded");
-            succeededAt = clock.GetUtcNow();
-            Outcome = ImagePullOutcome.Succeeded;
+            finished = true;
+            report = new(OperationResult.Succeeded, strings.GetString("ImagePullOutcomeSucceededTitle"));
         }
         catch (OperationCanceledException) when (source.IsCancellationRequested)
         {
-            Status = strings.GetString("ImagePullCanceled");
-            Outcome = ImagePullOutcome.Canceled;
+            report = new(OperationResult.Canceled, strings.GetString("ImagePullOutcomeCanceledTitle"),
+                strings.GetString("ImagePullCanceled"));
             if (lifetime.IsCancellationRequested)
                 throw;
         }
         catch (Exception ex)
         {
-            Status = strings.GetString(FailureMessageKey(ex));
-            Outcome = ImagePullOutcome.Failed;
+            report = FailureReport(ex);
         }
         finally
         {
             cancellation = null;
             IsCancelRequested = false;
             IsPulling = false;
+            Status = strings.GetString("ImagePullUnavailable");
+            StatusPhase = "";
         }
+        // The pull never reads the list on its own, so the result asks for that read.
+        if (!(finished && continuesOnSuccess))
+            outcome.Show(report, target);
+        // Only a pull that WSLc reported as finished is remembered. A canceled or failed one is not.
+        if (finished && shortLists is not null)
+            _ = shortLists.RecordPulledAsync(pulledReference, CancellationToken.None);
+        return report;
     }
 
-    private static string FailureMessageKey(Exception failure) => failure switch
+    private OperationReport FailureReport(Exception failure)
     {
-        FileNotFoundException or DirectoryNotFoundException => "OperationFailedUnavailable",
-        UnauthorizedAccessException => "OperationFailedAccessDenied",
-        TimeoutException => "OperationFailedTimeout",
-        System.Text.Json.JsonException or FormatException or InvalidDataException => "OperationFailedResponse",
-        WslcCommandException => "OperationFailedRuntime",
-        ImagePullException => "OperationFailedImagePull",
-        IOException => "OperationFailedIo",
-        _ => "OperationFailedImagePull",
-    };
+        if (WslcSdkFailureText.MessageKey(WslcSdkFailures.Classify(failure)) is { } refused)
+            return NotPulled(refused, nothingChanged: true);
+        return failure switch
+        {
+            TimeoutException or System.Text.Json.JsonException or FormatException or InvalidDataException or
+                WslcCommandException => OperationReport.Unknown(strings, Reference),
+            FileNotFoundException or DirectoryNotFoundException => NotPulled("OperationFailedUnavailable"),
+            UnauthorizedAccessException => NotPulled("OperationFailedAccessDenied"),
+            ImagePullException => NotPulled("ImagePullFailed"),
+            IOException => NotPulled("OperationFailedIo"),
+            _ => NotPulled("ImagePullFailed")
+        };
+    }
+
+    private OperationReport NotPulled(string messageKey, bool nothingChanged = false) =>
+        new(OperationResult.Failed, strings.GetString("ImagePullOutcomeFailedTitle"),
+            strings.GetString(messageKey), nothingChanged);
 
     public void UpdateProgress()
     {
@@ -224,6 +235,7 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, TimeProvider?
                 BinarySizeFormatter.Format(total, CultureInfo.CurrentCulture))
             : string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagePullProgressUnknownFormatted"), stage,
                 BinarySizeFormatter.Format(update.CurrentBytes, CultureInfo.CurrentCulture));
+        StatusPhase = "Pulling";
     }
 
     [RelayCommand]
@@ -231,6 +243,7 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, TimeProvider?
     {
         if (cancellation is null) return;
         Status = strings.GetString("ImagePullCanceling");
+        StatusPhase = "Canceling";
         IsCancelRequested = true;
         cancellation.Cancel();
     }

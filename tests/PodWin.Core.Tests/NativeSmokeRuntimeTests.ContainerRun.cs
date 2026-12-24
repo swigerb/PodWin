@@ -41,6 +41,8 @@ public sealed partial class NativeSmokeRuntimeTests
         OrdinaryContainerRunFailure.None, true, null, null)]
     [InlineData(NativeSmokeRuntime.RunWildcardReference, OrdinaryContainerRunOutcome.Running,
         OrdinaryContainerRunFailure.None, true, null, null)]
+    [InlineData(NativeSmokeRuntime.RunRefreshFailedReference, OrdinaryContainerRunOutcome.Running,
+        OrdinaryContainerRunFailure.None, true, null, null)]
     [InlineData(NativeSmokeRuntime.RunQuickExitReference, OrdinaryContainerRunOutcome.ExitedQuickly,
         OrdinaryContainerRunFailure.None, true, 3, null)]
     [InlineData(NativeSmokeRuntime.RunNameConflictReference, OrdinaryContainerRunOutcome.CreateFailed,
@@ -101,6 +103,7 @@ public sealed partial class NativeSmokeRuntimeTests
     [InlineData(NativeSmokeRuntime.RunRunningReference)]
     [InlineData(NativeSmokeRuntime.RunLoopbackReference)]
     [InlineData(NativeSmokeRuntime.RunWildcardReference)]
+    [InlineData(NativeSmokeRuntime.RunRefreshFailedReference)]
     [InlineData(NativeSmokeRuntime.RunQuickExitReference)]
     [InlineData(NativeSmokeRuntime.RunNameConflictReference)]
     [InlineData(NativeSmokeRuntime.RunPortConflictReference)]
@@ -257,9 +260,11 @@ public sealed partial class NativeSmokeRuntimeTests
         var x64 = new NativeSmokeRuntime(containerRun: true)
             .ContainerRunCapabilityContext(RuntimeChannel.Direct);
         Assert.Equal(
-            new RuntimeCapabilityContext("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct),
+            new RuntimeCapabilityContext("3.1.1", "3.1.1", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct),
             x64);
+        Assert.Equal(NativeSmokeRuntime.RunSmokeWslcVersion, x64.ClientVersion);
         Assert.True(RuntimeCapabilities.Evaluate(x64, RuntimeOperation.ContainerCreateStartStopDelete).IsAvailable);
+        Assert.True(OrdinaryRunRouter.IsCliRouteAvailable(x64));
 
         var unknown = new NativeSmokeRuntime(unknownArchitecture: true).ContainerRunCapabilityContext(RuntimeChannel.Direct);
         Assert.Equal(RuntimeArchitecture.Unknown, unknown.Architecture);
@@ -284,12 +289,12 @@ public sealed partial class NativeSmokeRuntimeTests
             model.ArgumentsText = blank;
             Assert.Null(model.Plan);
             Assert.False(model.IsRunEnabled);
-            Assert.Contains("An argument can't be an empty line.", model.ErrorMessages);
+            Assert.Equal("Line 2 is blank. Enter an argument or remove the line.", model.Messages.Arguments);
         }
 
         model.ArgumentsText = "sh\r-c\r  echo ok  ";
         Assert.True(model.IsRunEnabled);
-        Assert.Empty(model.ErrorMessages);
+        Assert.Equal(new PodWin.Presentation.RunFormMessages(), model.Messages);
         Assert.Collection(model.Plan!.Command,
             argument => Assert.Equal("sh", argument),
             argument => Assert.Equal("-c", argument),
@@ -298,6 +303,162 @@ public sealed partial class NativeSmokeRuntimeTests
         var result = await owner.RunContainerAsync(model.Plan, default);
         Assert.Equal(OrdinaryContainerRunOutcome.Running, result.Outcome);
     }
+    // The journey types a short name and a folder that Windows can't place. The form must treat them as the real folders would be
+    // treated: the review shows the path that Windows gave, and the folder that can't be placed is refused with its own text.
+    [Fact]
+    public void AShortNameInTheRunFormIsReviewedAsTheRealFolderAndAnUnplacedFolderIsRefusedWithItsOwnText()
+    {
+        var (fake, _) = RunFixture();
+        var image = new ImageSummary(
+            NativeSmokeRuntime.RunImageId(NativeSmokeRuntime.RunRunningReference),
+            "example.invalid/podwin/run-running", "fixture", "2 MB");
+        var services = new PodWin.Presentation.RunFormServices
+        {
+            Ports = fake.RunPortReader,
+            Folders = fake.RunFolderChecker
+        };
+        var model = new PodWin.Presentation.ContainerRunViewModel(
+            LocalizationTests.English, image, runTarget, fake.ContainerRunCapabilityContext(RuntimeChannel.Direct),
+            services: services) { Name = "smoke-alias" };
+        var row = model.AddFolder()!;
+        row.ContainerPath = "/data";
+
+        row.Source = NativeSmokeRuntime.RunSmokeAliasFolder;
+
+        Assert.Equal(NativeSmokeRuntime.RunSmokeFolder, Assert.Single(model.Plan!.Mounts).Source);
+        var shown = model.ReviewContent!.Fields.Single(field => field.Label == "Folders and volumes").Value;
+        Assert.Contains(NativeSmokeRuntime.RunSmokeFolder, shown, StringComparison.Ordinal);
+        Assert.DoesNotContain("SMOKED~1", shown, StringComparison.Ordinal);
+
+        row.Source = NativeSmokeRuntime.RunSmokeUnplacedFolder;
+
+        Assert.Null(model.Plan);
+        Assert.Equal(RunFormFixtures.T("ContainerRunErrorMountFolderRealPathUnknown"), row.SourceMessage);
+    }
+
+    // The Volumes list reads every container in one call, and the fixed endpoint container is one of them. Without it the list
+    // would say that it can't tell what uses a volume, and a Run form that opens a volume row needs the list.
+    [Fact]
+    public async Task TheVolumesListOfTheRunScenarioNamesTheSmokeVolumeAndKnowsItsUsage()
+    {
+        var (fake, owner) = RunFixture();
+        await RunSyntheticAsync(owner, NativeSmokeRuntime.RunRunningReference);
+
+        var inventory = await new WslcClient(fake).ReadVolumeInventoryAsync(
+            runTarget, fake.ContainerRunCapabilityContext(RuntimeChannel.Direct), default);
+
+        var volume = Assert.Single(inventory.Items);
+        Assert.Equal(NativeSmokeRuntime.SmokeVolumeName, volume.Volume.Name);
+        Assert.Null(inventory.UsageUnavailableReason);
+        Assert.Equal(0, volume.ReferencingContainerCount);
+    }
+
+    // What the journey's form holds when it is reviewed: it must run against the fixture, and the review must name the hidden
+    // value without ever showing it.
+    [Fact]
+    public async Task ARunFormWithEveryGroupRunsAgainstTheFixtureAndItsReviewNeverShowsTheHiddenValue()
+    {
+        var (fake, owner) = RunFixture();
+        const string secret = "smoke-secret-9c41f7";
+        var model = GroupsFormModel(fake, secret);
+
+        var plan = model.Plan!;
+        Assert.Equal(OrdinaryRunRoute.Cli, plan.Route);
+        var review = PodWin.Presentation.ContainerRunConsentText.Review(LocalizationTests.English, plan);
+        string shown = string.Join('\n', review.Fields.Select(field => field.Value).Append(review.Explanation));
+        Assert.Contains("API_TOKEN: hidden", shown, StringComparison.Ordinal);
+        Assert.Contains("MODE=smoke", shown, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, shown, StringComparison.Ordinal);
+        Assert.DoesNotContain(secret, model.ReviewHint, StringComparison.Ordinal);
+
+        var result = await owner.RunContainerAsync(plan, default);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Running, result.Outcome);
+        Assert.Equal(1, fake.ContainerRunCreates);
+    }
+
+    // UI Automation names the environment values of the review as one text, line breaks included, because the review shows them in
+    // one box. The run of 5f62352f waited 30 seconds, at every text size, for the one line "API_TOKEN: hidden" in the review of the
+    // applied preset, and no element has that name. The journey asks for the text that the review builds.
+    [Fact]
+    public async Task TheJourneyLooksForTheEnvironmentBoxOfTheReviewByTheWholeTextThatTheReviewBuilds()
+    {
+        var (fake, _) = RunFixture();
+        var review = PodWin.Presentation.ContainerRunConsentText.Review(
+            LocalizationTests.English, GroupsFormModel(fake, "smoke-secret-9c41f7").Plan!);
+        var box = Assert.Single(
+            review.Fields, field => field.Label == LocalizationTests.English.GetString("ContainerRunFieldEnvironment"));
+        Assert.Equal(2, box.Value.ReplaceLineEndings("\n").Split('\n').Length);
+        string visible = LocalizationTests.English.GetString("ContainerRunReviewEnvironmentVisible").Replace("'", "''");
+        string hidden = LocalizationTests.English.GetString("ContainerRunReviewEnvironmentHidden").Replace("'", "''");
+
+        var run = await RunExtractedHarnessFunctionsAsync(["Get-ContainerRunReviewEnvironmentText"], $$"""
+            function Get-ResourceValue([string] $Key) {
+                switch ($Key) {
+                    'ContainerRunReviewEnvironmentVisible' { '{{visible}}' }
+                    'ContainerRunReviewEnvironmentHidden' { '{{hidden}}' }
+                    default { throw "Unexpected resource $Key" }
+                }
+            }
+            Get-ContainerRunReviewEnvironmentText
+            """);
+
+        Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+        Assert.Equal(box.Value.ReplaceLineEndings("\n"), run.Output.ReplaceLineEndings("\n").TrimEnd('\n'));
+
+        // Both reviews of the form ask for that text, and nothing asks for one line of it.
+        string source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
+        foreach (string name in new[] { "Assert-ContainerRunFormReview", "Assert-ContainerRunFormPreset" })
+        {
+            var journey = Regex.Match(source, @"(?ms)^function " + Regex.Escape(name) + @"\b.*?^}").Value;
+            Assert.Contains("(Get-ContainerRunReviewEnvironmentText)", journey, StringComparison.Ordinal);
+        }
+
+        // Other journeys build the box of their own review with their own names, so only the names of this form are counted.
+        Assert.Equal(1, Regex.Count(source, @"'ContainerRunReviewEnvironmentHidden'\) -f 'API_TOKEN'"));
+        Assert.Equal(1, Regex.Count(source, @"'ContainerRunReviewEnvironmentVisible'\) -f 'MODE'"));
+    }
+
+    // The form that the journey fills in with every group, as the review and the fixture's Run take it.
+    private static PodWin.Presentation.ContainerRunViewModel GroupsFormModel(NativeSmokeRuntime fake, string secret)
+    {
+        var image = new ImageSummary(
+            NativeSmokeRuntime.RunImageId(NativeSmokeRuntime.RunRunningReference),
+            "example.invalid/podwin/run-running", "fixture", "2 MB");
+        var services = new PodWin.Presentation.RunFormServices
+        {
+            Ports = fake.RunPortReader,
+            Folders = fake.RunFolderChecker,
+            FolderPicker = fake.RunFolderPicker,
+            CurrentVolumeNames = () => [NativeSmokeRuntime.SmokeVolumeName]
+        };
+        var model = new PodWin.Presentation.ContainerRunViewModel(
+            LocalizationTests.English, image, runTarget, fake.ContainerRunCapabilityContext(RuntimeChannel.Direct),
+            services: services);
+
+        var applied = model.Apply(new RunFormValues
+        {
+            Name = "smoke-groups",
+            Ports = [new("8085", "8085"), new("8086", "8086")],
+            WorkingDirectory = "/app",
+            Restart = OrdinaryRestartPolicy.Always,
+            Environment =
+            [
+                new("MODE", new RunSecretText("smoke")),
+                new("API_TOKEN", new RunSecretText(secret), Hidden: true)
+            ],
+            Mounts =
+            [
+                new(OrdinaryRunMountKind.WindowsFolder, NativeSmokeRuntime.RunSmokeFolder, "/data", false),
+                new(OrdinaryRunMountKind.Volume, NativeSmokeRuntime.SmokeVolumeName, "/vol", false)
+            ]
+        });
+
+        Assert.True(applied.Applied, applied.Problem);
+        Assert.True(model.IsRunEnabled, model.ReviewHint);
+        return model;
+    }
+
     // Advances its own clock by each requested delay so the executor's observation window completes instantly.
     private sealed class InstantRunTimeProvider : TimeProvider
     {

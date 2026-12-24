@@ -12,7 +12,10 @@ internal sealed class WindowImageArchivePicker(Func<WindowId> windowId) : IImage
     {
         cancellationToken.ThrowIfCancellationRequested();
         var picker = new FileOpenPicker(windowId());
+        // A tar archive, or one that gzip packed (.tar.gz ends in .gz). A file that is not an image archive is refused by the check.
         picker.FileTypeFilter.Add(".tar");
+        picker.FileTypeFilter.Add(".gz");
+        picker.FileTypeFilter.Add(".tgz");
         PickFileResult? result = await picker.PickSingleFileAsync();
         if (string.IsNullOrEmpty(result?.Path))
             return null;

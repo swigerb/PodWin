@@ -74,6 +74,10 @@ public static bool RequestForeground(System.IntPtr hWnd) {
 }
 
 function Assert-ForegroundWindow {
+    # Every key goes through here, so a journey that sends a key has the type that sends it, whichever scenario it started from. A
+    # journey that read the consent with the keyboard stopped with "Unable to find type [PodWinSmoke.Keyboard]" where nothing had
+    # loaded it. The call returns at once when the type is there.
+    Initialize-KeyboardInput
     # Keys go to the foreground window only; refuse to inject unless it is the launched PodWin window.
     $handle = $process.MainWindowHandle
     if ([PodWinSmoke.Keyboard]::GetForegroundWindow() -ne $handle) {
@@ -137,6 +141,24 @@ function Get-PaletteGroupHeader([string] $Name) {
                 [System.Windows.Automation.AutomationElement]::NameProperty, $Name)))
 }
 
+# The rectangle of each rendered line without the blanks at its end. A line that wraps keeps its last blank, and a mirrored
+# window draws that blank outside the text, where there is nothing to cut off.
+function Get-LineRectanglesWithoutEndBlanks($Range) {
+    $end = [System.Windows.Automation.Text.TextPatternRangeEndpoint]::End
+    $line = $Range.Clone()
+    $line.MoveEndpointByRange($end, $Range, [System.Windows.Automation.Text.TextPatternRangeEndpoint]::Start)
+    $line.ExpandToEnclosingUnit([System.Windows.Automation.Text.TextUnit]::Line)
+    do {
+        $visible = $line.Clone()
+        $lineText = $visible.GetText(-1)
+        $blanks = $lineText.Length - $lineText.TrimEnd().Length
+        if ($blanks -gt 0) {
+            $null = $visible.MoveEndpointByUnit($end, [System.Windows.Automation.Text.TextUnit]::Character, -$blanks)
+        }
+        $visible.GetBoundingRectangles()
+    } while ($line.Move([System.Windows.Automation.Text.TextUnit]::Line, 1) -eq 1)
+}
+
 function Assert-CommandPaletteTextFit($Element, $Viewport, [string] $Label, [string] $ExpectedText) {
     Assert-VisibleBounds $Element $Viewport $Label
     $range = $Element.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).DocumentRange
@@ -144,8 +166,10 @@ function Assert-CommandPaletteTextFit($Element, $Viewport, [string] $Label, [str
     if (-not [string]::Equals($text, $ExpectedText, [StringComparison]::Ordinal)) {
         throw "$Label text '$text' does not equal the expected text '$ExpectedText'."
     }
-    $lineRects = @($range.GetBoundingRectangles())
+    $lineRects = @(Get-LineRectanglesWithoutEndBlanks $range)
+    $lineCount = @($range.GetBoundingRectangles()).Count
     if ($lineRects.Count -eq 0) { throw "$Label returned no rendered text line rectangles." }
+    if ($lineRects.Count -ne $lineCount) { throw "$Label rendered $lineCount lines, but $($lineRects.Count) were measured." }
     foreach ($rect in $lineRects) {
         if ($rect.IsEmpty -or $rect.Width -le 0 -or $rect.Height -le 0) {
             throw "$Label returned an empty rendered text line rectangle."
@@ -380,10 +404,18 @@ function Assert-FocusWithin([string] $HostId, [string] $Description) {
     throw "The focused UIA element was not within $HostId."
 }
 
+# A wait asks with what it found a moment before. A root that is not there yet, or that was replaced since, has no such
+# descendant yet: the answer is nothing, and the wait asks again.
 function Find-DescendantByExactName($Root, [string] $Name) {
+    if ($null -eq $Root) { return }
     $condition = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::NameProperty, $Name)
-    $Root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    try {
+        $Root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
 }
 
 function Assert-InfoFlyoutKeyboard([string] $OpenerId, [string] $ExpectedName, [string[]] $ExpectedTexts,
@@ -495,6 +527,7 @@ function Assert-InfoFlyoutKeyboard([string] $OpenerId, [string] $ExpectedName, [
 }
 
 function Get-AccessKeyTipWindows {
+    Initialize-KeyboardInput
     $tips = [System.Collections.Generic.List[object]]::new()
     foreach ($handle in @([PodWinSmoke.Keyboard]::VisibleTopLevelWindows(
         [uint32] $process.Id, $process.MainWindowHandle))) {
@@ -781,13 +814,16 @@ function Assert-CommandPalette {
     Send-Chord @($control) ([uint16] 0x41)
     $script:phase = 'command palette filter'
     Send-Text 'Volumes'
-    $null = Wait-ForUi {
+    # The list is built again while the text is typed, so the one row is read in the same look that finds it.
+    $volumesResult = Wait-ForUi {
         try {
             $rows = @(Get-PaletteResults)
-            $rows.Count -eq 1 -and $rows[0].Current.Name.StartsWith('Volumes', [StringComparison]::Ordinal)
-        } catch [System.Windows.Automation.ElementNotAvailableException] { $false }
+            if ($rows.Count -ne 1) { return $null }
+            $name = $rows[0].Current.Name
+            if ($name -and $name.StartsWith('Volumes', [StringComparison]::Ordinal)) { [pscustomobject]@{ Name = $name } }
+        } catch [System.Windows.Automation.ElementNotAvailableException] { $null }
     } 'the palette filtered to the single Volumes result'
-    if (-not (@(Get-PaletteResults)[0].Current.Name).Contains('Ctrl+3')) { throw 'The filtered Volumes result should show Ctrl+3.' }
+    if (-not $volumesResult.Name.Contains('Ctrl+3')) { throw 'The filtered Volumes result should show Ctrl+3.' }
     Write-Host "PASS: typing 'Volumes' narrowed the palette from $all results to 1 with its Ctrl+3 shortcut."
 
     $script:phase = 'command palette Enter navigation'

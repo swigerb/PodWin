@@ -19,8 +19,9 @@ replace native owner evidence.
   been reviewed.
 * Never paste secrets, environment values, inspect payloads, container logs,
   or account identifiers into evidence.
-* Copy the completed sign-off block into the release record. Do not commit
-  qualification results or evidence into this repository.
+* Copy the completed sign-off block into the release record. Keep redacted
+  evidence in this repository only under the root ``evidence/`` folder, never
+  under ``docs/``.
 
 Environment matrix
 ------------------

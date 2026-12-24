@@ -163,11 +163,11 @@ Install the supported Microsoft Store build through the Store source:
 ``winget show --id 9P48Q1CXZ8KH --source msstore`` shows publisher MightyB.
 This route serves the current Store-certified version.
 
-Microsoft Store 1.6.0
+Microsoft Store 2.0.0
 ----------------------
 
-The submission for Store ID ``9P48Q1CXZ8KH`` uses ``1.6.0.0`` in
-``Package.appxmanifest`` and a product ``Version`` of ``1.6.0``. Use only
+The submission for Store ID ``9P48Q1CXZ8KH`` uses ``2.0.0.0`` in
+``Package.appxmanifest`` and a product ``Version`` of ``2.0.0``. Use only
 the ``PodWin.msixupload`` release asset whose two packages passed WACK in
 that release run. Follow ``store-submission-runbook.rst``. Microsoft signs
 the Store package after certification.

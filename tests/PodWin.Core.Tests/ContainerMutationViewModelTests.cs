@@ -7,7 +7,7 @@ public sealed class ContainerMutationViewModelTests
 {
     private static readonly RuntimeSession session = new(51, "Dev exact");
     private static readonly RuntimeCapabilityContext capable = new(
-        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
     private static readonly string containerId =
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
@@ -316,7 +316,7 @@ public sealed class ContainerMutationViewModelTests
         Assert.Equal([ContainerMutationAction.Start], mutations);
         Assert.DoesNotContain(ContainerMutationAction.Restart, mutations);
         Assert.Equal(1, reads);
-        Assert.Contains("confirmed it is running", model.ContainerActionStatus, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(new(OutcomeSeverity.Success, "Container started", "Inventory refreshed.", false), model.Outcome.Current);
     }
 
     [Theory]
@@ -356,15 +356,15 @@ public sealed class ContainerMutationViewModelTests
     }
 
     [Theory]
-    [InlineData(ContainerLifecycleItemStatus.Failed, "exited", false, "failed")]
-    [InlineData(ContainerLifecycleItemStatus.Unknown, "running", false, "unknown")]
-    [InlineData(ContainerLifecycleItemStatus.Succeeded, "running", true, "confirmed it is running")]
-    [InlineData(ContainerLifecycleItemStatus.Succeeded, "exited", false, "accepted Start")]
+    [InlineData(ContainerLifecycleItemStatus.Failed, "exited", false, "Container not started")]
+    [InlineData(ContainerLifecycleItemStatus.Unknown, "running", false, "Result unknown")]
+    [InlineData(ContainerLifecycleItemStatus.Succeeded, "running", true, "Container started")]
+    [InlineData(ContainerLifecycleItemStatus.Succeeded, "exited", false, "Container exited after it started")]
     public async Task StartDistinguishesDispatchAndObservedOutcomes(
         ContainerLifecycleItemStatus dispatch,
         string observedState,
         bool success,
-        string expectedStatus)
+        string expectedTitle)
     {
         var model = BuildStoppedModel();
         var row = Assert.Single(model.Items);
@@ -378,7 +378,7 @@ public sealed class ContainerMutationViewModelTests
             default);
 
         Assert.Equal(success, result);
-        Assert.Contains(expectedStatus, model.ContainerActionStatus, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(expectedTitle, model.Outcome.Title);
     }
 
     [Theory]
@@ -401,9 +401,9 @@ public sealed class ContainerMutationViewModelTests
             default);
 
         Assert.False(result);
-        Assert.Equal(
-            LocalizationTests.English.GetString("ContainersActionOutcomeUnknown"),
-            model.ContainerActionStatus);
+        Assert.Equal(new(OutcomeSeverity.Warning, "Result unknown",
+            "PodWin couldn't confirm what happened to web. Check the list before you continue. Inventory refreshed.", false),
+            model.Outcome.Current);
     }
 
     [Theory]
@@ -423,13 +423,13 @@ public sealed class ContainerMutationViewModelTests
             default);
 
         Assert.False(result);
-        Assert.Equal(
-            LocalizationTests.English.GetString("ContainersActionFailed"),
-            model.ContainerActionStatus);
+        Assert.Equal(OutcomeSeverity.Error, model.Outcome.Severity);
+        Assert.Equal(action == ContainerMutationAction.Start ? "Container not started" : "Container not stopped", model.Outcome.Title);
+        Assert.Contains("Inventory refresh failed. Refresh inventory", model.Outcome.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task SuccessfulStartReportsRefreshUnknownWhenRefreshFails()
+    public async Task AStartWithoutAReadIsCheckedByTheNextRead()
     {
         var model = BuildStoppedModel();
         var row = Assert.Single(model.Items);
@@ -442,11 +442,14 @@ public sealed class ContainerMutationViewModelTests
             default);
 
         Assert.False(result);
-        Assert.Equal(
-            LocalizationTests.English.GetString("ContainersActionRefreshUnknown"),
-            model.ContainerActionStatus);
-        Assert.DoesNotContain(
-            "running", model.ContainerActionStatus, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(new(OutcomeSeverity.Warning, "Container started. Inventory refresh failed.",
+            "Refresh inventory to see the current list.", true), model.Outcome.Current);
+        Assert.False(model.IsStaleNoticeVisible);
+
+        // WSLc accepted the start, but the container had already exited when the list could be read.
+        model.Apply([Row(state: "exited")], DateTimeOffset.UtcNow.AddSeconds(1));
+        Assert.Equal(new(OutcomeSeverity.Warning, "Container exited after it started",
+            "PodWin didn't restart or remove it. Inventory refreshed.", false), model.Outcome.Current);
     }
 
     [Theory]
@@ -524,7 +527,7 @@ public sealed class ContainerMutationViewModelTests
         Assert.Equal(new(true, true), observed);
         Assert.Equal(1, reads);
         Assert.Empty(model.Items);
-        Assert.Contains("deleted", model.ContainerActionStatus, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Container deleted", model.Outcome.Title);
     }
 
     [Fact]
@@ -541,10 +544,10 @@ public sealed class ContainerMutationViewModelTests
             default);
 
         Assert.False(result);
-        Assert.Contains("unknown", model.ContainerActionStatus, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Result unknown", model.Outcome.Title);
         Assert.Single(model.InventoryItems!);
         Assert.Equal(ContainerInventoryState.Stale, model.InventoryState);
-        Assert.DoesNotContain("private", model.ContainerActionStatus, StringComparison.Ordinal);
+        Assert.DoesNotContain("private", model.Outcome.Message, StringComparison.Ordinal);
     }
 
     private static ContainersViewModel BuildStoppedModel() => BuildModel("exited");

@@ -7,7 +7,7 @@ public sealed class MutationFailClosedMatrixTests
     private const string containerId = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private static readonly RuntimeSession session = new(3, "owned");
     private static readonly RuntimeCapabilityContext qualified = new(
-        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
     private static readonly RuntimeOperation[] sandboxOperations =
         [RuntimeOperation.CreateStartEnvironment, RuntimeOperation.PullImage,

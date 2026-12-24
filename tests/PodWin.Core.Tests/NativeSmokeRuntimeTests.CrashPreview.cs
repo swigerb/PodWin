@@ -1034,6 +1034,7 @@ public sealed partial class NativeSmokeRuntimeTests
                     'Assert-AgentSandboxesJourney',
                     'Assert-AgentOperationDialog',
                     'Assert-ConsentPreviewJourney',
+                    'Assert-StoreConsentPreviewJourney',
                     'Assert-OwnedSessionJourney',
                     'Assert-ImagePullJourney')
                 foreach ($name in $consentCallerNames) {

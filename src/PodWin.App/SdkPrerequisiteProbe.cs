@@ -8,7 +8,7 @@ internal sealed class SdkPrerequisiteProbe : ISdkPrerequisiteProbe
     public Task<SdkPrerequisiteSnapshot> ReadAsync(CancellationToken cancellationToken) => Task.Run(() =>
     {
         cancellationToken.ThrowIfCancellationRequested();
-        // Pinned 3.0.3 returns IVectorView<Component>, not newer documentation's ComponentFlags.
+        // The SDK returns a list of components. Microsoft's sample shows ComponentFlags, which it does not have.
         var missing = WslcService.GetMissingComponents().Select(component => component switch
         {
             Component.VirtualMachinePlatform => RuntimeComponent.VirtualMachinePlatform,

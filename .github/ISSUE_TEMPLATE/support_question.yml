@@ -13,7 +13,7 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: PodWin About version or source commit; Direct/Store/source build; Windows edition/build; OS and app architecture. Include relevant WSL/WSLc versions only if already known; otherwise say unknown. Do not run runtime commands for this form. For Agent Sandbox or MCP issues, also say whether MCP was enabled for that launch.
+      description: PodWin About version or source commit; Microsoft Store build or a build from source; Windows edition/build; OS and app architecture. Include relevant WSL/WSLc versions only if already known; otherwise say unknown. Do not run runtime commands for this form. For Agent Sandbox or MCP issues, also say whether MCP was enabled for that launch.
     validations:
       required: true
   - type: textarea

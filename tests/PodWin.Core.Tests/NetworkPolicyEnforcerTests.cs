@@ -535,11 +535,18 @@ public sealed class NetworkPolicyEnforcerTests
         ["AssemblyBuilder"] = new(),
         ["UnsafeAccessor"] = new(),
         ["dynamic"] = new(),
-        ["GetType"] = new(StringComparer.OrdinalIgnoreCase) { [@"src\PodWin.App\Program.cs"] = 2 },
+        ["GetType"] = new(StringComparer.OrdinalIgnoreCase)
+        {
+            [@"src\PodWin.App\Program.cs"] = 2,
+            // The crash record of the UI smoke build reads the name of an exception's type. The product doesn't compile it.
+            [@"src\PodWin.App\NativeSmokeCrashRecord.cs"] = 2
+        },
         ["Assembly"] = new(StringComparer.OrdinalIgnoreCase)
         {
             [@"src\PodWin.App\AboutSection.xaml.cs"] = 1,
             [@"src\PodWin.App\MainWindow.xaml.cs"] = 1,
+            // The unpackaged UI smoke build reports its assembly version instead of calling Package.Current.
+            [@"src\PodWin.App\StorePackage.cs"] = 1,
             [@"src\PodWin.App\DirectUpdates\VelopackUpdateBackend.cs"] = 2
         },
         ["AppDomain"] = new(StringComparer.OrdinalIgnoreCase) { [@"src\PodWin.App\Program.cs"] = 1 }

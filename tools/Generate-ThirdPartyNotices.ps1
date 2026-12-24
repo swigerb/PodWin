@@ -13,7 +13,7 @@ $assets = Get-Content (Join-Path $root 'src\PodWin.App\obj\project.assets.json')
 $sources = Get-Content (Join-Path $PSScriptRoot 'licenses\sources.json') -Raw | ConvertFrom-Json -AsHashtable
 $sections = [Collections.Generic.List[string]]::new()
 $sdk = @($assets.libraries.Keys | Where-Object { $_ -like 'Microsoft.WSL.Containers/*' })
-if ($sdk.Count -ne 1 -or $sdk[0] -ne 'Microsoft.WSL.Containers/3.0.3') {
+if ($sdk.Count -ne 1 -or $sdk[0] -ne 'Microsoft.WSL.Containers/3.1.0') {
     throw 'Review Microsoft.WSL.Containers integration and notices for the pinned SDK version.'
 }
 
@@ -128,7 +128,7 @@ are deterministically omitted.
             Add-LegalText "$id $version / $relative" $licensePath
         } elseif ($id -eq 'Velopack' -and $version -eq '1.2.161' -and $package.License -eq 'MIT') {
             Add-Source 'Velopack.txt'
-        } elseif ($id -eq 'Microsoft.WSL.Containers' -and $version -eq '3.0.3' -and $package.License -eq 'MIT') {
+        } elseif ($id -eq 'Microsoft.WSL.Containers' -and $version -eq '3.1.0' -and $package.License -eq 'MIT') {
             Add-Source 'WSL.Containers-MIT.txt'
         } elseif ($id -like 'Microsoft.Extensions.*' -and $version -in '10.0.14', '10.0.15', '11.0.0' -and $package.License -eq 'MIT') {
             Add-Source 'DotNet.txt'
@@ -159,7 +159,7 @@ are deterministically omitted.
         }
     }
     $wslcPackage = @($packages | Where-Object PackageId -EQ 'Microsoft.WSL.Containers')
-    if ($wslcPackage.Count -ne 1 -or $wslcPackage[0].PackageVersion -ne '3.0.3') {
+    if ($wslcPackage.Count -ne 1 -or $wslcPackage[0].PackageVersion -ne '3.1.0') {
         throw 'Review Microsoft.WSL.Containers notice coverage for the pinned SDK version.'
     }
     $wslcDirectory = Find-Package $wslcPackage[0].PackageId $wslcPackage[0].PackageVersion

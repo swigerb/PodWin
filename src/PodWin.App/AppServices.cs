@@ -16,7 +16,8 @@ internal static partial class AppServices
 #if PODWIN_UI_SMOKE
         true;
 #else
-        false;
+        ImageTagQualification.IsHostQualified(
+            HostArchitecture.Current(), Environment.OSVersion.Version.Build, WslcSdk.PackageVersion);
 #endif
     private static bool SupportsContainerRun => true;
     private static bool SupportsImageLoad =>
@@ -24,7 +25,14 @@ internal static partial class AppServices
         true;
 #else
         ImageLoadQualification.IsHostQualified(DistributionChannel, HostArchitecture.Current(),
-            Environment.OSVersion.Version.Build);
+            Environment.OSVersion.Version.Build, WslcSdk.PackageVersion);
+#endif
+    // Open shell needs the host qualification of ShellQualification. The interface-test build shows it with a fake launcher.
+    private static bool SupportsOpenShell =>
+#if PODWIN_UI_SMOKE
+        true;
+#else
+        PodWin.Core.Shells.ShellQualification.IsHostQualified(DistributionChannel, HostArchitecture.Current());
 #endif
     internal static string WslcExecutable { get; } =
 #if PODWIN_UI_SMOKE
@@ -67,9 +75,11 @@ internal static partial class AppServices
         var services = new ServiceCollection();
         services.AddLogging(logging => logging.AddProvider(diagnostics));
         services.AddSingleton(diagnostics);
-        services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag, SupportsContainerRun, SupportsImageLoad));
+        services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag, SupportsContainerRun, SupportsImageLoad, SupportsOpenShell));
+        services.AddSingleton<OpenShellList>();
 #if PODWIN_UI_SMOKE
-        services.AddSingleton<ICommandRunner>(NativeSmokeRuntime.Instance);
+        services.AddSingleton<ICommandRunner>(NativeSmokePolicy.WrapRunner(NativeSmokeRuntime.Instance));
+        services.AddSingleton<IContainerShellLauncher>(NativeSmokeRuntime.Instance.CreateShellLauncher());
         services.AddSingleton<ISessionStorage>(NativeSmokeRuntime.Instance);
         services.AddSingleton<ISessionOwnerFactory>(NativeSmokeRuntime.Instance);
         services.AddSingleton<ISettingsStore>(NativeSmokeRuntime.Instance);
@@ -77,6 +87,10 @@ internal static partial class AppServices
         services.AddSingleton<IRuntimePrerequisites>(NativeSmokeRuntime.Instance);
         services.AddSingleton(NativeSmokeRuntime.CreateImageArchivePicker());
         services.AddSingleton(NativeSmokeRuntime.Instance.CreateImageLoadStaging());
+        // The Run form reads its folders, ports and presets from fakes, so the smoke run never touches the PC.
+        services.AddSingleton(NativeSmokeRuntime.Instance.RunFolderChecker);
+        services.AddSingleton(NativeSmokeRuntime.Instance.RunPortReader);
+        services.AddSingleton(NativeSmokeRuntime.CreateRunPresetStore());
         services.AddSingleton<ISdkPrerequisiteProbe, NativeSmokeSdkPrerequisiteProbe>();
         services.AddSingleton<Func<int?>>(() => NativeSmokeSdkPrerequisiteProbe.QualifiedWindowsBuild);
         services.AddSingleton(provider => new NativeRuntimeObserver(
@@ -92,12 +106,15 @@ internal static partial class AppServices
             services.AddSingleton<IImageLoadStaging>(_ => new StoreImageLoadStaging(
                 () => Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path));
         services.AddSingleton<ICommandRunner>(_ => new CommandRunner(WslcExecutable, TimeSpan.FromSeconds(30)));
+        services.AddSingleton<IContainerShellLauncher>(provider => new ContainerShells.WindowsContainerShellLauncher(
+            new ShellLaunchDiagnostics(provider.GetRequiredService<LocalDiagnostics>())));
         services.AddSingleton<ISdkPrerequisiteProbe, SdkPrerequisiteProbe>();
         services.AddSingleton<Func<int?>>(() => Environment.OSVersion.Version.Build);
         services.AddSingleton(provider => new NativeRuntimeObserver(
             provider.GetRequiredService<ISdkPrerequisiteProbe>(),
             provider.GetRequiredService<PodWinChannelCapabilities>(),
-            new NativeRuntimeHostFacts(Environment.OSVersion.Version.Build, HostArchitecture.Current(), "3.0.3"),
+            new NativeRuntimeHostFacts(Environment.OSVersion.Version.Build, HostArchitecture.Current(),
+                WslcSdk.PackageVersion),
             TimeProvider.System, TimeSpan.FromSeconds(15)));
         services.AddSingleton<IRuntimePrerequisites>(provider => new RuntimePrerequisites(ReadRuntimeContext,
             new CommandRunner(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "wsl.exe"),
@@ -120,8 +137,16 @@ internal static partial class AppServices
                 storagePaths.SandboxDirectory }
                 .Where(path => !string.IsNullOrWhiteSpace(path))
                 .Select(path => path!)));
-        services.AddSingleton<ISessionOwnerFactory>(provider =>
-            new SdkSessionOwnerFactory(provider.GetRequiredService<PodWinChannelCapabilities>()));
+        services.AddSingleton<IRunFolderChecker>(_ => new WindowsRunFolderChecker(storagePaths.OwnFolders()));
+        services.AddSingleton<IHostPortReader, WindowsHostPortReader>();
+        services.AddSingleton<IRunPresetStore>(_ => new JsonRunPresetStore(storagePaths.SettingsDirectory));
+        services.AddSingleton<IRunEnvironmentFileStore>(_ => new PrivateRunEnvironmentFiles(storagePaths.RunFilesDirectory));
+        services.AddSingleton<ISessionOwnerFactory>(provider => new SdkSessionOwnerFactory(
+            provider.GetRequiredService<PodWinChannelCapabilities>(),
+            provider.GetRequiredService<IRunFolderChecker>(),
+            provider.GetRequiredService<IHostPortReader>(),
+            provider.GetRequiredService<ICommandRunner>(),
+            provider.GetRequiredService<IRunEnvironmentFileStore>()));
         services.AddSingleton<ISettingsStore>(_ =>
         {
             var store = new JsonSettingsStore(storagePaths.SettingsDirectory);
@@ -135,6 +160,18 @@ internal static partial class AppServices
         });
 #endif
         services.AddSessionServices();
+        services.AddPolicyServices();
+        services.AddImagePickerServices(storagePaths);
+        services.AddSingleton<RunPresetCatalog>();
+        services.AddSingleton(provider => new RunFormServices
+        {
+            Ports = provider.GetRequiredService<IHostPortReader>(),
+            Folders = provider.GetRequiredService<IRunFolderChecker>(),
+            Presets = provider.GetRequiredService<RunPresetCatalog>(),
+#if PODWIN_UI_SMOKE
+            FolderPicker = NativeSmokeRuntime.Instance.RunFolderPicker
+#endif
+        });
         services.AddSingleton(provider => new OwnedRuntimeTelemetry(
             provider.GetRequiredService<OwnedSessionService>(), WslcExecutable,
             provider.GetRequiredService<IRuntimePrerequisites>()));
@@ -150,10 +187,41 @@ internal static partial class AppServices
         services.AddSingleton<IAgentMcpController>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton<IAgentSandboxDispatcher>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton<IRetainedSandboxStore>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
+        // The operation-consent scenario asks for each synthetic request in the layout that the request names, so that the
+        // journey sees both the 1.6.0 layout that ships while the switch is off and the destinations layout.
+        services.AddSingleton(new SandboxDestinationsAvailability(static () =>
+            SandboxEgressFeature.IsEnabled || NativeSmokeRuntime.Instance.AgentOperationDestinations));
+        services.AddSingleton<ISessionStorageMeter>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
+        // The interface-test build counts as proven. Its compactor and its disks are fakes that open nothing.
+        services.AddSingleton(DiskCompactionAvailability.On);
+        // The listing pictures show the app as the tables of qualified PCs leave it: the features that ship off are off, and
+        // the last registration of each is the one that the app gets. Every journey keeps the registrations above.
+        if (NativeSmokeRuntime.Instance.IsListing)
+        {
+            services.AddSingleton(new PodWinChannelCapabilities(
+                DistributionChannel,
+                ImageTagQualification.IsHostQualified(
+                    NativeSmokeSdkPrerequisiteProbe.QualifiedArchitecture,
+                    NativeSmokeSdkPrerequisiteProbe.QualifiedWindowsBuild, WslcSdk.PackageVersion),
+                SupportsContainerRun,
+                ImageLoadQualification.IsHostQualified(
+                    DistributionChannel, NativeSmokeSdkPrerequisiteProbe.QualifiedArchitecture,
+                    NativeSmokeSdkPrerequisiteProbe.QualifiedWindowsBuild, WslcSdk.PackageVersion),
+                PodWin.Core.Shells.ShellQualification.IsHostQualified(
+                    DistributionChannel, NativeSmokeSdkPrerequisiteProbe.QualifiedArchitecture)));
+            services.AddSingleton(DiskCompactionAvailability.Evaluate(
+                DistributionChannel, NativeSmokeSdkPrerequisiteProbe.QualifiedArchitecture,
+                NativeSmokeSdkPrerequisiteProbe.QualifiedWindowsBuild, WslcSdk.PackageVersion));
+        }
+        services.AddSingleton<IVirtualDiskCompactor>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
+        services.AddSingleton<IDiskCompactionSource>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton(provider => new AgentSandboxes.WinUiSandboxConsent(
             () => provider.GetRequiredService<Core.Contracts.ISandboxManager>(),
             provider.GetRequiredService<IUiStrings>(),
-            provider.GetRequiredService<PodWinChannelCapabilities>()));
+            provider.GetRequiredService<PodWinChannelCapabilities>())
+        {
+            DestinationsAvailable = provider.GetRequiredService<SandboxDestinationsAvailability>()
+        });
         services.AddSingleton<IAgentSandboxDialogs>(provider =>
             provider.GetRequiredService<AgentSandboxes.WinUiSandboxConsent>());
         services.ForwardHumanSandboxTrialConfirmation<AgentSandboxes.WinUiSandboxConsent>();
@@ -174,6 +242,22 @@ internal static partial class AppServices
         }
         services.AddSingleton<AgentSandboxesViewModel>();
 #endif
+        services.AddSingleton<StorageOperationGate>();
+        // PodWin holds the session while it has one, or while an attempt to open it holds the storage until PodWin closes.
+        services.AddSingleton(provider => new DiskCompactionService(
+            provider.GetRequiredService<DiskCompactionAvailability>(),
+            provider.GetRequiredService<RetainedSandboxStorageService>(),
+            provider.GetRequiredService<IDiskCompactionSource>(),
+            provider.GetRequiredService<IVirtualDiskCompactor>(),
+            provider.GetRequiredService<WslcClient>(),
+            provider.GetRequiredService<IRuntimePrerequisites>(),
+            () =>
+            {
+                var owned = provider.GetRequiredService<OwnedSessionService>();
+                return owned.Lifecycle is not null || owned.HoldsUnfinishedAttempt;
+            }));
+        services.AddSingleton<StorageInsightsService>();
+        services.AddSingleton<StorageInsightsViewModel>();
         services.AddSingleton<INetworkReader, OwnedNetworkReader>();
         services.AddSingleton<ConnectionDialogsHost>();
         services.AddSingleton(provider => new ConnectionService(provider.GetRequiredService<WslcClient>(),
@@ -213,7 +297,7 @@ internal static partial class AppServices
 
 #if !PODWIN_UI_SMOKE
     internal static RuntimeCapabilityContext ReadRuntimeContext() => new(
-        FileVersionInfo.GetVersionInfo(WslcExecutable).FileVersion, null, "3.0.3",
+        FileVersionInfo.GetVersionInfo(WslcExecutable).FileVersion, null, WslcSdk.PackageVersion,
         Environment.OSVersion.Version.Build,
         HostArchitecture.Current(),
         DistributionChannel);

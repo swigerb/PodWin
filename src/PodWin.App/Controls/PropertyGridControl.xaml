@@ -12,6 +12,17 @@
                BasedOn="{StaticResource PropertyGridValueStyle}">
             <Setter Property="FontFamily" Value="{StaticResource PodWinMonospaceFont}" />
         </Style>
+        <!-- The icon of a state is text in the icon font, with the line of the word it stands beside, so it grows with the text size
+             as the word does and stays on the first line of the word. A FontIcon keeps its size at large text, and then a tiny
+             icon stands high beside a large word. -->
+        <Style x:Key="PropertyGridGlyphStyle" TargetType="TextBlock"
+               BasedOn="{StaticResource BodyTextBlockStyle}">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
     </UserControl.Resources>
     <ItemsRepeater x:Name="PropertyRows" ElementPrepared="PropertyRows_ElementPrepared">
         <ItemsRepeater.Layout>
@@ -31,10 +42,30 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="PropertyValue" Style="{StaticResource PropertyGridValueStyle}"
-                                   Text="{x:Bind Value}" AutomationProperties.Name="{x:Bind Value}"
-                                   IsTextSelectionEnabled="True" TextWrapping="Wrap"
-                                   VerticalAlignment="Top" />
+                        <!-- The state icon has a column of its own, so it can't cover the word at any text size.
+                             An icon that is collapsed takes no room. -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="PropertyGlyphSuccess" Style="{StaticResource PropertyGridGlyphStyle}"
+                                       Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                       Margin="{StaticResource PodWinPropertyGlyphMargin}"
+                                       Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Name="PropertyGlyphCaution" Style="{StaticResource PropertyGridGlyphStyle}"
+                                       Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                       Margin="{StaticResource PodWinPropertyGlyphMargin}"
+                                       Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Name="PropertyGlyphCritical" Style="{StaticResource PropertyGridGlyphStyle}"
+                                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                       Margin="{StaticResource PodWinPropertyGlyphMargin}"
+                                       Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Name="PropertyValue" Grid.Column="1" Style="{StaticResource PropertyGridValueStyle}"
+                                       Text="{x:Bind Value}" AutomationProperties.Name="{x:Bind Value}"
+                                       IsTextSelectionEnabled="True" TextWrapping="Wrap"
+                                       VerticalAlignment="Top" />
+                        </Grid>
                         <Button x:Name="PropertyCopy" Grid.Column="1" Style="{ThemeResource SubtleButtonStyle}"
                                 Click="Copy_Click" Visibility="Collapsed" VerticalAlignment="Top"
                                 AutomationProperties.Name="{x:Bind CopyName}"

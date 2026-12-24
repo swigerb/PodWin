@@ -7,17 +7,24 @@ namespace PodWin.Presentation;
 
 public sealed record DiscoveryNotice(string Title, string Message, bool IsError, string ActionLabel)
 {
-    private static readonly string[] allowedDocumentationHosts = ["learn.microsoft.com", "github.com"];
+    private static readonly string[] allowedDocumentationHosts = ["learn.microsoft.com", "github.com", "apps.microsoft.com"];
 
     public static Uri SetupUri { get; } = new("https://learn.microsoft.com/windows/wsl/wsl-container");
     public static Uri WslInstallUri { get; } = new("https://learn.microsoft.com/windows/wsl/install");
     public static Uri WslTroubleshootingUri { get; } = new("https://learn.microsoft.com/windows/wsl/troubleshooting");
     public static Uri WslCommandsUri { get; } = new("https://learn.microsoft.com/windows/wsl/basic-commands");
+    public static Uri StoreUri { get; } = new("https://apps.microsoft.com/detail/9P48Q1CXZ8KH");
 
     public Uri? HelpUri { get; private init; }
     public string? HelpLabel { get; private init; }
     public bool HasHelpLink => HelpUri is not null;
     public bool CanRetryPrerequisites { get; private init; } = true;
+
+    /// <summary>
+    /// WSLc itself refused because the organization turned off WSL containers (0x8004060C). It is WSLc's answer, not
+    /// PodWin's reading of the policy.
+    /// </summary>
+    public bool ContainersRefused { get; init; }
     public IReadOnlyList<PrerequisiteChecklistItem> Checklist { get; private init; } = [];
     public bool HasChecklist => Checklist.Count > 0;
     public RuntimeAvailability RuntimeAvailability => Checklist switch
@@ -31,6 +38,7 @@ public sealed record DiscoveryNotice(string Title, string Message, bool IsError,
     public bool Equals(DiscoveryNotice? other) =>
         other is not null && Title == other.Title && Message == other.Message && IsError == other.IsError &&
         ActionLabel == other.ActionLabel && CanRetryPrerequisites == other.CanRetryPrerequisites &&
+        ContainersRefused == other.ContainersRefused &&
         Equals(HelpUri, other.HelpUri) && HelpLabel == other.HelpLabel &&
         Checklist.SequenceEqual(other.Checklist);
 
@@ -42,6 +50,7 @@ public sealed record DiscoveryNotice(string Title, string Message, bool IsError,
         hash.Add(IsError);
         hash.Add(ActionLabel);
         hash.Add(CanRetryPrerequisites);
+        hash.Add(ContainersRefused);
         hash.Add(HelpUri);
         hash.Add(HelpLabel);
         foreach (var item in Checklist)
@@ -86,6 +95,12 @@ public sealed record DiscoveryNotice(string Title, string Message, bool IsError,
     {
         if (error is RuntimePrerequisiteException prerequisite)
             return FromPrerequisites(strings, prerequisite.Report);
+        // A policy that turns off WSL containers stops the WSLc client itself, so this is where users meet it first.
+        var classified = WslcSdkFailures.Classify(error);
+        if (classified == WslcSdkFailure.ContainersBlockedByPolicy &&
+            WslcSdkFailureText.MessageKey(classified) is { } reasonKey)
+            return Notice(strings, "DiscoveryNoticeContainersBlockedTitle", reasonKey, isError: true, retry: true)
+                with { ContainersRefused = true };
         var (title, message) = error switch
         {
             FileNotFoundException or DirectoryNotFoundException or Win32Exception { NativeErrorCode: 2 or 3 } =>
@@ -126,7 +141,11 @@ public sealed record DiscoveryNotice(string Title, string Message, bool IsError,
                 ? Format(strings, "DiscoveryNoticeConfigurationDetail", configuration)
                 : guidance.Message;
             if (issue.HResult is { } code)
+            {
+                if (WslcSdkFailureText.MessageKey(WslcSdkFailures.Classify(code)) is { } known)
+                    detail = string.Concat(strings.GetString(known), " ", detail);
                 detail = Format(strings, "DiscoveryNoticeWithHResult", detail, code);
+            }
             var reportedMissing = !IsNotVerified(issue.Failure);
             occurrences[issue.Failure] = occurrences.GetValueOrDefault(issue.Failure) + 1;
             var statusKey = issue.Failure == PrerequisiteFailure.UnsupportedArchitecture
@@ -152,7 +171,9 @@ public sealed record DiscoveryNotice(string Title, string Message, bool IsError,
             primary.HelpUri, primary.HelpLabel)
         {
             Checklist = checklist,
-            CanRetryPrerequisites = canRetry
+            CanRetryPrerequisites = canRetry,
+            ContainersRefused = orderedIssues.Any(issue =>
+                WslcSdkFailures.Classify(issue.HResult) == WslcSdkFailure.ContainersBlockedByPolicy)
         };
     }
 
@@ -203,7 +224,7 @@ public sealed record DiscoveryNotice(string Title, string Message, bool IsError,
             PrerequisiteFailure.WslPackageMissing => ("DiscoveryPrerequisiteWslPackageMissingTitle",
                 "DiscoveryPrerequisiteWslPackageMissingMessage", WslInstallUri, "DiscoveryHelpWslSetup"),
             PrerequisiteFailure.SdkNeedsUpdate => ("DiscoveryPrerequisiteSdkNeedsUpdateTitle",
-                "DiscoveryPrerequisiteSdkNeedsUpdateMessage", SetupUri, "DiscoveryHelpWslcSetup"),
+                "DiscoveryPrerequisiteSdkNeedsUpdateMessage", StoreUri, "DiscoveryHelpStore"),
             PrerequisiteFailure.UnknownComponent => ("DiscoveryPrerequisiteUnknownComponentTitle",
                 "DiscoveryPrerequisiteUnknownComponentMessage", SetupUri, "DiscoveryHelpWslcSetup"),
             PrerequisiteFailure.HostProbe => ("DiscoveryPrerequisiteHostProbeTitle",

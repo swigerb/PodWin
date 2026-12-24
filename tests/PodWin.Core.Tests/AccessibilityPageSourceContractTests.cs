@@ -34,6 +34,11 @@ public sealed class AccessibilityPageSourceContractTests
             "SettingsAppearanceLight.AutomationProperties.Name", null, null, null),
         ("SettingsPage", null, "SettingsAppearanceDark", "SettingsAppearanceDark",
             "SettingsAppearanceDark.AutomationProperties.Name", null, null, null),
+        ("SettingsPage", "SandboxPresetChoose",
+            "{x:Bind presentation:SandboxDestinationPresetRowViewModel.ActionAutomationId(Key)}",
+            "", "SandboxPresetActionReviewName", null, "ActionName", null),
+        ("SettingsPage", "SandboxPresetUpdateReviewButton", "SettingsSandboxPresetUpdateReview",
+            "SandboxPresetUpdateReview", "SandboxPresetUpdateReviewName", null, null, null),
         ("SettingsPage", "SandboxDestinationInput", "SettingsSandboxDestinationInput",
             "SandboxDestinationsInput", "SandboxDestinationsInput.AutomationProperties.Name",
             null, null, null),
@@ -63,6 +68,11 @@ public sealed class AccessibilityPageSourceContractTests
         ("EnvironmentPage", "EnvironmentSessionDisconnectButton",
             "{x:Bind local:EnvironmentPage.SessionDisconnectAutomationId(Session.Id)}", "",
             "EnvironmentSessionDisconnectAccessibleName", null, null, null),
+        // The section Managed by your organization is the last card of the page, so its buttons come last.
+        ("EnvironmentPage", "ManagedPolicyRefreshButton", "EnvironmentManagedRefresh", "",
+            "ManagedPolicyRefreshName", null, null, null),
+        ("EnvironmentPage", "ManagedPolicyCopyListButton", "EnvironmentManagedCopyList", "",
+            "ManagedPolicyCopyListName", null, null, null),
         ("AboutSection", "CopyVersionButton", "AboutCopyVersion", "AboutCopyVersion",
             "AboutCopyVersion.AutomationProperties.Name", null, null, null),
         ("AboutSection", "UserGuideButton", "AboutUserGuideLink", "AboutUserGuideLink",
@@ -359,6 +369,44 @@ public sealed class AccessibilityPageSourceContractTests
                         HasResource(localizedResources, "SandboxDestinationRemove.Content"),
                         $"{prefix} localized remove action resources");
                 }
+                else if (controlContract.Name == "SandboxPresetChoose")
+                {
+                    Require((string?)control.Attribute("AutomationProperties.Name") == "{x:Bind ActionName}" &&
+                        (string?)control.Attribute("Content") == "{x:Bind ActionText}",
+                        $"{prefix} localized accessible name");
+                    Require(new[]
+                        {
+                            controlContract.NameResource, "SandboxPresetActionDenyAllName",
+                            "SandboxPresetActionReview", "SandboxPresetActionDenyAll"
+                        }.All(resource => HasResource(localizedResources, resource)),
+                        $"{prefix} localized preset action resources");
+                }
+                else if (controlContract.Name == "SandboxPresetUpdateReviewButton")
+                {
+                    Require((string?)control.Attribute(xaml + "Uid") == controlContract.Uid &&
+                        (string?)control.Attribute("AutomationProperties.Name") ==
+                            "{x:Bind Destinations.PresetUpdateActionName, Mode=OneWay}",
+                        $"{prefix} localized accessible name");
+                    Require(HasResource(localizedResources, controlContract.NameResource) &&
+                        HasResource(localizedResources, "SandboxPresetUpdateReview.Content"),
+                        $"{prefix} localized review action resources");
+                }
+                else if (controlContract.Page == "EnvironmentPage" &&
+                    controlContract.Name is "ManagedPolicyRefreshButton" or "ManagedPolicyCopyListButton")
+                {
+                    // The buttons of "Managed by your organization" take their name and their label from the view model,
+                    // in the language of the person. The label is inside the name (Label in Name).
+                    var (nameBinding, labelBinding) = controlContract.Name == "ManagedPolicyRefreshButton"
+                        ? ("{x:Bind ViewModel.Managed.RefreshAccessibleName}", "{x:Bind ViewModel.Managed.RefreshLabel}")
+                        : ("{x:Bind ViewModel.Managed.CopyListAccessibleName}", "{x:Bind ViewModel.Managed.CopyListLabel}");
+                    Require((string?)control.Attribute("AutomationProperties.Name") == nameBinding,
+                        $"{prefix} localized accessible name");
+                    Require(control.Descendants(presentation + "TextBlock")
+                            .Any(text => (string?)text.Attribute("Text") == labelBinding),
+                        $"{prefix} localized visible label");
+                    Require(HasResource(localizedResources, controlContract.NameResource),
+                        $"{prefix} localized action resource");
+                }
                 else if (controlContract.Uid.Length > 0)
                 {
                     Require((string?)control.Attribute(xaml + "Uid") == controlContract.Uid,
@@ -471,7 +519,8 @@ public sealed class AccessibilityPageSourceContractTests
                     id.Contains("SessionConnectAutomationId", StringComparison.Ordinal) ||
                     id.Contains("SessionDisconnectAutomationId", StringComparison.Ordinal) ||
                     id.Contains("SandboxDestinationItemViewModel.", StringComparison.Ordinal) ||
-                    id == "{x:Bind AutomationId}")) &&
+                    id.Contains("SandboxDestinationPresetRowViewModel.", StringComparison.Ordinal) ||
+                    id == "{x:Bind AutomationId}" || id == "{x:Bind PolicyAutomationId}")) &&
             automationIds.Distinct(StringComparer.Ordinal).Count() == automationIds.Length,
             "In-scope pages: stable, unique page-prefixed automation IDs");
 
@@ -565,12 +614,21 @@ public sealed class AccessibilityPageSourceContractTests
     {
         var code = SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs");
 
+        // The cap follows the page, and an open result that opens, closes or wraps differently. The bar is told which
+        // toolbar holds the buttons that made the result, and says itself when a result opens, closes or changes, because
+        // a bar that closes is collapsed and raises no SizeChanged.
+        Assert.Contains("ImagesLayout.SizeChanged += (_, _) => UpdateImagesControlsCap();",
+            code, StringComparison.Ordinal);
+        Assert.Contains("ImagesOutcomeBar.RevealWith = ImagesToolbar;", code, StringComparison.Ordinal);
+        // The toolbar wraps with the width and the labels, so the line of the buttons that made the result is not always
+        // its last one: the bar is told which buttons start the operations.
         Assert.Contains(
-            "BoundedViewport.Attach(ImagesControlsViewport, ImagesLayout,\n" +
-            "            hostHeight => imagesControlsCap.TryApply(\n" +
-            "                hostHeight, uiSettings.TextScaleFactor));",
-            code.ReplaceLineEndings("\n"),
-            StringComparison.Ordinal);
+            "ImagesOutcomeBar.RevealButtons = [ImagesPullOpenButton, ImagesLoadOpenButton];", code, StringComparison.Ordinal);
+        Assert.Contains("ImagesControlsStack.SizeChanged += (_, _) =>", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("ImagesOutcomeBar.SizeChanged", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("ImagesToolbar.SizeChanged", code, StringComparison.Ordinal);
+        Assert.Contains("ImagesOutcomeBar.ResultChanged += (_, _) =>", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("BoundedViewport", code, StringComparison.Ordinal);
         Assert.Contains(
             "uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;",
             code, StringComparison.Ordinal);
@@ -595,27 +653,23 @@ public sealed class AccessibilityPageSourceContractTests
         var expectedUpdate = """
             private void UpdateImagesControlsCap()
             {
-                UpdateToolbarLayout();
+                UpdateRows();
                 var cap = imagesControlsCap.TryApply(
-                    ImagesLayout.ActualHeight, uiSettings.TextScaleFactor);
-                if (cap is { } appliedCap)
-                    ImagesControlsViewport.MaxHeight = appliedCap;
+                    ImagesLayout.ActualHeight, uiSettings.TextScaleFactor, rows.IsStacked, ImagesOutcomeBar.MeasureSpace());
+                if (cap is { } appliedCap && Math.Abs(ImagesControlsViewport.MaxHeight - appliedCap) >= 0.5)
+                {
+                    // The list changes height with the controls. The person's place in it stays.
+                    rows.KeepPlace(() => ImagesControlsViewport.MaxHeight = appliedCap);
+                }
+            #if PODWIN_UI_SMOKE
+                PublishSplit();
+            #endif
             }
             """;
         Assert.Equal(
             NormalizeMethodBody(expectedUpdate),
             NormalizeMethodBody(update));
 
-        var boundedViewport = SourceTree.Read(@"src\PodWin.App\BoundedViewport.cs")
-            .ReplaceLineEndings("\n");
-        Assert.Contains(
-            "host.SizeChanged += (_, args) =>\n" +
-            "        {\n" +
-            "            if (maximumHeight(args.NewSize.Height) is { } cap)\n" +
-            "                viewport.MaxHeight = cap;\n" +
-            "        };",
-            boundedViewport,
-            StringComparison.Ordinal);
         var navigation = Regex.Match(code,
             @"(?ms)^    protected override void OnNavigatedTo\(.*?^    \}").Value;
         Assert.Contains("UpdateImagesControlsCap();", navigation, StringComparison.Ordinal);

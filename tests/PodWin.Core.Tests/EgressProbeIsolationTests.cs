@@ -43,7 +43,7 @@ public sealed class EgressProbeIsolationTests
             new Regex(@"<PackageReference Include=""Microsoft\.WSL\.Containers""\s*/>"),
             project);
         Assert.Contains(
-            @"<PackageVersion Include=""Microsoft.WSL.Containers"" Version=""3.0.3"" />",
+            $@"<PackageVersion Include=""Microsoft.WSL.Containers"" Version=""{WslcSdk.PackageVersion}"" />",
             SourceTree.Read("Directory.Packages.props"), StringComparison.Ordinal);
         foreach (string script in new[] { "echo.py", "sink.py", "source.py", "relay.py", "relay.pl" })
         {

@@ -1,6 +1,8 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using PodWin.App.Controls;
+using PodWin.Presentation;
 
 namespace PodWin.App;
 
@@ -13,6 +15,9 @@ internal static class InventoryColumnHeaders
         ScrollViewer? viewport = null;
         void Synchronize()
         {
+            // Stacked rows have no columns to follow.
+            if (header.Visibility == Visibility.Collapsed)
+                return;
             viewport ??= FindDescendant<ScrollViewer>(list);
             if (viewport is not null && viewport.ViewportWidth > 0 &&
                 (double.IsNaN(header.Width) || Math.Abs(header.Width - viewport.ViewportWidth) > widthTolerance))
@@ -31,7 +36,9 @@ internal static class InventoryColumnHeaders
             {
                 var width = row.ColumnDefinitions[index].ActualWidth;
                 var current = header.ColumnDefinitions[index].Width;
-                if (width > 0 && (!current.IsAbsolute || Math.Abs(current.Value - width) > widthTolerance))
+                // A row whose columns are not laid out yet can report an infinite width, which GridLength refuses.
+                if (InventoryRowLayout.IsUsableColumnWidth(width) &&
+                    (!current.IsAbsolute || Math.Abs(current.Value - width) > widthTolerance))
                     header.ColumnDefinitions[index].Width = new GridLength(width);
             }
         }
@@ -55,8 +62,11 @@ internal static class InventoryColumnHeaders
             header.Padding = padding;
     }
 
+    // A stacked row doesn't lay out its columns, so what its column definitions say means nothing.
     private static Grid? FindRow(DependencyObject root, int columns)
     {
+        if (root is InventoryRow { IsStacked: true })
+            return null;
         if (root is Grid candidate && candidate.ColumnDefinitions.Count == columns)
             return candidate;
         for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)

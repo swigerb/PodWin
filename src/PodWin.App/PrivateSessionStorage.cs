@@ -28,7 +28,7 @@ internal sealed partial class PrivateSessionStorage :
     private const string defaultRetainedSessionExistsMessage =
         "A retained PodWin session already exists on this PC. Choose Reconnect to use it. " +
         "To start a new session instead, first remove the retained session; " +
-        "see the Install channels section of the user guide.";
+        "see the Stored data section of the user guide.";
 
     private readonly string rootPath;
     private readonly string[] privateAncestorPaths;

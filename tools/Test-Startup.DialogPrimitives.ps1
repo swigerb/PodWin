@@ -247,6 +247,14 @@ public static double[] GlyphStats(System.IntPtr window, int width, int height, i
 '@
 }
 
+# UI Automation reports an off-screen element as an empty, infinite rectangle, which overflows as a pixel position.
+function Assert-MeasurableBounds([System.Windows.Rect] $Rect, [string] $Label) {
+    if (-not $Rect.IsEmpty -and $Rect.Width -gt 0 -and $Rect.Height -gt 0) { return }
+    $safeLabel = $Label -replace '[\r\n;]', ' '
+    [Console]::Error.WriteLine("MeasurableBoundsFailed; Label=$safeLabel; Bounds=$Rect")
+    throw "$safeLabel is off screen, so there is nothing to measure."
+}
+
 function Assert-UserGuideHighContrastForeground(
     [System.Windows.Automation.AutomationElement] $Element, [string] $Label,
     [double] $StartRatio, [double] $EndRatio, [string] $ExpectedSystemColor) {
@@ -254,6 +262,7 @@ function Assert-UserGuideHighContrastForeground(
     Initialize-DialogCapture
     $outer = $window.Current.BoundingRectangle
     $rect = $Element.Current.BoundingRectangle
+    Assert-MeasurableBounds $rect "User guide $Label"
     $left = [int][Math]::Floor($rect.Left - $outer.Left + $rect.Width * $StartRatio)
     $right = [int][Math]::Ceiling($rect.Left - $outer.Left + $rect.Width * $EndRatio)
     $top = [int][Math]::Floor($rect.Top - $outer.Top)
@@ -280,6 +289,7 @@ function Assert-UserGuideHighContrastForeground(
 
 function Measure-DialogBackground($LeafRect, [string] $Theme, [string] $Label) {
     # Dialog padding strip left of the leftmost content element: no content or scroll bar lives there, so it is background only.
+    Assert-MeasurableBounds $LeafRect "$Label [$Theme] content"
     Initialize-DialogCapture
     $outer = $window.Current.BoundingRectangle
     $scale = (Get-NativeScale).Rasterization
@@ -341,6 +351,7 @@ function Measure-DialogButtonFill([System.Windows.Automation.AutomationElement] 
     Initialize-DialogCapture
     $outer = $window.Current.BoundingRectangle
     $buttonRect = $Button.Current.BoundingRectangle
+    Assert-MeasurableBounds $buttonRect "$Label [$Theme] button"
     $left = [int][Math]::Floor($buttonRect.Left - $outer.Left)
     $top = [int][Math]::Floor($buttonRect.Top - $outer.Top)
     $right = [int][Math]::Ceiling($buttonRect.Right - $outer.Left)
@@ -707,6 +718,9 @@ function Assert-DialogGeometry([string] $Label, [string] $Theme, [string[]] $Ids
     }
 }
 
+# The window goes to a state and waits until its bounds hold still inside the work area. Expanded grows it to the target,
+# which has to be larger than the window was. Target sets exactly the size of the target, larger or smaller. Minimum puts
+# back the window that was there before.
 function Resize-DialogGeometryWindow([string] $State, $Original, $ResizeTarget) {
     $transform = $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
     if (-not $transform.Current.CanResize) {
@@ -718,7 +732,7 @@ function Resize-DialogGeometryWindow([string] $State, $Original, $ResizeTarget) 
         throw 'The window cannot be moved for dialog geometry.'
     }
     $before = $window.Current.BoundingRectangle
-    if ($State -eq 'Expanded') {
+    if ($State -in 'Expanded', 'Target') {
         $transform.Move($ResizeTarget.Left, $ResizeTarget.Top)
         $transform.Resize($ResizeTarget.Width, $ResizeTarget.Height)
     }
@@ -737,6 +751,8 @@ function Resize-DialogGeometryWindow([string] $State, $Original, $ResizeTarget) 
         $targetMet = if ($State -eq 'Expanded') {
             $now.Width -ge $ResizeTarget.Width - 1 -and $now.Height -ge $ResizeTarget.Height - 1 -and
                 $now.Width -gt $Original.Width -and $now.Height -gt $Original.Height
+        } elseif ($State -eq 'Target') {
+            [Math]::Abs($now.Width - $ResizeTarget.Width) -le 1 -and [Math]::Abs($now.Height - $ResizeTarget.Height) -le 1
         } else {
             [Math]::Abs($now.Left - $Original.Left) -le 1 -and
                 [Math]::Abs($now.Top - $Original.Top) -le 1 -and
@@ -885,11 +901,21 @@ function Assert-ConsentLayout([string] $Label, [string] $FirstValue) {
     $labels = @($texts | Where-Object { $_.Current.AutomationId -like 'ConsentFieldLabel*' } | Sort-Object { $_.Current.AutomationId })
     $values = @($texts | Where-Object { $_.Current.AutomationId -like 'ConsentFieldValue*' } | Sort-Object { $_.Current.AutomationId })
     $explanation = @($texts | Where-Object { $_.Current.AutomationId -eq 'ConsentExplanation' })[0]
+    # A consent that does not fit scrolls, and what is in view is then its end. A row at the top edge can show its value
+    # without its label when the value wraps over more lines than the label, so only a row that shows both is measured.
+    if (Get-ConsentScroll) {
+        $labelRows = @($labels | ForEach-Object { $_.Current.AutomationId.Substring('ConsentFieldLabel'.Length) })
+        $valueRows = @($values | ForEach-Object { $_.Current.AutomationId.Substring('ConsentFieldValue'.Length) })
+        $labels = @($labels | Where-Object { $valueRows -contains $_.Current.AutomationId.Substring('ConsentFieldLabel'.Length) })
+        $values = @($values | Where-Object { $labelRows -contains $_.Current.AutomationId.Substring('ConsentFieldValue'.Length) })
+    }
     if ($labels.Count -lt 1 -or $labels.Count -ne $values.Count) {
         throw "$Label shows $($labels.Count) field labels and $($values.Count) field values; expected equal counts of at least 1."
     }
-    if ($values[0].Current.Name -ne $FirstValue) {
-        throw "$Label first field value is '$($values[0].Current.Name)'; expected '$FirstValue'."
+    # The first field is found by its id, not by its place on screen: after a scroll it may be out of view.
+    $firstField = By-Id 'ConsentFieldValue0'
+    if (-not $firstField -or $firstField.Current.Name -ne $FirstValue) {
+        throw "$Label first field value is '$(if ($firstField) { $firstField.Current.Name })'; expected '$FirstValue'."
     }
     $client = $parts.Root.Current.BoundingRectangle
     $span = [System.Windows.Rect]::new($parts.Host.Current.BoundingRectangle.Left, $client.Top,
@@ -921,6 +947,24 @@ function Assert-ConsentLayout([string] $Label, [string] $FirstValue) {
     }
     Write-Host ('MEASURED: {0} consent layout fields={1}; min label-to-value gap={2:F1}px; explanation top={3:F0} vs values bottom={4:F0}' -f
         $Label, $labels.Count, $minGap, $explanationBounds.Top, $valueBottom)
+}
+
+# A consent has to be readable whole at any size of text. Its text scrolls inside the dialog, so the keyboard reaches it and
+# the mouse wheel moves it. At the end of the scroll its last line, the explanation, ends inside the area that the dialog
+# gives its content. A consent that cannot scroll is cut off below that area, and nothing brings the rest into view.
+function Assert-ConsentReadable([string] $Label, [string] $FirstValue) {
+    Read-ConsentTextWithKeyboard $Label
+    Assert-ConsentLayout $Label $FirstValue
+    $parts = Wait-ForUi { Get-DialogParts } "$Label dialog parts"
+    $explanation = Wait-ForUi { By-Id 'ConsentExplanation' } "the $Label explanation"
+    $area = $parts.Host.Current.BoundingRectangle
+    $end = $explanation.Current.BoundingRectangle.Bottom
+    if ($end -gt $area.Bottom + $dialogTolerance) {
+        [Console]::Error.WriteLine("ConsentCutOffFailed; $Label; ExplanationBottom=$end; ContentAreaBottom=$($area.Bottom); Tolerance=$dialogTolerance")
+        throw "$Label is cut off: its explanation ends at $end, below the content area of the dialog at $($area.Bottom), and nothing scrolls it into view."
+    }
+    Write-Host ('PASS: {0} reads to its end: the explanation ends at {1:F0}, inside the content area that ends at {2:F0}.' -f
+        $Label, $end, $area.Bottom)
 }
 
 function Assert-DetailTabStrip([string] $Label, [string] $TabsId, [string[]] $TabIds) {

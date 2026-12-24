@@ -6,7 +6,7 @@ namespace PodWin.Core.Tests;
 public sealed class ContainerRunOptionTests
 {
     private static RuntimeCapabilityContext Known => new(
-        "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
     private static ContainerRunConfiguration FullOptions() => new()
     {
@@ -162,8 +162,6 @@ public sealed class ContainerRunOptionTests
         const string noFlag = "Unsupported by this runtime: no reviewed 3.0.3/3.0.4 CLI flag exists.";
         (string Field, string Message, ContainerRunConfiguration Configuration)[] unsupported =
         [
-            ("RestartPolicy", "Unsupported by this runtime: Restart policies are not exposed by the reviewed create contract.",
-                new() { Image = "alpine", RestartPolicy = "always" }),
             ("Privileged", noFlag, new() { Image = "alpine", Privileged = true }),
             ("CapabilitiesToAdd", noFlag, new() { Image = "alpine", CapabilitiesToAdd = ["NET_ADMIN"] }),
             ("CapabilitiesToDrop", noFlag, new() { Image = "alpine", CapabilitiesToDrop = ["ALL"] })
@@ -175,6 +173,64 @@ public sealed class ContainerRunOptionTests
             Assert.Null(preview.CliArguments);
             Assert.Equal(new RunConfigurationError(field, message), Assert.Single(preview.Errors));
         }
+    }
+
+    private static RuntimeCapabilityContext Wslc310 => Known with { ClientVersion = "3.1.0", InstalledRuntimeVersion = "3.1.0" };
+
+    [Theory]
+    [InlineData("no")]
+    [InlineData("on-failure")]
+    [InlineData("always")]
+    [InlineData("unless-stopped")]
+    public void ARestartPolicyIsSentWithItsOwnFlagFromWslc310(string name)
+    {
+        var c = new ContainerRunConfiguration { Image = "alpine", RestartPolicy = name };
+        foreach (var mode in Enum.GetValues<ContainerCreationMode>())
+        {
+            var preview = ContainerRunCommandBuilder.BuildPreview(c, new(1, "owned"), Wslc310, mode);
+
+            Assert.Empty(preview.Errors);
+            Assert.Equal(
+                ["--session", "owned", "container", mode == ContainerCreationMode.Run ? "run" : "create", "--restart", name, "alpine"],
+                preview.CliArguments);
+        }
+    }
+
+    [Theory]
+    [InlineData("3.0.4", "3.0.4", "The WSLc client must be version 3.1.0 or later.|The installed WSLc runtime must be version 3.1.0 or later.")]
+    [InlineData("3.0.5", "3.1.0", "The WSLc client must be version 3.1.0 or later.")]
+    [InlineData("3.1.0", "3.0.5", "The installed WSLc runtime must be version 3.1.0 or later.")]
+    public void ARestartPolicyBeforeWslc310IsRefusedAndNamesTheAxisThatIsTooOld(string client, string runtime, string reasons)
+    {
+        var c = new ContainerRunConfiguration { Image = "alpine", RestartPolicy = "always" };
+        foreach (var mode in Enum.GetValues<ContainerCreationMode>())
+        {
+            var preview = ContainerRunCommandBuilder.BuildPreview(
+                c, new(1, "owned"), Known with { ClientVersion = client, InstalledRuntimeVersion = runtime }, mode);
+
+            Assert.Null(preview.CliArguments);
+            Assert.Equal(
+                reasons.Split('|').Select(reason => new RunConfigurationError("RestartPolicy", "Unsupported by this runtime: " + reason)),
+                preview.Errors);
+        }
+    }
+
+    [Theory]
+    [InlineData("never")]
+    [InlineData("No")]
+    [InlineData("ALWAYS")]
+    [InlineData("on-failure:3")]
+    [InlineData("")]
+    [InlineData("always --rm")]
+    public void ARestartPolicyThatWslcDoesNotKnowIsRefusedAndNeverReachesTheCommandLine(string name)
+    {
+        var preview = ContainerRunCommandBuilder.BuildPreview(
+            new() { Image = "alpine", RestartPolicy = name }, new(1, "owned"), Wslc310, ContainerCreationMode.Create);
+
+        Assert.Null(preview.CliArguments);
+        Assert.Equal(
+            new RunConfigurationError("RestartPolicy", "Use no, on-failure, always or unless-stopped."),
+            Assert.Single(preview.Errors));
     }
 
     [Fact]

@@ -16,8 +16,12 @@ public sealed class LabelInNameContractTests
     {
         ["AgentSandboxKill"] = ("{x:Bind KillName}", "AgentSandboxKillName"),
         ["RetainedSandboxRemove"] = ("{x:Bind RemoveName}", "RetainedSandboxRemoveName"),
+        ["EnvironmentStorageCompact"] = ("{x:Bind CompactName, Mode=OneWay}", "StorageCompactName"),
         ["SandboxDestinationRemove"] = ("{x:Bind RemoveName}", "SandboxDestinationRemoveName"),
         ["SandboxDestinationEntry"] = ("{x:Bind EntryName}", "SandboxDestinationName"),
+        ["AgentSandboxNetworkShow"] = ("{x:Bind ShowDestinationsName}", "AgentSandboxNetworkShowName"),
+        ["SandboxPresetUpdateReview"] =
+            ("{x:Bind Destinations.PresetUpdateActionName, Mode=OneWay}", "SandboxPresetUpdateReviewName"),
         ["ContainerRowActions"] = ("{x:Bind local:ContainerRowText.ActionName(Name, Id)}", "ContainersRowActionName"),
         ["ContainerRowDetails"] = ("{x:Bind local:ContainerRowText.DetailsName(Name, Id)}", "ContainersRowDetailsName"),
         ["ContainerDetailsReveal"] =
@@ -27,11 +31,14 @@ public sealed class LabelInNameContractTests
             ("{x:Bind CopyAccessibleName}", "NetworksEndpointCopyIdName"),
         ["NetworksEndpointViewContainer"] =
             ("{x:Bind ViewContainerAccessibleName}", "NetworksEndpointViewContainerName"),
+        ["NetworksEndpointDisconnect"] =
+            ("{x:Bind DisconnectAccessibleName}", "NetworksEndpointDisconnectName"),
         ["VolumesRowDetails"] = ("{x:Bind DetailsAccessibleName}", "VolumesRowDetailsName"),
         ["VolumeDetailsReveal"] =
             ("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}", "VolumeDetailsRevealAccessibleName"),
         ["ImageDetailsReveal"] =
-            ("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}", "ImageDetailsRevealAccessibleName")
+            ("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}", "ImageDetailsRevealAccessibleName"),
+        ["ImagePickerTryInSandbox"] = ("{x:Bind TrialName, Mode=OneWay}", "ImagePickerTrialName")
     };
     private static readonly Dictionary<string, string> resources =
         XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Localization", "Resources.resw"))
@@ -211,7 +218,7 @@ public sealed class LabelInNameContractTests
         return null;
     }
 
-    private static string Normalize(string text)
+    internal static string Normalize(string text)
     {
         var builder = new StringBuilder();
         foreach (var character in text.ToLowerInvariant())

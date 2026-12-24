@@ -70,6 +70,14 @@ function Find-RowByText($List, [string] $RowText) {
     }
 }
 
+# A row by its text whether it is in view or not. Find-RowByText sees only the rows that UI Automation does not call offscreen,
+# and a row that a short list holds below what it shows (or above) is in the list all the same, with its cells.
+function Find-RowByTextAnywhere($List, [string] $RowText) {
+    foreach ($item in Get-RealizedListItems $List) {
+        if ((Get-RowTexts $item) -contains $RowText) { return $item }
+    }
+}
+
 function Test-FocusOnRow([string] $RowText) {
     try {
         $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
@@ -233,9 +241,68 @@ function Get-RefreshAnchorSample([string] $ListId, [string] $RowText, [string] $
     catch { $null }
 }
 
+# The height in DIP of the viewport of a list, as the page reports it, or nothing when the page does not say.
+function Get-InventoryViewportHeight([string] $ListId) {
+    try {
+        $title = By-Id 'PageTitle'
+        $viewport = if ($title) { Get-InventoryViewport ([string]$title.Current.ItemStatus) $ListId }
+        if ($viewport) { $viewport.Height }
+    }
+    catch { $null }
+}
+
+# One reading of what a refresh can move besides the list: the frame of the page, every scroller that the shell reports (its
+# viewport height at its offset), the list, the row that holds the place (top and bottom within the list), the footer and the
+# refresh button. The bounds are the pixels that UI Automation reports. The elements are the ones that the caller holds, so a
+# reading is a few calls. It is read-only: it never waits, retries or throws, and a part that is not there reads "gone".
+function Get-RefreshLayoutReading($Title, $List, $Row, $Footer, $Refresh) {
+    try {
+        $number = { param($Value) ([double]$Value).ToString('0.##', [Globalization.CultureInfo]::InvariantCulture) }
+        $status = try { [string]$Title.Current.ItemStatus } catch { '' }
+        $frame = [regex]::Match($status, '(?:^|;)Frame=(?<Size>[0-9.]+x[0-9.]+)')
+        $scrollers = @([regex]::Matches($status,
+                '(?<Id>[A-Za-z0-9_/]+):Viewport=[0-9.]+x(?<Height>[0-9.]+),Extent=[^,]+,Offset=[0-9.]+x(?<Offset>[0-9.]+)') |
+            ForEach-Object { '{0}:{1}@{2}' -f $_.Groups['Id'].Value, $_.Groups['Height'].Value, $_.Groups['Offset'].Value })
+        $listBounds = try { $List.Current.BoundingRectangle } catch { $null }
+        $rowBounds = try { $Row.Current.BoundingRectangle } catch { $null }
+        $footerBounds = try { $Footer.Current.BoundingRectangle } catch { $null }
+        $refreshState = try { if ($Refresh.Current.IsEnabled) { 'on' } else { 'off' } } catch { 'gone' }
+        $rowWithinList = if ($listBounds -and $rowBounds) {
+            (& $number ($rowBounds.Top - $listBounds.Top)) + '..' + (& $number ($rowBounds.Top + $rowBounds.Height - $listBounds.Top))
+        }
+        else { 'gone' }
+        'Frame={0}; Scrollers={1}; List={2}; Row={3}; Footer={4}; Refresh={5}' -f
+            $(if ($frame.Success) { $frame.Groups['Size'].Value } else { 'n/a' }), ($scrollers -join ','),
+            $(if ($listBounds) { & $number $listBounds.Height } else { 'gone' }), $rowWithinList,
+            $(if ($footerBounds) { & $number $footerBounds.Height } else { 'gone' }), $refreshState
+    }
+    catch { 'unavailable' }
+}
+
+# What a refresh moved while it ran: a reading every few milliseconds, kept only when it differs from the one before, so that a
+# change that lasts a moment shows and a long wait does not fill the failure. The final offset can be where a change left it
+# long after the change is gone, and nothing else says what changed. It is read-only and decides nothing: it stops at the time or
+# at the number of lines that it is given, and it never throws. The clock answers in milliseconds and is for tests.
+function Get-RefreshLayoutTimeline([scriptblock] $Read, [int] $Milliseconds, [int] $StepMilliseconds = 15, [int] $MaximumLines = 24,
+        [scriptblock] $Clock = $null) {
+    $lines = [System.Collections.Generic.List[string]]::new()
+    $watch = [System.Diagnostics.Stopwatch]::StartNew()
+    $elapsed = { if ($Clock) { [int](& $Clock) } else { [int]$watch.ElapsedMilliseconds } }
+    $last = $null
+    do {
+        $reading = try { [string](& $Read) } catch { 'unavailable' }
+        if ($reading -ne $last -and $lines.Count -lt $MaximumLines) {
+            $lines.Add(('+{0}ms {1}' -f (& $elapsed), $reading))
+        }
+        $last = $reading
+        Start-Sleep -Milliseconds $StepMilliseconds
+    } while ((& $elapsed) -lt $Milliseconds)
+    $lines.ToArray()
+}
+
 function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $RowPattern, [scriptblock] $FindRefresh,
         [int] $Calls, [string] $Trace, [string] $SelectionAutomationId, [string] $ReadyText,
-        [switch] $FocusRefreshButton) {
+        [switch] $FocusRefreshButton, [int] $TimelineMilliseconds = 1500) {
     $list = Wait-ForUi { By-Id $ListId } "$ListId inventory list before refresh retention"
     $scroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
     $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 50)
@@ -257,11 +324,32 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
         $row.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
     }
     $row.SetFocus()
+    # Find-RowByText skips the rows that are off screen. One wait for the row, its selection, its focus and its place on
+    # screen timed out with the same text whether the row was not selected or only lay below the visible part, so the
+    # first two waits come on their own and name what was missing. The last one needs all three at the same moment: a
+    # bring-back that drops the selection or the focus after the second wait must not pass. When it times out, it prints
+    # which of the three was missing at its last look.
+    $null = Wait-ForUi { By-Id $rowAutomationId } "$Label row $rowText in the UI Automation tree"
     $null = Wait-ForUi {
-        $current = Find-RowByText $list $rowText
+        $current = By-Id $rowAutomationId
         $current -and $current.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected -and
             (Test-FocusOnRow $rowText)
     } "$Label row $rowText selected and focused"
+    $lastLook = @{ InView = $false; Selected = $false; Focused = $false }
+    try {
+        $null = Wait-ForUi {
+            $byId = By-Id $rowAutomationId
+            $lastLook.InView = [bool] (Find-RowByText $list $rowText)
+            $lastLook.Selected = [bool] $byId -and [bool] $byId.GetCurrentPattern(
+                [System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected
+            $lastLook.Focused = [bool] (Test-FocusOnRow $rowText)
+            $lastLook.InView -and $lastLook.Selected -and $lastLook.Focused
+        } "$Label row $rowText in view, selected and focused at the same moment"
+    }
+    catch {
+        [Console]::Error.WriteLine("RefreshRetentionRowFailed; Label=$Label; Row=$rowText; InView=$($lastLook.InView); Selected=$($lastLook.Selected); Focused=$($lastLook.Focused)")
+        throw
+    }
     if ($SelectionAutomationId) {
         $null = Wait-ForUi { By-Id $SelectionAutomationId } "$Label selection marker '$SelectionAutomationId'"
         if ($ListId -eq 'ContainerInventory' -and (By-Id 'ContainerSelectionCount')) {
@@ -296,7 +384,16 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
     # The default path invokes without SetFocus; the explicit variant covers the mouse path.
     # Baseline is taken after the refresh button was scrolled into view and focused, so only the refresh can move the anchor.
     $anchorBefore = if ($clippedRefreshAnchor) { Get-RefreshAnchorSample $ListId $rowText $rowAutomationId }
+    # Every list is read right before the refresh and again when it has finished and settled, and what changed while it ran is
+    # recorded, so that a failure says what moved. None of this decides anything.
+    $listHeightBefore = Get-InventoryViewportHeight $ListId
+    $geometry.Add((Get-RefreshRetentionGeometry 'a2-before-invoke' $ListId $rowText $rowAutomationId))
+    $layoutTitle = By-Id 'PageTitle'
+    $layoutFooter = By-Id 'SnapshotText'
     $refresh.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $timeline = @(Get-RefreshLayoutTimeline {
+        Get-RefreshLayoutReading $layoutTitle $list $row $layoutFooter $refresh
+    } $TimelineMilliseconds)
     Assert-Calls $Calls $Trace
     $null = Wait-ForUi { $element = & $FindRefresh; $element -and $element.Current.IsEnabled } "$Label refresh to finish"
     if ($ReadyText) {
@@ -307,9 +404,7 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
             $null = Wait-ForUi { Visible-Name $ReadyText } "$Label count '$ReadyText'"
         }
     }
-    if ($clippedRefreshAnchor) {
-        $geometry.Add((Get-RefreshRetentionGeometry 'b-refresh-finished' $ListId $rowText $rowAutomationId))
-    }
+    $geometry.Add((Get-RefreshRetentionGeometry 'b-refresh-finished' $ListId $rowText $rowAutomationId))
 
     try {
         $actual = Wait-ForStableOffset $ListId
@@ -339,14 +434,10 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
     }
     $current = $retainedState.Row
     $selected = $retainedState.Selected
-    if ($clippedRefreshAnchor) {
-        $geometry.Add((Get-RefreshRetentionGeometry 'c-offset-settled' $ListId $rowText $rowAutomationId))
-    }
+    $geometry.Add((Get-RefreshRetentionGeometry 'c-offset-settled' $ListId $rowText $rowAutomationId))
     $focusOk = Test-FocusOnRow $rowText
     $selectionVisible = -not $SelectionAutomationId -or [bool](By-Id $SelectionAutomationId)
-    if ($clippedRefreshAnchor) {
-        $geometry.Add((Get-RefreshRetentionGeometry 'd-assertion' $ListId $rowText $rowAutomationId))
-    }
+    $geometry.Add((Get-RefreshRetentionGeometry 'd-assertion' $ListId $rowText $rowAutomationId))
     # Account for WinUI's single-precision offset storage while enforcing the user's visible retention tolerance.
     $offsetDelta = if ($null -ne $actual -and $null -ne $expected) {
         [Math]::Abs($actual - $expected)
@@ -375,16 +466,20 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
         $focusedDetails = Format-FocusedElementFailureDetails $focused -IncludeControlType
         [Console]::Error.WriteLine("$Label retention failed; Expected offset=$expected; Actual offset=$actual; Row=$rowText; Selected=$selected; SelectionMarkerVisible=$selectionVisible")
         [Console]::Error.WriteLine("RefreshRetentionFailed; Label=$Label; Focused=$focusedDetails; FocusOnRow=$focusOk")
-        $traceText = ''
-        if ($clippedRefreshAnchor) {
-            # Verdict is already decided; these samples only show whether the offset is still moving.
-            for ($extra = 1; $extra -le 5; $extra++) {
-                Start-Sleep -Milliseconds 400
-                $geometry.Add((Get-RefreshRetentionGeometry "e$extra-after-failure" $ListId $rowText $rowAutomationId))
-            }
-            $traceText = ' Geometry trace: ' + ($geometry -join ' | ')
-            [Console]::Error.WriteLine("RefreshRetentionGeometry; Label=$Label;$traceText")
+        # The height of the list before and after says whether a list that got lower moved the offset: an offset that moved
+        # while the list kept its height was not moved to keep the row whole in a lower list.
+        $listHeightAfter = Get-InventoryViewportHeight $ListId
+        $offsetMoved = if ($null -ne $actual -and $null -ne $expected) { $actual - $expected }
+        $dip = { param($Value) if ($null -eq $Value) { 'n/a' } else { ([double]$Value).ToString('0.##', [Globalization.CultureInfo]::InvariantCulture) } }
+        [Console]::Error.WriteLine("RefreshRetentionMoved; Label=$Label; ListBefore=$(& $dip $listHeightBefore); ListAfter=$(& $dip $listHeightAfter); OffsetMoved=$(& $dip $offsetMoved)")
+        foreach ($layout in $timeline) { [Console]::Error.WriteLine("RefreshRetentionTimeline; Label=$Label; $layout") }
+        # Verdict is already decided; these samples only show whether the offset is still moving.
+        for ($extra = 1; $extra -le 5; $extra++) {
+            Start-Sleep -Milliseconds 400
+            $geometry.Add((Get-RefreshRetentionGeometry "e$extra-after-failure" $ListId $rowText $rowAutomationId))
         }
+        $traceText = ' Geometry trace: ' + ($geometry -join ' | ')
+        [Console]::Error.WriteLine("RefreshRetentionGeometry; Label=$Label;$traceText")
         throw "$Label unchanged refresh lost scroll offset, focus, or selection.$traceText"
     }
     if ($clippedRefreshAnchor) {
@@ -404,7 +499,8 @@ function Assert-FooterSnapshotText([string] $Scenario) {
         '^1 container · 1 image · Read (?<Time>.+)$'
     }
     elseif ($Scenario -eq 'Owned') {
-        '^1 container · 0 images · Read (?<Time>.+)$'
+        # The container list of the owned session launch: smoke-endpoint and the seven containers of the Connect journey.
+        '^8 containers · 0 images · Read (?<Time>.+)$'
     }
     else {
         throw "Unknown footer snapshot scenario '$Scenario'."
@@ -416,29 +512,41 @@ function Assert-FooterSnapshotText([string] $Scenario) {
         '1 container · 1 image · Read …'
     }
     else {
-        '0 containers · 0 images · Read …'
+        '8 containers · 0 images · Read …'
     }
 
-    $element = By-Id 'SnapshotText'
-    $actual = Get-UiDiagnosticValue {
-        if ($element) { [string]$element.Current.Name }
-    } '<missing>'
-    $match = [regex]::Match(
-        $actual,
-        $expectedPattern,
-        [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
-    $capturedTime = [System.DateTimeOffset]::MinValue
-    $timeValid = $match.Success -and [System.DateTimeOffset]::TryParse(
-        $match.Groups['Time'].Value,
-        [System.Globalization.CultureInfo]::CurrentCulture,
-        [System.Globalization.DateTimeStyles]::AllowWhiteSpaces,
-        [ref]$capturedTime)
+    # The footer shows the count of the first inventory read, and the session status says Connected before that read has
+    # arrived. Until then the line is empty and UI Automation gives it no name, and a line that is there can still be the count
+    # of an earlier read. So the line is read again, for as long as the other waits of this script last, until it has the count
+    # of the scenario. A line that stays wrong fails with the text that was read last.
+    $seen = [pscustomobject]@{ Actual = '<missing>'; Reads = 0 }
+    $waitStarted = [DateTime]::UtcNow
+    $timeValid = [bool] (Wait-ForUiOptional {
+        $seen.Reads++
+        $element = By-Id 'SnapshotText'
+        $seen.Actual = Get-UiDiagnosticValue {
+            if ($element) { [string]$element.Current.Name }
+        } '<missing>'
+        $match = [regex]::Match(
+            $seen.Actual,
+            $expectedPattern,
+            [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+        $capturedTime = [System.DateTimeOffset]::MinValue
+        $match.Success -and [System.DateTimeOffset]::TryParse(
+            $match.Groups['Time'].Value,
+            [System.Globalization.CultureInfo]::CurrentCulture,
+            [System.Globalization.DateTimeStyles]::AllowWhiteSpaces,
+            [ref]$capturedTime)
+    } ($TimeoutSeconds * 1000))
+    $actual = $seen.Actual
 
     if (-not $timeValid) {
         $scenarioSafe = Get-UiDiagnosticValue { $Scenario } '<missing>'
         $expectedSafe = Get-UiDiagnosticValue { $expected } '<missing>'
         $actualSafe = Get-UiDiagnosticValue { $actual } '<missing>'
         [Console]::Error.WriteLine("FooterSnapshotFailed; Scenario=$scenarioSafe; Expected=$expectedSafe; Actual=$actualSafe")
+        $waitedMilliseconds = [int] ([DateTime]::UtcNow - $waitStarted).TotalMilliseconds
+        [Console]::Error.WriteLine("FooterSnapshotWaited; Scenario=$scenarioSafe; Reads=$($seen.Reads); WaitedMilliseconds=$waitedMilliseconds")
         throw "FooterSnapshotFailed; Scenario=$scenarioSafe"
     }
 
@@ -476,7 +584,155 @@ function Assert-ImageHeaderSingleLine($LineHeights, $HeaderScale) {
     Write-Host 'PASS: every ImagesColumn header rendered on one line within the caption-line height limit.'
 }
 
+# Image, network and volume rows stack when the list is too narrow for its columns at the current text size.
+# The widths match InventoryRowLayout, so a header that is hidden by mistake still fails.
+function Test-StackedRowsExpected([string] $HeaderId, $List) {
+    $columnsWidth = @{
+        ImageInventoryHeader = 900
+        NetworksColumnName = 760
+        VolumeInventoryHeader = 760
+    }[$HeaderId]
+    if (-not $columnsWidth) { return $false }
+    $scale = Get-NativeScale
+    $List.Current.BoundingRectangle.Width / $scale.Rasterization -lt $columnsWidth * [Math]::Max(1, $scale.Text)
+}
+
+function Get-StackedRowMap([string] $HeaderId) {
+    switch ($HeaderId) {
+        'ImageInventoryHeader' {
+            @{ Name = 'ImageRepositoryCell_'; Identifier = 'ImageIdCell_'; Actions = 'ImagesRowActions_'
+               More = 'ImagesRowMore_'
+               Labels = @('ImagesColumnCreated.Text', 'ImagesColumnSize.Text', 'ImagesColumnUsage.Text') }
+        }
+        'NetworksColumnName' {
+            @{ Name = $null; Identifier = $null; Copy = 'NetworkCopyId_'; Actions = 'NetworkActions_'
+               More = 'NetworkMore_'
+               Labels = @('NetworksColumnDriverScope.Text', 'NetworksColumnEndpoints.Text') }
+        }
+        'VolumeInventoryHeader' {
+            @{ Name = 'VolumesNameCell_'; Identifier = 'VolumesMountpointCell_'; Actions = 'VolumesRowActionsCell_'
+               More = 'VolumesRowMore_'
+               Labels = @('VolumesColumnDriver.Text', 'VolumesColumnScope.Text', 'VolumesColumnSize.Text') }
+        }
+        default { throw "No stacked row map exists for $HeaderId." }
+    }
+}
+
+function Set-StackedRowExpanded($Row, [string] $MorePrefix, [bool] $Expanded, [string] $Label) {
+    $state = if ($Expanded) { [System.Windows.Automation.ExpandCollapseState]::Expanded }
+        else { [System.Windows.Automation.ExpandCollapseState]::Collapsed }
+    # In a small window a row that is open can be taller than its list, and its button can be scrolled out of view.
+    $more = Wait-ForUi { Find-DescendantByIdPrefix $Row $MorePrefix -IncludeOffscreen } "$Label button for the row's other fields"
+    $pattern = $more.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+    if ($pattern.Current.ExpandCollapseState -ne $state) {
+        if ($Expanded) { $pattern.Expand() } else { $pattern.Collapse() }
+    }
+    $null = Wait-ForUi {
+        $current = Find-DescendantByIdPrefix $Row $MorePrefix -IncludeOffscreen
+        if ($current -and $current.GetCurrentPattern(
+                [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Current.ExpandCollapseState -eq $state) { $current }
+    } "$Label row to report $state"
+}
+
+# Closes an open stacked row the way a person does, with its own button, and waits until it is drawn closed again. In a
+# small window an open row can be taller than its list, and the last field that was scrolled to leaves the button for the
+# other fields out of view, so the button is brought back into view first. The row reports closed before it is laid out and
+# drawn closed, so its labels have to be gone from the tree. A row that the page has replaced has no labels either, because
+# the finder answers nothing for a row that is not available, so the row itself is asked first, and a row that is not
+# available is not drawn closed. The question is a call: Windows PowerShell gives nothing for a property that fails, so
+# $Row.Current.AutomationId of a row that is not available is $null and no error. UI Automation reports only the visible
+# part of an element, so no height is compared.
+function Close-StackedRow($Row, [string] $MorePrefix, [string[]] $Labels, [string] $Label) {
+    $null = Wait-InViewport { Find-DescendantByIdPrefix $Row $MorePrefix -IncludeOffscreen } `
+        "$Label button for the row's other fields" -PreserveFocus
+    Set-StackedRowExpanded $Row $MorePrefix $false $Label
+    $null = Wait-ForUi {
+        try {
+            $null = $Row.GetCurrentPropertyValue([System.Windows.Automation.AutomationElement]::AutomationIdProperty)
+            @($Labels | Where-Object { Find-DescendantByExactName $Row $_ }).Count -eq 0
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+            $false
+        }
+    } "$Label stacked row to be drawn closed again"
+}
+
+function Assert-StackedRow([string] $HeaderId, $List, $Row) {
+    if (By-Id $HeaderId) { throw "$HeaderId is still exposed while its rows are stacked." }
+    $map = Get-StackedRowMap $HeaderId
+    $viewport = $List.Current.BoundingRectangle
+    $textCondition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Text)
+    Set-StackedRowExpanded $Row $map.More $false $HeaderId
+    $texts = @($Row.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition))
+    $cells = [ordered]@{
+        Name = if ($map.Name) { Find-DescendantByIdPrefix $Row $map.Name } else { $texts[0] }
+        Identifier = if ($map.Identifier) { Find-DescendantByIdPrefix $Row $map.Identifier } else { $texts[1] }
+    }
+    if ($map.ContainsKey('Copy')) { $cells.Copy = Find-DescendantByIdPrefix $Row $map.Copy }
+    $cells.Actions = Find-DescendantByIdPrefix $Row $map.Actions
+    $cells.More = Find-DescendantByIdPrefix $Row $map.More
+    foreach ($cell in $cells.GetEnumerator()) {
+        if (-not $cell.Value) { throw "$HeaderId stacked row did not expose its $($cell.Key)." }
+        Assert-VisibleBounds $cell.Value $viewport "$HeaderId stacked row $($cell.Key)"
+    }
+
+    # Reading order: name, identifier, then the row's buttons.
+    $order = @($Row.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.Condition]::TrueCondition))
+    $previous = -1
+    foreach ($cell in $cells.GetEnumerator()) {
+        $position = [Array]::FindIndex([object[]]$order, [Predicate[object]] {
+            param($candidate) [System.Windows.Automation.Automation]::Compare($candidate, $cell.Value)
+        })
+        if ($position -le $previous) { throw "$HeaderId stacked row reads its $($cell.Key) out of order." }
+        $previous = $position
+    }
+
+    # A name may wrap onto a few lines. A squeezed cell would be many lines tall.
+    $scale = Get-NativeScale
+    $lineHeight = 20 * [Math]::Max(1, $scale.Text) * $scale.Rasterization
+    foreach ($key in 'Name', 'Identifier') {
+        $bounds = $cells[$key].Current.BoundingRectangle
+        if ($bounds.Height -gt 3 * $lineHeight + 4) {
+            throw "$HeaderId stacked row squeezed its $key into $($bounds.Width)x$($bounds.Height)."
+        }
+    }
+    $nameBounds = $cells.Name.Current.BoundingRectangle
+    $actionBounds = $cells.Actions.Current.BoundingRectangle
+    if ($nameBounds.IntersectsWith($actionBounds) -or
+        $cells.Identifier.Current.BoundingRectangle.Top -lt $nameBounds.Bottom - 1) {
+        throw "$HeaderId stacked row overlaps: Name=$nameBounds; Identifier=$($cells.Identifier.Current.BoundingRectangle); Actions=$actionBounds."
+    }
+    $labels = @($map.Labels | ForEach-Object { Get-ExpectedUiText (Get-ResourceValue $_) })
+    $collapsedTexts = @(Get-RowTexts $Row)
+    foreach ($label in $labels) {
+        if ($collapsedTexts -ccontains $label) { throw "$HeaderId stacked row showed '$label' before it was opened." }
+    }
+    $rowHeight = {
+        try { $Row.Current.BoundingRectangle.Height }
+        catch { if (-not (Test-UiElementUnavailable $_.Exception)) { throw } }
+    }
+    $null = Wait-ForStableHeight $rowHeight "$HeaderId stacked row closed"
+
+    Set-StackedRowExpanded $Row $map.More $true $HeaderId
+    foreach ($label in $labels) {
+        # An open row can be taller than the list in a small window, so each field is scrolled to on its own.
+        $null = Wait-InViewport { Find-DescendantByExactName $Row $label } `
+            "$HeaderId stacked row label '$label'" -PreserveFocus
+    }
+    Close-StackedRow $Row $map.More $labels $HeaderId
+    $null = Wait-ForStableHeight $rowHeight "$HeaderId stacked row to hold still after it closed"
+    Write-Host "PASS: $HeaderId rows are stacked: name, identifier and actions are fully visible in reading order, and the other $($labels.Count) fields open and close with their labels. MEASURED: List=$viewport; Name=$nameBounds; Actions=$actionBounds"
+}
+
 function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
+    if (Test-StackedRowsExpected $HeaderId $List) {
+        Assert-StackedRow $HeaderId $List $Row
+        return
+    }
     if ($HeaderId -ceq 'ImageInventoryHeader') {
         $script:imageHeaderLineHeights = @{}
         $imageHeaderLineHeights = @{}
@@ -642,11 +898,23 @@ function Assert-H2cSelectedContainerHeaderAlignment([string] $Context) {
     Write-Host "PASS: $Context selected container row headers align within 2 DIP."
 }
 
+# A list that shows hardly more than one row, as at 200% text in the smallest window, can cut every row at its midpoint. UI
+# Automation reports only the part of a row that shows, so the row nearest the middle can pass for whole while a cell of it
+# is out of view. A person scrolls the row into view before they read it, and so does this. The result is the row, found
+# again after the scroll.
+function Show-InventoryRowWhole($Row, [string] $Label) {
+    $rowId = [string] $Row.Current.AutomationId
+    Wait-InViewport { if ($rowId) { By-Id $rowId } else { $Row } } "$Label row nearest the midpoint of the list" -PreserveFocus
+}
+
 function Assert-PinnedInventory([string] $Label, [string] $HeaderId, [string] $ListId) {
     $list = Wait-ForUi { By-Id $ListId } "$Label inventory list"
-    $header = Wait-ForUi { By-Id $HeaderId } "$Label pinned inventory header"
-    Assert-VisibleBounds $header $window.Current.BoundingRectangle "$Label pinned inventory header"
-    $before = $header.Current.BoundingRectangle
+    $stacked = Test-StackedRowsExpected $HeaderId $list
+    if (-not $stacked) {
+        $header = Wait-ForUi { By-Id $HeaderId } "$Label pinned inventory header"
+        Assert-VisibleBounds $header $window.Current.BoundingRectangle "$Label pinned inventory header"
+        $before = $header.Current.BoundingRectangle
+    }
     $scroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
     if (-not $scroll.Current.VerticallyScrollable) {
         throw "$Label inventory did not overflow its sole inventory scrollport."
@@ -680,7 +948,12 @@ function Assert-PinnedInventory([string] $Label, [string] $HeaderId, [string] $L
     } "$Label fully visible row after scrolling to its midpoint"
     $list = $midpoint.List
     $viewport = $midpoint.Viewport
-    $row = $midpoint.Row
+    $row = Show-InventoryRowWhole $midpoint.Row $Label
+    if ($stacked) {
+        Assert-StackedRow $HeaderId $list $row
+        Write-Host "PASS: $Label stacked rows hold their layout at the midpoint of the virtualized list."
+        return
+    }
     $after = (Wait-ForUi { By-Id $HeaderId } "$Label header after scrolling").Current.BoundingRectangle
     if ([Math]::Abs($before.Top - $after.Top) -gt 2 -or $after.Bottom -gt $viewport.Top + 2) {
         throw "$Label header moved into or away from its pinned position while rows scrolled."
@@ -689,26 +962,323 @@ function Assert-PinnedInventory([string] $Label, [string] $HeaderId, [string] $L
     Write-Host "PASS: $Label column header stayed pinned and aligned at the midpoint of the virtualized list."
 }
 
-function Assert-CompactUnknownImageUsage($List) {
+# Resizing the window with a row selected keeps the row selected, keeps the keyboard focus on the row's actions button and
+# keeps the row in view, also where the list changes between columns and stacked rows. Stacked rows are taller, so the row
+# that a layout change pushes out of view is one near the bottom of the list: the step takes the last whole row.
+
+function Get-FocusedAutomationId {
+    try {
+        $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+        if ($focused -and (Test-PodWinOwnedElement $focused)) { return [string] $focused.Current.AutomationId }
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
+    ''
+}
+
+# What one look at the row shows: whether it is among the rows on screen and selected, whether it is wholly inside its
+# list, where the keyboard focus is and which layout the list has.
+function Get-InventoryRowReading([string] $HeaderId, [string] $ListId, [string] $RowId) {
+    try {
+        $list = By-Id $ListId
+        $row = if ($list) { By-Id $RowId } else { $null }
+        $listBounds = if ($list) { $list.Current.BoundingRectangle } else { [System.Windows.Rect]::Empty }
+        $rowBounds = [System.Windows.Rect]::Empty
+        $selected = $false
+        $whole = $false
+        if ($row) {
+            $rowBounds = $row.Current.BoundingRectangle
+            $selected = [bool] $row.GetCurrentPattern(
+                [System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected
+            $whole = [bool] (Test-VisibleBounds $row $listBounds -UseRoundingTolerance)
+        }
+        [pscustomobject]@{
+            ListFound = [bool] $list; RowFound = [bool] $row; Selected = $selected; Whole = $whole
+            FocusedId = Get-FocusedAutomationId; Stacked = -not (By-Id $HeaderId)
+            RowBounds = $rowBounds; ListBounds = $listBounds
+        }
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
+}
+
+# What is wrong with a reading, in words. Nothing is wrong when the row is selected and wholly in view and the focus is on
+# its actions button.
+function Get-InventoryRowProblems($Reading, [string] $ActionsId) {
+    if (-not $Reading) { return 'the row could not be read' }
+    $problems = [System.Collections.Generic.List[string]]::new()
+    if (-not $Reading.ListFound) { $problems.Add('the list is not there') }
+    elseif (-not $Reading.RowFound) { $problems.Add('the row is not among the rows on screen') }
+    else {
+        if (-not $Reading.Selected) { $problems.Add('the row is no longer selected') }
+        if (-not $Reading.Whole) { $problems.Add('the row is not wholly in view') }
+    }
+    if ($Reading.FocusedId -cne $ActionsId) {
+        $problems.Add("the keyboard focus is on '$($Reading.FocusedId)', not on the row's actions button")
+    }
+    $problems.ToArray()
+}
+
+# The page brings the row back after a layout change as late work, so the check waits for it. It returns the reading.
+function Assert-InventoryRowKept(
+    [string] $Label, [string] $HeaderId, [string] $ListId, [string] $RowId, [string] $ActionsId) {
+    $look = @{ Reading = $null; Problems = @() }
+    $kept = Wait-ForUiOptional {
+        $look.Reading = Get-InventoryRowReading $HeaderId $ListId $RowId
+        $look.Problems = @(Get-InventoryRowProblems $look.Reading $ActionsId)
+        if ($look.Problems.Count -eq 0) { $look.Reading }
+    } 8000
+    if ($kept) {
+        $layout = if ($kept.Stacked) { 'stacked rows' } else { 'columns' }
+        Write-Host "PASS: $Label, the row is still selected, the keyboard focus is on its actions button and the row is wholly in view ($layout)."
+        return $kept
+    }
+    $reading = $look.Reading
+    $detail = if ($reading) {
+        $layoutNow = if ($reading.Stacked) { 'Stacked' } else { 'Columns' }
+        "Layout=$layoutNow; RowFound=$($reading.RowFound); Selected=$($reading.Selected); Whole=$($reading.Whole); " +
+            "FocusedId=$($reading.FocusedId); Row=$($reading.RowBounds); List=$($reading.ListBounds)"
+    } else { 'Reading=none' }
+    [Console]::Error.WriteLine("InventoryRowNotKept; Label=$Label; Problems=$($look.Problems -join ' | '); $detail")
+    throw "$Label did not keep the selected row, the keyboard focus on its actions button and the row in view: $($look.Problems -join '; ')."
+}
+
+# The layout follows the width of the list on the next layout pass, and the header goes with it. Returns whether the rows
+# are stacked once the layout that is on screen is the one that the width calls for.
+function Wait-InventoryLayoutSettled([string] $HeaderId, [string] $ListId, [string] $Description) {
+    $settled = @{ Stacked = $false }
+    $null = Wait-ForUi {
+        $list = By-Id $ListId
+        if (-not $list) { return }
+        $stacked = -not (By-Id $HeaderId)
+        if ($stacked -eq (Test-StackedRowsExpected $HeaderId $list)) {
+            $settled.Stacked = $stacked
+            $true
+        }
+    } $Description
+    $settled.Stacked
+}
+
+# The window widths to try for the other layout, in DIP, at most two. The navigation pane opens at 900 DIP and then takes
+# 220 DIP and more from the list, so the list is narrowest just above that width: at 100% text a window between about 913
+# and 1,037 DIP wide stacks the rows, and a wider one has columns again. Stacked rows need the widest list that the work
+# area gives to have columns.
+function Get-InventoryResizeWidths([bool] $Stacked, [double] $WorkWidthDip) {
+    if ($Stacked) { return [Math]::Floor($WorkWidthDip) }
+    960, 1000
+}
+
+# The window as it is, in another width, inside the work area.
+function New-InventoryResizeTarget($Original, $Work, [double] $WidthDip, [double] $RasterizationScale) {
+    $workWidth = [double] ($Work.Right - $Work.Left)
+    [pscustomobject]@{
+        Left = $Work.Left
+        Top = $Work.Top
+        Width = [int] [Math]::Min([Math]::Ceiling($WidthDip * $RasterizationScale), $workWidth)
+        Height = [int] $Original.Height
+        WorkLeft = $Work.Left
+        WorkTop = $Work.Top
+        WorkRight = $Work.Right
+        WorkBottom = $Work.Bottom
+    }
+}
+
+# UI Automation reports only the part of a row that shows. A list that ends a few pixels into a row shows that row with the
+# height of the part and, below the list, an actions button that is off screen or a sliver, and the row still passes for a
+# whole one. The list is at its top, so the rows that show are the whole ones and, at the bottom, one that is cut off. A row
+# is whole when it is as high as the highest row on screen. The last whole row is the last such row whose actions button is
+# wholly in view, and nothing is waited for on the row that is cut off.
+function Get-LastWholeInventoryRow($List, [string] $ActionsPrefix) {
     $viewport = $List.Current.BoundingRectangle
-    $rows = @(Get-ListItems $List | Where-Object {
+    $rows = @(Get-ListItems $List | Where-Object { Test-VisibleBounds $_ $viewport } |
+        Sort-Object { $_.Current.BoundingRectangle.Top })
+    if ($rows.Count -eq 0) { return }
+    $wholeHeight = ($rows | ForEach-Object { $_.Current.BoundingRectangle.Height } | Measure-Object -Maximum).Maximum
+    for ($index = $rows.Count - 1; $index -ge 0; $index--) {
+        $row = $rows[$index]
+        if ($row.Current.BoundingRectangle.Height -lt ($wholeHeight - 1)) { continue }
+        $button = Find-DescendantByIdPrefix $row $ActionsPrefix
+        if ($button -and (Test-VisibleBounds $button $viewport)) {
+            return [pscustomobject]@{
+                Row = $row; RowId = [string] $row.Current.AutomationId; ActionsId = [string] $button.Current.AutomationId
+            }
+        }
+        # A whole row without its actions button in view is a fault, not a reason to take the row above it.
+        return
+    }
+}
+
+# Columns line up with their header only when the header followed the rows through the change of layout: a header that kept
+# the widths of an earlier layout, or one that was never synchronized, shows here. The row is the one that the step follows.
+function Assert-InventoryColumnsLineUp([string] $Label, [string] $HeaderId, [string] $ListId, [string] $RowId) {
+    $list = Wait-ForUi { By-Id $ListId } "$Label inventory list to check its header"
+    $row = Wait-ForUi { By-Id $RowId } "$Label row to check its header"
+    Assert-InventoryHeaderColumnsAligned $HeaderId $list $row
+    Write-Host "PASS: $Label, the column header lines up with the columns of the row."
+}
+
+function Assert-InventoryRowSurvivesResize(
+    [string] $Label, [string] $HeaderId, [string] $ListId, [string] $ActionsPrefix) {
+    $script:phase = "$Label row kept through a window resize"
+    if ($Maximize) {
+        Write-Host "SKIPPED (maximized): $Label row kept through a window resize; a maximized window cannot be resized."
+        return
+    }
+    $scale = Get-NativeScale
+    $list = Wait-ForUi { By-Id $ListId } "$Label inventory list before the window resize"
+    $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).SetScrollPercent(
+        [System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+    $null = Wait-ForStableOffset $ListId
+    $chosen = Wait-ForUi {
+        $currentList = By-Id $ListId
+        if ($currentList) { Get-LastWholeInventoryRow $currentList $ActionsPrefix }
+    } "$Label last whole row with its actions button"
+    $chosen.Row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $null = Wait-InViewport {
+        $current = By-Id $chosen.RowId
+        if ($current) { Find-DescendantByIdPrefix $current $ActionsPrefix }
+    } "$Label actions button of the selected row"
+    $began = Assert-InventoryRowKept "$Label before the window resize" $HeaderId $ListId $chosen.RowId $chosen.ActionsId
+
+    $startStacked = [bool] $began.Stacked
+    $startName = if ($startStacked) { 'stacked rows' } else { 'columns' }
+    $original = $window.Current.BoundingRectangle
+    $work = Get-WindowMonitorWorkRectangle $process.MainWindowHandle
+    $workWidthDip = ($work.Right - $work.Left) / $scale.Rasterization
+    $target = $null
+    $reached = $null
+    foreach ($widthDip in @(Get-InventoryResizeWidths $startStacked $workWidthDip)) {
+        $target = New-InventoryResizeTarget $original $work $widthDip $scale.Rasterization
+        Resize-DialogGeometryWindow 'Target' $original $target
+        $stacked = Wait-InventoryLayoutSettled $HeaderId $ListId "$Label list to take its layout in a window $widthDip DIP wide"
+        $now = Assert-InventoryRowKept "$Label after the window was resized to $widthDip DIP wide" `
+            $HeaderId $ListId $chosen.RowId $chosen.ActionsId
+        if (-not $stacked) {
+            Assert-InventoryColumnsLineUp "$Label after the window was resized to $widthDip DIP wide" $HeaderId $ListId $chosen.RowId
+        }
+        if ($stacked -ne $startStacked) {
+            $reached = [pscustomobject]@{ WidthDip = $widthDip; Stacked = $stacked; ListDip = $now.ListBounds.Width / $scale.Rasterization }
+            break
+        }
+    }
+    Resize-DialogGeometryWindow 'Minimum' $original $target
+    $backStacked = Wait-InventoryLayoutSettled $HeaderId $ListId "$Label list to take its layout again in the window that it began in"
+    $null = Assert-InventoryRowKept "$Label after the window came back" $HeaderId $ListId $chosen.RowId $chosen.ActionsId
+    if ($backStacked -ne $startStacked) {
+        [Console]::Error.WriteLine("InventoryResizeLayoutNotRestored; Label=$Label; Start=$startName; Stacked=$backStacked")
+        throw "$Label did not show $startName again when the window came back."
+    }
+    if (-not $backStacked) {
+        Assert-InventoryColumnsLineUp "$Label after the window came back" $HeaderId $ListId $chosen.RowId
+    }
+
+    $startDip = $began.ListBounds.Width / $scale.Rasterization
+    if ($reached) {
+        $reachedName = if ($reached.Stacked) { 'stacked rows' } else { 'columns' }
+        Write-Host ("PASS: $Label row kept through a window resize: $startName (list {0:F0} DIP), then $reachedName in a window {1:F0} DIP wide (list {2:F0} DIP), then $startName again. After each change the same row was selected, the keyboard focus was on its actions button and the row was in view." -f
+            $startDip, $reached.WidthDip, $reached.ListDip)
+    }
+    elseif ($scale.Text -lt 1.5) {
+        [Console]::Error.WriteLine("InventoryResizeNoLayoutChange; Label=$Label; TextScale=$($scale.Text); Start=$startName; StartListDip=$startDip; Work=$workWidthDip")
+        throw "$Label did not change between columns and stacked rows in any window that was tried at $($scale.Text) text, so the resize was not checked across the change."
+    }
+    else {
+        Write-Host ("NOTE: $Label row resize: no window up to the work area changes the layout at {0:F2} text (the list never gets as wide as the columns need), so the rows stayed $startName and the resize was checked within them." -f $scale.Text)
+    }
+}
+
+# The rows that a list shows whole: scrolled into view, and inside the list with room above and below. UI Automation reports
+# only the visible part of an element, so a row that an edge of the list cuts off touches that edge.
+function Get-WholeListRows($List) {
+    $viewport = $List.Current.BoundingRectangle
+    @(Get-ListItems $List | Where-Object {
         $bounds = $_.Current.BoundingRectangle
         (Test-VisibleBounds $_ $viewport) -and
             $bounds.Top -gt $viewport.Top + 4 -and
             $bounds.Bottom -lt $viewport.Bottom - 4
     })
-    if ($rows.Count -lt 2) { throw 'Not enough visible image rows to prove uniform unknown-usage height.' }
-    $heights = @($rows | ForEach-Object { $_.Current.BoundingRectangle.Height })
+}
+
+# The whole rows of a list once they hold still, so that a list that is still scrolling or laying out its rows is not read
+# halfway. Nothing when no row stays whole for 1.5 seconds.
+function Read-StableWholeRows([string] $ListId) {
+    $state = @{ Previous = '' }
+    $stable = Wait-ForUiOptional {
+        try {
+            $current = By-Id $ListId
+            if (-not $current) { return }
+            $rows = @(Get-WholeListRows $current)
+            $signature = (@($rows | ForEach-Object {
+                $bounds = $_.Current.BoundingRectangle
+                '{0}:{1}:{2}' -f $_.Current.AutomationId, $bounds.Top, $bounds.Height
+            }) -join '|')
+            $same = $rows.Count -gt 0 -and $signature -ceq $state.Previous
+            $state.Previous = $signature
+            if ($same) { [pscustomobject]@{ Rows = $rows } }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    } 1500
+    if ($stable) { $stable.Rows }
+}
+
+# What a person does with a list that shows only about one row at a time, as at 200% text in the smallest window: look at the
+# rows that are whole, scroll down the list, and look again, until Count different rows have been seen whole. A list that
+# shows enough rows at once is not scrolled. The result holds the height of each row and the rows that were whole at the
+# last look.
+function Measure-DifferentRowHeights([string] $ListId, [int] $Count) {
+    $heights = [ordered]@{}
+    $looks = 0
+    foreach ($percent in @($null) + @(10, 20, 30, 40, 60, 70, 80, 90)) {
+        if ($null -ne $percent) {
+            $list = Wait-ForUi { By-Id $ListId } "$ListId inventory list to scroll"
+            $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).SetScrollPercent(
+                [System.Windows.Automation.ScrollPattern]::NoScroll, $percent)
+            $null = Wait-ForStableOffset $ListId
+        }
+        $looks++
+        $rows = @(Read-StableWholeRows $ListId)
+        foreach ($row in $rows) {
+            $heights[[string] $row.Current.AutomationId] = [double] $row.Current.BoundingRectangle.Height
+        }
+        if ($heights.Count -ge $Count) {
+            return [pscustomobject]@{ Heights = @($heights.Values); Rows = $rows; Looks = $looks }
+        }
+    }
+    [Console]::Error.WriteLine(
+        "RowHeightsNotMeasured; List=$ListId; Needed=$Count; Measured=$($heights.Count); Looks=$looks; Heights=$(@($heights.Values) -join ',')")
+    throw "$ListId showed $($heights.Count) different row(s) whole in $looks look(s) while it was scrolled; $Count are needed to compare their heights."
+}
+
+function Assert-CompactUnknownImageUsage($List) {
+    $listId = [string] $List.Current.AutomationId
+    # Two different rows are enough to compare. A list that shows one row at a time is scrolled from look to look.
+    $measured = Measure-DifferentRowHeights $listId 2
+    $heights = @($measured.Heights)
     if ((($heights | Measure-Object -Maximum).Maximum - ($heights | Measure-Object -Minimum).Minimum) -gt 1) {
         [Console]::Error.WriteLine(
             "ImageUsageRowHeightsFailed; Count=$($heights.Count); Heights=$($heights -join ',')")
         throw "Unknown image usage produced mixed row heights: $($heights -join ', ')."
     }
-    $usage = Wait-ForUi {
-        Get-ListItems $List | ForEach-Object {
-            Find-DescendantByIdPrefix $_ 'ImageUsage_'
-        } | Where-Object { $_ } | Select-Object -First 1
-    } 'one compact unknown image usage badge'
+    $row = $measured.Rows[0]
+    $rowId = [string] $row.Current.AutomationId
+    # The name is measured while the row is closed and whole.
+    $repositoryText = Get-RowTexts $row | Where-Object { $_ -match '^smoke-\d{4}$' } | Select-Object -First 1
+    $repository = if ($repositoryText) { Find-DescendantByExactName $row $repositoryText }
+    if (-not $repository) { throw "The image row $rowId has no name to compare the usage badge with." }
+    $repositoryHeight = $repository.Current.BoundingRectangle.Height
+    # A stacked row shows usage with its other fields. An open row can be taller than its list in a small window, so the
+    # badge is scrolled to.
+    $stacked = Test-StackedRowsExpected 'ImageInventoryHeader' $List
+    $map = Get-StackedRowMap 'ImageInventoryHeader'
+    if ($stacked) { Set-StackedRowExpanded $row $map.More $true 'Images' }
+    $usage = Wait-InViewport {
+        $current = By-Id $rowId
+        if ($current) { Find-DescendantByIdPrefix $current 'ImageUsage_' -IncludeOffscreen }
+    } 'one compact unknown image usage badge' -PreserveFocus
     if ($usage.Current.Name -cne 'Usage unknown') {
         throw "Unknown image usage displayed '$($usage.Current.Name)' instead of 'Usage unknown'."
     }
@@ -716,14 +1286,15 @@ function Assert-CompactUnknownImageUsage($List) {
     if ($usage.Current.HelpText -cne $help) {
         throw "Unknown image usage help was '$($usage.Current.HelpText)', expected '$help'."
     }
-    $row = $rows[0]
-    $repository = Find-DescendantByExactName $row (
-        (Get-RowTexts $row | Where-Object { $_ -match '^smoke-\d{4}$' } | Select-Object -First 1))
-    if (-not $repository -or $usage.Current.BoundingRectangle.Height -gt
-        $repository.Current.BoundingRectangle.Height + 8) {
+    if ($usage.Current.BoundingRectangle.Height -gt $repositoryHeight + 8) {
         throw 'Unknown image usage wrapped beyond one compact text line.'
     }
-    Write-Host 'PASS: unknown image usage is one-line Usage unknown with localized help and uniform row height.'
+    if ($stacked) {
+        $labels = @($map.Labels | ForEach-Object { Get-ExpectedUiText (Get-ResourceValue $_) })
+        Close-StackedRow $row $map.More $labels 'Images'
+    }
+    Write-Host ('PASS: unknown image usage is one-line Usage unknown with localized help and uniform row height ({0} different rows, {1} look(s)).' -f
+        $heights.Count, $measured.Looks)
 }
 
 function Assert-InventoryHeaderHidden([string] $Destination) {

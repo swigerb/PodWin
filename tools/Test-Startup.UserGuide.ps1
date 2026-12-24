@@ -31,9 +31,110 @@ function Close-AboutUserGuide {
     }
 }
 
+# The guide that the app under test shows. The payload ships it at <exe folder>\docs\user-guide.rst and has no docs
+# folder beside tools\, so the harness reads that file, in the VM and on the hosted runner alike.
+function Get-ShippedUserGuidePath { Join-Path (Split-Path -Parent $path) 'docs\user-guide.rst' }
+
+# What the guide window shows for one line of the guide. A link shows only its label, and the window adds an icon-font
+# glyph after it that the reader sees as an icon (see Remove-UserGuideLinkGlyphs). Any other markup would need the
+# renderer's rules, so it is refused instead of being compared as written.
+function Get-UserGuideShownText([string] $Line) {
+    $shown = [regex]::Replace($Line, '`(?<label>[^`<]+?)\s*<[^`>]+>`__?',
+        [Text.RegularExpressions.MatchEvaluator] { param($match) $match.Groups['label'].Value.Trim() })
+    if ($shown -match '[*`\\]') {
+        throw "The line '$Line' uses markup that the guide window draws differently, so it can't be expected to show as written."
+    }
+    $shown
+}
+
+# The window draws the external-link icon from an icon font right after a link's label. UI Automation can report that
+# icon as one private-use character, so it is taken out before the text is compared with what the guide says.
+function Remove-UserGuideLinkGlyphs([string] $Text) { [regex]::Replace($Text, ' ?[\uE000-\uF8FF]', '') }
+
+# The body of a section of the shipped guide: the lines after the rule under its heading, up to the next heading that
+# starts a section. A heading with a '~' rule only starts a subheading inside the section, as in the guide window.
+function Get-UserGuideSectionBody([string] $Title, [string] $Guide = (Get-ShippedUserGuidePath)) {
+    if (-not (Test-Path -LiteralPath $Guide -PathType Leaf)) { throw "The payload has no user guide at $Guide." }
+    $lines = [IO.File]::ReadAllLines($Guide)
+    $heading = [Array]::FindIndex($lines, [Predicate[string]] { param($line) $line -ceq $Title })
+    if ($heading -lt 0 -or $heading + 1 -ge $lines.Length -or $lines[$heading + 1] -notmatch '^[-=~^]{3,}$') {
+        throw "The user guide has no section titled '$Title'."
+    }
+    $body = [System.Collections.Generic.List[string]]::new()
+    for ($index = $heading + 2; $index -lt $lines.Length; $index++) {
+        $line = $lines[$index]
+        if ($line.Length -gt 0 -and -not [char]::IsWhiteSpace($line[0]) -and
+            -not $line.StartsWith('..', [StringComparison]::Ordinal) -and
+            $index + 1 -lt $lines.Length -and $lines[$index + 1] -match '^(-{3,}|={3,})\s*$') { break }
+        $body.Add($line)
+    }
+    $body.ToArray()
+}
+
+# The first line of a section's body, as the guide window shows it. It is read from the guide that the app ships, so the
+# check can't go stale when a sentence is reworded and another section can't pass it.
+function Get-UserGuideSectionStart([string] $Title, [string] $Guide = (Get-ShippedUserGuidePath)) {
+    $first = @(Get-UserGuideSectionBody $Title $Guide | ForEach-Object { $_.Trim() } |
+        Where-Object { $_.Length -gt 0 }) | Select-Object -First 1
+    if (-not $first) { throw "The '$Title' section of the user guide has no text." }
+    Get-UserGuideShownText $first
+}
+
+# The guide window opens only these HTTPS hosts. A link to any other target is drawn as plain text, and nothing in the
+# window can be tabbed to for it.
+function Test-UserGuideLinkTarget([string] $Target) {
+    $uri = $null
+    if ($Target.IndexOfAny([char[]] @(' ', "`t", "`r", "`n", '\')) -ge 0 -or
+        -not [Uri]::TryCreate($Target, [UriKind]::Absolute, [ref] $uri)) { return $false }
+    $uri.Scheme -ceq 'https' -and -not $uri.UserInfo -and $uri.IsDefaultPort -and
+        @('podwin.app', 'apps.microsoft.com', 'learn.microsoft.com') -contains $uri.Host.TrimEnd('.').ToLowerInvariant()
+}
+
+# The label of the first link in a section that the guide window opens, which is the first hyperlink that Tab reaches in
+# the section's text. A label is the guide's own text. A source line break inside it is a space, as in the window.
+function Get-UserGuideFirstLinkLabel([string] $Title, [string] $Guide = (Get-ShippedUserGuidePath)) {
+    $body = @(Get-UserGuideSectionBody $Title $Guide | ForEach-Object { $_.Trim() }) -join ' '
+    foreach ($link in [regex]::Matches($body, '`(?<label>[^`<]+?)\s*<(?<target>[^`>]+)>`__?')) {
+        if (-not (Test-UserGuideLinkTarget $link.Groups['target'].Value)) { continue }
+        $label = $link.Groups['label'].Value.Trim()
+        if ($label -match '[*`\\]') {
+            throw "The link label '$label' uses markup that the guide window draws differently, so it can't be expected as written."
+        }
+        return $label
+    }
+    throw "The '$Title' section of the user guide has no link that the guide window opens."
+}
+
+# What UI Automation calls that link: the app's accessible-name format with the label put in. The label is the guide's
+# English text, which no language and no pseudo-locale changes, so only the format is localized.
+function Get-UserGuideFirstLinkName([string] $Title, [string] $NameFormat, [string] $Guide = (Get-ShippedUserGuidePath)) {
+    $NameFormat -f (Get-UserGuideFirstLinkLabel $Title $Guide)
+}
+
+# Something to look for in the guide window for each kind of content in a section: its first line, its first bullet that
+# has no markup, and its first literal. The guide isn't localized, so these are the same in every language.
+function Get-UserGuideSectionSamples([string] $Title, [string] $Guide = (Get-ShippedUserGuidePath)) {
+    $body = @(Get-UserGuideSectionBody $Title $Guide | ForEach-Object { $_.Trim() })
+    $marker = [string] [char] 0x2022
+    $bullet = $null
+    foreach ($line in $body) {
+        $item = [regex]::Match($line, '^[*-] +(?<text>\S.*)$')
+        if (-not $item.Success) { continue }
+        try { $bullet = "$marker " + (Get-UserGuideShownText $item.Groups['text'].Value.Trim()) }
+        catch { continue }
+        break
+    }
+    $literal = [regex]::Match(($body -join ' '), '``(?<literal>.+?)``')
+    [pscustomobject]@{
+        Start = Get-UserGuideSectionStart $Title $Guide
+        Bullet = $bullet
+        Literal = if ($literal.Success) { $literal.Groups['literal'].Value } else { $null }
+    }
+}
+
 function Assert-ImagePullUnavailable([string] $Theme, [int] $Calls, [string] $Trace) {
     $titleText = Get-ResourceValue 'ImagePullDialogUnavailable.Title'
-    $messageText = Get-ResourceValue 'ImagePullDialogUnavailable.Message'
+    $messageText = Get-ResourceValue 'SessionNeedAnotherProgram'
     Invoke-Button 'ImagesPullOpenButton'
     $warning = Wait-ForUiOptional { By-Id 'ImagePullUnavailable' } ($TimeoutSeconds * 1000)
     $title = if ($warning) { Find-DescendantByExactName $warning $titleText } else { $null }
@@ -56,16 +157,23 @@ function Assert-ImagePullUnavailable([string] $Theme, [int] $Calls, [string] $Tr
     Close-Dialog 'Pull unavailable' 'ImagesPullOpenButton' -GoneId 'ImagePullUnavailable'
     Assert-Calls $Calls $Trace
     Invoke-Button 'ImagesPullOpenButton'
-    $openControls = Wait-ForUi {
+    $switchAction = Wait-ForUi {
         $element = By-Id 'ImagePullOpenSessionControls'
         if ($element -and $element.Current.IsEnabled) { $element }
-    } 'the Open session controls action in the pull warning'
-    $openControls.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    $null = Wait-ForUi { -not (By-Id 'ImagePullUnavailable') -and
-        (Find-VisibleSessionFlyoutElement 'SessionFlyout') } 'the pull warning opening session controls'
-    if (Visible-Name 'Pull this image?') { throw 'Open session controls started pull consent.' }
+    } 'the Switch to PodWin session action in the pull warning'
+    $switchActionName = Get-ExpectedUiText (Get-ResourceValue 'SessionSwitchActionName')
+    if ($switchAction.Current.Name -cne $switchActionName) {
+        throw "The pull warning action is named '$($switchAction.Current.Name)', expected '$switchActionName'."
+    }
+    $switchAction.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    # The warning closes and the switch starts at its settings form. Cancel changes nothing.
+    $setupFormTitle = Get-ExpectedUiText (Get-ResourceValue 'SessionSetupDialog.Title')
+    $null = Wait-ForUi { -not (By-Id 'ImagePullUnavailable') -and (Visible-Name $setupFormTitle) } `
+        'the pull warning handing over to the switch settings form'
+    if (Visible-Name 'Pull this image?') { throw 'The switch action started pull consent.' }
     Assert-Calls $Calls $Trace
-    Close-SessionFlyout
+    Invoke-Button 'CloseButton'
+    Assert-Calls $Calls $Trace
 }
 
 function Write-UserGuideInitialFocusFailure(

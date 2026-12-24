@@ -11,6 +11,7 @@ namespace PodWin.App;
 public sealed partial class ContainerDetailsDialog : ContentDialog, IAsyncDisposable, IDialogViewport
 {
     private readonly CancellationTokenSource lifetime = new();
+    private readonly ContentLoadedGate contentLoaded = new();
     private readonly IUiStrings strings;
     private readonly DialogViewport viewport;
     private readonly ContainersViewModel containers;
@@ -32,6 +33,7 @@ public sealed partial class ContainerDetailsDialog : ContentDialog, IAsyncDispos
         ViewModel = viewModel;
         PortLinks = portLinks;
         InitializeComponent();
+        DialogBody.Loaded += (_, _) => contentLoaded.Loaded();
         viewport = new DialogViewport(this, DialogBody, DialogHeader, DetailsTabs, DialogSectionsRow);
         if (createLogSource is not null)
             LogsView.Initialize(createLogSource, windowId, strings, appLifetime);
@@ -102,11 +104,16 @@ public sealed partial class ContainerDetailsDialog : ContentDialog, IAsyncDispos
 
     public void SelectLogsTab() => SelectSection(ContainerDetailsSection.Logs);
 
+    // The status line reads text that it finds at load as old news, so the data loads after the content has. The wait can
+    // end with the window closing, and then nothing is loaded.
     private async void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
     {
         var cancellationToken = lifetime.Token;
         try
         {
+            await contentLoaded.WaitAsync(cancellationToken);
+            if (AppShutdown.HasBegun)
+                return;
             await ViewModel.LoadAsync(cancellationToken);
             ViewModel.LoadPublishedPortLinks(PortLinks);
         }
@@ -171,6 +178,17 @@ public sealed partial class ContainerDetailsDialog : ContentDialog, IAsyncDispos
         ActionReasonItem.Visibility = combinedReason.Length > 0
             ? Visibility.Visible
             : Visibility.Collapsed;
+        // Last, and the only writer of the shell item, its reason and its separator.
+        ShellMenuItems.Apply(ShellItem, ShellReasonItem, containers.ShellMenu(row), ShellSeparator);
+    }
+
+    // Like a mutation: the dialog closes first, and the page opens the review.
+    private void Shell_Click(object sender, RoutedEventArgs args)
+    {
+        if (actionableRow is not { } row || !containers.CanOpenShell(row))
+            return;
+        containers.RequestShell(row);
+        Hide();
     }
 
     private void Action_Click(object sender, RoutedEventArgs args)

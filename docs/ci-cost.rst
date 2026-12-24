@@ -30,10 +30,20 @@ legal payload, and runs a bounded headless startup smoke. The smoke verifies the
 PE machine type, logs ``PROCESSOR_ARCHITECTURE``, starts the real ``PodWin.exe``,
 and requires the process to remain alive.
 
-The full NativeSmoke UIA journeys are intentionally restricted to
-``workflow_dispatch``. They run on both native hosted architectures and cover
+Every push to ``dev`` that changes more than ``.squad``, ``store-submission`` or Markdown
+files in the root also runs the ``UI journeys`` workflow
+(``.github/workflows/ui-journeys.yml``) on ``windows-latest``: the journeys in its list at
+100% text, at 200% text, and at 200% text in High Contrast. It splits them into parallel
+jobs of at most thirteen. A run that has started always finishes. Of the pushes that wait
+behind it, only the newest runs. Its 15 jobs run beside the four of ``Build and test``;
+GitHub Free runs 20 jobs at once and queues the rest.
+
+The full NativeSmoke UIA journeys of ``Build and test``, which add ARM64 and the legacy
+Direct checks, are restricted to ``workflow_dispatch``. They run on both native hosted architectures and cover
 navigation, themes, consent, prerequisite recovery, close behavior, retained
 storage, updates, owned sessions, image pull, and unrecognized-architecture behavior.
+They also run most journeys of the ``UI journeys`` workflow, at 100% text only; the
+comment in the workflow names the few that don't fit its time limits.
 They do not touch real WSL, WSLc, registry data, or Docker Desktop.
 
 Store artifacts are validated for each architecture and combined by MakeAppx

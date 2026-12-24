@@ -16,7 +16,7 @@ public sealed class HumanSandboxTrialConsentWiringTests
         Assert.Contains("IHumanSandboxTrialConfirmation", consent, StringComparison.Ordinal);
         Assert.Contains("ContentDialogPresenter.ConfirmAsync(\n            xamlRoot, proposal.Confirmation",
             consent, StringComparison.Ordinal);
-        Assert.Contains("HumanSandboxTrialConfirmationDecision.Select(\n            proposal, xamlRoot is not null, accepted,\n            xamlRoot is not null && ReferenceEquals(root?.Invoke(), xamlRoot));",
+        Assert.Contains("HumanSandboxTrialConfirmationDecision.Select(\n            review.Current, xamlRoot is not null, accepted,\n            xamlRoot is not null && ReferenceEquals(root?.Invoke(), xamlRoot));",
             consent, StringComparison.Ordinal);
         Assert.Contains("nameof(IHumanSandboxTrialConfirmation)", consent, StringComparison.Ordinal);
         Assert.Contains("dialog.DefaultButton = Microsoft.UI.Xaml.Controls.ContentDialogButton.Close",
@@ -32,8 +32,12 @@ public sealed class HumanSandboxTrialConsentWiringTests
         Assert.Equal(1, Count(confirmMethod, "ConfirmAsync("));
         Assert.Equal(1, Count(confirmMethod, "Select("));
         Assert.DoesNotContain("if (xamlRoot is null)", confirmMethod, StringComparison.Ordinal);
-        Assert.Contains("return HumanSandboxTrialConfirmationDecision.Select(\n            proposal, xamlRoot is not null, accepted,\n            xamlRoot is not null && ReferenceEquals(root?.Invoke(), xamlRoot));",
+        // Only the proposal that the review shows when the person accepts can be confirmed, never the one that it started with.
+        Assert.Contains("return HumanSandboxTrialConfirmationDecision.Select(\n            review.Current, xamlRoot is not null, accepted,\n            xamlRoot is not null && ReferenceEquals(root?.Invoke(), xamlRoot));",
             confirmMethod, StringComparison.Ordinal);
+        Assert.Contains("var review = new HumanSandboxTrialReviewChoice(proposal);", confirmMethod, StringComparison.Ordinal);
+        Assert.Contains("HumanSandboxTrialReview.Attach(dialog, review, strings);", confirmMethod, StringComparison.Ordinal);
+        Assert.DoesNotContain("Select(\n            proposal,", confirmMethod, StringComparison.Ordinal);
         Assert.Equal(2, Count(confirmMethod, "accepted ="));
         Assert.Equal(1, Count(confirmMethod, "xamlRoot ="));
         Assert.Contains("throw new SandboxCapabilityUnavailableException(",

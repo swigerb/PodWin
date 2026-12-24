@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://podwin.app/schemas/safe-starters.schema.json",
+  "title": "PodWin Safe Starters Catalog",
+  "description": "No string holds a control, format, line separator or paragraph separator character. The loader refuses a catalog that does; a schema cannot express that rule for every Unicode plane.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "catalogRevision", "categories", "items"],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "catalogRevision": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "categories": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "labelKey", "defaultLabel"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "labelKey": { "type": "string", "pattern": "^CatalogCategory_[A-Za-z0-9]{1,48}$" },
+          "defaultLabel": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "displayName",
+          "categoryId",
+          "registry",
+          "repository",
+          "defaultTag",
+          "pullReference",
+          "trustBadge",
+          "publisher",
+          "summary",
+          "architectures",
+          "launchKind",
+          "sandboxFriendly",
+          "runPreset"
+        ],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "displayName": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "categoryId": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "registry": {
+            "type": "string",
+            "enum": ["mcr.microsoft.com", "docker.io", "quay.io"]
+          },
+          "repository": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:[._/-][a-z0-9]+)*$"
+          },
+          "defaultTag": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"
+          },
+          "pullReference": {
+            "type": "string",
+            "pattern": "^(mcr\\.microsoft\\.com|docker\\.io|quay\\.io)/[a-z0-9._/-]+:[A-Za-z0-9_.-]+$"
+          },
+          "trustBadge": {
+            "description": "microsoft-official only on mcr.microsoft.com; docker-official only under docker.io/library/; docker-sponsored on docker.io outside library/; publisher names the organization and implies no endorsement program.",
+            "type": "string",
+            "enum": ["microsoft-official", "docker-official", "docker-sponsored", "publisher"]
+          },
+          "publisher": {
+            "description": "The organization that publishes the image.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "summary": { "type": "string", "minLength": 1, "maxLength": 140 },
+          "architectures": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": ["linux/amd64", "linux/arm64"]
+            }
+          },
+          "launchKind": {
+            "description": "What the image does when PodWin runs it with the preset as it is. service keeps running; shell exits at once without a terminal; pull-only has nothing to run until the person provides files or code.",
+            "type": "string",
+            "enum": ["service", "shell", "pull-only"]
+          },
+          "sandboxFriendly": { "type": "boolean" },
+          "runPreset": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "defaultContainerName",
+              "args",
+              "ports",
+              "environment",
+              "mounts"
+            ],
+            "properties": {
+              "defaultContainerName": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+              },
+              "args": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "ports": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["containerPort", "suggestedHostPort", "protocol", "label"],
+                  "properties": {
+                    "containerPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+                    "suggestedHostPort": { "type": "integer", "minimum": 1024, "maximum": 65535 },
+                    "protocol": { "type": "string", "const": "tcp" },
+                    "browserScheme": { "type": ["string", "null"], "enum": ["http", "https", null] },
+                    "label": { "type": "string", "minLength": 1 }
+                  }
+                }
+              },
+              "environment": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["name", "defaultValue", "required", "isSecret", "description"],
+                  "properties": {
+                    "name": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" },
+                    "defaultValue": { "type": "string" },
+                    "required": { "type": "boolean" },
+                    "isSecret": { "type": "boolean" },
+                    "description": { "type": "string", "minLength": 1 },
+                    "licenseUrl": {
+                      "description": "Where the person reads the license that this variable accepts.",
+                      "type": "string",
+                      "pattern": "^https://[^/\\s@]+(?:/\\S*)?$"
+                    },
+                    "acceptedValue": {
+                      "description": "What the variable holds once the person accepts the license.",
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "dependentRequired": {
+                    "licenseUrl": ["acceptedValue"],
+                    "acceptedValue": ["licenseUrl"]
+                  },
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": { "isSecret": { "const": true } }
+                      },
+                      "then": {
+                        "properties": { "defaultValue": { "const": "" } }
+                      }
+                    },
+                    {
+                      "if": {
+                        "required": ["licenseUrl"]
+                      },
+                      "then": {
+                        "properties": { "defaultValue": { "const": "" } }
+                      }
+                    }
+                  ]
+                }
+              },
+              "mounts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["containerPath", "purpose"],
+                  "properties": {
+                    "containerPath": { "type": "string", "pattern": "^/" },
+                    "purpose": { "type": "string", "minLength": 1 }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

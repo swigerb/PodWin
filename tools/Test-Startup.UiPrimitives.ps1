@@ -2,7 +2,7 @@
     $sdkOwnerNotQualified = $wslc305OnlySdkHostBuilds -contains $HostBuild
     Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_DiscoveryInventory', 'Discovery and inventory. Supported on this PC.'))
     Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_Logs', 'Container logs. Supported on this PC.'))
-    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_OwnedImagePull', $(if ($sdkOwnerNotQualified) { 'Owned-session image pull. Not qualified.' } else { 'Owned-session image pull. Needs a confirmed running owner.' })))
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_OwnedImagePull', $(if ($sdkOwnerNotQualified) { 'Image pull in the PodWin session. Not qualified.' } else { 'Image pull in the PodWin session. Needs a confirmed running owner.' })))
     Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_OrdinaryContainerActions', $(if ($sdkOwnerNotQualified) { 'Ordinary container actions. Not qualified.' } else { 'Ordinary container actions. Supported on this PC.' })))
     Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_AgentSandboxCreation', $(if ($sdkOwnerNotQualified) { 'Agent sandbox creation. Not qualified.' } else { 'Agent sandbox creation. Supported on this PC.' })))
 }
@@ -199,6 +199,20 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
             }
         }
     }
+    $podWinCrash = $null
+    if (Get-Command Get-PodWinCrashRecord -CommandType Function -ErrorAction SilentlyContinue) {
+        try {
+            $crashRecordText = Get-PodWinCrashRecord
+            if ($crashRecordText) {
+                $podWinCrash = & $fit $crashRecordText
+                $crashSummary = if (Get-Command Get-PodWinCrashSummary -CommandType Function -ErrorAction SilentlyContinue) {
+                    Get-PodWinCrashSummary $podWinCrash
+                } else { $podWinCrash }
+                [Console]::Error.WriteLine("PodWinCrash=$crashSummary")
+            }
+        }
+        catch { $podWinCrash = $null }
+    }
     $lastWaitTimeout = $null
     $waitTimeoutVariable = Get-Variable lastWaitTimeoutDetails -Scope Script -ErrorAction SilentlyContinue
     if ($waitTimeoutVariable -and $waitTimeoutVariable.Value) {
@@ -293,6 +307,7 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
         PayloadExitCode = $payloadExitCode
         PayloadStandardError = $payloadStandardError
         PayloadStartupException = $payloadStartupException
+        PodWinCrash = $podWinCrash
         LastWaitTimeout = $lastWaitTimeout
         Foreground = $foreground
         Truncated = $state.Truncated
@@ -328,6 +343,50 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
     $leaf = [System.IO.Path]::GetFileName($path)
     if ($suppliedPath) { $leaf = & $redact $leaf }
     [Console]::Error.WriteLine("FailureRecord=$leaf; Sha256=$hash")
+}
+
+# A journey that puts a value on screen that must not be saved holds the failure capture until the value is gone.
+function Suspend-FailureCapture([string] $Reason) { $script:failureCaptureHold = $Reason }
+
+function Resume-FailureCapture { $script:failureCaptureHold = $null }
+
+# Where the window of a failed journey is saved: beside the failure record when the run has a path for it, else in the evidence
+# directory. A local run that has neither was not asked for files, and leaves none.
+function Get-FailureCapturePath {
+    $record = Get-Variable FailureRecordPath -ErrorAction SilentlyContinue
+    if ($record -and -not [string]::IsNullOrWhiteSpace([string] $record.Value)) {
+        $provider = $null
+        $drive = $null
+        $full = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath([string] $record.Value, [ref] $provider, [ref] $drive)
+        if ($provider.Name -ne 'FileSystem' -or $full.LastIndexOf(':') -gt 1 -or $full -match '[\\/]$') { return $null }
+        return [System.IO.Path]::ChangeExtension($full, '.png')
+    }
+    $evidence = Get-Variable EvidenceDirectory -ErrorAction SilentlyContinue
+    if ($evidence -and -not [string]::IsNullOrWhiteSpace([string] $evidence.Value)) {
+        return Join-Path ([string] $evidence.Value) 'failure.png'
+    }
+}
+
+# A failure that says that something was not in view is easier to read with the window as it was. It never raises, because a
+# capture that fails must not hide the failure. It is left out while a value that must not be saved could be on screen
+# (Suspend-FailureCapture), and says nothing when there is no window or no place for the file.
+function Save-FailureCapture {
+    try {
+        if (-not $window -or -not $process -or $process.HasExited) { return }
+        $path = Get-FailureCapturePath
+        if (-not $path) { return }
+        $hold = Get-Variable failureCaptureHold -Scope Script -ErrorAction SilentlyContinue
+        if ($hold -and $hold.Value) {
+            [Console]::Error.WriteLine("FailureCaptureSkipped; Reason=$($hold.Value)")
+            return
+        }
+        if ([System.IO.File]::Exists($path)) { return }
+        Save-WindowCapture $path
+        [Console]::Error.WriteLine('FailureCapture=saved')
+    }
+    catch {
+        [Console]::Error.WriteLine("FailureCaptureFailed; Type=$($_.Exception.GetType().Name)")
+    }
 }
 
 function Test-PodWinOwnedElement($Element) {
@@ -681,6 +740,26 @@ function Get-UiDiagnosticItemStatus([string] $Id = 'PageTitle') {
     }
     catch { }
     '<unavailable>'
+}
+
+# Asks the UI thread of PodWin for an answer, before anything else looks at the window of a journey that failed. "no" is a thread
+# that hangs, and its stacks are saved (NativeSmokeHangRecord). "yes" after UI Automation had timed out is a thread that slept
+# although it had work: the question itself wakes it, as any key or movement of the mouse does.
+function Write-UiThreadProbe {
+    $path = $env:PODWIN_SMOKE_HANG_DUMP
+    if (-not $path -or -not $process -or $process.HasExited) { return }
+    $answer = 'none'
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    try {
+        [System.IO.File]::WriteAllText("$path.ask", '')
+        while ($clock.Elapsed.TotalSeconds -lt 90 -and -not $process.HasExited -and -not [System.IO.File]::Exists("$path.answer")) {
+            Start-Sleep -Milliseconds 200
+        }
+        if ([System.IO.File]::Exists("$path.answer")) { $answer = [System.IO.File]::ReadAllText("$path.answer") }
+    }
+    catch { $answer = $_.Exception.GetType().Name }
+    [Console]::Error.WriteLine("UiThreadProbe; Answered=$answer; Dump=$([System.IO.File]::Exists($path)); Milliseconds=$($clock.ElapsedMilliseconds)")
+    foreach ($file in "$path.ask", "$path.answer") { try { [System.IO.File]::Delete($file) } catch { } }
 }
 
 function Write-WindowCloseDiagnostics([string] $Label) {

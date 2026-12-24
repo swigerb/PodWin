@@ -5,7 +5,7 @@ using PodWin.Core;
 
 namespace PodWin.Presentation;
 
-public sealed partial class ContainersViewModel : ObservableObject
+public sealed partial class ContainersViewModel : ObservableObject, IPageVoices
 {
     private readonly IUiStrings strings;
     private IReadOnlyList<ContainerSummary>? containers;
@@ -16,12 +16,27 @@ public sealed partial class ContainersViewModel : ObservableObject
     private DateTimeOffset? capturedAt;
     private DateTimeOffset? sessionStoppedAt;
 
-    public ContainersViewModel(IUiStrings strings)
+    public ContainersViewModel(IUiStrings strings, TimeProvider? timeProvider = null)
     {
         this.strings = strings;
+        Outcome = new(strings, timeProvider is null ? null : timeProvider.GetUtcNow);
+        Outcome.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(OutcomeBannerViewModel.OffersRefresh))
+                OnPropertyChanged(nameof(IsStaleNoticeVisible));
+        };
         InventoryStatus = strings.GetString("ContainersNotConnected");
         UpdateEmptyState();
     }
+
+    /// <summary>The latest container action and the list read that followed it.</summary>
+    public OutcomeBannerViewModel Outcome { get; }
+
+    /// <summary>
+    /// A read of the shared inventory failed. Unlike a state change, it's raised for every failure, so a second
+    /// failed refresh is still reported. The argument is the session that was read.
+    /// </summary>
+    public event EventHandler<RuntimeSession?>? ReadFailed;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsInventoryToolbarVisible))]
@@ -44,6 +59,7 @@ public sealed partial class ContainersViewModel : ObservableObject
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsStale));
             OnPropertyChanged(nameof(IsSnapshotStale));
+            OnPropertyChanged(nameof(IsStaleNoticeVisible));
             OnPropertyChanged(nameof(IsStatusVisible));
         }
     }
@@ -92,6 +108,7 @@ public sealed partial class ContainersViewModel : ObservableObject
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsSessionStopped));
             OnPropertyChanged(nameof(IsSnapshotStale));
+            OnPropertyChanged(nameof(IsStaleNoticeVisible));
             OnPropertyChanged(nameof(CanReadLogs));
             OnPropertyChanged(nameof(CanCopyIds));
             OnPropertyChanged(nameof(CanUseRows));
@@ -193,10 +210,20 @@ public sealed partial class ContainersViewModel : ObservableObject
         (InventoryState == ContainerInventoryState.Failed ||
             InventoryState == ContainerInventoryState.Loading && containers is not null);
     public bool IsCountVisible => containers is not null;
+
+    // What VoiceOrder needs to know about this page. Its count caption is not a live line: the footer says a read, and the
+    // page says only what filtering did to the count (VoiceOrder.PageSpeaksForCount). So the footer has this page's read
+    // to itself, except while the page shows its status line.
+    public bool IsTransferRunning => false;
+    public bool IsListCurrent => InventoryState == ContainerInventoryState.Ready;
+    public bool IsListOutOfDate => InventoryState is ContainerInventoryState.Stale or ContainerInventoryState.Failed;
+    public bool IsReadLineShown => IsStatusVisible;
     public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
     public bool IsStale => InventoryState == ContainerInventoryState.Stale;
     public bool IsSessionStopped => SessionStoppedAt is not null;
     public bool IsSnapshotStale => IsSessionStopped || IsStale;
+    // A result banner that offers the refresh already says that the list is out of date.
+    public bool IsStaleNoticeVisible => IsSnapshotStale && (IsSessionStopped || !Outcome.OffersRefresh);
     public string StaleSnapshotMessage
     {
         get
@@ -259,12 +286,20 @@ public sealed partial class ContainersViewModel : ObservableObject
         string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainersRowActionName"),
             Display(name, strings), Display(id, strings));
     public static string RowAccessibleName(
-        ContainerSummary item, IUiStrings strings, bool isSnapshotStale = false) =>
-        string.Format(CultureInfo.CurrentCulture, strings.GetString(isSnapshotStale
+        ContainerSummary item, IUiStrings strings, bool isSnapshotStale = false)
+    {
+        // The row shows the health word as an icon and a localized word, so the name carries that word once.
+        var health = ContainerHealth.FromListStatus(item.State, item.Status);
+        var status = health is { } word
+            ? Display(ContainerHealthText.WithoutHealthWord(item.State, item.Status), strings) + ", " +
+                ContainerHealthText.Name(word, strings)
+            : Display(item.Status, strings);
+        return string.Format(CultureInfo.CurrentCulture, strings.GetString(isSnapshotStale
                 ? "ContainersRowAccessibleNameStale"
                 : "ContainersRowAccessibleName"),
-            Display(item.Name, strings), StateLabel(item.State, strings), Display(item.Status, strings),
+            Display(item.Name, strings), StateLabel(item.State, strings), status,
             Display(item.Image, strings));
+    }
     public static string RowDetailsName(string? name, string? id, IUiStrings strings) =>
         string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainersRowDetailsName"),
             Display(name, strings), Display(id, strings));
@@ -340,6 +375,7 @@ public sealed partial class ContainersViewModel : ObservableObject
             // Do not display exception content: runtime output is untrusted.
             StaleReason = InventoryStaleReason.ReadFailed;
             SetState(containers is null ? ContainerInventoryState.Failed : ContainerInventoryState.Stale);
+            NoteReadFailed(inventorySession);
             throw;
         }
     }
@@ -354,6 +390,9 @@ public sealed partial class ContainersViewModel : ObservableObject
         SessionStoppedAt = null;
         StaleReason = null;
         SetState(rows is null ? ContainerInventoryState.Unknown : ContainerInventoryState.Ready);
+        if (rows is not null)
+            Outcome.NoteRefreshed(
+                inventorySession, capturedAt, unconfirmedStart is { } start ? StartReport(start, rows) : null);
     }
 
     public void MarkSessionStopped(DateTimeOffset stoppedAt)
@@ -383,10 +422,21 @@ public sealed partial class ContainersViewModel : ObservableObject
         return identical ? containers : reused;
     }
 
-    public void Invalidate(InventoryStaleReason reason = InventoryStaleReason.ReadFailed)
+    /// <param name="read">
+    /// The session whose read failed, when it isn't the one that this list belongs to, as in a failed connect.
+    /// </param>
+    public void Invalidate(InventoryStaleReason reason = InventoryStaleReason.ReadFailed, RuntimeSession? read = null)
     {
         StaleReason = reason;
         SetState(containers is null ? ContainerInventoryState.Failed : ContainerInventoryState.Stale);
+        if (reason == InventoryStaleReason.ReadFailed)
+            NoteReadFailed(read ?? inventorySession);
+    }
+
+    private void NoteReadFailed(RuntimeSession? read)
+    {
+        Outcome.NoteRefreshFailed(read);
+        ReadFailed?.Invoke(this, read);
     }
 
     private void SetState(ContainerInventoryState state)

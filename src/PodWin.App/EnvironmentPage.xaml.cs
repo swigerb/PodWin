@@ -99,12 +99,19 @@ public sealed partial class EnvironmentPage : Page
         UpdateTileLayoutForCurrentWidth();
         ResetContentHeight();
         ViewModel.ConfigureDiagnostics(pages.PodWinVersion, pages.DiagnosticsChannel);
+        // The policy is read when the page opens, and then only when someone asks. Nothing watches it.
+        ViewModel.Managed.Refresh(report: false);
+        StorageCardView.Attach(pages.StorageInsights);
         Bindings.Update();
+        // Opening the page measures. The read looks at file sizes only: it starts no virtual machine and opens no disk.
+        _ = pages.StorageInsights.ActivateAsync();
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         sessionActionFocus.Cancel();
+        pages.StorageInsights.Deactivate();
+        StorageCardView.Detach();
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
         uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;
         ResetContentHeight();
@@ -122,6 +129,17 @@ public sealed partial class EnvironmentPage : Page
         var copied = ClipboardCopy.TryCopy(WindowsClipboardWriter.Instance,
             () => ViewModel.BuildDiagnosticsText(), ClipboardWriteOptions.Private);
         ViewModel.ReportDiagnosticsCopy(copied);
+    }
+
+    private void ManagedPolicyRefresh_Click(object sender, RoutedEventArgs e) => ViewModel.Managed.Refresh();
+
+    private void ManagedPolicyCopyList_Click(object sender, RoutedEventArgs e)
+    {
+#if PODWIN_UI_SMOKE
+        ViewModel.Managed.CopyList(NativeSmokePolicy.Clipboard);
+#else
+        ViewModel.Managed.CopyList(WindowsClipboardWriter.Instance);
+#endif
     }
 
     private async void Discover_Click(object sender, RoutedEventArgs e)

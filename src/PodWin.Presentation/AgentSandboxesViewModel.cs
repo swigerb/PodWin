@@ -38,10 +38,15 @@ public sealed partial class AgentSandboxesViewModel(
     internal TimeZoneInfo LocalTimeZone => clock.LocalTimeZone;
     public RetainedSandboxStorageViewModel? RetainedStorage => retainedStorage;
     public SandboxDestinationsViewModel? Destinations => destinations;
+    // The card shows a network row, and drops the request-only caption fact, where destinations are available.
+    public bool ShowsNetworkRow => destinations is not null;
     public bool HasRetainedStorage => RetainedStorage is not null;
-    public string ScopeCaption { get; } = strings.GetString("AgentSandboxesScopeCaption");
-    // The qualifier stays visible in the page caption and is repeated in the scope flyout for context.
-    public string PolicyQualifier { get; } = strings.GetString("AgentSandboxQualifier");
+    public string ScopeCaption { get; } = string.Format(
+        CultureInfo.CurrentCulture, strings.GetString("AgentSandboxesScopeCaption"), strings.GetString("AgentSandboxKillTag"));
+    // The qualifier stays visible in the page caption and is repeated in the scope flyout for context. It says what a sandbox
+    // can reach, so it follows whether destinations are available, like every other text that says so.
+    public string PolicyQualifier { get; } = strings.GetString(
+        destinations is not null ? "AgentSandboxQualifierDestinations" : "AgentSandboxQualifier");
 
     public ObservableCollection<AgentSandboxItemViewModel> Items { get; } = [];
     [ObservableProperty]
@@ -55,6 +60,12 @@ public sealed partial class AgentSandboxesViewModel(
     [ObservableProperty]
     public partial string LastActionErrorDetail { get; private set; } = "";
     public bool HasLastActionError => LastActionErrorDetail.Length > 0;
+
+    /// <summary>
+    /// The action result was already open and another one replaced it, also when the text is the same, so people who
+    /// listen must hear it. Opening the result is announced by its bar itself.
+    /// </summary>
+    public event EventHandler? OpenResultChanged;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsListVisible))]
     [NotifyPropertyChangedFor(nameof(IsNoticeVisible))]
@@ -156,8 +167,6 @@ public sealed partial class AgentSandboxesViewModel(
     public partial string McpEndpointPreview { get; private set; } = "";
     [ObservableProperty]
     public partial bool HasMcpEndpointPreview { get; private set; }
-    [ObservableProperty]
-    public partial bool ShowRawClientConfiguration { get; set; }
 
     public void Activate()
     {
@@ -184,6 +193,8 @@ public sealed partial class AgentSandboxesViewModel(
         controller.Changed -= Changed;
         consent.Session.CreateFailureChanged -= CreateFailureChanged;
         awaitingActivationRefresh = false;
+        // The notice about earlier configurations is shown once, while the page is in front.
+        IsEarlierConfigurationsVisible = false;
         ClearCreateFailure();
         RetainedStorage?.Deactivate();
         ttlTimer?.Dispose();
@@ -263,12 +274,16 @@ public sealed partial class AgentSandboxesViewModel(
         if (revision <= lastProjectedCreateFailureRevision)
             return;
         lastProjectedCreateFailureRevision = revision;
-        createFailureVisible = true;
-        LastAction = strings.GetString("AgentSandboxesCreateFailed");
-        LastActionTitle = strings.GetString("AgentSandboxesActionTitle");
-        LastActionErrorDetail = strings.GetString("AgentSandboxesCreateFailedDetail");
-        OnPropertyChanged(nameof(HasLastActionError));
+        ShowLastAction(
+            strings.GetString("AgentSandboxesCreateFailed"), strings.GetString("AgentSandboxesActionTitle"),
+            CreateFailureDetail(consent.Session.CreateFailureCause), isCreateFailure: true);
     }
+
+    // A cause the user can fix comes first, then the standing fact that no sandbox was added.
+    private string CreateFailureDetail(WslcSdkFailure cause) =>
+        WslcSdkFailureText.MessageKey(cause) is { } key
+            ? string.Concat(strings.GetString(key), " ", strings.GetString("AgentSandboxesCreateFailedDetail"))
+            : strings.GetString("AgentSandboxesCreateFailedDetail");
 
     private async void RefreshLatest()
     {
@@ -410,8 +425,7 @@ public sealed partial class AgentSandboxesViewModel(
             else
                 await controller.DisableAsync(token);
             var current = settings.CurrentAgentSandboxes;
-            await settings.SetAgentSandboxSettingsAsync(new(enabled, current.NetworkPolicy, current.Limits,
-                current.CpuCount, current.MemorySizeInMB), token);
+            await settings.SetAgentSandboxSettingsAsync(current.WithEnabled(enabled), token);
             UpdateHost();
             SetLastAction(settings.Notice ?? strings.GetString("AgentSandboxesPreferenceSaved"));
         }
@@ -477,24 +491,11 @@ public sealed partial class AgentSandboxesViewModel(
         McpState = controller.State;
         HasClientConfiguration = McpState == AgentMcpState.Serving && !string.IsNullOrEmpty(ClientConfiguration);
         UpdateClientConfigurationPreview();
+        TrackEarlierConfigurations();
         McpStateTitle = RuntimeAvailability == RuntimeAvailability.UnavailableOnThisPc
             ? strings.GetString("AgentSandboxesRuntimeUnavailableTitle")
             : AgentMcpText.StateTitle(strings, McpState);
         NotifyCommands();
-    }
-
-    partial void OnShowRawClientConfigurationChanged(bool value) => UpdateClientConfigurationPreview();
-
-    private void UpdateClientConfigurationPreview()
-    {
-        McpEndpointPreview = HasClientConfiguration
-            ? ShowRawClientConfiguration
-                ? BuildEndpointPreview(ClientConfiguration)
-                : ValidateClientConfiguration(ClientConfiguration)
-                    ? ClientConfiguration
-                    : ""
-            : "";
-        HasMcpEndpointPreview = McpEndpointPreview.Length > 0;
     }
 
     partial void OnRuntimeAvailabilityChanged(RuntimeAvailability value)
@@ -503,6 +504,7 @@ public sealed partial class AgentSandboxesViewModel(
         {
             HostStatus = strings.GetString("AgentSandboxesRuntimeUnavailableMessage");
             McpStateTitle = strings.GetString("AgentSandboxesRuntimeUnavailableTitle");
+            OnPropertyChanged(nameof(IsClientCopyVisible));
             NotifyCommands();
         }
         else if (controller is not null)
@@ -511,64 +513,27 @@ public sealed partial class AgentSandboxesViewModel(
         }
     }
 
-    private static string BuildEndpointPreview(string configuration)
-    {
-        try
-        {
-            using var document = System.Text.Json.JsonDocument.Parse(configuration);
-            var root = document.RootElement;
-            if (root.ValueKind != System.Text.Json.JsonValueKind.Object
-                || !root.TryGetProperty("command", out var command)
-                || command.ValueKind != System.Text.Json.JsonValueKind.String)
-                return "";
-            var parts = new List<string> { command.GetString() ?? "" };
-            if (root.TryGetProperty("args", out var args) && args.ValueKind == System.Text.Json.JsonValueKind.Array)
-                foreach (var arg in args.EnumerateArray())
-                    if (arg.ValueKind == System.Text.Json.JsonValueKind.String)
-                        parts.Add(arg.GetString() ?? "");
-            return string.Join(' ', parts.Where(part => part.Length > 0)).ReplaceLineEndings(" ");
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return "";
-        }
-    }
+    private void SetLastAction(string text) =>
+        ShowLastAction(text, strings.GetString("AgentSandboxesActionTitle"), "");
 
-    private static bool ValidateClientConfiguration(string configuration)
-    {
-        try
-        {
-            using var document = System.Text.Json.JsonDocument.Parse(configuration);
-            var root = document.RootElement;
-            return root.ValueKind == System.Text.Json.JsonValueKind.Object &&
-                root.TryGetProperty("command", out var command) &&
-                command.ValueKind == System.Text.Json.JsonValueKind.String &&
-                root.TryGetProperty("args", out var args) &&
-                args.ValueKind == System.Text.Json.JsonValueKind.Array &&
-                args.EnumerateArray().All(argument => argument.ValueKind == System.Text.Json.JsonValueKind.String);
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return false;
-        }
-    }
+    private void SetStopFailure(int hresult) =>
+        ShowLastAction(
+            strings.GetString("AgentSandboxesStopFailed"), strings.GetString("AgentSandboxesStopFailedTitle"),
+            Format("AgentSandboxesStopFailedDetail", hresult));
 
-    private void SetLastAction(string text)
+    // The bar says its severity, title and message when it opens, so the message comes last and the bar opens with
+    // everything in place. A result that replaces an open one is said through OpenResultChanged, also when the text is
+    // the same, because the bar never says it again by itself.
+    private void ShowLastAction(string text, string title, string detail, bool isCreateFailure = false)
     {
-        createFailureVisible = false;
+        var wasOpen = HasLastAction;
+        createFailureVisible = isCreateFailure;
+        LastActionTitle = title;
+        LastActionErrorDetail = detail;
+        OnPropertyChanged(nameof(HasLastActionError));
         LastAction = text;
-        LastActionTitle = strings.GetString("AgentSandboxesActionTitle");
-        LastActionErrorDetail = "";
-        OnPropertyChanged(nameof(HasLastActionError));
-    }
-
-    private void SetStopFailure(int hresult)
-    {
-        createFailureVisible = false;
-        LastAction = strings.GetString("AgentSandboxesStopFailed");
-        LastActionTitle = strings.GetString("AgentSandboxesStopFailedTitle");
-        LastActionErrorDetail = Format("AgentSandboxesStopFailedDetail", hresult);
-        OnPropertyChanged(nameof(HasLastActionError));
+        if (wasOpen)
+            OpenResultChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private string Format(string key, int hresult) =>
