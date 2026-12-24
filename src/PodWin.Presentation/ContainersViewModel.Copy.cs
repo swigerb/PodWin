@@ -42,11 +42,25 @@ public sealed partial class ContainersViewModel
 
     public bool CanCopy(ContainerSummary row) => CanUseIdentity(row) && CopyUnavailableReason(row).Length == 0;
 
-    /// <summary>Why files can't be copied to or from this container now, or empty.</summary>
-    public string CopyUnavailableReason(ContainerSummary row)
+    /// <summary>
+    /// Whether the operation of a copy may go on for this container. The operation holds the gate of the page, so the page is busy
+    /// while it asks, and <see cref="CanUseIdentity"/> says no for every row then. The list says whether the row is still current,
+    /// as <see cref="MutateAsync"/> and <see cref="OpenShellAsync"/> ask it. The menu, which opens only on a page that is idle,
+    /// asks <see cref="CopyUnavailableReason(ContainerSummary)"/>.
+    /// </summary>
+    public bool CanCopyDuringOperation(ContainerSummary row)
     {
         ArgumentNullException.ThrowIfNull(row);
-        if (!CanUseIdentity(row) || !IsFullRuntimeId(row.Id))
+        return CopyUnavailableReason(row, IdentityIsCurrent(row)).Length == 0;
+    }
+
+    /// <summary>Why files can't be copied to or from this container now, or empty.</summary>
+    public string CopyUnavailableReason(ContainerSummary row) => CopyUnavailableReason(row, CanUseIdentity(row));
+
+    private string CopyUnavailableReason(ContainerSummary row, bool currentIdentity)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        if (!currentIdentity || !IsFullRuntimeId(row.Id))
             return strings.GetString("ContainersActionUnavailableIdentity");
         if (managedContainerIds.Contains(row.Id))
             return strings.GetString("ContainersActionUnavailableCopyManaged");

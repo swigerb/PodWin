@@ -569,6 +569,50 @@ public sealed class ContainerCopyTextTests
         Assert.StartsWith("Copying files is unavailable: ", model.CopyUnavailableReason(row), StringComparison.Ordinal);
     }
 
+    // The operation of a copy runs inside the gate of the page, and the page is busy while it does: CanRefresh is off during every
+    // read and every operation. The ask of the operation can't be the ask of the menu, which opens only on a page that is idle.
+    // The hosted run of ec41c01e showed "Copy isn't available" at every click, because the operation asked CanUseIdentity.
+    [Fact]
+    public void TheOperationOfACopyJudgesTheRowByTheListWhileThePageIsBusy()
+    {
+        var model = ReadyModel(container);
+        var row = Assert.Single(model.Items);
+
+        // The menu and the click ask on the idle page, and say yes.
+        Assert.Equal("", model.CopyUnavailableReason(row));
+        Assert.True(model.CanCopy(row));
+
+        // The operation begins and holds the gate. What the page asked before is no for every row, and the operation asks the list.
+        model.CanRefresh = false;
+        Assert.False(model.CanCopy(row));
+        Assert.True(model.CanCopyDuringOperation(row));
+
+        // It still refuses everything that must be refused.
+        model.SetCopyContext(false);
+        Assert.False(model.CanCopyDuringOperation(row));
+        model.SetCopyContext(true);
+        model.SetManagedContainerIds([id]);
+        Assert.False(model.CanCopyDuringOperation(row));
+        model.SetManagedContainerIds([]);
+        model.SetMutationContext(null, session, CopyTestSession.Capabilities);
+        Assert.False(model.CanCopyDuringOperation(row));
+        model.SetMutationContext(session, session, CopyTestSession.Capabilities with { ClientVersion = "3.0.2", InstalledRuntimeVersion = "3.0.2" });
+        Assert.False(model.CanCopyDuringOperation(row));
+        model.SetMutationContext(session, session, CopyTestSession.Capabilities);
+        Assert.True(model.CanCopyDuringOperation(row));
+
+        // A row that a read replaced while the review was open is not the row that the person chose.
+        model.Apply([container with { Status = "Up 2 minutes" }], DateTimeOffset.UtcNow);
+        Assert.False(model.CanCopyDuringOperation(row));
+        Assert.True(model.CanCopyDuringOperation(Assert.Single(model.Items)));
+
+        // A row without a full ID is refused during the operation, too.
+        var shortId = new ContainerSummary("abc123", "web", "alpine", "running", "Up", "");
+        var shortModel = ReadyModel(shortId);
+        shortModel.CanRefresh = false;
+        Assert.False(shortModel.CanCopyDuringOperation(Assert.Single(shortModel.Items)));
+    }
+
     [Fact]
     public void AContainerThatIsNotRunningCanBeCopiedOnlyWhenWslcMountsItsVolumes()
     {

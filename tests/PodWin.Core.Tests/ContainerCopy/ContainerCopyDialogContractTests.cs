@@ -76,6 +76,23 @@ public sealed class ContainerCopyDialogContractTests
     }
 
     [Fact]
+    public void TheOperationOfACopyAsksTheListAndNotTheGateOfThePage()
+    {
+        // PrepareCopy runs inside RunOperationAsync, which sets the page busy before it begins. CanCopy asks the gate and says no for
+        // every row then (the hosted run of ec41c01e: "Copy isn't available" at every click).
+        var code = SourceTree.Read(@"src\PodWin.App\MainWindow.ContainerCopy.cs").ReplaceLineEndings("\n");
+        var start = code.IndexOf("private RuntimeSession? PrepareCopy(", StringComparison.Ordinal);
+        Assert.True(start >= 0, "PrepareCopy is gone.");
+        var body = code[start..code.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+
+        Assert.Contains("viewModel.Containers.CanCopyDuringOperation(container)", body, StringComparison.Ordinal);
+        Assert.DoesNotContain(".CanCopy(", body, StringComparison.Ordinal);
+        // Both copies begin in the operation, before PrepareCopy.
+        Assert.Matches(@"CopyFromContainerAsync\(ContainerSummary container\) => RunOperationAsync\(async token =>\s*\{\s*if \(PrepareCopy\(container\)", code);
+        Assert.Matches(@"CopyToContainerAsync\(ContainerSummary container\) => RunOperationAsync\(async token =>\s*\{\s*if \(PrepareCopy\(container\)", code);
+    }
+
+    [Fact]
     public void TheTwoChooseButtonsOfTheCopyToDialogShareARowThatWraps()
     {
         var root = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\ContainerCopyToDialog.xaml")).Root!;
