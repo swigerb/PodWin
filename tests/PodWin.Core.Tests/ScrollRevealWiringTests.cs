@@ -58,6 +58,7 @@ public sealed class ScrollRevealWiringTests
         // The queue and the timer deliver late, so nothing starts or runs in a window that is closing.
         Assert.Equal(1, Regex.Count(code, @"\.TryEnqueue\("));
         Assert.Equal(1, Regex.Count(code, @"\.CreateTimer\("));
+        Assert.Contains("if (AppShutdown.HasBegun || !viewer.IsLoaded)", show, StringComparison.Ordinal);
         Assert.True(show.IndexOf("if (AppShutdown.HasBegun || !viewer.IsLoaded)", StringComparison.Ordinal) <
             show.IndexOf("TryEnqueue(", StringComparison.Ordinal));
         Assert.Contains("AppShutdown.Run(viewer, () =>", show, StringComparison.Ordinal);
@@ -78,6 +79,7 @@ public sealed class ScrollRevealWiringTests
         }
         Assert.Contains("viewer.GettingFocus += focusInput;", watch, StringComparison.Ordinal);
         Assert.Contains("viewer.GettingFocus -= focusInput;", unwatch, StringComparison.Ordinal);
+        Assert.Contains("if (AppShutdown.HasBegun)", unwatch, StringComparison.Ordinal);
         Assert.True(unwatch.IndexOf("if (AppShutdown.HasBegun)", StringComparison.Ordinal) <
             unwatch.IndexOf("viewer.RemoveHandler(", StringComparison.Ordinal));
         Assert.Contains("private void Input(object sender, RoutedEventArgs e) => End();", code, StringComparison.Ordinal);
@@ -113,6 +115,7 @@ public sealed class ScrollRevealWiringTests
         Assert.Contains("private void RevealFirstMessage() => reveal.Show(FirstMessage);", code, StringComparison.Ordinal);
         Assert.Contains("RevealFirstMessage();", click, StringComparison.Ordinal);
         // The answer to Apply is its result, whatever the result says: the same text as the last one raises no change.
+        Assert.Contains("ViewModel.ApplySelectedPreset();", apply, StringComparison.Ordinal);
         Assert.True(apply.IndexOf("ViewModel.ApplySelectedPreset();", StringComparison.Ordinal) <
             apply.IndexOf("RevealPresetResult();", StringComparison.Ordinal));
         Assert.DoesNotContain("DispatcherQueuePriority.Low, RevealFirstMessage", code, StringComparison.Ordinal);

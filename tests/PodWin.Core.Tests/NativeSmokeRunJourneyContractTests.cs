@@ -923,9 +923,11 @@ public sealed class NativeSmokeRunJourneyContractTests
         Assert.True(send.IndexOf("Suspend-FailureCapture '", StringComparison.Ordinal) < send.IndexOf("Send-Text $Secret", StringComparison.Ordinal));
         // The capture comes back where the form is gone: after the Run, and after Cancel on the review of the applied preset.
         Assert.Equal(1, Regex.Count(groups, @"Resume-FailureCapture"));
+        Assert.Contains("Assert-NoSecretInWindow $secret 'after the Run'", groups, StringComparison.Ordinal);
         Assert.True(groups.IndexOf("Assert-NoSecretInWindow $secret 'after the Run'", StringComparison.Ordinal) <
             groups.IndexOf("Resume-FailureCapture", StringComparison.Ordinal));
         Assert.Equal(1, Regex.Count(preset, @"Resume-FailureCapture"));
+        Assert.Contains("Assert-ContainerRunCalls $Baseline 'Cancel on the review of the applied preset'", preset, StringComparison.Ordinal);
         Assert.True(preset.IndexOf("Assert-ContainerRunCalls $Baseline 'Cancel on the review of the applied preset'", StringComparison.Ordinal) <
             preset.IndexOf("Resume-FailureCapture", StringComparison.Ordinal));
         Assert.Equal(2, Regex.Count(code, @"Resume-FailureCapture"));
