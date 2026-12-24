@@ -38,12 +38,13 @@ public sealed partial class NativeSmokeRuntimeTests
         function New-Part($Bounds, [bool] $Enabled = $true) {
             [pscustomobject]@{ Current = [pscustomobject]@{ BoundingRectangle = $Bounds; IsEnabled = $Enabled } }
         }
-        # A dialog that is in the tree and whose content was never laid out: its scrolling area holds nothing and its button has no bounds.
+        # A dialog that is in the tree and whose content was never laid out: it was made and its popup opened, its scrolling area holds
+        # nothing and its button has no bounds.
         function Set-StuckDialog {
             $scroll = [pscustomobject]@{}
             $scroll | Add-Member -MemberType ScriptMethod -Name FindAll -Value { param($Scope, $Condition) @() }
             $script:page = @{
-                ImagePullDialog = [pscustomobject]@{}
+                ImagePullDialog = [pscustomobject]@{ Current = [pscustomobject]@{ ItemStatus = 'created+opened' } }
                 ImagePickerScroll = $scroll
                 ImagePullStart = New-Part ([System.Windows.Rect]::Empty)
                 ImagesPullOpenButton = New-Part ([System.Windows.Rect]::new(943, 163, 100, 33))
@@ -95,7 +96,7 @@ public sealed partial class NativeSmokeRuntimeTests
         var result = document.RootElement;
         Assert.Equal(2, result.GetProperty("Presses").GetInt32());
         Assert.Equal(
-            ["NOTE: ImagePickerOpenRetry; Phase=a pull is remembered as recent; Dialog=present; Content=0; Review=Empty; Opener=enabled=True"],
+            ["NOTE: ImagePickerOpenRetry; Phase=a pull is remembered as recent; Dialog=present; Stages=created+opened; Content=0; Review=Empty; Opener=enabled=True"],
             result.GetProperty("Notes").EnumerateArray().Select(note => note.GetString()));
         Assert.Equal("", result.GetProperty("Failure").GetString());
         Assert.DoesNotContain("ImagePickerOpenFailed", run.Error, StringComparison.Ordinal);
@@ -130,8 +131,8 @@ public sealed partial class NativeSmokeRuntimeTests
             .Where(line => line.StartsWith("ImagePickerOpenFailed;", StringComparison.Ordinal));
         Assert.Equal(
             [
-                "ImagePickerOpenFailed; Phase=a pull is remembered as recent; Dialog=present; Content=0; Review=Empty; Opener=enabled=True",
-                "ImagePickerOpenFailed; Phase=a phase  with a break; Dialog=absent; Content=none; Review=none; Opener=enabled=True"
+                "ImagePickerOpenFailed; Phase=a pull is remembered as recent; Dialog=present; Stages=created+opened; Content=0; Review=Empty; Opener=enabled=True",
+                "ImagePickerOpenFailed; Phase=a phase  with a break; Dialog=absent; Stages=<unavailable>; Content=none; Review=none; Opener=enabled=True"
             ],
             lines);
     }
@@ -157,7 +158,7 @@ public sealed partial class NativeSmokeRuntimeTests
             "Timed out waiting for the Safe starters list in the Pull image dialog.",
             document.RootElement.GetProperty("Failure").GetString());
         Assert.Equal(
-            "ImagePickerOpenFailed; Phase=a pull is remembered as recent; Dialog=present; Content=<unavailable>; Review=none; Opener=none",
+            "ImagePickerOpenFailed; Phase=a pull is remembered as recent; Dialog=present; Stages=<unavailable>; Content=<unavailable>; Review=none; Opener=none",
             Assert.Single(
                 run.Error.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries),
                 line => line.StartsWith("ImagePickerOpenFailed;", StringComparison.Ordinal)));

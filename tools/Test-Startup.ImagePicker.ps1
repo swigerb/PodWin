@@ -30,11 +30,13 @@ function Open-ImagePickerDialog {
     }
 }
 
-# What the dialog and the page show while the dialog has not come: whether the dialog is in the tree, how many elements its scrolling area
-# holds (none while its content was never laid out), where its Review pull button is (empty while it was never laid out), and whether
-# Pull image… could be pressed. A part that can't be read says so.
+# What the dialog and the page show while the dialog has not come: whether the dialog is in the tree, how far its opening got (the dialog
+# says it in its status: created, opened, loaded), how many elements its scrolling area holds (none while its content was never laid out),
+# where its Review pull button is (empty while it was never laid out), and whether Pull image… could be pressed. A part that can't be
+# read says so.
 function Get-ImagePickerOpenReport {
     $dialog = Get-UiDiagnosticValue { if (By-Id 'ImagePullDialog') { 'present' } else { 'absent' } }
+    $stages = Get-UiDiagnosticValue { $element = By-Id 'ImagePullDialog'; if ($element) { $element.Current.ItemStatus } }
     $content = Get-UiDiagnosticValue {
         $scroll = By-Id 'ImagePickerScroll'
         if ($scroll) {
@@ -50,7 +52,7 @@ function Get-ImagePickerOpenReport {
         $element = By-Id 'ImagesPullOpenButton'
         if ($element) { "enabled=$($element.Current.IsEnabled)" } else { 'none' }
     }
-    "Dialog=$dialog; Content=$content; Review=$review; Opener=$opener"
+    "Dialog=$dialog; Stages=$stages; Content=$content; Review=$review; Opener=$opener"
 }
 
 function Close-ImagePickerDialog {

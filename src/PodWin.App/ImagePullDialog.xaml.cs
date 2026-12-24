@@ -39,6 +39,9 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     private bool noticeLayoutAttached;
     private bool firstUseShown;
     private bool disposed;
+#if PODWIN_UI_SMOKE
+    private string stages = "";
+#endif
 
     public ImagePullDialog(ImagePullViewModel viewModel, ImagePickerViewModel picker, SessionSwitchViewModel sessionSwitch)
     {
@@ -57,7 +60,23 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
         Picker.PropertyChanged += Picker_PropertyChanged;
         Picker.RowChanged += Picker_RowChanged;
         Picker.TagRowChanged += Picker_TagRowChanged;
+#if PODWIN_UI_SMOKE
+        NoteStage("created");
+        DialogBody.Loaded += (_, _) => NoteStage("loaded");
+#endif
     }
+
+#if PODWIN_UI_SMOKE
+    // How far the opening of the dialog got, for the scenarios: the dialog was made, its popup opened, its content was laid out and loaded,
+    // and it closed. A dialog that is in the tree and never came says which of them it never reached.
+    private void NoteStage(string stage)
+    {
+        if (stages.Split('+').Contains(stage))
+            return;
+        stages = stages.Length == 0 ? stage : stages + "+" + stage;
+        AutomationProperties.SetItemStatus(this, stages);
+    }
+#endif
 
     public ImagePullViewModel ViewModel { get; }
 
@@ -186,6 +205,9 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
 
     private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
     {
+#if PODWIN_UI_SMOKE
+        NoteStage("opened");
+#endif
         ApplyActionButtons();
         if (GetTemplateChild("CommandSpace") is FrameworkElement row && buttonRow is null)
         {
@@ -211,6 +233,9 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
 
     private void Dialog_Closed(ContentDialog sender, ContentDialogClosedEventArgs args)
     {
+#if PODWIN_UI_SMOKE
+        NoteStage("closed");
+#endif
         Detach();
         announceTimer.Stop();
     }
