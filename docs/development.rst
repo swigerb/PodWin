@@ -46,13 +46,23 @@ has an SDK product path: no UI or App caller exists, ``EnableGpu`` is false, and
 only through the CLI route above (``volume create --driver vhd``). Consent and ownership
 gates remain unchanged.
 PodWin can read one on-demand, session-wide resource usage snapshot of the running
-containers in the exact PodWin session after consent. This is a single
-snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that
-are not reported are shown as "Not reported". Open Watch session events from the
-session status flyout in the title bar. Choose Start watching in the dialog to
-start the stream; events from before Start are not available. If the stream ends
-or fails, or the PodWin session or owner changes, the dialog marks the watch
-disconnected and the timeline incomplete.
+containers in the exact PodWin session after consent. Live usage is a
+separate switch in that dialog. It is off by default, asks its own consent, and
+repeats the same read about every 2 or 5 seconds only until you stop it, close the
+dialog, minimize the window, change the session or give no input for 10 minutes, or until
+a reading fails; runtime metrics that are not reported are shown as "Not reported". WSLc has no
+stats stream, so live usage repeats the finite read: the next one starts one
+interval after the previous one ended, a turn that finds another owner operation
+running is skipped, and a reading that
+takes longer than 30 seconds fails. Open Watch
+session events from the session status flyout in the title bar. Choose Start
+watching in the dialog to start the stream; events from before Start are not
+available. Pause stops showing events, not reading them: the stream keeps
+running, new events are held (the same 100-event limit applies, and dropped
+events are counted and named) and counted on the Resume button. Stop, a stream
+that ends, or a changed session ends the pause and shows what was read. If the
+stream ends or fails, or the PodWin session or owner changes, the dialog
+marks the watch disconnected and the timeline incomplete.
 An installed CLI alone does not guarantee healthy WSL components.
 
 Core's ``RuntimeCapabilities.Evaluate`` returns operation routes (CLI or SDK owner)
@@ -297,7 +307,11 @@ it. Only a confirmed Delete, Create network, Connect or Disconnect review dispat
 images on every read, never fails a read, and can be used with ``-MinimumSize``.
 ``tools\Test-Startup.ps1 -LargeInventory`` times three filters (a UIA-observed
 upper bound) and checks that an unchanged refresh keeps the list scroll offset,
-keyboard focus, and selection on Containers and Images.
+keyboard focus, and selection on Containers and Images. On Images it also compares
+the heights of two different rows that show unknown usage. Where the list shows
+only about one row at a time, as at 200% text in the smallest window, it scrolls
+the list in steps of 10% and looks again until it has seen two different rows
+whole. A row that the edge of the list cuts off is never measured.
 At the smallest window the selection area that opens under the Containers list
 makes the list lower and leaves its scroll offset, so the selected row could
 slide below the visible part. The page looks at the list before the selection
@@ -434,7 +448,7 @@ scenario captures only the PodWin window when evidence is requested, invokes
 markers, exit code zero, no crash dialog, and no remaining windows. It runs alone
 and rejects ``-Maximize``.
 
-``-MinimumSize`` resizes the window to the app's 900 x 640 effective minimum and visits every destination. On each one it measures the page region from the bottom of the page header (the wrapped page description, or an open shell notice block) to the top of the status row. The **WSLc session** flyout is closed for this measurement, and the page region must exceed half the window height. The script then opens the flyout, requires its bounds to lie inside the window, and requires the session picker and every visible flyout action button to fit inside it. Hidden actions are skipped, and at least one action button must be visible. With the flyout closed, every enabled interactive control (buttons, combo boxes, edit boxes, check boxes, links, tabs, list and data items, radio buttons, toggles) must have nonzero bounds fully inside the window and its scroll viewport, scrolling into view where possible. ``-PseudoLocale`` runs the same check.
+``-MinimumSize`` resizes the window to the app's 900 x 640 effective minimum and visits every destination. On each one it measures the page region from the bottom of the page header (the wrapped page description, or an open shell notice block) to the top of the status row. The **WSLc session** flyout is closed for this measurement, and the page region must exceed half the window height. Every line that the page description wraps to takes room from that region, and the pseudo-locale at 200% text wraps a description of 104 English characters to four lines, because its closing run of tildes can't break, so the shell descriptions stay short (``LocalizationTests`` caps them). The script then opens the flyout, requires its bounds to lie inside the window, and requires the session picker and every visible flyout action button to fit inside it. Hidden actions are skipped, and at least one action button must be visible. With the flyout closed, every enabled interactive control (buttons, combo boxes, edit boxes, check boxes, links, tabs, list and data items, radio buttons, toggles) must have nonzero bounds fully inside the window and its scroll viewport, scrolling into view where possible. ``-PseudoLocale`` runs the same check. When evidence is requested it also requires, in Light and in Dark, the empty-state title of Agent Sandboxes: on the first screen at normal text; at larger text the card **Agent connection** fills the window, so the harness scrolls to the title, as a person does, and requires it whole in the window.
 It runs alone except with ``-AgentSandboxes``, ``-LargeInventory``, or ``-Volumes``.
 It rejects ``-Maximize``.
 ``-ImagePull`` reuses ``--native-smoke-owned-session``: after create and observe it rediscovers and connects to ``UI smoke``, proves picking ``PodWin`` keeps that connection and inventory with no dispatch, declines **Switch session**, and then confirms the switch to ``PodWin``. The selected switch target is restored after Cancel, and both switch dialogs require the session flyout to be absent. It opens **Pull image…** on Images and cancels that dialog with no dispatch. It then reopens the dialog, enters one synthetic reference, and continues. The consent dialog that follows is declined with no dispatch, then confirmed. It requires the completion status, the exact ``owned:image-pull`` dispatch, and, after the Refresh the status asks for, the synthetic image on screen inside the list. The fake stands in for the SDK pull owner and accepts only a few fixed references. It then pulls a synthetic reference whose next list read fails once, and requires the failed-refresh result described below. It pulls a synthetic failing reference and requires the exact error result, the exact ``owned:image-pull-fail`` dispatch and no completion text, and pulls a synthetic cancelable reference, invokes Cancel pull and requires the exact cancellation result and the ``owned:image-pull-cancel`` dispatch; after a final Refresh neither image is listed. It runs alone.
@@ -447,7 +461,10 @@ Seven scenarios check the result of an operation whose list read fails once: ``-
 inventory read on its own, reports WSLc client 3.1.0 (the first version that creates a volume) and runs alone except with ``-MinimumSize``. It connects to the fake session, verifies
 that opening Volumes dispatches nothing, then uses the explicit Refresh to read
 the synthetic multirow inventory and its container-usage read.
-It then selects the last whole row, puts the keyboard focus on its actions button,
+It then selects the last whole row (UI Automation reports only the part of a row
+that shows, so the step takes the last row that is as high as the highest one on
+screen and has its actions button in view, not the row that the list cuts off),
+puts the keyboard focus on its actions button,
 resizes the window to the other row layout and back with the helper that checks
 the bounds, and after each change requires that the same row is selected, the
 same button has the focus and the row is wholly in view, with no runtime call
@@ -456,6 +473,7 @@ is open, and the window that began returns the columns. At 150% text and above
 no window that the display holds changes the layout, so the step checks the
 resize within the stacked rows and prints a note; at smaller text a layout that
 never changes fails the step. A maximized window skips it.
+Before the layout checks, ``Assert-PinnedInventory`` scrolls the inventory list to its midpoint and takes the row nearest the middle. In a list that shows hardly more than one row, as at 200% text in the smallest window, the edge of the list can cut that row, and UI Automation reports only the part that shows, so the harness scrolls the row into view, as a person does, before it asks for the cells of the row.
 It verifies that Delete is disabled with an in-use reason for the referenced
 volume. In Dark it opens Delete for an unused volume, verifies the localized
 title, exact volume, driver, session, zero container count, and Cancel as the
@@ -495,13 +513,15 @@ alone except with ``-MinimumSize``. Only a confirmed Delete or a confirmed Creat
 the ``volume remove`` command and the ``volume create`` commands above, each once.
 Four scenarios also listen for ``LiveRegionChanged``, the event a screen reader turns into speech. A ``TextBlock`` never raises it, so ``LiveText`` raises it for a status line (``docs/accessibility.rst``). A PowerShell script block can't run on the thread that delivers the event, so ``tools\Test-Startup.LiveRegions.ps1`` compiles a small UI Automation listener that records the id and name of each event in the window. A journey starts one listener, shares it between its checks, and stops it in a ``finally``; the journey's own announcement is the proof that this listener hears, so a silent check can't pass with a dead one. Each check waits at most ``-TimeoutSeconds`` for the announcement, then 1.5 seconds more to prove that nothing is announced twice. A check for silence waits that long too, before the next button is pressed, so that pressing quickly can't cancel a line that was about to speak. ``-OwnedSession`` leaves Networks and returns, requires that ``NetworksStatus`` and the other Networks status lines, which still show their old text, announce nothing, and then presses the **Copy ID** of a network endpoint on the same listener and requires one announcement of the copy result from ``NetworksCopyStatus``. After the network Delete and its recovery from a failed refresh, it types a filter while the result is still open, on a second listener, and requires one announcement of the changed count from ``NetworksStatus``, because a filter is no read. ``-Volumes`` reads the list and requires one announcement of the snapshot from ``VolumesInventoryCount``, with the text that is on screen, no result banner being open; it then deletes the volume with a failed refresh and requires that the stale and failed texts of ``VolumesInventoryStatus`` and everything from ``VolumesInventoryCount`` stay silent while the result banner reports the read, before **Refresh inventory** is pressed and after it. The listener then stays for the Create volume part, which has its own checks, and the journey ends with a filter that it types while the result of the last Create is still open; it requires one announcement of the changed count from ``VolumesInventoryCount``, and PodWin is closed while that line waits. ``-DialogGeometry`` opens image details in each theme and requires one announcement of the loaded status from the **Overview** tab, none from the two tabs that are not shown, and none when another tab is shown; it passes only if the status is read whichever of ``ContentDialog.Opened`` and the content's ``Loaded`` event comes first. ``-SandboxDestinations`` requires one announcement of the error for a rejected destination. ``-AgentSandboxes`` doesn't listen, but it reads the retained-storage notice from the ``InfoBar`` message instead of a text block. The checks run with the rest of each scenario, so the QA VM runs them at Text200 and HighContrastText200 as well. They show that the event is raised; they don't show what Narrator says, and an ``InfoBar`` announces through a different UI Automation event that they don't listen for.
 ``-AgentSandboxes`` launches ``--native-smoke-agent-sandboxes-populated`` and visits the three fixed fake cards in Light and Dark. It requires all deadline captions, the exact 64-character container-ID copy names, adjacency between each visible container ID and its copy button at the native rasterization scale without overlapping the TTL pill or Kill Switch, and the focus-only Tab order from sandbox copy to container copy to Kill Switch. It also requires each card's Kill Switch tag as visible text under the button, and the same tag in the button's description. It scrolls to the tag first, as a person would, then measures the tag and the button together; a gap of less than one physical pixel counts as touching, and a failure names each condition that failed (``TagText``, ``ButtonHelp``, ``TagBounds``, ``TagInView``, ``ButtonBounds`` or ``TagBelowButton``). It never invokes Copy or Kill Switch and requires zero runtime dispatch. It runs alone except with ``-MinimumSize`` or ``-PseudoLocale`` and rejects ``-Maximize``.
+
+``-SandboxDestinations`` launches ``--native-smoke-sandbox-destinations``, requires the two seeded destinations of the sandbox section of Settings in order, and requires that invalid entries, a wildcard canceled with Escape and an exact host canceled with Enter save nothing. It then confirms ``registry.npmjs.org``. The new row is the last of the list. At 100% text a person sees it at once, so the harness does not scroll, and a row below the visible part fails. At larger text the list lies below the visible part of Settings, and the page does not scroll to the new row, which is a fault of the app. So the harness scrolls to the row, the way a person does, and leaves the focus where it is instead of moving it to **Remove**. It then requires the row exactly once, with its name and its **Remove** button whole inside the visible part of the window. A failure prints how many names it found and how many of them were whole. It removes the row and requires that the smoke trace records only the counts 3 and 2.
 ``-AgentSandboxKill`` launches ``--native-smoke-agent-sandboxes-kill`` with two fixed fake cards. In Light it requires each row's Kill Switch tag as visible text and in the button description, then leaves the focused Kill Switch action uninvoked or cancels it and verifies that no dispatch occurs. In Dark it confirms exactly that row by keyboard, requires the row to disappear with the shipped stop-only status, and requires the exact ``agent:sandbox:stop:<id>`` trace. It then confirms the second row, whose synthetic stop fails; that card and its honest failure status must remain, and the trace must end in the exact ``agent:sandbox:stop-fail:<id>`` attempt with no Destroy dispatch. It runs alone and rejects ``-Maximize``.
 ``-AgentSandboxMcpEnable`` launches ``--native-smoke-agent-sandboxes-mcp-enable`` with the listener Disabled and no sandboxes. In Light the harness reads the connection card's three configuration actions without invoking them (off, with the reason in their description and the note), declines **Enable MCP for this launch**, and requires no fake dispatch and the Disabled badge to remain. In Dark it confirms the same dialog, requires the synthetic client configuration on screen and the three configuration actions on with the validity note, and records exactly ``agent:mcp:enable``. It requires the result line to say, once, that a configuration from an earlier launch no longer works, and the notice on the connection card to have its title, a period and that sentence as its accessible name. It then disables the listener and requires the Disabled badge, no client configuration, no notice, and exactly ``agent:mcp:disable`` as the final dispatch. The fake listener has process-only state: a fresh launch starts Disabled even if an earlier in-memory settings snapshot was Enabled, so saved preferences and prior consent never start it. The clipboard of the NativeSmoke build is a fake that accepts only the synthetic configuration texts, and no journey invokes a configuration action. It runs alone and rejects ``-Maximize``.
 ``-AgentOperationConsent`` launches ``--native-smoke-agent-operation-consent`` and routes synthetic Create, Execute, and Destroy requests through the shipped presentation consent service. It verifies each operation, exact sandbox configuration summary, and the exact Execute argv, observes Cancel as the default focus, and cancels all three without recording an operation. The Destroy dialog must show its tag above the fields and in the description of the primary action, and Cancel must carry no description; the Create and Execute dialogs must show no tag and no description. A primary action without its description fails with a message that lists what UI Automation shows for each primary button (name, description, and the count that NativeSmoke writes when the app described that button) and for the dialog. It then confirms one Create and requires exactly one fake operation. The scenario creates no sandbox, listener, process, or network resource; the recorded count is exposed in the NativeSmoke status text. It runs alone and rejects ``-Maximize``.
 ``-RetainedStorage`` launches ``--native-smoke-retained-sandbox-storage`` with five fixed retained-data cards at the app's minimum size. In Light and Dark it verifies C, A, B, D, E ordering; exact sizes, paths, actions, and focus order; D (**In use**) and E (**Can't verify**) offer no Remove action and E shows its link detail; each Remove action's tag as visible text inside the window and in its description, and no tag for D or E; and the section screenshots. It verifies that Enter cancels the A consent by default with no removal, with the tag above the fields and in the description of the primary action, and no description on Cancel. A primary action without its description fails with the same message, which lists what UI Automation shows for each primary button and for the dialog. Then Dark confirmation removes only A with the exact ``retained:acquire``/``retained:delete`` trace and a verified 3.00 GB result. It also verifies the registered refusal for C, B's honest partial result, and the exact fake dispatch with no additional calls. The dialog and page are captured as ``retained-storage-consent-<theme>.png`` and ``retained-storage-<theme>.png`` when an evidence directory is supplied. The folder text follows the channel: ``%LOCALAPPDATA%\PodWin.Sandboxes.Direct\<id>`` in the Direct build and ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store\<id>`` in the Store build. The scenario runs alone and rejects ``-Maximize``.
 ``-CommandPalette`` drives the default fake runtime by keyboard only, with no launch argument. It sends ``SendInput`` only to the launched PodWin window after verifying it is foreground, and fails if Windows declines the foreground request. Ctrl+K opens the palette, and it checks the Pages group header and the Ctrl+1 shortcut name on the first result. Filtering "Volumes" narrows it to one result with its Ctrl+3 shortcut name, and Enter navigates to Volumes. Focusing the title-bar search button and pressing Space reopens the palette; Down moves keyboard focus to the Images result, and Esc restores focus to that button. It asserts zero runtime dispatch. It runs alone except with ``-PseudoLocale``. Narrator is not covered.
 ``-AccessKeyTips`` presses Alt only after the launched window is confirmed foreground. It enumerates the process's visible top-level Win32 windows with ``EnumWindows``, excludes tooltips and the main window, and requires each access-key popup for C, I, V, N, E, 8, and S to lie inside the main window. It checks every visible destination in Light and Dark at 1280 x 800 effective pixels, 900 x 640, and maximized, sends Esc to dismiss every set, then proves that those Alt+letter routes still select their destinations. It is also called after the right-to-left launch in ``-TitleBar``. It requires zero runtime dispatch, and high-contrast runs can combine it with ``-ExpectHighContrast``. It runs alone and rejects ``-Maximize``.
-``-DialogGeometry`` sizes the window to the app minimum and, in Light and again in Dark (switched through Settings), opens every dialog the default fake runtime reaches without mutation consent: the command palette (Ctrl+K, foreground-gated Esc), the user guide three times per theme, the read-only connection consent, container details on the **Overview**, **Inspect**, and **Logs** tabs, image details on all five tabs, the pull-unavailable warning, and View logs. The connection consent requires the session flyout to be absent when its primary button first appears. In the Dark pass, once connected, it filters the palette for "smoke-web", requires the Containers group header, and captures ``command-palette-groups-Dark.png``. The guide gates selected-item initial focus for 500 ms, Tab to the text, Shift+Tab back, and Down to Getting started. Image details are exercised on all five tabs rather than skipped, and the image-pull check opens the unavailable warning, verifies its visible title and message, requires a disabled Pull button, cancels with focus restoration, and records no dispatch. By UI Automation bounding rectangles it asserts that each dialog lies inside the window client, that its text boxes, tab strip, lists and buttons are on screen and horizontally contained in the dialog content, and that the primary and close buttons are visible. Container and image headers and SelectorBars are checked at minimum size, after resizing to a 1280 x 1000 effective-pixel target scaled by the rasterization scale and clamped to the monitor work area, and after restoring the exact original bounds and position. If no larger size fits, the harness skips the cycle and writes a ``DialogResizeSkipped`` line instead of passing; the scroll check runs only when the dialog host has a vertical range, and either pinned region may move at most 1 px. It then closes each dialog and confirms focus returns to the opener. It also captures the launched window with ``PrintWindow(PW_RENDERFULLCONTENT)`` and requires the dialog background to have mean luminance of at least 0.80 in Light and at most 0.30 in Dark. Session create, terminate, network read, and exit consent are skipped because they need mutation consent or a PodWin-owned session. It asserts the expected reads at every step and no other runtime dispatch. It runs alone and rejects ``-Maximize``.
+``-DialogGeometry`` sizes the window to the app minimum and, in Light and again in Dark (switched through Settings), opens every dialog the default fake runtime reaches without mutation consent: the command palette (Ctrl+K, foreground-gated Esc), the user guide three times per theme, the read-only connection consent, container details on the **Overview**, **Inspect**, and **Logs** tabs, image details on all five tabs, the pull-unavailable warning, and View logs. The connection consent requires the session flyout to be absent when its primary button first appears. In the Dark pass, once connected, it filters the palette for "smoke-web", requires the Containers group header, and captures ``command-palette-groups-Dark.png``. The guide gates selected-item initial focus for 500 ms, Tab to the text, Shift+Tab back, and Down to Getting started. Image details are exercised on all five tabs rather than skipped, and the image-pull check opens the unavailable warning, verifies its visible title and message, requires a disabled Pull button, cancels with focus restoration, and records no dispatch. By UI Automation bounding rectangles it asserts that each dialog lies inside the window client, that its text boxes, tab strip, lists and buttons are on screen and horizontally contained in the dialog content, and that the primary and close buttons are visible. Container and image headers and SelectorBars are checked at minimum size, after resizing to a 1280 x 1000 effective-pixel target scaled by the rasterization scale and clamped to the monitor work area, and after restoring the exact original bounds and position. If no larger size fits, the harness skips the cycle and writes a ``DialogResizeSkipped`` line instead of passing; the scroll check runs only when the dialog host has a vertical range, and either pinned region may move at most 1 px. It then closes each dialog and confirms focus returns to the opener. It also captures the launched window with ``PrintWindow(PW_RENDERFULLCONTENT)`` and requires the dialog background to have mean luminance of at least 0.80 in Light and at most 0.30 in Dark. Session create, terminate, network read, and exit consent are skipped because they need mutation consent or a PodWin-owned session. After View logs in each theme it clears the container selection with its own button, requires the selection area to be gone, and requires the container list not to be lower and to use the room that the area leaves: it is taller, or, at larger text only, it had no room to use, as at 200% text in the smallest window, where the list is one row high before and after and shows all of its rows. At 100% text the list must grow. It asserts the expected reads at every step and no other runtime dispatch. It runs alone and rejects ``-Maximize``.
 ``-PseudoLocale`` launches with ``--native-smoke-pseudo-locale``, which sets ``ApplicationLanguages.PrimaryLanguageOverride`` to ``qps-ploc`` before any UI, only in the NativeSmoke build. NativeSmoke generates ``Strings\qps-ploc\Resources.resw`` from the canonical en-US file with ``tools\New-PseudoLocale.ps1`` (accented letters, about 40 percent longer, ``[...~~~]`` markers, format placeholders such as ``{0}`` kept, ``.AccessKey`` values untouched). The generated file is ignored by git and never enters the Direct or Store PRI. At the minimum window size it visits every destination and asserts that the navigation item and page title carry the markers, that key controls are on screen and inside the window, and that no runtime dispatch occurs beyond the expected reads. The flyout's session picker and every visible action button must fit inside the flyout even under pseudo text, and the wrapped page description must stay fully visible. On Images it also opens the image details from the row menu and, once they are closed, checks the row itself with the pseudo text: name, ID and actions whole and in reading order, no squeezed cell and no overlap, and the other fields opening with their pseudo-localized labels. Volumes checks its rows the same way under ``-Volumes -PseudoLocale``. It runs alone except with ``-AgentSandboxes``, ``-CommandPalette``, or ``-ContainerDetails`` and rejects ``-Maximize``.
 ``-OffscreenPlacement`` launches with ``--native-smoke-offscreen-placement``, which seeds the in-memory settings (NativeSmoke build only) with a saved window placement at (20000, 15000) on a nonexistent monitor. It simulates a monitor change without touching display settings, and asserts through Win32 (``GetWindowRect`` and ``GetMonitorInfo``, in physical pixels) that the window opens fully inside one monitor's work area at no less than the 900 x 640 effective minimum for its DPI. It runs alone and then requires the normal clean close.
 ``-TitleBar`` proves the custom title bar natively. With PodWin foreground it captures the title text region with ``PrintWindow`` and records its contrast, then activates a small harness-owned window (closed afterward), requires PodWin to lose the foreground, and requires the title contrast to drop (inactive dimming) and to return on reactivation. After a clean close it launches a second run with ``--native-smoke-rtl`` (NativeSmoke build only; sets the window content ``FlowDirection`` to ``RightToLeft``) and requires, through UI Automation, that the back button, pane toggle, icon and title mirror in order, the session button moves left of search, and neither overlaps the other or the system caption buttons. The RTL pass also runs the access-key-tip bounds check on every visible destination. Both runs require the normal clean close. It runs alone and rejects ``-Maximize``. The title bar alignment gate also runs in the ``-MinimumSize``, ``-PseudoLocale`` and ``-Maximize`` layouts and after each ``-TitleBar`` pass. At 100% text size, it requires the search pill to use its 240–360 DIP label state at 1140 DIP and wider and its 40 DIP icon-only state below 1140; the threshold scales with text size up to 2280 DIP. The search and session centers must be within 3 px of the bar center; the session trailing edge must remain 16 ± 2 DIP before the caption buttons; the native non-client report must place both controls in Passthrough while retaining a Caption region at least 48 DIP wide; and the session flyout right edge must stay at that same caption-relative offset inside the minimum window. The existing bar, caption, back, toggle, icon and title geometry gates still apply (a hidden back button is logged, not silently passed). The default run's theme loop also gates caption glyph contrast: it captures the Minimize caption button through ``PrintWindow`` into ``caption-<theme>.png`` and requires at least four stroke pixels at least 0.25 luminance away from the button background (darker in Light, lighter in Dark), sampled inside a 6 px inset so one window-edge pixel cannot pass. If PrintWindow yields no usable capture, the run fails and reports that native pixel evidence is unsupported on the host. ``-ExpectDisplayScale <s>`` works with every scenario except ``-CrashPreview`` (which ignores it) and, right after launch, fails before the scenario checks unless the native RasterizationScale is within 0.01 of ``<s>``. Owners record title bar evidence at 1.0, 1.25, 1.5, 1.75 and 2.0, for example ``tools\Test-Startup.ps1 -TitleBar -ExpectDisplayScale 1.5 -EvidenceDirectory <dir>``. ``-ExpectTextScale <s>`` (within 0.01) and ``-ExpectHighContrast`` likewise fail right after launch when the native TextScale differs or HighContrast is not True (a missing field fails); the harness never changes either setting, so set them in Windows Settings first. Every run prints a ``MEASURED: environment HighContrast=... TextScale=... RasterizationScale=...`` line, and under high contrast the dialog background luminance and caption glyph contrast checks print ``SKIPPED (high contrast)`` because system colors invalidate them.
@@ -515,6 +535,8 @@ tests so a new host requires an explicit policy and test update.
 
 ``-MissingGuide`` proves the user guide's read-failure state without a special build or launch argument. It copies the compiled NativeSmoke payload into a fresh ``PodWinMissingGuide-<id>`` directory under the user's temporary folder (acquired by an atomic move; any link or reparse point in the payload is refused), deletes only the copy's ``docs\user-guide.rst``, checks that ``PodWin.dll`` and the executable match the source by SHA-256, reruns the payload gate on the copy, and launches it. In Light and Dark it opens the guide and requires the read-failure status inside the dialog, initial keyboard focus on the footer Close button, and Tab and Shift+Tab stops that stay inside the dialog and never land on the empty section list or guide text. It captures ``user-guide-missing-focus-<theme>.png`` and dialog backgrounds, closes with Esc, requires focus back on the guide link, and asserts no runtime dispatch. The source payload is never modified, and only the owned copy is removed afterward. It runs alone and rejects ``-Maximize``.
 ``-CrashPreview Saved|Unavailable`` runs the NativeSmoke-only crash dialog before any WinUI startup. ``Saved`` writes a redacted fixture entry, verifies the displayed payload path, the **Open diagnostics folder** and **Close** buttons, and the default-safe copy, captures the dialog, then chooses Close so Explorer never opens. ``Unavailable`` verifies the exact storage remediation and a single Close button, then sends Esc while the dialog is foreground. Both require exit code 1. ``Saved`` acquires a fresh fixture directory by an atomic move and fails closed if ``NativeSmokeCrashPreview`` already exists; ``Unavailable`` never touches it. The compiled payload gate rejects ``NativeSmokeCrashPreview`` from production assemblies.
+
+A crash of the NativeSmoke build says what crashed it. Every run except ``-CrashPreview`` names a new file in ``PODWIN_SMOKE_CRASH_RECORD`` before it launches PodWin, and ``NativeSmokeCrashRecord`` (NativeSmoke build only, rejected from production assemblies by the payload gate) writes one line to it before the crash dialog opens: the exception type, its HRESULT, the inner types, the message that WinUI reports with it, and the stacks. The build runs fakes, so the record holds PodWin's own exception and nothing of a user. The crash dialog keeps the process alive, so the harness checks for the record in every wait (``Assert-Running``) and fails at once with ``PodWin crashed during <phase>`` and the first frames of the stack, instead of waiting for a later symptom. A failure record (``failure.json``) of any run carries the whole redacted record as ``PodWinCrash``, and the run removes the file when it ends.
 
 After restoring the app for ``win-x64``, use built-in Windows PowerShell UIA on an
 unlocked interactive Windows desktop. PowerShell 7 (``pwsh`` on PATH) is also
@@ -809,23 +831,21 @@ seconds in any case (RevealWindow in src\PodWin.Presentation). When a native
 smoke scenario times out waiting for a result to be in view, it prints what its
 last reading saw and where the viewer was scrolled to.
 
-A person who takes over ends the window. So does a key, a click or the wheel in
-the viewer, and so does a focus move into it that an input device makes, such as
-Tab or Shift+Tab from the navigation pane or an access key: WinUI scrolls the
-element that gets the focus into view, and the bar must not scroll it away again.
-The bar listens to GettingFocus on the viewer, which bubbles, and asks
-ScrollRevealGuard.IsPersonsFocusMove (src\PodWin.Presentation) with what the event
-says. A programmatic move is never the person's. The app's own moves that ask for
-a keyboard or pointer state report an input device too, such as the focus that
-FocusRestorer.Restore gives back to the opener of a dialog, which keeps the
-keyboard state. They run inside AppFocus.Moving (AppFocusMoves in
-src\PodWin.Presentation), so a result that opens while the focus returns is still
-revealed, and a test fails when other code moves the focus with such a state
-outside it. Focus that Narrator, Voice Access or another tool moves through UI
-Automation is programmatic and reports no input device, like the Focus() calls
-that the app makes with FocusState.Programmatic. Nothing in the event tells the two
-apart, so those moves keep the reveal until the window runs out
-(``docs\accessibility.rst``).
+A person who takes over ends the window: a key or a click anywhere in the window,
+or the wheel in the viewer. The bar listens for the key and the click at the root of
+the window (XamlRoot.Content), also after a control handled them, the way
+NetworksPage counts the input of a person. So Tab or Shift+Tab from the navigation
+pane or the list, an access key and a click end it before WinUI scrolls the element
+that gets the focus into view, which the bar must not scroll away again. The bar
+does not listen to GettingFocus. Its InputDevice is the last input device that a
+person used, not the device of that move, and WinUI's own moves keep the focus state
+of the old focus when the focused element is collapsed, disabled or removed, so a
+rule built on it ended the reveal of a result that a refresh had just changed. A
+dialog is a popup outside the root and has a viewer of its own. Focus that Narrator,
+Voice Access or another tool moves through UI Automation is a programmatic move,
+like the Focus() calls that the app makes with FocusState.Programmatic, and it
+raises no key or click. Nothing tells the two apart, so those moves keep the reveal
+until the window runs out (``docs\accessibility.rst``).
 
 The Run form brings the message under the field that a person works in, and the
 result of a preset action, into view in the same way, with a shorter window
@@ -850,6 +870,21 @@ bar that has not loaded can't be measured. So a bar that loads with a result
 raises ResultChanged, and the Images page measures the result again and gives
 it the room that it needs. The image pull scenario leaves for Settings while the
 failed pull is open and requires the same framing when Images is shown again.
+A result that opens while the page settles is measured in a layout that is not
+final, and the toolbar above it can grow afterwards without the result changing
+size. So the bar looks again for as long as it reveals, and raises ResultChanged
+whenever what the result needs is no longer what the page was told
+(ImagesVerticalBudget.SpaceChanged in src\PodWin.Presentation). The page also
+follows the size of its toolbar, so that the cap never stays at what an earlier
+layout needed.
+
+The header of an inventory list copies the widths of its columns from the first row
+that shows columns. A stacked row doesn't lay out its columns, and a row that was
+switched to columns a moment ago hasn't laid them out yet: such a row can report an
+infinite width, and GridLength refuses it. That exception closed PodWin from a
+SizeChanged handler when a window grew wide at 200% text. InventoryColumnHeaders
+skips a stacked row, and copies a width only when
+InventoryRowLayout.IsUsableColumnWidth (src\PodWin.Presentation) accepts it.
 
 The status lines that screen readers hear follow the same rule. LiveLine in
 src\PodWin.Presentation runs its events and its timer ticks as LateWork, and asks
@@ -877,10 +912,11 @@ through an explicitly connected session and consented read because it can start
 the session VM. Environment values are redacted by default; inspect data stays
 in memory and is discarded when the details dialog closes.
 
-No background polling, telemetry, stored registry credentials, automatically
-saved container logs (the Logs tab's Save is an explicit export to a file the
-user chooses), automatic runtime installation, or global WSL configuration
-changes.
+No polling, except live usage in the resource usage dialog: the person turns it on,
+confirms it, and it stops by itself when they leave it. No telemetry, stored
+registry credentials, automatically saved container logs (the Logs tab's Save is
+an explicit export to a file the user chooses), automatic runtime installation,
+or global WSL configuration changes.
 
 Distribution contract
 ---------------------
@@ -1354,9 +1390,83 @@ Environment values are redacted by default.
 Container logs keep at most 2,000 lines of 4,096 characters each. ANSI escape
 sequences are stripped, and each line is labeled ``[stdout]`` or ``[stderr]``.
 
+The **stdout** and **stderr** toggles of the logs view filter the lines that the view
+model already holds. ``ContainerLogsViewModel`` keeps one stream on, builds ``Lines``
+from the buffer snapshot, and uses ``Lines`` for the search count, **Copy** and
+**Save**, so the filter changes nothing that PodWin keeps. ``-ContainerDetails``
+proves each toggle through the UI Automation toggle pattern, which raises no Click, and
+proves with the fake that a stdout-only stream (the ``StdoutOnlyLogSince`` value) shows
+the terminal hint when stderr is shown alone.
+
+The logs view moves the focus by code, for example to **Follow** after **Stop**, and WinUI does
+not scroll a dialog to such a focus. At 200 percent text the focused button and the state line
+("Log following stopped") were out of view. So ``ContainerLogsView`` asks for the view
+(``FocusAndReveal``): ``FocusReveal.Choose`` brings the region around the focused control, such
+as the row of **Follow**, **Stop** and the state line, when its height fits the viewport of the
+scrolled part, and the focused control alone when it does not. The focus moves by code in four
+places in the view. Stop, the end of a stream and the idle prompt use that helper. The two invalid
+options make the request through the status of the option instead of one of their own, so two
+requests never compete. The export note brings the acknowledgment into view itself. A test counts
+the four places, so a fifth has to decide how it is shown. ``-ContainerDetails`` asks, after the keyboard
+**Stop** and after the natural end, that the focused **Follow** button and the state line are in
+view (``Assert-LogFollowAndStateInView``). The verdict (``Get-LogRevealVerdict``) fails when the
+button is out of view, or when the state line is out of view although both fit. Only when both
+could not fit does the script scroll to the state line once, with a note. Tests run the function
+against fake elements in Windows PowerShell.
+
 Copy and Save are available only after the user acknowledges that the output may
 contain secrets. Open in browser is limited to exact loopback URLs. Multi-select
 supports copying full container IDs.
+
+Live resource usage
+~~~~~~~~~~~~~~~~~~~
+
+``LiveStatsSession`` in ``PodWin.Presentation`` is the only timer of live usage. It
+takes a ``TimeProvider``, one read function and the stop signals, so the tests move
+time by hand and never sleep. The next reading starts one interval after the previous
+one ended, a turn that finds the owner busy is skipped, a failed reading ends the run,
+and ten minutes without input stop it. Core drops its Running evidence for a failed or
+canceled admitted read, so after a failed reading the session is no longer confirmed
+and another reading could not get in. For the same reason an ordinary stop never
+cancels a reading in flight: the reading ends by itself and its result is dropped. A
+reading is canceled only when nothing is left to protect, and ``ReadingCancellation``
+says when: ``Now`` once the person has confirmed closing PodWin, when the window is gone
+and when the session no longer runs, and ``AfterGrace`` when PodWin is asked to close and
+the person has not decided yet. A close waits for the owner gate before it asks anything,
+and a reading stuck in ``wsl --version`` holds that gate. A normal reading ends within a
+second or two, so it gets ``LiveStatsSession.ReadingGrace`` (2 seconds on the injected
+``TimeProvider``, counted from the first request) and only one that hangs is canceled.
+A reading can outlive its run, because the dialog closes first and ends the run. So the
+view model keeps the last run, and ``StopLive`` reaches its reading when the caller asks
+for a cancel. The window asks for the grace in ``ReadResourceUsageAsync`` when PodWin is
+closing, and in ``SealDialogPresentation`` for a close that comes after the dialog went.
+A canceled reading leaves the session unconfirmed. A person who then declines to close
+finds **(state unknown)** in the title bar, and **Check state** confirms the session again.
+A reading belongs to the run that began it. ``ContainerResourceUsageViewModel`` passes
+the session into the reading, and a reading that ends after its run stopped, after a
+newer run began, or while its run is paused is dropped.
+The status line of a live run announces through ``controls:LiveText.Announces``, and a
+line takes the text that it finds when its dialog opens for old news. So the window
+confirms live usage and starts nothing: ``ConfirmLiveAsync`` returns the exact confirmed
+session, the next ``ContainerResourceUsageDialog`` gets it, and the dialog calls
+``StartLive`` after its content has loaded (``ContentLoadedGate``), while it is still
+open and the window is not closing. The **Old values** bar has no ``LiveSetting`` and no
+``InfoBarVoice``, so a failed reading is said once, by the status line. The reading
+that fails calls ``RefreshContext``, which the window runs as ``AppShutdown`` late work.
+``ContainerResourceUsageViewModel`` owns the decisions (the switch, Pause, the
+confirmation, the stop reasons and the one status line), and ``UsageSeries`` keeps the
+60 readings of each chart. The fake owner of the unit tests does what Core does: a
+failed reading drops its Running evidence, and the window-like refresh finds the session
+unconfirmed. One test uses the real ``OwnedSessionService``, its helper lease and a
+harmless child process. ``-OwnedSession`` proves the journey against a scripted
+fake: run 1 has three busy turns, run 2 has a failed reading that ends it with the text
+that says how to go on, run 3 is stopped by a
+minimized window and run 4 by closing the dialog. One live-region listener serves the
+runs. It must hear the start, pause, resume and stop of run 1, and the start and the failed
+reading of run 2, from ``ContainerResourceUsageStatus``, once each and in order, and
+nothing for a reading. That fake does not drop Running
+evidence after a failed reading, as Core does, so that the journey can go on with the
+next run. The real host decides what a failed reading does to the session.
 
 Images and pull
 ~~~~~~~~~~~~~~~

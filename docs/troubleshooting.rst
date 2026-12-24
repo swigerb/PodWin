@@ -349,6 +349,30 @@ Nothing was changed, and PodWin doesn't read the list again, because nothing ran
 An empty list belongs only to the connected session. PodWin cannot show containers from Docker
 Desktop.
 
+Resource usage and live usage
+-----------------------------
+
+**Live usage stopped because the dialog was closed.**, **Live usage stopped because the window
+was minimized.**, **Live usage stopped because the session changed, ended or is no longer
+confirmed running.** and **Live usage stopped after 10 minutes without input.** name why live
+usage ended. Turn it on again to continue. Live usage never starts again by itself, and it reads
+nothing while it is stopped or paused. After a changed, ended or unconfirmed session, close the
+dialog, use the session button in the title bar to connect or check the session, then choose
+**Read resource usage** again.
+
+**Live usage stopped because a reading failed.** means that a reading did not work or took longer
+than 30 seconds. PodWin keeps the last values and marks them as old. It does not try again by
+itself, because a failed reading also makes PodWin lose track of whether the session is running.
+Close the dialog, use the session button in the title bar to check the session, then choose
+**Read resource usage** and turn live usage on again.
+
+**PodWin is busy with another operation, so it skips this reading.** means that a pull, a run, a
+stop, or another action holds the session. The skipped reading is not a failure, and live usage
+goes on when the action is done.
+
+**Refresh is off while live usage is on.** Turn live usage off to take a snapshot. The interval
+cannot change while live usage is on, either.
+
 Closing PodWin
 --------------
 
@@ -384,6 +408,13 @@ is still completing; the owner gate, sandbox close, and owner release are never
 time-boxed or skipped. After the owner phase completes, provider disposal is
 bounded so that service cleanup cannot keep the window or process open
 indefinitely.
+
+One reading of live usage is the exception to waiting for the owner gate. A reading
+that does not answer holds that gate, so PodWin gives it two seconds after the close
+request and then cancels it. A normal reading ends within those two seconds and is
+left alone. A canceled reading makes PodWin lose track of whether the session is
+running. If you choose **Cancel** and keep PodWin open, the title bar can say
+**(state unknown)**: use the session button in the title bar and choose **Check state**.
 
 **Shutdown incomplete** means owner or teardown cleanup failed before the owner
 phase completed. It is not an empty or stopped environment. Runtime actions are

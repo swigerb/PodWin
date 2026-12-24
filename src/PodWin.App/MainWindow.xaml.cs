@@ -141,7 +141,21 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 #else
             return telemetry.ReadStatsSnapshotAsync(target, token);
 #endif
-        });
+        })
+        {
+            // A minimized window ends a live run. The run asks before every reading, and the window also tells it.
+            IsWindowMinimized = () => IsMinimized(AppWindow),
+            // A failed reading leaves the owner unconfirmed. Looking again shows the dialog what is still possible. The
+            // reading can end after the window is gone, so the look is late work: it does nothing in a closing window.
+            RefreshContext = () => AppShutdown.Run(Root, UpdateResourceUsageContext)
+        };
+#if PODWIN_UI_SMOKE
+        resourceUsage.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ContainerResourceUsageViewModel.IsLive) && !resourceUsage.IsLive)
+                NativeSmokeRuntime.Instance.NoteLiveUsageEnded();
+        };
+#endif
         this.serviceLifetime = serviceLifetime;
         close = new(this, ownedSession, serviceLifetime, diagnostics);
         this.connection = connection;
@@ -472,10 +486,13 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         windowPlacement = new WindowPlacementCoordinator(settings, new AppWindowFrame(AppWindow,
             WinRT.Interop.WindowNative.GetWindowHandle(this)), new Win32MonitorProvider());
         AppWindow.Closing += Window_Closing;
+        AppWindow.Changed += AppWindow_Changed;
         Closed += (_, _) =>
         {
             closing = true;
             AppShutdown.Begin();
+            // PodWin is closing, so the proof that the session runs no longer matters: a reading is canceled.
+            resourceUsage.StopLive(LiveStopReason.DialogClosed, ReadingCancellation.Now);
             titleBarActivationRefresh.Stop();
             titleBarPassthroughRefresh.Stop();
             footerAnnouncement?.Stop();
@@ -560,6 +577,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     {
         closing = true;
         AppShutdown.Begin();
+        // The person confirmed closing PodWin. A reading that may hang is canceled at once, also when its run ended with
+        // its dialog earlier: the proof that the session runs no longer matters, and the close waits for owner work.
+        resourceUsage.StopLive(LiveStopReason.DialogClosed, ReadingCancellation.Now);
         UpdateControls();
         await CapturePlacementAsync();
         if (!disposed)
@@ -1633,16 +1653,26 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 (!resourceUsage.HasRows || !resourceUsage.HasCapture))
                 return;
 
+            // What the person confirmed for live usage. The dialog that opens next starts it once it is on screen.
+            RuntimeSession? confirmedLive = null;
             while (!lifetime.IsCancellationRequested)
             {
                 ContainerResourceUsageDialog? completed = null;
+                var startLive = confirmedLive;
+                confirmedLive = null;
                 if (!await ContentDialogPresenter.ShowOwnedAsync(
                         Root.XamlRoot,
-                        () => completed = new(resourceUsage),
+                        () => completed = new(resourceUsage, startLive),
                         null, lifetime.Token))
                     return;
-                if (completed is not { RefreshRequested: true } ||
-                    lifetime.IsCancellationRequested)
+                if (lifetime.IsCancellationRequested)
+                    return;
+                if (completed is { LiveRequested: true })
+                {
+                    confirmedLive = await ConfirmLiveUsageStartAsync();
+                    continue;
+                }
+                if (completed is not { RefreshRequested: true })
                     return;
                 UpdateResourceUsageContext();
                 if (!await resourceUsage.ReadWithConsentAsync(
@@ -1656,7 +1686,51 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             }
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        finally
+        {
+            // The dialog is the only place that shows a live run and can stop it. When no dialog is left, the run ends.
+            // When that is because PodWin is closing, a reading that hangs would hold the close for as long as a read may
+            // take, because the close first waits for owner work. The reading gets a moment to end by itself, which a
+            // normal one does, and is canceled if it has not. The person has not said yet that the session may go.
+            resourceUsage.StopLive(LiveStopReason.DialogClosed,
+                closePending ? ReadingCancellation.AfterGrace : ReadingCancellation.Never);
+        }
     }
+
+    // Live usage asks its own confirmation after the dialog stepped aside. It starts nothing: it returns the exact session
+    // that the person confirmed, or nothing when they said no. The dialog that opens next starts the run when its status
+    // line is on screen, for that session and the interval that the confirmation named.
+    private async Task<RuntimeSession?> ConfirmLiveUsageStartAsync()
+    {
+        UpdateResourceUsageContext();
+        return await resourceUsage.ConfirmLiveAsync(ConfirmLiveUsageAsync, lifetime.Token);
+    }
+
+    private async Task<bool> ConfirmLiveUsageAsync(ConsentContent content, CancellationToken token)
+    {
+        if (!await ContentDialogPresenter.ConfirmAsync(
+                Root.XamlRoot, content, token, dialog =>
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(
+                        dialog, ContainerResourceUsageDialog.LiveConsentAutomationId)))
+            return false;
+        // The session may have changed while the confirmation was open. The run starts only if it still matches.
+        UpdateResourceUsageContext();
+        return true;
+    }
+
+    private void AppWindow_Changed(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowChangedEventArgs args)
+    {
+        // A window that is closing has no run left to stop, and its AppWindow may already be going away.
+        if (closing)
+            return;
+        if (IsMinimized(sender))
+            resourceUsage.StopLive(LiveStopReason.WindowMinimized);
+    }
+
+    // The decision is WindowStates', which the unit tests move through every state of the presenter.
+    private static bool IsMinimized(Microsoft.UI.Windowing.AppWindow window) =>
+        window.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter &&
+        WindowStates.IsMinimized(presenter.State);
 
     private async Task LogsAsync()
     {

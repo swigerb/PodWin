@@ -152,7 +152,7 @@ public sealed class ContainerLogsUiContractTests
             @"DispatcherQueue\.TryEnqueue\(Microsoft\.UI\.Dispatching\.DispatcherQueuePriority\.Low, \(\) =>\s*\{\s*" +
             @"if \(!ViewModel\.NeedsPolling && FollowButton\.IsEnabled &&\s*" +
             @"FollowButton\.Visibility == Visibility\.Visible\)\s*" +
-            @"FollowButton\.Focus\(FocusState\.Programmatic\);",
+            @"FocusAndReveal\(FollowButton, StateRow\);",
             changed);
         string follow = MethodBody(code, "private async void Follow_Click", "private async void Stop_Click");
         Assert.Contains("ReferenceEquals(sender, FollowPromptButton)", follow);
@@ -161,7 +161,7 @@ public sealed class ContainerLogsUiContractTests
             @"Button target = StopButton\.IsEnabled && StopButton\.Visibility == Visibility\.Visible\s*" +
             @"\? StopButton\s*:\s*FollowButton;",
             follow);
-        Assert.Contains("target.Focus(FocusState.Programmatic);", follow);
+        Assert.Contains("FocusAndReveal(target, StateRow);", follow);
 
         var resources = XDocument.Load(FindSourceFile(
                 "src", "PodWin.App", "Strings", "en-US", "Resources.resw"))
@@ -597,9 +597,9 @@ public sealed class ContainerLogsUiContractTests
         string codeBehind = File.ReadAllText(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml.cs"));
         string follow = MethodBody(codeBehind, "private async void Follow_Click", "        try");
 
-        Assert.Matches(@"OptionsExpander\.IsExpanded = true;\s*SetOptionsStatus\(Strings\.GetString\(""ContainerLogsInvalidTail""\)\);\s*" +
+        Assert.Matches(@"OptionsExpander\.IsExpanded = true;\s*SetOptionsStatus\(Strings\.GetString\(""ContainerLogsInvalidTail""\), TailInput\);\s*" +
             @"TailInput\.Focus\(FocusState\.Programmatic\);", follow);
-        Assert.Matches(@"OptionsExpander\.IsExpanded = true;\s*SetOptionsStatus\(Strings\.GetString\(""ContainerLogsInvalidSince""\)\);\s*" +
+        Assert.Matches(@"OptionsExpander\.IsExpanded = true;\s*SetOptionsStatus\(Strings\.GetString\(""ContainerLogsInvalidSince""\), SinceInput\);\s*" +
             @"SinceInput\.Focus\(FocusState\.Programmatic\);", follow);
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(follow, @"OptionsExpander\.IsExpanded = true;"));
     }
@@ -631,8 +631,8 @@ public sealed class ContainerLogsUiContractTests
 
         var codeBehind = File.ReadAllText(FindSourceFile(
             "src", "PodWin.App", "ContainerLogsView.xaml.cs"));
-        Assert.Contains("SetOptionsStatus(Strings.GetString(\"ContainerLogsInvalidSince\"));", codeBehind);
-        Assert.Contains("SetStatus(OptionsStatus, OptionsStatus, text);", codeBehind);
+        Assert.Contains("SetOptionsStatus(Strings.GetString(\"ContainerLogsInvalidSince\"), SinceInput);", codeBehind);
+        Assert.Contains("SetStatus(OptionsStatus, focused is null ? OptionsStatus : OptionsContent, text, focused);", codeBehind);
         Assert.Contains("SetStatus(ActionStatus, ExportGroup, ViewModel.ExportErrorMessage);", codeBehind);
         var setStatus = MethodBody(
             codeBehind, "private void SetStatus", "public async ValueTask DisposeAsync");
@@ -643,6 +643,45 @@ public sealed class ContainerLogsUiContractTests
         Assert.Contains("RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);", setStatus);
         Assert.True(setStatus.IndexOf("UpdateLayout();", StringComparison.Ordinal) <
             setStatus.IndexOf("StartBringIntoView();", StringComparison.Ordinal));
+    }
+
+    // WinUI does not scroll a dialog to a focus that code sets. A person who pressed Stop found the dialog scrolled to another
+    // part, with neither the focused Follow button nor the state line in view (hosted run of 6fb7d79a at 200% text). The
+    // decision is FocusReveal's and is tested there. Here: the state line sits in the row of the buttons it belongs to, and
+    // every move of the focus by code in this view asks to be shown.
+    [Fact]
+    public void EveryFocusMoveByCodeInTheLogsViewIsShownAndTheStateLineSitsInTheRowOfFollowAndStop()
+    {
+        var xaml = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml"));
+        // One row holds Follow, Stop and the state line, so one request shows the focused button and the line together.
+        var row = FindNamed(xaml, "StateRow");
+        Assert.Equal("Horizontal", (string?)row.Attribute("Orientation"));
+        foreach (var name in new[] { "FollowButton", "StopButton", "StateLabel" })
+            Assert.Contains(FindNamed(xaml, name).Ancestors(), element => element == row);
+        // The note about the options and the inputs that it is about are one region too.
+        var options = FindNamed(xaml, "OptionsContent");
+        foreach (var name in new[] { "TailInput", "SinceInput", "OptionsStatus" })
+            Assert.Contains(FindNamed(xaml, name).Ancestors(), element => element == options);
+        Assert.Contains(options.Ancestors(), element => element == FindNamed(xaml, "OptionsExpander"));
+
+        var code = File.ReadAllText(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml.cs"));
+        // The focus moves by code in four places: the helper, the two invalid options and the export note. The note brings the
+        // acknowledgment into view itself. A fifth place is a new move that has to decide how it is shown.
+        Assert.Equal(4, System.Text.RegularExpressions.Regex.Count(code, @"\.Focus\(FocusState\.Programmatic\)"));
+        var helper = MethodBody(code, "private static void FocusAndReveal(", "private static void RevealFocus(");
+        Assert.Contains("focus.Focus(FocusState.Programmatic)", helper);
+        Assert.Contains("RevealFocus(focus, region);", helper);
+        var reveal = MethodBody(code, "private static void RevealFocus(", "private static double ViewportHeightOf(");
+        Assert.Contains("FocusReveal.Choose(region.ActualHeight, ViewportHeightOf(region))", reveal);
+        Assert.Contains("target.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });", reveal);
+        // A callback that was queued can run after the dialog or the window is gone.
+        Assert.Contains("AppShutdown.HasBegun || focus.XamlRoot is null || region.XamlRoot is null", reveal);
+        // The status of an invalid option is the only request for its two controls: it shows the control and the note together.
+        var setStatus = MethodBody(code, "private void SetStatus", "private static void FocusAndReveal(");
+        Assert.Matches(
+            @"if \(focused is null\)\s*bringTarget\.StartBringIntoView\(\);\s*else\s*RevealFocus\(focused, bringTarget\);",
+            setStatus);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(setStatus, @"StartBringIntoView\("));
     }
 
     private static XElement FindNamed(XDocument xaml, string name) =>

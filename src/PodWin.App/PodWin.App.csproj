@@ -68,6 +68,7 @@
     <Compile Remove="StoreStartup\NativeSmokeStartupTask.cs" />
     <Compile Remove="NativeSmokePseudoLocale.cs" />
     <Compile Remove="NativeSmokeCrashPreview.cs" />
+    <Compile Remove="NativeSmokeCrashRecord.cs" />
     <Compile Remove="NativeSmokeImagePicker.cs" />
     <Compile Remove="NativeSmokeRegistries.cs" />
   </ItemGroup>

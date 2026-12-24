@@ -199,6 +199,20 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
             }
         }
     }
+    $podWinCrash = $null
+    if (Get-Command Get-PodWinCrashRecord -CommandType Function -ErrorAction SilentlyContinue) {
+        try {
+            $crashRecordText = Get-PodWinCrashRecord
+            if ($crashRecordText) {
+                $podWinCrash = & $fit $crashRecordText
+                $crashSummary = if (Get-Command Get-PodWinCrashSummary -CommandType Function -ErrorAction SilentlyContinue) {
+                    Get-PodWinCrashSummary $podWinCrash
+                } else { $podWinCrash }
+                [Console]::Error.WriteLine("PodWinCrash=$crashSummary")
+            }
+        }
+        catch { $podWinCrash = $null }
+    }
     $lastWaitTimeout = $null
     $waitTimeoutVariable = Get-Variable lastWaitTimeoutDetails -Scope Script -ErrorAction SilentlyContinue
     if ($waitTimeoutVariable -and $waitTimeoutVariable.Value) {
@@ -293,6 +307,7 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
         PayloadExitCode = $payloadExitCode
         PayloadStandardError = $payloadStandardError
         PayloadStartupException = $payloadStartupException
+        PodWinCrash = $podWinCrash
         LastWaitTimeout = $lastWaitTimeout
         Foreground = $foreground
         Truncated = $state.Truncated
