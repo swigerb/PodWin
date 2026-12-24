@@ -507,14 +507,21 @@ function Assert-FooterSnapshotText([string] $Scenario) {
         '8 containers · 0 images · Read …'
     }
 
-    $element = By-Id 'SnapshotText'
-    $actual = Get-UiDiagnosticValue {
-        if ($element) { [string]$element.Current.Name }
-    } '<missing>'
-    $match = [regex]::Match(
-        $actual,
-        $expectedPattern,
-        [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+    # The footer says the list of a session once its read has finished, and a session that was connected a moment ago is
+    # read a moment later, so the text is waited for like any other, and a stale one is not a failure until the time is up.
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    do {
+        $element = By-Id 'SnapshotText'
+        $actual = Get-UiDiagnosticValue {
+            if ($element) { [string]$element.Current.Name }
+        } '<missing>'
+        $match = [regex]::Match(
+            $actual,
+            $expectedPattern,
+            [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+        if ($match.Success) { break }
+        Start-Sleep -Milliseconds 100
+    } while ([DateTime]::UtcNow -lt $deadline)
     $capturedTime = [System.DateTimeOffset]::MinValue
     $timeValid = $match.Success -and [System.DateTimeOffset]::TryParse(
         $match.Groups['Time'].Value,
