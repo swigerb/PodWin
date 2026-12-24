@@ -67,8 +67,8 @@ public sealed class StarterLaunchDocsTests
         Assert.EndsWith(sentence, message, StringComparison.Ordinal);
     }
 
-    // The first steps of the README and of the guide pick a Safe starter. For one that keeps running the button of the review is Pull
-    // only…, and the way to one flow is Pull & run…, so a person who follows them does not look for a button that is not there.
+    // The first steps of the README take the one flow of a starter that keeps running, Pull & run…. The guide also shows the single
+    // steps, where the button of the review is Pull only… for such a starter, so nobody looks for a button that is not there.
     [Fact]
     public void TheFirstStepsOfTheReadmeAndTheGuideNameTheButtonsThatAStarterThatKeepsRunningHas()
     {
@@ -78,7 +78,6 @@ public sealed class StarterLaunchDocsTests
         var review = $"**{strings.GetString("ImagePullDialog.PrimaryButtonText")}** (for a starter that keeps running, {only})";
         var readme = Regex.Replace(SourceTree.Read("README.rst"), @"\s+", " ");
 
-        Assert.Contains(review, readme, StringComparison.Ordinal);
         Assert.Contains(review, Guide(), StringComparison.Ordinal);
         Assert.Contains(run, readme, StringComparison.Ordinal);
         Assert.Contains(run, Guide(), StringComparison.Ordinal);

@@ -174,8 +174,10 @@ function Wait-PullAndRunButtons {
     } "Pull & run and Pull only on, named '$runText' and '$onlyText'"
     $runHelp = Get-ResourceValue 'StarterLaunchPullAndRunHelp'
     $onlyHelp = Get-ResourceValue 'StarterLaunchPullOnlyHelp'
-    if ((By-Id 'ImagePullAndRun').Current.HelpText -cne $runHelp) { throw 'Pull & run did not announce that a second review follows the pull.' }
-    if ((By-Id 'ImagePullStart').Current.HelpText -cne $onlyHelp) { throw 'Pull only did not announce that it starts no container.' }
+    $null = Wait-ForUi { $button = By-Id 'ImagePullAndRun'; $button -and $button.Current.HelpText -ceq $runHelp } `
+        'Pull & run to announce that a second review follows the pull'
+    $null = Wait-ForUi { $button = By-Id 'ImagePullStart'; $button -and $button.Current.HelpText -ceq $onlyHelp } `
+        'Pull only to announce that it starts no container'
 }
 
 # Anything else has Review pull only, and no second button.
@@ -224,9 +226,10 @@ function Assert-PullAndRunStepOneReadable([string] $Label, [string] $Message) {
         $pattern.Current.VerticallyScrollable
     if ($scrollable) { $pattern.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 100) }
     $null = Wait-ForUi {
-        $viewport = (By-Id 'ReviewTextScroll').Current.BoundingRectangle
+        $area = By-Id 'ReviewTextScroll'
         $text = By-Name $Message
-        if ($text -and $text.Current.BoundingRectangle.Bottom -le $viewport.Bottom + 3) { $true }
+        if ($area -and $text -and
+            $text.Current.BoundingRectangle.Bottom -le $area.Current.BoundingRectangle.Bottom + 3) { $true }
     } "the end of the $Label text inside its scroll area"
     Save-DetailsScreenshot 'pull-and-run-step-1-readable'
     Write-Host "PASS: the $Label text can be read to its end; its scroll area scrolls=$scrollable."

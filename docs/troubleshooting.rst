@@ -405,6 +405,7 @@ goes on when the action is done.
 
 **Refresh is off while live usage is on.** Turn live usage off to take a snapshot. The interval
 cannot change while live usage is on, either.
+
 Open shell
 ----------
 

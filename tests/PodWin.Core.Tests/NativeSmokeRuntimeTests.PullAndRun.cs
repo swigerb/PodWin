@@ -295,7 +295,7 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains(
             "if ($boundScenarios -contains 'PullAndRun' -and $BoundParameters.ContainsKey('UnknownArchitecture')) { throw 'Invalid native smoke scenario combination: -PullAndRun -UnknownArchitecture.' }",
             flat, StringComparison.Ordinal);
-        Assert.Contains("-or $ContainerRun -or $PullAndRun) {", flat, StringComparison.Ordinal);
+        Assert.Contains("-or $LateTermination -or $ContainerRun -or $PullAndRun ", flat, StringComparison.Ordinal);
     }
 
     [Fact]
