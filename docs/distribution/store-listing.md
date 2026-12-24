@@ -95,7 +95,9 @@ SANDBOXES FOR AI CODING AGENTS
 Sandbox isolation has not been independently verified.
 
 PRIVATE BY DEFAULT
-PodWin has no account, sends no telemetry, and does not watch your containers in the background. It looks up images at a registry only when you ask, and only after you allow it. Its diagnostic logs stay on your PC and never contain container output.
+PodWin has no account, sends no telemetry, and reads your containers only when you ask, or while you keep live usage on. It looks up images at a registry only when you ask, and only after you allow it.
+
+Its diagnostic logs stay on your PC and never contain container output.
 
 MADE FOR WINDOWS 11
 Fluent design in light, dark, or high contrast. Keyboard shortcuts, a command palette (Ctrl+K), and screen reader support. Available in English, German, Spanish, French, and Japanese.
@@ -111,7 +113,7 @@ SYSTEM REQUIREMENTS
 PodWin is developed by Brian Swiger and published by MightyB.
 ```
 
-**Character count:** 2400. **Limit:** 10,000 characters.
+**Character count:** 2425. **Limit:** 10,000 characters.
 
 ### Product features
 
@@ -376,6 +378,9 @@ This document assigns no regional age rating.
   shutdown, sandbox, placement, settings-migration, and retained-sandbox
   storage.
 - Container log copy and save happen only after explicit user action.
+- Resource usage readings, including live usage, stay in memory. PodWin never
+  logs them or saves them to a file. Copy snapshot writes the rows on screen to
+  the clipboard, and only on request.
 - The owned-session disk and ownership record and Agent Sandboxes disks and
   ownership records are kept outside the package. Store paths are
   `%USERPROFILE%\.podwin\PodWin.Sessions.Store` and
@@ -404,8 +409,10 @@ This document assigns no regional age rating.
   In-use removal, force removal,
   pruning and reclamation are unavailable.
 - The MCP listener is off by default. Agent requests never replace user
-  consent, and PodWin performs no background polling. A sidecar under a
-  different Windows account or elevation is refused before MCP data is sent.
+  consent. PodWin reads a session only when the user asks, or while the user
+  keeps live usage on. Live usage is off at every start and asks first. A
+  sidecar under a different Windows account or elevation is refused before MCP
+  data is sent.
 - Settings > Updates and startup > Start at sign-in is off by default. It
   uses the package's Windows startup-task state, not PodWin settings or
   diagnostic files. The Store build lets the user ask Windows to turn the
@@ -419,7 +426,7 @@ This document assigns no regional age rating.
 | Paste-ready block | Characters | Limit |
 |---|---:|---:|
 | Short description | 232 | 270 recommended; 1,000 allowed |
-| Description | 2400 | 10,000 |
+| Description | 2425 | 10,000 |
 | Product features | 20 entries; 879 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
 | What's new | 864 | 1,500 characters |

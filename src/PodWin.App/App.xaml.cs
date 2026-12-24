@@ -17,7 +17,12 @@ public partial class App : Application
         this.services = services;
         this.activation = activation;
         UnhandledException += (_, args) =>
+        {
+#if PODWIN_UI_SMOKE
+            NativeSmokeCrashRecord.NoteNativeMessage(args.Message);
+#endif
             CrashReporter.Report(diagnostics, DiagnosticEvent.UiCrash, args.Exception);
+        };
         InitializeComponent();
     }
 

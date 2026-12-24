@@ -541,8 +541,62 @@ $missingGuideDirectory = $null
 $missingGuideOwned = $false
 # Set from the running app once the shell is ready.
 $script:NativeSmokeChannel = $null
+# A crash of the NativeSmoke build leaves a record in the file that this run names in PODWIN_SMOKE_CRASH_RECORD: the exception
+# type, its HRESULT, message and stack. The crash dialog keeps the process alive, so without the record a run would go on and fail
+# with whatever it finds next. The path is new for each run, so a record is always this run's.
+$script:PodWinCrashRecordPath = $null
+function Enable-PodWinCrashRecord {
+    $script:PodWinCrashRecordPath = Join-Path ([IO.Path]::GetTempPath()) ('podwin-smoke-crash-{0}.txt' -f [Guid]::NewGuid().ToString('N'))
+    $env:PODWIN_SMOKE_CRASH_RECORD = $script:PodWinCrashRecordPath
+}
+
+function Remove-PodWinCrashRecord {
+    $path = Get-PodWinCrashRecordPath
+    if ($path) {
+        try { [IO.File]::Delete($path) } catch { }
+    }
+    $script:PodWinCrashRecordPath = $null
+    $env:PODWIN_SMOKE_CRASH_RECORD = $null
+}
+
+# Strict mode refuses a variable that was never set, so a run that did not start the record asks like this.
+function Get-PodWinCrashRecordPath {
+    $variable = Get-Variable -Name PodWinCrashRecordPath -Scope Script -ErrorAction SilentlyContinue
+    if ($variable -and $variable.Value) { return [string] $variable.Value }
+    ''
+}
+
+# The record of a crash, or nothing while the app has not crashed. A file that is not complete yet is nothing either.
+function Get-PodWinCrashRecord {
+    $path = Get-PodWinCrashRecordPath
+    if (-not $path) { return $null }
+    try {
+        if (-not [IO.File]::Exists($path)) { return $null }
+        $text = ([IO.File]::ReadAllText($path, [Text.Encoding]::UTF8)).Trim()
+    }
+    catch { return $null }
+    if ($text.StartsWith('NativeSmokeCrash; ', [StringComparison]::Ordinal)) { return $text }
+    $null
+}
+
+# The record with the first frames of each stack: what a line of a failure has room for.
+function Get-PodWinCrashSummary([string] $Record) {
+    $parts = [regex]::Match(
+        $Record, '^(?<head>.*?)(?:; Stack=(?<stack>.*?))?(?:; InnerStack=(?<inner>.*))?$',
+        [System.Text.RegularExpressions.RegexOptions]::Singleline)
+    if (-not $parts.Success -or -not $parts.Groups['stack'].Success) { return $Record }
+    $frames = { param([string] $Text) ($Text -split ' \| ' | Select-Object -First 4) -join ' | ' }
+    $summary = $parts.Groups['head'].Value + '; Stack=' + (& $frames $parts.Groups['stack'].Value)
+    if ($parts.Groups['inner'].Success) { $summary += '; InnerStack=' + (& $frames $parts.Groups['inner'].Value) }
+    $summary
+}
+
 function Assert-Running {
     $process.Refresh()
+    $crash = Get-PodWinCrashRecord
+    if ($crash) {
+        throw "PodWin crashed during $phase. $(Get-PodWinCrashSummary $crash)"
+    }
     if ($process.HasExited) {
         throw "PodWin exited during $phase (exit code $($process.ExitCode))."
     }
@@ -1242,6 +1296,8 @@ try {
         $path = New-MissingGuidePayload $path
     }
     $phase = 'launch'
+    # The crash preview crashes on purpose and expects its dialog, so only the other runs ask for a record.
+    if (-not $CrashPreview) { Enable-PodWinCrashRecord }
     $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
     $startInfo.FileName = $path
     $startInfo.WorkingDirectory = Split-Path -Parent $path
@@ -1901,6 +1957,9 @@ try {
                     $state = By-Id 'AgentMcpState'
                     $state -and $state.Current.Name -eq 'MCP is unavailable'
                 } 'the Agent Sandboxes MCP state reads MCP is unavailable'
+                # The status beside the heading wraps below it when they don't fit, so it is whole at every window size and text
+                # size. It is asked for before anything that lies below the fold.
+                Assert-AgentMcpBadgeWhole (Get-ResourceValue 'AgentSandboxesMcpBadgeUnavailable') 'the Agent Sandboxes MCP unavailable badge'
                 if (By-Id 'AgentMcpEndpoint') { throw 'Agent Sandboxes showed the MCP endpoint preview while MCP is unavailable.' }
                 if ($MinimumSize -and $EvidenceDirectory) {
                     foreach ($mcpTheme in 'Light', 'Dark') {
@@ -1919,11 +1978,7 @@ try {
                         $state = By-Id 'AgentMcpState'
                         Assert-VisibleBounds $state $window.Current.BoundingRectangle "AgentMcpState $mcpTheme"
                         Save-DetailsScreenshot "agentsandboxes-mcp-unavailable-$mcpTheme"
-                        $emptyTitle = By-Id 'AgentSandboxesEmptyStateTitle'
-                        if (-not $emptyTitle -or $emptyTitle.Current.IsOffscreen) {
-                            throw "The $mcpTheme Agent Sandboxes empty-state title is below the fold at 900x640."
-                        }
-                        Assert-VisibleBounds $emptyTitle $window.Current.BoundingRectangle "AgentSandboxesEmptyStateTitle $mcpTheme"
+                        Assert-AgentSandboxesEmptyStateTitleReachable $mcpTheme
                     }
                     Set-DialogAppearance 'Light'
                     (Wait-ForUi { By-Id 'NavigateAgentSandboxes' } 'Agent Sandboxes navigation').
@@ -2505,6 +2560,7 @@ finally {
     }
     }
     finally {
+        Remove-PodWinCrashRecord
         if ($crashPreviewOwned) {
             try { Remove-OwnedCrashPreviewFixture $crashPreviewDirectory }
             catch { Write-Warning "Crash preview fixture cleanup failed; inspect and remove it manually: $crashPreviewDirectory" }

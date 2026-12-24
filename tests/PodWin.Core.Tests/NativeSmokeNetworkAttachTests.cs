@@ -547,6 +547,10 @@ public sealed class NativeSmokeNetworkAttachTests
         var containers = WslcJson.ParseContainers(list.StandardOutput);
         Assert.Equal(["smoke-endpoint", "smoke-web", "smoke-stopped", "smoke-host", "smoke-fails", "smoke-unknown", "smoke-lag", "smoke-refresh-fails"],
             containers.Select(container => container.Name));
+        // The footer and the Environment page of the owned-session journey count these containers, and the session has no image.
+        Assert.Contains($"'^{containers.Count} containers · 0 images · Read (?<Time>.+)$'", rawHarness, StringComparison.Ordinal);
+        Assert.Contains($"'{containers.Count} containers · 0 images · Read …'", rawHarness, StringComparison.Ordinal);
+        Assert.Contains($"'Connected to PodWin', '{containers.Count} containers', '0 images'", rawHarness, StringComparison.Ordinal);
         var inspected = await launch.RunAsync(
             ["--session", "PodWin", "container", "inspect", "--format", "json", .. containers.Select(container => container.Id)], default);
         var all = WslcJson.ParseContainerInspectBatch(inspected.StandardOutput, containers.Select(container => container.Id).ToArray());

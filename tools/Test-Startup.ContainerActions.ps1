@@ -49,15 +49,82 @@ function Wait-ContainerLogTimerStatus([string] $Id, [string] $Step) {
 function Wait-ContainerLogStoppedStatus([string] $Step) {
     $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     do {
+        $status = $null
         try {
             $status = By-Id 'ContainerLogsState'
-            if ($status -and -not $status.Current.IsOffscreen -and
-                (Read-ElementText $status).Trim() -ceq 'Log following stopped') { return $status }
+            if (-not $status -or (Read-ElementText $status).Trim() -cne 'Log following stopped') { $status = $null }
         }
-        catch { }
+        catch { $status = $null }
+        if ($status) {
+            # The state is there. What a person sees decides the rest, and it is asked outside the try so that its failure
+            # reaches the log with its own reason.
+            Assert-LogFollowAndStateInView 'Log following stopped' $Step
+            return $status
+        }
         Start-Sleep -Milliseconds 200
     } while ([DateTime]::UtcNow -lt $deadline)
     Throw-LogTimerFailure $Step 'StoppedStateMissing'
+}
+
+# After Stop, or when the stream ends, the app moves the focus to Follow by code. WinUI does not scroll a dialog to such a
+# focus, so the app scrolls: the focused Follow button comes into view, and the state line with it when both fit. This script
+# scrolls nothing until the app has had its turn. The verdict is a function of three facts, so that a test can run it without a
+# window. The focused button always counts. A state line that is out of view counts against the app unless both could not fit
+# in the viewport, and then the button wins and the script scrolls to the state once.
+function Get-LogRevealVerdict([bool] $FollowInView, [bool] $StateInView, [bool] $BothFit) {
+    if (-not $FollowInView) { return 'FollowNotInView' }
+    if ($StateInView) { return 'Ok' }
+    if ($BothFit) { return 'StateNotInViewAlthoughBothFit' }
+    return 'ScrollToState'
+}
+
+function Get-LogRevealFacts {
+    $follow = By-Id 'ContainerLogsFollow'
+    $state = By-Id 'ContainerLogsState'
+    if (-not $follow -or -not $state) { return $null }
+    $followChain = Get-ViewportChain $follow
+    $stateChain = Get-ViewportChain $state
+    $followBounds = $follow.Current.BoundingRectangle
+    $stateBounds = $state.Current.BoundingRectangle
+    $bothFit = $false
+    if (-not $followBounds.IsEmpty -and -not $stateBounds.IsEmpty) {
+        $together = [System.Windows.Rect]::Union($followBounds, $stateBounds)
+        $bothFit = $together.Height -le ($followChain.Rect.Height + 1) -and $together.Width -le ($followChain.Rect.Width + 1)
+    }
+    [pscustomobject]@{
+        FollowInView = (-not $follow.Current.IsOffscreen) -and (Test-RectInside $followBounds $followChain.Rect)
+        StateInView = (-not $state.Current.IsOffscreen) -and (Test-RectInside $stateBounds $stateChain.Rect)
+        BothFit = $bothFit
+        Detail = "Follow=$followBounds; State=$stateBounds; Viewport=$($followChain.Rect)"
+    }
+}
+
+function Assert-LogFollowAndStateInView([string] $StateText, [string] $Step) {
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    $verdict = 'FactsMissing'
+    $detail = 'the Follow button or the state line was not found'
+    $settled = 0
+    do {
+        try {
+            $facts = Get-LogRevealFacts
+            if ($facts) {
+                $verdict = Get-LogRevealVerdict $facts.FollowInView $facts.StateInView $facts.BothFit
+                $detail = $facts.Detail
+                if ($verdict -ceq 'Ok') { return }
+                # Both can't fit: nothing more will happen. Three looks in a row, so that the app has had its turn.
+                if ($verdict -ceq 'ScrollToState') { $settled++ } else { $settled = 0 }
+                if ($settled -ge 3) { break }
+            }
+        }
+        catch { $detail = "the last look failed: $($_.Exception.Message)" }
+        Start-Sleep -Milliseconds 200
+    } while ([DateTime]::UtcNow -lt $deadline)
+    if ($verdict -cne 'ScrollToState') {
+        [Console]::Error.WriteLine("LogRevealFailed; Step=$Step; Verdict=$verdict; $detail")
+        Throw-LogTimerFailure $Step $verdict
+    }
+    Write-Host "NOTE: '$StateText' does not fit in view next to the focused Follow button at this size. The focused button stays in view, and the script scrolls to the state once. $detail"
+    $null = Wait-InViewport -PreserveFocus { By-Id 'ContainerLogsState' } "the log state line '$StateText', scrolled to once"
 }
 
 function Resolve-ContainerActionRow($Action, [scriptblock] $GetParent = $null) {

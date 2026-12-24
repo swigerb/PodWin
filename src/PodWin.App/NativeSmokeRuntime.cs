@@ -299,6 +299,8 @@ internal sealed partial class NativeSmokeRuntime(
     private bool ownedFolderKept;
     private bool ownedFolderReady;
     private int eventSubscriptions;
+    private readonly System.Threading.Channels.Channel<bool> eventsPauseSignal =
+        System.Threading.Channels.Channel.CreateUnbounded<bool>();
     private Action? notifyOwnedTerminated;
     internal bool IsEventsScenario { get; } = eventsScenario;
     internal bool IsImageLoadScenario { get; } = imageLoad;
@@ -585,9 +587,41 @@ internal sealed partial class NativeSmokeRuntime(
             }
             if (subscription >= 3)
                 fixture.LoseOwnedSession();
+            if (subscription == 2)
+            {
+                // The second watch is the one a person pauses. Each Pause brings events: 12 that fit the held
+                // buffer, then 130 that overflow it, so the journey sees the count and the dropped-event note.
+                var held = 0;
+                foreach (var burst in new[] { 12, 130 })
+                {
+                    await fixture.eventsPauseSignal.Reader.ReadAsync(cancellationToken);
+                    for (var count = 0; count < burst; count++)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        await Task.Yield();
+                        held++;
+                        yield return new RuntimeEvent
+                        {
+                            Type = "container",
+                            Action = "die",
+                            Actor = new RuntimeEventActor { ID = $"native-smoke-held-{held}", Attributes = [] },
+                            Scope = "local",
+                            Time = 1762214600 + held,
+                            TimeNano = (1762214600 + held) * 1_000_000_000L
+                        };
+                    }
+                }
+            }
             if (subscription >= 2)
                 await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         }
+    }
+
+    // The events dialog reports each Pause so the fake delivers its events while the view is paused.
+    internal void NoteEventsPauseChanged(bool paused)
+    {
+        if (paused)
+            eventsPauseSignal.Writer.TryWrite(true);
     }
 
     private static NativeSmokeAgentSandboxSnapshot AgentSandboxSnapshotFor(
@@ -795,6 +829,8 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string SmokeLogStdout = "smoke-web ready: needle";
     internal const string SmokeLogStderr = "smoke-web diagnostic: needle";
     internal static readonly DateTimeOffset NaturalLogEndSince = new(2030, 1, 2, 3, 4, 5, TimeSpan.Zero);
+    // A source that ends by itself and sends only standard output, like a container with a terminal.
+    internal static readonly DateTimeOffset StdoutOnlyLogSince = new(2031, 1, 2, 3, 4, 5, TimeSpan.Zero);
 
     private const string imageInspectJson = $$$"""
         [{"Id":"{{{SmokeImageId}}}","RepoTags":["smoke:latest"],"RepoDigests":[],"Parent":"",
@@ -865,6 +901,9 @@ internal sealed partial class NativeSmokeRuntime(
     // The list read that fails once, right after an operation that worked.
     private string? failingRead;
     private int resourceUsageReads;
+    private int liveRun;
+    private int liveRead;
+    private bool liveActive;
     internal int ResourceUsageReads => Volatile.Read(ref resourceUsageReads);
 
     private const string volumeInspectJson = """
@@ -879,21 +918,29 @@ internal sealed partial class NativeSmokeRuntime(
     {
         ArgumentNullException.ThrowIfNull(options);
         Record("logs:follow");
-        return new SmokeLogSource(options.Since == NaturalLogEndSince);
+        return options.Since == StdoutOnlyLogSince
+            ? new SmokeLogSource(naturalEnd: true, stdoutOnly: true)
+            : new SmokeLogSource(options.Since == NaturalLogEndSince);
     }
 
     internal Task<IReadOnlyList<ContainerStatsSample>> ReadResourceUsageAsync(
         RuntimeSession confirmedTarget, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        int run;
+        int liveReading;
         lock (gate)
         {
             if (!ownedRegistered || confirmedTarget != new RuntimeSession(70, "PodWin"))
                 throw new InvalidOperationException("The exact synthetic owned target is required.");
             Interlocked.Increment(ref resourceUsageReads);
             trace.Add("owned:stats");
+            run = liveActive ? liveRun : 0;
+            liveReading = liveActive ? ++liveRead : 0;
         }
         Changed?.Invoke();
+        if (run > 0)
+            return Task.FromResult(LiveUsageRows(run, liveReading));
         IReadOnlyList<ContainerStatsSample> rows =
         [
             new()
@@ -910,6 +957,50 @@ internal sealed partial class NativeSmokeRuntime(
             }
         ];
         return Task.FromResult(rows);
+    }
+
+    // The dialog tells the fake that a live run is about to start, before its first reading. Each run then follows
+    // a fixed script, so the -OwnedSession journey needs no timing: run 1 has three busy turns (5 to 7), and run 2
+    // has one failed reading, its second, which ends it. The CPU of the first container is 10 plus the reading.
+    // Unlike Core, this fake keeps the owner confirmed after a failed reading, so that the journey can go on.
+    internal void NoteLiveUsageStarting()
+    {
+        lock (gate)
+        {
+            liveRun++;
+            liveRead = 0;
+            liveActive = true;
+        }
+    }
+
+    // Reads after a live run are snapshots again.
+    internal void NoteLiveUsageEnded()
+    {
+        lock (gate)
+            liveActive = false;
+    }
+
+    private static IReadOnlyList<ContainerStatsSample> LiveUsageRows(int run, int reading)
+    {
+        if (run == 1 && reading is >= 5 and <= 7)
+            throw new SessionOperationBusyException();
+        if (run == 2 && reading == 2)
+            throw new IOException("Native smoke: a scripted failed reading.");
+        return
+        [
+            new()
+            {
+                ID = "smoke-live-web", Name = "smoke-live-web",
+                CPUPerc = $"{10 + reading}.00%", MemUsage = $"{20 + reading}MiB / 1GiB", MemPerc = "1.00%",
+                NetIO = "0B / 0B", BlockIO = "0B / 0B", PIDs = 1
+            },
+            new()
+            {
+                ID = "smoke-live-db", Name = "smoke-live-db",
+                CPUPerc = "3.00%", MemUsage = "8MiB / 1GiB", MemPerc = "1.00%",
+                NetIO = "0B / 0B", BlockIO = "0B / 0B", PIDs = 1
+            }
+        ];
     }
 
     internal string EndpointClipboardText { get; private set; } = "";
@@ -2052,7 +2143,7 @@ internal sealed partial class NativeSmokeRuntime(
         return Task.FromResult(new SettingsLoadResult(settings));
     }
 
-    private sealed class SmokeLogSource(bool naturalEnd) : IContainerLogSource
+    private sealed class SmokeLogSource(bool naturalEnd, bool stdoutOnly = false) : IContainerLogSource
     {
         public async IAsyncEnumerable<LogChunk> ReadAsync(
             [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -2060,9 +2151,10 @@ internal sealed partial class NativeSmokeRuntime(
             yield return new(
                 LogOutput.StandardOutput,
                 Encoding.UTF8.GetBytes(SmokeLogStdout + Environment.NewLine));
-            yield return new(
-                LogOutput.StandardError,
-                Encoding.UTF8.GetBytes(SmokeLogStderr + Environment.NewLine));
+            if (!stdoutOnly)
+                yield return new(
+                    LogOutput.StandardError,
+                    Encoding.UTF8.GetBytes(SmokeLogStderr + Environment.NewLine));
             if (!naturalEnd)
                 await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             else
