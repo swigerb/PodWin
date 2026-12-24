@@ -66,8 +66,9 @@ Privacy and safety
 
 * PodWin has no account and sends no telemetry. Its own logs stay on your PC and
   never contain container output.
-* PodWin reads a session only when you ask, or while live usage is on. You start
-  live usage yourself, and it ends after 10 minutes without input at the latest.
+* PodWin reads a session only when you ask, or while live usage is on. Live usage
+  is off until you start it, asks first, and ends after 10 minutes without input
+  at the latest.
 * PodWin looks up images at a public registry only when you ask it to, and only
   after you allow that registry. See `what PodWin sends
   <docs/user-guide.rst#what-podwin-sends>`_.
