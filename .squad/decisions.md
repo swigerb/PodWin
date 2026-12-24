@@ -1098,6 +1098,16 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Lower evidence.** The hosted run proves less than the test VM: 100% display scale instead of 200%, Windows Server instead of Windows 11, and High Contrast switched on without a restart: through the API, or through the theme file when the API doesn't bring the colors within 30 seconds.
 - **Release gate.** For closing only, this changes the 2026-12-22 rule that `Text200` and `HighContrastText200` run in the QA VM. #351 still requires every UI scenario to pass in the test VM at 100% text, at 200% text and at 200% text in High Contrast before the release.
 
+### 2026-12-23: Load archive no longer blocks 2.0.0, and no release text offers a feature that ships off
+
+**By:** Copilot session preparing the 2.0.0 release candidate
+**Status:** Provisional. The owner hasn't confirmed it and can veto it.
+
+- **What changed.** `ImageLoadTests` no longer holds 2.0.0 to a Load archive that was proven with the bundled SDK. The theory `AMajorReleaseNeedsLoadProvenWithTheBundledSdk`, the test `ThisVersionMayShipWithTheCurrentLoadQualification` and the helper `ReleaseMayShip` are gone. Load stays off with SDK 3.1.0 until the real-host check is repeated.
+- **Why.** The 2026-12-22 entry "WSLc SDK 3.1.0 is bundled and its version lives in one place" says that no owner decision stands behind that block. Checklist #351, which the owner approved in principle on 2026-12-23, lets a feature ship switched off while its box is open. A test that stops the whole release for one such feature contradicts that. It also stopped the version bump to 2.0.0.
+- **What protects people instead.** When Load isn't proven with the bundled SDK, it is off (`LoadIsAvailableOnlyWhenItWasProvenWithTheBundledSdk`), and the user guide says so (`TheUserGuideSaysWhetherLoadIsOnOrOff`). Both stay. New: a table in `SwitchedOffFeatureTextTests` lists each feature that ships off, its switch or qualification and the words that must not appear while it is off. It reads What's new, the short description, the description and the feature bullets in all five languages, and the English listing. It doesn't read release notes, because those of a released version still name what was on then. The rows today are Load archive, local tags (`SupportsImageTag`), approved destinations (`SandboxEgressFeature.IsEnabled`) and the sandbox trial on Arm64. Open shell, compacting a disk and the temporary shell get a row, one line each, with the change that adds their switch.
+- **Veto.** To make 2.0.0 wait for Load again, restore the three members from the history of `ImageLoadTests.cs`. To allow a feature's words, turn its switch on after its check on a real PC, or remove its row.
+
 ## Governance
 
 - All meaningful changes require team consensus

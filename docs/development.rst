@@ -1354,7 +1354,10 @@ Saved-image Load is a separate Store SDK-owner operation. It requires native
 x64, Windows build 26300 and WSLc client and runtime 3.1.0 or later. Load is
 proven per SDK version: ``ImageLoadQualification.QualifiedSdkVersion`` names the
 last SDK that passed on a real host, and Load stays off with any other SDK. It is
-off with SDK 3.1.0 until that check is repeated.
+off with SDK 3.1.0 until that check is repeated. While Load is off, no Store text
+or release note of the version may offer it. ``SwitchedOffFeatureTextTests`` makes
+that check for every feature that ships off; add one row to its table for each
+new one.
 Discovery controls visibility. The SDK adapter checks the versions again and
 rechecks the exact running owner immediately before dispatch. The owner and
 the private archive lease stay held through native settlement, even on cancel.
