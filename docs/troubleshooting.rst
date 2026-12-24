@@ -693,7 +693,9 @@ ask for help (see `Support <../SUPPORT.rst>`_).
 couldn't tell whether Windows finished. PodWin asked Windows to end it and waited for it. Nothing was
 lost, and the disk keeps its data. Choose **Measure again**. If the disk then shows as in use, close
 PodWin and open it again: when Windows may still be working on a disk, PodWin keeps that disk open until
-it closes.
+it closes. If it was the disk of your PodWin session, PodWin also keeps **Create session**, **Reconnect**,
+and **Switch to PodWin session** off until it closes (see **PodWin doesn't know whether Windows is still
+working on the disk** below).
 
 **Nothing could be freed** means Windows found no unused space to give back. It releases only parts of
 the disk that hold nothing but zeros, so a disk can stay as large as it is even when the files inside
@@ -706,6 +708,13 @@ a compaction was running, Windows ended it safely, and you can run it again.
 doesn't start the session while Windows works on its disk. **Create session**, **Reconnect**, and
 **Switch to PodWin session** wait. Wait until the compaction ends, or choose **Cancel compaction** on the
 **Storage** card. Nothing was changed, and the buttons come back when the compaction ends.
+
+**PodWin doesn't know whether Windows is still working on the disk** means that the compaction of your
+PodWin session's disk ended with **Compaction result unknown**, so PodWin can't tell whether Windows still
+has that disk open. **Create session**, **Reconnect**, and **Switch to PodWin session** stay off until
+PodWin closes, and a request for one of them is refused with this sentence. Restart Windows, and then
+start the session. Nothing was changed, and the disk keeps its data. PodWin doesn't remember this after it
+closes, so restart Windows first.
 
 Settings and local diagnostics
 ------------------------------

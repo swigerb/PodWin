@@ -19,17 +19,37 @@ public sealed class StorageOperationGate
 {
     private int active;
     private int kind;
+    private int sessionDiskUnknown;
 
     public bool IsBusy => Volatile.Read(ref active) != 0;
 
     /// <summary>
     /// True from the first check of a compaction of the PodWin session's disk until it ends, on any page. PodWin has no
     /// session of its own then, and starting one would open the disk that Windows is compacting, so Create session,
-    /// Reconnect and Switch to PodWin session wait for the end. A running measurement or a removal doesn't count.
+    /// Reconnect and Switch to PodWin session wait for the end. A running measurement or a removal doesn't count. When that
+    /// compaction ends in a way that PodWin can't tell (<see cref="MarkSessionDiskUnknown"/>), this stays true until
+    /// PodWin closes, because nothing proves that Windows has let go of the disk.
     /// </summary>
     public bool IsSessionDiskBeingCompacted =>
-        Volatile.Read(ref active) != 0 &&
-        Volatile.Read(ref kind) == (int)StorageOperationKind.SessionDiskCompaction;
+        IsSessionDiskUnknown ||
+        (Volatile.Read(ref active) != 0 &&
+         Volatile.Read(ref kind) == (int)StorageOperationKind.SessionDiskCompaction);
+
+    /// <summary>
+    /// True from the moment that a compaction of the PodWin session's disk ended in a way that PodWin couldn't tell, until
+    /// PodWin closes. Windows may still work on the disk, so the text says that instead of saying that PodWin compacts it.
+    /// </summary>
+    public bool IsSessionDiskUnknown => Volatile.Read(ref sessionDiskUnknown) != 0;
+
+    /// <summary>
+    /// Keeps <see cref="IsSessionDiskBeingCompacted"/> true until PodWin closes. Nothing lifts it before that, because
+    /// nothing in PodWin can find out whether Windows has let go of the disk.
+    /// </summary>
+    public void MarkSessionDiskUnknown()
+    {
+        if (Interlocked.Exchange(ref sessionDiskUnknown, 1) == 0)
+            Changed?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>Raised when the gate is entered or left, so that every page can update its commands.</summary>
     public event EventHandler? Changed;

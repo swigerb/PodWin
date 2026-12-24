@@ -33,7 +33,8 @@ public sealed record SessionStatusInput(
     bool RetainedSessionProbeFailed = false,
     SessionSetupHold SetupHold = SessionSetupHold.None,
     bool SetupHoldHeldByPodWin = false,
-    bool SessionDiskCompacting = false);
+    bool SessionDiskCompacting = false,
+    bool SessionDiskUnknown = false);
 
 public sealed record RetainedSessionProbeOutcome(
     RetainedSessionProbeResult State,

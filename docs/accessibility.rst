@@ -81,7 +81,10 @@ the PodWin session is compacted, **Create session**, **Reconnect** and **Switch 
 session** are off, and the sentence that says why is the guidance text of the session
 controls (``SessionFlyoutGuidance``) and the session line of the setup card
 (``FirstRunSessionStatus``). A request that still gets through is refused with the same
-sentence in the shell notice, which is the one voice for it. The review is the
+sentence in the shell notice, which is the one voice for it. When a compaction of that disk
+ends in a way that PodWin can't tell, the three stay off until PodWin closes, and the same
+three places say another sentence ("PodWin doesn't know whether Windows is still working on
+the disk. Restart Windows before you start the session."). The review is the
 shared consent dialog with **Cancel** as the default. It has no consequence line, because
 compaction deletes nothing. On Agent Sandboxes,
 each retained sandbox that PodWin can remove has a check box named "Select retained data

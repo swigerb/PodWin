@@ -521,6 +521,70 @@ public sealed class StorageInsightsCompactionTests
         Assert.Equal(["check:True:False", "review:True:False", "check:True:False", "compact:True:False"], seen);
     }
 
+    // PodWin can't tell whether Windows still works on the session's disk, and nothing in PodWin can find out. Nothing starts
+    // that session until PodWin closes, and every other storage operation is free again.
+    [Fact]
+    public async Task AnUnknownEndOfTheSessionDiskKeepsTheSessionBlockedWhileTheGateIsFreeForEverythingElse()
+    {
+        using var h = await OpenAsync();
+        h.Compactor.Result = new(VirtualDiskCompactionOutcome.Unknown, DiskCompactionRefusal.None, 5_000_000, 5_000_000, null);
+        List<string> seen = [];
+        void Note(string step) => seen.Add(step + ":" + h.Gate.IsBusy + ":" + h.Gate.IsSessionDiskBeingCompacted + ":" +
+            h.Gate.IsSessionDiskUnknown);
+        Note("before");
+        h.Compactor.Action = (_, _, _) => { Note("compact"); return Task.FromResult(h.Compactor.Result); };
+        h.View.CompactionEnded += _ => Note("ended");
+
+        await h.View.CompactAsync(h.Session);
+        Note("after");
+
+        // The reason is told while the gate is still held, so the pages say "unknown" before the block outlives the gate.
+        Assert.Equal(
+            ["before:False:False:False", "compact:True:True:False", "ended:False:True:True", "after:False:True:True"], seen);
+        Assert.True(h.View.MeasureCommand.CanExecute(null));
+        Assert.True(h.Sandbox.CompactCommand.CanExecute(null));
+        // Another compaction of that disk, and a measurement, end without lifting the block.
+        h.Compactor.Action = null;
+        h.Compactor.Result = Completed(5_000_000, 3_000_000);
+        await h.View.CompactAsync(h.Session);
+        await h.View.MeasureAsync();
+        Assert.True(h.Gate.IsSessionDiskBeingCompacted);
+        Assert.True(h.Gate.IsSessionDiskUnknown);
+    }
+
+    [Fact]
+    public async Task AnUnknownEndOfASandboxDiskNeverBlocksTheSession()
+    {
+        using var h = await OpenAsync();
+        h.Compactor.Result = new(VirtualDiskCompactionOutcome.Unknown, DiskCompactionRefusal.None, 3_000_000, 3_000_000, null);
+
+        await h.View.CompactAsync(h.Sandbox);
+
+        Assert.Equal("Compaction result unknown", h.View.Outcome.Title);
+        Assert.False(h.Gate.IsSessionDiskBeingCompacted);
+        Assert.False(h.Gate.IsSessionDiskUnknown);
+        Assert.False(h.Gate.IsBusy);
+    }
+
+    [Theory]
+    [InlineData(VirtualDiskCompactionOutcome.Completed, DiskCompactionRefusal.None, 5_000_000L, 3_000_000L)]
+    [InlineData(VirtualDiskCompactionOutcome.Completed, DiskCompactionRefusal.None, 5_000_000L, 5_000_000L)]
+    [InlineData(VirtualDiskCompactionOutcome.Canceled, DiskCompactionRefusal.None, 5_000_000L, 5_000_000L)]
+    [InlineData(VirtualDiskCompactionOutcome.Failed, DiskCompactionRefusal.None, 5_000_000L, 4_000_000L)]
+    [InlineData(VirtualDiskCompactionOutcome.Refused, DiskCompactionRefusal.InUse, 5_000_000L, 5_000_000L)]
+    public async Task EveryEndThatPodWinCanTellFreesTheSessionAgain(
+        VirtualDiskCompactionOutcome outcome, DiskCompactionRefusal refusal, long before, long after)
+    {
+        using var h = await OpenAsync();
+        h.Compactor.Result = new(outcome, refusal, before, after, outcome == VirtualDiskCompactionOutcome.Failed ? 5 : null);
+
+        await h.View.CompactAsync(h.Session);
+
+        Assert.False(h.Gate.IsSessionDiskBeingCompacted);
+        Assert.False(h.Gate.IsSessionDiskUnknown);
+        Assert.False(h.Gate.IsBusy);
+    }
+
     [Fact]
     public async Task TheSessionDiskIsFreeAgainWhateverWayTheCompactionEnds()
     {
