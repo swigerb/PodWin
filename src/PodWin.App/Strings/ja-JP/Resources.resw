@@ -7225,6 +7225,7 @@ ID: {1}
   <data name="SandboxCustomConsentTitle" xml:space="preserve"><value>エージェント サンドボックスに、保存済みの接続先への接続を許可しますか？</value></data>
   <data name="SandboxCustomWildcardNote" xml:space="preserve"><value>*. で始まる項目は、そのドメインのすべてのサブドメインを許可します。ドメインを管理する者が後から作成する名前も含まれます。それらのドメインで公開できるすべての人を信頼できる場合にのみ許可してください。</value></data>
   <data name="SandboxDestinationErrorFullSaved" xml:space="preserve"><value>許可済みの接続先と保存済みの接続先を合わせて、上限の {0} 個に達しています。保存済みの一覧を確認して許可し、不要なものを削除してください。</value></data>
+  <data name="SandboxDestinationErrorFullSavedCustom" xml:space="preserve"><value>許可済みの接続先と保存済みの接続先を合わせて、上限の {0} 個に達しています。[すべて拒否] を選択し、保存済みの一覧を確認してから、不要なものを削除してください。</value></data>
   <data name="AgentSandboxQualifierDestinations" xml:space="preserve"><value>PodWin は、許可し承認した接続先にのみ、PodWin 独自のリレーを通してサンドボックスが接続することを許可します。適用は独立した検証を受けておらず、PodWin はネットワークの安全性を保証しません。</value></data>
   <data name="AboutNotesAgentBodyDestinations.Text" xml:space="preserve"><value>エージェント用の MCP を利用できます。起動するたびに明示的に有効にする必要があり、各操作には別途同意が必要です。サンドボックスのコンテナーには、それ自体のネットワークはありません。PodWin は、[設定] で許可し、そのサンドボックスに対して承認した接続先にのみ、PodWin 独自のリレーを通して接続することを許可します。分離は独立した検証を受けていません。トークン使用量の計測とディスク領域の解放は利用できません。サンドボックスを破棄するとコンテナーは削除されますが、そのセッションのストレージは保持されます。停止済みのサンドボックスのストレージを削除するには、[エージェント サンドボックス] ページで [保持データの削除] を選択してください。</value></data>
   <data name="ConsentReadToEndHint" xml:space="preserve"><value>「{0}」を使うには、このテキストを最後までスクロールしてください。キーボードでは、Tab キーでテキストに移動し、End キーを押します。キャンセルはいつでも使えます。</value></data>

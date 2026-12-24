@@ -316,13 +316,16 @@ public sealed partial class SandboxDestinationsViewModel(
     }
 
     // A list can hold 64 hosts. The hosts in force and the typed list that is saved but not in force are one budget, because
-    // the saved list must always fit back beside the hosts in force when the person leaves Custom Approved Hosts.
+    // the saved list must always fit back beside the hosts in force when the person leaves Custom Approved Hosts. The text
+    // names a way out that exists: the Custom row offers to review the saved list only while Custom Approved Hosts is not in
+    // force, so while it is, the way is to choose Deny all first.
     private string? FullMessage(SandboxDestinationState state)
     {
         if (state.InForce.Length >= NetworkPolicy.MaxAllowedHosts)
             return SandboxDestinationText.Format(strings, "SandboxDestinationErrorFull", NetworkPolicy.MaxAllowedHosts);
         return SandboxDestinationState.Union(state.InForce, state.Kept).Length >= NetworkPolicy.MaxAllowedHosts
-            ? SandboxDestinationText.Format(strings, "SandboxDestinationErrorFullSaved", NetworkPolicy.MaxAllowedHosts)
+            ? SandboxDestinationText.Format(strings, state.Choice.Kind == SandboxDestinationChoiceKind.Custom
+                ? "SandboxDestinationErrorFullSavedCustom" : "SandboxDestinationErrorFullSaved", NetworkPolicy.MaxAllowedHosts)
             : null;
     }
 

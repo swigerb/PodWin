@@ -362,9 +362,7 @@ public sealed class SandboxDestinationPresetFlowTests
             if (index < 4) Assert.Empty(flow.Vm.InputError);
         }
 
-        Assert.Equal(
-            "Your allowed and saved destinations together are at the limit of 64. Review and allow your saved list, then remove what you don't need.",
-            flow.Vm.InputError);
+        Assert.Equal(fullSavedWhileCustomIsInForce, flow.Vm.InputError);
         Assert.Equal(4, flow.Settings.CurrentAgentSandboxes.InForce.AllowedHosts.Length);
         Assert.Equal(60, flow.Settings.CurrentAgentSandboxes.CustomHosts.AllowedHosts.Length);
         Assert.Equal(4, flow.Store.Saves.Count);
@@ -372,6 +370,68 @@ public sealed class SandboxDestinationPresetFlowTests
     }
 
     [Fact]
+    private const string fullSavedWhileCustomIsInForce =
+        "Your allowed and saved destinations together are at the limit of 64. Choose Deny all, then review your saved list, and remove what you don't need.";
+
+    private const string fullSavedWhileAnotherChoiceIsInForce =
+        "Your allowed and saved destinations together are at the limit of 64. Review and allow your saved list, then remove what you don't need.";
+
+    private static string[] Many(string prefix, int count) =>
+        [.. Enumerable.Range(0, count).Select(index => $"{prefix}{index}.example")];
+
+    // The text of a full list names a way out that the page has in that state. The Custom row offers to review the saved list
+    // only while Custom Approved Hosts is not in force, so while it is, the text names Deny all first.
+    [Theory]
+    [InlineData("Custom", false)]
+    [InlineData("DenyAll", true)]
+    [InlineData("Preset", true)]
+    [InlineData("PresetChanged", true)]
+    public async Task TheTextOfAFullListNamesAWayThatTheCustomRowOffersInThatState(string state, bool customRowReviews)
+    {
+        var old = Registries.Hosts.Where(host => host != "static.crates.io").Append("old.example.com").ToArray();
+        var flow = state switch
+        {
+            "Custom" => await Flow.Create(Many("typed", 4), SandboxDestinationSelection.Custom, Many("kept", 60)),
+            "DenyAll" => await Flow.Create(null, null, Many("kept", 64)),
+            "Preset" => await Flow.Create(Registries.Hosts.ToArray(), RegistriesChoice, Many("kept", 60)),
+            _ => await Flow.Create(old, RegistriesChoice, Many("kept", 60))
+        };
+        Assert.Equal(customRowReviews, flow.Row(SandboxDestinationText.CustomKey).HasAction);
+        if (!customRowReviews)
+            Assert.True(flow.Row(SandboxDestinationPresets.DenyAllName).HasAction);
+
+        flow.Vm.Input = "new.example";
+        await flow.Vm.AddAsync(CancellationToken.None);
+
+        Assert.Equal(
+            customRowReviews ? fullSavedWhileAnotherChoiceIsInForce : fullSavedWhileCustomIsInForce, flow.Vm.InputError);
+        Assert.Empty(flow.Confirmation.Calls);
+        Assert.Empty(flow.Store.Saves);
+    }
+
+    [Fact]
+    public async Task TheWayThatTheTextOfAFullListNamesWhileCustomIsInForceReallyWorks()
+    {
+        var flow = await Flow.Create(Many("typed", 4), SandboxDestinationSelection.Custom, Many("kept", 60));
+        flow.Vm.Input = "new.example";
+        await flow.Vm.AddAsync(CancellationToken.None);
+        Assert.Equal(fullSavedWhileCustomIsInForce, flow.Vm.InputError);
+
+        await flow.Choose(SandboxDestinationPresets.DenyAllName);
+        Assert.True(flow.Row(SandboxDestinationText.CustomKey).HasAction);
+        await flow.Choose(SandboxDestinationText.CustomKey);
+        Assert.Equal(64, flow.Settings.CurrentAgentSandboxes.InForce.AllowedHosts.Length);
+        Assert.True(flow.Settings.CurrentAgentSandboxes.CustomHosts.AllowedHosts.IsEmpty);
+
+        await flow.Vm.RemoveAsync("typed0.example", CancellationToken.None);
+        flow.Vm.Input = "new.example";
+        await flow.Vm.AddAsync(CancellationToken.None);
+
+        Assert.Empty(flow.Vm.InputError);
+        Assert.Contains(flow.Vm.Items, item => item.Entry == "new.example");
+        Assert.Equal(64, flow.Settings.CurrentAgentSandboxes.InForce.AllowedHosts.Length);
+    }
+
     public async Task ARowOfTheCurrentCustomListHasNoReviewButtonAndTheKeptListIsNotAnnouncedThere()
     {
         var flow = await Flow.Create(["first.example"]);
@@ -789,13 +849,15 @@ public sealed class SandboxDestinationPresetFlowTests
         public required SandboxDestinationsViewModel Vm { get; init; }
         public required Confirmation Confirmation { get; init; }
 
-        // Hosts that are passed without a saved choice are hosts that the person typed: Custom Approved Hosts.
-        public static async Task<Flow> Create(string[]? hosts = null, SandboxDestinationSelection? selection = null)
+        // Hosts that are passed without a saved choice are hosts that the person typed: Custom Approved Hosts. Kept is the typed
+        // list that is saved but not in force.
+        public static async Task<Flow> Create(
+            string[]? hosts = null, SandboxDestinationSelection? selection = null, string[]? kept = null)
         {
             var typed = selection is null && hosts is { Length: > 0 };
             var sandbox = new AgentSandboxSettings(
                 true, new NetworkPolicy(hosts ?? []), new SandboxLimits(), 3, 3072,
-                typed ? SandboxDestinationSelection.Custom : selection);
+                typed ? SandboxDestinationSelection.Custom : selection, kept is null ? null : new NetworkPolicy(kept));
             var store = new RecordingSettingsStore(new(new AppSettings(Appearance.Light, null, sandbox)));
             var strings = LocalizationTests.English;
             var settings = new SettingsViewModel(store, strings);
