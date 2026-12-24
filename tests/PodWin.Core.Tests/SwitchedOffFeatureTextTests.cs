@@ -5,12 +5,12 @@ using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
 
-// A feature that ships switched off, because its check on a real PC is still open (#351), is not offered in any Store
-// text of the release: not in What's new, the short description, the description or the feature bullets, in any of the
-// five languages, nor in the English listing. Nothing blocks the release while such a feature waits. When a feature
-// that ships off arrives on dev, add one row to the table. Open shell, compacting a disk and the temporary shell get
-// theirs with the change that adds their switch. Release notes are not read: those of a released version still name
-// what was on then.
+// A feature that ships switched off, because its check on a real PC is still open (#351), is not offered in any text
+// of the release: not in What's new, the short description, the description or the feature bullets of the Store, in
+// any of the five languages, nor in the English listing, nor in the release notes of this version. Nothing blocks the
+// release while such a feature waits. When a feature that ships off arrives on dev, add one row to the table. Open
+// shell, compacting a disk and the temporary shell get theirs with the change that adds their switch. The release
+// notes of an earlier version are not read: they still name what was on then.
 public sealed class SwitchedOffFeatureTextTests
 {
     // Words match in any case, as a part of a word too, so a bare word must not be part of another language's word
@@ -55,7 +55,7 @@ public sealed class SwitchedOffFeatureTextTests
     }
 
     [Fact]
-    public void TheScannedTextsAreEveryLanguageAndTheEnglishListing()
+    public void TheScannedTextsAreEveryLanguageTheEnglishListingAndTheReleaseNotesOfThisVersion()
     {
         var sources = ReleaseTextLines().Select(entry => entry.Source).Distinct().ToArray();
 
@@ -66,6 +66,7 @@ public sealed class SwitchedOffFeatureTextTests
         }
         foreach (var heading in new[] { "Short description", "Description", "Product features", "Keywords", "What's new" })
             Assert.Contains($"docs/distribution/store-listing.md ({heading})", sources);
+        Assert.Contains($"release-notes/{ProductVersion()}.md", sources);
     }
 
     [Fact]
@@ -145,6 +146,17 @@ public sealed class SwitchedOffFeatureTextTests
         foreach (var entry in Blocks(listing, "###", "Short description", "Description", "Product features", "Keywords",
                      "What's new"))
             yield return entry;
+
+        var notes = $"release-notes/{ProductVersion()}.md";
+        foreach (var line in SourceTree.Read(notes).ReplaceLineEndings("\n").Split('\n'))
+            yield return (notes, line);
+    }
+
+    private static string ProductVersion()
+    {
+        var match = Regex.Match(SourceTree.Read("Directory.Build.props"), "<Version>(?<version>[^<]+)</Version>");
+        Assert.True(match.Success, "Directory.Build.props must contain the product version.");
+        return match.Groups["version"].Value;
     }
 
     private static IEnumerable<(string Source, string Line)> Blocks(string file, string level, params string[] headings)
