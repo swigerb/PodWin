@@ -95,6 +95,28 @@ public sealed class ScrollRevealWiringTests
     }
 
     [Fact]
+    public void TheTimerOfTheLooksStopsInTheOnePlaceWhereTheLooksEndAndEveryEndOfThemGoesThroughThatPlace()
+    {
+        var code = Code("src", "PodWin.App", "ScrollReveal.cs");
+        var end = Squash(Member(code, "    private void End()"));
+        var begin = Squash(Member(code, "    private void Begin("));
+        var look = Squash(Member(code, "    private void Look()"));
+
+        // The timer stops, and lets go of its handler, before anything else is cleared. A timer that was never stopped goes on
+        // looking at a form that nobody follows any more, at every interval until the dialog closes, and keeps the form alive.
+        Assert.Contains(
+            Squash("if (timer is { } running) { running.Stop(); running.Tick -= Timer_Tick; } timer = null; target = null; looks = null; Unwatch();"),
+            end, StringComparison.Ordinal);
+        // A new reveal ends the looks of the one before it first, so that two timers never run. A look that has nothing left to
+        // follow, or that has put the view in place, ends them too.
+        Assert.Contains(Squash("{ End(); target = chosen;"), begin, StringComparison.Ordinal);
+        Assert.Contains(
+            Squash("if (!viewer.IsLoaded || viewer.XamlRoot is null || !current.IsWanted()) { End(); return; }"),
+            look, StringComparison.Ordinal);
+        Assert.Contains(Squash("if (step.IsOver) End();"), look, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void OnlyAKeyThatMovesTheFocusOrTheViewEndsTheLooksAndNoKeyCancelsARequestThatHasNotBegun()
     {
         var code = Code("src", "PodWin.App", "ScrollReveal.cs");
