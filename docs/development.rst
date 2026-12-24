@@ -470,7 +470,10 @@ puts the keyboard focus on its actions button,
 resizes the window to the other row layout and back with the helper that checks
 the bounds, and after each change requires that the same row is selected, the
 same button has the focus and the row is wholly in view, with no runtime call
-made. At 100% text a window of 960 DIP stacks the rows once the navigation pane
+made. Wherever the rows are columns after a change, in the window that was tried
+and in the one that came back, the step also requires that the column header
+lines up with the columns of that row (``Assert-InventoryHeaderColumnsAligned``).
+At 100% text a window of 960 DIP stacks the rows once the navigation pane
 is open, and the window that began returns the columns. At 150% text and above
 no window that the display holds changes the layout, so the step checks the
 resize within the stacked rows and prints a note; at smaller text a layout that

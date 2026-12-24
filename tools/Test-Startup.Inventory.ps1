@@ -1024,6 +1024,15 @@ function Get-LastWholeInventoryRow($List, [string] $ActionsPrefix) {
     }
 }
 
+# Columns line up with their header only when the header followed the rows through the change of layout: a header that kept
+# the widths of an earlier layout, or one that was never synchronized, shows here. The row is the one that the step follows.
+function Assert-InventoryColumnsLineUp([string] $Label, [string] $HeaderId, [string] $ListId, [string] $RowId) {
+    $list = Wait-ForUi { By-Id $ListId } "$Label inventory list to check its header"
+    $row = Wait-ForUi { By-Id $RowId } "$Label row to check its header"
+    Assert-InventoryHeaderColumnsAligned $HeaderId $list $row
+    Write-Host "PASS: $Label, the column header lines up with the columns of the row."
+}
+
 function Assert-InventoryRowSurvivesResize(
     [string] $Label, [string] $HeaderId, [string] $ListId, [string] $ActionsPrefix) {
     $script:phase = "$Label row kept through a window resize"
@@ -1060,6 +1069,9 @@ function Assert-InventoryRowSurvivesResize(
         $stacked = Wait-InventoryLayoutSettled $HeaderId $ListId "$Label list to take its layout in a window $widthDip DIP wide"
         $now = Assert-InventoryRowKept "$Label after the window was resized to $widthDip DIP wide" `
             $HeaderId $ListId $chosen.RowId $chosen.ActionsId
+        if (-not $stacked) {
+            Assert-InventoryColumnsLineUp "$Label after the window was resized to $widthDip DIP wide" $HeaderId $ListId $chosen.RowId
+        }
         if ($stacked -ne $startStacked) {
             $reached = [pscustomobject]@{ WidthDip = $widthDip; Stacked = $stacked; ListDip = $now.ListBounds.Width / $scale.Rasterization }
             break
@@ -1071,6 +1083,9 @@ function Assert-InventoryRowSurvivesResize(
     if ($backStacked -ne $startStacked) {
         [Console]::Error.WriteLine("InventoryResizeLayoutNotRestored; Label=$Label; Start=$startName; Stacked=$backStacked")
         throw "$Label did not show $startName again when the window came back."
+    }
+    if (-not $backStacked) {
+        Assert-InventoryColumnsLineUp "$Label after the window came back" $HeaderId $ListId $chosen.RowId
     }
 
     $startDip = $began.ListBounds.Width / $scale.Rasterization
