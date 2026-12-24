@@ -784,7 +784,9 @@ PodWin refuses the whole copy, says why and saves nothing when the container sen
 * something that isn't a whole archive.
 
 It also refuses when the drive would keep less than 1 GB free, when the folder that you chose is
-gone, and when that folder is inside PodWin's own storage.
+gone, when that folder is inside PodWin's own storage, and when the drive can't mark files as
+downloaded although the review didn't say so. In that last case, start the copy again to see a
+new review.
 
 **Copy to a container**
 
@@ -795,7 +797,9 @@ gone, and when that folder is inside PodWin's own storage.
 3. Select **Review copy…**. The review shows the source, its contents, the container and its full
    ID, the session and the folder. Nothing is sent until you select **Copy**.
 
-A copy into a container changes it, so the review is a caution. **Files with the same names in the
+A copy into a container changes it, so the review is a caution. It opens with one line, **Can
+replace or delete items in the container.**, and **Copy** carries the same words for a screen
+reader. **Files with the same names in the
 container are replaced.** If a folder there has the name of a file that you send, the folder is
 deleted with everything in it. A folder with the same name as yours keeps its other files, and its
 owner becomes root. WSLc can't ask first, and PodWin can't undo it. The copied items belong to
@@ -807,10 +811,15 @@ sends it and checks that it is still the same file with the same size, and it st
 changed since the review. It refuses a source that contains a link, a junction or another kind of
 reparse point (a file or folder that OneDrive keeps is not one of them), a device or another
 special file, a source on a network location, a whole drive, a source inside PodWin's own storage,
-more than 100,000 files and folders, a file of 8 GB or more, or a name that can't be sent.
+more than 100,000 files and folders, a file of 8 GB or more, a name that can't be sent, or names
+of files and folders that add up to more than 64 MB.
 **Cancel copy** stops the copy. Files that were already sent stay in the container, and the result
-says so. A copy that stops before the first byte was sent, for example because the first file
-changed after the review, says that nothing was sent instead.
+says so. The file that was being sent can stay cut off, and it can have replaced a complete file
+with the same name: the container replaces a file as soon as its first bytes arrive. The result
+names that file with "may be incomplete", so check it or send it again. A copy that stops before
+the first byte was sent, for example because the first file changed after the review, says that
+nothing was sent instead. When something changed after some files were sent, the title of the
+result is "PodWin stopped the copy".
 
 Files and folders that OneDrive or another Windows cloud service keeps are copied like any other.
 A file that is only online isn't on this PC yet. The review says how many files are only online, for
@@ -1448,7 +1457,9 @@ Limits
   permissions. A copy into a container replaces files with the same names. If a folder there has
   the name of a file that you send, the folder is deleted with everything in it. A folder with
   the same name as yours keeps its other files, and its owner becomes root. WSLc can't ask first,
-  and PodWin can't undo it. `Copy files to and from a container`_ lists every limit.
+  and PodWin can't undo it. A copy into a container that is canceled or stops can leave the file that
+  it was sending cut off, in place of a complete file with the same name; the result names it.
+  `Copy files to and from a container`_ lists every limit.
 * Registry sign-in and pulls from private registries are not available. Search covers the
   public lists of the three registries under **From**; PodWin keeps no mirror of any registry.
   Docker Hub has no search for apps, so you type the exact repository name, and its tag list

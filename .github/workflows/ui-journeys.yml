@@ -49,7 +49,7 @@ jobs:
             '-ImageLoad', '-ImageRemove', '-ImagePrune', '-PseudoLocale'
             '-Volumes', '-Volumes -MinimumSize', '-Volumes -RightToLeft', '-Volumes -PseudoLocale'
             '-ContainerRun', '-ContainerStart', '-ContainerDetails', '-Events'
-            '-ContainerActions', '-ContainerActions -PseudoLocale', '-ContainerCopy'
+            '-ContainerActions', '-ContainerActions -PseudoLocale', '-ContainerCopy', '-ContainerCopy -Language fr-FR'
             '-AgentSandboxes', '-AgentSandboxMcpEnable', '-AgentSandboxKill', '-AgentOperationConsent'
             '-HumanTrialFull', '-HumanTrialDecline', '-HumanTrialStop', '-CloseWithDialog'
           )
@@ -65,7 +65,7 @@ jobs:
               throw "'$scenario' is not a scenario."
             }
           }
-          $size = 10
+          $size = 11
           $jobs = foreach ($mode in $modes) {
             for ($start = 0; $start -lt $scenarios.Count; $start += $size) {
               $part = $scenarios[$start..([Math]::Min($start + $size, $scenarios.Count) - 1)]

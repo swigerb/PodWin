@@ -94,21 +94,34 @@ function Assert-ContainerCopyFile([string] $Path, [string] $Content, [switch] $M
     }
 }
 
+# The row of the container is brought into view first. The result of the step before can push it below the visible part of the
+# page, and Invoke-Button only looks for a button that is already on screen. A menu that a hosted PC light-dismisses is opened
+# again, at most three times, like the menu of the Run journey.
 function Open-ContainerCopyDialog([string] $Direction) {
-    $null = Wait-ForUi { By-IdPrefix 'ContainerActions_' } 'the container row actions button'
-    Invoke-Button 'ContainerActions_' -Prefix
-    $item = Wait-ForUi { By-IdPrefix "ContainerCopy${Direction}Action_" } "the Copy $Direction container menu item"
+    $item = $null
+    for ($attempt = 1; $attempt -le 3 -and -not $item; $attempt++) {
+        $actions = Wait-InViewport { Find-DescendantByIdPrefix $window 'ContainerActions_' -IncludeOffscreen } 'the container row actions button'
+        try { $actions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+            continue
+        }
+        $item = Wait-ForUiOptional { By-IdPrefix "ContainerCopy${Direction}Action_" } 5000
+    }
+    if (-not $item) { throw "The container menu did not offer Copy $Direction." }
     if (-not $item.Current.IsEnabled) { throw "The Copy $Direction menu item is disabled: $($item.Current.HelpText)" }
     Invoke-Button "ContainerCopy${Direction}Action_" -Prefix -Popup
     $null = Wait-ForUi { By-Id "ContainerCopy${Direction}Dialog" } "the Copy $Direction dialog"
 }
 
+# A button in the scrolling part of a copy dialog can be below its visible part, at large text or in a long language. It is
+# brought into view and then invoked, as in the Run form, because Invoke-Button asks for the focus once and then only waits.
+# The buttons in the footer (Review copy, Cancel, Copy) don't scroll and use Invoke-Button.
+function Invoke-ContainerCopyDialogButton([string] $Id) { Invoke-ContainerRunButton $Id }
+
+# The list of limits is in the scrolling part, too: it is brought into view, opened and chosen as the lists of the Run form are.
 function Select-ContainerCopyLimit([string] $Key) {
-    $combo = Wait-ForUi { By-Id 'ContainerCopyFromLimit' } 'the size limit box'
-    $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
-    $name = Get-ContainerCopyText $Key
-    $item = Wait-ForUi { By-Name $name } "the size limit $name"
-    $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Select-ContainerRunListItem 'ContainerCopyFromLimit' (Get-ContainerCopyText $Key)
 }
 
 # The dialog of a copy from the container, filled the way a person fills it. $Limit is the key of a limit to choose.
@@ -116,7 +129,7 @@ function Open-ContainerCopyFromDialog([string] $Path, [string] $Target, [string]
     Open-ContainerCopyDialog 'From'
     Set-UiValue 'ContainerCopyFromPath' $Path 'the path in the container'
     Set-ContainerCopyChoice 'next-target.txt' $Target
-    Invoke-Button 'ContainerCopyFromBrowse'
+    Invoke-ContainerCopyDialogButton 'ContainerCopyFromBrowse'
     $expected = Get-ContainerCopyFolder $Target
     $null = Wait-ForUi {
         $element = By-Id 'ContainerCopyFromFolder'
@@ -125,8 +138,42 @@ function Open-ContainerCopyFromDialog([string] $Path, [string] $Target, [string]
     if ($Limit) { Select-ContainerCopyLimit $Limit }
 }
 
-# What the review of a copy shows: one value for each field, and the explanation. Cancel has to be the default.
-function Assert-ContainerCopyReview([string] $Direction, [string[]] $Values, [string] $Explanation) {
+# The line above the fields of a review that has one, and the description of Copy that says the same: ConsentConsequence decides
+# what each shows. A review without a line shows none and describes nothing, and Cancel never carries it.
+function Assert-ContainerCopyConsequence([string] $Direction, [string] $Consequence) {
+    $primary = Wait-ForUi { By-Id 'PrimaryButton' } "the Copy $Direction review primary button"
+    $cancel = Wait-ForUi { By-Id 'CloseButton' } "the Copy $Direction review Cancel button"
+    if (-not $Consequence) {
+        if (By-Id 'ConsentConsequence') { throw "The Copy $Direction review showed a line above its fields that it doesn't have." }
+        if ([string] $primary.Current.HelpText) {
+            throw "The Copy $Direction review described Copy as '$($primary.Current.HelpText)' although it has no line above its fields."
+        }
+        return
+    }
+    $null = Wait-ForUi {
+        $line = By-Id 'ConsentConsequence'
+        if ($line -and $line.Current.Name -ceq $Consequence) { $line }
+    } "the line above the fields of the Copy $Direction review ('$Consequence')"
+    $described = Wait-ForUiOptional {
+        $button = By-Id 'PrimaryButton'
+        if ($button -and [string] $button.Current.HelpText -ceq $Consequence) { $button }
+    } 5000
+    if (-not $described) {
+        $title = Get-ContainerCopyText "ContainerCopy${Direction}ReviewTitle"
+        $shown = (By-Id 'PrimaryButton').Current.HelpText
+        throw "The Copy $Direction review described Copy as '$shown' instead of '$Consequence'. UI Automation shows: $(Get-ConsentPrimaryFacts $title)"
+    }
+    if ([string] $cancel.Current.HelpText) {
+        throw "The Copy $Direction review described Cancel as '$($cancel.Current.HelpText)'. The line belongs only to Copy."
+    }
+}
+
+# What the review of a copy shows: one value for each field, the line above them when it has one, and the explanation. Cancel
+# has to be the default. The fields are read through their ids. The explanation is the last part of the review and can be below
+# its visible part, at large text or in a long language, so the review is scrolled to its end and the explanation is read on
+# the screen, with its last line inside the view. The scroll is asked for again on each look: the review can still be laying
+# out when the first request comes, and a scroll that finds nothing to scroll does nothing.
+function Assert-ContainerCopyReview([string] $Direction, [string[]] $Values, [string] $Explanation, [string] $Consequence = '') {
     $null = Wait-ForUi { By-Id "ContainerCopy${Direction}ReviewDialog" } "the Copy $Direction review"
     for ($index = 0; $index -lt $Values.Count; $index++) {
         $expected = $Values[$index]
@@ -135,7 +182,21 @@ function Assert-ContainerCopyReview([string] $Direction, [string[]] $Values, [st
             $element -and (Read-ElementText $element) -ceq $expected
         } "review field $index '$expected'"
     }
-    $null = Wait-ForUi { Visible-Name $Explanation } "the Copy $Direction review explanation"
+    Assert-ContainerCopyConsequence $Direction $Consequence
+    $null = Wait-ForUi {
+        $null = Scroll-ConsentContentToEnd "the Copy $Direction review"
+        try {
+            $text = By-Id 'ConsentExplanation'
+            if ($text -and -not $text.Current.IsOffscreen -and $text.Current.Name -ceq $Explanation) {
+                $chain = Get-ViewportChain $text { By-Id 'ConsentExplanation' } "the Copy $Direction review explanation"
+                $bottom = $text.Current.BoundingRectangle.Bottom
+                if ($bottom -gt $chain.Rect.Top -and $bottom -le $chain.Rect.Bottom + $dialogTolerance) { $text }
+            }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    } "the end of the Copy $Direction review explanation in view"
     Assert-FocusedId 'CloseButton' "Cancel is the default of the Copy $Direction review"
 }
 
@@ -177,7 +238,17 @@ function Assert-ContainerCopyButtonTextFits($Button, [string] $Id) {
 # has to lie inside the dialog, show its text whole, and leave the others their own place.
 function Assert-ContainerCopyClashButtonsFit {
     $script:phase = 'copy from the container: the buttons of the name clash'
-    $parts = Wait-ForUi { Get-DialogParts } 'the name clash dialog'
+    # The dialog is measured once it has stopped moving, as Assert-DialogGeometry does.
+    $script:lastRect = [System.Windows.Rect]::Empty
+    $parts = Wait-ForUi {
+        $found = Get-DialogParts
+        if ($found) {
+            $now = $found.Host.Current.BoundingRectangle
+            $same = $now -eq $script:lastRect
+            $script:lastRect = $now
+            if ($same) { $found }
+        }
+    } 'the name clash dialog to open and settle'
     $client = $parts.Root.Current.BoundingRectangle
     # The id of each button is also the key of its text.
     $placed = foreach ($id in 'ContainerCopyClashKeepBoth', 'ContainerCopyClashReplace', 'ContainerCopyClashCancel') {
@@ -217,7 +288,7 @@ function Wait-ContainerCopyProgress([string] $DetailPattern, [string] $Label) {
         $detail = By-Id 'ContainerCopyProgressDetail'
         $detail -and (Read-ElementText $detail) -match $DetailPattern
     } "the progress of the $Label to report bytes"
-    foreach ($element in @((By-Id 'RefreshButton'), (By-IdPrefix 'ContainerActions_'))) {
+    foreach ($element in @((By-Id 'RefreshButton'), (Find-DescendantByIdPrefix $window 'ContainerActions_' -IncludeOffscreen))) {
         if ($element -and $element.Current.IsEnabled) {
             throw "$($element.Current.AutomationId) stayed enabled during the $Label."
         }
@@ -253,7 +324,9 @@ function Assert-ContainerCopyFrom {
     Open-ContainerCopyFromDialog $longPath 'out'
     Invoke-Button 'ContainerCopyFromReview'
     Assert-ContainerCopyReview 'From' (Get-ContainerCopyFromReviewValues $longPath 'out') $reviewExplanation
-    Assert-DialogGeometry 'Copy from review with a long path' 'Light' -Ids @('ConsentFieldValue3', 'ConsentExplanation') `
+    # The explanation is too tall for the view in a long language at large text, so only its end is checked, by the review step
+    # above. The long value is measured whole.
+    Assert-DialogGeometry 'Copy from review with a long path' 'Light' -Ids @('ConsentFieldValue3') `
         -Buttons @('PrimaryButton', 'CloseButton')
     Save-DetailsScreenshot 'container-copy-from-review-long-path'
     Close-ContainerCopyReview 'From'
@@ -306,10 +379,13 @@ function Assert-ContainerCopyFrom {
     $null = Wait-ForUi { By-Id 'ContainerCopyFromReviewDialog' } 'the review before the clash'
     Invoke-Button 'PrimaryButton'
     $clashMessage = Get-ContainerCopyText 'ContainerCopyClashMessage' @($reportName, $out)
-    $null = Wait-ForUi { Visible-Name $clashMessage } 'the question about the name that is taken'
+    $clashExplanation = Get-ContainerCopyText 'ContainerCopyClashExplanation'
+    # The question is read by its text and not asked whether it is on screen: the dialog scrolls its content, and what a long
+    # language or large text pushes below the view is still there to be read.
+    $null = Wait-ForUi { By-Name $clashMessage } 'the question about the name that is taken'
     $null = Wait-ForUi { By-Id 'ContainerCopyClashKeepBoth' } 'Keep both'
     $null = Wait-ForUi { By-Id 'ContainerCopyClashReplace' } 'Replace for a single file'
-    $null = Wait-ForUi { Visible-Name (Get-ContainerCopyText 'ContainerCopyClashExplanation') } 'the explanation of Keep both and Replace'
+    $null = Wait-ForUi { By-Name $clashExplanation } 'the explanation of Keep both and Replace'
     Assert-ContainerCopyClashButtonsFit
     Save-DetailsScreenshot 'container-copy-clash'
     Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
@@ -468,7 +544,7 @@ function Assert-ContainerCopyFrom {
 function Open-ContainerCopyToDialog([string] $Source, [string] $Folder, [switch] $Directory) {
     Open-ContainerCopyDialog 'To'
     Set-ContainerCopyChoice 'next-source.txt' $Source
-    Invoke-Button $(if ($Directory) { 'ContainerCopyToChooseFolder' } else { 'ContainerCopyToChooseFile' })
+    Invoke-ContainerCopyDialogButton $(if ($Directory) { 'ContainerCopyToChooseFolder' } else { 'ContainerCopyToChooseFile' })
     $expected = Join-Path $script:ContainerCopyRoot "src\$Source"
     $null = Wait-ForUi {
         $element = By-Id 'ContainerCopyToSource'
@@ -477,23 +553,66 @@ function Open-ContainerCopyToDialog([string] $Source, [string] $Folder, [switch]
     if ($Folder) { Set-UiValue 'ContainerCopyToFolder' $Folder 'the folder in the container' }
 }
 
+# The message of the InfoBar of a copy dialog, found through the id of the bar and its text. It is not asked whether the message
+# is on screen: the dialog scrolls, and Assert-ContainerCopyIssueShown says whether the dialog brought the message into view.
+function Find-ContainerCopyIssue([string] $BarId, [string] $Message) {
+    try {
+        $bar = By-Id $BarId
+        if (-not $bar) { return }
+        $text = [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)
+        @($bar.FindAll([System.Windows.Automation.TreeScope]::Descendants, $text) |
+            Where-Object { $_.Current.Name -ceq $Message }) | Select-Object -First 1
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
+}
+
+# A problem that a dialog found is brought into view by the dialog itself, without a scroll from here. After a refused Review
+# the focus is also on the control that fixes it. The look is repeated until the dialog has done it, because the reveal runs
+# after the layout that opens the message.
+function Assert-ContainerCopyIssueShown([string] $BarId, [string] $Message, [string] $Label, [string] $FocusId = '') {
+    $null = Wait-ForUi {
+        $text = Find-ContainerCopyIssue $BarId $Message
+        if ($text) {
+            try {
+                $chain = Get-ViewportChain $text { Find-ContainerCopyIssue $BarId $Message } "the $Label message"
+                $bounds = $chain.Element.Current.BoundingRectangle
+                if (-not $chain.Element.Current.IsOffscreen -and (Test-RectInside $bounds $chain.Rect)) { $text }
+            }
+            catch {
+                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+            }
+        }
+    } "the $Label message in view, brought there by the dialog"
+    if ($FocusId) { Assert-FocusedId $FocusId "the control that fixes the $Label problem has the focus" }
+}
+
 function Assert-ContainerCopyTo {
     $src = Join-Path $script:ContainerCopyRoot 'src'
     $received = Join-Path $script:ContainerCopyRoot 'received'
     $toExplanation = Get-ContainerCopyText 'ContainerCopyToReviewExplanation'
+    $toConsequence = Get-ContainerCopyText 'ContainerCopyToReviewTag'
 
-    # A source that PodWin refuses says why in the dialog, and the dialog can't go on without a source.
+    # A source that PodWin refuses says why in the dialog, and the dialog can't go on without a source. The texts are looked
+    # up once: a lookup reads a whole resource file, which a wait would repeat. A problem comes into view by itself, and a
+    # refused Review puts the focus on the control that fixes it.
     $script:phase = 'copy to the container: refused sources'
+    $missingReason = Get-ContainerCopyText 'ContainerCopyUploadReasonMissing'
+    $linkReason = Get-ContainerCopyText 'ContainerCopyUploadReasonLink'
+    $noSource = Get-ContainerCopyText 'ContainerCopyIssueNoSource'
     $starts = Get-ImageLoadTraceCount 'copy:to'
     Open-ContainerCopyToDialog 'gone.txt' ''
-    $null = Wait-ForUi { Visible-Name (Get-ContainerCopyText 'ContainerCopyUploadReasonMissing') } 'the reason for a source that is not there'
+    Assert-ContainerCopyIssueShown 'ContainerCopyToIssue' $missingReason 'a source that is not there'
     Set-ContainerCopyChoice 'next-source.txt' 'jlink'
-    Invoke-Button 'ContainerCopyToChooseFolder'
-    $null = Wait-ForUi { Visible-Name (Get-ContainerCopyText 'ContainerCopyUploadReasonLink') } 'the reason for a junction'
+    Invoke-ContainerCopyDialogButton 'ContainerCopyToChooseFolder'
+    Assert-ContainerCopyIssueShown 'ContainerCopyToIssue' $linkReason 'a junction as the source'
     Save-DetailsScreenshot 'container-copy-to-refused-source'
     Set-UiValue 'ContainerCopyToFolder' '/srv/inbox' 'the folder in the container'
     Invoke-Button 'ContainerCopyToReview'
-    $null = Wait-ForUi { Visible-Name (Get-ContainerCopyText 'ContainerCopyIssueNoSource') } 'the dialog to ask for a source'
+    Assert-ContainerCopyIssueShown 'ContainerCopyToIssue' $noSource 'the missing source' -FocusId 'ContainerCopyToChooseFile'
+    Save-DetailsScreenshot 'container-copy-to-no-source'
     if (By-Id 'ContainerCopyToReviewDialog') { throw 'The review opened for a source that PodWin refused.' }
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id 'ContainerCopyToDialog') } 'the Copy to dialog to close'
@@ -506,18 +625,22 @@ function Assert-ContainerCopyTo {
     $contents = Get-ContainerCopyText 'ContainerCopyContentsValue' @(1, 0, (Get-ContainerCopySize 12))
     $values = @($notes, $contents, 'smoke-files', ('c' * 64), 'PodWin', '/srv/inbox')
     $replaceNotice = Get-ContainerCopyText 'ContainerCopyToReplaceNotice'
+    $planText = Get-ContainerCopyText 'ContainerCopyToPlanSummary' @(1, 0, (Get-ContainerCopySize 12))
     Open-ContainerCopyToDialog 'notes.txt' '/srv/inbox'
     $folderHelp = (Wait-ForUi { By-Id 'ContainerCopyToFolder' } 'the folder field').Current.HelpText
     if (-not $folderHelp.Contains($replaceNotice)) {
         throw "The help of the folder field doesn't say what a copy replaces and deletes: '$folderHelp'."
     }
-    $null = Wait-ForUi { Visible-Name (Get-ContainerCopyText 'ContainerCopyToPlanSummary' @(1, 0, (Get-ContainerCopySize 12))) } 'the plan of the file'
+    $null = Wait-ForUi {
+        $plan = By-Id 'ContainerCopyToPlan'
+        $plan -and $plan.Current.Name -ceq $planText
+    } 'the plan of the file'
     # The two choose buttons sit in a row that wraps, and every part of the dialog has to be inside it at any text size.
     Assert-DialogGeometry 'Copy to dialog' 'Light' -Ids @('ContainerCopyToChooseFile', 'ContainerCopyToChooseFolder', 'ContainerCopyToFolder') `
         -Buttons @('ContainerCopyToReview', 'CloseButton')
     Save-DetailsScreenshot 'container-copy-to-dialog'
     Invoke-Button 'ContainerCopyToReview'
-    Assert-ContainerCopyReview 'To' $values $toExplanation
+    Assert-ContainerCopyReview 'To' $values $toExplanation $toConsequence
     Assert-ContainerCopyReplaceNotice $replaceNotice
     Assert-ConsentTone 'Copy to the container review' -Caution
     Save-DetailsScreenshot 'container-copy-to-review'
@@ -530,7 +653,7 @@ function Assert-ContainerCopyTo {
     Open-ContainerCopyToDialog 'online.txt' '/srv/inbox'
     Invoke-Button 'ContainerCopyToReview'
     Assert-ContainerCopyReview 'To' @($onlineFile, $contents, 'smoke-files', ('c' * 64), 'PodWin', '/srv/inbox') `
-        ($toExplanation + ' ' + (Get-ContainerCopyText 'ContainerCopyOnlineOnlyOne' @(1)))
+        ($toExplanation + ' ' + (Get-ContainerCopyText 'ContainerCopyOnlineOnlyOne' @(1))) $toConsequence
     Save-DetailsScreenshot 'container-copy-to-review-online'
     Close-ContainerCopyReview 'To'
     Assert-ContainerCopyDeclined 'copy:to' $starts 'declined copy of a file that is only online'
@@ -541,15 +664,17 @@ function Assert-ContainerCopyTo {
     $longFolder = Get-ContainerCopyLongPath
     Open-ContainerCopyToDialog 'notes.txt' $longFolder
     Invoke-Button 'ContainerCopyToReview'
-    Assert-ContainerCopyReview 'To' @($notes, $contents, 'smoke-files', ('c' * 64), 'PodWin', $longFolder) $toExplanation
-    Assert-DialogGeometry 'Copy to review with a long folder' 'Light' -Ids @('ConsentFieldValue5', 'ConsentExplanation') `
+    Assert-ContainerCopyReview 'To' @($notes, $contents, 'smoke-files', ('c' * 64), 'PodWin', $longFolder) $toExplanation $toConsequence
+    # The explanation is too tall for the view in a long language at large text, so only its end is checked, by the review
+    # step above. The long value is measured whole.
+    Assert-DialogGeometry 'Copy to review with a long folder' 'Light' -Ids @('ConsentFieldValue5') `
         -Buttons @('PrimaryButton', 'CloseButton')
     Close-ContainerCopyReview 'To'
     Assert-ContainerCopyDeclined 'copy:to' $starts 'declined copy to a long folder'
     Write-Host 'PASS: a long folder wrapped in the review, which stayed fully inside the dialog.'
     Open-ContainerCopyToDialog 'notes.txt' '/srv/inbox'
     Invoke-Button 'ContainerCopyToReview'
-    Assert-ContainerCopyReview 'To' $values $toExplanation
+    Assert-ContainerCopyReview 'To' $values $toExplanation $toConsequence
     Invoke-Button 'PrimaryButton'
     $done = Get-ContainerCopyText 'ContainerCopyToDoneDetail' @('notes.txt', '/srv/inbox', 'smoke-files', 1, 0, (Get-ContainerCopySize 12))
     Assert-ContainerCopyOutcome 'Success' (Get-ContainerCopyText 'ContainerCopyToDoneTitle') $done 'copy of a file to the container'
@@ -584,7 +709,8 @@ function Assert-ContainerCopyTo {
         (Get-ContainerCopyText 'ContainerCopyToNotFoundDetail' @('/missing')) 'copy to a folder that is not there'
 
     # Something changes between the review and the copy: the copy refuses. A single file is checked before its header is
-    # written, so nothing was sent, and the result says that. A change in a later file leaves what was already sent.
+    # written, so nothing was sent, and the result says that: PodWin didn't copy this. A change in a later file leaves what was
+    # already sent, and then PodWin stopped the copy.
     $script:phase = 'copy to the container: source changed after the review'
     Open-ContainerCopyToDialog 'notes.txt' '/srv/inbox'
     Invoke-Button 'ContainerCopyToReview'
@@ -604,11 +730,12 @@ function Assert-ContainerCopyTo {
     [IO.File]::WriteAllText($later, 'bb, and more')
     Invoke-Button 'PrimaryButton'
     $changedLater = (Get-ContainerCopyText 'ContainerCopyUploadReasonChanged') + ' ' + (Get-ContainerCopyText 'ContainerCopyToPartial' @('/srv/inbox'))
-    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyToRefusedTitle') $changedLater 'copy of a folder with a file that changed'
+    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyPodWinStoppedTitle') $changedLater 'copy of a folder with a file that changed'
     [IO.File]::WriteAllText($later, 'bb')
-    Write-Host 'PASS: a later file that changed after the review was refused, and the result said that part may have arrived.'
+    Write-Host 'PASS: a later file that changed after the review was refused, and the result said that PodWin stopped and part may have arrived.'
 
-    # Cancel in the middle: the progress knows the total, and the result says that some files may be there.
+    # Cancel in the middle: the progress knows the total, and the result says that some files may be there and which file may be
+    # cut off. The copy holds still after its first data, so that the harness can take its time.
     $script:phase = 'copy to the container: cancel'
     Open-ContainerCopyToDialog 'big.bin' '/slow'
     Invoke-Button 'ContainerCopyToReview'
@@ -616,15 +743,17 @@ function Assert-ContainerCopyTo {
     Invoke-Button 'PrimaryButton'
     Wait-ContainerCopyProgress (Get-ContainerCopyProgressOfPattern 4) 'slow copy to the container'
     Invoke-Button 'ContainerCopyCancel'
-    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyToCanceledTitle') `
-        (Get-ContainerCopyText 'ContainerCopyToPartial' @('/slow')) 'canceled copy to the container'
+    $canceledTo = (Get-ContainerCopyText 'ContainerCopyToPartial' @('/slow')) + ' ' + (Get-ContainerCopyText 'ContainerCopyToIncomplete' @('/slow/big.bin'))
+    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyToCanceledTitle') $canceledTo 'canceled copy to the container'
     Save-DetailsScreenshot 'container-copy-to-canceled'
     $null = Wait-ForUi { -not (By-Id 'ContainerCopyProgress') } 'the progress to go after Cancel'
     Assert-ImageLoadTraceDelta 'copy:to-canceled' 0 1 'canceled copy to the container'
-    Write-Host 'PASS: Cancel ended the copy to the container, and the result said that some files may be there.'
+    Write-Host 'PASS: Cancel ended the copy to the container, and the result said that some files may be there and named the file that may be cut off.'
 }
 
 function Assert-ContainerCopy {
+    # The name clash is answered with a key.
+    Initialize-KeyboardInput
     Connect-ContainerRunOwnedSession
     Select-Navigation 'NavigateContainers' 'Containers for the copy journey'
     $null = Wait-ForUi { By-IdPrefix 'ContainerActions_' } 'the row of the synthetic container'

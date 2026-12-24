@@ -1401,14 +1401,25 @@ returns, not the text of the path) and keeps it open without delete sharing. A h
 renamed or deleted, and neither can the folders above it. The chosen folder is held from the first
 check until the copy has ended, the staging folder from its creation until it is removed, and each
 folder of the tree while a file is written in it. A folder that is used again later has to be the one
-that PodWin created. Every file is created with ``CREATE_NEW``, and Windows has to say that it is in
-the folder that is held; otherwise it is deleted again and the copy is refused
-(``ContainerCopyRefusal.FolderChanged``). Before the rename, the finished tree is walked: it has to
+that PodWin created. Every file is created with ``CREATE_NEW`` and every folder with a call that
+fails when the name exists, and both are opened with the right to delete. Windows has to say that
+they are in the folder that is held; otherwise they are marked for deletion again and the copy is
+refused (``ContainerCopyRefusal.FolderChanged``). Before the rename, the finished tree is walked: it has to
 hold exactly what PodWin created, so nothing may be a link, nothing may be missing and nothing else
-may be there. The rename goes through the handle of the staged item, and a name that exists is never
-replaced without the person's answer. **Replace** needs the real long name of the file that is there
+may be there. A reparse point is a link only when it isn't a cloud tag (``IsLink``): a sync client
+such as OneDrive can turn a file that PodWin wrote into a placeholder before the copy ends, and that
+file is still the file. The rename goes through the handle of the staged item, and a name that exists is never
+replaced without the person's answer. A scanner or an indexer can hold a new file for a moment, and
+Windows then answers access denied or a sharing violation; the rename is tried again after 100, 250,
+500 and 1000 ms, checks the target before each try and ends with the cancel, and any other answer is
+final. **Replace** needs the real long name of the file that is there
 to be the name of the copy, so a name that only matches a short name such as ``REPORT~1.PDF`` is
 offered **Keep both** only.
+
+The review says whether the drive can keep the mark of the web, and the copy takes that answer with
+it (``ContainerDownloadRequest.ReviewedCanMarkFiles``). A drive that says yes at the review and no
+when the copy starts is refused with ``ContainerCopyRefusal.DriveChangedSinceReview``, before wslc
+starts, so that the person never gets files without a mark after a review that promised it.
 
 The cleanup opens every item with ``FILE_FLAG_OPEN_REPARSE_POINT``, never enters a link and deletes by
 handle. It says that the folder is gone only when Windows answers "file not found" or "path not
@@ -1429,7 +1440,14 @@ opens it. The walk holds each folder open from its check until the folder has be
 items have been opened, and so every folder above it. An item has to be at exactly the place of the
 folder that is held and its name, and a folder that is exchanged meanwhile ends the plan
 (``ContainerUploadRefusal.SourceChanged``). ``PodWinStorageGuard`` keeps copies out of PodWin's own
-storage.
+storage. The plan also adds up the UTF-8 bytes of every name that it keeps and refuses a source whose
+names take more than 64 MiB together (``ContainerUploadLimits.MaxTotalNameBytes``,
+``ContainerUploadRefusal.NamesTooLong``), because a plan holds all its names in memory.
+``ContainerUploadWriter`` tells the uploader the path of each file that has data just before its
+header is written, and tells it again when the file and its padding are out. When a copy is canceled,
+refused or fails in between, ``ContainerUploadResult.IncompleteEntry`` holds that path: the extractor
+in the container replaces a file when it reads its header and keeps what arrived, so the container
+can hold a cut-off file where a complete one was, and the result says that it may be incomplete.
 
 A file or folder that OneDrive or another Cloud Files provider keeps is a reparse point whose tag
 is ``IO_REPARSE_TAG_CLOUD`` (0x9000001A, with the provider's number in the bits 12 to 15). It is
@@ -1464,25 +1482,37 @@ actions stay off until it ends.
 
 The ``-ContainerCopy`` harness scenario runs alone, except with ``-PseudoLocale`` or ``-Language <locale>``, which
 only change the texts that it expects (the sizes and the progress text are built from the resources of that language, too).
+The hosted list of ``ui-journeys.yml`` runs it in English and in ``fr-FR``, the longest language, in each of its three modes.
 It launches the NativeSmoke build with
 ``--native-smoke-container-copy`` and exactly one ``--native-smoke-copy-root=<existing absolute
 folder>``. ``NativeSmokeRuntime.ContainerCopy.cs`` provides a fake ``wslc`` that accepts only the
 two exact argument lists, a fake picker that reads its choices from files under the scenario
 folder, and three disk hooks: a target folder named ``full`` reports 4 MiB free, removing the
 staging folder fails in a folder named ``locked``, and the drive of a folder named ``nomarks`` can't
-keep the mark of the web. The scenario covers the review (also with a
+keep the mark of the web. The slow copies (``slow.bin`` from the container, ``/slow`` into it) hand on
+their header and then wait after their first data, until the copy is canceled or two minutes have
+passed (``SlowCopy``), so that no step of the journey depends on how fast the PC is. The scenario covers the review (also with a
 path of about 290 characters that must wrap inside the dialog), a name that
 exists (Esc, **Keep both** and **Replace**), Cancel in the middle of a copy, a path that doesn't
 exist, a link from the container, the size limit, a full drive, a folder that vanishes after the
 review, a folder that can't be cleaned, a drive that can't keep the mark, and the same for a copy
-into the container, where a file that is only online (the offline attribute) is counted in the review. The three buttons of
+into the container, where a file that is only online (the offline attribute) is counted in the review, and a
+source that changes after the review ends the copy as "PodWin didn't copy this" before the first byte or as
+"PodWin stopped the copy" after it. A cancel into the container names the file that may be cut off. The review of
+a copy into the container opens with its one line (``ConsentConsequence``), and **Copy** carries it as its description.
+Every review is scrolled to its end and its explanation is read there, with its last line in view; only the long
+value of a field is measured whole, because the explanation can be taller than the view in a long language. A button or a
+list in the scrolling part of a dialog is brought into view before it is used, a menu that the PC dismisses is opened again
+(at most three times), and the problem that a dialog finds when **Review copy…** is refused is read through the id of its bar, has
+to be in view without a scroll from the harness, and has the focus on the control that fixes it.
+The three buttons of
 the name clash must each lie inside the dialog, show their text whole and not overlap, and the **Copy to** dialog, with
 its two choose buttons in a row that wraps, must lie inside the window; both checks run in every language and at every text size. With
 ``-EvidenceDirectory`` it saves ``container-copy-<step>.png`` for the dialogs and reviews
 (``from-dialog``, ``from-review``, ``from-review-long-path``, ``from-review-no-marks``,
 ``to-dialog``, ``to-review``, ``to-review-online``), the
 name clash (``clash``), the progress (``from-progress``) and the results (``from-done``,
-``from-refused``, ``from-leftover``, ``to-refused-source``, ``to-done``, ``to-canceled``).
+``from-refused``, ``from-leftover``, ``to-refused-source``, ``to-no-source``, ``to-done``, ``to-canceled``).
 
 Images and pull
 ~~~~~~~~~~~~~~~

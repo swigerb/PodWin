@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.Versioning;
 using PodWin.App;
 using PodWin.Core;
@@ -230,6 +231,96 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal(before, CopyTestFolder.Snapshot(scenario.Target("out")));
         Assert.Equal(1, scenario.Count("copy:from-canceled"));
         Assert.Equal(0, scenario.Count("copy:from-end"));
+    }
+
+    [Fact]
+    [SupportedOSPlatform("windows")]
+    public async Task ASlowCopyToTheContainerReportsOnceAndThenWaitsForCancelWhateverTheSpeedOfThePc()
+    {
+        using var scenario = new CopyScenario();
+        using var cancellation = new CancellationTokenSource();
+        var reports = new Reports();
+        var upload = scenario.Copier.UploadAsync(await scenario.UploadAsync("big.bin", "/slow"), reports.Progress, cancellation.Token);
+
+        await reports.WaitForDataAsync();
+        // Reports that were on their way arrive. A copy that is only slow goes on, 80 KiB at a time, and reports again.
+        await Task.Delay(300);
+        var seen = reports.Count;
+        await Task.Delay(700);
+
+        Assert.False(upload.IsCompleted);
+        Assert.Equal(seen, reports.Count);
+        await cancellation.CancelAsync();
+        var result = await upload;
+        Assert.Equal(ContainerCopyStatus.Canceled, result.Status);
+        Assert.True(result.PartialCopyMayRemain);
+        // The file was being sent, so the result names it.
+        Assert.Equal("big.bin", result.IncompleteEntry);
+        Assert.Equal(1, scenario.Count("copy:to-canceled"));
+        Assert.Equal(0, scenario.Count("copy:to-end"));
+    }
+
+    [Fact]
+    [SupportedOSPlatform("windows")]
+    public async Task ASlowCopyFromTheContainerReportsOnceAndThenWaitsForCancelWhateverTheSpeedOfThePc()
+    {
+        using var scenario = new CopyScenario();
+        var before = CopyTestFolder.Snapshot(scenario.Target("out"));
+        using var cancellation = new CancellationTokenSource();
+        var reports = new Reports();
+        var download = scenario.Copier.DownloadAsync(
+            scenario.Download("out", "/data/slow.bin"), Answer(ContainerCopyClashChoice.Cancel), reports.Progress, cancellation.Token);
+
+        await reports.WaitForDataAsync();
+        await Task.Delay(300);
+        var seen = reports.Count;
+        await Task.Delay(700);
+
+        Assert.False(download.IsCompleted);
+        Assert.Equal(seen, reports.Count);
+        await cancellation.CancelAsync();
+        var result = await download;
+        Assert.Equal(ContainerCopyStatus.Canceled, result.Status);
+        Assert.True(result.Cleanup!.Succeeded);
+        Assert.Equal(before, CopyTestFolder.Snapshot(scenario.Target("out")));
+        Assert.Equal(1, scenario.Count("copy:from-canceled"));
+    }
+
+    [Fact]
+    [SupportedOSPlatform("windows")]
+    public async Task ASlowCopyThatNobodyCancelsGoesOnWhenItsHoldIsOverSoARunCanNotHang()
+    {
+        using var scenario = new CopyScenario();
+        var copier = scenario.Runtime.CreateContainerFileCopier(TimeSpan.FromMilliseconds(400));
+
+        var upload = await copier.UploadAsync(await scenario.UploadAsync("big.bin", "/slow"), null, default);
+        var download = await copier.DownloadAsync(
+            scenario.Download("out", "/data/slow.bin"), Answer(ContainerCopyClashChoice.Cancel), null, default);
+
+        Assert.Equal((ContainerCopyStatus.Completed, 1, 4L << 20), (upload.Status, upload.Files, upload.Bytes));
+        Assert.Equal((ContainerCopyStatus.Completed, 4L << 20), (download.Status, download.Bytes));
+    }
+
+    // What a copy reports, in the order it comes. Progress<T> reports on a thread of the pool when no UI thread is there.
+    private sealed class Reports
+    {
+        private readonly ConcurrentQueue<long> bytes = new();
+
+        public Reports() => Progress = new Progress<ContainerCopyProgress>(report => bytes.Enqueue(report.Bytes));
+
+        public IProgress<ContainerCopyProgress> Progress { get; }
+
+        public int Count => bytes.Count;
+
+        public async Task WaitForDataAsync()
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(30);
+            while (!bytes.Any(value => value > 0))
+            {
+                Assert.True(DateTime.UtcNow < deadline, "The copy never reported any data.");
+                await Task.Delay(20);
+            }
+        }
     }
 
     [Fact]
