@@ -259,14 +259,30 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
     $row.SetFocus()
     # Find-RowByText skips the rows that are off screen. One wait for the row, its selection, its focus and its place on
     # screen timed out with the same text whether the row was not selected or only lay below the visible part, so the
-    # waits come one after another and a timeout names what was missing.
+    # first two waits come on their own and name what was missing. The last one needs all three at the same moment: a
+    # bring-back that drops the selection or the focus after the second wait must not pass. When it times out, it prints
+    # which of the three was missing at its last look.
     $null = Wait-ForUi { By-Id $rowAutomationId } "$Label row $rowText in the UI Automation tree"
     $null = Wait-ForUi {
         $current = By-Id $rowAutomationId
         $current -and $current.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected -and
             (Test-FocusOnRow $rowText)
     } "$Label row $rowText selected and focused"
-    $null = Wait-ForUi { Find-RowByText $list $rowText } "$Label row $rowText to come into view (it is selected and focused, but not visible)"
+    $lastLook = @{ InView = $false; Selected = $false; Focused = $false }
+    try {
+        $null = Wait-ForUi {
+            $byId = By-Id $rowAutomationId
+            $lastLook.InView = [bool] (Find-RowByText $list $rowText)
+            $lastLook.Selected = [bool] $byId -and [bool] $byId.GetCurrentPattern(
+                [System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected
+            $lastLook.Focused = [bool] (Test-FocusOnRow $rowText)
+            $lastLook.InView -and $lastLook.Selected -and $lastLook.Focused
+        } "$Label row $rowText in view, selected and focused at the same moment"
+    }
+    catch {
+        [Console]::Error.WriteLine("RefreshRetentionRowFailed; Label=$Label; Row=$rowText; InView=$($lastLook.InView); Selected=$($lastLook.Selected); Focused=$($lastLook.Focused)")
+        throw
+    }
     if ($SelectionAutomationId) {
         $null = Wait-ForUi { By-Id $SelectionAutomationId } "$Label selection marker '$SelectionAutomationId'"
         if ($ListId -eq 'ContainerInventory' -and (By-Id 'ContainerSelectionCount')) {

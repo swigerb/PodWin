@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Xml.Linq;
 using PodWin.Core;
 using PodWin.Core.Contracts;
 using PodWin.Presentation;
@@ -280,6 +281,76 @@ public sealed class SessionConsentTextTests
         Assert.Equal("Check state of alpha-7 (ID 70)?", content.Title);
         Assert.Equal(LocalizationTests.English.GetString("OwnedSessionObserveButton.Content"), content.PrimaryButton);
         Assert.Equal("Check state", content.PrimaryButton);
+    }
+
+    // A reopen was never asked to create a session, so its three texts for an unknown result say "opened" in every
+    // language. Each is its own text, with the way forward of the text for a create.
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("es-ES")]
+    [InlineData("fr-FR")]
+    [InlineData("ja-JP")]
+    public void ThePairsOfTextsForAnUnknownResultDifferBetweenACreateAndAReopenInEveryLanguage(string locale)
+    {
+        var strings = StringsFor(locale);
+
+        foreach (var (create, reopen) in new[]
+        {
+            ("FirstRunSessionResultUnknown", "FirstRunSessionResultUnknownReopen"),
+            ("FirstRunSessionResultUnknownHeld", "FirstRunSessionResultUnknownReopenHeld"),
+            ("SessionFlyoutGuidanceExternalHeld", "SessionFlyoutGuidanceExternalHeldReopen")
+        })
+        {
+            Assert.False(string.IsNullOrWhiteSpace(strings.GetString(reopen)), $"{locale} {reopen}");
+            Assert.NotEqual(strings.GetString(create), strings.GetString(reopen));
+        }
+    }
+
+    private static ResourceStrings StringsFor(string locale)
+    {
+        var table = XDocument.Load(Path.Combine(
+                SourceTree.Root(), "src", "PodWin.App", "Strings", locale, "Resources.resw"))
+            .Root!.Elements("data")
+            .ToDictionary(d => (string)d.Attribute("name")!, d => (string)d.Element("value")!, StringComparer.Ordinal);
+        return new ResourceStrings(key => table.TryGetValue(key, out var value) ? value : "");
+    }
+
+    // The consent that Check & connect and the switch's check replace promised that no container is touched. The two
+    // that replace it keep that promise, in every language, because the person agrees to a VM start and a read of the
+    // session and must know that nothing in it changes.
+    [Theory]
+    [InlineData("en-US", "No containers will be created, started, stopped, or removed.")]
+    [InlineData("de-DE", "Es werden keine Container erstellt, gestartet, gestoppt oder entfernt.")]
+    [InlineData("es-ES", "No se creará, iniciará, detendrá ni eliminará ningún contenedor.")]
+    [InlineData("fr-FR", "Aucun conteneur ne sera créé, démarré, arrêté ou supprimé.")]
+    [InlineData("ja-JP", "コンテナーの作成、起動、停止、削除は行いません。")]
+    public void CheckAndConnectAndTheSwitchCheckPromiseThatNoContainerIsTouchedInEveryLanguage(
+        string locale, string promise)
+    {
+        var strings = StringsFor(locale);
+
+        foreach (var key in new[] { "SessionLaunchCheckConnectExplanation", "SessionSwitchCheckExplanation" })
+            Assert.Contains(promise, strings.GetString(key), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheCheckAndConnectConsentAndTheSwitchReviewSayItBeforeWhatHappensWhenAStepFails()
+    {
+        const string promise = "No containers will be created, started, stopped, or removed.";
+        var session = new RuntimeSession(70, "alpha-7");
+        var check = SessionConsentText.CheckAndConnect(LocalizationTests.English, session);
+        var review = SessionSwitchRules.Review(
+            SessionSwitchPlan.Check, new RuntimeSession(69, "UI smoke"), null, null, session);
+        var switchCheck = SessionConsentText.SwitchToPodWinSession(LocalizationTests.English, RuntimeChannel.Direct, review);
+
+        Assert.Contains(promise, check.Explanation, StringComparison.Ordinal);
+        Assert.Contains(promise, switchCheck.Explanation, StringComparison.Ordinal);
+        // The promise comes before what happens when a step fails, so it is read with the list of steps.
+        Assert.True(check.Explanation.IndexOf(promise, StringComparison.Ordinal) <
+            check.Explanation.IndexOf("If a step fails", StringComparison.Ordinal));
+        Assert.True(switchCheck.Explanation.IndexOf(promise, StringComparison.Ordinal) <
+            switchCheck.Explanation.IndexOf("If a step fails", StringComparison.Ordinal));
     }
 
     [Theory]

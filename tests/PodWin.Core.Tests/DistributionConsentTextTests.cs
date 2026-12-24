@@ -66,7 +66,7 @@ public sealed class DistributionConsentTextTests
             "Closes PodWin now, applies the downloaded update, and restarts PodWin.",
             content.Fields[2].Value);
         Assert.Equal(
-            "No PodWin-owned session is held. External WSLc sessions will not be stopped." +
+            "No PodWin session is held. External WSLc sessions will not be stopped." +
             "\n\nPodWin will close, apply the downloaded update, and restart. This is not a container-by-container graceful shutdown.",
             content.Explanation);
         Assert.Equal("Restart and apply", content.PrimaryButton);
@@ -81,10 +81,10 @@ public sealed class DistributionConsentTextTests
         Assert.Equal("Restart and apply PodWin 1.2.3?", content.Title);
         Assert.Equal("Direct", content.Fields[0].Value);
         Assert.Equal(
-            "Closes PodWin, terminates its owned session 'PodWin', applies the update, and restarts PodWin.",
+            "Closes PodWin, terminates its PodWin session 'PodWin', applies the update, and restarts PodWin.",
             content.Fields[2].Value);
         Assert.Equal(
-            "The PodWin-owned session 'PodWin' (ID 70) and its workloads will be terminated before exit. " +
+            "The PodWin session 'PodWin' (ID 70) and its workloads will be terminated before exit. " +
             "Disks are retained. External sessions will not be stopped." +
             "\n\nPodWin will close, apply the downloaded update, and restart. This is not a container-by-container graceful shutdown.",
             content.Explanation);

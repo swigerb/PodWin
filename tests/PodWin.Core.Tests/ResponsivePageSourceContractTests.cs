@@ -27,8 +27,8 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Equal("Auto", (string?)viewport.Attribute("VerticalScrollBarVisibility"));
         var controls = Assert.Single(viewport.Elements(ui + "StackPanel"));
         Assert.Equal("{StaticResource PodWinSpaceMedium}", (string?)controls.Attribute("Spacing"));
-        Assert.Equal(["ImagesToolbar", "ImagesOutcomeBar", "ImagesActionStatus", "HumanSandboxTrialProgressHost",
-                "ImagesPullPanel", "ImagesLoadPanel", "ImagesInventoryToolbar"],
+        Assert.Equal(["ImagesToolbar", "ImagesSessionSwitchBar", "ImagesOutcomeBar", "ImagesActionStatus",
+                "HumanSandboxTrialProgressHost", "ImagesPullPanel", "ImagesLoadPanel", "ImagesInventoryToolbar"],
             controls.Elements().Select(Key));
         Assert.Equal("Collapsed", (string?)Named(page, "HumanSandboxTrialProgressHost").Attribute("Visibility"));
 
@@ -622,7 +622,7 @@ public sealed class ResponsivePageSourceContractTests
             @"\(\) => RestoreFocusedRow\(targetRow\)\);",
             code);
         Assert.Matches(
-            @"DispatcherQueue\.TryEnqueue\(DispatcherQueuePriority\.Low,\s*\(\) =>\s*\{\s*" +
+            @"DispatcherQueue\.TryEnqueue\(DispatcherQueuePriority\.Low,\s*\(\) =>\s*AppShutdown\.Run\(this,\s*\(\) =>\s*\{\s*" +
             @"if\s*\(!InventoryRefreshRestore\.ShouldBringSelectionIntoView\(" +
             @"IsLoaded,\s*ViewModel\.HasSingleSelection\)\)\s*return;",
             code);

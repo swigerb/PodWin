@@ -146,7 +146,8 @@ internal sealed partial class NativeSmokeRuntime(
     bool newerWslc = false,
     bool containerRun = false, bool sandboxDestinations = false,
     TimeProvider? containerRunTimeProvider = null, bool imageLoad = false,
-    RuntimeChannel channel = RuntimeChannel.Direct, bool pullAndRun = false)
+    RuntimeChannel channel = RuntimeChannel.Direct, bool pullAndRun = false, bool sessionSwitchConnectFailure = false,
+    bool sessionSwitch = false, bool ownedSessionLaunch = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -172,6 +173,8 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string ImageTagArgument = "--native-smoke-image-tag";
     internal const string ImageLoadArgument = "--native-smoke-image-load";
     internal const string EmptyPickerArgument = "--native-smoke-empty-picker";
+    internal const string SessionSwitchArgument = "--native-smoke-session-switch";
+    internal const string SessionSwitchConnectFailureArgument = "--native-smoke-session-switch-connect-failure";
     internal const int LargeInventoryRows = 1000;
     internal const int VolumeInventoryRows = 40;
     internal const string LongSessionNameArgument = "--native-smoke-long-session-name";
@@ -290,6 +293,10 @@ internal sealed partial class NativeSmokeRuntime(
     private int imageMutations;
     private int ownedStage;
     private bool ownedRegistered;
+    // What the kept-session folder is like. See CreateNew.
+    private bool ownedLeaseHeld;
+    private bool ownedFolderKept;
+    private bool ownedFolderReady;
     private int eventSubscriptions;
     private Action? notifyOwnedTerminated;
     internal bool IsEventsScenario { get; } = eventsScenario;
@@ -297,11 +304,18 @@ internal sealed partial class NativeSmokeRuntime(
     private volatile bool ownedImagePulled;
     private readonly bool imageTagScenario = imageTag;
     private readonly string smokeClientVersion = newerWslc ? "3.1.1" : "3.0.4";
+    // Creating needs WSLc 3.1.0, the newest version that was tested, so the Volumes journey and the owned-session launch
+    // report it and can cover Create volume and Create network. Every other scenario keeps the version of the probe.
+    private string ClientVersionReported => volumesScenario || ownedSessionLaunch ? "3.1.0" : smokeClientVersion;
     private readonly HashSet<string> ownedTagReferences =
         [TagExistingReference];
     private bool imageTagStaleInventory;
     private int imageTagMutations;
     private readonly NativeSmokeOwnedScenario ownedScenarioMode = ownedScenario;
+    private readonly bool sessionSwitchConnectFailureMode = sessionSwitchConnectFailure;
+    // The switch journeys connect to the external session more than once, so its reads never start failing.
+    private readonly bool sessionSwitchMode = sessionSwitch || sessionSwitchConnectFailure;
+    private int ownedContainerReads;
     private readonly NativeSmokeAgentSandboxScenario agentSandboxScenarioMode = agentSandboxScenario;
     private int agentSandboxOperations;
     private readonly bool unknownArchitectureMode = unknownArchitecture;
@@ -436,6 +450,12 @@ internal sealed partial class NativeSmokeRuntime(
         if (imageLoad && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The image-load native smoke scenario runs alone.", nameof(arguments));
+        var sessionSwitch = arguments.Contains(SessionSwitchArgument, StringComparer.Ordinal);
+        var sessionSwitchConnectFailure =
+            arguments.Contains(SessionSwitchConnectFailureArgument, StringComparer.Ordinal);
+        if ((sessionSwitch || sessionSwitchConnectFailure) && arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
+            throw new ArgumentException("The session-switch native smoke scenarios run alone.", nameof(arguments));
         if (events && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The events native smoke scenario runs alone.", nameof(arguments));
@@ -515,8 +535,8 @@ internal sealed partial class NativeSmokeRuntime(
             throw new ArgumentException("The human sandbox trial native smoke scenario runs alone.",
                 nameof(arguments));
         return new(retry,
-            succeed || events || imageTag || imageLoad || containerRunScenario || pullAndRunScenario
-                ? NativeSmokeOwnedScenario.Succeed
+            succeed || events || imageTag || imageLoad || containerRunScenario || pullAndRunScenario || volumes || sessionSwitch ||
+                sessionSwitchConnectFailure ? NativeSmokeOwnedScenario.Succeed
             : fail ? NativeSmokeOwnedScenario.StartFails
             : late ? NativeSmokeOwnedScenario.LateTermination : NativeSmokeOwnedScenario.Refuse,
             large, volumes, offscreen, longName,
@@ -537,7 +557,8 @@ internal sealed partial class NativeSmokeRuntime(
             humanSandboxTrialScenario: selectedHumanTrial.SingleOrDefault().Item2,
             newerWslc: newerWslcScenario, containerRun: containerRunScenario,
             sandboxDestinations: sandboxDestinationsScenario, imageLoad: imageLoad, channel: channel,
-            pullAndRun: pullAndRunScenario);
+            pullAndRun: pullAndRunScenario, sessionSwitchConnectFailure: sessionSwitchConnectFailure, sessionSwitch: sessionSwitch,
+            ownedSessionLaunch: succeed);
     }
 
     internal IRuntimeEventSource CreateEventSource()
@@ -746,6 +767,36 @@ internal sealed partial class NativeSmokeRuntime(
         "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/podwin/tools:/home/smoke/.local/bin";
     internal const string SmokeVolumeName = "smoke-volume";
     internal const string SmokeInUseVolumeName = SmokeVolumeName + "-001";
+    // Volumes that the Create journey makes. They sort after the synthetic rows, so a new row is off screen until the
+    // page scrolls to it.
+    internal const string SmokeCreateGuestName = "zz-guest";
+    internal const string SmokeCreateVhdName = "zz-vhd";
+    // WSLc already holds this name, but the list that PodWin read doesn't show it: another program was faster.
+    internal const string SmokeCreateRaceName = "zz-race";
+    // WSLc's answer is lost, and the volume is not made.
+    internal const string SmokeCreateUnknownName = "zz-unknown";
+    // The first list read after the create leaves the volume out, as a list that lags behind does.
+    internal const string SmokeCreateLagName = "zz-lag";
+    // The list read right after the create fails once.
+    internal const string SmokeCreateRefreshFailsName = "zz-refresh-fails";
+    // Containers of the owned session for the Connect and Disconnect journeys, besides smoke-endpoint. Each ID is one
+    // repeated digit. Only the explicit owned-session launch lists them.
+    internal const string PodwinSmokeName = "podwin-smoke";
+    internal const string SmokeAttachWebName = "smoke-web";
+    internal static readonly string SmokeAttachWebId = new('d', 64);
+    internal const string SmokeAttachStoppedName = "smoke-stopped";
+    internal const string SmokeAttachHostName = "smoke-host";
+    // WSLc refuses the connect.
+    internal const string SmokeAttachFailsName = "smoke-fails";
+    // The connect prints something that it never prints, and nothing changes.
+    internal const string SmokeAttachUnknownName = "smoke-unknown";
+    // The first list read after the connect leaves the container out of the network.
+    internal const string SmokeAttachLagName = "smoke-lag";
+    // The list read right after the connect fails once.
+    internal const string SmokeAttachRefreshFailsName = "smoke-refresh-fails";
+    // The synthetic free space of the disk that holds the session's storage. A 10 GB VHD volume is larger than it.
+    internal const long SmokeVolumeFreeBytes = 8L << 30;
+    internal long? VolumeFreeBytes => volumesScenario ? SmokeVolumeFreeBytes : null;
     internal const string SmokeLogStdout = "smoke-web ready: needle";
     internal const string SmokeLogStderr = "smoke-web diagnostic: needle";
     internal static readonly DateTimeOffset NaturalLogEndSince = new(2030, 1, 2, 3, 4, 5, TimeSpan.Zero);
@@ -804,6 +855,17 @@ internal sealed partial class NativeSmokeRuntime(
     private int containerStarted;
     private bool containerRemoved;
     private bool volumeRemoved;
+    private readonly List<(string Name, string Driver)> createdVolumes = [];
+    private string? laggingVolume;
+    private readonly List<SmokeNetwork> createdNetworks = [];
+    private string? laggingNetwork;
+    // The networks that each container is on, by container ID, as Docker keeps them: the entry of the network that the
+    // container was made on from the start, one more for every connect and one less for every disconnect. The network
+    // mode of the container never changes, so a container can leave the network that it was made on. The container whose
+    // change the list doesn't show yet keeps showing the networks that it had.
+    private readonly Dictionary<string, HashSet<string>> containerNetworks = new(StringComparer.Ordinal);
+    private string? laggingContainer;
+    private HashSet<string> laggingNetworks = [];
     private bool networkRemoved;
     // The list read that fails once, right after an operation that worked.
     private string? failingRead;
@@ -970,9 +1032,28 @@ internal sealed partial class NativeSmokeRuntime(
             if (!emptyPicker && retainedSandboxStorage)
                 sessions.Add("""{"ID":72,"Name":"9a2b3c4d111142228333944455556666"}""");
             return Task.FromResult(new CommandResult(0,
-                $$"""{"Client":{"Version":"{{smokeClientVersion}}"},"Server":{"SessionManagerVersion":"3.0.4","Sessions":[""" +
+                $$"""{"Client":{"Version":"{{ClientVersionReported}}"},"Server":{"SessionManagerVersion":"3.0.4","Sessions":[""" +
                 string.Join(',', sessions) + "]}}", ""));
         }
+        // PodWin creates volumes only in the session that it made. In the Volumes scenario that session answers every
+        // command like "UI smoke" and leaves the same trace, so one set of rows and one script serve both.
+        if (volumesScenario && arguments.ToArray() is ["--session", "PodWin", .. var ownedCommand])
+        {
+            lock (gate)
+            {
+                if (!ownedRegistered)
+                    throw new InvalidOperationException("The synthetic owned session is not registered.");
+            }
+            arguments = ["--session", "UI smoke", .. ownedCommand];
+        }
+        if (ownedSessionLaunch && arguments.ToArray() is
+            ["--session", "PodWin", "network", "create", .. var networkCreateTail] &&
+            TryParseNetworkCreate(networkCreateTail) is { } networkCreate)
+            return Task.FromResult(CreateSmokeNetwork(networkCreate));
+        if (ownedSessionLaunch && arguments.ToArray() is
+            ["--session", "PodWin", "network", "connect" or "disconnect", .. var attachTail] &&
+            TryParseAttachment(arguments[3] == "connect", attachTail) is { } attachment)
+            return Task.FromResult(ChangeSmokeAttachment(attachment));
         if (OwnedRead(arguments) is { } owned)
         {
             bool injectedFailure;
@@ -980,7 +1061,7 @@ internal sealed partial class NativeSmokeRuntime(
             {
                 if (!ownedRegistered)
                     throw new InvalidOperationException("The synthetic owned session is not registered.");
-                injectedFailure = TakeReadFailure(owned.Entry);
+                injectedFailure = TakeReadFailure(owned.Entry) || SessionSwitchConnectReadFails(owned.Entry);
                 trace.Add(injectedFailure ? owned.Entry + "-fail" : owned.Entry);
                 if (owned.Entry == "owned:network-remove")
                 {
@@ -988,6 +1069,12 @@ internal sealed partial class NativeSmokeRuntime(
                     networkRemoved = true;
                     failingRead = "owned:networks";
                 }
+                // A read that fails shows nothing, so the lag waits for the next one that works.
+                else if (owned.Entry == "owned:networks" && !injectedFailure)
+                    laggingNetwork = null;
+                // The container list is the last command of a read, so a lagging container stays out until the read ends.
+                else if (owned.Entry == "owned:container-inspect" && !injectedFailure)
+                    laggingContainer = null;
             }
             Changed?.Invoke();
             return Task.FromResult(injectedFailure
@@ -1022,14 +1109,23 @@ internal sealed partial class NativeSmokeRuntime(
         if (arguments.SequenceEqual(["--session", "UI smoke", "volume", "list", "--format", "json"]))
         {
             bool failVolumes, removed;
+            string? lagging = null;
             lock (gate)
+            {
                 (failVolumes, removed) = (TakeReadFailure("volumes"), volumeRemoved);
+                // A read that fails shows nothing, so the lag waits for the next one that works.
+                if (!failVolumes)
+                    (lagging, laggingVolume) = (laggingVolume, null);
+            }
             Record(failVolumes ? "volumes-fail" : "volumes");
             return Task.FromResult(failVolumes
                 ? new CommandResult(5, "", "Synthetic inventory failure.")
-                : new CommandResult(0, !volumesScenario ? volumeListJson
-                    : removed ? largeVolumeListJson[(largeVolumeListJson.IndexOf('\n') + 1)..] : largeVolumeListJson, ""));
+                : new CommandResult(0, !volumesScenario ? volumeListJson : VolumeListRows(removed, lagging), ""));
         }
+        if (volumesScenario && arguments.ToArray() is
+            ["--session", "UI smoke", "volume", "create", "--driver", var createDriver, .. var createTail] &&
+            TryParseVolumeCreate(createDriver, createTail))
+            return Task.FromResult(CreateSmokeVolume(createTail[^1], createDriver));
         if (arguments.SequenceEqual(
             ["--session", "UI smoke", "volume", "inspect", "--format", "json", SmokeVolumeName]))
         {
@@ -1088,7 +1184,7 @@ internal sealed partial class NativeSmokeRuntime(
             containerGone = containerRemoved;
             failRead = TakeReadFailure(containers ? "containers" : "images") ||
                        !largeInventory && !volumesScenario && !imageRemove && !imagePrune &&
-                       !containerStart && !containerActions && read > 2;
+                       !containerStart && !containerActions && !sessionSwitchMode && read > 2;
             trace.Add((containers ? "containers" : "images") + (failRead ? "-fail" : ""));
         }
         Changed?.Invoke();
@@ -1555,12 +1651,20 @@ internal sealed partial class NativeSmokeRuntime(
     {
         if (arguments.SequenceEqual(ownedNetworkRemoveArguments))
             return ("owned:network-remove", OwnedDeletableNetworkId);
+        if (arguments.ToArray() is ["--session", "PodWin", "network", "inspect", "--format", "json", .. var networkIds] &&
+            OwnedNetworkInspect(networkIds) is { } networkInspect)
+            return ("owned:network-inspect", networkInspect);
         return arguments.ToArray() is ["--session", "PodWin", .. var command] ? command switch
         {
             ["container", "list", "--all", "--no-trunc", "--format", "json"] =>
                 ("owned:containers", ownedScenarioMode == NativeSmokeOwnedScenario.LateTermination
                     ? lateTerminationContainers
-                    : RunFakeMode ? RunContainerList() : ownedNetworkContainers),
+                    : RunFakeMode ? RunContainerList()
+                    : ownedSessionLaunch ? OwnedContainerList() : ownedNetworkContainers),
+            ["container", "inspect", "--format", "json", .. var inspectIds] when ownedSessionLaunch &&
+                !RunFakeMode && ownedScenarioMode != NativeSmokeOwnedScenario.LateTermination &&
+                OwnedContainerInspect(inspectIds) is { } inspected =>
+                ("owned:container-inspect", inspected),
             ["container", "inspect", "--format", "json", OwnedNetworkEndpointContainerId] =>
                 ("owned:container-inspect", ownedNetworkContainerInspect),
             ["container", "inspect", "--format", "json", .. var ids] when RunFakeMode && ids.Length > 0 &&
@@ -1570,17 +1674,356 @@ internal sealed partial class NativeSmokeRuntime(
                 ("owned:images", pullAndRunMode ? PullAndRunImageList()
                     : containerRunMode ? RunImageList()
                     : imageTagScenario ? OwnedTagImageList() : ownedImagePulled ? pulledImageList : ""),
-            ["network", "list", "--no-trunc", "--format", "json"] => ("owned:networks", networkRemoved
-                ? ownedNetworkList[..ownedNetworkList.IndexOf('\n')] : ownedNetworkList),
-            ["network", "inspect", "--format", "json", OwnedNetworkId, OwnedDeletableNetworkId] =>
-                ("owned:network-inspect", $"[{ownedNetworkInspect[1..^1]},{ownedDeletableNetworkInspect[1..^1]}]"),
-            ["network", "inspect", "--format", "json", OwnedNetworkId] => ("owned:network-inspect", ownedNetworkInspect),
-            ["network", "inspect", "--format", "json", OwnedDeletableNetworkId] =>
-                ("owned:network-inspect", ownedDeletableNetworkInspect),
+            ["network", "list", "--no-trunc", "--format", "json"] => ("owned:networks", OwnedNetworkList()),
             ["volume", "list", "--format", "json"] => ("owned:volumes", volumeListJson),
             ["volume", "inspect", "--format", "json", SmokeVolumeName] => ("owned:volume-inspect", volumeInspectJson),
             _ => null
         } : null;
+    }
+
+    // The two networks that every owned session has, then the ones that Create network made, without the one that the
+    // list doesn't show yet.
+    private string OwnedNetworkList()
+    {
+        lock (gate)
+        {
+            var rows = networkRemoved ? ownedNetworkList[..ownedNetworkList.IndexOf('\n')] : ownedNetworkList;
+            return createdNetworks.Count == 0
+                ? rows
+                : rows + "\n" + string.Join('\n', createdNetworks.Where(network => network.Name != laggingNetwork)
+                    .Select(network => new JsonObject
+                    {
+                        ["ID"] = network.Id, ["Name"] = network.Name, ["CreatedAt"] = "2026-01-01 00:00:00 +0000 UTC",
+                        ["Driver"] = "bridge", ["Scope"] = "local", ["IPv4"] = "true",
+                        ["IPv6"] = network.IPv6 ? "true" : "false", ["Internal"] = network.Internal ? "true" : "false",
+                        ["Labels"] = ""
+                    }.ToJsonString()));
+        }
+    }
+
+    // The inspect of each id that the fixture knows, in the order that they were asked for. An id that it doesn't know
+    // is refused like any other command.
+    private string? OwnedNetworkInspect(string[] ids)
+    {
+        if (ids.Length == 0)
+            return null;
+        var parts = new List<string>();
+        lock (gate)
+            foreach (var id in ids)
+            {
+                var known = id == OwnedNetworkId
+                    ? (ownedSessionLaunch ? OwnedSmokeNetworkInspect() : ownedNetworkInspect)
+                    : id == OwnedDeletableNetworkId ? ownedDeletableNetworkInspect
+                    : createdNetworks.Find(network => network.Id == id) is { } created
+                        ? NetworkInspectJson(created, AttachedEndpoints(created)) : null;
+                if (known is null)
+                    return null;
+                parts.Add(known[1..^1]);
+            }
+        return $"[{string.Join(',', parts)}]";
+    }
+
+    // What wslc prints when a command fails: the message, a line with the bare code name, and a hint. WSL 3.1.0 builds
+    // it with MessageErrorCode. Only the label of the second line is localized.
+    private static CommandResult WslcFailure(string message, string code) => new(1, "",
+        message + "\nError code: " + code + "\n" +
+        "If this error was unexpected, please consider searching for existing issues or filing a new issue at https://github.com/microsoft/WSL/issues");
+
+    // Only the argument lists that PodWin sends, in its order: subnet, gateway, internal, IPv6, options, then the name.
+    // Anything else is refused like any other command that the fixture doesn't know.
+    private static SmokeNetwork? TryParseNetworkCreate(string[] tail)
+    {
+        string subnet = "", gateway = "";
+        bool internalOnly = false, ipv6 = false;
+        List<string> options = [];
+        var index = 0;
+        if (index + 1 < tail.Length && tail[index] == "--subnet")
+        {
+            subnet = tail[index + 1];
+            index += 2;
+        }
+        if (index + 1 < tail.Length && tail[index] == "--gateway")
+        {
+            gateway = tail[index + 1];
+            index += 2;
+        }
+        if (index < tail.Length && tail[index] == "--internal")
+        {
+            internalOnly = true;
+            index++;
+        }
+        if (index < tail.Length && tail[index] == "--ipv6")
+        {
+            ipv6 = true;
+            index++;
+        }
+        while (index + 1 < tail.Length && tail[index] == "--opt")
+        {
+            options.Add(tail[index + 1]);
+            index += 2;
+        }
+        if (index != tail.Length - 1 || (gateway.Length > 0 && subnet.Length == 0))
+            return null;
+        var name = tail[index];
+        if (name.Length == 0 || name.StartsWith('-') || name is "bridge" or "host" or "none" or "default")
+            return null;
+        return new(name, subnet, gateway, internalOnly, ipv6, [.. options]);
+    }
+
+    private CommandResult CreateSmokeNetwork(SmokeNetwork network)
+    {
+        CommandResult result;
+        lock (gate)
+        {
+            if (!ownedRegistered)
+                throw new InvalidOperationException("The synthetic owned session is not registered.");
+            Interlocked.Increment(ref networkMutations);
+            trace.Add("owned:network-create:" + network.Name);
+            // Like WSLc, a name that exists is an error, and names differ by their capitals.
+            var exists = network.Name == SmokeCreateRaceName || network.Name == "podwin-smoke" ||
+                network.Name == "podwin-empty" && !networkRemoved ||
+                createdNetworks.Exists(created => created.Name == network.Name);
+            if (exists)
+                result = WslcFailure($"Network '{network.Name}' already exists.", "ERROR_ALREADY_EXISTS");
+            else if (network.Name == SmokeCreateUnknownName)
+                result = new(0, "", "");
+            else
+            {
+                createdNetworks.Add(network);
+                if (network.Name == SmokeCreateLagName)
+                    laggingNetwork = network.Name;
+                if (network.Name == SmokeCreateRefreshFailsName)
+                    failingRead = "owned:networks";
+                result = new(0, network.Name + "\n", "");
+            }
+        }
+        Changed?.Invoke();
+        return result;
+    }
+
+    internal int CreatedNetworkCount
+    {
+        get
+        {
+            lock (gate)
+                return createdNetworks.Count;
+        }
+    }
+
+    private sealed record SmokeNetwork(
+        string Name, string Subnet, string Gateway, bool Internal, bool IPv6, string[] Options)
+    {
+        // A fixed 64-digit ID from the name, so that the IDs of two networks never share their first 12 digits.
+        public string Id => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(Name)));
+    }
+
+    // What WSLc inspects for a network that was created with these options. Like Docker, only a running container has an
+    // endpoint, so a stopped container that joined is known to the container only.
+    private static string NetworkInspectJson(SmokeNetwork network, IEnumerable<SmokeContainer> endpoints)
+    {
+        var config = new JsonObject { ["Subnet"] = network.Subnet };
+        if (network.Gateway.Length > 0)
+            config["Gateway"] = network.Gateway;
+        return new JsonArray(new JsonObject
+        {
+            ["Id"] = network.Id, ["Name"] = network.Name, ["Created"] = "2026-01-01T00:00:00Z", ["Driver"] = "bridge",
+            ["Scope"] = "local", ["EnableIPv4"] = true, ["EnableIPv6"] = network.IPv6, ["Internal"] = network.Internal,
+            ["Attachable"] = false, ["Ingress"] = false, ["ConfigOnly"] = false,
+            ["ConfigFrom"] = new JsonObject { ["Network"] = "" },
+            ["IPAM"] = new JsonObject
+            {
+                ["Driver"] = "default",
+                ["Config"] = network.Subnet.Length == 0 ? new JsonArray() : new JsonArray(config),
+                ["Options"] = new JsonObject()
+            },
+            ["Options"] = new JsonObject(network.Options.Select(option => new KeyValuePair<string, JsonNode?>(
+                option[..option.IndexOf('=')], option[(option.IndexOf('=') + 1)..]))),
+            ["Labels"] = new JsonObject(),
+            ["Containers"] = new JsonObject(endpoints.Select(container => new KeyValuePair<string, JsonNode?>(
+                container.Id, new JsonObject
+                {
+                    ["Name"] = container.Name, ["EndpointID"] = "", ["MacAddress"] = "", ["IPv4Address"] = "",
+                    ["IPv6Address"] = ""
+                }))),
+            ["Status"] = new JsonObject()
+        }).ToJsonString();
+    }
+
+    private sealed record SmokeContainer(
+        string Id, string Name, string State, string Mode, string[] Networks, string[] Ports);
+
+    // Each port as host address, host port and container port, divided by a bar.
+    private static readonly SmokeContainer[] attachContainers =
+    [
+        new(SmokeAttachWebId, SmokeAttachWebName, "running", "bridge", ["bridge"], ["127.0.0.1|8081|80/tcp"]),
+        new(new string('7', 64), SmokeAttachStoppedName, "exited", "bridge", ["bridge"], []),
+        new(new string('e', 64), SmokeAttachHostName, "running", "host", ["host"], []),
+        new(new string('1', 64), SmokeAttachFailsName, "running", "bridge", ["bridge"], []),
+        new(new string('2', 64), SmokeAttachUnknownName, "running", "bridge", ["bridge"], []),
+        new(new string('3', 64), SmokeAttachLagName, "running", "bridge", ["bridge"], []),
+        new(new string('4', 64), SmokeAttachRefreshFailsName, "running", "bridge", ["bridge"], [])
+    ];
+
+    // The container that the owned fixture always holds. It was made on podwin-smoke, so its mode is that network, and it
+    // is running there. Like every other container it can leave that network again.
+    private static readonly SmokeContainer endpointContainer =
+        new(OwnedNetworkEndpointContainerId, "smoke-endpoint", "running", PodwinSmokeName, [PodwinSmokeName], []);
+
+    private static SmokeContainer? AttachContainer(string id) =>
+        id == endpointContainer.Id ? endpointContainer : Array.Find(attachContainers, container => container.Id == id);
+
+    // Call this while holding the gate. The networks that a container is on, whatever the list shows right now.
+    private HashSet<string> CurrentNetworks(SmokeContainer container)
+    {
+        if (!containerNetworks.TryGetValue(container.Id, out var networks))
+            containerNetworks[container.Id] = networks = [.. container.Networks];
+        return networks;
+    }
+
+    // Call this while holding the gate. The networks that a container is on now, as the fixture shows them.
+    private HashSet<string> NetworksOf(SmokeContainer container) =>
+        container.Id == laggingContainer ? [.. laggingNetworks] : [.. CurrentNetworks(container)];
+
+    // The containers that a network lists: the running ones that are on it.
+    private SmokeContainer[] AttachedEndpoints(string networkName)
+    {
+        lock (gate)
+            return [.. attachContainers.Prepend(endpointContainer).Where(container => container.State == "running" &&
+                NetworksOf(container).Contains(networkName))];
+    }
+
+    private SmokeContainer[] AttachedEndpoints(SmokeNetwork network) => AttachedEndpoints(network.Name);
+
+    // Like Docker, only a running container has an endpoint. podwin-smoke also lists an endpoint whose container the
+    // session doesn't hold, so its endpoint list can name a container that the container list doesn't.
+    private string OwnedSmokeNetworkInspect()
+    {
+        var network = JsonNode.Parse(ownedNetworkInspect)!.AsArray()[0]!.DeepClone();
+        var fixture = network["Containers"]!.AsObject();
+        var endpoints = new JsonObject();
+        foreach (var container in AttachedEndpoints(PodwinSmokeName))
+            endpoints[container.Id] = fixture[container.Id]?.DeepClone() ?? new JsonObject
+            {
+                ["Name"] = container.Name, ["EndpointID"] = "", ["MacAddress"] = "", ["IPv4Address"] = "",
+                ["IPv6Address"] = ""
+            };
+        endpoints[OwnedNetworkMissingContainerId] = fixture[OwnedNetworkMissingContainerId]!.DeepClone();
+        network["Containers"] = endpoints;
+        return new JsonArray(network).ToJsonString();
+    }
+
+    private string OwnedContainerList()
+    {
+        lock (gate)
+            return string.Join('\n', new[] { ownedNetworkContainers }.Concat(attachContainers.Select(container =>
+                new JsonObject
+                {
+                    ["ID"] = container.Id, ["Names"] = container.Name, ["Image"] = "smoke:latest",
+                    ["State"] = container.State, ["Status"] = container.State, ["Ports"] = ""
+                }.ToJsonString())));
+    }
+
+    // The inspect of each container that the fixture knows, in the order that they were asked for. An ID that it doesn't
+    // know is refused like any other command.
+    private string? OwnedContainerInspect(string[] ids)
+    {
+        if (ids.Length == 0)
+            return null;
+        var parts = new List<string>();
+        lock (gate)
+            foreach (var id in ids)
+            {
+                if (AttachContainer(id) is not { } container)
+                    return null;
+                var node = JsonNode.Parse(ownedNetworkContainerInspect)!.AsArray()[0]!.DeepClone();
+                node["Id"] = container.Id;
+                node["Name"] = "/" + container.Name;
+                node["State"]!["Status"] = container.State;
+                node["State"]!["Running"] = container.State == "running";
+                node["State"]!["ExitCode"] = container.State == "exited" ? 3 : 0;
+                node["HostConfig"]!["NetworkMode"] = container.Mode;
+                node["Ports"] = new JsonObject(container.Ports.Select(port =>
+                {
+                    var fields = port.Split('|');
+                    return new KeyValuePair<string, JsonNode?>(fields[2], new JsonArray(new JsonObject
+                    {
+                        ["HostIp"] = fields[0], ["HostPort"] = fields[1]
+                    }));
+                }));
+                node["NetworkSettings"]!["Networks"] = new JsonObject(NetworksOf(container).Order(StringComparer.Ordinal)
+                    .Select(name => new KeyValuePair<string, JsonNode?>(name, new JsonObject
+                    {
+                        ["IPAddress"] = "", ["Gateway"] = "", ["MacAddress"] = "", ["IPPrefixLen"] = 0,
+                        ["Aliases"] = new JsonArray(), ["Links"] = new JsonArray(), ["DriverOpts"] = new JsonObject()
+                    })));
+                parts.Add(node.ToJsonString());
+            }
+        return $"[{string.Join(',', parts)}]";
+    }
+
+    private sealed record SmokeAttachment(bool Connect, string Alias, string NetworkId, string ContainerId);
+
+    // Only the argument lists that PodWin sends: an optional alias for a connect, then the network, then the container.
+    private static SmokeAttachment? TryParseAttachment(bool connect, string[] tail)
+    {
+        var alias = "";
+        var index = 0;
+        if (connect && tail.Length >= 2 && tail[0] == "--network-alias")
+        {
+            alias = tail[1];
+            index = 2;
+            if (NetworkAlias.Check(alias) is not null || alias.Length == 0)
+                return null;
+        }
+
+        return tail.Length - index == 2 && NetworkAttachments.IsFullId(tail[index]) &&
+            NetworkAttachments.IsFullId(tail[index + 1])
+            ? new(connect, alias, tail[index], tail[index + 1])
+            : null;
+    }
+
+    private CommandResult ChangeSmokeAttachment(SmokeAttachment change)
+    {
+        CommandResult result;
+        lock (gate)
+        {
+            if (!ownedRegistered)
+                throw new InvalidOperationException("The synthetic owned session is not registered.");
+            // A network that the run created, or podwin-smoke, which the owned session always has.
+            var networkName = createdNetworks.Find(item => item.Id == change.NetworkId)?.Name ??
+                (change.NetworkId == OwnedNetworkId ? PodwinSmokeName : null) ??
+                throw new InvalidOperationException("The fixture refused a network that it does not know.");
+            var container = AttachContainer(change.ContainerId) ??
+                throw new InvalidOperationException("The fixture refused a container that it does not know.");
+            Interlocked.Increment(ref networkMutations);
+            trace.Add($"owned:network-{(change.Connect ? "connect" : "disconnect")}:{networkName}:{container.Name}");
+            var networks = CurrentNetworks(container);
+            var isOn = networks.Contains(networkName);
+            // Docker refuses a second connect and a disconnect of a container that isn't on the network.
+            if (!NetworkAttachments.UsesOwnNetwork(container.Mode) || change.Connect == isOn)
+                result = WslcFailure("The parameter is incorrect.", "E_INVALIDARG");
+            else if (change.Connect && container.Name == SmokeAttachFailsName)
+                result = WslcFailure("Unspecified error", "E_FAIL");
+            else if (change.Connect && container.Name == SmokeAttachUnknownName)
+                result = new(0, "unexpected output\n", "");
+            else
+            {
+                var before = networks.ToHashSet(StringComparer.Ordinal);
+                // Only the entry of the network changes. The mode that the container was made with stays.
+                if (change.Connect)
+                    networks.Add(networkName);
+                else
+                    networks.Remove(networkName);
+                if (container.Name == SmokeAttachLagName)
+                    (laggingContainer, laggingNetworks) = (container.Id, before);
+                if (container.Name == SmokeAttachRefreshFailsName)
+                    failingRead = "owned:networks";
+                result = new(0, "", "");
+            }
+        }
+        Changed?.Invoke();
+        return result;
     }
 
     // Call this while holding the gate.
@@ -1592,11 +2035,71 @@ internal sealed partial class NativeSmokeRuntime(
         return true;
     }
 
+    // The switch journey reads the PodWin session twice before the person asks again: the check, then the connection.
+    // The second read fails once, so the old connection is already closed when the connection to the PodWin session
+    // fails. Call this while holding the gate.
+    private bool SessionSwitchConnectReadFails(string entry) =>
+        sessionSwitchConnectFailureMode && entry == "owned:containers" && ++ownedContainerReads == 2;
+
     private void Record(string entry)
     {
         lock (gate)
             trace.Add(entry);
         Changed?.Invoke();
+    }
+
+    private string VolumeListRows(bool removed, string? lagging)
+    {
+        var rows = removed ? largeVolumeListJson[(largeVolumeListJson.IndexOf('\n') + 1)..] : largeVolumeListJson;
+        (string Name, string Driver)[] created;
+        lock (gate)
+            created = [.. createdVolumes.Where(volume => volume.Name != lagging)];
+        // WSLc lists the driver that the volume was made with, and the scope local.
+        return created.Length == 0
+            ? rows
+            : rows + "\n" + string.Join('\n', created.Select(volume => FormattableString.Invariant(
+                $$"""{"Availability":"N/A","Driver":"{{volume.Driver}}","Group":"N/A","Labels":"","Links":"N/A","Mountpoint":"/synthetic/volumes/{{volume.Name}}","Name":"{{volume.Name}}","Scope":"local","Size":"N/A","Status":"N/A"}""")));
+    }
+
+    // Only the argument lists that PodWin sends: a guest volume has its name alone, a VHD volume has a size in bytes.
+    // Anything else is refused like any other command that the fixture doesn't know.
+    private static bool TryParseVolumeCreate(string driver, string[] tail) => driver switch
+    {
+        "guest" => tail is [_],
+        "vhd" => tail is ["--opt", var option, _] &&
+            option.StartsWith("SizeBytes=", StringComparison.Ordinal) &&
+            long.TryParse(option["SizeBytes=".Length..], System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var bytes) && bytes > 0,
+        _ => false
+    };
+
+    private CommandResult CreateSmokeVolume(string name, string driver)
+    {
+        Interlocked.Increment(ref volumeMutations);
+        CommandResult result;
+        lock (gate)
+        {
+            trace.Add("volume-create:" + name);
+            // Like WSLc, a name that exists is an error. The base rows all start with the name of the first one.
+            var exists = name == SmokeCreateRaceName ||
+                name.StartsWith(SmokeVolumeName, StringComparison.OrdinalIgnoreCase) ||
+                createdVolumes.Exists(volume => string.Equals(volume.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (exists)
+                result = WslcFailure("Cannot create a file when that file already exists.", "ERROR_ALREADY_EXISTS");
+            else if (name == SmokeCreateUnknownName)
+                result = new(0, "", "");
+            else
+            {
+                createdVolumes.Add((name, driver));
+                if (name == SmokeCreateLagName)
+                    laggingVolume = name;
+                if (name == SmokeCreateRefreshFailsName)
+                    failingRead = "volumes";
+                result = new(0, name + "\n", "");
+            }
+        }
+        Changed?.Invoke();
+        return result;
     }
 
     private string OwnedTagImageList()
@@ -1726,27 +2229,57 @@ internal sealed partial class NativeSmokeRuntime(
         return Task.CompletedTask;
     }
 
-    // The owned scenarios hold one in-memory lease and owner for the shipped request; nothing touches the host.
+    // The owned scenarios hold one in-memory lease and owner for the shipped request; nothing touches the host. The
+    // fake keeps what real storage keeps. While its lease is held, the kept-session folder is locked and no read can
+    // answer. A lease that never became ready leaves a folder that PodWin can't reuse once the lease is released.
     public ISessionStorageLease CreateNew(SessionCreationRequest request)
     {
         AdvanceOwned(request, null, 1, "storage:create", "Native smoke cannot create storage.");
+        lock (gate)
+        {
+            ownedLeaseHeld = true;
+            ownedFolderKept = true;
+            ownedFolderReady = false;
+        }
         return new OwnedLease(this);
     }
 
     public ISessionStorageLease OpenExisting(SessionCreationRequest request) =>
         throw new NotSupportedException("Native smoke cannot reopen storage.");
 
-    public SessionCreationRequest? ReadRetainedSessionRequest() =>
-        retainedReusable ? OwnedRequest : null;
+    public SessionCreationRequest? ReadRetainedSessionRequest()
+    {
+        lock (gate)
+        {
+            // Real storage can't open the ownership record while PodWin holds it.
+            if (ownedLeaseHeld)
+                throw new IOException("The kept-session folder is locked by this process.");
+            if (ownedFolderKept)
+                return OwnedRequest;
+        }
+        return retainedReusable ? OwnedRequest : null;
+    }
 
-    // Mirrors real storage: None when nothing is retained, Reusable only for the retained owned request; never opens anything.
-    public RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request) =>
-        !retainedReusable
+    // Mirrors real storage: None when nothing is retained, Reusable only for the retained owned request, Unknown while
+    // PodWin itself holds the folder, and Unusable for a folder that never became ready; never opens anything.
+    public RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request)
+    {
+        lock (gate)
+        {
+            if (ownedLeaseHeld)
+                return RetainedSessionProbeResult.Unknown;
+            if (ownedFolderKept)
+                return ownedFolderReady && request == OwnedRequest
+                    ? RetainedSessionProbeResult.Reusable
+                    : RetainedSessionProbeResult.Unusable;
+        }
+        return !retainedReusable
             ? RetainedSessionProbeResult.None
             : request == OwnedRequest
                 ? RetainedSessionProbeResult.Reusable
                 // An existing root with a request mismatch fails ownership validation.
                 : RetainedSessionProbeResult.Unusable;
+    }
 
     public ISessionOwner Create(SessionCreationRequest request, string storagePath)
     {
@@ -1799,6 +2332,8 @@ internal sealed partial class NativeSmokeRuntime(
         public void MarkReady(RuntimeSession session)
         {
             ExpectedSession = session;
+            lock (fixture.gate)
+                fixture.ownedFolderReady = true;
             fixture.Record(FormattableString.Invariant($"storage:ready:{session.Id}"));
         }
 
@@ -1808,7 +2343,12 @@ internal sealed partial class NativeSmokeRuntime(
             fixture.Record(FormattableString.Invariant($"storage:rebind:{session.Id}"));
         }
 
-        public void Dispose() => fixture.Record("storage:release");
+        public void Dispose()
+        {
+            lock (fixture.gate)
+                fixture.ownedLeaseHeld = false;
+            fixture.Record("storage:release");
+        }
     }
 
     private async Task<ImageLoadNativeResult> LoadSyntheticImageAsync(string stagedPath, CancellationToken cancellationToken)

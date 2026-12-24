@@ -11,6 +11,24 @@ public static class DialogBodyLayout
     public static double ChromeAllowance(double textScaleFactor) =>
         ChromeHeight + (Math.Max(1, textScaleFactor) - 1) * ChromeTextScaleGrowth;
 
+    /// <summary>The height of a one-line dialog title at 100% text. A title grows with the text.</summary>
+    public const double FormTitleHeight = 36;
+
+    /// <summary>The least a form body keeps, so that a field and its message always have room, however small the window.</summary>
+    public const double MinFormBodyHeight = 160;
+
+    /// <summary>
+    /// The tallest body that a form dialog with a title may have in a window of this height. The whole dialog stays inside
+    /// the window, so the buttons and the reason that Review is off stay in view, and the fields scroll inside the body.
+    /// </summary>
+    /// <param name="cap">The height that the form takes in a window with room to spare.</param>
+    public static double FormBodyMax(double rootHeight, double textScaleFactor, double cap)
+    {
+        var scale = Math.Max(1, textScaleFactor);
+        var room = rootHeight - WindowMargin - ChromeAllowance(scale) - FormTitleHeight * scale;
+        return Math.Min(cap, Math.Max(MinFormBodyHeight, room));
+    }
+
     public static (double Min, double Max) Bounds(double rootHeight, double textScaleFactor, double chromeExtra = 0)
     {
         var max = Math.Min(

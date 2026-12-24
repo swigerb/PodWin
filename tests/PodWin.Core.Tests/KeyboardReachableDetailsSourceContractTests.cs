@@ -60,7 +60,8 @@ public sealed class KeyboardReachableDetailsSourceContractTests
         Assert.Equal("{x:Bind Id}", (string?)endpointId.Attribute("ToolTipService.ToolTip"));
         Assert.Equal("{x:Bind FullIdAccessibleName}",
             (string?)endpointId.Attribute("AutomationProperties.Name"));
-        var copy = Assert.Single(endpointTemplate.Descendants(ui + "Button"));
+        var copy = Assert.Single(endpointTemplate.Descendants(ui + "Button"),
+            element => (string?)element.Attribute(xaml + "Uid") == "NetworksEndpointCopyId");
         Assert.Equal("NetworksEndpointCopyId", (string?)copy.Attribute(xaml + "Uid"));
         Assert.Equal("{x:Bind CopyAutomationId}",
             (string?)copy.Attribute("AutomationProperties.AutomationId"));

@@ -78,8 +78,8 @@ again**. If you don't manage this PC, ask your administrator.
   create your PodWin session. Containers from Docker Desktop, Podman, or Rancher Desktop never
   appear in PodWin.
 
-Owned session storage
----------------------
+PodWin session storage
+----------------------
 
 **A retained PodWin session already exists on this PC. Choose Reconnect to use
 it. To start a new session instead, first remove the retained session; see the
@@ -106,6 +106,82 @@ PodWin couldn't use its session folder at all. It didn't delete or replace anyth
 and try again. If the message comes back, report it with the action that you tried. If PodWin
 names a path that needs private access, follow `Retained session storage access repair
 <user-guide.rst#retained-session-storage-access-repair>`_ instead.
+
+**Step 2 of 3 failed: PodWin couldn't confirm that the session runs. PodWin keeps the
+session.**
+
+PodWin created or reopened the session, but the check didn't finish. Select **Check &
+connect**. One confirmation covers the check and the connection.
+
+**Step 3 of 3 failed: PodWin couldn't read the session. It runs, and PodWin keeps it.**
+
+Select **Connect** to read its containers, images, and volumes again.
+
+**PodWin can't tell whether a session was created, and it still holds that attempt. Close
+PodWin, then open it again.**
+
+After **Reconnect**, the card says that PodWin can't tell whether the session was *opened*, and
+the session controls say that PodWin holds an attempt to open it. The rest is the same.
+
+The request failed after PodWin took its private session folder. PodWin keeps that folder
+locked until it closes, because nothing proves that WSLc has finished with the disk, and it
+never lets go early. While PodWin holds the attempt, no check can read the folder. **Check
+again** then reports that nothing changed, and **Create session** and **Reconnect** stay
+away. Close PodWin. When it holds an owner, it asks first (see `Closing PodWin`_). Then open
+PodWin again. PodWin finds the folder that the attempt left, and the card shows it.
+
+**PodWin found a session folder that it can't reuse, for example after a setup that didn't
+finish. PodWin never deletes it. To start over, close PodWin and remove the folder shown
+below. The Stored data section of the user guide has the steps.**
+
+This is the card after PodWin opened again. The folder that a failed setup left has no usable
+ownership record or disk. If you might need what is in it, keep a copy. Follow the steps in
+`Stored data <user-guide.rst#stored-data>`_, then open PodWin and select **Create session**.
+
+**PodWin can't tell whether a session was created. Check again before you do anything else.**
+
+The request ended without a result, and PodWin holds nothing from it. For example, you
+canceled it before PodWin took its folder. PodWin doesn't assume that it created a session,
+and it doesn't offer **Create session** yet. Select **Check again**. The check reads the session
+folders and the names of the registered sessions, and it doesn't start a VM. Every check says
+what it found, also when nothing changed. **Create session** returns only after a check that
+began later finds no kept session and no session with the requested name.
+
+**The session {name} is still running, because another program has it open. PodWin still holds
+this attempt. Close that program, close PodWin, then open PodWin again.**
+
+WSLc refuses a second session with the same name. This happens when another program still has
+the session open after PodWin closed. WSLc refuses the name when the session starts, which is
+after PodWin took its folder, so PodWin holds the attempt, as above. Close that program and
+PodWin, then open PodWin again. PodWin never creates a session under another name, and it never
+deletes anything. PodWin knows that it did not create a second session, so this is not an
+unknown result.
+
+**The session {name} is still running, because another program has it open. Close that program,
+then select Check again.** PodWin shows this text when it finds the name taken before it starts
+anything, and then it holds nothing. **Create session** and **Reconnect** read the registered
+sessions first, and so does a check, so each of them can find it. Close that program, then select
+**Check again**. When the name is free, PodWin offers **Create session** or **Reconnect** again,
+whichever fits what it finds.
+
+**Couldn't switch to the PodWin session** means that **Switch to PodWin session** did not
+finish, and nothing closed. The message names the connection that PodWin has now. Usually that
+is **You are still connected to** the session you were using, and that session is untouched.
+If the connection changed while PodWin prepared its session, the message says which
+connection exists now, or that PodWin isn't connected. On a PC that can't run a PodWin
+session, PodWin says so before it asks you anything.
+
+**Connection to {name} closed** means that PodWin closed its connection to the session you
+left, then couldn't connect to the PodWin session. The session you left was not stopped and
+keeps running. Select **Connect** to try the PodWin session again.
+
+**Nothing was switched** means that the switch wasn't offered when you chose it, or that the
+connection or the PodWin session changed while you reviewed. PodWin stopped before it changed
+anything. Open the session controls in the title bar to see what is offered now.
+
+**PodWin is busy** means that you chose **Connect** while another operation was still running,
+for example while a switch closed one connection and opened the next. PodWin changed nothing.
+Try again when that operation finishes.
 
 Pull image: finding an image
 ----------------------------
@@ -246,10 +322,61 @@ Previously successful rows remain marked stale until a successful refresh.
 Overlapping shell operations are refused with safe guidance. If another dialog
 is already open, a second request is declined and does not grant consent.
 
-**Pull unavailable** in the pull dialog, or a disabled **Read networks**, means that PodWin
-hasn't confirmed that your PodWin session is running. Select **Create session** or
-**Reconnect**, or **Check state** if the session is already open. Connecting to a session that
-PodWin didn't create doesn't enable them.
+**Pull unavailable** in the pull dialog, the bar above the **Images** list, or **PodWin session
+required** on **Networks** means that PodWin hasn't confirmed that your PodWin session is
+running. Select **Switch to PodWin session**. If nothing is connected, select **Create
+session**, **Reconnect**, or **Check & connect** on the setup card instead. Connecting to a
+session that PodWin didn't create doesn't enable them.
+
+**Create volume…** is off in these cases. The connected session isn't the one that PodWin created: PodWin creates
+volumes only in your PodWin session, so create or connect it in session controls. The page says so, and reading the list
+doesn't turn the button on in another session. PodWin hasn't read the volume list yet, or the last read
+failed: choose **Read volume inventory** or **Refresh**, because PodWin checks the name against a current
+list. PodWin is busy with another operation: wait for it to finish. Your WSLc is older than 3.1.0: the page
+says so, and updating WSLc turns the button on. This PC or WSLc doesn't meet another requirement of the
+create command, for example when PodWin can't recognize the processor architecture: the page says so. If a result
+says **Result unknown**, PodWin has read the list once and says whether it shows the volume. It never runs the
+command again by itself. If you still want the volume, check the list and create it again.
+
+**Create network…** is off in these cases. Another session than your PodWin session is connected, or none is: Networks
+reads and creates only in the session that PodWin created, so connect that one. While your PodWin session runs and
+another is connected, the page says **Connect to the exact session before creating a network.**, and a list that PodWin
+reads there is only an observation. PodWin hasn't read the network list yet,
+or the last read failed: choose **Read networks** or **Refresh**, because PodWin checks the name against a current
+list. PodWin is busy with another operation: wait for it to finish. Your WSLc is older than 3.1.0: the page says so,
+and updating WSLc turns the button on. If a result says **Result unknown**, PodWin has read the list once and says
+whether it shows the network. It never runs the command again by itself. If you still want the network, check the
+list and create it again. If a result says that the list doesn't show the network yet, choose **Refresh inventory**.
+If a result says **Network not created** and that WSLc reported a failure, WSLc refused the command. PodWin doesn't
+show WSLc's own message, so check the settings, for example a gateway that is the network address or the broadcast
+address, a subnet that is too small for a gateway and a container, or a subnet that another network already uses,
+and try again.
+
+**Connect container…** and **Disconnect container…** (in the actions menu of a network, and **Disconnect…** in its
+endpoint list) are off in these cases. Unless PodWin is only busy, the menu or the endpoint list shows the reason.
+Another session than your PodWin session is
+connected: Networks reads and changes only the session that PodWin created, so connect that one. PodWin hasn't read
+the network list yet, the last read failed, or it couldn't read the containers: choose **Read networks** or
+**Refresh**. PodWin is busy with another operation: wait for it to finish. Your WSLc is older than 3.1.0: updating
+WSLc turns them on. The network is ``host`` or ``none``, which WSLc keeps for its own use. Every container is already
+on the network, or uses the host network, no network or the network of another container, so none can join it, or no
+container is on the network, so none can leave it. If a result says **Container not connected** or **Container not
+disconnected** and that WSLc reported a failure, WSLc refused the command. PodWin doesn't show WSLc's own message, so
+check the container, for example whether it still exists, and try again. If a result says that PodWin ran no command,
+nothing was changed: the network or the container had changed since the review, or a check just before the command
+failed (see below). Read the list again and start over. If a result says that the list doesn't show the change yet, or
+still shows it, choose **Refresh inventory**. If a
+result says **Result unknown**, PodWin has read the list once and says whether it shows the container on the network.
+It never runs the command again by itself, so check the list before you try again.
+
+**Volume not created**, **Network not created**, **Container not connected**, **Container not disconnected**, **Volume not
+deleted** and **Network not deleted** say that PodWin ran no command when a check just before the command stopped it.
+Nothing was changed, and PodWin doesn't read the list again, because nothing ran. The text names the reason:
+
+* The connection to the session changed: connect to the exact session again.
+* The session changed or is gone: choose **Discover**, then connect to the exact session again.
+* This PC or WSLc no longer meets a requirement: fix it, for example by updating WSLc, and try again.
+* PodWin couldn't check the session first: try again, and choose **Discover** if it keeps happening.
 
 An empty list belongs only to the connected session. PodWin cannot show containers from Docker
 Desktop.
@@ -413,7 +540,7 @@ For the manual fallback, close PodWin and verify the exact GUID-named directory 
 <user-guide.rst#retained-sandbox-data>`_: run ``wslc info``, restart Windows if it lists the
 sandbox, and remove only that one verified directory once ``wslc info`` no longer lists it. If it
 is still listed after the restart, keep the folder and ask for help. Never remove the whole
-``.podwin`` directory, the ``PodWin.Sessions.Store`` owned-session root, or another sandbox
+``.podwin`` directory, the ``PodWin.Sessions.Store`` PodWin session root, or another sandbox
 directory as a troubleshooting shortcut.
 
 Settings and local diagnostics
