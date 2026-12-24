@@ -829,9 +829,13 @@ A person who takes over ends the window: a key or a click anywhere in the window
 or the wheel in the viewer. The bar listens for the key and the click at the root of
 the window (XamlRoot.Content), also after a control handled them, the way
 NetworksPage counts the input of a person. So Tab or Shift+Tab from the navigation
-pane or the list, an access key and a click end it before WinUI scrolls the element
-that gets the focus into view, which the bar must not scroll away again. The bar
-does not listen to GettingFocus. Its InputDevice is the last input device that a
+pane or the list, an access key and a click stop it before WinUI scrolls the element
+that gets the focus into view, which the bar must not scroll away again. A key or a
+click from outside the page that holds the bar, such as the navigation pane, may
+take the person to another page, where the result is still owed when they are back.
+It only pauses the reveal then (StopReveal) and the bar keeps what it owes; the
+input of the page itself ends the reveal for good (EndReveal). The bar does not
+listen to GettingFocus. Its InputDevice is the last input device that a
 person used, not the device of that move, and WinUI's own moves keep the focus state
 of the old focus when the focused element is collapsed, disabled or removed, so a
 rule built on it ended the reveal of a result that a refresh had just changed. A

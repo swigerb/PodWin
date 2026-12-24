@@ -283,10 +283,13 @@ element as a live region.
 A result banner scrolls itself into view when it opens, and keeps correcting the
 view for a moment while the page around it settles (``OutcomeBar``, see
 ``development.rst``): 1.5 seconds on an idle PC, and up to 10 seconds on a slow PC
-whose layout keeps changing. The correction ends when a person takes over: a key or
+whose layout keeps changing. The correction stops when a person takes over: a key or
 a click anywhere in the window, or the wheel in the scroll viewer. That covers Tab
 and Shift+Tab from the navigation pane or the list and an access key, which put the
-focus into the viewer. It does not end for focus that assistive technology moves
+focus into the viewer. A key or a click from outside the page, such as the navigation
+pane, only pauses the correction: if that took you to another page, the result is
+shown when you are back. A key or a click in the page ends it for good. It does not
+stop for focus that assistive technology moves
 through UI Automation. UI Automation calls ``Focus(FocusState.Programmatic)``, like
 the page's own programmatic focus moves, and raises no key or click, so the app
 cannot tell the two apart. So while a result is being shown, an element that
