@@ -233,15 +233,25 @@ public sealed class PolicyRefusalTests
     [Fact]
     public async Task ARefusedReadOfTheUsageIsForgottenWhenAnotherStateComes()
     {
-        var model = new ContainerResourceUsageViewModel(english, (_, _) => throw new WslcJsonLineStreamException(
-            WslcJsonLineStreamFailureKind.ProcessFailed, "The WSLc process exited unsuccessfully.", exitCode: 1,
-            innerException: new WslcCommandException(1, RefusedPc.Refusal)));
+        var reads = 0;
+        var model = new ContainerResourceUsageViewModel(english, (_, _) =>
+        {
+            if (++reads == 1)
+                throw new WslcJsonLineStreamException(
+                    WslcJsonLineStreamFailureKind.ProcessFailed, "The WSLc process exited unsuccessfully.", exitCode: 1,
+                    innerException: new WslcCommandException(1, RefusedPc.Refusal));
+            throw new IOException("An ordinary failure.");
+        });
         var context = new ContainerResourceUsageContext(RefusedPc.Session, RefusedPc.Session, SessionState.Running, true);
         model.UpdateContext(context);
         await model.ReadWithConsentAsync((_, _) => Task.FromResult(true), CancellationToken.None);
         Assert.Equal(sentence, model.Status);
 
-        // The person declines the next read: the status says that, and not the refusal of the one before.
+        // The next read fails for another reason: the general text, and not the refusal of the one before.
+        await model.ReadWithConsentAsync((_, _) => Task.FromResult(true), CancellationToken.None);
+        Assert.Equal(english.GetString("ResourceUsageFailed"), model.Status);
+
+        // The person declines the next read: the status says that, and not the failure of the one before.
         await model.ReadWithConsentAsync((_, _) => Task.FromResult(false), CancellationToken.None);
 
         Assert.Equal(english.GetString("ResourceUsageCanceled"), model.Status);

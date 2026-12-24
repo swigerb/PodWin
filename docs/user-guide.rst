@@ -349,9 +349,11 @@ names the policy and offers no **Create session**. Contact your administrator, t
 **Check again**. WSLc has the last word: if it refuses an action because of policy, PodWin
 shows that refusal in plain words and suggests your administrator, even where its own reading
 said allowed. This holds for a pull and a run, for starting, stopping, restarting and deleting
-a container, for removing an image and deleting a volume or a network, and for the details,
-logs, networks and resource usage views, also when your administrator turns off WSL
-containers while PodWin is open.
+a container, for removing an image, for creating and deleting a volume or a network, for
+connecting a container to a network and disconnecting it, and for the details, logs,
+networks and resource usage views, also when your administrator turns off WSL containers
+while PodWin is open. Such a result says that nothing changed and does not ask you to
+check the list, because WSLc refuses to list it too.
 
 PodWin reads the policy when **Environment** opens, when you select **Refresh** in the
 section, when you open **Pull image**, and when it checks for sessions. It never watches for
