@@ -25,6 +25,11 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
     private string renderedSearch = "";
     private WindowId ownerWindowId;
     private bool refreshingOutput;
+    private string copyLabelText = "";
+    private string saveLabelText = "";
+    private string copyButtonName = "";
+    private string saveButtonName = "";
+    private string filterNote = "";
     private Func<ContainerLogOptions, CancellationToken, Task<IContainerLogSource>>? sourceFactory;
 #if PODWIN_UI_SMOKE
     private FrameworkElement? nativeSmokeTimerStatusTarget;
@@ -73,6 +78,15 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
     public string BufferText => strings is null ? "" : string.Format(CultureInfo.CurrentCulture,
         strings.GetString("ContainerLogsBufferLimitText"), ViewModel.DroppedLines, ViewModel.TruncatedLines);
     public Visibility BufferVisibility => ViewModel.IsBufferLimited ? Visibility.Visible : Visibility.Collapsed;
+    public string StdoutToggleText => strings is null ? "" : strings.GetString("ContainerLogsStdoutLabel");
+    public string StderrToggleText => strings is null ? "" : strings.GetString("ContainerLogsStderrLabel");
+    public string StdoutToggleName => ToggleName(StdoutToggleText);
+    public string StderrToggleName => ToggleName(StderrToggleText);
+    public string LastStreamNote => strings is null ? "" : strings.GetString("ContainerLogsStreamLastNote");
+
+    private string ToggleName(string label) => strings is null
+        ? ""
+        : string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainerLogsStreamToggleName"), label);
 
     public void Initialize(
         Func<ContainerLogOptions, CancellationToken, Task<IContainerLogSource>> factory,
@@ -94,6 +108,14 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
         OnPropertyChanged(nameof(MatchCountText));
         OnPropertyChanged(nameof(MatchCountVisibility));
         OnPropertyChanged(nameof(BufferText));
+        CaptureExportLabels();
+        OnPropertyChanged(nameof(StdoutToggleText));
+        OnPropertyChanged(nameof(StderrToggleText));
+        OnPropertyChanged(nameof(StdoutToggleName));
+        OnPropertyChanged(nameof(StderrToggleName));
+        OnPropertyChanged(nameof(LastStreamNote));
+        UpdateExportLabels();
+        UpdateFilterNote();
         UpdateExportTooltips();
         UpdateExportLayout(ExportGroup.ActualWidth);
     }
@@ -128,7 +150,7 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
                     {
                         if (!ViewModel.NeedsPolling && FollowButton.IsEnabled &&
                             FollowButton.Visibility == Visibility.Visible)
-                            FollowButton.Focus(FocusState.Programmatic);
+                            FocusAndReveal(FollowButton, StateRow);
                     });
                 }
             }
@@ -152,6 +174,11 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
             OnPropertyChanged(nameof(BufferText));
             OnPropertyChanged(nameof(BufferVisibility));
         }
+        if (args.PropertyName is nameof(ViewModel.ShowStdout) or nameof(ViewModel.ShowStderr) or
+            nameof(ViewModel.IsFiltered))
+            UpdateExportLabels();
+        if (args.PropertyName is nameof(ViewModel.FilterHidesAllLines) or nameof(ViewModel.ShowsTerminalHint))
+            UpdateFilterNote();
         if (args.PropertyName is nameof(ViewModel.Lines) or nameof(ViewModel.Search))
             RefreshOutput();
         if (args.PropertyName == nameof(ViewModel.ExportErrorMessage))
@@ -278,7 +305,7 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
             Math.Truncate(TailInput.Value) != TailInput.Value)
         {
             OptionsExpander.IsExpanded = true;
-            SetOptionsStatus(Strings.GetString("ContainerLogsInvalidTail"));
+            SetOptionsStatus(Strings.GetString("ContainerLogsInvalidTail"), TailInput);
             TailInput.Focus(FocusState.Programmatic);
             return;
         }
@@ -289,7 +316,7 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
                     DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed))
             {
                 OptionsExpander.IsExpanded = true;
-                SetOptionsStatus(Strings.GetString("ContainerLogsInvalidSince"));
+                SetOptionsStatus(Strings.GetString("ContainerLogsInvalidSince"), SinceInput);
                 SinceInput.Focus(FocusState.Programmatic);
                 return;
             }
@@ -308,7 +335,7 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
                         ? StopButton
                         : FollowButton;
                     if (target.IsEnabled && target.Visibility == Visibility.Visible)
-                        target.Focus(FocusState.Programmatic);
+                        FocusAndReveal(target, StateRow);
                 });
             }
         }
@@ -325,6 +352,28 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
         try { await ViewModel.StopAsync(); }
         catch (TimeoutException) { }
         RefreshOutput();
+    }
+
+    // Checked and Unchecked also fire when assistive technology uses the toggle pattern, which raises no Click.
+    private void StdoutToggle_Changed(object sender, RoutedEventArgs args)
+    {
+        ViewModel.ShowStdout = StdoutToggle.IsChecked == true;
+        SyncStreamToggles();
+    }
+
+    private void StderrToggle_Changed(object sender, RoutedEventArgs args)
+    {
+        ViewModel.ShowStderr = StderrToggle.IsChecked == true;
+        SyncStreamToggles();
+    }
+
+    // The view model keeps one stream on, so the toggles show what it decided.
+    private void SyncStreamToggles()
+    {
+        if (StdoutToggle.IsChecked != ViewModel.ShowStdout)
+            StdoutToggle.IsChecked = ViewModel.ShowStdout;
+        if (StderrToggle.IsChecked != ViewModel.ShowStderr)
+            StderrToggle.IsChecked = ViewModel.ShowStderr;
     }
 
     private void Copy_Click(object sender, RoutedEventArgs args)
@@ -374,8 +423,11 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
         return false;
     }
 
-    private void SetOptionsStatus(string text) =>
-        SetStatus(OptionsStatus, OptionsStatus, text);
+    // With the control that code has just focused, the note and the control are shown together when they fit, and the
+    // control alone when they do not (see FocusReveal). The note's own request would scroll to the note and could leave the
+    // focused control behind, so this is the only request.
+    private void SetOptionsStatus(string text, Control? focused = null) =>
+        SetStatus(OptionsStatus, focused is null ? OptionsStatus : OptionsContent, text, focused);
 
     private void SetActionStatus(string text, bool requiresSecretsAcknowledgment = false) =>
         ViewModel.SetExportErrorMessage(text, requiresSecretsAcknowledgment);
@@ -389,7 +441,39 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
         ToolTipService.SetToolTip(SaveLogsButton, tooltip);
     }
 
-    private void SetStatus(TextBlock status, FrameworkElement bringTarget, string text)
+    // The x:Uid resources give the unfiltered text and names; remember them to restore them.
+    private void CaptureExportLabels()
+    {
+        copyLabelText = CopyLabel.Text;
+        saveLabelText = SaveLabel.Text;
+        copyButtonName = AutomationProperties.GetName(CopyLogsButton);
+        saveButtonName = AutomationProperties.GetName(SaveLogsButton);
+    }
+
+    // Copy and Save use the lines on screen, so their names say so while a stream is hidden.
+    private void UpdateExportLabels()
+    {
+        if (strings is null)
+            return;
+        CopyLabel.Text = ViewModel.CopyActionText(strings, copyLabelText);
+        SaveLabel.Text = ViewModel.SaveActionText(strings, saveLabelText);
+        AutomationProperties.SetName(CopyLogsButton, ViewModel.CopyActionName(strings, copyButtonName));
+        AutomationProperties.SetName(SaveLogsButton, ViewModel.SaveActionName(strings, saveButtonName));
+    }
+
+    // The note appears and disappears with the filter. It is announced once, when it appears or changes.
+    private void UpdateFilterNote()
+    {
+        if (strings is null)
+            return;
+        var text = ViewModel.FilterNote(strings);
+        if (string.Equals(text, filterNote, StringComparison.Ordinal))
+            return;
+        filterNote = text;
+        SetStatus(FilterNote, FilterNote, text);
+    }
+
+    private void SetStatus(TextBlock status, FrameworkElement bringTarget, string text, Control? focused = null)
     {
         status.Text = text;
         status.Visibility = string.IsNullOrEmpty(text) ?
@@ -404,11 +488,49 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
             status.UpdateLayout();
             if (status.Visibility != Visibility.Visible || status.ActualHeight <= 0)
                 return;
-            bringTarget.StartBringIntoView();
+            if (focused is null)
+                bringTarget.StartBringIntoView();
+            else
+                RevealFocus(focused, bringTarget);
             (FrameworkElementAutomationPeer.FromElement(status)
                 ?? FrameworkElementAutomationPeer.CreatePeerForElement(status))
                 ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         });
+    }
+
+    // WinUI does not scroll a dialog to a focus that code sets, so every place in this view that moves the focus by code asks
+    // for it. The focused control comes into view, and the region around it with the state line or the note that says why
+    // when the whole region fits. See FocusReveal.
+    private static void FocusAndReveal(Control focus, FrameworkElement region)
+    {
+        if (focus.Focus(FocusState.Programmatic))
+            RevealFocus(focus, region);
+    }
+
+    private static void RevealFocus(Control focus, FrameworkElement region)
+    {
+        // A callback that was queued can run after the dialog or the window is gone, and an element that left the tree has
+        // no layout. A window that is closing answers nothing.
+        if (AppShutdown.HasBegun || focus.XamlRoot is null || region.XamlRoot is null)
+            return;
+        region.UpdateLayout();
+        var target = FocusReveal.Choose(region.ActualHeight, ViewportHeightOf(region)) == RevealTarget.Region
+            ? region
+            : focus;
+        // Without options the view animates, and an animation ends where the layout was when it began.
+        target.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
+    }
+
+    // The scrolled part of the dialog that holds the element: the Logs section, and not the output box inside the view.
+    private static double ViewportHeightOf(FrameworkElement element)
+    {
+        for (var parent = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(element); parent is not null;
+             parent = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(parent))
+        {
+            if (parent is ScrollViewer scroll)
+                return scroll.ViewportHeight;
+        }
+        return double.NaN;
     }
 
     public async ValueTask DisposeAsync()

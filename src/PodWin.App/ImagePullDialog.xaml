@@ -129,6 +129,7 @@
                 <ComboBox x:Name="SourceBox" x:Uid="ImagePullSource"
                           controls:WrapRow.FillFrom="220" HorizontalAlignment="Stretch"
                           AutomationProperties.AutomationId="ImagePullSource"
+                          GettingFocus="SourceBox_GettingFocus"
                           ItemsSource="{x:Bind Picker.SourceOptions}" DisplayMemberPath="Name"
                           SelectedIndex="{x:Bind Picker.SourceIndex, Mode=TwoWay}" />
             </controls:WrapRow>

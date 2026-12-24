@@ -25,6 +25,7 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     private readonly UISettings uiSettings = new();
     private readonly DispatcherQueueTimer announceTimer;
     private readonly ImagePickerAnnouncer announcer;
+    private readonly DialogFirstFocus firstFocus = new();
     private readonly double bodyAllowance;
     private XamlRoot? observedRoot;
     private KeyEventHandler? dialogKeys;
@@ -174,6 +175,8 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     // somewhere else.
     private void Dialog_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
     {
+        // From here on, what has the focus is the person's choice.
+        firstFocus.Settle();
         var target = args.OriginalSource is Button ? ImagePickerKeyTarget.Button : ImagePickerKeyTarget.Dialog;
         var onCancelSearch = LiveCancelButton.FocusState != FocusState.Unfocused;
         switch (ImagePickerKeyboard.Decide(
@@ -279,17 +282,53 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
         return least;
     }
 
-    private void FocusFirstControl()
+    // Where the person starts: the filter box on Safe starters and the reference box under Type a reference. Not From, which is the
+    // first control. There is none while the dialog has no session to pull with.
+    private TextBox? FirstControl()
     {
         if (!ViewModel.HasRunningOwner)
-            return;
+            return null;
         if (!Picker.IsDirectVisible)
-            FilterBox.Focus(FocusState.Programmatic);
-        else if (ReferenceBox.IsEnabled)
-        {
-            ReferenceBox.Focus(FocusState.Programmatic);
+            return FilterBox;
+        return ReferenceBox.IsEnabled ? ReferenceBox : null;
+    }
+
+    private void FocusFirstControl()
+    {
+        if (FirstControl() is not { } first)
+            return;
+        if (!TryFocusFirstControl(first))
+            FocusFirstControlAfterLayout(first);
+    }
+
+    private bool TryFocusFirstControl(TextBox first)
+    {
+        if (!first.Focus(FocusState.Programmatic))
+            return false;
+        if (ReferenceEquals(first, ReferenceBox))
             ReferenceBox.SelectAll();
-        }
+        return true;
+    }
+
+    // A box can't take the focus before its content has had its first layout, and the dialog may open before that on a slow PC.
+    private void FocusFirstControlAfterLayout(TextBox first) => DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+    {
+        if (!disposed)
+            TryFocusFirstControl(first);
+    });
+
+    // The dialog gives its first focus to its first control, From, when its content is first laid out, and its own code runs before or
+    // after that. The person starts in the filter box, so From hands that focus on before it has it, and a screen reader does not say
+    // From first, whichever of the two comes first. DialogFirstFocus knows which move is the dialog's own.
+    private void SourceBox_GettingFocus(UIElement sender, GettingFocusEventArgs args)
+    {
+        if (disposed || FirstControl() is not { } first)
+            return;
+        if (!firstFocus.TakeHandOn(args.FocusState == FocusState.Programmatic, IsInside(args.OldFocusedElement, SourceBox)))
+            return;
+        // A box that can't take the focus yet is asked again after the layout, and From has the focus until then.
+        if (!args.TrySetNewFocusedElement(first))
+            FocusFirstControlAfterLayout(first);
     }
 
     // What the dialog says when it opens that the person needs to hear once: a catalog or a list that can't be used.
@@ -611,7 +650,12 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     {
         if (XamlRoot is null || FocusManager.GetFocusedElement(XamlRoot) is not DependencyObject focused)
             return true;
-        for (DependencyObject? parent = focused; parent is not null; parent = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(parent))
+        return IsInside(focused, container);
+    }
+
+    private static bool IsInside(DependencyObject? element, DependencyObject container)
+    {
+        for (var parent = element; parent is not null; parent = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(parent))
         {
             if (ReferenceEquals(parent, container))
                 return true;

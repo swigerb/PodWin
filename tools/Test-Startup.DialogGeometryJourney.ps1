@@ -138,7 +138,7 @@ function Assert-DialogGeometryJourney {
     $containerTabs = [ordered]@{
         Overview = @('PublishedPortSchemePicker')
         Inspect = @('ContainerDetailsReveal', 'ContainerDetailsCopyJson', 'ContainerDetailsCopyVariable', 'ContainerDetailsCopyAll')
-        Logs = @('ContainerLogsOptions', 'ContainerLogsSearch', 'ContainerLogsFollowPrompt')
+        Logs = @('ContainerLogsOptions', 'ContainerLogsSearch', 'ContainerLogsStdoutToggle', 'ContainerLogsStderrToggle', 'ContainerLogsFollowPrompt')
     }
     $containerOverviewCards = @(
         'ContainerDetailsRuntimeImageCard',
@@ -802,7 +802,7 @@ function Assert-DialogGeometryJourney {
         Invoke-Button 'ContainerInspectorLogs'
         $trace += ',gate:Inspect,info,inspect'
         Assert-Calls 2 $trace
-        Assert-DialogGeometry 'View logs' $theme -Ids @('ContainerDetailsTabs', 'ContainerLogsOptions', 'ContainerLogsSearch', 'ContainerLogsFollowPrompt') -CheckTheme
+        Assert-DialogGeometry 'View logs' $theme -Ids @('ContainerDetailsTabs', 'ContainerLogsOptions', 'ContainerLogsSearch', 'ContainerLogsStdoutToggle', 'ContainerLogsStderrToggle', 'ContainerLogsFollowPrompt') -CheckTheme
         $viewLogsPrompt = Wait-InViewport { By-Id 'ContainerLogsFollowPrompt' } 'View logs idle Follow prompt'
         if ($viewLogsPrompt.Current.Name -ne 'Start following logs for this container') {
             throw 'View logs idle prompt accessible name changed.'

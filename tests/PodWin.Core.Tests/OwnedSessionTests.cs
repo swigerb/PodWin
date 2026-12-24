@@ -1062,13 +1062,57 @@ public sealed class OwnedSessionTests
         try
         {
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            await Assert.ThrowsAsync<InvalidOperationException>(() => service.AcquireHelperLeaseAsync(lifecycle.Target, default));
+            await Assert.ThrowsAsync<SessionOperationBusyException>(() => service.AcquireHelperLeaseAsync(lifecycle.Target, default));
             factory.Owner.SignalTerminated();
             Assert.Equal(SessionState.Stopped, lifecycle.State);
         }
         finally { release.TrySetResult(); }
         Assert.Equal(SessionState.Stopped, await pending);
         Assert.Equal(SessionState.Stopped, lifecycle.State);
+    }
+
+    [Fact]
+    public async Task AReadThatSkipsWhenBusyRefusesInsteadOfWaitingForAnOwnerOperation()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var factory = new Factory();
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        var coordinator = new SessionLaunchCoordinator(service);
+        await using var helper = await service.AcquireHelperLeaseAsync(lifecycle.Target, default);
+        factory.Discovery.OnRunAsync = async arguments =>
+        {
+            if (arguments[0] == "--session" && arguments[2] == "container")
+            {
+                entered.TrySetResult();
+                await release.Task;
+            }
+        };
+        static async IAsyncEnumerable<WslcJsonLineStreamItem<ContainerStatsSample>> EmptyStream()
+        {
+            await Task.CompletedTask;
+            yield break;
+        }
+        static async Task ReadAsync(OwnedSessionHelperLease helper)
+        {
+            await foreach (var _ in helper.ReadTelemetryAsync((started, token) => EmptyStream(), default, skipWhenBusy: true))
+            {
+            }
+        }
+
+        var pending = coordinator.ObserveAsync(lifecycle.Target, default);
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            // The owner gate is held by the observe, so a repeating read does not queue behind it.
+            await Assert.ThrowsAsync<SessionOperationBusyException>(
+                () => ReadAsync(helper).WaitAsync(TimeSpan.FromSeconds(10)));
+        }
+        finally { release.TrySetResult(); }
+        await pending;
+
+        await ReadAsync(helper);
     }
 
     [Theory]

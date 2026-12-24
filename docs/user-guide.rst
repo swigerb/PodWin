@@ -292,10 +292,14 @@ sessions again, disconnect first.
 What PodWin reads, and when
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-PodWin does no background polling. It reads a session when you connect, when you refresh, and
-after an action that changes it. Each list is a snapshot of that moment. **Refresh** on
-Containers or Images reads both lists. Before each read, PodWin checks the prerequisites and
-the exact session again. Moving between pages reads nothing.
+PodWin reads a session only when you ask, or while you keep live usage on. It reads a
+session when you connect, when you refresh, and after an action that changes it. A watch of
+session events and a log **Follow** also read, until you stop them. Each list is a snapshot of
+that moment. **Refresh** on Containers or Images reads both lists. Before each read, PodWin
+checks the prerequisites and the exact session again. Moving between pages reads nothing.
+
+Live usage is the only read that repeats by itself. It is off every time PodWin starts, asks
+before it begins, and stops when you leave it. See `Live resource usage`_.
 
 Watch session events
 ~~~~~~~~~~~~~~~~~~~~
@@ -304,6 +308,16 @@ Watch session events
 as a container that starts or stops. Select **Start watching** to begin. Earlier events are not
 available. If the watch ends or fails, or your PodWin session changes, the dialog says that the
 list is incomplete.
+
+While a watch runs, **Pause** stops the list from changing so that you can read it. Pausing
+stops showing events, not reading them: PodWin keeps reading, holds the new events and counts
+them on the button, for example **Resume (12 new)**. **Resume** adds the held events to the
+list in the order they arrived. The list keeps the 100 newest events, and so does the held
+group. If more than 100 events arrive while you are paused, a note says how many were
+dropped. **Stop**, a watch that ends, or a changed session ends the pause and shows
+everything that PodWin read. A screen reader announces that you paused or resumed, not each new
+event that arrives while you are paused. Image events, such as a pull, tag, or delete, and event
+kinds that PodWin does not know appear as the runtime reports them.
 
 The Environment page
 ~~~~~~~~~~~~~~~~~~~~
@@ -347,7 +361,7 @@ health.
   rows to copy their full IDs. Copy writes to the Windows clipboard, so review IDs before
   you share them. A successful refresh keeps unchanged rows selected and drops changed or
   removed rows. A failed or stale read, or a connection change, clears the selection.
-* Choose **Read resource usage** on the Containers page. The action asks for consent for the exact PodWin session and defaults to **Cancel**. One confirmed read lists CPU and memory for every running container in the PodWin session; the dialog does not live-update or stream stats. Choose **Refresh** only to prompt for consent again and take another snapshot. If the runtime does not report CPU or memory, PodWin shows **Not reported**. A stale banner and stale status mean the displayed snapshot is no longer current for the session context.
+* Choose **Read resource usage** on the Containers page. The action asks for consent for the exact PodWin session and defaults to **Cancel**. One confirmed read lists CPU and memory for every running container in the PodWin session. The dialog keeps that one snapshot until you turn on **Live usage**, which has its own confirmation (see `Live resource usage`_). Choose **Refresh** only to prompt for consent again and take another snapshot. If the runtime does not report CPU or memory, PodWin shows **Not reported**. A stale banner and stale status mean the displayed snapshot is no longer current for the session context.
 
 Rows are point-in-time results. After a failed refresh, retained rows are labeled last known
 or **Stale**. Copy and log actions need a current successful snapshot.
@@ -365,6 +379,46 @@ removes something, one result says what happened and whether the list was read a
   a session that you left.
 * **Result unknown** means that PodWin couldn't confirm what happened. Check the list before you
   continue.
+
+Live resource usage
+~~~~~~~~~~~~~~~~~~~
+
+**Live usage** in the **Read resource usage** dialog repeats the read of CPU and memory, so you
+can watch a container under load. It is a switch, and it is off every time PodWin starts. It is
+the only read that PodWin repeats by itself. WSLc has no stats stream, so PodWin repeats the one
+finite read.
+
+* Choose **About every 2 seconds** or **About every 5 seconds** in **Interval**, then turn on **Live usage**.
+  The dialog steps aside for a confirmation. It names the exact session and the interval, says
+  that each reading uses CPU and can keep the session's VM awake, and lists when live usage
+  stops by itself. **Cancel** is the default and changes nothing. After **Start live usage**, the
+  dialog opens again with the run going. PodWin remembers your interval until you close PodWin.
+  It asks for the confirmation every time.
+* The next reading starts one interval after the previous one ended, so readings never overlap
+  and a slow reading delays the next one. If PodWin is busy with another action on the session,
+  it skips that reading and says so in a note. A skipped reading is not a failure.
+* Each running container has a row with its CPU and memory and a chart for each, with the last 60
+  readings. The text under a chart gives the current, lowest, and highest value and the scale. A
+  value that the runtime does not report is a gap in the line, never a zero. A container that
+  stops leaves the list.
+* **Pause** stops reading until you choose **Resume**, which reads at once. The values stay on
+  the screen.
+* If a reading fails, or takes longer than 30 seconds, live usage ends. The last values stay on the
+  screen, and an **Old values** bar says that they are old. PodWin does not try again by itself: a
+  failed reading also makes it lose track of whether the session is running. The status line says
+  how to go on (see `Troubleshooting <troubleshooting.rst#resource-usage-and-live-usage>`_).
+* Live usage stops, and the status line says why, when you turn the switch off, close the dialog,
+  minimize the window, a reading fails, you change or lose the session, or you give no input for
+  10 minutes. The last values stay on the screen until you read again. **Refresh** and
+  **Interval** are off while live usage is on.
+
+Readings stay in memory. PodWin never logs or saves them, and the charts show only the readings
+of the current run. A screen reader reads the status line when live usage starts, pauses,
+resumes, or stops, and says why it stopped. After you confirm, the dialog opens again and the
+status line says that live usage is on a moment later, so that it is read. It does not read out
+the values or the charts as they change, and the **Old values** bar stays silent, because the
+status line already said why the values are old. The values and the chart texts are ordinary
+text in each row, so you can read them when you want.
 
 Images
 ------
@@ -680,7 +734,8 @@ through 2,147,483,647; default 200), **Timestamps** (on by default),
 **Wrap lines**, and **Pause automatic scrolling**.
 **Tail**, **Since (UTC)**, and **Timestamps** apply on the next Follow.
 If **Tail** or **Since (UTC)** is invalid, PodWin expands **Options**
-and moves focus to that field. **Search logs** shows case-insensitive matches in bold
+and moves focus to that field. The dialog scrolls to show the field, and the note with it
+when both fit. **Search logs** shows case-insensitive matches in bold
 accent text and shows a singular or plural count; the count is hidden while the
 search is empty.
 
@@ -692,11 +747,21 @@ mean failure. PodWin strips ANSI and other terminal control sequences. **Follow*
 keeps at most 2,000 lines of 4,096 characters each and reports how many were
 dropped or truncated. There is no separate non-follow log snapshot read.
 
+The **stdout** and **stderr** buttons next to **Search logs** choose which lines the
+viewer shows. Both start on, and one always stays on. They filter only the lines the
+viewer already holds, so they read nothing from the container and never change what
+PodWin keeps or the dropped and truncated counts. Search counts and marks only the lines
+that are shown. If a stream alone shows nothing while other lines exist, the viewer says so
+and names the stream to show. A container that runs with a terminal (TTY) sends
+everything to stdout, so stderr alone shows nothing for it.
+
 PodWin never reconnects automatically. If the log process exits with a nonzero
 code or the stream fails, the status reads **Log following failed. No automatic
 reconnect was attempted.** and the lines already received stay on screen. A
 normal end reads **Log stream ended**. Choose **Stop** to release a finished
-stream, then **Follow** to start a new one. Switching tabs, closing the dialog,
+stream, then **Follow** to start a new one. When a stream stops or ends while **Stop**
+has the focus, the focus moves to **Follow**, and the dialog scrolls so that **Follow** and
+the status are in view, also at large text sizes. Switching tabs, closing the dialog,
 or exiting PodWin cancels a running stream and ends the log process PodWin
 started.
 
@@ -708,7 +773,9 @@ that the acknowledgment is required and selecting either action moves focus to i
 This acknowledgment is required for export, not for starting **Follow**. Each
 action exports only the lines currently displayed. **Copy** places that text on
 the Windows clipboard. **Save** opens a file picker and writes a text file only
-to the location you choose. Canceling the picker writes nothing.
+to the location you choose. Canceling the picker writes nothing. While you hide a
+stream, the buttons read **Copy filtered** and **Save filtered**, because they use
+only the lines that are shown.
 
 Volumes and networks
 --------------------
@@ -1057,9 +1124,9 @@ Agent Sandboxes and opt-in MCP
   PodWin issues a new connection, so a configuration that you copied before no longer works.
   Whenever you turn on MCP, the page says that earlier configurations no longer work: one from
   an earlier launch or, if you copied one in this launch, one from before MCP started again.
-  The result line says it, and a notice on the connection card repeats it. The notice also
-  appears when PodWin starts after it closed with MCP on. PodWin saves nothing for this except
-  the MCP preference that it already keeps, and it never saves the connection name.
+  A notice on the connection card says it, and the result line doesn't repeat it. The notice
+  also appears when PodWin starts after it closed with MCP on. PodWin saves nothing for this
+  except the MCP preference that it already keeps, and it never saves the connection name.
 * Any program that has this configuration can ask for sandboxes while MCP is on. Creating a
   sandbox, running a command in it and destroying it still need your approval. Listing
   sandboxes doesn't. For each sandbox, a list shows its ID, its container ID, its state, when
@@ -1322,8 +1389,10 @@ Limits
   time, in your PodWin session only. It needs WSLc 3.1.0 or later. PodWin sets no IP address, link or driver option
   for a connection, never forces a disconnect, and offers neither for the ``host`` and ``none`` networks or for a
   container that uses the host network, no network, or the network of another container.
-* PodWin has no live statistics. **Read resource usage** takes one snapshot of the running
-  containers when you ask for it.
+* PodWin has no stats stream. **Read resource usage** takes one snapshot of the running
+  containers when you ask, and **Live usage** repeats that read about every 2 or 5 seconds while you
+  keep it on. It keeps only the last 60 readings of a run, has no alerts, and cannot export a
+  chart. No list of containers, images, volumes, or networks refreshes on a timer.
 * Registry sign-in and pulls from private registries are not available. Search covers the
   public lists of the three registries under **From**; PodWin keeps no mirror of any registry.
   Docker Hub has no search for apps, so you type the exact repository name, and its tag list
