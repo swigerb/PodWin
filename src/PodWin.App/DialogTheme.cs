@@ -103,7 +103,8 @@ internal sealed class DialogNativeSmokeGeometry
         if (xamlRoot?.Content is not UIElement rootContent)
             return;
         backgroundElement = FindByName(dialog, "BackgroundElement");
-        closeButton = FindByName(dialog, "CloseButton");
+        // An InfoBar in the content has a part of the same name, and it comes first in the tree. The footer has the button.
+        closeButton = FindByName(dialog, "CommandSpace") is { } footer ? FindByName(footer, "CloseButton") : null;
         if (backgroundElement is null || closeButton is null)
             return;
 

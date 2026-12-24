@@ -49,8 +49,12 @@ public sealed class ContainerCopyFlowTests
     public Task EveryCallToTheHostComesFromTheThreadThatStartedTheCopy() => SingleThread.RunAsync(async ui =>
     {
         var harness = new FlowHarness(ui: ui);
-        harness.Copier.InsideCopy = async (_, token) =>
+        harness.Progress.PropertyChanged += (_, _) => ui.Note("progress");
+        harness.Copier.InsideCopy = async (progress, token) =>
+        {
+            progress!.Report(new ContainerCopyProgress(1, 5));
             await harness.Copier.ResolveClash!(new ContainerCopyClash("report.txt", false, false, true), token);
+        };
 
         await harness.Flow.CopyFromAsync(FromRequest(), harness.Host, CancellationToken.None);
         ui.Note("the end of a copy from the container");
@@ -67,6 +71,23 @@ public sealed class ContainerCopyFlowTests
 
         Assert.Empty(ui.CalledFromElsewhere);
     });
+
+    [Fact]
+    public async Task AQuestionThatAClosingWindowNeverShowsEndsWithTheCancel()
+    {
+        using var cancel = new CancellationTokenSource();
+        var harness = new FlowHarness(ui: new ClosingUiThread());
+        harness.Copier.InsideCopy = async (_, token) =>
+        {
+            var question = harness.Copier.ResolveClash!(new ContainerCopyClash("report.txt", false, false, true), token);
+            await cancel.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => question.WaitAsync(TimeSpan.FromSeconds(20)));
+        };
+
+        await harness.Flow.CopyFromAsync(FromRequest(), harness.Host, cancel.Token);
+
+        Assert.DoesNotContain("clash", harness.Log);
+    }
 
     [Fact]
     public async Task TheFromReviewShowsWhatWillRunAndTheDefaultIsToCancel()

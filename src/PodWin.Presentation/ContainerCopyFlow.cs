@@ -107,7 +107,9 @@ public sealed class ContainerCopyFlow(IUiStrings strings, IContainerFileCopier c
             ContainerCopyText.ProgressTitle(strings, fromContainer: true, container),
             async (progress, token) => result = await copier.DownloadAsync(
                 download,
-                (clash, clashToken) => host.Ui.InvokeAsync(() => host.ResolveClashAsync(clash, request.TargetFolder, clashToken)),
+                // A window that closes may never get to the question, so the wait for the answer ends with the token.
+                (clash, clashToken) => host.Ui
+                    .InvokeAsync(() => host.ResolveClashAsync(clash, request.TargetFolder, clashToken)).WaitAsync(clashToken),
                 progress, token),
             cancellationToken);
 

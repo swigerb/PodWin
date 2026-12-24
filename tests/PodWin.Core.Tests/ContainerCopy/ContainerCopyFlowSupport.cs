@@ -79,6 +79,12 @@ internal sealed class FakeFileCopier(List<string> log) : IContainerFileCopier
         }, CancellationToken.None);
 }
 
+/// <summary>The UI thread of a window that is closing: it took the work and never gets to it.</summary>
+internal sealed class ClosingUiThread : IRunUiThread
+{
+    public Task<T> InvokeAsync<T>(Func<Task<T>> work) => new TaskCompletionSource<T>().Task;
+}
+
 /// <summary>One thread that runs what is posted to it, as the UI thread of PodWin does.</summary>
 internal sealed class SingleThread : SynchronizationContext, IRunUiThread
 {
@@ -138,7 +144,7 @@ internal sealed class SingleThread : SynchronizationContext, IRunUiThread
 /// <summary>The host of a copy as the shell has it, with every answer under the control of the test.</summary>
 internal sealed class FlowHarness
 {
-    public FlowHarness(LocalDiagnostics? diagnostics = null, SingleThread? ui = null)
+    public FlowHarness(LocalDiagnostics? diagnostics = null, IRunUiThread? ui = null)
     {
         Copier = new FakeFileCopier(Log);
         Progress = new ContainerCopyProgressViewModel(LocalizationTests.English);
@@ -146,12 +152,12 @@ internal sealed class FlowHarness
         void Add(string call)
         {
             Log.Add(call);
-            ui?.Note(call);
+            (ui as SingleThread)?.Note(call);
         }
 
         Host = new ContainerCopyHost
         {
-            Ui = ui ?? (IRunUiThread)new SameThread(),
+            Ui = ui ?? new SameThread(),
             IsOwnerReady = () =>
             {
                 Add("owner:" + OwnerReady);
