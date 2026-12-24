@@ -264,7 +264,7 @@ function Assert-ImagePickerReviewOpensConsent([string] $Reference, [string] $Not
 function Assert-ImagePickerLayout([string] $Label) {
     $parts = Wait-ForUi { Get-DialogParts } "the $Label dialog card"
     $card = $parts.Host.Current.BoundingRectangle
-    $reviewBounds = Wait-ForUi { $bounds = Get-ImagePickerLineBounds; if (-not $bounds.IsEmpty) { $bounds } } "the $Label line above the buttons"
+    $reviewBounds = Wait-ForUi { $bounds = Get-ImagePickerLineBounds; if (-not $bounds.IsEmpty) { $bounds } } "the $Label line above the buttons with every text of it on screen"
     $start = Wait-ForUi { By-Id 'ImagePullStart' } "the $Label Review pull button"
     $close = Wait-ForUi { By-Id 'CloseButton' } "the $Label Cancel button"
     $windowRect = $window.Current.BoundingRectangle
@@ -276,27 +276,44 @@ function Assert-ImagePickerLayout([string] $Label) {
     Assert-VisibleBounds $close $windowRect "the $Label Cancel button"
     $startBounds = $start.Current.BoundingRectangle
     $closeBounds = $close.Current.BoundingRectangle
-    foreach ($buttonBounds in $startBounds, $closeBounds) {
+    # For a starter that keeps running, the first button is Pull & run. Review pull is then the second button, named Pull only.
+    $runButton = By-Id 'ImagePullAndRun'
+    $buttonList = [System.Collections.Generic.List[System.Windows.Rect]]::new()
+    $buttonList.Add($startBounds)
+    $buttonList.Add($closeBounds)
+    if ($runButton) {
+        Assert-VisibleBounds $runButton $windowRect "the $Label Pull & run button"
+        $buttonList.Add($runButton.Current.BoundingRectangle)
+    }
+    foreach ($buttonBounds in $buttonList) {
         if ($reviewBounds.IntersectsWith($buttonBounds)) {
             throw "The $Label line above the buttons overlaps a dialog button."
+        }
+    }
+    for ($first = 0; $first -lt $buttonList.Count; $first++) {
+        for ($second = $first + 1; $second -lt $buttonList.Count; $second++) {
+            if ($buttonList[$first].IntersectsWith($buttonList[$second])) { throw "Two buttons of the $Label dialog overlap." }
         }
     }
     $scroll = By-Id 'ImagePickerScroll'
     if ($scroll -and $scroll.Current.BoundingRectangle.IntersectsWith($reviewBounds)) {
         throw "The $Label scrolling area overlaps the line above the buttons."
     }
-    Write-Host "MEASURED: $Label card=$card; line=$reviewBounds; review=$startBounds; cancel=$closeBounds."
-    Write-Host "PASS: the $Label line above the buttons and both buttons are fully visible and do not overlap."
+    Write-Host "MEASURED: $Label card=$card; line=$reviewBounds; review=$startBounds; cancel=$closeBounds; buttons=$($buttonList.Count)."
+    Write-Host "PASS: the $Label line above the buttons and every button are fully visible and do not overlap."
 }
 
 # The line above the buttons is a Border, which has no UI Automation element of its own, so it is what its texts cover: the chosen
-# reference, the reason that Review pull is off and the short note, whichever of them shows.
+# reference, the reason that Review pull is off and the short note, whichever of them shows. A text that is off screen has been pushed
+# out of the line, so the line is not whole and there are no bounds to give: the wait that asks for them keeps waiting.
 function Get-ImagePickerLineBounds {
     $bounds = [System.Windows.Rect]::Empty
     foreach ($id in 'ImagePickerChosen', 'ImagePickerReason', 'ImagePickerNotice') {
         try {
             $text = By-Id $id
-            if ($text -and -not $text.Current.IsOffscreen) { $bounds = [System.Windows.Rect]::Union($bounds, $text.Current.BoundingRectangle) }
+            if (-not $text) { continue }
+            if ($text.Current.IsOffscreen) { return [System.Windows.Rect]::Empty }
+            $bounds = [System.Windows.Rect]::Union($bounds, $text.Current.BoundingRectangle)
         }
         catch {
             if (-not (Test-UiElementUnavailable $_.Exception)) { throw }

@@ -69,6 +69,7 @@
     <Compile Remove="NativeSmokePseudoLocale.cs" />
     <Compile Remove="NativeSmokeCrashPreview.cs" />
     <Compile Remove="NativeSmokeCrashRecord.cs" />
+    <Compile Remove="NativeSmokeShellLauncher.cs" />
     <Compile Remove="NativeSmokeImagePicker.cs" />
     <Compile Remove="NativeSmokeRegistries.cs" />
   </ItemGroup>
@@ -83,6 +84,7 @@
     <Compile Remove="SdkOrdinaryContainerRunner.cs;SdkOrdinaryContainerSettings.cs;SdkOrdinaryContainerObservation.cs" />
     <Compile Remove="StoreStartup\WindowsStartupTask.cs" />
     <Compile Remove="WindowImageArchivePicker.cs" />
+    <Compile Remove="ContainerShells\**\*.cs" />
     <Compile Remove="WindowRunFolderPicker.cs" />
     <Compile Remove="WindowsHostPortReader.cs" />
     <Compile Remove="AgentSandboxes\*.cs" />

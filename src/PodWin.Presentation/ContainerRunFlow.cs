@@ -119,7 +119,7 @@ public sealed class ContainerRunFlow
         }
         PublishedPortLink? link = null;
         if (result.Outcome == OrdinaryContainerRunOutcome.Running &&
-            reviewed.Port is { } port &&
+            model.LinkPort(reviewed) is { } port &&
             result.ContainerId is { } id)
         {
             try

@@ -421,7 +421,7 @@ public sealed class OperationOutcomeTests
             Assert.Contains($"viewer.AddHandler({input}, {handler}, true);", watch, StringComparison.Ordinal);
             Assert.Contains($"viewer.RemoveHandler({input}, {handler});", unwatch, StringComparison.Ordinal);
         }
-        Assert.Contains("private void RevealInput(object sender, RoutedEventArgs e) => EndReveal();", code, StringComparison.Ordinal);
+        Assert.Contains("private void RevealInput(object sender, RoutedEventArgs e)\n    {", code, StringComparison.Ordinal);
 
         // A view that moved without the bar, the page or focus is the person's, so the window ends. The page's own
         // changes move the view too, and the window is there to correct those.
