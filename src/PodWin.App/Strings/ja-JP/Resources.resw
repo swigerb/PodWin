@@ -2224,10 +2224,10 @@
     <value>接続先のセッションにあるイメージを確認します。</value>
   </data>
   <data name="ShellDescriptionVolumes" xml:space="preserve">
-    <value>接続先セッションのボリュームのインベントリと詳細を確認し、ボリュームを作成し、使用されていないボリュームを削除します。</value>
+    <value>ボリュームを確認し、新しく作成し、使用されていないボリュームを削除します。</value>
   </data>
   <data name="ShellDescriptionNetworks" xml:space="preserve">
-    <value>PodWin セッションのネットワークを確認して作成し、使用されていないネットワークを削除し、コンテナーを接続します。</value>
+    <value>PodWin セッションのネットワークを確認し、作成します。</value>
   </data>
   <data name="ShellDescriptionCompose" xml:space="preserve">
     <value>PodWin の Compose ファイル対応範囲を確認します。</value>

@@ -425,7 +425,8 @@ function Assert-FooterSnapshotText([string] $Scenario) {
         '^1 container · 1 image · Read (?<Time>.+)$'
     }
     elseif ($Scenario -eq 'Owned') {
-        '^1 container · 0 images · Read (?<Time>.+)$'
+        # The container list of the owned session launch: smoke-endpoint and the seven containers of the Connect journey.
+        '^8 containers · 0 images · Read (?<Time>.+)$'
     }
     else {
         throw "Unknown footer snapshot scenario '$Scenario'."
@@ -437,7 +438,7 @@ function Assert-FooterSnapshotText([string] $Scenario) {
         '1 container · 1 image · Read …'
     }
     else {
-        '0 containers · 0 images · Read …'
+        '8 containers · 0 images · Read …'
     }
 
     $element = By-Id 'SnapshotText'
@@ -998,6 +999,29 @@ function New-InventoryResizeTarget($Original, $Work, [double] $WidthDip, [double
     }
 }
 
+# UI Automation reports only the part of a row that shows. A list that ends a few pixels into a row shows that row with the
+# height of the part and, below the list, an actions button that is off screen or a sliver, and the row still passes for a
+# whole one. The list is at its top, so the rows that show are the whole ones and, at the bottom, one that is cut off. A row
+# is whole when it is as high as the highest row on screen. The last whole row is the last such row whose actions button is
+# wholly in view, and nothing is waited for on the row that is cut off.
+function Get-LastWholeInventoryRow($List, [string] $ActionsPrefix) {
+    $viewport = $List.Current.BoundingRectangle
+    $rows = @(Get-ListItems $List | Where-Object { Test-VisibleBounds $_ $viewport } |
+        Sort-Object { $_.Current.BoundingRectangle.Top })
+    if ($rows.Count -eq 0) { return }
+    $wholeHeight = ($rows | ForEach-Object { $_.Current.BoundingRectangle.Height } | Measure-Object -Maximum).Maximum
+    for ($index = $rows.Count - 1; $index -ge 0; $index--) {
+        $row = $rows[$index]
+        if ($row.Current.BoundingRectangle.Height -lt ($wholeHeight - 1)) { continue }
+        $button = Find-DescendantByIdPrefix $row $ActionsPrefix
+        if ($button -and (Test-VisibleBounds $button $viewport)) {
+            return [pscustomobject]@{
+                Row = $row; RowId = [string] $row.Current.AutomationId; ActionsId = [string] $button.Current.AutomationId
+            }
+        }
+    }
+}
+
 function Assert-InventoryRowSurvivesResize(
     [string] $Label, [string] $HeaderId, [string] $ListId, [string] $ActionsPrefix) {
     $script:phase = "$Label row kept through a window resize"
@@ -1012,17 +1036,7 @@ function Assert-InventoryRowSurvivesResize(
     $null = Wait-ForStableOffset $ListId
     $chosen = Wait-ForUi {
         $currentList = By-Id $ListId
-        if (-not $currentList) { return }
-        $viewport = $currentList.Current.BoundingRectangle
-        $candidate = Get-ListItems $currentList | Where-Object { Test-VisibleBounds $_ $viewport } |
-            Sort-Object { $_.Current.BoundingRectangle.Top } | Select-Object -Last 1
-        $buttons = if ($candidate) { Find-DescendantByIdPrefix $candidate $ActionsPrefix }
-        if ($buttons -and (Test-VisibleBounds $buttons $viewport)) {
-            [pscustomobject]@{
-                Row = $candidate; RowId = [string] $candidate.Current.AutomationId
-                ActionsId = [string] $buttons.Current.AutomationId
-            }
-        }
+        if ($currentList) { Get-LastWholeInventoryRow $currentList $ActionsPrefix }
     } "$Label last whole row with its actions button"
     $chosen.Row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $null = Wait-InViewport {

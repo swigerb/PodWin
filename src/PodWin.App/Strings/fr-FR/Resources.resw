@@ -2225,10 +2225,10 @@ Aucun conteneur ne sera créé, démarré, arrêté ou supprimé. Si une étape 
     <value>Inspectez les images dans la session connectée.</value>
   </data>
   <data name="ShellDescriptionVolumes" xml:space="preserve">
-    <value>Parcourez l'inventaire et les détails des volumes, créez des volumes et supprimez les volumes inutilisés dans la session connectée.</value>
+    <value>Parcourez les volumes, créez-en de nouveaux et supprimez les volumes inutilisés.</value>
   </data>
   <data name="ShellDescriptionNetworks" xml:space="preserve">
-    <value>Inspectez et créez des réseaux, supprimez ceux qui sont inutilisés et connectez-y des conteneurs, dans la session PodWin.</value>
+    <value>Inspectez et créez des réseaux dans la session PodWin.</value>
   </data>
   <data name="ShellDescriptionCompose" xml:space="preserve">
     <value>Consultez la prise en charge des fichiers Compose de PodWin.</value>
