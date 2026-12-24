@@ -591,12 +591,17 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var root = Root.XamlRoot;
         if (root is null || ContentDialogPresenter.IsShowing(root))
             return null;
-        return await ContentDialogPresenter.ConfirmAsync(root, content, CancellationToken.None,
+        var confirmed = await ContentDialogPresenter.ConfirmAsync(root, content, CancellationToken.None,
             dialog =>
             {
                 AutomationProperties.SetAutomationId(dialog, nameof(IWindowCloseHost.ConfirmExitAsync));
                 dialog.Closing += (_, _) => close.NotifyCloseConsentClosing();
             });
+        // Alt+F4 can come from the open session flyout. The flyout is gone when the person cancels, so WinUI has nothing to
+        // give the focus back to and can park it on the title bar. The focus then goes to the button that opens the flyout.
+        if (!confirmed)
+            FocusRestorer.RestoreAfterDialog(SessionStatusButton, () => Root.XamlRoot, () => closing);
+        return confirmed;
     }
 
     async Task IWindowCloseHost.BeginTeardownAsync()
