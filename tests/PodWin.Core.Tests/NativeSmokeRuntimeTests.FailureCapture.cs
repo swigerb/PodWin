@@ -223,6 +223,49 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal("ok", run.Output.Trim());
     }
 
+    // The harness asks the UI thread of a journey that failed for an answer, and prints what it said: "yes", "no" with a dump of
+    // its threads, or nothing in time. The app answers in a file, and nothing of the question is left behind.
+    [Theory]
+    [InlineData("yes", false, "UiThreadProbe; Answered=yes; Dump=False; ")]
+    [InlineData("no", true, "UiThreadProbe; Answered=no; Dump=True; ")]
+    [InlineData("", false, "UiThreadProbe; Answered=none; Dump=False; ")]
+    public async Task AFailedJourneyAsksTheUiThreadForAnAnswer(string answer, bool dumps, string expected)
+    {
+        var directory = NewCaptureDirectory();
+        try
+        {
+            var dump = Path.Combine(directory, "hang.dmp");
+            var run = await RunExtractedHarnessFunctionsAsync(["Write-UiThreadProbe"], $$"""
+                $env:PODWIN_SMOKE_HANG_DUMP = '{{dump}}'
+                $process = [pscustomobject] @{ HasExited = $false }
+                $script:looks = 0
+                # The app looks for the question, and answers it at the second look. An app that never answers is gone at the third.
+                function Start-Sleep {
+                    $script:looks++
+                    if (-not [IO.File]::Exists('{{dump}}.ask')) { throw 'Nobody asked.' }
+                    if ($script:looks -eq 2 -and '{{answer}}') {
+                        if ('{{dumps}}' -eq 'True') { [IO.File]::WriteAllText('{{dump}}', 'stacks') }
+                        [IO.File]::WriteAllText('{{dump}}.answer', '{{answer}}')
+                    }
+                    if ($script:looks -eq 3) { $process.HasExited = $true }
+                }
+                Write-UiThreadProbe
+                "looks=$script:looks"
+                $env:PODWIN_SMOKE_HANG_DUMP = $null
+                Write-UiThreadProbe
+                """);
+
+            Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+            Assert.Equal(answer.Length > 0 ? "looks=2" : "looks=3", run.Output.Trim());
+            // One line: without the name of a file nobody is asked.
+            Assert.StartsWith(expected, Assert.Single(run.Error.Trim().Split('\n')), StringComparison.Ordinal);
+            Assert.Equal(dumps ? [dump] : [], Directory.GetFiles(directory));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
     [Fact]
     public void TheCaptureOfTheWindowIsOneFunctionThatTheScreenshotsAndTheFailureShare()
     {

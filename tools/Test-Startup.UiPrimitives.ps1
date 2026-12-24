@@ -742,6 +742,26 @@ function Get-UiDiagnosticItemStatus([string] $Id = 'PageTitle') {
     '<unavailable>'
 }
 
+# Asks the UI thread of PodWin for an answer, before anything else looks at the window of a journey that failed. "no" is a thread
+# that hangs, and its stacks are saved (NativeSmokeHangRecord). "yes" after UI Automation had timed out is a thread that slept
+# although it had work: the question itself wakes it, as any key or movement of the mouse does.
+function Write-UiThreadProbe {
+    $path = $env:PODWIN_SMOKE_HANG_DUMP
+    if (-not $path -or -not $process -or $process.HasExited) { return }
+    $answer = 'none'
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    try {
+        [System.IO.File]::WriteAllText("$path.ask", '')
+        while ($clock.Elapsed.TotalSeconds -lt 90 -and -not $process.HasExited -and -not [System.IO.File]::Exists("$path.answer")) {
+            Start-Sleep -Milliseconds 200
+        }
+        if ([System.IO.File]::Exists("$path.answer")) { $answer = [System.IO.File]::ReadAllText("$path.answer") }
+    }
+    catch { $answer = $_.Exception.GetType().Name }
+    [Console]::Error.WriteLine("UiThreadProbe; Answered=$answer; Dump=$([System.IO.File]::Exists($path)); Milliseconds=$($clock.ElapsedMilliseconds)")
+    foreach ($file in "$path.ask", "$path.answer") { try { [System.IO.File]::Delete($file) } catch { } }
+}
+
 function Write-WindowCloseDiagnostics([string] $Label) {
     $status = Get-UiDiagnosticItemStatus
     $match = [regex]::Match(

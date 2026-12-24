@@ -637,7 +637,7 @@ $script:PodWinCrashRecordPath = $null
 function Enable-PodWinCrashRecord {
     $script:PodWinCrashRecordPath = Join-Path ([IO.Path]::GetTempPath()) ('podwin-smoke-crash-{0}.txt' -f [Guid]::NewGuid().ToString('N'))
     $env:PODWIN_SMOKE_CRASH_RECORD = $script:PodWinCrashRecordPath
-    # A window that stops answering leaves the stacks of its threads beside the evidence.
+    # A UI thread that doesn't answer leaves the stacks of all threads beside the evidence (Write-UiThreadProbe).
     $env:PODWIN_SMOKE_HANG_DUMP = if ($EvidenceDirectory) {
         Join-Path (Resolve-Path -LiteralPath $EvidenceDirectory).ProviderPath 'hang.dmp'
     } else { $null }
@@ -2589,6 +2589,7 @@ try {
 catch {
     $failed = $true
     $failure = $_
+    Write-UiThreadProbe
     if ($window -and $process -and -not $process.HasExited) {
         Write-WindowCloseDiagnostics 'startup smoke failure'
     }
@@ -2605,9 +2606,6 @@ catch {
     }
     # The window as it was when the journey failed, for every journey. It never hides the failure that follows.
     try { Save-FailureCapture } catch { [Console]::Error.WriteLine('Failure capture unavailable.') }
-    if ($env:PODWIN_SMOKE_HANG_DUMP -and [IO.File]::Exists($env:PODWIN_SMOKE_HANG_DUMP)) {
-        [Console]::Error.WriteLine('PodWinHung; the window did not answer for 20 seconds, and hang.dmp has the stacks of its threads.')
-    }
     [Console]::Error.WriteLine("Startup smoke failed during ${phase}; exception details were withheld.")
     $innermostException = $failure.Exception
     while ($innermostException.InnerException) {

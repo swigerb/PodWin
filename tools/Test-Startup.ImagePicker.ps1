@@ -125,10 +125,17 @@ function Select-ImagePickerPill([string] $Id) {
     } "the $Id pill selected"
 }
 
-# Enter on a focused row chooses it: the same path that a person without a mouse takes.
+# Enter on a focused row chooses it: the same path that a person without a mouse takes. The dialog gives its first focus to the
+# filter box once its content has a layout, and this script can be at the row before that, so it goes to the row again.
 function Choose-ImagePickerRow([string] $Id) {
-    $row = Wait-ForUi { By-Id "ImagePickerRow_$Id" } "the $Id row"
-    Show-Element $row
+    $null = Wait-ForUi {
+        $row = By-Id "ImagePickerRow_$Id"
+        if ($row) {
+            Show-Element $row
+            Start-Sleep -Milliseconds 150
+            $row.Current.HasKeyboardFocus
+        }
+    } "the $Id row with the focus"
     Assert-FocusedId "ImagePickerRow_$Id" "the $Id row before Enter"
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
 }
