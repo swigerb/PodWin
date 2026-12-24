@@ -311,15 +311,24 @@ function Assert-HumanSandboxTrialJourney([string] $Scenario) {
         return
     }
     Open-HumanSandboxTrialConsent
-    $null = Wait-HumanTrialAppearance 'IHumanSandboxTrialConfirmation' `
-        "$Scenario consent dialog"
-    if ($Scenario -ceq 'HumanTrialDecline') {
-        Invoke-Button 'CloseButton'
+    if ($Scenario -ceq 'HumanTrialBusy') {
+        # The agent's sandbox is running and holds the one slot. The slot is read before the review, so the result comes first
+        # and no review ever opens: a review would ask the person to confirm a trial that can't start.
+        $null = Wait-HumanTrialAppearance 'HumanSandboxTrialDialog' "$Scenario result dialog"
+        if (By-Id 'IHumanSandboxTrialConfirmation') {
+            throw 'A busy human trial showed its review although a running sandbox holds the slot.'
+        }
     } else {
-        Invoke-Button 'PrimaryButton'
+        $null = Wait-HumanTrialAppearance 'IHumanSandboxTrialConfirmation' `
+            "$Scenario consent dialog"
+        if ($Scenario -ceq 'HumanTrialDecline') {
+            Invoke-Button 'CloseButton'
+        } else {
+            Invoke-Button 'PrimaryButton'
+        }
+        $null = Wait-HumanTrialAppearance 'HumanSandboxTrialDialog' `
+            "$Scenario result dialog"
     }
-    $null = Wait-HumanTrialAppearance 'HumanSandboxTrialDialog' `
-        "$Scenario result dialog"
     Assert-HumanSandboxTrialResult $Scenario
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id 'HumanSandboxTrialDialog') } `

@@ -222,8 +222,12 @@ public sealed class NativeSmokeHumanTrialHarnessTests
             # The second trial after a stop has its own test. Here it has to be asked for after the stop trial and no other.
             function Assert-HumanTrialSlotHeldAfterStop { $script:slotChecks++ }
             function Get-ResourceValue([string] $Name) { $Name }
+            # The slot of the Busy scenario is held by the sandbox of the agent, so no review opens there unless the app is at
+            # fault. Every other scenario shows its review.
             function By-Id([string] $Id) {
                 if ($script:trackAppearance) { $script:observedIds.Add($Id) }
+                if ($Id -ceq 'IHumanSandboxTrialConfirmation' -and $script:scenario -ceq 'HumanTrialBusy' -and
+                    -not $script:reviewShows) { return }
                 [pscustomobject]@{ Id = $Id }
             }
             function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
@@ -234,27 +238,41 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 }
                 & $Condition
             }
+            function Assert-Refused([scriptblock] $Action, [string] $Message) {
+                try { & $Action } catch { return }
+                throw $Message
+            }
 
             $cases = ConvertFrom-Json $env:PODWIN_HUMAN_TRIAL_CASES
             foreach ($case in $cases) {
+                $script:scenario = $case.Scenario
+                $script:reviewShows = $false
                 $script:observedIds = [Collections.Generic.List[string]]::new()
                 $script:appearanceWaits = 0
                 $script:slotChecks = 0
                 $script:failAt = 0
                 $script:failResult = $false
                 Assert-HumanSandboxTrialJourney $case.Scenario
-                if ($script:appearanceWaits -ne 2) {
-                    throw "$($case.Scenario) performed $($script:appearanceWaits) appearance waits, expected 2."
+                # A trial that finds the slot held answers in its result before any review, so its journey waits for the result
+                # only and then looks that no review is there. The others wait for the review and then for the result.
+                $busy = $case.Scenario -ceq 'HumanTrialBusy'
+                $expectedWaits = if ($busy) { 1 } else { 2 }
+                if ($script:appearanceWaits -ne $expectedWaits) {
+                    throw "$($case.Scenario) performed $($script:appearanceWaits) appearance waits, expected $expectedWaits."
                 }
                 $expectedSlotChecks = if ($case.Scenario -ceq 'HumanTrialStop') { 1 } else { 0 }
                 if ($script:slotChecks -ne $expectedSlotChecks) {
                     throw "$($case.Scenario) asked $($script:slotChecks) times for the second trial, expected $expectedSlotChecks."
                 }
-                if (($script:observedIds -join ',') -cne
-                    'IHumanSandboxTrialConfirmation,HumanSandboxTrialDialog') {
-                    throw "$($case.Scenario) waited for '$($script:observedIds -join ',')'."
+                $expectedIds = if ($busy) {
+                    'HumanSandboxTrialDialog,IHumanSandboxTrialConfirmation'
+                } else {
+                    'IHumanSandboxTrialConfirmation,HumanSandboxTrialDialog'
                 }
-                foreach ($failure in @(1, 2)) {
+                if (($script:observedIds -join ',') -cne $expectedIds) {
+                    throw "$($case.Scenario) waited for '$($script:observedIds -join ',')', not '$expectedIds'."
+                }
+                foreach ($failure in 1..$expectedWaits) {
                     $script:observedIds = [Collections.Generic.List[string]]::new()
                     $script:appearanceWaits = 0
                     $script:failAt = $failure
@@ -265,6 +283,14 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                         continue
                     }
                     throw "$($case.Scenario) swallowed appearance failure $failure."
+                }
+                if ($busy) {
+                    # The app that opens a review for a trial that can't start would ask the person to confirm it.
+                    $script:reviewShows = $true
+                    $script:appearanceWaits = 0
+                    $script:failAt = 0
+                    Assert-Refused { Assert-HumanSandboxTrialJourney 'HumanTrialBusy' } 'A busy trial whose review opens was accepted.'
+                    $script:reviewShows = $false
                 }
                 $script:appearanceWaits = 0
                 $script:failAt = 0
@@ -432,6 +458,9 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 $script:listenerStateName = 'MCP is unavailable'
                 $script:resultVisible = $true
                 $script:resultAppeared = $false
+                # In the Busy scenario the sandbox of the agent holds the one slot. The slot is read before the review, so the trial
+                # answers in its result and no review opens.
+                $script:reviewShown = $Scenario -cne 'HumanTrialBusy'
                 $script:stop = New-Element `
                     'HumanSandboxTrialStop' 'Stop the human trial' '' `
                     ($Scenario -in @('HumanTrialTimeout', 'HumanTrialStop'))
@@ -510,7 +539,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                     'HumanSandboxTrialExitCode' { $script:exitCode }
                     'HumanSandboxTrialStandardOutput' { $script:standardOutput }
                     'HumanSandboxTrialStop' { $script:stop }
-                    'IHumanSandboxTrialConfirmation' { New-Element $Id }
+                    'IHumanSandboxTrialConfirmation' { if ($script:reviewShown) { New-Element $Id } }
                     'HumanSandboxTrialDialog' {
                         if ($script:resultVisible) {
                             $script:resultAppeared = $true
@@ -555,6 +584,10 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                             '2|startup,agent:sandbox:create,gate:Inventory,info,containers,images') {
                         throw 'Busy did not run the occupied-slot pre-step and expected trace.'
                     }
+                    # No review opens, so nothing is confirmed after the connection: the one PrimaryButton is the connection's.
+                    if (@($script:buttonCalls | Where-Object { $_ -ceq 'PrimaryButton' }).Count -ne 1) {
+                        throw "Busy pressed '$($script:buttonCalls -join ',')'; only the connection may be confirmed."
+                    }
                 }
                 if ($case.Scenario -ceq 'HumanTrialListenerOff' -and
                     $script:infoBarRequests -notcontains
@@ -569,6 +602,17 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 if ($script:slotChecks -ne $expectedSlotChecks) {
                     throw "$($case.Scenario) asked $($script:slotChecks) times for the second trial, expected $expectedSlotChecks."
                 }
+            }
+
+            # A busy trial whose review opens is a fault of the app: the person would be asked to confirm a trial that cannot start.
+            Reset-HumanTrial 'HumanTrialBusy'
+            $script:reviewShown = $true
+            try {
+                Assert-HumanSandboxTrialJourney 'HumanTrialBusy'
+                throw 'Busy accepted a review.'
+            }
+            catch {
+                if ($_.Exception.Message -ceq 'Busy accepted a review.') { throw }
             }
 
             # A stop that WSLc never confirms leaves the Stop action on, so the person can ask again.
