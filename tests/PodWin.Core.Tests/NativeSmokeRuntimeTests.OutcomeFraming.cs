@@ -10,7 +10,7 @@ public sealed partial class NativeSmokeRuntimeTests
     private static string[] OutcomeFramingFunctions =>
     [
         "Get-OutcomeFramingMode", "New-OutcomeFraming", "Test-OutcomeLastLineWhole", "Get-OutcomeBottomGap",
-        "Read-OutcomeFraming", "Get-OutcomeView",
+        "Read-OutcomeFraming", "Get-OutcomeView", "Get-OutcomeShownHeight",
         "Test-OutcomeFramingMet", "Assert-OutcomeFraming", "Assert-OutcomeRefreshReachable",
         "Get-OutcomeFramingModeWithoutButtons", "New-OutcomeFramingWithoutButtons",
         .. OutcomeTimeoutFunctions
@@ -75,9 +75,6 @@ public sealed partial class NativeSmokeRuntimeTests
         }
         $script:view = [System.Windows.Rect]::new(0, 0, 1500, 500)
         $script:viewers = @()
-        # The layout that holds a viewer, which UI Automation reports as the parent of the viewer. None by default.
-        $script:viewerParent = $null
-        function Get-OutcomeViewerParent($Viewer) { $script:viewerParent }
         $script:byId = @{}
         $script:byName = @{}
         $script:reached = @()
@@ -835,76 +832,60 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal(0, result.GetProperty("NoButtonReached").GetInt32());
     }
 
-    // The controls of Volumes at 200% text in the smallest window, scrolled to a result that is taller than the room: the
-    // result starts at the top of what the viewer shows (title 16 DIP below it, as the screenshot of the failed run shows),
-    // and UI Automation gives the viewer a rectangle that starts 54 DIP higher, so the title read 70 DIP below the top and
-    // the check for the top failed. The view starts where the layout of the page does, where the viewer is its first row.
+    // The controls of Volumes at 200% text in the smallest window, scrolled to a result that is taller than the room, with the
+    // numbers of a VM run in the pseudo-locale. The result starts at the top of what the viewer shows, its title 15 DIP below.
+    // UI Automation gave the viewer a rectangle that starts 54 DIP higher, so the title read as 69 and the check for the top
+    // failed. The app publishes the height that the viewer really shows, 186 DIP, and the view is that much above its lower edge.
     [Fact]
-    public async Task TheViewOfAScrolledViewerStartsWhereThePageLayoutDoesWhenItsRectangleStartsAboveIt()
+    public async Task TheViewOfAScrolledViewerIsTheHeightThatTheAppPublishesAboveItsLowerEdge()
     {
         var run = await RunExtractedHarnessFunctionsAsync(
             OutcomeFramingFunctions,
             outcomeFramingFakes + """
 
-            function PageOf([string] $Id, [hashtable] $Overrides) {
-                Set-Page $Overrides
-                $script:byId["$Id"] = $script:byId['ImagesOutcome']
-                $script:byId["${Id}Refresh"] = $script:byId['ImagesOutcomeRefresh']
-                $script:byId.Remove('ImagesOutcome'); $script:byId.Remove('ImagesOutcomeRefresh')
-            }
-            $viewer = [pscustomobject]@{ Current = [pscustomobject]@{ BoundingRectangle = [System.Windows.Rect]::new(0, 0, 1500, 474) } }
-            $scroll = [pscustomobject]@{ Current = [pscustomobject]@{ VerticalScrollPercent = 23.0; VerticalViewSize = 28.0 } }
+            $scroll = [pscustomobject]@{ Current = [pscustomobject]@{ VerticalScrollPercent = 23.49; VerticalViewSize = 28.62 } }
             $scroll | Add-Member -MemberType ScriptMethod -Name SetScrollPercent -Value { param($Horizontal, $Vertical) }
+            $viewer = [pscustomobject]@{ Current = [pscustomobject]@{
+                AutomationId = 'VolumesControlsViewport'; BoundingRectangle = [System.Windows.Rect]::new(0, 0, 1500, 480) } }
             $viewer | Add-Member -MemberType ScriptMethod -Name TryGetCurrentPattern -Value ({
                 param($Pattern, [ref] $Out) $Out.Value = $scroll; $true }.GetNewClosure())
             $script:viewers = @($viewer)
             $none = New-OutcomeFramingWithoutButtons
-            function Check([string] $Mode = 'Top') {
-                try { Assert-OutcomeFraming $Mode 'VolumesOutcome' 'T' 'M' 'volume Delete' $none $true; 'passed' }
+            function Check([string] $Label, [int[]] $Title = @(138, 271), [string] $Published = 'VolumesControlsViewport:Viewport=790x186,Extent=790x650') {
+                Set-Page @{ ViewBottom = 480; Bar = @(108, 480); Title = $Title; Message = @(276, 409); Refresh = @(436, 480, $false) }
+                $script:byId['VolumesOutcome'] = $script:byId['ImagesOutcome']
+                $script:byId['VolumesOutcomeRefresh'] = $script:byId['ImagesOutcomeRefresh']
+                $script:byId['PageTitle'] = [pscustomobject]@{ Current = [pscustomobject]@{ ItemStatus =
+                    "NativeSmoke;Reads=0;Frame=790x352;Scrolls=$Published,Offset=0x109,Scrollable=0x464|VolumeInventory/ScrollViewer:Viewport=790x112,Extent=790x4060,Offset=0x0,Scrollable=0x3948;Close=" } }
+                try { Assert-OutcomeFraming 'Top' 'VolumesOutcome' 'T' 'M' $Label $none $true; 'passed' }
                 catch { $_.Exception.Message }
             }
-            # The layout of the page starts at 108 px (54 DIP) and the rectangle of the viewer at 0. The result starts there,
-            # with its title 32 px (16 DIP) below, and the Refresh inventory button is cut off by the viewer.
-            function AtTheTop([double] $TitleTop = 140) {
-                PageOf 'VolumesOutcome' @{ ViewBottom = 474; Bar = @(108, 474); Title = @($TitleTop, ($TitleTop + 66))
-                    Message = @(208, 340); Refresh = @(430, 474, $false) }
-            }
-            $script:viewerParent = [pscustomobject]@{ Current = [pscustomobject]@{ BoundingRectangle = [System.Windows.Rect]::new(0, 108, 1500, 420) } }
 
-            AtTheTop
-            $atTheTop = Check
-            $measured = @($script:log | Where-Object { $_ -like 'MEASURED: the volume Delete result, framing Top*' })
-
-            # A page that gives the harness no layout to start from is read by the rectangle of the viewer, as before.
-            $script:viewerParent = $null
-            AtTheTop
-            $noLayout = Check
-
-            # The title 60 DIP below the top is not at the top, wherever the rectangle of the viewer starts.
-            $script:viewerParent = [pscustomobject]@{ Current = [pscustomobject]@{ BoundingRectangle = [System.Windows.Rect]::new(0, 108, 1500, 420) } }
-            AtTheTop 228
-            $low = Check
-
-            # A layout that starts at or above the rectangle of the viewer changes nothing.
-            $script:viewerParent = [pscustomobject]@{ Current = [pscustomobject]@{ BoundingRectangle = [System.Windows.Rect]::new(0, -40, 1500, 600) } }
-            AtTheTop
-            $above = Check
-
-            [pscustomobject]@{ AtTheTop = $atTheTop; Measured = $measured; NoLayout = $noLayout; Low = $low; Above = $above } |
-                ConvertTo-Json -Compress
+            $atTheTop = Check 'at the top'
+            $measured = @($script:log | Where-Object { $_ -like 'MEASURED: the at the top result*' })
+            [pscustomobject]@{
+                AtTheTop = $atTheTop; Measured = $measured
+                # 60 DIP below the top is not at the top.
+                Low = Check 'low title' @(228, 361)
+                # The first line of the title is scrolled away. What is left is more than a line, and starts where the bar is cut off.
+                Cut = Check 'cut title' @(108, 189)
+                # Nothing is published for this viewer, or it was published before the last layout, or it is more than UI Automation has.
+                Unknown = Check 'unknown viewer' -Published 'OtherViewport:Viewport=790x186,Extent=790x650'
+                Stale = Check 'stale height' -Published 'VolumesControlsViewport:Viewport=790x120,Extent=790x650'
+                Taller = Check 'taller height' -Published 'VolumesControlsViewport:Viewport=790x300,Extent=790x1048'
+            } | ConvertTo-Json -Compress
             """);
 
         Assert.True(run.ExitCode == 0, $"The view of a scrolled viewer run failed: {run.Output}\n{run.Error}");
         using var document = JsonDocument.Parse(run.Output.Trim());
         var result = document.RootElement;
-        const string unmet = "Timed out waiting for the volume Delete result in view as 'Top' requires.";
         Assert.True("passed" == result.GetProperty("AtTheTop").GetString(), run.Error);
-        Assert.Contains("title 16 DIP from the top", Assert.Single(result.GetProperty("Measured").EnumerateArray()).GetString());
-        Assert.Equal(unmet, result.GetProperty("NoLayout").GetString());
-        Assert.Equal(unmet, result.GetProperty("Low").GetString());
-        Assert.Equal(unmet, result.GetProperty("Above").GetString());
+        Assert.Contains("title 15 DIP from the top", Assert.Single(result.GetProperty("Measured").EnumerateArray()).GetString());
+        foreach (var (name, label) in new[]
+            { ("Low", "low title"), ("Cut", "cut title"), ("Unknown", "unknown viewer"), ("Stale", "stale height"), ("Taller", "taller height") })
+            Assert.Equal($"Timed out waiting for the {label} result in view as 'Top' requires.", result.GetProperty(name).GetString());
         // A failed run prints the rectangle that UI Automation gave where it is not the one that the check used.
-        Assert.Contains("; UiaView=", run.Error, StringComparison.Ordinal);
+        Assert.Contains("; UiaView=0,0,1500,480", run.Error, StringComparison.Ordinal);
     }
 
     // A timeout used to say nothing of why. It now prints what the last reading saw (which parts were whole, where the bar

@@ -139,24 +139,35 @@ function Get-OutcomeElementDip($Element, [double] $Raster) {
     if ($Element) { $Element.Current.BoundingRectangle.Height / $Raster } else { [double]::NaN }
 }
 
-# UI Automation gives a scroll viewer the rectangle of its content, not the one that it shows, so the rectangle can start
-# above the viewer. The controls of Volumes at 200% text, scrolled to a result, start 54 DIP too high: a title that sits
-# 15 DIP below the top of the viewer reads as 69. The viewer is the first row of the layout of its page, and nothing of it
-# is above the top of that layout, so the view starts there at the highest. The top that comes out is never above the true
-# one, which makes the check on the distance from the top no looser than the page shows.
-function Get-OutcomeViewerParent($Viewer) {
-    [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($Viewer)
+# How many DIP of its content a scroll viewer shows, as the app publishes it. Null where the app says nothing about this viewer,
+# and where it said so before the last layout: that height doesn't fit the share of the content that UI Automation has in view.
+function Get-OutcomeShownHeight($Viewer) {
+    $title = By-Id 'PageTitle'
+    $pattern = $null
+    if (-not $title -or
+        -not $Viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $pattern)) { return $null }
+    $id = [regex]::Escape($Viewer.Current.AutomationId)
+    $match = [regex]::Match([string] $title.Current.ItemStatus,
+        "(?:\||;Scrolls=)${id}:Viewport=[0-9.]+x(?<Shown>[0-9.]+),Extent=[0-9.]+x(?<Extent>[0-9.]+),")
+    if (-not $match.Success) { return $null }
+    $shown = [double]::Parse($match.Groups['Shown'].Value, [Globalization.CultureInfo]::InvariantCulture)
+    $extent = [double]::Parse($match.Groups['Extent'].Value, [Globalization.CultureInfo]::InvariantCulture)
+    if ($shown -le 0 -or $extent -le 0 -or
+        [Math]::Abs(100 * $shown / $extent - $pattern.Current.VerticalViewSize) -gt 1) { return $null }
+    $shown
 }
 
-function Get-OutcomeView($Chain) {
+# The part of a page that its scroll viewer shows. The rectangle of UI Automation can start above it, because WinUI calls a
+# drop-down list that is scrolled out of sight on screen, and the rectangle of the viewer reaches up to it: on Volumes at 200%
+# text, a title 15 DIP below the top of the viewer read as 69. The lower edge is right, so the view is the height that the app
+# publishes, measured up from there.
+function Get-OutcomeView($Chain, [double] $Raster) {
     $view = $Chain.Rect
     $viewer = @($Chain.Viewers) | Select-Object -First 1
     if (-not $viewer -or $view.IsEmpty) { return $view }
-    $parent = Get-OutcomeViewerParent $viewer
-    if (-not $parent) { return $view }
-    $page = $parent.Current.BoundingRectangle
-    if ($page.IsEmpty -or $page.Top -le $view.Top -or $page.Top -ge $view.Bottom) { return $view }
-    [System.Windows.Rect]::new($view.Left, $page.Top, $view.Width, $view.Bottom - $page.Top)
+    $shown = Get-OutcomeShownHeight $viewer
+    if (-not $shown -or $shown * $Raster -ge $view.Height) { return $view }
+    [System.Windows.Rect]::new($view.Left, $view.Bottom - $shown * $Raster, $view.Width, $shown * $Raster)
 }
 
 # Where a result and the buttons of its operation are right now. Nothing is scrolled. UI Automation reports only the
@@ -172,7 +183,7 @@ function Read-OutcomeFraming([string] $Id, [string] $Title, [string] $Message, $
         $raster = $scale.Rasterization
         $lineHeight = 14 * [Math]::Max(1, $scale.Text) * $raster
         $chain = Get-ViewportChain $bar { By-Id $Id } "the $Id result"
-        $view = Get-OutcomeView $chain
+        $view = Get-OutcomeView $chain $raster
         $titleElement = Find-DescendantByExactName $bar $Title
         $messageElement = Find-DescendantByExactName $bar $Message
         $refresh = if ($OffersRefresh) { By-Id "${Id}Refresh" } else { $null }
@@ -266,8 +277,10 @@ function Test-OutcomeFramingMet([string] $Mode, $Reading) {
         $Reading.BottomEdgeShown
     $pair = $whole -and $Reading.ButtonsWhole
     # The result's text starts at the top when the page has no room for more. 48 DIP is less than the room for a row of
-    # buttons above the result, and more than the 18 DIP that InfoBar leaves above its title.
-    $fromTheTop = $Reading.TitleWhole -and $Reading.TitleTopDip -ge -1 -and $Reading.TitleTopDip -le 48
+    # buttons above the result, and more than the 18 DIP that InfoBar leaves above its title. Some of that room has to show: where
+    # the first line of a title is scrolled away, the bar is cut off at the same edge, and no room is left above what remains.
+    $fromTheTop = $Reading.TitleWhole -and $Reading.TitleTopDip -ge -1 -and $Reading.TitleTopDip -le 48 -and
+        $Reading.TitleTopDip - $Reading.BarTopDip -ge 8
     switch ($Mode) {
         'Pair' { $pair }
         'Whole' { $whole }
