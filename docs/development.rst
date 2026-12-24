@@ -866,6 +866,41 @@ closes while that line waits its 400 ms to be read. Every run says how long afte
 the last result, and after the last marked status line, it closed, and whether that
 was inside the wait (a PASS) or after it (a NOTE).
 
+An inventory list keeps a person's place across a refresh. Containers, Images, Volumes
+and Networks each own one RefreshPlaceKeeper (src\PodWin.App\Controls) and read through
+its KeepAsync, inside the LiveText.Confirming that names the line of the read; no page
+has a restore of its own. Before the read, the keeper notes the identity of every row,
+how far the list is scrolled and how high its view is, and the row that holds the place
+(InventoryRefreshRestore.ChooseAnchor: the row that has the focus, or else the first
+selected row, also when several are selected and the focus is on Refresh) with where it
+starts in the view and whether it had the focus. When the read is over it runs two
+passes as late work through AppShutdown.Run, the first after the
+layout and the second after the rows settle, and corrects a change of the height of
+the list (it gets lower or higher) for 1.5 seconds, with at most six passes in all. Each
+pass remembers the height it saw and the offset where it found the list and where it
+left it. After the two passes, a change of the view that leaves the list as high as the
+last pass saw it, with an offset that is neither of those two, is taken for the person's
+scroll (InventoryRefreshRestore.ObserveView): a screen reader's scroll through UI
+Automation raises no key, click or wheel, and no later pass puts the list back against
+it. The offset where the pass found the list counts because ChangeView is applied a
+little later, and nothing is judged once the list changed its height, because the page
+scrolls to keep the row whole in a lower list. The
+decision is InventoryRefreshRestore in src\PodWin.Presentation, and InventoryRefreshRestoreTests
+pins its rules. Each page gives its keeper a RefreshRowsPolicy, and nothing stands in for
+it: Containers say AlsoWhenRowsChange, so the place comes back also when containers
+appeared or went (by the row that holds it, else by the old offset), as before the keeper;
+Images, Volumes and Networks say SameRowsOnly, so only a refresh that brings the same
+rows in the same order restores anything. Create scrolls to the new row on Volumes and
+Networks, and the read that shows the row must not pull the list back from it. For every
+page: a row that was whole in view stays whole, and a row that the edge had cut off
+goes back where it was; a click, a key, the wheel, or a scroll that is still moving ends
+it, except the key or click that asked for the read, which is still on its way up the
+page when the read begins; the focus goes back to the row that had it only when the
+list itself or a row that is not selected has it. The keeper puts the list back with
+ChangeView without animation and never calls ScrollIntoView, which would realize a row
+far from the view and would scroll for a person who already scrolled.
+InventoryRefreshPlaceWiringTests pins the wiring of the four pages.
+
 A result bar owes its result a reveal into view. The window of checks that
 follows a new result pays that debt when it ran out with the bar on screen, and
 so do the person taking over and the result closing. The bar of a cached page

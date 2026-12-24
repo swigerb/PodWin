@@ -24,6 +24,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
     private readonly FocusRestoration pullFocus = new();
     private readonly ImagesControlsCapState imagesControlsCap = new();
     private readonly InventoryRows rows;
+    private readonly RefreshPlaceKeeper refreshPlace;
     public ImagesViewModel ViewModel { get; private set; } = null!;
     public SessionSwitchViewModel SessionSwitch { get; private set; } = null!;
     public bool ShowsImagePull { get; private set; }
@@ -58,6 +59,9 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         InventoryColumnHeaders.Attach(ImageInventoryHeader, ImageList);
         rows = new(ImageInventoryHeader, ImageList, InventoryRowLayout.ImagesColumnsWidth,
             item => InventoryRowIdentity.For((ImageListItem)item, pages.Strings));
+        // Images keep their place only when a refresh brings the same rows, as Volumes and Networks do.
+        refreshPlace = new(this, ImageList, item => InventoryRowIdentity.KeyOf((ImageListItem)item),
+            RefreshRowsPolicy.SameRowsOnly);
         // Rows settle first, because stacked rows leave more of the page to the controls.
         ImagesLayout.SizeChanged += (_, _) => UpdateImagesControlsCap();
         // An open result takes the room that it needs, so the cap follows it as it opens, closes and wraps. A result that
@@ -264,8 +268,9 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
 
     public Task ExecuteAsync() =>
         // The person asked for this read, so the lines that report it say it even when it reads the same as the last one,
-        // for as long as the request lasts.
-        LiveText.Confirming(pages.RefreshAsync, ImagesInventoryStatusLine, ImagesPullInventoryStatusLine);
+        // for as long as the request lasts. The list is looked at first, and put back when the read brought the same rows.
+        LiveText.Confirming(
+            () => refreshPlace.KeepAsync(pages.RefreshAsync), ImagesInventoryStatusLine, ImagesPullInventoryStatusLine);
     internal void FocusPaletteResult(ImageListItem image)
     {
         ViewModel.SearchForPaletteResult(image);

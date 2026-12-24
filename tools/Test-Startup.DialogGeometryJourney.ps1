@@ -246,13 +246,13 @@ function Assert-DialogGeometryJourney {
                     $combinedIntersectionHeightPx,
                     $rowHeightDip, $innerViewportHeightDip, $innerExtentHeightDip,
                     ([Convert]::ToInt32($innerScrollable)), $innerScrollableHeightDip,
-                    ([Math]::Max($rowHeightDip, 92)),
+                    $rowHeightDip,
                     ($ancestorRectsPx -join '|'),
                     ($scrollPatternValues -join '|'))))
                 throw "Light container row is not fully visible in the inner container-list viewport ($State, $Theme)."
             }
             Write-Host ('MEASURED: Text200 inventory list viewport={0:F1} DIP row={1:F1} DIP required={2:F1} DIP' -f `
-                ($innerViewportHeightDip - 0), $rowHeightDip, ([Math]::Max($rowHeightDip, 92)))
+                ($innerViewportHeightDip - 0), $rowHeightDip, $rowHeightDip)
         }
         Write-Host ('MEASURED: container row fit state={0} theme={1} viewport={2:F1} row={3:F1}' -f
             $State, $Theme, $viewport.Height, $rowRect.Height)
