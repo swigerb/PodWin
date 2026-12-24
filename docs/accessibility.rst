@@ -428,7 +428,8 @@ Unit tests pin what the Pull image dialog decides: which key does what in each p
 (``ImagePickerKeyboard``), which pill an arrow key reaches, what is said out loud and when
 (``ImagePickerAnnouncer`` and the announcement properties of the picker), how tall the body is
 (``DialogBodyLayout.Fit``), where the short note about the chosen image goes
-(``DialogBodyLayout.PlaceNotice``), where the first focus goes when the dialog opens
+(``DialogBodyLayout.PlaceNotice``), where the first focus goes when the dialog opens and which later
+moves of the focus stay the person's, also when the dialog opened before a session ran
 (``DialogFirstFocus``), and that no lookup starts before the person allowed that registry.
 They do not prove focus, speech, or rendering. The ``-ImagePicker`` journey checks the visible
 texts, names, and focus that UI Automation reports, and ``-ImagePicker -MinimumSize`` with

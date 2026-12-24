@@ -264,7 +264,7 @@ function Assert-ImagePickerReviewOpensConsent([string] $Reference, [string] $Not
 function Assert-ImagePickerLayout([string] $Label) {
     $parts = Wait-ForUi { Get-DialogParts } "the $Label dialog card"
     $card = $parts.Host.Current.BoundingRectangle
-    $reviewBounds = Wait-ForUi { $bounds = Get-ImagePickerLineBounds; if (-not $bounds.IsEmpty) { $bounds } } "the $Label line above the buttons"
+    $reviewBounds = Wait-ForUi { $bounds = Get-ImagePickerLineBounds; if (-not $bounds.IsEmpty) { $bounds } } "the $Label line above the buttons with every text of it on screen"
     $start = Wait-ForUi { By-Id 'ImagePullStart' } "the $Label Review pull button"
     $close = Wait-ForUi { By-Id 'CloseButton' } "the $Label Cancel button"
     $windowRect = $window.Current.BoundingRectangle
@@ -304,13 +304,16 @@ function Assert-ImagePickerLayout([string] $Label) {
 }
 
 # The line above the buttons is a Border, which has no UI Automation element of its own, so it is what its texts cover: the chosen
-# reference, the reason that Review pull is off and the short note, whichever of them shows.
+# reference, the reason that Review pull is off and the short note, whichever of them shows. A text that is off screen has been pushed
+# out of the line, so the line is not whole and there are no bounds to give: the wait that asks for them keeps waiting.
 function Get-ImagePickerLineBounds {
     $bounds = [System.Windows.Rect]::Empty
     foreach ($id in 'ImagePickerChosen', 'ImagePickerReason', 'ImagePickerNotice') {
         try {
             $text = By-Id $id
-            if ($text -and -not $text.Current.IsOffscreen) { $bounds = [System.Windows.Rect]::Union($bounds, $text.Current.BoundingRectangle) }
+            if (-not $text) { continue }
+            if ($text.Current.IsOffscreen) { return [System.Windows.Rect]::Empty }
+            $bounds = [System.Windows.Rect]::Union($bounds, $text.Current.BoundingRectangle)
         }
         catch {
             if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
