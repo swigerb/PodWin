@@ -19,7 +19,9 @@ theme. The session flyout is closed for every other capture. Capture uses user32
 PrintWindow with PW_RENDERFULLCONTENT on the PodWin window handle only and keeps
 the visible frame of it, so the invisible resize border of Windows 11 never shows
 as a black edge; the screen and other windows are never captured. Each bitmap must
-not be a single color and must have no black edge. The app is closed normally; only
+not be a single color and must have no black edge. The Run form of a picture is scrolled
+to a position where it begins and ends between two lines, and a picture of it is refused
+when the rows of pixels at its top or bottom edge are not blank. The app is closed normally; only
 the process this script launched is ever force-stopped. Exits nonzero on failure.
 Run with Windows PowerShell in an exclusive desktop slot (-STA).
 .PARAMETER Store
@@ -152,6 +154,8 @@ $height = 800
 $problems = [System.Collections.Generic.List[string]]::new()
 # What the Store app of 2.0.0 does not have: Load archive, Add tag, Open shell, Compact and approved destinations are off.
 # An element with one of these ids, or with the app's own text for one of them, must not be on screen in any picture.
+# SwitchedOffFeatureTextTests compares the label keys with its table of the features that ship off, so a feature that is
+# switched off later has to be listed here too, and one that is switched on has to go.
 $offFeatureIdPrefixes = @('ImagesLoad', 'ImageTagDialog', 'ImageTagUnavailable', 'ImageTagTarget', 'ImageTagReview',
     'ContainerShellAction', 'ContainerShellChoices', 'ContainerShellReview', 'EnvironmentStorageCompact', 'SandboxDestinations')
 $offFeatureIdParts = @('AddTagAutomationId')
@@ -547,7 +551,7 @@ function Reset-FocusVisuals {
     Start-Sleep -Milliseconds 400
 }
 
-function Save-Shot([string] $Name, [IntPtr] $Handle = [IntPtr]::Zero, [string] $Subfolder = '') {
+function Save-Shot([string] $Name, [IntPtr] $Handle = [IntPtr]::Zero, [string] $Subfolder = '', $Form = $null) {
     $directory = $OutputDirectory
     if ($Subfolder) {
         # Other pages and positions that a picture could show, and what a failed picture looked like. Never the folder of the listing.
@@ -557,6 +561,7 @@ function Save-Shot([string] $Name, [IntPtr] $Handle = [IntPtr]::Zero, [string] $
     Start-Sleep -Milliseconds 800
     Assert-Running
     if (-not $Subfolder) { Assert-NothingForbiddenOnScreen $Name }
+    if ($Form -and -not $Subfolder) { Assert-FormBetweenLines $Name $Form }
     # A flyout closes when the pointer goes elsewhere, and a failed picture shows the window as it is.
     if ($Handle -eq [IntPtr]::Zero -and $Subfolder -ne 'failed') { Reset-FocusVisuals }
     if ($Handle -eq [IntPtr]::Zero) { $Handle = $process.MainWindowHandle }
@@ -792,6 +797,157 @@ function Scroll-ToTop($Element, [double] $Margin = 12) {
     Start-Sleep -Milliseconds 500
 }
 
+# ---- A form that scrolls: no picture of it begins or ends in the middle of a line ----
+
+# The window as PrintWindow draws it, with the screen position of its top left corner. The caller disposes the bitmap.
+function Get-WindowPicture {
+    $handle = $process.MainWindowHandle
+    $rect = New-Object PodWinShot+RECT
+    if (-not [PodWinShot]::GetWindowRect($handle, [ref] $rect)) { throw 'GetWindowRect failed.' }
+    $bitmap = [Drawing.Bitmap]::new($rect.Right - $rect.Left, $rect.Bottom - $rect.Top)
+    $graphics = [Drawing.Graphics]::FromImage($bitmap)
+    try {
+        $dc = $graphics.GetHdc()
+        try { if (-not [PodWinShot]::PrintWindow($handle, $dc, 2)) { throw 'PrintWindow failed.' } }
+        finally { $graphics.ReleaseHdc($dc) }
+    }
+    catch { $bitmap.Dispose(); throw }
+    finally { $graphics.Dispose() }
+    [pscustomobject]@{ Bitmap = $bitmap; Left = $rect.Left; Top = $rect.Top }
+}
+
+# Whether nothing is written in the area: every pixel has the color of the first one, give or take a few levels. A letter, a border
+# or a part of a control makes it fail.
+function Test-AreaBlank([Drawing.Bitmap] $Bitmap, [int] $Left, [int] $Top, [int] $AreaWidth, [int] $AreaHeight) {
+    if ($AreaWidth -le 0 -or $AreaHeight -le 0 -or $Left -lt 0 -or $Top -lt 0 -or
+            $Left + $AreaWidth -gt $Bitmap.Width -or $Top + $AreaHeight -gt $Bitmap.Height) { return $false }
+    $area = [Drawing.Rectangle]::new($Left, $Top, $AreaWidth, $AreaHeight)
+    $data = $Bitmap.LockBits($area, [Drawing.Imaging.ImageLockMode]::ReadOnly, [Drawing.Imaging.PixelFormat]::Format24bppRgb)
+    try {
+        $stride = $data.Stride
+        $bytes = New-Object byte[] ($stride * $AreaHeight)
+        [Runtime.InteropServices.Marshal]::Copy($data.Scan0, $bytes, 0, $bytes.Length)
+    }
+    finally { $Bitmap.UnlockBits($data) }
+    $blue = [int] $bytes[0]
+    $green = [int] $bytes[1]
+    $red = [int] $bytes[2]
+    for ($row = 0; $row -lt $AreaHeight; $row++) {
+        $end = $row * $stride + $AreaWidth * 3
+        for ($i = $row * $stride; $i -lt $end; $i += 3) {
+            if ([math]::Abs([int] $bytes[$i] - $blue) -gt 6 -or [math]::Abs([int] $bytes[$i + 1] - $green) -gt 6 -or
+                    [math]::Abs([int] $bytes[$i + 2] - $red) -gt 6) { return $false }
+        }
+    }
+    $true
+}
+
+# Whether the rows next to the top edge and next to the bottom edge of the scrolling part of a form are blank, for 3 rows and for 2,
+# read from the picture of the window. They are read between the borders of the card that the form is scrolled to and its scroll
+# bar, so that a border of the card does not count as something written.
+function Get-FormEdges($Form) {
+    $picture = Get-WindowPicture
+    try {
+        $view = $Form.Viewer.Current.BoundingRectangle
+        $card = $Form.Anchor.Current.BoundingRectangle
+        $left = [int] [math]::Round($card.Left - $picture.Left) + 12
+        $span = [int] [math]::Round($card.Width) - 40
+        $top = [int] [math]::Ceiling($view.Top - $picture.Top)
+        $bottom = [int] [math]::Floor($view.Bottom - $picture.Top)
+        $edges = [ordered]@{ ViewTop = $view.Top; ViewBottom = $view.Bottom }
+        foreach ($band in 3, 2) {
+            $edges["Top$band"] = Test-AreaBlank $picture.Bitmap $left $top $span $band
+            $edges["Bottom$band"] = Test-AreaBlank $picture.Bitmap $left ($bottom - $band) $span $band
+        }
+        [pscustomobject] $edges
+    }
+    finally { $picture.Bitmap.Dispose() }
+}
+
+# Whether a text box or a list is cut by the line at $Y (screen pixels). The label of such a control is part of it, so a line between
+# the label and the box would leave a label without its box.
+function Test-InputCutAt($Form, [double] $Y) {
+    foreach ($type in @([System.Windows.Automation.ControlType]::Edit, [System.Windows.Automation.ControlType]::ComboBox)) {
+        $condition = [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty, $type)
+        foreach ($element in $Form.Viewer.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
+            try {
+                $bounds = $element.Current.BoundingRectangle
+                if (-not $bounds.IsEmpty -and $bounds.Top + 1 -lt $Y -and $bounds.Bottom - 1 -gt $Y) { return $true }
+            }
+            catch { if (-not (Test-UiElementUnavailable $_.Exception)) { throw } }
+        }
+    }
+    $false
+}
+
+# Whether the controls that the picture is for are whole inside the scrolling part of the form.
+function Test-FormShows($Form) {
+    $view = $Form.Viewer.Current.BoundingRectangle
+    foreach ($id in $Form.Show) {
+        $element = Get-ShownById $id
+        if (-not $element -or -not (Test-RectInside $element.Current.BoundingRectangle $view)) { return $false }
+    }
+    $true
+}
+
+# A picture of a form that scrolls must not begin or end in the middle of a line. So the rows of pixels at the top and at the bottom
+# edge of the scrolling part have to be blank, and no text box may be cut there. This takes the scroll position that is nearest to
+# where the form is now and satisfies that, and shows the controls of $Show whole. A form that is scrolled to the head of a group
+# first keeps the head in view, at most 22 pixels further down so that its text is not cut off, then goes on to any position.
+# 3 blank rows are better than 2. Close to the start the search goes one pixel at a time, further away three.
+function Set-FormBetweenLines($Anchor, [string[]] $Show) {
+    $viewer = Get-ScrollViewport $Anchor
+    if (-not $viewer) { throw 'The form has no part that scrolls.' }
+    $scroll = $viewer.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+    if (-not $scroll.Current.VerticallyScrollable) { throw 'The form does not scroll.' }
+    $form = [pscustomobject]@{ Viewer = $viewer; Anchor = $Anchor; Show = $Show }
+    $range = $viewer.Current.BoundingRectangle.Height * (100 / $scroll.Current.VerticalViewSize - 1)
+    $start = $scroll.Current.VerticalScrollPercent * $range / 100
+    $seen = @{}
+    $rejected = @{}
+    foreach ($stage in @(@{ Down = 22; Band = 3 }, @{ Down = 22; Band = 2 }, @{ Down = 150; Band = 3 }, @{ Down = 150; Band = 2 })) {
+        $offsets = [System.Collections.Generic.List[double]]::new()
+        $offsets.Add($start)
+        for ($distance = 1; $distance -le $stage.Down; $distance += $(if ($distance -lt 24) { 1 } else { 3 })) {
+            if ($distance -le 12 -and $start - $distance -ge 0) { $offsets.Add($start - $distance) }
+            if ($start + $distance -le $range) { $offsets.Add($start + $distance) }
+        }
+        foreach ($offset in $offsets) {
+            $key = [string] [math]::Round($offset)
+            if ($rejected.ContainsKey($key)) { continue }
+            if (-not $seen.ContainsKey($key)) {
+                $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, $offset * 100 / $range)
+                Start-Sleep -Milliseconds 250
+                $seen[$key] = Get-FormEdges $form
+            }
+            $band = $stage.Band
+            if (-not ($seen[$key]."Top$band" -and $seen[$key]."Bottom$band")) { continue }
+            # A position that passes is looked at again, with the controls, where the form really is.
+            $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, $offset * 100 / $range)
+            Start-Sleep -Milliseconds 250
+            $edges = Get-FormEdges $form
+            if (-not ($edges."Top$band" -and $edges."Bottom$band")) { continue }
+            if ((Test-InputCutAt $form $edges.ViewTop) -or (Test-InputCutAt $form $edges.ViewBottom) -or
+                    -not (Test-FormShows $form)) {
+                $rejected[$key] = $true
+                continue
+            }
+            Write-Host ('NOTE: the form of the picture is scrolled {0:N0} pixels from the head of its group, with {1} blank rows at each edge.' -f
+                ($offset - $start), $band)
+            return $form
+        }
+    }
+    throw 'No scroll position of the form begins and ends between two lines and shows what the picture is for.'
+}
+
+# The guard before a picture of a form that scrolls: what it shows begins and ends between two lines.
+function Assert-FormBetweenLines([string] $Picture, $Form) {
+    $edges = Get-FormEdges $Form
+    if (-not $edges.Top2) { throw "$Picture shows a form that begins in the middle of a line." }
+    if (-not $edges.Bottom2) { throw "$Picture shows a form that ends in the middle of a line." }
+}
+
 function Close-Dialog([string] $GoneId, [string] $What) {
     Invoke-Enabled 'CloseButton'
     $null = Wait-ForUi { -not (By-Id $GoneId) } "$What to close"
@@ -960,8 +1116,12 @@ function Invoke-ListingPictures {
         Set-RunFormValues
         Scroll-ToTop (Wait-ForUi { By-Id 'ContainerRunName' } 'the name in the Run form') 8
         Save-Candidate '03-run-container-light-top'
-        Scroll-ToTop (Wait-ForUi { By-Id 'ContainerRunGroupEnvironment' } 'the Environment group') 8
-        Save-Shot $listingShots[2]
+        $environment = Wait-ForUi { By-Id 'ContainerRunGroupEnvironment' } 'the Environment group'
+        Scroll-ToTop $environment 8
+        # The picture is for the masked password and its choice to keep it hidden. The form begins and ends between two lines in every
+        # language, whatever its texts wrap to.
+        $form = Set-FormBetweenLines $environment @('ContainerRunEnvName1', 'ContainerRunEnvValue1', 'ContainerRunEnvHidden1')
+        Save-Shot $listingShots[2] -Form $form
         Scroll-ToTop (Wait-ForUi { By-Id 'ContainerRunGroupMounts' } 'the Folders group') 8
         Save-Candidate '03-run-container-light-folder'
         Close-Dialog 'ContainerRunDialog' 'the Run form'

@@ -68,9 +68,10 @@ public sealed class CaptureSyntheticScreenshotsContractTests
         foreach (var text in new[] { "NativeSmoke", "fake only", "UI smoke", "smoke-", "sandbox-a" })
             Assert.Contains($"'{text}'", script, StringComparison.Ordinal);
 
-        // The labels are the app's own texts, so every language of the pictures must have each one.
+        // The labels are the app's own texts, so every language of the pictures must have each one. Which features they stand for is
+        // kept in step with the table of SwitchedOffFeatureTextTests by that class.
         var keys = Quoted(Regex.Match(script, @"\$offFeatureLabelKeys = @\((?<keys>[^)]*)\)").Groups["keys"].Value);
-        Assert.Equal(5, keys.Length);
+        Assert.NotEmpty(keys);
         foreach (var locale in locales)
         {
             var resources = XDocument.Parse(SourceTree.Read($@"src\PodWin.App\Strings\{locale}\Resources.resw"))
@@ -79,6 +80,27 @@ public sealed class CaptureSyntheticScreenshotsContractTests
                 Assert.True(resources.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value),
                     $"{locale}: the capture script reads {key}, which the app does not have.");
         }
+    }
+
+    // The Run form scrolls, and a picture of it must not begin or end in the middle of a line: the form is scrolled to a position whose
+    // edge rows are blank, with the masked password and its choice whole, and a picture is refused before it is taken when they are not.
+    [Fact]
+    public void ThePictureOfTheRunFormIsScrolledBetweenTwoLinesAndRefusedWhenItIsNot()
+    {
+        var script = Script;
+
+        const string scroll = "$form = Set-FormBetweenLines $environment @('ContainerRunEnvName1', 'ContainerRunEnvValue1', 'ContainerRunEnvHidden1')";
+        var scrolled = script.IndexOf(scroll, StringComparison.Ordinal);
+        Assert.True(scrolled > 0 && script.IndexOf("Save-Shot $listingShots[2] -Form $form", StringComparison.Ordinal) > scrolled,
+            "The Run form is scrolled before its picture is saved with the form that was scrolled.");
+        var guard = script.IndexOf("if ($Form -and -not $Subfolder) { Assert-FormBetweenLines $Name $Form }", StringComparison.Ordinal);
+        Assert.True(guard > 0 && guard < script.IndexOf("PrintWindow($compositeHandle", StringComparison.Ordinal),
+            "The edges of the form are read before a picture is taken.");
+        // The ids are the ones that the form gives its rows: a row part that is renamed would leave the tool looking for nothing.
+        var xaml = SourceTree.Read(@"src\PodWin.App\ContainerRunDialog.xaml");
+        foreach (var part in new[] { "EnvName", "EnvValue", "EnvHidden" })
+            Assert.Contains($"RowId('{part}', Number)", xaml, StringComparison.Ordinal);
+        Assert.Contains("AutomationProperties.AutomationId=\"ContainerRunGroupEnvironment\"", xaml, StringComparison.Ordinal);
     }
 
     [Fact]

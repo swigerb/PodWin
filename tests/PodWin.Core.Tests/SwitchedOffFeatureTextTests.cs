@@ -105,6 +105,33 @@ public sealed class SwitchedOffFeatureTextTests
         }
     }
 
+    // The capture tool refuses a picture that shows the app's own text for a feature that ships off, and it keeps that list by
+    // hand. So a feature that the table holds off is added to the tool too, and one that goes on is taken out of it: otherwise the
+    // tool takes a picture of a feature that the release does not have, or refuses a picture of one that it has. The trial is
+    // left out on purpose: it is wrong on one type of PC only (SameLine), and every picture is taken on x64, where it is on.
+    [Fact]
+    public void TheCaptureToolRefusesTheTextOfEveryFeatureThatTheTableHoldsOffForEveryPc()
+    {
+        var script = SourceTree.Read(@"tools\Capture-SyntheticScreenshots.ps1").ReplaceLineEndings("\n");
+        var declaration = Regex.Match(script, @"\$offFeatureLabelKeys = @\((?<keys>[^)]*)\)");
+        Assert.True(declaration.Success, "The capture tool has no $offFeatureLabelKeys list.");
+        string[] inTheTool =
+        [
+            .. Regex.Matches(declaration.Groups["keys"].Value, "'([^']+)'").Select(match => match.Groups[1].Value)
+        ];
+
+        string[] inTheTable =
+        [
+            .. rows.Where(row => row.SameLine is null && !row.IsOn()).SelectMany(row => row.Labels)
+        ];
+
+        Assert.True(
+            inTheTable.Order(StringComparer.Ordinal).SequenceEqual(inTheTool.Order(StringComparer.Ordinal)),
+            "The labels of the features that ship off differ between the table of this class and $offFeatureLabelKeys in " +
+            $@"tools\Capture-SyntheticScreenshots.ps1. Table: {string.Join(", ", inTheTable)}. Tool: {string.Join(", ", inTheTool)}.");
+        Assert.Equal(["Sandbox trial on Arm64"], rows.Where(row => row.SameLine is not null).Select(row => row.Feature));
+    }
+
     [Theory]
     [InlineData("Load archive from a file", true)]
     [InlineData("LOAD ARCHIVE", true)]
