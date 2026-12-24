@@ -1372,6 +1372,12 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string TagStaleReference = "example.invalid/podwin/stale:fixture";
     internal const string TagUncertainReference = "example.invalid/podwin/uncertain:fixture";
 
+    // Names on Docker Hub, which Docker reads in several spellings and the list shows in the short one. Another image holds
+    // held:hub, and podwin-long:latest is free. The image of the journey has smoke:latest.
+    internal const string TagHeldHubName = "held:hub";
+    internal const string TagFreeHubName = "podwin-long:latest";
+    internal const string TagHeldHubImageId = "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
+
     internal const string FailingPullReference = "example.invalid/podwin/failing:fixture";
     internal const string CancelablePullReference = "example.invalid/podwin/cancelable:fixture";
     internal const string RefreshFailedPullReference = "example.invalid/podwin/refresh-failed:fixture";
@@ -2268,7 +2274,8 @@ internal sealed partial class NativeSmokeRuntime(
             {
                 $$"""{"ID":"{{SmokeImageId}}","Repository":"smoke","Tag":"latest","Size":"1 MB"}""",
                 $$"""{"ID":"{{SmokeImageId}}","Repository":"example.invalid/podwin/existing","Tag":"fixture","Size":"1 MB"}""",
-                $$"""{"ID":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","Repository":"example.invalid/podwin/collision","Tag":"fixture","Size":"1 MB"}"""
+                $$"""{"ID":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","Repository":"example.invalid/podwin/collision","Tag":"fixture","Size":"1 MB"}""",
+                $$"""{"ID":"{{TagHeldHubImageId}}","Repository":"held","Tag":"hub","Size":"1 MB"}"""
             };
             foreach (var reference in ownedTagReferences.Order(StringComparer.Ordinal))
                 if (reference != TagExistingReference)
@@ -2309,13 +2316,17 @@ internal sealed partial class NativeSmokeRuntime(
         string exactImageId, string targetReference, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        // The review names a name the way WSLc lists it, and exactly that is sent. A name in another spelling means that
+        // something sent what was not reviewed, and the fake does not turn it into the listed name for the caller.
+        if (ImageReferenceName.Listed(targetReference) != targetReference)
+            throw new InvalidOperationException("Native smoke received a name that is not written the way WSLc lists it.");
         lock (gate)
         {
             if (!imageTagScenario || !ownedRegistered || exactImageId != SmokeImageId)
                 throw new InvalidOperationException("Native smoke cannot tag this owner or image.");
             imageTagMutations++;
             trace.Add("owned:image-tag");
-            if (targetReference == TagAliasReference)
+            if (targetReference is TagAliasReference or TagFreeHubName)
                 ownedTagReferences.Add(targetReference);
         }
         Changed?.Invoke();

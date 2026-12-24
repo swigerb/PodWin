@@ -461,7 +461,7 @@ public sealed class ImageLoadUiContractTests
             "if (await picker.PickAsync(token) is not { } pick) return null;",
             "if (pick.Length <= 0) { model.ShowRefusal(strings.GetString(\"ImageLoadSourceRejected\"), target); return null; }",
             "if (pick.Length > ImageLoadLimits.MaximumArchiveBytes) { model.ShowRefusal(model.TooLargeMessage, target); return null; }",
-            "using var dialogModel = model.CreateDialog(pick, target, ports, token);",
+            "using var dialogModel = model.CreateDialog(pick, target, ports, token, DoubleClickGuard.Create());",
             "await ContentDialogPresenter.ShowOwnedAsync( Root.XamlRoot, () => new ImageLoadDialog(dialogModel), null, token);",
             "if (dialogModel.TakeHandover() is { } handover) return new(pick, handover);",
             "token.ThrowIfCancellationRequested();",

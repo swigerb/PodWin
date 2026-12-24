@@ -6,7 +6,9 @@ namespace PodWin.Presentation;
 /// <summary>
 /// The sentence for each reason that PodWin does not load an archive, from the fixed texts of the resources. A reason has its own
 /// text in every language, and the numbers in it come from the limit that was reached: its detail is a digit string or a short
-/// token that the check made, never a name or text from the archive.
+/// token that the check made. The one text that comes from the archive is the list of platforms that an OCI index names when
+/// none of them is this PC (<see cref="ImageArchiveRefusal.NoPlatformForThisPc"/>): each platform is a short token that the
+/// check validated, such as <c>linux/arm64</c>. No member name, tag or free text of the archive is ever shown.
 /// </summary>
 public static class ImageArchiveRefusalText
 {

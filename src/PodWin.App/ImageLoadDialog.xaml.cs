@@ -19,6 +19,7 @@ public sealed partial class ImageLoadDialog : ContentDialog, IAsyncDisposable
 
     private readonly UISettings uiSettings = new();
     private readonly DispatcherQueueTimer progressTimer;
+    private readonly PrimaryHoldTimer holdTimer;
     private readonly double bodyAllowance;
     private XamlRoot? observedRoot;
     private bool disposed;
@@ -33,6 +34,7 @@ public sealed partial class ImageLoadDialog : ContentDialog, IAsyncDisposable
         progressTimer.Interval = progressInterval;
         progressTimer.IsRepeating = true;
         progressTimer.Tick += ProgressTimer_Tick;
+        holdTimer = new(DispatcherQueue, DialogBody, () => ViewModel.PrimaryHoldRemaining, ViewModel.PrimaryHoldEnded);
         ApplyStep();
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
     }
@@ -55,6 +57,7 @@ public sealed partial class ImageLoadDialog : ContentDialog, IAsyncDisposable
         Detach();
         progressTimer.Stop();
         progressTimer.Tick -= ProgressTimer_Tick;
+        holdTimer.Dispose();
         return ValueTask.CompletedTask;
     }
 
@@ -71,7 +74,8 @@ public sealed partial class ImageLoadDialog : ContentDialog, IAsyncDisposable
     }
 
     // The title and the buttons follow the step. The first button names what comes next, and it is not there while the file is
-    // read. The last one is always the way out: Cancel, or Stop while the file is read.
+    // read. The last one is always the way out: Cancel, or Stop while the file is read. The first button stays off for a moment
+    // after the step changed, because the button of the next step is in the same place, and the timer turns it on again.
     private void ApplyStep()
     {
         Title = ViewModel.Title;
@@ -86,6 +90,7 @@ public sealed partial class ImageLoadDialog : ContentDialog, IAsyncDisposable
                 _ => "ImageLoadCheck"
             });
         }
+        holdTimer.Restart();
     }
 
     private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
@@ -106,6 +111,7 @@ public sealed partial class ImageLoadDialog : ContentDialog, IAsyncDisposable
     {
         Detach();
         progressTimer.Stop();
+        holdTimer.Dispose();
     }
 
     private void Detach()

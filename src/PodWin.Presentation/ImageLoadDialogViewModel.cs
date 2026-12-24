@@ -50,8 +50,13 @@ public sealed record ImageLoadHandover(IImageArchiveCheck Check, ImageLoadDiskSp
 /// or PodWin closes, and it gives it away only with Load. What the person saw is what is handed over. The window creates the model
 /// and disposes it after the dialog has closed, so every way out ends in <see cref="Dispose"/>.
 /// </summary>
+/// <param name="stepGuard">
+/// How long the first button stays off after a change of step. The window gives the double-click time of Windows. Without one,
+/// the double-click time that Windows has by default holds the button.
+/// </param>
 public sealed partial class ImageLoadDialogViewModel(
-    IUiStrings strings, ImageArchivePick pick, RuntimeSession target, ImageLoadDialogPorts ports, CancellationToken lifetime)
+    IUiStrings strings, ImageArchivePick pick, RuntimeSession target, ImageLoadDialogPorts ports, CancellationToken lifetime,
+    StepGuard? stepGuard = null)
     : ObservableObject, IDisposable
 {
     private const string checkingPhase = "Checking";
@@ -60,6 +65,7 @@ public sealed partial class ImageLoadDialogViewModel(
     private const string checkedPhase = "Checked";
 
     private readonly Lock gate = new();
+    private readonly StepGuard guard = stepGuard ?? StepGuard.Standard();
     private CancellationTokenSource? scan;
     private IImageArchiveCheck? check;
     private ImageLoadDiskSpace? space;
@@ -180,13 +186,26 @@ public sealed partial class ImageLoadDialogViewModel(
     // Load is on only for a result that says that every drive has what it needs. A space that is unknown is never guessed.
     public bool CanLoad => Step == ImageLoadStep.Facts && check is not null && space is { IsEnough: true };
 
-    public bool CanPrimary => Step switch
+    /// <summary>
+    /// The first button is on when its step has something to do, and a moment after the step changed. The button of the next step
+    /// is in the same place as this one, so a double click on Check file must not reach Load: the second click finds the button
+    /// off, and nothing is read or loaded by it.
+    /// </summary>
+    public bool CanPrimary => !guard.IsHolding && Step switch
     {
         ImageLoadStep.Choose => CanCheck,
         ImageLoadStep.Facts => CanLoad,
         ImageLoadStep.Refused => true,
         _ => false
     };
+
+    /// <summary>How long the first button stays off, from now. The dialog turns it on again after this.</summary>
+    public TimeSpan PrimaryHoldRemaining => guard.Remaining;
+
+    /// <summary>The hold ran out, so the first button is asked again whether it is on.</summary>
+    public void PrimaryHoldEnded() => OnPropertyChanged(nameof(CanPrimary));
+
+    partial void OnStepChanged(ImageLoadStep value) => guard.Start();
 
     /// <summary>
     /// Reads the file. Nothing was read before this. Stop answers at once, and a second check does not start while the
@@ -470,10 +489,17 @@ public sealed partial class ImageLoadDialogViewModel(
         var drives = measured is null
             ? strings.GetString("ImageLoadFactSpaceUnknown")
             : string.Join(Environment.NewLine, measured.Volumes.Select(volume => ImageLoadSpaceText.Drive(strings, volume)));
+        // The tags are shown the way the list will show them after the load, because Docker reads every spelling of a name as
+        // one name: docker.io/library/nginx:latest in the archive is nginx:latest in the list, and the dialog says nginx:latest.
+        var names = facts.Tags
+            .Select(tag => ImageReferenceName.Listed(tag))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
         Facts =
         [
             new("Format", strings.GetString("ImageLoadFactFormat"), FormatText(facts)),
-            new("Tags", strings.GetString("ImageLoadFactTags"), string.Join(Environment.NewLine, facts.Tags), IsMonospace: true),
+            new("Tags", strings.GetString("ImageLoadFactTags"), string.Join(Environment.NewLine, names), IsMonospace: true),
             new("System", strings.GetString("ImageLoadFactSystem"), Platform(facts)),
             new("Layers", strings.GetString("ImageLoadFactLayers"), facts.LayerCount.ToString("N0", culture)),
             new("Unpacked", strings.GetString("ImageLoadFactUnpacked"),
@@ -486,12 +512,14 @@ public sealed partial class ImageLoadDialogViewModel(
             notes.Add(string.Format(culture, strings.GetString("ImageLoadArchitectureOther"), Platform(facts)));
         else if (facts.ThisPc == ArchitectureSupport.Unknown)
             notes.Add(strings.GetString("ImageLoadArchitectureUnknown"));
-        // A tag that the last list shows on an image will point to the loaded image. Without a list, nothing is claimed.
+        // A tag that the last list shows on an image will point to the loaded image, whichever way the archive spells it and the
+        // list shows it. Without a list, nothing is claimed.
         if (ports.ListedImages() is { } listed)
         {
-            notes.AddRange(facts.Tags
-                .Where(tag => listed.Any(image => string.Equals($"{image.Repository}:{image.Tag}", tag, StringComparison.Ordinal)))
-                .Select(tag => string.Format(culture, strings.GetString("ImageLoadTagMoves"), tag)));
+            var onImages = listed.Select(image => ImageReferenceName.Listed(image)).OfType<string>().ToHashSet(StringComparer.Ordinal);
+            notes.AddRange(names
+                .Where(onImages.Contains)
+                .Select(name => string.Format(culture, strings.GetString("ImageLoadTagMoves"), name)));
         }
         Notes = notes;
 

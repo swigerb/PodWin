@@ -42,14 +42,21 @@ public static class ImageTagOutcomeFactory
 
 public enum ImageTagStep { Edit, Review }
 
+/// <param name="stepGuard">
+/// How long the first button stays off after a change of step. The window gives the double-click time of Windows. Without one,
+/// the double-click time that Windows has by default holds the button.
+/// </param>
 public sealed partial class ImageTagViewModel(
     IUiStrings strings,
     Inventory inventory,
     ImageSummary source,
     RuntimeSession targetSession,
     bool isAvailable,
-    string unavailableReason) : ObservableObject
+    string unavailableReason,
+    StepGuard? stepGuard = null) : ObservableObject
 {
+    private readonly StepGuard guard = stepGuard ?? StepGuard.Standard();
+
     public ImageSummary Source { get; } = source;
     public RuntimeSession TargetSession { get; } = targetSession;
     public string SourceId => Source.Id;
@@ -63,6 +70,9 @@ public sealed partial class ImageTagViewModel(
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanReview))]
     [NotifyPropertyChangedFor(nameof(CanPrimary))]
+    [NotifyPropertyChangedFor(nameof(Reference))]
+    [NotifyPropertyChangedFor(nameof(ReviewMessage))]
+    [NotifyPropertyChangedFor(nameof(ListedNote))]
     public partial string TargetReference { get; set; } = "";
 
     [ObservableProperty]
@@ -71,8 +81,11 @@ public sealed partial class ImageTagViewModel(
     [NotifyPropertyChangedFor(nameof(CanReview))]
     [NotifyPropertyChangedFor(nameof(CanConfirm))]
     [NotifyPropertyChangedFor(nameof(CanPrimary))]
+    [NotifyPropertyChangedFor(nameof(PrimaryIsDefault))]
     [NotifyPropertyChangedFor(nameof(StepTitle))]
     [NotifyPropertyChangedFor(nameof(PrimaryButtonText))]
+    [NotifyPropertyChangedFor(nameof(ReviewMessage))]
+    [NotifyPropertyChangedFor(nameof(ListedNote))]
     public partial ImageTagStep Step { get; private set; }
 
     /// <summary>Why the name can't be used. It shows beside the field, in the step where the person can change the name.</summary>
@@ -84,14 +97,43 @@ public sealed partial class ImageTagViewModel(
     public bool IsEditStep => Step == ImageTagStep.Edit;
     public bool IsReviewStep => Step == ImageTagStep.Review;
 
-    /// <summary>The name that is reviewed and added: what the person typed, without the spaces around it.</summary>
-    public string Reference => TargetReference.Trim();
+    /// <summary>
+    /// The name that is reviewed, added and listed: what the person typed, without the spaces around it, written the way WSLc
+    /// lists it (<see cref="ImageReferenceName"/>). <c>docker.io/library/nginx:mine</c> is <c>nginx:mine</c>. The review shows
+    /// this text, the change sends exactly this text, and the list shows it after the change.
+    /// </summary>
+    public string Reference => ImageReferenceName.Listed(TargetReference.Trim());
 
     public bool CanReview => IsAvailable && IsEditStep && !string.IsNullOrWhiteSpace(TargetReference);
     public bool CanConfirm => IsAvailable && IsReviewStep;
 
-    /// <summary>The primary button does the next thing of the step, and is off while there is nothing to do.</summary>
-    public bool CanPrimary => CanReview || CanConfirm;
+    /// <summary>
+    /// The primary button does the next thing of the step. It is off while there is nothing to do, and for a moment after the
+    /// step changed, so that the second click of a double click does not land on the button of the next step.
+    /// </summary>
+    public bool CanPrimary => (CanReview || CanConfirm) && !guard.IsHolding;
+
+    /// <summary>How long the primary button stays off, from now. The dialog turns it on again after this.</summary>
+    public TimeSpan PrimaryHoldRemaining => guard.Remaining;
+
+    /// <summary>The hold ran out, so the primary button is asked again whether it is on.</summary>
+    public void PrimaryHoldEnded() => OnPropertyChanged(nameof(CanPrimary));
+
+    /// <summary>
+    /// Whether Enter presses the first button. In the step that asks for the name it reviews the name, as a person expects, and
+    /// it never closes the dialog and loses what was typed. In the consent, and while nothing can be reviewed, Cancel is the
+    /// default.
+    /// </summary>
+    public bool PrimaryIsDefault => IsAvailable && IsEditStep;
+
+    partial void OnStepChanged(ImageTagStep value) => guard.Start();
+
+    /// <summary>
+    /// Whether Enter in the name box reviews the name. It does what the first button does, so it does nothing while that button is
+    /// off, and it never closes the dialog. A held key repeats, and a repeat is not another press: the first press moves to the
+    /// consent, and the repeats would land on Cancel there.
+    /// </summary>
+    public bool EnterReviews(bool isRepeat) => !isRepeat && CanReview && !guard.IsHolding;
 
     public string StepTitle => strings.GetString(IsReviewStep ? "ImageTagConfirmationTitle" : "ImageTagStepEditTitle");
     public string PrimaryButtonText => strings.GetString(IsReviewStep ? "ImageTagConfirm" : "ImageTagReviewButton");
@@ -100,6 +142,15 @@ public sealed partial class ImageTagViewModel(
     /// <summary>The consent: the exact image, the exact name and the session. Adding the tag needs nothing else.</summary>
     public string ReviewMessage => string.Format(System.Globalization.CultureInfo.CurrentCulture,
         strings.GetString("ImageTagConfirmationMessage"), SourceId, Reference, SessionText);
+
+    /// <summary>
+    /// One line in the review when the person typed a longer name than the one that WSLc lists, such as the long name of an
+    /// official image of Docker Hub. It says what the list will show, which is the name that the review names. Empty in every
+    /// other case.
+    /// </summary>
+    public string ListedNote => IsReviewStep && !string.Equals(Reference, TargetReference.Trim(), StringComparison.Ordinal)
+        ? string.Format(System.Globalization.CultureInfo.CurrentCulture, strings.GetString("ImageTagListedAs"), Reference)
+        : "";
 
     partial void OnTargetReferenceChanged(string value) => Error = "";
 

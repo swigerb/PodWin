@@ -1436,7 +1436,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             viewModel.Images.CanUseIdentity(row.Image);
         var reason = available ? "" : strings.GetString("ImageTagUnavailableReason");
         return new(strings, inventory ?? new([], [], DateTimeOffset.MinValue),
-            row.Image, target, available, reason);
+            row.Image, target, available, reason, DoubleClickGuard.Create());
     }
 
     private async Task<ImageTagRun> TagImageAsync(ImageTagViewModel model)
@@ -1465,11 +1465,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 #endif
             var flow = await ImageTagFlow.RunAsync(port, model.SourceId, model.Reference, token);
             // One list read follows a tag that can have gone out, and its failure belongs to the result and not to the tag.
-            var refresh = flow.MayHaveChanged
-                ? await TryReadResultInventoryAsync(
-                    model.TargetSession, () => connectedSession == model.TargetSession, token)
-                : InventoryRefresh.NotRun;
-            run = flow with { Refresh = refresh };
+            run = await ImageTagFlow.ReadAfterAsync(
+                flow,
+                cancellation => TryReadResultInventoryAsync(
+                    model.TargetSession, () => connectedSession == model.TargetSession, cancellation),
+                token);
         });
         return run ?? new(ImageTagOutcomeFactory.NotStarted(model.SourceId), InventoryRefresh.NotRun);
     }
@@ -1625,7 +1625,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 model.ShowRefusal(model.TooLargeMessage, target);
                 return null;
             }
-            using var dialogModel = model.CreateDialog(pick, target, ports, token);
+            using var dialogModel = model.CreateDialog(pick, target, ports, token, DoubleClickGuard.Create());
             var shown = await ContentDialogPresenter.ShowOwnedAsync(
                 Root.XamlRoot, () => new ImageLoadDialog(dialogModel), null, token);
             if (dialogModel.TakeHandover() is { } handover)

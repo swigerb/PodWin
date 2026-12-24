@@ -6,13 +6,14 @@
     xmlns:controls="using:PodWin.App.Controls"
     xmlns:local="using:PodWin.App"
     AutomationProperties.AutomationId="ImageTagDialog"
-    DefaultButton="Close"
+    DefaultButton="Primary"
     IsPrimaryButtonEnabled="{x:Bind ViewModel.CanPrimary, Mode=OneWay}"
-    Opened="Dialog_Opened" PrimaryButtonClick="Dialog_PrimaryButtonClick"
+    Opened="Dialog_Opened" Closed="Dialog_Closed" PrimaryButtonClick="Dialog_PrimaryButtonClick"
     SecondaryButtonClick="Dialog_SecondaryButtonClick">
-    <!-- One dialog with two steps. The first asks for the name, and the second is the consent: the exact image, the exact name and
-         the session. Cancel is the default button and has the focus in the second step. -->
-    <StackPanel MinWidth="360" Spacing="{StaticResource PodWinSpaceMedium}">
+    <!-- One dialog with two steps. The first asks for the name, and Enter in the name box reviews it. The second is the consent: the
+         exact image, the exact name as WSLc lists it and the session. Cancel is the default button and has the focus in the second
+         step, so Enter there never adds the tag. -->
+    <StackPanel x:Name="DialogBody" MinWidth="360" Spacing="{StaticResource PodWinSpaceMedium}">
         <InfoBar x:Uid="ImageTagUnavailable"
                  AutomationProperties.AutomationId="ImageTagUnavailable"
                  Severity="Warning" IsClosable="False"
@@ -27,8 +28,11 @@
             <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                 <TextBox x:Name="TargetBox" x:Uid="ImageTagTarget"
                          AutomationProperties.AutomationId="ImageTagTarget"
+                         PreviewKeyDown="TargetBox_PreviewKeyDown"
                          Text="{x:Bind ViewModel.TargetReference, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <!-- The reason beside the field, in the step where the name can be changed. It is read once when it appears. -->
+                <!-- The reason beside the field, in the step where the name can be changed. It is the one line that speaks, and it is
+                     read once when it appears. It is not also the description of the field, so it is not read again when the focus
+                     comes back to the field. -->
                 <TextBlock x:Name="TargetError" Style="{StaticResource PodWinFieldErrorStyle}"
                            AutomationProperties.AutomationId="ImageTagTargetError"
                            controls:LiveText.Announces="Polite"
@@ -41,5 +45,9 @@
         <TextBlock AutomationProperties.AutomationId="ImageTagReviewMessage"
                    Text="{x:Bind ViewModel.ReviewMessage, Mode=OneWay}" TextWrapping="Wrap"
                    Visibility="{x:Bind local:ImageTagDialog.VisibleWhen(ViewModel.IsReviewStep), Mode=OneWay}" />
+        <!-- One line when the name that was typed is longer than the name that WSLc lists. It is plain text of the review. -->
+        <TextBlock AutomationProperties.AutomationId="ImageTagListedNote"
+                   Text="{x:Bind ViewModel.ListedNote, Mode=OneWay}" TextWrapping="Wrap"
+                   Visibility="{x:Bind local:ImageTagDialog.VisibleWithText(ViewModel.ListedNote), Mode=OneWay}" />
     </StackPanel>
 </ContentDialog>

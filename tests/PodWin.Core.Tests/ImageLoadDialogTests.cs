@@ -43,13 +43,14 @@ public sealed class ImageLoadDialogTests
         public void Dispose() => Released++;
     }
 
-    // The window's side of the dialog: what the check and the measuring do, and what they have been asked.
+    // The window's side of the dialog: what the check and the measuring do, and what they have been asked. The first button is on at
+    // once, unless a test gives the hold that the window gives.
     private sealed class Rig : IDisposable
     {
-        public Rig()
+        public Rig(StepGuard? guard = null)
         {
             Model = new(LocalizationTests.English, pick, target,
-                new(CheckAsync, MeasureAsync, () => SessionIsCurrent, () => Listed), Lifetime.Token);
+                new(CheckAsync, MeasureAsync, () => SessionIsCurrent, () => Listed), Lifetime.Token, guard ?? StepGuard.Off());
         }
 
         public ImageLoadDialogViewModel Model { get; }
@@ -626,6 +627,138 @@ public sealed class ImageLoadDialogTests
         Assert.False(noList.Model.HasNotes);
     }
 
+    // Docker reads every spelling of a name as one name, so the archive and the list can spell the name of a tag differently and
+    // the tag still moves. The note and the facts name it the way the list shows it, so a person finds it there. The expected
+    // names are written out by hand.
+    [Theory]
+    [InlineData("docker.io/library/nginx:latest", "nginx", "latest", "nginx:latest")]
+    [InlineData("library/nginx:latest", "nginx", "latest", "nginx:latest")]
+    [InlineData("index.docker.io/library/nginx:latest", "nginx", "latest", "nginx:latest")]
+    [InlineData("docker.io/nginx:latest", "nginx", "latest", "nginx:latest")]
+    [InlineData("nginx:latest", "docker.io/library/nginx", "latest", "nginx:latest")]
+    [InlineData("nginx:latest", "index.docker.io/library/nginx", "latest", "nginx:latest")]
+    [InlineData("docker.io/example/web:v1", "example/web", "v1", "example/web:v1")]
+    [InlineData("example/web:v1", "docker.io/example/web", "v1", "example/web:v1")]
+    [InlineData("quay.io/nginx:latest", "quay.io/nginx", "latest", "quay.io/nginx:latest")]
+    public async Task ATagWillPointToTheLoadedImageWhicheverWayTheArchiveAndTheListSpellItsName(
+        string inArchive, string repository, string tag, string shown)
+    {
+        using var rig = new Rig { CheckFacts = Facts(tags: [inArchive]) };
+        rig.Listed = [new("sha256:aaaa", repository, tag, "1 MB")];
+
+        await rig.Model.StartCheckAsync();
+
+        Assert.Equal([Format("ImageLoadTagMoves", shown)], rig.Model.Notes);
+        Assert.Equal(shown, rig.Model.Facts.Single(row => row.Key == "Tags").Value);
+    }
+
+    [Theory]
+    [InlineData("quay.io/nginx:latest", "nginx", "latest")]
+    [InlineData("nginx:latest", "quay.io/nginx", "latest")]
+    [InlineData("quay.io/library/nginx:latest", "nginx", "latest")]
+    [InlineData("nginx:latest", "registry-1.docker.io/library/nginx", "latest")]
+    [InlineData("localhost/nginx:latest", "nginx", "latest")]
+    [InlineData("nginx:latest", "nginx", "stable")]
+    [InlineData("example/web:v1", "web", "v1")]
+    [InlineData("library/team/app:1", "team/app", "1")]
+    public async Task ATagOfAnotherRegistryRepositoryOrTagIsNotTheTagThatTheListShowsAndNothingIsSaidAboutIt(
+        string inArchive, string repository, string tag)
+    {
+        using var rig = new Rig { CheckFacts = Facts(tags: [inArchive]) };
+        rig.Listed = [new("sha256:aaaa", repository, tag, "1 MB")];
+
+        await rig.Model.StartCheckAsync();
+
+        Assert.Empty(rig.Model.Notes);
+        Assert.False(rig.Model.HasNotes);
+    }
+
+    [Fact]
+    public async Task TheFactsNameTheTagsTheWayTheListWillShowThemOnceEachAndInOrder()
+    {
+        using var rig = new Rig
+        {
+            CheckFacts = Facts(tags: ["quay.io/app:1", "docker.io/library/nginx:latest", "nginx:latest", "docker.io/example/web:v1"])
+        };
+
+        await rig.Model.StartCheckAsync();
+
+        Assert.Equal(
+            string.Join(Environment.NewLine, "example/web:v1", "nginx:latest", "quay.io/app:1"),
+            rig.Model.Facts.Single(row => row.Key == "Tags").Value);
+    }
+
+    // The first button of the next step is in the place of the first button of this one, so the second click of a double click on
+    // Check file must find Load off. Each change of step starts the hold again.
+    [Fact]
+    public async Task TheFirstButtonStaysOffForTheDoubleClickTimeAfterEachChangeOfStep()
+    {
+        var clock = new ManualClock();
+        using var rig = new Rig(new StepGuard(clock, TimeSpan.FromMilliseconds(500)));
+        // Opening the dialog is no change of step: Check file is on.
+        Assert.True(rig.Model.CanPrimary);
+
+        await rig.Model.StartCheckAsync();
+
+        Assert.Equal(ImageLoadStep.Facts, rig.Model.Step);
+        Assert.True(rig.Model.CanLoad);
+        Assert.False(rig.Model.CanPrimary);
+        Assert.Equal(TimeSpan.FromMilliseconds(500), rig.Model.PrimaryHoldRemaining);
+        clock.Advance(TimeSpan.FromMilliseconds(499));
+        Assert.False(rig.Model.CanPrimary);
+        var changed = new List<string?>();
+        rig.Model.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.True(rig.Model.CanPrimary);
+        rig.Model.PrimaryHoldEnded();
+        Assert.Contains(nameof(ImageLoadDialogViewModel.CanPrimary), changed);
+    }
+
+    [Fact]
+    public async Task AStepWithoutRoomKeepsTheFirstButtonOffAfterTheHoldBecauseLoadIsOff()
+    {
+        var clock = new ManualClock();
+        using var rig = new Rig(new StepGuard(clock, TimeSpan.FromMilliseconds(500))) { FreeBytes = 1 * gib };
+
+        await rig.Model.StartCheckAsync();
+        clock.Advance(TimeSpan.FromSeconds(2));
+
+        Assert.False(rig.Model.CanLoad);
+        Assert.False(rig.Model.CanPrimary);
+    }
+
+    [Fact]
+    public async Task AStopAndARefusalEachStartTheHoldOfTheButtonThatAppearsInThePlaceOfTheOneThatWasPressed()
+    {
+        var clock = new ManualClock();
+        var guard = new StepGuard(clock, TimeSpan.FromMilliseconds(500));
+        using var stopped = new Rig(guard)
+        {
+            Hold = new(TaskCreationOptions.RunContinuationsAsynchronously), HoldNoticesStop = true
+        };
+        var first = stopped.Model.StartCheckAsync();
+        // While the file is read there is no first button, and the hold from the step before is no matter.
+        Assert.Equal(ImageLoadStep.Checking, stopped.Model.Step);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.False(stopped.Model.CanPrimary);
+
+        stopped.Model.Stop();
+
+        Assert.Equal(ImageLoadStep.Choose, stopped.Model.Step);
+        Assert.Equal(TimeSpan.FromMilliseconds(500), stopped.Model.PrimaryHoldRemaining);
+        await first;
+
+        using var refused = new Rig(new StepGuard(clock, TimeSpan.FromMilliseconds(500)))
+        {
+            Result = new(ArchiveStageFailure.UnsupportedFormat)
+        };
+        await refused.Model.StartCheckAsync();
+        Assert.Equal(ImageLoadStep.Refused, refused.Model.Step);
+        Assert.False(refused.Model.CanPrimary);
+        clock.Advance(TimeSpan.FromMilliseconds(500));
+        Assert.True(refused.Model.CanPrimary);
+    }
+
     [Fact]
     public async Task CancelIsTheClosingButtonInEveryStepExceptWhileTheFileIsReadWhereItIsStopAndTheFirstButtonIsGoneThen()
     {
@@ -663,6 +796,13 @@ public sealed class ImageLoadDialogTests
 
         Assert.Equal(ImageLoadStep.Facts, dialog.Step);
         Assert.True(dialog.CanLoad);
+
+        // The hold that the window gives is the hold of the dialog, and not the one that Windows has by default.
+        var clock = new ManualClock();
+        using var held = load.CreateDialog(pick, target, ports, lifetime.Token, new StepGuard(clock, TimeSpan.FromMilliseconds(800)));
+        await held.StartCheckAsync();
+        Assert.Equal(TimeSpan.FromMilliseconds(800), held.PrimaryHoldRemaining);
+        Assert.False(held.CanPrimary);
     }
 
     [Fact]
@@ -722,6 +862,27 @@ public sealed class ImageLoadDialogTests
 
     private static string Placeholders(string text) =>
         string.Join(',', System.Text.RegularExpressions.Regex.Matches(text, @"\{\d\}").Select(match => match.Value).Order());
+
+    // All layers count together against one limit, and the check names no layer for it. A text that says that one layer holds too
+    // many files sends the person to look for a layer that does not have them.
+    [Fact]
+    public void TheReasonForTooManyFilesSaysThatTheLayersTogetherHoldThemInEveryLanguage()
+    {
+        string[] together = ["together", "zusammen", "juntas", "ensemble", "合わせ"];
+        for (var index = 0; index < locales.Length; index++)
+        {
+            var text = Strings(locales[index])["ImageLoadRefusalTooManyEntries"];
+            Assert.Contains(together[index], text, StringComparison.Ordinal);
+            Assert.Contains("{0}", text, StringComparison.Ordinal);
+        }
+
+        var shown = ImageArchiveRefusalText.For(
+            LocalizationTests.English, new(ImageArchiveRefusal.TooManyEntries, null, "1000000"));
+        Assert.Equal(
+            $"The layers hold more than {1000000L.ToString("N0", CultureInfo.CurrentCulture)} files together, which is more than PodWin accepts.",
+            shown);
+        Assert.DoesNotContain("A layer", shown, StringComparison.Ordinal);
+    }
 
     [Fact]
     public async Task EveryStepKeepsToOneVoiceAtATimeInTheStatusAndTheReason()

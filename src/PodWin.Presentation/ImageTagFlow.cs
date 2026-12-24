@@ -40,6 +40,10 @@ public static class ImageTagFlow
             // The image is no longer in the list, so what was reviewed is not what is there.
             return Stopped(ImageTagOutcomeFactory.PlanStale(exactImageId));
         }
+        // The plan carries the name the way WSLc lists it. The review was about this exact text, so a plan with another text is
+        // not the one that was reviewed, and nothing is sent.
+        if (!string.Equals(plan.TargetReference, reference, StringComparison.Ordinal))
+            return Stopped(ImageTagOutcomeFactory.NotStarted(exactImageId));
 
         var service = new ImageMutationService(port);
         try
@@ -58,4 +62,19 @@ public static class ImageTagFlow
     }
 
     private static ImageTagRun Stopped(ImageMutationExecutionResult result) => new(result, InventoryRefresh.NotRun);
+
+    /// <summary>
+    /// One list read follows a tag that can have gone out, and its failure belongs to the result and not to the tag. A change
+    /// that stopped before WSLc was asked, or found that the image already had the name, leaves the list as it is, and nothing
+    /// reads it again.
+    /// </summary>
+    public static async Task<ImageTagRun> ReadAfterAsync(
+        ImageTagRun run, Func<CancellationToken, Task<InventoryRefresh>> read, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(read);
+        return run.MayHaveChanged
+            ? run with { Refresh = await read(cancellationToken).ConfigureAwait(false) }
+            : run;
+    }
 }

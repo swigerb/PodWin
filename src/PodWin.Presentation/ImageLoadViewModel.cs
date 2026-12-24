@@ -69,8 +69,9 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
     /// and hands it over, and lets go of it on every other way out.
     /// </summary>
     public ImageLoadDialogViewModel CreateDialog(
-        ImageArchivePick pick, RuntimeSession target, ImageLoadDialogPorts ports, CancellationToken lifetime) =>
-        new(strings, pick, target, ports, lifetime);
+        ImageArchivePick pick, RuntimeSession target, ImageLoadDialogPorts ports, CancellationToken lifetime,
+        StepGuard? stepGuard = null) =>
+        new(strings, pick, target, ports, lifetime, stepGuard);
 
     /// <summary>
     /// Runs the load from what the dialog handed over, then reads the list once if WSLc started the load, then shows one result
