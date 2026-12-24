@@ -213,6 +213,8 @@
   <data name="SessionLaunchBusy" xml:space="preserve">
     <value>Une autre action de session est déjà en cours.</value>
   </data>
+  <data name="SessionLaunchDiskCompacting" xml:space="preserve"><value>PodWin compacte actuellement le disque de votre session PodWin. Attendez la fin du compactage ou annulez-le dans la section Stockage.</value></data>
+  <data name="SessionLaunchDiskUnknown" xml:space="preserve"><value>PodWin ne peut pas savoir si Windows travaille encore sur le disque. Redémarrez Windows avant de démarrer la session.</value></data>
   <data name="SessionLaunchNotQualified" xml:space="preserve"><value>Non qualifié sur ce PC. PodWin ne peut pas créer de session PodWin ici ; rien n'a été démarré ni conservé.</value></data>
   <data name="SessionStorageProfileUnavailable" xml:space="preserve">
     <value>Le chemin du profil utilisateur Windows nécessaire au stockage de la session Store conservée n'a pas pu être résolu. PodWin ne peut pas créer ou reconnecter la session PodWin lors de ce lancement.</value>
@@ -541,6 +543,91 @@
   <data name="EnvironmentCapabilityReasonOwner" xml:space="preserve">
     <value>Connectez-vous d'abord à une session PodWin et confirmez qu'elle est en cours d'exécution.</value>
   </data>
+  <data name="EnvironmentStorageHeading.Text" xml:space="preserve"><value>Stockage</value></data>
+  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Espace disque utilisé sur ce PC par la session PodWin et les bacs à sable conservés. La mesure ne fait que lire. Elle ne démarre aucune VM et n'ouvre aucun disque virtuel.</value></data>
+  <data name="EnvironmentStorageMeasure.Content" xml:space="preserve"><value>Mesurer à nouveau</value></data>
+  <data name="EnvironmentStorageCancel.Content" xml:space="preserve"><value>Annuler</value></data>
+  <data name="EnvironmentStorageCancel.AutomationProperties.Name" xml:space="preserve"><value>Annuler la mesure du stockage</value></data>
+  <data name="EnvironmentStorageCompact.Content" xml:space="preserve"><value>Compacter…</value></data>
+  <data name="EnvironmentStorageCompact.AutomationProperties.HelpText" xml:space="preserve"><value>Demande à Windows de restituer l'espace que le disque n'utilise pas. Rien n'est supprimé dans le disque. PodWin affiche d'abord une vérification. Les agents ne peuvent pas demander cette action.</value></data>
+  <data name="EnvironmentStorageCompactCancel.Content" xml:space="preserve"><value>Annuler le compactage</value></data>
+  <data name="EnvironmentStorageCompactCancel.AutomationProperties.Name" xml:space="preserve"><value>Annuler le compactage du disque</value></data>
+  <data name="EnvironmentStorageCompactBar.AutomationProperties.Name" xml:space="preserve"><value>Progression du compactage</value></data>
+  <data name="EnvironmentStorageList.AutomationProperties.Name" xml:space="preserve"><value>Utilisation du stockage</value></data>
+  <data name="StorageSessionTitle" xml:space="preserve"><value>Session PodWin</value></data>
+  <data name="StorageSandboxTitle" xml:space="preserve"><value>Bac à sable {0}</value></data>
+  <data name="StorageSizeUnknown" xml:space="preserve"><value>Non mesuré</value></data>
+  <data name="StorageSizeName" xml:space="preserve"><value>{0} : {1} sur le disque</value></data>
+  <data name="StorageSizeNameUnknown" xml:space="preserve"><value>{0} : taille non mesurée</value></data>
+  <data name="StorageCaptionMaximum" xml:space="preserve"><value>Taille maximale {0}</value></data>
+  <data name="StoragePartial" xml:space="preserve"><value>Une suppression ne s'est pas terminée. Seuls certains fichiers restent.</value></data>
+  <data name="StorageSessionNotPresent" xml:space="preserve"><value>Aucune session PodWin n'est stockée sur ce PC.</value></data>
+  <data name="StorageReasonUnavailable" xml:space="preserve"><value>Le dossier de stockage de la session PodWin est indisponible pour ce lancement, PodWin ne peut donc pas le mesurer.</value></data>
+  <data name="StorageReasonInUse" xml:space="preserve"><value>Un autre programme a ces données ouvertes, PodWin ne peut donc pas lire leur taille.</value></data>
+  <data name="StorageReasonLink" xml:space="preserve"><value>Ce dossier contient un lien. PodWin ne suit jamais les liens, il ne l'a donc pas mesuré.</value></data>
+  <data name="StorageReasonPermissions" xml:space="preserve"><value>Les autorisations de ce dossier diffèrent de celles que PodWin a définies, il ne l'a donc pas mesuré.</value></data>
+  <data name="StorageReasonUnexpectedContent" xml:space="preserve"><value>Ce dossier contient un élément que PodWin n'a pas créé, il ne l'a donc pas mesuré.</value></data>
+  <data name="StorageReasonOwnershipRecord" xml:space="preserve"><value>Ce dossier n'a pas d'enregistrement de propriété PodWin valide, il ne l'a donc pas mesuré.</value></data>
+  <data name="StorageReasonDiskIdentity" xml:space="preserve"><value>Le disque de ce dossier ne correspond pas à son enregistrement de propriété, PodWin ne l'a donc pas mesuré.</value></data>
+  <data name="StorageReasonUnreadable" xml:space="preserve"><value>PodWin n'a pas pu lire ce dossier (0x{0:X8}).</value></data>
+  <data name="StorageTotal" xml:space="preserve"><value>Total {0}</value></data>
+  <data name="StorageTotalAtLeast" xml:space="preserve"><value>Au moins {0} au total.</value></data>
+  <data name="StorageNotMeasuredOne" xml:space="preserve"><value>1 élément n'a pas pu être mesuré.</value></data>
+  <data name="StorageNotMeasuredMany" xml:space="preserve"><value>{0} éléments n'ont pas pu être mesurés.</value></data>
+  <data name="StorageMeasured" xml:space="preserve"><value>Mesuré : {0}</value></data>
+  <data name="StorageNotMeasuredYet" xml:space="preserve"><value>Pas encore mesuré.</value></data>
+  <data name="StorageMeasuring" xml:space="preserve"><value>Mesure en cours…</value></data>
+  <data name="StorageBusyElsewhere" xml:space="preserve"><value>Une autre opération de stockage est en cours. « Mesurer à nouveau » est désactivé jusqu'à sa fin.</value></data>
+  <data name="StorageSandboxesNone" xml:space="preserve"><value>Aucune donnée de bac à sable conservée sur ce PC.</value></data>
+  <data name="StorageSandboxStorageUnavailable" xml:space="preserve"><value>Le dossier de stockage des bacs à sable de PodWin est indisponible pour ce lancement, les bacs à sable conservés ne peuvent donc pas être répertoriés.</value></data>
+  <data name="StorageReadFailedTitle" xml:space="preserve"><value>Le stockage n'a pas pu être mesuré</value></data>
+  <data name="StorageReadFailedNone" xml:space="preserve"><value>PodWin n'a pas pu lire ses dossiers de stockage (0x{0:X8}). Rien n'a été modifié.</value></data>
+  <data name="StorageReadFailedStale" xml:space="preserve"><value>PodWin n'a pas pu lire ses dossiers de stockage (0x{0:X8}). Rien n'a été modifié. Les tailles ci-dessous proviennent de la mesure précédente.</value></data>
+  <data name="StorageMeasureCanceledTitle" xml:space="preserve"><value>Mesure annulée</value></data>
+  <data name="StorageMeasureCanceledNone" xml:space="preserve"><value>Rien n'a été modifié. Aucune taille n'a été mesurée.</value></data>
+  <data name="StorageMeasureCanceledStale" xml:space="preserve"><value>Rien n'a été modifié. Les tailles ci-dessous proviennent de la mesure précédente.</value></data>
+  <data name="StorageCompactName" xml:space="preserve"><value>Compacter le disque {0}</value></data>
+  <data name="StorageCompactTargetSession" xml:space="preserve"><value>de la session PodWin</value></data>
+  <data name="StorageCompactTargetSandbox" xml:space="preserve"><value>du bac à sable {0}</value></data>
+  <data name="StorageCompactOffNotProven" xml:space="preserve"><value>Le compactage d'un disque est désactivé. PodWin ne l'active qu'après l'avoir validé sur un vrai PC, et cela n'a pas encore eu lieu.</value></data>
+  <data name="StorageCompactOffNotStore" xml:space="preserve"><value>Le compactage d'un disque est désactivé. Cette version de PodWin ne le propose pas.</value></data>
+  <data name="StorageCompactOffPcType" xml:space="preserve"><value>Le compactage d'un disque est désactivé. PodWin ne l'a pas encore validé sur ce type de PC.</value></data>
+  <data name="StorageCompactOffWindowsBuild" xml:space="preserve"><value>Le compactage d'un disque est désactivé. PodWin ne l'a pas encore validé sur cette build de Windows.</value></data>
+  <data name="StorageCompactOffSdk" xml:space="preserve"><value>Le compactage d'un disque est désactivé. PodWin ne l'a pas encore validé avec cette version du SDK WSLc.</value></data>
+  <data name="StorageCompactChecking" xml:space="preserve"><value>Vérification du disque {0}…</value></data>
+  <data name="StorageCompactRunning" xml:space="preserve"><value>Compactage du disque {0}…</value></data>
+  <data name="StorageCompactRunningPercent" xml:space="preserve"><value>Compactage du disque {0}… {1} %</value></data>
+  <data name="StorageCompactCanceling" xml:space="preserve"><value>Annulation… Windows met fin au compactage, et le disque conserve ses données.</value></data>
+  <data name="StorageCompactTitle" xml:space="preserve"><value>Compacter le disque {0} ?</value></data>
+  <data name="StorageCompactFieldDisk" xml:space="preserve"><value>Disque</value></data>
+  <data name="StorageCompactFieldSize" xml:space="preserve"><value>Taille sur le disque maintenant</value></data>
+  <data name="StorageCompactExplanation" xml:space="preserve"><value>PodWin demande à Windows de restituer l'espace que ce disque n'utilise plus. Windows ne peut libérer que les parties du disque qui ne contiennent que des zéros : le disque peut donc beaucoup diminuer, un peu, ou pas du tout. Rien n'est supprimé dans le disque, et il s'ouvre comme avant. PodWin ne met fin à rien pour cela. La session doit rester déconnectée. Cela peut prendre quelques minutes, et vous pouvez l'annuler : Windows y met alors fin sans risque, et vous pourrez le relancer plus tard. Le fichier d'échange (swap) n'est pas modifié. PodWin n'a pas besoin de droits d'administrateur. Les agents ne peuvent pas demander cette action.</value></data>
+  <data name="StorageCompactPrimary" xml:space="preserve"><value>Compacter</value></data>
+  <data name="StorageCompactFreedTitle" xml:space="preserve"><value>Disque compacté</value></data>
+  <data name="StorageCompactFreedDetail" xml:space="preserve"><value>Le disque {0} occupait {1} sur le disque avant et en occupe {2} maintenant. PodWin a libéré {3}. Rien n'a été supprimé dans le disque.</value></data>
+  <data name="StorageCompactNothingTitle" xml:space="preserve"><value>Rien n'a pu être libéré</value></data>
+  <data name="StorageCompactNothingDetail" xml:space="preserve"><value>Le disque {0} occupe toujours {1} sur le disque. Windows n'a trouvé aucun espace inutilisé à restituer. Rien n'a été supprimé dans le disque.</value></data>
+  <data name="StorageCompactCanceledTitle" xml:space="preserve"><value>Compactage annulé</value></data>
+  <data name="StorageCompactDeclinedDetail" xml:space="preserve"><value>Rien n'a été modifié.</value></data>
+  <data name="StorageCompactCanceledDetail" xml:space="preserve"><value>Rien n'a été perdu, et le disque {0} s'ouvre comme avant. Il occupait {1} sur le disque avant et en occupe {2} maintenant. Vous pouvez relancer le compactage.</value></data>
+  <data name="StorageCompactCanceledUnchanged" xml:space="preserve"><value>Rien n'a été perdu, et le disque {0} s'ouvre comme avant. Il occupe toujours {1} sur le disque. Vous pouvez relancer le compactage.</value></data>
+  <data name="StorageCompactUnknownTitle" xml:space="preserve"><value>Résultat du compactage inconnu</value></data>
+  <data name="StorageCompactUnknownDetail" xml:space="preserve"><value>PodWin n'a pas pu savoir si Windows a terminé. Le disque conserve ses données. Mesurez à nouveau.</value></data>
+  <data name="StorageCompactFailedTitle" xml:space="preserve"><value>Le compactage ne s'est pas terminé</value></data>
+  <data name="StorageCompactFailedDetail" xml:space="preserve"><value>Windows a interrompu le compactage du disque {0} (0x{1:X8}). Rien n'a été perdu, et le disque s'ouvre comme avant. Il occupait {2} sur le disque avant et en occupe {3} maintenant. Vous pouvez réessayer.</value></data>
+  <data name="StorageCompactUnexpectedDetail" xml:space="preserve"><value>PodWin n'a pas pu compacter le disque {0} (0x{1:X8}). Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedTitle" xml:space="preserve"><value>PodWin n'a pas compacté le disque</value></data>
+  <data name="StorageCompactRefusedSessionHeld" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car PodWin détient encore la session. Fermez PodWin, rouvrez-le et compactez avant de vous connecter. Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedLive" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car il est encore actif dans ce lancement. Compactez-le après sa destruction ou après le redémarrage de PodWin. Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedInUse" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car quelque chose l'utilise. Fermez les autres fenêtres PodWin et les programmes qui l'utilisent, attendez un moment et réessayez. Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedRegistered" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car WSLc le répertorie toujours. Attendez un moment et réessayez. S'il reste répertorié, consultez Dépannage. Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedRegistrationUnknown" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car il n'a pas pu confirmer auprès de WSLc que rien ne l'utilise. Vérifiez que WSLc est installé et fonctionne, puis réessayez. Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedNotFound" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car il n'est plus sur ce PC. Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedNoDisk" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car il n'y a aucun disque à compacter. Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedUnverifiable" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car il ne peut pas vérifier que les données sont les siennes. Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedStorageUnavailable" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car son dossier de stockage n'est pas disponible pour ce lancement. Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedChanged" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car le disque a changé après sa mesure par PodWin. Mesurez à nouveau et vérifiez-le. Rien n'a été modifié.</value></data>
+  <data name="StorageCompactRefusedUnreadable" xml:space="preserve"><value>PodWin n'a pas compacté le disque {0}, car il n'a pas pu lire le disque (0x{1:X8}). Rien n'a été modifié.</value></data>
   <data name="ComposeUnavailableTitle" xml:space="preserve">
     <value>Exécution Compose indisponible</value>
     <comment>Informational notice title; do not imply execution is available.</comment>
@@ -2495,6 +2582,39 @@ Aucun conteneur ne sera créé, démarré, arrêté ou supprimé. Si une étape 
   <data name="AgentSandboxesRetainedList.AutomationProperties.Name" xml:space="preserve">
     <value>Données de bac à sable conservées</value>
   </data>
+  <data name="AgentSandboxesRetainedSelectAll.Content" xml:space="preserve">
+    <value>Tout sélectionner</value>
+  </data>
+  <data name="AgentSandboxesRetainedSelectAll.AutomationProperties.Name" xml:space="preserve">
+    <value>Tout sélectionner : données de bac à sable conservées que PodWin peut supprimer</value>
+  </data>
+  <data name="AgentSandboxesRetainedClearSelection.Content" xml:space="preserve">
+    <value>Effacer la sélection</value>
+  </data>
+  <data name="AgentSandboxesRetainedClearSelection.AutomationProperties.Name" xml:space="preserve">
+    <value>Effacer la sélection des données de bac à sable conservées</value>
+  </data>
+  <data name="AgentSandboxesRetainedRemoveSelected.Content" xml:space="preserve">
+    <value>Supprimer la sélection…</value>
+  </data>
+  <data name="AgentSandboxesRetainedRemoveSelected.AutomationProperties.Name" xml:space="preserve">
+    <value>Supprimer la sélection de données de bac à sable conservées</value>
+  </data>
+  <data name="AgentSandboxesRetainedRemoveSelected.AutomationProperties.HelpText" xml:space="preserve">
+    <value>Supprime les fichiers définitivement. PodWin vous demande d'abord de confirmer. Les agents ne peuvent pas le demander.</value>
+  </data>
+  <data name="AgentSandboxesRetainedBatchCancel.Content" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="AgentSandboxesRetainedBatchCancel.AutomationProperties.Name" xml:space="preserve">
+    <value>Annuler la suppression des données de bac à sable conservées sélectionnées</value>
+  </data>
+  <data name="AgentSandboxesRetainedResultsHeading.Text" xml:space="preserve">
+    <value>Résultats de la suppression</value>
+  </data>
+  <data name="AgentSandboxesRetainedResults.AutomationProperties.Name" xml:space="preserve">
+    <value>Résultats de la suppression des données de bac à sable conservées</value>
+  </data>
   <data name="RetainedSandboxRemoveLabel.Text" xml:space="preserve">
     <value>Supprimer les données conservées</value>
   </data>
@@ -2702,6 +2822,88 @@ Aucun conteneur ne sera créé, démarré, arrêté ou supprimé. Si une étape 
   </data>
   <data name="RetainedSandboxRefusedStorageUnavailable" xml:space="preserve">
     <value>Le dossier de stockage des bacs à sable de PodWin n'est pas disponible lors de ce lancement, donc rien n'a été supprimé.</value>
+  </data>
+  <data name="RetainedSandboxSelectName" xml:space="preserve">
+    <value>Sélectionner les données conservées du bac à sable {0}</value>
+    <comment>Accessible name of the check box on a retained sandbox card. {0} is the full sandbox GUID in D format.</comment>
+  </data>
+  <data name="RetainedSandboxSelectedNone" xml:space="preserve">
+    <value>Aucun bac à sable sélectionné.</value>
+  </data>
+  <data name="RetainedSandboxSelectedOne" xml:space="preserve">
+    <value>1 bac à sable sélectionné.</value>
+  </data>
+  <data name="RetainedSandboxSelectedMany" xml:space="preserve">
+    <value>{0} bacs à sable sélectionnés.</value>
+    <comment>{0} is the number of selected sandboxes.</comment>
+  </data>
+  <data name="RetainedSandboxLeftOutOne" xml:space="preserve">
+    <value>1 bac à sable a été exclu. PodWin ne peut pas le supprimer pour le moment.</value>
+  </data>
+  <data name="RetainedSandboxLeftOutMany" xml:space="preserve">
+    <value>{0} bacs à sable ont été exclus. PodWin ne peut pas les supprimer pour le moment.</value>
+    <comment>{0} is the number of sandboxes that Select all left out.</comment>
+  </data>
+  <data name="RetainedSandboxBatchChecking" xml:space="preserve">
+    <value>Vérification des bacs à sable sélectionnés…</value>
+  </data>
+  <data name="RetainedSandboxBatchProgress" xml:space="preserve">
+    <value>Suppression du bac à sable {0} sur {1}.</value>
+    <comment>{0} is the position of the sandbox that is being removed; {1} is how many PodWin removes.</comment>
+  </data>
+  <data name="RetainedSandboxBatchStopping" xml:space="preserve">
+    <value>Arrêt après le bac à sable en cours de suppression…</value>
+  </data>
+  <data name="RetainedSandboxBatchTitleOne" xml:space="preserve">
+    <value>Supprimer définitivement les données conservées de 1 bac à sable ?</value>
+  </data>
+  <data name="RetainedSandboxBatchTitleMany" xml:space="preserve">
+    <value>Supprimer définitivement les données conservées de {0} bacs à sable ?</value>
+    <comment>{0} is the number of sandboxes in the review.</comment>
+  </data>
+  <data name="RetainedSandboxBatchFieldSandbox" xml:space="preserve">
+    <value>Bac à sable {0}</value>
+    <comment>{0} is the first eight hexadecimal characters of the compact sandbox ID.</comment>
+  </data>
+  <data name="RetainedSandboxBatchFieldTotal" xml:space="preserve">
+    <value>Espace disque total</value>
+  </data>
+  <data name="RetainedSandboxBatchItemDetail" xml:space="preserve">
+    <value>Espace disque {0}. Dernière utilisation : {1}.</value>
+    <comment>{0} is the formatted disk space with its exact byte count; {1} is the localized local date and time, or "Not recorded".</comment>
+  </data>
+  <data name="RetainedSandboxBatchExplanation" xml:space="preserve">
+    <value>PodWin supprimera définitivement uniquement les fichiers répertoriés ci-dessus, puis le dossier de chaque bac à sable, l'un après l'autre. Ils ne sont pas placés dans la Corbeille et cette action est irréversible. Juste avant la suppression de chacun, PodWin vérifie à nouveau qu'il a créé ces données, que rien ne les utilise et que WSLc ne répertorie plus le bac à sable. Un bac à sable qui échoue à une vérification est ignoré, et PodWin poursuit avec les autres. Votre session PodWin, les autres bacs à sable et le dossier de stockage des bacs à sable lui-même ne sont pas modifiés. Les agents ne peuvent pas demander cette action. Pendant la suppression, vous pouvez annuler. PodWin s'arrête alors après le bac à sable en cours de suppression.</value>
+  </data>
+  <data name="RetainedSandboxBatchNothingToRemove" xml:space="preserve">
+    <value>Aucun des bacs à sable sélectionnés ne peut être supprimé pour le moment. Consultez les résultats ci-dessous.</value>
+  </data>
+  <data name="RetainedSandboxBatchFailed" xml:space="preserve">
+    <value>La suppression des bacs à sable sélectionnés s'est arrêtée sur une erreur (0x{0:X8}). Actualisez les données conservées pour voir ce qui reste.</value>
+    <comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment>
+  </data>
+  <data name="RetainedSandboxBatchResultSkipped" xml:space="preserve">
+    <value>Le bac à sable {0} n'a pas été supprimé, car vous avez annulé.</value>
+    <comment>{0} is the short sandbox ID.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedAllOne" xml:space="preserve">
+    <value>1 bac à sable supprimé. PodWin a vérifié que {0} ont été supprimés.</value>
+    <comment>{0} is the verified size that was removed.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedAllMany" xml:space="preserve">
+    <value>{0} bacs à sable supprimés. PodWin a vérifié que {1} ont été supprimés.</value>
+    <comment>{0} is the number of removed sandboxes; {1} is the verified size that was removed.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedSome" xml:space="preserve">
+    <value>{0} bacs à sable sur {1} supprimés. PodWin a vérifié que {2} ont été supprimés au total. Les autres n'ont pas été entièrement supprimés. Consultez les résultats ci-dessous.</value>
+    <comment>{0} is the number of removed sandboxes; {1} is the number that was selected; {2} is the verified size that was removed.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedPartialOnly" xml:space="preserve">
+    <value>Aucun bac à sable n'a été entièrement supprimé. PodWin a vérifié que {0} ont été supprimés. Consultez les résultats ci-dessous.</value>
+    <comment>{0} is the verified size that was removed.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedNothing" xml:space="preserve">
+    <value>Rien n'a été supprimé. Consultez les résultats ci-dessous.</value>
   </data>
   <data name="RetainedSandboxCheckFailed" xml:space="preserve">
     <value>PodWin n'a pas pu vérifier les données conservées pour le bac à sable {0} (0x{1:X8}). Rien n'a été supprimé.</value>
@@ -7472,12 +7674,90 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="SandboxDestinationAddWildcardPrimary" xml:space="preserve">
     <value>Autoriser le caractère générique</value>
   </data>
+  <data name="SandboxPresetsHeading.Text" xml:space="preserve"><value>Préréglages</value></data>
+  <data name="SandboxPresetsList.AutomationProperties.Name" xml:space="preserve"><value>Préréglages de destinations</value></data>
+  <data name="SandboxPresetRowName.Text" xml:space="preserve"><value>Nom du préréglage</value></data>
+  <data name="SandboxPresetRowState.Text" xml:space="preserve"><value>État du préréglage</value></data>
+  <data name="SandboxPresetRowDescription.Text" xml:space="preserve"><value>Description du préréglage</value></data>
+  <data name="SandboxPresetNameDenyAll" xml:space="preserve"><value>Tout refuser</value></data>
+  <data name="SandboxPresetNamePackageRegistries" xml:space="preserve"><value>Registres de paquets uniquement</value></data>
+  <data name="SandboxPresetNameGitHubDocs" xml:space="preserve"><value>GitHub + Docs</value></data>
+  <data name="SandboxPresetNameCustom" xml:space="preserve"><value>Hôtes approuvés personnalisés</value></data>
+  <data name="SandboxPresetDescriptionDenyAll" xml:space="preserve"><value>Rien n'est autorisé. C'est le réglage par défaut.</value></data>
+  <data name="SandboxPresetDescriptionPackageRegistries" xml:space="preserve"><value>{0} hôtes exacts pour npm, PyPI, NuGet et crates.io.</value></data>
+  <data name="SandboxPresetDescriptionGitHubDocs" xml:space="preserve"><value>{0} hôtes exacts pour GitHub et des sites de documentation.</value></data>
+  <data name="SandboxPresetDescriptionCustom" xml:space="preserve"><value>Hôtes que vous ajoutez un par un, ci-dessous.</value></data>
+  <data name="SandboxPresetStateCurrent" xml:space="preserve"><value>Actuel</value></data>
+  <data name="SandboxPresetStateChanged" xml:space="preserve"><value>Actuel, nouvelle liste disponible</value></data>
+  <data name="SandboxPresetActionDenyAll" xml:space="preserve"><value>Tout refuser</value></data>
+  <data name="SandboxPresetActionReview" xml:space="preserve"><value>Examiner et autoriser</value></data>
+  <data name="SandboxPresetActionDenyAllName" xml:space="preserve"><value>Tout refuser pour les nouveaux bacs à sable d'agent</value></data>
+  <data name="SandboxPresetActionReviewName" xml:space="preserve"><value>Examiner et autoriser {0}</value></data>
+  <data name="SandboxPresetUpdateNoticeTitle" xml:space="preserve"><value>La liste « {0} » a changé</value></data>
+  <data name="SandboxPresetUpdateNoticeMessage" xml:space="preserve"><value>Cette version de PodWin indique {0} destinations. Votre liste enregistrée ({1}) reste en vigueur tant que vous n'autorisez pas la nouvelle liste.</value></data>
+  <data name="SandboxPresetUpdateReview.Content" xml:space="preserve"><value>Examiner la nouvelle liste</value></data>
+  <data name="SandboxPresetUpdateReviewName" xml:space="preserve"><value>Examiner la nouvelle liste : {0}</value></data>
+  <data name="SandboxDestinationsRunningNote.Text" xml:space="preserve"><value>Les modifications s'appliquent aux nouveaux bacs à sable. Un bac à sable en cours d'exécution conserve ses destinations jusqu'à son arrêt.</value></data>
+  <data name="SandboxPresetAllowed" xml:space="preserve"><value>{0} est autorisé pour les nouveaux bacs à sable d'agent. Les bacs à sable en cours d'exécution conservent leurs destinations jusqu'à leur arrêt.</value></data>
+  <data name="SandboxPresetDenyAllDone" xml:space="preserve"><value>Rien n'est autorisé pour les nouveaux bacs à sable d'agent. Les bacs à sable en cours d'exécution conservent leurs destinations jusqu'à leur arrêt.</value></data>
+  <data name="SandboxPresetCanceled" xml:space="preserve"><value>Rien n'a été modifié.</value></data>
+  <data name="SandboxPresetChangedMeanwhile" xml:space="preserve"><value>Vos destinations ont changé pendant votre examen. Rien n'a été modifié.</value></data>
+  <data name="SandboxPresetConsentTitle" xml:space="preserve"><value>Autoriser les bacs à sable d'agent à accéder aux destinations de « {0} » ?</value></data>
+  <data name="SandboxPresetUpdateTitle" xml:space="preserve"><value>Autoriser la nouvelle liste « {0} » ?</value></data>
+  <data name="SandboxPresetHostsHeading" xml:space="preserve"><value>Destinations à autoriser ({0})</value></data>
+  <data name="SandboxPresetFieldPreset" xml:space="preserve"><value>Préréglage</value></data>
+  <data name="SandboxPresetFieldReplaces" xml:space="preserve"><value>Remplace</value></data>
+  <data name="SandboxPresetValueReplaces" xml:space="preserve"><value>Vos destinations actuelles ({0})</value></data>
+  <data name="SandboxPresetFieldSaved" xml:space="preserve"><value>Liste enregistrée</value></data>
+  <data name="SandboxPresetValueSaved" xml:space="preserve"><value>Vos destinations enregistrées ({0}). Elles restent en vigueur tant que vous n'autorisez pas la nouvelle liste.</value></data>
+  <data name="SandboxPresetFieldRemoved" xml:space="preserve"><value>N'y figurent plus</value></data>
+  <data name="SandboxPresetMarkNew" xml:space="preserve"><value>Nouveau dans cette liste</value></data>
+  <data name="SandboxPresetExplanation" xml:space="preserve"><value>Les programmes des nouveaux bacs à sable d'agent pourront échanger des données avec ces destinations par l'intermédiaire de PodWin. PodWin vérifie chaque nom d'hôte et le nom de serveur TLS, résout le nom sur ce PC et refuse les adresses privées, de bouclage et les autres adresses non publiques. Tout ce qu'un bac à sable peut lire pourrait y être envoyé. Les bacs à sable en cours d'exécution conservent leurs destinations jusqu'à leur arrêt. Les agents ne peuvent pas ajouter de destinations ; vous êtes la seule personne à pouvoir le faire.</value></data>
+  <data name="SandboxPresetConsentPrimary" xml:space="preserve"><value>Autoriser ces destinations</value></data>
+  <data name="SandboxPresetUpdatePrimary" xml:space="preserve"><value>Autoriser la nouvelle liste</value></data>
+  <data name="SandboxPresetDescriptionCustomKept" xml:space="preserve"><value>Hôtes que vous ajoutez un par un, ci-dessous. Votre liste enregistrée ({0}) n'est pas autorisée pour le moment.</value></data>
+  <data name="SandboxCustomConsentTitle" xml:space="preserve"><value>Autoriser les bacs à sable d'agent à accéder à vos destinations enregistrées ?</value></data>
+  <data name="SandboxCustomWildcardNote" xml:space="preserve"><value>Les entrées qui commencent par *. autorisent tous les sous-domaines de ce domaine, y compris des noms créés ultérieurement par quiconque le contrôle. N'autorisez-les que si vous faites confiance à toutes les personnes qui peuvent publier sous ces domaines.</value></data>
+  <data name="SandboxDestinationErrorFullSaved" xml:space="preserve"><value>Vos destinations autorisées et enregistrées atteignent ensemble la limite de {0}. Examinez et autorisez votre liste enregistrée, puis supprimez ce dont vous n'avez pas besoin.</value></data>
+  <data name="SandboxDestinationErrorFullSavedCustom" xml:space="preserve"><value>Vos destinations autorisées et enregistrées atteignent ensemble la limite de {0}. Choisissez Tout refuser, examinez ensuite votre liste enregistrée, puis supprimez ce dont vous n'avez pas besoin.</value></data>
+  <data name="AgentSandboxQualifierDestinations" xml:space="preserve"><value>PodWin ne laisse un bac à sable joindre que les destinations que vous avez autorisées et approuvées, par son propre relais. Sa mise en application n'a pas été qualifiée de manière indépendante et PodWin ne revendique aucune sécurité réseau.</value></data>
+  <data name="AboutNotesAgentBodyDestinations.Text" xml:space="preserve"><value>Le MCP pour agents est disponible. Il s'active sur demande à chaque lancement et nécessite un consentement distinct pour chaque opération. Un conteneur de bac à sable n'a pas de réseau propre. PodWin ne lui laisse joindre que les destinations que vous avez autorisées dans Paramètres et approuvées pour ce bac à sable, par son propre relais. L'isolement n'a pas été qualifié de manière indépendante. La mesure des jetons et la récupération d'espace disque ne sont pas disponibles. La destruction supprime le conteneur mais conserve son stockage de session. Pour supprimer le stockage conservé d'un bac à sable arrêté, utilisez Supprimer les données conservées sur la page Bacs à sable d'agent.</value></data>
+  <data name="ConsentReadToEndHint" xml:space="preserve"><value>Faites défiler ce texte jusqu'à la fin pour activer « {0} ». Au clavier, appuyez sur Tab pour atteindre le texte, puis sur Fin. Annuler est toujours disponible.</value></data>
+  <data name="ConsentReadToEndDone" xml:space="preserve"><value>Vous avez atteint la fin du texte. « {0} » est maintenant disponible.</value></data>
+  <data name="AgentSandboxSettingsDisclosureDestinations.Text" xml:space="preserve"><value>Activez MCP à chaque lancement dans Bacs à sable d'agent (Ctrl+6) ; les préférences enregistrées ne démarrent jamais un écouteur et n'accordent jamais de consentement. PodWin ne laisse les nouveaux bacs à sable joindre que les destinations que vous autorisez ci-dessous.</value></data>
+  <data name="AgentSandboxHostsHeading" xml:space="preserve"><value>Destinations réseau</value></data>
+  <data name="AgentSandboxHostAllowed" xml:space="preserve"><value>Autorisé par vous</value></data>
+  <data name="AgentSandboxHostNotAllowed" xml:space="preserve"><value>Non autorisé</value></data>
+  <data name="AgentSandboxHostsNone" xml:space="preserve"><value>Aucun réseau</value></data>
+  <data name="AgentSandboxHostsNotAllowedNote" xml:space="preserve"><value>L'approbation n'ajoute jamais d'hôtes non autorisés. Le bac à sable démarre sans eux.</value></data>
+  <data name="AgentSandboxHostRowName" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="AgentSandboxAuthorizeCreateNoteDestinations" xml:space="preserve"><value>La création extrait cette image de son registre vers une nouvelle session WSLc privée et démarre un conteneur. Le conteneur n'a pas de réseau propre. {0}</value></data>
+  <data name="AgentSandboxAuthorizeCreateNetworkNoteDestinations" xml:space="preserve"><value>Il s'agit d'une demande d'agent, et non du consentement de l'utilisateur. Si vous approuvez, PodWin permet aux programmes de ce bac à sable d'envoyer des données aux destinations autorisées ci-dessus, via HTTPS sur le port 443. PodWin n'autorise aucune autre destination.</value></data>
+  <data name="AgentSandboxesCapabilityDestinations" xml:space="preserve"><value>Les commandes s'exécutent dans un conteneur de session WSLc privé. La mesure des jetons et la récupération d'espace disque ne sont pas disponibles dans le SDK épinglé. L'isolement n'a pas été qualifié de manière indépendante ; aucun isolement sécurisé ni aucun octet récupéré ne sont revendiqués.</value></data>
+  <data name="AgentSandboxNetworkOff" xml:space="preserve"><value>Réseau : désactivé</value></data>
+  <data name="AgentSandboxNetworkUnknown" xml:space="preserve"><value>Réseau : inconnu</value></data>
+  <data name="AgentSandboxNetworkHostsSingular" xml:space="preserve"><value>Réseau : {0}, 1 destination</value></data>
+  <data name="AgentSandboxNetworkHostsPlural" xml:space="preserve"><value>Réseau : {0}, {1} destinations</value></data>
+  <data name="AgentSandboxNetworkHostsSubset" xml:space="preserve"><value>Réseau : {0}, {1} sur {2} destinations</value></data>
+  <data name="AgentSandboxNetworkStarting" xml:space="preserve"><value>{0} (démarrage)</value></data>
+  <data name="AgentSandboxNetworkStopped" xml:space="preserve"><value>{0} (arrêté)</value></data>
+  <data name="AgentSandboxNetworkFailed" xml:space="preserve"><value>{0} (indisponible)</value></data>
+  <data name="AgentSandboxNetworkRefusedSingular" xml:space="preserve"><value>1 connexion refusée</value></data>
+  <data name="AgentSandboxNetworkRefusedPlural" xml:space="preserve"><value>{0} connexions refusées</value></data>
+  <data name="AgentSandboxNetworkRefusedUnknown" xml:space="preserve"><value>connexions refusées : inconnu</value></data>
+  <data name="AgentSandboxNetworkShow.Header" xml:space="preserve"><value>Afficher les destinations</value></data>
+  <data name="AgentSandboxNetworkShowName" xml:space="preserve"><value>Afficher les destinations : bac à sable {0}</value></data>
+  <data name="AgentSandboxNetworkListTitle" xml:space="preserve"><value>Destinations de ce bac à sable</value></data>
+  <data name="AgentSandboxNetworkListNote" xml:space="preserve"><value>Cette liste reste inchangée tant que le bac à sable s'exécute. Les modifications dans Paramètres s'appliquent aux nouveaux bacs à sable.</value></data>
   <data name="HumanSandboxTrialReady" xml:space="preserve"><value>Prêt à exécuter l'essai limité en bac à sable.</value></data>
   <data name="HumanSandboxTrialUnavailable" xml:space="preserve"><value>L'essai en bac à sable lancé par l'utilisateur n'est pas disponible, car ce canal ou la voie d'admission explicite pour les utilisateurs n'est pas disponible.</value></data>
   <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>Sélectionnez une balise ou un condensat de référentiel d'image pouvant être extrait. Un ID d'image local n'est pas une référence d'extraction.</value></data>
   <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>L'essai en bac à sable a été annulé. Rien n'a été créé ni exécuté.</value></data>
   <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>Une autre opération de bac à sable ou un nettoyage des données conservées utilise encore l'unique emplacement de bac à sable. Réessayez plus tard.</value></data>
   <data name="HumanSandboxTrialSlotHeld" xml:space="preserve"><value>Le bac à sable du dernier essai occupe encore l'unique emplacement de bac à sable. Fermez PodWin pour le libérer, puis relancez l'essai. Le stockage du bac à sable reste sur ce PC. Après avoir fermé puis rouvert PodWin, vous pouvez supprimer ce stockage sous Bacs à sable d'agent &gt; Données de bac à sable conservées.</value></data>
+  <data name="HumanSandboxTrialFieldClosesFirst" xml:space="preserve"><value>Fermé d'abord</value></data>
+  <data name="HumanSandboxTrialValueClosesFirst" xml:space="preserve"><value>Bac à sable arrêté {0}. Son stockage reste sur ce PC. Vous pouvez le supprimer sous Bacs à sable d'agent &gt; Données de bac à sable conservées.</value><comment>{0} is the first eight characters of the sandbox ID, as the list of retained sandbox data shows it. The names of the page and its section are the ones that the page has.</comment></data>
+  <data name="HumanSandboxTrialReleaseFailed" xml:space="preserve"><value>PodWin n'a pas pu fermer le bac à sable du dernier essai, donc le nouvel essai n'a pas démarré.</value></data>
   <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>L'essai en bac à sable n'est pas disponible, car la fonctionnalité d'exécution ou d'application des règles réseau requise n'est pas qualifiée.</value></data>
   <data name="HumanSandboxTrialHostNotChecked" xml:space="preserve"><value>L'essai en bac à sable n'a pas encore été vérifié sur {0} avec Windows build {1}.</value><comment>{0} is the processor type, x64 or ARM64. {1} is the Windows build number.</comment></data>
   <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>La durée de vie du bac à sable a expiré.</value></data>
@@ -7542,8 +7822,10 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="HumanSandboxTrialStop.AutomationProperties.Name" xml:space="preserve"><value>Arrêter le bac à sable</value></data>
   <data name="HumanSandboxTrialStop.AccessKey" xml:space="preserve"><value>S</value></data>
   <data name="HumanSandboxTrialStopProgress.AutomationProperties.Name" xml:space="preserve"><value>Arrêt du bac à sable en cours</value></data>
-  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>Essayer en bac à sable</value></data>
-  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>Essayer en bac à sable</value></data>
+  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>Essayer en bac à sable…</value></data>
+  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>Essayer en bac à sable…</value></data>
+  <data name="ImagePickerTryInSandbox.Content" xml:space="preserve"><value>Essayer en bac à sable…</value></data>
+  <data name="ImagePickerTrialName" xml:space="preserve"><value>Essayer en bac à sable : {0}</value><comment>The name that assistive technology reads for the link under a starter in the Pull image dialog. {0} is the name of the starter. The visible text of the link is ImagePickerTryInSandbox.Content, and the name keeps its words, so that a person who speaks the visible text reaches it.</comment></data>
   <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Résolution de la référence d'extraction exacte avant l'essai.</value></data>
   <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>Un essai en bac à sable est déjà en cours. Attendez son résultat avant d'en lancer un autre.</value></data>
   <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>Aucune référence d'image pouvant être extraite n'est disponible.</value></data>

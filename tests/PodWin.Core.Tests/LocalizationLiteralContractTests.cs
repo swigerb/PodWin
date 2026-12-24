@@ -220,6 +220,7 @@ public sealed class LocalizationLiteralContractTests
             @"src\PodWin.Presentation\ImagePickerModels.cs|ImagePickerPill_",
             @"src\PodWin.Presentation\ImagePickerModels.cs|ImagePickerRow_",
             @"src\PodWin.Presentation\ImagePickerModels.cs|ImagePickerPin_",
+            @"src\PodWin.Presentation\ImagePickerModels.cs|ImagePickerTrial_",
             @"src\PodWin.Presentation\ImageDetailsViewModel.cs|Id",
             @"src\PodWin.Presentation\ImageDetailsViewModel.cs|Tags",
             @"src\PodWin.Presentation\ImageDetailsViewModel.cs|Digests",

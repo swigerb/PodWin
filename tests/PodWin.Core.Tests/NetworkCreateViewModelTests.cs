@@ -873,11 +873,14 @@ public sealed class NetworkCreateViewModelTests
         Assert.Single(shown);
     }
 
+    // A filter that was already there when the result appeared is cleared, as it is when the list is read at once: the person
+    // has not changed anything since, so the new row must not stay hidden.
     [Fact]
-    public async Task TheReadThatSettlesACreateClearsAFilterThatHidesTheNewRow()
+    public async Task TheReadThatSettlesACreateClearsAFilterThatWasThereBeforeTheResultAndHidesTheNewRow()
     {
         var clock = new Clock();
         var model = ReadyModel(clock, "alpha");
+        model.SearchText = "alpha";
         NetworkListItem? shown = null;
         model.CreatedRowShown += (_, row) => shown = row;
         await model.CreateAsync(
@@ -886,7 +889,6 @@ public sealed class NetworkCreateViewModelTests
             (_, _, _) => Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.Succeeded, false, "beta")),
             _ => throw new IOException("Inventory refresh failed."),
             capable, default);
-        model.SearchText = "alpha";
 
         clock.Advance();
         await model.RefreshAsync(capable, new Consent(true), (_, _, _) => Task.FromResult(Inventory("alpha", "beta")), default);
@@ -926,6 +928,47 @@ public sealed class NetworkCreateViewModelTests
         clock.Advance();
         await model.RefreshAsync(capable, new Consent(true), (_, _, _) => Task.FromResult(Inventory("alpha", "gamma")), default);
         Assert.Equal(0, shown);
+    }
+
+    // After a late list the person may filter or sort before they press Refresh. The read that settles the result then takes
+    // nothing back from them: it clears no filter and moves no list. The result still says what the list shows.
+    [Theory]
+    [InlineData("filter")]
+    [InlineData("sort")]
+    [InlineData("neither")]
+    public async Task APersonWhoFiltersOrSortsAfterALateListIsNotMovedByTheReadThatSettlesTheResult(string change)
+    {
+        var clock = new Clock();
+        var model = ReadyModel(clock, "alpha");
+        var shown = new List<NetworkListItem>();
+        model.CreatedRowShown += (_, row) => shown.Add(row);
+        await model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.Succeeded, false, "beta")),
+            _ => Task.FromResult(Inventory("alpha")),
+            capable, default);
+        Assert.Equal("Network beta created. The list doesn't show it yet.", model.Outcome.Title);
+        if (change == "filter")
+            model.SearchText = "alpha";
+        else if (change == "sort")
+            model.SortIndex = 1;
+
+        clock.Advance();
+        await model.RefreshAsync(capable, new Consent(true), (_, _, _) => Task.FromResult(Inventory("alpha", "beta")), default);
+
+        Assert.Equal(new(OutcomeSeverity.Success, "Network beta created", "Inventory refreshed.", false), model.Outcome.Current);
+        if (change == "neither")
+        {
+            Assert.Equal("beta", Assert.Single(shown).Name);
+            return;
+        }
+
+        Assert.Empty(shown);
+        Assert.Equal(change == "filter" ? "alpha" : "", model.SearchText);
+        Assert.Equal(change == "sort" ? 1 : 0, model.SortIndex);
+        string[] visible = change == "filter" ? ["alpha"] : ["beta", "alpha"];
+        Assert.Equal(visible, model.Items.Select(row => row.Name));
     }
 
     [Theory]

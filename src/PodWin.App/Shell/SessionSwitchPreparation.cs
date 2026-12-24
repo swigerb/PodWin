@@ -34,14 +34,19 @@ internal sealed class SessionSwitchPreparation(
                     throw new SessionSwitchPrepareException(sessionFlow.StatusText);
                 sessionFlow.AuthorizeConsolidatedConnect();
                 var created = await sessionFlow.CreateAsync(request, Reviewed, cancellationToken);
+                // PodWin began to compact the disk of its session after the review. Nothing was asked or opened.
+                if (created == SessionLaunchFlowState.DiskCompacting)
+                    throw new SessionSwitchPrepareException(sessionFlow.StartBlockedText);
                 await OwnedSessionCreateCompletionPolicy.CompleteAsync(
                     created, false, () => keepOwnedSession(request, cancellationToken),
                     () => Task.CompletedTask, () => { }, cancellationToken);
                 break;
             case SessionSwitchPlan.Reopen:
                 sessionFlow.AuthorizeConsolidatedConnect();
-                await sessionFlow.ReconnectAsync(
+                var reopened = await sessionFlow.ReconnectAsync(
                     review.Settings ?? throw new InvalidOperationException(), Reviewed, cancellationToken);
+                if (reopened == SessionLaunchFlowState.DiskCompacting)
+                    throw new SessionSwitchPrepareException(sessionFlow.StartBlockedText);
                 break;
             case SessionSwitchPlan.Check:
                 sessionFlow.AuthorizeConsolidatedConnect();

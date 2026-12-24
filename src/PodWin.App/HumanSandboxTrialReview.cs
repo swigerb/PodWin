@@ -1,7 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Markup;
 using PodWin.Presentation;
 
 namespace PodWin.App;
@@ -16,12 +15,15 @@ internal static class HumanSandboxTrialReview
     internal const string ProbeAutomationId = "HumanSandboxTrialProbe";
 
     // A choice is its name and its exact command, which is longer than a line of the review at 200 percent text. The text wraps, so
-    // that neither the choice on screen nor a choice in the open list is cut off. The harness measures the choice on screen.
-    private const string wrappingChoiceXaml = """
-        <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
-            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
-        </DataTemplate>
-        """;
+    // that neither the choice on screen nor a choice in the open list is cut off. The harness measures the choice on screen. The
+    // template is markup in the design resources, so the app build checks it. Markup that is parsed here would fail only when
+    // somebody opens the review. Code of the app never reaches for the application-wide resources, so the template is taken from
+    // a copy of the design resources that is loaded from its file, as a dialog loads the resources of its buttons.
+    private static readonly Uri designResources = new("ms-appx:///Styles/DesignResources.xaml");
+    private const string wrappedChoiceTemplateKey = "PodWinWrappedChoiceItemTemplate";
+
+    private static DataTemplate WrappedChoiceTemplate() =>
+        (DataTemplate)new ResourceDictionary { Source = designResources }[wrappedChoiceTemplateKey];
 
     internal static void Attach(ContentDialog dialog, HumanSandboxTrialReviewChoice choice, IUiStrings strings)
     {
@@ -35,7 +37,7 @@ internal static class HumanSandboxTrialReview
             // The review opens on Cancel. A control that could take the focus first stays out of the Tab order until the dialog
             // is open.
             IsTabStop = false,
-            ItemTemplate = (DataTemplate)XamlReader.Load(wrappingChoiceXaml),
+            ItemTemplate = WrappedChoiceTemplate(),
             ItemsSource = choice.Options.Select(option => HumanSandboxTrialText.ProbeChoice(strings, option.Probe!)).ToList(),
             SelectedIndex = choice.CurrentIndex
         };

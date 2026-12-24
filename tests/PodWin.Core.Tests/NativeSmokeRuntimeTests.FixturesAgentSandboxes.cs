@@ -754,8 +754,9 @@ public sealed partial class NativeSmokeRuntimeTests
     {
         var runtime = NativeSmokeRuntime.FromArguments(
             [NativeSmokeRuntime.AgentOperationConsentArgument]);
+        runtime.AgentOperationThemeWait = TimeSpan.Zero;
         var session = new AgentSandboxSession();
-        var dialogs = new AgentOperationDialogs([false, false, false, true]);
+        var dialogs = new AgentOperationDialogs(Decisions(accept: 8), runtime);
         var consent = new AgentSandboxConsent(session, dialogs, new InlineAgentDispatcher());
         var manager = new AgentOperationManager(() => consent, runtime);
         var scenario = new NativeSmokeAgentOperationConsentScenario(session, manager, runtime);
@@ -763,12 +764,215 @@ public sealed partial class NativeSmokeRuntimeTests
         await scenario.RunAsync(default);
 
         Assert.Equal(
-            [SandboxOperation.Create, SandboxOperation.Execute,
-                SandboxOperation.Destroy, SandboxOperation.Create],
+            [SandboxOperation.Create, SandboxOperation.Execute, SandboxOperation.Destroy,
+                SandboxOperation.Create, SandboxOperation.Create, SandboxOperation.Create, SandboxOperation.Create,
+                SandboxOperation.Create, SandboxOperation.Create],
             dialogs.RequestedOperations.ToArray());
         Assert.Equal(1, runtime.AgentSandboxOperations);
         Assert.True(NativeSmokeRuntime.AgentOperationArgv.SequenceEqual(dialogs.Requests[1].Argv));
         Assert.True(session.IsEnabled);
+    }
+
+    // Every request is canceled except the one at the position that accepts, so that the scenario records one operation.
+    private static bool[] Decisions(int accept) =>
+        [.. Enumerable.Range(0, NativeSmokeAgentOperationConsentScenario.Requests.Length).Select(index => index == accept)];
+
+    // The Create dialog that ships while the switch is off must keep a check in the journey: the first three requests are asked
+    // in the 1.6.0 layout, and only the Create requests after them in the destinations layout. The layout is the answer that the
+    // dialogs read when they are built, so it is read here at the moment each dialog is asked for.
+    [Fact]
+    public async Task AgentOperationConsentAsksTheFirstCreateExecuteAndDestroyInTheLayoutThatShipsAndTheRestWithDestinations()
+    {
+        var runtime = NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.AgentOperationConsentArgument]);
+        runtime.AgentOperationThemeWait = TimeSpan.Zero;
+        var session = new AgentSandboxSession();
+        var dialogs = new AgentOperationDialogs(Decisions(accept: 8), runtime);
+        var manager = new AgentOperationManager(
+            () => new AgentSandboxConsent(session, dialogs, new InlineAgentDispatcher()), runtime);
+        Assert.False(runtime.AgentOperationDestinations);
+
+        await new NativeSmokeAgentOperationConsentScenario(session, manager, runtime).RunAsync(default);
+
+        Assert.Equal(
+            [false, false, false, true, true, true, true, true, true],
+            dialogs.Requests.Select(request => request.Destinations));
+        Assert.False(runtime.AgentOperationDestinations);
+        var legacy = AgentMcpText.Operation(
+            LocalizationTests.English, SandboxOperation.Create, dialogs.Requests[0].Config, dialogs.Requests[0].Id, null, [],
+            RuntimeChannel.Direct, dialogs.Requests[0].Destinations);
+        Assert.Null(legacy.HostList);
+        Assert.False(legacy.RequiresReadingToEnd);
+        Assert.Contains(legacy.Fields, field => field.Label == "Allowed hosts" &&
+            field.Value == "api.github.com (agent request for this sandbox only)");
+        Assert.Contains("networking disabled", legacy.Explanation, StringComparison.Ordinal);
+        foreach (var request in dialogs.Requests.Where(request => request.Destinations))
+        {
+            Assert.Equal(SandboxOperation.Create, request.Operation);
+            Assert.True(SandboxRequestedDestinations.TryGet(request.Config, out _),
+                "A Create in the destinations layout must come with the hosts that the agent asked for.");
+        }
+    }
+
+    [Fact]
+    public async Task AgentOperationConsentCreateRequestsAskForAllowedNotAllowedMixedAndNoHostsAndEndWithTheAcceptedOne()
+    {
+        var runtime = NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.AgentOperationConsentArgument]);
+        runtime.AgentOperationThemeWait = TimeSpan.Zero;
+        var session = new AgentSandboxSession();
+        var dialogs = new AgentOperationDialogs(Decisions(accept: 8), runtime);
+        var manager = new AgentOperationManager(
+            () => new AgentSandboxConsent(session, dialogs, new InlineAgentDispatcher()), runtime);
+
+        await new NativeSmokeAgentOperationConsentScenario(session, manager, runtime).RunAsync(default);
+
+        (string, ConsentHostMark)[] Rows(int request) => AgentMcpText.Operation(
+                LocalizationTests.English, SandboxOperation.Create, dialogs.Requests[request].Config,
+                dialogs.Requests[request].Id, null, [], RuntimeChannel.Direct, destinations: true)
+            .HostList!.Hosts.Select(host => (host.Host, host.Mark)).ToArray();
+        (string, ConsentHostMark)[] mixed =
+            [("api.github.com", ConsentHostMark.Allowed), ("internal.example.com", ConsentHostMark.NotAllowed)];
+        // The mixed request is asked three times: in the theme that the app starts in, and again in Light and in Dark.
+        Assert.Equal(mixed, Rows(3));
+        Assert.Equal(mixed, Rows(4));
+        Assert.Equal(mixed, Rows(5));
+        Assert.Same(NativeSmokeRuntime.AgentOperationMixedConfig, dialogs.Requests[3].Config);
+        Assert.Same(NativeSmokeRuntime.AgentOperationMixedConfig, dialogs.Requests[4].Config);
+        Assert.Same(NativeSmokeRuntime.AgentOperationMixedConfig, dialogs.Requests[5].Config);
+        Assert.Equal([("internal.example.com", ConsentHostMark.NotAllowed)], Rows(6));
+        Assert.Empty(Rows(7));
+        Assert.Equal([("api.github.com", ConsentHostMark.Allowed)], Rows(8));
+        Assert.Equal(["api.github.com"], dialogs.Requests[8].Config.NetworkPolicy.AllowedHosts.ToArray());
+        Assert.Empty(dialogs.Requests[6].Config.NetworkPolicy.AllowedHosts);
+        Assert.Same(NativeSmokeRuntime.AgentOperationAllowedConfig, dialogs.Requests[8].Config);
+    }
+
+    // The same Create request is asked again in a theme that the journey chooses in the pause before it. The scenario waits for
+    // the saved appearance, and asks the next request only then.
+    [Fact]
+    public async Task TheRepeatedCreateRequestsWaitForTheThemeThatTheJourneyChoosesAndTheWaitEndsWithoutOne()
+    {
+        var runtime = NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.AgentOperationConsentArgument]);
+        runtime.AgentOperationThemeWait = TimeSpan.FromSeconds(30);
+        var session = new AgentSandboxSession();
+        var dialogs = new AgentOperationDialogs(Decisions(accept: -1), runtime);
+        var manager = new AgentOperationManager(
+            () => new AgentSandboxConsent(session, dialogs, new InlineAgentDispatcher()), runtime);
+        Assert.Equal(Appearance.System, runtime.SavedAppearance);
+
+        var run = new NativeSmokeAgentOperationConsentScenario(session, manager, runtime).RunAsync(default);
+        while (dialogs.Requests.Count < 4) await Task.Delay(10);
+        await Task.Delay(300);
+
+        Assert.Equal(4, dialogs.Requests.Count);
+        Assert.False(run.IsCompleted);
+
+        await runtime.SaveAsync(new AppSettings(Appearance.Light), default);
+        while (dialogs.Requests.Count < 5) await Task.Delay(10);
+        await Task.Delay(300);
+
+        Assert.Equal(5, dialogs.Requests.Count);
+        Assert.False(run.IsCompleted);
+
+        await runtime.SaveAsync(new AppSettings(Appearance.Dark), default);
+        await run.WaitAsync(TimeSpan.FromSeconds(20));
+
+        Assert.Equal(9, dialogs.Requests.Count);
+        Assert.Equal(0, runtime.AgentSandboxOperations);
+
+        var skipped = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.AgentOperationConsentArgument]);
+        skipped.AgentOperationThemeWait = TimeSpan.FromMilliseconds(250);
+        var skippedSession = new AgentSandboxSession();
+        var skippedDialogs = new AgentOperationDialogs(Decisions(accept: -1), skipped);
+        var skippedManager = new AgentOperationManager(
+            () => new AgentSandboxConsent(skippedSession, skippedDialogs, new InlineAgentDispatcher()), skipped);
+        await new NativeSmokeAgentOperationConsentScenario(skippedSession, skippedManager, skipped).RunAsync(default);
+        Assert.Equal(9, skippedDialogs.Requests.Count);
+    }
+
+    // The journey asks the first Create without hosts to be listed, and then requires what the layout that ships has and
+    // has not: none of the destinations controls, the text that says that networking is disabled, the primary action on.
+    [Fact]
+    public void TheOperationConsentJourneyChecksTheCreateDialogThatShipsBeforeTheDestinationsRequests()
+    {
+        var harness = File.ReadAllText(HarnessSource.ExpandedOutputPath()).ReplaceLineEndings("\n");
+        var journey = FunctionBody(harness, "function Assert-AgentOperationConsentJourney {");
+        var legacy = journey.IndexOf("Assert-LegacyCreateDialogLayout $createTitle", StringComparison.Ordinal);
+        var firstDialog = journey.IndexOf("Assert-AgentOperationDialog", StringComparison.Ordinal);
+        var firstHosts = journey.IndexOf("-Hosts", StringComparison.Ordinal);
+        Assert.True(firstDialog >= 0 && legacy > firstDialog && firstHosts > legacy,
+            "the first Create is checked in the layout that ships, before any request that lists its hosts");
+        Assert.DoesNotContain("-Hosts", journey[firstDialog..legacy], StringComparison.Ordinal);
+
+        var check = FunctionBody(harness, "function Assert-LegacyCreateDialogLayout(");
+        foreach (var id in new[]
+            { "ConsentHostsHeading", "ConsentHostsNote", "ConsentHostsNone", "ConsentHost0", "ConsentReadToEnd" })
+            Assert.Contains($"'{id}'", check, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'AgentSandboxesCapability'", check, StringComparison.Ordinal);
+        Assert.DoesNotContain("AgentSandboxesCapabilityDestinations", check, StringComparison.Ordinal);
+        Assert.Contains("-not $primary.Current.IsEnabled", check, StringComparison.Ordinal);
+    }
+
+    // At the smallest window the mixed request is longer than the window. The journey reads it once with the keyboard, which
+    // leaves the focus on the text so that its Enter shows that Cancel is the default, and then asks it again in Light and in
+    // Dark. Each gated dialog must be gated, must not open after one wheel notch, and must have its last text in view when its
+    // primary action turns on. The dialogs that are measured are closed with the Cancel button, because UI Automation focuses
+    // what it scrolls and the measurement scrolls the text; the dialog that was read with the keyboard is not measured.
+    [Fact]
+    public void TheOperationConsentJourneyReadsTheMixedRequestWithTheKeyboardOnceAndMeasuresItInLightAndDark()
+    {
+        var harness = File.ReadAllText(HarnessSource.ExpandedOutputPath()).ReplaceLineEndings("\n");
+        var journey = FunctionBody(harness, "function Assert-AgentOperationConsentJourney {");
+        AssertOrdered(journey,
+        [
+            "-Hosts $mixedRequest -RequireGated -ReadGatedWithKeyboard\n    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)\n",
+            "    foreach ($theme in 'Light', 'Dark') {\n        Set-DialogAppearance $theme\n",
+            "-Hosts $mixedRequest -RequireGated -Theme $theme\n",
+            "        Invoke-Button 'CloseButton'\n    }\n",
+            "-Hosts $notAllowedRequest",
+            "-Hosts @()",
+            "-Hosts $allowedRequest"
+        ], "the operation consent journey");
+
+        var dialog = FunctionBody(harness, "function Assert-AgentOperationDialog(");
+        AssertOrdered(dialog,
+        [
+            "Wait-ConsentReadGate $Title $Primary -RequireGated:$RequireGated",
+            "Assert-ConsentGateHoldsAfterOneNotch \"$Title consent\" $Primary",
+            "Read-ConsentTextWithKeyboard \"$Title consent\"",
+            "Scroll-ConsentTextWithWheel \"$Title consent\"",
+            "Assert-ConsentReadGateOpen $Title $gate $Primary",
+            "if ($gate -ceq 'gated' -and $Theme) { Assert-ConsentDialogContained $Title $Theme }"
+        ], "the operation dialog");
+        Assert.Contains("if (-not $keyboardRead) { Assert-ConsentFocusedId 'CloseButton'", dialog, StringComparison.Ordinal);
+
+        var gate = FunctionBody(harness, "function Wait-ConsentReadGate(");
+        Assert.Contains("if ($RequireGated -and $state -cne 'gated') {", gate, StringComparison.Ordinal);
+        var notch = FunctionBody(harness, "function Assert-ConsentGateHoldsAfterOneNotch(");
+        Assert.Contains("Invoke-PointerWheel $x $y -1", notch, StringComparison.Ordinal);
+        Assert.Contains("$button.Current.IsEnabled -or -not $hint", notch, StringComparison.Ordinal);
+        var end = FunctionBody(harness, "function Assert-ConsentTextEndInView(");
+        Assert.Contains("By-Id 'ConsentExplanation'", end, StringComparison.Ordinal);
+        Assert.Contains("$bounds.Bottom -gt $chain.Rect.Bottom + 1", end, StringComparison.Ordinal);
+    }
+
+    // While approved destinations are off, a card has neither a network row nor a list of destinations. The populated journey
+    // looks for both on every card, so a page that shows them before the switch is turned on fails it.
+    [Fact]
+    public void TheAgentSandboxesJourneyRequiresThatNoCardShowsANetworkRowOrAListOfDestinationsWhileTheyAreOff()
+    {
+        var harness = File.ReadAllText(HarnessSource.ExpandedOutputPath()).ReplaceLineEndings("\n");
+        var journey = FunctionBody(harness, "function Assert-AgentSandboxesJourney {");
+
+        AssertOrdered(journey,
+        [
+            "foreach ($sandbox in $expectedSandboxes) {",
+            "foreach ($networkId in \"AgentSandboxNetwork_$($sandbox.MachineId)\", \"AgentSandboxDestinations_$($sandbox.MachineId)\") {",
+            "if (By-Id $networkId) {",
+            "throw \"The populated Agent Sandboxes page showed '$networkId' while approved destinations are off.\""
+        ], "the populated Agent Sandboxes journey");
     }
 
     [Theory]
@@ -949,18 +1153,20 @@ public sealed partial class NativeSmokeRuntimeTests
         }
     }
 
-    private sealed class AgentOperationDialogs(IEnumerable<bool> decisions) : IAgentSandboxDialogs
+    private sealed class AgentOperationDialogs(IEnumerable<bool> decisions, NativeSmokeRuntime? runtime = null)
+        : IAgentSandboxDialogs
     {
         private readonly Queue<bool> decisions = new(decisions);
         internal List<(SandboxOperation Operation, SandboxConfig Config, Guid Id,
-            ImmutableArray<string> Argv)> Requests { get; } = [];
+            ImmutableArray<string> Argv, bool Destinations)> Requests { get; } = [];
         internal ImmutableArray<SandboxOperation> RequestedOperations =>
             Requests.Select(request => request.Operation).ToImmutableArray();
         public Task<bool> ConfirmEnableAsync(CancellationToken token) => Task.FromResult(false);
         public Task<bool> ConfirmOperationAsync(SandboxOperation operation, SandboxConfig config, Guid id,
             ImmutableArray<string> argv, CancellationToken token)
         {
-            Requests.Add((operation, config, id, argv));
+            // The real dialogs read the layout at this moment, when the dialog is built.
+            Requests.Add((operation, config, id, argv, runtime?.AgentOperationDestinations == true));
             return Task.FromResult(decisions.Dequeue());
         }
     }

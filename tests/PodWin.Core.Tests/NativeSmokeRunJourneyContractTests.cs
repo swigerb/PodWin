@@ -833,6 +833,117 @@ public sealed class NativeSmokeRunJourneyContractTests
         }
     }
 
+    private static readonly string[] revealReadingFunctions =
+    [
+        "Test-ContainerRunText", "Get-ContainerRunRevealReading", "Wait-ContainerRunMessage"
+    ];
+
+    private const string revealReading =
+        "NativeSmokeReveal;Asked=1;Began=1;Target=T;Looks=72>136,108>-;Ended=ForeignScroll;View=524/1420;Message=640..660";
+
+    private const string noReadingFailure = "the message did not come into view. The form published no reading of its reveal.";
+
+    private static readonly Dictionary<string, string> expectedRevealReadings = new(StringComparer.Ordinal)
+    {
+        ["visible"] = "OK",
+        ["hidden"] = "the message did not come into view. " + revealReading,
+        ["no-viewer"] = noReadingFailure,
+        ["unreadable"] = noReadingFailure,
+        ["unpublished"] = noReadingFailure,
+        ["crash"] = "PodWin crashed during the phase."
+    };
+
+    private const string revealReadingHarness = """
+        $ErrorActionPreference = 'Stop'
+        Set-StrictMode -Version Latest
+        $script:mode = 'visible'
+        function Test-UiElementUnavailable($e) { $false }
+        function Wait-ForUi([scriptblock] $Block, [string] $What) {
+            for ($i = 0; $i -lt 2; $i++) { $r = & $Block; if ($r) { return $r } }
+            if ($script:mode -eq 'crash') { throw 'PodWin crashed during the phase.' }
+            throw 'Native UI assertion timed out.'
+        }
+        function By-Id($id) {
+            if ($id -eq 'M') {
+                return [pscustomobject] @{ Current = [pscustomobject] @{ Name = 'text'; IsOffscreen = ($script:mode -ne 'visible') } }
+            }
+            if ($id -ne 'ContainerRunScroll') { return $null }
+            switch ($script:mode) {
+                'no-viewer' { return $null }
+                'unreadable' { throw 'The viewer cannot be read.' }
+                'unpublished' { return [pscustomobject] @{ Current = [pscustomobject] @{ ItemStatus = '' } } }
+                default {
+                    return [pscustomobject] @{ Current = [pscustomobject] @{
+                        ItemStatus = 'NativeSmokeReveal;Asked=1;Began=1;Target=T;Looks=72>136,108>-;Ended=ForeignScroll;View=524/1420;Message=640..660' } }
+                }
+            }
+        }
+        """;
+
+    private const string revealReadingCases = """
+        function Case($name, $mode) {
+            $script:mode = $mode
+            try { Wait-ContainerRunMessage 'M' 'text' 'the message'; Write-Output "$name=OK" }
+            catch { Write-Output "$name=$($_.Exception.Message)" }
+        }
+        Case 'visible' 'visible'
+        Case 'hidden' 'hidden'
+        Case 'no-viewer' 'no-viewer'
+        Case 'unreadable' 'unreadable'
+        Case 'unpublished' 'unpublished'
+        Case 'crash' 'crash'
+        """;
+
+    // A message that the form brings into view itself and that does not come fails with the reading of its reveal, so that a
+    // hosted run explains itself. Only the timeout of the wait is explained: a crash goes on as it was, and a reading that can't
+    // be made never hides the failure.
+    [Fact]
+    public async Task AMessageThatDoesNotComeIntoViewFailsWithTheReadingOfItsRevealInWindowsPowerShellAndPwsh()
+    {
+        string script = Script().Replace("\r\n", "\n");
+        string functions = string.Join("\n", revealReadingFunctions.Select(name => FunctionBody(script, name)));
+        string path = Path.Combine(Path.GetTempPath(), "podwin-run-reveal-reading-" + Guid.NewGuid().ToString("N") + ".ps1");
+        File.WriteAllText(path, revealReadingHarness + "\n" + functions + "\n" + revealReadingCases, new System.Text.UTF8Encoding(true));
+        try
+        {
+            foreach (string host in PowerShellHosts())
+            {
+                string output = await RunHostAsync(host, path, TimeSpan.FromSeconds(60));
+                Assert.Equal(expectedRevealReadings, ParseResults(output));
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void EveryWaitForAMessageThatTheFormBringsIntoViewExplainsItselfAndTheHarnessStillDoesNotScrollToIt()
+    {
+        string script = Script().Replace("\r\n", "\n");
+        string code = CodeOnly(script);
+        string refusal = CodeOnly(FunctionBody(script, "Assert-ContainerRunRefusal"));
+        string wait = FunctionBody(script, "Wait-ContainerRunMessage");
+        string reading = FunctionBody(script, "Get-ContainerRunRevealReading");
+
+        // The refusal beside a field and the result of a preset action are the messages that the form reveals.
+        Assert.Contains("Wait-ContainerRunMessage $MessageId $BesideField \"the $What message beside its field\"", refusal, StringComparison.Ordinal);
+        Assert.Contains("Wait-ContainerRunMessage 'ContainerRunPresetMessage' $saved 'the message that the preset was saved'", code, StringComparison.Ordinal);
+        Assert.Contains("Wait-ContainerRunMessage 'ContainerRunPresetMessage' $applied 'the message that the preset was applied'", code, StringComparison.Ordinal);
+
+        // It reads the one status that the app publishes on the form and names nothing else of the window.
+        Assert.Contains("By-Id 'ContainerRunScroll'", reading, StringComparison.Ordinal);
+        Assert.Contains("[string] $viewer.Current.ItemStatus", reading, StringComparison.Ordinal);
+        Assert.Contains("-cne 'Native UI assertion timed out.'", wait, StringComparison.Ordinal);
+        Assert.Contains("$reading = try { Get-ContainerRunRevealReading } catch { '' }", wait, StringComparison.Ordinal);
+
+        // The message is waited for and never scrolled to: the form has to bring it.
+        Assert.DoesNotContain("Wait-InViewport", wait, StringComparison.Ordinal);
+        Assert.DoesNotContain("ScrollIntoView", wait, StringComparison.Ordinal);
+        Assert.DoesNotContain("Wait-InViewport", refusal, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void EveryContainerRunNameTheScriptUsesIsAnIdOrAResourceKeyOfTheApp()
     {

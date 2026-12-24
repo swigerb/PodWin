@@ -785,7 +785,7 @@ public sealed class ShellAccessibilityTests
 
         Assert.Contains("channelCapabilities.SupportsOwnedSessions && flowIdle", store);
         Assert.Contains(
-            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch,\n            sessionFlyout.IsRetainedSessionProbeInFlight,\n            sessionFlyout.RetainedSessionProbeExhausted,\n            sessionFlow.SetupHold,\n            sessionFlow.SetupHoldHeldByPodWin);",
+            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch,\n            sessionFlyout.IsRetainedSessionProbeInFlight,\n            sessionFlyout.RetainedSessionProbeExhausted,\n            sessionFlow.SetupHold,\n            sessionFlow.SetupHoldHeldByPodWin,\n            sessionFlow.IsStartBlocked,\n            sessionFlow.IsSessionDiskUnknown);",
             store);
         Assert.DoesNotContain("launchable = false;", store);
         Assert.Contains("viewModel.Images.Pull.IsOwnerRunning = channelCapabilities.SupportsImagePull", store);
@@ -793,7 +793,7 @@ public sealed class ShellAccessibilityTests
 
         var direct = StoreStartupContractTests.ChannelView(source, "PODWIN_DIRECT");
         Assert.Contains(
-            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch,\n            sessionFlyout.IsRetainedSessionProbeInFlight,\n            sessionFlyout.RetainedSessionProbeExhausted,\n            sessionFlow.SetupHold,\n            sessionFlow.SetupHoldHeldByPodWin);",
+            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch,\n            sessionFlyout.IsRetainedSessionProbeInFlight,\n            sessionFlyout.RetainedSessionProbeExhausted,\n            sessionFlow.SetupHold,\n            sessionFlow.SetupHoldHeldByPodWin,\n            sessionFlow.IsStartBlocked,\n            sessionFlow.IsSessionDiskUnknown);",
             direct);
         Assert.DoesNotContain("launchable = false;", direct);
     }
@@ -806,6 +806,8 @@ public sealed class ShellAccessibilityTests
     [InlineData("var hasTarget = flowIdle && sessionFlow.Target is not null;", "var hasTarget = flowIdle;")]
     [InlineData("ownedSession.Lifecycle is { State: SessionState.Running } owner &&", "ownedSession.Lifecycle is { } owner &&")]
     [InlineData("owner.Target == connectedSession;", "owner.Target is not null;")]
+    // While PodWin compacts the disk of its session, nothing that would open that disk is on.
+    [InlineData("!sessionFlow.IsStartBlocked;", "true;")]
     [InlineData(
         "viewModel.Images.Pull.IsOwnerRunning = channelCapabilities.SupportsImagePull &&",
         "viewModel.Images.Pull.IsOwnerRunning =")]
@@ -849,7 +851,9 @@ public sealed class ShellAccessibilityTests
             "var flowIdle = canUseRuntime && !sessionFlow.IsBusy;",
             "var hasTarget = flowIdle && sessionFlow.Target is not null;",
             "var launchable = channelCapabilities.SupportsOwnedSessions && flowIdle &&",
-            "sessionFlow.Target is null && viewModel.Environment?.MeetsBaseline == true;",
+            "sessionFlow.Target is null && viewModel.Environment?.MeetsBaseline == true &&",
+            "!sessionFlow.IsStartBlocked;",
+            "SwitchToPodWinSessionButton.IsEnabled = canUseRuntime && !sessionFlow.IsStartBlocked;",
             "ObserveOwnedSessionButton.IsEnabled = hasTarget;",
             "TerminateOwnedSessionButton.IsEnabled = hasTarget && sessionFlow.State != SessionState.Stopped;",
             "viewModel.Images.Pull.IsOwnerRunning = channelCapabilities.SupportsImagePull &&",

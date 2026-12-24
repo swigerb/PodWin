@@ -14,4 +14,8 @@ public sealed partial class AgentSandboxItemViewModel
     public static string CopyIdAutomationId(Guid id) => "AgentSandboxCopyId_" + id.ToString("N");
 
     public static string CopyContainerIdAutomationId(Guid id) => "AgentSandboxCopyContainerId_" + id.ToString("N");
+
+    public static string NetworkAutomationId(Guid id) => "AgentSandboxNetwork_" + id.ToString("N");
+
+    public static string DestinationsAutomationId(Guid id) => "AgentSandboxDestinations_" + id.ToString("N");
 }

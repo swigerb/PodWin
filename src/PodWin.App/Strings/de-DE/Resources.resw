@@ -213,6 +213,8 @@
   <data name="SessionLaunchBusy" xml:space="preserve">
     <value>Eine weitere Sitzung-Aktion läuft bereits.</value>
   </data>
+  <data name="SessionLaunchDiskCompacting" xml:space="preserve"><value>PodWin kompaktiert gerade den Datenträger Ihrer PodWin-Sitzung. Warten Sie, bis der Vorgang beendet ist, oder brechen Sie ihn im Bereich „Speicher“ ab.</value></data>
+  <data name="SessionLaunchDiskUnknown" xml:space="preserve"><value>PodWin kann nicht feststellen, ob Windows noch am Datenträger arbeitet. Starten Sie Windows neu, bevor Sie die Sitzung starten.</value></data>
   <data name="SessionLaunchNotQualified" xml:space="preserve"><value>Auf diesem PC nicht qualifiziert. PodWin kann hier keine PodWin-Sitzung erstellen; es wurde nichts gestartet oder beibehalten.</value></data>
   <data name="SessionStorageProfileUnavailable" xml:space="preserve">
     <value>Der Windows-Benutzerprofilpfad für den beibehaltenen Speicher der Store-Sitzung konnte nicht ermittelt werden. PodWin kann bei diesem Start die PodWin-Sitzung weder erstellen noch erneut mit dieser Sitzung verbinden.</value>
@@ -505,6 +507,91 @@
   <data name="EnvironmentCapabilityReasonHost" xml:space="preserve"><value>Diese Kombination aus Windows, Architektur oder Distribution ist nicht qualifiziert.</value></data>
   <data name="EnvironmentCapabilityReasonChannel" xml:space="preserve"><value>Diese Aktion wird vom aktuellen Vertriebskanal nicht angeboten.</value></data>
   <data name="EnvironmentCapabilityReasonOwner" xml:space="preserve"><value>Verbinden Sie sich zunächst mit einer PodWin-Sitzung und bestätigen Sie, dass sie ausgeführt wird.</value></data>
+  <data name="EnvironmentStorageHeading.Text" xml:space="preserve"><value>Speicher</value></data>
+  <data name="EnvironmentStorageCaption.Text" xml:space="preserve"><value>Speicherplatz, den die PodWin-Sitzung und aufbewahrte Sandboxes auf diesem PC belegen. Beim Messen wird nur gelesen. Es startet keine VM und öffnet keine virtuelle Festplatte.</value></data>
+  <data name="EnvironmentStorageMeasure.Content" xml:space="preserve"><value>Erneut messen</value></data>
+  <data name="EnvironmentStorageCancel.Content" xml:space="preserve"><value>Abbrechen</value></data>
+  <data name="EnvironmentStorageCancel.AutomationProperties.Name" xml:space="preserve"><value>Messung des Speichers abbrechen</value></data>
+  <data name="EnvironmentStorageCompact.Content" xml:space="preserve"><value>Kompaktieren…</value></data>
+  <data name="EnvironmentStorageCompact.AutomationProperties.HelpText" xml:space="preserve"><value>Fordert Windows auf, nicht genutzten Platz des Datenträgers zurückzugeben. Es wird nichts im Datenträger gelöscht. PodWin zeigt zuerst eine Prüfung an. Agenten können dies nicht anfordern.</value></data>
+  <data name="EnvironmentStorageCompactCancel.Content" xml:space="preserve"><value>Kompaktieren abbrechen</value></data>
+  <data name="EnvironmentStorageCompactCancel.AutomationProperties.Name" xml:space="preserve"><value>Kompaktieren des Datenträgers abbrechen</value></data>
+  <data name="EnvironmentStorageCompactBar.AutomationProperties.Name" xml:space="preserve"><value>Fortschritt des Kompaktierens</value></data>
+  <data name="EnvironmentStorageList.AutomationProperties.Name" xml:space="preserve"><value>Speichernutzung</value></data>
+  <data name="StorageSessionTitle" xml:space="preserve"><value>PodWin-Sitzung</value></data>
+  <data name="StorageSandboxTitle" xml:space="preserve"><value>Sandbox {0}</value></data>
+  <data name="StorageSizeUnknown" xml:space="preserve"><value>Nicht gemessen</value></data>
+  <data name="StorageSizeName" xml:space="preserve"><value>{0}: {1} auf dem Datenträger</value></data>
+  <data name="StorageSizeNameUnknown" xml:space="preserve"><value>{0}: Größe nicht gemessen</value></data>
+  <data name="StorageCaptionMaximum" xml:space="preserve"><value>Maximale Größe {0}</value></data>
+  <data name="StoragePartial" xml:space="preserve"><value>Ein Entfernen wurde nicht abgeschlossen. Nur einige Dateien sind noch vorhanden.</value></data>
+  <data name="StorageSessionNotPresent" xml:space="preserve"><value>Auf diesem PC ist keine PodWin-Sitzung gespeichert.</value></data>
+  <data name="StorageReasonUnavailable" xml:space="preserve"><value>Der Sitzungsspeicherordner von PodWin ist bei diesem Start nicht verfügbar, daher kann PodWin ihn nicht messen.</value></data>
+  <data name="StorageReasonInUse" xml:space="preserve"><value>Ein anderes Programm hat diese Daten geöffnet, daher kann PodWin ihre Größe nicht lesen.</value></data>
+  <data name="StorageReasonLink" xml:space="preserve"><value>Dieser Ordner enthält einen Link. PodWin folgt nie Links und hat ihn deshalb nicht gemessen.</value></data>
+  <data name="StorageReasonPermissions" xml:space="preserve"><value>Die Berechtigungen dieses Ordners weichen von denen ab, die PodWin festgelegt hat. PodWin hat ihn deshalb nicht gemessen.</value></data>
+  <data name="StorageReasonUnexpectedContent" xml:space="preserve"><value>Dieser Ordner enthält etwas, das PodWin nicht erstellt hat. PodWin hat ihn deshalb nicht gemessen.</value></data>
+  <data name="StorageReasonOwnershipRecord" xml:space="preserve"><value>Dieser Ordner hat keinen gültigen PodWin-Besitzeintrag. PodWin hat ihn deshalb nicht gemessen.</value></data>
+  <data name="StorageReasonDiskIdentity" xml:space="preserve"><value>Der Datenträger dieses Ordners passt nicht zu seinem Besitzeintrag. PodWin hat ihn deshalb nicht gemessen.</value></data>
+  <data name="StorageReasonUnreadable" xml:space="preserve"><value>PodWin konnte diesen Ordner nicht lesen (0x{0:X8}).</value></data>
+  <data name="StorageTotal" xml:space="preserve"><value>Gesamt {0}</value></data>
+  <data name="StorageTotalAtLeast" xml:space="preserve"><value>Mindestens {0} insgesamt.</value></data>
+  <data name="StorageNotMeasuredOne" xml:space="preserve"><value>1 Element konnte nicht gemessen werden.</value></data>
+  <data name="StorageNotMeasuredMany" xml:space="preserve"><value>{0} Elemente konnten nicht gemessen werden.</value></data>
+  <data name="StorageMeasured" xml:space="preserve"><value>Gemessen: {0}</value></data>
+  <data name="StorageNotMeasuredYet" xml:space="preserve"><value>Noch nicht gemessen.</value></data>
+  <data name="StorageMeasuring" xml:space="preserve"><value>Messung läuft…</value></data>
+  <data name="StorageBusyElsewhere" xml:space="preserve"><value>Ein anderer Speichervorgang läuft. „Erneut messen“ ist bis zu dessen Ende deaktiviert.</value></data>
+  <data name="StorageSandboxesNone" xml:space="preserve"><value>Auf diesem PC sind keine Sandbox-Daten aufbewahrt.</value></data>
+  <data name="StorageSandboxStorageUnavailable" xml:space="preserve"><value>Der Sandbox-Speicherordner von PodWin ist bei diesem Start nicht verfügbar, daher können aufbewahrte Sandboxes nicht aufgelistet werden.</value></data>
+  <data name="StorageReadFailedTitle" xml:space="preserve"><value>Der Speicher konnte nicht gemessen werden</value></data>
+  <data name="StorageReadFailedNone" xml:space="preserve"><value>PodWin konnte seine Speicherordner nicht lesen (0x{0:X8}). Es wurde nichts geändert.</value></data>
+  <data name="StorageReadFailedStale" xml:space="preserve"><value>PodWin konnte seine Speicherordner nicht lesen (0x{0:X8}). Es wurde nichts geändert. Die Größen unten stammen aus der früheren Messung.</value></data>
+  <data name="StorageMeasureCanceledTitle" xml:space="preserve"><value>Messung abgebrochen</value></data>
+  <data name="StorageMeasureCanceledNone" xml:space="preserve"><value>Es wurde nichts geändert. Es wurden keine Größen gemessen.</value></data>
+  <data name="StorageMeasureCanceledStale" xml:space="preserve"><value>Es wurde nichts geändert. Die Größen unten stammen aus der früheren Messung.</value></data>
+  <data name="StorageCompactName" xml:space="preserve"><value>Datenträger {0} kompaktieren</value></data>
+  <data name="StorageCompactTargetSession" xml:space="preserve"><value>der PodWin-Sitzung</value></data>
+  <data name="StorageCompactTargetSandbox" xml:space="preserve"><value>von Sandbox {0}</value></data>
+  <data name="StorageCompactOffNotProven" xml:space="preserve"><value>Das Kompaktieren eines Datenträgers ist deaktiviert. PodWin aktiviert es erst, nachdem es auf einem echten PC nachgewiesen wurde, und das ist noch nicht geschehen.</value></data>
+  <data name="StorageCompactOffNotStore" xml:space="preserve"><value>Das Kompaktieren eines Datenträgers ist deaktiviert. Diese Version von PodWin bietet es nicht an.</value></data>
+  <data name="StorageCompactOffPcType" xml:space="preserve"><value>Das Kompaktieren eines Datenträgers ist deaktiviert. PodWin hat es auf diesem PC-Typ noch nicht nachgewiesen.</value></data>
+  <data name="StorageCompactOffWindowsBuild" xml:space="preserve"><value>Das Kompaktieren eines Datenträgers ist deaktiviert. PodWin hat es auf diesem Windows-Build noch nicht nachgewiesen.</value></data>
+  <data name="StorageCompactOffSdk" xml:space="preserve"><value>Das Kompaktieren eines Datenträgers ist deaktiviert. PodWin hat es mit dieser Version des WSLc-SDK noch nicht nachgewiesen.</value></data>
+  <data name="StorageCompactChecking" xml:space="preserve"><value>Datenträger {0} wird geprüft…</value></data>
+  <data name="StorageCompactRunning" xml:space="preserve"><value>Datenträger {0} wird kompaktiert…</value></data>
+  <data name="StorageCompactRunningPercent" xml:space="preserve"><value>Datenträger {0} wird kompaktiert… {1} %</value></data>
+  <data name="StorageCompactCanceling" xml:space="preserve"><value>Wird abgebrochen… Windows beendet das Kompaktieren, und der Datenträger behält seine Daten.</value></data>
+  <data name="StorageCompactTitle" xml:space="preserve"><value>Datenträger {0} kompaktieren?</value></data>
+  <data name="StorageCompactFieldDisk" xml:space="preserve"><value>Datenträger</value></data>
+  <data name="StorageCompactFieldSize" xml:space="preserve"><value>Größe auf dem Datenträger jetzt</value></data>
+  <data name="StorageCompactExplanation" xml:space="preserve"><value>PodWin bittet Windows, Platz zurückzugeben, den dieser Datenträger nicht mehr nutzt. Windows kann nur Teile des Datenträgers freigeben, die ausschließlich Nullen enthalten. Der Datenträger kann daher stark, geringfügig oder gar nicht schrumpfen. Es wird nichts im Datenträger gelöscht, und er lässt sich wie zuvor öffnen. PodWin beendet dafür nichts. Die Sitzung muss getrennt bleiben. Das kann einige Minuten dauern, und Sie können es abbrechen: Windows beendet es dann sicher, und Sie können es später erneut ausführen. Die Swap-Datei wird nicht angetastet. PodWin benötigt keine Administratorrechte. Agenten können dies nicht anfordern.</value></data>
+  <data name="StorageCompactPrimary" xml:space="preserve"><value>Kompaktieren</value></data>
+  <data name="StorageCompactFreedTitle" xml:space="preserve"><value>Datenträger kompaktiert</value></data>
+  <data name="StorageCompactFreedDetail" xml:space="preserve"><value>Der Datenträger {0} belegte vorher {1} und belegt jetzt {2}. PodWin hat {3} freigegeben. Es wurde nichts im Datenträger gelöscht.</value></data>
+  <data name="StorageCompactNothingTitle" xml:space="preserve"><value>Es konnte nichts freigegeben werden</value></data>
+  <data name="StorageCompactNothingDetail" xml:space="preserve"><value>Der Datenträger {0} belegt weiterhin {1}. Windows hat keinen ungenutzten Platz zum Zurückgeben gefunden. Es wurde nichts im Datenträger gelöscht.</value></data>
+  <data name="StorageCompactCanceledTitle" xml:space="preserve"><value>Kompaktieren abgebrochen</value></data>
+  <data name="StorageCompactDeclinedDetail" xml:space="preserve"><value>Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactCanceledDetail" xml:space="preserve"><value>Es ging nichts verloren, und der Datenträger {0} lässt sich wie zuvor öffnen. Er belegte vorher {1} und belegt jetzt {2}. Sie können das Kompaktieren erneut ausführen.</value></data>
+  <data name="StorageCompactCanceledUnchanged" xml:space="preserve"><value>Es ging nichts verloren, und der Datenträger {0} lässt sich wie zuvor öffnen. Er belegt weiterhin {1}. Sie können das Kompaktieren erneut ausführen.</value></data>
+  <data name="StorageCompactUnknownTitle" xml:space="preserve"><value>Ergebnis des Kompaktierens unbekannt</value></data>
+  <data name="StorageCompactUnknownDetail" xml:space="preserve"><value>PodWin konnte nicht feststellen, ob Windows den Vorgang beendet hat. Der Datenträger behält seine Daten. Messen Sie erneut.</value></data>
+  <data name="StorageCompactFailedTitle" xml:space="preserve"><value>Das Kompaktieren wurde nicht abgeschlossen</value></data>
+  <data name="StorageCompactFailedDetail" xml:space="preserve"><value>Windows hat das Kompaktieren des Datenträgers {0} beendet (0x{1:X8}). Es ging nichts verloren, und der Datenträger lässt sich wie zuvor öffnen. Er belegte vorher {2} und belegt jetzt {3}. Sie können es erneut versuchen.</value></data>
+  <data name="StorageCompactUnexpectedDetail" xml:space="preserve"><value>PodWin konnte den Datenträger {0} nicht kompaktieren (0x{1:X8}). Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedTitle" xml:space="preserve"><value>PodWin hat den Datenträger nicht kompaktiert</value></data>
+  <data name="StorageCompactRefusedSessionHeld" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil PodWin die Sitzung noch hält. Schließen Sie PodWin, öffnen Sie es erneut und kompaktieren Sie, bevor Sie eine Verbindung herstellen. Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedLive" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil er in diesem Start noch aktiv ist. Kompaktieren Sie ihn, nachdem die Sandbox zerstört wurde oder nachdem PodWin neu gestartet wurde. Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedInUse" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil etwas ihn verwendet. Schließen Sie andere PodWin-Fenster und Programme, die ihn verwenden, warten Sie einen Moment und versuchen Sie es erneut. Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedRegistered" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil WSLc ihn noch auflistet. Warten Sie einen Moment und versuchen Sie es erneut. Wenn er aufgeführt bleibt, siehe Fehlerbehebung. Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedRegistrationUnknown" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil PodWin mit WSLc nicht bestätigen konnte, dass ihn nichts verwendet. Überprüfen Sie, ob WSLc installiert ist und funktioniert, und versuchen Sie es erneut. Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedNotFound" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil er nicht mehr auf diesem PC vorhanden ist. Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedNoDisk" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil es keinen Datenträger zum Kompaktieren gibt. Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedUnverifiable" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil PodWin nicht überprüfen kann, dass die Daten von PodWin stammen. Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedStorageUnavailable" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil der Speicherordner von PodWin bei diesem Start nicht verfügbar ist. Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedChanged" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil sich der Datenträger geändert hat, nachdem PodWin ihn gemessen hatte. Messen Sie erneut und prüfen Sie ihn. Es wurde nichts geändert.</value></data>
+  <data name="StorageCompactRefusedUnreadable" xml:space="preserve"><value>PodWin hat den Datenträger {0} nicht kompaktiert, weil PodWin den Datenträger nicht lesen konnte (0x{1:X8}). Es wurde nichts geändert.</value></data>
   <data name="ComposeUnavailableTitle" xml:space="preserve">
     <value>Compose-Ausführung nicht verfügbar</value>
     <comment>Informational notice title; do not imply execution is available.</comment>
@@ -2459,6 +2546,39 @@ Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt 
   <data name="AgentSandboxesRetainedList.AutomationProperties.Name" xml:space="preserve">
     <value>Vorgehaltene Sandbox-Daten</value>
   </data>
+  <data name="AgentSandboxesRetainedSelectAll.Content" xml:space="preserve">
+    <value>Alle auswählen</value>
+  </data>
+  <data name="AgentSandboxesRetainedSelectAll.AutomationProperties.Name" xml:space="preserve">
+    <value>Alle auswählen: zurückbehaltene Sandbox-Daten, die PodWin entfernen kann</value>
+  </data>
+  <data name="AgentSandboxesRetainedClearSelection.Content" xml:space="preserve">
+    <value>Auswahl aufheben</value>
+  </data>
+  <data name="AgentSandboxesRetainedClearSelection.AutomationProperties.Name" xml:space="preserve">
+    <value>Auswahl aufheben für zurückbehaltene Sandbox-Daten</value>
+  </data>
+  <data name="AgentSandboxesRetainedRemoveSelected.Content" xml:space="preserve">
+    <value>Ausgewählte entfernen…</value>
+  </data>
+  <data name="AgentSandboxesRetainedRemoveSelected.AutomationProperties.Name" xml:space="preserve">
+    <value>Ausgewählte entfernen (zurückbehaltene Sandbox-Daten)</value>
+  </data>
+  <data name="AgentSandboxesRetainedRemoveSelected.AutomationProperties.HelpText" xml:space="preserve">
+    <value>Löscht Dateien dauerhaft. PodWin bittet zuerst um Ihre Bestätigung. Agenten können dies nicht anfordern.</value>
+  </data>
+  <data name="AgentSandboxesRetainedBatchCancel.Content" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
+  <data name="AgentSandboxesRetainedBatchCancel.AutomationProperties.Name" xml:space="preserve">
+    <value>Abbrechen: ausgewählte zurückbehaltene Sandbox-Daten entfernen</value>
+  </data>
+  <data name="AgentSandboxesRetainedResultsHeading.Text" xml:space="preserve">
+    <value>Ergebnisse des Entfernens</value>
+  </data>
+  <data name="AgentSandboxesRetainedResults.AutomationProperties.Name" xml:space="preserve">
+    <value>Ergebnisse des Entfernens zurückbehaltener Sandbox-Daten</value>
+  </data>
   <data name="RetainedSandboxRemoveLabel.Text" xml:space="preserve">
     <value>Zurückbehaltene Daten entfernen</value>
   </data>
@@ -2666,6 +2786,88 @@ Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt 
   </data>
   <data name="RetainedSandboxRefusedStorageUnavailable" xml:space="preserve">
     <value>Der Sandbox-Speicherordner von PodWin ist bei diesem Start nicht verfügbar, so dass nichts entfernt wurde.</value>
+  </data>
+  <data name="RetainedSandboxSelectName" xml:space="preserve">
+    <value>Zurückbehaltene Daten für Sandbox {0} auswählen</value>
+    <comment>Accessible name of the check box on a retained sandbox card. {0} is the full sandbox GUID in D format.</comment>
+  </data>
+  <data name="RetainedSandboxSelectedNone" xml:space="preserve">
+    <value>Keine Sandbox ausgewählt.</value>
+  </data>
+  <data name="RetainedSandboxSelectedOne" xml:space="preserve">
+    <value>1 Sandbox ausgewählt.</value>
+  </data>
+  <data name="RetainedSandboxSelectedMany" xml:space="preserve">
+    <value>{0} Sandboxes ausgewählt.</value>
+    <comment>{0} is the number of selected sandboxes.</comment>
+  </data>
+  <data name="RetainedSandboxLeftOutOne" xml:space="preserve">
+    <value>1 Sandbox wurde ausgelassen. PodWin kann sie jetzt nicht entfernen.</value>
+  </data>
+  <data name="RetainedSandboxLeftOutMany" xml:space="preserve">
+    <value>{0} Sandboxes wurden ausgelassen. PodWin kann sie jetzt nicht entfernen.</value>
+    <comment>{0} is the number of sandboxes that Select all left out.</comment>
+  </data>
+  <data name="RetainedSandboxBatchChecking" xml:space="preserve">
+    <value>Die ausgewählten Sandboxes werden überprüft…</value>
+  </data>
+  <data name="RetainedSandboxBatchProgress" xml:space="preserve">
+    <value>Sandbox {0} von {1} wird entfernt.</value>
+    <comment>{0} is the position of the sandbox that is being removed; {1} is how many PodWin removes.</comment>
+  </data>
+  <data name="RetainedSandboxBatchStopping" xml:space="preserve">
+    <value>Nach der Sandbox, die gerade entfernt wird, wird angehalten…</value>
+  </data>
+  <data name="RetainedSandboxBatchTitleOne" xml:space="preserve">
+    <value>Zurückbehaltene Daten von 1 Sandbox dauerhaft entfernen?</value>
+  </data>
+  <data name="RetainedSandboxBatchTitleMany" xml:space="preserve">
+    <value>Zurückbehaltene Daten von {0} Sandboxes dauerhaft entfernen?</value>
+    <comment>{0} is the number of sandboxes in the review.</comment>
+  </data>
+  <data name="RetainedSandboxBatchFieldSandbox" xml:space="preserve">
+    <value>Sandbox {0}</value>
+    <comment>{0} is the first eight hexadecimal characters of the compact sandbox ID.</comment>
+  </data>
+  <data name="RetainedSandboxBatchFieldTotal" xml:space="preserve">
+    <value>Speicherplatz insgesamt</value>
+  </data>
+  <data name="RetainedSandboxBatchItemDetail" xml:space="preserve">
+    <value>Speicherplatz {0}. Zuletzt verwendet {1}.</value>
+    <comment>{0} is the formatted disk space with its exact byte count; {1} is the localized local date and time, or "Not recorded".</comment>
+  </data>
+  <data name="RetainedSandboxBatchExplanation" xml:space="preserve">
+    <value>PodWin löscht dauerhaft nur die oben aufgeführten Dateien, dann den Ordner jeder Sandbox, nacheinander. Sie gehen nicht in den Papierkorb, und das kann nicht rückgängig gemacht werden. Kurz vor dem Löschen jeder Sandbox überprüft PodWin erneut, ob es diese Daten erstellt hat, dass nichts sie verwendet und dass WSLc die Sandbox nicht mehr auflistet. Eine Sandbox, die eine Prüfung nicht besteht, wird übersprungen, und PodWin macht mit den anderen weiter. Ihre PodWin-Sitzung, andere Sandboxes und der Sandbox-Speicherordner selbst werden nicht geändert. Agenten können diese Aktion nicht anfordern. Während PodWin entfernt, können Sie abbrechen. PodWin hält dann nach der Sandbox an, die gerade entfernt wird.</value>
+  </data>
+  <data name="RetainedSandboxBatchNothingToRemove" xml:space="preserve">
+    <value>Keine der ausgewählten Sandboxes kann jetzt entfernt werden. Siehe die Ergebnisse unten.</value>
+  </data>
+  <data name="RetainedSandboxBatchFailed" xml:space="preserve">
+    <value>Das Entfernen der ausgewählten Sandboxes wurde mit einem Fehler beendet (0x{0:X8}). Aktualisieren Sie die zurückbehaltenen Daten, um zu sehen, was übrig ist.</value>
+    <comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment>
+  </data>
+  <data name="RetainedSandboxBatchResultSkipped" xml:space="preserve">
+    <value>Sandbox {0} wurde nicht entfernt, weil Sie abgebrochen haben.</value>
+    <comment>{0} is the short sandbox ID.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedAllOne" xml:space="preserve">
+    <value>1 Sandbox entfernt. PodWin hat bestätigt, dass {0} entfernt wurden.</value>
+    <comment>{0} is the verified size that was removed.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedAllMany" xml:space="preserve">
+    <value>{0} Sandboxes entfernt. PodWin hat bestätigt, dass {1} entfernt wurden.</value>
+    <comment>{0} is the number of removed sandboxes; {1} is the verified size that was removed.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedSome" xml:space="preserve">
+    <value>{0} von {1} Sandboxes entfernt. PodWin hat insgesamt {2} als entfernt bestätigt. Die übrigen wurden nicht vollständig entfernt. Siehe die Ergebnisse unten.</value>
+    <comment>{0} is the number of removed sandboxes; {1} is the number that was selected; {2} is the verified size that was removed.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedPartialOnly" xml:space="preserve">
+    <value>Keine Sandbox wurde vollständig entfernt. PodWin hat {0} als entfernt bestätigt. Siehe die Ergebnisse unten.</value>
+    <comment>{0} is the verified size that was removed.</comment>
+  </data>
+  <data name="RetainedSandboxBatchRemovedNothing" xml:space="preserve">
+    <value>Es wurde nichts entfernt. Siehe die Ergebnisse unten.</value>
   </data>
   <data name="RetainedSandboxCheckFailed" xml:space="preserve">
     <value>PodWin konnte die gespeicherten Daten für Sandbox {0} (0x{1:X8}) nicht überprüfen. Nichts wurde entfernt.</value>
@@ -7373,12 +7575,90 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="SandboxDestinationAddWildcardPrimary" xml:space="preserve">
     <value>Platzhalter zulassen</value>
   </data>
+  <data name="SandboxPresetsHeading.Text" xml:space="preserve"><value>Voreinstellungen</value></data>
+  <data name="SandboxPresetsList.AutomationProperties.Name" xml:space="preserve"><value>Voreinstellungen für Ziele</value></data>
+  <data name="SandboxPresetRowName.Text" xml:space="preserve"><value>Name der Voreinstellung</value></data>
+  <data name="SandboxPresetRowState.Text" xml:space="preserve"><value>Status der Voreinstellung</value></data>
+  <data name="SandboxPresetRowDescription.Text" xml:space="preserve"><value>Beschreibung der Voreinstellung</value></data>
+  <data name="SandboxPresetNameDenyAll" xml:space="preserve"><value>Alles verweigern</value></data>
+  <data name="SandboxPresetNamePackageRegistries" xml:space="preserve"><value>Nur Paketregister</value></data>
+  <data name="SandboxPresetNameGitHubDocs" xml:space="preserve"><value>GitHub + Docs</value></data>
+  <data name="SandboxPresetNameCustom" xml:space="preserve"><value>Benutzerdefinierte zugelassene Hosts</value></data>
+  <data name="SandboxPresetDescriptionDenyAll" xml:space="preserve"><value>Nichts ist zugelassen. Das ist die Standardeinstellung.</value></data>
+  <data name="SandboxPresetDescriptionPackageRegistries" xml:space="preserve"><value>{0} genaue Hosts für npm, PyPI, NuGet und crates.io.</value></data>
+  <data name="SandboxPresetDescriptionGitHubDocs" xml:space="preserve"><value>{0} genaue Hosts für GitHub und Dokumentationsseiten.</value></data>
+  <data name="SandboxPresetDescriptionCustom" xml:space="preserve"><value>Hosts, die Sie unten einzeln hinzufügen.</value></data>
+  <data name="SandboxPresetStateCurrent" xml:space="preserve"><value>Aktuell</value></data>
+  <data name="SandboxPresetStateChanged" xml:space="preserve"><value>Aktuell, neue Liste verfügbar</value></data>
+  <data name="SandboxPresetActionDenyAll" xml:space="preserve"><value>Alles verweigern</value></data>
+  <data name="SandboxPresetActionReview" xml:space="preserve"><value>Prüfen und zulassen</value></data>
+  <data name="SandboxPresetActionDenyAllName" xml:space="preserve"><value>Alles verweigern für neue Agent-Sandboxes</value></data>
+  <data name="SandboxPresetActionReviewName" xml:space="preserve"><value>Prüfen und zulassen: {0}</value></data>
+  <data name="SandboxPresetUpdateNoticeTitle" xml:space="preserve"><value>Die Liste „{0}“ hat sich geändert</value></data>
+  <data name="SandboxPresetUpdateNoticeMessage" xml:space="preserve"><value>Diese Version von PodWin führt {0} Ziele auf. Ihre gespeicherte Liste ({1}) bleibt in Kraft, bis Sie die neue Liste zulassen.</value></data>
+  <data name="SandboxPresetUpdateReview.Content" xml:space="preserve"><value>Neue Liste prüfen</value></data>
+  <data name="SandboxPresetUpdateReviewName" xml:space="preserve"><value>Neue Liste prüfen: {0}</value></data>
+  <data name="SandboxDestinationsRunningNote.Text" xml:space="preserve"><value>Änderungen gelten für neue Sandboxes. Eine laufende Sandbox behält ihre Ziele, bis sie beendet wird.</value></data>
+  <data name="SandboxPresetAllowed" xml:space="preserve"><value>{0} ist für neue Agent-Sandboxes zugelassen. Laufende Sandboxes behalten ihre Ziele, bis sie beendet werden.</value></data>
+  <data name="SandboxPresetDenyAllDone" xml:space="preserve"><value>Für neue Agent-Sandboxes ist nichts zugelassen. Laufende Sandboxes behalten ihre Ziele, bis sie beendet werden.</value></data>
+  <data name="SandboxPresetCanceled" xml:space="preserve"><value>Es wurde nichts geändert.</value></data>
+  <data name="SandboxPresetChangedMeanwhile" xml:space="preserve"><value>Ihre Ziele haben sich während der Prüfung geändert. Es wurde nichts geändert.</value></data>
+  <data name="SandboxPresetConsentTitle" xml:space="preserve"><value>Agent-Sandboxes den Zugriff auf die Ziele von „{0}“ erlauben?</value></data>
+  <data name="SandboxPresetUpdateTitle" xml:space="preserve"><value>Die neue Liste „{0}“ zulassen?</value></data>
+  <data name="SandboxPresetHostsHeading" xml:space="preserve"><value>Zu erlaubende Ziele ({0})</value></data>
+  <data name="SandboxPresetFieldPreset" xml:space="preserve"><value>Voreinstellung</value></data>
+  <data name="SandboxPresetFieldReplaces" xml:space="preserve"><value>Ersetzt</value></data>
+  <data name="SandboxPresetValueReplaces" xml:space="preserve"><value>Ihre aktuellen Ziele ({0})</value></data>
+  <data name="SandboxPresetFieldSaved" xml:space="preserve"><value>Gespeicherte Liste</value></data>
+  <data name="SandboxPresetValueSaved" xml:space="preserve"><value>Ihre gespeicherten Ziele ({0}). Sie bleiben in Kraft, bis Sie die neue Liste zulassen.</value></data>
+  <data name="SandboxPresetFieldRemoved" xml:space="preserve"><value>Nicht mehr aufgeführt</value></data>
+  <data name="SandboxPresetMarkNew" xml:space="preserve"><value>Neu in dieser Liste</value></data>
+  <data name="SandboxPresetExplanation" xml:space="preserve"><value>Programme in neuen Agent-Sandboxes können über PodWin Daten mit diesen Zielen austauschen. PodWin prüft jeden Hostnamen und TLS-Servernamen, löst den Namen auf diesem PC auf und lehnt private, Loopback- und andere nicht öffentliche Adressen ab. Alles, was eine Sandbox lesen kann, könnte dorthin gesendet werden. Laufende Sandboxes behalten ihre Ziele, bis sie beendet werden. Agenten können keine Ziele hinzufügen; das können nur Sie.</value></data>
+  <data name="SandboxPresetConsentPrimary" xml:space="preserve"><value>Diese Ziele zulassen</value></data>
+  <data name="SandboxPresetUpdatePrimary" xml:space="preserve"><value>Neue Liste zulassen</value></data>
+  <data name="SandboxPresetDescriptionCustomKept" xml:space="preserve"><value>Hosts, die Sie unten einzeln hinzufügen. Ihre gespeicherte Liste ({0}) ist derzeit nicht zugelassen.</value></data>
+  <data name="SandboxCustomConsentTitle" xml:space="preserve"><value>Agent-Sandboxes den Zugriff auf Ihre gespeicherten Ziele erlauben?</value></data>
+  <data name="SandboxCustomWildcardNote" xml:space="preserve"><value>Einträge, die mit *. beginnen, lassen jede Subdomain dieser Domäne zu, auch Namen, die später von demjenigen erstellt werden, der die Domäne kontrolliert. Lassen Sie sie nur zu, wenn Sie allen vertrauen, die unter diesen Domänen veröffentlichen können.</value></data>
+  <data name="SandboxDestinationErrorFullSaved" xml:space="preserve"><value>Ihre zugelassenen und gespeicherten Ziele zusammen haben das Limit von {0} erreicht. Prüfen und erlauben Sie zuerst Ihre gespeicherte Liste, und entfernen Sie dann, was Sie nicht brauchen.</value></data>
+  <data name="SandboxDestinationErrorFullSavedCustom" xml:space="preserve"><value>Ihre zugelassenen und gespeicherten Ziele zusammen haben das Limit von {0} erreicht. Wählen Sie „Alles verweigern“, prüfen Sie dann Ihre gespeicherte Liste, und entfernen Sie, was Sie nicht brauchen.</value></data>
+  <data name="AgentSandboxQualifierDestinations" xml:space="preserve"><value>PodWin lässt eine Sandbox nur die Ziele erreichen, die Sie zugelassen und genehmigt haben, über das eigene Relay. Die Durchsetzung wurde nicht unabhängig qualifiziert, und PodWin erhebt keinen Anspruch auf sichere Vernetzung.</value></data>
+  <data name="AboutNotesAgentBodyDestinations.Text" xml:space="preserve"><value>Agent-MCP ist verfügbar. Es kann für jeden Start aktiviert werden und erfordert für Vorgänge eine separate Zustimmung. Ein Sandbox-Container hat kein eigenes Netzwerk. PodWin lässt ihn nur die Ziele erreichen, die Sie in den Einstellungen zugelassen und für diese Sandbox genehmigt haben, über das eigene Relay von PodWin. Die Isolation wurde nicht unabhängig qualifiziert. Tokenmessung und Speicherplatzfreigabe sind nicht verfügbar. „Zerstören“ entfernt den Container, behält aber den Sitzungsspeicher bei. Um den beibehaltenen Speicher einer beendeten Sandbox zu löschen, verwenden Sie auf der Seite „Agent-Sandboxes“ die Aktion „Zurückbehaltene Daten entfernen“.</value></data>
+  <data name="ConsentReadToEndHint" xml:space="preserve"><value>Scrollen Sie zum Ende dieses Textes, um „{0}“ zu aktivieren. Mit der Tastatur gehen Sie per Tab zum Text und drücken dann Ende. „Abbrechen“ steht immer zur Verfügung.</value></data>
+  <data name="ConsentReadToEndDone" xml:space="preserve"><value>Sie haben das Ende des Textes erreicht. „{0}“ ist jetzt verfügbar.</value></data>
+  <data name="AgentSandboxSettingsDisclosureDestinations.Text" xml:space="preserve"><value>Aktivieren Sie MCP für jeden Start in „Agent-Sandboxes“ (Strg+6); gespeicherte Einstellungen starten niemals einen Listener und erteilen keine Zustimmung. PodWin lässt neue Sandboxes nur die Ziele erreichen, die Sie unten zulassen.</value></data>
+  <data name="AgentSandboxHostsHeading" xml:space="preserve"><value>Netzwerkziele</value></data>
+  <data name="AgentSandboxHostAllowed" xml:space="preserve"><value>Von Ihnen zugelassen</value></data>
+  <data name="AgentSandboxHostNotAllowed" xml:space="preserve"><value>Nicht zugelassen</value></data>
+  <data name="AgentSandboxHostsNone" xml:space="preserve"><value>Kein Netzwerk</value></data>
+  <data name="AgentSandboxHostsNotAllowedNote" xml:space="preserve"><value>Eine Genehmigung fügt nie Hosts hinzu, die nicht zugelassen sind. Die Sandbox startet ohne sie.</value></data>
+  <data name="AgentSandboxHostRowName" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="AgentSandboxAuthorizeCreateNoteDestinations" xml:space="preserve"><value>„Erstellen“ ruft dieses Image aus seiner Registrierung in einer neuen privaten WSLc-Sitzung ab und startet einen Container. Der Container hat kein eigenes Netzwerk. {0}</value></data>
+  <data name="AgentSandboxAuthorizeCreateNetworkNoteDestinations" xml:space="preserve"><value>Dies ist eine Agentenanforderung und keine Zustimmung des Benutzers. Wenn Sie genehmigen, erlaubt PodWin den Programmen in dieser Sandbox, Daten an die oben zugelassenen Ziele zu senden, über HTTPS auf Port 443. Weitere Ziele erlaubt PodWin nicht.</value></data>
+  <data name="AgentSandboxesCapabilityDestinations" xml:space="preserve"><value>Befehle werden in einem Container einer privaten WSLc-Sitzung ausgeführt. Tokenmessung und Speicherplatzfreigabe sind im angehefteten SDK nicht verfügbar. Die Isolation wurde nicht unabhängig qualifiziert; es werden weder sichere Isolation noch freigegebene Bytes zugesichert.</value></data>
+  <data name="AgentSandboxNetworkOff" xml:space="preserve"><value>Netzwerk: aus</value></data>
+  <data name="AgentSandboxNetworkUnknown" xml:space="preserve"><value>Netzwerk: unbekannt</value></data>
+  <data name="AgentSandboxNetworkHostsSingular" xml:space="preserve"><value>Netzwerk: {0}, 1 Ziel</value></data>
+  <data name="AgentSandboxNetworkHostsPlural" xml:space="preserve"><value>Netzwerk: {0}, {1} Ziele</value></data>
+  <data name="AgentSandboxNetworkHostsSubset" xml:space="preserve"><value>Netzwerk: {0}, {1} von {2} Zielen</value></data>
+  <data name="AgentSandboxNetworkStarting" xml:space="preserve"><value>{0} (wird gestartet)</value></data>
+  <data name="AgentSandboxNetworkStopped" xml:space="preserve"><value>{0} (beendet)</value></data>
+  <data name="AgentSandboxNetworkFailed" xml:space="preserve"><value>{0} (nicht verfügbar)</value></data>
+  <data name="AgentSandboxNetworkRefusedSingular" xml:space="preserve"><value>1 Verbindung abgelehnt</value></data>
+  <data name="AgentSandboxNetworkRefusedPlural" xml:space="preserve"><value>{0} Verbindungen abgelehnt</value></data>
+  <data name="AgentSandboxNetworkRefusedUnknown" xml:space="preserve"><value>abgelehnte Verbindungen unbekannt</value></data>
+  <data name="AgentSandboxNetworkShow.Header" xml:space="preserve"><value>Ziele anzeigen</value></data>
+  <data name="AgentSandboxNetworkShowName" xml:space="preserve"><value>Ziele anzeigen: Sandbox {0}</value></data>
+  <data name="AgentSandboxNetworkListTitle" xml:space="preserve"><value>Ziele dieser Sandbox</value></data>
+  <data name="AgentSandboxNetworkListNote" xml:space="preserve"><value>Diese Liste bleibt unverändert, solange die Sandbox läuft. Änderungen in den Einstellungen gelten für neue Sandboxes.</value></data>
   <data name="HumanSandboxTrialReady" xml:space="preserve"><value>Bereit für den begrenzten Sandbox-Testlauf.</value></data>
   <data name="HumanSandboxTrialUnavailable" xml:space="preserve"><value>Der vom Benutzer gestartete Sandbox-Testlauf ist nicht verfügbar, weil dieser Kanal oder der ausdrückliche Zulassungsweg für Benutzer nicht verfügbar ist.</value></data>
   <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>Wählen Sie ein abrufbares Repository-Tag oder einen Repository-Digest eines Images aus. Eine lokale Image-ID ist keine Abrufreferenz.</value></data>
   <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>Der Sandbox-Testlauf wurde abgebrochen. Es wurde nichts erstellt oder ausgeführt.</value></data>
   <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>Ein anderer Sandbox-Vorgang oder eine Bereinigung beibehaltener Daten belegt noch den einzigen Sandbox-Platz. Versuchen Sie es später erneut.</value></data>
   <data name="HumanSandboxTrialSlotHeld" xml:space="preserve"><value>Die Sandbox des letzten Testlaufs belegt weiterhin den einzigen Sandbox-Platz. Schließen Sie PodWin, um den Platz freizugeben, und starten Sie den Testlauf danach erneut. Der Sandbox-Speicher bleibt auf diesem PC erhalten. Nachdem Sie PodWin geschlossen und wieder geöffnet haben, können Sie diesen Speicher unter Agent-Sandboxes &gt; Vorgehaltene Sandbox-Daten entfernen.</value></data>
+  <data name="HumanSandboxTrialFieldClosesFirst" xml:space="preserve"><value>Wird zuerst geschlossen</value></data>
+  <data name="HumanSandboxTrialValueClosesFirst" xml:space="preserve"><value>Beendete Sandbox {0}. Ihr Speicher bleibt auf diesem PC erhalten. Sie können ihn unter Agent-Sandboxes &gt; Vorgehaltene Sandbox-Daten entfernen.</value><comment>{0} is the first eight characters of the sandbox ID, as the list of retained sandbox data shows it. The names of the page and its section are the ones that the page has.</comment></data>
+  <data name="HumanSandboxTrialReleaseFailed" xml:space="preserve"><value>PodWin konnte die Sandbox des letzten Testlaufs nicht schließen, daher wurde der neue Testlauf nicht gestartet.</value></data>
   <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>Der Sandbox-Testlauf ist nicht verfügbar, weil die erforderliche Laufzeit- oder Netzwerkdurchsetzungsfunktion nicht qualifiziert ist.</value></data>
   <data name="HumanSandboxTrialHostNotChecked" xml:space="preserve"><value>Der Sandbox-Testlauf wurde auf {0} mit Windows Build {1} noch nicht geprüft.</value><comment>{0} is the processor type, x64 or ARM64. {1} is the Windows build number.</comment></data>
   <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>Die Lebensdauer der Sandbox ist abgelaufen.</value></data>
@@ -7443,8 +7723,10 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="HumanSandboxTrialStop.AutomationProperties.Name" xml:space="preserve"><value>Sandbox beenden</value></data>
   <data name="HumanSandboxTrialStop.AccessKey" xml:space="preserve"><value>S</value></data>
   <data name="HumanSandboxTrialStopProgress.AutomationProperties.Name" xml:space="preserve"><value>Sandbox wird beendet</value></data>
-  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>In Sandbox testen</value></data>
-  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>In Sandbox testen</value></data>
+  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>In Sandbox testen…</value></data>
+  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>In Sandbox testen…</value></data>
+  <data name="ImagePickerTryInSandbox.Content" xml:space="preserve"><value>In Sandbox testen…</value></data>
+  <data name="ImagePickerTrialName" xml:space="preserve"><value>In Sandbox testen: {0}</value><comment>The name that assistive technology reads for the link under a starter in the Pull image dialog. {0} is the name of the starter. The visible text of the link is ImagePickerTryInSandbox.Content, and the name keeps its words, so that a person who speaks the visible text reaches it.</comment></data>
   <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Die exakte Abrufreferenz wird vor dem Testlauf aufgelöst.</value></data>
   <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>Ein Sandbox-Testlauf wird bereits ausgeführt. Warten Sie auf sein Ergebnis, bevor Sie einen weiteren starten.</value></data>
   <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>Es ist keine abrufbare Imagereferenz verfügbar.</value></data>

@@ -119,6 +119,88 @@ To remove your PodWin session's data:
 
 Never remove the whole ``.podwin`` directory. It also holds your sandboxes.
 
+Storage use
+-----------
+
+The **Storage** card on the **Environment** page shows how much disk space your PodWin
+session and each retained sandbox use on this PC. It lists every item with its size, the time
+of the measurement, and a total. Opening the page measures. **Measure again** measures anew,
+and **Cancel** ends a measurement that is running. While a measurement runs, the buttons that
+select or remove retained data on **Agent Sandboxes** and the **Compact** buttons are off, and
+while one of those runs, **Measure again** is off. If you open the page while one of them runs,
+the card says so and measures when that one is done.
+
+Measuring only reads. For a retained sandbox it reads the ownership record that shows the data is
+PodWin's, and it checks the size of each file. It starts no VM, opens no virtual disk, and runs no
+``wslc`` command. Each size is the space that the files take on disk. A virtual disk can grow to a
+larger size, and when PodWin knows that largest size, the card shows it under the item.
+
+PodWin never shows a size that it could not read as 0. The item says **Not measured** and gives
+the reason, for example that another program has the data open or that the folder holds a link.
+PodWin never follows a link. When the card leaves items out, the total says **At least** and
+how many items it left out. If a measurement fails or you cancel it, the earlier sizes stay on
+screen and a notice says that nothing was changed.
+
+A PodWin session that was never created shows 0 bytes and says that no session is stored on
+this PC. A sandbox that is running is not retained data, so the card does not list it.
+
+Compacting a disk
+~~~~~~~~~~~~~~~~~
+
+A virtual disk grows when something writes to it, and it doesn't shrink by itself when the
+space is free again. **Compact** asks Windows to give back space that a disk no longer uses.
+Windows can release only the parts of the disk that hold nothing but zeros, so the disk may
+shrink a lot, a little, or not at all. Nothing in the disk is deleted or changed, and the disk
+opens as before. PodWin needs no administrator rights for this, and agents can't request it:
+MCP has no tool that compacts a disk.
+
+**Compaction is off in this version of PodWin.** PodWin turns it on only for a kind of PC where
+it was proven on a real PC: the type of PC, the build of Windows, and the version of the WSLc
+SDK. That has not happened yet, so the card says so and offers no **Compact** button. Where it
+is on, each item with a disk that PodWin measured has one. A sandbox that was partly removed
+and an item that PodWin couldn't read get no button.
+
+Choose **Compact**. PodWin checks that the data is its own and that nothing uses it. For a
+sandbox it also checks that WSLc no longer lists it. For your PodWin session it requires that
+PodWin holds nothing: after PodWin has ended the session, or kept the folder of an attempt that
+failed, close PodWin, open it again, and compact before you connect. A check that fails ends
+with a notice that says why and that nothing was changed.
+
+PodWin then shows one review with the disk, its size on disk, and its last use. **Cancel** is
+the default, and Enter or Escape cancels. Choose **Compact** to continue. PodWin checks again
+right before it asks Windows. While the compaction runs, the card shows the percentage that
+Windows reports, and **Measure again**, the other **Compact** buttons, and the buttons that
+remove retained data are off. **Cancel compaction** asks Windows to end it. Windows ends it
+safely: the disk opens as before, and you can run the compaction again. Closing PodWin while a
+compaction runs interrupts it in the same way, and that is safe too: Windows can interrupt a
+compaction and run it again later, so the disk keeps its data.
+
+While PodWin compacts the disk of your PodWin session, it doesn't start that session, because
+starting it opens the same disk. **Create session**, **Reconnect**, and **Switch to PodWin
+session** are off, and so are the Create and Reconnect buttons of the setup card. The session
+controls and the card say: "PodWin is compacting the disk of your PodWin session. Wait until
+it ends, or cancel it on the Storage card." If a request for one of them still gets through,
+PodWin refuses it with the same sentence, before it opens a dialog, reads your session folder,
+or calls WSLc. The buttons come back when the compaction ends. The compaction of a sandbox's
+disk doesn't turn them off.
+
+If PodWin can't tell how the compaction of your PodWin session's disk ended (see the result
+below), it can't tell whether Windows is still working on that disk. Then the same buttons stay
+off until you close PodWin, and the session controls and the card say: "PodWin doesn't know
+whether Windows is still working on the disk. Restart Windows before you start the session."
+A request that still gets through is refused with that sentence, too. Restart Windows, as the
+sentence says: that is the sure way to know that nothing still has the disk open. PodWin
+doesn't remember this after it closes. The compaction of a sandbox's disk never does this.
+
+The result says the size on disk before and after, or that nothing could be freed, and the card
+measures again. If Windows can't report how far the compaction is, PodWin asks Windows to end it
+and says that it couldn't tell whether Windows finished. That result names no size, because
+PodWin doesn't know how the disk looks at the end, and the card doesn't measure by itself: choose
+**Measure again** to see the disk as it is. If that disk is the one of your PodWin session, the
+session buttons stay off until PodWin closes, as described above. If PodWin shows that another
+program has the disk open, close that program and try again. Compaction can take a few minutes
+for a large disk. Swap isn't touched.
+
 Retained session storage access repair
 --------------------------------------
 
@@ -315,7 +397,8 @@ the row that has the keyboard focus, or else the first row that you selected, st
 in the view, also when containers appear or disappear. On Images, Volumes, and Networks a refresh
 that brings the same rows does the same. If it brings other rows there, such as the volume or
 network that you just created, PodWin does not move the list, so the new row stays in view. If
-you scroll, click, or press a key while PodWin reads, PodWin leaves the list as you put it.
+you scrolled away from the row that has the keyboard focus, the focus goes to the row that you
+selected. If you scroll, click, or press a key while PodWin reads, PodWin leaves the list as you put it.
 
 Live usage is the only read that repeats by itself. It is off every time PodWin starts, asks
 before it begins, and stops when you leave it. See `Live resource usage`_.
@@ -556,6 +639,11 @@ the dialog opens on **Safe starters**.
   row only fills in the reference. **Review pull…** is still what starts the review. For a
   starter that keeps running, the dialog offers **Pull & run…** and **Pull only…** instead.
   See `Start an app from a starter`_.
+  A starter that is good for a sandbox trial, and whose image is already on this PC, also has
+  **Try in sandbox…** under it. It closes the dialog and starts the trial of that image, which
+  shows its own review. It pulls nothing, and nothing starts until you confirm that review.
+  The link is not there while the trial is off on this PC. If the image has no build for this
+  PC, the row says so and offers no trial.
 * The pin button on a row adds the image to **Pinned**. **Recent** lists the images that
   PodWin pulled for you, newest first. The two lists stay on this PC in a small file next to
   your settings. PodWin writes that file only when you pin or unpin an image, when a pull
@@ -741,9 +829,10 @@ you load anything again.
 Try an image in a sandbox
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**Try in sandbox** is an action in an image row's menu. It needs a pullable repository tag
+**Try in sandbox…** is an action in an image row's menu. It needs a pullable repository tag
 or repository digest; a row without one is refused when you choose it. A local image ID is
-not a pull reference. It is separate from MCP: it
+not a pull reference. A starter in the Pull image dialog that is good for a trial has it too,
+once its image is already on this PC. It is separate from MCP: it
 works with the MCP listener off and needs no MCP setup. For agent-driven sandboxes, see
 Agent Sandboxes and opt-in MCP in this guide.
 
@@ -797,8 +886,8 @@ PodWin that a stopped sandbox has ended, so there the stop stays requested and
 Stopping the sandbox, or reaching its lifetime, does not delete retained sandbox storage.
 Cleaning it up needs its own separate consent. Every trial pulls the image again into a new
 sandbox disk, so the storage of each trial stays on this PC and adds up. After you close and
-reopen PodWin, you can remove that storage under **Agent Sandboxes** >
-**Retained sandbox data**. See `Retained sandbox data`_.
+reopen PodWin, or after the next trial closed the sandbox first, you can remove that storage
+under **Agent Sandboxes** > **Retained sandbox data**. See `Retained sandbox data`_.
 
 An image that does not have the program, or whose engine can't start it, gives a plain
 result, for example "This image doesn't have df." or "This image couldn't start df. It may
@@ -807,11 +896,17 @@ That is not an error in PodWin. Small images leave out programs that larger ones
 An image without a shell runs the command directly, and the engine then reports a program
 that is missing as one that couldn't start.
 
-PodWin runs one trial sandbox at a time. The sandbox of a trial keeps the one place until
-you close PodWin, also after you stop it and after its lifetime ends. Until then, a new
-trial says that the sandbox of the last trial holds the single sandbox slot. It says so
-before it shows any review, and it tells you to close PodWin. While that sandbox still
-runs, the new trial tells you to stop it first.
+PodWin runs one trial sandbox at a time. The sandbox of a trial that you stopped, or that
+reached its lifetime, still holds the single sandbox slot, because WSLc 3.1.0 doesn't tell
+PodWin that it has ended. The review of the next trial names that sandbox in its last field,
+**Closes first**, with the first eight characters of its ID, as **Retained sandbox data**
+shows them. When you choose **Run trial**, PodWin closes that sandbox first, as closing PodWin
+does, and then starts the new trial. Closing deletes nothing: the storage of that sandbox
+stays on this PC, and you can remove it under **Agent Sandboxes** > **Retained sandbox data**.
+**Cancel** closes nothing, and the next review names the same sandbox. While that sandbox
+still runs, the new trial tells you to stop it first. If PodWin can't tell that the sandbox
+stopped, it does not close it, and the new trial tells you to close PodWin. If PodWin can't
+close the sandbox, the new trial does not start, and the result says so.
 
 If PodWin can read that an image is built for a different processor than this PC, for
 example an Arm64-only image on an x64 PC, it shows a notice before the review and offers no
@@ -1193,7 +1288,8 @@ repeats it by itself. Then it reads the list once and shows one result:
 * **Volume {name} created. Inventory refresh failed.** Choose **Refresh inventory** to read the list again.
 
 When that read shows the volume, the result changes to **Volume {name} created**, and the new row is selected and in
-view, as when the list was read at once.
+view, as when the list was read at once. If you filtered or sorted the list, or chose another volume, after the result
+appeared, the list stays as you left it.
 
 **Delete an unused volume**
 
@@ -1213,8 +1309,8 @@ removal, PodWin refreshes the inventory. The result is deleted, not deleted, unk
 or deleted with a failed refresh. When a check just before the command stops it (the connection or the session
 changed, this PC or WSLc no longer meets a requirement, or PodWin couldn't check the session), the result is
 **Volume not deleted**. Its text says which, and that PodWin ran no command and nothing was changed, and PodWin
-doesn't read the list again, because nothing ran. PodWin never removes in-use volumes. Force removal,
-pruning, and VHDX or disk reclamation are unavailable.
+doesn't read the list again, because nothing ran. PodWin never removes in-use volumes. Force removal and
+pruning are unavailable.
 Stopping a sandbox does not delete its disk or prove that a volume is unused or safe
 to remove.
 
@@ -1303,7 +1399,7 @@ and the name. PodWin never repeats it by itself. Then it reads the list once and
 * **Network {name} created. Inventory refresh failed.** Choose **Refresh inventory** to read the list again.
 
 When that read shows the network, the result changes to **Network {name} created**, and the new row is in view, as when
-the list was read at once.
+the list was read at once. If you filtered or sorted the list after the result appeared, the list stays as you left it.
 
 **Connect or disconnect a container**
 
@@ -1533,8 +1629,8 @@ dialogs and this guide give each one the same short tag:
   workload without a second dialog. It works during execution and while MCP is disabled or faulted,
   and it never deletes disks.
 * **Destroy**: Deletes the container. Keeps its disk. It is a separate consent-gated MCP action.
-  Only an agent can request it, and the page has no Destroy button. MCP exposes no reclaim or
-  removal tool, and VHDX compaction is unavailable.
+  Only an agent can request it, and the page has no Destroy button. MCP exposes no reclaim,
+  compaction, or removal tool.
 * **Remove retained data**: Deletes files for good. It is a separate action for you only, with its
   own confirmation.
 
@@ -1587,7 +1683,7 @@ operations, a minimal lifecycle wrapper uses one of two modes:
 * If the in-container kill cannot be issued or confirmed, PodWin reports an unconfirmed failure
   rather than claiming the tracked process stopped. It does not silently stop the whole container
   for this path.
-* Only an empty allowlist (deny all) is accepted. Token metering and VHDX compaction are unavailable.
+* Only an empty allowlist (deny all) is accepted. Token metering is unavailable.
 * Destroy deletes the container, then releases the retained sandbox owner; it does not delete the
   sandbox directory, ownership record, or VHDX.
 * TTL expiry and Kill Switch stop the container without deleting storage.
@@ -1609,7 +1705,8 @@ example, Windows may have no local user profile. If the folder exists
 but PodWin can't read it, it shows the read-failure error instead. Stopped
 sandboxes keep their disk and ownership record on this PC. This list reads only
 PodWin's sandbox storage folder. Opening the page does not read WSLc, start a VM, or
-enable MCP.
+enable MCP. The **Storage** card on the **Environment** page shows the same sizes with a
+total (see `Storage use`_).
 
 Each item shows a short sandbox ID, status, disk space, and last-used time. Under
 **Remove retained data**, a removable item shows that action's tag: Deletes files for good.
@@ -1647,6 +1744,39 @@ removed bytes and any measured bytes that remain. A partial item keeps **Partial
 removed** status when the remaining objects still pass verification, so you can
 try again. If unexpected content or another verification problem appears, the
 item changes to **Can't verify** instead and is not removed.
+
+To remove several items after one review, use the check boxes. Every item that PodWin
+offers to remove has one. Selecting it runs the same checks as **Remove retained data**:
+that the sandbox is not active in this launch, that nothing is using its files, and that
+WSLc no longer lists it. One question to WSLc covers all the items that a check looks at.
+An item that fails a check stays unselected, and the reason appears beside it. The check
+boxes and the removal buttons are off while a check or a removal runs, and also while the
+**Environment** page measures, so that two of these actions never run at once.
+
+* **Select all** checks every item that PodWin offers to remove and selects those that pass.
+  It says how many it selected and how many it left out, for example "4 sandboxes selected.
+  3 sandboxes were left out. PodWin can't remove them now."
+* **Clear selection** clears every check box.
+* **Remove selected…** checks the selected items again and opens one review for all of
+  them. For each sandbox, the review lists its full ID, folder, files, exact disk space, and
+  last-used time. It ends with the total disk space. Its tag is the one of **Remove retained
+  data**: Deletes files for good. **Cancel** is the default. Pressing Enter or Escape cancels,
+  and the items stay selected. Choose **Remove permanently** to continue.
+
+After confirmation, PodWin removes the sandboxes one after the other, in the order of the
+list. It does for each of them what **Remove retained data** does for one: it checks again,
+right before it deletes anything, that PodWin created the data, that nothing is using it, and
+that WSLc no longer lists the sandbox. A sandbox that fails one of those checks at that
+moment, for example because it changed after the review, is skipped on its own, and PodWin
+goes on with the others. The card shows which sandbox is being removed, for example
+**Removing sandbox 2 of 4.** **Cancel** stops after the sandbox that is being removed. Deleting
+itself can't be canceled, so that sandbox finishes, and PodWin doesn't touch the ones after it.
+
+When PodWin is done, **Removal results** lists one line for each selected sandbox: removed,
+not removed with the reason, only partly removed, or not removed because you canceled. The
+notice above it says how many sandboxes PodWin removed and how much disk space it verified
+as removed in total. Nothing is selected afterward, so that you decide again after you
+read the results. Agents can't request any of this, and no MCP tool removes retained data.
 
 The **Kill Switch** action stops a running sandbox container. It
 never deletes retained storage. Destroy is separate and also retains the
@@ -1746,7 +1876,7 @@ Limits
   compatibility. It does not load or run Compose files.
 * Volumes can be listed, inspected, created and deleted when they are unused. Networks can be
   listed, inspected, created and deleted when they are unused. Removing a volume or
-  network that is in use, force removal, pruning, and VHDX or disk reclamation are unavailable.
+  network that is in use, force removal, and pruning are unavailable.
   Creating a volume or a network needs WSLc 3.1.0 or later. PodWin creates a volume or a network only in your
   PodWin session, and it creates networks only with the
   ``bridge`` driver.
@@ -1798,11 +1928,12 @@ Limits
   close PodWin. PodWin never writes into another app's files. You paste the configuration
   yourself.
 * Network allowlisting is deny-all only: any listed host is refused.
-* **Try in sandbox** runs one of five fixed, read-only commands with networking off. You can't
+* **Try in sandbox…** runs one of five fixed, read-only commands with networking off. You can't
   type a command, mount a folder, set an environment value or publish a port.
 * A trial starts its sandbox with the image's own ``sleep`` program. An image without it
   can't run a trial, and PodWin shows a general failure message.
-* Token metering and VHDX compaction are unavailable.
+* Token metering is unavailable. Compacting a virtual disk is off until it has been proven on a
+  real PC (see `Compacting a disk`_), and it never runs for a disk that PodWin doesn't own.
 * If a setup request fails after PodWin took its session folder, PodWin keeps the attempt
   until you close it, because it can't prove that WSLc has finished with the disk. Closing and
   reopening PodWin is the only way to check what the attempt kept. A request that fails before

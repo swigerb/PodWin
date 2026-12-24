@@ -79,6 +79,29 @@ public sealed class ConsentDialogContractTests
         Assert.DoesNotContain("?.Focus(FocusState.Programmatic) == true)", source);
     }
 
+    // The sandbox trial review has a list, and UI Automation's Expand opens it with no key and no pointer press, which are the only
+    // two things that the dialog counts as a person's. The list takes the focus, and a hold that reads that as a stray move gives
+    // it back to Close, which closes the list. So an open control is classified first, before the focus is, and Close in focus
+    // does not hide it.
+    [Fact]
+    public void AControlThatIsOpenInTheContentIsAPersonsAndTheFocusItTookIsNotPulledBack()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var classify = ExtractMethodBody(source,
+            "private static ConsentDialogFocus ClassifyFocus(ContentDialog dialog)");
+        var isOpen = ExtractMethodBody(source, "private static bool IsControlOpen(ContentDialog dialog)");
+        var dropDown = ExtractMethodBody(source, "private static bool HasOpenDropDown(DependencyObject parent)");
+
+        var open = classify.IndexOf("IsControlOpen(dialog)", StringComparison.Ordinal);
+        var focused = classify.IndexOf("FocusManager.GetFocusedElement", StringComparison.Ordinal);
+        Assert.True(open >= 0 && focused > open, "An open control is classified before the focus is read.");
+        Assert.Contains("return ConsentDialogFocus.OpenControl;", classify);
+        Assert.Contains("VisualTreeHelper.GetOpenPopupsForXamlRoot(dialog.XamlRoot)", isOpen);
+        Assert.Contains("IsDescendantOrSelf(popup, content)", isOpen);
+        Assert.Contains("HasOpenDropDown(content)", isOpen);
+        Assert.Contains("ComboBox { IsDropDownOpen: true }", dropDown);
+    }
+
     [Fact]
     public void CloseDefaultShowAsyncInstallsDialogScopedInitialCloseFocus()
     {
@@ -508,6 +531,48 @@ public sealed class ConsentDialogContractTests
                 .Element("value")?.Value;
             Assert.False(string.IsNullOrWhiteSpace(name));
         }
+    }
+
+    // The gate measures the end of the text, whatever that is: the last element of the layout, chosen by its place and not by
+    // its name. A gate that measured the end of the list of hosts would open before the sentence about data was in view.
+    [Fact]
+    public void TheGateMeasuresTheLastElementOfTheLayoutAndThatElementIsTheExplanation()
+    {
+        var xaml = XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml");
+        var document = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "ConsentLayoutView.xaml"));
+        var panel = Assert.Single(document.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Name") == "RootPanel");
+        var last = panel.Elements().Last();
+
+        Assert.Equal("ExplanationText", (string?)last.Attribute(xaml + "Name"));
+        Assert.Equal("ConsentExplanation", (string?)last.Attribute("AutomationProperties.AutomationId"));
+        Assert.Contains(
+            "internal FrameworkElement EndOfText => (FrameworkElement)RootPanel.Children[RootPanel.Children.Count - 1];",
+            SourceTree.Read(@"src\PodWin.App\ConsentLayoutView.xaml.cs"), StringComparison.Ordinal);
+        // The layout removes parts that a dialog does not have. A control that a caller brings (the choice of a shell) goes in front
+        // of the explanation, so that nothing is added after it and the explanation stays the last element.
+        var code = SourceTree.ReadCode(@"src\PodWin.App\ConsentLayoutView.xaml.cs");
+        Assert.DoesNotMatch(@"RootPanel\.Children\.Add\(", code);
+        foreach (Match insert in Regex.Matches(code, @"RootPanel\.Children\.Insert\((?<at>[^,]+),"))
+            Assert.Equal("RootPanel.Children.IndexOf(ExplanationText)", insert.Groups["at"].Value.Trim());
+    }
+
+    // The part of the gate that WinUI has to run: a text that asks to be read but has no end to measure is not left without a
+    // gate. It keeps its primary button off, so that only Cancel is left.
+    [Fact]
+    public void ATextThatAsksToBeReadButHasNoEndToMeasureKeepsItsPrimaryButtonOff()
+    {
+        var code = SourceTree.ReadCode(@"src\PodWin.App\ConsentReadToEnd.cs");
+        var start = code.IndexOf("public static ConsentReadToEnd? AttachIfRequired(", StringComparison.Ordinal);
+        Assert.True(start >= 0, "AttachIfRequired was not found.");
+        var attach = code[start..code.IndexOf("public void Dispose()", start, StringComparison.Ordinal)];
+
+        Assert.Contains("ConsentReadGating.Decide(content, view is not null)", attach, StringComparison.Ordinal);
+        Assert.Matches(
+            @"case ConsentReadGateMode\.Closed:\s*dialog\.IsPrimaryButtonEnabled\s*=\s*false;\s*return null;", attach);
+        Assert.Matches(
+            @"case ConsentReadGateMode\.Measured:\s*return new ConsentReadToEnd\(dialog, view!, content\);", attach);
     }
 
     // A content dialog never scrolls its content, and the consent view scrolls itself only when its parent gives it a height

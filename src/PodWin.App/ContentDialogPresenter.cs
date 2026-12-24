@@ -200,6 +200,8 @@ internal static class ContentDialogPresenter
         // Closed never fires for a dialog that never opens, so this owner releases the description on every exit.
         using var description = ConsentDescription.Attach(dialog, content);
         prepare?.Invoke(dialog);
+        // A text that must be read to its end keeps the primary button off until it was. Cancel is never touched.
+        using var readToEnd = ConsentReadToEnd.AttachIfRequired(dialog, content);
         return await ShowAsync(
             dialog, ContentDialogPresentationKind.Consent, cancellationToken) ==
             ContentDialogResult.Primary;
@@ -431,6 +433,8 @@ internal static class ContentDialogPresenter
 
         private static ConsentDialogFocus ClassifyFocus(ContentDialog dialog)
         {
+            if (IsControlOpen(dialog))
+                return ConsentDialogFocus.OpenControl;
             var focused = FocusManager.GetFocusedElement(dialog.XamlRoot) as DependencyObject;
             if (focused is null)
                 return ConsentDialogFocus.None;
@@ -445,6 +449,30 @@ internal static class ContentDialogPresenter
             if (IsDescendantOrSelf(focused, dialog))
                 return ConsentDialogFocus.Footer;
             return ConsentDialogFocus.Elsewhere;
+        }
+
+        // The dialog never opens a list when it starts, so a list that is open in its content was opened by a person. A key or
+        // the pointer is what the dialog sees of that. UI Automation's Expand, which Voice Access, a screen reader or a test
+        // calls, sends neither, and the focus that the list then takes is not a stray move: pulling it back to Close would
+        // close the list. A list is open when its combo box says so, or when a popup that belongs to the content is open.
+        private static bool IsControlOpen(ContentDialog dialog)
+        {
+            if (dialog.Content is not DependencyObject content || dialog.XamlRoot is null)
+                return false;
+            foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(dialog.XamlRoot))
+                if (IsDescendantOrSelf(popup, content))
+                    return true;
+            return HasOpenDropDown(content);
+        }
+
+        private static bool HasOpenDropDown(DependencyObject parent)
+        {
+            if (parent is ComboBox { IsDropDownOpen: true })
+                return true;
+            for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+                if (HasOpenDropDown(VisualTreeHelper.GetChild(parent, index)))
+                    return true;
+            return false;
         }
 
         private static bool IsDescendantOrSelf(DependencyObject element, DependencyObject ancestor)

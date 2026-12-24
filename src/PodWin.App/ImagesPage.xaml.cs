@@ -285,7 +285,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         if (SessionSwitch.Need != SessionNeed.None)
         {
             if (!await ExplainSessionNeedAsync("SessionNeedLoadTitle"))
-                FocusRestorer.Restore(pullFocus, ImagesLoadOpenButton);
+                ReturnFocusTo(ImagesLoadOpenButton);
             return;
         }
         var timer = DispatcherQueue.CreateTimer();
@@ -304,8 +304,14 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         {
             timer.Stop();
         }
-        FocusRestorer.Restore(pullFocus, ImagesLoadOpenButton);
+        ReturnFocusTo(ImagesLoadOpenButton);
     }
+
+    // Focus goes back to the button that started an operation while the bar of its result frames the controls. It is never
+    // asked for with keyboard focus: WinUI scrolls an element that gets that into view with 20 DIP around it, which moves the
+    // controls under the result, and the bar can take that for the person's scroll and stop. Programmatic focus scrolls
+    // nothing, and WinUI still shows the focus rectangle when the last input was the keyboard.
+    private void ReturnFocusTo(Button launcher) => FocusRestorer.Restore(pullFocus, launcher, FocusState.Programmatic);
 
     public bool CanExecute => ViewModel?.CanRefresh == true;
 
@@ -362,8 +368,9 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
             return;
         var focus = ImagesPullOpenButton.FocusState;
         ImagesPullOpenButton.Style = style;
+        // The button keeps the focus that it had, and the view stays where it is (see ReturnFocusTo).
         if (focus != FocusState.Unfocused)
-            ImagesPullOpenButton.Focus(focus);
+            ImagesPullOpenButton.Focus(FocusState.Programmatic);
     }
 
     // Replacing ItemsSource can clear the native selection; the view model decides what survives.
@@ -528,8 +535,14 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         if (sender is not MenuFlyoutItem { Tag: ImageListItem row } ||
             !ViewModel.CanUseIdentity(row))
             return;
+        await StartTrialAsync(row);
+    }
+
+    // The trial of one image, whether it starts from the menu of its row or from the link under a starter in the Pull image dialog.
+    private async Task StartTrialAsync(ImageListItem row)
+    {
         // The last trial's sandbox may have stopped by itself when its lifetime ended, so the registry is asked first. A sandbox
-        // that is stopping or stopped is not live: the trial then says what holds the slot before it shows its review.
+        // that is stopping or stopped is not live: the trial then names it in its review, which lets go of it first once confirmed.
         await trialResult.RefreshAsync(CancellationToken.None);
         if (trialResult.IsRunning)
         {
@@ -746,7 +759,8 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         timer.Interval = TimeSpan.FromMilliseconds(200);
         timer.Tick += (_, _) => ViewModel.Pull.UpdateProgress();
         ImagePullDialog? dialog = null;
-        using var picker = ViewModel.CreatePicker();
+        using var picker = ViewModel.CreatePicker(
+            () => HumanSandboxTrialQualification.IsQualified(pages.HumanSandboxTrialAvailability));
         picker.OffersRun = pages.ChannelCapabilities.ShowsContainerRun && pages.CanOfferPullAndRun();
         try
         {
@@ -778,9 +792,16 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
             RequestSessionSwitchAction();
             return;
         }
+        // The link under a starter whose image is already here: the dialog closed without a pull, and the trial starts from that
+        // image, with its own review. Nothing is pulled.
+        if (dialog is { TrialRequested: { } trialImage } && ViewModel.CanUseIdentity(trialImage.Image))
+        {
+            await StartTrialAsync(trialImage);
+            return;
+        }
         // Dismissed, declined, finished or failed: the launcher is where the user started, but it
         // was disabled while the operation ran, so return focus explicitly.
-        FocusRestorer.Restore(pullFocus, ImagesPullOpenButton);
+        ReturnFocusTo(ImagesPullOpenButton);
     }
 
     private bool isShown;

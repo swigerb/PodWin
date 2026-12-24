@@ -58,8 +58,8 @@ internal sealed class RefreshListModel
         Offset = Math.Clamp(target, 0, ScrollableHeight);
     }
 
-    public RefreshPlace Place(bool hadFocus) =>
-        new([.. rows], Offset, Viewport, AnchorTop, AnchorTop is null ? 0 : RowHeight, hadFocus);
+    public RefreshPlace Place() =>
+        new([.. rows], Offset, Viewport, AnchorTop, AnchorTop is null ? 0 : RowHeight, AnchorTop is not null);
 
     public RefreshNow Look() =>
         new([.. rows], Offset, Viewport, ScrollableHeight, AnchorTop, AnchorTop is null ? 0 : RowHeight);

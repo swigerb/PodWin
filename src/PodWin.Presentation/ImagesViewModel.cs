@@ -48,12 +48,18 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
 
     /// <summary>
     /// The chooser of one opening of the Pull image dialog. It fills in <see cref="Pull"/>'s reference and nothing else, and
-    /// the page disposes it when the dialog closes. The app always gives the page its services.
+    /// the page disposes it when the dialog closes. The app always gives the page its services. With <paramref name="trialAvailable"/>
+    /// the dialog also offers the sandbox trial of a starter whose image is already on this PC.
     /// </summary>
-    public ImagePickerViewModel CreatePicker() => picker is null
+    public ImagePickerViewModel CreatePicker(Func<bool>? trialAvailable = null) => picker is null
         ? throw new InvalidOperationException("The images page has no picker services.")
         : new ImagePickerViewModel(
-            strings, Pull, picker.Lists, picker.LoadCatalog, picker.ReadPolicy, picker.Host, registries: picker.Registries?.Invoke());
+            strings, Pull, picker.Lists, picker.LoadCatalog, picker.ReadPolicy, picker.Host, registries: picker.Registries?.Invoke(),
+            trial: trialAvailable is null ? null : new ImagePickerTrial(TrialCandidates, trialAvailable));
+
+    // The images that the page itself starts a trial from, whatever its search hides: the list is current and the identity is full.
+    private IReadOnlyList<ImageListItem> TrialCandidates() =>
+        images is { } rows ? [.. rows.Where(row => CanUseIdentity(row.Image))] : [];
     public IReadOnlyList<ImageListItem>? InventoryItems => images;
 
     [ObservableProperty]

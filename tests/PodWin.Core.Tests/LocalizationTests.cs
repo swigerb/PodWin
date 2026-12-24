@@ -22,6 +22,7 @@ public sealed class LocalizationTests
     private static readonly Dictionary<string, string[]> intentionallyIdenticalResourceKeys = new()
     {
         ["de-DE"] = [
+            "SandboxPresetNameGitHubDocs",
             "EnvironmentImagesLabel.Text", "EnvironmentVolumesLabel.Text", "EnvironmentDiagnosticsChannelStore", "VolumesColumnName.Text",
             "VolumesRowDetails.Content", "VolumesRowDetails.AutomationProperties.Name", "VolumesDeleteFieldVolume", "VolumeDetailsPropertyName",
             "VolumeDetailsLabelsLabel.Text", "SessionSetupName.PlaceholderText", "SessionSetupCpu.Header", "ShellNavImages.Content",
@@ -39,10 +40,11 @@ public sealed class LocalizationTests
             "ConsentFieldCpus", "AgentSandboxFieldContainer", "AgentSandboxFieldImage", "CommandPaletteGroupImages",
             "ImageDetailsConfigurationEntrypointLabel", "ImageDetailsConfigurationLabelsLabel", "ImageDetailsConfigurationVolumesLabel",
             "ShellUpdateDownloadSourceEffect", "ContainerRunFieldImage", "ContainerRunFieldName", "ContainerRunImageLabel.Text",
-            "NetworksAttachFieldContainer", "NetworksAttachFieldAlias",
+            "StorageSandboxTitle", "RetainedSandboxBatchFieldSandbox", "NetworksAttachFieldContainer", "NetworksAttachFieldAlias",
             "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay", "ImagePickerTagList.AutomationProperties.Name"
         ],
         ["es-ES"] = [
+            "SandboxPresetNameGitHubDocs",
             "EnvironmentDiagnosticsChannelDirect", "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "SessionSetupCpu.Header",
             "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text", "ShellNavContainers.AutomationProperties.HelpText", "ShellNavImages.AutomationProperties.HelpText",
             "ShellNavVolumes.AutomationProperties.HelpText", "ShellNavNetworks.AutomationProperties.HelpText", "ShellNavCompose.Content", "ShellNavCompose.AutomationProperties.Name",
@@ -58,6 +60,7 @@ public sealed class LocalizationTests
             "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay"
         ],
         ["fr-FR"] = [
+            "SandboxPresetNameGitHubDocs",
             "EnvironmentImageCount", "EnvironmentImageCountOne", "EnvironmentImagesLabel.Text", "EnvironmentVolumesLabel.Text",
             "EnvironmentDiagnosticsChannelDirect", "EnvironmentDiagnosticsChannelStore", "VolumesColumnActions.Text", "VolumesDeleteFieldVolume",
             "VolumeDetailsOptionsLabel.Text", "SessionSetupName.PlaceholderText", "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellNavContainers.AutomationProperties.HelpText",
@@ -80,11 +83,12 @@ public sealed class LocalizationTests
             "AgentSandboxFieldImage", "CommandPaletteGroupPages", "CommandPaletteGroupActions", "CommandPaletteGroupImages",
             "CommandPaletteShortcut", "CommandPaletteShortcutComma", "ImageDetailsConfigurationVolumesLabel",
             "ShellUpdateDownloadSourceEffect", "SandboxDestinationFieldDestination", "ContainerRunFieldImage", "ContainerRunFieldCommand",
-            "ContainerRunImageLabel.Text", "ContainerRunArguments.Header", "NetworksAttachFieldAlias",
+            "ContainerRunImageLabel.Text", "ContainerRunArguments.Header", "StorageTotal", "NetworksAttachFieldAlias",
             "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay",
             "ImagePickerWindowMinute", "ImagePickerWindowMinutes"
         ],
         ["ja-JP"] = [
+            "SandboxPresetNameGitHubDocs",
             "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text",
             "ShellNavContainers.AutomationProperties.HelpText", "ShellNavImages.AutomationProperties.HelpText", "ShellNavVolumes.AutomationProperties.HelpText", "ShellNavNetworks.AutomationProperties.HelpText",
             "ShellNavCompose.Content", "ShellNavCompose.AutomationProperties.Name", "ShellNavEnvironment.AutomationProperties.HelpText", "AgentSandboxesNavigation.AutomationProperties.HelpText",
@@ -2441,9 +2445,13 @@ public sealed class LocalizationTests
             Assert.Equal(ttlAndBudgetNotice + capability, actual.Explanation);
         }
 
-        foreach (var operation in Enum.GetValues<SandboxOperation>())
+        // Release is the person's own action (the review of a new trial names it), so no agent can ask for it and there is no agent
+        // consent text for it, which AgentMcpText refuses as it does for any operation it has no wording for.
+        foreach (var operation in Enum.GetValues<SandboxOperation>().Where(operation => operation != SandboxOperation.Release))
             Assert.EndsWith(capability, AgentMcpText.Operation(
                 English, operation, config, id, "c1", consentArgv, RuntimeChannel.Direct).Explanation);
+        Assert.Throws<ArgumentOutOfRangeException>(() => AgentMcpText.Operation(
+            English, SandboxOperation.Release, config, id, "c1", consentArgv, RuntimeChannel.Direct));
 
         Assert.Equal(
             ["Listener serving for this launch.", "Listener disabled for this launch.", "PipeAccessDenied"],
@@ -3286,7 +3294,7 @@ public sealed class LocalizationTests
             "AboutNotesUnsupportedHeader.Text", "AboutNotesUnsupportedBody.Text",
             "AboutNotesArchitectureHeader.Text", "AboutNotesArchitectureBody.Text",
             "AboutNotesActivationHeader.Text", "AboutNotesActivationBody.Text",
-            "AboutNotesAgentHeader.Text", "AboutNotesAgentBody.Text",
+            "AboutNotesAgentHeader.Text", "AboutNotesAgentBody.Text", "AboutNotesAgentBodyDestinations.Text",
             "AboutNotesComposeHeader.Text", "AboutNotesComposeBody.Text",
             "AboutNotesPrivacyHeader.Text", "AboutNotesPrivacyBody.Text",
             "AboutNotesUpdatesHeader.Text", "AboutNotesUpdatesBody.Text"

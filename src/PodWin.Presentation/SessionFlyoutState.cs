@@ -155,6 +155,10 @@ public sealed record SessionFlyoutState(
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(strings);
+        // While PodWin compacts the disk of its session, or can't tell whether Windows still works on it, Create session,
+        // Reconnect and Switch to PodWin session are off. The text says why, and what to do, whatever the connection is.
+        if (input.SessionDiskCompacting)
+            return SessionStartBlockText.For(strings, input.SessionDiskUnknown);
         if (CalculateCapability(input) != SessionCapability.External)
             return null;
         return strings.GetString(GuidanceKey(input));

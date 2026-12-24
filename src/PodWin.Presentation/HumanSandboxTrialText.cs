@@ -20,15 +20,21 @@ public static class HumanSandboxTrialText
     internal static string Unavailable(IUiStrings strings) =>
         strings.GetString("HumanSandboxTrialUnavailable");
     // What a person is told when the one sandbox slot is not free, or null when it is. A trial's own sandbox keeps the slot until
-    // PodWin lets it go, so that says to close PodWin, and "try again later" is only for a holder that can really end.
+    // PodWin lets it go, so that says to close PodWin, and "try again later" is only for a holder that can really end. The
+    // stopped sandbox of the last trial is no refusal: the review names it, and a confirmed review lets it go first.
     internal static string? SlotRefusal(IUiStrings strings, HumanSandboxTrialSlotHolder holder) => holder switch
     {
         HumanSandboxTrialSlotHolder.Nobody => null,
+        HumanSandboxTrialSlotHolder.TrialStopped => null,
         HumanSandboxTrialSlotHolder.TrialRunning => strings.GetString("ImagesTrialResultStillLive"),
         HumanSandboxTrialSlotHolder.TrialEnded => strings.GetString("HumanSandboxTrialSlotHeld"),
         HumanSandboxTrialSlotHolder.Other => strings.GetString("HumanSandboxTrialBusy"),
         _ => throw new ArgumentOutOfRangeException(nameof(holder), holder, null)
     };
+    // The trial did not start because PodWin could not let go of the sandbox of the last trial, so that sandbox still holds the
+    // slot. The second sentence says what that means and what to do.
+    internal static string ReleaseFailed(IUiStrings strings) =>
+        strings.GetString("HumanSandboxTrialReleaseFailed") + " " + strings.GetString("HumanSandboxTrialSlotHeld");
     // The notice for an image that is not built for this PC, or null when it is or when nothing is known. It names the
     // processors only when the image says one that PodWin names. The first sentence is the one that the Pull dialog says for the
     // same image, with the same processor names, so that the two places never say it differently. The trial adds that it offers
@@ -47,8 +53,10 @@ public static class HumanSandboxTrialText
     }
     private static string ArchitectureName(IUiStrings strings, RuntimeArchitecture architecture) =>
         strings.GetString(architecture == RuntimeArchitecture.Arm64 ? "ImagePickerArchNameArm64" : "ImagePickerArchNameX64");
+    // closes names the stopped sandbox of the last trial when the review also lets it go first. The last field says so, with the
+    // short ID that the list of retained sandbox data shows, and where its storage can be removed.
     internal static ConsentContent Consent(
-        IUiStrings strings, SandboxConfig config, ImmutableArray<string> argv)
+        IUiStrings strings, SandboxConfig config, ImmutableArray<string> argv, HumanSandboxTrialSandbox? closes = null)
     {
         return new(
             strings.GetString("HumanSandboxTrialConsentTitle"),
@@ -67,11 +75,17 @@ public static class HumanSandboxTrialText
                     strings, "HumanSandboxTrialValueBytes", config.Limits.OutputLimitBytes)),
                 new(strings.GetString("HumanSandboxTrialFieldCumulative"), Format(
                     strings, "HumanSandboxTrialValueBytes", config.Limits.CumulativeOutputBudgetBytes)),
+                .. ClosesFirst(strings, closes)
             ],
             strings.GetString("HumanSandboxTrialConsentExplanation"),
             strings.GetString("HumanSandboxTrialConsentPrimary"),
             strings.GetString("AgentSandboxConsentCancel"));
     }
+    private static ImmutableArray<ConsentField> ClosesFirst(IUiStrings strings, HumanSandboxTrialSandbox? closes) =>
+        closes is null
+            ? []
+            : [new(strings.GetString("HumanSandboxTrialFieldClosesFirst"),
+                Format(strings, "HumanSandboxTrialValueClosesFirst", AgentSandboxItemViewModel.ShortId(closes.Id)))];
     internal static string Result(IUiStrings strings, ExecResult result, SandboxTrialProbe? probe = null)
     {
         // The image does not have the program, or its engine could not start it: say so plainly, as the result that it is.
@@ -87,13 +101,15 @@ public static class HumanSandboxTrialText
             : status;
     }
     // The review of one trial: the proposal for the probe that the review shows first, and a whole proposal for each other probe.
-    // onChosen hears every probe that the person chooses in the review.
+    // onChosen hears every probe that the person chooses in the review. closes is the stopped sandbox of the last trial that each
+    // of the proposals names and lets go of first.
     internal static HumanSandboxTrialProposal Proposal(
         IUiStrings strings, SandboxConfig config, SandboxTrialProbe initial,
-        Action<SandboxTrialProbe>? onChosen = null)
+        Action<SandboxTrialProbe>? onChosen = null, HumanSandboxTrialSandbox? closes = null)
     {
         HumanSandboxTrialProposal Build(SandboxTrialProbe probe) =>
-            new(config, probe.Argv, Consent(strings, config, probe.Argv)) { Probe = probe, OnProbeChosen = onChosen };
+            new(config, probe.Argv, Consent(strings, config, probe.Argv, closes))
+            { Probe = probe, OnProbeChosen = onChosen, Closes = closes };
         return Build(initial) with
         {
             Alternatives = [.. SandboxTrialProbes.All.Where(probe => probe.Id != initial.Id).Select(Build)]

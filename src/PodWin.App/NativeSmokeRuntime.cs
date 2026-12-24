@@ -14,7 +14,7 @@ internal enum NativeSmokeOwnedScenario { Refuse, Succeed, StartFails, LateTermin
 
 internal enum NativeSmokeAgentSandboxScenario
 {
-    Unavailable, Disabled, Serving, ServingPopulated, Kill, McpEnable, OperationConsent
+    Unavailable, Disabled, Serving, ServingPopulated, Kill, McpEnable, OperationConsent, Destinations
 }
 
 internal enum NativeSmokeHumanSandboxTrialScenario
@@ -28,7 +28,8 @@ internal sealed record NativeSmokeAgentSandboxSnapshot(
     AgentMcpState State, bool IsEnabled, string Status, string ClientConfiguration,
     ImmutableArray<SandboxInstance> Sandboxes = default,
     ImmutableDictionary<Guid, SandboxConfig>? Configurations = null,
-    ImmutableDictionary<Guid, long>? OutputBytesUsed = null)
+    ImmutableDictionary<Guid, long>? OutputBytesUsed = null,
+    ImmutableDictionary<Guid, SandboxNetworkStatus>? NetworkStatuses = null)
 {
     internal ImmutableArray<SandboxInstance> SandboxList => Sandboxes.IsDefault ? [] : Sandboxes;
 }
@@ -44,41 +45,69 @@ internal sealed class NativeSmokeAgentOperationConsentScenario(
             return;
         token.ThrowIfCancellationRequested();
         session.SetEnabled(true);
-        foreach (var request in Requests)
+        try
         {
-            try
+            foreach (var request in Requests)
             {
-                switch (request.Operation)
+                if (request.WaitForAppearance is { } appearance)
+                    await runtime.WaitForSavedAppearanceAsync(appearance, token);
+                runtime.SetAgentOperationDestinations(request.Destinations);
+                try
                 {
-                    case SandboxOperation.Create:
-                        await manager.CreateAsync(NativeSmokeRuntime.AgentOperationConfig, token);
-                        break;
-                    case SandboxOperation.Execute:
-                        await manager.ExecuteAsync(request.Id, request.Argv, token);
-                        break;
-                    case SandboxOperation.Destroy:
-                        await manager.DestroyAsync(request.Id, token);
-                        break;
-                    default:
-                        throw new InvalidOperationException("The NativeSmoke operation request is unsupported.");
+                    switch (request.Operation)
+                    {
+                        case SandboxOperation.Create:
+                            await manager.CreateAsync(request.Config ?? NativeSmokeRuntime.AgentOperationConfig, token);
+                            break;
+                        case SandboxOperation.Execute:
+                            await manager.ExecuteAsync(request.Id, request.Argv, token);
+                            break;
+                        case SandboxOperation.Destroy:
+                            await manager.DestroyAsync(request.Id, token);
+                            break;
+                        default:
+                            throw new InvalidOperationException("The NativeSmoke operation request is unsupported.");
+                    }
                 }
+                catch (SandboxConsentRequiredException) { }
             }
-            catch (SandboxConsentRequiredException) { }
+        }
+        finally
+        {
+            runtime.SetAgentOperationDestinations(false);
         }
     }
 
+    // The first three requests are the dialogs that ship while the switch is off: a Create with its hosts in a field, Execute and
+    // Destroy, as the journey has always asked for them. The Create requests after them name hosts so that the destinations
+    // layout shows a mixed request, the same mixed request again in Light and in Dark (the journey chooses each theme in the
+    // pause before it), a request for a host that is not allowed, a request without a network, and last the allowed request
+    // that the journey accepts.
     internal static ImmutableArray<NativeSmokeAgentOperationRequest> Requests =>
     [
-        new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, []),
+        new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
+            NativeSmokeRuntime.AgentOperationConfig, Destinations: false),
         new(SandboxOperation.Execute, NativeSmokeRuntime.AgentOperationExistingId,
-            NativeSmokeRuntime.AgentOperationArgv),
-        new(SandboxOperation.Destroy, NativeSmokeRuntime.AgentOperationExistingId, []),
-        new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [])
+            NativeSmokeRuntime.AgentOperationArgv, Destinations: false),
+        new(SandboxOperation.Destroy, NativeSmokeRuntime.AgentOperationExistingId, [], Destinations: false),
+        new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
+            NativeSmokeRuntime.AgentOperationMixedConfig),
+        new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
+            NativeSmokeRuntime.AgentOperationMixedConfig, WaitForAppearance: Appearance.Light),
+        new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
+            NativeSmokeRuntime.AgentOperationMixedConfig, WaitForAppearance: Appearance.Dark),
+        new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
+            NativeSmokeRuntime.AgentOperationNotAllowedConfig),
+        new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
+            NativeSmokeRuntime.AgentOperationNoNetworkConfig),
+        new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
+            NativeSmokeRuntime.AgentOperationAllowedConfig)
     ];
 }
 
 internal sealed record NativeSmokeAgentOperationRequest(
-    SandboxOperation Operation, Guid Id, ImmutableArray<string> Argv);
+    SandboxOperation Operation, Guid Id, ImmutableArray<string> Argv, SandboxConfig? Config = null,
+    bool Destinations = true, Appearance? WaitForAppearance = null);
 
 internal sealed class NativeSmokeSandboxOperationGate(
     Func<ISandboxAuthorizer> authorizer, NativeSmokeRuntime runtime)
@@ -148,7 +177,8 @@ internal sealed partial class NativeSmokeRuntime(
     TimeProvider? containerRunTimeProvider = null, bool imageLoad = false,
     RuntimeChannel channel = RuntimeChannel.Direct, bool containerHealth = false, bool pullAndRun = false,
     string? containerCopyRoot = null, bool sessionSwitchConnectFailure = false,
-    bool sessionSwitch = false, bool containerShell = false, bool ownedSessionLaunch = false)
+    bool sessionSwitch = false, bool containerShell = false, bool ownedSessionLaunch = false, bool imagePicker = false,
+    bool storageInsights = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -199,6 +229,7 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string AgentSandboxesMcpEnableArgument = "--native-smoke-agent-sandboxes-mcp-enable";
     internal const string AgentOperationConsentArgument = "--native-smoke-agent-operation-consent";
     internal const string SandboxDestinationsArgument = "--native-smoke-sandbox-destinations";
+    internal const string StorageInsightsArgument = "--native-smoke-storage-insights";
     internal const string HumanSandboxTrialFullFlowArgument = "--native-smoke-human-trial-full";
     internal const string HumanSandboxTrialDeclineArgument = "--native-smoke-human-trial-decline";
     internal const string HumanSandboxTrialBusyArgument = "--native-smoke-human-trial-busy";
@@ -229,10 +260,39 @@ internal sealed partial class NativeSmokeRuntime(
     internal static readonly SandboxConfig AgentOperationConfig = new(
         "ubuntu:24.04", new NetworkPolicy(["api.github.com"]),
         new SandboxLimits(600, 30, 1024, cumulativeOutputBudgetBytes: 2048), 2, 1024);
+    // An agent names hosts that the seeded person did not allow. The config holds only what was allowed, and the request
+    // keeps what was asked for, as the MCP tools record it.
+    internal const string AgentOperationUnallowedHost = "internal.example.com";
+    internal static readonly SandboxConfig AgentOperationMixedConfig = RequestedAgentConfig(
+        ["api.github.com"], ["api.github.com", AgentOperationUnallowedHost]);
+    internal static readonly SandboxConfig AgentOperationNotAllowedConfig = RequestedAgentConfig(
+        [], [AgentOperationUnallowedHost]);
+    internal static readonly SandboxConfig AgentOperationNoNetworkConfig = RequestedAgentConfig([], []);
+    // The allowed request that the journey accepts: the person allowed this host and the agent asked for exactly it.
+    internal static readonly SandboxConfig AgentOperationAllowedConfig = RequestedAgentConfig(
+        ["api.github.com"], ["api.github.com"]);
+    internal static bool IsAgentOperationCreateConfig(SandboxConfig config) =>
+        config == AgentOperationConfig || ReferenceEquals(config, AgentOperationMixedConfig) ||
+        ReferenceEquals(config, AgentOperationNotAllowedConfig) ||
+        ReferenceEquals(config, AgentOperationNoNetworkConfig) ||
+        ReferenceEquals(config, AgentOperationAllowedConfig);
+    private static SandboxConfig RequestedAgentConfig(string[] allowed, string[] requested)
+    {
+        var config = new SandboxConfig(
+            "ubuntu:24.04", new NetworkPolicy(allowed),
+            new SandboxLimits(600, 30, 1024, cumulativeOutputBudgetBytes: 2048), 2, 1024);
+        SandboxRequestedDestinations.Record(config, [.. requested]);
+        return config;
+    }
     internal static readonly ImmutableArray<string> AgentOperationArgv =
         ["/usr/bin/printf", "%s", "native-smoke-execute"];
     internal static readonly Guid RetainedSandboxStorageA = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
     internal static readonly Guid RetainedSandboxStorageB = Guid.Parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
+    // The second set of the storage scenario, listed once its first journey ended with the partial removal of B: F and H
+    // can be removed, and G changes after its review, so that its removal is refused.
+    internal static readonly Guid RetainedSandboxStorageF = Guid.Parse("d5e6f7a8-4444-4555-8666-c77788889999");
+    internal static readonly Guid RetainedSandboxStorageG = Guid.Parse("e6f7a8b9-5555-4666-9777-d888999900aa");
+    internal static readonly Guid RetainedSandboxStorageH = Guid.Parse("f7a8b9c0-6666-4777-a888-e99900aabbbb");
     internal const string SingleInstanceArgument = "--native-smoke-single-instance";
     internal const string OffscreenPlacementArgument = "--native-smoke-offscreen-placement";
     internal const string RetainedReusableArgument = "--native-smoke-retained-reusable";
@@ -311,6 +371,8 @@ internal sealed partial class NativeSmokeRuntime(
     internal bool IsImageLoadScenario { get; } = imageLoad;
     private volatile bool ownedImagePulled;
     private readonly bool imageTagScenario = imageTag;
+    // The -ImagePicker scenario has one image on this PC, the one of a starter that the catalog marks for the sandbox trial.
+    private readonly bool imagePickerMode = imagePicker;
     private readonly string smokeClientVersion = containerShell ? "3.1.0" : newerWslc ? "3.1.1" : "3.0.4";
     // Creating needs WSLc 3.1.0, the newest version that was tested, so the Volumes journey and the owned-session launch
     // report it and can cover Create volume and Create network. Every other scenario keeps the version of the probe.
@@ -334,6 +396,8 @@ internal sealed partial class NativeSmokeRuntime(
     // The scenarios that run an image through the real executor against the fake session.
     private bool RunFakeMode => containerRunMode || pullAndRunMode;
     private readonly bool sandboxDestinationsMode = sandboxDestinations;
+    private int storageMeasures;
+    private int diskCompactions;
     private readonly TimeProvider runTimeProvider = containerRunTimeProvider ?? TimeProvider.System;
     private readonly Dictionary<string, RunRow> runRows = [];
     private int containerRunCreates;
@@ -354,9 +418,37 @@ internal sealed partial class NativeSmokeRuntime(
         humanSandboxTrialScenario;
     internal bool IsAgentOperationConsent => agentSandboxScenarioMode ==
         NativeSmokeAgentSandboxScenario.OperationConsent;
+    // Which layout the Create dialog has while the scenario asks for a request: the destinations layout, or the 1.6.0 layout
+    // that ships while the switch is off. The scenario sets it for each request, so the answer is the one in force when the
+    // dialog is built, and it is false whenever no scenario request is being asked.
+    private volatile bool agentOperationDestinations;
+    internal bool AgentOperationDestinations => agentOperationDestinations;
+    internal void SetAgentOperationDestinations(bool value) => agentOperationDestinations = value;
+
+    // The operation-consent scenario asks the same Create request again in a theme that the journey chooses between two requests.
+    // It waits until the saved appearance is that theme, so that the dialog is built in it. The wait ends after this long, so
+    // that a journey that never chooses cannot hold the app, and the journey then fails on the theme that it finds.
+    internal TimeSpan AgentOperationThemeWait { get; set; } = TimeSpan.FromMinutes(2);
+    internal Appearance SavedAppearance
+    {
+        get
+        {
+            lock (gate)
+                return settings.Appearance;
+        }
+    }
+
+    internal async Task WaitForSavedAppearanceAsync(Appearance appearance, CancellationToken token)
+    {
+        var deadline = DateTimeOffset.UtcNow + AgentOperationThemeWait;
+        while (SavedAppearance != appearance && DateTimeOffset.UtcNow < deadline)
+            await Task.Delay(TimeSpan.FromMilliseconds(100), token);
+    }
     internal bool ConsentPreview => consentPreview || updateRestart || updateRestartFailure;
     internal bool IsSandboxDestinations => sandboxDestinationsMode;
-    internal bool HasRetainedSandboxStorage => retainedSandboxStorage;
+    internal bool IsStorageInsights => storageInsights;
+    // The storage scenario lists the same five fixed retained folders: they give it sizes, a link, a folder in use and a partial removal.
+    internal bool HasRetainedSandboxStorage => retainedSandboxStorage || storageInsights;
     internal NativeSmokeAgentSandboxSnapshot AgentSandbox
     {
         get
@@ -548,6 +640,10 @@ internal sealed partial class NativeSmokeRuntime(
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException(
                 "The sandbox-destinations native smoke scenario runs alone.", nameof(arguments));
+        var storageInsightsScenario = arguments.Contains(StorageInsightsArgument, StringComparer.Ordinal);
+        if (storageInsightsScenario && arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
+            throw new ArgumentException("The storage-insights native smoke scenario runs alone.", nameof(arguments));
         var unknownArchitecture = arguments.Contains(UnknownArchitectureArgument, StringComparer.Ordinal);
         if (unknownArchitecture && (retry || succeed || fail || late || large || volumes || offscreen || longName ||
                 consent || retainedReusableScenario || retainedStorageScenario || agentDisabled ||
@@ -587,7 +683,9 @@ internal sealed partial class NativeSmokeRuntime(
             : agentKill ? NativeSmokeAgentSandboxScenario.Kill
             : agentPopulated ? NativeSmokeAgentSandboxScenario.ServingPopulated
             : agentServing ? NativeSmokeAgentSandboxScenario.Serving
-            : agentDisabled ? NativeSmokeAgentSandboxScenario.Disabled : NativeSmokeAgentSandboxScenario.Unavailable,
+            : agentDisabled ? NativeSmokeAgentSandboxScenario.Disabled
+            : sandboxDestinationsScenario ? NativeSmokeAgentSandboxScenario.Destinations
+            : NativeSmokeAgentSandboxScenario.Unavailable,
             retainedReusable: retainedReusableScenario, updateRestart: updateRestart,
             updateRestartFailure: updateRestartFailure, updateApplyDiagnostic: updateApplyDiagnostic, retainedSandboxStorage: retainedStorageScenario,
             unknownArchitecture: unknownArchitecture, containerActions: containerActions, imageRemove: imageRemove,
@@ -598,7 +696,8 @@ internal sealed partial class NativeSmokeRuntime(
             sandboxDestinations: sandboxDestinationsScenario, imageLoad: imageLoad, channel: channel,
             containerHealth: containerHealth, pullAndRun: pullAndRunScenario, containerCopyRoot: copyRootPath,
             sessionSwitchConnectFailure: sessionSwitchConnectFailure, sessionSwitch: sessionSwitch,
-            containerShell: containerShellScenario, ownedSessionLaunch: succeed);
+            containerShell: containerShellScenario, ownedSessionLaunch: succeed, storageInsights: storageInsightsScenario,
+            imagePicker: succeed && arguments.Contains(NativeSmokeImagePicker.ScenarioArgument, StringComparer.Ordinal));
     }
 
     internal IRuntimeEventSource CreateEventSource()
@@ -677,6 +776,7 @@ internal sealed partial class NativeSmokeRuntime(
             NativeSmokeAgentSandboxScenario.Kill => KillSnapshot(DateTimeOffset.UtcNow, channel),
             NativeSmokeAgentSandboxScenario.McpEnable => DisabledSnapshot(),
             NativeSmokeAgentSandboxScenario.OperationConsent => OperationConsentSnapshot(DateTimeOffset.UtcNow, channel),
+            NativeSmokeAgentSandboxScenario.Destinations => DestinationsSnapshot(DateTimeOffset.UtcNow, channel),
             _ => new(AgentMcpState.Unavailable, false, "NativeSmoke: listener unavailable (fake only).", "")
         };
 
@@ -709,6 +809,33 @@ internal sealed partial class NativeSmokeRuntime(
                 .Add(first, 786432)
                 .Add(second, 0)
                 .Add(third, 33554432)
+        };
+    }
+
+    // The destinations scenario also shows the network row of the cards. The first sandbox runs with the Package Registries
+    // hosts and has refused three connections, the second runs with a custom list and has stopped, and the third has no
+    // configuration, so the card says that its network is unknown.
+    internal static readonly string[] DestinationsCardCustomHosts = ["pypi.org", "*.githubusercontent.com"];
+
+    private static NativeSmokeAgentSandboxSnapshot DestinationsSnapshot(DateTimeOffset now, RuntimeChannel channel)
+    {
+        var populated = PopulatedSnapshot(now, channel);
+        var first = AgentSandboxKillSuccessId;
+        var second = AgentSandboxKillFailureId;
+        var registries = SandboxDestinationPresets.PackageRegistries;
+        return populated with
+        {
+            Configurations = ImmutableDictionary<Guid, SandboxConfig>.Empty
+                .Add(first, new SandboxConfig("ubuntu:24.04", registries.Policy, new SandboxLimits()))
+                .Add(second, new SandboxConfig(
+                    "ubuntu:24.04", new NetworkPolicy(DestinationsCardCustomHosts), new SandboxLimits())),
+            NetworkStatuses = ImmutableDictionary<Guid, SandboxNetworkStatus>.Empty
+                .Add(first, new SandboxNetworkStatus(
+                    SandboxNetworkState.Active, registries.Hosts, 8080,
+                    new SandboxNetworkCounts(40, 2, 1, 0, 0, 0), SandboxEgressFailure.None, false))
+                .Add(second, new SandboxNetworkStatus(
+                    SandboxNetworkState.Stopped, [.. DestinationsCardCustomHosts], null,
+                    new SandboxNetworkCounts(5, 0, 0, 1, 0, 0), SandboxEgressFailure.None, false))
         };
     }
 
@@ -1479,6 +1606,30 @@ internal sealed partial class NativeSmokeRuntime(
         {"ID":"smoke-pulled-image","Repository":"example.invalid/podwin/pulled","Tag":"fixture","Size":"2 MB"}
         """;
 
+    // The one image that the -ImagePicker scenario has on this PC. It is the image of Alpine Linux, which the catalog marks for the
+    // sandbox trial, so that its starter offers the link. The owned session answers its list row and its inspect.
+    internal static readonly string PickerAlpineImageId = "sha256:" + new string('c', 64);
+
+    private static readonly string pickerAlpineImageList =
+        $$"""{"ID":"{{PickerAlpineImageId}}","Repository":"alpine","Tag":"latest","Size":"8 MB"}""";
+
+    private static readonly string pickerAlpineInspectJson = $$$"""
+        [{"Id":"{{{PickerAlpineImageId}}}","RepoTags":["alpine:latest"],"RepoDigests":[],"Parent":"",
+          "Comment":"Synthetic fixture","Created":"2026-01-01T00:00:00Z","Author":"synthetic-author",
+          "Architecture":"amd64","Os":"linux","Size":8388608,"Metadata":{"LastTagTime":"2026-01-01T00:00:00Z"},
+          "Config":{"Cmd":["/bin/sh"],"Entrypoint":[],"Env":[],"Labels":{},
+            "StopSignal":"SIGTERM","User":"","WorkingDir":"/"},
+          "RootFS":{"Type":"layers","Layers":["sha256:1111111111111111111111111111111111111111111111111111111111111111"]}}]
+        """;
+
+    // What the owned session lists before anything is tagged: nothing, until the synthetic pull succeeds, and in the -ImagePicker
+    // scenario the one image of this PC first.
+    private string OwnedPlainImageList() => string.Join('\n', new[]
+    {
+        imagePickerMode ? pickerAlpineImageList : "",
+        ownedImagePulled ? pulledImageList : ""
+    }.Where(rows => rows.Length > 0));
+
     // Synthetic container-run scenarios: each image reference selects one outcome of the real executor.
     internal const string RunRunningReference = "example.invalid/podwin/run-running:fixture";
     internal const string RunLoopbackReference = "example.invalid/podwin/run-loopback:fixture";
@@ -1929,7 +2080,9 @@ internal sealed partial class NativeSmokeRuntime(
             ["image", "list", "--all", "--no-trunc", "--format", "json"] =>
                 ("owned:images", pullAndRunMode ? PullAndRunImageList()
                     : containerRunMode ? RunImageList()
-                    : imageTagScenario ? OwnedTagImageList() : ownedImagePulled ? pulledImageList : ""),
+                    : imageTagScenario ? OwnedTagImageList() : OwnedPlainImageList()),
+            ["image", "inspect", "--format", "json", var inspectedImage] when imagePickerMode && inspectedImage == PickerAlpineImageId =>
+                ("owned:image-inspect", pickerAlpineInspectJson),
             ["network", "list", "--no-trunc", "--format", "json"] => ("owned:networks", OwnedNetworkList()),
             ["volume", "list", "--format", "json"] => ("owned:volumes", volumeListJson),
             ["volume", "inspect", "--format", "json", SmokeVolumeName] => ("owned:volume-inspect", volumeInspectJson),
@@ -2423,18 +2576,41 @@ internal sealed partial class NativeSmokeRuntime(
     internal void RecordRetainedSandboxMutation(string action, Guid id)
     {
         if (!retainedSandboxStorage || action is not ("acquire" or "delete") ||
-            id != RetainedSandboxStorageA && id != RetainedSandboxStorageB)
+            id != RetainedSandboxStorageA && id != RetainedSandboxStorageB &&
+            id != RetainedSandboxStorageF && id != RetainedSandboxStorageH)
             throw new InvalidOperationException("Native smoke retained sandbox mutation is scenario-gated.");
         Record($"retained:{action}:{id:N}");
     }
 
-    // The destinations scenario opens on two fake rows: an exact host, then a wildcard.
+    // Only the storage scenario records its measurements, so that no other scenario's exact trace changes.
+    internal int RecordStorageMeasure()
+    {
+        if (!storageInsights)
+            return 0;
+        var number = Interlocked.Increment(ref storageMeasures);
+        Record("storage:measure");
+        return number;
+    }
+
+    // The storage scenario compacts fake disks. The call is traced with its target, and the fake knows which call it is.
+    internal int RecordDiskCompaction(DiskCompactionTarget target)
+    {
+        if (!storageInsights)
+            throw new InvalidOperationException("Native smoke disk compaction is scenario-gated.");
+        var number = Interlocked.Increment(ref diskCompactions);
+        Record(target.Kind == DiskCompactionTargetKind.Session ? "compact:session" : $"compact:{target.SandboxId:N}");
+        return number;
+    }
+
+    // The destinations scenario opens on two fake rows: an exact host, then a wildcard. The saved choice is Package
+    // Registries Only from an older list, so that Settings opens with the notice that the list changed.
     private static AppSettings SeededDestinationsSettings()
     {
         var defaults = AgentSandboxSettings.DisabledDefaults;
         return new(AgentSandboxes: new AgentSandboxSettings(
             defaults.Enabled, new NetworkPolicy(["pypi.org", "*.githubusercontent.com"]),
-            defaults.Limits, defaults.CpuCount, defaults.MemorySizeInMB));
+            defaults.Limits, defaults.CpuCount, defaults.MemorySizeInMB,
+            new SandboxDestinationSelection(SandboxDestinationPresets.PackageRegistriesName, 1)));
     }
 
     public Task<SettingsLoadResult> LoadAsync(CancellationToken cancellationToken)

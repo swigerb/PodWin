@@ -795,17 +795,19 @@ public sealed class VolumeCreateViewModelTests
         Assert.Equal(["beta"], selected);
     }
 
+    // A filter that was already there when the result appeared is cleared, as it is when the list is read at once: the person
+    // has not changed anything since, so the new row must not stay hidden.
     [Fact]
-    public async Task TheReadThatSettlesACreateClearsAFilterThatHidesTheNewRow()
+    public async Task TheReadThatSettlesACreateClearsAFilterThatWasThereBeforeTheResultAndHidesTheNewRow()
     {
         var model = ReadyModel("alpha");
+        model.SearchText = "alpha";
         await RunOperationAsync(model, () => model.CreateAsync(
             new("beta"),
             (_, _) => Task.FromResult(true),
             (_, _, _) => Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.Succeeded, false, "beta")),
             _ => throw new IOException("The list could not be read."),
             capable, default));
-        model.SearchText = "alpha";
 
         await RunOperationAsync(model, () => model.ReadMutationInventoryAsync(
             _ => Task.FromResult(InventoryAt(Later, "alpha", "beta")), capable, default));
@@ -844,6 +846,62 @@ public sealed class VolumeCreateViewModelTests
             _ => Task.FromResult(InventoryAt(Later, "alpha", "gamma")), capable, default));
         Assert.Equal(0, selected);
         Assert.Null(model.SelectedVolume);
+    }
+
+    // After a late list the person may filter, sort or choose another volume before they press Refresh. The read that settles
+    // the result then takes nothing back from them: it clears no filter, moves no list and takes no selection. The result
+    // still says what the list shows.
+    [Theory]
+    [InlineData("filter")]
+    [InlineData("sort")]
+    [InlineData("selection")]
+    [InlineData("neither")]
+    public async Task APersonWhoFiltersSortsOrSelectsAfterALateListIsNotMovedByTheReadThatSettlesTheResult(string change)
+    {
+        var model = ReadyModel("alpha", "gamma");
+        var selected = new List<string>();
+        model.CreatedRowSelected += (_, row) => selected.Add(row.Name);
+        await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.Succeeded, false, "beta")),
+            _ => Task.FromResult(Inventory("alpha", "gamma")),
+            capable, default));
+        Assert.Equal("Volume beta created. The list doesn't show it yet.", model.Outcome.Title);
+        if (change == "filter")
+            model.SearchText = "alpha";
+        else if (change == "sort")
+            model.SortIndex = 1;
+        else if (change == "selection")
+        {
+            model.SetSelection([Assert.Single(model.Items, row => row.Name == "gamma")]);
+            Assert.Equal("gamma", model.SelectedVolume?.Name);
+        }
+
+        await RunOperationAsync(model, () => model.ReadMutationInventoryAsync(
+            _ => Task.FromResult(InventoryAt(Later, "alpha", "beta", "gamma")), capable, default));
+
+        Assert.Equal(new(OutcomeSeverity.Success, "Volume beta created", "Inventory refreshed.", false), model.Outcome.Current);
+        if (change == "neither")
+        {
+            Assert.Equal(["beta"], selected);
+            Assert.Equal("beta", model.SelectedVolume?.Name);
+            return;
+        }
+
+        // The settling read selects nothing, and takes no selection. Whether the row that the person chose survives the new
+        // list is the list's own business, so only the new row is ruled out.
+        Assert.Empty(selected);
+        Assert.NotEqual("beta", model.SelectedVolume?.Name);
+        Assert.Equal(change == "filter" ? "alpha" : "", model.SearchText);
+        Assert.Equal(change == "sort" ? 1 : 0, model.SortIndex);
+        string[] visible = change switch
+        {
+            "filter" => ["alpha"],
+            "sort" => ["gamma", "beta", "alpha"],
+            _ => ["alpha", "beta", "gamma"]
+        };
+        Assert.Equal(visible, model.Items.Select(row => row.Name));
     }
 
     [Theory]

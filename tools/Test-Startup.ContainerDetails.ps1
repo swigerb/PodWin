@@ -449,6 +449,30 @@ function Assert-LogStreamFilters([string] $Opening) {
     Write-Host "PASS: stdout and stderr toggles filtered the view, kept one stream on, named Copy and Save filtered, and changed nothing else ($Opening)."
 }
 
+# The rows of the Runtime and image card come from an ItemsRepeater, which holds only the rows near the part of the Overview that
+# shows, and UI Automation does not see the rows that it does not hold. After the published ports the dialog shows a part far from
+# the first rows, and the Created row stayed out of the tree for the whole wait (hosted run of 4507de07 at 200% text with High
+# Contrast, second opening). A person scrolls up to read it, so this lookup does the same when the row is missing: it asks the
+# Overview to go to its top and answers nothing, and the wait that called it looks again until the row is on screen and has
+# settled. A row that the card holds is returned as it is, and the Overview is not moved.
+function Find-RuntimeImageRow([string] $Id) {
+    $row = By-Id $Id
+    if ($row) { return $row }
+    try {
+        $card = By-Id 'ContainerDetailsRuntimeImageCard'
+        $viewer = if ($card) { Get-ScrollViewport $card }
+        $scroll = $null
+        if ($viewer -and $viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+                $scroll.Current.VerticallyScrollable -and $scroll.Current.VerticalScrollPercent -gt 0) {
+            Write-Host "NOTE: RuntimeImageRowNotHeld; Id=$Id; OverviewScrolledToTop"
+            $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+        }
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
+}
+
 function Assert-ContainerDetails {
     (Wait-ForUi { By-Id 'NavigateSettings' } 'Settings navigation').
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -525,7 +549,7 @@ function Assert-ContainerDetails {
             throw 'Published ports did not default the browser URL scheme to http.'
         }
         $created = Wait-InViewport {
-            By-Id 'ContainerDetailsRuntimeImageValue_Created'
+            Find-RuntimeImageRow 'ContainerDetailsRuntimeImageValue_Created'
         } 'localized Created value'
         if ((Read-ElementText $created).Contains('T00:00:00Z')) {
             throw 'Container created time was not localized.'

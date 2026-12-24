@@ -95,7 +95,9 @@ public sealed record FirstRunSetupInput(
     bool PrerequisitePanelVisible = false,
     string? SessionName = null,
     SetupCheckReport CheckReport = SetupCheckReport.None,
-    int CheckSerial = 0);
+    int CheckSerial = 0,
+    bool SessionStartBlocked = false,
+    bool SessionDiskUnknown = false);
 
 public static class FirstRunCardLayout
 {
@@ -289,9 +291,21 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
         PrerequisiteActionEnabled = !input.IsBusy;
         StorageActionEnabled = !input.IsBusy;
         SessionActionEnabled = !input.IsBusy &&
+            !BlocksSessionStart(input, SessionAction) &&
             input.Prerequisites == FirstRunPrerequisiteState.Ready &&
             (input.Storage != FirstRunStorageState.NeedsRepair ||
              SessionAction == FirstRunSetupAction.CheckAgain);
+    }
+
+    /// <summary>
+    /// True when the action would start the PodWin session while PodWin compacts the disk of that session. Only Create
+    /// session and Reconnect open that disk. Check &amp; connect needs a session that PodWin holds, and Connect and Check
+    /// again only read what is registered or kept.
+    /// </summary>
+    public static bool BlocksSessionStart(FirstRunSetupInput input, FirstRunSetupAction action)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        return input.SessionStartBlocked && action is FirstRunSetupAction.Create or FirstRunSetupAction.Reconnect;
     }
 
     public static FirstRunSetupProjection Project(
@@ -396,10 +410,15 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
             input.PrerequisitesCanRetry;
         var unavailableOnThisPc =
             input.RuntimeAvailability == RuntimeAvailability.UnavailableOnThisPc;
+        // While PodWin compacts the disk of its session, or can't tell whether Windows still works on it, nothing can start
+        // that session. Where the card offers Create session or Reconnect, it says why instead, and the button stays off.
+        var sessionStatus = BlocksSessionStart(input, sessionAction)
+            ? SessionStartBlockText.For(strings, input.SessionDiskUnknown)
+            : session.Item1;
         return new(
             prerequisite.Item1, prerequisiteAction,
             storage.Item1, storageAction,
-            session.Item1, sessionAction,
+            sessionStatus, sessionAction,
             connected, !unavailableOnThisPc && !input.Connected && canContinueSetup,
             unavailableOnThisPc,
             input.Session == FirstRunSessionSetupState.Unusable
