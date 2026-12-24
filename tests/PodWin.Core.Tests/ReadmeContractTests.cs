@@ -20,8 +20,8 @@ public sealed class ReadmeContractTests
         ("there is no telemetry", "sends no telemetry"),
         ("PodWin reads only when you ask", "PodWin reads a session only when you ask"),
         ("live usage is the one read that repeats", "or while live usage is on"),
-        ("live usage is off at every start", "Live usage is off until you start it"),
-        ("live usage asks first", "until you start it, asks first"),
+        ("live usage is off each time PodWin starts", "Live usage is off each time PodWin starts"),
+        ("live usage asks first", "Live usage is off each time PodWin starts, asks first"),
         ("sandbox isolation is not verified", "isolation has not been independently verified"),
         ("retained disks survive uninstall", "disks stay on your PC if you uninstall"),
     ];
@@ -47,8 +47,9 @@ public sealed class ReadmeContractTests
                      ("telemetry sent", "sends no telemetry", "sends telemetry"),
                      ("reading in the background", "reads a session only when you ask", "reads a session in the background"),
                      ("a second repeating read", "or while live usage is on", "or while live usage or events are on"),
-                     ("live usage on at every start", "Live usage is off until you start it", "Live usage is on until you stop it"),
-                     ("live usage without asking", "until you start it, asks first", "until you start it, never asks"),
+                     ("live usage on at every start", "Live usage is off each time PodWin starts", "Live usage is on each time PodWin starts"),
+                     ("live usage off only until its first start", "Live usage is off each time PodWin starts", "Live usage is off until you start it"),
+                     ("live usage without asking", "starts, asks first", "starts, never asks"),
                      ("PodWin never asks", "PodWin asks before it downloads", "PodWin never asks before it downloads"),
                      ("network consent dropped", "volume, or network", "or volume"),
                      ("an exception the app does not have", "**Stop sandbox**", "**Stop container**"),
@@ -80,8 +81,9 @@ public sealed class ReadmeContractTests
             [LiveStopReason.ReadingFailed] = "a reading fails, you change",
             [LiveStopReason.Inactive] = $"you give no input for {minutes} minutes",
         };
-        Assert.Contains($"ends after {minutes} minutes without input at the latest", Flat(Read("README.rst")),
-            StringComparison.Ordinal);
+        Assert.Contains(
+            $"Live usage is off each time PodWin starts, asks first, and ends after {minutes} minutes without input at the latest.",
+            Flat(Read("README.rst")), StringComparison.Ordinal);
 
         // The person's own Stop is not "by itself".
         foreach (var reason in Enum.GetValues<LiveStopReason>().Where(reason => reason != LiveStopReason.Person))
