@@ -306,9 +306,9 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
             }
             lock (snapshotGate)
             {
-                // The lines of the old stream stay until the new stream exists, so that a check that fails, or a stop or a close
-                // during the start, leaves them to read and copy. They go here, with their counters and caches, in the lock that
-                // swaps the stream, so that no refresh shows the lines of one stream with the counters of the other. The view
+                // The lines of the old stream stay until the new stream exists, so that a check that fails leaves them to read and
+                // copy. They go here, with their counters and caches, in the lock that swaps the stream, so that no refresh shows
+                // the lines of one stream with the counters of the other. The view
                 // refreshes from inside the change of Lines while a stream is read, so Lines changes last, after the snapshot
                 // that such a refresh reads is empty.
                 latest = new([], 0, 0);
