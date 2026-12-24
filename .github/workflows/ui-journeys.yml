@@ -2,7 +2,8 @@ name: UI journeys
 run-name: ${{ github.event_name == 'push' && 'UI journeys' || format('UI {0} {1}', inputs.modes, inputs.scenarios) }}
 # Every push to dev runs the UI scenarios with the fake runtime on x64: at 100% text, at 200% text, and at 200% text in
 # High Contrast. A run that has started always finishes; of the pushes that wait behind it, only the newest runs.
-# A manual run of "Build and test" adds ARM64 at 100% text. By hand, for some scenarios or modes (GitHub offers this only
+# A manual run of "Build and test" adds ARM64 at 100% text, for all but a few journeys that don't fit its time limits;
+# the comment above its second smoke step names them. By hand, for some scenarios or modes (GitHub offers this only
 # once the file is on main):
 #   gh workflow run ui-journeys.yml --ref dev -f scenarios="-ImagePull; -Volumes -MinimumSize" -f modes=Text200
 on:

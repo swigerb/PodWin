@@ -212,7 +212,7 @@ public sealed class MaintenanceWorkflowContractTests
         await RunStepAsync(combinedStepName, "none", "", 0, false, 0, combined);
 
         Assert.Equal(20, perScenario.Count);
-        Assert.Equal(16, combined.Count);
+        Assert.Equal(30, combined.Count);
         foreach (var record in perScenario)
         {
             var arguments = record.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -861,7 +861,21 @@ public sealed class MaintenanceWorkflowContractTests
             "[pscustomobject]@{ Name = 'HumanTrialBusy'; Arguments = @('-HumanTrialBusy') }",
             "[pscustomobject]@{ Name = 'HumanTrialTimeout'; Arguments = @('-HumanTrialTimeout') }",
             "[pscustomobject]@{ Name = 'HumanTrialStop'; Arguments = @('-HumanTrialStop') }",
-            "[pscustomobject]@{ Name = 'HumanTrialListenerOff'; Arguments = @('-HumanTrialListenerOff') }"
+            "[pscustomobject]@{ Name = 'HumanTrialListenerOff'; Arguments = @('-HumanTrialListenerOff') }",
+            "[pscustomobject]@{ Name = 'MissingGuide'; Arguments = @('-MissingGuide') }",
+            "[pscustomobject]@{ Name = 'ConsentPreview'; Arguments = @('-ConsentPreview') }",
+            "[pscustomobject]@{ Name = 'EmptyPicker-OwnedSession'; Arguments = @('-EmptyPicker', '-OwnedSession') }",
+            "[pscustomobject]@{ Name = 'SessionSwitch'; Arguments = @('-SessionSwitch') }",
+            "[pscustomobject]@{ Name = 'LateTermination'; Arguments = @('-LateTermination') }",
+            "[pscustomobject]@{ Name = 'LongSessionName'; Arguments = @('-LongSessionName') }",
+            "[pscustomobject]@{ Name = 'CommandPalette-RightToLeft'; Arguments = @('-CommandPalette', '-RightToLeft') }",
+            "[pscustomobject]@{ Name = 'AccessKeyTips'; Arguments = @('-AccessKeyTips') }",
+            "[pscustomobject]@{ Name = 'ImagePicker'; Arguments = @('-ImagePicker') }",
+            "[pscustomobject]@{ Name = 'PseudoLocale'; Arguments = @('-PseudoLocale') }",
+            "[pscustomobject]@{ Name = 'ContainerStart'; Arguments = @('-ContainerStart') }",
+            "[pscustomobject]@{ Name = 'Events'; Arguments = @('-Events') }",
+            "[pscustomobject]@{ Name = 'AgentSandboxes'; Arguments = @('-AgentSandboxes') }",
+            "[pscustomobject]@{ Name = 'AgentSandboxMcpEnable'; Arguments = @('-AgentSandboxMcpEnable') }"
         };
         var table = Regex.Match(
             combinedStep,

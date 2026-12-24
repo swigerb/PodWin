@@ -328,6 +328,15 @@ jobs:
         # and 25m step limits; with the ARM64-only 3m WSL-launcher step and the 2m stub-log check also at their
         # limits, the worst case is about 60m, about 5m under the 65m job timeout. The job timeout rose from 60m
         # by the added setup, and the step timeouts are unchanged.
+        # Measured on 2026-12-23 in hosted dispatch 51419241204 on ARM64: setup 14.2m, the first step 12m52s of its
+        # 18m, this step 7m07s of its 25m, the job 34m19s of 65m. In that run the 36 scenarios of both steps took 1.0
+        # to 1.1 times as long on ARM64 as on x64. The 14 journeys after HumanTrialListenerOff, from MissingGuide to
+        # AgentSandboxMcpEnable, are those of ui-journeys.yml that this run lacked and that fit. Each is counted at
+        # 1.3 times its seconds at 100% text on hosted x64 (runs 51462451553 and 51467220720): about 650 s together,
+        # so this step takes about 1,080 s of its 1,500 s, the share of its limit that the first step has. Left out
+        # because they don't fit: -DialogGeometry (about 260 s), -ContainerDetails (150 s), -ImagePicker -MinimumSize
+        # (80 s), -ImagePull -PseudoLocale (85 s), -Volumes -MinimumSize (110 s) and -Volumes -PseudoLocale (100 s).
+        # Together they add about 780 s, which would put this step at about 1,860 s, above its 1,500 s limit.
         shell: powershell
         run: |
           New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-evidence' -Force | Out-Null
@@ -359,6 +368,20 @@ jobs:
             [pscustomobject]@{ Name = 'HumanTrialTimeout'; Arguments = @('-HumanTrialTimeout') }
             [pscustomobject]@{ Name = 'HumanTrialStop'; Arguments = @('-HumanTrialStop') }
             [pscustomobject]@{ Name = 'HumanTrialListenerOff'; Arguments = @('-HumanTrialListenerOff') }
+            [pscustomobject]@{ Name = 'MissingGuide'; Arguments = @('-MissingGuide') }
+            [pscustomobject]@{ Name = 'ConsentPreview'; Arguments = @('-ConsentPreview') }
+            [pscustomobject]@{ Name = 'EmptyPicker-OwnedSession'; Arguments = @('-EmptyPicker', '-OwnedSession') }
+            [pscustomobject]@{ Name = 'SessionSwitch'; Arguments = @('-SessionSwitch') }
+            [pscustomobject]@{ Name = 'LateTermination'; Arguments = @('-LateTermination') }
+            [pscustomobject]@{ Name = 'LongSessionName'; Arguments = @('-LongSessionName') }
+            [pscustomobject]@{ Name = 'CommandPalette-RightToLeft'; Arguments = @('-CommandPalette', '-RightToLeft') }
+            [pscustomobject]@{ Name = 'AccessKeyTips'; Arguments = @('-AccessKeyTips') }
+            [pscustomobject]@{ Name = 'ImagePicker'; Arguments = @('-ImagePicker') }
+            [pscustomobject]@{ Name = 'PseudoLocale'; Arguments = @('-PseudoLocale') }
+            [pscustomobject]@{ Name = 'ContainerStart'; Arguments = @('-ContainerStart') }
+            [pscustomobject]@{ Name = 'Events'; Arguments = @('-Events') }
+            [pscustomobject]@{ Name = 'AgentSandboxes'; Arguments = @('-AgentSandboxes') }
+            [pscustomobject]@{ Name = 'AgentSandboxMcpEnable'; Arguments = @('-AgentSandboxMcpEnable') }
           )
           $scenarioResults = @()
           foreach ($scenario in $combinedScenarios) {
