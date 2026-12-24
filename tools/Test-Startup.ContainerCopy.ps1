@@ -183,6 +183,8 @@ function Assert-ContainerCopyReview([string] $Direction, [string[]] $Values, [st
         } "review field $index '$expected'"
     }
     Assert-ContainerCopyConsequence $Direction $Consequence
+    # The focus is judged before the scroll, because UI Automation focuses what it scrolls.
+    Assert-FocusedId 'CloseButton' "Cancel is the default of the Copy $Direction review"
     $null = Wait-ForUi {
         $null = Scroll-ConsentContentToEnd "the Copy $Direction review"
         try {
@@ -197,7 +199,6 @@ function Assert-ContainerCopyReview([string] $Direction, [string[]] $Values, [st
             if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
         }
     } "the end of the Copy $Direction review explanation in view"
-    Assert-FocusedId 'CloseButton' "Cancel is the default of the Copy $Direction review"
 }
 
 function Get-ContainerCopyFromReviewValues([string] $Path, [string] $Target, [long] $LimitBytes = 1GB) {
