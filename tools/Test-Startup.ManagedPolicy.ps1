@@ -137,7 +137,7 @@ function Assert-ManagedPolicySection {
     if ($firstBounds.Right -gt $listBounds.Right + 1) {
         throw 'The longest registry name runs past the right edge of the list.'
     }
-    $short = Show-ManagedPolicyElement { Find-ManagedPolicyRegistryText 'registry-002.contoso.invalid' } 'the text of the second registry of the list' -SomeOfIt
+    $short = Show-ManagedPolicyElement { Find-ManagedPolicyRegistryText 'registry-002.contoso.invalid' } 'the text of the second registry of the list'
     $shortHeight = $short.Current.BoundingRectangle.Height
     if ($firstBounds.Height -lt $shortHeight * 1.5) {
         throw "The longest registry name did not wrap: its text is $($firstBounds.Height) DIP tall and the text of a short name $shortHeight DIP."

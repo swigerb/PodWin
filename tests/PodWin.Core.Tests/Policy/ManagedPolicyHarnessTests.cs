@@ -134,6 +134,8 @@ public sealed class ManagedPolicyHarnessTests
         Assert.Contains("[System.Windows.Automation.AutomationElement]::NameProperty, $Name", finder, StringComparison.Ordinal);
         Assert.Contains("$first = Wait-ManagedPolicyRegistryTextAtRest $longest", journey, StringComparison.Ordinal);
         Assert.Contains("$short = Show-ManagedPolicyElement { Find-ManagedPolicyRegistryText 'registry-002.contoso.invalid' }", journey, StringComparison.Ordinal);
+        // A short name that the edge cuts off reads shorter, and then a long name that did not wrap would pass the comparison.
+        Assert.DoesNotContain("'the text of the second registry of the list' -SomeOfIt", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("By-Name 'registry-002.contoso.invalid'", journey, StringComparison.Ordinal);
         Assert.Contains("if ($firstBounds.Height -lt $shortHeight * 1.5)", journey, StringComparison.Ordinal);
         // The list item of the long name is only focused, so that the page shows the name, and the text is measured where it
