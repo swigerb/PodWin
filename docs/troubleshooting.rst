@@ -412,7 +412,9 @@ indefinitely.
 One reading of live usage is the exception to waiting for the owner gate. A reading
 that does not answer holds that gate, so PodWin gives it two seconds after the close
 request and then cancels it. A normal reading ends within those two seconds and is
-left alone. A canceled reading makes PodWin lose track of whether the session is
+left alone. If the close does not go on within those two seconds, for example because
+you decline it, the reading is left alone too, however long it takes. A canceled
+reading makes PodWin lose track of whether the session is
 running. If you choose **Cancel** and keep PodWin open, the title bar can say
 **(state unknown)**: use the session button in the title bar and choose **Check state**.
 

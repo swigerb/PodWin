@@ -415,6 +415,31 @@ public sealed class LiveStatsSessionTests
         Assert.True(reads.TokenOf(1).IsCancellationRequested);
     }
 
+    // The person declined, and a reading that still hangs is not protected from a later close: the next request is a new one.
+    [Fact]
+    public async Task ACloseThatIsAskedAgainAfterADeclineStartsANewGraceAndTheDeclineLeftNoClockBehind()
+    {
+        var clock = new LiveClock(start);
+        var reads = ScriptedReads.Manual();
+        await using var session = await StartedAsync(clock, reads);
+        await reads.StartedAsync(1);
+        session.Stop(LiveStopReason.DialogClosed, ReadingCancellation.AfterGrace);
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        session.KeepReading();
+        Assert.Equal(0, clock.PendingTimers);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+
+        session.Stop(LiveStopReason.DialogClosed, ReadingCancellation.AfterGrace);
+        Assert.Equal(1, clock.PendingTimers);
+        clock.Advance(LiveStatsSession.ReadingGrace - TimeSpan.FromMilliseconds(1));
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+
+        Assert.True(reads.TokenOf(1).IsCancellationRequested);
+    }
+
     [Fact]
     public async Task ConfirmingTheCloseDuringTheGraceCancelsAtOnce()
     {

@@ -21,8 +21,13 @@ public sealed partial class MainWindow
     Task IWindowCloseHost.HideActiveDialogAndWaitAsync() =>
         ContentDialogPresenter.HideActiveAndWaitAsync(Root.XamlRoot);
 
-    void IWindowCloseHost.ResumeDialogPresentation() =>
+    void IWindowCloseHost.ResumeDialogPresentation()
+    {
         ContentDialogPresenter.Resume(Root.XamlRoot);
+        // The close did not go on, so PodWin stays. A reading of live usage that was given its grace is no longer on that
+        // clock: one that is slow but healthy ends by itself, and Core keeps the proof that the session runs.
+        resourceUsage.KeepLiveReading();
+    }
 
     private void Window_Closing(Microsoft.UI.Windowing.AppWindow sender,
         Microsoft.UI.Windowing.AppWindowClosingEventArgs args) =>
