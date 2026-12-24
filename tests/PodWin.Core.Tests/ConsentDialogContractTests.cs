@@ -531,6 +531,23 @@ public sealed class ConsentDialogContractTests
         Assert.DoesNotMatch(@"RootPanel\.Children\.(Add|Insert)\(", SourceTree.ReadCode(@"src\PodWin.App\ConsentLayoutView.xaml.cs"));
     }
 
+    // The part of the gate that WinUI has to run: a text that asks to be read but has no end to measure is not left without a
+    // gate. It keeps its primary button off, so that only Cancel is left.
+    [Fact]
+    public void ATextThatAsksToBeReadButHasNoEndToMeasureKeepsItsPrimaryButtonOff()
+    {
+        var code = SourceTree.ReadCode(@"src\PodWin.App\ConsentReadToEnd.cs");
+        var start = code.IndexOf("public static ConsentReadToEnd? AttachIfRequired(", StringComparison.Ordinal);
+        Assert.True(start >= 0, "AttachIfRequired was not found.");
+        var attach = code[start..code.IndexOf("public void Dispose()", start, StringComparison.Ordinal)];
+
+        Assert.Contains("ConsentReadGating.Decide(content, view is not null)", attach, StringComparison.Ordinal);
+        Assert.Matches(
+            @"case ConsentReadGateMode\.Closed:\s*dialog\.IsPrimaryButtonEnabled\s*=\s*false;\s*return null;", attach);
+        Assert.Matches(
+            @"case ConsentReadGateMode\.Measured:\s*return new ConsentReadToEnd\(dialog, view!, content\);", attach);
+    }
+
     [Fact]
     public void ConsentCallersUseTheSharedHelper()
     {

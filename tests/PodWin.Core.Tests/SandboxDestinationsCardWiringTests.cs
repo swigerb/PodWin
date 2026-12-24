@@ -104,6 +104,20 @@ public sealed class SandboxDestinationsCardWiringTests
             (string?)remove.Attribute("AutomationProperties.AutomationId"));
     }
 
+    // The rows are updated where they stand, so what a choice changes must be bound OneWay. OneTime bindings would leave the
+    // row showing the state from before the choice.
+    [Fact]
+    public void ThePresetRowsBindWhatAChoiceChangesOneWay()
+    {
+        var page = SourceTree.Read(@"src\PodWin.App\SettingsPage.xaml");
+
+        foreach (var property in new[] { "HasState", "StateText", "Description", "HasAction" })
+        {
+            Assert.Contains("{x:Bind " + property + ", Mode=OneWay}", page, StringComparison.Ordinal);
+            Assert.DoesNotContain("{x:Bind " + property + "}", page, StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public void CountChangesRaisePoliteLiveRegionEventOnlyWhileNavigatedTo()
     {
