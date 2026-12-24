@@ -88,6 +88,64 @@ public sealed class InventoryRowLayoutTests
         int? focused, int? selected, int firstVisible, int lastVisible, int? expected) =>
         Assert.Equal(expected, InventoryRowLayout.ScrollAnchor(focused, selected, firstVisible, lastVisible));
 
+    // A row whose columns are not laid out yet, because it shows stacked rows or was switched a moment ago, can report an
+    // infinite width. GridLength refuses it, and the exception closed PodWin from a SizeChanged handler when a window
+    // grew wide at 200% text.
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(-1, false)]
+    [InlineData(double.NaN, false)]
+    [InlineData(double.PositiveInfinity, false)]
+    [InlineData(double.NegativeInfinity, false)]
+    [InlineData(0.5, true)]
+    [InlineData(1680, true)]
+    public void OnlyAFiniteWidthAboveZeroBecomesTheWidthOfAHeaderColumn(double width, bool usable) =>
+        Assert.Equal(usable, InventoryRowLayout.IsUsableColumnWidth(width));
+
+    // A list measures a row that is not on screen without any limit before it scrolls there. A stacked row that answered
+    // with the infinite width that it was offered made the list fail with an unspecified error, and PodWin closed when
+    // Create scrolled to a new row at 200% text.
+    [Theory]
+    [InlineData(452, 300, 452)]
+    [InlineData(0, 300, 0)]
+    [InlineData(double.PositiveInfinity, 300, 300)]
+    [InlineData(double.NaN, 300, 300)]
+    [InlineData(double.PositiveInfinity, 0, 0)]
+    [InlineData(double.PositiveInfinity, double.PositiveInfinity, 0)]
+    [InlineData(double.PositiveInfinity, double.NaN, 0)]
+    public void AStackedRowTakesTheRoomItIsGivenAndNeverReportsAnInfiniteWidth(
+        double availableWidth, double contentWidth, double expected) =>
+        Assert.Equal(expected, InventoryRowLayout.StackedDesiredWidth(availableWidth, contentWidth));
+
+    [Fact]
+    public void AStackedRowReportsThroughTheRuleThatKeepsItsWidthFinite()
+    {
+        var code = SourceTree.ReadCode(@"src\PodWin.App\Controls\InventoryRow.cs").ReplaceLineEndings("\n");
+        var measure = code[code.IndexOf("protected override Size MeasureOverride(", StringComparison.Ordinal)..];
+        measure = measure[..measure.IndexOf("protected override Size ArrangeOverride(", StringComparison.Ordinal)];
+
+        Assert.Matches(
+            @"return new Size\(\s*InventoryRowLayout\.StackedDesiredWidth\(availableSize\.Width, content \+ StackedChrome\),\s*" +
+            @"height \+ Padding\.Top \+ Padding\.Bottom\);",
+            measure);
+        Assert.DoesNotContain("new Size(availableSize.Width", measure, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheColumnHeadersNeverBuildAGridLengthFromAWidthThatTheRuleRefusesAndNeverReadAStackedRow()
+    {
+        var code = SourceTree.ReadCode(@"src\PodWin.App\InventoryColumnHeaders.cs").ReplaceLineEndings("\n");
+
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(code, @"new GridLength\("));
+        Assert.Matches(
+            @"if \(InventoryRowLayout\.IsUsableColumnWidth\(width\) &&\s*\(!current\.IsAbsolute \|\| Math\.Abs\(current\.Value - width\) > widthTolerance\)\)\s*" +
+            @"header\.ColumnDefinitions\[index\]\.Width = new GridLength\(width\);",
+            code);
+        Assert.Matches(
+            @"FindRow\(DependencyObject root, int columns\)\s*\{\s*if \(root is InventoryRow \{ IsStacked: true \}\)\s*return null;",
+            code);
+    }
+
     [Fact]
     public void TheRowsUseThatRuleWhenTheyChangeHeight()
     {

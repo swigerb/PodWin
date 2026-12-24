@@ -132,7 +132,7 @@ try {
         'WslcSandboxManager', 'SdkSandboxOwnerFactory', 'SdkRelayProcess',
         'SystemEgressResolver', 'SocketEgressConnector',
         'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore',
-        'JsonImageShortListsStore', 'WindowsPolicyRegistry', 'RegistryLookups'
+        'JsonImageShortListsStore', 'WindowsPolicyRegistry', 'RegistryLookups', 'WindowsContainerShellLauncher'
     $independentRequiredAdapters = 'CommandRunner', 'SdkSessionOwnerFactory', 'SdkOrdinaryRunNativeSession', 'SdkOrdinaryRunNativeContainer',
         'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
         'SdkPrerequisiteProbe', 'RuntimePrerequisites', 'WslcService',
@@ -140,7 +140,7 @@ try {
         'WslcSandboxManager', 'SdkSandboxOwnerFactory', 'SdkRelayProcess',
         'SystemEgressResolver', 'SocketEgressConnector',
         'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore',
-        'JsonImageShortListsStore', 'WindowsPolicyRegistry', 'RegistryLookups'
+        'JsonImageShortListsStore', 'WindowsPolicyRegistry', 'RegistryLookups', 'WindowsContainerShellLauncher'
     $adapters = $requiredAdapters
     # WinUiSandboxConsent and WinUiSandboxDispatcher are intentionally compiled into NativeSmoke
     # since aa41975; NativeSmoke wires the real presentation consent dialog.

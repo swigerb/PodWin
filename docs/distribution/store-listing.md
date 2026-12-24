@@ -97,7 +97,9 @@ SANDBOXES FOR AI CODING AGENTS
 Sandbox isolation has not been independently verified.
 
 PRIVATE BY DEFAULT
-PodWin has no account, sends no telemetry, and does not watch your containers in the background. It looks up images at a registry only when you ask, and only after you allow it. Its diagnostic logs stay on your PC and never contain container output.
+PodWin has no account, sends no telemetry, and reads your containers only when you ask, or while you keep live usage on. It looks up images at a registry only when you ask, and only after you allow it.
+
+Its diagnostic logs stay on your PC and never contain container output.
 
 MADE FOR WINDOWS 11
 Fluent design in light, dark, or high contrast. Keyboard shortcuts, a command palette (Ctrl+K), and screen reader support. Available in English, German, Spanish, French, and Japanese.
@@ -113,7 +115,7 @@ SYSTEM REQUIREMENTS
 PodWin is developed by Brian Swiger and published by MightyB.
 ```
 
-**Character count:** 2552. **Limit:** 10,000 characters.
+**Character count:** 2577. **Limit:** 10,000 characters.
 
 ### Product features
 
@@ -378,6 +380,9 @@ This document assigns no regional age rating.
   shutdown, sandbox, placement, settings-migration, and retained-sandbox
   storage.
 - Container log copy and save happen only after explicit user action.
+- Resource usage readings, including live usage, stay in memory. PodWin never
+  logs them or saves them to a file. Copy snapshot writes the rows on screen to
+  the clipboard, and only on request.
 - The owned-session disk and ownership record and Agent Sandboxes disks and
   ownership records are kept outside the package. Store paths are
   `%USERPROFILE%\.podwin\PodWin.Sessions.Store` and
@@ -406,8 +411,10 @@ This document assigns no regional age rating.
   In-use removal, force removal,
   pruning and reclamation are unavailable.
 - The MCP listener is off by default. Agent requests never replace user
-  consent, and PodWin performs no background polling. A sidecar under a
-  different Windows account or elevation is refused before MCP data is sent.
+  consent. PodWin reads a session only when the user asks, or while the user
+  keeps live usage on. Live usage is off at every start and asks first. A
+  sidecar under a different Windows account or elevation is refused before MCP
+  data is sent.
 - Settings > Updates and startup > Start at sign-in is off by default. It
   uses the package's Windows startup-task state, not PodWin settings or
   diagnostic files. The Store build lets the user ask Windows to turn the
@@ -421,7 +428,7 @@ This document assigns no regional age rating.
 | Paste-ready block | Characters | Limit |
 |---|---:|---:|
 | Short description | 232 | 270 recommended; 1,000 allowed |
-| Description | 2552 | 10,000 |
+| Description | 2577 | 10,000 |
 | Product features | 20 entries; 923 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
 | What's new | 864 | 1,500 characters |
@@ -444,7 +451,7 @@ This document assigns no regional age rating.
 | Pull OCI images | Available in Store 1.0 on Windows 11 build 26100 or later; builds 26100 and 26200 require installed WSLc 3.0.5 | Say that images are public and that PodWin asks first |
 | Network reads | Available in Store 1.0 only with a running owned session on Windows 11 build 26100 or later | Say that unused networks can be removed |
 | Container logs and Follow | Available on Windows 11 build 26100 or later; newer WSLc versions are not blocked, and a client newer than 3.1.0 or an unreviewed Windows build shows the informational notice after successful discovery | Describe following, searching and saving logs |
-| Container health | Rows and Details show healthy, unhealthy or starting for a running container that has a health check. PodWin reads it from the list or the inspect data when it refreshes or opens Details, never in the background | Say that PodWin shows the result. Do not claim monitoring, alerts, restarts or that PodWin runs the check |
+| Container health | Rows and Details show healthy, unhealthy or starting for a running container that has a health check. PodWin reads it from the list or the inspect data when it refreshes or opens Details, and never by itself | Say that PodWin shows the result. Do not claim monitoring, alerts, restarts or that PodWin runs the check |
 | Container file copy | Copies one file or folder out of or into a container in the PodWin session after a review. A copy out saves into a folder that the person chooses, after PodWin checks everything that the container sent. A copy into a container replaces files with the same names, deletes a folder there that has the name of a file that is sent, and keeps the other files of a folder with the same name as a folder that is sent, whose owner becomes root. A container that is not running needs WSLc 3.0.4 or later. Available with a running PodWin session on Windows 11 build 26100 or later | Say that the person reviews each copy first, and that a copy into a container can replace or delete what is there. Do not claim folder sync, several paths at once, links, permissions, backups or that PodWin can undo a copy |
 | Volume inventory and Delete | Reads and Delete use WSLc 3.0.3 or later with Windows 11 24H2 (build 26100) or later | Say that unused volumes can be removed. Keep the unavailable operations in the user guide |
 | MCP server and Agent Sandboxes | Available in Store 1.0 on Windows 11 build 26100 or later; builds 26100 and 26200 require installed WSLc runtime 3.0.5 or later | Say that networking is off, that each sandbox and command needs approval, that agent access is off by default and per launch, and that isolation is not independently verified |

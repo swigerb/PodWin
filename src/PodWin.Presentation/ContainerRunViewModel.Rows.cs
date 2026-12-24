@@ -160,8 +160,10 @@ public sealed partial class ContainerRunViewModel
         WorkingDirectory = WorkingDirectory,
         Restart = Restart,
         Environment = [.. EnvironmentValues.Select(row => new RunFormEnvironmentValue(
-            row.Name, new RunSecretText(row.Value), row.IsHidden, row.Required, row.License, row.LicenseAccepted))],
-        Mounts = [.. Mounts.Select(row => new RunFormMount(row.Kind, row.Source, row.ContainerPath, row.ReadOnly))]
+            row.Name, new RunSecretText(row.Value), row.IsHidden, row.Required, row.License, row.LicenseAccepted, row.Description))],
+        // An optional folder that nothing has filled in is a suggestion and not a value, so a preset does not keep it.
+        Mounts = [.. Mounts.Where(row => !row.IsUnused).Select(row =>
+            new RunFormMount(row.Kind, row.Source, row.ContainerPath, row.ReadOnly, row.IsOptional, row.Purpose))]
     };
 
     /// <summary>

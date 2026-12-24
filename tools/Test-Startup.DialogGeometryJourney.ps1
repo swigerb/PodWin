@@ -69,13 +69,19 @@ function Get-ContainerListFit {
 # when it showed all its rows and was no higher than they are. That is how the page leaves it at 200% text in the smallest
 # window: one row (92 DIP) in the least room that the page gives, and nothing to grow into. At 100% text the list must grow,
 # also when it was no higher than its rows, and so must a list that had room beyond its rows at any text size.
+# A list that follows its rows is not lower. A selected row is a little higher than one that is not (92 and 90 DIP at 200%
+# text), so the list of one row is 90 DIP after the clear. It is lower when it cuts a row, or when it lost more than its rows
+# lost: it must still show all its rows whole, and it may be lower by no more than they are.
 function Test-ContainerListUsesTheClosedArea($Before, $After, [bool] $AreaWasBeside) {
     $tolerance = 1.0
     if ($AreaWasBeside) {
         $wider = $After.Bounds.Width -gt $Before.Bounds.Width + $tolerance
         return [pscustomobject]@{ Passed = $wider; Grew = $wider; Smaller = $false; HadNoRoom = $false }
     }
-    $smaller = $After.Bounds.Height -lt $Before.Bounds.Height - $tolerance
+    $lower = $After.Bounds.Height -lt $Before.Bounds.Height - $tolerance
+    $followsItsRows = $After.ShowsAllRows -and $After.Bounds.Height -ge $After.RowsHeight - $tolerance -and
+        ($Before.Bounds.Height - $After.Bounds.Height) -le ($Before.RowsHeight - $After.RowsHeight) + $tolerance
+    $smaller = $lower -and -not $followsItsRows
     $grew = $After.Bounds.Height -gt $Before.Bounds.Height + $tolerance
     $hadNoRoom = (Get-NativeScale).Text -gt 1 -and $Before.ShowsAllRows -and $After.ShowsAllRows -and
         $Before.Bounds.Height -le $Before.RowsHeight + $tolerance
@@ -120,17 +126,17 @@ function Assert-ContainerListAfterSelectionClears([string] $Theme, [string] $Arr
     }
     catch {
         if ($_.Exception.Message -match 'timed out' -and $seen.Fit) {
-            [Console]::Error.WriteLine(('ContainerListAfterClearFailed; Theme={0}; Arrangement={1}; Before={2}x{3}; After={4}x{5}; RowsHeight={6}; ShowedAllRowsBefore={7}; ShowsAllRowsAfter={8}; Grew={9}; Smaller={10}; HadNoRoom={11}' -f
+            [Console]::Error.WriteLine(('ContainerListAfterClearFailed; Theme={0}; Arrangement={1}; Before={2}x{3}; After={4}x{5}; RowsHeight={6}; ShowedAllRowsBefore={7}; ShowsAllRowsAfter={8}; Grew={9}; Smaller={10}; HadNoRoom={11}; RowsHeightAfter={12}' -f
                 $Theme, $Arrangement, $before.Bounds.Width, $before.Bounds.Height, $seen.Fit.Bounds.Width, $seen.Fit.Bounds.Height,
                 $before.RowsHeight, $before.ShowsAllRows, $seen.Fit.ShowsAllRows, $seen.Verdict.Grew, $seen.Verdict.Smaller,
-                $seen.Verdict.HadNoRoom))
+                $seen.Verdict.HadNoRoom, $seen.Fit.RowsHeight))
         }
         throw
     }
     $verdict = Test-ContainerListUsesTheClosedArea $before $after $areaWasBeside
-    Write-Host ('MEASURED: container list after the {0} selection area closed ({1}): before={2}x{3}, after={4}x{5}; rows={6}; grew={7}; had no room={8}.' -f
+    Write-Host ('MEASURED: container list after the {0} selection area closed ({1}): before={2}x{3}, after={4}x{5}; rows={6} -> {9}; grew={7}; had no room={8}.' -f
         $Arrangement, $Theme, $before.Bounds.Width, $before.Bounds.Height, $after.Bounds.Width, $after.Bounds.Height,
-        $before.RowsHeight, $verdict.Grew, $verdict.HadNoRoom)
+        $before.RowsHeight, $verdict.Grew, $verdict.HadNoRoom, $after.RowsHeight)
 }
 
 function Assert-DialogGeometryJourney {
@@ -138,7 +144,7 @@ function Assert-DialogGeometryJourney {
     $containerTabs = [ordered]@{
         Overview = @('PublishedPortSchemePicker')
         Inspect = @('ContainerDetailsReveal', 'ContainerDetailsCopyJson', 'ContainerDetailsCopyVariable', 'ContainerDetailsCopyAll')
-        Logs = @('ContainerLogsOptions', 'ContainerLogsSearch', 'ContainerLogsFollowPrompt')
+        Logs = @('ContainerLogsOptions', 'ContainerLogsSearch', 'ContainerLogsStdoutToggle', 'ContainerLogsStderrToggle', 'ContainerLogsFollowPrompt')
     }
     $containerOverviewCards = @(
         'ContainerDetailsRuntimeImageCard',
@@ -802,7 +808,7 @@ function Assert-DialogGeometryJourney {
         Invoke-Button 'ContainerInspectorLogs'
         $trace += ',gate:Inspect,info,inspect'
         Assert-Calls 2 $trace
-        Assert-DialogGeometry 'View logs' $theme -Ids @('ContainerDetailsTabs', 'ContainerLogsOptions', 'ContainerLogsSearch', 'ContainerLogsFollowPrompt') -CheckTheme
+        Assert-DialogGeometry 'View logs' $theme -Ids @('ContainerDetailsTabs', 'ContainerLogsOptions', 'ContainerLogsSearch', 'ContainerLogsStdoutToggle', 'ContainerLogsStderrToggle', 'ContainerLogsFollowPrompt') -CheckTheme
         $viewLogsPrompt = Wait-InViewport { By-Id 'ContainerLogsFollowPrompt' } 'View logs idle Follow prompt'
         if ($viewLogsPrompt.Current.Name -ne 'Start following logs for this container') {
             throw 'View logs idle prompt accessible name changed.'

@@ -212,6 +212,8 @@ public sealed class ContainersRowOrderContractTests
             "{x:Bind local:ContainerRowText.LogsActionId(Id)}",
             "{x:Bind local:ContainerRowText.CopyFromActionId(Id)}",
             "{x:Bind local:ContainerRowText.CopyToActionId(Id)}",
+            "{x:Bind local:ContainerRowText.ShellActionId(Id)}",
+            "{x:Bind local:ContainerRowText.ShellReasonId(Id)}",
             "{x:Bind local:ContainerRowText.StartActionId(Id)}",
             "{x:Bind local:ContainerRowText.StopActionId(Id)}",
             "{x:Bind local:ContainerRowText.RestartActionId(Id)}",
@@ -227,7 +229,12 @@ public sealed class ContainersRowOrderContractTests
                     .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
                     .SequenceEqual(expectedFlyoutIds),
                 "Container row: flyout AutomationId order");
-            Require(flyoutItems.Take(8).All(element =>
+            // The two reason items are hidden until a reason exists. Every action keeps its baseline order and stays reachable.
+            var actionItems = flyoutItems.Where(element =>
+                (string?)element.Attribute("AutomationProperties.AutomationId") is not
+                    ("{x:Bind local:ContainerRowText.ShellReasonId(Id)}" or "{x:Bind local:ContainerRowText.ActionReasonId(Id)}"))
+                .ToArray();
+            Require(actionItems.Length == 9 && actionItems.All(element =>
                     element.Attribute("TabIndex") is null &&
                     element.Attribute("TabNavigation") is null &&
                     element.Attribute("TabFocusNavigation") is null &&

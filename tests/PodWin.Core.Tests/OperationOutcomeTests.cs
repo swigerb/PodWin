@@ -394,7 +394,8 @@ public sealed class OperationOutcomeTests
         Assert.Contains("pendingReveal.WindowRanOut(IsLoaded);", tick, StringComparison.Ordinal);
         Assert.Contains("RevealOnce(settleLayout: true)", startReveal, StringComparison.Ordinal);
         Assert.Contains("Bar.IsOpen = true;\n        StartReveal();", apply, StringComparison.Ordinal);
-        Assert.Contains("EndReveal();\n            Bar.IsOpen = false;", apply, StringComparison.Ordinal);
+        Assert.Contains("EndReveal();\n            reportedSpace = null;\n            Bar.IsOpen = false;", apply,
+            StringComparison.Ordinal);
 
         // Work that was queued for a window that has ended must not scroll the person's view.
         Assert.Contains("if (generation == revealGeneration)", startReveal, StringComparison.Ordinal);
@@ -420,7 +421,7 @@ public sealed class OperationOutcomeTests
             Assert.Contains($"viewer.AddHandler({input}, {handler}, true);", watch, StringComparison.Ordinal);
             Assert.Contains($"viewer.RemoveHandler({input}, {handler});", unwatch, StringComparison.Ordinal);
         }
-        Assert.Contains("private void RevealInput(object sender, RoutedEventArgs e) => EndReveal();", code, StringComparison.Ordinal);
+        Assert.Contains("private void RevealInput(object sender, RoutedEventArgs e)\n    {", code, StringComparison.Ordinal);
 
         // A view that moved without the bar, the page or focus is the person's, so the window ends. The page's own
         // changes move the view too, and the window is there to correct those.

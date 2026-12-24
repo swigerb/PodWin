@@ -38,7 +38,9 @@ SANDBOXES FÜR KI-CODING-AGENTEN
 Die Isolation der Sandboxes wurde nicht unabhängig geprüft.
 
 STANDARDMÄSSIG PRIVAT
-PodWin benötigt kein Konto, sendet keine Telemetrie und überwacht Ihre Container nicht im Hintergrund. Es schlägt Images nur dann in einer Registry nach, wenn Sie darum bitten und es zuvor erlaubt haben. Die Diagnoseprotokolle bleiben auf Ihrem PC und enthalten niemals Containerausgaben.
+PodWin benötigt kein Konto, sendet keine Telemetrie und liest Ihre Container nur, wenn Sie es verlangen, oder solange Sie die Live-Nutzung eingeschaltet lassen. Es schlägt Images nur dann in einer Registry nach, wenn Sie darum bitten und es zuvor erlaubt haben.
+
+Die Diagnoseprotokolle bleiben auf Ihrem PC und enthalten niemals Containerausgaben.
 
 FÜR WINDOWS 11 ENTWICKELT
 Fluent-Design in Hell, Dunkel oder mit hohem Kontrast. Tastenkombinationen, eine Kommandopalette (Strg+K) und Unterstützung für Bildschirmleseprogramme. Verfügbar auf Englisch, Deutsch, Spanisch, Französisch und Japanisch.

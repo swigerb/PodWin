@@ -65,6 +65,9 @@ public sealed class SettingsRetentionWiringTests
                 "SandboxStorageRemovalIncomplete", "SandboxStorageRemovalFailed",
                 "SessionCreateRefused", "SessionVmUnavailable", "AgentSandboxCreateFailed",
                 "AgentSandboxNetworkPolicyNarrowed", "AgentSandboxNetworkPolicyRejected",
+                "ShellOpened", "ShellEnded", "ShellNotFound", "ShellStartFailed", "ShellConnectionLost", "ShellNoBroker",
+                "ShellTerminalNotStarted", "ShellElevationDiffers", "ShellRefused", "ShellDeclined", "ShellCancelled",
+                "ShellAbandoned", "ShellUnavailable",
                 "ContainerCopyFromCompleted", "ContainerCopyFromRefused", "ContainerCopyFromFailed",
                 "ContainerCopyFromCanceled", "ContainerCopyToCompleted", "ContainerCopyToRefused",
                 "ContainerCopyToFailed", "ContainerCopyToCanceled"
@@ -82,8 +85,10 @@ public sealed class SettingsRetentionWiringTests
         Assert.Equal(30, (int)DiagnosticEvent.AgentSandboxCreateFailed);
         Assert.Equal(31, (int)DiagnosticEvent.AgentSandboxNetworkPolicyNarrowed);
         Assert.Equal(32, (int)DiagnosticEvent.AgentSandboxNetworkPolicyRejected);
-        Assert.Equal(33, (int)DiagnosticEvent.ContainerCopyFromCompleted);
-        Assert.Equal(40, (int)DiagnosticEvent.ContainerCopyToCanceled);
+        Assert.Equal(33, (int)DiagnosticEvent.ShellOpened);
+        Assert.Equal(45, (int)DiagnosticEvent.ShellUnavailable);
+        Assert.Equal(46, (int)DiagnosticEvent.ContainerCopyFromCompleted);
+        Assert.Equal(53, (int)DiagnosticEvent.ContainerCopyToCanceled);
     }
 
     [Theory]

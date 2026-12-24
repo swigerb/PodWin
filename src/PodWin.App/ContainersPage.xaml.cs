@@ -538,6 +538,11 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
                 ToolTipService.SetToolTip(item, copyReason.Length == 0 ? null : copyReason);
                 continue;
             }
+            if (ContainersViewModel.IsRowShell(id))
+            {
+                UpdateShellItem(menu, item, row);
+                continue;
+            }
             var action = ContainersViewModel.RowMutationAction(id);
             if (action is null)
             {
@@ -556,6 +561,38 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             reasonItem.Text = reason;
             reasonItem.Visibility = reason.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
+    }
+
+    // Open shell is shown or hidden by the host qualification. When it can't be used, the menu says why, and so does the
+    // help text of the item. The view model decides all of it, and ShellMenuItems puts it on the items.
+    private void UpdateShellItem(MenuFlyout menu, MenuFlyoutItem item, ContainerSummary row)
+    {
+        var reasonItem = menu.Items.OfType<MenuFlyoutItem>().FirstOrDefault(candidate =>
+            ContainersViewModel.IsRowShellReason(AutomationProperties.GetAutomationId(candidate)));
+        ShellMenuItems.Apply(item, reasonItem, ViewModel.ShellMenu(row));
+    }
+
+    private async void RowShell_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: ContainerSummary row } || !ViewModel.CanOpenShell(row))
+            return;
+        await Task.Yield();
+        await pages.OpenShellAsync(row, XamlRoot);
+        RestoreFocusAfterShell(row);
+    }
+
+    // The review gives the focus back to where it came from. If something else took it, it goes to the row.
+    private void RestoreFocusAfterShell(ContainerSummary row)
+    {
+        if (!IsLoaded || pages.AppLifetimeToken.IsCancellationRequested || XamlRoot is not { } root)
+            return;
+        var focused = FocusManager.GetFocusedElement(root) as DependencyObject;
+        if (VisualTree.IsWithin(focused, ContainerList))
+            return;
+        if (FindItemByIdentity(row.Id) is { } current && ContainerList.ContainerFromItem(current) is Control container)
+            container.Focus(FocusState.Programmatic);
+        else
+            _ = TryFocus(RefreshButton) || TryFocus(ContainerFilter) || TryFocus(ContainerList);
     }
 
     private async void Start_Click(object sender, RoutedEventArgs e) =>
@@ -627,8 +664,13 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             RequestedTheme = ActualTheme
         }, dialog => dialog.SelectSection(section), pages.AppLifetimeToken);
         var requestedMutation = ViewModel.TakeRequestedMutation(row);
+        var shellRequested = ViewModel.TakeRequestedShell(row);
         var mutationRan = false;
         var mutationSucceeded = false;
+        if (shellRequested &&
+            !pages.AppLifetimeToken.IsCancellationRequested &&
+            ViewModel.CanOpenShell(row))
+            await pages.OpenShellAsync(row, XamlRoot);
         if (requestedMutation is { } action &&
             !pages.AppLifetimeToken.IsCancellationRequested &&
             ViewModel.CanMutate(row, action))

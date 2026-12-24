@@ -50,6 +50,7 @@ try {
         @{ Entry = 'PodWin.dll'; Mode = 'SmokeType'; Text = 'NativeSmokeSandboxServices'; Expected = 'Test-only smoke type found in Store payload: NativeSmokeSandboxServices' }
         @{ Entry = 'PodWin.dll'; Mode = 'SmokeType'; Text = 'NativeSmokeStartup'; Expected = 'Test-only smoke type found in Store payload: NativeSmokeStartup' }
         @{ Entry = 'PodWin.dll'; Mode = 'SmokeType'; Text = 'NativeSmokeStartupTaskSource'; Expected = 'Test-only smoke type found in Store payload: NativeSmokeStartup' }
+        @{ Entry = 'PodWin.dll'; Mode = 'SmokeType'; Text = 'NativeSmokeShellLauncher'; Expected = 'Test-only smoke type found in Store payload: NativeSmokeShellLauncher' }
         @{ Entry = 'PodWin.dll'; Mode = 'SmokeArgument'; Expected = 'Test-only launch argument found in Store payload' }
         @{ Entry = 'PodWin.dll'; Mode = 'SmokeArgumentOdd'; Expected = 'Test-only launch argument found in Store payload' }
         @{ Entry = 'AppxSignature.p7x'; Mode = 'Add'; Expected = 'Expected an unsigned' }

@@ -39,14 +39,28 @@ public enum DiagnosticEvent
     AgentSandboxCreateFailed = 30,
     AgentSandboxNetworkPolicyNarrowed = 31,
     AgentSandboxNetworkPolicyRejected = 32,
-    ContainerCopyFromCompleted = 33,
-    ContainerCopyFromRefused = 34,
-    ContainerCopyFromFailed = 35,
-    ContainerCopyFromCanceled = 36,
-    ContainerCopyToCompleted = 37,
-    ContainerCopyToRefused = 38,
-    ContainerCopyToFailed = 39,
-    ContainerCopyToCanceled = 40
+    // Open shell (#338): one event per state of a shell launch. The number is the reason of the state, never a name or a path.
+    ShellOpened = 33,
+    ShellEnded = 34,
+    ShellNotFound = 35,
+    ShellStartFailed = 36,
+    ShellConnectionLost = 37,
+    ShellNoBroker = 38,
+    ShellTerminalNotStarted = 39,
+    ShellElevationDiffers = 40,
+    ShellRefused = 41,
+    ShellDeclined = 42,
+    ShellCancelled = 43,
+    ShellAbandoned = 44,
+    ShellUnavailable = 45,
+    ContainerCopyFromCompleted = 46,
+    ContainerCopyFromRefused = 47,
+    ContainerCopyFromFailed = 48,
+    ContainerCopyFromCanceled = 49,
+    ContainerCopyToCompleted = 50,
+    ContainerCopyToRefused = 51,
+    ContainerCopyToFailed = 52,
+    ContainerCopyToCanceled = 53
 }
 
 // Redaction by construction: only fixed event names and numeric HRESULTs reach disk.

@@ -199,6 +199,20 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
             }
         }
     }
+    $podWinCrash = $null
+    if (Get-Command Get-PodWinCrashRecord -CommandType Function -ErrorAction SilentlyContinue) {
+        try {
+            $crashRecordText = Get-PodWinCrashRecord
+            if ($crashRecordText) {
+                $podWinCrash = & $fit $crashRecordText
+                $crashSummary = if (Get-Command Get-PodWinCrashSummary -CommandType Function -ErrorAction SilentlyContinue) {
+                    Get-PodWinCrashSummary $podWinCrash
+                } else { $podWinCrash }
+                [Console]::Error.WriteLine("PodWinCrash=$crashSummary")
+            }
+        }
+        catch { $podWinCrash = $null }
+    }
     $lastWaitTimeout = $null
     $waitTimeoutVariable = Get-Variable lastWaitTimeoutDetails -Scope Script -ErrorAction SilentlyContinue
     if ($waitTimeoutVariable -and $waitTimeoutVariable.Value) {
@@ -293,6 +307,7 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
         PayloadExitCode = $payloadExitCode
         PayloadStandardError = $payloadStandardError
         PayloadStartupException = $payloadStartupException
+        PodWinCrash = $podWinCrash
         LastWaitTimeout = $lastWaitTimeout
         Foreground = $foreground
         Truncated = $state.Truncated
@@ -328,6 +343,50 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
     $leaf = [System.IO.Path]::GetFileName($path)
     if ($suppliedPath) { $leaf = & $redact $leaf }
     [Console]::Error.WriteLine("FailureRecord=$leaf; Sha256=$hash")
+}
+
+# A journey that puts a value on screen that must not be saved holds the failure capture until the value is gone.
+function Suspend-FailureCapture([string] $Reason) { $script:failureCaptureHold = $Reason }
+
+function Resume-FailureCapture { $script:failureCaptureHold = $null }
+
+# Where the window of a failed journey is saved: beside the failure record when the run has a path for it, else in the evidence
+# directory. A local run that has neither was not asked for files, and leaves none.
+function Get-FailureCapturePath {
+    $record = Get-Variable FailureRecordPath -ErrorAction SilentlyContinue
+    if ($record -and -not [string]::IsNullOrWhiteSpace([string] $record.Value)) {
+        $provider = $null
+        $drive = $null
+        $full = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath([string] $record.Value, [ref] $provider, [ref] $drive)
+        if ($provider.Name -ne 'FileSystem' -or $full.LastIndexOf(':') -gt 1 -or $full -match '[\\/]$') { return $null }
+        return [System.IO.Path]::ChangeExtension($full, '.png')
+    }
+    $evidence = Get-Variable EvidenceDirectory -ErrorAction SilentlyContinue
+    if ($evidence -and -not [string]::IsNullOrWhiteSpace([string] $evidence.Value)) {
+        return Join-Path ([string] $evidence.Value) 'failure.png'
+    }
+}
+
+# A failure that says that something was not in view is easier to read with the window as it was. It never raises, because a
+# capture that fails must not hide the failure. It is left out while a value that must not be saved could be on screen
+# (Suspend-FailureCapture), and says nothing when there is no window or no place for the file.
+function Save-FailureCapture {
+    try {
+        if (-not $window -or -not $process -or $process.HasExited) { return }
+        $path = Get-FailureCapturePath
+        if (-not $path) { return }
+        $hold = Get-Variable failureCaptureHold -Scope Script -ErrorAction SilentlyContinue
+        if ($hold -and $hold.Value) {
+            [Console]::Error.WriteLine("FailureCaptureSkipped; Reason=$($hold.Value)")
+            return
+        }
+        if ([System.IO.File]::Exists($path)) { return }
+        Save-WindowCapture $path
+        [Console]::Error.WriteLine('FailureCapture=saved')
+    }
+    catch {
+        [Console]::Error.WriteLine("FailureCaptureFailed; Type=$($_.Exception.GetType().Name)")
+    }
 }
 
 function Test-PodWinOwnedElement($Element) {

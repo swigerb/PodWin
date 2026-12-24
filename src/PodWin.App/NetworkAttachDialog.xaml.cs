@@ -1,4 +1,3 @@
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -15,6 +14,7 @@ public sealed partial class NetworkAttachDialog : ContentDialog, IAsyncDisposabl
     private readonly (Control Field, TextBlock Message)[] fieldMessages;
     private readonly FormMessageAnnouncer announcer;
     private readonly FormDialogViewport viewport;
+    private readonly ScrollReveal reveal;
 
     public NetworkAttachDialog(NetworkAttachmentPickerViewModel viewModel)
     {
@@ -23,6 +23,7 @@ public sealed partial class NetworkAttachDialog : ContentDialog, IAsyncDisposabl
         ContainerList.ContainerContentChanging += List_ContainerContentChanging;
         Bindings.Update();
         viewport = new(this, DialogBody);
+        reveal = new(this, FormScroll);
         fieldMessages = [(AliasBox, AliasError)];
         AutomationProperties.GetDescribedBy(AliasBox).Add(AliasError);
         announcer = new(DispatcherQueue, ReviewHint, () => ViewModel.CurrentMessages, ViewModel.IsInReviewHint,
@@ -39,6 +40,7 @@ public sealed partial class NetworkAttachDialog : ContentDialog, IAsyncDisposabl
     {
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
         announcer.Dispose();
+        reveal.Stop();
         viewport.Dispose();
         return ValueTask.CompletedTask;
     }
@@ -71,8 +73,7 @@ public sealed partial class NetworkAttachDialog : ContentDialog, IAsyncDisposabl
     {
         if (e.PropertyName == nameof(NetworkAttachmentPickerViewModel.Messages))
         {
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low,
-                () => FormMessageAnnouncer.RevealMessageOfFocusedField(XamlRoot, fieldMessages));
+            reveal.Show(() => ScrollReveal.FocusedFieldMessage(XamlRoot, fieldMessages));
         }
         else if (e.PropertyName == nameof(NetworkAttachmentPickerViewModel.Plan))
             announcer.Edited();

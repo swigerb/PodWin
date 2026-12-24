@@ -28,10 +28,21 @@ function Select-ImagePickerSource([string] $ResourceKey) {
     $combo.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
     (Wait-ForUi { By-Name $name } "the $name choice in From").
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $null = Wait-ForUi {
-        $element = By-Id 'ImagePullSource'
-        if ($element -and $element.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -ceq $name) { $element }
-    } "From showing $name"
+    $null = Wait-ForUi { if ((Read-ImagePickerSource) -ceq $name) { $true } } "From showing $name"
+}
+
+# From is a ComboBox, and only an editable ComboBox has the Value pattern, so its choice is read through the Selection pattern, as the
+# sort choices of the other pages are. The element can go away while the dialog changes, which is no answer yet.
+function Read-ImagePickerSource {
+    try {
+        $combo = By-Id 'ImagePullSource'
+        if (-not $combo) { return }
+        $selected = @($combo.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection())
+        if ($selected.Count -eq 1) { $selected[0].Current.Name }
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
 }
 
 function Get-ImagePickerRows([string] $ListId = 'ImagePickerList') {
@@ -114,6 +125,14 @@ function Assert-ImagePickerReviewState([bool] $Enabled, [string] $Description) {
         if ($review -and $review.Current.IsEnabled -eq $Enabled) { $review }
     } "Review pull $(if ($Enabled) { 'on' } else { 'off' }) $Description"
 }
+
+# The notices of the dialog are Borders, which have no UI Automation element of their own, so each is found by the text that it always
+# shows while it is there.
+function Find-ImagePickerListsNotice { By-Id 'ImagePickerListsNoticeText' }
+
+function Find-ImagePickerFirstUse { By-Id 'ImagePickerFirstUseTitle' }
+
+function Find-ImagePickerLiveBlocked { By-Id 'ImagePickerLiveBlockedText' }
 
 function Find-ImagePickerTextContaining([string] $Fragment) {
     $texts = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants,
@@ -245,27 +264,62 @@ function Assert-ImagePickerReviewOpensConsent([string] $Reference, [string] $Not
 function Assert-ImagePickerLayout([string] $Label) {
     $parts = Wait-ForUi { Get-DialogParts } "the $Label dialog card"
     $card = $parts.Host.Current.BoundingRectangle
-    $review = Wait-ForUi { By-Id 'ImagePickerReview' } "the $Label line above the buttons"
+    $reviewBounds = Wait-ForUi { $bounds = Get-ImagePickerLineBounds; if (-not $bounds.IsEmpty) { $bounds } } "the $Label line above the buttons with every text of it on screen"
     $start = Wait-ForUi { By-Id 'ImagePullStart' } "the $Label Review pull button"
     $close = Wait-ForUi { By-Id 'CloseButton' } "the $Label Cancel button"
     $windowRect = $window.Current.BoundingRectangle
-    Assert-VisibleBounds $review $card "the $Label line above the buttons in the dialog card" -UseRoundingTolerance
+    if (-not (Test-RectInside $reviewBounds $card)) {
+        [Console]::Error.WriteLine("VisibleBoundsFailed; Bounds=$reviewBounds; Viewport=$card")
+        throw "The $Label line above the buttons must have positive, on-screen bounds wholly inside the dialog card."
+    }
     Assert-VisibleBounds $start $windowRect "the $Label Review pull button"
     Assert-VisibleBounds $close $windowRect "the $Label Cancel button"
-    $reviewBounds = $review.Current.BoundingRectangle
     $startBounds = $start.Current.BoundingRectangle
     $closeBounds = $close.Current.BoundingRectangle
-    foreach ($buttonBounds in $startBounds, $closeBounds) {
+    # For a starter that keeps running, the first button is Pull & run. Review pull is then the second button, named Pull only.
+    $runButton = By-Id 'ImagePullAndRun'
+    $buttonList = [System.Collections.Generic.List[System.Windows.Rect]]::new()
+    $buttonList.Add($startBounds)
+    $buttonList.Add($closeBounds)
+    if ($runButton) {
+        Assert-VisibleBounds $runButton $windowRect "the $Label Pull & run button"
+        $buttonList.Add($runButton.Current.BoundingRectangle)
+    }
+    foreach ($buttonBounds in $buttonList) {
         if ($reviewBounds.IntersectsWith($buttonBounds)) {
             throw "The $Label line above the buttons overlaps a dialog button."
+        }
+    }
+    for ($first = 0; $first -lt $buttonList.Count; $first++) {
+        for ($second = $first + 1; $second -lt $buttonList.Count; $second++) {
+            if ($buttonList[$first].IntersectsWith($buttonList[$second])) { throw "Two buttons of the $Label dialog overlap." }
         }
     }
     $scroll = By-Id 'ImagePickerScroll'
     if ($scroll -and $scroll.Current.BoundingRectangle.IntersectsWith($reviewBounds)) {
         throw "The $Label scrolling area overlaps the line above the buttons."
     }
-    Write-Host "MEASURED: $Label card=$card; line=$reviewBounds; review=$startBounds; cancel=$closeBounds."
-    Write-Host "PASS: the $Label line above the buttons and both buttons are fully visible and do not overlap."
+    Write-Host "MEASURED: $Label card=$card; line=$reviewBounds; review=$startBounds; cancel=$closeBounds; buttons=$($buttonList.Count)."
+    Write-Host "PASS: the $Label line above the buttons and every button are fully visible and do not overlap."
+}
+
+# The line above the buttons is a Border, which has no UI Automation element of its own, so it is what its texts cover: the chosen
+# reference, the reason that Review pull is off and the short note, whichever of them shows. A text that is off screen has been pushed
+# out of the line, so the line is not whole and there are no bounds to give: the wait that asks for them keeps waiting.
+function Get-ImagePickerLineBounds {
+    $bounds = [System.Windows.Rect]::Empty
+    foreach ($id in 'ImagePickerChosen', 'ImagePickerReason', 'ImagePickerNotice') {
+        try {
+            $text = By-Id $id
+            if (-not $text) { continue }
+            if ($text.Current.IsOffscreen) { return [System.Windows.Rect]::Empty }
+            $bounds = [System.Windows.Rect]::Union($bounds, $text.Current.BoundingRectangle)
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    }
+    $bounds
 }
 
 # The one short note about the chosen image is in the line above the buttons. When the window and the text size leave the list less
@@ -278,8 +332,8 @@ function Assert-ImagePickerNoticePlaced([string] $Label) {
     $list = By-Id 'ImagePickerNoticeInList'
     if ($line -and $list) { throw "The $Label notice showed in the line above the buttons and at the top of the list." }
     if ($line) {
-        $review = Wait-ForUi { By-Id 'ImagePickerReview' } "the $Label line above the buttons"
-        Assert-VisibleBounds $line $review.Current.BoundingRectangle "the $Label notice inside the line above the buttons" -UseRoundingTolerance
+        $parts = Wait-ForUi { Get-DialogParts } "the $Label dialog card"
+        Assert-VisibleBounds $line $parts.Host.Current.BoundingRectangle "the $Label notice in the line above the buttons" -UseRoundingTolerance
         Write-Host "MEASURED: the $Label notice is in the line above the buttons."
         return
     }
@@ -337,8 +391,9 @@ function Assert-ImagePickerJourney {
     $script:phase = 'open the dialog on Safe starters with a damaged lists file'
     Open-ImagePickerDialog
     Assert-FocusedId 'ImagePickerFilter' 'the filter box takes the first focus on Safe starters'
-    $combo = Wait-ForUi { By-Id 'ImagePullSource' } 'the From choice'
-    if ($combo.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -cne (Get-ResourceValue 'ImagePickerSourceStarters')) {
+    $openingChoice = Wait-ForUiOptional { Read-ImagePickerSource } 5000
+    Write-Host "MEASURED: From reads '$openingChoice' when the dialog opens."
+    if ($openingChoice -cne (Get-ResourceValue 'ImagePickerSourceStarters')) {
         throw 'The dialog did not open on Safe starters.'
     }
     if (By-Id 'ImagePullReference') { throw 'The reference box showed while Safe starters was chosen.' }
@@ -349,7 +404,7 @@ function Assert-ImagePickerJourney {
         $null = Wait-ForUi { By-Id "ImagePickerPill_$pill" } "the $pill pill"
     }
     if ((By-Id 'ImagePickerPill_pinned') -or (By-Id 'ImagePickerPill_recent')) { throw 'Pinned or Recent showed without an entry.' }
-    $null = Wait-ForUi { By-Id 'ImagePickerListsNotice' } 'the notice about the damaged lists file'
+    $null = Wait-ForUi { Find-ImagePickerListsNotice } 'the notice about the damaged lists file'
     $null = Wait-ForUi { By-Id 'ImagePickerStartNewList' } 'Start a new list in the notice'
     $damagedPin = Wait-ForUi { By-Id "ImagePickerPin_$($nginx.id)" } 'the nginx pin button'
     if ($damagedPin.Current.IsEnabled) { throw 'A pin button was on while the lists file could not be written.' }
@@ -383,8 +438,9 @@ function Assert-ImagePickerJourney {
     Assert-FocusedId 'ImagePickerPill_category_languages-tools' 'the focus following the Right arrow to the next pill'
     Select-ImagePickerPill 'all'
     Wait-ImagePickerRows $allIds 'every starter again for the All pill'
-    # The pills are one tab stop, and the group has its name. Tab from the filter box reaches the chosen pill, and the next Tab
-    # goes past the other pills to the first row.
+    # The pills are one tab stop, and the group has its name. Tab from the filter box reaches the chosen pill. The notice about the
+    # damaged file sits between the pills and the list, and Start a new list is a tab stop in it, so the next Tab goes there, and the
+    # one after it goes past the other pills to the first row.
     $pillGroup = Wait-ForUi { By-Id 'ImagePickerPills' } 'the group of category pills'
     if ($pillGroup.Current.Name -cne (Get-ResourceValue 'ImagePickerPills.AutomationProperties.Name')) {
         throw "The group of category pills is named '$($pillGroup.Current.Name)' instead of its resource text."
@@ -393,7 +449,9 @@ function Assert-ImagePickerJourney {
     Send-Chord ([uint16[]] @()) ([uint16] 0x09)
     Assert-FocusedId 'ImagePickerPill_all' 'Tab from the filter box reaching the chosen pill'
     Send-Chord ([uint16[]] @()) ([uint16] 0x09)
-    Assert-FocusedId 'ImagePickerRow_' 'the next Tab passing the other pills and reaching the first row' -Prefix
+    Assert-FocusedId 'ImagePickerStartNewList' 'the next Tab passing the other pills and reaching Start a new list in the notice'
+    Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+    Assert-FocusedId 'ImagePickerRow_' 'the Tab after that reaching the first row' -Prefix
     Assert-ImagePickerNoDispatch $observeTrace 'the filter and the pills'
 
     $script:phase = 'choose with the keyboard and review'
@@ -468,11 +526,11 @@ function Assert-ImagePickerJourney {
     Select-ImagePickerSource 'ImagePickerSourceMcr'
     Wait-ImagePickerText 'ImagePickerLiveIntro' ((Get-ResourceValue 'ImagePickerLiveIntroSearch') -f $mcr) "the introduction of $mcr"
     if (By-Id 'ImagePickerFilter') { throw 'The filter box showed under a registry.' }
-    if (By-Id 'ImagePickerFirstUse') { throw 'The first-use notice showed before anything was searched.' }
+    if (Find-ImagePickerFirstUse) { throw 'The first-use notice showed before anything was searched.' }
     Set-ImagePickerLiveQuery 'dotnet'
     Assert-ImagePickerNoDispatch $liveTrace 'choosing a registry and typing in its search box'
     Invoke-Button 'ImagePickerLiveSearch'
-    $null = Wait-ForUi { By-Id 'ImagePickerFirstUse' } 'the first-use notice'
+    $null = Wait-ForUi { Find-ImagePickerFirstUse } 'the first-use notice'
     Assert-FocusedId 'ImagePickerNotNow' 'Not now takes the first focus in the notice'
     Wait-ImagePickerText 'ImagePickerFirstUseTitle' ((Get-ResourceValue 'ImagePickerFirstUseTitle') -f $mcr) 'the notice naming the registry'
     Wait-ImagePickerText 'ImagePickerFirstUseBody' (Get-ResourceValue 'ImagePickerFirstUseMcr') 'the notice saying what the registry receives'
@@ -482,11 +540,11 @@ function Assert-ImagePickerJourney {
     Save-DetailsScreenshot 'image-picker-registry-notice'
     Assert-ImagePickerNoDispatch $liveTrace 'the first-use notice'
     Invoke-Button 'ImagePickerNotNow'
-    $null = Wait-ForUi { -not (By-Id 'ImagePickerFirstUse') } 'the notice gone after Not now'
+    $null = Wait-ForUi { -not (Find-ImagePickerFirstUse) } 'the notice gone after Not now'
     Assert-FocusedId 'ImagePickerLiveQuery' 'the search box takes the focus back after Not now'
     Assert-ImagePickerNoDispatch $liveTrace 'Not now'
     Invoke-Button 'ImagePickerLiveSearch'
-    $null = Wait-ForUi { By-Id 'ImagePickerFirstUse' } 'the notice again for a registry that is still not allowed'
+    $null = Wait-ForUi { Find-ImagePickerFirstUse } 'the notice again for a registry that is still not allowed'
     Invoke-Button 'ImagePickerAllow'
     Wait-ImagePickerLiveStatus ((Get-ResourceValue 'ImagePickerRepositoriesFound') -f 3) 'three repositories for dotnet'
     Wait-ImagePickerText 'ImagePickerLiveAllowed' ((Get-ResourceValue 'ImagePickerAllowedForNow') -f $mcr) 'the allowed line that holds for this dialog only'
@@ -627,7 +685,7 @@ function Assert-ImagePickerJourney {
     $script:phase = 'start a new list, pin and unpin'
     Open-ImagePickerDialog
     Invoke-Button 'ImagePickerStartNewList'
-    $null = Wait-ForUi { -not (By-Id 'ImagePickerListsNotice') } 'the lists notice gone after Start a new list'
+    $null = Wait-ForUi { -not (Find-ImagePickerListsNotice) } 'the lists notice gone after Start a new list'
     Assert-FocusedId 'ImagePickerFilter' 'the filter box takes the focus back when the notice and its button are gone'
     $pinName = (Get-ResourceValue 'ImagePickerPinName') -f $nginx.displayName
     $unpinName = (Get-ResourceValue 'ImagePickerUnpinName') -f $nginx.displayName
@@ -658,7 +716,7 @@ function Assert-ImagePickerJourney {
     Select-ImagePickerSource 'ImagePickerSourceMcr'
     Set-ImagePickerLiveQuery 'dotnet'
     Invoke-Button 'ImagePickerLiveSearch'
-    $null = Wait-ForUi { By-Id 'ImagePickerFirstUse' } 'the first-use notice again after the new list'
+    $null = Wait-ForUi { Find-ImagePickerFirstUse } 'the first-use notice again after the new list'
     if (By-Id 'ImagePickerFirstUseSaveNote') { throw 'The notice said that the choice could not be saved after a new list was started.' }
     Invoke-Button 'ImagePickerNotNow'
     Assert-ImagePickerNoDispatch $liveTrace 'the notice after a new list'
@@ -672,9 +730,9 @@ function Assert-ImagePickerJourney {
     # and its release must not press Not now: the notice stays until the person answers it.
     (By-Id 'ImagePickerLiveQuery').SetFocus()
     Send-HeldKey ([uint16] 0x0D)
-    $null = Wait-ForUi { By-Id 'ImagePickerFirstUse' } 'the first-use notice for Docker Hub'
+    $null = Wait-ForUi { Find-ImagePickerFirstUse } 'the first-use notice for Docker Hub'
     Start-Sleep -Milliseconds 500
-    if (-not (By-Id 'ImagePickerFirstUse')) { throw 'A held Enter pressed Not now: the first-use notice went away without an answer.' }
+    if (-not (Find-ImagePickerFirstUse)) { throw 'A held Enter pressed Not now: the first-use notice went away without an answer.' }
     Assert-FocusedId 'ImagePickerNotNow' 'Not now keeps the focus after a held Enter'
     Wait-ImagePickerText 'ImagePickerFirstUseBody' (Get-ResourceValue 'ImagePickerFirstUseDockerHub') 'the notice naming the three hosts of Docker Hub'
     $allow = Wait-ForUi { By-Id 'ImagePickerAllow' } 'Allow and look up'
@@ -713,7 +771,7 @@ function Assert-ImagePickerJourney {
     (By-Id 'ImagePickerLiveQuery').SetFocus()
     Send-HeldKey ([uint16] 0x0D)
     Wait-ImagePickerLiveStatus ((Get-ResourceValue 'ImagePickerTagsFound') -f 3) 'the tags with no notice for a registry that was allowed'
-    if (By-Id 'ImagePickerFirstUse') { throw 'The first-use notice showed again for a registry that was allowed.' }
+    if (Find-ImagePickerFirstUse) { throw 'The first-use notice showed again for a registry that was allowed.' }
     $liveTrace += ',lookup:hub:tags:nginx::1,lookup:hub:allowance'
     Assert-ImagePickerNoDispatch $liveTrace 'a held Enter in the Look up box: one Look up, not one for every repeat'
     Invoke-Button 'ImagePickerTakeBack'
@@ -721,12 +779,12 @@ function Assert-ImagePickerJourney {
     $null = Wait-ForUi { -not (By-Id 'ImagePickerLiveAllowed') } 'the allowed line gone after Take back'
     if (By-Id 'ImagePickerTagList') { throw 'The tags stayed after the permission was taken back.' }
     Invoke-Button 'ImagePickerLiveSearch'
-    $null = Wait-ForUi { By-Id 'ImagePickerFirstUse' } 'the first-use notice again after Take back'
+    $null = Wait-ForUi { Find-ImagePickerFirstUse } 'the first-use notice again after Take back'
     Invoke-Button 'ImagePickerNotNow'
     Assert-ImagePickerNoDispatch $liveTrace 'taking the permission back'
 
     Select-ImagePickerSource 'ImagePickerSourceQuay'
-    $null = Wait-ForUi { By-Id 'ImagePickerLiveBlocked' } 'the notice that policy blocks quay.io'
+    $null = Wait-ForUi { Find-ImagePickerLiveBlocked } 'the notice that policy blocks quay.io'
     $null = Wait-ForUi { Find-ImagePickerTextContaining ((Get-ResourceValue 'ImagePickerLiveBlockedReason') -f 'quay.io') } 'the reason that quay.io is blocked'
     if ((By-Id 'ImagePickerLiveQuery') -or (By-Id 'ImagePickerLiveSearch')) { throw 'A registry that policy blocks offered a search.' }
     Assert-ImagePickerNoDispatch $liveTrace 'a registry that policy blocks'
@@ -734,7 +792,7 @@ function Assert-ImagePickerJourney {
     Select-ImagePickerSource 'ImagePickerSourceMcr'
     Set-ImagePickerLiveQuery 'slow'
     Invoke-Button 'ImagePickerLiveSearch'
-    $null = Wait-ForUi { By-Id 'ImagePickerFirstUse' } 'the notice for the registry that was not allowed yet'
+    $null = Wait-ForUi { Find-ImagePickerFirstUse } 'the notice for the registry that was not allowed yet'
     Invoke-Button 'ImagePickerAllow'
     Wait-ImagePickerLiveStatus ((Get-ResourceValue 'ImagePickerWorkingSearch') -f $mcr) 'the search that waits'
     Select-ImagePickerSource 'ImagePickerSourceStarters'

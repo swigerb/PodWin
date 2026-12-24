@@ -13,19 +13,23 @@ public sealed partial class NativeSmokeRuntimeTests
     [
         "Assert-InventoryRowSurvivesResize", "Assert-InventoryRowKept", "Get-InventoryRowReading",
         "Get-InventoryRowProblems", "Wait-InventoryLayoutSettled", "Get-InventoryResizeWidths",
-        "New-InventoryResizeTarget", "Test-StackedRowsExpected"
+        "New-InventoryResizeTarget", "Test-StackedRowsExpected", "Get-LastWholeInventoryRow",
+        "Assert-InventoryColumnsLineUp"
     ];
 
     // A page of 40 volumes in a list of 400 DIP, in a window that has a navigation pane. The pane opens at 900 DIP and takes
     // 220 DIP and more at 100% text, 400 DIP at the most. The list is 923 DIP wide in a window of 1,200 DIP at 100% text and
     // 738 DIP at 200% text (the VM measured both), and rows stack below 760 DIP of list for each 100% of text. Rows are
     // 52 DIP high in columns and 76 DIP stacked, and the page brings the selected and focused row back to the top when a
-    // layout change moves it out of view. A Fault is a way for the page to break.
+    // layout change moves it out of view. UI Automation reports only the part of an element that shows: a list that ends in
+    // the middle of a row reports that row with the height of its visible part, and an element below the list is off
+    // screen. A Fault is a way for the page to break.
     private const string inventoryResizeFakes = """
         Add-Type -AssemblyName WindowsBase
         [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
         $script:log = [System.Collections.Generic.List[string]]::new()
         $script:resizes = [System.Collections.Generic.List[string]]::new()
+        $script:aligned = [System.Collections.Generic.List[string]]::new()
         function Write-Host { $script:log.Add(($args -join ' ')) }
         function Test-UiElementUnavailable($Exception) { $false }
         $Maximize = $false
@@ -67,19 +71,21 @@ public sealed partial class NativeSmokeRuntimeTests
             if ($app.Fault -eq 'LosesFocus') { $app.Focus = 'VolumeInventory' }
             if ($app.Fault -ne 'ForgetsPlace' -and $anchor -ge 0) {
                 $top = Get-RowTopDip $anchor
-                if ($top -lt 0 -or $top + (Get-RowHeightDip) -gt 400) { $app.Offset = [double] ($anchor * (Get-RowHeightDip)) }
+                if ($top -lt 0 -or $top + (Get-RowHeightDip) -gt $app.ListHeight) { $app.Offset = [double] ($anchor * (Get-RowHeightDip)) }
             }
         }
         function New-App([double] $Text = 1.0, [double] $Raster = 1.0, [double] $WidthDip = 1200, [double] $HeightDip = 800,
-                [string] $Fault = '', [double] $PaneOpensAt = 900) {
+                [string] $Fault = '', [double] $PaneOpensAt = 900, [double] $ListHeightDip = 400) {
             $script:app = @{
                 Text = $Text; Raster = $Raster; WidthPx = $WidthDip * $Raster; HeightPx = $HeightDip * $Raster
                 Fault = ''; PaneOpensAt = $PaneOpensAt; Stacked = $false; Offset = 0.0; Selected = ''; Focus = ''
+                ListHeight = $ListHeightDip
             }
             Update-AppLayout
             $script:app.Fault = $Fault
             $script:log.Clear()
             $script:resizes.Clear()
+            $script:aligned.Clear()
         }
 
         function New-FakeElement([string] $Id, [double] $LeftDip, [double] $TopDip, [double] $WidthDip, [double] $HeightDip) {
@@ -87,6 +93,14 @@ public sealed partial class NativeSmokeRuntimeTests
             [pscustomobject]@{ Current = [pscustomobject]@{
                 AutomationId = $Id; IsOffscreen = $false
                 BoundingRectangle = [System.Windows.Rect]::new($LeftDip * $r, $TopDip * $r, $WidthDip * $r, $HeightDip * $r) } }
+        }
+        # What UI Automation reports of an element in the list: the part of it that shows, and off screen when none of it does.
+        function New-ShownElement([string] $Id, [double] $LeftDip, [double] $TopDip, [double] $WidthDip, [double] $HeightDip) {
+            $shownTop = [Math]::Max($TopDip, 0)
+            $shownBottom = [Math]::Min($TopDip + $HeightDip, $script:app.ListHeight)
+            $element = New-FakeElement $Id $LeftDip $shownTop $WidthDip ([Math]::Max($shownBottom - $shownTop, 0))
+            $element.Current.IsOffscreen = $shownBottom -le $shownTop
+            $element
         }
         # Closures keep only what the function that makes them holds, so the patterns come from functions of their own.
         function New-ScrollPattern($App) {
@@ -102,7 +116,7 @@ public sealed partial class NativeSmokeRuntimeTests
         }
         function New-ListElement {
             $app = $script:app
-            $list = New-FakeElement 'VolumeInventory' 0 0 (Get-ListDip) 400
+            $list = New-FakeElement 'VolumeInventory' 0 0 (Get-ListDip) $app.ListHeight
             $list | Add-Member -MemberType ScriptMethod -Name GetCurrentPattern -Value ({
                 param($Pattern) New-ScrollPattern $app }.GetNewClosure())
             $list
@@ -114,8 +128,7 @@ public sealed partial class NativeSmokeRuntimeTests
             $top = Get-RowTopDip $Index
             if ($Index -lt 0 -or $Index -ge 40 -or $top + $height -lt -200 -or $top -gt 600) { return $null }
             $id = 'VolumesRow_r{0:D2}' -f $Index
-            $row = New-FakeElement $id 0 $top (Get-ListDip) $height
-            $row.Current.IsOffscreen = ($top + $height -le 0) -or ($top -ge 400)
+            $row = New-ShownElement $id 0 $top (Get-ListDip) $height
             $row | Add-Member -MemberType ScriptMethod -Name GetCurrentPattern -Value ({
                 param($Pattern) New-SelectionPattern $app $id }.GetNewClosure())
             $row
@@ -134,9 +147,8 @@ public sealed partial class NativeSmokeRuntimeTests
         }
         function Find-DescendantByIdPrefix($Root, [string] $Prefix, [switch] $IncludeOffscreen) {
             $index = [int] $Root.Current.AutomationId.Substring('VolumesRow_r'.Length)
-            $topDip = $Root.Current.BoundingRectangle.Top / $script:app.Raster
-            $button = New-FakeElement ('VolumesRowActions_r{0:D2}' -f $index) ((Get-ListDip) - 60) ($topDip + 8) 44 33
-            $button.Current.IsOffscreen = $Root.Current.IsOffscreen
+            $button = New-ShownElement ('VolumesRowActions_r{0:D2}' -f $index) ((Get-ListDip) - 60) ((Get-RowTopDip $index) + 8) 44 33
+            if ($button.Current.IsOffscreen -and -not $IncludeOffscreen) { return $null }
             $button
         }
         function Test-VisibleBounds($Element, $ViewportRect, [switch] $UseRoundingTolerance) {
@@ -155,6 +167,13 @@ public sealed partial class NativeSmokeRuntimeTests
             $element
         }
         function Wait-ForStableOffset([string] $ListId) { 0 }
+        # The real check compares each header cell with the cell of the row under it. The fake notes what it was asked and in
+        # which layout, and a page with the MisalignedHeader fault answers as the real check does when the edges differ.
+        function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
+            $layout = if ($script:app.Stacked) { 'stacked' } else { 'columns' }
+            $script:aligned.Add("$HeaderId|$($List.Current.AutomationId)|$($Row.Current.AutomationId)|$layout|$([int] $script:app.WidthPx)")
+            if ($script:app.Fault -eq 'MisalignedHeader') { throw 'Name header and row differ by leading=40 and trailing=12 DIP.' }
+        }
         function Get-WindowMonitorWorkRectangle($WindowHandle) {
             [pscustomobject]@{ Left = 0; Top = 0; Right = 1920 * $script:app.Raster; Bottom = 1080 * $script:app.Raster }
         }
@@ -174,6 +193,7 @@ public sealed partial class NativeSmokeRuntimeTests
             } catch { $_.Exception.Message }
             [pscustomobject]@{
                 Name = $Name; Outcome = $outcome; Log = @($script:log); Resizes = @($script:resizes)
+                Aligned = @($script:aligned)
                 WidthPx = $script:app.WidthPx; Selected = $script:app.Selected; Focus = $script:app.Focus
             }
         }
@@ -225,6 +245,10 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("(columns).", log.First(line => line.Contains("before the window resize", StringComparison.Ordinal)));
         Assert.Contains("(stacked rows).", log.First(line => line.Contains("resized to 960 DIP wide", StringComparison.Ordinal)));
         Assert.Contains("(columns).", log.First(line => line.Contains("after the window came back", StringComparison.Ordinal)));
+        // The header has to line up with the columns of the row where the rows are columns again: once, after the window came
+        // back, and not in the window where they were stacked.
+        Assert.Equal(["VolumeInventoryHeader|VolumeInventory|VolumesRow_r06|columns|1200"], Strings(standard.GetProperty("Aligned")));
+        Assert.Contains("PASS: Volumes after the window came back, the column header lines up with the columns of the row.", log);
         Assert.Contains(
             "PASS: Volumes row kept through a window resize: columns (list 923 DIP), then stacked rows in a window 960 DIP wide (list 683 DIP), then columns again. After each change the same row was selected, the keyboard focus was on its actions button and the row was in view.",
             log);
@@ -235,6 +259,7 @@ public sealed partial class NativeSmokeRuntimeTests
         AssertPassed(smallest);
         Assert.Equal(["Target|960x640", "Minimum|960x640"], Strings(smallest.GetProperty("Resizes")));
         Assert.Equal(900, smallest.GetProperty("WidthPx").GetDouble());
+        Assert.EndsWith("|columns|900", Assert.Single(Strings(smallest.GetProperty("Aligned"))), StringComparison.Ordinal);
         Assert.Contains(
             "columns (list 795 DIP), then stacked rows in a window 960 DIP wide (list 683 DIP), then columns again.",
             Strings(smallest.GetProperty("Log")).Last());
@@ -264,13 +289,68 @@ public sealed partial class NativeSmokeRuntimeTests
             largeLog);
         Assert.DoesNotContain(largeLog, line => line.StartsWith("PASS: Volumes row kept through a window resize", StringComparison.Ordinal));
         Assert.Equal(3, largeLog.Count(line => line.Contains("the row is wholly in view (stacked rows)", StringComparison.Ordinal)));
+        // Rows that never leave the stacked layout have no columns for the header to line up with.
+        Assert.Empty(Strings(large.GetProperty("Aligned")));
 
         var between = results["text150"];
         AssertPassed(between);
         Assert.Equal(["Target|1920x800", "Minimum|1920x800"], Strings(between.GetProperty("Resizes")));
+        // The wide window reaches columns, and there the header has to line up with them. The window that came back stacks.
+        var alignedBetween = Assert.Single(Strings(between.GetProperty("Aligned")));
+        Assert.StartsWith("VolumeInventoryHeader|VolumeInventory|VolumesRow_r", alignedBetween, StringComparison.Ordinal);
+        Assert.EndsWith("|columns|1920", alignedBetween, StringComparison.Ordinal);
         Assert.Contains(
             "stacked rows (list 813 DIP), then columns in a window 1920 DIP wide (list 1533 DIP), then stacked rows again.",
             Strings(between.GetProperty("Log")).Last());
+    }
+
+    // The list ends where it ends: the rows are 52 DIP high, so 364 DIP show seven whole rows and nothing of the eighth, 369
+    // DIP show five pixels of it, and 390 DIP show half of it with half of its actions button. UI Automation reports only the
+    // part of a row that shows, so the eighth row passes for a whole one in the last two, and in the second it has no actions
+    // button in view. The step takes the last row that is whole.
+    [Fact]
+    public async Task TheStepTakesTheLastWholeRowWhereTheListEndsInTheNextRowAndNeverWaitsForTheCutOffRow()
+    {
+        var (results, _) = await RunInventoryResizeScenariosAsync(
+            """
+            @(
+                Run-Step 'whole' @{ ListHeightDip = 364 }
+                Run-Step 'sliver' @{ ListHeightDip = 369 }
+                Run-Step 'half' @{ ListHeightDip = 390 }
+            ) | ConvertTo-Json -Compress -Depth 4
+            """);
+
+        foreach (var name in new[] { "whole", "sliver", "half" })
+        {
+            AssertPassed(results[name]);
+            Assert.Equal("VolumesRow_r06", results[name].GetProperty("Selected").GetString());
+            Assert.Equal("VolumesRowActions_r06", results[name].GetProperty("Focus").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task AHeaderThatDoesNotLineUpWithTheColumnsFailsTheStepWhereTheRowsReachThem()
+    {
+        var (results, _) = await RunInventoryResizeScenariosAsync(
+            """
+            @(
+                Run-Step 'back' @{ Fault = 'MisalignedHeader' }
+                Run-Step 'wide' @{ Text = 1.5; Raster = 1.0; Fault = 'MisalignedHeader' }
+                Run-Step 'stacked200' @{ Text = 2.0; Raster = 2.0; Fault = 'MisalignedHeader' }
+            ) | ConvertTo-Json -Compress -Depth 4
+            """);
+
+        const string misaligned = "Name header and row differ by leading=40 and trailing=12 DIP.";
+        // At 100% text the rows are columns when the window comes back, and the header is asked there, after the window was
+        // put back.
+        Assert.Equal(misaligned, results["back"].GetProperty("Outcome").GetString());
+        Assert.Equal(["Target|960x800", "Minimum|960x800"], Strings(results["back"].GetProperty("Resizes")));
+        // At 150% text the rows reach columns in the wide window, and the step stops there with the window as it is.
+        Assert.Equal(misaligned, results["wide"].GetProperty("Outcome").GetString());
+        Assert.Equal(["Target|1920x800"], Strings(results["wide"].GetProperty("Resizes")));
+        // Where the rows never leave the stacked layout there are no columns, so the header is not asked.
+        AssertPassed(results["stacked200"]);
+        Assert.Empty(Strings(results["stacked200"].GetProperty("Aligned")));
     }
 
     [Fact]
@@ -490,7 +570,10 @@ public sealed partial class NativeSmokeRuntimeTests
 
         var step2 = FunctionBody(code, "function Assert-InventoryRowSurvivesResize(");
         // The row is the last whole one on screen, selected with UI Automation and given the focus on its actions button.
-        Assert.Contains("Sort-Object { $_.Current.BoundingRectangle.Top } | Select-Object -Last 1", step2, StringComparison.Ordinal);
+        Assert.Contains("Get-LastWholeInventoryRow $currentList $ActionsPrefix", step2, StringComparison.Ordinal);
+        var lastWhole = FunctionBody(code, "function Get-LastWholeInventoryRow(");
+        Assert.Contains("Sort-Object { $_.Current.BoundingRectangle.Top }", lastWhole, StringComparison.Ordinal);
+        Assert.Contains("for ($index = $rows.Count - 1; $index -ge 0; $index--)", lastWhole, StringComparison.Ordinal);
         Assert.Contains("[System.Windows.Automation.SelectionItemPattern]::Pattern).Select()", step2, StringComparison.Ordinal);
         Assert.Contains("Wait-InViewport {", step2, StringComparison.Ordinal);
         // The resize goes through the helper with its bounds check, to a width and back to the window that was there.
@@ -510,6 +593,17 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal(2, Regex.Count(step2, @"= Wait-InventoryLayoutSettled "));
         Assert.DoesNotContain("Assert-Calls", step2, StringComparison.Ordinal);
         Assert.DoesNotContain("Invoke-Button", step2, StringComparison.Ordinal);
+        // Where the rows are columns after a change, the header has to line up with them: in the window that was tried and in
+        // the one that came back. The check asks the same function as the pinned header does.
+        Assert.Matches(
+            @"if \(-not \$stacked\) \{\s*Assert-InventoryColumnsLineUp ""\$Label after the window was resized to \$widthDip DIP wide"" \$HeaderId \$ListId \$chosen\.RowId\s*\}",
+            step2);
+        Assert.Matches(
+            @"if \(-not \$backStacked\) \{\s*Assert-InventoryColumnsLineUp ""\$Label after the window came back"" \$HeaderId \$ListId \$chosen\.RowId\s*\}",
+            step2);
+        Assert.Contains(
+            "Assert-InventoryHeaderColumnsAligned $HeaderId $list $row",
+            FunctionBody(code, "function Assert-InventoryColumnsLineUp("), StringComparison.Ordinal);
 
         var resize = FunctionBody(code, "function Resize-DialogGeometryWindow(");
         Assert.Contains("if ($State -in 'Expanded', 'Target') {", resize, StringComparison.Ordinal);
