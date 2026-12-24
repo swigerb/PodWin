@@ -364,6 +364,20 @@ public sealed partial class NativeSmokeRuntimeTests
         });
     }
 
+    // The From choice is a ComboBox: the journey reads it through its selected item, as the sort lists of the other journeys are read, and
+    // never through a Value pattern. So it does not call the helper of the picker journey, which reads one.
+    [Fact]
+    public void PullAndRunScriptReadsTheFromChoiceThroughItsSelectionAndNeverThroughAValue()
+    {
+        var script = SourceTree.Read(pullAndRunScript);
+        var code = string.Join('\n', script.ReplaceLineEndings("\n").Split('\n').Where(line => !line.TrimStart().StartsWith('#')));
+
+        Assert.Contains("Select-PullAndRunSource 'ImagePickerSourceDirect'", code, StringComparison.Ordinal);
+        Assert.Contains("[System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("Select-ImagePickerSource", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("ValuePattern", code, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void PullAndRunScriptIsAPartWithItsByteOrderMarkAndCrlfLineEndings()
     {
