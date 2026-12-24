@@ -45,6 +45,9 @@ public sealed class HumanSandboxTrialDocsTests
                      "PodWin also runs a small helper with the image's shell to track the command.",
                      "``/tmp/.podwin-command-pids``",
                      "The five commands only read, and the sandbox has no network.",
+                     "PodWin runs one trial sandbox at a time.",
+                     "keeps the one place until you close PodWin, also after you stop it and after its lifetime ends.",
+                     "While that sandbox still runs, the new trial tells you to stop it first.",
                      "stays unavailable, with its reason shown, until PodWin observes a qualified native runtime on this PC. On other PCs it stays disabled."
                  })
         {
