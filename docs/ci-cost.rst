@@ -34,7 +34,7 @@ Every push to ``dev`` that changes more than ``.squad``, ``store-submission`` or
 files in the root also runs the ``UI journeys`` workflow
 (``.github/workflows/ui-journeys.yml``) on ``windows-latest``: the journeys in its list at
 100% text, at 200% text, and at 200% text in High Contrast. It splits them into parallel
-jobs of at most ten. A run that has started always finishes. Of the pushes that wait
+jobs of at most eleven. A run that has started always finishes. Of the pushes that wait
 behind it, only the newest runs. Its 15 jobs run beside the four of ``Build and test``;
 GitHub Free runs 20 jobs at once and queues the rest.
 

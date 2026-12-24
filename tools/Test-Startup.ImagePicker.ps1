@@ -792,5 +792,9 @@ function Assert-ImagePickerJourney {
     }
     Close-ImagePickerDialog
     Assert-ImagePickerNoDispatch $pullTrace 'the whole image picker journey'
+    # The policy of this fixture sets only a list of registries, so Environment is where the other two say Not configured.
+    $script:phase = 'Environment says Not configured for the policies that are not set'
+    Assert-ManagedPolicyNotConfigured
+    Assert-ImagePickerNoDispatch $pullTrace 'the visit to Environment'
     Write-Host 'PASS: Safe starters, Type a reference, filter, pills, pin, recent, policy and architecture notices filled in the reference only; the review stayed the only way to pull.'
 }
