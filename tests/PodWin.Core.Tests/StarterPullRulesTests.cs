@@ -6,7 +6,7 @@ namespace PodWin.Core.Tests;
 // The two decisions of step 1 that the window must not take for itself. The window calls them in the order that the wiring tests pin.
 public sealed class StarterPullRulesTests
 {
-    private static readonly RuntimeSession Chosen = new(29, "PodWin");
+    private static RuntimeSession Chosen { get; } = new(29, "PodWin");
 
     private sealed class FakeRuntime(RuntimeSession target) : IOwnedSessionRuntime
     {
@@ -27,7 +27,7 @@ public sealed class StarterPullRulesTests
         return lifecycle;
     }
 
-    private static readonly StarterPullResult Read = new(StarterPullStatus.Pulled, null, InventoryRefresh.Succeeded);
+    private static StarterPullResult Read { get; } = new(StarterPullStatus.Pulled, null, InventoryRefresh.Succeeded);
 
     // A pull that did not succeed leaves nothing to run: the list is not read, and step 2 has nothing to be made for.
     [Theory]
