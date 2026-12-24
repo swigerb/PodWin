@@ -1825,7 +1825,9 @@ Every review is scrolled to its end and its explanation is read there, with its 
 value of a field is measured whole, because the explanation can be taller than the view in a long language. A button or a
 list in the scrolling part of a dialog is brought into view before it is used, a menu that the PC dismisses is opened again
 (at most three times), and the problem that a dialog finds when **Review copy…** is refused is read through the id of its bar, has
-to be in view without a scroll from the harness, and has the focus on the control that fixes it.
+to be in view without a scroll from the harness (the dialog brings it there with the reveal that the forms share, ``ScrollReveal``),
+and has the focus on the control that fixes it. When the message does not come, the failure carries the reading that the NativeSmoke
+build publishes in the ``ItemStatus`` of the scrolling part of the dialog (``ContainerCopyToScroll``, ``RevealTrace``).
 The three buttons of
 the name clash must each lie inside the dialog, show their text whole and not overlap, and the **Copy to** dialog, with
 its two choose buttons in a row that wraps, must lie inside the window; both checks run in every language and at every text size. With

@@ -1,4 +1,3 @@
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -12,6 +11,7 @@ public sealed partial class ContainerCopyFromDialog : ContentDialog, IAsyncDispo
 {
     private readonly IContainerCopyPicker picker;
     private readonly CancellationToken lifetime;
+    private readonly ScrollReveal reveal;
 
     public ContainerCopyFromDialog(
         ContainerCopyFromViewModel viewModel, IContainerCopyPicker picker, CancellationToken lifetime)
@@ -21,6 +21,7 @@ public sealed partial class ContainerCopyFromDialog : ContentDialog, IAsyncDispo
         this.lifetime = lifetime;
         InitializeComponent();
         Bindings.Update();
+        reveal = new(this, FormScroll);
     }
 
     public ContainerCopyFromViewModel ViewModel { get; }
@@ -28,7 +29,11 @@ public sealed partial class ContainerCopyFromDialog : ContentDialog, IAsyncDispo
     // True only when the person chose Review copy and the input passed the checks that the shell applies again.
     public bool Accepted { get; private set; }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public ValueTask DisposeAsync()
+    {
+        reveal.Stop();
+        return ValueTask.CompletedTask;
+    }
 
     private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
     {
@@ -46,21 +51,25 @@ public sealed partial class ContainerCopyFromDialog : ContentDialog, IAsyncDispo
             return;
         }
 
-        // Keep the dialog open and explain the problem next to the fields; never dispatch. The message comes into view,
-        // and the focus goes to the control that fixes it.
+        // Keep the dialog open and explain the problem next to the fields; never dispatch. The focus goes to the control
+        // that fixes it, and the message comes into view.
         args.Cancel = true;
-        Control fix = ViewModel.IssueTarget == ContainerCopyIssueTarget.ChooseButton ? BrowseButton : PathBox;
-        fix.Focus(FocusState.Programmatic);
+        FixingControl().Focus(FocusState.Programmatic);
         RevealIssue();
     }
 
+    // Which control fixes the problem is the view model's answer.
+    private Control FixingControl() =>
+        ViewModel.IssueTarget == ContainerCopyIssueTarget.ChooseButton ? BrowseButton : PathBox;
+
     // The message opens at the bottom of the dialog, which can be below the visible part at 200% text or in a long
-    // language. It is brought into view without animation, after the layout pass that opens it, as in the other forms.
-    private void RevealIssue() => DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
-    {
-        if (IssueBar.IsLoaded)
-            IssueBar.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
-    });
+    // language. The one reveal of the forms brings it into view, as it does in the Run form: after the layout pass that
+    // opens it, without animation, with the control that fixes it when both fit, and without moving the focus. It is
+    // asked for after the focus has moved.
+    private void RevealIssue() => reveal.Show(IssueToReveal);
+
+    private ScrollReveal.Target? IssueToReveal() =>
+        ViewModel.HasIssue ? new ScrollReveal.Target(IssueBar, FixingControl(), () => ViewModel.HasIssue) : null;
 
     private void Path_TextChanged(object sender, TextChangedEventArgs args) => ViewModel.ClearIssue();
 

@@ -210,9 +210,9 @@ move focus to the path field. Their controls are ``ContainerCopyFromPath``,
 long label or a large text size moves the second one to a new line.
 A problem with an entry shows in an assertive error
 bar (``ContainerCopyFromIssue`` or ``ContainerCopyToIssue``). After **Review copy…** is refused,
-the dialog brings the bar into view without animation, and the focus goes to the control that fixes
-the problem: **Choose folder…**, **Choose file…**, or the field for the path or the folder in the
-container. A source that can't be copied is brought into view the same way when it is chosen. The
+the focus goes to the control that fixes the problem: **Choose folder…**, **Choose file…**, or the field
+for the path or the folder in the container. The dialog then brings the bar into view without animation, with the reveal that
+the forms share (``ScrollReveal``, as in the Run form): it waits for the layout that opens the bar and never moves the focus. A source that can't be copied is brought into view the same way when it is chosen. The
 review is the shared consent dialog, with **Cancel** as the
 default. The review of a copy into a container opens with one line, **Can replace or delete items
 in the container.** (``ConsentConsequence``), and **Copy** is described with the same words. The question about a name that is already in use is

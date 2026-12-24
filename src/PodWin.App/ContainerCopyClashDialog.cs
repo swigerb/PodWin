@@ -61,23 +61,28 @@ internal static class ContainerCopyClashDialog
 
     private sealed class ClashDialog : ContentDialog
     {
+        // Code of the app never reaches for the application-wide resources, so the template is taken from a copy of the design
+        // resources that is loaded from its file, once for the three buttons, as HumanSandboxTrialReview does. The template is
+        // markup in those resources, so the app build checks it.
+        private static readonly Uri designResources = new("ms-appx:///Styles/DesignResources.xaml");
+
         public ClashDialog() => Opened += (_, _) =>
         {
-            Prepare("PrimaryButton", "ContainerCopyClashKeepBoth");
-            Prepare("SecondaryButton", "ContainerCopyClashReplace");
-            Prepare("CloseButton", "ContainerCopyClashCancel");
+            var wrapped = new ResourceDictionary { Source = designResources }.TryGetValue(
+                "PodWinWrappedButtonContentTemplate", out var template) ? template as DataTemplate : null;
+            Prepare("PrimaryButton", "ContainerCopyClashKeepBoth", wrapped);
+            Prepare("SecondaryButton", "ContainerCopyClashReplace", wrapped);
+            Prepare("CloseButton", "ContainerCopyClashCancel", wrapped);
         };
 
         // The three buttons share the footer. A word that is longer in another language or at a larger text size has to
         // wrap in its button and not be cut off, as it does in the other buttons of PodWin that share a row.
-        private void Prepare(string templatePart, string automationId)
+        private void Prepare(string templatePart, string automationId, DataTemplate? wrapped)
         {
             if (GetTemplateChild(templatePart) is not { } element)
                 return;
             AutomationProperties.SetAutomationId(element, automationId);
-            if (element is Button button &&
-                Application.Current.Resources.TryGetValue("PodWinWrappedButtonContentTemplate", out var template) &&
-                template is DataTemplate wrapped)
+            if (element is Button button && wrapped is not null)
                 button.ContentTemplate = wrapped;
         }
     }

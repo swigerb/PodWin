@@ -6,7 +6,8 @@
     AutomationProperties.AutomationId="ContainerCopyFromDialog"
     DefaultButton="Close"
     Opened="Dialog_Opened" PrimaryButtonClick="Dialog_PrimaryButtonClick">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer x:Name="FormScroll" AutomationProperties.AutomationId="ContainerCopyFromScroll"
+                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
             <TextBlock Text="{x:Bind ViewModel.ContainerLabel}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
                        Style="{StaticResource PodWinSectionTitleStyle}"

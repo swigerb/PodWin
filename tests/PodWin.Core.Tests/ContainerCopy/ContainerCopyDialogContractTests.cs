@@ -61,7 +61,10 @@ public sealed class ContainerCopyDialogContractTests
         var source = SourceTree.Read(@"src\PodWin.App\ContainerCopyClashDialog.cs");
 
         // The buttons share the footer, so a longer word or a larger text size has to wrap in its button and not be cut off.
+        // The template comes from a copy of the design resources, never from the application-wide resources.
         Assert.Contains("\"PodWinWrappedButtonContentTemplate\"", source, StringComparison.Ordinal);
+        Assert.Contains("new(\"ms-appx:///Styles/DesignResources.xaml\")", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Application.Current", source, StringComparison.Ordinal);
         Assert.Contains("button.ContentTemplate = wrapped", source, StringComparison.Ordinal);
         foreach (var (part, id) in new[]
         {
@@ -69,7 +72,7 @@ public sealed class ContainerCopyDialogContractTests
             ("SecondaryButton", "ContainerCopyClashReplace"),
             ("CloseButton", "ContainerCopyClashCancel")
         })
-            Assert.Contains($"Prepare(\"{part}\", \"{id}\")", source, StringComparison.Ordinal);
+            Assert.Contains($"Prepare(\"{part}\", \"{id}\", wrapped)", source, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -87,24 +90,49 @@ public sealed class ContainerCopyDialogContractTests
     }
 
     [Theory]
-    [InlineData("ContainerCopyFromDialog", "ContainerCopyFromIssue", "BrowseButton", "PathBox")]
-    [InlineData("ContainerCopyToDialog", "ContainerCopyToIssue", "ChooseFileButton", "FolderBox")]
+    [InlineData("ContainerCopyFromDialog", "ContainerCopyFromIssue", "ContainerCopyFromScroll", "BrowseButton", "PathBox")]
+    [InlineData("ContainerCopyToDialog", "ContainerCopyToIssue", "ContainerCopyToScroll", "ChooseFileButton", "FolderBox")]
     public void WhenReviewIsRefusedTheDialogShowsTheMessageAndFocusesTheControlThatFixesIt(
-        string dialog, string issueId, string chooseButton, string box)
+        string dialog, string issueId, string viewerId, string chooseButton, string box)
     {
         XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
         var root = XDocument.Parse(SourceTree.Read($@"src\PodWin.App\{dialog}.xaml")).Root!;
         var bar = Assert.Single(root.Descendants(), element => element.Name.LocalName == "InfoBar");
-        var code = SourceTree.Read($@"src\PodWin.App\{dialog}.xaml.cs");
+        var viewer = Assert.Single(root.Descendants(), element => element.Name.LocalName == "ScrollViewer");
+        var code = SourceTree.Read($@"src\PodWin.App\{dialog}.xaml.cs").ReplaceLineEndings("\n");
+        string Member(string signature)
+        {
+            var start = code.IndexOf(signature, StringComparison.Ordinal);
+            Assert.True(start >= 0, $"{signature} is gone.");
+            var end = code.IndexOf("\n    }\n", start, StringComparison.Ordinal);
+            return code[start..(end < 0 ? code.Length : end)];
+        }
 
-        // The bar has a name, so that the dialog can bring it into view, and it keeps the id that the harness reads it by.
+        // The bar has a name and keeps the id that the harness reads it by. The viewer has the name that the reveal takes, and
+        // an id that the NativeSmoke build publishes the reading of the reveal under.
         Assert.Equal("IssueBar", (string?)bar.Attribute(xaml + "Name"));
         Assert.Equal(issueId, (string?)bar.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("FormScroll", (string?)viewer.Attribute(xaml + "Name"));
+        Assert.Equal(viewerId, (string?)viewer.Attribute("AutomationProperties.AutomationId"));
         // Which control fixes the problem is the view model's answer, and the dialog follows it.
         Assert.Contains($"ViewModel.IssueTarget == ContainerCopyIssueTarget.ChooseButton ? {chooseButton} : {box}", code, StringComparison.Ordinal);
-        // The same way as the other forms bring a message into view: without animation, and only while the bar is loaded.
-        Assert.Contains("IssueBar.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false })", code, StringComparison.Ordinal);
-        Assert.Contains("IssueBar.IsLoaded", code, StringComparison.Ordinal);
+        // The one reveal of the forms, as in the Run form, and no request of its own: a request at the moment that the message
+        // opens is made before its layout pass and reveals its old, empty slot.
+        Assert.Contains("reveal = new(this, FormScroll);", code, StringComparison.Ordinal);
+        Assert.Contains("private void RevealIssue() => reveal.Show(IssueToReveal);", code, StringComparison.Ordinal);
+        Assert.Contains(
+            "ViewModel.HasIssue ? new ScrollReveal.Target(IssueBar, FixingControl(), () => ViewModel.HasIssue) : null",
+            code, StringComparison.Ordinal);
+        Assert.DoesNotContain("StartBringIntoView", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("TryEnqueue", code, StringComparison.Ordinal);
+        Assert.Contains("reveal.Stop();", Member("public ValueTask DisposeAsync()"), StringComparison.Ordinal);
+        // After the focus has moved, because the reveal never moves it.
+        var refused = Member("private void Dialog_PrimaryButtonClick(");
+        var focused = refused.IndexOf("FixingControl().Focus(FocusState.Programmatic);", StringComparison.Ordinal);
+        Assert.True(focused >= 0, "A refused Review moves the focus to the control that fixes the problem.");
+        Assert.True(
+            refused.IndexOf("RevealIssue();", StringComparison.Ordinal) > focused,
+            "A refused Review has to move the focus first and then reveal the message.");
     }
 
     [Theory]

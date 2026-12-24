@@ -569,23 +569,47 @@ function Find-ContainerCopyIssue([string] $BarId, [string] $Message) {
     }
 }
 
-# A problem that a dialog found is brought into view by the dialog itself, without a scroll from here. After a refused Review
-# the focus is also on the control that fixes it. The look is repeated until the dialog has done it, because the reveal runs
-# after the layout that opens the message.
+# What the dialog says about its last reveal, which the NativeSmoke build publishes in the ItemStatus of the scrolling part of the
+# dialog (ScrollReveal): how many reveals were asked for and began, what each look saw and asked for, and why the last one ended.
+# A build that publishes nothing, or a dialog that is gone, gives nothing. It holds numbers and ids and never a text of the dialog.
+function Get-ContainerCopyRevealReading([string] $ViewerId) {
+    try {
+        $viewer = By-Id $ViewerId
+        if ($viewer) { [string] $viewer.Current.ItemStatus }
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
+}
+
+# A problem that a dialog found is brought into view by the dialog itself (ScrollReveal), without a scroll from here. After a
+# refused Review the focus is also on the control that fixes it. The look is repeated until the dialog has done it, because the
+# reveal runs after the layout that opens the message. When it does not come, the failure says why the reveal of the dialog
+# ended, so that a hosted run explains itself. Anything but the timeout of the wait goes on as it was, and a reading that can't
+# be made never hides the failure.
 function Assert-ContainerCopyIssueShown([string] $BarId, [string] $Message, [string] $Label, [string] $FocusId = '') {
-    $null = Wait-ForUi {
-        $text = Find-ContainerCopyIssue $BarId $Message
-        if ($text) {
-            try {
-                $chain = Get-ViewportChain $text { Find-ContainerCopyIssue $BarId $Message } "the $Label message"
-                $bounds = $chain.Element.Current.BoundingRectangle
-                if (-not $chain.Element.Current.IsOffscreen -and (Test-RectInside $bounds $chain.Rect)) { $text }
+    try {
+        $null = Wait-ForUi {
+            $text = Find-ContainerCopyIssue $BarId $Message
+            if ($text) {
+                try {
+                    $chain = Get-ViewportChain $text { Find-ContainerCopyIssue $BarId $Message } "the $Label message"
+                    $bounds = $chain.Element.Current.BoundingRectangle
+                    if (-not $chain.Element.Current.IsOffscreen -and (Test-RectInside $bounds $chain.Rect)) { $text }
+                }
+                catch {
+                    if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+                }
             }
-            catch {
-                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
-            }
-        }
-    } "the $Label message in view, brought there by the dialog"
+        } "the $Label message in view, brought there by the dialog"
+    }
+    catch {
+        if ($_.Exception.Message -cne 'Native UI assertion timed out.') { throw }
+        $reading = try { Get-ContainerCopyRevealReading ($BarId -replace 'Issue$', 'Scroll') } catch { '' }
+        if (-not $reading) { $reading = 'The dialog published no reading of its reveal.' }
+        [Console]::Error.WriteLine("ContainerCopyRevealReading; Message=$Label; $reading")
+        throw "The $Label message did not come into view. $reading"
+    }
     if ($FocusId) { Assert-FocusedId $FocusId "the control that fixes the $Label problem has the focus" }
 }
 

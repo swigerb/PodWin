@@ -8,7 +8,8 @@
     DefaultButton="Close"
     IsPrimaryButtonEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
     Opened="Dialog_Opened" Closing="Dialog_Closing" PrimaryButtonClick="Dialog_PrimaryButtonClick">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer x:Name="FormScroll" AutomationProperties.AutomationId="ContainerCopyToScroll"
+                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
             <TextBlock Text="{x:Bind ViewModel.ContainerLabel}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
                        Style="{StaticResource PodWinSectionTitleStyle}"
