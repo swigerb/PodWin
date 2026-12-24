@@ -12,9 +12,45 @@
 }
 
 # Pull image opens on Safe starters. The list is the first thing the dialog shows, so waiting for it proves the dialog is open.
+# A person who presses Pull image… and sees no dialog after a few seconds presses it again, and so does this step, once. A second
+# press while the first dialog still opens opens nothing more, because the page lets one dialog open at a time. The NOTE says that
+# the dialog needed it, and a dialog that still does not come fails with what the page and the dialog showed.
 function Open-ImagePickerDialog {
     Invoke-Button 'ImagesPullOpenButton'
-    $null = Wait-ForUi { By-Id 'ImagePickerList' } 'the Safe starters list in the Pull image dialog'
+    if (Wait-ForUiOptional { By-Id 'ImagePickerList' } 5000) { return }
+    $diagnosticPhase = ([string] $script:phase) -replace '[\r\n;]', ' '
+    Write-Host "NOTE: ImagePickerOpenRetry; Phase=$diagnosticPhase; $(Get-ImagePickerOpenReport)"
+    Invoke-Button 'ImagesPullOpenButton'
+    try {
+        $null = Wait-ForUi { By-Id 'ImagePickerList' } 'the Safe starters list in the Pull image dialog'
+    }
+    catch {
+        [Console]::Error.WriteLine("ImagePickerOpenFailed; Phase=$diagnosticPhase; $(Get-ImagePickerOpenReport)")
+        throw
+    }
+}
+
+# What the dialog and the page show while the dialog has not come: whether the dialog is in the tree, how many elements its scrolling area
+# holds (none while its content was never laid out), where its Review pull button is (empty while it was never laid out), and whether
+# Pull image… could be pressed. A part that can't be read says so.
+function Get-ImagePickerOpenReport {
+    $dialog = Get-UiDiagnosticValue { if (By-Id 'ImagePullDialog') { 'present' } else { 'absent' } }
+    $content = Get-UiDiagnosticValue {
+        $scroll = By-Id 'ImagePickerScroll'
+        if ($scroll) {
+            @($scroll.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)).Count
+        }
+        else { 'none' }
+    }
+    $review = Get-UiDiagnosticValue {
+        $element = By-Id 'ImagePullStart'
+        if ($element) { $element.Current.BoundingRectangle } else { 'none' }
+    }
+    $opener = Get-UiDiagnosticValue {
+        $element = By-Id 'ImagesPullOpenButton'
+        if ($element) { "enabled=$($element.Current.IsEnabled)" } else { 'none' }
+    }
+    "Dialog=$dialog; Content=$content; Review=$review; Opener=$opener"
 }
 
 function Close-ImagePickerDialog {
