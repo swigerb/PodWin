@@ -150,13 +150,27 @@ public static class OpenShellText
             NothingChanged: true);
 
     /// <summary>
+    /// A shell that could not be opened because PodWin could not read the container before the review. When WSLc refused the
+    /// read because the organization turned off WSL containers, the result says so, as every other action does.
+    /// </summary>
+    public static OperationReport NotRead(IUiStrings strings, Exception? failure) =>
+        failure is not null && PolicyRefusal.Report(strings, "ContainerShellResultNotOpened", failure) is { } refusal
+            ? refusal
+            : NotOpened(strings, "ContainerShellDetailNotRead");
+
+    /// <summary>
     /// What PodWin can say about the end of a launch. It says only what PodWin saw: it can't tell that the shell is "in
     /// Windows Terminal", so an open shell is "opened for {name}". A shell that is still pending or running has no result
     /// yet, so this returns null for it.
     /// </summary>
     /// <param name="containerStopped">True only when PodWin read the container again and it was not running.</param>
+    /// <param name="refusedByPolicy">
+    /// True when WSLc refused a read that the launch rests on, the check just before the request or the read after a failed
+    /// start, because the organization turned off WSL containers. PodWin then knows why no shell opened, and says so.
+    /// </param>
     public static OperationReport? Report(
-        IUiStrings strings, ShellLaunchResult result, string displayName, string shellPath, bool containerStopped = false)
+        IUiStrings strings, ShellLaunchResult result, string displayName, string shellPath, bool containerStopped = false,
+        bool refusedByPolicy = false)
     {
         ArgumentNullException.ThrowIfNull(strings);
         ArgumentNullException.ThrowIfNull(result);
@@ -164,6 +178,10 @@ public static class OpenShellText
         string Format(string key, string value) => string.Format(CultureInfo.CurrentCulture, Text(key), value);
         OperationReport NothingStarted(OperationResult kind, string detail) =>
             new(kind, Text("ContainerShellResultNotOpened"), detail, NothingChanged: true);
+
+        if (refusedByPolicy && result.State is ShellLaunchState.Declined or ShellLaunchState.StartFailed)
+            return NothingStarted(
+                OperationResult.Failed, Text(WslcSdkFailureText.MessageKey(WslcSdkFailure.ContainersBlockedByPolicy)!));
 
         switch (result.State)
         {

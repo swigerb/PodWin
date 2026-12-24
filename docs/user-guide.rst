@@ -346,11 +346,11 @@ Managed by your organization
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 If your organization sets WSL policies on this PC, **Environment** shows them in a section
-called **Managed by your organization**. The section is read-only: PodWin changes no policy
-and can't work around one. It has a row for each policy, **WSL containers** (Allow WSL
-container), **Privileged containers** (Allow privileged WSL containers) and **Allowed
-registries** (Allowlist for WSL container registries). Each row says one of four things, and
-PodWin never merges them:
+called **Managed by your organization**, at the end of the page. The section is read-only:
+PodWin changes no policy and can't work around one. It has a row for each policy, **WSL
+containers** (Allow WSL container), **Privileged containers** (Allow privileged WSL
+containers) and **Allowed registries** (Allowlist for WSL container registries). Each row
+says one of four things, and PodWin never merges them:
 
 * **Allowed** or **Blocked:** The policy allows it or forbids it.
 * **Not configured:** No policy is set, and the row says what WSL does then.
@@ -368,13 +368,14 @@ If **WSL containers** is **Blocked**, WSLc refuses everything. **Set up PodWin**
 names the policy and offers no **Create session**. Contact your administrator, then select
 **Check again**. WSLc has the last word: if it refuses an action because of policy, PodWin
 shows that refusal in plain words and suggests your administrator, even where its own reading
-said allowed. This holds for a pull and a run, for starting, stopping, restarting and deleting
-a container, for removing an image, for creating and deleting a volume or a network, for
-connecting a container to a network and disconnecting it, for the details, logs and resource
-usage views, and for the networks view of the PodWin session while it is the connection. It
-holds also when your administrator turns off WSL containers while PodWin is open. Such a
-result says that nothing changed and does not ask you to check the list, because WSLc
-refuses to list it too.
+said allowed. This holds for a pull and a run, also in the two steps of **Pull & run**, for
+starting, stopping, restarting and deleting a container, for opening a shell, for removing an
+image, for creating and deleting a volume or a network, for connecting a container to a
+network and disconnecting it, for the details, logs and resource usage views (live usage
+too), and for the networks view of the PodWin session while it is the connection. It holds
+also when your administrator turns off WSL containers while PodWin is open. Such a result
+says that nothing changed and does not ask you to check the list, because WSLc refuses to
+list it too. The watch of session events still says only that its stream failed.
 
 PodWin reads the policy when **Environment** opens, when you select **Refresh** in the
 section, when you open **Pull image**, and when it checks for sessions. It never watches for

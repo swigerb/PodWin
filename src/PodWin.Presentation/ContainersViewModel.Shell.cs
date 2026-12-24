@@ -142,6 +142,7 @@ public sealed partial class ContainersViewModel
         var generation = host.ConnectionGeneration();
         // One read before the review. After Open shell, exactly this container, user, shell and session count.
         ContainerInspect? reviewed;
+        Exception? readFailure = null;
         try
         {
             reviewed = await ReadShellContainerAsync(host, session, target.Id, cancellationToken);
@@ -150,13 +151,15 @@ public sealed partial class ContainersViewModel
         {
             throw;
         }
-        catch
+        catch (Exception exception)
         {
             reviewed = null;
+            readFailure = exception;
         }
         if (reviewed is null)
         {
-            Outcome.Show(OpenShellText.NotOpened(strings, "ContainerShellDetailNotRead"), session);
+            // WSLc refuses even this read when the organization turned off WSL containers, and the result says so.
+            Outcome.Show(OpenShellText.NotRead(strings, readFailure), session);
             return ContainerShellOpened.NotStarted;
         }
         if (!reviewed.State.Running)
@@ -212,7 +215,7 @@ public sealed partial class ContainersViewModel
     }
 
     private async Task RunShellLaunchAsync(
-        ContainerShellHost host, OpenShellHandle handle, ShellLaunchRequest request, IShellLaunchGuard guard,
+        ContainerShellHost host, OpenShellHandle handle, ShellLaunchRequest request, ReviewedContainerGuard guard,
         RuntimeSession session, string name, CancellationToken cancellationToken)
     {
         var path = request.ShellPath;
@@ -220,7 +223,7 @@ public sealed partial class ContainersViewModel
         {
             // PodWin can't see that the shell is in Windows Terminal, only that wslc has run for the whole first window.
             if (state == ShellLaunchState.Opened)
-                host.Post(() => ShowShellResult(session, new(ShellLaunchState.Opened), name, path, false));
+                host.Post(() => ShowShellResult(session, new(ShellLaunchState.Opened), name, path, false, false));
         });
         ShellLaunchResult result;
         try
@@ -241,35 +244,44 @@ public sealed partial class ContainersViewModel
             handle.End();
         }
 
-        var stopped = result.State == ShellLaunchState.StartFailed &&
-            await IsStoppedAsync(host, session, request.ContainerId, cancellationToken).ConfigureAwait(false);
-        host.Post(() => ShowShellResult(session, result, name, path, stopped));
+        var read = result.State == ShellLaunchState.StartFailed
+            ? await ReadStoppedAsync(host, session, request.ContainerId, cancellationToken).ConfigureAwait(false)
+            : default;
+        // WSLc refused the read just before the request or the one after a failed start: PodWin learned why no shell opened.
+        var refused = guard.RefusedByPolicy || read.RefusedByPolicy;
+        host.Post(() => ShowShellResult(session, result, name, path, read.Stopped, refused));
     }
 
+    /// <summary>What the read after a failed start found: the container is not running, or WSLc refused the read.</summary>
+    private readonly record struct StoppedRead(bool Stopped, bool RefusedByPolicy);
+
     // "The container isn't running" is added only when PodWin has read that it is so.
-    private static async Task<bool> IsStoppedAsync(
+    private static async Task<StoppedRead> ReadStoppedAsync(
         ContainerShellHost host, RuntimeSession session, string containerId, CancellationToken cancellationToken)
     {
         try
         {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             limit.CancelAfter(stoppedCheckLimit);
-            return await ReadShellContainerAsync(host, session, containerId, limit.Token).ConfigureAwait(false) is { State.Running: false };
+            return new(
+                await ReadShellContainerAsync(host, session, containerId, limit.Token).ConfigureAwait(false) is { State.Running: false },
+                false);
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            return false;
+            return new(false, PolicyRefusal.Is(exception));
         }
     }
 
     // On the UI thread. A result belongs to the session that the shell was opened in, so it is shown only while PodWin is
     // still connected to it.
     private void ShowShellResult(
-        RuntimeSession session, ShellLaunchResult result, string name, string path, bool containerStopped)
+        RuntimeSession session, ShellLaunchResult result, string name, string path, bool containerStopped,
+        bool refusedByPolicy)
     {
         if (mutationSession != session)
             return;
-        if (OpenShellText.Report(strings, result, name, path, containerStopped) is { } report)
+        if (OpenShellText.Report(strings, result, name, path, containerStopped, refusedByPolicy) is { } report)
             Outcome.Show(report, session);
     }
 
@@ -290,6 +302,9 @@ public sealed partial class ContainersViewModel
     {
         private readonly string reviewedUser = user?.Trim() ?? "";
 
+        /// <summary>WSLc refused the read of the check, because the organization turned off WSL containers.</summary>
+        public bool RefusedByPolicy { get; private set; }
+
         public async ValueTask<bool> IsStillValidAsync(CancellationToken cancellationToken)
         {
             if (host.ConnectionGeneration() != generation)
@@ -303,9 +318,10 @@ public sealed partial class ContainersViewModel
             {
                 throw;
             }
-            catch
+            catch (Exception exception)
             {
-                // A read that failed confirms nothing.
+                // A read that failed confirms nothing. When WSLc refused it, the result says why.
+                RefusedByPolicy = PolicyRefusal.Is(exception);
                 return false;
             }
             return fresh is { State.Running: true } &&

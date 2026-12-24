@@ -1,5 +1,8 @@
 using System.Text.Json.Nodes;
 using PodWin.Core;
+using PodWin.Core.Shells;
+using PodWin.Core.Tests.Catalog;
+using PodWin.Core.Tests.Shells;
 using PodWin.Presentation;
 
 namespace PodWin.Core.Tests.Policy;
@@ -297,6 +300,85 @@ internal sealed class RefusedPc
 
         Assert.Equal(ContainerResourceUsageState.Failed, model.State);
         return model.Status;
+    }
+
+    /// <summary>
+    /// Live usage repeats that read on a clock. The first reading meets the refusal, so the run ends at once, and its
+    /// status says why instead of "a reading failed".
+    /// </summary>
+    public string LiveUsage()
+    {
+        var model = new ContainerResourceUsageViewModel(
+            Strings,
+            (_, _) => throw new WslcJsonLineStreamException(
+                WslcJsonLineStreamFailureKind.ProcessFailed, "The WSLc process exited unsuccessfully.", exitCode: 1,
+                innerException: new WslcCommandException(1, Refusal)),
+            new LiveClock(new DateTimeOffset(2026, 12, 23, 9, 0, 0, TimeSpan.Zero)));
+        model.UpdateContext(new(Session, Session, SessionState.Running, true));
+
+        Assert.True(model.StartLive(Session));
+
+        Assert.False(model.IsLive);
+        return model.Status;
+    }
+
+    /// <summary>What a person sees after Open shell, and what the fake launcher and WSLc saw.</summary>
+    public sealed record ShellRun(OutcomePresentation Banner, int Launches);
+
+    /// <summary>
+    /// Open shell reads the container before its review, reads it again just before the request goes out, and reads it a
+    /// third time after a failed start. WSLc answers the first <paramref name="goodReads"/> of those reads and refuses the
+    /// rest, or fails them with <paramref name="otherFailure"/> where that is given. The refused reads go through the
+    /// real <see cref="ConnectionService"/>, as the shell's do.
+    /// </summary>
+    public async Task<ShellRun> OpenShellAsync(int goodReads, bool startFails, Exception? otherFailure = null)
+    {
+        var launcher = new FakeShellLauncher();
+        if (startFails)
+            launcher.Behavior = async (_, guard, progress, token) =>
+            {
+                progress.Report(ShellLaunchState.Pending);
+                return await guard.IsStillValidAsync(token)
+                    ? new(ShellLaunchState.StartFailed)
+                    : new(ShellLaunchState.Declined, ShellLaunchReason.ContainerChanged);
+            };
+        var reads = 0;
+        var host = new ContainerShellHost(
+            new OpenShellList(), launcher, () => true, () => Session, () => Connection.Generation,
+            (session, id, token) => ++reads <= goodReads
+                ? Task.FromResult(ShellUiKit.InspectJson(id, "web", running: true, user: "app"))
+                : otherFailure is not null
+                    ? Task.FromException<string>(otherFailure)
+                    : Connection.ReadInspectJsonAsync(session, id, token),
+            action => action());
+        var row = new ContainerSummary(containerId, "web", "example:latest", "running", "Up", "");
+        var model = new ContainersViewModel(Strings) { CanRefresh = true };
+        model.Apply([row], DateTimeOffset.UtcNow);
+        model.SetMutationContext(Session, Session, ShellUiKit.Capable);
+        model.ConfigureShells(host);
+
+        var opened = await model.OpenShellAsync(
+            Assert.Single(model.Items), (_, _, _) => Task.FromResult(true), CancellationToken.None);
+        await opened.Completion;
+
+        return new(Assert.IsType<OutcomePresentation>(model.Outcome.Current), launcher.Requests.Count);
+    }
+
+    /// <summary>
+    /// "Pull &amp; run" ends in one banner. A run that WSLc refused because of the policy puts the reason in it, as a run that
+    /// a person starts alone does. The pull of step 1 shows its own result, which says it in the same words.
+    /// </summary>
+    public static OperationReport PullAndRunBannerOfARefusedRun(IUiStrings strings)
+    {
+        var starter = ShippedSafeStartersCatalogTests.Shipped().Catalog!.Items.Single(item => item.Id == "nginx-alpine");
+        var refused = new OrdinaryContainerRunResult(
+            OrdinaryContainerRunOutcome.CreateFailed, OrdinaryContainerRunFailure.Unclassified, null, null,
+            unchecked((int)0x8004060C));
+        var result = new StarterLaunchResult(
+            StarterLaunchExit.RunNotStarted, starter, Session, InventoryRefresh.NotRun,
+            Run: new(ContainerRunFlowStatus.Completed, refused, null, ContainerRunPostRun.NotAttempted));
+
+        return Assert.IsType<StarterLaunchBanner>(StarterLaunchOutcome.For(strings, result)).Report;
     }
 
     private static VolumeSummary Volume() => new()

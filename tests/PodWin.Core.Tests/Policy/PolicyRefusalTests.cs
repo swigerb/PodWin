@@ -193,6 +193,84 @@ public sealed class PolicyRefusalTests
     }
 
     [Fact]
+    public async Task LiveUsageEndsWithTheReasonWhenWslcRefusesItsReading() =>
+        Assert.Equal(sentence, (await RefusedPc.OpenAsync()).LiveUsage());
+
+    [Fact]
+    public void ARefusedLiveRunIsForgottenWhenTheNextRunEndsForAnotherReason()
+    {
+        var reads = 0;
+        var model = new ContainerResourceUsageViewModel(english, (_, _) =>
+        {
+            if (++reads == 1)
+                throw new WslcJsonLineStreamException(
+                    WslcJsonLineStreamFailureKind.ProcessFailed, "The WSLc process exited unsuccessfully.", exitCode: 1,
+                    innerException: new WslcCommandException(1, RefusedPc.Refusal));
+            throw new IOException("An ordinary failure.");
+        }, new LiveClock(new DateTimeOffset(2026, 12, 23, 9, 0, 0, TimeSpan.Zero)));
+        model.UpdateContext(new(RefusedPc.Session, RefusedPc.Session, SessionState.Running, true));
+
+        Assert.True(model.StartLive(RefusedPc.Session));
+        Assert.Equal(sentence, model.Status);
+
+        // The next run ends because a reading failed for another reason: the general text, and not the refusal of the run before.
+        Assert.True(model.StartLive(RefusedPc.Session));
+
+        Assert.Equal(english.GetString("ResourceUsageLiveStoppedFailed"), model.Status);
+    }
+
+    [Fact]
+    public async Task OpenShellSaysWhyWslcRefusedTheReadBeforeItsReviewAndAsksNothingElse()
+    {
+        var pc = await RefusedPc.OpenAsync();
+
+        var run = await pc.OpenShellAsync(goodReads: 0, startFails: false);
+
+        Assert.Equal(new OutcomePresentation(OutcomeSeverity.Error, "The shell wasn't opened", sentence, false), run.Banner);
+        Assert.Equal(0, run.Launches);
+        pc.AssertOnlyTheCheckReachedWslc();
+    }
+
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    public async Task OpenShellSaysWhyWslcRefusedTheReadJustBeforeTheRequestOrAfterAFailedStart(int goodReads, bool startFails)
+    {
+        var pc = await RefusedPc.OpenAsync();
+
+        var run = await pc.OpenShellAsync(goodReads, startFails);
+
+        Assert.Equal(new OutcomePresentation(OutcomeSeverity.Error, "The shell wasn't opened", sentence, false), run.Banner);
+        Assert.Equal(1, run.Launches);
+    }
+
+    [Fact]
+    public async Task OpenShellAndLiveUsageKeepTheirOwnWordsForAFailureThatIsNoRefusal()
+    {
+        var pc = await RefusedPc.OpenAsync();
+        var other = new IOException("An ordinary failure.");
+
+        var review = await pc.OpenShellAsync(goodReads: 0, startFails: false, other);
+        var guard = await pc.OpenShellAsync(goodReads: 1, startFails: false, other);
+        var started = await pc.OpenShellAsync(goodReads: 2, startFails: true, other);
+
+        Assert.Equal(english.GetString("ContainerShellDetailNotRead"), review.Banner.Message);
+        Assert.Equal(english.GetString("ContainerShellDetailChanged"), guard.Banner.Message);
+        Assert.Equal(english.GetString("ContainerShellResultStartFailedDetail"), started.Banner.Message);
+        Assert.All(new[] { review, guard, started }, run => Assert.DoesNotContain("administrator", run.Banner.Message, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void PullAndRunPutsTheReasonOfARefusedRunInItsBanner()
+    {
+        var report = RefusedPc.PullAndRunBannerOfARefusedRun(english);
+
+        Assert.Equal(OperationResult.Failed, report.Result);
+        Assert.Equal(english.GetString("StarterLaunchOutcomeNotStartedTitle"), report.Title);
+        Assert.Contains(sentence, report.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AFailureThatIsNoRefusalKeepsTheGeneralTextOfEachSurface()
     {
         // The filter is narrow: an ordinary failure is still unknown for an action and general for a dialog.

@@ -186,7 +186,7 @@ public sealed class ManagedPolicyLocaleTests
             Assert.DoesNotContain("0x", banner.Message, StringComparison.OrdinalIgnoreCase);
         });
 
-        // The dialogs that read, the Networks page, and the stream of the resource usage.
+        // The dialogs that read, the Networks page, and the streams of the resource usage, once and as a live run.
         var dialogs = new[]
         {
             await (await RefusedPc.OpenAsync(strings)).ContainerDetailsAsync(),
@@ -194,9 +194,28 @@ public sealed class ManagedPolicyLocaleTests
             await (await RefusedPc.OpenAsync(strings)).VolumeDetailsAsync(),
             await (await RefusedPc.OpenAsync(strings)).LogsAsync(),
             await (await RefusedPc.OpenAsync(strings)).NetworkReadAsync(),
-            await (await RefusedPc.OpenAsync(strings)).UsageAsync()
+            await (await RefusedPc.OpenAsync(strings)).UsageAsync(),
+            (await RefusedPc.OpenAsync(strings)).LiveUsage()
         };
         Assert.All(dialogs, line => Assert.Equal(expected, line));
+
+        // Open shell reads the container before its review, just before its request, and after a failed start.
+        var shells = new[]
+        {
+            await (await RefusedPc.OpenAsync(strings)).OpenShellAsync(goodReads: 0, startFails: false),
+            await (await RefusedPc.OpenAsync(strings)).OpenShellAsync(goodReads: 1, startFails: false),
+            await (await RefusedPc.OpenAsync(strings)).OpenShellAsync(goodReads: 2, startFails: true)
+        };
+        Assert.All(shells, shell =>
+        {
+            Assert.Equal(expected, shell.Banner.Message);
+            Assert.Equal(OutcomeSeverity.Error, shell.Banner.Severity);
+            Assert.False(shell.Banner.OffersRefresh);
+            Assert.NotEqual(strings.GetString("OutcomeUnknownTitle"), shell.Banner.Title);
+        });
+
+        // Pull & run ends in one banner that holds the reason of a refused run.
+        Assert.Contains(expected, RefusedPc.PullAndRunBannerOfARefusedRun(strings).Detail, StringComparison.Ordinal);
     }
 
     [Theory]
