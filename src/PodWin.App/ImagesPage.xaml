@@ -32,7 +32,7 @@
                       HorizontalContentAlignment="Stretch" HorizontalScrollMode="Disabled"
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+            <StackPanel x:Name="ImagesControlsStack" Spacing="{StaticResource PodWinSpaceMedium}">
                 <controls:WrapRow x:Name="ImagesToolbar" ColumnSpacing="{StaticResource PodWinSpaceMedium}"
                                   RowSpacing="{StaticResource PodWinSpaceSmall}"
                                   Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">

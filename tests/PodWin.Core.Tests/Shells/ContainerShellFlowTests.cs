@@ -458,6 +458,13 @@ public sealed class ContainerShellFlowTests
     [InlineData("/usr/bin/z\tsh")]
     [InlineData("/usr/bin/z\u2028sh")]
     [InlineData("/usr/bin/zsh\u0007")]
+    [InlineData("/bin/\u202Ehsab")]
+    [InlineData("/bin/ba\u200Esh")]
+    [InlineData("/bin/ba\u200Fsh")]
+    [InlineData("/bin/ba\u2066sh")]
+    [InlineData("/bin/ba\u200Bsh")]
+    [InlineData("\uFEFF/bin/bash")]
+    [InlineData("/bin/bash\u061C")]
     public async Task APathThatTheRuleRefusesNeverReachesTheLauncher(string path)
     {
         var kit = new ShellUiKit();
@@ -551,6 +558,33 @@ public sealed class ContainerShellFlowTests
         Assert.Equal(valid, ShellInput.IsValidShellPath(text) && text == text.Trim());
     }
 
+    // A format character can't be seen, or turns the text around: with U+202E the field shows "/bin/bash" for "/bin/\u202Ehsab".
+    // The review shows what runs, so such a path is refused like a control character. Letters and marks of other scripts are
+    // fine, and nothing is changed on the way.
+    [Theory]
+    [InlineData("/bin/\u202Ehsab", false)]
+    [InlineData("/bin/ba\u200Esh", false)]
+    [InlineData("/bin/ba\u200Fsh", false)]
+    [InlineData("/bin/\u2066bash\u2069", false)]
+    [InlineData("/bin/ba\u200Bsh", false)]
+    [InlineData("/bin/ba\u00ADsh", false)]
+    [InlineData("\uFEFF/bin/bash", false)]
+    [InlineData("/bin/bash\u061C", false)]
+    [InlineData("\u202E /bin/bash", false)]
+    [InlineData("/usr/bin/\u30B7\u30A7\u30EB", true)]
+    [InlineData("/usr/bin/ba\u0301sh", true)]
+    [InlineData("/opt/\u00DF/zsh", true)]
+    [InlineData("/opt/\u05E9\u05DC\u05D5\u05DD/sh", true)]
+    public void APathWithACharacterThatTurnsTheTextAroundOrCantBeSeenIsRefusedBesideItsField(string text, bool valid)
+    {
+        var model = new ShellReviewModel(LocalizationTests.English) { Choice = ShellChoice.Other, CustomPath = text };
+
+        Assert.Equal(text, model.ShellPath);
+        Assert.Equal(valid, model.IsValid);
+        Assert.Equal(
+            valid ? "" : "Remove control characters, such as a tab or a line break, from the path.", model.PathMessage);
+    }
+
     // A lone surrogate can't travel through the attribute of a theory, so the path is made here.
     [Fact]
     public void ABrokenPairOfSurrogatesInAPathIsRefusedWithTheGeneralRule()
@@ -573,6 +607,8 @@ public sealed class ContainerShellFlowTests
     [InlineData("/bin/zsh\t", "/bin/zsh\t")]
     [InlineData(" \t/bin/zsh", "\t/bin/zsh")]
     [InlineData("/bin/zsh \t ", "/bin/zsh \t")]
+    [InlineData("/bin/zsh\u200B", "/bin/zsh\u200B")]
+    [InlineData("\u202E /bin/zsh", "\u202E /bin/zsh")]
     [InlineData("   ", "")]
     [InlineData("", "")]
     [InlineData(null, "")]

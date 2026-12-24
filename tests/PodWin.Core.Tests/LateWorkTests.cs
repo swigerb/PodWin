@@ -188,6 +188,12 @@ public sealed class LateWorkTests
         tick = tick[..tick.IndexOf("\n    }\n", StringComparison.Ordinal)];
         Assert.Contains("AppShutdown.Tick(", tick, StringComparison.Ordinal);
         Assert.Contains("}, StopReveal);", tick, StringComparison.Ordinal);
+        // The stop of a late tick runs when the window is closing, and asks nothing of an element then: the bar checks the
+        // shutdown before it reads itself to decide whether to keep listening.
+        var stop = code[code.IndexOf("    private bool KeepsWatching =>", StringComparison.Ordinal)..];
+        stop = stop[..stop.IndexOf(";\n", StringComparison.Ordinal)];
+        Assert.True(stop.IndexOf("!AppShutdown.HasBegun &&", StringComparison.Ordinal) is var closing && closing >= 0 &&
+            stop.IndexOf("Bar.IsOpen", StringComparison.Ordinal) > closing && stop.IndexOf("IsLoaded", StringComparison.Ordinal) > closing);
         // Nothing starts while the window is closing, and nothing touches a window that has gone.
         var start = code[code.IndexOf("    private void StartReveal()", StringComparison.Ordinal)..];
         start = start[..start.IndexOf("\n    }\n", StringComparison.Ordinal)];
@@ -271,5 +277,21 @@ public sealed class LateWorkTests
         reveal = reveal[..reveal.IndexOf("\n    }\n", StringComparison.Ordinal)];
         Assert.StartsWith("    private void RevealAboutExpansionTarget(bool countStableCheck = false)\n    {\n", reveal, StringComparison.Ordinal);
         Assert.True(reveal.IndexOf("AppShutdown.HasBegun", StringComparison.Ordinal) < reveal.IndexOf("aboutRevealClock is null", StringComparison.Ordinal));
+    }
+
+    // The scroll to a new row waits for a pass of the layout, and the window can close in the meantime.
+    [Theory]
+    [InlineData("NetworksPage.xaml.cs", "Networks_CreatedRowShown", "NetworksList")]
+    [InlineData("VolumesPage.xaml.cs", "Volumes_CreatedRowSelected", "VolumeList")]
+    public void TheScrollToANewRowIsLateWork(string file, string handler, string list)
+    {
+        var code = SourceTree.ReadCode(Path.Combine("src", "PodWin.App", file)).ReplaceLineEndings("\n");
+        var method = Regex.Match(code, $@"private void {handler}\(.*?\}}\)\);", RegexOptions.Singleline).Value;
+
+        Assert.NotEmpty(method);
+        Assert.Matches(
+            $@"DispatcherQueue\.TryEnqueue\(Microsoft\.UI\.Dispatching\.DispatcherQueuePriority\.Low, \(\) =>\s*AppShutdown\.Run\({list}, \(\) =>",
+            method);
+        Assert.Contains($"{list}.ScrollIntoView(row);", method, StringComparison.Ordinal);
     }
 }

@@ -284,13 +284,15 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
         if (!IsSessionConnected)
             throw new InvalidOperationException("Connect to an exact session before reading volume inventory.");
         SetState(VolumeInventoryState.Loading);
+        VolumeInventory snapshot;
+        string? settledCreate = null;
         try
         {
-            var snapshot = await read(cancellationToken);
+            snapshot = await read(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             Apply(snapshot, capabilities);
-            Outcome.NoteRefreshed(snapshot.Session, snapshot.CapturedAt, ObservedCreate(snapshot));
-            return snapshot;
+            if (Outcome.NoteRefreshed(snapshot.Session, snapshot.CapturedAt, ObservedCreate(snapshot)))
+                settledCreate = SettledCreate(snapshot);
         }
         catch
         {
@@ -298,6 +300,11 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
             Outcome.NoteRefreshFailed(connectedSession);
             throw;
         }
+
+        // The list is current, so the row that it shows is selected and brought into view, as when the list was read at once.
+        if (settledCreate is not null)
+            SelectCreated(settledCreate);
+        return snapshot;
     }
 
     public async Task<bool> DeleteAsync(
@@ -341,9 +348,9 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
         }
         catch (CommandNotStartedException stopped)
         {
-            // A check ended it before the command, so nothing was changed and there is no list to read again.
-            Outcome.Show(new OperationReport(OperationResult.NotStarted, strings.GetString("VolumesDeleteFailed"),
-                CommandNotStartedText.For(strings, stopped.Reason)), connectedSession);
+            // A check ended it before the command, so nothing was changed and there is no list to read again. A refusal
+            // of WSLc because of policy says so in its own words.
+            Outcome.Show(CommandNotStartedText.Report(strings, "VolumesDeleteFailed", stopped), connectedSession);
             return false;
         }
         catch

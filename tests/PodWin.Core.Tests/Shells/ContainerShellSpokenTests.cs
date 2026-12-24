@@ -24,36 +24,13 @@ public sealed class ContainerShellSpokenTests
         return (model, kit, stage);
     }
 
-    // A shell that has begun to start and stays pending until the test lets it go on.
-    private sealed class Launch
-    {
-        public IProgress<ShellLaunchState>? Progress { get; private set; }
-
-        public TaskCompletionSource<ShellLaunchResult> End { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public Task<ShellLaunchResult> Run(
-            ShellLaunchRequest request, IShellLaunchGuard guard, IProgress<ShellLaunchState> progress, CancellationToken token)
-        {
-            Progress = progress;
-            progress.Report(ShellLaunchState.Pending);
-            return End.Task;
-        }
-    }
-
-    private static async Task<ContainerShellOpened> Start(ContainersViewModel model, ShellUiKit kit, Launch launch)
-    {
-        kit.Launcher.Behavior = launch.Run;
-        return await model.OpenShellAsync(
-            Assert.Single(model.Items), (_, _, _) => Task.FromResult(true), CancellationToken.None);
-    }
-
     [Fact]
     public async Task OpeningShellIsSpokenOnceWhenTheShellHasBeenStartingForThePauseAndTheResultFollowsAsTheBanner()
     {
         var (model, kit, stage) = Page();
-        var launch = new Launch();
+        var launch = new PendingLaunch();
 
-        var opened = await Start(model, kit, launch);
+        var opened = await launch.StartAsync(model, kit);
         stage.Advance(second);
 
         Assert.Equal([statusLine], stage.HeardLines);
@@ -74,9 +51,9 @@ public sealed class ContainerShellSpokenTests
     public async Task AShellThatOpensWithinThePauseSaysOnlyItsResult()
     {
         var (model, kit, stage) = Page();
-        var launch = new Launch();
+        var launch = new PendingLaunch();
 
-        var opened = await Start(model, kit, launch);
+        var opened = await launch.StartAsync(model, kit);
         stage.Advance(TimeSpan.FromMilliseconds(100));
         launch.Progress!.Report(ShellLaunchState.Opened);
         stage.Advance(second);
@@ -91,10 +68,10 @@ public sealed class ContainerShellSpokenTests
     public async Task OpeningShellWaitsForAnOpenDialogAndIsSaidWhenItClosesIfTheShellStillStarts()
     {
         var (model, kit, stage) = Page();
-        var launch = new Launch();
+        var launch = new PendingLaunch();
         stage.DialogIsOpen = true;
 
-        var opened = await Start(model, kit, launch);
+        var opened = await launch.StartAsync(model, kit);
         stage.Advance(second);
         Assert.Empty(stage.Heard);
 
@@ -112,10 +89,10 @@ public sealed class ContainerShellSpokenTests
     public async Task AShellThatOpenedWhileADialogWasOpenIsNeverSpokenAsOpeningAfterwards()
     {
         var (model, kit, stage) = Page();
-        var launch = new Launch();
+        var launch = new PendingLaunch();
         stage.DialogIsOpen = true;
 
-        var opened = await Start(model, kit, launch);
+        var opened = await launch.StartAsync(model, kit);
         launch.Progress!.Report(ShellLaunchState.Opened);
         stage.DialogIsOpen = false;
         stage.Advance(second);
@@ -129,14 +106,14 @@ public sealed class ContainerShellSpokenTests
     public async Task EachShellThatStartsIsSpokenAsOpeningOnce()
     {
         var (model, kit, stage) = Page();
-        var first = new Launch();
-        var firstShell = await Start(model, kit, first);
+        var first = new PendingLaunch();
+        var firstShell = await first.StartAsync(model, kit);
         stage.Advance(second);
         first.Progress!.Report(ShellLaunchState.Opened);
         stage.Advance(second);
 
-        var next = new Launch();
-        var nextShell = await Start(model, kit, next);
+        var next = new PendingLaunch();
+        var nextShell = await next.StartAsync(model, kit);
         stage.Advance(second);
 
         Assert.Equal([statusLine, "Banner", statusLine], stage.HeardLines);

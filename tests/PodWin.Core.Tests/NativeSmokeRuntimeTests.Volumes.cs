@@ -211,20 +211,22 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("$largestFirst", journey, StringComparison.Ordinal);
         Assert.Contains("$smallestFirst", journey, StringComparison.Ordinal);
         Assert.Contains("'smoke-volume-002'", journey, StringComparison.Ordinal);
-        Assert.Contains("$captionEdgeDelta", journey, StringComparison.Ordinal);
-        Assert.Contains("$captionHeightDip", journey, StringComparison.Ordinal);
-        Assert.Contains("$singleLineMaxDip = 24 * $captionScale.Text", journey,
+        // The count line is measured by its own step; NativeSmokeRuntimeTests.VolumesCaption pins where the journey calls it.
+        var caption = FunctionBody(source, "function Assert-VolumesSnapshotCaption(");
+        Assert.Contains("$captionEdgeDelta", caption, StringComparison.Ordinal);
+        Assert.Contains("$captionHeightDip", caption, StringComparison.Ordinal);
+        Assert.Contains("$singleLineMaxDip = 24 * $captionScale.Text", caption,
             StringComparison.Ordinal);
-        Assert.Contains("volume caption window=", journey, StringComparison.Ordinal);
-        Assert.Contains("$captionWindow.Width, $captionWindow.Height", journey,
+        Assert.Contains("volume caption window=", caption, StringComparison.Ordinal);
+        Assert.Contains("$captionWindow.Width, $captionWindow.Height", caption,
             StringComparison.Ordinal);
+        Assert.Contains("'VolumesInventoryStatus'", caption, StringComparison.Ordinal);
         Assert.Contains("name sort restored after volume size checks", journey,
             StringComparison.Ordinal);
         Assert.Contains("the smoke volume row after restoring name sort",
             journey, StringComparison.Ordinal);
         Assert.Contains("foreach ($card in Get-VolumeDetailsCards)",
             journey, StringComparison.Ordinal);
-        Assert.Contains("'VolumesInventoryStatus'", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("Invoke-Button 'VolumesDetails'", journey, StringComparison.Ordinal);
         Assert.Contains("in-use volume deletion guard", journey, StringComparison.Ordinal);
         Assert.Contains("dark volume delete confirmation", journey, StringComparison.Ordinal);

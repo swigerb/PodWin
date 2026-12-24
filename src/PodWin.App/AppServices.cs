@@ -77,7 +77,7 @@ internal static partial class AppServices
         services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag, SupportsContainerRun, SupportsImageLoad, SupportsOpenShell));
         services.AddSingleton<OpenShellList>();
 #if PODWIN_UI_SMOKE
-        services.AddSingleton<ICommandRunner>(NativeSmokeRuntime.Instance);
+        services.AddSingleton<ICommandRunner>(NativeSmokePolicy.WrapRunner(NativeSmokeRuntime.Instance));
         services.AddSingleton<IContainerShellLauncher>(NativeSmokeRuntime.Instance.CreateShellLauncher());
         services.AddSingleton<ISessionStorage>(NativeSmokeRuntime.Instance);
         services.AddSingleton<ISessionOwnerFactory>(NativeSmokeRuntime.Instance);
@@ -159,6 +159,7 @@ internal static partial class AppServices
         });
 #endif
         services.AddSessionServices();
+        services.AddPolicyServices();
         services.AddImagePickerServices(storagePaths);
         services.AddSingleton<RunPresetCatalog>();
         services.AddSingleton(provider => new RunFormServices

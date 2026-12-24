@@ -212,7 +212,7 @@ public sealed class MaintenanceWorkflowContractTests
         await RunStepAsync(combinedStepName, "none", "", 0, false, 0, combined);
 
         Assert.Equal(20, perScenario.Count);
-        Assert.Equal(32, combined.Count);
+        Assert.Equal(33, combined.Count);
         foreach (var record in perScenario)
         {
             var arguments = record.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -444,13 +444,30 @@ public sealed class MaintenanceWorkflowContractTests
             "second-step-entry-dropped" => (ui, build.Replace(
                 "            [pscustomobject]@{ Name = 'Events'; Arguments = @('-Events') }\n",
                 string.Empty, StringComparison.Ordinal), "-Events"),
-            "left-out-name-dropped" => (ui, build.Replace(
-                "-DialogGeometry (about 260 s),", string.Empty, StringComparison.Ordinal), "-DialogGeometry"),
+            "left-out-name-dropped" => (ui, Regex.Replace(
+                build, @"-DialogGeometry \(about \d[\d,]* s\),", string.Empty), "-DialogGeometry"),
             _ => throw new ArgumentOutOfRangeException(nameof(mutation))
         };
 
         Assert.True(mutatedUi != ui || mutatedBuild != build, "The mutation changed nothing.");
         Assert.Equal(new[] { lost }, JourneysWithoutArm64(mutatedUi, mutatedBuild));
+    }
+
+    // A journey can be named in the comment before it lands in ui-journeys.yml, so that its landing keeps the test green.
+    [Fact]
+    public void AJourneyThatIsNamedBeforeItLandsHasItsPlaceWhenItLands()
+    {
+        var landed = Regex.Replace(
+            WorkflowText.Load("ui-journeys.yml"), @"(\$all = @\(\n\s*)", "$1'-BrandNew -Language fr-FR', ");
+        var build = ReadBuildWorkflow();
+        var named = build.Replace(
+            "is named here as left out.\n",
+            "is named here as left out.\n        # Left out for the same reason, with guesses for the seconds: -BrandNew -Language fr-FR (about 10 s).\n",
+            StringComparison.Ordinal);
+
+        Assert.NotEqual(build, named);
+        Assert.Equal("-BrandNew -Language fr-FR", Assert.Single(JourneysWithoutArm64(landed, build)));
+        Assert.Empty(JourneysWithoutArm64(landed, named));
     }
 
     [Fact]
@@ -900,6 +917,7 @@ public sealed class MaintenanceWorkflowContractTests
             "[pscustomobject]@{ Name = 'HumanTrialTimeout'; Arguments = @('-HumanTrialTimeout') }",
             "[pscustomobject]@{ Name = 'HumanTrialStop'; Arguments = @('-HumanTrialStop') }",
             "[pscustomobject]@{ Name = 'HumanTrialListenerOff'; Arguments = @('-HumanTrialListenerOff') }",
+            "[pscustomobject]@{ Name = 'HumanTrialProbes'; Arguments = @('-HumanTrialProbes') }",
             "[pscustomobject]@{ Name = 'MissingGuide'; Arguments = @('-MissingGuide') }",
             "[pscustomobject]@{ Name = 'ConsentPreview'; Arguments = @('-ConsentPreview') }",
             "[pscustomobject]@{ Name = 'EmptyPicker-OwnedSession'; Arguments = @('-EmptyPicker', '-OwnedSession') }",
@@ -971,8 +989,10 @@ public sealed class MaintenanceWorkflowContractTests
             .Select(match => SecondStepJourney(match.Groups["arguments"].Value)).ToArray();
 
         var comment = Regex.Replace(secondStep[..runStart], @"\n\s*# ?", " ");
-        var named = Regex.Match(comment, @"Left out because they don't fit: (?<list>.+?\))\.").Groups["list"].Value;
-        var leftOut = Regex.Matches(named, @"(?<journey>-[A-Za-z]+(?: -[A-Za-z]+)*) \((?:about )?\d[\d,]* s\)")
+        var leftOut = Regex.Matches(comment, @"Left out (?:because they don't fit|for the same reason[^:]*): (?<list>.+?\))\.")
+            .SelectMany(sentence => Regex.Matches(
+                sentence.Groups["list"].Value,
+                @"(?<journey>-[A-Za-z]+(?: (?:-[A-Za-z]+|[a-z]{2}-[A-Z]{2}))*) \((?:about )?\d[\d,]* s\)"))
             .Select(match => match.Groups["journey"].Value).ToArray();
 
         Assert.True(
