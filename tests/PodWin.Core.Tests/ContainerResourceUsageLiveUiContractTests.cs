@@ -267,6 +267,12 @@ public sealed class ContainerResourceUsageLiveUiContractTests
             @"[^}]*if \(!resourceUsage\.IsLive\)\s*" +
             @"resourceUsage\.StopLive\(LiveStopReason\.DialogClosed, ReadingCancellation\.AfterGrace\);",
             lifecycle);
+        // A close that does not go on takes the grace back: the person stayed, and a reading that is slow but healthy must
+        // not be canceled after that, because it would leave the session unconfirmed.
+        Assert.Matches(
+            @"void IWindowCloseHost\.ResumeDialogPresentation\(\)\s*\{\s*ContentDialogPresenter\.Resume\(Root\.XamlRoot\);" +
+            @"[^}]*resourceUsage\.KeepLiveReading\(\);",
+            lifecycle);
         var dialog = Source("PodWin.App", "ContainerResourceUsageDialog.xaml.cs");
         Assert.Contains("ViewModel.DialogClosed(steppedAside: RefreshRequested || LiveRequested)", dialog);
         Assert.Contains("ViewModel.TogglePauseLive()", dialog);

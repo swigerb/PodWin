@@ -10,14 +10,18 @@ namespace PodWin.App;
 
 internal static class ContainerRunResultDialog
 {
-    public static async Task PresentAsync(
+    /// <returns>
+    /// What the reads of the list in this dialog said, for the page that follows it: <see cref="InventoryRefresh.NotRun"/> when the
+    /// person read nothing here.
+    /// </returns>
+    public static async Task<InventoryRefresh> PresentAsync(
         XamlRoot? xamlRoot,
         ShellPages pages,
         RuntimeSession target,
         ContainerRunFlowResult flow)
     {
         if (flow.Result is not { } result)
-            return;
+            return InventoryRefresh.NotRun;
         var strings = pages.Strings;
         var cancellationToken = pages.AppLifetimeToken;
         var outcome = new OutcomeBannerViewModel(strings);
@@ -33,11 +37,14 @@ internal static class ContainerRunResultDialog
             Outcome = outcome,
             CanRead = true
         };
+        // A page that shows its own result after this dialog needs to know what the person's reads here found.
+        var readHere = InventoryRefresh.NotRun;
         bar.RefreshRequested += async (_, _) =>
         {
             bar.CanRead = false;
             var refresh = await pages.RefreshResultAsync(target);
             outcome.SetConnectedSession(pages.IsConnectedTo(target) ? target : null);
+            readHere = InventoryRefreshReads.After(readHere, refresh);
             if (refresh == InventoryRefresh.Succeeded)
                 outcome.NoteRefreshed(target, DateTimeOffset.UtcNow);
             else if (refresh == InventoryRefresh.Failed)
@@ -93,5 +100,6 @@ internal static class ContainerRunResultDialog
             };
         }
         await ContentDialogPresenter.ShowAsync(dialog, ContentDialogPresentationKind.Result, cancellationToken);
+        return readHere;
     }
 }

@@ -38,7 +38,21 @@ public enum DiagnosticEvent
     SessionVmUnavailable = 29,
     AgentSandboxCreateFailed = 30,
     AgentSandboxNetworkPolicyNarrowed = 31,
-    AgentSandboxNetworkPolicyRejected = 32
+    AgentSandboxNetworkPolicyRejected = 32,
+    // Open shell (#338): one event per state of a shell launch. The number is the reason of the state, never a name or a path.
+    ShellOpened = 33,
+    ShellEnded = 34,
+    ShellNotFound = 35,
+    ShellStartFailed = 36,
+    ShellConnectionLost = 37,
+    ShellNoBroker = 38,
+    ShellTerminalNotStarted = 39,
+    ShellElevationDiffers = 40,
+    ShellRefused = 41,
+    ShellDeclined = 42,
+    ShellCancelled = 43,
+    ShellAbandoned = 44,
+    ShellUnavailable = 45
 }
 
 // Redaction by construction: only fixed event names and numeric HRESULTs reach disk.

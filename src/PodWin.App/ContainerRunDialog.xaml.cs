@@ -27,6 +27,12 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
         InitializeComponent();
         Bindings.Update();
         viewport = new(this, DialogBody);
+        // The form of step 2 of "Pull & run" says which step it is, in its title and in the name that assistive technology reads.
+        if (viewModel.StepTitle is { } stepTitle)
+        {
+            Title = stepTitle;
+            AutomationProperties.SetName(this, viewModel.StepAutomationName ?? stepTitle);
+        }
         fieldMessages =
         [
             (NameBox, NameError), (ArgumentsBox, ArgumentsError),
@@ -35,6 +41,7 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
         ];
         foreach (var (field, message) in fieldMessages)
             AutomationProperties.GetDescribedBy(field).Add(message);
+        AutomationProperties.GetDescribedBy(HostPortBox).Add(HostPortNoteText);
         announcement = new(ViewModel.CurrentMessages);
         announceTimer = DispatcherQueue.CreateTimer();
         announceTimer.Interval = typingPause;
@@ -75,6 +82,9 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
         if (GetTemplateChild("PrimaryButton") is Control primary)
             AutomationProperties.SetAutomationId(primary, "ContainerRunReview");
         NameBox.Focus(FocusState.Programmatic);
+        // A port that PodWin moved is a change that the person did not make, so it is said once, when the form opens.
+        if (ViewModel.StarterNotes is { Count: > 0 } notes)
+            Announce(string.Join(' ', notes), "ContainerRunStarterNotes");
         try
         {
             await ViewModel.LoadPresetsAsync(closing.Token);
@@ -208,8 +218,18 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
         }
     }
 
-    private void PortRow_Loaded(object sender, RoutedEventArgs e) =>
-        Describe((FrameworkElement)sender, "RowHostPortBox", "RowHostPortError", "RowContainerPortBox", "RowContainerPortError");
+    private void PortRow_Loaded(object sender, RoutedEventArgs e)
+    {
+        var root = (FrameworkElement)sender;
+        Describe(root, "RowHostPortBox", "RowHostPortError", "RowContainerPortBox", "RowContainerPortError");
+        // The note says what PodWin did to the port, so it is read with the field.
+        if (root.FindName("RowHostPortBox") is Control hostPort && root.FindName("RowHostPortNote") is TextBlock note)
+        {
+            var describedBy = AutomationProperties.GetDescribedBy(hostPort);
+            if (!describedBy.Contains(note))
+                describedBy.Add(note);
+        }
+    }
 
     private void EnvironmentRow_Loaded(object sender, RoutedEventArgs e)
     {

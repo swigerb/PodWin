@@ -175,7 +175,7 @@ public sealed class ContainerRunUiContractTests
         var doc = Dialog();
         var ports = ById(doc, "ContainerRunHostPort").Parent!;
 
-        Assert.Equal(["ContainerRunHostPortError", "ContainerRunContainerPortError", "ContainerRunPortsNote"],
+        Assert.Equal(["ContainerRunHostPortError", "ContainerRunContainerPortError", "ContainerRunHostPortNote", "ContainerRunPortsNote"],
             ports.ElementsAfterSelf().Select(e => (string?)e.Attribute(automationId)));
         Assert.Contains("(HostPortBox, HostPortError), (ContainerPortBox, ContainerPortError)", DialogCode(),
             StringComparison.Ordinal);

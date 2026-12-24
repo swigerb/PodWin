@@ -38,7 +38,7 @@ public sealed class ShellBrokerHostTests
         {
             ran = true;
             return Task.FromResult(0);
-        });
+        }, culture: ShellTestData.English);
 
         Assert.False(ran);
         Assert.Equal(ShellBrokerExitCodes.Usage, exit);
@@ -66,7 +66,7 @@ public sealed class ShellBrokerHostTests
         {
             seen = received;
             return Task.FromResult(127);
-        });
+        }, culture: ShellTestData.English);
 
         Assert.Equal(127, exit);
         Assert.Equal(token, seen!.Value);
@@ -79,7 +79,8 @@ public sealed class ShellBrokerHostTests
         var output = new StringWriter();
 
         var exit = await ShellBrokerHost.RunAsync(
-            ["--shell-broker", token], output, _ => throw new InvalidOperationException(@"secret detail at C:\private\path"));
+            ["--shell-broker", token], output, _ => throw new InvalidOperationException(@"secret detail at C:\private\path"),
+            culture: ShellTestData.English);
 
         Assert.Equal(ShellBrokerExitCodes.Unexpected, exit);
         Assert.Equal(ShellBrokerSession.NotStartedSentence + Environment.NewLine, output.ToString());
@@ -93,7 +94,7 @@ public sealed class ShellBrokerHostTests
 
         var exit = await ShellBrokerHost.RunAsync(
             ["--shell-broker", token], output,
-            _ => throw new InvalidOperationException(@"secret detail at C:\private\path"), console);
+            _ => throw new InvalidOperationException(@"secret detail at C:\private\path"), console, ShellTestData.English);
 
         // The sentence tells the person to press Enter. A nonzero exit would make Windows Terminal offer a restart instead.
         Assert.Equal(0, exit);
@@ -108,10 +109,28 @@ public sealed class ShellBrokerHostTests
         var console = new FakeBrokerConsole { IsInteractive = false };
 
         var exit = await ShellBrokerHost.RunAsync(
-            ["--shell-broker", token], new StringWriter(), _ => throw new InvalidOperationException(), console);
+            ["--shell-broker", token], new StringWriter(), _ => throw new InvalidOperationException(), console,
+            ShellTestData.English);
 
         Assert.Equal(ShellBrokerExitCodes.Unexpected, exit);
         Assert.Equal([ShellBrokerSession.NotStartedSentence], console.Lines);
         Assert.Equal(0, console.EnterWaits);
+    }
+
+    [Theory]
+    [InlineData("de-DE")]
+    [InlineData("es-ES")]
+    [InlineData("fr-FR")]
+    [InlineData("ja-JP")]
+    public async Task TheSentenceOfAHandStartIsInTheLanguageOfTheCurrentUiLanguage(string language)
+    {
+        var output = new StringWriter();
+        var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+
+        await ShellBrokerHost.RunAsync([], output, _ => Task.FromResult(0), culture: culture);
+
+        var said = output.ToString().TrimEnd();
+        Assert.Equal(ShellBrokerSentences.Get(ShellBrokerSentence.Usage, culture), said);
+        Assert.NotEqual(ShellBrokerHost.UsageSentence, said);
     }
 }

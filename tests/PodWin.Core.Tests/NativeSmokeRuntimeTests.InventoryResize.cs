@@ -13,7 +13,8 @@ public sealed partial class NativeSmokeRuntimeTests
     [
         "Assert-InventoryRowSurvivesResize", "Assert-InventoryRowKept", "Get-InventoryRowReading",
         "Get-InventoryRowProblems", "Wait-InventoryLayoutSettled", "Get-InventoryResizeWidths",
-        "New-InventoryResizeTarget", "Test-StackedRowsExpected", "Get-LastWholeInventoryRow"
+        "New-InventoryResizeTarget", "Test-StackedRowsExpected", "Get-LastWholeInventoryRow",
+        "Assert-InventoryColumnsLineUp"
     ];
 
     // A page of 40 volumes in a list of 400 DIP, in a window that has a navigation pane. The pane opens at 900 DIP and takes
@@ -28,6 +29,7 @@ public sealed partial class NativeSmokeRuntimeTests
         [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
         $script:log = [System.Collections.Generic.List[string]]::new()
         $script:resizes = [System.Collections.Generic.List[string]]::new()
+        $script:aligned = [System.Collections.Generic.List[string]]::new()
         function Write-Host { $script:log.Add(($args -join ' ')) }
         function Test-UiElementUnavailable($Exception) { $false }
         $Maximize = $false
@@ -83,6 +85,7 @@ public sealed partial class NativeSmokeRuntimeTests
             $script:app.Fault = $Fault
             $script:log.Clear()
             $script:resizes.Clear()
+            $script:aligned.Clear()
         }
 
         function New-FakeElement([string] $Id, [double] $LeftDip, [double] $TopDip, [double] $WidthDip, [double] $HeightDip) {
@@ -164,6 +167,13 @@ public sealed partial class NativeSmokeRuntimeTests
             $element
         }
         function Wait-ForStableOffset([string] $ListId) { 0 }
+        # The real check compares each header cell with the cell of the row under it. The fake notes what it was asked and in
+        # which layout, and a page with the MisalignedHeader fault answers as the real check does when the edges differ.
+        function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
+            $layout = if ($script:app.Stacked) { 'stacked' } else { 'columns' }
+            $script:aligned.Add("$HeaderId|$($List.Current.AutomationId)|$($Row.Current.AutomationId)|$layout|$([int] $script:app.WidthPx)")
+            if ($script:app.Fault -eq 'MisalignedHeader') { throw 'Name header and row differ by leading=40 and trailing=12 DIP.' }
+        }
         function Get-WindowMonitorWorkRectangle($WindowHandle) {
             [pscustomobject]@{ Left = 0; Top = 0; Right = 1920 * $script:app.Raster; Bottom = 1080 * $script:app.Raster }
         }
@@ -183,6 +193,7 @@ public sealed partial class NativeSmokeRuntimeTests
             } catch { $_.Exception.Message }
             [pscustomobject]@{
                 Name = $Name; Outcome = $outcome; Log = @($script:log); Resizes = @($script:resizes)
+                Aligned = @($script:aligned)
                 WidthPx = $script:app.WidthPx; Selected = $script:app.Selected; Focus = $script:app.Focus
             }
         }
@@ -234,6 +245,10 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("(columns).", log.First(line => line.Contains("before the window resize", StringComparison.Ordinal)));
         Assert.Contains("(stacked rows).", log.First(line => line.Contains("resized to 960 DIP wide", StringComparison.Ordinal)));
         Assert.Contains("(columns).", log.First(line => line.Contains("after the window came back", StringComparison.Ordinal)));
+        // The header has to line up with the columns of the row where the rows are columns again: once, after the window came
+        // back, and not in the window where they were stacked.
+        Assert.Equal(["VolumeInventoryHeader|VolumeInventory|VolumesRow_r06|columns|1200"], Strings(standard.GetProperty("Aligned")));
+        Assert.Contains("PASS: Volumes after the window came back, the column header lines up with the columns of the row.", log);
         Assert.Contains(
             "PASS: Volumes row kept through a window resize: columns (list 923 DIP), then stacked rows in a window 960 DIP wide (list 683 DIP), then columns again. After each change the same row was selected, the keyboard focus was on its actions button and the row was in view.",
             log);
@@ -244,6 +259,7 @@ public sealed partial class NativeSmokeRuntimeTests
         AssertPassed(smallest);
         Assert.Equal(["Target|960x640", "Minimum|960x640"], Strings(smallest.GetProperty("Resizes")));
         Assert.Equal(900, smallest.GetProperty("WidthPx").GetDouble());
+        Assert.EndsWith("|columns|900", Assert.Single(Strings(smallest.GetProperty("Aligned"))), StringComparison.Ordinal);
         Assert.Contains(
             "columns (list 795 DIP), then stacked rows in a window 960 DIP wide (list 683 DIP), then columns again.",
             Strings(smallest.GetProperty("Log")).Last());
@@ -273,10 +289,16 @@ public sealed partial class NativeSmokeRuntimeTests
             largeLog);
         Assert.DoesNotContain(largeLog, line => line.StartsWith("PASS: Volumes row kept through a window resize", StringComparison.Ordinal));
         Assert.Equal(3, largeLog.Count(line => line.Contains("the row is wholly in view (stacked rows)", StringComparison.Ordinal)));
+        // Rows that never leave the stacked layout have no columns for the header to line up with.
+        Assert.Empty(Strings(large.GetProperty("Aligned")));
 
         var between = results["text150"];
         AssertPassed(between);
         Assert.Equal(["Target|1920x800", "Minimum|1920x800"], Strings(between.GetProperty("Resizes")));
+        // The wide window reaches columns, and there the header has to line up with them. The window that came back stacks.
+        var alignedBetween = Assert.Single(Strings(between.GetProperty("Aligned")));
+        Assert.StartsWith("VolumeInventoryHeader|VolumeInventory|VolumesRow_r", alignedBetween, StringComparison.Ordinal);
+        Assert.EndsWith("|columns|1920", alignedBetween, StringComparison.Ordinal);
         Assert.Contains(
             "stacked rows (list 813 DIP), then columns in a window 1920 DIP wide (list 1533 DIP), then stacked rows again.",
             Strings(between.GetProperty("Log")).Last());
@@ -304,6 +326,31 @@ public sealed partial class NativeSmokeRuntimeTests
             Assert.Equal("VolumesRow_r06", results[name].GetProperty("Selected").GetString());
             Assert.Equal("VolumesRowActions_r06", results[name].GetProperty("Focus").GetString());
         }
+    }
+
+    [Fact]
+    public async Task AHeaderThatDoesNotLineUpWithTheColumnsFailsTheStepWhereTheRowsReachThem()
+    {
+        var (results, _) = await RunInventoryResizeScenariosAsync(
+            """
+            @(
+                Run-Step 'back' @{ Fault = 'MisalignedHeader' }
+                Run-Step 'wide' @{ Text = 1.5; Raster = 1.0; Fault = 'MisalignedHeader' }
+                Run-Step 'stacked200' @{ Text = 2.0; Raster = 2.0; Fault = 'MisalignedHeader' }
+            ) | ConvertTo-Json -Compress -Depth 4
+            """);
+
+        const string misaligned = "Name header and row differ by leading=40 and trailing=12 DIP.";
+        // At 100% text the rows are columns when the window comes back, and the header is asked there, after the window was
+        // put back.
+        Assert.Equal(misaligned, results["back"].GetProperty("Outcome").GetString());
+        Assert.Equal(["Target|960x800", "Minimum|960x800"], Strings(results["back"].GetProperty("Resizes")));
+        // At 150% text the rows reach columns in the wide window, and the step stops there with the window as it is.
+        Assert.Equal(misaligned, results["wide"].GetProperty("Outcome").GetString());
+        Assert.Equal(["Target|1920x800"], Strings(results["wide"].GetProperty("Resizes")));
+        // Where the rows never leave the stacked layout there are no columns, so the header is not asked.
+        AssertPassed(results["stacked200"]);
+        Assert.Empty(Strings(results["stacked200"].GetProperty("Aligned")));
     }
 
     [Fact]
@@ -546,6 +593,17 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal(2, Regex.Count(step2, @"= Wait-InventoryLayoutSettled "));
         Assert.DoesNotContain("Assert-Calls", step2, StringComparison.Ordinal);
         Assert.DoesNotContain("Invoke-Button", step2, StringComparison.Ordinal);
+        // Where the rows are columns after a change, the header has to line up with them: in the window that was tried and in
+        // the one that came back. The check asks the same function as the pinned header does.
+        Assert.Matches(
+            @"if \(-not \$stacked\) \{\s*Assert-InventoryColumnsLineUp ""\$Label after the window was resized to \$widthDip DIP wide"" \$HeaderId \$ListId \$chosen\.RowId\s*\}",
+            step2);
+        Assert.Matches(
+            @"if \(-not \$backStacked\) \{\s*Assert-InventoryColumnsLineUp ""\$Label after the window came back"" \$HeaderId \$ListId \$chosen\.RowId\s*\}",
+            step2);
+        Assert.Contains(
+            "Assert-InventoryHeaderColumnsAligned $HeaderId $list $row",
+            FunctionBody(code, "function Assert-InventoryColumnsLineUp("), StringComparison.Ordinal);
 
         var resize = FunctionBody(code, "function Resize-DialogGeometryWindow(");
         Assert.Contains("if ($State -in 'Expanded', 'Target') {", resize, StringComparison.Ordinal);

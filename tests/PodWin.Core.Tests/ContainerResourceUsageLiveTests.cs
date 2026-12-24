@@ -744,6 +744,43 @@ public sealed class ContainerResourceUsageLiveTests
         Assert.Empty(model.LiveRows);
     }
 
+    // PodWin was asked to close, and the reading that outlived its dialog got its grace. The person declines before the grace
+    // is over, so PodWin stays and the reading is not on the clock of that close any more. It ends in its own time, after
+    // the two seconds, and Core keeps the proof that the session runs.
+    [Fact]
+    public async Task DecliningTheCloseTakesTheGraceBackSoASlowReadingThatEndsAfterTwoSecondsIsNotCanceled()
+    {
+        var clock = new LiveClock(start);
+        var reads = new ManualReads();
+        var model = CreateManual(reads, clock);
+        Eligible(model);
+        await Task.Run(() => model.StartLive(target));
+        var readingEnds = reads.EndedAsync(1);
+
+        model.DialogClosed(steppedAside: false);
+        model.StopLive(LiveStopReason.DialogClosed, ReadingCancellation.AfterGrace);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+        Assert.Equal(1, clock.PendingTimers);
+
+        // The run ended with its dialog, so the reading is reached through the last run.
+        Assert.False(model.IsLive);
+        model.KeepLiveReading();
+        Assert.Equal(0, clock.PendingTimers);
+
+        // The grace would have ended at two seconds. The reading ends at two and a half.
+        clock.Advance(TimeSpan.FromMilliseconds(1_500));
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+        reads.Complete(1, Rows(1));
+        await readingEnds.WaitAsync(TimeSpan.FromSeconds(10));
+        await clock.WhenPendingAsync(0);
+        clock.Advance(TimeSpan.FromMinutes(15));
+
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+        Assert.Equal(SessionState.Running, reads.Owner.State);
+        Assert.Empty(model.LiveRows);
+    }
+
     [Fact]
     public async Task ClosingPodWinCancelsAReadingThatHangsAfterTwoSecondsAndTheCloseGoesOn()
     {

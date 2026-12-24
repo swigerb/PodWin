@@ -25,12 +25,14 @@ public sealed partial class OutcomeBar : UserControl
 
     // A result opens while the page around it still changes: panels close, the viewport gets its cap and focus returns.
     // So the scroll that shows the result is checked again for a moment, and for as long as the layout still changes on a
-    // PC that lays it out late (RevealWindow). It ends at once when the person takes over: a key or a click anywhere in the
-    // window, or the wheel in the viewer. Tab from the navigation pane, an access key and a click put the focus into the
-    // viewer without a key that the viewer sees, and WinUI scrolls the element that gets the focus into view, which the bar
-    // must not scroll away again. A pan or an assistive technology that scrolls leaves only a view that moved. Focus that
-    // assistive technology moves through UI Automation is programmatic, like the app's own Focus() calls, and raises no key
-    // or click, so nothing tells the two apart and it keeps the reveal until the window runs out.
+    // PC that lays it out late (RevealWindow). It ends at once when the person takes over: a key or a click in the page, or
+    // the wheel in the viewer. Tab from the navigation pane, an access key and a click put the focus into the viewer
+    // without a key that the viewer sees, and WinUI scrolls the element that gets the focus into view, which the bar
+    // must not scroll away again, so the bar listens at the root of the window. What comes from outside the page may take the
+    // person to another page, so it only pauses the reveal and the bar keeps what it owes. A pan or an assistive technology
+    // that scrolls leaves only a view that moved. Focus that assistive technology moves through UI Automation is
+    // programmatic, like the app's own Focus() calls, and raises no key or click, so nothing tells the two apart and it keeps
+    // the reveal until the window runs out.
     private static readonly TimeSpan revealInterval = TimeSpan.FromMilliseconds(50);
     // WinUI removes a routed handler by the COM object that it was given, and every new delegate is a new COM object.
     // So the delegates that were added are the ones that are removed.
@@ -400,6 +402,8 @@ public sealed partial class OutcomeBar : UserControl
     // Whoever scrolls or types in the viewer has taken over, so the bar stops helping. So does whoever presses a key or a
     // pointer anywhere in the window: the root hears them all, also the ones that a control handled (handledEventsToo), the
     // way a page counts the input of the person (NetworksPage). A dialog is a popup, outside the root, and has its own viewer.
+    // Input from outside the page, such as the navigation pane, may take the person to another page, where the result is
+    // still owed when they are back. It only pauses the reveal then, and the input of the page itself ends it for good.
     private void WatchInput(ScrollViewer viewer)
     {
         if (ReferenceEquals(revealViewer, viewer))
@@ -439,7 +443,22 @@ public sealed partial class OutcomeBar : UserControl
         }
     }
 
-    private void RevealInput(object sender, RoutedEventArgs e) => EndReveal();
+    private void RevealInput(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject source && PageScope() is { } scope && VisualTree.IsWithin(source, scope))
+            EndReveal();
+        else
+            StopReveal();
+    }
+
+    // The page that holds the bar. A bar that is not on a page, such as the bar of a dialog, has its viewer.
+    private DependencyObject? PageScope()
+    {
+        for (var node = VisualTreeHelper.GetParent(this); node is not null; node = VisualTreeHelper.GetParent(node))
+            if (node is Page page)
+                return page;
+        return revealViewer;
+    }
 
     // InfoBar breaks its title and message only between words, so a container ID or a long image reference is cut off at
     // the edge. Both let a word that doesn't fit wrap anywhere. The text parts exist once the template is applied.

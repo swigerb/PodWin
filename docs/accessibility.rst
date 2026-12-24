@@ -63,10 +63,15 @@ Agent connection card's copy actions use ``AgentMcpCopyJson``,
 ``AgentMcpCopyForGitHubCopilot``, ``AgentMcpCopyForVisualStudioCode`` and
 ``AgentMcpCopyForClaudeDesktop``. While MCP is off the three buttons are disabled
 and their description says why. The notice about earlier configurations
-(``AgentMcpEarlierConfigurations``) sets no live region: the result line
-(``AgentSandboxesLastAction``) says it once when MCP turns on. The notice's
-accessible name is its title and its message, with a sentence end after the title
-so that a screen reader pauses before the message.
+(``AgentMcpEarlierConfigurations``) sets no live region: its bar says it once, when
+it opens, and through the shared voice when it stays open and says something else
+(MCP turns on while the notice from the start of the launch shows). The result line
+(``AgentSandboxesLastAction``) says only that the preference was saved and never
+repeats the sentence, and the notice opens or says its new message after the result
+line, because the two bars announce that they opened under the same id and a screen
+reader keeps only the newest. The notice's accessible name is its title and its
+message, with a sentence end after the title so that a screen reader pauses before the
+message.
 
 In the Destroy approval and in the retained-data dialog, the tag is also a line
 above the fields (``ConsentConsequence``). The dialog and its primary button
@@ -79,7 +84,8 @@ WinUI creates late or creates again carries it too. The VM scenarios
 the tag in the description of the primary button.
 
 Container rows use the ``ContainerDetails_``, ``ContainerActions_``,
-``ContainerCopyIdAction_`` and ``ContainerLogsAction_`` prefixes followed by the
+``ContainerCopyIdAction_``, ``ContainerLogsAction_``, ``ContainerShellAction_`` and
+``ContainerShellReason_`` prefixes followed by the
 full container ID, not the 12-character short ID shown in the row, so two
 containers whose IDs share a prefix still get distinct IDs. An ID that is not
 1-64 hexadecimal characters uses an ``id-`` suffix followed by 16 lowercase hex
@@ -256,15 +262,15 @@ the new result. The card has nothing new then and stays silent.
 
 Every press of a copy button is confirmed, also a second press for the same
 item: the status line is cleared first and then set, because the same text again
-is not a change. Four bars show a result that can change while they are open: the
-result banner, the result of an Agent Sandboxes action, the retained-storage
-notice and the notice of the shell. Their ``InfoBar`` gets its automation peer when it has loaded
-(``InfoBarVoice``), so a result that opens it is read. A result that the page still
-holds when it is visited again is not read again: the bar opens while the page is
-built, and WinUI says that a bar opened when it applies its template if the peer
-exists by then. A result that replaces an open one is said through the peer as a
-notification, also when the text is the same, and the bar stays open, so WinUI
-does not say that it was dismissed in between.
+is not a change. Five bars show a result that can change while they are open: the
+result banner, the result of an Agent Sandboxes action, the retained-storage notice,
+the notice about earlier configurations and the notice of the shell. Their ``InfoBar``
+gets its automation peer when it has loaded (``InfoBarVoice``), so a result that opens
+it is read. A result that the page still holds when it is visited again is not read
+again: the bar opens while the page is built, and WinUI says that a bar opened when it
+applies its template if the peer exists by then. A result that replaces an open one is
+said through the peer as a notification, also when the text is the same, and the bar
+stays open, so WinUI does not say that it was dismissed in between.
 
 A contract test pins the list of lines that announce, with the mode, the phase
 and the subject of each. It reads the C# without comments and string literals, so
@@ -278,10 +284,13 @@ element as a live region.
 A result banner scrolls itself into view when it opens, and keeps correcting the
 view for a moment while the page around it settles (``OutcomeBar``, see
 ``development.rst``): 1.5 seconds on an idle PC, and up to 10 seconds on a slow PC
-whose layout keeps changing. The correction ends when a person takes over: a key or
+whose layout keeps changing. The correction stops when a person takes over: a key or
 a click anywhere in the window, or the wheel in the scroll viewer. That covers Tab
 and Shift+Tab from the navigation pane or the list and an access key, which put the
-focus into the viewer. It does not end for focus that assistive technology moves
+focus into the viewer. A key or a click from outside the page, such as the navigation
+pane, only pauses the correction: if that took you to another page, the result is
+shown when you are back. A key or a click in the page ends it for good. It does not
+stop for focus that assistive technology moves
 through UI Automation. UI Automation calls ``Focus(FocusState.Programmatic)``, like
 the page's own programmatic focus moves, and raises no key or click, so the app
 cannot tell the two apart. So while a result is being shown, an element that
@@ -302,6 +311,25 @@ since you typed. A message is followed only while the focus is in its field, a r
 the focus stays on its button, and the first message after a refused Review only while the focus
 stays where it was. So focus that Narrator or Voice Access moves, which raises no key or click,
 ends it at the next look.
+
+**Open shell…** (H) is turned off in this version of PodWin, so no production build shows it; the
+interface-test build shows it with a fake launcher. When it is on, it is in each container row's
+**More** menu and in the **Actions** menu of **Container details**. When it can't be used, the
+item is off, its help text and a visible line under it give the reason, and the line has its own
+AutomationId. The review (``ContainerShellReviewDialog``) is a default-Cancel dialog, so the
+focus starts on **Cancel**. The choice of shell is a radio group with a labeled path field. A
+path that can't be used shows its reason beside the field, linked to it as its description, and
+**Open shell** stays off until the path is valid. The reasons are an empty path, a space at an
+end, a control character, and the general rule; a space that came with a paste is taken off when
+the field loses the focus. When the review closes, the focus returns to where it came from, or to the
+row if that is gone. **Opening shell…** is a status line on Containers that speaks through
+``controls:LiveText.Announces`` like the other lines: it is read once when it has been showing for
+the pause, it waits while a dialog is open, such as the review that has just closed, and it is not
+read at all when the shell opens within the pause. Each shell that starts is read once. No dialog
+blocks while a shell opens. The result uses the page's result banner, which speaks at once, as above.
+A shell that ends or is lost later shows its report in that banner like any other late result:
+the latest result owns the banner. Verify the menu, the review, the status line and the banner in the native app at 200
+percent text scaling and in high contrast, and with Narrator.
 
 Contributor review checklist
 ----------------------------
@@ -361,7 +389,7 @@ An authorized owner records, for
 each dialog (user guide, command palette, connect confirmation, Pull image, image pull
 confirmation, PodWin session confirmation, container details, container logs,
 image details, network read confirmation, agent sandbox consent,
-launch-at-sign-in confirmation):
+launch-at-sign-in confirmation, Open shell review):
 
 * no clipped title, body, or buttons at 100 percent and 200 percent text scale;
 * no clipped or unreachable controls at the 900 by 640 minimum window;
@@ -434,14 +462,27 @@ Unit tests pin what the Pull image dialog decides: which key does what in each p
 (``ImagePickerKeyboard``), which pill an arrow key reaches, what is said out loud and when
 (``ImagePickerAnnouncer`` and the announcement properties of the picker), how tall the body is
 (``DialogBodyLayout.Fit``), where the short note about the chosen image goes
-(``DialogBodyLayout.PlaceNotice``), and that no lookup starts before the person allowed that registry.
+(``DialogBodyLayout.PlaceNotice``), where the first focus goes when the dialog opens and which later
+moves of the focus stay the person's, also when the dialog opened before a session ran
+(``DialogFirstFocus``), and that no lookup starts before the person allowed that registry.
 They do not prove focus, speech, or rendering. The ``-ImagePicker`` journey checks the visible
 texts, names, and focus that UI Automation reports, and ``-ImagePicker -MinimumSize`` with
 ``-ExpectTextScale 2`` checks that the line above the buttons, both buttons, and one whole row
-stay visible. An authorized owner records, for the Store build:
+stay visible. The ``-PullAndRun`` journey checks the three buttons of a starter that keeps running
+(**Pull & run…**, **Pull only…** and **Cancel**) the same way, at the default window and at the
+900 by 640 minimum window, so it is run at 100 percent text, with ``-ExpectTextScale 2`` and with
+``-ExpectHighContrast``. It also checks the step in the title of each dialog and that **Cancel** is
+the default of each review, and at the 900 by 640 window it takes the review of step 1 to the end
+of its scroll area and requires that the message ends inside it and that both buttons are inside
+the window. The body of the dialog gives up the extra height that wrapped buttons
+take (``DialogBodyLayout.Fit`` with ``chromeExtra``). An authorized owner records, for the Store
+build:
 
+* [ ] The dialog opens with the focus in the filter box (in the reference box under **Type a
+  reference**), and Narrator says that box first, not **From**.
 * [ ] Tab reaches **From**, the filter box, the category buttons as one group (once, on the chosen
-  button, and Narrator names the group **Starter categories**), the first row, and each pin
+  button, and Narrator names the group **Starter categories**), **Start a new list** while the
+  notice about a damaged list shows, the first row, and each pin
   button. The arrow keys, Home, and End move between the category buttons, and
   Enter on a row chooses it and never starts the review.
 * [ ] Narrator reads a starter row as name, publisher, architectures, and reference, and a tag
@@ -470,6 +511,19 @@ stay visible. An authorized owner records, for the Store build:
   buttons, or at the top of the list when the window leaves the list less than one whole row,
   and Narrator reads it once, with the reference, when the image is chosen. The digest and the
   sentence in full are in the review. A notice does not rely on its caution glyph alone.
+* [ ] For a starter that keeps running, **Pull & run…**, **Pull only…** and **Cancel** share one
+  row. At 200 percent text scale, at the 900 by 640 minimum window, in high contrast and in
+  every language that PodWin ships, no label is cut off, the three buttons and the line above
+  them stay visible, and the list shows at least one whole row. Narrator reads the help of
+  **Pull & run…**: the review comes first, and PodWin asks again after the image is pulled.
+* [ ] The review of step 1, the Run form of step 2 and its review carry "Step 1 of 2" or "Step 2
+  of 2" in their titles, and Narrator reads the title when each one opens. The keyboard focus is
+  on **Cancel** in both reviews. The text of the review of step 1 is a scroll area that Tab reaches
+  and that the arrow keys and Page Down scroll. At 200 percent text
+  scale, at the 900 by 640 minimum window, in German and in French (the longest texts), no part of
+  it is cut off, and it scrolls to its end. When a host port was moved, Narrator reads the note
+  under the port once when the form opens. After the launch, Narrator reads the result dialog of
+  the run once, and then the one result on the Images page once.
 
 These checks stay unchecked until that evidence exists.
 
