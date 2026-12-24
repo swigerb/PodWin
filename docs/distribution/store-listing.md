@@ -397,10 +397,16 @@ This document assigns no regional age rating.
 - Most user-initiated operations that change state are confirmation-gated. **Kill
   Switch** and **Stop sandbox** are deliberate one-click stops with no second
   dialog and no disk deletion.
-- Network inventory is read-only and requires a running PodWin-owned session.
-- Volume values are redacted by default. PodWin deletes unused volumes with
-  WSLc 3.0.3 or later on qualified hosts.
-  Creation, in-use removal, force removal,
+- The network list, and the containers that use each network, are read only from a
+  running PodWin-owned session. PodWin creates a network, connects a container to
+  one, disconnects it and deletes an unused network only after a review that
+  names the exact targets and defaults to Cancel. Pruning and force removal are
+  unavailable.
+- Volume values are redacted by default. PodWin creates a volume, in a running
+  PodWin-owned session only, with WSLc 3.1.0
+  or later and deletes unused volumes with WSLc 3.0.3 or later on qualified
+  hosts, each only after a review that defaults to Cancel.
+  In-use removal, force removal,
   pruning and reclamation are unavailable.
 - The MCP listener is off by default. Agent requests never replace user
   consent. PodWin reads a session only when the user asks, or while the user

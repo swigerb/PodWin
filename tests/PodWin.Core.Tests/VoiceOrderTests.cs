@@ -18,6 +18,48 @@ public sealed class VoiceOrderTests
 {
     private static readonly RuntimeSession session = new(69, "UI smoke");
 
+    // The title-bar status and the setup card both say the PodWin session. While the card is on screen it is the status
+    // line, and the title bar sits below it. When the card is gone, the title bar speaks, except for a new failure that
+    // the notice says: while an operation runs, the notice is still to come, and once it is open it has said it. All 16
+    // combinations are here, so a rule that drops one of the three reasons fails.
+    [Theory]
+    [InlineData(true, false, false, false, false)]
+    [InlineData(true, false, false, true, false)]
+    [InlineData(true, false, true, false, false)]
+    [InlineData(true, false, true, true, false)]
+    [InlineData(true, true, false, false, false)]
+    [InlineData(true, true, false, true, false)]
+    [InlineData(true, true, true, false, false)]
+    [InlineData(true, true, true, true, false)]
+    [InlineData(false, false, false, false, true)]
+    [InlineData(false, false, false, true, true)]
+    [InlineData(false, false, true, false, true)]
+    [InlineData(false, false, true, true, true)]
+    [InlineData(false, true, false, false, true)]
+    [InlineData(false, true, false, true, false)]
+    [InlineData(false, true, true, false, false)]
+    [InlineData(false, true, true, true, false)]
+    public void TheTitleBarSpeaksTheSessionStatusUnlessTheCardIsOnScreenOrTheNoticeSaysTheNewFailure(
+        bool cardIsShown, bool failureIsNew, bool operationRuns, bool noticeSaysFailure, bool speaks) =>
+        Assert.Equal(
+            speaks, VoiceOrder.TitleBarSessionStatusSpeaks(cardIsShown, failureIsNew, operationRuns, noticeSaysFailure));
+
+    // The statuses that a notice reports at the end of an operation. Each fact alone is enough, and a plain status is none.
+    [Fact]
+    public void AStatusShowsAFailureWhenTheFlowFailedEndedUnknownOrDiscoveryFailed()
+    {
+        var plain = new SessionStatusInput(
+            "UI smoke", false, ContainerInventoryState.Ready, null, false, SessionState.Unknown,
+            SessionStatusOperation.None, false, false, false, false, true, true, true);
+
+        Assert.False(VoiceOrder.StatusShowsAFailure(plain));
+        Assert.True(VoiceOrder.StatusShowsAFailure(plain with { OwnedFlowFailed = true }));
+        Assert.True(VoiceOrder.StatusShowsAFailure(plain with { OwnedOutcomeUnknown = true }));
+        Assert.True(VoiceOrder.StatusShowsAFailure(plain with { DiscoveryFailed = true }));
+        Assert.False(VoiceOrder.StatusShowsAFailure(plain with { OwnedState = SessionState.Stopped }));
+        Assert.False(VoiceOrder.StatusShowsAFailure(plain with { OwnedOperation = SessionStatusOperation.Starting }));
+    }
+
     // An open dialog hides every line behind it and says nothing, so what changed behind it waits for the dialog to
     // close. A dialog that gives the result of what finished behind it says what the page shows for it. The lines inside
     // a dialog speak for it.

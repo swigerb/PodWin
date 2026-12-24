@@ -10,7 +10,13 @@ public enum WslcSdkFailure
     PodWinUpdateNeeded,
     WslUpdateNeeded,
     ContainersBlockedByPolicy,
-    RegistryBlockedByPolicy
+    RegistryBlockedByPolicy,
+
+    /// <summary>
+    /// WSLc refused a second session with the same name (<c>ERROR_ALREADY_EXISTS</c>). Another program still has that
+    /// session open. It is only ever read from a failed session start, never from a pull, a load, or a run.
+    /// </summary>
+    SessionNameInUse
 }
 
 public static class WslcSdkFailures
@@ -35,6 +41,10 @@ public static class WslcSdkFailures
                 WslcCommandException { FailureKind: WslcCommandFailureKind.ContainersBlockedByPolicy } =>
                     WslcSdkFailure.ContainersBlockedByPolicy,
                 ImagePullException pull => Classify(pull.NativeHResult),
+                // Only the call that starts a session can say that its name is taken.
+                SessionOwnerException { StartingSession: true } start when
+                    unchecked((uint)start.NativeHResult) == alreadyExistsHResult =>
+                    WslcSdkFailure.SessionNameInUse,
                 _ => Classify(current.HResult)
             };
             if (known != WslcSdkFailure.None)
@@ -42,4 +52,6 @@ public static class WslcSdkFailures
         }
         return WslcSdkFailure.None;
     }
+
+    private const uint alreadyExistsHResult = 0x800700B7;
 }

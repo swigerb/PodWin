@@ -154,6 +154,90 @@ public sealed class VolumeMutationService
         return new(Array.AsReadOnly(results.ToArray()), wasCanceled);
     }
 
+    /// <summary>
+    /// Creates one volume. The plan and the consent name the exact session and every option. Right before the
+    /// command the list is read again: a changed session, or a name that exists by now, ends the operation before
+    /// the command. A name that appears after that read comes back as "already exists". A result that isn't certain
+    /// is unknown, and nothing runs twice.
+    /// </summary>
+    public async Task<ResourceCreateExecutionResult> CreateAsync(
+        VolumeCreatePlan plan,
+        VolumeCreateConsent? consent,
+        RuntimeCapabilityContext capabilities,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(capabilities);
+        if (!plan.IsExecutable)
+            throw new InvalidOperationException("The volume creation plan is blocked.");
+        if (consent is null || consent.Session != plan.Session || consent.Request != plan.Request)
+            throw new VolumeMutationConsentRequiredException();
+        if (cancellationToken.IsCancellationRequested)
+            return new(ResourceCreateStatus.NotAttempted, true, "Volume creation was canceled before dispatch.");
+
+        VolumeInventory fresh;
+        try
+        {
+            fresh = await port.ReadVolumeInventoryAsync(
+                plan.Session, capabilities, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new(ResourceCreateStatus.NotAttempted, true, "Volume creation was canceled before dispatch.");
+        }
+        catch (Exception)
+        {
+            return new(ResourceCreateStatus.NotAttempted, false, "Fresh volume inventory could not be verified; nothing ran.");
+        }
+
+        if (fresh.Session != plan.Session)
+            return new(ResourceCreateStatus.NotAttempted, false, "The exact session changed; volume creation was stopped.");
+
+        VolumeCreatePlan current;
+        try
+        {
+            current = VolumeMutationPlanner.PlanCreate(fresh, plan.Request, capabilities);
+        }
+        catch (Exception)
+        {
+            return new(ResourceCreateStatus.NotAttempted, false, "Fresh volume inventory could not be verified; nothing ran.");
+        }
+
+        if (!current.IsExecutable)
+            return current.Errors.Any(error => error.Code is ResourceCreateErrorCode.NameExists or
+                    ResourceCreateErrorCode.NameExistsDifferingCase)
+                ? new(ResourceCreateStatus.AlreadyExists, false, "The volume name exists now; creation was stopped.")
+                : new(ResourceCreateStatus.NotAttempted, false, "Fresh volume inventory blocked creation.");
+        if (cancellationToken.IsCancellationRequested)
+            return new(ResourceCreateStatus.NotAttempted, true, "Volume creation was canceled before dispatch.");
+
+        try
+        {
+            var outcome = await port.CreateVolumeAsync(
+                plan.Session, plan.Request, capabilities, cancellationToken).ConfigureAwait(false);
+            if (cancellationToken.IsCancellationRequested)
+                return new(ResourceCreateStatus.Unknown, true, "Volume creation outcome is unknown after cancellation.");
+            return outcome switch
+            {
+                ResourceCreatePortStatus.Succeeded =>
+                    new(ResourceCreateStatus.Succeeded, false, "Volume creation succeeded."),
+                ResourceCreatePortStatus.AlreadyExists =>
+                    new(ResourceCreateStatus.AlreadyExists, false, "WSLc reported that the volume name exists."),
+                ResourceCreatePortStatus.Failed =>
+                    new(ResourceCreateStatus.Failed, false, "WSLc did not confirm volume creation."),
+                _ => new(ResourceCreateStatus.Unknown, false, "Volume creation outcome is unknown.")
+            };
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new(ResourceCreateStatus.Unknown, true, "Volume creation outcome is unknown after cancellation.");
+        }
+        catch (Exception)
+        {
+            return new(ResourceCreateStatus.Unknown, false, "Volume creation outcome is unknown.");
+        }
+    }
+
     private async Task<bool> RecheckAfterCancellationAsync(
         RuntimeSession session, RuntimeCapabilityContext capabilities)
     {

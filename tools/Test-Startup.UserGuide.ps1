@@ -134,7 +134,7 @@ function Get-UserGuideSectionSamples([string] $Title, [string] $Guide = (Get-Shi
 
 function Assert-ImagePullUnavailable([string] $Theme, [int] $Calls, [string] $Trace) {
     $titleText = Get-ResourceValue 'ImagePullDialogUnavailable.Title'
-    $messageText = Get-ResourceValue 'ImagePullDialogUnavailable.Message'
+    $messageText = Get-ResourceValue 'SessionNeedAnotherProgram'
     Invoke-Button 'ImagesPullOpenButton'
     $warning = Wait-ForUiOptional { By-Id 'ImagePullUnavailable' } ($TimeoutSeconds * 1000)
     $title = if ($warning) { Find-DescendantByExactName $warning $titleText } else { $null }
@@ -157,16 +157,23 @@ function Assert-ImagePullUnavailable([string] $Theme, [int] $Calls, [string] $Tr
     Close-Dialog 'Pull unavailable' 'ImagesPullOpenButton' -GoneId 'ImagePullUnavailable'
     Assert-Calls $Calls $Trace
     Invoke-Button 'ImagesPullOpenButton'
-    $openControls = Wait-ForUi {
+    $switchAction = Wait-ForUi {
         $element = By-Id 'ImagePullOpenSessionControls'
         if ($element -and $element.Current.IsEnabled) { $element }
-    } 'the Open session controls action in the pull warning'
-    $openControls.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    $null = Wait-ForUi { -not (By-Id 'ImagePullUnavailable') -and
-        (Find-VisibleSessionFlyoutElement 'SessionFlyout') } 'the pull warning opening session controls'
-    if (Visible-Name 'Pull this image?') { throw 'Open session controls started pull consent.' }
+    } 'the Switch to PodWin session action in the pull warning'
+    $switchActionName = Get-ExpectedUiText (Get-ResourceValue 'SessionSwitchActionName')
+    if ($switchAction.Current.Name -cne $switchActionName) {
+        throw "The pull warning action is named '$($switchAction.Current.Name)', expected '$switchActionName'."
+    }
+    $switchAction.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    # The warning closes and the switch starts at its settings form. Cancel changes nothing.
+    $setupFormTitle = Get-ExpectedUiText (Get-ResourceValue 'SessionSetupDialog.Title')
+    $null = Wait-ForUi { -not (By-Id 'ImagePullUnavailable') -and (Visible-Name $setupFormTitle) } `
+        'the pull warning handing over to the switch settings form'
+    if (Visible-Name 'Pull this image?') { throw 'The switch action started pull consent.' }
     Assert-Calls $Calls $Trace
-    Close-SessionFlyout
+    Invoke-Button 'CloseButton'
+    Assert-Calls $Calls $Trace
 }
 
 function Write-UserGuideInitialFocusFailure(

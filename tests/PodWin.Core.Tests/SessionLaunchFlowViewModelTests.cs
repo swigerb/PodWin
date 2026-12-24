@@ -12,7 +12,7 @@ public sealed class SessionLaunchFlowViewModelTests
 
     private static readonly SessionCreationRequest request = new("PodWin Exact & owned", 4, 4096);
     private static readonly RuntimeSession target = new(29, request.Name);
-    private const string ownedAttentionSentence = "The PodWin-owned session needs attention; see the session panel.";
+    private const string ownedAttentionSentence = "The PodWin session needs attention; see the session panel.";
 
     [Fact]
     public async Task FailedConsolidatedConnectRetainsCreatedOwnership()
@@ -1565,6 +1565,7 @@ public sealed class SessionLaunchFlowViewModelTests
         }
 
         public RuntimeSession? Target { get; set; }
+        public bool HoldsUnfinishedAttempt { get; set; }
         public SessionState State
         {
             get

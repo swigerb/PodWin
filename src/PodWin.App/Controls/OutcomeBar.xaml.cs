@@ -25,13 +25,18 @@ public sealed partial class OutcomeBar : UserControl
 
     // A result opens while the page around it still changes: panels close, the viewport gets its cap and focus returns.
     // So the scroll that shows the result is checked again for a moment, and for as long as the layout still changes on a
-    // PC that lays it out late (RevealWindow). It ends at once when the person takes over, by a key, a click or the wheel,
-    // or by a pan or an assistive technology that scrolls, which leave only a view that moved.
+    // PC that lays it out late (RevealWindow). It ends at once when the person takes over, by a key, a click or the wheel in
+    // the viewer, or by a focus move that an input device makes into it, such as Tab from the navigation pane or an access
+    // key (WinUI scrolls the element that gets the focus into view, and the bar must not scroll it away again). A pan or
+    // assistive technology that scrolls leaves only a view that moved. Focus that assistive technology moves through UI
+    // Automation reports no input device, like the app's own Focus() calls, and nothing tells the two apart, so it keeps
+    // the reveal until the window runs out.
     private static readonly TimeSpan revealInterval = TimeSpan.FromMilliseconds(50);
     // WinUI removes a routed handler by the COM object that it was given, and every new delegate is a new COM object.
     // So the delegates that were added are the ones that are removed.
     private readonly PointerEventHandler revealPointerInput;
     private readonly KeyEventHandler revealKeyInput;
+    private readonly TypedEventHandler<UIElement, GettingFocusEventArgs> revealFocusInput;
     private DispatcherQueueTimer? revealTimer;
     private RevealWindow? revealWindow;
     private ScrollViewer? revealViewer;
@@ -47,6 +52,7 @@ public sealed partial class OutcomeBar : UserControl
 
     public OutcomeBar()
     {
+        revealFocusInput = RevealFocusInput;
         revealPointerInput = RevealInput;
         revealKeyInput = RevealInput;
         InitializeComponent();
@@ -376,7 +382,8 @@ public sealed partial class OutcomeBar : UserControl
         return null;
     }
 
-    // Whoever scrolls or types in the viewer has taken over, so the bar stops helping.
+    // Whoever scrolls or types in the viewer has taken over, so the bar stops helping. So does whoever moves the focus into
+    // it with an input device.
     private void WatchInput(ScrollViewer viewer)
     {
         if (ReferenceEquals(revealViewer, viewer))
@@ -386,6 +393,7 @@ public sealed partial class OutcomeBar : UserControl
         viewer.AddHandler(PointerPressedEvent, revealPointerInput, true);
         viewer.AddHandler(PointerWheelChangedEvent, revealPointerInput, true);
         viewer.AddHandler(KeyDownEvent, revealKeyInput, true);
+        viewer.GettingFocus += revealFocusInput;
     }
 
     private void UnwatchInput()
@@ -399,9 +407,21 @@ public sealed partial class OutcomeBar : UserControl
         viewer.RemoveHandler(PointerPressedEvent, revealPointerInput);
         viewer.RemoveHandler(PointerWheelChangedEvent, revealPointerInput);
         viewer.RemoveHandler(KeyDownEvent, revealKeyInput);
+        viewer.GettingFocus -= revealFocusInput;
     }
 
     private void RevealInput(object sender, RoutedEventArgs e) => EndReveal();
+
+    // GettingFocus bubbles, so the viewer hears every focus move into its content, before WinUI scrolls the element into
+    // view. Tab from outside the viewer reaches it without a key that the viewer sees.
+    private void RevealFocusInput(UIElement sender, GettingFocusEventArgs args)
+    {
+        if (ScrollRevealGuard.IsPersonsFocusMove(
+                hasInputDevice: args.InputDevice != FocusInputDeviceKind.None,
+                isProgrammatic: args.FocusState == FocusState.Programmatic,
+                appIsMovingFocus: AppFocus.IsMoving))
+            EndReveal();
+    }
 
     // InfoBar breaks its title and message only between words, so a container ID or a long image reference is cut off at
     // the edge. Both let a word that doesn't fit wrap anywhere. The text parts exist once the template is applied.
