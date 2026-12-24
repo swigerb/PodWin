@@ -278,10 +278,8 @@ public sealed partial class AgentSandboxesPage : Page
 
     private void RetainedStorage_OperationEnded(Guid id)
     {
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Run(this, () =>
         {
-            if (!IsLoaded)
-                return;
             RetainedStorageList.UpdateLayout();
             var removeId = RetainedSandboxStorageItemViewModel.RemoveAutomationId(id);
             var remove = FindButton(RetainedStorageList, removeId);
@@ -294,12 +292,12 @@ public sealed partial class AgentSandboxesPage : Page
                     : RetainedStorageRefresh;
             FocusRestorer.Restore(retainedFocus, target);
             RevealRetainedProblem(target);
-        });
+        }));
     }
 
     // The focus goes back to the button of the sandbox, and the page scrolls there. The notice above the list says what went wrong
     // and what is still in the folder, so in a small window it was out of sight. The button is shown with it when both fit. A
-    // person who moves the focus on has taken over.
+    // person who has the focus somewhere else has moved on, and nothing scrolls.
     private void RevealRetainedProblem(Control target)
     {
         if (ViewModel.RetainedStorage is not { NoticeKind: RetainedStorageNoticeKind.Warning or RetainedStorageNoticeKind.Error })
@@ -307,13 +305,9 @@ public sealed partial class AgentSandboxesPage : Page
         retainedReveal ??= new ScrollReveal(this, AgentSandboxesViewport);
         retainedReveal.Show(() =>
         {
-            if (XamlRoot is null || !RetainedNotice.IsOpen)
-                return null;
-            var focus = FocusManager.GetFocusedElement(XamlRoot);
-            return new ScrollReveal.Target(
-                RetainedNotice, target,
-                () => XamlRoot is not null && RetainedNotice.IsOpen &&
-                    ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), focus));
+            bool IsWanted() => XamlRoot is not null && RetainedNotice.IsOpen &&
+                ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), target);
+            return IsWanted() ? new ScrollReveal.Target(RetainedNotice, target, IsWanted) : null;
         });
     }
 

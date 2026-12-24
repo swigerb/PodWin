@@ -227,6 +227,7 @@ function Move-EventsList([double] $Percent) {
         $now = $scroll.Current.VerticalScrollPercent
         if ($now -lt 0 -or [Math]::Abs($now - $Percent) -le 1) { return }
     }
+    [Console]::Error.WriteLine("EventsListDidNotStay; Percent=$Percent; Now=$now")
 }
 
 function Wait-EventsPauseButton([string] $Name, [string] $Description) {
