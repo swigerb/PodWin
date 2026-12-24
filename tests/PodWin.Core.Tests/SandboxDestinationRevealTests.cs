@@ -93,12 +93,11 @@ public sealed class SandboxDestinationRevealTests
     public void TheButtonThatWasPressedComesBeforeTheFirstActionThatIsLeftAndTheInputIsLast()
     {
         var give = Body("private void GiveFocusBackAfterAChoice(");
-        var pressed = give.IndexOf("SandboxPresetUpdateReviewButton", StringComparison.Ordinal);
-        var first = give.IndexOf("first ??= action.Button;", StringComparison.Ordinal);
-        var input = give.IndexOf("SandboxDestinationInput", StringComparison.Ordinal);
 
-        Assert.True(pressed >= 0 && pressed < first && first < input,
-            "The button that was pressed comes first, the first action that is left second, the input last.");
+        Assert.Matches(
+            @"new Control\?\[\]\s*\{\s*pressed\s*,\s*first\s*,\s*SandboxDestinationInput\s*\}", give);
+        Assert.Contains("first ??= action.Button;", give, StringComparison.Ordinal);
+        Assert.Contains("action.Key == change.Key", give, StringComparison.Ordinal);
     }
 
     [Fact]
