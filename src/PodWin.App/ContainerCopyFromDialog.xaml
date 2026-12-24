@@ -36,7 +36,7 @@
             <TextBlock x:Uid="ContainerCopyFromSignpost" TextWrapping="Wrap"
                        AutomationProperties.AutomationId="ContainerCopyFromSignpost"
                        Style="{StaticResource PodWinCaptionStyle}" />
-            <InfoBar x:Uid="ContainerCopyFromIssue"
+            <InfoBar x:Name="IssueBar" x:Uid="ContainerCopyFromIssue"
                      AutomationProperties.AutomationId="ContainerCopyFromIssue"
                      AutomationProperties.LiveSetting="Assertive"
                      Severity="Error" IsClosable="False"

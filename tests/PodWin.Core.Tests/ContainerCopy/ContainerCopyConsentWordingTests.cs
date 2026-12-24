@@ -53,6 +53,54 @@ public sealed class ContainerCopyConsentWordingTests
         Assert.Contains(notice, resources["ContainerCopyToFolder.AutomationProperties.HelpText"], StringComparison.Ordinal);
     }
 
+    public static TheoryData<string, string> Consequences => new()
+    {
+        { "en-US", "Can replace or delete items in the container." },
+        { "de-DE", "Kann Elemente im Container ersetzen oder löschen." },
+        { "es-ES", "Puede reemplazar o eliminar elementos del contenedor." },
+        { "fr-FR", "Peut remplacer ou supprimer des éléments du conteneur." },
+        { "ja-JP", "コンテナー内の項目を置き換えたり削除したりすることがあります。" }
+    };
+
+    [Theory]
+    [MemberData(nameof(Consequences))]
+    public void TheReviewOfACopyIntoAContainerHasItsShortConsequenceInEveryLanguage(string locale, string consequence)
+    {
+        Assert.Equal(consequence, Read(locale)["ContainerCopyToReviewTag"]);
+    }
+
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("es-ES")]
+    [InlineData("fr-FR")]
+    [InlineData("ja-JP")]
+    public void ThePathOfAFileThatMayBeCutOffIsInTheSentenceOfEveryLanguage(string locale)
+    {
+        var resources = Read(locale);
+
+        Assert.Contains("{0}", resources["ContainerCopyToIncomplete"], StringComparison.Ordinal);
+        Assert.DoesNotContain("{1}", resources["ContainerCopyToIncomplete"], StringComparison.Ordinal);
+        // The title that both directions share is not the one of the container that stopped.
+        Assert.NotEqual(resources["ContainerCopyStoppedTitle"], resources["ContainerCopyPodWinStoppedTitle"]);
+        Assert.NotEqual(resources["ContainerCopyToRefusedTitle"], resources["ContainerCopyPodWinStoppedTitle"]);
+    }
+
+    [Fact]
+    public void TheGermanTextsSayThatPodWinStoppedAndNameAJunctionAsWindowsDoes()
+    {
+        var german = Read("de-DE");
+
+        // "PodWin wurde angehalten" read as if something else had stopped PodWin.
+        Assert.Equal(
+            "Etwas hat einen Ordner geändert, in den PodWin geschrieben hat. Daher hat PodWin angehalten.",
+            german["ContainerCopyReasonFolderChanged"]);
+        Assert.Equal(
+            "Etwas hat sich geändert, während PodWin es gelesen hat. Daher hat PodWin angehalten.",
+            german["ContainerCopyUploadReasonChanged"]);
+        Assert.Contains("Verzeichnisverbindung", german["ContainerCopyUploadReasonLink"], StringComparison.Ordinal);
+    }
+
     private static Dictionary<string, string> Read(string locale) =>
         XDocument.Load(Path.Combine(RepositoryRoot(), "src", "PodWin.App", "Strings", locale, "Resources.resw")).Root!
             .Elements("data")

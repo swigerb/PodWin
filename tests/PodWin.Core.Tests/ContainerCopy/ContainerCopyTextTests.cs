@@ -65,6 +65,17 @@ public sealed class ContainerCopyTextTests
             ContainerCopyText.DownloadRefusal(english, ContainerCopyRefusal.TooManyEntries, 0), StringComparison.Ordinal);
         Assert.Contains(ContainerCopyLimits.DefaultMaxEntries.ToString("N0", CultureInfo.CurrentCulture),
             ContainerCopyText.UploadRefusal(english, ContainerUploadRefusal.TooManyEntries), StringComparison.Ordinal);
+        // The names of all the entries have a limit of their own, and the text says that one and not the count of entries.
+        Assert.Equal("The names of its files and folders add up to more than 64 MB.",
+            ContainerCopyText.UploadRefusal(english, ContainerUploadRefusal.NamesTooLong));
+    }
+
+    [Fact]
+    public void ADriveThatChangedSinceTheReviewSaysSoAndHowToGoOn()
+    {
+        Assert.Equal(
+            "This drive can't mark files as downloaded, and the review didn't say so. Start the copy again to see a new review.",
+            ContainerCopyText.DownloadRefusal(english, ContainerCopyRefusal.DriveChangedSinceReview, 1L << 30));
     }
 
     [Theory]
@@ -100,6 +111,7 @@ public sealed class ContainerCopyTextTests
     [InlineData(ContainerCopyRefusal.TargetMissing, false, "PodWin didn't start the copy")]
     [InlineData(ContainerCopyRefusal.TargetInPodWinStorage, false, "PodWin didn't start the copy")]
     [InlineData(ContainerCopyRefusal.ReservedName, false, "PodWin didn't start the copy")]
+    [InlineData(ContainerCopyRefusal.DriveChangedSinceReview, false, "PodWin didn't start the copy")]
     [InlineData(ContainerCopyRefusal.NotEnoughSpace, true, "PodWin stopped the copy")]
     [InlineData(ContainerCopyRefusal.TargetMissing, true, "PodWin stopped the copy")]
     [InlineData(ContainerCopyRefusal.TooManyBytes, true, "PodWin refused what the container sent")]
@@ -251,6 +263,9 @@ public sealed class ContainerCopyTextTests
         Assert.Equal(
             "Something changed while PodWin was reading it, so PodWin stopped. " +
             "Some of the files may already be in /srv/app. PodWin doesn't remove them.", refusedLater.Detail);
+        // Before anything was sent PodWin didn't copy this. Once something was sent, PodWin stopped the copy, as for a copy out.
+        Assert.Equal("PodWin didn't copy this", refusedFirst.Title);
+        Assert.Equal("PodWin stopped the copy", refusedLater.Title);
         Assert.Equal(
             "WSLc stopped before the copy was complete. Nothing was sent to the container. Check the session, then try again.",
             failedBeforeStart.Detail);
@@ -262,6 +277,58 @@ public sealed class ContainerCopyTextTests
         Assert.Equal("/srv/app doesn't exist in the container. Choose a folder that exists.", missing.Detail);
         Assert.All([done, refusedFirst, refusedLater, failedBeforeStart, failedLater, canceledBeforeStart, missing],
             report => Assert.True(report.NothingChanged));
+    }
+
+    [Fact]
+    public void AFileThatMayBeCutOffIsNamedWithItsWholePathInTheContainer()
+    {
+        using var folder = new CopyTestFolder();
+        var source = folder.Combine("notes.txt");
+        File.WriteAllText(source, "twelve bytes");
+        var plan = ContainerUploadPlanner.Plan(source, PodWinStorageGuard.None);
+        ContainerUploadResult Stopped(ContainerCopyStatus status, ContainerUploadRefusal? refusal = null) =>
+            new(status, refusal, PartialCopyMayRemain: true, IncompleteEntry: "tree/sub/b.bin");
+
+        var canceled = ContainerCopyText.ToResult(english, container, "/srv/app", plan, Stopped(ContainerCopyStatus.Canceled));
+        var failed = ContainerCopyText.ToResult(english, container, "/srv/app", plan, Stopped(ContainerCopyStatus.Failed));
+        var refused = ContainerCopyText.ToResult(
+            english, container, "/srv/app/", plan, Stopped(ContainerCopyStatus.Refused, ContainerUploadRefusal.SourceUnreadable));
+        var inTheRoot = ContainerCopyText.ToResult(english, container, "/", plan, Stopped(ContainerCopyStatus.Canceled));
+
+        Assert.Equal(
+            "Some of the files may already be in /srv/app. PodWin doesn't remove them. /srv/app/tree/sub/b.bin may be incomplete.",
+            canceled.Detail);
+        Assert.Equal(
+            "WSLc stopped before the copy was complete. Some of the files may already be in /srv/app. PodWin doesn't remove them. " +
+            "/srv/app/tree/sub/b.bin may be incomplete. Check the session, then try again.", failed.Detail);
+        // A folder that was typed with a slash at its end doesn't give a path with two slashes.
+        Assert.EndsWith("/srv/app/tree/sub/b.bin may be incomplete.", refused.Detail, StringComparison.Ordinal);
+        Assert.EndsWith("/tree/sub/b.bin may be incomplete.", inTheRoot.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("//", inTheRoot.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheReviewOfACopyIntoAContainerHasAShortConsequenceThatCopyIsDescribedWith()
+    {
+        using var folder = new CopyTestFolder();
+        var source = folder.Combine("notes.txt");
+        File.WriteAllText(source, "twelve bytes");
+        var plan = ContainerUploadPlanner.Plan(source, PodWinStorageGuard.None);
+
+        var into = ContainerCopyText.ToReview(english, session, container, plan, "/srv/app");
+        var from = ContainerCopyText.FromReview(english, session, container, "/data/report.txt", @"C:\Dest", 1L << 30);
+
+        // The same words as the other consents that have one: a line above the fields, and the description of the primary button.
+        Assert.Equal("Can replace or delete items in the container.", into.Consequence);
+        Assert.True(ConsentConsequence.ShowsLine(into));
+        Assert.Equal(into.Consequence, ConsentConsequence.DialogDescription(into));
+        var copyButton = new List<string>();
+        var written = ConsentConsequence.DescribePrimaryButton(
+            into, name => name == "PrimaryButton" ? "Copy" : null, _ => "", (_, text) => copyButton.Add(text));
+        Assert.True(written);
+        Assert.Equal(["Can replace or delete items in the container."], copyButton);
+        // The copy out changes nothing in the container, so it says nothing of the kind.
+        Assert.False(ConsentConsequence.ShowsLine(from));
     }
 
     [Fact]
@@ -315,13 +382,17 @@ public sealed class ContainerCopyTextTests
 
         Assert.False(model.TryCheck(out _));
         Assert.Equal("Enter the path in the container.", model.Issue);
+        // A problem with the path is fixed in the box of the path, and one with the folder by choosing a folder.
+        Assert.Equal(ContainerCopyIssueTarget.ContainerBox, model.IssueTarget);
         model.Path = "/data/report.txt";
         Assert.False(model.TryCheck(out _));
         Assert.Equal("Choose the folder on this PC to save into.", model.Issue);
+        Assert.Equal(ContainerCopyIssueTarget.ChooseButton, model.IssueTarget);
         Assert.Equal("No folder chosen", model.FolderText);
         model.TargetFolder = folder.Combine("missing");
         Assert.False(model.TryCheck(out _));
         Assert.Equal("The folder on this PC doesn't exist.", model.Issue);
+        Assert.Equal(ContainerCopyIssueTarget.ChooseButton, model.IssueTarget);
         model.TargetFolder = "relative";
         Assert.False(model.TryCheck(out _));
 
@@ -330,6 +401,7 @@ public sealed class ContainerCopyTextTests
         Assert.True(model.TryCheck(out var path));
         Assert.Equal("/data/dir", path);
         Assert.False(model.HasIssue);
+        Assert.Equal(ContainerCopyIssueTarget.None, model.IssueTarget);
         Assert.Equal(1L << 30, model.SelectedLimitBytes);
         model.LimitIndex = 3;
         Assert.Equal(100L << 30, model.SelectedLimitBytes);
@@ -350,9 +422,12 @@ public sealed class ContainerCopyTextTests
         Assert.Null(model.Plan);
         Assert.False(model.HasPlan);
         Assert.Equal(english.GetString("ContainerCopyUploadReasonLink"), model.Issue);
+        // A source that can't be copied is fixed by choosing another one.
+        Assert.Equal(ContainerCopyIssueTarget.ChooseButton, model.IssueTarget);
         Assert.True(model.IsIdle);
         Assert.False(model.TryCheck(out _));
         Assert.Equal("Choose the file or folder on this PC to copy.", model.Issue);
+        Assert.Equal(ContainerCopyIssueTarget.ChooseButton, model.IssueTarget);
 
         var source = folder.Combine("notes.txt");
         File.WriteAllText(source, "twelve bytes");
@@ -362,9 +437,14 @@ public sealed class ContainerCopyTextTests
 
         Assert.True(model.HasPlan);
         Assert.False(model.HasIssue);
+        Assert.Equal(ContainerCopyIssueTarget.None, model.IssueTarget);
         Assert.Equal("Files: 1. Folders: 0. Total size: 12 bytes.", model.PlanText);
         model.Folder = "relative";
         Assert.False(model.TryCheck(out _));
+        // A problem with the folder in the container is fixed in its box.
+        Assert.Equal(ContainerCopyIssueTarget.ContainerBox, model.IssueTarget);
+        model.ClearIssue();
+        Assert.Equal(ContainerCopyIssueTarget.None, model.IssueTarget);
         model.Folder = "/";
         Assert.True(model.TryCheck(out var linuxFolder));
         Assert.Equal("/", linuxFolder);

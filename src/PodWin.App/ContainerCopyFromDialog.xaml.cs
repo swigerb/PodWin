@@ -1,3 +1,4 @@
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -45,10 +46,21 @@ public sealed partial class ContainerCopyFromDialog : ContentDialog, IAsyncDispo
             return;
         }
 
-        // Keep the dialog open and explain the problem next to the fields; never dispatch.
+        // Keep the dialog open and explain the problem next to the fields; never dispatch. The message comes into view,
+        // and the focus goes to the control that fixes it.
         args.Cancel = true;
-        PathBox.Focus(FocusState.Programmatic);
+        Control fix = ViewModel.IssueTarget == ContainerCopyIssueTarget.ChooseButton ? BrowseButton : PathBox;
+        fix.Focus(FocusState.Programmatic);
+        RevealIssue();
     }
+
+    // The message opens at the bottom of the dialog, which can be below the visible part at 200% text or in a long
+    // language. It is brought into view without animation, after the layout pass that opens it, as in the other forms.
+    private void RevealIssue() => DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+    {
+        if (IssueBar.IsLoaded)
+            IssueBar.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
+    });
 
     private void Path_TextChanged(object sender, TextChangedEventArgs args) => ViewModel.ClearIssue();
 

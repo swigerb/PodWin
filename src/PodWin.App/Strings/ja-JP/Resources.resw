@@ -3524,6 +3524,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerCopyFromReviewNoMarks" xml:space="preserve"><value>このドライブではファイルをダウンロードしたものとしてマークできないため、Windows は開く前に警告しません。</value></data>
   <data name="ContainerCopyToReviewTitle" xml:space="preserve"><value>このコンテナーにコピーしますか？</value></data>
   <data name="ContainerCopyToReviewExplanation" xml:space="preserve"><value>PodWin は、このファイルまたはフォルダーだけを、コンテナー内の指定したフォルダーに送ります。コンテナー内の同じ名前のファイルは置き換えられます。送信するファイルと同じ名前のフォルダーがコンテナー内にある場合、そのフォルダーは中身ごと削除されます。送信するフォルダーと同じ名前のフォルダーは、ほかのファイルが残り、所有者は root になります。WSLc は事前に確認できず、PodWin は元に戻せません。ファイルは root が所有し、モードは 0644 です。フォルダーのモードは 0755 です。必要に応じて、コンテナー内で chmod または chown を使用してください。PodWin は、リンク、デバイス、読み取り中に変更されるものを拒否します。</value></data>
+  <data name="ContainerCopyToReviewTag" xml:space="preserve"><value>コンテナー内の項目を置き換えたり削除したりすることがあります。</value></data>
   <data name="ContainerCopyOnlineOnlyOne" xml:space="preserve"><value>オンラインにのみ存在するファイルが {0:N0} 個あります。PodWin のコピー中に Windows がダウンロードします。</value></data>
   <data name="ContainerCopyOnlineOnlyMany" xml:space="preserve"><value>オンラインにのみ存在するファイルが {0:N0} 個あります。PodWin のコピー中に Windows がダウンロードします。</value></data>
   <data name="ContainerCopyToReplaceNotice" xml:space="preserve"><value>コンテナー内の同じ名前のファイルは置き換えられます。送信するファイルと同じ名前のフォルダーがコンテナー内にある場合、そのフォルダーは中身ごと削除されます。送信するフォルダーと同じ名前のフォルダーは、ほかのファイルが残り、所有者は root になります。</value></data>
@@ -3554,7 +3555,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerCopyFromCanceledDetail" xml:space="preserve"><value>何も保存されず、PodWin は一時ファイルを削除しました。</value></data>
   <data name="ContainerCopyFromCanceledLeft" xml:space="preserve"><value>何も保存されませんでした。PodWin は一時フォルダー {0} を削除できませんでした。ご自身で削除できます。</value></data>
   <data name="ContainerCopyFromNotStartedTitle" xml:space="preserve"><value>PodWin はコピーを開始しませんでした</value></data>
-  <data name="ContainerCopyFromStoppedTitle" xml:space="preserve"><value>PodWin はコピーを停止しました</value></data>
+  <data name="ContainerCopyPodWinStoppedTitle" xml:space="preserve"><value>PodWin はコピーを停止しました</value></data>
   <data name="ContainerCopyFromRefusedTitle" xml:space="preserve"><value>PodWin はコンテナーから送られた内容を拒否しました</value></data>
   <data name="ContainerCopyRefusedUnchanged" xml:space="preserve"><value>何も保存されておらず、フォルダーは元のままです。</value></data>
   <data name="ContainerCopyFromNotFoundTitle" xml:space="preserve"><value>コンテナー内にパスが見つかりません</value></data>
@@ -3564,6 +3565,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerCopyToDoneTitle" xml:space="preserve"><value>コンテナーにコピーしました</value></data>
   <data name="ContainerCopyToDoneDetail" xml:space="preserve"><value>{0} を {2} の {1} にコピーしました。ファイル: {3}。フォルダー: {4}。合計サイズ: {5}。</value></data>
   <data name="ContainerCopyToPartial" xml:space="preserve"><value>一部のファイルがすでに {0} に存在する可能性があります。PodWin はそれらを削除しません。</value></data>
+  <data name="ContainerCopyToIncomplete" xml:space="preserve"><value>{0} が不完全な可能性があります。</value></data>
   <data name="ContainerCopyToCanceledTitle" xml:space="preserve"><value>コピーをキャンセルしました</value></data>
   <data name="ContainerCopyToRefusedTitle" xml:space="preserve"><value>PodWin はこれをコピーしませんでした</value></data>
   <data name="ContainerCopyToRefusedUnchanged" xml:space="preserve"><value>コンテナーには何も送信されていません。</value></data>
@@ -3585,6 +3587,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerCopyReasonNotAnArchive" xml:space="preserve"><value>WSLc から、有効なファイル アーカイブではないデータが送られました。</value></data>
   <data name="ContainerCopyReasonFolderChanged" xml:space="preserve"><value>PodWin が書き込んでいたフォルダーが変更されたため、処理を停止しました。</value></data>
   <data name="ContainerCopyReasonMarkFailed" xml:space="preserve"><value>PodWin は、このドライブでファイルをダウンロードしたものとしてマークできませんでした。</value></data>
+  <data name="ContainerCopyReasonDriveChanged" xml:space="preserve"><value>このドライブではファイルをダウンロードしたものとしてマークできません。コピーの内容の確認では、そのことが示されていませんでした。もう一度コピーを開始して、確認し直してください。</value></data>
   <data name="ContainerCopyUploadReasonMissing" xml:space="preserve"><value>ファイルまたはフォルダーは存在しなくなりました。</value></data>
   <data name="ContainerCopyUploadReasonUnreadable" xml:space="preserve"><value>PodWin がファイルまたはフォルダーを読み取れないか、別のプログラムが書き込み中です。</value></data>
   <data name="ContainerCopyUploadReasonLink" xml:space="preserve"><value>リンクまたはジャンクションが含まれており、PodWin はリンクをたどりません。</value></data>
@@ -3595,6 +3598,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerCopyUploadReasonTooMany" xml:space="preserve"><value>ファイルとフォルダーが {0:N0} を超えています。</value></data>
   <data name="ContainerCopyUploadReasonTooLarge" xml:space="preserve"><value>含まれるファイルが、PodWin が 1 つのファイルでコピーできる上限の {0} を超えています。</value></data>
   <data name="ContainerCopyUploadReasonName" xml:space="preserve"><value>含まれる名前をコンテナーに送信できません。</value></data>
+  <data name="ContainerCopyUploadReasonNamesTooLong" xml:space="preserve"><value>含まれるファイルとフォルダーの名前の合計が {0} を超えています。</value></data>
   <data name="ContainerCopyUploadReasonChanged" xml:space="preserve"><value>PodWin が読み取っている間に内容が変更されたため、処理を停止しました。</value></data>
   <data name="ContainerCopyIssuePathEmpty" xml:space="preserve"><value>コンテナー内のパスを入力してください。</value></data>
   <data name="ContainerCopyIssuePathNotAbsolute" xml:space="preserve"><value>パスはスラッシュで始まり、コンテナー内の完全なパスである必要があります。</value></data>

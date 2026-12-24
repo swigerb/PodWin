@@ -64,7 +64,10 @@ public static class ContainerCopyText
             : strings.GetString("ContainerCopyToReviewExplanation"),
         strings.GetString("ContainerCopyConfirm"),
         strings.GetString("ContainerCopyCancel"),
-        ConsentTone.Caution);
+        ConsentTone.Caution,
+        // One short line above the fields, and the description of Copy: at 200% text the long explanation, which says it
+        // in full, can be below the fold.
+        strings.GetString("ContainerCopyToReviewTag"));
 
     /// <summary>How many files are only online, in one sentence: Windows downloads them while PodWin copies, so the copy takes as long as that.</summary>
     private static string OnlineOnly(IUiStrings strings, int files) => string.Format(
@@ -170,13 +173,19 @@ public static class ContainerCopyText
         result.Refusal is ContainerCopyRefusal.FolderChanged or ContainerCopyRefusal.MarkNotSaved or
             ContainerCopyRefusal.NotEnoughSpace or ContainerCopyRefusal.TargetMissing or
             ContainerCopyRefusal.TargetInPodWinStorage
-            ? "ContainerCopyFromStoppedTitle"
+            ? "ContainerCopyPodWinStoppedTitle"
             : "ContainerCopyFromRefusedTitle";
 
     public static OperationReport ToResult(
         IUiStrings strings, ContainerSummary container, string linuxFolder, ContainerUploadPlan plan, ContainerUploadResult result)
     {
-        var partial = string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainerCopyToPartial"), linuxFolder);
+        // What may be in the container, and the file among it that may be cut off. Only a copy that started has either.
+        var partial = Join(
+            string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainerCopyToPartial"), linuxFolder),
+            result.IncompleteEntry is { } incomplete
+                ? string.Format(
+                    CultureInfo.CurrentCulture, strings.GetString("ContainerCopyToIncomplete"), linuxFolder.TrimEnd('/') + "/" + incomplete)
+                : "");
         switch (result.Status)
         {
             case ContainerCopyStatus.Completed:
@@ -188,7 +197,9 @@ public static class ContainerCopyText
                 return Report(OperationResult.Canceled, strings.GetString("ContainerCopyToCanceledTitle"),
                     result.PartialCopyMayRemain ? partial : strings.GetString("ContainerCopyToRefusedUnchanged"));
             case ContainerCopyStatus.Refused:
-                return Report(OperationResult.NeedsAttention, strings.GetString("ContainerCopyToRefusedTitle"),
+                // Before anything was sent, PodWin didn't copy this. Once something was sent, PodWin stopped the copy.
+                return Report(OperationResult.NeedsAttention,
+                    strings.GetString(result.PartialCopyMayRemain ? "ContainerCopyPodWinStoppedTitle" : "ContainerCopyToRefusedTitle"),
                     UploadRefusal(strings, result.Refusal ?? ContainerUploadRefusal.SourceChanged) + " " +
                     (result.PartialCopyMayRemain ? partial : strings.GetString("ContainerCopyToRefusedUnchanged")));
             case ContainerCopyStatus.PathNotFound:
@@ -226,6 +237,7 @@ public static class ContainerCopyText
         ContainerCopyRefusal.TargetInPodWinStorage => strings.GetString("ContainerCopyReasonTargetStorage"),
         ContainerCopyRefusal.FolderChanged => strings.GetString("ContainerCopyReasonFolderChanged"),
         ContainerCopyRefusal.MarkNotSaved => strings.GetString("ContainerCopyReasonMarkFailed"),
+        ContainerCopyRefusal.DriveChangedSinceReview => strings.GetString("ContainerCopyReasonDriveChanged"),
         _ => strings.GetString("ContainerCopyReasonNotAnArchive")
     };
 
@@ -243,6 +255,8 @@ public static class ContainerCopyText
         ContainerUploadRefusal.FileTooLarge => string.Format(CultureInfo.CurrentCulture,
             strings.GetString("ContainerCopyUploadReasonTooLarge"), Size(strings, ContainerUploadLimits.DefaultMaxFileBytes)),
         ContainerUploadRefusal.NameNotRepresentable => strings.GetString("ContainerCopyUploadReasonName"),
+        ContainerUploadRefusal.NamesTooLong => string.Format(CultureInfo.CurrentCulture,
+            strings.GetString("ContainerCopyUploadReasonNamesTooLong"), LimitText(strings, ContainerUploadLimits.DefaultMaxTotalNameBytes)),
         _ => strings.GetString("ContainerCopyUploadReasonChanged")
     };
 }

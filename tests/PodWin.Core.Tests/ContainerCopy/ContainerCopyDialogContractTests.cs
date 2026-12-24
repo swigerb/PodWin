@@ -87,6 +87,27 @@ public sealed class ContainerCopyDialogContractTests
     }
 
     [Theory]
+    [InlineData("ContainerCopyFromDialog", "ContainerCopyFromIssue", "BrowseButton", "PathBox")]
+    [InlineData("ContainerCopyToDialog", "ContainerCopyToIssue", "ChooseFileButton", "FolderBox")]
+    public void WhenReviewIsRefusedTheDialogShowsTheMessageAndFocusesTheControlThatFixesIt(
+        string dialog, string issueId, string chooseButton, string box)
+    {
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var root = XDocument.Parse(SourceTree.Read($@"src\PodWin.App\{dialog}.xaml")).Root!;
+        var bar = Assert.Single(root.Descendants(), element => element.Name.LocalName == "InfoBar");
+        var code = SourceTree.Read($@"src\PodWin.App\{dialog}.xaml.cs");
+
+        // The bar has a name, so that the dialog can bring it into view, and it keeps the id that the harness reads it by.
+        Assert.Equal("IssueBar", (string?)bar.Attribute(xaml + "Name"));
+        Assert.Equal(issueId, (string?)bar.Attribute("AutomationProperties.AutomationId"));
+        // Which control fixes the problem is the view model's answer, and the dialog follows it.
+        Assert.Contains($"ViewModel.IssueTarget == ContainerCopyIssueTarget.ChooseButton ? {chooseButton} : {box}", code, StringComparison.Ordinal);
+        // The same way as the other forms bring a message into view: without animation, and only while the bar is loaded.
+        Assert.Contains("IssueBar.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false })", code, StringComparison.Ordinal);
+        Assert.Contains("IssueBar.IsLoaded", code, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("ContainerCopyFromDialog.xaml")]
     [InlineData("ContainerCopyToDialog.xaml")]
     public void BothInputDialogsDefaultToCloseSoEnterNeverStartsAReview(string file)

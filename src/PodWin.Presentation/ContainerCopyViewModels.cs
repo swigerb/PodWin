@@ -56,6 +56,21 @@ public static class ContainerCopyPathCheck
     };
 }
 
+/// <summary>
+/// The control of a copy dialog that fixes the problem that its last check found. When Review is refused, the dialog
+/// brings the message into view and puts the focus there, so that the next step is the one that solves the problem.
+/// </summary>
+public enum ContainerCopyIssueTarget
+{
+    None,
+
+    /// <summary>The box for a path in the container, or for the folder in the container.</summary>
+    ContainerBox,
+
+    /// <summary>The button that chooses something on this PC: Choose folder for a copy from, Choose file for a copy to.</summary>
+    ChooseButton
+}
+
 /// <summary>The copy that runs, for the progress and the Cancel button of the page.</summary>
 public sealed partial class ContainerCopyProgressViewModel(IUiStrings strings) : ObservableObject
 {
@@ -162,6 +177,9 @@ public sealed partial class ContainerCopyFromViewModel(IUiStrings strings, Conta
     [NotifyPropertyChangedFor(nameof(HasIssue))]
     public partial string Issue { get; private set; } = "";
 
+    /// <summary>The control that fixes <see cref="Issue"/>.</summary>
+    public ContainerCopyIssueTarget IssueTarget { get; private set; }
+
     public bool IsPathEntered => Path.Length > 0;
     public bool HasFolder => TargetFolder.Length > 0;
     public bool HasIssue => Issue.Length > 0;
@@ -174,29 +192,32 @@ public sealed partial class ContainerCopyFromViewModel(IUiStrings strings, Conta
         linuxPath = "";
         var issue = ContainerCopyPathCheck.Check(Path, allowRoot: false);
         if (issue != ContainerCopyPathIssue.None)
-        {
-            Issue = ContainerCopyPathCheck.Message(strings, issue);
-            return false;
-        }
+            return Refuse(ContainerCopyPathCheck.Message(strings, issue), ContainerCopyIssueTarget.ContainerBox);
 
         if (!HasFolder)
-        {
-            Issue = strings.GetString("ContainerCopyIssueNoFolder");
-            return false;
-        }
+            return Refuse(strings.GetString("ContainerCopyIssueNoFolder"), ContainerCopyIssueTarget.ChooseButton);
 
         if (!System.IO.Path.IsPathFullyQualified(TargetFolder) || !Directory.Exists(TargetFolder))
-        {
-            Issue = strings.GetString("ContainerCopyIssueFolderMissing");
-            return false;
-        }
+            return Refuse(strings.GetString("ContainerCopyIssueFolderMissing"), ContainerCopyIssueTarget.ChooseButton);
 
-        Issue = "";
+        ClearIssue();
         linuxPath = ContainerCopyCommandBuilder.NormalizeLinuxPath(Path, allowRoot: false);
         return true;
     }
 
-    public void ClearIssue() => Issue = "";
+    public void ClearIssue()
+    {
+        IssueTarget = ContainerCopyIssueTarget.None;
+        Issue = "";
+    }
+
+    // The target is set first, so that whoever hears about the new message already finds the control that fixes it.
+    private bool Refuse(string message, ContainerCopyIssueTarget target)
+    {
+        IssueTarget = target;
+        Issue = message;
+        return false;
+    }
 }
 
 /// <summary>The input of a copy into a container: a file or folder of this PC, its plan, and a folder in the container.</summary>
@@ -226,6 +247,9 @@ public sealed partial class ContainerCopyToViewModel(IUiStrings strings, Contain
     [NotifyPropertyChangedFor(nameof(HasIssue))]
     public partial string Issue { get; private set; } = "";
 
+    /// <summary>The control that fixes <see cref="Issue"/>.</summary>
+    public ContainerCopyIssueTarget IssueTarget { get; private set; }
+
     public bool IsIdle => !IsPlanning;
     public bool HasPlan => Plan is not null;
     public bool HasIssue => Issue.Length > 0;
@@ -241,7 +265,7 @@ public sealed partial class ContainerCopyToViewModel(IUiStrings strings, Contain
     {
         SourcePath = path;
         Plan = null;
-        Issue = "";
+        ClearIssue();
         IsPlanning = true;
         OnPropertyChanged(nameof(PlanText));
         try
@@ -250,7 +274,8 @@ public sealed partial class ContainerCopyToViewModel(IUiStrings strings, Contain
         }
         catch (ContainerUploadRefusedException refusal)
         {
-            Issue = ContainerCopyText.UploadRefusal(strings, refusal.Reason);
+            // A source that can't be copied is fixed by choosing another one.
+            _ = Refuse(ContainerCopyText.UploadRefusal(strings, refusal.Reason), ContainerCopyIssueTarget.ChooseButton);
         }
         finally
         {
@@ -263,22 +288,28 @@ public sealed partial class ContainerCopyToViewModel(IUiStrings strings, Contain
     {
         linuxFolder = "";
         if (Plan is null)
-        {
-            Issue = strings.GetString("ContainerCopyIssueNoSource");
-            return false;
-        }
+            return Refuse(strings.GetString("ContainerCopyIssueNoSource"), ContainerCopyIssueTarget.ChooseButton);
 
         var issue = ContainerCopyPathCheck.Check(Folder, allowRoot: true);
         if (issue != ContainerCopyPathIssue.None)
-        {
-            Issue = ContainerCopyPathCheck.Message(strings, issue);
-            return false;
-        }
+            return Refuse(ContainerCopyPathCheck.Message(strings, issue), ContainerCopyIssueTarget.ContainerBox);
 
-        Issue = "";
+        ClearIssue();
         linuxFolder = ContainerCopyCommandBuilder.NormalizeLinuxPath(Folder, allowRoot: true);
         return true;
     }
 
-    public void ClearIssue() => Issue = "";
+    public void ClearIssue()
+    {
+        IssueTarget = ContainerCopyIssueTarget.None;
+        Issue = "";
+    }
+
+    // The target is set first, so that whoever hears about the new message already finds the control that fixes it.
+    private bool Refuse(string message, ContainerCopyIssueTarget target)
+    {
+        IssueTarget = target;
+        Issue = message;
+        return false;
+    }
 }

@@ -25,7 +25,7 @@
                 <!-- The two choose buttons keep their size and move to a second line when the text is large or long. -->
                 <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceSmall}"
                                   RowSpacing="{StaticResource PodWinSpaceSmall}">
-                    <Button x:Uid="ContainerCopyToChooseFile" Click="ChooseFile_Click"
+                    <Button x:Name="ChooseFileButton" x:Uid="ContainerCopyToChooseFile" Click="ChooseFile_Click"
                             IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
                             AutomationProperties.AutomationId="ContainerCopyToChooseFile" />
                     <Button x:Uid="ContainerCopyToChooseFolder" Click="ChooseFolder_Click"
@@ -41,7 +41,7 @@
             <TextBlock x:Uid="ContainerCopyToSignpost" TextWrapping="Wrap"
                        AutomationProperties.AutomationId="ContainerCopyToSignpost"
                        Style="{StaticResource PodWinCaptionStyle}" />
-            <InfoBar x:Uid="ContainerCopyToIssue"
+            <InfoBar x:Name="IssueBar" x:Uid="ContainerCopyToIssue"
                      AutomationProperties.AutomationId="ContainerCopyToIssue"
                      AutomationProperties.LiveSetting="Assertive"
                      Severity="Error" IsClosable="False"
