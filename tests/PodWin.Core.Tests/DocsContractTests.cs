@@ -1334,7 +1334,7 @@ public sealed class DocsContractTests
                          description.Replace("RUN AND MANAGE CONTAINERS", "WINDOWS 11 24H2",
                              StringComparison.Ordinal)),
                      ("internal terms",
-                         description.Replace("a local port", "a loopback port", StringComparison.Ordinal)),
+                         description.Replace("Run with ports", "Run with loopback ports", StringComparison.Ordinal)),
                      ("a tested version that reads as a ceiling", description + " Tested with 3.1.0."),
                      ("bullets merged into a wall of text",
                          description.Replace("\n• ", " ", StringComparison.Ordinal)),
@@ -1716,7 +1716,7 @@ public sealed class DocsContractTests
                     "Windows 11 24H2 (build 26400) or later", StringComparison.Ordinal)));
         foreach (var (name, original, flipped) in new[]
                  {
-                     ("feature without approval", "Approve every agent sandbox", "Approve never agent sandbox"),
+                     ("feature without approval", "approve every command", "approve never command"),
                      ("feature with networking on", "with networking off", "with networking on "),
                  })
         {
@@ -2027,14 +2027,13 @@ public sealed class DocsContractTests
         Assert.Contains("podwin-mcp.exe", FirstTextBlock(raw, "### Notes for certification"),
             StringComparison.OrdinalIgnoreCase);
         Assert.Contains("(Ctrl+K)", description, StringComparison.Ordinal);
-        Assert.Contains("(Ctrl+K)", features, StringComparison.Ordinal);
         Assert.Contains(
             "From Images, run a local image. Review and confirm in the dialog; nothing starts before confirmation, with no elevation.",
             certification,
             StringComparison.Ordinal);
         foreach (var fact in storeSafetyFacts.Single(entry => entry.Locale == "en-US").Facts)
             Assert.Contains(fact, description, StringComparison.Ordinal);
-        Assert.Contains("Approve every agent sandbox and command yourself", features, StringComparison.Ordinal);
+        Assert.Contains("approve every command", features, StringComparison.Ordinal);
         Assert.Contains("in a sandbox with networking off", features, StringComparison.Ordinal);
         Assert.DoesNotContain("internet-enabled", defaultCopy, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("zero telemetry", Flat(raw), StringComparison.OrdinalIgnoreCase);

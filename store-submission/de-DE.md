@@ -11,23 +11,29 @@ Linux-Container unter Windows 11 ausführen und verwalten, ohne Befehle einzutip
 ```text
 PodWin ist eine kostenlose, native Windows 11-App zum Ausführen und Verwalten von Linux-Containern mit WSLc, der Containerfunktion des Windows-Subsystems für Linux (WSL). WSL stammt von Microsoft und wird separat installiert.
 
-Rufen Sie ein Image ab, führen Sie es aus, verfolgen Sie die Protokolle und öffnen Sie es im Browser, ohne einen Befehl einzutippen. PodWin zeigt Ihnen genau, was geschehen wird, und fragt nach, bevor etwas heruntergeladen, ausgeführt, geändert oder gelöscht wird.
+Wählen Sie ein Image aus, führen Sie es aus, verfolgen Sie die Protokolle und öffnen Sie es im Browser, ohne einen Befehl einzutippen. PodWin zeigt Ihnen genau, was geschehen wird, und fragt nach, bevor etwas heruntergeladen, ausgeführt, geändert oder gelöscht wird.
+
+SCHNELL STARTEN
+• Ein geprüftes Starter-Image auswählen oder eine öffentliche Registry durchsuchen
+• Einen Dienst wie NGINX oder PostgreSQL in einem Ablauf abrufen und ausführen
+• Ausführungseinstellungen als Voreinstellung speichern
 
 CONTAINER AUSFÜHREN UND VERWALTEN
-• Öffentliche Images abrufen und mit eigenem Namen, Argumenten und einem lokalen Port ausführen
-• Container starten, beenden, neu starten und löschen
-• Die Webseite eines Containers im Browser öffnen
+• Mit Ports, Umgebungswerten, Ordnern, Volumes und einer Neustartrichtlinie ausführen
+• Container starten, beenden, neu starten und löschen sowie ihre Webseiten im Browser öffnen
+• Dateien zwischen Windows und einem Container kopieren
+• Netzwerke und Volumes erstellen und Container mit einem Netzwerk verbinden
 • Ein Image in einer Sandbox ohne Netzwerk testen (nur unterstützte x64-PCs)
-• Nicht mehr benötigte Images, Volumes und Netzwerke entfernen
 
 PROBLEME SCHNELLER FINDEN
-• Containerprotokolle verfolgen, durchsuchen und speichern
-• Eine Momentaufnahme der CPU- und Speichernutzung anzeigen
-• Sitzungsereignisse in Echtzeit beobachten
+• Sehen, welche Container einwandfrei laufen
+• Containerprotokolle verfolgen, filtern, durchsuchen und speichern
+• CPU- und Speichernutzung live sowie Sitzungsereignisse in Echtzeit beobachten
 • Ports, Einbindungen und Netzwerke prüfen. Werte von Umgebungsvariablen bleiben verborgen, bis Sie sie anzeigen
+• Sehen, wie viel Speicherplatz Ihre Sitzungen und Sandboxes belegen
 
 SANDBOXES FÜR KI-CODING-AGENTEN
-• Einen lokalen Coding-Agenten über das Model Context Protocol (MCP) verbinden
+• GitHub Copilot, Visual Studio Code, Claude Desktop oder einen anderen Agenten über das Model Context Protocol (MCP) verbinden
 • Jede Sandbox ist ein eigener Linux-Container mit deaktiviertem Netzwerk
 • Sie genehmigen jede Sandbox und jeden Befehl. Eine Anforderung des Agenten gilt nie als Ihre Zustimmung
 • Eine Sandbox mit einem Klick beenden, ohne weitere Rückfrage
@@ -57,24 +63,24 @@ PodWin wird von Brian Swiger entwickelt und von MightyB veröffentlicht.
 ## Feature bullets
 
 ```text
-Öffentliche Container-Images abrufen
-Ein Image mit eigenem Namen, Argumenten und einem lokalen Port ausführen
+Aus geprüften Starter-Images wählen oder eine öffentliche Registry durchsuchen
+Einen Dienst in einem Ablauf abrufen und ausführen
+Mit Ports, Umgebungswerten, Ordnern, Volumes und einer Neustartrichtlinie ausführen
+Ausführungseinstellungen als Voreinstellungen speichern
 Container starten, beenden, neu starten und löschen
 Die Webseite eines Containers im Browser öffnen
-Containerprotokolle verfolgen, durchsuchen und speichern
-Momentaufnahme der CPU- und Speichernutzung anzeigen
+Dateien zwischen Windows und einem Container kopieren
+Sehen, welche Container einwandfrei laufen
+Containerprotokolle verfolgen, filtern, durchsuchen und speichern
+CPU- und Speichernutzung live beobachten
 Sitzungsereignisse in Echtzeit beobachten
-Ports, Einbindungen und Netzwerke prüfen
-Werte von Umgebungsvariablen bleiben verborgen, bis Sie sie anzeigen
+Netzwerke und Volumes erstellen
 Ungenutzte Images, Volumes und Netzwerke entfernen
+Sehen, wie viel Speicherplatz Sitzungen und Sandboxes belegen
 Ein Image in einer Sandbox ohne Netzwerk testen (unterstützte x64-PCs)
-Einem lokalen KI-Coding-Agenten über MCP eine Sandbox geben
-Jede Agent-Sandbox und jeden Befehl selbst genehmigen
-Eine Agent-Sandbox mit einem Klick beenden
-Die genaue Änderung prüfen, bevor Sie sie bestätigen
+Einem lokalen KI-Coding-Agenten eine Sandbox geben und jeden Befehl genehmigen
 Kein Konto und keine Telemetrie
-Natives Windows 11-Design in Hell, Dunkel oder mit hohem Kontrast
-Tastenkombinationen und eine Kommandopalette (Strg+K)
+Natives Windows 11-Design in Hell, Dunkel oder mit hohem Kontrast, lesbar bei 200 % Textgröße
 Verfügbar auf Englisch, Deutsch, Spanisch, Französisch und Japanisch
 Integriertes Benutzerhandbuch, auch offline (auf Englisch)
 ```

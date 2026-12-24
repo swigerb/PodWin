@@ -11,23 +11,29 @@ Ejecute y administre contenedores de Linux en Windows 11 sin escribir comandos. 
 ```text
 PodWin es una aplicación gratuita y nativa de Windows 11 para ejecutar y administrar contenedores de Linux con WSLc, la función de contenedores del Subsistema de Windows para Linux (WSL). WSL es de Microsoft y se instala por separado.
 
-Extraiga una imagen, ejecútela, siga sus registros y ábrala en el explorador sin escribir ni un comando. PodWin le muestra exactamente lo que va a hacer y pregunta antes de descargar, ejecutar, cambiar o eliminar nada.
+Elija una imagen, ejecútela, siga sus registros y ábrala en el explorador sin escribir ni un comando. PodWin le muestra exactamente lo que va a hacer y pregunta antes de descargar, ejecutar, cambiar o eliminar nada.
+
+EMPEZAR CON RAPIDEZ
+• Elegir una imagen inicial comprobada o buscar en un registro público
+• Extraer y ejecutar un servicio como NGINX o PostgreSQL en un solo flujo
+• Guardar la configuración de ejecución como valor preestablecido
 
 EJECUTAR Y ADMINISTRAR CONTENEDORES
-• Extraer imágenes públicas y ejecutarlas con un nombre, argumentos y un puerto local
-• Iniciar, detener, reiniciar y eliminar contenedores
-• Abrir la página web de un contenedor en el explorador
+• Ejecutar con puertos, valores de entorno, carpetas, volúmenes y una directiva de reinicio
+• Iniciar, detener, reiniciar y eliminar contenedores, y abrir sus páginas web en el explorador
+• Copiar archivos entre Windows y un contenedor
+• Crear redes y volúmenes, y conectar contenedores a una red
 • Probar una imagen en un espacio aislado sin red (solo en equipos x64 compatibles)
-• Eliminar las imágenes, los volúmenes y las redes que ya no necesite
 
 ENCONTRAR PROBLEMAS MÁS RÁPIDO
-• Seguir los registros de los contenedores, buscar en ellos y guardarlos
-• Ver una instantánea del uso de CPU y memoria
-• Ver los eventos de la sesión en tiempo real
+• Ver qué contenedores están en buen estado
+• Seguir los registros de los contenedores, filtrarlos, buscar en ellos y guardarlos
+• Ver el uso de CPU y memoria en vivo, y los eventos de la sesión en tiempo real
 • Revisar puertos, montajes y redes. Los valores de las variables de entorno permanecen ocultos hasta que usted los muestre
+• Ver cuánto espacio en disco usan sus sesiones y sus espacios aislados
 
 ESPACIOS AISLADOS PARA AGENTES DE PROGRAMACIÓN CON IA
-• Conectar un agente de programación local mediante el Model Context Protocol (MCP)
+• Conectar GitHub Copilot, Visual Studio Code, Claude Desktop u otro agente mediante el Model Context Protocol (MCP)
 • Cada espacio aislado es un contenedor de Linux independiente con la red desactivada
 • Usted aprueba cada espacio aislado y cada comando. La solicitud de un agente nunca cuenta como su consentimiento
 • Detener un espacio aislado con un solo clic, sin más preguntas
@@ -57,24 +63,24 @@ PodWin está desarrollada por Brian Swiger y publicada por MightyB.
 ## Feature bullets
 
 ```text
-Extraer imágenes públicas de contenedores
-Ejecutar una imagen con un nombre, argumentos y un puerto local
+Elegir entre imágenes iniciales comprobadas o buscar en un registro público
+Extraer y ejecutar un servicio en un solo flujo
+Ejecutar con puertos, valores de entorno, carpetas, volúmenes y una directiva de reinicio
+Guardar la configuración de ejecución como valores preestablecidos
 Iniciar, detener, reiniciar y eliminar contenedores
 Abrir la página web de un contenedor en el explorador
-Seguir los registros de los contenedores, buscar en ellos y guardarlos
-Ver una instantánea del uso de CPU y memoria
+Copiar archivos entre Windows y un contenedor
+Ver qué contenedores están en buen estado
+Seguir los registros de los contenedores, filtrarlos, buscar en ellos y guardarlos
+Ver el uso de CPU y memoria en vivo
 Ver los eventos de la sesión en tiempo real
-Revisar puertos, montajes y redes
-Los valores de las variables de entorno permanecen ocultos hasta que usted los muestre
+Crear redes y volúmenes
 Eliminar imágenes, volúmenes y redes sin usar
+Ver cuánto espacio en disco usan las sesiones y los espacios aislados
 Probar una imagen en un espacio aislado sin red (equipos x64 compatibles)
-Dar a un agente local de programación con IA un espacio aislado mediante MCP
-Aprobar usted mismo cada espacio aislado y cada comando de un agente
-Detener el espacio aislado de un agente con un solo clic
-Revisar el cambio exacto antes de confirmarlo
+Dar a un agente local de programación con IA un espacio aislado y aprobar cada comando
 Sin cuenta y sin telemetría
-Diseño nativo de Windows 11 en modo claro, oscuro o de alto contraste
-Métodos abreviados de teclado y una paleta de comandos (Ctrl+K)
+Diseño nativo de Windows 11 en modo claro, oscuro o de alto contraste, legible con texto al 200 %
 Disponible en inglés, alemán, español, francés y japonés
 Guía del usuario integrada que funciona sin conexión (en inglés)
 ```
