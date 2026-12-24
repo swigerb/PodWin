@@ -3071,8 +3071,8 @@ public sealed class LocalizationTests
             ("ShellUpdateRestartConfirm", "Restart and apply"),
             ("ShellDescriptionContainers", "Inspect containers and logs."),
             ("ShellDescriptionImages", "Inspect images in the connected session."),
-            ("ShellDescriptionVolumes", "Browse volume inventory and details, create volumes, and delete unused volumes in the connected session."),
-            ("ShellDescriptionNetworks", "Inspect and create networks, delete unused ones, and connect containers to them, in the PodWin session."),
+            ("ShellDescriptionVolumes", "Browse volumes, create new ones, and delete unused volumes."),
+            ("ShellDescriptionNetworks", "Create networks and connect containers in the PodWin session."),
             ("ShellDescriptionCompose", "Review PodWin's Compose file support."),
             ("ShellDescriptionEnvironment", "Discovered runtime versions, sessions, and last-known inventory."),
             ("ShellDescriptionSettings", "Appearance, sandbox defaults, updates, and privacy."),
@@ -3466,6 +3466,23 @@ public sealed class LocalizationTests
             StringComparison.Ordinal);
         Assert.DoesNotContain(unqualifiedVolumePhrase, values["ShellDescriptionVolumes"],
             StringComparison.Ordinal);
+    }
+
+    // The page region of a destination (from the end of its description to the status row) has to stay above half of the
+    // 900 x 640 window at 200% text in the pseudo-locale, and every line that the description wraps to takes 33 pixels of it.
+    // The pseudo-locale is 40 percent longer, and its closing run of tildes can't break, so a description of 104 characters
+    // took four lines and left the page exactly half (the hosted run of 5f62352f). A longer English description needs a
+    // measurement of its lines in that run.
+    [Fact]
+    public void ShellDescriptionsAreShortEnoughToLeaveThePageMoreThanHalfOfTheSmallestWindow()
+    {
+        var english = ReadResources(Path.Combine(
+            RepositoryRoot(), "src", "PodWin.App", "Strings", "en-US", "Resources.resw"));
+
+        var descriptions = english.Where(pair => pair.Key.StartsWith("ShellDescription", StringComparison.Ordinal)).ToArray();
+        Assert.NotEmpty(descriptions);
+        foreach (var (key, value) in descriptions)
+            Assert.True(value.Length <= 70, $"{key} has {value.Length} characters: {value}");
     }
 
     [Fact]

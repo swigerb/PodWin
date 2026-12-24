@@ -688,7 +688,7 @@ No containers will be created, started, stopped, or removed. If a step fails, Po
   <data name="SessionEventsAction.AutomationProperties.Name" xml:space="preserve"><value>Watch session events for the exact PodWin session</value></data>
   <data name="SessionEventsDialog.PrimaryButtonText" xml:space="preserve"><value>Start watching</value></data>
   <data name="SessionEventsTitle" xml:space="preserve"><value>Watch session events: {0}</value></data>
-  <data name="SessionEventsConsentExplanation.Text" xml:space="preserve"><value>Start consents to watch future events from this exact Running PodWin session while this dialog is open. Events from before Start are not available.</value></data>
+  <data name="SessionEventsConsentExplanation.Text" xml:space="preserve"><value>Start consents to watch future events from this exact Running PodWin session while this dialog is open. Events from before Start are not available. Pause stops showing events, not reading them.</value></data>
   <data name="SessionEventsSessionLabel.Text" xml:space="preserve"><value>Session</value></data>
   <data name="SessionEventsSessionIdLabel.Text" xml:space="preserve"><value>Session ID</value></data>
   <data name="SessionEventsTimeHeader.Text" xml:space="preserve"><value>Time</value></data>
@@ -772,8 +772,8 @@ No containers will be created, started, stopped, or removed. If a step fails, Po
   <data name="ShellUpdateRestartFailedClose" xml:space="preserve"><value>Close PodWin</value></data>
   <data name="ShellDescriptionContainers" xml:space="preserve"><value>Inspect containers and logs.</value></data>
   <data name="ShellDescriptionImages" xml:space="preserve"><value>Inspect images in the connected session.</value></data>
-  <data name="ShellDescriptionVolumes" xml:space="preserve"><value>Browse volume inventory and details, create volumes, and delete unused volumes in the connected session.</value></data>
-  <data name="ShellDescriptionNetworks" xml:space="preserve"><value>Inspect and create networks, delete unused ones, and connect containers to them, in the PodWin session.</value></data>
+  <data name="ShellDescriptionVolumes" xml:space="preserve"><value>Browse volumes, create new ones, and delete unused volumes.</value></data>
+  <data name="ShellDescriptionNetworks" xml:space="preserve"><value>Create networks and connect containers in the PodWin session.</value></data>
   <data name="ShellDescriptionCompose" xml:space="preserve"><value>Review PodWin's Compose file support.</value></data>
   <data name="ShellDescriptionEnvironment" xml:space="preserve"><value>Discovered runtime versions, sessions, and last-known inventory.</value></data>
   <data name="ShellDescriptionSettings" xml:space="preserve"><value>Appearance, sandbox defaults, updates, and privacy.</value></data>
@@ -1165,7 +1165,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
     <comment>Release notes group title.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>After successful discovery, PodWin shows the informational "Newer than tested" notice when the WSLc client is newer than 3.1.0 or the Windows build is 26100 or later and not reviewed (reviewed builds are 26100, 26200, 26300 and 28000). It never blocks newer WSLc versions or newer Windows builds. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. Host and channel gates apply. PodWin runs on x64 and ARM64 PCs. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin session or owner changes, the dialog marks the watch disconnected and the timeline incomplete. PodWin can manage the PodWin session, pull images and use the Agent Sandbox route. Network list and inspect reads are supported after that session is confirmed Running. PodWin sessions, image pull and Agent Sandboxes need Windows 11 build 26100 or later. On builds 26100 and 26200, PodWin session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300 and later, installed runtimes 3.0.3 or later work for those routes. PodWin is built with WSLc SDK 3.1.0. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. CLI-route reads and image, network and volume removal need WSLc client 3.0.3 or later.</value>
+    <value>After successful discovery, PodWin shows the informational "Newer than tested" notice when the WSLc client is newer than 3.1.0 or the Windows build is 26100 or later and not reviewed (reviewed builds are 26100, 26200, 26300 and 28000). It never blocks newer WSLc versions or newer Windows builds. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. Host and channel gates apply. PodWin runs on x64 and ARM64 PCs. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin session after consent. Live usage is a separate switch in that dialog. It is off by default, asks its own consent, and repeats the same read about every 2 or 5 seconds only until you stop it, close the dialog, minimize the window, change the session or give no input for 10 minutes, or until a reading fails; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin session or owner changes, the dialog marks the watch disconnected and the timeline incomplete. PodWin can manage the PodWin session, pull images and use the Agent Sandbox route. Network list and inspect reads are supported after that session is confirmed Running. PodWin sessions, image pull and Agent Sandboxes need Windows 11 build 26100 or later. On builds 26100 and 26200, PodWin session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300 and later, installed runtimes 3.0.3 or later work for those routes. PodWin is built with WSLc SDK 3.1.0. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. CLI-route reads and image, network and volume removal need WSLc client 3.0.3 or later.</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
     <value>Missing, malformed or older WSLc versions</value>
@@ -1434,6 +1434,15 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerLogsTextFileType" xml:space="preserve"><value>Text file</value></data>
   <data name="ContainerLogsStdoutLabel" xml:space="preserve"><value>stdout</value></data>
   <data name="ContainerLogsStderrLabel" xml:space="preserve"><value>stderr</value></data>
+  <data name="ContainerLogsFilterLabel.Text" xml:space="preserve"><value>Show</value></data>
+  <data name="ContainerLogsStreamToggleName" xml:space="preserve"><value>Show {0} lines</value><comment>Accessible name of a stream toggle. {0} is the stream label shown on the toggle, such as stdout.</comment></data>
+  <data name="ContainerLogsStreamLastNote" xml:space="preserve"><value>One stream always stays on.</value></data>
+  <data name="ContainerLogsFilterEmptyStdout" xml:space="preserve"><value>No stdout lines so far. Show stderr to see the other lines.</value></data>
+  <data name="ContainerLogsFilterEmptyStderr" xml:space="preserve"><value>No stderr lines so far. A container that runs with a terminal (TTY) sends everything to stdout. Show stdout to see those lines.</value></data>
+  <data name="ContainerLogsCopyFilteredText" xml:space="preserve"><value>Copy filtered</value></data>
+  <data name="ContainerLogsSaveFilteredText" xml:space="preserve"><value>Save filtered</value></data>
+  <data name="ContainerLogsCopyFilteredName" xml:space="preserve"><value>Copy filtered logs</value></data>
+  <data name="ContainerLogsSaveFilteredName" xml:space="preserve"><value>Save filtered logs to a file</value></data>
   <data name="ContainerLogsStateIdle" xml:space="preserve"><value>Idle</value></data>
   <data name="ContainerLogsStateReading" xml:space="preserve"><value>Following logs</value></data>
   <data name="ContainerLogsStateCompleted" xml:space="preserve"><value>Log stream ended</value></data>
@@ -1478,6 +1487,30 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ResourceUsageConsentExplanation" xml:space="preserve"><value>PodWin will take one finite CPU and memory snapshot from running containers in this exact PodWin session. It will not start monitoring or poll automatically.</value></data>
   <data name="ResourceUsageConsentConfirm" xml:space="preserve"><value>Read snapshot</value></data>
   <data name="ResourceUsageCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ResourceUsageLiveConsentTitle" xml:space="preserve"><value>Turn on live usage for '{0}' (ID {1})?</value></data>
+  <data name="ResourceUsageLiveIntervalLabel" xml:space="preserve"><value>Interval</value></data>
+  <data name="ResourceUsageLiveIntervalOption" xml:space="preserve"><value>About every {0} seconds</value></data>
+  <data name="ResourceUsageLiveConsentExplanation" xml:space="preserve"><value>PodWin will read CPU and memory of every running container in this exact PodWin session about every {0} seconds until you stop it. Each reading uses CPU and can keep the session's VM awake. Live usage also stops when you close the Resource usage dialog, when the window is minimized, when a reading fails, when the session changes or ends, and after {1} minutes without input. Your choice of interval is remembered while PodWin runs. This confirmation is not.</value></data>
+  <data name="ResourceUsageLiveConsentConfirm" xml:space="preserve"><value>Start live usage</value></data>
+  <data name="ResourceUsageLiveStarted" xml:space="preserve"><value>Live usage is on. PodWin reads about every {0} seconds until you stop it.</value></data>
+  <data name="ResourceUsageLiveResumed" xml:space="preserve"><value>Live usage resumed. PodWin reads about every {0} seconds.</value></data>
+  <data name="ResourceUsageLivePaused" xml:space="preserve"><value>Live usage is paused. PodWin does not read until you resume.</value></data>
+  <data name="ResourceUsageLiveStoppedPerson" xml:space="preserve"><value>Live usage is off. PodWin reads again only when you ask.</value></data>
+  <data name="ResourceUsageLiveStoppedDialogClosed" xml:space="preserve"><value>Live usage stopped because the dialog was closed. Turn it on again to continue.</value></data>
+  <data name="ResourceUsageLiveStoppedMinimized" xml:space="preserve"><value>Live usage stopped because the window was minimized. Turn it on again to continue.</value></data>
+  <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve"><value>Live usage stopped because the session changed, ended or is no longer confirmed running. Close this dialog, use the session button in the title bar to connect or check the session, then choose Read resource usage again.</value></data>
+  <data name="ResourceUsageLiveStoppedFailed" xml:space="preserve"><value>Live usage stopped because a reading failed. Any values shown are old. Close this dialog, use the session button in the title bar to check the session, then choose Read resource usage and turn live usage on again.</value></data>
+  <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve"><value>Live usage stopped after {0} minutes without input. Turn it on again to continue.</value></data>
+  <data name="ResourceUsageLiveRefreshOff" xml:space="preserve"><value>Refresh is off while live usage is on. Turn live usage off to take a snapshot.</value></data>
+  <data name="ResourceUsageLiveLockNote" xml:space="preserve"><value>The interval and Refresh are off while live usage is on. Turn it off to change them.</value></data>
+  <data name="ResourceUsageLiveBusyNote" xml:space="preserve"><value>PodWin is busy with another operation, so it skips this reading.</value></data>
+  <data name="ResourceUsageLivePause" xml:space="preserve"><value>Pause</value></data>
+  <data name="ResourceUsageLiveResume" xml:space="preserve"><value>Resume</value></data>
+  <data name="ResourceUsageLiveRowName" xml:space="preserve"><value>{0}, container ID {1}</value><comment>Accessible name of a live usage row. It has no values, because a name that changed with every reading would be announced again. {0} is the container name, {1} is the container ID.</comment></data>
+  <data name="ResourceUsageChartCpuLabel" xml:space="preserve"><value>CPU</value></data>
+  <data name="ResourceUsageChartMemoryLabel" xml:space="preserve"><value>Memory</value></data>
+  <data name="ResourceUsageChartText" xml:space="preserve"><value>{0}: now {1}, lowest {2}, highest {3}. Scale 0 to {4}. Readings shown: {5}.</value><comment>Text of a usage chart. {0} is CPU or Memory, {1} is the newest value, {2} the lowest, {3} the highest, {4} the top of the scale, {5} the number of readings the chart shows.</comment></data>
+  <data name="ResourceUsageChartNoValues" xml:space="preserve"><value>{0}: not reported. Readings shown: {1}.</value><comment>{0} is CPU or Memory, {1} is the number of readings the chart shows.</comment></data>
   <data name="ContainerResourceUsageDialog.Title" xml:space="preserve"><value>Resource usage</value></data>
   <data name="ContainerResourceUsageStale.Title" xml:space="preserve"><value>Stale snapshot</value></data>
   <data name="ContainerResourceUsageStale.Message" xml:space="preserve"><value>Previous values are not current. Refresh requires a new confirmation for the exact PodWin session.</value></data>
@@ -1492,6 +1525,13 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerResourceUsageCopySnapshot.AutomationProperties.Name" xml:space="preserve"><value>Copy snapshot of resource usage</value></data>
   <data name="ContainerResourceUsageClose.Content" xml:space="preserve"><value>Close</value></data>
   <data name="ContainerResourceUsageClose.AutomationProperties.Name" xml:space="preserve"><value>Close resource usage</value></data>
+  <data name="ContainerResourceUsageLive.Header" xml:space="preserve"><value>Live usage</value></data>
+  <data name="ContainerResourceUsageLive.AutomationProperties.Name" xml:space="preserve"><value>Live usage</value></data>
+  <data name="ContainerResourceUsageInterval.Header" xml:space="preserve"><value>Interval</value></data>
+  <data name="ContainerResourceUsageInterval.AutomationProperties.Name" xml:space="preserve"><value>Live usage interval</value></data>
+  <data name="ContainerResourceUsageLiveOld.Title" xml:space="preserve"><value>Old values</value></data>
+  <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve"><value>These values are from an earlier reading. Read again to update them.</value></data>
+  <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve"><value>Live resource usage by container</value></data>
   <data name="ContainerOnlyRunning.Content" xml:space="preserve"><value>Running only</value></data>
   <data name="ContainerOnlyRunning.AutomationProperties.Name" xml:space="preserve"><value>Running only</value></data>
   <data name="ContainerSort.PlaceholderText" xml:space="preserve"><value>Sort: Name (A-Z)</value></data>
@@ -1872,6 +1912,16 @@ Metadata:
   <data name="ContainersRowActionName" xml:space="preserve"><value>More read-only actions for {0}, container ID {1}</value></data>
   <data name="ContainersRowDetailsName" xml:space="preserve"><value>Details for {0}, container ID {1}</value></data>
   <data name="SessionEventsRowAccessibleName" xml:space="preserve"><value>{0}, {1} {2}, {3}</value><comment>Accessible name of a session event row. {0} is the local time, {1} is the resource type, {2} is the action, {3} is the short identifier.</comment></data>
+  <data name="SessionEventsPause" xml:space="preserve"><value>Pause</value></data>
+  <data name="SessionEventsResume" xml:space="preserve"><value>Resume</value></data>
+  <data name="SessionEventsResumeNew" xml:space="preserve"><value>Resume ({0:N0} new)</value><comment>Label of the Resume button while events are paused. {0} is the number of events that arrived since the pause.</comment></data>
+  <data name="SessionEventsPauseHelp" xml:space="preserve"><value>Pause stops showing events. PodWin keeps reading and counts the new ones.</value></data>
+  <data name="SessionEventsPausedStatus" xml:space="preserve"><value>Paused. PodWin keeps reading and counts new events.</value></data>
+  <data name="SessionEventsPausedEmpty" xml:space="preserve"><value>Paused. New events appear when you resume.</value></data>
+  <data name="SessionEventsPausedDropped" xml:space="preserve"><value>{0:N0} new events were dropped. The list holds the {1} most recent events.</value><comment>{0} is the number of events dropped during the pause, {1} is the number of events the list holds.</comment></data>
+  <data name="SessionEventsPausedDroppedOne" xml:space="preserve"><value>1 new event was dropped. The list holds the {0} most recent events.</value><comment>{0} is the number of events the list holds.</comment></data>
+  <data name="SessionEventsPausedCount" xml:space="preserve"><value>{0:N0} new events since you paused.</value><comment>Description of the Resume button. {0} is the number of events that arrived since the pause.</comment></data>
+  <data name="SessionEventsPausedCountOne" xml:space="preserve"><value>1 new event since you paused.</value></data>
   <data name="ContainersRowAccessibleName" xml:space="preserve"><value>{0}, {1}, {2}, image {3}</value><comment>Accessible name of a container row. {0} is the name, {1} is the state, {2} is the status, {3} is the image.</comment></data>
   <data name="ContainersRowAccessibleNameStale" xml:space="preserve"><value>{0}, {1}, {2}, image {3}, last-known snapshot; stale</value><comment>Accessible name of a container row when its state may no longer be current. {0} is the name, {1} is the state, {2} is the status, {3} is the image.</comment></data>
   <data name="ContainersRowSummary" xml:space="preserve"><value>{0} · {1}</value></data>

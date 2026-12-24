@@ -103,8 +103,8 @@ $fake = $types -ccontains 'NativeSmokeRuntime'
 if ($Mode -eq 'Production') {
     if ($fake) { throw 'Test-only runtime found in production payload.' }
     foreach ($type in 'NativeSmokeSandboxServices', 'NativeSmokeStartup', 'NativeSmokeStartupTaskSource',
-        'NativeSmokeStartupTask', 'NativeSmokeCrashPreview', 'NativeSmokeImagePicker', 'NativeSmokeRegistries',
-        'NativeSmokeSearchRegistry', 'NativeSmokeDockerHub') {
+        'NativeSmokeStartupTask', 'NativeSmokeCrashPreview', 'NativeSmokeCrashRecord', 'NativeSmokeImagePicker',
+        'NativeSmokeRegistries', 'NativeSmokeSearchRegistry', 'NativeSmokeDockerHub') {
         if ($types -ccontains $type) { throw "Test-only smoke type found in production payload: $type" }
     }
     if ($userStringMarkerFound) {

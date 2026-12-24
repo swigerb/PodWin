@@ -9,70 +9,30 @@
                   HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
                   VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
         <Grid HorizontalAlignment="Stretch">
-            <VisualStateManager.VisualStateGroups>
-                <VisualStateGroup x:Name="ConnectionLayoutStates">
-                    <VisualState x:Name="NarrowConnection">
-                        <VisualState.Setters>
-                            <Setter Target="AgentConnectionHeading.(Grid.ColumnSpan)" Value="2" />
-                            <Setter Target="AgentConnectionHeading.HorizontalAlignment" Value="Stretch" />
-                            <Setter Target="AgentMcpBadgeContainer.(Grid.Row)" Value="1" />
-                            <Setter Target="AgentMcpBadgeContainer.(Grid.Column)" Value="0" />
-                            <Setter Target="AgentMcpBadgeContainer.(Grid.ColumnSpan)" Value="2" />
-                            <Setter Target="AgentConnectionActions.(Grid.Row)" Value="1" />
-                            <Setter Target="AgentConnectionActions.(Grid.Column)" Value="0" />
-                            <Setter Target="AgentConnectionActions.(Grid.ColumnSpan)" Value="2" />
-                            <Setter Target="AgentConnectionActions.HorizontalAlignment" Value="Left" />
-                        </VisualState.Setters>
-                    </VisualState>
-                    <VisualState x:Name="WideConnection">
-                        <VisualState.Setters>
-                            <Setter Target="AgentConnectionHeading.(Grid.ColumnSpan)" Value="1" />
-                            <Setter Target="AgentConnectionHeading.HorizontalAlignment" Value="Stretch" />
-                            <Setter Target="AgentMcpBadgeContainer.(Grid.Row)" Value="0" />
-                            <Setter Target="AgentMcpBadgeContainer.(Grid.Column)" Value="1" />
-                            <Setter Target="AgentMcpBadgeContainer.(Grid.ColumnSpan)" Value="1" />
-                            <Setter Target="AgentConnectionActions.(Grid.Row)" Value="0" />
-                            <Setter Target="AgentConnectionActions.(Grid.Column)" Value="1" />
-                            <Setter Target="AgentConnectionActions.(Grid.ColumnSpan)" Value="1" />
-                            <Setter Target="AgentConnectionActions.HorizontalAlignment" Value="Right" />
-                        </VisualState.Setters>
-                    </VisualState>
-                </VisualStateGroup>
-            </VisualStateManager.VisualStateGroups>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MaxWidth="{StaticResource PodWinReadingMaxWidth}" />
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0" Style="{StaticResource PodWinReadingLayoutStyle}">
-                <Border x:Name="AgentConnectionCard" Style="{StaticResource PodWinCardStyle}">
+                <Border Style="{StaticResource PodWinCardStyle}">
                     <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
-                        <Grid x:Name="AgentConnectionHeader" ColumnDefinitions="*,Auto"
-                              ColumnSpacing="{StaticResource PodWinSpaceMedium}"
-                              RowSpacing="{StaticResource PodWinSpaceSmall}">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <Grid x:Name="AgentConnectionHeading" ColumnDefinitions="Auto,*"
-                                  ColumnSpacing="{StaticResource PodWinSpaceSmall}" VerticalAlignment="Center">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-                                <TextBlock x:Uid="AgentSandboxesConnectionHeading"
-                                           AutomationProperties.AutomationId="AgentSandboxesPageReady"
-                                           Style="{StaticResource PodWinSectionTitleStyle}" VerticalAlignment="Center" />
-                                <Border x:Name="AgentMcpBadgeContainer" Grid.Column="1"
-                                        Style="{StaticResource PodWinPillStyle}" HorizontalAlignment="Left">
+                        <!-- The heading, the status and the action stand in one row. Each keeps its natural width, so none of
+                             them is squeezed by another at large text or in a long language: what doesn't fit moves to the next
+                             line. The action stays at the end of the row when it shares it. -->
+                        <controls:WrapRow x:Name="AgentConnectionHeader"
+                                          ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                                          RowSpacing="{StaticResource PodWinSpaceSmall}">
+                            <TextBlock x:Uid="AgentSandboxesConnectionHeading"
+                                       AutomationProperties.AutomationId="AgentSandboxesPageReady"
+                                       Style="{StaticResource PodWinSectionTitleStyle}" VerticalAlignment="Center" />
+                            <Border x:Name="AgentMcpBadgeContainer" Style="{StaticResource PodWinPillStyle}">
                                 <TextBlock Text="{x:Bind ViewModel.McpBadgeText, Mode=OneWay}"
-                                           Style="{StaticResource CaptionTextBlockStyle}"
-                                           MaxLines="1" TextTrimming="CharacterEllipsis"
-                                           ToolTipService.ToolTip="{x:Bind ViewModel.McpBadgeText, Mode=OneWay}"
+                                           Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
                                            AutomationProperties.AutomationId="AgentMcpBadge"
                                            controls:LiveText.Announces="Polite" />
-                                </Border>
-                            </Grid>
-                            <StackPanel x:Name="AgentConnectionActions" Grid.Column="1" Orientation="Horizontal"
-                                        Spacing="{StaticResource PodWinSpaceSmall}" VerticalAlignment="Center">
+                            </Border>
+                            <StackPanel x:Name="AgentConnectionActions" controls:WrapRow.AlignEnd="True"
+                                        Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}"
+                                        VerticalAlignment="Center">
                                 <Button Command="{x:Bind ViewModel.EnableCommand}"
                                         Style="{StaticResource AccentButtonStyle}"
                                         Visibility="{x:Bind ViewModel.IsEnableActionVisible, Mode=OneWay}"
@@ -86,14 +46,15 @@
                                         ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
                                         AutomationProperties.AutomationId="AgentMcpDisable" />
                             </StackPanel>
-                        </Grid>
+                        </controls:WrapRow>
                         <InfoBar x:Uid="AgentMcpStateInfo" IsOpen="{x:Bind ViewModel.IsStatusInfoVisible, Mode=OneWay}" IsClosable="False"
                                  AutomationProperties.AutomationId="AgentMcpState"
                                  Title="{x:Bind ViewModel.McpStateTitle, Mode=OneWay}"
                                  Message="{x:Bind ViewModel.HostStatus, Mode=OneWay}"
                                  AutomationProperties.Name="{x:Bind ViewModel.McpStateTitle, Mode=OneWay}"
                                  Severity="{x:Bind local:AgentSandboxesPage.McpSeverity(ViewModel.McpState, ViewModel.RuntimeAvailability), Mode=OneWay}" />
-                        <InfoBar IsOpen="{x:Bind ViewModel.IsEarlierConfigurationsVisible, Mode=TwoWay}" IsClosable="True"
+                        <InfoBar x:Name="EarlierConfigurationsNotice"
+                                 IsOpen="{x:Bind ViewModel.IsEarlierConfigurationsVisible, Mode=TwoWay}" IsClosable="True"
                                  AutomationProperties.AutomationId="AgentMcpEarlierConfigurations"
                                  Title="{x:Bind ViewModel.EarlierConfigurationsTitle}"
                                  Message="{x:Bind ViewModel.EarlierConfigurationsMessage, Mode=OneWay}"

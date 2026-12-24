@@ -427,8 +427,7 @@ public sealed partial class AgentSandboxesViewModel(
             var current = settings.CurrentAgentSandboxes;
             await settings.SetAgentSandboxSettingsAsync(current.WithEnabled(enabled), token);
             UpdateHost();
-            SetLastAction(Join(settings.Notice ?? strings.GetString("AgentSandboxesPreferenceSaved"),
-                enabled ? EarlierConfigurationsSaid : ""));
+            SetLastAction(settings.Notice ?? strings.GetString("AgentSandboxesPreferenceSaved"));
         }
         catch (Exception ex)
         {

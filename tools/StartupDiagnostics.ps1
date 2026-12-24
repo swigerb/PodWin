@@ -116,7 +116,13 @@ function Get-NativeSmokeExitFailureText($Failure, $Process) {
     catch { }
     $reason = [string] $Failure.Exception.Message
     if (-not $reason.StartsWith('Native smoke ', [StringComparison]::Ordinal)) { $reason = $Failure.Exception.GetType().Name }
-    "NativeSmokeExitFailure; Reason=$reason; HasExited=$hasExited; ExitCode=$code"
+    $text = "NativeSmokeExitFailure; Reason=$reason; HasExited=$hasExited; ExitCode=$code"
+    # A crash at close leaves its record too. The line names the exception type and its HRESULT, and nothing else of it.
+    if (Get-Command Get-PodWinCrashRecord -CommandType Function -ErrorAction SilentlyContinue) {
+        $crash = [regex]::Match([string] (Get-PodWinCrashRecord), 'Type=(?<type>[^;\r\n]+); HResult=(?<hresult>0x[0-9A-Fa-f]{8})')
+        if ($crash.Success) { $text += "; PodWinCrash=$($crash.Groups['type'].Value)/$($crash.Groups['hresult'].Value)" }
+    }
+    $text
 }
 
 # The reveal of a result runs for 1.5 seconds after the result appears. A close in that time is the worst moment for a

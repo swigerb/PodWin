@@ -621,7 +621,7 @@ public sealed class AgentSandboxesViewModelTests
         Assert.Equal(pseudo["AgentSandboxesListenerNotAuthorized"], vm.LastAction);
         dialogs.Accept = true;
         await vm.SetMcpEnabledAsync(true, CancellationToken.None);
-        Assert.Equal(pseudo["AgentSandboxesPreferenceSaved"] + " " + pseudo["McpEarlierConfigurationsLaunch"], vm.LastAction);
+        Assert.Equal(pseudo["AgentSandboxesPreferenceSaved"], vm.LastAction);
     }
 
     [Theory]
