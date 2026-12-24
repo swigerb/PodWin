@@ -95,14 +95,40 @@ public sealed class HumanSandboxTrialProbeReviewTests
                      "AutomationProperties.SetName(probes, header);", "\"HumanSandboxTrialProbe\"",
                      "HumanSandboxTrialText.ProbeChoice(strings, option.Probe!)",
                      // A choice is long at 200 percent text, so it wraps: neither the choice on screen nor one in the list is cut off.
-                     "ItemTemplate = (DataTemplate)XamlReader.Load(wrappingChoiceXaml),", "TextWrapping=\"Wrap\"",
+                     // The template is markup of the design resources, which the build checks.
+                     "ItemTemplate = (DataTemplate)Application.Current.Resources[wrappedChoiceTemplateKey],",
+                     "private const string wrappedChoiceTemplateKey = \"PodWinWrappedChoiceItemTemplate\";",
                      "if (choice.TrySelect(probes.SelectedIndex))",
                      "panel.Show(choice.Current.Confirmation);", "dialog.Content = panel;"
                  })
             Assert.Contains(expected, source, StringComparison.Ordinal);
-        // Nothing that a person types can reach the command: the control only picks one of the offered proposals.
-        foreach (var forbidden in new[] { "TextBox", "IsEditable", "AutoSuggestBox", "TextChanged", "RichEditBox", "PasswordBox" })
+        // Nothing that a person types can reach the command: the control only picks one of the offered proposals. And no markup is
+        // parsed when the review opens: it would fail only when somebody opens it.
+        foreach (var forbidden in new[]
+                 {
+                     "TextBox", "IsEditable", "AutoSuggestBox", "TextChanged", "RichEditBox", "PasswordBox", "XamlReader", "Markup;"
+                 })
             Assert.DoesNotContain(forbidden, source, StringComparison.Ordinal);
+    }
+
+    // The list's template is markup in the design resources, so a missing or changed template fails the build or this test and
+    // not a person who opens the review.
+    [Fact]
+    public void TheListOfTheReviewWrapsItsChoicesWithATemplateOfTheDesignResources()
+    {
+        XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var resources = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\Styles\DesignResources.xaml"));
+
+        var template = Assert.Single(resources.Descendants(presentation + "DataTemplate"),
+            element => (string?)element.Attribute(xaml + "Key") == "PodWinWrappedChoiceItemTemplate");
+        var text = Assert.Single(template.Elements());
+
+        Assert.Equal(presentation + "TextBlock", text.Name);
+        Assert.Equal("{Binding}", (string?)text.Attribute("Text"));
+        Assert.Equal("Wrap", (string?)text.Attribute("TextWrapping"));
+        Assert.Contains("\"PodWinWrappedChoiceItemTemplate\"",
+            SourceTree.Read(@"src\PodWin.App\HumanSandboxTrialReview.cs"), StringComparison.Ordinal);
     }
 
     [Theory, MemberData(nameof(Locales))]
