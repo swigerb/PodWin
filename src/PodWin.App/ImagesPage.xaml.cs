@@ -24,6 +24,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
     private readonly FocusRestoration pullFocus = new();
     private readonly ImagesControlsCapState imagesControlsCap = new();
     private readonly InventoryRows rows;
+    private readonly RefreshPlaceKeeper refreshPlace;
     public ImagesViewModel ViewModel { get; private set; } = null!;
     public SessionSwitchViewModel SessionSwitch { get; private set; } = null!;
     public bool ShowsImagePull { get; private set; }
@@ -58,6 +59,9 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         InventoryColumnHeaders.Attach(ImageInventoryHeader, ImageList);
         rows = new(ImageInventoryHeader, ImageList, InventoryRowLayout.ImagesColumnsWidth,
             item => InventoryRowIdentity.For((ImageListItem)item, pages.Strings));
+        // Images keep their place only when a refresh brings the same rows, as Volumes and Networks do.
+        refreshPlace = new(this, ImageList, item => InventoryRowIdentity.KeyOf((ImageListItem)item),
+            RefreshRowsPolicy.SameRowsOnly);
         // Rows settle first, because stacked rows leave more of the page to the controls.
         ImagesLayout.SizeChanged += (_, _) => UpdateImagesControlsCap();
         // An open result takes the room that it needs, so the cap follows it as it opens, closes and wraps. A result that
@@ -67,16 +71,26 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         // The toolbar wraps with the width of the page and the length of the labels, so the line of the Pull and Load buttons
         // is not always its last one.
         ImagesOutcomeBar.RevealButtons = [ImagesPullOpenButton, ImagesLoadOpenButton];
-        ImagesOutcomeBar.SizeChanged += (_, _) => UpdateImagesControlsCap();
-        // The toolbar above an open result wraps with the width of the page, the length of its labels and the style of its
-        // buttons. When it grows, the result moves down without changing size, and the room that the controls need goes
-        // with it.
-        ImagesToolbar.SizeChanged += (_, _) => UpdateImagesControlsCap();
+        // Everything above the list is one stack: the toolbar, which wraps with the width of the page, the length of its labels
+        // and the style of its buttons, the bar that tells that the session changed, and the result. When any of them opens,
+        // closes, wraps or grows, the result moves or changes size, and the room that the controls need goes with it. So the
+        // cap follows the stack, and a result whose reveal already ran out is brought into view again.
+        ImagesControlsStack.SizeChanged += (_, _) =>
+        {
+            UpdateImagesControlsCap();
+            ImagesOutcomeBar.Reframe();
+        };
         ImagesOutcomeBar.ResultChanged += (_, _) =>
         {
             ImagesOutcomeBar.UpdateLayout();
             UpdateImagesControlsCap();
         };
+        // The cap that the page gives its controls changes after the reveal of a result ran out: a result that opens in a
+        // layout that is not final, a toolbar that wraps, a window that resizes. The reveal looked at the layout before. So
+        // the result is brought into view again whenever its room changes, and when the page is back with its viewer at the
+        // start, unless the person took over.
+        ImagesOutcomeBar.ReframesResult = true;
+        ImagesControlsViewport.SizeChanged += (_, _) => ImagesOutcomeBar.Reframe();
     }
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -135,15 +149,56 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
     // For the smoke harness: where the page split its height between the controls and the list. Cap is what the controls
     // got, Usual what they get with no result open at this height, and Result whether one is open. After a result has
     // closed the two have to be the same. Room is one whole stacked row with the gap above it, and Floor half of that: what
-    // the list keeps, by the rule on ImagesVerticalBudget.
+    // the list keeps, by the rule on ImagesVerticalBudget. Viewer, Port, Extent and Offset are what the viewer of the controls
+    // measured for itself: its own height, the height of what it shows, its content and where it is scrolled. Clips says
+    // for each parent up to the page its type, its height, the height of its Clip and how far the bottom of the viewer
+    // reaches past it. A run that fails prints them, so that it says whether the viewer is laid out taller than what shows.
     private void PublishSplit()
     {
+        if (!viewerWatched)
+        {
+            viewerWatched = true;
+            ImagesControlsViewport.SizeChanged += (_, _) => PublishSplit();
+            ImagesControlsViewport.ViewChanged += (_, args) =>
+            {
+                if (!args.IsIntermediate)
+                    PublishSplit();
+            };
+        }
         var usual = ImagesVerticalBudget.ControlCap(ImagesLayout.ActualHeight, uiSettings.TextScaleFactor, rows.IsStacked);
         var room = ImagesVerticalBudget.ListRoom(uiSettings.TextScaleFactor, rows.IsStacked);
         var floor = ImagesVerticalBudget.ListRoomAtFloor(uiSettings.TextScaleFactor, rows.IsStacked);
         var result = ImagesOutcomeBar.Visibility == Visibility.Visible ? "open" : "closed";
         AutomationProperties.SetItemStatus(ImagesLayout, FormattableString.Invariant(
-            $"NativeSmokeImagesSplit;Cap={ImagesControlsViewport.MaxHeight};Usual={usual};Host={ImagesLayout.ActualHeight};Room={room};Floor={floor};Result={result}"));
+            $"NativeSmokeImagesSplit;Cap={ImagesControlsViewport.MaxHeight};Usual={usual};Host={ImagesLayout.ActualHeight};Room={room};Floor={floor};Result={result};Viewer={ImagesControlsViewport.ActualHeight};Port={ImagesControlsViewport.ViewportHeight};Extent={ImagesControlsViewport.ExtentHeight};Offset={ImagesControlsViewport.VerticalOffset};Clips={ViewerClips()}"));
+    }
+
+    private bool viewerWatched;
+
+    private string ViewerClips()
+    {
+        try
+        {
+            var clips = new List<string>();
+            for (var node = VisualTreeHelper.GetParent(ImagesControlsViewport); node is not null; node = VisualTreeHelper.GetParent(node))
+            {
+                if (node is not FrameworkElement parent)
+                    continue;
+                var past = ImagesControlsViewport.TransformToVisual(parent)
+                    .TransformPoint(new Windows.Foundation.Point(0, ImagesControlsViewport.ActualHeight)).Y - parent.ActualHeight;
+                var clip = parent.Clip is { } geometry
+                    ? geometry.Rect.Height.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)
+                    : "none";
+                clips.Add(FormattableString.Invariant($"{(parent.Name.Length > 0 ? parent.Name : "-")}:{parent.ActualHeight:0.#}:{clip}:{past:0.#}"));
+                if (parent is Page)
+                    break;
+            }
+            return string.Join('|', clips);
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            return "unknown";
+        }
     }
 #endif
 
@@ -256,8 +311,9 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
 
     public Task ExecuteAsync() =>
         // The person asked for this read, so the lines that report it say it even when it reads the same as the last one,
-        // for as long as the request lasts.
-        LiveText.Confirming(pages.RefreshAsync, ImagesInventoryStatusLine, ImagesPullInventoryStatusLine);
+        // for as long as the request lasts. The list is looked at first, and put back when the read brought the same rows.
+        LiveText.Confirming(
+            () => refreshPlace.KeepAsync(pages.RefreshAsync), ImagesInventoryStatusLine, ImagesPullInventoryStatusLine);
     internal void FocusPaletteResult(ImageListItem image)
     {
         ViewModel.SearchForPaletteResult(image);
@@ -472,7 +528,10 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         if (sender is not MenuFlyoutItem { Tag: ImageListItem row } ||
             !ViewModel.CanUseIdentity(row))
             return;
-        if (trialResult.CanStop)
+        // The last trial's sandbox may have stopped by itself when its lifetime ended, so the registry is asked first. A sandbox
+        // that is stopping or stopped is not live: the trial then says what holds the slot before it shows its review.
+        await trialResult.RefreshAsync(CancellationToken.None);
+        if (trialResult.IsRunning)
         {
             LiveText.Say(ImagesActionStatus, pages.Strings.GetString("ImagesTrialResultStillLive"));
             UpdateTrialResultAffordance();

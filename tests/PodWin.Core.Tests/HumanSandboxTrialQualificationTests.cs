@@ -99,22 +99,29 @@ public sealed class HumanSandboxTrialQualificationTests
         Assert.Equal(EnvironmentCapabilityReason.ChannelNotSupported, unsupportedChannel.Evaluate()!.Reason);
     }
 
-    // #302: the ARM64 and newer-build enablement must not widen the human sandbox trial.
+    // The trial stays off on ARM64 whatever the build, because the table has no ARM64 row. An x64 build from the oldest row on is
+    // on, between the rows and newer, because the owner's rule lets a newer Windows build run like a newer WSLc version.
+    // HumanSandboxTrialGateTests holds every row.
     [Theory]
-    [InlineData(RuntimeArchitecture.Arm64, 26300)]
-    [InlineData(RuntimeArchitecture.Arm64, 28000)]
-    [InlineData(RuntimeArchitecture.X64, 28000)]
-    [InlineData(RuntimeArchitecture.X64, 26400)]
-    [InlineData(RuntimeArchitecture.X64, 28100)]
-    public void TrialStaysX64AndLimitedToTheOriginallyReviewedBuilds(RuntimeArchitecture architecture, int build)
+    [InlineData(RuntimeArchitecture.Arm64, 26300, false)]
+    [InlineData(RuntimeArchitecture.Arm64, 28000, false)]
+    [InlineData(RuntimeArchitecture.X64, 26000, false)]
+    [InlineData(RuntimeArchitecture.X64, 26120, true)]
+    [InlineData(RuntimeArchitecture.X64, 26220, true)]
+    [InlineData(RuntimeArchitecture.X64, 28000, true)]
+    [InlineData(RuntimeArchitecture.X64, 26400, true)]
+    [InlineData(RuntimeArchitecture.X64, 28100, true)]
+    public void TrialStaysOffOnArm64AndAllowsAnX64BuildFromTheOldestRowOn(
+        RuntimeArchitecture architecture, int build, bool qualified)
     {
         foreach (var store in new[] { false, true })
         {
             var provider = new DiscoveredHumanSandboxTrialAvailability(
                 () => new RuntimeEnvironment("3.0.5", "3.0.5", []), Observed(store), WslcSdk.PackageVersion, build,
                 architecture, RuntimeChannelOf(store), true);
-            Assert.False(HumanSandboxTrialQualification.IsQualified(provider));
-            Assert.Equal(EnvironmentCapabilityReason.HostNotQualified, provider.Evaluate()!.Reason);
+            Assert.Equal(qualified, HumanSandboxTrialQualification.IsQualified(provider));
+            if (!qualified)
+                Assert.Equal(EnvironmentCapabilityReason.HostNotQualified, provider.Evaluate()!.Reason);
         }
     }
 

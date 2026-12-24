@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
 
@@ -13,9 +15,11 @@ public sealed class TranslatedConsentAndAllowlistTests
 
     private static readonly string[] extraKeys = ["SessionLaunchNotQualified", "SensitiveValueRedacted"];
 
-    // Cognates that are legitimately spelled like the English source.
+    // Cognates that are legitimately spelled like the English source. German and Spanish join a name and a command with
+    // the same colon and one space.
     private static readonly HashSet<(string Locale, string Key)> identicalAllowed =
-        [("fr-FR", "SandboxDestinationFieldDestination")];
+        [("fr-FR", "SandboxDestinationFieldDestination"), ("de-DE", "HumanSandboxTrialProbeChoice"),
+            ("es-ES", "HumanSandboxTrialProbeChoice")];
 
     private static readonly string[] technicalTokens =
     [
@@ -26,6 +30,8 @@ public sealed class TranslatedConsentAndAllowlistTests
     private static readonly string[] allLocales = ["de-DE", "es-ES", "fr-FR", "ja-JP"];
 
     public static TheoryData<string> Locales => ["de-DE", "es-ES", "fr-FR", "ja-JP"];
+
+    public static TheoryData<string> AllLocales => ["en-US", "de-DE", "es-ES", "fr-FR", "ja-JP"];
 
     // Negation or limiting words each safety string keeps, per locale (de, es, fr, ja). A reviewed
     // translation that legitimately changes the count must update this table deliberately.
@@ -76,11 +82,11 @@ public sealed class TranslatedConsentAndAllowlistTests
         var english = Load("en-US");
         var translated = Load(locale);
         var keys = ScopeKeys(english);
-        // 121 before #344, which adds SandboxDestinationsRunningNote.Text. The second version adds
-        // SandboxDestinationErrorFullSaved, for a list that is full because of the typed list that is kept. The third adds
+        // 133 with the keys of the other work that reached dev (121 before it). #344 adds three on top: SandboxDestinationsRunningNote.Text,
+        // SandboxDestinationErrorFullSaved, for a list that is full because of the typed list that is kept, and
         // SandboxDestinationErrorFullSavedCustom, the same message while Custom Approved Hosts is in force, when the way out
         // is not the same.
-        Assert.Equal(124, keys.Length);
+        Assert.Equal(136, keys.Length);
 
         var missing = keys.Where(key => !translated.ContainsKey(key)).ToArray();
         Assert.True(missing.Length == 0, $"{locale} lacks: {string.Join(", ", missing)}");
@@ -165,10 +171,48 @@ public sealed class TranslatedConsentAndAllowlistTests
         Assert.True(errors.Count == 0, $"{locale}:{Environment.NewLine}{string.Join(Environment.NewLine, errors)}");
     }
 
+    // The notice for an image that is not built for this PC is the Pull dialog's own sentence, with the processor names of the same
+    // language, and one sentence that says that there is no trial. The trial keeps no second copy of the first sentence, so the
+    // two places can't say it differently.
+    [Theory]
+    [MemberData(nameof(AllLocales))]
+    public void TheTrialNoticeIsTheSentenceOfThePullDialogAndTheSentenceThatThereIsNoTrial(string locale)
+    {
+        var resources = Load(locale);
+        var strings = new ResourceStrings(key => resources.TryGetValue(key, out var value) ? value : "");
+        string Notice(string os, string architecture, RuntimeArchitecture host) => HumanSandboxTrialText.ArchitectureNotice(
+            strings, new HumanSandboxTrialImage("sha256:" + new string('a', 64), "registry.example/pod", "latest", [])
+            { Os = os, Architecture = architecture }, host)!;
+
+        Assert.Equal(
+            string.Format(CultureInfo.CurrentCulture, resources["ImagePickerArchitectureNotice"],
+                resources["ImagePickerArchNameX64"], resources["ImagePickerArchNameArm64"]) + " " +
+            resources["ImagesTrialArchitectureNoTrial"],
+            Notice("linux", "amd64", RuntimeArchitecture.Arm64));
+        Assert.Equal(
+            string.Format(CultureInfo.CurrentCulture, resources["ImagePickerArchitectureNoticeNone"],
+                resources["ImagePickerArchNameArm64"]) + " " + resources["ImagesTrialArchitectureNoTrial"],
+            Notice("linux", "386", RuntimeArchitecture.Arm64));
+    }
+
     [Theory]
     [MemberData(nameof(ExactTexts))]
     public void ConsentControlsKeepTheirReviewedText(string locale, string key, string expected) =>
         Assert.Equal(expected, Load(locale)[key]);
+
+    // A text that says the storage of a trial stays on this PC has to say where it can be removed, in the names that the page and
+    // its section have in the same language. A rename of either one breaks this test, so a text can't send a person to a place
+    // that is gone.
+    [Theory]
+    [MemberData(nameof(AllLocales))]
+    public void TheTextsThatSayTheStorageStaysNameWhereToRemoveIt(string locale)
+    {
+        var resources = Load(locale);
+        var path = $"{resources["AgentSandboxesNavigation.Content"]} > {resources["AgentSandboxesRetainedHeading.Text"]}";
+
+        foreach (var key in new[] { "HumanSandboxTrialStorageRetained", "HumanSandboxTrialSlotHeld" })
+            Assert.True(resources[key].Contains(path, StringComparison.Ordinal), $"{locale} {key} lacks '{path}': {resources[key]}");
+    }
 
     private static string[] ScopeKeys(Dictionary<string, string> english) =>
         english.Keys

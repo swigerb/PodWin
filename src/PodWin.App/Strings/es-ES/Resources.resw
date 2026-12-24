@@ -6386,6 +6386,108 @@ Puertos: {5}</value>
   <data name="WslcFailureRegistryBlocked" xml:space="preserve">
     <value>Su organización no permite imágenes de este registro. Use un registro permitido o póngase en contacto con su administrador.</value>
   </data>
+  <data name="ManagedPolicyHeading" xml:space="preserve">
+    <value>Administrado por su organización</value>
+  </data>
+  <data name="ManagedPolicyCaption" xml:space="preserve">
+    <value>Su organización establece estas directivas de WSL. PodWin las lee cuando se abre esta página, cuando elige Actualizar, cuando abre Extraer imagen y cuando busca sesiones. Nunca las cambia.</value>
+  </data>
+  <data name="ManagedPolicyContainersLabel" xml:space="preserve">
+    <value>Contenedores de WSL</value>
+  </data>
+  <data name="ManagedPolicyPrivilegedLabel" xml:space="preserve">
+    <value>Contenedores con privilegios</value>
+  </data>
+  <data name="ManagedPolicyRegistriesLabel" xml:space="preserve">
+    <value>Registros permitidos</value>
+  </data>
+  <data name="ManagedPolicyStateAllowed" xml:space="preserve">
+    <value>Permitido</value>
+  </data>
+  <data name="ManagedPolicyStateBlocked" xml:space="preserve">
+    <value>Bloqueado</value>
+  </data>
+  <data name="ManagedPolicyStateNotConfigured" xml:space="preserve">
+    <value>Sin configurar</value>
+  </data>
+  <data name="ManagedPolicyStateCouldNotRead" xml:space="preserve">
+    <value>No se pudo leer</value>
+  </data>
+  <data name="ManagedPolicyContainersBlocked" xml:space="preserve">
+    <value>Su organización ha desactivado los contenedores de WSL. Póngase en contacto con su administrador si los necesita.</value>
+  </data>
+  <data name="ManagedPolicyContainersNotConfigured" xml:space="preserve">
+    <value>No se ha establecido ninguna regla, así que WSL permite los contenedores.</value>
+  </data>
+  <data name="ManagedPolicyPrivilegedNote" xml:space="preserve">
+    <value>PodWin nunca inicia contenedores con privilegios.</value>
+  </data>
+  <data name="ManagedPolicyRegistriesNotConfigured" xml:space="preserve">
+    <value>No se ha establecido ninguna lista, así que WSL descarga imágenes de cualquier registro.</value>
+  </data>
+  <data name="ManagedPolicyRegistriesAllowedOne" xml:space="preserve">
+    <value>WSL descarga imágenes solo de este registro.</value>
+  </data>
+  <data name="ManagedPolicyRegistriesAllowedMany" xml:space="preserve">
+    <value>WSL descarga imágenes solo de estos {0} registros.</value>
+  </data>
+  <data name="ManagedPolicyCouldNotRead" xml:space="preserve">
+    <value>PodWin no pudo leer esta directiva. WSLc decide lo que ocurre.</value>
+  </data>
+  <data name="ManagedPolicyReasonAccessDenied" xml:space="preserve">
+    <value>Windows denegó el acceso.</value>
+  </data>
+  <data name="ManagedPolicyReasonWrongType" xml:space="preserve">
+    <value>El valor tiene un tipo incorrecto.</value>
+  </data>
+  <data name="ManagedPolicyReasonInvalidValue" xml:space="preserve">
+    <value>El valor no es 0 ni 1.</value>
+  </data>
+  <data name="ManagedPolicyReasonFailed" xml:space="preserve">
+    <value>Windows no pudo leerla.</value>
+  </data>
+  <data name="ManagedPolicyRowName" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="ManagedPolicyRowNameDetail" xml:space="preserve">
+    <value>{0}: {1}. {2}</value>
+  </data>
+  <data name="ManagedPolicyRefresh" xml:space="preserve">
+    <value>Actualizar</value>
+  </data>
+  <data name="ManagedPolicyRefreshName" xml:space="preserve">
+    <value>Actualizar la directiva de la organización</value>
+  </data>
+  <data name="ManagedPolicyCopyList" xml:space="preserve">
+    <value>Copiar lista</value>
+  </data>
+  <data name="ManagedPolicyCopyListName" xml:space="preserve">
+    <value>Copiar lista de registros permitidos</value>
+  </data>
+  <data name="ManagedPolicyCopied" xml:space="preserve">
+    <value>Se copió la lista de registros permitidos.</value>
+  </data>
+  <data name="ManagedPolicyCopyFailed" xml:space="preserve">
+    <value>No se pudo copiar la lista.</value>
+  </data>
+  <data name="ManagedPolicyRead" xml:space="preserve">
+    <value>Última lectura: {0}.</value>
+  </data>
+  <data name="ManagedSetupContainersBlocked" xml:space="preserve">
+    <value>Su organización ha desactivado los contenedores de WSL en este equipo (directiva «Permitir contenedor WSL»). PodWin no puede crear una sesión. Póngase en contacto con su administrador y, después, elija Volver a comprobar.</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyContainers" xml:space="preserve">
+    <value>Directiva de contenedores de WSL</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyPrivileged" xml:space="preserve">
+    <value>Directiva de contenedores con privilegios</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyRegistries" xml:space="preserve">
+    <value>Directiva de la lista de registros permitidos</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyConfigured" xml:space="preserve">
+    <value>Configurada</value>
+  </data>
   <data name="AgentSandboxSettingsScopeHeader.Text" xml:space="preserve">
     <value>Agente de escucha y red</value>
   </data>
@@ -7261,7 +7363,9 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>Seleccione una etiqueta o un digest de repositorio de imagen que se pueda extraer. Un ID de imagen local no es una referencia de extracción.</value></data>
   <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>Se canceló la prueba en espacio aislado. No se creó ni se ejecutó nada.</value></data>
   <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>Otra operación de espacio aislado o una limpieza de datos conservados sigue usando la única ranura de espacio aislado. Vuelva a intentarlo más tarde.</value></data>
+  <data name="HumanSandboxTrialSlotHeld" xml:space="preserve"><value>El espacio aislado de la última prueba sigue ocupando la única ranura de espacio aislado. Cierre PodWin para liberarla y vuelva a iniciar la prueba. El almacenamiento del espacio aislado permanece en este equipo. Después de cerrar y volver a abrir PodWin, puede quitar ese almacenamiento en Espacios aislados de agentes &gt; Datos conservados de espacios aislados.</value></data>
   <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>La prueba en espacio aislado no está disponible porque la funcionalidad necesaria del runtime o la aplicación de las políticas de red no están calificadas.</value></data>
+  <data name="HumanSandboxTrialHostNotChecked" xml:space="preserve"><value>La prueba en espacio aislado aún no se ha comprobado en {0} con la compilación {1} de Windows.</value><comment>{0} is the processor type, x64 or ARM64. {1} is the Windows build number.</comment></data>
   <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>Expiró el tiempo de vida del espacio aislado.</value></data>
   <data name="HumanSandboxTrialTimedOut" xml:space="preserve"><value>Se agotó el tiempo de espera del comando del espacio aislado después de enviarlo.</value></data>
   <data name="HumanSandboxTrialStopUnconfirmed" xml:space="preserve"><value>No se pudo confirmar la detención del comando del espacio aislado.</value></data>
@@ -7278,15 +7382,24 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="HumanSandboxTrialFieldCumulative" xml:space="preserve"><value>Límite de salida acumulada</value></data>
   <data name="HumanSandboxTrialValueSeconds" xml:space="preserve"><value>{0} segundos</value><comment>{0} is the exact configured whole-second limit.</comment></data>
   <data name="HumanSandboxTrialValueBytes" xml:space="preserve"><value>{0:N0} bytes UTF-8</value><comment>{0} is the exact configured byte limit.</comment></data>
-  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin extraerá la referencia de imagen exacta por la red en una sesión de espacio aislado independiente. La prueba solo ejecuta cat /etc/os-release, no concede acceso de red a la carga de trabajo y almacena la salida solo en memoria. Detener la prueba o su expiración no elimina el almacenamiento conservado del espacio aislado; la limpieza sigue siendo una acción independiente que requiere consentimiento.</value></data>
+  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin extraerá la referencia de imagen exacta por la red en una sesión de espacio aislado independiente. PodWin ejecuta el comando que se muestra aquí y un pequeño ayudante que lo supervisa. La prueba no concede acceso de red a la carga de trabajo y almacena la salida solo en memoria. Detener la prueba o su expiración no elimina el almacenamiento conservado del espacio aislado; la limpieza sigue siendo una acción independiente que requiere consentimiento.</value></data>
   <data name="HumanSandboxTrialConsentPrimary" xml:space="preserve"><value>Ejecutar prueba</value></data>
+  <data name="HumanSandboxTrialProbeHeader" xml:space="preserve"><value>Qué ejecutar</value></data>
+  <data name="HumanSandboxTrialProbeLinuxRelease" xml:space="preserve"><value>Versión de Linux</value></data>
+  <data name="HumanSandboxTrialProbeKernelAndArchitecture" xml:space="preserve"><value>Kernel y arquitectura</value></data>
+  <data name="HumanSandboxTrialProbeCurrentUser" xml:space="preserve"><value>Usuario actual</value></data>
+  <data name="HumanSandboxTrialProbeDiskSpace" xml:space="preserve"><value>Espacio en disco</value></data>
+  <data name="HumanSandboxTrialProbeTopLevelFolders" xml:space="preserve"><value>Carpetas de nivel superior</value></data>
+  <data name="HumanSandboxTrialProbeChoice" xml:space="preserve"><value>{0}: {1}</value><comment>{0} is the name of the check. {1} is the exact command that it runs.</comment></data>
+  <data name="HumanSandboxTrialProbeMissing" xml:space="preserve"><value>Esta imagen no tiene {0}.</value><comment>{0} is the program that the command needs, such as df.</comment></data>
+  <data name="HumanSandboxTrialProbeNotStarted" xml:space="preserve"><value>Esta imagen no pudo iniciar {0}. Puede que no lo incluya.</value><comment>{0} is the program that the command needs, such as df. An image without a shell answers a missing program this way.</comment></data>
   <data name="HumanSandboxTrialSucceeded" xml:space="preserve"><value>El comando finalizó con el código de salida 0.</value></data>
   <data name="HumanSandboxTrialNonzero" xml:space="preserve"><value>El comando finalizó con el código de salida observado {0}.</value><comment>{0} is the exact nonzero command exit code.</comment></data>
   <data name="HumanSandboxTrialOutputTruncated" xml:space="preserve"><value>La salida devuelta se limitó y se truncó.</value></data>
   <data name="HumanSandboxTrialCanceledAfterExecute" xml:space="preserve"><value>El comando se canceló después de enviarlo; es posible que se haya ejecutado.</value></data>
   <data name="HumanSandboxTrialCanceledDuringCreate" xml:space="preserve"><value>Se canceló la creación del espacio aislado. La creación no notificó que se completara correctamente y PodWin no puede demostrar que no quede almacenamiento parcial.</value></data>
   <data name="HumanSandboxTrialCanceledBeforeCreate" xml:space="preserve"><value>La prueba se canceló antes de la creación. No se creó ni se ejecutó nada.</value></data>
-  <data name="HumanSandboxTrialStorageRetained" xml:space="preserve"><value>Detener o cancelar no elimina el almacenamiento conservado del espacio aislado; la limpieza requiere un consentimiento independiente.</value></data>
+  <data name="HumanSandboxTrialStorageRetained" xml:space="preserve"><value>Detener o cancelar no elimina el almacenamiento conservado del espacio aislado; la limpieza requiere un consentimiento independiente. Después de cerrar y volver a abrir PodWin, puede quitar ese almacenamiento en Espacios aislados de agentes &gt; Datos conservados de espacios aislados.</value></data>
   <data name="HumanSandboxTrialStopRequested" xml:space="preserve"><value>Se solicitó detener el espacio aislado, pero aún no se ha confirmado la detención.</value></data>
   <data name="HumanSandboxTrialStopped" xml:space="preserve"><value>Se confirmó la detención del espacio aislado.</value></data>
   <data name="HumanSandboxTrialStopCanceled" xml:space="preserve"><value>La operación de detención se canceló antes de poder confirmar su resultado.</value></data>
@@ -7320,6 +7433,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Resolviendo la referencia de extracción exacta antes de la prueba.</value></data>
   <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>Ya hay una prueba en espacio aislado en ejecución. Espere a su resultado antes de iniciar otra.</value></data>
   <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>No hay ninguna referencia de imagen que se pueda extraer.</value></data>
+  <data name="ImagesTrialArchitectureNoTrial" xml:space="preserve"><value>PodWin no ofrece una prueba en espacio aislado para ella.</value><comment>The second sentence of the notice for an image that is not built for this PC. The first sentence is the one of the Pull dialog (ImagePickerArchitectureNotice or ImagePickerArchitectureNoticeNone).</comment></data>
   <data name="ImagesTrialDialogOpen" xml:space="preserve"><value>La prueba no se inició porque hay otro cuadro de diálogo abierto. Ciérrelo y vuelva a elegir Probar en espacio aislado.</value></data>
   <data name="ImagesTrialResultNotPresented" xml:space="preserve"><value>El resultado de la prueba en espacio aislado está disponible, pero no se pudo mostrar su cuadro de diálogo. Elija Ver resultado de la prueba en espacio aislado.</value></data>
   <data name="ImagesTrialResultStillLive" xml:space="preserve"><value>Una prueba anterior en espacio aislado aún tiene un espacio aislado activo. Elija Ver resultado de la prueba en espacio aislado para acceder a Detener espacio aislado antes de iniciar otra prueba.</value></data>

@@ -21,6 +21,9 @@ public sealed partial class ContainerResourceUsageViewModel
     private string liveStatus = "";
     private bool liveStatusShown;
     private bool lastTurnSkipped;
+    // WSLc refused the reading that ended the run, because the organization turned off WSL containers, and the status says
+    // so. Every reading that ends a run sets it again, so one run never keeps the answer of the one before.
+    private bool liveReadingRefused;
 
     /// <summary>The containers of the live run. The rows are updated in place and never rebuilt for a reading.</summary>
     public ObservableCollection<LiveUsageRow> LiveRows { get; } = [];
@@ -233,6 +236,8 @@ public sealed partial class ContainerResourceUsageViewModel
         SetLiveStatus(transition.State switch
         {
             LiveRunState.Paused => strings.GetString("ResourceUsageLivePaused"),
+            LiveRunState.Stopped when transition.StopReason == LiveStopReason.ReadingFailed && liveReadingRefused =>
+                strings.GetString(WslcSdkFailureText.MessageKey(WslcSdkFailure.ContainersBlockedByPolicy)!),
             LiveRunState.Stopped => string.Format(CultureInfo.CurrentCulture, strings.GetString(transition.StopReason switch
             {
                 LiveStopReason.DialogClosed => "ResourceUsageLiveStoppedDialogClosed",
@@ -279,13 +284,14 @@ public sealed partial class ContainerResourceUsageViewModel
                 SetTurnSkipped(true);
             return LiveReadOutcome.Skipped;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
             // Core no longer confirms the session after a failed reading, whichever run began it, so the window looks
             // again. The run of this reading ends first, with its own reason, so that the person is told the cause
             // and not that the session changed. A reading of an earlier run changes nothing in the run that is going.
             if (IsCurrent(session))
             {
+                liveReadingRefused = PolicyRefusal.Is(exception);
                 MarkLiveValuesOld();
                 session.Stop(LiveStopReason.ReadingFailed);
             }

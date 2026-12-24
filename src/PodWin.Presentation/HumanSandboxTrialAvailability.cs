@@ -1,6 +1,10 @@
+using System.Globalization;
 using PodWin.Core;
 
 namespace PodWin.Presentation;
+
+/// <summary>The type of processor and the build of Windows of the PC that an availability answer is for.</summary>
+public sealed record HumanSandboxTrialPc(RuntimeArchitecture Architecture, int? WindowsBuild);
 
 /// <summary>
 /// Advisory, I/O-free qualification state for the human sandbox trial entry point. A null result means
@@ -12,6 +16,9 @@ public interface IHumanSandboxTrialAvailability
     event EventHandler? Changed { add { } remove { } }
 
     EnvironmentCapabilitySummary? Evaluate();
+
+    /// <summary>The PC that the answer is for, so that a reason can name it. Null when the provider has no PC of its own.</summary>
+    HumanSandboxTrialPc? Pc => null;
 }
 
 /// <summary>
@@ -21,22 +28,26 @@ public interface IHumanSandboxTrialAvailability
 /// </summary>
 public sealed class DiscoveredHumanSandboxTrialAvailability(
     Func<RuntimeEnvironment?> environment, NativeRuntimeObservationState observation, string sdkPackageVersion,
-    int? windowsBuild, RuntimeArchitecture architecture, RuntimeChannel channel, bool channelSupportsAgentSandboxes)
+    int? windowsBuild, RuntimeArchitecture architecture, RuntimeChannel channel, bool channelSupportsAgentSandboxes,
+    IReadOnlyList<QualifiedPc>? qualifiedPcs = null)
     : IHumanSandboxTrialAvailability
 {
+    private readonly IReadOnlyList<QualifiedPc> pcs = qualifiedPcs ?? RuntimeCapabilities.HumanSandboxTrialPcs;
+
     public event EventHandler? Changed
     {
         add => observation.Changed += value;
         remove => observation.Changed -= value;
     }
 
+    public HumanSandboxTrialPc? Pc => new(architecture, windowsBuild);
+
     public EnvironmentCapabilitySummary? Evaluate()
     {
         if (environment() is not { } discovered)
             return null;
-        // The trial stays x64-only and limited to its qualified builds. An unsupported channel is reported first.
-        if (channelSupportsAgentSandboxes &&
-            (architecture != RuntimeArchitecture.X64 || !RuntimeCapabilities.IsHumanSandboxTrialWindowsBuild(windowsBuild)))
+        // The trial is on only for a PC that a real host result covers. An unsupported channel is reported first.
+        if (channelSupportsAgentSandboxes && !QualifiedPcTable.Includes(pcs, architecture, windowsBuild))
             return new(EnvironmentCapabilityAction.AgentSandboxCreation,
                 EnvironmentCapabilityStatus.NotQualified, EnvironmentCapabilityReason.HostNotQualified);
         var context = new RuntimeCapabilityContext(
@@ -59,7 +70,17 @@ public static class HumanSandboxTrialQualification
         if (summary is { Status: EnvironmentCapabilityStatus.Supported })
             return null;
         var reason = summary?.Reason ?? EnvironmentCapabilityReason.RuntimeNotObserved;
+        // A PC that no real host result covers is named, so that the text says what PodWin has not checked.
+        if (reason == EnvironmentCapabilityReason.HostNotQualified && HostNotChecked(strings, availability?.Pc) is { } named)
+            return named;
         return strings.GetString("HumanSandboxTrialCapabilityUnavailable") + " " +
             EnvironmentDiagnosticsText.CapabilityReason(strings, reason);
     }
+
+    // The names of the processors are the same in every language.
+    private static string? HostNotChecked(IUiStrings strings, HumanSandboxTrialPc? pc) =>
+        pc is { Architecture: RuntimeArchitecture.X64 or RuntimeArchitecture.Arm64, WindowsBuild: { } build }
+            ? string.Format(CultureInfo.CurrentCulture, strings.GetString("HumanSandboxTrialHostNotChecked"),
+                pc.Architecture == RuntimeArchitecture.Arm64 ? "ARM64" : "x64", build)
+            : null;
 }

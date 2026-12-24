@@ -39,6 +39,7 @@ public sealed class WinUiSandboxConsent(
             throw new SandboxCapabilityUnavailableException(
                 nameof(WinUiSandboxConsent));
         var accepted = false;
+        var review = new HumanSandboxTrialReviewChoice(proposal);
         accepted = await ContentDialogPresenter.ConfirmAsync(
             xamlRoot, proposal.Confirmation, token,
             dialog =>
@@ -46,10 +47,12 @@ public sealed class WinUiSandboxConsent(
                 dialog.DefaultButton = Microsoft.UI.Xaml.Controls.ContentDialogButton.Close;
                 AutomationProperties.SetAutomationId(
                     dialog, nameof(IHumanSandboxTrialConfirmation));
+                // The command to run is the first control. The fields show the one that is on screen, and only that one is accepted.
+                HumanSandboxTrialReview.Attach(dialog, review, strings);
             });
         token.ThrowIfCancellationRequested();
         return HumanSandboxTrialConfirmationDecision.Select(
-            proposal, xamlRoot is not null, accepted,
+            review.Current, xamlRoot is not null, accepted,
             xamlRoot is not null && ReferenceEquals(root?.Invoke(), xamlRoot));
     }
 

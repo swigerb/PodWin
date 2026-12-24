@@ -19,7 +19,7 @@ internal enum NativeSmokeAgentSandboxScenario
 
 internal enum NativeSmokeHumanSandboxTrialScenario
 {
-    None, FullFlow, Decline, Busy, Timeout, Stop, AgentListenerOff
+    None, FullFlow, Decline, Busy, Timeout, Stop, AgentListenerOff, Probes
 }
 
 // Immutable-per-read snapshot of the agent sandbox MCP state; no listener or pipe backs it.
@@ -231,6 +231,8 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string HumanSandboxTrialTimeoutArgument = "--native-smoke-human-trial-timeout";
     internal const string HumanSandboxTrialStopArgument = "--native-smoke-human-trial-stop";
     internal const string HumanSandboxTrialListenerOffArgument = "--native-smoke-human-trial-listener-off";
+    // The review offers every fixed command, and the fake answers each one. Its image has no df.
+    internal const string HumanSandboxTrialProbesArgument = "--native-smoke-human-trial-probes";
     // Obviously fake endpoint values; the fake never opens this pipe or launches this path.
     internal const string SyntheticAgentPipeName = "podwin-nativesmoke-synthetic-pipe";
     internal const string SyntheticAgentAppExecutable = @"NativeSmoke:\Synthetic\PodWin.exe";
@@ -611,7 +613,8 @@ internal sealed partial class NativeSmokeRuntime(
             (HumanSandboxTrialBusyArgument, NativeSmokeHumanSandboxTrialScenario.Busy),
             (HumanSandboxTrialTimeoutArgument, NativeSmokeHumanSandboxTrialScenario.Timeout),
             (HumanSandboxTrialStopArgument, NativeSmokeHumanSandboxTrialScenario.Stop),
-            (HumanSandboxTrialListenerOffArgument, NativeSmokeHumanSandboxTrialScenario.AgentListenerOff)
+            (HumanSandboxTrialListenerOffArgument, NativeSmokeHumanSandboxTrialScenario.AgentListenerOff),
+            (HumanSandboxTrialProbesArgument, NativeSmokeHumanSandboxTrialScenario.Probes)
         };
         var selectedHumanTrial = humanTrialSelections
             .Where(selection => arguments.Contains(selection.Item1, StringComparer.Ordinal)).ToArray();

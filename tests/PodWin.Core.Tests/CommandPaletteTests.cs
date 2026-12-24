@@ -1008,18 +1008,19 @@ public sealed class CommandPaletteTests
     }
 
     [Fact]
-    public void ContainerRefreshPinsTheFocusedRowBeforeReadingInventory()
+    public void ContainerRefreshKeepsThePlaceOfTheListThroughTheOneSharedKeeper()
     {
         var source = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs");
-        var execute = Regex.Match(
-            source,
-            @"(?ms)^    public async Task ExecuteAsync\(\)\s*\{.*?^    \}");
-        Assert.True(execute.Success);
-        Assert.Contains("var focusedRow = GetFocusedRow();", execute.Value);
+        Assert.Contains("public Task ExecuteAsync() => refreshPlace.KeepAsync(pages.RefreshAsync);", source);
+
+        var keeper = Regex.Match(
+            SourceTree.Read(@"src\PodWin.App\Controls\RefreshPlaceKeeper.cs"),
+            @"(?ms)^    public async Task KeepAsync\(.*?^    \}");
+        Assert.True(keeper.Success);
+        var begin = keeper.Value.IndexOf("Begin(", StringComparison.Ordinal);
         Assert.True(
-            execute.Value.IndexOf("GetFocusedRow()", StringComparison.Ordinal) <
-            execute.Value.IndexOf("pages.RefreshAsync()", StringComparison.Ordinal),
-            "the focused row must be captured before refreshing inventory");
+            begin >= 0 && begin < keeper.Value.LastIndexOf("await refresh()", StringComparison.Ordinal),
+            "the place of the list must be captured before refreshing inventory");
     }
 
     [Fact]

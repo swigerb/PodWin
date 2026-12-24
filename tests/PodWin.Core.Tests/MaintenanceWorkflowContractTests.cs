@@ -212,7 +212,7 @@ public sealed class MaintenanceWorkflowContractTests
         await RunStepAsync(combinedStepName, "none", "", 0, false, 0, combined);
 
         Assert.Equal(20, perScenario.Count);
-        Assert.Equal(16, combined.Count);
+        Assert.Equal(17, combined.Count);
         foreach (var record in perScenario)
         {
             var arguments = record.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -861,7 +861,8 @@ public sealed class MaintenanceWorkflowContractTests
             "[pscustomobject]@{ Name = 'HumanTrialBusy'; Arguments = @('-HumanTrialBusy') }",
             "[pscustomobject]@{ Name = 'HumanTrialTimeout'; Arguments = @('-HumanTrialTimeout') }",
             "[pscustomobject]@{ Name = 'HumanTrialStop'; Arguments = @('-HumanTrialStop') }",
-            "[pscustomobject]@{ Name = 'HumanTrialListenerOff'; Arguments = @('-HumanTrialListenerOff') }"
+            "[pscustomobject]@{ Name = 'HumanTrialListenerOff'; Arguments = @('-HumanTrialListenerOff') }",
+            "[pscustomobject]@{ Name = 'HumanTrialProbes'; Arguments = @('-HumanTrialProbes') }"
         };
         var table = Regex.Match(
             combinedStep,

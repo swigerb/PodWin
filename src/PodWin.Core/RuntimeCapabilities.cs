@@ -51,9 +51,16 @@ public static class RuntimeCapabilities
         new HashSet<int> { 26100, 26200, 26300, 28000 };
     private static readonly HashSet<int> wslc305OnlySdkWindowsBuilds =
         new HashSet<int> { 26100, 26200 };
-    // The human sandbox trial stays limited to the builds qualified before build 28000 joined the reviewed set.
-    private static readonly HashSet<int> humanSandboxTrialWindowsBuilds =
-        new HashSet<int> { 26100, 26200, 26300 };
+    // The PCs on which the human sandbox trial passed on a real host. A row is a type of PC and a build of Windows. The oldest row
+    // of a type is the floor: a build that is not older than it is allowed too, as a newer WSLc version is, also between two
+    // rows. ARM64 has no row, so the trial stays off there for every build until the owner records a result on an ARM64 PC.
+    // That row is the one change that turns it on.
+    private static readonly QualifiedPc[] humanSandboxTrialPcs =
+    [
+        new(RuntimeArchitecture.X64, 26100),
+        new(RuntimeArchitecture.X64, 26200),
+        new(RuntimeArchitecture.X64, 26300)
+    ];
 
     public static bool IsReviewedClientVersion(string? version) =>
         WslcVersionUnavailableReason(version, "WSLc client") is null;
@@ -221,9 +228,11 @@ public static class RuntimeCapabilities
     public static bool IsNewerWindowsBuildThanTested(int? build) =>
         build is int value && value >= firstSdkWindowsBuild && !reviewedWslc305WindowsBuilds.Contains(value);
 
-    /// <summary>True only for the Windows builds the human sandbox trial is qualified on.</summary>
-    public static bool IsHumanSandboxTrialWindowsBuild(int? build) =>
-        build is int value && humanSandboxTrialWindowsBuilds.Contains(value);
+    /// <summary>
+    /// The kinds of PC on which the human sandbox trial passed on a real host. <see cref="QualifiedPcTable"/> decides whether
+    /// a PC is one of them.
+    /// </summary>
+    public static IReadOnlyList<QualifiedPc> HumanSandboxTrialPcs => humanSandboxTrialPcs;
 
     internal static bool IsWslc305OnlySdkWindowsBuild(int? value) =>
         value is int build && wslc305OnlySdkWindowsBuilds.Contains(build);

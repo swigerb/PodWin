@@ -82,6 +82,87 @@ function Show-VolumeDetailsOverview {
     Show-VolumeDetailsElement 'VolumeDetailsOverviewValue_Mountpoint' 'the structured volume mountpoint'
 }
 
+# The buttons, the notice and the count line of the page sit in an area that the page caps at 60% of its height, so that the
+# list keeps its room, and the area scrolls where it holds more than that. At 200% text in the pseudo-locale in the smallest
+# window the notice takes three lines and the count line is below the area, off screen, until a person scrolls it. The area
+# is the nearest scroll viewer above the filter, found as the viewport of the details is found, or nothing when the controls fit.
+function Get-VolumesControlsScroll {
+    $search = By-Id 'VolumesSearch'
+    if (-not $search) { return }
+    $viewer = @((Get-ViewportChain $search { By-Id 'VolumesSearch' } 'the filter of the Volumes page').Viewers) |
+        Select-Object -First 1
+    $scroll = $null
+    if ($viewer -and $viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+        $scroll.Current.VerticallyScrollable) { $scroll }
+}
+
+# The area goes back to its top, where the next steps look for the filter and the buttons.
+function Reset-VolumesControlsScroll {
+    $scroll = Get-VolumesControlsScroll
+    if (-not $scroll) { return }
+    $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+    $null = Wait-ForUi { if ($scroll.Current.VerticalScrollPercent -lt 0.5) { $true } } 'the controls of the Volumes page back at their top'
+}
+
+# Reads down the controls from their top, a page at a time, to their end, and then puts the element in view. It is for the last
+# element of the area, which is whole at the end: UI Automation reports only the part of an element that shows, so the first
+# page that shows some of a line is no place to measure its height, and nothing is reported for an element that is off screen.
+function Show-VolumesControl([string] $Id, [string] $Description) {
+    $scroll = Get-VolumesControlsScroll
+    if ($scroll) {
+        $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+        $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+        while ([DateTime]::UtcNow -lt $deadline) {
+            Start-Sleep -Milliseconds 100
+            if ($scroll.Current.VerticalScrollPercent -ge 99) { break }
+            $scroll.ScrollVertical([System.Windows.Automation.ScrollAmount]::LargeIncrement)
+        }
+    }
+    Wait-InViewport { By-Id $Id } $Description -PreserveFocus
+}
+
+# The count line of a Volumes page that was read: the state and the count in one line that a person can bring into view, one
+# line high, and at the leading edge of the filter. The filter is measured at the top of the controls and the count line at
+# their end, where it is whole, because one of the two is out of view when the area has scrolled to the other.
+function Assert-VolumesSnapshotCaption([string] $CaptionPrefix) {
+    $captionText = Read-ElementText (Wait-ForUi { By-Id 'VolumesInventoryCount' } 'merged volume snapshot count')
+    if (-not $captionText.StartsWith($CaptionPrefix, [StringComparison]::Ordinal)) {
+        throw 'The volume snapshot caption did not merge state and count.'
+    }
+    Reset-VolumesControlsScroll
+    $captionSearch = Wait-ForUi { By-Id 'VolumesSearch' } 'Volumes content alignment anchor'
+    $anchor = $captionSearch.Current.BoundingRectangle
+    $captionCount = Show-VolumesControl 'VolumesInventoryCount' 'the volume snapshot caption in Ready'
+    $captionBounds = $captionCount.Current.BoundingRectangle
+    if ($captionCount.Current.IsOffscreen -or $captionBounds.IsEmpty) {
+        throw 'The volume snapshot caption was not visible in Ready.'
+    }
+    $captionStatus = By-Id 'VolumesInventoryStatus'
+    if ($captionStatus -and -not $captionStatus.Current.IsOffscreen) {
+        throw 'Volumes Ready exposed both the snapshot caption and inventory status.'
+    }
+    $captionScale = Get-NativeScale
+    $captionHeightDip = $captionBounds.Height / $captionScale.Rasterization
+    $singleLineMaxDip = 24 * $captionScale.Text
+    if ($captionHeightDip -gt $singleLineMaxDip) {
+        throw "The volume snapshot caption wrapped across multiple lines; height=$captionHeightDip DIP, limit=$singleLineMaxDip DIP."
+    }
+    $alignmentTolerance = 2 * $captionScale.Rasterization
+    $captionEdgeDelta = if ($RightToLeft) {
+        [Math]::Abs($captionBounds.Right - $anchor.Right)
+    } else {
+        [Math]::Abs($captionBounds.Left - $anchor.Left)
+    }
+    if ($captionEdgeDelta -gt $alignmentTolerance) {
+        $captionEdgeDeltaDip = $captionEdgeDelta / $captionScale.Rasterization
+        throw "The volume snapshot caption leading edge is misaligned by $captionEdgeDeltaDip DIP."
+    }
+    $captionWindow = $window.Current.BoundingRectangle
+    Write-Host ('MEASURED: volume caption window={0:F0}x{1:F0}; edgeDelta={2:F1}px; height={3:F1}DIP; single-line max={4:F1}DIP.' -f
+        $captionWindow.Width, $captionWindow.Height, $captionEdgeDelta, $captionHeightDip, $singleLineMaxDip)
+    Reset-VolumesControlsScroll
+}
+
 function Assert-VolumesJourney {
     Initialize-KeyboardInput
     Initialize-PointerInput
@@ -224,47 +305,11 @@ function Assert-VolumesJourney {
     Write-Host 'PASS: double-clicking a volume row added exactly one volume-inspect and closing details returned focus to the row.'
     $doubleClickTrace = "$volumeTrace,gate:Inspect,info,volume-inspect,volume-details:closed"
     Assert-Calls 3 $doubleClickTrace
-    $captionCount = Wait-ForUi { By-Id 'VolumesInventoryCount' } 'merged volume snapshot count'
-    $captionText = Read-ElementText $captionCount
     $volumeCountText = (Get-ExpectedUiText (Get-ResourceValue 'VolumesCount')) -f 40, 40
     $volumeCaption = (Get-ExpectedUiText (Get-ResourceValue 'VolumesSnapshotCaption')) -f `
         $volumeCountText
     $timedCaption = Get-ExpectedUiText (Get-ResourceValue 'VolumesSnapshotCaptionTimed')
-    $captionPrefix = $timedCaption.Substring(0, $timedCaption.IndexOf('{1}')) -f $volumeCaption
-    if (-not $captionText.StartsWith($captionPrefix, [StringComparison]::Ordinal)) {
-        throw 'The volume snapshot caption did not merge state and count.'
-    }
-    $captionSearch = Wait-ForUi { By-Id 'VolumesSearch' } 'Volumes content alignment anchor'
-    if ($captionCount.Current.IsOffscreen -or $captionCount.Current.BoundingRectangle.IsEmpty) {
-        throw 'The volume snapshot caption was not visible in Ready.'
-    }
-    $captionStatus = By-Id 'VolumesInventoryStatus'
-    if ($captionStatus -and -not $captionStatus.Current.IsOffscreen) {
-        throw 'Volumes Ready exposed both the snapshot caption and inventory status.'
-    }
-    $captionScale = Get-NativeScale
-    $captionHeightDip = $captionCount.Current.BoundingRectangle.Height / $captionScale.Rasterization
-    $singleLineMaxDip = 24 * $captionScale.Text
-    if ($captionHeightDip -gt $singleLineMaxDip) {
-        throw "The volume snapshot caption wrapped across multiple lines; height=$captionHeightDip DIP, limit=$singleLineMaxDip DIP."
-    }
-    $alignmentTolerance = 2 * $captionScale.Rasterization
-    $captionEdgeDelta = if ($RightToLeft) {
-        [Math]::Abs(
-            $captionCount.Current.BoundingRectangle.Right -
-            $captionSearch.Current.BoundingRectangle.Right)
-    } else {
-        [Math]::Abs(
-            $captionCount.Current.BoundingRectangle.Left -
-            $captionSearch.Current.BoundingRectangle.Left)
-    }
-    if ($captionEdgeDelta -gt $alignmentTolerance) {
-        $captionEdgeDeltaDip = $captionEdgeDelta / $captionScale.Rasterization
-        throw "The volume snapshot caption leading edge is misaligned by $captionEdgeDeltaDip DIP."
-    }
-    $captionWindow = $window.Current.BoundingRectangle
-    Write-Host ('MEASURED: volume caption window={0:F0}x{1:F0}; edgeDelta={2:F1}px; height={3:F1}DIP; single-line max={4:F1}DIP.' -f
-        $captionWindow.Width, $captionWindow.Height, $captionEdgeDelta, $captionHeightDip, $singleLineMaxDip)
+    Assert-VolumesSnapshotCaption ($timedCaption.Substring(0, $timedCaption.IndexOf('{1}')) -f $volumeCaption)
     $sort = Wait-ForUi { By-Id 'VolumesSort' } 'enabled volume size sorting'
     $sort.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
     $sizeSortLargest = Get-ExpectedUiText (Get-ResourceValue 'VolumesSortSizeLargest.Content')
@@ -943,6 +988,23 @@ function Assert-VolumeCreateOutcome(
     Assert-OperationOutcome 'VolumesOutcome' $Severity $Title $Message $Label -OffersRefresh:$OffersRefresh
 }
 
+# A row shows its driver in a cell of its own, until the list is too narrow for the columns and the rows stack. A stacked row
+# keeps its driver with the other fields, behind the button that opens them, so there it is read where it is also said: in
+# the accessible name of the row, which gives name, driver, scope, mountpoint and size at every size.
+function Assert-NewVolumeRowDriver($Row, [string] $Name, [string] $Driver) {
+    $list = Wait-ForUi { By-Id 'VolumeInventory' } 'the volume list after the create'
+    if (-not (Test-StackedRowsExpected 'VolumeInventoryHeader' $list)) {
+        if ((Get-RowTexts $Row) -cnotcontains $Driver) { throw "The new row $Name did not show the driver $Driver." }
+        return
+    }
+    $format = Get-ExpectedUiText (Get-ResourceValue 'VolumesRowAccessibleName')
+    $expected = $format.Substring(0, $format.IndexOf('{2}', [StringComparison]::Ordinal)) -f $Name, $Driver
+    $actual = $Row.Current.Name
+    if (-not $actual.StartsWith($expected, [StringComparison]::Ordinal)) {
+        throw "The new stacked row $Name did not say the driver $Driver in its name: '$actual' does not start with '$expected'."
+    }
+}
+
 # The new row is selected and in view, and it can be deleted: WSLc lists the volume that it made with its own driver and
 # scope, and nothing uses it.
 function Assert-NewVolumeRowSelected([string] $Name, [string] $Driver) {
@@ -958,7 +1020,7 @@ function Assert-NewVolumeRowSelected([string] $Name, [string] $Driver) {
             if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
         }
     } "the new volume row $Name, selected and in view"
-    if ((Get-RowTexts $row) -cnotcontains $Driver) { throw "The new row $Name did not show the driver $Driver." }
+    Assert-NewVolumeRowDriver $row $Name $Driver
     $actions = Find-DescendantByIdPrefix $row 'VolumesRowActions_'
     $deleteId = $actions.Current.AutomationId.Replace('VolumesRowActions_', 'VolumesRowDelete_')
     $actions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
@@ -1027,6 +1089,9 @@ function Assert-VolumeCreateJourney([string] $BaselineTrace, [int] $BaselineRead
     Assert-VolumeCreateOutcome 'Success' (Get-VolumeCreateText 'VolumesCreateSucceeded' @('zz-lag')) `
         (Get-VolumeCreateText 'OutcomeRefreshed') 'Create after the list caught up'
     Assert-Calls ($BaselineReads + 11) $createdLagReadTrace
+    # The read that settled the result is the first time that the list shows the row, and the page brings it into view as it
+    # does when the list was read at once.
+    Assert-NewVolumeRowSelected 'zz-lag' 'guest'
 
     $script:phase = 'Create volume: a failed refresh'
     Confirm-VolumeCreate 'zz-refresh-fails'
@@ -1042,5 +1107,6 @@ function Assert-VolumeCreateJourney([string] $BaselineTrace, [int] $BaselineRead
     Assert-VolumeCreateOutcome 'Success' (Get-VolumeCreateText 'VolumesCreateSucceeded' @('zz-refresh-fails')) `
         (Get-VolumeCreateText 'OutcomeRefreshed') 'Create after Refresh inventory'
     Assert-Calls ($BaselineReads + 13) $createdRecoveredTrace
+    Assert-NewVolumeRowSelected 'zz-refresh-fails' 'guest'
     Write-Host 'PASS: Create volume made a guest and a VHD volume in the PodWin session, refused a taken name, called an unknown result unknown, said when the list lagged or failed, and dispatched each command once.'
 }

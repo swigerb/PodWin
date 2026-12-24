@@ -86,4 +86,49 @@ public sealed class OpenShellDocsTests
         Assert.Contains("Turning Open shell on for a check on a real PC", qualification, StringComparison.Ordinal);
         Assert.Contains(@"docs\development.rst", qualification, StringComparison.Ordinal);
     }
+
+    // A local Store package is unsigned and has the reserved identity, so Add-AppxPackage -Path refuses it. The notes say how
+    // the owner installs it for the check, with the commands of Phase A, and never just "install that package".
+    [Fact]
+    public void TheDeveloperNotesSayHowTheOwnerInstallsTheUnsignedLocalStoreBuildForACheck()
+    {
+        var notes = Page(@"docs\development.rst");
+        var section = Between(
+            notes, "Turning Open shell on for a check on a real PC ~~~~", "Navigation, keyboard, and localization");
+        var phaseA = Page(@"docs\distribution\physical-release-validation.rst");
+
+        Assert.DoesNotContain("install that package", section, StringComparison.Ordinal);
+        Assert.Contains("Windows refuses an unsigned package that is given to ``Add-AppxPackage -Path``", section, StringComparison.Ordinal);
+        Assert.Contains("``makeappx.exe unpack /p <package> /d <directory> /o``", section, StringComparison.Ordinal);
+        Assert.Contains(@"``Add-AppxPackage -Register <directory>\AppxManifest.xml``", section, StringComparison.Ordinal);
+        Assert.Contains(@"``docs\distribution\physical-release-validation.rst``", section, StringComparison.Ordinal);
+        Assert.Contains("unpack /p $msix /d <unpacked-directory> /o", phaseA, StringComparison.Ordinal);
+        Assert.Contains(@"Add-AppxPackage -Register <unpacked-directory>\AppxManifest.xml", phaseA, StringComparison.Ordinal);
+        Assert.Contains("*Owner-run Store sideload validation*", section, StringComparison.Ordinal);
+        Assert.Contains("Owner-run Store sideload validation ~~~~", notes, StringComparison.Ordinal);
+        Assert.Contains("``Get-AppxPackage MightyB.PodWin | Remove-AppxPackage``", section, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"(?<![\w/&])#\d+\b", section);
+    }
+
+    // The guide and the accessibility notes say what the review refuses in a path, and which late reports of a shell never take
+    // the banner from a result that still needs the person.
+    [Fact]
+    public void TheGuideAndTheAccessibilityNotesSayWhatTheReviewRefusesAndWhichLateReportsKeepTheBanner()
+    {
+        var guide = Page(@"docs\user-guide.rst");
+        var accessibility = Page(@"docs\accessibility.rst");
+
+        Assert.Contains(
+            "contain a control character, such as a tab or a character that changes the direction of the text, and the review says which of the two it is",
+            guide, StringComparison.Ordinal);
+        Assert.Contains(
+            "Neither report replaces an error, a warning or an offer to refresh that is still open on the page: that result stays, and the terminal window just opens or closes.",
+            guide, StringComparison.Ordinal);
+        Assert.Contains(
+            "a control character (so is a character that isn't shown or that changes the direction of the text), and the general rule",
+            accessibility, StringComparison.Ordinal);
+        Assert.Contains(
+            "Two reports are the exception: that a shell opened and that it ended never replace an error, a warning or a result that offers **Refresh inventory**. A shell that is lost, and one that could not be opened, always show their reports.",
+            accessibility, StringComparison.Ordinal);
+    }
 }

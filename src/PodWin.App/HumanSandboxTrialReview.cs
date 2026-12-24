@@ -1,0 +1,54 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Markup;
+using PodWin.Presentation;
+
+namespace PodWin.App;
+
+/// <summary>
+/// The first control of the review of a sandbox trial: which of the fixed commands the trial runs. The fields below it always
+/// show the exact command of the choice that is on screen, and the choice that is on screen when the person accepts is the one
+/// that runs. Nothing that a person types reaches the command.
+/// </summary>
+internal static class HumanSandboxTrialReview
+{
+    internal const string ProbeAutomationId = "HumanSandboxTrialProbe";
+
+    // A choice is its name and its exact command, which is longer than a line of the review at 200 percent text. The text wraps, so
+    // that neither the choice on screen nor a choice in the open list is cut off. The harness measures the choice on screen.
+    private const string wrappingChoiceXaml = """
+        <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+        </DataTemplate>
+        """;
+
+    internal static void Attach(ContentDialog dialog, HumanSandboxTrialReviewChoice choice, IUiStrings strings)
+    {
+        ArgumentNullException.ThrowIfNull(dialog);
+        ArgumentNullException.ThrowIfNull(choice);
+        var header = HumanSandboxTrialText.ProbeHeader(strings);
+        var probes = new ComboBox
+        {
+            Header = header,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            // The review opens on Cancel. A control that could take the focus first stays out of the Tab order until the dialog
+            // is open.
+            IsTabStop = false,
+            ItemTemplate = (DataTemplate)XamlReader.Load(wrappingChoiceXaml),
+            ItemsSource = choice.Options.Select(option => HumanSandboxTrialText.ProbeChoice(strings, option.Probe!)).ToList(),
+            SelectedIndex = choice.CurrentIndex
+        };
+        AutomationProperties.SetAutomationId(probes, ProbeAutomationId);
+        AutomationProperties.SetName(probes, header);
+
+        var panel = ConsentLayout.Around(choice.Current.Confirmation, above: probes);
+        probes.SelectionChanged += (_, _) =>
+        {
+            if (choice.TrySelect(probes.SelectedIndex))
+                panel.Show(choice.Current.Confirmation);
+        };
+        dialog.Content = panel;
+        dialog.Opened += (_, _) => probes.IsTabStop = true;
+    }
+}
