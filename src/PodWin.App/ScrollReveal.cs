@@ -1,5 +1,6 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using PodWin.Presentation;
@@ -14,15 +15,18 @@ namespace PodWin.App;
 /// </summary>
 /// <remarks>
 /// The looks end when the person takes over, as the reveal of a result bar does (OutcomeBar): a click anywhere in the
-/// dialog, a key that moves the focus or the view (<see cref="RevealKeys"/>), the wheel in the viewer, a scroll that
-/// nothing else explains (<see cref="ScrollRevealGuard"/>), and when the dialog closes. A dialog is a popup, so its keys and
-/// clicks never reach the root of the window, and the dialog is the root of its form. The keys of typing do not end the
-/// looks, because a message appears since the person typed. A key ends only the looks that run, never a request that has
-/// not begun: such a request decides what to show when it begins, from the focus at that time. Nothing is built on the
-/// focus events or on the device that they report: GettingFocus names the last device of the person and not the device of
-/// that move, and the moves that WinUI makes by itself keep the focus state of the old focus. What the focus does is read
-/// at each look instead (<see cref="Target"/>.IsWanted). Focus that Narrator or Voice Access moves through UI Automation
-/// raises no key or click, and ends the looks at the next look by that.
+/// dialog, a key that moves the focus or the view (<see cref="RevealKeys"/>), the wheel in the viewer, a scroll that takes
+/// the view away from the message when nothing else explains it (<see cref="ScrollRevealGuard"/>, applied by
+/// <see cref="RevealLooks"/>), and when the dialog closes. A scroll that WinUI makes by itself for the caret or the focus of
+/// the field that a person types in goes toward the message, is not the person's, and is followed by another look. A dialog
+/// is a popup, so its keys and clicks never reach the root of the window, and the dialog is the root of its form. The keys
+/// of typing do not end the looks, because a message appears since the person typed. A key ends only the looks that run,
+/// never a request that has not begun: such a request decides what to show when it begins, from the focus at that time.
+/// Nothing is built on the focus events or on the device that they report: GettingFocus names the last device of the person
+/// and not the device of that move, and the moves that WinUI makes by itself keep the focus state of the old focus. What
+/// the focus does is read at each look instead (<see cref="Target"/>.IsWanted). Focus that Narrator or Voice Access moves
+/// through UI Automation raises no key or click, and ends the looks at the next look by that. The NativeSmoke build says how
+/// each reveal went on the viewer (<see cref="RevealTrace"/>), so that a failure of the interface test explains itself.
 /// </remarks>
 internal sealed class ScrollReveal
 {
@@ -32,6 +36,7 @@ internal sealed class ScrollReveal
     // So the delegates that were added are the ones that are removed.
     private readonly PointerEventHandler pointerInput;
     private readonly KeyEventHandler keyInput;
+    private readonly RevealTrace trace = new();
     private DispatcherQueueTimer? timer;
     private RevealLooks? looks;
     private Target? target;
@@ -48,6 +53,9 @@ internal sealed class ScrollReveal
         this.viewer = viewer;
         pointerInput = PointerInput;
         keyInput = KeyInput;
+#if PODWIN_UI_SMOKE
+        trace.Changed = () => AutomationProperties.SetItemStatus(viewer, trace.ToString());
+#endif
         dialog.Closed += (_, _) => Stop();
         // Unloaded can come late, after the form was loaded again, so it counts only while the form is out of the tree.
         viewer.Unloaded += (_, _) =>
@@ -75,6 +83,7 @@ internal sealed class ScrollReveal
     {
         if (AppShutdown.HasBegun || !viewer.IsLoaded)
             return;
+        trace.Ask();
         var asked = ++request;
         viewer.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Run(viewer, () =>
         {
@@ -83,6 +92,8 @@ internal sealed class ScrollReveal
             viewer.UpdateLayout();
             if (resolve() is { } chosen)
                 Begin(chosen);
+            else
+                trace.Miss(FocusId());
         }, Stop));
     }
 
@@ -90,7 +101,7 @@ internal sealed class ScrollReveal
     internal void Stop()
     {
         request++;
-        End();
+        End(RevealEnd.Closed);
     }
 
     /// <summary>
@@ -118,9 +129,10 @@ internal sealed class ScrollReveal
 
     private void Begin(Target chosen)
     {
-        End();
+        End(RevealEnd.Replaced);
         target = chosen;
         looks = new();
+        trace.Begin(IdOf(chosen.Element));
         Watch();
         timer = viewer.DispatcherQueue.CreateTimer();
         timer.Interval = RevealLooks.Interval;
@@ -138,15 +150,18 @@ internal sealed class ScrollReveal
             return;
         if (!viewer.IsLoaded || viewer.XamlRoot is null || !current.IsWanted())
         {
-            End();
+            End(RevealEnd.NotWanted, FocusId());
             return;
         }
 
-        var step = looks.Look(View(current));
+        var view = View(current);
+        var step = looks.Look(view);
+        var refused = false;
         if (step.ScrollTo is { } offset)
-            viewer.ChangeView(null, offset, null, disableAnimation: true);
+            refused = !viewer.ChangeView(null, offset, null, disableAnimation: true);
+        trace.Look(view, step.ScrollTo, refused);
         if (step.IsOver)
-            End();
+            End(looks.Ended);
     }
 
     private RevealView View(Target current)
@@ -186,9 +201,11 @@ internal sealed class ScrollReveal
         }
     }
 
-    // Ends the looks that run. A request that was made and has not begun still comes.
-    private void End()
+    // Ends the looks that run, and says why in the trace. A request that was made and has not begun still comes.
+    private void End(RevealEnd reason, string detail = "")
     {
+        if (target is not null)
+            trace.End(reason, detail);
         if (timer is { } running)
         {
             running.Stop();
@@ -200,6 +217,13 @@ internal sealed class ScrollReveal
         looks = null;
         Unwatch();
     }
+
+    // What has the focus, by its id or else its type, for the trace. It holds no text of the form.
+    private string FocusId() =>
+        viewer.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is DependencyObject focused ? IdOf(focused) : "none";
+
+    private static string IdOf(DependencyObject element) =>
+        AutomationProperties.GetAutomationId(element) is { Length: > 0 } id ? id : element.GetType().Name;
 
     // The dialog hears every click and key of the form, also the ones that a control handled (handledEventsToo), before WinUI
     // acts on them: Tab from a button of the dialog into the form puts the focus into the viewer without a key that the viewer
@@ -228,7 +252,7 @@ internal sealed class ScrollReveal
     }
 
     // Whoever clicks in the dialog or turns the wheel over the viewer has taken over, handled or not.
-    private void PointerInput(object sender, PointerRoutedEventArgs e) => End();
+    private void PointerInput(object sender, PointerRoutedEventArgs e) => End(RevealEnd.Input, "Pointer");
 
     // The keys of typing go on: the message appears because the person typed, and the next key may change it again. A key that
     // moves the focus or the view ends the looks before WinUI scrolls to what it moves to. It ends the looks that run and never
@@ -237,6 +261,6 @@ internal sealed class ScrollReveal
     private void KeyInput(object sender, KeyRoutedEventArgs e)
     {
         if (RevealKeys.EndsReveal((int)e.Key))
-            End();
+            End(RevealEnd.Input, FormattableString.Invariant($"Key{(int)e.Key}"));
     }
 }

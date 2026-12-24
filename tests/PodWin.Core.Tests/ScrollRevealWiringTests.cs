@@ -23,6 +23,9 @@ public sealed class ScrollRevealWiringTests
     // a pin on a part of it stays green when && becomes ||.
     private static string Squash(string code) => Regex.Replace(code, @"\s+", "");
 
+    // The source with its comments and its literals, for what a literal is part of.
+    private static string Raw(params string[] path) => SourceTree.Read(Path.Combine(path)).ReplaceLineEndings("\n");
+
     [Fact]
     public void TheRevealLooksAfterALayoutPassScrollsWithoutAnimationAndNeverMovesTheFocus()
     {
@@ -41,9 +44,11 @@ public sealed class ScrollRevealWiringTests
         Assert.Contains("element.TransformToVisual(content).TransformPoint(default).Y", code, StringComparison.Ordinal);
         Assert.Contains("viewer.VerticalOffset, viewer.ViewportHeight, viewer.ExtentHeight, viewer.ScrollableHeight,", view, StringComparison.Ordinal);
         Assert.Contains("FocusManager.GetFocusedElement(viewer.XamlRoot)", view, StringComparison.Ordinal);
+        // The field that the message is for is measured too, top and bottom, so that a scroll that keeps it whole in view is known.
+        Assert.Contains(Squash("withTop = alongTop; withBottom = alongTop + along.ActualHeight;"), Squash(view), StringComparison.Ordinal);
         // The decision is the tested one. The view moves without animation, which ends where the layout was when it began.
-        Assert.Contains("looks.Look(View(current))", look, StringComparison.Ordinal);
-        Assert.Contains("viewer.ChangeView(null, offset, null, disableAnimation: true);", look, StringComparison.Ordinal);
+        Assert.Contains(Squash("var view = View(current); var step = looks.Look(view);"), Squash(look), StringComparison.Ordinal);
+        Assert.Contains("refused = !viewer.ChangeView(null, offset, null, disableAnimation: true);", look, StringComparison.Ordinal);
         Assert.Contains("if (!viewer.IsLoaded || viewer.XamlRoot is null || !current.IsWanted())", look, StringComparison.Ordinal);
         Assert.DoesNotContain("StartBringIntoView", code, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"\.Focus\(", code);
@@ -68,7 +73,7 @@ public sealed class ScrollRevealWiringTests
         Assert.Contains("}, Stop));", show, StringComparison.Ordinal);
         Assert.Contains("private void Timer_Tick(DispatcherQueueTimer sender, object args) => AppShutdown.Tick(Look, Stop);", code, StringComparison.Ordinal);
         // A request that was made and has not begun is cancelled by Stop, and by a newer request.
-        Assert.Contains("request++;\n        End();", stop, StringComparison.Ordinal);
+        Assert.Contains("request++;\n        End(RevealEnd.Closed);", stop, StringComparison.Ordinal);
 
         // The reveal ends when the dialog closes and when the form leaves the tree.
         Assert.Contains("dialog.Closed += (_, _) => Stop();", code, StringComparison.Ordinal);
@@ -91,29 +96,59 @@ public sealed class ScrollRevealWiringTests
         Assert.Contains("if (AppShutdown.HasBegun)", unwatch, StringComparison.Ordinal);
         Assert.True(unwatch.IndexOf("if (AppShutdown.HasBegun)", StringComparison.Ordinal) <
             unwatch.IndexOf("RemoveHandler(", StringComparison.Ordinal));
-        Assert.Contains("private void PointerInput(object sender, PointerRoutedEventArgs e) => End();", code, StringComparison.Ordinal);
+        Assert.Contains(
+            "private void PointerInput(object sender, PointerRoutedEventArgs e) => End(RevealEnd.Input, \"Pointer\");",
+            Raw("src", "PodWin.App", "ScrollReveal.cs"), StringComparison.Ordinal);
     }
 
     [Fact]
     public void TheTimerOfTheLooksStopsInTheOnePlaceWhereTheLooksEndAndEveryEndOfThemGoesThroughThatPlace()
     {
         var code = Code("src", "PodWin.App", "ScrollReveal.cs");
-        var end = Squash(Member(code, "    private void End()"));
+        var end = Squash(Member(code, "    private void End("));
         var begin = Squash(Member(code, "    private void Begin("));
         var look = Squash(Member(code, "    private void Look()"));
 
         // The timer stops, and lets go of its handler, before anything else is cleared. A timer that was never stopped goes on
         // looking at a form that nobody follows any more, at every interval until the dialog closes, and keeps the form alive.
         Assert.Contains(
-            Squash("if (timer is { } running) { running.Stop(); running.Tick -= Timer_Tick; } timer = null; target = null; looks = null; Unwatch();"),
+            Squash("if (target is not null) trace.End(reason, detail); if (timer is { } running) { running.Stop(); running.Tick -= Timer_Tick; } timer = null; target = null; looks = null; Unwatch();"),
             end, StringComparison.Ordinal);
         // A new reveal ends the looks of the one before it first, so that two timers never run. A look that has nothing left to
-        // follow, or that has put the view in place, ends them too.
-        Assert.Contains(Squash("{ End(); target = chosen;"), begin, StringComparison.Ordinal);
+        // follow, or that has put the view in place, ends them too, each with its reason.
+        Assert.Contains(Squash("{ End(RevealEnd.Replaced); target = chosen; looks = new(); trace.Begin(IdOf(chosen.Element));"), begin, StringComparison.Ordinal);
         Assert.Contains(
-            Squash("if (!viewer.IsLoaded || viewer.XamlRoot is null || !current.IsWanted()) { End(); return; }"),
+            Squash("if (!viewer.IsLoaded || viewer.XamlRoot is null || !current.IsWanted()) { End(RevealEnd.NotWanted, FocusId()); return; }"),
             look, StringComparison.Ordinal);
-        Assert.Contains(Squash("if (step.IsOver) End();"), look, StringComparison.Ordinal);
+        Assert.Contains(Squash("if (step.IsOver) End(looks.Ended);"), look, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheRevealTellsTheTraceWhatItAskedForAndWhatItFoundAndOnlyTheNativeSmokeBuildPublishesIt()
+    {
+        var raw = Raw("src", "PodWin.App", "ScrollReveal.cs");
+        var code = Code("src", "PodWin.App", "ScrollReveal.cs");
+        var show = Squash(Member(code, "    internal void Show("));
+
+        // A request, a request that found nothing and the looks with the scroll that each asked for and whether the viewer took it.
+        Assert.Contains(Squash("trace.Ask(); var asked = ++request;"), show, StringComparison.Ordinal);
+        Assert.Contains(Squash("if (resolve() is { } chosen) Begin(chosen); else trace.Miss(FocusId());"), show, StringComparison.Ordinal);
+        Assert.Contains("trace.Look(view, step.ScrollTo, refused);", code, StringComparison.Ordinal);
+
+        // The one place that writes the reading is a smoke region of the constructor, so that no other build says anything.
+        Assert.Equal(1, Regex.Count(raw, @"AutomationProperties\.SetItemStatus\("));
+        Assert.Contains(
+            "#if PODWIN_UI_SMOKE\n        trace.Changed = () => AutomationProperties.SetItemStatus(viewer, trace.ToString());\n#endif",
+            raw, StringComparison.Ordinal);
+
+        // What goes into the trace is the id of an element, or its type when it has none, a key code and numbers. A message or a
+        // field can hold a value that a person typed, so no text of the form is read for it.
+        Assert.Contains(
+            Squash("private string FocusId() => viewer.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is DependencyObject focused ? IdOf(focused) : \"none\";"),
+            Squash(raw), StringComparison.Ordinal);
+        Assert.Contains(
+            Squash("private static string IdOf(DependencyObject element) => AutomationProperties.GetAutomationId(element) is { Length: > 0 } id ? id : element.GetType().Name;"),
+            Squash(raw), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -123,7 +158,9 @@ public sealed class ScrollRevealWiringTests
         var key = Member(code, "    private void KeyInput(");
 
         // The message appears because the person typed, so the keys of typing go on (RevealKeys decides which keys do not).
-        Assert.Contains("if (RevealKeys.EndsReveal((int)e.Key))\n            End();", key, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (RevealKeys.EndsReveal((int)e.Key))\n            End(RevealEnd.Input, FormattableString.Invariant($\"Key{(int)e.Key}\"));",
+            Raw("src", "PodWin.App", "ScrollReveal.cs"), StringComparison.Ordinal);
         // A key ends the looks that run and cancels no request that has not begun: such a request decides what to show when it
         // begins, from the focus at that time.
         Assert.DoesNotContain("Stop(", key, StringComparison.Ordinal);
@@ -136,7 +173,8 @@ public sealed class ScrollRevealWiringTests
     [
         ["src", "PodWin.App", "ScrollReveal.cs"],
         ["src", "PodWin.Presentation", "RevealLooks.cs"],
-        ["src", "PodWin.Presentation", "RevealKeys.cs"]
+        ["src", "PodWin.Presentation", "RevealKeys.cs"],
+        ["src", "PodWin.Presentation", "RevealTrace.cs"]
     ];
 
     [Fact]
