@@ -1059,6 +1059,150 @@ try {
     finally { [Console]::SetError($previousError); $footerDiagnostics.Dispose() }
     Write-Output 'PASS: footer snapshot: a footer that is late, empty or still an earlier count is waited for; one that stays wrong or missing fails with the text read last; the single read fails as the hosted run did.'
 
+    # A button is scrolled to and then measured, and a result bar that has just opened can scroll it away again between two
+    # looks. The hosted run failed Invoke-Button that way: its wait found the button in view, and the assertion right after it
+    # found it out of view. The real Invoke-Button, the real wait for a stable place and the real scroll run here against a fake
+    # button that the page scrolls away once, right after the button was seen in the window. A button that stays in place, is cut
+    # off, never gets in view or is scrolled away each time run too. No UIA.
+    $buttonFunctions = @($smokeAst.FindAll({
+        param($node)
+        $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+        $node.Name -in @('Invoke-Button', 'Wait-ForStableBounds', 'Show-Element', 'Test-VisibleBounds', 'Test-BoundsInViewport',
+            'Test-RectInside', 'Assert-VisibleBounds', 'Wait-ForUi', 'Test-UiElementUnavailable')
+    }, $true))
+    Assert ($buttonFunctions.Count -eq 9) 'Invoke-Button oracle helpers are present exactly once'
+    . ([scriptblock]::Create(($buttonFunctions.Extent.Text -join "`n").Replace($elementConstraint, '$Element')))
+    $invokeText = ($buttonFunctions | Where-Object Name -eq 'Invoke-Button').Extent.Text
+    $stableText = ($buttonFunctions | Where-Object Name -eq 'Wait-ForStableBounds').Extent.Text
+    $stableCall = 'Wait-ForStableBounds $lookup "$Id visible after focus request"'
+    $rescroll = 'Show-Element $element'
+    $stayCheck = 'if ($stays) { return $element }'
+    Assert ($invokeText.Contains('$button = ' + $stableCall)) 'Invoke-Button stable wait mutation target exists'
+    Assert ($stableText.Contains($rescroll) -and $stableText.Contains($stayCheck)) 'Stable wait mutation targets exist'
+    # Invoke-Button as it was: one look that finds the button in view, and one that asserts it.
+    $twoLooks = '$button = Wait-ForUi {
+                $element = & $lookup
+                if ($element -and (Test-VisibleBounds $element $window.Current.BoundingRectangle)) { $element }
+            } "$Id visible after focus request"
+            Assert-VisibleBounds $button $window.Current.BoundingRectangle "$Id button"'
+    . ([scriptblock]::Create($invokeText.Replace('$button = ' + $stableCall, $twoLooks).Replace(
+        'function Invoke-Button(', 'function Invoke-ButtonTwoLooks(')))
+    # The wait without its scroll, and the wait that takes one look for stable.
+    foreach ($mutant in @(@('NoScroll', $rescroll, '$null = $element'), @('OneLook', $stayCheck, 'return $element'))) {
+        . ([scriptblock]::Create($stableText.Replace($mutant[1], $mutant[2]).Replace(
+            'function Wait-ForStableBounds(', "function Wait-ForStableBounds$($mutant[0])(")))
+        . ([scriptblock]::Create($invokeText.Replace($stableCall, $stableCall.Replace(
+            'Wait-ForStableBounds', "Wait-ForStableBounds$($mutant[0])")).Replace(
+            'function Invoke-Button(', "function Invoke-Button$($mutant[0])(")))
+    }
+
+    $window = [pscustomobject]@{ Current = [pscustomobject]@{ BoundingRectangle = [System.Windows.Rect]::new(0, 0, 900, 640) } }
+    $SessionFlyoutControlIds = @()
+    # The page scrolls the button away Corrections times (-1: each time), each time at the first read after the button was read
+    # in the window. A scroll to the button brings it back where the page lets it.
+    function New-PageButton([bool] $InView, [int] $Corrections, [bool] $CanScroll = $true,
+        [System.Windows.Rect] $OnScreen = [System.Windows.Rect]::new(40, 300, 90, 32)) {
+        $page = [pscustomobject]@{
+            InView = $InView; Due = $false; Corrections = $Corrections; CanScroll = $CanScroll; OnScreen = $OnScreen
+            Scrolls = 0; Focuses = 0; Invokes = 0; InViewAtInvoke = $null
+        }
+        $page | Add-Member ScriptMethod Read { if ($this.Due) { $this.Due = $false; $this.InView = $false } }
+        $page | Add-Member ScriptMethod Sighted {
+            if ($this.Corrections -ne 0) {
+                $this.Due = $true
+                if ($this.Corrections -gt 0) { $this.Corrections-- }
+            }
+        }
+        $page | Add-Member ScriptProperty Current {
+            $current = [pscustomobject]@{
+                Name = 'Prune'; IsEnabled = $true; ControlType = [System.Windows.Automation.ControlType]::Button; Page = $this
+            }
+            $current | Add-Member ScriptProperty IsOffscreen { $this.Page.Read(); -not $this.Page.InView }
+            $current | Add-Member ScriptProperty BoundingRectangle {
+                $this.Page.Read()
+                if ($this.Page.InView) { $this.Page.Sighted(); $this.Page.OnScreen } else { [System.Windows.Rect]::Empty }
+            }
+            $current
+        }
+        $page | Add-Member ScriptMethod GetSupportedPatterns { [System.Windows.Automation.ScrollItemPattern]::Pattern }
+        $page | Add-Member ScriptMethod GetCurrentPattern {
+            param($Pattern)
+            $stub = [pscustomobject]@{ Page = $this }
+            if ($Pattern -eq [System.Windows.Automation.ScrollItemPattern]::Pattern) {
+                $stub | Add-Member ScriptMethod ScrollIntoView {
+                    $this.Page.Scrolls++
+                    if ($this.Page.CanScroll) { $this.Page.InView = $true }
+                }
+            }
+            else {
+                Assert ($Pattern -eq [System.Windows.Automation.InvokePattern]::Pattern) 'The fake button has the scroll item and invoke patterns only'
+                $stub | Add-Member ScriptMethod Invoke {
+                    $this.Page.Read()
+                    $this.Page.Invokes++
+                    $this.Page.InViewAtInvoke = $this.Page.InView
+                }
+            }
+            $stub
+        }
+        $page | Add-Member ScriptMethod SetFocus { $this.Focuses++ }
+        $page
+    }
+    function By-Id([string] $Id) {
+        Assert ($Id -ceq 'ImagesPruneButton') "Unexpected fake button lookup: $Id"
+        $script:pageButton
+    }
+    function Invoke-ButtonCheck([string] $Check, $Page, [int] $Seconds = 20) {
+        $script:pageButton = $Page
+        $script:buttonFailure = $null
+        $script:TimeoutSeconds = $Seconds
+        $null = $buttonDiagnostics.GetStringBuilder().Clear()
+        try { & $Check 'ImagesPruneButton' 6>$null } catch { $script:buttonFailure = $_ }
+        $script:buttonError = $buttonDiagnostics.ToString()
+    }
+    $TimeoutSeconds = 20
+    $phase = 'harmless Invoke-Button regression'
+    function Assert-Running {}
+    $buttonDiagnostics = [IO.StringWriter]::new()
+    $previousError = [Console]::Error
+    try {
+        [Console]::SetError($buttonDiagnostics)
+        # A button that stays in place is pressed in view, after the one scroll that Invoke-Button always makes.
+        $steady = New-PageButton $true 0
+        Invoke-ButtonCheck 'Invoke-Button' $steady
+        Assert (-not $script:buttonFailure -and $steady.Invokes -eq 1 -and $steady.InViewAtInvoke -and $steady.Scrolls -eq 1) "A button that stays in place is pressed after one scroll: $script:buttonFailure"
+        # The hosted failure: seen in view, scrolled away by the page, and then scrolled to again and pressed in view.
+        $scrolledAway = New-PageButton $true 1
+        Invoke-ButtonCheck 'Invoke-Button' $scrolledAway
+        Assert (-not $script:buttonFailure -and $scrolledAway.Invokes -eq 1 -and $scrolledAway.InViewAtInvoke) "A button that the page scrolled away is pressed in view: $script:buttonFailure"
+        Assert ($scrolledAway.Scrolls -eq 2) 'A button that the page scrolled away is scrolled to once more'
+        $scrolledAway = New-PageButton $true 1
+        Invoke-ButtonCheck 'Invoke-ButtonTwoLooks' $scrolledAway
+        Assert ($script:buttonFailure -and $script:buttonFailure.Exception.Message -ceq
+            'ImagesPruneButton button must have positive, on-screen bounds wholly inside its viewport.' -and $scrolledAway.Invokes -eq 0 -and
+            $script:buttonError.Contains('VisibleBoundsFailed; IsOffscreen=True')) 'The two looks that were there fail as the hosted run did'
+        $scrolledAway = New-PageButton $true 1
+        Invoke-ButtonCheck 'Invoke-ButtonNoScroll' $scrolledAway 1
+        Assert ($script:buttonFailure -and $script:buttonFailure.Exception.Message -ceq 'Native UI assertion timed out.' -and
+            $scrolledAway.Invokes -eq 0) 'The wait without its scroll never sees the button in place again'
+        $scrolledAway = New-PageButton $true 1
+        Invoke-ButtonCheck 'Invoke-ButtonOneLook' $scrolledAway
+        Assert (-not $script:buttonFailure -and $scrolledAway.Invokes -eq 1 -and -not $scrolledAway.InViewAtInvoke) 'The wait that takes one look presses the button after the page scrolled it away'
+        # A button that is cut off at the edge of the window fails with where it was read, and is not pressed.
+        $cutOff = New-PageButton $true 0 $true ([System.Windows.Rect]::new(850, 300, 90, 32))
+        Invoke-ButtonCheck 'Invoke-Button' $cutOff 1
+        Assert ($script:buttonFailure -and $script:buttonFailure.Exception.Message -ceq 'Native UI assertion timed out.' -and $cutOff.Invokes -eq 0 -and
+            $script:buttonError.Contains("VisibleBoundsFailed; IsOffscreen=False; Bounds=$($cutOff.OnScreen); Viewport=$($window.Current.BoundingRectangle)")) 'A button that is cut off fails and is not pressed'
+        # A button that cannot be scrolled into view, and one that the page scrolls away each time, fail too.
+        $hidden = New-PageButton $false 0 $false
+        Invoke-ButtonCheck 'Invoke-Button' $hidden 1
+        Assert ($script:buttonFailure -and $hidden.Invokes -eq 0 -and $hidden.Scrolls -ge 2 -and $script:buttonError.Contains('IsOffscreen=True')) 'A button that never gets in view fails and is not pressed'
+        $always = New-PageButton $true -1
+        Invoke-ButtonCheck 'Invoke-Button' $always 1
+        Assert ($script:buttonFailure -and $always.Invokes -eq 0 -and $always.Scrolls -ge 2) 'A button that the page scrolls away each time fails and is not pressed'
+    }
+    finally { [Console]::SetError($previousError); $buttonDiagnostics.Dispose() }
+    Write-Output 'PASS: Invoke-Button: a button that the page scrolls away after it was seen is scrolled to again and pressed in view; one that is cut off or never stays in place fails unpressed; the two looks that were there fail as the hosted run did.'
+
     $containerViewport = 'NativeSmoke;Reads=2;Trace=connected;Theme=Light;Viewport=900x600;RasterizationScale=1;TextScale=1;HighContrast=False;Frame=400x300;Scrolls=ContainerInventory/ScrollViewer:Viewport=120.5x80,Extent=300x500,Offset=0x0,Scrollable=180x420'
     $parsedViewport = Get-InventoryViewport $containerViewport 'ContainerInventory'
     Assert ($parsedViewport -and $parsedViewport.Width -eq 120.5 -and $parsedViewport.Height -eq 80) 'Inventory telemetry parses invariant dimensions'

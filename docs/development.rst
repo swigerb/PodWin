@@ -651,7 +651,10 @@ The same script runs the check of the Agent MCP status against a fake badge that
 requires the check without its scroll to fail as the hosted run did. It runs the footer assertion of the status row against a
 fake footer that is late, empty, still an earlier count, wrong or missing. The assertion waits for as long as the other waits of
 the harness for the count of its scenario and a time, and a footer that stays wrong fails with the text that was read last. The
-assertion that reads the footer once must fail the late footer as the hosted run did.
+assertion that reads the footer once must fail the late footer as the hosted run did. It runs ``Invoke-Button`` against a fake
+button that the page scrolls away once, right after the button was seen in the window. The button is scrolled to again and pressed
+in view, a button that is cut off or never stays in place fails unpressed, and the two looks that were there before must fail as
+the hosted run did.
 
 If nuget.org's v3 host is unreachable from a development machine, restore with
 --source https://www.nuget.org/api/v2/ (nuget.org's v2 endpoint) and build with
