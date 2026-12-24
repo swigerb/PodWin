@@ -136,6 +136,52 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal(notDrawn, result.GetProperty("NoRangeUnwrappedWide").GetString());
     }
 
+    // The parts of a dialog reach UI Automation one after the other. A result that was read before its title came failed two of
+    // twelve runs in the VM. It is read again until it says all that it should, and what is still wrong then is named.
+    [Fact]
+    public async Task TheRunResultIsReadOnceItsDialogSaysAllThatItShould()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-ContainerRunOutcome", "Wait-ForUiOptional"],
+            """
+            $TimeoutSeconds = 1
+            function Assert-Running { }
+            function Start-Sleep { param([int] $Milliseconds) }
+            function Set-OutcomeSeen { }
+            function Assert-OutcomeIdDrawn { }
+            function Invoke-Button { }
+            function By-Id([string] $Id) { }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) { & $Condition }
+            function Get-ResourceValue([string] $Key) {
+                switch ($Key) {
+                    'ContainerRunOutcomeContainerId' { 'Container ID: {0}.' }
+                    'ContainerRunResultOpenInBrowser' { 'Open in browser' }
+                    default { "text of $Key" }
+                }
+            }
+            function Get-ContainerRunDialogText { $script:texts[[Math]::Min($script:reads++, $script:texts.Count - 1)] }
+            $id = "Container ID: $('0' * 63)1."
+            function Try-Case([string] $Name, [string[]] $Texts) {
+                $script:texts = $Texts
+                $script:reads = 0
+                try { Assert-ContainerRunOutcome @{ Name = 'run'; Id = $true; Link = $true; Texts = @('Title') }; "$Name=passed after $script:reads" }
+                catch { "$Name=$($_.Exception.Message)" }
+            }
+
+            Try-Case 'complete' @("text of Title $id Open in browser")
+            Try-Case 'title comes later' @($id, "$id Open in browser", "text of Title $id Open in browser")
+            Try-Case 'title never comes' @("$id Open in browser")
+            Try-Case 'no ID' @('text of Title Open in browser')
+            Try-Case 'no link' @("text of Title $id")
+            """);
+
+        Assert.True(run.ExitCode == 0, run.Error);
+        Assert.Equal(
+            ["complete=passed after 2", "title comes later=passed after 3", "title never comes=The run outcome lacked Title.",
+                "no ID=The run outcome container ID presence was wrong.", "no link=The run outcome link presence was False."],
+            run.Output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries));
+    }
+
     [Fact]
     public void TheRunJourneyChecksThatEveryContainerIdItShowsIsDrawn()
     {

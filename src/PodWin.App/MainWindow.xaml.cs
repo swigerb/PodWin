@@ -480,6 +480,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         ShellTitleBar.LayoutUpdated += (_, _) => ScheduleTitleBarRegionRefresh();
         ContentFrame.LayoutUpdated += (_, _) => ReportSmokeState();
         ReportSmokeState();
+        NativeSmokeHangRecord.Watch(DispatcherQueue);
 #endif
         ApplyNavigationKeyTipPlacement();
         rootFlowDirectionChangedToken = Root.RegisterPropertyChangedCallback(

@@ -146,18 +146,30 @@ function Assert-ContainerRunDispatched([int] $Confirmed, [string] $Step) {
     return $calls.Count
 }
 
+# The parts of a dialog reach UI Automation one after the other: the text without its title was read twice in twelve runs. So
+# the text counts once it says all that it should, or when the time is up. What is wrong with it then is named below.
 function Assert-ContainerRunOutcome($Scenario) {
+    $idPattern = [regex]::Escape(((Get-ResourceValue 'ContainerRunOutcomeContainerId') -split '\{0\}')[0]) + '[0-9a-f]{64}'
+    $openInBrowser = Get-ResourceValue 'ContainerRunResultOpenInBrowser'
     $text = Wait-ForUi { Get-ContainerRunDialogText } "the $($Scenario.Name) outcome dialog"
     Set-OutcomeSeen
+    $seen = @{ Text = $text }
+    $null = Wait-ForUiOptional {
+        $now = Get-ContainerRunDialogText
+        if ($now) { $seen.Text = $now }
+        @($Scenario.Texts | Where-Object { -not $seen.Text.Contains((Get-ResourceValue $_)) }).Count -eq 0 -and
+            [bool] ($seen.Text -match $idPattern) -eq [bool] $Scenario.Id -and
+            $seen.Text.Contains($openInBrowser) -eq [bool] $Scenario.Link
+    } ($TimeoutSeconds * 1000)
+    $text = $seen.Text
     foreach ($key in $Scenario.Texts) {
         if (-not $text.Contains((Get-ResourceValue $key))) { throw "The $($Scenario.Name) outcome lacked $key." }
     }
-    $idPattern = [regex]::Escape(((Get-ResourceValue 'ContainerRunOutcomeContainerId') -split '\{0\}')[0]) + '[0-9a-f]{64}'
     if ([bool] ($text -match $idPattern) -ne [bool] $Scenario.Id) {
         throw "The $($Scenario.Name) outcome container ID presence was wrong."
     }
     if ($Scenario.Id) { Assert-OutcomeIdDrawn 'ContainerRunOutcome' '[0-9a-f]{64}' "$($Scenario.Name) run" }
-    $hasLink = $text.Contains((Get-ResourceValue 'ContainerRunResultOpenInBrowser'))
+    $hasLink = $text.Contains($openInBrowser)
     if ($hasLink -ne [bool] $Scenario.Link) { throw "The $($Scenario.Name) outcome link presence was $hasLink." }
     foreach ($forbidden in 'Delete', 'Retry', 'Run again') {
         if ($text.Contains($forbidden)) { throw "The $($Scenario.Name) outcome offered $forbidden." }
