@@ -112,11 +112,34 @@ public sealed class ManagedPolicyHarnessTests
         // A list of 200 rows and a name of 253 characters are taller than the viewport at 200% text, so neither is ever
         // required to lie wholly inside it.
         Assert.DoesNotContain("Wait-InViewport { By-Id 'EnvironmentManagedRegistryList' }", journey, StringComparison.Ordinal);
-        Assert.Contains("{ By-Name $longest } 'the longest registry name, at the top of the list' -FromTop -SomeOfIt", journey, StringComparison.Ordinal);
+        Assert.Contains("{ Find-ManagedPolicyRegistryText $longest } 'the text of the longest registry name, at the top of the list' -FromTop -SomeOfIt", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("Wait-InViewport {\n        $element = By-Id 'FirstRunPrerequisiteStatus'", journey.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         // The list has no scroll bar of its own: the page scrolls, and a scroll bar on the list is a failure.
         Assert.Contains("$own.Current.VerticallyScrollable", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("does not scroll inside the page", journey, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheJourneyReadsTheWrapOfTheLongNameFromItsTextAndNotFromItsListItem()
+    {
+        var journey = HarnessSource.StripComments(Journey());
+        var finder = journey[journey.IndexOf("function Find-ManagedPolicyRegistryText", StringComparison.Ordinal)..];
+        finder = finder[..finder.IndexOf("\nfunction ", 10, StringComparison.Ordinal)];
+
+        // The hosted run at 100% text failed with the whole name on screen and wrapped to three lines: the list item of the
+        // long name (a ListViewItem has a minimum height) was about 57 DIP tall and the item of a short name 40, which is 1.4
+        // times and not the 1.5 that was asked. The text of a name has no minimum height, so the journey measures the text:
+        // the element of the type Text that has the name of the registry.
+        Assert.Contains("[System.Windows.Automation.ControlType]::Text", finder, StringComparison.Ordinal);
+        Assert.Contains("[System.Windows.Automation.AutomationElement]::NameProperty, $Name", finder, StringComparison.Ordinal);
+        Assert.Contains("$first = Wait-ManagedPolicyRegistryTextAtRest $longest", journey, StringComparison.Ordinal);
+        Assert.Contains("$short = Show-ManagedPolicyElement { Find-ManagedPolicyRegistryText 'registry-002.contoso.invalid' }", journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("By-Name 'registry-002.contoso.invalid'", journey, StringComparison.Ordinal);
+        Assert.Contains("if ($firstBounds.Height -lt $shortHeight * 1.5)", journey, StringComparison.Ordinal);
+        // The list item of the long name is only focused, so that the page shows the name, and the text is measured where it
+        // rests: its rectangle is the same on three reads in a row.
+        Assert.Contains("Show-Element $item", journey, StringComparison.Ordinal);
+        Assert.Contains("$seen.Reads -ge 3", journey, StringComparison.Ordinal);
     }
 
     [Fact]
