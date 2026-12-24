@@ -38,11 +38,11 @@ internal sealed partial class NativeSmokeRuntime
 
     // The five containers of the PC: four run and one has finished. The names sort so that the web server is the first row.
     // The ports that the list shows are the ones that Docker prints: published ones with their address, and the ones that a
-    // program only listens on without a host port.
+    // program only listens on without a host port. A published port is on 127.0.0.1, the only address that Run of PodWin offers.
     private static readonly ListingContainer[] listingContainers =
     [
-        new("nginx-web", "nginx:alpine", true, "Up 2 hours (healthy)", "0.0.0.0:8080->80/tcp",
-            [new("80/tcp", "0.0.0.0", "8080")], ["app-net"],
+        new("nginx-web", "nginx:alpine", true, "Up 2 hours (healthy)", "127.0.0.1:8080->80/tcp",
+            [new("80/tcp", "127.0.0.1", "8080")], ["app-net"],
             [new("web-content", "/usr/share/nginx/html")], 2),
         new("nightly-backup", "postgres:17-alpine", false, "Exited (0) 3 hours ago", "", [], ["backend"],
             [new("backups", "/backups")], 4),
@@ -111,6 +111,18 @@ internal sealed partial class NativeSmokeRuntime
     internal static IReadOnlyList<string> ListingNetworkNames => [.. listingNetworks.Select(network => network.Name)];
 
     internal static IReadOnlyList<string> ListingVolumeNames => [.. listingVolumes.Select(volume => volume.Name)];
+
+    // The listing scenario stands for a PC of the language of its run, so its dates, times and numbers are written as that
+    // language writes them. No other scenario and no journey has this culture: they keep the culture of the PC that runs them.
+    internal static CultureInfo? ResolveListingCulture(IReadOnlyList<string> arguments)
+    {
+        if (!arguments.Contains(ListingArgument, StringComparer.Ordinal))
+            return null;
+        var language = ResolveLanguageOverride(arguments);
+        return language is null || string.Equals(language, PseudoLocaleTag, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : CultureInfo.GetCultureInfo(language);
+    }
 
     // The exact reads of the session that PodWin made. Anything else is not answered here, so it is refused like every command
     // that a fixture does not know. The session has to be registered first, as in every owned scenario.

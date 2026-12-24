@@ -67,7 +67,9 @@ public sealed class NativeSmokeListingTests
             var stopped = Assert.Single(inventory.Containers, row => row.State != "running");
             Assert.Equal("nightly-backup", stopped.Name);
             var web = Assert.Single(inventory.Containers, row => row.Name == "nginx-web");
-            Assert.Equal("0.0.0.0:8080->80/tcp", web.Ports);
+            // PodWin's own Run publishes only on 127.0.0.1 and refuses 0.0.0.0, so no PC of the pictures has such a port.
+            Assert.Equal("127.0.0.1:8080->80/tcp", web.Ports);
+            Assert.All(inventory.Containers, row => Assert.DoesNotContain("0.0.0.0", row.Ports, StringComparison.Ordinal));
             Assert.Equal(ContainerHealthState.Healthy, ContainerHealth.FromListStatus(web.State, web.Status));
             Assert.All(inventory.Containers.Where(row => row.State == "running" && row.Name != "task-worker"),
                 row => Assert.Equal(ContainerHealthState.Healthy, ContainerHealth.FromListStatus(row.State, row.Status)));
@@ -78,6 +80,8 @@ public sealed class NativeSmokeListingTests
                 var inspected = await client.InspectContainerAsync(owned, row.Id, default);
                 Assert.Equal(row.Id, inspected.Id);
                 Assert.Equal(row.State == "running", inspected.State.Running);
+                Assert.All(inspected.Ports.Values.SelectMany(bindings => bindings),
+                    binding => Assert.Equal("127.0.0.1", binding.HostIp));
             }
             foreach (var image in inventory.Images)
                 Assert.Equal(image.Id, (await client.InspectImageAsync(owned, image.Id, default)).Id);
@@ -191,6 +195,40 @@ public sealed class NativeSmokeListingTests
             [NativeSmokeRuntime.ListingArgument, NativeSmokeRuntime.OwnedSessionArgument]));
         Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
             [NativeSmokeRuntime.ListingArgument, NativeSmokeRuntime.PullAndRunArgument]));
+    }
+
+    // The pictures of a language show the dates, times and numbers of a PC in that language: 24.12.2026 and 18.420, not 12/24/2026.
+    // A journey that only picks a language for its texts keeps the culture of the PC that runs it.
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("es-ES")]
+    [InlineData("fr-FR")]
+    [InlineData("ja-JP")]
+    public void OnlyTheListingScenarioTakesTheCultureOfItsLanguage(string language)
+    {
+        var option = $"--native-smoke-language={language}";
+
+        Assert.Equal(language, NativeSmokeRuntime.ResolveListingCulture([NativeSmokeRuntime.ListingArgument, option])?.Name);
+        Assert.Equal(language, NativeSmokeRuntime.ResolveListingCulture([option, NativeSmokeRuntime.ListingArgument])?.Name);
+        Assert.Null(NativeSmokeRuntime.ResolveListingCulture([option]));
+        Assert.Null(NativeSmokeRuntime.ResolveListingCulture([NativeSmokeRuntime.OwnedSessionArgument, option]));
+        Assert.Null(NativeSmokeRuntime.ResolveListingCulture([NativeSmokeRuntime.PullAndRunArgument, option]));
+        Assert.Null(NativeSmokeRuntime.ResolveListingCulture([NativeSmokeRuntime.ListingArgument]));
+        Assert.Null(NativeSmokeRuntime.ResolveListingCulture(
+            [NativeSmokeRuntime.ListingArgument, NativeSmokeRuntime.PseudoLocaleArgument]));
+    }
+
+    // The file needs the Windows App SDK, so the tests do not run it: they read that it sets the culture that the scenario resolves,
+    // for the UI thread (which starts the app) and for every thread that is made later.
+    [Fact]
+    public void TheCultureIsSetForTheUiThreadAndForEveryOtherThread()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\NativeSmokePseudoLocale.cs").ReplaceLineEndings("\n");
+
+        Assert.Contains("NativeSmokeRuntime.ResolveListingCulture(arguments) is { } culture", source, StringComparison.Ordinal);
+        Assert.Contains("CultureInfo.DefaultThreadCurrentCulture = culture;", source, StringComparison.Ordinal);
+        Assert.Contains("CultureInfo.CurrentCulture = culture;", source, StringComparison.Ordinal);
     }
 
     [Fact]
