@@ -4,15 +4,27 @@ namespace PodWin.Core.Tests;
 
 // The decision that puts a list back where the person had it after a refresh. The page looks at the list before it reads
 // (RefreshPlace) and again when the read is over (RefreshNow); these tests describe lists that a refresh moved. The list in
-// them is 600 DIP high with rows of 40 DIP, scrolled to 45900. The row that holds the place ends exactly at the bottom of
-// the view, as the one that the 200 percent text journey measured did.
+// most of them is 600 DIP high with rows of 40 DIP, scrolled to 45900. The row that holds the place ends exactly at the
+// bottom of the view, as the one that the 200 percent text journey measured did. The model tests use that journey's numbers:
+// 1000 rows of 92 DIP.
+//
+// Each page chooses what a refresh that brings other rows does (RefreshRowsPolicy), so a test that depends on it says which.
 public sealed class InventoryRefreshRestoreTests
 {
     private const double scrolledTo = 45900;
     private const double viewHeight = 600;
     private const double scrollRange = 100_000;
 
-    private static readonly string[] rows = Enumerable.Range(0, 1000).Select(index => $"smoke-{index:D4}").ToArray();
+    private const RefreshRowsPolicy sameRowsOnly = RefreshRowsPolicy.SameRowsOnly;
+    private const RefreshRowsPolicy alsoWhenRowsChange = RefreshRowsPolicy.AlsoWhenRowsChange;
+
+    private static readonly string[] rows = [.. RefreshListModel.SmokeRows(1000)];
+
+    public static IEnumerable<object[]> EveryPolicy =>
+    [
+        [RefreshRowsPolicy.SameRowsOnly],
+        [RefreshRowsPolicy.AlsoWhenRowsChange],
+    ];
 
     private static RefreshPlace Before(
         double? anchorTop = 560, double anchorHeight = 40, bool hadFocus = true, double offset = scrolledTo,
@@ -24,19 +36,21 @@ public sealed class InventoryRefreshRestoreTests
         double scrollable = scrollRange, IReadOnlyList<string>? rowKeys = null) =>
         new(rowKeys ?? rows, offset, viewport, scrollable, anchorTop, anchorHeight);
 
-    [Fact]
-    public void ListThatStayedWhereItWasIsNotScrolledAgain()
+    [Theory]
+    [MemberData(nameof(EveryPolicy))]
+    public void ListThatStayedWhereItWasIsNotScrolledAgain(RefreshRowsPolicy policy)
     {
-        var decision = new InventoryRefreshRestore(Before()).Decide(Now(scrolledTo));
+        var decision = new InventoryRefreshRestore(Before(), policy).Decide(Now(scrolledTo));
 
         Assert.Null(decision.Offset);
     }
 
-    [Fact]
-    public void ListThatTheRefreshMovedGoesBackAndTheRowStaysWhole()
+    [Theory]
+    [MemberData(nameof(EveryPolicy))]
+    public void ListThatTheRefreshMovedGoesBackAndTheRowStaysWhole(RefreshRowsPolicy policy)
     {
         // The page scrolled 20 DIP to keep the row whole while the list was lower, and the list is high again.
-        var decision = new InventoryRefreshRestore(Before()).Decide(Now(scrolledTo + 20, anchorTop: 540));
+        var decision = new InventoryRefreshRestore(Before(), policy).Decide(Now(scrolledTo + 20, anchorTop: 540));
 
         Assert.Equal(scrolledTo, decision.Offset);
     }
@@ -45,7 +59,7 @@ public sealed class InventoryRefreshRestoreTests
     public void RowThatWasWholeStaysWholeWhileTheListIsStillLower()
     {
         // Nobody moved the list, but it is 20 DIP lower for now and the row would hang below it.
-        var decision = new InventoryRefreshRestore(Before()).Decide(Now(scrolledTo, viewport: 580));
+        var decision = new InventoryRefreshRestore(Before(), sameRowsOnly).Decide(Now(scrolledTo, viewport: 580));
 
         Assert.Equal(scrolledTo + 20, decision.Offset);
     }
@@ -54,7 +68,7 @@ public sealed class InventoryRefreshRestoreTests
     public void RowThatWasCutOffIsPutBackWhereItWasAndNotMadeWhole()
     {
         // The edge of the list cut this row off before the read: the person had it that way, so it stays that way.
-        var restore = new InventoryRefreshRestore(Before(anchorTop: 570));
+        var restore = new InventoryRefreshRestore(Before(anchorTop: 570), sameRowsOnly);
 
         Assert.Equal(scrolledTo, restore.Decide(Now(scrolledTo + 25, anchorTop: 545)).Offset);
         Assert.Null(restore.Decide(Now(scrolledTo, anchorTop: 570)).Offset);
@@ -64,7 +78,7 @@ public sealed class InventoryRefreshRestoreTests
     public void RowThatIsHigherThanTheListShowsItsStart()
     {
         // The list got lower than the row is high, so the row cannot be whole: its start is what stays in view.
-        var restore = new InventoryRefreshRestore(Before(anchorTop: 50, anchorHeight: 300, viewport: 400));
+        var restore = new InventoryRefreshRestore(Before(anchorTop: 50, anchorHeight: 300, viewport: 400), sameRowsOnly);
 
         var decision = restore.Decide(Now(1000, viewport: 280, anchorTop: 50, anchorHeight: 300));
 
@@ -75,7 +89,9 @@ public sealed class InventoryRefreshRestoreTests
     public void RowThatIsNotDrawnAnymoreSendsTheListBackToTheOffsetItHad()
     {
         // The refresh replaced the rows and the list went to the top: nothing is drawn to measure.
-        var decision = new InventoryRefreshRestore(Before()).Decide(Now(0, anchorTop: null, anchorHeight: 0));
+        var restore = new InventoryRefreshRestore(Before(), sameRowsOnly);
+
+        var decision = restore.Decide(Now(0, anchorTop: null, anchorHeight: 0));
 
         Assert.Equal(scrolledTo, decision.Offset);
     }
@@ -83,7 +99,8 @@ public sealed class InventoryRefreshRestoreTests
     [Fact]
     public void ListWithNoRowThatHoldsThePlaceGoesBackToItsOffset()
     {
-        var restore = new InventoryRefreshRestore(Before(anchorTop: null, anchorHeight: 0, hadFocus: false));
+        var restore = new InventoryRefreshRestore(
+            Before(anchorTop: null, anchorHeight: 0, hadFocus: false), sameRowsOnly);
 
         var decision = restore.Decide(Now(0, anchorTop: null, anchorHeight: 0));
 
@@ -95,7 +112,9 @@ public sealed class InventoryRefreshRestoreTests
     public void ListThatHasNoHeightLeavesTheRowToItsOwnPlace()
     {
         // A list that is collapsed has a view of no height, and no row can be whole in it.
-        var decision = new InventoryRefreshRestore(Before()).Decide(Now(scrolledTo + 20, viewport: 0, anchorTop: 540));
+        var restore = new InventoryRefreshRestore(Before(), sameRowsOnly);
+
+        var decision = restore.Decide(Now(scrolledTo + 20, viewport: 0, anchorTop: 540));
 
         Assert.Equal(scrolledTo, decision.Offset);
     }
@@ -104,7 +123,9 @@ public sealed class InventoryRefreshRestoreTests
     public void RowsAboveTheRowThatChangedTheirHeightMoveTheListWithTheRow()
     {
         // 80 DIP more above the row: its old distance from the top of the view, not the old offset, is what stays.
-        var decision = new InventoryRefreshRestore(Before(anchorTop: 300)).Decide(Now(scrolledTo, anchorTop: 380));
+        var restore = new InventoryRefreshRestore(Before(anchorTop: 300), sameRowsOnly);
+
+        var decision = restore.Decide(Now(scrolledTo, anchorTop: 380));
 
         Assert.Equal(scrolledTo + 80, decision.Offset);
     }
@@ -115,7 +136,7 @@ public sealed class InventoryRefreshRestoreTests
     public void ListIsNeverPutBeyondItsEnd(double beforeOffset, double scrollable)
     {
         var restore = new InventoryRefreshRestore(
-            Before(anchorTop: null, anchorHeight: 0, offset: beforeOffset));
+            Before(anchorTop: null, anchorHeight: 0, offset: beforeOffset), sameRowsOnly);
 
         var decision = restore.Decide(Now(0, scrollable: scrollable, anchorTop: null, anchorHeight: 0));
 
@@ -127,16 +148,16 @@ public sealed class InventoryRefreshRestoreTests
     [InlineData(false)]
     public void FocusGoesBackOnlyToARowThatHadIt(bool rowHadFocus)
     {
-        var restore = new InventoryRefreshRestore(Before(hadFocus: rowHadFocus));
+        var restore = new InventoryRefreshRestore(Before(hadFocus: rowHadFocus), sameRowsOnly);
 
         Assert.Equal(rowHadFocus, restore.Decide(Now(scrolledTo + 20, anchorTop: 540)).RestoreFocus);
         Assert.Equal(rowHadFocus, restore.Decide(Now(scrolledTo)).RestoreFocus);
     }
 
     [Fact]
-    public void ARefreshThatBroughtOtherRowsLeavesTheListAndTheFocusAlone()
+    public void SameRowsOnlyLeavesTheListAndTheFocusAloneWhenTheRefreshBroughtOtherRows()
     {
-        var restore = new InventoryRefreshRestore(Before());
+        var restore = new InventoryRefreshRestore(Before(), sameRowsOnly);
         var moved = Now(scrolledTo + 20, anchorTop: 540);
 
         Assert.Equal(scrolledTo, restore.Decide(moved).Offset);
@@ -154,20 +175,52 @@ public sealed class InventoryRefreshRestoreTests
     }
 
     [Fact]
-    public void RowsAreTheSameOnlyWithTheSameIdentitiesInTheSameOrder()
+    public void AlsoWhenRowsChangeARowThatCameAboveMovesTheListWithTheRowThatHoldsThePlace()
     {
-        Assert.True(InventoryRefreshRestore.SameRows([], []));
-        Assert.True(InventoryRefreshRestore.SameRows(["a", "b"], ["a", "b"]));
-        Assert.False(InventoryRefreshRestore.SameRows(["a", "b"], ["b", "a"]));
-        Assert.False(InventoryRefreshRestore.SameRows(["a", "b"], ["a"]));
-        Assert.False(InventoryRefreshRestore.SameRows(["a"], ["a", "b"]));
-        Assert.False(InventoryRefreshRestore.SameRows(["a", "b"], ["a", "B"]));
+        // The offset stayed, so the row slid 40 DIP down the view: it goes back to where it was in the view.
+        var restore = new InventoryRefreshRestore(Before(anchorTop: 300), alsoWhenRowsChange);
+
+        var decision = restore.Decide(Now(scrolledTo, anchorTop: 340, rowKeys: ["smoke-new", .. rows]));
+
+        Assert.Equal(scrolledTo + 40, decision.Offset);
+        Assert.True(decision.RestoreFocus);
     }
 
     [Fact]
-    public void PersonWhoUsedThePageDuringTheReadKeepsWhatTheyDid()
+    public void AlsoWhenRowsChangeARowThatWentAboveMovesTheListBack()
     {
-        var restore = new InventoryRefreshRestore(Before());
+        var restore = new InventoryRefreshRestore(Before(anchorTop: 300), alsoWhenRowsChange);
+
+        var decision = restore.Decide(Now(scrolledTo, anchorTop: 260, rowKeys: rows.Skip(1).ToArray()));
+
+        Assert.Equal(scrolledTo - 40, decision.Offset);
+    }
+
+    [Fact]
+    public void AlsoWhenRowsChangeRowsThatCameOrWentBelowLeaveTheListWhereItIs()
+    {
+        var restore = new InventoryRefreshRestore(Before(anchorTop: 300), alsoWhenRowsChange);
+
+        Assert.Null(restore.Decide(Now(scrolledTo, anchorTop: 300, rowKeys: [.. rows, "smoke-new"])).Offset);
+        Assert.Null(restore.Decide(Now(scrolledTo, anchorTop: 300, rowKeys: rows.Take(999).ToArray())).Offset);
+    }
+
+    [Fact]
+    public void AlsoWhenRowsChangeARowThatHeldThePlaceAndIsGoneLeavesTheListAtItsOffset()
+    {
+        // The list went to the top, and the row is not in it anymore: the offset that the list had is what comes back.
+        var restore = new InventoryRefreshRestore(Before(), alsoWhenRowsChange);
+        var withoutTheRow = rows.Where(key => key != "smoke-0500").ToArray();
+
+        Assert.Equal(scrolledTo, restore.Decide(Now(0, anchorTop: null, anchorHeight: 0, rowKeys: withoutTheRow)).Offset);
+        Assert.Null(restore.Decide(Now(scrolledTo, anchorTop: null, anchorHeight: 0, rowKeys: withoutTheRow)).Offset);
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryPolicy))]
+    public void PersonWhoUsedThePageDuringTheReadKeepsWhatTheyDidWhateverRowsCame(RefreshRowsPolicy policy)
+    {
+        var restore = new InventoryRefreshRestore(Before(), policy);
         var moved = Now(scrolledTo + 20, anchorTop: 540);
 
         restore.ObserveViewChange(false);
@@ -178,12 +231,14 @@ public sealed class InventoryRefreshRestoreTests
 
         Assert.True(restore.UserInteracted);
         Assert.Equal(InventoryRefreshRestoreDecision.Skip, restore.Decide(moved));
+        Assert.Equal(
+            InventoryRefreshRestoreDecision.Skip, restore.Decide(moved with { RowKeys = rows.Skip(1).ToArray() }));
     }
 
     [Fact]
     public void ScrollThatIsStillMovingIsThePersons()
     {
-        var restore = new InventoryRefreshRestore(Before());
+        var restore = new InventoryRefreshRestore(Before(), sameRowsOnly);
 
         restore.ObserveViewChange(true);
 
@@ -197,7 +252,7 @@ public sealed class InventoryRefreshRestoreTests
     [InlineData(scrolledTo, viewHeight, double.PositiveInfinity)]
     public void AReadingThatIsNotANumberLeavesTheListAlone(double offset, double viewport, double scrollable)
     {
-        var restore = new InventoryRefreshRestore(Before());
+        var restore = new InventoryRefreshRestore(Before(), sameRowsOnly);
 
         var decision = restore.Decide(Now(offset, viewport, scrollable: scrollable));
 
@@ -205,9 +260,28 @@ public sealed class InventoryRefreshRestoreTests
     }
 
     [Fact]
+    public void RowsAreTheSameOnlyWithTheSameIdentitiesInTheSameOrder()
+    {
+        Assert.True(InventoryRefreshRestore.SameRows([], []));
+        Assert.True(InventoryRefreshRestore.SameRows(["a", "b"], ["a", "b"]));
+        Assert.False(InventoryRefreshRestore.SameRows(["a", "b"], ["b", "a"]));
+        Assert.False(InventoryRefreshRestore.SameRows(["a", "b"], ["a"]));
+        Assert.False(InventoryRefreshRestore.SameRows(["a"], ["a", "b"]));
+        Assert.False(InventoryRefreshRestore.SameRows(["a", "b"], ["a", "B"]));
+    }
+
+    [Fact]
+    public void APolicyThatWasNeverChosenIsRefused()
+    {
+        Assert.False(Enum.IsDefined(default(RefreshRowsPolicy)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new InventoryRefreshRestore(Before(), default));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new InventoryRefreshRestore(Before(), (RefreshRowsPolicy)99));
+    }
+
+    [Fact]
     public void PassesAreFewAndBounded()
     {
-        var restore = new InventoryRefreshRestore(Before());
+        var restore = new InventoryRefreshRestore(Before(), sameRowsOnly);
 
         var passes = Enumerable.Range(0, 100).Count(_ => restore.TryStartPass());
 
@@ -227,18 +301,122 @@ public sealed class InventoryRefreshRestoreTests
     public void AListThatGetsLowerOrHigherIsCorrectedForAShortTimeAfterTheRead(
         double elapsed, double lastViewport, double viewport, bool expected)
     {
-        var restore = new InventoryRefreshRestore(Before());
+        var restore = new InventoryRefreshRestore(Before(), sameRowsOnly);
+        restore.RememberPass(lastViewport, scrolledTo, scrolledTo);
 
-        Assert.Equal(expected, restore.ShouldCorrect(elapsed, lastViewport, viewport));
+        Assert.Equal(expected, restore.ShouldCorrect(elapsed, viewport));
     }
 
     [Fact]
     public void NoLayoutChangeIsCorrectedAgainstAPersonWhoUsedThePage()
     {
-        var restore = new InventoryRefreshRestore(Before());
+        var restore = new InventoryRefreshRestore(Before(), sameRowsOnly);
+        restore.RememberPass(viewHeight, scrolledTo, scrolledTo);
         restore.MarkUserInteraction();
 
-        Assert.False(restore.ShouldCorrect(0, viewHeight, viewHeight - 20));
+        Assert.False(restore.ShouldCorrect(0, viewHeight - 20));
+    }
+
+    // After the two passes the view is watched, and a scroll that the person made is told from a list that moved by itself.
+    // A screen reader's scroll through UI Automation raises no key, click or wheel, and it is not an intermediate change.
+    [Fact]
+    public void AScrollThatLeftTheListAsHighAndNeitherWhereAPassFoundItNorLeftItIsThePersons()
+    {
+        var restore = new InventoryRefreshRestore(Before(), sameRowsOnly);
+        restore.RememberPass(viewHeight, scrolledTo + 20, scrolledTo);
+
+        restore.ObserveView(viewHeight, scrolledTo + 400);
+
+        Assert.True(restore.UserInteracted);
+        // The list gets lower afterwards, and nothing is put back against the scroll.
+        Assert.False(restore.ShouldCorrect(100, viewHeight - 20));
+        Assert.Equal(
+            InventoryRefreshRestoreDecision.Skip,
+            restore.Decide(Now(scrolledTo + 400, viewport: viewHeight - 20, anchorTop: 140)));
+    }
+
+    [Theory]
+    [InlineData(scrolledTo + 20)]
+    [InlineData(scrolledTo)]
+    [InlineData(scrolledTo + 0.3)]
+    [InlineData(scrolledTo + 20.4)]
+    public void AListWhereAPassFoundItOrLeftItWasNotScrolledBySomeone(double offset)
+    {
+        // Found 20 DIP off and put back: the change that the pass asked for is applied a little later, so both count.
+        var restore = new InventoryRefreshRestore(Before(), sameRowsOnly);
+        restore.RememberPass(viewHeight, scrolledTo + 20, scrolledTo);
+
+        restore.ObserveView(viewHeight, offset);
+
+        Assert.False(restore.UserInteracted);
+    }
+
+    [Fact]
+    public void AListThatGotLowerMovesByItselfAndItsOffsetIsNotThePersons()
+    {
+        var restore = new InventoryRefreshRestore(Before(), sameRowsOnly);
+        restore.RememberPass(viewHeight, scrolledTo, scrolledTo);
+
+        // The page scrolls the least that keeps the row whole in the lower list.
+        restore.ObserveView(viewHeight - 20, scrolledTo + 12);
+
+        Assert.False(restore.UserInteracted);
+        Assert.True(restore.ShouldCorrect(100, viewHeight - 20));
+    }
+
+    [Fact]
+    public void TheScrollOfALowerListThatIsReportedWhenTheListIsHighAgainIsStillTheListsOwn()
+    {
+        var restore = new InventoryRefreshRestore(Before(), sameRowsOnly);
+        restore.RememberPass(viewHeight, scrolledTo, scrolledTo);
+
+        restore.ObserveView(viewHeight - 20, scrolledTo + 12);
+        restore.ObserveView(viewHeight, scrolledTo + 12);
+
+        Assert.False(restore.UserInteracted);
+        Assert.True(restore.ShouldCorrect(100, viewHeight));
+
+        // The pass puts the list back, and the next pass is judged against what it saw and did.
+        restore.RememberPass(viewHeight, scrolledTo + 12, scrolledTo);
+        restore.ObserveView(viewHeight, scrolledTo + 12);
+        restore.ObserveView(viewHeight, scrolledTo);
+
+        Assert.False(restore.UserInteracted);
+        Assert.False(restore.ShouldCorrect(100, viewHeight));
+    }
+
+    [Fact]
+    public void NothingIsJudgedAScrollOfThePersonBeforeAPassHasSeenTheList()
+    {
+        var restore = new InventoryRefreshRestore(Before(), sameRowsOnly);
+
+        restore.ObserveView(viewHeight, scrolledTo + 400);
+
+        Assert.False(restore.UserInteracted);
+    }
+
+    [Theory]
+    [InlineData(double.NaN, scrolledTo)]
+    [InlineData(viewHeight, double.NaN)]
+    [InlineData(viewHeight, double.PositiveInfinity)]
+    public void AViewThatIsNotANumberIsNotJudged(double viewport, double offset)
+    {
+        var restore = new InventoryRefreshRestore(Before(), sameRowsOnly);
+        restore.RememberPass(viewHeight, scrolledTo, scrolledTo);
+
+        restore.ObserveView(viewport, offset);
+
+        Assert.False(restore.UserInteracted);
+    }
+
+    [Fact]
+    public void TheRowThatHasTheFocusHoldsThePlaceAndElseTheFirstSelectedRow()
+    {
+        // Several rows selected and the focus on Refresh: the first selected row holds the place, as it always did.
+        Assert.Equal("a", InventoryRefreshRestore.ChooseAnchor("a", ["b", "c"]));
+        Assert.Equal("b", InventoryRefreshRestore.ChooseAnchor<string>(null, ["b", "c"]));
+        Assert.Equal("b", InventoryRefreshRestore.ChooseAnchor<string>(null, ["b"]));
+        Assert.Null(InventoryRefreshRestore.ChooseAnchor<string>(null, []));
     }
 
     [Theory]
@@ -261,44 +439,84 @@ public sealed class InventoryRefreshRestoreTests
         Assert.False(Before(anchorTop: 0, viewport: 0).AnchorWasWhollyInView);
     }
 
-    // A list that is lower for a moment while the page reads, and the page that scrolls to keep the focused row whole in
-    // it, then the list is high again: the model is what the 200 percent text journey measured on Images. The row ends
-    // where it was, and so does the list.
-    [Fact]
-    public void ListThatWasLowerForAMomentIsBackWhereItWasWhenItIsHighAgain()
+    // The two windows of the hosted 200 percent text run that moved the list of Images: 1000 rows of 92 DIP, the row
+    // smoke-0500 selected and focused, and a line above the list that makes the list 20 DIP lower for a moment. The page
+    // scrolls the least that keeps the row whole (to 45912 and 45964, what the run measured without a restore), and the list
+    // is high again. The row ends where it was, and so does the list.
+    [Theory]
+    [InlineData(200, 45900, 45912)]
+    [InlineData(148, 45944, 45964)]
+    public void ListThatWasLowerForAMomentIsBackWhereItWasWhenItIsHighAgain(double viewport, double offset, double movedTo)
     {
-        var list = new ListModel(offset: scrolledTo, viewport: viewHeight, rowContentTop: scrolledTo + 560, rowHeight: 40);
-        var restore = new InventoryRefreshRestore(
-            new RefreshPlace(rows, list.Offset, list.Viewport, list.AnchorTop, list.RowHeight, true));
+        var list = new RefreshListModel(RefreshListModel.SmokeRows(1000), 92, viewport, offset, "smoke-0500");
+        var restore = new InventoryRefreshRestore(list.Place(hadFocus: true), sameRowsOnly);
 
-        list.Resize(viewHeight - 20);
-        Assert.Equal(scrolledTo + 20, list.Offset);
+        list.Resize(viewport - 20);
+        Assert.Equal(movedTo, list.Offset);
         list.Apply(restore.Decide(list.Look()));
-        Assert.Equal(scrolledTo + 20, list.Offset);
-        Assert.True(list.RowIsWhole);
+        Assert.True(list.IsWhole("smoke-0500"));
 
-        list.Resize(viewHeight);
+        list.Resize(viewport);
         list.Apply(restore.Decide(list.Look()));
 
-        Assert.Equal(scrolledTo, list.Offset);
-        Assert.Equal(560, list.AnchorTop);
-        Assert.True(list.RowIsWhole);
+        Assert.Equal(offset, list.Offset);
+        Assert.True(list.IsWhole("smoke-0500"));
     }
 
     [Fact]
     public void ListThatWasLowerForAMomentIsLeftToThePersonWhoScrolledInTheMeantime()
     {
-        var list = new ListModel(offset: scrolledTo, viewport: viewHeight, rowContentTop: scrolledTo + 560, rowHeight: 40);
-        var restore = new InventoryRefreshRestore(
-            new RefreshPlace(rows, list.Offset, list.Viewport, list.AnchorTop, list.RowHeight, true));
+        var list = new RefreshListModel(RefreshListModel.SmokeRows(1000), 92, 200, 45900, "smoke-0500");
+        var restore = new InventoryRefreshRestore(list.Place(hadFocus: true), sameRowsOnly);
 
-        list.Resize(viewHeight - 20);
+        list.Resize(180);
         restore.MarkUserInteraction();
         list.Offset += 400;
-        list.Resize(viewHeight);
+        list.Resize(200);
         list.Apply(restore.Decide(list.Look()));
 
-        Assert.Equal(scrolledTo + 420, list.Offset);
+        Assert.Equal(45912 + 400, list.Offset);
+    }
+
+    // Create on Volumes and Networks adds a row and scrolls the list to it, far from the row that holds the place. The page
+    // that says SameRowsOnly gets that scroll, whichever of the two comes first: a refresh that brings other rows leaves the
+    // list alone, so the person sees the row that they just created.
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(0, false)]
+    [InlineData(1000, true)]
+    [InlineData(1000, false)]
+    public void SameRowsOnlyLeavesCreatesOwnScrollToTheNewRowAlone(int newRowIndex, bool createScrollsFirst)
+    {
+        var list = new RefreshListModel(RefreshListModel.SmokeRows(1000), 92, 200, 45900, "smoke-0500");
+        var restore = new InventoryRefreshRestore(list.Place(hadFocus: true), sameRowsOnly);
+
+        list.Insert(newRowIndex, "smoke-created");
+        if (createScrollsFirst)
+            list.ScrollTo("smoke-created");
+        list.Apply(restore.Decide(list.Look()));
+        if (!createScrollsFirst)
+            list.ScrollTo("smoke-created");
+
+        Assert.True(list.IsWhole("smoke-created"));
+    }
+
+    // The same read under the other policy puts the list back where the row that holds the place was, and the new row is out
+    // of view. That is why the pages that Create scrolls on do not choose it.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1000)]
+    public void AlsoWhenRowsChangeWouldPullCreatesScrollToTheNewRowBack(int newRowIndex)
+    {
+        var list = new RefreshListModel(RefreshListModel.SmokeRows(1000), 92, 200, 45900, "smoke-0500");
+        var restore = new InventoryRefreshRestore(list.Place(hadFocus: true), alsoWhenRowsChange);
+
+        list.Insert(newRowIndex, "smoke-created");
+        list.ScrollTo("smoke-created");
+        list.Apply(restore.Decide(list.Look()));
+
+        Assert.False(list.IsWhole("smoke-created"));
+        Assert.True(list.IsWhole("smoke-0500"));
     }
 
     [Fact]
@@ -326,33 +544,5 @@ public sealed class InventoryRefreshRestoreTests
         Assert.Equal(InventoryRowIdentity.For(volume, LocalizationTests.English).Key, InventoryRowIdentity.KeyOf(volume));
         Assert.Equal("sha256:" + new string('a', 64) + "|example/web:latest", InventoryRowIdentity.KeyOf(image));
         Assert.Equal("data", InventoryRowIdentity.KeyOf(volume));
-    }
-
-    // A list that scrolls to keep the focused row whole when it gets lower, as the page does.
-    private sealed class ListModel(double offset, double viewport, double rowContentTop, double rowHeight)
-    {
-        private const double extent = 120_000;
-
-        public double Offset { get; set; } = offset;
-        public double Viewport { get; private set; } = viewport;
-        public double RowHeight { get; } = rowHeight;
-        public double AnchorTop => rowContentTop - Offset;
-        public bool RowIsWhole => AnchorTop >= 0 && AnchorTop + RowHeight <= Viewport;
-        private double ScrollableHeight => extent - Viewport;
-
-        public void Resize(double height)
-        {
-            Viewport = height;
-            if (!RowIsWhole)
-                Offset = Math.Clamp(rowContentTop + RowHeight - Viewport, 0, ScrollableHeight);
-        }
-
-        public RefreshNow Look() => new(rows, Offset, Viewport, ScrollableHeight, AnchorTop, RowHeight);
-
-        public void Apply(InventoryRefreshRestoreDecision decision)
-        {
-            if (decision.Offset is double target)
-                Offset = Math.Clamp(target, 0, ScrollableHeight);
-        }
     }
 }

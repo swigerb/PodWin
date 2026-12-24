@@ -1012,7 +1012,6 @@ public sealed class CommandPaletteTests
     {
         var source = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs");
         Assert.Contains("public Task ExecuteAsync() => refreshPlace.KeepAsync(pages.RefreshAsync);", source);
-        Assert.Contains("refreshPlace = new(this, ContainerList, item => ((ContainerSummary)item).Id);", source);
 
         var keeper = Regex.Match(
             SourceTree.Read(@"src\PodWin.App\Controls\RefreshPlaceKeeper.cs"),

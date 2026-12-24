@@ -304,10 +304,12 @@ session events and a log **Follow** also read, until you stop them. Each list is
 that moment. **Refresh** on Containers or Images reads both lists. Before each read, PodWin
 checks the prerequisites and the exact session again. Moving between pages reads nothing.
 
-A refresh that brings the same rows keeps your place in the list on Containers, Images, Volumes,
-and Networks: the list stays scrolled where it was, and the row that you selected, or that has
-the keyboard focus, stays in view. If you scroll, click, or press a key while PodWin reads, PodWin
-leaves the list as you put it. If the refresh brings other rows, PodWin does not move the list.
+A refresh keeps your place in the list. On Containers the list stays scrolled where it was, and
+the row that has the keyboard focus, or else the first row that you selected, stays where it was
+in the view, also when containers appear or disappear. On Images, Volumes, and Networks a refresh
+that brings the same rows does the same. If it brings other rows there, such as the volume or
+network that you just created, PodWin does not move the list, so the new row stays in view. If
+you scroll, click, or press a key while PodWin reads, PodWin leaves the list as you put it.
 
 Live usage is the only read that repeats by itself. It is off every time PodWin starts, asks
 before it begins, and stops when you leave it. See `Live resource usage`_.

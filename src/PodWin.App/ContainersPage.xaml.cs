@@ -60,7 +60,9 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         selectionActionRowSpacing = ContainerSelectionActions.RowSpacing;
         ContainerList.ItemsSource = displayedRows;
         InventoryColumnHeaders.Attach(ContainerInventoryHeader, ContainerList);
-        refreshPlace = new(this, ContainerList, item => ((ContainerSummary)item).Id);
+        // Containers keep their place also when containers appear or disappear in a refresh, as before the shared keeper.
+        refreshPlace = new(this, ContainerList, item => ((ContainerSummary)item).Id,
+            RefreshRowsPolicy.AlsoWhenRowsChange);
         RefreshFocusReturn.Attach(RefreshButton);
         ContainersPageViewport.SizeChanged += (_, _) => UpdatePageLayout();
         ContainersPageViewport.LayoutUpdated += (_, _) => ScheduleStaleRowReveal();

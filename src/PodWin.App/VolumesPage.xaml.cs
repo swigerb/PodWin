@@ -32,7 +32,9 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
         InventoryColumnHeaders.Attach(VolumeInventoryHeader, VolumeList);
         rows = new(VolumeInventoryHeader, VolumeList, InventoryRowLayout.VolumesColumnsWidth,
             item => InventoryRowIdentity.For((VolumeListItem)item, pages.Strings));
-        refreshPlace = new(this, VolumeList, item => InventoryRowIdentity.KeyOf((VolumeListItem)item));
+        // Create scrolls to the new row, so a refresh that brings that row must not put the list back.
+        refreshPlace = new(this, VolumeList, item => InventoryRowIdentity.KeyOf((VolumeListItem)item),
+            RefreshRowsPolicy.SameRowsOnly);
         VolumesLayout.SizeChanged += (_, args) => UpdateContentLayout(args.NewSize);
     }
 

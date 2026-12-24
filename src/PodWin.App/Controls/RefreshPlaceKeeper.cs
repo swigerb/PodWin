@@ -9,21 +9,26 @@ namespace PodWin.App.Controls;
 
 /// <summary>
 /// Keeps a person's place in an inventory list across a refresh: Containers, Images, Volumes and Networks use this one. The
-/// page looks at the list before it reads, and when the read is over it puts the list back where it was, if the refresh
-/// brought the same rows (see <see cref="InventoryRefreshRestore"/> for the rules, which are tested). Everything here is
-/// late work, so each callback asks <see cref="AppShutdown"/> first.
+/// page looks at the list before it reads, and when the read is over it puts the list back where it was (see
+/// <see cref="InventoryRefreshRestore"/> for the rules, which are tested). Whether that holds when the refresh brought other
+/// rows is the page's choice (<see cref="RefreshRowsPolicy"/>). Everything here is late work, so each callback asks
+/// <see cref="AppShutdown"/> first.
 /// </summary>
 internal sealed class RefreshPlaceKeeper
 {
     private readonly FrameworkElement page;
     private readonly ListView list;
     private readonly Func<object, string> keyOf;
+    private readonly RefreshRowsPolicy rows;
     private Refresh? active;
 
     /// <param name="page">The page that holds the list. What a person does in it while it reads is theirs.</param>
     /// <param name="list">The list.</param>
     /// <param name="keyOf">The identity of a row, which stays the same for the same item across reads.</param>
-    public RefreshPlaceKeeper(FrameworkElement page, ListView list, Func<object, string> keyOf)
+    /// <param name="rows">
+    /// What a refresh that brings other rows does to the place. Every page says it; nothing stands in for it.
+    /// </param>
+    public RefreshPlaceKeeper(FrameworkElement page, ListView list, Func<object, string> keyOf, RefreshRowsPolicy rows)
     {
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(list);
@@ -31,6 +36,7 @@ internal sealed class RefreshPlaceKeeper
         this.page = page;
         this.list = list;
         this.keyOf = keyOf;
+        this.rows = rows;
         // A click, a key or the wheel is the person's: the list, its scroll bar and its buttons handle theirs, so the
         // handlers ask for handled events too.
         page.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(MarkInteraction), true);
@@ -74,14 +80,15 @@ internal sealed class RefreshPlaceKeeper
         var viewer = FindDescendant<ScrollViewer>(list);
         var keys = RowKeys();
         var holding = RowHoldingFocus();
-        var anchor = ContainerListPlace.ChooseAnchor(holding, list.SelectedItems.Cast<object>().ToArray());
+        var anchor = InventoryRefreshRestore.ChooseAnchor(holding, list.SelectedItems.Cast<object>().ToArray());
         double? top = null;
         var height = 0d;
         if (viewer is not null && anchor is not null && list.ContainerFromItem(anchor) is FrameworkElement container)
             (top, height) = Measure(container, viewer);
         var before = new RefreshPlace(
             keys, viewer?.VerticalOffset ?? 0, viewer?.ViewportHeight ?? 0, top, height, holding is not null);
-        var current = new Refresh(new InventoryRefreshRestore(before), viewer, anchor is null ? null : keyOf(anchor));
+        var current = new Refresh(
+            new InventoryRefreshRestore(before, rows), viewer, anchor is null ? null : keyOf(anchor));
         current.Watch();
         return current;
     }
@@ -118,7 +125,7 @@ internal sealed class RefreshPlaceKeeper
             var decision = current.Restore.Decide(now);
             if (decision.Offset is double target)
                 viewer.ChangeView(null, target, null, true);
-            current.LastViewportHeight = now.ViewportHeight;
+            current.Restore.RememberPass(now.ViewportHeight, now.Offset, decision.Offset ?? now.Offset);
             if (decision.RestoreFocus && current.AnchorKey is { } key)
                 Enqueue(current, () => RestoreFocus(key));
         }
@@ -146,7 +153,8 @@ internal sealed class RefreshPlaceKeeper
             current.End();
             return;
         }
-        if (!current.Restore.ShouldCorrect(elapsed, current.LastViewportHeight, viewer.ViewportHeight))
+        current.Restore.ObserveView(viewer.ViewportHeight, viewer.VerticalOffset);
+        if (!current.Restore.ShouldCorrect(elapsed, viewer.ViewportHeight))
             return;
         current.CorrectionQueued = true;
         Enqueue(current, () =>
@@ -231,7 +239,12 @@ internal sealed class RefreshPlaceKeeper
             Restore = restore;
             Viewer = viewer;
             AnchorKey = anchorKey;
-            viewChanged = (_, args) => restore.ObserveViewChange(args.IsIntermediate);
+            viewChanged = (_, args) =>
+            {
+                restore.ObserveViewChange(args.IsIntermediate);
+                if (SettledAt > 0 && Viewer is { } view)
+                    restore.ObserveView(view.ViewportHeight, view.VerticalOffset);
+            };
         }
 
         public InventoryRefreshRestore Restore { get; }
@@ -243,9 +256,9 @@ internal sealed class RefreshPlaceKeeper
         public bool InPass { get; set; }
         public bool CorrectionQueued { get; set; }
         public long SettledAt { get; set; }
-        public double LastViewportHeight { get; set; }
 
-        // A scroll that is still moving is the person's: the wheel, a touch, a drag of the scroll bar.
+        // A scroll that is still moving is the person's: the wheel, a touch, a drag of the scroll bar. After the two passes
+        // the view is looked at too, because a scroll that nothing in the page made, such as a screen reader's, is theirs.
         public void Watch()
         {
             if (Viewer is not null)

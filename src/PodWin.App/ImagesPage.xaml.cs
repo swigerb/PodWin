@@ -59,7 +59,9 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         InventoryColumnHeaders.Attach(ImageInventoryHeader, ImageList);
         rows = new(ImageInventoryHeader, ImageList, InventoryRowLayout.ImagesColumnsWidth,
             item => InventoryRowIdentity.For((ImageListItem)item, pages.Strings));
-        refreshPlace = new(this, ImageList, item => InventoryRowIdentity.KeyOf((ImageListItem)item));
+        // Images keep their place only when a refresh brings the same rows, as Volumes and Networks do.
+        refreshPlace = new(this, ImageList, item => InventoryRowIdentity.KeyOf((ImageListItem)item),
+            RefreshRowsPolicy.SameRowsOnly);
         // Rows settle first, because stacked rows leave more of the page to the controls.
         ImagesLayout.SizeChanged += (_, _) => UpdateImagesControlsCap();
         // An open result takes the room that it needs, so the cap follows it as it opens, closes and wraps. A result that

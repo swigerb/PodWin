@@ -299,16 +299,23 @@ by the correction, until the window runs out or a key, a click or the wheel ends
 No automated check covers Narrator.
 
 A refresh keeps the place of a person in the list of Containers, Images, Volumes and Networks
-(``RefreshPlaceKeeper``, see ``development.rst``). When the read is over and it brought the same rows, the
-list goes back to where it was, without animation, and the row that had the keyboard focus, or else the
-one selected row, stays whole in view if it was. If that row had the focus and the list itself or a row
+(``RefreshPlaceKeeper``, see ``development.rst``). When the read is over, the list goes back to where it
+was, without animation, and the row that had the keyboard focus, or else the first selected row, stays whole
+in view if it was. Each page says whether that also holds when the refresh brought other rows
+(``RefreshRowsPolicy``). Containers restore then too: the row keeps its place in the view, and when the row
+is gone the list keeps its scroll offset. Images, Volumes and Networks restore only when the rows are the same,
+so that a refresh that brings the row that **Create** just added leaves the list where the page scrolled it,
+to the new row. If that row had the focus and the list itself or a row
 that is not selected has it now, the focus goes back to the row. A button, the search box or a selected row
 keeps it. Nothing moves for a person who clicked, pressed a key, used the wheel or dragged the scroll bar
 while it read, except the key or the click that asked for the read, and nothing runs after the window began
 to close. Only the two passes that follow the read, and a change of the height of the list in the 1.5 seconds
-after them, move the list: a scroll that assistive technology makes in between is left alone. Like the correction
-of a result banner above, the passes cannot tell the focus that assistive technology moves through UI Automation
-from the page's own, and no automated check covers Narrator.
+after them, move the list. A scroll that assistive technology makes in between is left alone: after the passes,
+a change of the view that leaves the list as high as the last pass saw it, with an offset that is neither where
+that pass found the list nor where it left it, is taken for the person's, like a click, and ends the restore. A
+scroll that the page makes while the list is lower or higher is the page's own and is corrected. Like the
+correction of a result banner above, the passes cannot tell the focus that assistive technology moves through UI
+Automation from the page's own, and no automated check covers Narrator.
 
 **Open shell…** (H) is turned off in this version of PodWin, so no production build shows it; the
 interface-test build shows it with a fake launcher. When it is on, it is in each container row's
