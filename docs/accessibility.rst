@@ -76,7 +76,12 @@ bar ("Compaction progress"). Where compaction is off, the card shows why in
 ``EnvironmentStorageCompactionOff`` and has no **Compact** button. While a compaction runs,
 **Measure again** and every **Compact** button are off, **Cancel compaction** is on, and the
 focus is on it. After the review is canceled, after a compaction ends or is canceled, and
-after a refusal, the focus returns to the **Compact** button of that disk. The review is the
+after a refusal, the focus returns to the **Compact** button of that disk. While the disk of
+the PodWin session is compacted, **Create session**, **Reconnect** and **Switch to PodWin
+session** are off, and the sentence that says why is the guidance text of the session
+controls (``SessionFlyoutGuidance``) and the session line of the setup card
+(``FirstRunSessionStatus``). A request that still gets through is refused with the same
+sentence in the shell notice, which is the one voice for it. The review is the
 shared consent dialog with **Cancel** as the default. It has no consequence line, because
 compaction deletes nothing. On Agent Sandboxes,
 each retained sandbox that PodWin can remove has a check box named "Select retained data

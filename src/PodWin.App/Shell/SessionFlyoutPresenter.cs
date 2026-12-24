@@ -280,6 +280,13 @@ internal sealed class SessionFlyoutPresenter : IDisposable
             await RunOwnedOperationAsync(_ => Task.FromResult(refused));
             return;
         }
+        // PodWin compacts the disk of its session. The settings form would promise a session that can't start, so the
+        // person hears why before it opens.
+        if (sessionFlow.RefuseWhileDiskIsCompacted() is { } compacting)
+        {
+            await RunOwnedOperationAsync(_ => Task.FromResult(compacting));
+            return;
+        }
         var request = await ConfigureOwnedSessionAsync();
         if (request is null)
             return;
@@ -354,6 +361,9 @@ internal sealed class SessionFlyoutPresenter : IDisposable
     public Task ReconnectOwnedSessionAsync() =>
         RunConnectingOperationAsync(async token =>
         {
+            // Before the retained settings are read and before anything is authorized: the compaction has the disk.
+            if (sessionFlow.RefuseWhileDiskIsCompacted() is { } compacting)
+                return compacting;
             sessionFlow.AuthorizeConsolidatedConnect();
             return await sessionFlow.ReconnectAsync(
                 RetainedSessionRequestResolver.Resolve(
@@ -426,6 +436,16 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         if (disposed || callbacks.IsClosing())
             return;
         Dismiss();
+        // PodWin compacts the disk that the switch would open. No settings form and no review open for a switch that can't
+        // run: the notice says why and that the connection stays as it is.
+        if (sessionFlow.IsStartBlocked && callbacks.ConnectedSession() is { } connected && connected != sessionFlow.Target)
+        {
+            callbacks.ReportSwitch(new(
+                SessionSwitchOutcome.FailedBeforeClose, connected, null,
+                new SessionSwitchPrepareException(sessionFlow.StartBlockedText)));
+            RestoreFocus();
+            return;
+        }
         await callbacks.RunOperationAsync(async token =>
         {
             SessionSwitchResult? result = null;

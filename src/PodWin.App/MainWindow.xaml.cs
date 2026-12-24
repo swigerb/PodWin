@@ -1926,6 +1926,14 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private void ReportSessionFlow(SessionLaunchFlowState state)
     {
+        // A request that PodWin refused while it compacts the disk of its session changed nothing, and the flow's own text
+        // is about something else. The notice says why and what to do, and it opens, because the person asked.
+        if (state == SessionLaunchFlowState.DiskCompacting)
+        {
+            SetNotice(InfoBarSeverity.Informational, strings.GetString("OwnedSessionStateNotice"),
+                sessionFlow.StartBlockedText, alwaysOpen: true);
+            return;
+        }
         if (state == SessionLaunchFlowState.Stopped &&
             connectedSession is { } session &&
             session == sessionFlow.Target)
@@ -2140,13 +2148,16 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         DiscoverButton.IsEnabled = canUseRuntime;
         PrerequisiteCheckAgain.IsEnabled = DiscoverButton.IsEnabled;
         DisconnectButton.IsEnabled = canUseRuntime && connectedSession is not null;
-        SwitchToPodWinSessionButton.IsEnabled = canUseRuntime;
+        SwitchToPodWinSessionButton.IsEnabled = canUseRuntime && !sessionFlow.IsStartBlocked;
         ConnectButton.IsEnabled = canUseRuntime && viewModel.Environment?.MeetsBaseline == true && HasConnectTarget;
         SwitchSessionButton.IsEnabled = canUseRuntime &&
             viewModel.Environment?.MeetsBaseline == true && HasPendingSessionSwitch;
         var flowIdle = canUseRuntime && !sessionFlow.IsBusy;
+        // While PodWin compacts the disk of its session, nothing that would open that disk is on: Create session, Reconnect
+        // and Switch to PodWin session. The flyout and the setup card say why, and the buttons return when it ends.
         var launchable = channelCapabilities.SupportsOwnedSessions && flowIdle &&
-            sessionFlow.Target is null && viewModel.Environment?.MeetsBaseline == true;
+            sessionFlow.Target is null && viewModel.Environment?.MeetsBaseline == true &&
+            !sessionFlow.IsStartBlocked;
         CreateOwnedSessionButton.IsEnabled = launchable &&
             sessionFlyout.RetainedSessionState == RetainedSessionProbeResult.None;
         RemoveEmptySessionRootButton.IsEnabled = launchable &&
@@ -2241,7 +2252,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             sessionFlyout.IsRetainedSessionProbeInFlight,
             sessionFlyout.RetainedSessionProbeExhausted,
             sessionFlow.SetupHold,
-            sessionFlow.SetupHoldHeldByPodWin);
+            sessionFlow.SetupHoldHeldByPodWin,
+            sessionFlow.IsStartBlocked);
         sessionStatus.Update(input);
         sessionFlyout.ApplyState(input);
         // The pages that need the PodWin session read the same plan as the flyout, so every entry point agrees.
@@ -2339,7 +2351,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             PrerequisitePanelVisible: prerequisitePanelVisible,
             SessionName: sessionFlow.SetupHoldName,
             CheckReport: sessionFlow.SetupCheckReport,
-            CheckSerial: sessionFlow.SetupCheckSerial));
+            CheckSerial: sessionFlow.SetupCheckSerial,
+            SessionStartBlocked: sessionFlow.IsStartBlocked));
         viewModel.Containers.SuppressDisconnectedEmptyState = firstRun.SuppressDisconnectedEmptyState;
         viewModel.Containers.SuppressPrerequisiteBlockedEmptyState =
             firstRun.SuppressPrerequisiteBlockedEmptyState;

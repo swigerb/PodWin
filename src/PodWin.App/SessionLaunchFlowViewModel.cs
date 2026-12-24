@@ -44,7 +44,13 @@ internal readonly record struct RetainedSessionRequestResolution(
 public enum SessionLaunchFlowState
 {
     Ready, AwaitingConsent, ConsentDeclined, Launching, ReadyForObservation,
-    Observing, Terminating, Running, Stopped, OutcomeUnknown, Failed, Canceled, Busy
+    Observing, Terminating, Running, Stopped, OutcomeUnknown, Failed, Canceled, Busy,
+
+    /// <summary>
+    /// PodWin compacts the disk of its session, so Create session and Reconnect were refused before anything was asked or
+    /// opened. This is only ever the answer of one request: it never replaces the state that the flow is in.
+    /// </summary>
+    DiskCompacting
 }
 
 public readonly record struct OwnedSessionCreateCompletion(
@@ -172,8 +178,10 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     private readonly PodWinChannelCapabilities channelCapabilities;
     private readonly LocalDiagnostics? diagnostics;
     private readonly Func<bool>? isHostQualifiedForCreate;
+    private readonly StorageOperationGate? storageGate;
     private readonly SynchronizationContext? synchronizationContext;
     private SessionState state;
+    private bool startBlocked;
     private bool stateUncertain;
     private SessionLaunchFlowState? unresolvedFlow;
     private bool sessionVmUnavailable;
@@ -196,7 +204,8 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
 
     public SessionLaunchFlowViewModel(
         ISessionLaunchFlowActions actions, IUiStrings strings, PodWinChannelCapabilities channelCapabilities,
-        LocalDiagnostics? diagnostics = null, Func<bool>? isHostQualifiedForCreate = null)
+        LocalDiagnostics? diagnostics = null, Func<bool>? isHostQualifiedForCreate = null,
+        StorageOperationGate? storageGate = null)
     {
         ArgumentNullException.ThrowIfNull(actions);
         ArgumentNullException.ThrowIfNull(strings);
@@ -206,8 +215,14 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         this.channelCapabilities = channelCapabilities;
         this.diagnostics = diagnostics;
         this.isHostQualifiedForCreate = isHostQualifiedForCreate;
+        this.storageGate = storageGate;
         synchronizationContext = SynchronizationContext.Current;
         actions.StateChanged += OnActionsStateChanged;
+        if (storageGate is not null)
+        {
+            startBlocked = storageGate.IsSessionDiskBeingCompacted;
+            storageGate.Changed += OnStorageGateChanged;
+        }
         var initialState = actions.State;
         if (initialState == SessionState.Stopped)
             ApplyAuthoritativeStopped();
@@ -321,6 +336,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         SessionLaunchFlowState.Failed => "OwnedSessionUnavailable",
         SessionLaunchFlowState.Canceled => "SessionLaunchCanceled",
         SessionLaunchFlowState.Busy => "SessionLaunchBusy",
+        SessionLaunchFlowState.DiskCompacting => "SessionLaunchDiskCompacting",
         _ => throw new InvalidOperationException("Unknown launch flow state.")
     });
 
@@ -446,6 +462,31 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         return authorized;
     }
 
+    /// <summary>
+    /// True while PodWin compacts the disk of its own session. Create session and Reconnect would open that disk, so each
+    /// is refused until the compaction ends. The title bar, the setup card and the pages turn their buttons off meanwhile.
+    /// </summary>
+    public bool IsStartBlocked => storageGate?.IsSessionDiskBeingCompacted == true;
+
+    /// <summary>What the person reads while <see cref="IsStartBlocked"/> is true, and when a request is refused for it.</summary>
+    public string StartBlockedText => strings.GetString("SessionLaunchDiskCompacting");
+
+    /// <summary>
+    /// Refuses before anything is asked or opened: no dialog, no storage lease, no SDK call and no <c>wslc</c> call. A
+    /// refusal changes nothing in the flow, so the session state, a failed step and a held result stay as they were.
+    /// </summary>
+    public SessionLaunchFlowState? RefuseWhileDiskIsCompacted() =>
+        IsStartBlocked ? SessionLaunchFlowState.DiskCompacting : null;
+
+    private void OnStorageGateChanged(object? sender, EventArgs e)
+    {
+        var blocked = IsStartBlocked;
+        if (Volatile.Read(ref disposed) != 0 || blocked == startBlocked)
+            return;
+        startBlocked = blocked;
+        OnPropertyChanged(nameof(IsStartBlocked));
+    }
+
     public Task<SessionLaunchFlowState> ObserveAsync(
         Func<SessionLaunchConfirmation, CancellationToken, Task<bool>> confirm, CancellationToken cancellationToken) =>
         RunConfirmedAsync(
@@ -461,6 +502,10 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(confirm);
+        // PodWin compacts the disk that this session would open. Nothing is asked and nothing is opened, so no dialog, no
+        // storage lease, no SDK call and no wslc call comes first.
+        if (RefuseWhileDiskIsCompacted() is { } compacting)
+            return compacting;
         // PodWin still holds an earlier attempt. A second create or reopen can't work, and no dialog should promise one.
         // The card and the flyout never offer it, so this only keeps a stale button from asking.
         if (!IsBusy && actions.HoldsUnfinishedAttempt)
@@ -1071,5 +1116,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         if (Interlocked.Exchange(ref disposed, 1) != 0)
             return;
         actions.StateChanged -= OnActionsStateChanged;
+        if (storageGate is not null)
+            storageGate.Changed -= OnStorageGateChanged;
     }
 }

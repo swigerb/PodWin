@@ -213,6 +213,7 @@
   <data name="SessionLaunchBusy" xml:space="preserve">
     <value>Otra acción de sesión ya está en marcha.</value>
   </data>
+  <data name="SessionLaunchDiskCompacting" xml:space="preserve"><value>PodWin está compactando el disco de su sesión de PodWin. Espere a que termine o cancélelo en la sección Almacenamiento.</value></data>
   <data name="SessionLaunchNotQualified" xml:space="preserve"><value>No calificado en este equipo. PodWin no puede crear aquí una sesión de PodWin; no se inició ni se conservó nada.</value></data>
   <data name="SessionStorageProfileUnavailable" xml:space="preserve">
     <value>No se pudo resolver la ruta del perfil de usuario de Windows necesaria para el almacenamiento conservado de la sesión de Store. PodWin no puede crear ni volver a conectar la sesión de PodWin en este inicio.</value>

@@ -163,6 +163,15 @@ Windows reports, and **Measure again**, the other **Compact** buttons, and the b
 remove retained data are off. **Cancel compaction** asks Windows to end it. Windows ends it
 safely: the disk opens as before, and you can run the compaction again.
 
+While PodWin compacts the disk of your PodWin session, it doesn't start that session, because
+starting it opens the same disk. **Create session**, **Reconnect**, and **Switch to PodWin
+session** are off, and so are the Create and Reconnect buttons of the setup card. The session
+controls and the card say: "PodWin is compacting the disk of your PodWin session. Wait until
+it ends, or cancel it on the Storage card." If a request for one of them still gets through,
+PodWin refuses it with the same sentence, before it opens a dialog, reads your session folder,
+or calls WSLc. The buttons come back when the compaction ends. The compaction of a sandbox's
+disk doesn't turn them off.
+
 The result says the size on disk before and after, or that nothing could be freed, and the card
 measures again. If PodWin shows that another program has the disk open, close that program and
 try again. Compaction can take a few minutes for a large disk. Swap isn't touched.

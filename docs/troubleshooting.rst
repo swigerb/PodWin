@@ -578,6 +578,11 @@ it are small.
 **Compaction canceled** means you chose **Cancel compaction**, or you chose **Cancel** in the review. If
 a compaction was running, Windows ended it safely, and you can run it again.
 
+**PodWin is compacting the disk of your PodWin session** means you started that compaction, and PodWin
+doesn't start the session while Windows works on its disk. **Create session**, **Reconnect**, and
+**Switch to PodWin session** wait. Wait until the compaction ends, or choose **Cancel compaction** on the
+**Storage** card. Nothing was changed, and the buttons come back when the compaction ends.
+
 Settings and local diagnostics
 ------------------------------
 

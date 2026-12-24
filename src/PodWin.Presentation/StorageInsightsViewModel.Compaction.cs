@@ -76,12 +76,16 @@ public sealed partial class StorageInsightsViewModel
     // Returns true when the disk may be smaller now, so that the card measures again.
     private async Task<bool> RunCompactionAsync(StorageRowViewModel row)
     {
-        using var hold = gate.TryEnter();
+        var target = row.CompactionTarget;
+        // The gate says what it is held for, from the first check on, so that nothing starts the PodWin session while PodWin
+        // checks or compacts the disk that this session would open.
+        using var hold = gate.TryEnter(target.Kind == DiskCompactionTargetKind.Session
+            ? StorageOperationKind.SessionDiskCompaction
+            : StorageOperationKind.General);
         if (hold is null)
             return false;
         var measureAfter = false;
         var service = compaction!;
-        var target = row.CompactionTarget;
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         compactionRequest = request;
         compactionCancelRequested = false;

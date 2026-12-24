@@ -212,6 +212,7 @@
   <data name="SessionLaunchBusy" xml:space="preserve">
     <value>別のセッション操作が既に実行中です。</value>
   </data>
+  <data name="SessionLaunchDiskCompacting" xml:space="preserve"><value>PodWin は PodWin セッションのディスクを圧縮しています。終了するまでお待ちいただくか、ストレージのセクションでキャンセルしてください。</value></data>
   <data name="SessionLaunchNotQualified" xml:space="preserve"><value>この PC では未検証です。PodWin はここで PodWin セッションを作成できません。何も開始されず、保持もされていません。</value></data>
   <data name="SessionStorageProfileUnavailable" xml:space="preserve">
     <value>Store 版のセッション データの保存に必要な Windows ユーザー プロファイルのパスを特定できませんでした。今回の起動中、PodWin は PodWin セッションを作成したり、セッションに再接続したりできません。</value>

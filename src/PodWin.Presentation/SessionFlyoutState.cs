@@ -155,6 +155,10 @@ public sealed record SessionFlyoutState(
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(strings);
+        // While PodWin compacts the disk of its session, Create session, Reconnect and Switch to PodWin session are off.
+        // The text says why, and what to do, whatever the connection is.
+        if (input.SessionDiskCompacting)
+            return strings.GetString("SessionLaunchDiskCompacting");
         if (CalculateCapability(input) != SessionCapability.External)
             return null;
         return strings.GetString(GuidanceKey(input));

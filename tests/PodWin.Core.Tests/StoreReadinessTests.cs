@@ -148,7 +148,7 @@ public sealed class StoreReadinessTests
             StringComparison.Ordinal);
         Assert.DoesNotContain("launchable = false;", source, StringComparison.Ordinal);
         Assert.Contains(
-            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch,\n            sessionFlyout.IsRetainedSessionProbeInFlight,\n            sessionFlyout.RetainedSessionProbeExhausted,\n            sessionFlow.SetupHold,\n            sessionFlow.SetupHoldHeldByPodWin);",
+            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch,\n            sessionFlyout.IsRetainedSessionProbeInFlight,\n            sessionFlyout.RetainedSessionProbeExhausted,\n            sessionFlow.SetupHold,\n            sessionFlow.SetupHoldHeldByPodWin,\n            sessionFlow.IsStartBlocked);",
             source.ReplaceLineEndings("\n"),
             StringComparison.Ordinal);
 
@@ -415,7 +415,8 @@ public sealed class StoreReadinessTests
             "provider.GetRequiredService<IUiStrings>()," +
             "provider.GetRequiredService<PodWinChannelCapabilities>()," +
             "provider.GetService<LocalDiagnostics>()," +
-            "provider.GetRequiredService<ISessionOwnerFactory>().IsCreateQualifiedOnHost))",
+            "provider.GetRequiredService<ISessionOwnerFactory>().IsCreateQualifiedOnHost," +
+            "provider.GetService<StorageOperationGate>()))",
             string.Concat(sessions.Where(character => !char.IsWhiteSpace(character))),
             StringComparison.Ordinal);
         Assert.Contains(

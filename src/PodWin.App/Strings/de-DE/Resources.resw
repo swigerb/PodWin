@@ -213,6 +213,7 @@
   <data name="SessionLaunchBusy" xml:space="preserve">
     <value>Eine weitere Sitzung-Aktion läuft bereits.</value>
   </data>
+  <data name="SessionLaunchDiskCompacting" xml:space="preserve"><value>PodWin kompaktiert gerade den Datenträger Ihrer PodWin-Sitzung. Warten Sie, bis der Vorgang beendet ist, oder brechen Sie ihn im Bereich „Speicher“ ab.</value></data>
   <data name="SessionLaunchNotQualified" xml:space="preserve"><value>Auf diesem PC nicht qualifiziert. PodWin kann hier keine PodWin-Sitzung erstellen; es wurde nichts gestartet oder beibehalten.</value></data>
   <data name="SessionStorageProfileUnavailable" xml:space="preserve">
     <value>Der Windows-Benutzerprofilpfad für den beibehaltenen Speicher der Store-Sitzung konnte nicht ermittelt werden. PodWin kann bei diesem Start die PodWin-Sitzung weder erstellen noch erneut mit dieser Sitzung verbinden.</value>

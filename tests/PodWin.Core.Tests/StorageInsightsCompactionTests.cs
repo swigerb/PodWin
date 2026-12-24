@@ -457,6 +457,88 @@ public sealed class StorageInsightsCompactionTests
         Assert.False(h.Gate.IsBusy);
     }
 
+    // ----- what the compaction tells the rest of PodWin -----
+
+    // PodWin's own buttons would open the session disk while Windows compacts it, so the gate says what it is held for, from
+    // the first check until the end, and never before or after.
+    [Fact]
+    public async Task TheSessionDiskCountsAsCompactedFromTheFirstCheckUntilTheEndAndNeverBeforeOrAfter()
+    {
+        using var h = await OpenAsync();
+        List<string> seen = [];
+        void Note(string step) => seen.Add(step + ":" + h.Gate.IsSessionDiskBeingCompacted);
+        Note("before");
+        h.Runner.Action = _ => { Note("check"); return Task.CompletedTask; };
+        h.Confirmation.Action = (_, _) => { Note("review"); return Task.FromResult(true); };
+        h.Compactor.Action = (_, _, _) => { Note("compact"); return Task.FromResult(Completed(5_000_000, 3_000_000)); };
+        h.View.CompactionEnded += _ => Note("ended");
+
+        await h.View.CompactAsync(h.Session);
+        Note("after");
+
+        // The checks run for the review and again right before the call.
+        Assert.Equal(
+            ["before:False", "check:True", "review:True", "check:True", "compact:True", "ended:False", "after:False"], seen);
+    }
+
+    [Fact]
+    public async Task TheDiskOfASandboxHoldsTheGateButNeverCountsAsTheSessionDisk()
+    {
+        using var h = await OpenAsync();
+        List<string> seen = [];
+        void Note(string step) => seen.Add(step + ":" + h.Gate.IsBusy + ":" + h.Gate.IsSessionDiskBeingCompacted);
+        h.Runner.Action = _ => { Note("check"); return Task.CompletedTask; };
+        h.Confirmation.Action = (_, _) => { Note("review"); return Task.FromResult(true); };
+        h.Compactor.Action = (_, _, _) => { Note("compact"); return Task.FromResult(Completed(3_000_000, 3_000_000)); };
+
+        await h.View.CompactAsync(h.Sandbox);
+
+        Assert.Equal(["check:True:False", "review:True:False", "check:True:False", "compact:True:False"], seen);
+    }
+
+    [Fact]
+    public async Task TheSessionDiskIsFreeAgainWhateverWayTheCompactionEnds()
+    {
+        using var h = await OpenAsync();
+
+        // Refused by the checks.
+        h.HoldsSession = true;
+        await h.View.CompactAsync(h.Session);
+        Assert.False(h.Gate.IsSessionDiskBeingCompacted);
+        Assert.False(h.Gate.IsBusy);
+        h.HoldsSession = false;
+
+        // Declined at the review.
+        h.Confirmation.Accept = false;
+        await h.View.CompactAsync(h.Session);
+        Assert.False(h.Gate.IsSessionDiskBeingCompacted);
+        Assert.False(h.Gate.IsBusy);
+        h.Confirmation.Accept = true;
+
+        // Failed in a way that nobody expected.
+        h.Compactor.Action = (_, _, _) => throw new InvalidOperationException("synthetic");
+        await h.View.CompactAsync(h.Session);
+        Assert.False(h.Gate.IsSessionDiskBeingCompacted);
+        Assert.False(h.Gate.IsBusy);
+
+        // Canceled while Windows works.
+        var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        h.Compactor.Action = async (_, _, token) =>
+        {
+            running.TrySetResult();
+            try { await Task.Delay(Timeout.Infinite, token); }
+            catch (OperationCanceledException) { }
+            return new(VirtualDiskCompactionOutcome.Canceled, DiskCompactionRefusal.None, 5_000_000, 5_000_000, null);
+        };
+        var run = h.View.CompactAsync(h.Session);
+        await running.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(h.Gate.IsSessionDiskBeingCompacted);
+        h.View.CancelCompactionCommand.Execute(null);
+        await run.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(h.Gate.IsSessionDiskBeingCompacted);
+        Assert.False(h.Gate.IsBusy);
+    }
+
     // ----- one operation at a time -----
 
     [Fact]
