@@ -132,9 +132,12 @@ public sealed class LateShellReportTests
             await opened.Completion;
 
         Assert.Equal(before, Banner(model));
+        // The report is dropped, but the line that says the shell is opening must be gone all the same.
+        Assert.Equal("", model.ShellStatus);
         launch.End.TrySetResult(new(ShellLaunchState.Ended));
         await opened.Completion;
         Assert.Equal(before, Banner(model));
+        Assert.Equal("", model.ShellStatus);
         Assert.True(kit.Shells.Counts.IsNone);
     }
 

@@ -122,6 +122,9 @@ public sealed class OpenShellDocsTests
             "contain a control character, such as a tab or a character that changes the direction of the text, and the review says which of the two it is",
             guide, StringComparison.Ordinal);
         Assert.Contains(
+            "Neither report replaces an error, a warning or an offer to refresh that is still open on the page: that result stays, and the terminal window just opens or closes.",
+            guide, StringComparison.Ordinal);
+        Assert.Contains(
             "a control character (so is a character that isn't shown or that changes the direction of the text), and the general rule",
             accessibility, StringComparison.Ordinal);
         Assert.Contains(

@@ -870,7 +870,9 @@ What happens when the shell ends, or when you close its window:
   PodWin can't end them. Stop the container if you want them to end.
 * PodWin can see that the shell runs, but not that Windows Terminal shows it. A shell that
   opened is reported as **Shell opened for** the container's name. When it ends, PodWin says
-  that it **ended or was detached**.
+  that it **ended or was detached**. Neither report replaces an error, a warning or an offer
+  to refresh that is still open on the page: that result stays, and the terminal window just
+  opens or closes.
 * If you close PodWin while a shell is open or opening, PodWin asks first. **Keep PodWin open**
   is the default. If you close anyway, the session keeps running until the shell ends. Then
   the session and all its containers stop. If you open PodWin again before then, WSLc refuses
