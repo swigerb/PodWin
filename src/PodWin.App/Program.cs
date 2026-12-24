@@ -116,7 +116,7 @@ internal static class Program
             Application.Start(initialization =>
             {
                 SynchronizationContext.SetSynchronizationContext(
-                    new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
+                    new UiThreadSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
                 _ = new App(services, diagnostics, activation);
             });
         }

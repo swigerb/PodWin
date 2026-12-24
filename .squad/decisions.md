@@ -1110,6 +1110,27 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **What protects people instead.** When Load isn't proven with the bundled SDK, it is off (`LoadIsAvailableOnlyWhenItWasProvenWithTheBundledSdk`), and the user guide says so (`TheUserGuideSaysWhetherLoadIsOnOrOff`). Both stay. New: a table in `SwitchedOffFeatureTextTests` lists each feature that ships off, its switch or qualification and the words that must not appear while it is off. It reads What's new, the short description, the description and the feature bullets in all five languages, the screenshot captions, the English listing and the release notes of this version (`release-notes/<version>.md`). It doesn't read the release notes of earlier versions, because they still name what was on then. The rows today are Load archive, local tags (`SupportsImageTag`), approved destinations (`SandboxEgressFeature.IsEnabled`), the sandbox trial on Arm64 and Open shell (`ShellQualification`, on only when both architectures are proven). Compacting a disk and the temporary shell get a row, one line each, with the change that adds their switch.
 - **Veto.** To make 2.0.0 wait for Load again, restore the three members from the history of `ImageLoadTests.cs`. To allow a feature's words, turn its switch on after its check on a real PC, or remove its row.
 
+### 2026-12-24: The UI thread waits for a lock without letting messages in
+
+**By:** Copilot session preparing the 2.0.0 release candidate
+**Status:** Active. A workaround for .NET 11.0.0.
+
+- **What happened.** In High Contrast, the window froze for good in three hosted runs of the pull and run journey. The last one, run 51562588921, left a dump that shows the cause. The released app would have the same fault, only more rarely, because the test build creates more Windows objects.
+- **Cause.** .NET 11 keeps its table of WinRT objects behind a `ReaderWriterLockSlim`; .NET 10 used a lock that lets nothing in. The UI thread waited to write into that table, because the finalizer thread held the lock for a moment. While a UI thread waits, .NET delivers messages to it. A timer ran in the middle of the wait and had to read the same table, and a reader waits for as long as a writer does. Both were the same thread.
+- **Decision.** `UiThreadSynchronizationContext` replaces the context of WinUI on the UI thread. It waits without messages for up to one second (`QuietWait`), and then as .NET does. A lock is held for far less than a second. A longer wait may be for a thread that needs an answer of the UI thread, so messages come in again after that second.
+- **Cost.** A wait on the UI thread that really needs messages ends up to one second later. PodWin never waits there for work: the rule against `.Result`, `.Wait()` and `Thread.Sleep` on the UI thread stays.
+- **When it can go.** When the table of WinRT objects in .NET (`ComWrappers`, `RcwCache`) no longer uses a lock whose wait lets messages in. Look at it with each .NET update. `QuietWaitTests` repeats the freeze with a message in the place of the timer.
+- **Not reported yet.** No report to dotnet/runtime was found. The owner decides whether to file one.
+
+### 2026-12-24: The UI journeys of the 2.0.0 release candidate run on hosted machines
+
+**By:** Copilot session preparing the 2.0.0 release candidate
+**Status:** Provisional. The owner hasn't confirmed it and can veto it.
+
+- **Change.** #351 asks for every UI journey on the hosted runners at 100% text, at 200% text and at 200% text in High Contrast. This replaces the release gate of the 2026-12-23 entry "Hosted UI 200% checks add a 2.0.0 closure route", which asked for the same runs in the test VM.
+- **Why.** The test VM runs one journey at a time and would need most of a day for each release candidate. It is still used for journeys that fail and for changes that depend on the display scale or on Windows 11.
+- **No UX audit by routine.** The owner said on 2026-12-23: "We should NOT be doing a UX audit EVERY time, but only when requested." An audit with screenshots of the whole app runs only when he asks for it.
+
 ## Governance
 
 - All meaningful changes require team consensus

@@ -2589,7 +2589,7 @@ try {
 catch {
     $failed = $true
     $failure = $_
-    Write-UiThreadProbe
+    try { Write-UiThreadProbe } catch { [Console]::Error.WriteLine('UI thread probe unavailable.') }
     if ($window -and $process -and -not $process.HasExited) {
         Write-WindowCloseDiagnostics 'startup smoke failure'
     }

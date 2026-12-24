@@ -403,7 +403,12 @@ public sealed class OwnedRuntimeTelemetryTests
             var lifecycle = harness.Owner.Lifecycle!;
             model.UpdateContext(new(harness.Target, lifecycle.Target, lifecycle.State, true));
         }
-        model.RefreshContext = Look;
+        var lookedAgain = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        model.RefreshContext = () =>
+        {
+            Look();
+            lookedAgain.TrySetResult();
+        };
         Look();
         Assert.True(model.CanRead);
         var firstReading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -425,6 +430,8 @@ public sealed class OwnedRuntimeTelemetryTests
         };
         clock.Advance(TimeSpan.FromSeconds(2));
         await ended.Task.WaitAsync(startupBound);
+        // The run ends first, so that it can say why. Then the window looks at the owner again.
+        await lookedAgain.Task.WaitAsync(startupBound);
 
         // Core dropped its proof for the failed reading that got in, as the fakes of the other tests do.
         Assert.Equal(SessionState.Unknown, harness.Owner.Lifecycle!.State);
