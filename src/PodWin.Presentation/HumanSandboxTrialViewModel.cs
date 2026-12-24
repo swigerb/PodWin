@@ -74,6 +74,12 @@ public sealed record HumanSandboxTrialProposal(
     /// review can start with the last choice.
     /// </summary>
     public Action<SandboxTrialProbe>? OnProbeChosen { get; init; }
+
+    /// <summary>
+    /// The stopped sandbox of the last trial that the review names ("Closes first") and that a confirmed review lets go of before
+    /// the trial starts. Null when no sandbox holds the slot. Every proposal of one review names the same sandbox.
+    /// </summary>
+    public HumanSandboxTrialSandbox? Closes { get; init; }
 }
 public interface IHumanSandboxTrialConfirmation
 {
@@ -211,16 +217,19 @@ public sealed partial class HumanSandboxTrialViewModel(
             return;
         }
         var config = new SandboxConfig(reference!, new NetworkPolicy([]), SandboxTrialProbes.CreateLimits());
-        var proposal = HumanSandboxTrialText.Proposal(strings, config, launch.Selected, launch.Remember);
         IsBusy = true;
         try
         {
-            // The one sandbox slot is checked before the review, so that nobody confirms a trial that can't start.
-            if (SlotRefusal(await manager.ListAsync(token)) is { } held)
+            // The one sandbox slot is read before the review, so that nobody confirms a trial that can't start. The stopped
+            // sandbox of the last trial is the one holder that is no refusal: the review names it, and a confirmed review lets
+            // it go first.
+            var (refusal, closes) = ReadSlot(await manager.ListAsync(token));
+            if (refusal is not null)
             {
-                SetError(held);
+                SetError(refusal);
                 return;
             }
+            var proposal = HumanSandboxTrialText.Proposal(strings, config, launch.Selected, launch.Remember, closes);
             HumanSandboxTrialProposal? confirmed;
             try
             {
@@ -301,10 +310,12 @@ public sealed partial class HumanSandboxTrialViewModel(
         token.ThrowIfCancellationRequested();
         var snapshot = await manager.ListAsync(token);
         token.ThrowIfCancellationRequested();
-        // A holder can appear while the review is open, so the slot is read again after the confirmation.
-        if (SlotRefusal(snapshot) is { } held)
+        // A holder can appear while the review is open, so the slot is read again after the confirmation. The person agreed to
+        // let go of the sandbox that the review named, and of no other.
+        var (held, closes) = ReadSlot(snapshot);
+        if (held is not null || (closes is not null && closes.Id != proposal.Closes?.Id))
         {
-            SetError(held);
+            SetError(held ?? strings.GetString("HumanSandboxTrialSlotHeld"));
             return;
         }
         token.ThrowIfCancellationRequested();
@@ -314,6 +325,8 @@ public sealed partial class HumanSandboxTrialViewModel(
             SetError(lostAfterInventory);
             return;
         }
+        if (closes is not null && !await LetGoAsync(closes, token))
+            return;
         launch.Remember(probe);
         var createApproval = SandboxUserApproval.ForCreate(confirmed.Config);
         createDispatched = true;
@@ -384,8 +397,36 @@ public sealed partial class HumanSandboxTrialViewModel(
         finally { IsBusy = false; }
     }
 
-    private string? SlotRefusal(ImmutableArray<SandboxInstance> listed) =>
-        HumanSandboxTrialText.SlotRefusal(strings, HumanSandboxTrialSlot.HolderOf(listed, launch.Sandbox?.Id));
+    // Who holds the slot: a refusal for the person, or, for the stopped sandbox of the last trial, the sandbox that the review can
+    // offer to let go of first.
+    private (string? Refusal, HumanSandboxTrialSandbox? Closes) ReadSlot(ImmutableArray<SandboxInstance> listed)
+    {
+        var trial = launch.Sandbox;
+        var holder = HumanSandboxTrialSlot.HolderOf(listed, trial?.Id);
+        return holder == HumanSandboxTrialSlotHolder.TrialStopped
+            ? (null, trial)
+            : (HumanSandboxTrialText.SlotRefusal(strings, holder), null);
+    }
+
+    // PodWin lets go of the stopped sandbox that the confirmed review named, as closing PodWin does for every sandbox. Nothing is
+    // deleted and its storage stays. A sandbox that is no longer there is let go of already. If PodWin can't, the new trial does not
+    // start and the text says that the old sandbox still holds the slot.
+    private async Task<bool> LetGoAsync(HumanSandboxTrialSandbox closes, CancellationToken token)
+    {
+        try
+        {
+            await human!.ReleaseAsync(SandboxUserApproval.ForRelease(closes.Config, closes.Id), token);
+        }
+        catch (SandboxNotFoundException) { }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception)
+        {
+            SetError(HumanSandboxTrialText.ReleaseFailed(strings));
+            return false;
+        }
+        launch.ForgetSandbox(closes.Id);
+        return true;
+    }
 
     private void Reset()
     {
