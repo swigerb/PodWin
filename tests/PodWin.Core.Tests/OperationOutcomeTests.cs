@@ -445,12 +445,19 @@ public sealed class OperationOutcomeTests
         Assert.Contains("private void RevealInput(object sender, RoutedEventArgs e)\n    {", code, StringComparison.Ordinal);
 
         // A view that moved without the bar, the page or focus is the person's, so the window ends. The page's own
-        // changes move the view too, and the window is there to correct those.
+        // changes move the view too, and the window is there to correct those. WinUI scrolls the element that gets focus into
+        // view when its layout next runs, so a scroll is the page's for a moment after the window began and after a look
+        // that found the focus elsewhere.
         Assert.Contains("ScrollRevealGuard.IsForeignScroll(", once, StringComparison.Ordinal);
         Assert.Contains("viewer.VerticalOffset, look.Offset, look.Requested,", once, StringComparison.Ordinal);
         Assert.Contains("pageChanged: Math.Abs(viewer.ExtentHeight - look.Extent) >= 0.5 ||", once, StringComparison.Ordinal);
         Assert.Contains("Math.Abs(viewer.ViewportHeight - look.Viewport) >= 0.5,", once, StringComparison.Ordinal);
-        Assert.Contains("focusMoved: !ReferenceEquals(focus, look.Focus)", once, StringComparison.Ordinal);
+        Assert.Contains("focusMoved: revealWindow?.FocusScrollMayStillCome() == true", once, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (revealLook is { } previous && !ReferenceEquals(focus, previous.Focus))\n            revealWindow?.FocusMoved();",
+            once, StringComparison.Ordinal);
+        Assert.True(once.IndexOf("revealWindow?.FocusMoved();", StringComparison.Ordinal) <
+            once.IndexOf("IsForeignScroll(", StringComparison.Ordinal));
         Assert.True(once.IndexOf("TakeOver();", once.IndexOf("IsForeignScroll(", StringComparison.Ordinal), StringComparison.Ordinal) <
             once.IndexOf("ChangeView(", StringComparison.Ordinal));
         Assert.Contains("revealLook = new(viewer.VerticalOffset, offset, viewer.ExtentHeight, viewer.ViewportHeight, focus);",
