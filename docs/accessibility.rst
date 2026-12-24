@@ -265,7 +265,7 @@ texts, names, and focus that UI Automation reports, and ``-ImagePicker -MinimumS
 stay visible. An authorized owner records, for the Store build:
 
 * [ ] The dialog opens with the focus in the filter box (in the reference box under **Type a
-  reference**), and Narrator says that box first, never **From**.
+  reference**), and Narrator says that box first, not **From**.
 * [ ] Tab reaches **From**, the filter box, the category buttons as one group (once, on the chosen
   button, and Narrator names the group **Starter categories**), **Start a new list** while the
   notice about a damaged list shows, the first row, and each pin

@@ -311,8 +311,8 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     });
 
     // The dialog gives its first focus to its first control, From, when its content is first laid out, and its own code runs before or
-    // after that. The person starts in the filter box, so From hands that focus on before it has it: a screen reader never says From
-    // first, and the order of the two does not matter. DialogFirstFocus knows which move is the dialog's own.
+    // after that. The person starts in the filter box, so From hands that focus on before it has it, and a screen reader does not say
+    // From first, whichever of the two comes first. DialogFirstFocus knows which move is the dialog's own.
     private void SourceBox_GettingFocus(UIElement sender, GettingFocusEventArgs args)
     {
         if (disposed || FirstControl() is not { } first)
