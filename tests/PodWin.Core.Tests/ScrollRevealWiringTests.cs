@@ -147,7 +147,7 @@ public sealed class ScrollRevealWiringTests
             Squash("private string FocusId() => viewer.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is DependencyObject focused ? IdOf(focused) : \"none\";"),
             Squash(raw), StringComparison.Ordinal);
         Assert.Contains(
-            Squash("private static string IdOf(DependencyObject element) => AutomationProperties.GetAutomationId(element) is { Length: > 0 } id ? id : element.GetType().Name;"),
+            Squash("private static string IdOf(DependencyObject element) => AutomationProperties.GetAutomationId(element) is { Length: > 0 } id ? id : element is FrameworkElement { Name: { Length: > 0 } name } ? name : \"-\";"),
             Squash(raw), StringComparison.Ordinal);
     }
 

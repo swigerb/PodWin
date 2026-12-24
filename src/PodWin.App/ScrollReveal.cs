@@ -223,7 +223,8 @@ internal sealed class ScrollReveal
         viewer.XamlRoot is { } root && FocusManager.GetFocusedElement(root) is DependencyObject focused ? IdOf(focused) : "none";
 
     private static string IdOf(DependencyObject element) =>
-        AutomationProperties.GetAutomationId(element) is { Length: > 0 } id ? id : element.GetType().Name;
+        AutomationProperties.GetAutomationId(element) is { Length: > 0 } id ? id
+            : element is FrameworkElement { Name: { Length: > 0 } name } ? name : "-";
 
     // The dialog hears every click and key of the form, also the ones that a control handled (handledEventsToo), before WinUI
     // acts on them: Tab from a button of the dialog into the form puts the focus into the viewer without a key that the viewer
