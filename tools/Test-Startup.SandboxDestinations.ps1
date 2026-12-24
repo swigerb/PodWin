@@ -165,6 +165,8 @@ function Assert-SandboxDestinationsTabOrder {
 # After a host was added the keyboard focus is in the box for the next one, and the box is empty. The focused element is the
 # edit inside the box, so this asks whether the focus is within it.
 function Assert-SandboxDestinationBoxReady([string] $Description) {
+    # UI Automation reports the focus of the foreground window only, and the native status cannot name the edit inside the box.
+    $null = Restore-PodWinForegroundForUiCheck $Description
     Assert-FocusWithin 'SettingsSandboxDestinationInput' $Description
     $editCondition = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::ControlTypeProperty,

@@ -435,8 +435,11 @@ public sealed partial class NativeSmokeRuntimeTests
             """
             Add-Type -AssemblyName WindowsBase
             $script:focusFails = $false
+            $script:restores = 0
+            function Restore-PodWinForegroundForUiCheck([string] $Description) { $script:restores++; $true }
             function Assert-FocusWithin([string] $HostId, [string] $Description) {
                 if ($HostId -cne 'SettingsSandboxDestinationInput') { throw "asked for $HostId" }
+                if ($script:restores -lt 1) { throw 'The foreground was not asked for before the focus was read.' }
                 if ($script:focusFails) { throw 'The focused UIA element was not within SettingsSandboxDestinationInput.' }
             }
             function Wait-ForUiOptional([scriptblock] $Condition, [int] $Milliseconds) {
@@ -462,6 +465,7 @@ public sealed partial class NativeSmokeRuntimeTests
             function Case([string] $Name, [string] $Text, [bool] $FocusFails = $false) {
                 $script:box = New-Box $Text
                 $script:focusFails = $FocusFails
+                $script:restores = 0
                 try { Assert-SandboxDestinationBoxReady 'the box'; "$Name=passed" } catch { "$Name=failed" }
             }
             Case 'empty and focused' ''
