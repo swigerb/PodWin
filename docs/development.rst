@@ -890,10 +890,11 @@ and Networks each own one RefreshPlaceKeeper (src\PodWin.App\Controls) and read 
 its KeepAsync, inside the LiveText.Confirming that names the line of the read; no page
 has a restore of its own. Before the read, the keeper notes the identity of every row,
 how far the list is scrolled and how high its view is, and the row that holds the place
-(InventoryRefreshRestore.ChooseAnchor: the selected row that has the focus, or else the
-first selected row, also when several are selected and the focus is on Refresh; a row
-that has the focus without being selected does not hold the place) with where it starts
-in the view. When the read is over it runs two
+(InventoryRefreshRestore.ChooseAnchor: the row that has the focus, or else the first
+selected row, also when several are selected and the focus is on Refresh; a row that has
+the focus but is out of view and not selected gives way to the selected row, except on
+Networks, where no row can be selected) with where it starts in the view. When the read is
+over it runs two
 passes as late work through AppShutdown.Run, the first after the
 layout and the second after the rows settle, and corrects a change of the height of
 the list (it gets lower or higher) for 1.5 seconds, with at most six passes in all. Each

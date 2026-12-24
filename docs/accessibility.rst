@@ -421,8 +421,9 @@ No automated check covers Narrator.
 
 A refresh keeps the place of a person in the list of Containers, Images, Volumes and Networks
 (``RefreshPlaceKeeper``, see ``development.rst``). When the read is over, the list goes back to where it
-was, without animation, and the selected row that had the keyboard focus, or else the first selected row,
-stays whole in view if it was. A row that the edge of the list had cut off goes back as it was and is not
+was, without animation, and the row that had the keyboard focus, or else the first selected row,
+stays whole in view if it was. A focus that a scroll left on a row out of view that is not selected goes to the
+first selected row. A row that the edge of the list had cut off goes back as it was and is not
 made whole. Each page says whether that also holds when the refresh brought other rows
 (``RefreshRowsPolicy``). Containers restore then too: the row keeps its place in the view, and when the row
 is gone the list keeps its scroll offset. Images, Volumes and Networks restore only when the rows are the same,

@@ -411,25 +411,39 @@ public sealed class InventoryRefreshRestoreTests
     }
 
     [Fact]
-    public void TheSelectedRowThatHasTheFocusHoldsThePlaceAndElseTheFirstSelectedRow()
+    public void TheRowThatHasTheFocusHoldsThePlaceUnlessItIsOutOfViewAndAnotherRowIsSelected()
     {
         var first = new object();
         var second = new object();
         var third = new object();
         var notSelected = new object();
 
-        // A selected row that has the focus.
-        Assert.Same(second, InventoryRefreshRestore.ChooseAnchor(second, [first, second, third]));
-        // The focus is on a row that is not selected, such as one out of view that the list put it on: the selection holds the
-        // place, as it always did on Containers, and the focus goes back to it.
-        Assert.Same(first, InventoryRefreshRestore.ChooseAnchor(notSelected, [first, second]));
+        // A selected row that has the focus, in view or not.
+        Assert.Same(second, InventoryRefreshRestore.ChooseAnchor(second, true, [first, second, third]));
+        Assert.Same(second, InventoryRefreshRestore.ChooseAnchor(second, false, [first, second, third]));
+        // The person reached a row with Ctrl and an arrow key, which does not select it: it is in view, and it is the place.
+        Assert.Same(notSelected, InventoryRefreshRestore.ChooseAnchor(notSelected, true, [first, second]));
+        // A scroll left the focus on a row that is out of view and not selected: the selection is the place, and gets the focus.
+        Assert.Same(first, InventoryRefreshRestore.ChooseAnchor(notSelected, false, [first, second]));
         // Several rows selected and the focus on Refresh: the first selected row.
-        Assert.Same(first, InventoryRefreshRestore.ChooseAnchor<object>(null, [first, second]));
-        Assert.Same(first, InventoryRefreshRestore.ChooseAnchor<object>(null, [first]));
-        // Nothing is selected: no row holds the place, also when a row has the focus.
-        Assert.Null(InventoryRefreshRestore.ChooseAnchor(notSelected, []));
-        Assert.Null(InventoryRefreshRestore.ChooseAnchor<object>(null, []));
+        Assert.Same(first, InventoryRefreshRestore.ChooseAnchor<object>(null, false, [first, second]));
+        Assert.Same(first, InventoryRefreshRestore.ChooseAnchor<object>(null, false, [first]));
+        // Nothing is selected, which is always so on Networks: the row that has the focus, wherever it is.
+        Assert.Same(notSelected, InventoryRefreshRestore.ChooseAnchor(notSelected, true, []));
+        Assert.Same(notSelected, InventoryRefreshRestore.ChooseAnchor(notSelected, false, []));
+        Assert.Null(InventoryRefreshRestore.ChooseAnchor<object>(null, false, []));
     }
+
+    [Theory]
+    [InlineData(0d, true)]      // whole
+    [InlineData(36d, true)]     // cut off at the bottom
+    [InlineData(-35d, true)]    // one line is left at the top
+    [InlineData(-36d, false)]   // just above the view
+    [InlineData(72d, false)]    // just below the view
+    [InlineData(-288d, false)]  // the row that had the focus in the smallest window
+    [InlineData(null, false)]   // not drawn
+    public void ARowShowsWhenAPartOfItIsInTheView(double? top, bool shows) =>
+        Assert.Equal(shows, InventoryRefreshRestore.Shows(top, 36, 72));
 
     // The journey that moved the focus of Containers in the smallest window: 1000 rows of 72 DIP in a list 72 DIP high, the
     // selected row smoke-0500 cut off by half at the bottom (offset 35964, on purpose), and the keyboard focus on a row out of

@@ -130,22 +130,29 @@ public sealed class InventoryRefreshRestore
     public bool TryStartPass() => passesStarted++ < PassLimit;
 
     /// <summary>
-    /// The row that holds the person's place when a refresh begins: the selected row that has the focus, and else the first row
-    /// that is selected. A row that has the focus without being selected is not the place: the selection is what a refresh
-    /// keeps, and the focus can sit on a row that the list put it on, such as one that is out of view after a scroll; the
-    /// focus goes back to the selected row instead. With several rows selected and the focus on a button such as Refresh, the
-    /// first of them is the place. (The selection area of Containers asks for exactly one row instead,
-    /// <see cref="ContainerListPlace.ChooseAnchor{T}"/>, because it brings back a row that a click just selected.)
+    /// The row that holds the person's place when a refresh begins: the row that has the focus, because that is where the person
+    /// is working, and else the first row that is selected. One row with the focus is not the place: a row that is out of view
+    /// and not selected, where a scroll left the focus. Then the selection holds the place, and the focus goes back to it. Where
+    /// nothing is selected, as on Networks, whose rows can't be, the row that has the focus is the place wherever it is. With
+    /// several rows selected and the focus on a button such as Refresh, the first of them is the place. (The selection area of
+    /// Containers asks for exactly one row instead, <see cref="ContainerListPlace.ChooseAnchor{T}"/>, because it brings back a
+    /// row that a click just selected.)
     /// </summary>
     /// <param name="rowHoldingFocus">The row whose container, or an element in it, has the focus. Null when none has.</param>
+    /// <param name="focusShows">Whether a part of that row is in view (<see cref="Shows"/>).</param>
     /// <param name="selectedRows">The rows that are selected, in the order of the selection.</param>
-    public static T? ChooseAnchor<T>(T? rowHoldingFocus, IReadOnlyList<T> selectedRows) where T : class
+    public static T? ChooseAnchor<T>(T? rowHoldingFocus, bool focusShows, IReadOnlyList<T> selectedRows) where T : class
     {
         ArgumentNullException.ThrowIfNull(selectedRows);
-        if (rowHoldingFocus is not null && selectedRows.Any(row => ReferenceEquals(row, rowHoldingFocus)))
+        if (rowHoldingFocus is not null &&
+            (focusShows || selectedRows.Count == 0 || selectedRows.Any(row => ReferenceEquals(row, rowHoldingFocus))))
             return rowHoldingFocus;
         return selectedRows.Count > 0 ? selectedRows[0] : null;
     }
+
+    /// <summary>Whether a part of a row is in view. A row that is not drawn has no top.</summary>
+    public static bool Shows(double? top, double height, double viewportHeight) =>
+        top is double start && start < viewportHeight - tolerance && start + height > tolerance;
 
     /// <summary>
     /// What a pass saw and did: the height of the list, the offset where it found the list, and the offset where it left it

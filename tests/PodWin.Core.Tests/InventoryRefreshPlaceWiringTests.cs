@@ -196,16 +196,19 @@ public sealed class InventoryRefreshPlaceWiringTests
     }
 
     [Fact]
-    public void TheKeeperTakesTheSelectedRowAsThePlaceAndAsksForTheFocusToGoBackToIt()
+    public void TheKeeperAsksWhichRowHoldsThePlaceAndForTheFocusToGoBackToIt()
     {
         var keeper = SourceTree.ReadCode(keeperPath);
 
         // ContainerListPlace.ChooseAnchor asks for exactly one selected row, which is what the selection area needs.
         Assert.Matches(
-            @"InventoryRefreshRestore\.ChooseAnchor\(holding, list\.SelectedItems\.Cast<object>\(\)\.ToArray\(\)\)", keeper);
+            @"InventoryRefreshRestore\.ChooseAnchor\(\s*holding, Shows\(holding, viewer\), list\.SelectedItems\.Cast<object>\(\)\.ToArray\(\)\)", keeper);
+        Assert.Matches(
+            @"var \(top, height\) = Measure\(container, viewer\);\s*return InventoryRefreshRestore\.Shows\(top, height, viewer\.ViewportHeight\);", keeper);
         Assert.DoesNotContain("ContainerListPlace", keeper, StringComparison.Ordinal);
         // The focus goes to the row that holds the place whether or not it had the focus: the smallest-window journey leaves
         // the focus on a row out of view that is not selected, and the refresh puts it on the selected row, as it always did.
+        // On Networks no row can be selected, so there the row that has the focus holds the place.
         Assert.Matches(
             @"new RefreshPlace\(\s*keys,\s*viewer\?\.VerticalOffset \?\? 0,\s*viewer\?\.ViewportHeight \?\? 0,\s*top,\s*height,\s*anchor is not null\)",
             keeper);

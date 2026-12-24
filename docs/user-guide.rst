@@ -384,12 +384,12 @@ The one read that a page does by itself is your organization's WSL policy when *
 opens (see `Managed by your organization`_).
 
 A refresh keeps your place in the list. On Containers the list stays scrolled where it was, and
-the row that you selected (the first of them, when you selected several) stays where it was in the
-view, also when containers appear or disappear. On Images, Volumes, and Networks a refresh that
-brings the same rows does the same. If it brings other rows there, such as the volume or network
-that you just created, PodWin does not move the list, so the new row stays in view. If the
-keyboard focus is on a row that you didn't select when the read is over, it goes to the selected
-row. If you scroll, click, or press a key while PodWin reads, PodWin leaves the list as you put it.
+the row that has the keyboard focus, or else the first row that you selected, stays where it was
+in the view, also when containers appear or disappear. On Images, Volumes, and Networks a refresh
+that brings the same rows does the same. If it brings other rows there, such as the volume or
+network that you just created, PodWin does not move the list, so the new row stays in view. If
+you scrolled away from the row that has the keyboard focus, the focus goes to the row that you
+selected. If you scroll, click, or press a key while PodWin reads, PodWin leaves the list as you put it.
 
 Live usage is the only read that repeats by itself. It is off every time PodWin starts, asks
 before it begins, and stops when you leave it. See `Live resource usage`_.
