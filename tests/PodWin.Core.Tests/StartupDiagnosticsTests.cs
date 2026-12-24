@@ -48,6 +48,8 @@ public sealed class StartupDiagnosticsTests
         Assert.Contains("PASS: actual native finalizer rejects non-clean exits before fake cleanup; seven cases, no app launch.", output);
         Assert.Contains("PASS: prerequisite retry: 18 availability cases, 6 readiness cases, prior null failure, 6 enabled-guard mutation detections; original helpers restored.", output);
         Assert.Contains("PASS: Agent MCP badge: a badge in view, out of view and never in view; the check without the scroll fails as the hosted run did; the scroll never moves the focus.", output);
+        Assert.Contains("PASS: footer snapshot: a footer that is late, empty or still an earlier count is waited for; one that stays wrong or missing fails with the text read last; the single read fails as the hosted run did.", output);
+        Assert.Contains("PASS: Invoke-Button: a button that the page scrolls away after it was seen is scrolled to again and pressed in view; one that is cut off or never stays in place fails unpressed; the two looks that were there fail as the hosted run did.", output);
         Assert.Contains("PASS: startup diagnostics, redaction, malformed PE, probe failures, original exception, no retry, unchanged success, Environment content negative/mutation cases, and native viewport oracle cases.", output);
     }
 
