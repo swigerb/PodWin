@@ -965,9 +965,10 @@ with 20 DIP around it, and it does so when the call runs, at low priority, after
 text the buttons and the result fit together with no room to spare, so those 20 DIP cut the result off at the bottom,
 and a result that comes first in the smallest window was pushed out of view; the scroll landed between two looks of
 the bar and nothing explained it, so the bar took it for the person's and stopped (the failures read ``Offset=35``,
-the top of **Pull image…** minus 20). The Images page gives the focus back to **Pull image…** and **Load archive…** with
-FocusState.Programmatic (ImagesPage.ReturnFocusTo), which scrolls nothing, and WinUI still draws the focus
-rectangle when the last input was the keyboard. A test fails when a focus call of the page asks for another state.
+the top of **Pull image…** minus 20). Every page with a result bar (Containers, Images, Networks and Volumes) gives
+the focus back to the control that started an operation through FocusRestorer.Return, and sets focus in its own
+code only with FocusState.Programmatic, which scrolls nothing, and WinUI still draws the focus rectangle when the
+last input was the keyboard. A test fails when a focus call of those pages asks for another state.
 
 The Run form and the dialogs that create a volume or a network and connect a container bring the
 message under the field that a person works in, and the result of a preset action, into view in

@@ -285,7 +285,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         if (SessionSwitch.Need != SessionNeed.None)
         {
             if (!await ExplainSessionNeedAsync("SessionNeedLoadTitle"))
-                ReturnFocusTo(ImagesLoadOpenButton);
+                FocusRestorer.Return(pullFocus, ImagesLoadOpenButton);
             return;
         }
         var timer = DispatcherQueue.CreateTimer();
@@ -304,14 +304,8 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         {
             timer.Stop();
         }
-        ReturnFocusTo(ImagesLoadOpenButton);
+        FocusRestorer.Return(pullFocus, ImagesLoadOpenButton);
     }
-
-    // Focus goes back to the button that started an operation while the bar of its result frames the controls. It is never
-    // asked for with keyboard focus: WinUI scrolls an element that gets that into view with 20 DIP around it, which moves the
-    // controls under the result, and the bar can take that for the person's scroll and stop. Programmatic focus scrolls
-    // nothing, and WinUI still shows the focus rectangle when the last input was the keyboard.
-    private void ReturnFocusTo(Button launcher) => FocusRestorer.Restore(pullFocus, launcher, FocusState.Programmatic);
 
     public bool CanExecute => ViewModel?.CanRefresh == true;
 
@@ -368,7 +362,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
             return;
         var focus = ImagesPullOpenButton.FocusState;
         ImagesPullOpenButton.Style = style;
-        // The button keeps the focus that it had, and the view stays where it is (see ReturnFocusTo).
+        // The button keeps the focus that it had, and the view stays where it is (see FocusRestorer.Return).
         if (focus != FocusState.Unfocused)
             ImagesPullOpenButton.Focus(FocusState.Programmatic);
     }
@@ -801,7 +795,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         }
         // Dismissed, declined, finished or failed: the launcher is where the user started, but it
         // was disabled while the operation ran, so return focus explicitly.
-        ReturnFocusTo(ImagesPullOpenButton);
+        FocusRestorer.Return(pullFocus, ImagesPullOpenButton);
     }
 
     private bool isShown;
