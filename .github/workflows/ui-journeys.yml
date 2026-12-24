@@ -49,7 +49,7 @@ jobs:
             '-ImageLoad', '-ImageLoad -MinimumSize', '-ImageLoad -PseudoLocale', '-ImageTag', '-ImageTag -MinimumSize'
             '-ImageTag -PseudoLocale', '-ImageRemove', '-ImagePrune', '-PseudoLocale'
             '-Volumes', '-Volumes -MinimumSize', '-Volumes -RightToLeft', '-Volumes -PseudoLocale'
-            '-ContainerRun', '-ContainerStart', '-ContainerDetails', '-Events'
+            '-ContainerRun', '-PullAndRun', '-ContainerShell', '-ContainerStart', '-ContainerDetails', '-Events'
             '-ContainerActions', '-ContainerActions -PseudoLocale'
             '-AgentSandboxes', '-AgentSandboxMcpEnable', '-AgentSandboxKill', '-AgentOperationConsent'
             '-HumanTrialFull', '-HumanTrialDecline', '-HumanTrialStop', '-CloseWithDialog'
@@ -66,7 +66,8 @@ jobs:
               throw "'$scenario' is not a scenario."
             }
           }
-          $size = 10
+          # At most 11 journeys in a job leave room in the 38-minute step for a journey that hangs.
+          $size = 11
           $jobs = foreach ($mode in $modes) {
             for ($start = 0; $start -lt $scenarios.Count; $start += $size) {
               $part = $scenarios[$start..([Math]::Min($start + $size, $scenarios.Count) - 1)]

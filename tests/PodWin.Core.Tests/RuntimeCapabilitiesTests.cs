@@ -888,7 +888,6 @@ public sealed class RuntimeCapabilitiesTests
     [InlineData(RuntimeOperation.HostLoopback)]
     [InlineData(RuntimeOperation.SdkNetworkInventory)]
     [InlineData(RuntimeOperation.SdkTty)]
-    [InlineData(RuntimeOperation.ExternalTerminal)]
     public void UnsupportedOperationsNeverBecomeAvailable(RuntimeOperation operation)
     {
         foreach (var client in new[] { "3.0.3", "3.0.4", "4.0.0" })

@@ -931,7 +931,9 @@ public sealed partial class NativeSmokeRuntimeTests
 
         Assert.DoesNotContain("'1 selected'", source, StringComparison.Ordinal);
         var journey = FunctionBody(source, "function Assert-DialogGeometryJourney {");
-        Assert.Contains("(By-Id 'ContainerInspectorName') -and", journey,
+        Assert.Contains("Assert-ContainerListAfterSelectionClears ", journey, StringComparison.Ordinal);
+        var afterClear = FunctionBody(source, "function Assert-ContainerListAfterSelectionClears(");
+        Assert.Contains("(By-Id 'ContainerInspectorName') -and", afterClear,
             StringComparison.Ordinal);
         Assert.Contains("-not (By-Id 'ContainerInspectorName')", journey,
             StringComparison.Ordinal);

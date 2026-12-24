@@ -40,6 +40,12 @@
                           AutomationProperties.AccessibilityView="Raw" />
                 <Button.Flyout>
                     <MenuFlyout Opening="Actions_Opening" Placement="BottomEdgeAlignedRight">
+                        <MenuFlyoutItem x:Name="ShellItem" x:Uid="ContainerShellAction" Click="Shell_Click"
+                                        AutomationProperties.AutomationId="ContainerDetailsShell" />
+                        <MenuFlyoutItem x:Name="ShellReasonItem" x:Uid="ContainerShellUnavailableReason"
+                                        IsEnabled="False" Visibility="Collapsed"
+                                        AutomationProperties.AutomationId="ContainerDetailsShellReason" />
+                        <MenuFlyoutSeparator x:Name="ShellSeparator" />
                         <MenuFlyoutItem x:Uid="ContainerStartAction" Tag="Start" Click="Action_Click"
                                         AutomationProperties.AutomationId="ContainerDetailsStart" />
                         <MenuFlyoutItem x:Uid="ContainerStopAction" Tag="Stop" Click="Action_Click"

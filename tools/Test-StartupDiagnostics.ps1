@@ -45,6 +45,19 @@ Assert ((Get-NativeSmokeExitFailureText $ownCheck ([pscustomobject]@{ HasExited 
 Assert ((Get-NativeSmokeExitFailureText $ownCheck $null) -ceq
     'NativeSmokeExitFailure; Reason=Native smoke did not exit with code zero.; HasExited=False; ExitCode=none') `
     'A process that cannot be read is not an error of its own'
+# A crash at close leaves its record, which the harness reads from the file that it named (Test-Startup.ps1). The exit failure
+# names the exception type and its HRESULT, and nothing else of it: the rest is in the failure record.
+function Get-PodWinCrashRecord {
+    'NativeSmokeCrash; Event=UiCrash; Type=System.Runtime.InteropServices.COMException; HResult=0x802B0014; Message=a private path: C:\Users\someone; Stack=at A'
+}
+Assert ((Get-NativeSmokeExitFailureText $ownCheck $crashed) -ceq
+    'NativeSmokeExitFailure; Reason=Native smoke did not exit with code zero.; HasExited=True; ExitCode=-1073741189 (0xC000027B); PodWinCrash=System.Runtime.InteropServices.COMException/0x802B0014') `
+    'A crash at close names the type and HRESULT of the exception, and not its message'
+function Get-PodWinCrashRecord { $null }
+Assert ((Get-NativeSmokeExitFailureText $ownCheck $crashed) -ceq
+    'NativeSmokeExitFailure; Reason=Native smoke did not exit with code zero.; HasExited=True; ExitCode=-1073741189 (0xC000027B)') `
+    'A run without a record has the exit failure of before'
+Remove-Item Function:\Get-PodWinCrashRecord
 # How long after its last result the run closed: nothing without a result, a pass inside the 1.5 s of the reveal, a note after.
 Assert ((Get-CloseAfterResultText $null $true) -ceq '') 'A run without a result says nothing about it'
 Assert ((Get-CloseAfterResultText 400 $true) -ceq
@@ -213,6 +226,8 @@ try {
         $script:exitKills++
         $process.HasExited = $true
     }
+    # The run removes the file that its crash record was written to, whatever its result.
+    function Remove-PodWinCrashRecord { $script:crashRecordRemovals++ }
     $exitCases = @(
         @{ Exits = $true; Code = 0; Windows = 0; Fails = $false; Kills = 0; Exited = $false; Owned = $false },
         @{ Exits = $true; Code = 42; Windows = 0; Fails = $true; Kills = 0; Exited = $false; Owned = $false },
@@ -229,6 +244,7 @@ try {
         foreach ($case in $exitCases) {
             $script:exitWindowCount = $case.Windows
             $script:exitKills = 0
+            $script:crashRecordRemovals = 0
             $script:secondProcess = $null
             $process = [pscustomobject]@{
                 HasExited = [bool]$case.Exited; ExitCode = $case.Code; ExitsNormally = $case.Exits
@@ -242,7 +258,7 @@ try {
             }
             $process | Add-Member ScriptMethod Dispose { $this.Disposals++ }
             $failed = $false; $stderr = $null; $TimeoutSeconds = 1; $caught = $null
-            $OwnedSession = $false; $ImagePull = $false; $ImagePicker = $false; $ImageTag = $false; $Events = $false; $ContainerRun = $false;
+            $OwnedSession = $false; $ImagePull = $false; $ImagePicker = $false; $ImageTag = $false; $Events = $false; $ContainerRun = $false; $ContainerShell = $false; $PullAndRun = $false;
             $resolvedScenario = 'Startup'
             $OwnedStartFailure = $case.Owned;
             $LateTermination = $false; $CrashPreview = $null
@@ -254,6 +270,7 @@ try {
                 Assert ($caught.Exception.Message -ceq 'Expected non-clean native exit') 'Non-clean exit fails explicitly'
             }
             Assert ($script:exitKills -eq $case.Kills) 'Only a still-running fake process requires cleanup'
+            Assert ($script:crashRecordRemovals -eq 1) 'The finalizer removes the crash record file exactly once'
             $expectedCloses = if ($case.Exited) { 0 } else { 1 }
             Assert ($process.CloseCalls -eq $expectedCloses -and $process.Disposals -eq 1) 'Normal close and process disposal occur exactly once'
         }
@@ -858,6 +875,113 @@ try {
     $wrongExpectationRejected = $false
     try { Assert-EnvironmentContentWrong } catch { $wrongExpectationRejected = $true }
     Assert $wrongExpectationRejected 'Wrong source expectation fails against the actual synthetic version'
+
+    # The status beside the Agent connection heading is measured after the page was scrolled to something below it, such as the
+    # client configuration after MCP turned on. UI Automation gives an element that is scrolled out of view an empty rectangle,
+    # and its width of -Infinity failed the hosted run. The real check, the real wait for the viewport and the real comparison
+    # of the text layout probe run here against a fake badge that stays out of view until it is scrolled to. No UIA.
+    $badgeFunctions = @($smokeAst.FindAll({
+        param($node)
+        $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+        $node.Name -in @('Assert-AgentMcpBadgeWhole', 'Assert-NativeSmokeTextElementFits',
+            'Assert-NativeSmokeTextLayoutProbe', 'Wait-InViewport', 'Wait-ForUi')
+    }, $true))
+    Assert ($badgeFunctions.Count -eq 5) 'Agent MCP badge oracle helpers are present exactly once'
+    . ([scriptblock]::Create(($badgeFunctions.Extent.Text -join "`n")))
+    $badgeCheck = $badgeFunctions | Where-Object Name -eq 'Assert-AgentMcpBadgeWhole'
+    $scrollCall = 'Wait-InViewport $find "$Label in view" -PreserveFocus'
+    Assert ($badgeCheck.Extent.Text.Contains($scrollCall)) 'Badge scroll mutation target exists'
+    $unscrolledCheck = $badgeCheck.Extent.Text.Replace($scrollCall, 'Wait-ForUi $find "$Label with its text layout"').Replace(
+        'function Assert-AgentMcpBadgeWhole(', 'function Assert-AgentMcpBadgeWholeUnscrolled(')
+    $focusingCheck = $badgeCheck.Extent.Text.Replace($scrollCall, 'Wait-InViewport $find "$Label in view"').Replace(
+        'function Assert-AgentMcpBadgeWhole(', 'function Assert-AgentMcpBadgeWholeFocusing(')
+    . ([scriptblock]::Create($unscrolledCheck))
+    . ([scriptblock]::Create($focusingCheck))
+
+    $script:badgeStatus = 'NativeSmokeTextLayout;AutomationId=AgentMcpBadge;ProbeInstance=4508;NaturalWidth=83;NaturalHeight=16;RenderedWidth=82.653;RenderedHeight=16;ParentSlotWidth=83;IsTextTrimmed=False;RasterizationScale=1'
+    $script:badgeOnScreen = [System.Windows.Rect]::new(40, 24, 83, 16)
+    function New-BadgeElement([bool] $InView, [bool] $CanScroll) {
+        $element = [pscustomobject]@{ InView = $InView; CanScroll = $CanScroll; Scrolls = 0; Focuses = 0 }
+        $element | Add-Member ScriptProperty Current {
+            [pscustomobject]@{
+                Name = 'MCP on'; AutomationId = 'AgentMcpBadge'; ItemStatus = $script:badgeStatus
+                IsKeyboardFocusable = $true; IsOffscreen = -not $this.InView
+                BoundingRectangle = if ($this.InView) { $script:badgeOnScreen } else { [System.Windows.Rect]::Empty }
+            }
+        }
+        $element | Add-Member ScriptMethod GetSupportedPatterns { [System.Windows.Automation.ScrollItemPattern]::Pattern }
+        $element | Add-Member ScriptMethod GetCurrentPattern {
+            param($Pattern)
+            if ($Pattern -eq [System.Windows.Automation.ScrollItemPattern]::Pattern) {
+                $scroll = [pscustomobject]@{ Owner = $this }
+                $scroll | Add-Member ScriptMethod ScrollIntoView {
+                    $this.Owner.Scrolls++
+                    if ($this.Owner.CanScroll) { $this.Owner.InView = $true }
+                }
+                return $scroll
+            }
+            Assert ($Pattern -eq [System.Windows.Automation.TextPattern]::Pattern) 'The fake badge has the scroll item and text patterns only'
+            $range = [pscustomobject]@{}
+            $range | Add-Member ScriptMethod GetBoundingRectangles { $script:badgeOnScreen }
+            [pscustomobject]@{ DocumentRange = $range }
+        }
+        $element | Add-Member ScriptMethod SetFocus { $this.Focuses++ }
+        $element
+    }
+    function By-Id([string] $Id) {
+        Assert ($Id -ceq 'AgentMcpBadge') "Unexpected fake badge lookup: $Id"
+        $script:badge
+    }
+    function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Label = 'viewport chain') {
+        [pscustomobject]@{ Element = $Element; Rect = [System.Windows.Rect]::new(0, 0, 600, 400); Viewers = @() }
+    }
+    function Invoke-BadgeCheck([string] $Check, $Element) {
+        $script:badge = $Element
+        $script:badgeFailure = $null
+        try { & $Check 'MCP on' 'Dark Agent MCP on badge' 6>$null } catch { $script:badgeFailure = $_ }
+    }
+    $TimeoutSeconds = 3
+    $phase = 'harmless Agent MCP badge regression'
+    function Assert-Running {}
+    $badgeDiagnostics = [IO.StringWriter]::new()
+    $previousError = [Console]::Error
+    try {
+        [Console]::SetError($badgeDiagnostics)
+        # In view: it passes, and the focus stays where it was.
+        $inView = New-BadgeElement $true $true
+        Invoke-BadgeCheck 'Assert-AgentMcpBadgeWhole' $inView
+        Assert (-not $script:badgeFailure) "A badge in view is measured: $script:badgeFailure"
+        Assert ($inView.Focuses -eq 0) 'A badge in view is measured without moving the focus'
+        # Out of view, where UI Automation gives it an empty rectangle: it is scrolled to, measured there, and the focus stays.
+        $outOfView = New-BadgeElement $false $true
+        Assert ($outOfView.Current.IsOffscreen -and $outOfView.Current.BoundingRectangle.IsEmpty) 'The fake badge starts out of view with an empty rectangle'
+        Invoke-BadgeCheck 'Assert-AgentMcpBadgeWhole' $outOfView
+        Assert (-not $script:badgeFailure) "A badge out of view is scrolled to and measured: $script:badgeFailure"
+        Assert ($outOfView.InView -and $outOfView.Scrolls -ge 1) 'A badge out of view is scrolled to before it is measured'
+        Assert ($outOfView.Focuses -eq 0) 'A badge is scrolled to without moving the focus'
+        # A badge that cannot be brought into view fails in the wait for the viewport, and not with a measurement of nothing.
+        $neverInView = New-BadgeElement $false $false
+        Invoke-BadgeCheck 'Assert-AgentMcpBadgeWhole' $neverInView
+        Assert ($script:badgeFailure -and $script:badgeFailure.Exception.Message -ceq
+            'Dark Agent MCP on badge in view must settle with positive, on-screen bounds wholly inside its viewport.') `
+            'A badge that stays out of view fails in the wait for its viewport'
+
+        # Without the scroll the check is the one that failed the hosted run: right in view, wrong out of view.
+        $inView = New-BadgeElement $true $true
+        Invoke-BadgeCheck 'Assert-AgentMcpBadgeWholeUnscrolled' $inView
+        Assert (-not $script:badgeFailure) 'The unscrolled check passes for a badge in view'
+        $outOfView = New-BadgeElement $false $true
+        Invoke-BadgeCheck 'Assert-AgentMcpBadgeWholeUnscrolled' $outOfView
+        Assert ($script:badgeFailure -and $script:badgeFailure.Exception.Message -ceq
+            'Dark Agent MCP on badge UIA width -Infinity DIP does not match rendered width 83 DIP.') `
+            'The check without the scroll reproduces the hosted failure for a badge out of view'
+        # A scroll that moves the focus is caught by the focus condition above.
+        $outOfView = New-BadgeElement $false $true
+        Invoke-BadgeCheck 'Assert-AgentMcpBadgeWholeFocusing' $outOfView
+        Assert (-not $script:badgeFailure -and $outOfView.Focuses -ge 1) 'The mutation that moves the focus is seen by the focus condition'
+    }
+    finally { [Console]::SetError($previousError); $badgeDiagnostics.Dispose() }
+    Write-Output 'PASS: Agent MCP badge: a badge in view, out of view and never in view; the check without the scroll fails as the hosted run did; the scroll never moves the focus.'
 
     $containerViewport = 'NativeSmoke;Reads=2;Trace=connected;Theme=Light;Viewport=900x600;RasterizationScale=1;TextScale=1;HighContrast=False;Frame=400x300;Scrolls=ContainerInventory/ScrollViewer:Viewport=120.5x80,Extent=300x500,Offset=0x0,Scrollable=180x420'
     $parsedViewport = Get-InventoryViewport $containerViewport 'ContainerInventory'

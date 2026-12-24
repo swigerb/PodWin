@@ -297,7 +297,7 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public void MinimumSizeAgentSandboxesPinsStrictEmptyStateFoldCheck()
+    public void MinimumSizeAgentSandboxesKeepsTheStrictFoldCheckAtNormalTextAndScrollsToTheTitleAtLargerText()
     {
         var script = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
@@ -305,25 +305,27 @@ public sealed partial class NativeSmokeRuntimeTests
             "Save-DetailsScreenshot \"agentsandboxes-mcp-unavailable-$mcpTheme\"",
             StringComparison.Ordinal);
         Assert.True(screenshot >= 0, "Missing minimum-size Agent Sandboxes screenshot.");
-        var titleCheck = script.IndexOf("$emptyTitle = By-Id 'AgentSandboxesEmptyStateTitle'",
+        var call = script.IndexOf("Assert-AgentSandboxesEmptyStateTitleReachable $mcpTheme\n",
             screenshot, StringComparison.Ordinal);
-        Assert.True(titleCheck > screenshot, "Missing strict Agent Sandboxes title lookup.");
-        var boundsCheck = script.IndexOf(
-            "Assert-VisibleBounds $emptyTitle $window.Current.BoundingRectangle",
-            titleCheck, StringComparison.Ordinal);
+        Assert.True(call > screenshot, "Missing Agent Sandboxes title check after the screenshot.");
+        Assert.DoesNotContain("$emptyTitle", script[screenshot..call], StringComparison.Ordinal);
 
-        Assert.True(boundsCheck > titleCheck, "Missing Agent Sandboxes title bounds assertion.");
-        var foldGate = script[screenshot..boundsCheck];
-        Assert.Contains("throw \"The $mcpTheme Agent Sandboxes empty-state title is below the fold at 900x640.\"",
-            foldGate, StringComparison.Ordinal);
-        Assert.DoesNotContain("Wait-InViewport", foldGate, StringComparison.Ordinal);
+        var check = FunctionBody(script, "function Assert-AgentSandboxesEmptyStateTitleReachable(");
+        var larger = check.IndexOf("if ((Get-NativeScale).Text -gt 1) {", StringComparison.Ordinal);
+        var scroll = check.IndexOf("Wait-InViewport", StringComparison.Ordinal);
+        var strict = check.IndexOf("elseif (-not $emptyTitle -or $emptyTitle.Current.IsOffscreen) {", StringComparison.Ordinal);
+        var bounds = check.IndexOf(
+            "Assert-VisibleBounds $emptyTitle $window.Current.BoundingRectangle", StringComparison.Ordinal);
+        Assert.True(0 <= larger && larger < scroll && scroll < strict && strict < bounds,
+            "The title is scrolled to only at larger text, the strict gate stays for normal text, and the title must be whole in the window after both.");
+        Assert.Equal(check.LastIndexOf("Wait-InViewport", StringComparison.Ordinal), scroll);
 
-        var lines = foldGate.Split('\n').Select(line => line.Trim()).ToArray();
+        // At normal text the gate is as it was: the title is on the first screen, or the check fails.
+        var lines = check.Split('\n').Select(line => line.Trim()).ToArray();
         var strictGate = Array.FindIndex(lines,
-            line => line == "if (-not $emptyTitle -or $emptyTitle.Current.IsOffscreen) {");
+            line => line == "elseif (-not $emptyTitle -or $emptyTitle.Current.IsOffscreen) {");
         var foldThrow = Array.FindIndex(lines,
-            line => line.Contains("throw \"The $mcpTheme Agent Sandboxes empty-state title is below the fold",
-                StringComparison.Ordinal));
+            line => line == "throw \"The $Theme Agent Sandboxes empty-state title is below the fold at 900x640.\"");
         Assert.True(strictGate >= 0 && foldThrow == strictGate + 1,
             "The strict empty-title offscreen gate must immediately precede the fold throw.");
     }
@@ -535,7 +537,7 @@ public sealed partial class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("^1 container · 1 image · Read (?<Time>.+)$", assertion,
             StringComparison.Ordinal);
-        Assert.Contains("^1 container · 0 images · Read (?<Time>.+)$", assertion,
+        Assert.Contains("^8 containers · 0 images · Read (?<Time>.+)$", assertion,
             StringComparison.Ordinal);
         Assert.Contains("[System.DateTimeOffset]::TryParse", assertion, StringComparison.Ordinal);
         Assert.Contains("Get-UiDiagnosticValue", assertion, StringComparison.Ordinal);
@@ -1260,6 +1262,9 @@ public sealed partial class NativeSmokeRuntimeTests
             $script:polls = 0
             $script:vanishOnce = $true
             $TimeoutSeconds = 5
+            # A row that is there: UI Automation answers a request for its properties.
+            $row = [pscustomobject]@{}
+            $row | Add-Member -MemberType ScriptMethod -Name GetCurrentPropertyValue -Value { param($Property) 'row' }
             function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
                 for ($attempt = 0; $attempt -lt 10; $attempt++) {
                     $result = & $Condition
@@ -1289,7 +1294,7 @@ public sealed partial class NativeSmokeRuntimeTests
                 }
                 if ($script:polls -le 3) { "label:$Name" }
             }
-            Close-StackedRow 'row' 'VolumesRowMore_' @('Driver', 'Scope') 'Volumes'
+            Close-StackedRow $row 'VolumesRowMore_' @('Driver', 'Scope') 'Volumes'
             Write-Output ($script:log -join '|')
             Write-Output "polls=$($script:polls)"
             """);

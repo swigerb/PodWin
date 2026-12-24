@@ -676,6 +676,50 @@ public sealed partial class NativeSmokeRuntimeTests
             [other, NativeSmokeRuntime.AgentSandboxesMcpEnableArgument]));
     }
 
+    // The status beside the "Agent connection" heading must be drawn whole at every text size. The smoke build of the page
+    // publishes how its text was laid out, as it does for the labels that were once cut off, and the harness requires that text
+    // not to be trimmed wherever the page is shown: on the default visit, before anything below the fold is asked for, and in
+    // the MCP journey with MCP off and on. The harness is read without its comments, so a check that is commented out is not
+    // found.
+    [Fact]
+    public void TheMcpStatusBesideTheConnectionHeadingIsProbedInTheSmokeBuildAndRequiredWholeByTheHarness()
+    {
+        var page = SourceTree.Read(@"src\PodWin.App\AgentSandboxesPage.xaml.cs").ReplaceLineEndings("\n");
+        Assert.Contains(
+            "        InfoBarVoice.Prepare(EarlierConfigurationsNotice);\n#if PODWIN_UI_SMOKE\n" +
+            "        NativeSmokeTextLayoutProbe.Attach(this, NativeSmokeTextLayoutProbe.AgentMcpBadgeAutomationId);\n#endif\n",
+            page, StringComparison.Ordinal);
+        Assert.Matches(
+            @"public const string AgentMcpBadgeAutomationId\s*=\s*""AgentMcpBadge""\s*;",
+            SourceTree.Read(@"src\PodWin.App\NativeSmokeTextLayoutProbe.cs"));
+
+        var source = HarnessSource.ReadOutputCode().ReplaceLineEndings("\n");
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(source, @"function Assert-AgentMcpBadgeWhole\("));
+        var whole = FunctionBody(source, "function Assert-AgentMcpBadgeWhole(");
+        Assert.Contains("$element.Current.Name -ceq $ExpectedText", whole, StringComparison.Ordinal);
+        Assert.Contains("StartsWith('NativeSmokeTextLayout;', [StringComparison]::Ordinal)", whole, StringComparison.Ordinal);
+        Assert.Contains("Assert-NativeSmokeTextElementFits $badge $Label", whole, StringComparison.Ordinal);
+        // The page stands where the last step left it, and UI Automation gives an element that is scrolled out of view an empty
+        // rectangle. The status is scrolled into view first, without moving the focus; the oracle of Test-StartupDiagnostics
+        // runs the check against a badge that is out of view.
+        var scrolled = whole.IndexOf("Wait-InViewport $find \"$Label in view\" -PreserveFocus", StringComparison.Ordinal);
+        var measured = whole.IndexOf("Assert-NativeSmokeTextElementFits $badge $Label", StringComparison.Ordinal);
+        Assert.True(scrolled >= 0 && measured > scrolled, "the status is scrolled into view without moving the focus before it is measured");
+
+        var journey = FunctionBody(source, "function Assert-AgentSandboxMcpEnableJourney {");
+        var off = journey.IndexOf(
+            "Assert-AgentMcpBadgeWhole $expectedOff \"$Theme Agent MCP off badge\"", StringComparison.Ordinal);
+        var on = journey.IndexOf(
+            "Assert-AgentMcpBadgeWhole $expectedOn 'Dark Agent MCP on badge'", StringComparison.Ordinal);
+        Assert.True(off >= 0 && on > off, "the MCP journey requires the off badge and then the on badge to be whole");
+
+        var visit = source.IndexOf(
+            "Assert-AgentMcpBadgeWhole (Get-ResourceValue 'AgentSandboxesMcpBadgeUnavailable') " +
+            "'the Agent Sandboxes MCP unavailable badge'", StringComparison.Ordinal);
+        var fold = source.IndexOf("Assert-AgentSandboxesEmptyStateTitleReachable $mcpTheme", visit, StringComparison.Ordinal);
+        Assert.True(visit > 0 && fold > visit, "the default visit requires the badge whole before the checks below the fold");
+    }
+
     [Theory]
     [InlineData(NativeSmokeRuntime.AgentSandboxesServingArgument)]
     [InlineData(NativeSmokeRuntime.AgentSandboxesDisabledArgument)]

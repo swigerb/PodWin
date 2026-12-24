@@ -193,6 +193,33 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
     public partial bool CanReview { get; private set; }
 
     /// <summary>
+    /// Whether the window can run an image after the dialog pulled it. The page sets it from the channel. Without it the dialog
+    /// offers Review pull… only.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool OffersRun { get; set; }
+
+    /// <summary>
+    /// The starter that Pull &amp; run… would pull and then run, or null. The chosen image has to be the exact pull reference of a
+    /// starter that keeps running, the dialog has to show Safe starters, and the image has to have a build for this PC. A typed
+    /// reference, a result of a registry search and a starter that nothing keeps running have no second step: PodWin can't know
+    /// that they would keep running, so they have Review pull… only.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanPullAndRun))]
+    public partial StarterImageItem? ServiceStarter { get; private set; }
+
+    /// <summary>True while the dialog offers Pull &amp; run… and Pull only… in place of Review pull….</summary>
+    public bool CanPullAndRun => ServiceStarter is not null;
+
+    public string PullAndRunText => strings.GetString("StarterLaunchPullAndRunText");
+    public string PullOnlyText => strings.GetString("StarterLaunchPullOnlyText");
+    public string PullAndRunHelp => strings.GetString("StarterLaunchPullAndRunHelp");
+    public string PullOnlyHelp => strings.GetString("StarterLaunchPullOnlyHelp");
+
+    partial void OnOffersRunChanged(bool value) => UpdateReview();
+
+    /// <summary>
     /// Whether Review pull… may close the dialog as accepted right now. The draft must pass the validation that the shell applies
     /// as well, so a click that raced a change of the reference is refused, and the page never sees a reference that was not shown.
     /// </summary>
@@ -666,6 +693,10 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
         ReviewNotice = architecture?.Short ?? "";
         pull.ChosenFacts = reviewable ? new ChosenImageFacts(reference, architecture?.Full, digest) : null;
         CanReview = reviewable && pull.CanPull;
+        ServiceStarter = CanReview && OffersRun && IsStartersVisible && architecture is null &&
+            startersByReference.TryGetValue(reference, out var starter) && starter.LaunchKind == StarterLaunchKind.Service
+            ? starter
+            : null;
         ReviewAnnouncement = reviewable ? string.Join(' ', ChosenLine(chosen), ReviewNotice).Trim() : reason;
         OnPropertyChanged(nameof(ReviewReferencePrefix));
         OnPropertyChanged(nameof(ReviewReferenceSuffix));

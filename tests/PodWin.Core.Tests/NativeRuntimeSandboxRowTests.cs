@@ -278,7 +278,7 @@ public sealed class NativeRuntimeSandboxRowTests
         var runtime = File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "PodWin.App", "NativeSmokeRuntime.cs"));
         var version = Regex.Match(probe, "RuntimeVersion = \"([^\"]+)\"").Groups[1].Value;
         Assert.Equal("3.0.4", version);
-        Assert.Contains("private readonly string smokeClientVersion = newerWslc ? \"3.1.1\" : \"" +
+        Assert.Contains("private readonly string smokeClientVersion = containerShell ? \"3.1.0\" : newerWslc ? \"3.1.1\" : \"" +
             version + "\";", runtime, StringComparison.Ordinal);
         Assert.Contains("QualifiedWindowsBuild = 26300", probe, StringComparison.Ordinal);
         Assert.Contains("RuntimeArchitecture.X64", probe, StringComparison.Ordinal);

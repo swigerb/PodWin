@@ -164,7 +164,8 @@ public sealed class EnvironmentActionsTests
         Assert.DoesNotContain("RunOperationAsync", disconnect);
         Assert.DoesNotContain("Confirm", disconnect);
         var pageDisconnect = Method(presenter, "public void DisconnectFromPage()");
-        Assert.Contains("Disconnect();", pageDisconnect);
+        // The question, if a shell is open, is decided by DisconnectFlow; the disconnection itself stays local.
+        Assert.Contains("DisconnectFlow.RunAsync(DisconnectQuestion(), Disconnect)", pageDisconnect);
 
         var navigation = Method(page, "protected override void OnNavigatedTo");
         Assert.DoesNotContain("Connect", navigation);

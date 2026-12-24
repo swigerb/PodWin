@@ -186,7 +186,7 @@ public sealed partial class NativeSmokeRuntimeTests
             wildcardPill,
             exactNoPill,
             "    Add-SandboxDestinationViaUi $entry\n",
-            "SettingsSandboxDestinationsList",
+            "    Assert-SandboxDestinationShown $entry $removeId\n",
             addedNoPill,
             "    Wait-SandboxDestinationCount 3\n",
             addedTrace,
