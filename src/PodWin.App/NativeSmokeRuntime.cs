@@ -425,7 +425,8 @@ internal sealed partial class NativeSmokeRuntime(
         if (containerHealth && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal) &&
                 argument != PseudoLocaleArgument &&
-                argument != RightToLeftArgument) != 1)
+                argument != RightToLeftArgument &&
+                !argument.StartsWith(LanguageArgument + "=", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The container-health native smoke scenario runs alone.", nameof(arguments));
         var containerStart = arguments.Contains(ContainerStartArgument, StringComparer.Ordinal);
         var events = arguments.Contains(EventsArgument, StringComparer.Ordinal);
@@ -486,8 +487,11 @@ internal sealed partial class NativeSmokeRuntime(
         var containerCopyScenario = arguments.Contains(ContainerCopyArgument, StringComparer.Ordinal);
         var copyRoots = arguments.Where(argument =>
             argument.StartsWith(CopyRootArgumentPrefix, StringComparison.Ordinal)).ToArray();
+        // It runs alone with its folder, and the language or the pseudo-locale only change the text that it shows.
         if (containerCopyScenario && (copyRoots.Length != 1 || arguments.Count(argument =>
-                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 2))
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal) &&
+                argument != PseudoLocaleArgument &&
+                !argument.StartsWith(LanguageArgument + "=", StringComparison.Ordinal)) != 2))
             throw new ArgumentException(
                 "The container-copy native smoke scenario runs alone with exactly one scenario folder.", nameof(arguments));
         if (!containerCopyScenario && copyRoots.Length != 0)

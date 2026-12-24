@@ -41,11 +41,27 @@ function Set-ContainerCopyChoice([string] $FileName, [string] $Value) {
     [IO.File]::WriteAllText((Join-Path $script:ContainerCopyRoot $FileName), $Value, [Text.UTF8Encoding]::new($false))
 }
 
-# The text of a resource as the app shows it, with the values of its placeholders.
+# The text of a resource as the app shows it, with the values of its placeholders, in the language of the run: -Language, or
+# the pseudo-locale that Get-ExpectedUiText makes out of the English text.
 function Get-ContainerCopyText([string] $Key, [object[]] $Values = @()) {
-    $text = Get-ExpectedUiText (Get-ResourceValue $Key)
+    $text = Get-ExpectedUiText (Get-ResourceValue $Key (Get-SmokeResourceLanguage))
     if ($Values.Count -gt 0) { return ($text -f $Values) }
     $text
+}
+
+# A size as the app writes it: whole bytes, or a limit of a whole number of megabytes or gigabytes.
+function Get-ContainerCopySize([long] $Bytes) {
+    if ($Bytes -ge 1GB -and $Bytes % 1GB -eq 0) { return Get-ContainerCopyText 'RetainedSandboxSizeGigabytes' @($Bytes / 1GB) }
+    if ($Bytes -ge 1MB -and $Bytes % 1MB -eq 0) { return Get-ContainerCopyText 'RetainedSandboxSizeMegabytes' @($Bytes / 1MB) }
+    Get-ContainerCopyText 'RetainedSandboxSizeBytes' @($Bytes)
+}
+
+# What the detail of the progress looks like when the total is known: "{0} of {1}", in the language of the run, ending with
+# the total in megabytes. The decimals of the total follow the culture of the app, so a comma is accepted as well as a point.
+function Get-ContainerCopyProgressOfPattern([int] $TotalMegabytes) {
+    $parts = (Get-ContainerCopyText 'ContainerCopyProgressOf') -split '\{[01]\}'
+    $total = [regex]::Escape((Get-ContainerCopyText 'RetainedSandboxSizeMegabytes')) -replace '\\\{0\}', ('{0}[.,]00' -f $TotalMegabytes)
+    '^' + [regex]::Escape($parts[0]) + '.+?' + [regex]::Escape($parts[1]) + $total + [regex]::Escape($parts[2]) + '$'
 }
 
 function Get-ContainerCopyFolder([string] $Name) { Join-Path $script:ContainerCopyRoot "targets\$Name" }
@@ -123,8 +139,8 @@ function Assert-ContainerCopyReview([string] $Direction, [string[]] $Values, [st
     Assert-FocusedId 'CloseButton' "Cancel is the default of the Copy $Direction review"
 }
 
-function Get-ContainerCopyFromReviewValues([string] $Path, [string] $Target, [string] $Limit) {
-    @('smoke-files', ('c' * 64), 'PodWin', $Path, (Get-ContainerCopyFolder $Target), $Limit)
+function Get-ContainerCopyFromReviewValues([string] $Path, [string] $Target, [long] $LimitBytes = 1GB) {
+    @('smoke-files', ('c' * 64), 'PodWin', $Path, (Get-ContainerCopyFolder $Target), (Get-ContainerCopySize $LimitBytes))
 }
 
 # A copy into a container replaces files and can delete a folder, and WSLc can't ask first. The review has to say it in the
@@ -140,6 +156,49 @@ function Assert-ContainerCopyReplaceNotice([string] $Notice) {
 function Close-ContainerCopyReview([string] $Direction) {
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id "ContainerCopy${Direction}ReviewDialog") } "the Copy $Direction review to close"
+}
+
+# The text of a button has to be rendered whole. UI Automation shows a clipped line only through the rectangles of the
+# text, so the text element in the button is measured when the button exposes one.
+function Assert-ContainerCopyButtonTextFits($Button, [string] $Id) {
+    $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+    for ($child = $walker.GetFirstChild($Button); $child; $child = $walker.GetNextSibling($child)) {
+        $pattern = $null
+        if ($child.Current.ControlType -eq [System.Windows.Automation.ControlType]::Text -and
+            $child.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref] $pattern)) {
+            Assert-TextElementFits $child "the $Id button"
+            return
+        }
+    }
+    Write-Host "NOTE: the text of the $Id button is not exposed to UI Automation, so only its bounds were checked."
+}
+
+# The three buttons of the name clash share one row of the dialog. Whatever the language or the size of the text, each one
+# has to lie inside the dialog, show its text whole, and leave the others their own place.
+function Assert-ContainerCopyClashButtonsFit {
+    $script:phase = 'copy from the container: the buttons of the name clash'
+    $parts = Wait-ForUi { Get-DialogParts } 'the name clash dialog'
+    $client = $parts.Root.Current.BoundingRectangle
+    # The id of each button is also the key of its text.
+    $placed = foreach ($id in 'ContainerCopyClashKeepBoth', 'ContainerCopyClashReplace', 'ContainerCopyClashCancel') {
+        $button = Wait-ForUi { By-Id $id } "the $id button"
+        $expectedName = Get-ContainerCopyText $id
+        if ($button.Current.Name -cne $expectedName) { throw "The $id button is named '$($button.Current.Name)' instead of '$expectedName'." }
+        $bounds = $button.Current.BoundingRectangle
+        $null = Assert-RectInside $bounds $client $dialogTolerance "the $id button inside the name clash dialog"
+        Assert-ContainerCopyButtonTextFits $button $id
+        [pscustomobject]@{ Id = $id; Bounds = $bounds }
+    }
+    $ordered = @($placed | Sort-Object { $_.Bounds.Left })
+    for ($index = 1; $index -lt $ordered.Count; $index++) {
+        $before = $ordered[$index - 1]
+        $after = $ordered[$index]
+        if ($before.Bounds.Right -gt $after.Bounds.Left + $dialogTolerance -and
+            $before.Bounds.Bottom -gt $after.Bounds.Top + $dialogTolerance -and $before.Bounds.Top -lt $after.Bounds.Bottom - $dialogTolerance) {
+            throw "The $($before.Id) button ($($before.Bounds)) overlaps the $($after.Id) button ($($after.Bounds))."
+        }
+    }
+    Write-Host ('MEASURED: the name clash buttons {0}' -f (($ordered | ForEach-Object { "$($_.Id)=$($_.Bounds)" }) -join '; '))
 }
 
 # Nothing may be started or written for a copy that was declined.
@@ -180,7 +239,7 @@ function Assert-ContainerCopyFrom {
     if (-not (By-Id 'ContainerCopyFromReview')) { throw 'The Copy dialog lacks its review button.' }
     Save-DetailsScreenshot 'container-copy-from-dialog'
     Invoke-Button 'ContainerCopyFromReview'
-    Assert-ContainerCopyReview 'From' (Get-ContainerCopyFromReviewValues '/data/report.txt' 'out' '1 GB') $reviewExplanation
+    Assert-ContainerCopyReview 'From' (Get-ContainerCopyFromReviewValues '/data/report.txt' 'out') $reviewExplanation
     Save-DetailsScreenshot 'container-copy-from-review'
     Close-ContainerCopyReview 'From'
     Assert-ContainerCopyDeclined 'copy:from' $starts 'declined copy from the container'
@@ -193,7 +252,7 @@ function Assert-ContainerCopyFrom {
     $longPath = Get-ContainerCopyLongPath
     Open-ContainerCopyFromDialog $longPath 'out'
     Invoke-Button 'ContainerCopyFromReview'
-    Assert-ContainerCopyReview 'From' (Get-ContainerCopyFromReviewValues $longPath 'out' '1 GB') $reviewExplanation
+    Assert-ContainerCopyReview 'From' (Get-ContainerCopyFromReviewValues $longPath 'out') $reviewExplanation
     Assert-DialogGeometry 'Copy from review with a long path' 'Light' -Ids @('ConsentFieldValue3', 'ConsentExplanation') `
         -Buttons @('PrimaryButton', 'CloseButton')
     Save-DetailsScreenshot 'container-copy-from-review-long-path'
@@ -205,9 +264,9 @@ function Assert-ContainerCopyFrom {
     $script:phase = 'copy from the container: file'
     Open-ContainerCopyFromDialog '/data/report.txt' 'out'
     Invoke-Button 'ContainerCopyFromReview'
-    Assert-ContainerCopyReview 'From' (Get-ContainerCopyFromReviewValues '/data/report.txt' 'out' '1 GB') $reviewExplanation
+    Assert-ContainerCopyReview 'From' (Get-ContainerCopyFromReviewValues '/data/report.txt' 'out') $reviewExplanation
     Invoke-Button 'PrimaryButton'
-    $done = Get-ContainerCopyText 'ContainerCopyFromDoneDetail' @($reportName, 'smoke-files', (Join-Path $out $reportName), 1, 0, '25 bytes')
+    $done = Get-ContainerCopyText 'ContainerCopyFromDoneDetail' @($reportName, 'smoke-files', (Join-Path $out $reportName), 1, 0, (Get-ContainerCopySize 25))
     Assert-ContainerCopyOutcome 'Success' (Get-ContainerCopyText 'ContainerCopyFromDoneTitle') `
         ($done + ' ' + (Get-ContainerCopyText 'ContainerCopyCleanupDone')) 'copy of a file from the container'
     Save-DetailsScreenshot 'container-copy-from-done'
@@ -232,7 +291,7 @@ function Assert-ContainerCopyFrom {
     Invoke-Button 'ContainerCopyFromReview'
     $null = Wait-ForUi { By-Id 'ContainerCopyFromReviewDialog' } 'the review of the folder copy'
     Invoke-Button 'PrimaryButton'
-    $treeDone = Get-ContainerCopyText 'ContainerCopyFromDoneDetail' @('tree', 'smoke-files', (Join-Path $out 'tree'), 2, 2, '5 bytes')
+    $treeDone = Get-ContainerCopyText 'ContainerCopyFromDoneDetail' @('tree', 'smoke-files', (Join-Path $out 'tree'), 2, 2, (Get-ContainerCopySize 5))
     Assert-ContainerCopyOutcome 'Success' (Get-ContainerCopyText 'ContainerCopyFromDoneTitle') `
         ($treeDone + ' ' + (Get-ContainerCopyText 'ContainerCopyCleanupDone')) 'copy of a folder from the container'
     Assert-ContainerCopyFile (Join-Path $out 'tree\a.txt') 'aaa' -Marked
@@ -251,6 +310,7 @@ function Assert-ContainerCopyFrom {
     $null = Wait-ForUi { By-Id 'ContainerCopyClashKeepBoth' } 'Keep both'
     $null = Wait-ForUi { By-Id 'ContainerCopyClashReplace' } 'Replace for a single file'
     $null = Wait-ForUi { Visible-Name (Get-ContainerCopyText 'ContainerCopyClashExplanation') } 'the explanation of Keep both and Replace'
+    Assert-ContainerCopyClashButtonsFit
     Save-DetailsScreenshot 'container-copy-clash'
     Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
     Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyFromCanceledTitle') `
@@ -264,7 +324,7 @@ function Assert-ContainerCopyFrom {
     Invoke-Button 'PrimaryButton'
     $null = Wait-ForUi { By-Id 'ContainerCopyClashKeepBoth' } 'Keep both'
     Invoke-Button 'ContainerCopyClashKeepBoth'
-    $second = Get-ContainerCopyText 'ContainerCopyFromDoneDetail' @($reportName, 'smoke-files', (Join-Path $out 'report (2).txt'), 1, 0, '25 bytes')
+    $second = Get-ContainerCopyText 'ContainerCopyFromDoneDetail' @($reportName, 'smoke-files', (Join-Path $out 'report (2).txt'), 1, 0, (Get-ContainerCopySize 25))
     Assert-ContainerCopyOutcome 'Success' (Get-ContainerCopyText 'ContainerCopyFromDoneTitle') `
         ($second + ' ' + (Get-ContainerCopyText 'ContainerCopyKeptBoth') + ' ' + (Get-ContainerCopyText 'ContainerCopyCleanupDone')) `
         'copy that kept both'
@@ -279,7 +339,7 @@ function Assert-ContainerCopyFrom {
     Invoke-Button 'PrimaryButton'
     $null = Wait-ForUi { By-Id 'ContainerCopyClashReplace' } 'Replace'
     Invoke-Button 'ContainerCopyClashReplace'
-    $replaced = Get-ContainerCopyText 'ContainerCopyFromDoneDetail' @($reportName, 'smoke-files', (Join-Path $out $reportName), 1, 0, '25 bytes')
+    $replaced = Get-ContainerCopyText 'ContainerCopyFromDoneDetail' @($reportName, 'smoke-files', (Join-Path $out $reportName), 1, 0, (Get-ContainerCopySize 25))
     Assert-ContainerCopyOutcome 'Success' (Get-ContainerCopyText 'ContainerCopyFromDoneTitle') `
         ($replaced + ' ' + (Get-ContainerCopyText 'ContainerCopyReplaced') + ' ' + (Get-ContainerCopyText 'ContainerCopyCleanupDone')) `
         'copy that replaced a file'
@@ -333,9 +393,9 @@ function Assert-ContainerCopyFrom {
     $script:phase = 'copy from the container: size limit'
     Open-ContainerCopyFromDialog '/data/big.bin' 'out' 'ContainerCopyLimit100MB.Content'
     Invoke-Button 'ContainerCopyFromReview'
-    Assert-ContainerCopyReview 'From' (Get-ContainerCopyFromReviewValues '/data/big.bin' 'out' '100 MB') $reviewExplanation
+    Assert-ContainerCopyReview 'From' (Get-ContainerCopyFromReviewValues '/data/big.bin' 'out' 100MB) $reviewExplanation
     Invoke-Button 'PrimaryButton'
-    $tooBig = (Get-ContainerCopyText 'ContainerCopyReasonTooManyBytes' @('100 MB')) + ' ' + (Get-ContainerCopyText 'ContainerCopyRefusedUnchanged') + ' ' +
+    $tooBig = (Get-ContainerCopyText 'ContainerCopyReasonTooManyBytes' @((Get-ContainerCopySize 100MB))) + ' ' + (Get-ContainerCopyText 'ContainerCopyRefusedUnchanged') + ' ' +
         (Get-ContainerCopyText 'ContainerCopyCleanupDone')
     Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyFromRefusedTitle') $tooBig 'copy over the chosen limit'
     if ((Get-ContainerCopySnapshot $out) -cne $before) { throw 'A copy over the limit changed the folder.' }
@@ -348,7 +408,7 @@ function Assert-ContainerCopyFrom {
     Invoke-Button 'ContainerCopyFromReview'
     $null = Wait-ForUi { By-Id 'ContainerCopyFromReviewDialog' } 'the review for the full drive'
     Invoke-Button 'PrimaryButton'
-    $noSpace = (Get-ContainerCopyText 'ContainerCopyReasonNoSpace' @('1 GB')) + ' ' + (Get-ContainerCopyText 'ContainerCopyRefusedUnchanged')
+    $noSpace = (Get-ContainerCopyText 'ContainerCopyReasonNoSpace' @((Get-ContainerCopySize 1GB))) + ' ' + (Get-ContainerCopyText 'ContainerCopyRefusedUnchanged')
     Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyFromNotStartedTitle') $noSpace 'copy to a drive without room'
     Assert-ImageLoadTraceDelta 'copy:from' $starts 0 'copy to a drive without room'
     Assert-ContainerCopyNoStaging (Get-ContainerCopyFolder 'full')
@@ -378,7 +438,7 @@ function Assert-ContainerCopyFrom {
         $found = @(Get-ChildItem -LiteralPath $locked -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '.podwin-copy-*' })
         if ($found.Count -eq 1) { $found[0] }
     } 'the temporary folder that could not be removed'
-    $lockedDone = Get-ContainerCopyText 'ContainerCopyFromDoneDetail' @($reportName, 'smoke-files', (Join-Path $locked $reportName), 1, 0, '25 bytes')
+    $lockedDone = Get-ContainerCopyText 'ContainerCopyFromDoneDetail' @($reportName, 'smoke-files', (Join-Path $locked $reportName), 1, 0, (Get-ContainerCopySize 25))
     Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyFromDoneTitle') `
         ($lockedDone + ' ' + (Get-ContainerCopyText 'ContainerCopyCleanupFailed' @($leftover.FullName))) 'copy with a leftover temporary folder'
     Save-DetailsScreenshot 'container-copy-from-leftover'
@@ -391,10 +451,10 @@ function Assert-ContainerCopyFrom {
     Open-ContainerCopyFromDialog '/data/report.txt' 'nomarks'
     Invoke-Button 'ContainerCopyFromReview'
     $noMarksExplanation = $reviewExplanation + ' ' + (Get-ContainerCopyText 'ContainerCopyFromReviewNoMarks')
-    Assert-ContainerCopyReview 'From' (Get-ContainerCopyFromReviewValues '/data/report.txt' 'nomarks' '1 GB') $noMarksExplanation
+    Assert-ContainerCopyReview 'From' (Get-ContainerCopyFromReviewValues '/data/report.txt' 'nomarks') $noMarksExplanation
     Save-DetailsScreenshot 'container-copy-from-review-no-marks'
     Invoke-Button 'PrimaryButton'
-    $unmarkedDone = Get-ContainerCopyText 'ContainerCopyFromDoneDetail' @($reportName, 'smoke-files', (Join-Path $unmarked $reportName), 1, 0, '25 bytes')
+    $unmarkedDone = Get-ContainerCopyText 'ContainerCopyFromDoneDetail' @($reportName, 'smoke-files', (Join-Path $unmarked $reportName), 1, 0, (Get-ContainerCopySize 25))
     Assert-ContainerCopyOutcome 'Success' (Get-ContainerCopyText 'ContainerCopyFromDoneTitle') `
         ($unmarkedDone + ' ' + (Get-ContainerCopyText 'ContainerCopyMarksMissing' @(1)) + ' ' + (Get-ContainerCopyText 'ContainerCopyCleanupDone')) `
         'copy to a drive that can not keep the mark of the web'
@@ -443,7 +503,7 @@ function Assert-ContainerCopyTo {
     # A file, reviewed. Declining starts nothing. The review says that files are replaced and what the owner is.
     $script:phase = 'copy to the container: file'
     $notes = Join-Path $src 'notes.txt'
-    $contents = Get-ContainerCopyText 'ContainerCopyContentsValue' @(1, 0, '12 bytes')
+    $contents = Get-ContainerCopyText 'ContainerCopyContentsValue' @(1, 0, (Get-ContainerCopySize 12))
     $values = @($notes, $contents, 'smoke-files', ('c' * 64), 'PodWin', '/srv/inbox')
     $replaceNotice = Get-ContainerCopyText 'ContainerCopyToReplaceNotice'
     Open-ContainerCopyToDialog 'notes.txt' '/srv/inbox'
@@ -451,7 +511,10 @@ function Assert-ContainerCopyTo {
     if (-not $folderHelp.Contains($replaceNotice)) {
         throw "The help of the folder field doesn't say what a copy replaces and deletes: '$folderHelp'."
     }
-    $null = Wait-ForUi { Visible-Name (Get-ContainerCopyText 'ContainerCopyToPlanSummary' @(1, 0, '12 bytes')) } 'the plan of the file'
+    $null = Wait-ForUi { Visible-Name (Get-ContainerCopyText 'ContainerCopyToPlanSummary' @(1, 0, (Get-ContainerCopySize 12))) } 'the plan of the file'
+    # The two choose buttons sit in a row that wraps, and every part of the dialog has to be inside it at any text size.
+    Assert-DialogGeometry 'Copy to dialog' 'Light' -Ids @('ContainerCopyToChooseFile', 'ContainerCopyToChooseFolder', 'ContainerCopyToFolder') `
+        -Buttons @('ContainerCopyToReview', 'CloseButton')
     Save-DetailsScreenshot 'container-copy-to-dialog'
     Invoke-Button 'ContainerCopyToReview'
     Assert-ContainerCopyReview 'To' $values $toExplanation
@@ -488,7 +551,7 @@ function Assert-ContainerCopyTo {
     Invoke-Button 'ContainerCopyToReview'
     Assert-ContainerCopyReview 'To' $values $toExplanation
     Invoke-Button 'PrimaryButton'
-    $done = Get-ContainerCopyText 'ContainerCopyToDoneDetail' @('notes.txt', '/srv/inbox', 'smoke-files', 1, 0, '12 bytes')
+    $done = Get-ContainerCopyText 'ContainerCopyToDoneDetail' @('notes.txt', '/srv/inbox', 'smoke-files', 1, 0, (Get-ContainerCopySize 12))
     Assert-ContainerCopyOutcome 'Success' (Get-ContainerCopyText 'ContainerCopyToDoneTitle') $done 'copy of a file to the container'
     Save-DetailsScreenshot 'container-copy-to-done'
     Assert-ImageLoadTraceDelta 'copy:to' $starts 1 'copy of a file to the container'
@@ -503,7 +566,7 @@ function Assert-ContainerCopyTo {
     Invoke-Button 'ContainerCopyToReview'
     $null = Wait-ForUi { By-Id 'ContainerCopyToReviewDialog' } 'the review of the folder'
     Invoke-Button 'PrimaryButton'
-    $treeDone = Get-ContainerCopyText 'ContainerCopyToDoneDetail' @('tree', '/srv/inbox', 'smoke-files', 2, 2, '5 bytes')
+    $treeDone = Get-ContainerCopyText 'ContainerCopyToDoneDetail' @('tree', '/srv/inbox', 'smoke-files', 2, 2, (Get-ContainerCopySize 5))
     Assert-ContainerCopyOutcome 'Success' (Get-ContainerCopyText 'ContainerCopyToDoneTitle') $treeDone 'copy of a folder to the container'
     $second = Wait-ForUi { if (Test-Path -LiteralPath (Join-Path $received '2.txt')) { [IO.File]::ReadAllText((Join-Path $received '2.txt')) } } 'what the container received of the folder'
     $lines = @(($second -split "`n") | Where-Object { $_ } | Sort-Object)
@@ -551,7 +614,7 @@ function Assert-ContainerCopyTo {
     Invoke-Button 'ContainerCopyToReview'
     $null = Wait-ForUi { By-Id 'ContainerCopyToReviewDialog' } 'the review of the slow copy'
     Invoke-Button 'PrimaryButton'
-    Wait-ContainerCopyProgress ' of 4\.00 MB$' 'slow copy to the container'
+    Wait-ContainerCopyProgress (Get-ContainerCopyProgressOfPattern 4) 'slow copy to the container'
     Invoke-Button 'ContainerCopyCancel'
     Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyToCanceledTitle') `
         (Get-ContainerCopyText 'ContainerCopyToPartial' @('/slow')) 'canceled copy to the container'

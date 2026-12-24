@@ -436,8 +436,9 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
             throw ("Invalid native smoke scenario combination: -ContainerRun -{0}." -f $option)
         }
     }
-    # The app accepts --native-smoke-container-copy alone, with the folder of its scenario.
-    foreach ($option in @('UnknownArchitecture', 'RightToLeft', 'Language')) {
+    # The app accepts --native-smoke-container-copy with the folder of its scenario. A language or the pseudo-locale only
+    # changes the text that it shows. Another architecture and right-to-left layout are not part of this scenario.
+    foreach ($option in @('UnknownArchitecture', 'RightToLeft')) {
         if ($boundScenarios -contains 'ContainerCopy' -and $BoundParameters.ContainsKey($option)) {
             throw ("Invalid native smoke scenario combination: -ContainerCopy -{0}." -f $option)
         }
@@ -474,6 +475,7 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
         'AgentSandboxes+PseudoLocale' = 'AgentSandboxesPseudoLocale'
         'CommandPalette+PseudoLocale' = 'CommandPalettePseudoLocale'
         'ContainerActions+PseudoLocale' = 'ContainerActions'
+        'ContainerCopy+PseudoLocale' = 'ContainerCopy'
         'ContainerDetails+PseudoLocale' = 'ContainerDetailsPseudoLocale'
         'EmptyPicker+OwnedSession' = 'OwnedSessionEmptyPicker'
         'ImagePull+PseudoLocale' = 'ImagePull'
@@ -1622,6 +1624,7 @@ try {
     if ($ContainerDetails) {
         $phase = 'synthetic container details'
         if ($PseudoLocale) { Assert-PseudoLocaleContainerDetails }
+        elseif ($Language) { Assert-ContainerDetailsInLanguage }
         else { Assert-ContainerDetails }
         return
     }

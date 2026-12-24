@@ -3058,12 +3058,12 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainerCopyToSignpost.Text" xml:space="preserve"><value>Ensuite, vous vérifierez ce que PodWin va copier. Rien n'est copié avant votre confirmation.</value></data>
   <data name="ContainerCopyToIssue.AutomationProperties.Name" xml:space="preserve"><value>Problème de copie</value></data>
   <data name="ContainerCopyClashTitle" xml:space="preserve"><value>Ce nom est déjà utilisé</value></data>
-  <data name="ContainerCopyClashKeepBoth" xml:space="preserve"><value>Conserver les deux</value></data>
+  <data name="ContainerCopyClashKeepBoth" xml:space="preserve"><value>Garder les deux</value></data>
   <data name="ContainerCopyClashReplace" xml:space="preserve"><value>Remplacer</value></data>
   <data name="ContainerCopyClashCancel" xml:space="preserve"><value>Annuler la copie</value></data>
   <data name="ContainerCopyClashMessage" xml:space="preserve"><value>« {0} » existe déjà dans {1}.</value></data>
-  <data name="ContainerCopyClashExplanation" xml:space="preserve"><value>Conserver les deux enregistre la copie sous un nouveau nom. Remplacer supprime le fichier existant et place la copie à sa place.</value></data>
-  <data name="ContainerCopyClashExplanationNoReplace" xml:space="preserve"><value>Conserver les deux enregistre la copie sous un nouveau nom. PodWin ne remplace un élément existant que si les deux sont des fichiers uniques.</value></data>
+  <data name="ContainerCopyClashExplanation" xml:space="preserve"><value>Garder les deux enregistre la copie sous un nouveau nom. Remplacer supprime le fichier existant et place la copie à sa place.</value></data>
+  <data name="ContainerCopyClashExplanationNoReplace" xml:space="preserve"><value>Garder les deux enregistre la copie sous un nouveau nom. PodWin ne remplace un élément existant que si les deux sont des fichiers uniques.</value></data>
   <data name="ContainerCopyContainerLabel" xml:space="preserve"><value>{0} ({1})</value></data>
   <data name="ContainerCopyFieldContainer" xml:space="preserve"><value>Conteneur</value></data>
   <data name="ContainerCopyFieldContainerId" xml:space="preserve"><value>ID du conteneur</value></data>

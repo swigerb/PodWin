@@ -100,6 +100,23 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.False(NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.ContainerRunArgument]).IsContainerCopy);
     }
 
+    [Theory]
+    [InlineData("--native-smoke-pseudo-locale")]
+    [InlineData("--native-smoke-language=de-DE")]
+    [SupportedOSPlatform("windows")]
+    public void TheContainerCopyScenarioAcceptsOnlyTheLanguageAndThePseudoLocaleBesidesItsFolder(string modifier)
+    {
+        using var scenario = new CopyScenario();
+        var root = NativeSmokeRuntime.CopyRootArgumentPrefix + scenario.Root;
+
+        Assert.True(NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.ContainerCopyArgument, root, modifier]).IsContainerCopy);
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.ContainerCopyArgument, root, modifier, "--native-smoke-rtl"]));
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.ContainerCopyArgument, root, modifier, NativeSmokeRuntime.ContainerRunArgument]));
+    }
+
     [Fact]
     [SupportedOSPlatform("windows")]
     public async Task TheContainerCopyScenarioListsOneRunningContainerInTheOwnedSession()

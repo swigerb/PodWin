@@ -119,6 +119,7 @@ public sealed partial class NativeSmokeRuntimeTests
     [Theory]
     [InlineData("--native-smoke-pseudo-locale")]
     [InlineData("--native-smoke-rtl")]
+    [InlineData("--native-smoke-language=de-DE")]
     public async Task TheHealthScenarioAcceptsTheTextModifiersLikeTheContainerActions(string modifier)
     {
         var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.ContainerHealthArgument, modifier]);

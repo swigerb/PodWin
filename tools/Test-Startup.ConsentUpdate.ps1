@@ -113,6 +113,13 @@ function Get-ResourceValue([string] $Name, [string] $Language = 'en-US') {
     return [string] $entry.value
 }
 
+# The language of the strings that a run expects: the one that -Language names, and English for the default run and for the
+# pseudo-locale, which Get-ExpectedUiText makes out of the English text.
+function Get-SmokeResourceLanguage {
+    if ($Language -and $Language -ine 'qps-ploc') { return $Language }
+    'en-US'
+}
+
 function Assert-LanguageResources([string] $Language) {
     $expectedPageTitle = Get-ResourceValue -Name 'ShellPageTitle.Text' -Language $Language
     $expectedContainers = Get-ResourceValue `

@@ -63,15 +63,22 @@ internal static class ContainerCopyClashDialog
     {
         public ClashDialog() => Opened += (_, _) =>
         {
-            SetId("PrimaryButton", "ContainerCopyClashKeepBoth");
-            SetId("SecondaryButton", "ContainerCopyClashReplace");
-            SetId("CloseButton", "ContainerCopyClashCancel");
+            Prepare("PrimaryButton", "ContainerCopyClashKeepBoth");
+            Prepare("SecondaryButton", "ContainerCopyClashReplace");
+            Prepare("CloseButton", "ContainerCopyClashCancel");
         };
 
-        private void SetId(string templatePart, string automationId)
+        // The three buttons share the footer. A word that is longer in another language or at a larger text size has to
+        // wrap in its button and not be cut off, as it does in the other buttons of PodWin that share a row.
+        private void Prepare(string templatePart, string automationId)
         {
-            if (GetTemplateChild(templatePart) is { } element)
-                AutomationProperties.SetAutomationId(element, automationId);
+            if (GetTemplateChild(templatePart) is not { } element)
+                return;
+            AutomationProperties.SetAutomationId(element, automationId);
+            if (element is Button button &&
+                Application.Current.Resources.TryGetValue("PodWinWrappedButtonContentTemplate", out var template) &&
+                template is DataTemplate wrapped)
+                button.ContentTemplate = wrapped;
         }
     }
 }

@@ -30,6 +30,7 @@ public sealed class HarnessParameterBindingTests
             Case("-PseudoLocale", "PseudoLocale"),
             Case("-AgentSandboxes -PseudoLocale", "AgentSandboxesPseudoLocale"),
             Case("-ContainerDetails -PseudoLocale", "ContainerDetailsPseudoLocale"),
+            Case("-ContainerDetails -Language de-DE", "ContainerDetails"),
             Case("-ContainerActions -PseudoLocale", "ContainerActions"),
             Case("-Volumes -PseudoLocale", "Volumes"),
             Case("-ImagePull -PseudoLocale", "ImagePull"),
@@ -39,6 +40,8 @@ public sealed class HarnessParameterBindingTests
             Case("-ContainerStart", "ContainerStart"),
             Case("-ContainerRun", "ContainerRun"),
             Case("-ContainerCopy", "ContainerCopy"),
+            Case("-ContainerCopy -PseudoLocale", "ContainerCopy"),
+            Case("-ContainerCopy -Language de-DE", "ContainerCopy"),
             Case("-PrerequisiteRetry", "PrerequisiteRetry"),
             Case("-CrashPreview Saved", "CrashPreview"),
             Case("-CrashPreview Saved -CrashPreviewAppearance Light", "CrashPreview"),
@@ -109,10 +112,8 @@ public sealed class HarnessParameterBindingTests
             Invalid("-ContainerCopy -ContainerRun"),
             Invalid("-ContainerCopy -ContainerActions"),
             Invalid("-ContainerCopy -OwnedSession"),
-            Invalid("-ContainerCopy -PseudoLocale"),
             Invalid("-ContainerCopy -UnknownArchitecture"),
-            Invalid("-ContainerCopy -RightToLeft"),
-            Invalid("-ContainerCopy -Language de-DE")
+            Invalid("-ContainerCopy -RightToLeft")
         };
 
         var script = """
@@ -330,6 +331,9 @@ public sealed class HarnessParameterBindingTests
             "-Volumes -PseudoLocale",
             "-ImagePull -PseudoLocale",
             "-ContainerDetails -PseudoLocale",
+            "-ContainerDetails -Language de-DE",
+            "-ContainerCopy -PseudoLocale",
+            "-ContainerCopy -Language de-DE",
             "-ContainerActions -PseudoLocale",
             "-AccessKeyTips",
             "-CommandPalette",

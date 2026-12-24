@@ -3,6 +3,7 @@
     x:Uid="ContainerCopyToDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:PodWin.App.Controls"
     AutomationProperties.AutomationId="ContainerCopyToDialog"
     DefaultButton="Close"
     IsPrimaryButtonEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
@@ -21,14 +22,16 @@
                 <TextBlock Text="{x:Bind ViewModel.PlanText, Mode=OneWay}" TextWrapping="Wrap"
                            Style="{StaticResource PodWinCaptionStyle}"
                            AutomationProperties.AutomationId="ContainerCopyToPlan" />
-                <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
+                <!-- The two choose buttons keep their size and move to a second line when the text is large or long. -->
+                <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                                  RowSpacing="{StaticResource PodWinSpaceSmall}">
                     <Button x:Uid="ContainerCopyToChooseFile" Click="ChooseFile_Click"
                             IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
                             AutomationProperties.AutomationId="ContainerCopyToChooseFile" />
                     <Button x:Uid="ContainerCopyToChooseFolder" Click="ChooseFolder_Click"
                             IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
                             AutomationProperties.AutomationId="ContainerCopyToChooseFolder" />
-                </StackPanel>
+                </controls:WrapRow>
             </StackPanel>
             <TextBox x:Name="FolderBox" x:Uid="ContainerCopyToFolder"
                      AutomationProperties.AutomationId="ContainerCopyToFolder"

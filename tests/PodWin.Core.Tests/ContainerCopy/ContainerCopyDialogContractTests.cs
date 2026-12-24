@@ -55,6 +55,37 @@ public sealed class ContainerCopyDialogContractTests
         Assert.Contains("if (xamlRoot is null)", source, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void TheThreeButtonsOfTheClashDialogWrapTheirTextAndKeepTheirAutomationIds()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContainerCopyClashDialog.cs");
+
+        // The buttons share the footer, so a longer word or a larger text size has to wrap in its button and not be cut off.
+        Assert.Contains("\"PodWinWrappedButtonContentTemplate\"", source, StringComparison.Ordinal);
+        Assert.Contains("button.ContentTemplate = wrapped", source, StringComparison.Ordinal);
+        foreach (var (part, id) in new[]
+        {
+            ("PrimaryButton", "ContainerCopyClashKeepBoth"),
+            ("SecondaryButton", "ContainerCopyClashReplace"),
+            ("CloseButton", "ContainerCopyClashCancel")
+        })
+            Assert.Contains($"Prepare(\"{part}\", \"{id}\")", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheTwoChooseButtonsOfTheCopyToDialogShareARowThatWraps()
+    {
+        var root = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\ContainerCopyToDialog.xaml")).Root!;
+        XElement Button(string id) => Assert.Single(root.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == id);
+
+        var file = Button("ContainerCopyToChooseFile");
+        var folder = Button("ContainerCopyToChooseFolder");
+
+        Assert.Same(file.Parent, folder.Parent);
+        Assert.Equal("WrapRow", file.Parent!.Name.LocalName);
+    }
+
     [Theory]
     [InlineData("ContainerCopyFromDialog.xaml")]
     [InlineData("ContainerCopyToDialog.xaml")]
