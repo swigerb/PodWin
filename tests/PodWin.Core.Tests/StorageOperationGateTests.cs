@@ -105,4 +105,51 @@ public sealed class StorageOperationGateTests
 
         Assert.Equal([(true, true), (false, false), (true, false), (false, false)], seen);
     }
+
+    [Fact]
+    public void AnEndOfTheSessionDiskThatPodWinCouldNotTellKeepsItCountedAsCompactedUntilPodWinCloses()
+    {
+        var gate = new StorageOperationGate();
+        var compaction = gate.TryEnter(StorageOperationKind.SessionDiskCompaction)!;
+
+        gate.MarkSessionDiskUnknown();
+        compaction.Dispose();
+
+        // The gate is free for the next measurement, removal or compaction, and none of them lifts the block.
+        Assert.False(gate.IsBusy);
+        Assert.True(gate.IsSessionDiskBeingCompacted);
+        Assert.True(gate.IsSessionDiskUnknown);
+        using (gate.TryEnter(StorageOperationKind.General))
+            Assert.True(gate.IsSessionDiskBeingCompacted);
+        gate.TryEnter(StorageOperationKind.SessionDiskCompaction)!.Dispose();
+        Assert.True(gate.IsSessionDiskBeingCompacted);
+        Assert.True(gate.IsSessionDiskUnknown);
+    }
+
+    [Fact]
+    public void AnOrdinaryCompactionNeverLeavesTheSessionDiskUnknown()
+    {
+        var gate = new StorageOperationGate();
+
+        gate.TryEnter(StorageOperationKind.SessionDiskCompaction)!.Dispose();
+
+        Assert.False(gate.IsSessionDiskBeingCompacted);
+        Assert.False(gate.IsSessionDiskUnknown);
+    }
+
+    [Fact]
+    public void EveryPageIsToldOnceWhenTheSessionDiskBecomesUnknownAndNeverAgainForTheSameState()
+    {
+        var gate = new StorageOperationGate();
+        List<(bool Busy, bool Compacting, bool Unknown)> seen = [];
+        gate.Changed += (_, _) => seen.Add((gate.IsBusy, gate.IsSessionDiskBeingCompacted, gate.IsSessionDiskUnknown));
+        var hold = gate.TryEnter(StorageOperationKind.SessionDiskCompaction)!;
+
+        gate.MarkSessionDiskUnknown();
+        gate.MarkSessionDiskUnknown();
+        hold.Dispose();
+
+        // The gate is still held while the page learns that the end is unknown, and the block stays after it is freed.
+        Assert.Equal([(true, true, false), (true, true, true), (false, true, true)], seen);
+    }
 }

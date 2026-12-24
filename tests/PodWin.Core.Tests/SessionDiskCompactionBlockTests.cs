@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using System.Xml.Linq;
 using PodWin.App;
 using PodWin.App.Shell;
 using PodWin.Core;
@@ -10,6 +11,8 @@ namespace PodWin.Core.Tests;
 // the disk that Windows is moving blocks in. The flow refuses before it asks, locks or calls anything, says why in one
 // sentence, and works again when the compaction ends. The flow runs here over the real private storage in a scratch folder,
 // with a counting storage, a counting WSLc and a counting SDK, so each "nothing happened" is a count of zero.
+// Review 2, N1: when that compaction ends in a way that PodWin can't tell, nothing proves that Windows has let go of the
+// disk, so the block stays until PodWin closes and every place that shows it says that PodWin doesn't know.
 [SupportedOSPlatform("windows")]
 public sealed class SessionDiskCompactionBlockTests
 {
@@ -20,6 +23,11 @@ public sealed class SessionDiskCompactionBlockTests
 
     private const string sentence =
         "PodWin is compacting the disk of your PodWin session. Wait until it ends, or cancel it on the Storage card.";
+
+    // After a compaction of that disk whose end PodWin couldn't tell: nothing in PodWin can find out whether Windows still
+    // works on the disk, so the block stays until PodWin closes, and this is what every place that shows it says.
+    private const string unknownSentence =
+        "PodWin doesn't know whether Windows is still working on the disk. Restart Windows before you start the session.";
 
     // ----- the flow, over the real storage -----
 
@@ -142,6 +150,71 @@ public sealed class SessionDiskCompactionBlockTests
         pc.AssertNothingWasTouched();
     }
 
+    // ----- an end of the compaction that PodWin could not tell -----
+
+    [Fact]
+    public async Task AnUnknownEndKeepsEveryStartRefusedWithItsOwnSentenceAfterTheGateIsFreeAndTouchesNothing()
+    {
+        await using var pc = await Pc.OpenAsync(kept: true);
+        var hold = pc.Gate.TryEnter(StorageOperationKind.SessionDiskCompaction);
+        Assert.Equal(sentence, pc.Flow.StartBlockedText);
+        List<string> told = [];
+        pc.Flow.PropertyChanged += (_, args) =>
+            told.Add(args.PropertyName + ":" + pc.Flow.IsStartBlocked + ":" + pc.Flow.IsSessionDiskUnknown);
+
+        pc.Gate.MarkSessionDiskUnknown();
+        hold!.Dispose();
+
+        // The block never lets go, so only the reason is told, once, and the sentence changes with it.
+        Assert.Equal([nameof(SessionLaunchFlowViewModel.IsSessionDiskUnknown) + ":True:True"], told);
+        Assert.True(pc.Flow.IsStartBlocked);
+        Assert.Equal(unknownSentence, pc.Flow.StartBlockedText);
+        Assert.Equal(SessionLaunchFlowState.DiskCompacting,
+            await pc.Flow.ReconnectAsync(request, pc.Confirm, CancellationToken.None));
+        Assert.Equal(SessionLaunchFlowState.DiskCompacting,
+            await pc.Flow.CreateAsync(request, pc.Confirm, CancellationToken.None));
+        pc.AssertNothingWasTouched();
+        Assert.Equal(SessionLaunchFlowState.Ready, pc.Flow.FlowState);
+        Assert.False(pc.Flow.IsBusy);
+        // Another compaction of the same disk ends, and the block and its sentence stay.
+        pc.Gate.TryEnter(StorageOperationKind.SessionDiskCompaction)!.Dispose();
+        Assert.True(pc.Flow.IsStartBlocked);
+        Assert.Equal(unknownSentence, pc.Flow.StartBlockedText);
+        Assert.Equal([nameof(SessionLaunchFlowViewModel.IsSessionDiskUnknown) + ":True:True"], told);
+    }
+
+    [Fact]
+    public async Task AFlowThatOpensAfterAnUnknownEndStartsBlockedWithTheSentenceOfThatReason()
+    {
+        var gate = new StorageOperationGate();
+        gate.MarkSessionDiskUnknown();
+        await using var pc = await Pc.OpenAsync(kept: true, gate);
+        List<string?> told = [];
+        pc.Flow.PropertyChanged += (_, args) => told.Add(args.PropertyName);
+
+        Assert.True(pc.Flow.IsStartBlocked);
+        Assert.True(pc.Flow.IsSessionDiskUnknown);
+        Assert.Equal(unknownSentence, pc.Flow.StartBlockedText);
+        Assert.Equal(SessionLaunchFlowState.DiskCompacting,
+            await pc.Flow.ReconnectAsync(request, pc.Confirm, CancellationToken.None));
+        pc.AssertNothingWasTouched();
+        // A flow that already knows the reason is not told again when another operation enters and leaves the gate.
+        gate.TryEnter(StorageOperationKind.General)!.Dispose();
+        Assert.Empty(told);
+    }
+
+    [Fact]
+    public async Task AnOrdinaryEndLiftsTheBlockWithTheSentenceOfTheCompactionAndNeverTheUnknownOne()
+    {
+        await using var pc = await Pc.OpenAsync(kept: true);
+
+        pc.Gate.TryEnter(StorageOperationKind.SessionDiskCompaction)!.Dispose();
+
+        Assert.False(pc.Flow.IsStartBlocked);
+        Assert.False(pc.Flow.IsSessionDiskUnknown);
+        Assert.Equal(sentence, pc.Flow.StartBlockedText);
+    }
+
     // ----- Switch to PodWin session -----
 
     [Theory]
@@ -161,6 +234,23 @@ public sealed class SessionDiskCompactionBlockTests
         pc.AssertNothingWasTouched();
     }
 
+    [Theory]
+    [InlineData(SessionSwitchPlan.Create)]
+    [InlineData(SessionSwitchPlan.Reopen)]
+    public async Task APreparationThatAnUnknownEndOvertookTouchesNothingAndSaysThatPodWinDoesNotKnow(SessionSwitchPlan plan)
+    {
+        await using var pc = await Pc.OpenAsync(kept: plan == SessionSwitchPlan.Reopen);
+        var review = new SessionSwitchReview(plan, external, request.Name, null, request);
+        pc.Gate.MarkSessionDiskUnknown();
+
+        var failure = await Assert.ThrowsAsync<SessionSwitchPrepareException>(() =>
+            new SessionSwitchPreparation(pc.Flow, (_, _) => Task.FromResult(true))
+                .PrepareAsync(review, CancellationToken.None));
+
+        Assert.Equal(unknownSentence, failure.Detail);
+        pc.AssertNothingWasTouched();
+    }
+
     [Fact]
     public void TheSwitchIsNotOfferedWhileTheDiskIsCompactedAndComesBackWhenItEnds()
     {
@@ -173,6 +263,20 @@ public sealed class SessionDiskCompactionBlockTests
             Assert.Equal(offered, SessionSwitchPlanner.For(Connected(retained)));
             Assert.Equal(SessionSwitchPlan.None, SessionSwitchPlanner.For(Connected(retained, compacting: true)));
             Assert.Equal(offered, SessionSwitchPlanner.For(Connected(retained, compacting: false)));
+        }
+    }
+
+    [Fact]
+    public void TheSwitchStaysOffAfterAnUnknownEndToo()
+    {
+        foreach (var retained in new[] { RetainedSessionProbeResult.None, RetainedSessionProbeResult.Reusable })
+        {
+            Assert.Equal(SessionSwitchPlan.None,
+                SessionSwitchPlanner.For(Connected(retained, compacting: true, unknown: true)));
+            var page = new SessionSwitchViewModel(english);
+            page.Update(Connected(retained, compacting: true, unknown: true));
+            Assert.False(page.IsOffered);
+            Assert.Equal(SessionSwitchAction.OpenSessionControls, page.Action);
         }
     }
 
@@ -217,6 +321,24 @@ public sealed class SessionDiskCompactionBlockTests
         Assert.Equal(SessionSwitchPlan.None, external.SwitchPlan);
         Assert.Null(SessionFlyoutState.CalculateGuidance(
             Connected(RetainedSessionProbeResult.None) with { ConnectedSessionName = null }, english));
+    }
+
+    [Fact]
+    public void TheFlyoutSaysThatPodWinDoesNotKnowAfterAnUnknownEndWhateverTheConnectionIs()
+    {
+        var unknown = Connected(RetainedSessionProbeResult.None, compacting: true, unknown: true);
+        var external = SessionFlyoutState.Calculate(unknown, english);
+        var disconnected = SessionFlyoutState.Calculate(unknown with { ConnectedSessionName = null, ConnectedIsOwned = false }, english);
+
+        Assert.Equal(unknownSentence, external.Guidance);
+        Assert.Equal(unknownSentence, disconnected.Guidance);
+        Assert.True(disconnected.Actions.IsVisible(SessionFlyoutAction.Create));
+        Assert.Equal(SessionSwitchPlan.None, external.SwitchPlan);
+        // The compaction sentence stays for a compaction that runs, and the reason alone says nothing.
+        Assert.Equal(sentence, SessionFlyoutState.CalculateGuidance(
+            Connected(RetainedSessionProbeResult.None, compacting: true), english));
+        Assert.NotEqual(unknownSentence, SessionFlyoutState.CalculateGuidance(
+            Connected(RetainedSessionProbeResult.None, unknown: true), english));
     }
 
     [Theory]
@@ -267,6 +389,33 @@ public sealed class SessionDiskCompactionBlockTests
         Assert.NotEqual(sentence, card.SessionStatus);
     }
 
+    [Theory]
+    [InlineData(FirstRunSessionSetupState.None, FirstRunSetupAction.Create, true)]
+    [InlineData(FirstRunSessionSetupState.Retained, FirstRunSetupAction.Reconnect, true)]
+    [InlineData(FirstRunSessionSetupState.Started, FirstRunSetupAction.CheckAndConnect, false)]
+    [InlineData(FirstRunSessionSetupState.Running, FirstRunSetupAction.Connect, false)]
+    [InlineData(FirstRunSessionSetupState.ResultUnknown, FirstRunSetupAction.CheckAgain, false)]
+    public void TheSetupCardSaysThatPodWinDoesNotKnowAfterAnUnknownEndForTheSameActionsAndTurnsThemOff(
+        FirstRunSessionSetupState session, FirstRunSetupAction action, bool blocked)
+    {
+        var card = new FirstRunSetupViewModel(english);
+        card.Update(Card(session));
+        var freeText = card.SessionStatus;
+
+        card.Update(Card(session, startBlocked: true, unknown: true));
+
+        Assert.Equal(action, card.SessionAction);
+        Assert.Equal(!blocked, card.SessionActionEnabled);
+        Assert.Equal(blocked ? unknownSentence : freeText, card.SessionStatus);
+        Assert.NotEqual("", card.SessionActionLabel);
+        // The compaction that runs keeps its own sentence, and the reason alone says nothing.
+        card.Update(Card(session, startBlocked: true));
+        Assert.Equal(blocked ? sentence : freeText, card.SessionStatus);
+        card.Update(Card(session, startBlocked: false, unknown: true));
+        Assert.Equal(freeText, card.SessionStatus);
+        Assert.True(card.SessionActionEnabled);
+    }
+
     // ----- the presenter of the flyout -----
 
     // The presenter is WinUI code, so it is pinned by the order of its source: each of its three early refusals comes before
@@ -303,6 +452,41 @@ public sealed class SessionDiskCompactionBlockTests
     public void TheFlyoutPresenterRefusesBeforeItAsksAuthorizesOrOpensAnything() =>
         Assert.Empty(PresenterGuardErrors(SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs")));
 
+    // The window is WinUI code too. It tells the setup card why the start is blocked, as it tells the session controls (the
+    // argument list of that input is pinned with the other gates of the window).
+    [Fact]
+    public void TheWindowTellsTheSetupCardWhyTheStartIsBlocked()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs").ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "SessionStartBlocked: sessionFlow.IsStartBlocked,\n            SessionDiskUnknown: sessionFlow.IsSessionDiskUnknown));",
+            source, StringComparison.Ordinal);
+    }
+
+    // ----- the sentence of the unknown end, in five languages -----
+
+    [Theory]
+    [InlineData("en-US", "Restart Windows")]
+    [InlineData("de-DE", "Starten Sie Windows neu")]
+    [InlineData("es-ES", "Reinicie Windows")]
+    [InlineData("fr-FR", "Redémarrez Windows")]
+    [InlineData("ja-JP", "Windows を再起動")]
+    public void TheSentenceOfTheUnknownEndIsInEveryLanguageAndTellsThePersonToRestartWindows(string locale, string advice)
+    {
+        static string Text(string language, string name) => (string)XDocument
+            .Load(Path.Combine(SourceTree.Root(), "src", "PodWin.App", "Strings", language, "Resources.resw")).Root!
+            .Elements("data").Single(element => (string)element.Attribute("name")! == name).Element("value")!;
+
+        var unknown = Text(locale, "SessionLaunchDiskUnknown");
+
+        Assert.Contains(advice, unknown, StringComparison.Ordinal);
+        Assert.NotEqual(Text(locale, "SessionLaunchDiskCompacting"), unknown);
+        Assert.DoesNotContain('{', unknown);
+        if (locale != "en-US")
+            Assert.NotEqual(Text("en-US", "SessionLaunchDiskUnknown"), unknown);
+    }
+
     [Theory]
     [InlineData("sessionFlow.RefuseWhileDiskIsCompacted() is { } compacting", "sessionFlow.RefuseUnqualifiedCreate() is { } compacting")]
     [InlineData("sessionFlow.IsStartBlocked && callbacks.ConnectedSession() is { } connected", "false && callbacks.ConnectedSession() is { } connected")]
@@ -314,7 +498,8 @@ public sealed class SessionDiskCompactionBlockTests
         Assert.NotEmpty(PresenterGuardErrors(source.Replace(before, after, StringComparison.Ordinal)));
     }
 
-    private static SessionStatusInput Connected(RetainedSessionProbeResult retained, bool compacting = false) => new(
+    private static SessionStatusInput Connected(
+        RetainedSessionProbeResult retained, bool compacting = false, bool unknown = false) => new(
         ConnectedSessionName: external.Name,
         ConnectedIsOwned: false,
         Inventory: ContainerInventoryState.Ready,
@@ -330,11 +515,13 @@ public sealed class SessionDiskCompactionBlockTests
         HasSuccessfulDiscovery: true,
         OwnedSessionsSupported: true,
         RetainedSession: retained,
-        SessionDiskCompacting: compacting);
+        SessionDiskCompacting: compacting,
+        SessionDiskUnknown: unknown);
 
-    private static FirstRunSetupInput Card(FirstRunSessionSetupState session, bool startBlocked = false) => new(
+    private static FirstRunSetupInput Card(
+        FirstRunSessionSetupState session, bool startBlocked = false, bool unknown = false) => new(
         FirstRunPrerequisiteState.Ready, FirstRunStorageState.Ready, session, Connected: false, IsBusy: false,
-        SessionStartBlocked: startBlocked);
+        SessionStartBlocked: startBlocked, SessionDiskUnknown: unknown);
 
     // The PC: the real private storage with or without a kept session, PodWin's service and flow over counting edges.
     private sealed class Pc : IAsyncDisposable

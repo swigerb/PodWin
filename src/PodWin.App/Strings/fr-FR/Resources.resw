@@ -214,6 +214,7 @@
     <value>Une autre action de session est déjà en cours.</value>
   </data>
   <data name="SessionLaunchDiskCompacting" xml:space="preserve"><value>PodWin compacte actuellement le disque de votre session PodWin. Attendez la fin du compactage ou annulez-le dans la section Stockage.</value></data>
+  <data name="SessionLaunchDiskUnknown" xml:space="preserve"><value>PodWin ne peut pas savoir si Windows travaille encore sur le disque. Redémarrez Windows avant de démarrer la session.</value></data>
   <data name="SessionLaunchNotQualified" xml:space="preserve"><value>Non qualifié sur ce PC. PodWin ne peut pas créer de session PodWin ici ; rien n'a été démarré ni conservé.</value></data>
   <data name="SessionStorageProfileUnavailable" xml:space="preserve">
     <value>Le chemin du profil utilisateur Windows nécessaire au stockage de la session Store conservée n'a pas pu être résolu. PodWin ne peut pas créer ou reconnecter la session PodWin lors de ce lancement.</value>

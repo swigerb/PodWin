@@ -123,6 +123,10 @@ public sealed partial class StorageInsightsViewModel
             CancelCompactionCommand.NotifyCanExecuteChanged();
             var progress = ProgressFactory(percent => ApplyPercent(target, percent));
             var result = await service.CompactAsync(review, progress, request.Token).ConfigureAwait(true);
+            // PodWin can't tell whether Windows still works on the session's disk, and nothing in PodWin can find out. The
+            // gate keeps saying so after this operation frees it, so that nothing starts that session until PodWin closes.
+            if (target.Kind == DiskCompactionTargetKind.Session && result.Outcome == DiskCompactionOutcome.Unknown)
+                gate.MarkSessionDiskUnknown();
             ShowCompactionReport(DiskCompactionText.Report(strings, target, result));
             return measureAfter = result.Outcome is DiskCompactionOutcome.Freed or DiskCompactionOutcome.NothingFreed
                 or DiskCompactionOutcome.Canceled or DiskCompactionOutcome.Failed;

@@ -96,7 +96,8 @@ public sealed record FirstRunSetupInput(
     string? SessionName = null,
     SetupCheckReport CheckReport = SetupCheckReport.None,
     int CheckSerial = 0,
-    bool SessionStartBlocked = false);
+    bool SessionStartBlocked = false,
+    bool SessionDiskUnknown = false);
 
 public static class FirstRunCardLayout
 {
@@ -409,10 +410,10 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
             input.PrerequisitesCanRetry;
         var unavailableOnThisPc =
             input.RuntimeAvailability == RuntimeAvailability.UnavailableOnThisPc;
-        // While PodWin compacts the disk of its session, nothing can start that session. Where the card offers Create
-        // session or Reconnect, it says why instead, and the button stays off.
+        // While PodWin compacts the disk of its session, or can't tell whether Windows still works on it, nothing can start
+        // that session. Where the card offers Create session or Reconnect, it says why instead, and the button stays off.
         var sessionStatus = BlocksSessionStart(input, sessionAction)
-            ? strings.GetString("SessionLaunchDiskCompacting")
+            ? SessionStartBlockText.For(strings, input.SessionDiskUnknown)
             : session.Item1;
         return new(
             prerequisite.Item1, prerequisiteAction,

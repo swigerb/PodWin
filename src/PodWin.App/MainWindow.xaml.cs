@@ -2213,7 +2213,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             viewModel.Environment?.MeetsBaseline == true && HasPendingSessionSwitch;
         var flowIdle = canUseRuntime && !sessionFlow.IsBusy;
         // While PodWin compacts the disk of its session, nothing that would open that disk is on: Create session, Reconnect
-        // and Switch to PodWin session. The flyout and the setup card say why, and the buttons return when it ends.
+        // and Switch to PodWin session. The flyout and the setup card say why. The buttons return when the compaction ends,
+        // and not after an end that PodWin couldn't tell: then they stay off until PodWin closes.
         var launchable = channelCapabilities.SupportsOwnedSessions && flowIdle &&
             sessionFlow.Target is null && viewModel.Environment?.MeetsBaseline == true &&
             !sessionFlow.IsStartBlocked;
@@ -2312,7 +2313,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             sessionFlyout.RetainedSessionProbeExhausted,
             sessionFlow.SetupHold,
             sessionFlow.SetupHoldHeldByPodWin,
-            sessionFlow.IsStartBlocked);
+            sessionFlow.IsStartBlocked,
+            sessionFlow.IsSessionDiskUnknown);
         sessionStatus.Update(input);
         sessionFlyout.ApplyState(input);
         // The pages that need the PodWin session read the same plan as the flyout, so every entry point agrees.
@@ -2413,7 +2415,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             SessionName: sessionFlow.SetupHoldName,
             CheckReport: sessionFlow.SetupCheckReport,
             CheckSerial: sessionFlow.SetupCheckSerial,
-            SessionStartBlocked: sessionFlow.IsStartBlocked));
+            SessionStartBlocked: sessionFlow.IsStartBlocked,
+            SessionDiskUnknown: sessionFlow.IsSessionDiskUnknown));
         viewModel.Containers.SuppressDisconnectedEmptyState = firstRun.SuppressDisconnectedEmptyState;
         viewModel.Containers.SuppressPrerequisiteBlockedEmptyState =
             firstRun.SuppressPrerequisiteBlockedEmptyState;

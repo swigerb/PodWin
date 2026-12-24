@@ -47,8 +47,9 @@ public enum SessionLaunchFlowState
     Observing, Terminating, Running, Stopped, OutcomeUnknown, Failed, Canceled, Busy,
 
     /// <summary>
-    /// PodWin compacts the disk of its session, so Create session and Reconnect were refused before anything was asked or
-    /// opened. This is only ever the answer of one request: it never replaces the state that the flow is in.
+    /// PodWin compacts the disk of its session, or can't tell whether Windows still works on it, so Create session and
+    /// Reconnect were refused before anything was asked or opened. This is only ever the answer of one request: it never
+    /// replaces the state that the flow is in.
     /// </summary>
     DiskCompacting
 }
@@ -183,6 +184,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     private readonly SynchronizationContext? synchronizationContext;
     private SessionState state;
     private bool startBlocked;
+    private bool diskUnknown;
     private bool stateUncertain;
     private SessionLaunchFlowState? unresolvedFlow;
     private bool sessionVmUnavailable;
@@ -223,6 +225,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         if (storageGate is not null)
         {
             startBlocked = storageGate.IsSessionDiskBeingCompacted;
+            diskUnknown = storageGate.IsSessionDiskUnknown;
             storageGate.Changed += OnStorageGateChanged;
         }
         var initialState = actions.State;
@@ -348,7 +351,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         SessionLaunchFlowState.Failed => "OwnedSessionUnavailable",
         SessionLaunchFlowState.Canceled => "SessionLaunchCanceled",
         SessionLaunchFlowState.Busy => "SessionLaunchBusy",
-        SessionLaunchFlowState.DiskCompacting => "SessionLaunchDiskCompacting",
+        SessionLaunchFlowState.DiskCompacting => SessionStartBlockText.Key(IsSessionDiskUnknown),
         _ => throw new InvalidOperationException("Unknown launch flow state.")
     });
 
@@ -475,13 +478,24 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     }
 
     /// <summary>
-    /// True while PodWin compacts the disk of its own session. Create session and Reconnect would open that disk, so each
-    /// is refused until the compaction ends. The title bar, the setup card and the pages turn their buttons off meanwhile.
+    /// True while PodWin compacts the disk of its own session, and from an end of that compaction that PodWin couldn't tell
+    /// until PodWin closes. Create session and Reconnect would open that disk, so each is refused meanwhile. The title bar,
+    /// the setup card and the pages turn their buttons off.
     /// </summary>
     public bool IsStartBlocked => storageGate?.IsSessionDiskBeingCompacted == true;
 
-    /// <summary>What the person reads while <see cref="IsStartBlocked"/> is true, and when a request is refused for it.</summary>
-    public string StartBlockedText => strings.GetString("SessionLaunchDiskCompacting");
+    /// <summary>
+    /// True when <see cref="IsStartBlocked"/> holds because PodWin doesn't know whether Windows still works on the disk, and
+    /// not because PodWin compacts it. Nothing ends that before PodWin closes.
+    /// </summary>
+    public bool IsSessionDiskUnknown => storageGate?.IsSessionDiskUnknown == true;
+
+    /// <summary>
+    /// What the person reads while <see cref="IsStartBlocked"/> is true, and when a request is refused for it. There is one
+    /// sentence for each reason. The unknown end wins while a later compaction of the same disk runs, because that
+    /// compaction ends and the block stays.
+    /// </summary>
+    public string StartBlockedText => SessionStartBlockText.For(strings, IsSessionDiskUnknown);
 
     /// <summary>
     /// Refuses before anything is asked or opened: no dialog, no storage lease, no SDK call and no <c>wslc</c> call. A
@@ -493,10 +507,18 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     private void OnStorageGateChanged(object? sender, EventArgs e)
     {
         var blocked = IsStartBlocked;
-        if (Volatile.Read(ref disposed) != 0 || blocked == startBlocked)
+        var unknown = IsSessionDiskUnknown;
+        if (Volatile.Read(ref disposed) != 0 || (blocked == startBlocked && unknown == diskUnknown))
             return;
+        var blockChanged = blocked != startBlocked;
+        // The reason changes while the block stays when a compaction ends in a way that PodWin can't tell. The pages say it.
+        var reasonChanged = unknown != diskUnknown;
         startBlocked = blocked;
-        OnPropertyChanged(nameof(IsStartBlocked));
+        diskUnknown = unknown;
+        if (blockChanged)
+            OnPropertyChanged(nameof(IsStartBlocked));
+        if (reasonChanged)
+            OnPropertyChanged(nameof(IsSessionDiskUnknown));
     }
 
     public Task<SessionLaunchFlowState> ObserveAsync(
@@ -514,8 +536,8 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(confirm);
-        // PodWin compacts the disk that this session would open. Nothing is asked and nothing is opened, so no dialog, no
-        // storage lease, no SDK call and no wslc call comes first.
+        // PodWin compacts the disk that this session would open, or can't tell whether Windows still works on it. Nothing is
+        // asked and nothing is opened, so no dialog, no storage lease, no SDK call and no wslc call comes first.
         if (RefuseWhileDiskIsCompacted() is { } compacting)
             return compacting;
         // PodWin still holds an earlier attempt. A second create or reopen can't work, and no dialog should promise one.

@@ -184,13 +184,22 @@ PodWin refuses it with the same sentence, before it opens a dialog, reads your s
 or calls WSLc. The buttons come back when the compaction ends. The compaction of a sandbox's
 disk doesn't turn them off.
 
+If PodWin can't tell how the compaction of your PodWin session's disk ended (see the result
+below), it can't tell whether Windows is still working on that disk. Then the same buttons stay
+off until you close PodWin, and the session controls and the card say: "PodWin doesn't know
+whether Windows is still working on the disk. Restart Windows before you start the session."
+A request that still gets through is refused with that sentence, too. Restart Windows, as the
+sentence says: that is the sure way to know that nothing still has the disk open. PodWin
+doesn't remember this after it closes. The compaction of a sandbox's disk never does this.
+
 The result says the size on disk before and after, or that nothing could be freed, and the card
 measures again. If Windows can't report how far the compaction is, PodWin asks Windows to end it
 and says that it couldn't tell whether Windows finished. That result names no size, because
 PodWin doesn't know how the disk looks at the end, and the card doesn't measure by itself: choose
-**Measure again** to see the disk as it is. If PodWin shows that another program has the disk open,
-close that program and try again. Compaction can take a few minutes for a large disk. Swap isn't
-touched.
+**Measure again** to see the disk as it is. If that disk is the one of your PodWin session, the
+session buttons stay off until PodWin closes, as described above. If PodWin shows that another
+program has the disk open, close that program and try again. Compaction can take a few minutes
+for a large disk. Swap isn't touched.
 
 Retained session storage access repair
 --------------------------------------
