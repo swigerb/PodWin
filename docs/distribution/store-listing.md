@@ -114,12 +114,12 @@ GOOD TO KNOW
 
 SYSTEM REQUIREMENTS
 • Windows 11 24H2 (build 26100) or later, on x64 or Arm64
-• WSL 3.0.5 or later. To get it, run "wsl --update" in a terminal. WSL 3.0.3 and 3.0.4 work with limits.
+• WSL 3.0.5 or later. To get it, run "wsl --update" in a terminal. WSL 3.0.3 and 3.0.4 work with limits. Some features need WSL 3.1.0 or later.
 
 PodWin is developed by Brian Swiger and published by MightyB.
 ```
 
-**Character count:** 2795. **Limit:** 10,000 characters.
+**Character count:** 2834. **Limit:** 10,000 characters.
 
 ### Product features
 
@@ -442,7 +442,7 @@ This document assigns no regional age rating.
 | Paste-ready block | Characters | Limit |
 |---|---:|---:|
 | Short description | 232 | 270 recommended; 1,000 allowed |
-| Description | 2795 | 10,000 |
+| Description | 2834 | 10,000 |
 | Product features | 20 entries; 928 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
 | What's new | 907 | 1,500 characters |

@@ -1338,6 +1338,8 @@ public sealed class DocsContractTests
                      ("internal terms",
                          description.Replace("Run with ports", "Run with loopback ports", StringComparison.Ordinal)),
                      ("a tested version that reads as a ceiling", description + " Tested with 3.1.0."),
+                     ("the WSL version that some features need left out",
+                         description.Replace(" Some features need WSL 3.1.0 or later.", "", StringComparison.Ordinal)),
                      ("bullets merged into a wall of text",
                          description.Replace("\n• ", " ", StringComparison.Ordinal)),
                  })
@@ -1366,12 +1368,26 @@ public sealed class DocsContractTests
                 $"{name}: '{fact}' belongs under '{requirementsHeading}'.");
         }
 
-        // Naming the newest tested version reads like a ceiling. PodWin never blocks newer versions.
-        Assert.DoesNotContain("3.1.0", description, StringComparison.Ordinal);
+        // Networks, volumes and restart policies are off below WSL 3.1.0, and "wsl --update" can bring an older one, so the
+        // requirements say it once, as a minimum. Anywhere else the newest tested version reads like a ceiling, and PodWin never
+        // blocks newer versions.
+        var minimum = Assert.Single(someFeaturesNeed, sentence => description.Contains(sentence, StringComparison.Ordinal));
+        Assert.True(description.IndexOf(minimum, StringComparison.Ordinal) > requirements,
+            $"{name}: '{minimum}' belongs under '{requirementsHeading}'.");
+        Assert.DoesNotContain("3.1.0", description.Replace(minimum, "", StringComparison.Ordinal), StringComparison.Ordinal);
         Assert.DoesNotMatch(@"\b(?:SDK|CLI|VHDX|OCI|HRESULT)\b|loopback|sidecar|PodWin-owned|malformed", description);
         foreach (var line in description.Split('\n'))
             Assert.True(line.Length <= 300, $"{name}: split this paragraph: {line}");
     }
+
+    private static readonly string[] someFeaturesNeed =
+    [
+        "Some features need WSL 3.1.0 or later.",
+        "Einige Funktionen erfordern WSL 3.1.0 oder neuer.",
+        "Algunas funciones requieren WSL 3.1.0 o posterior.",
+        "Certaines fonctionnalités nécessitent WSL 3.1.0 ou version ultérieure.",
+        "一部の機能にはWSL 3.1.0以降が必要です。",
+    ];
 
     private static string StoreDescription(string locale) =>
         FirstTextBlock(Read("store-submission", $"{locale}.md"), "## Description");

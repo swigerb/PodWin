@@ -55,7 +55,7 @@ GOOD TO KNOW
 
 SYSTEM REQUIREMENTS
 • Windows 11 24H2 (build 26100) or later, on x64 or Arm64
-• WSL 3.0.5 or later. To get it, run "wsl --update" in a terminal. WSL 3.0.3 and 3.0.4 work with limits.
+• WSL 3.0.5 or later. To get it, run "wsl --update" in a terminal. WSL 3.0.3 and 3.0.4 work with limits. Some features need WSL 3.1.0 or later.
 
 PodWin is developed by Brian Swiger and published by MightyB.
 ```

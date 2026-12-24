@@ -38,7 +38,8 @@ Requirements
 * Windows 11 24H2 (build 26100) or later, on x64 or Arm64
 * WSL 3.0.5 or later (`setup guide
   <https://learn.microsoft.com/windows/wsl/wsl-container>`_). To get the latest
-  version, run ``wsl --update``.
+  version, run ``wsl --update``. Some features need WSL 3.1.0 or
+  later.
 
 WSL 3.0.3 and 3.0.4 also work, with limits. The user guide lists the `tested
 versions and feature requirements <docs/user-guide.rst#compatibility>`_.

@@ -55,7 +55,7 @@ BON À SAVOIR
 
 CONFIGURATION SYSTÈME REQUISE
 • Windows 11 24H2 (build 26100) ou version ultérieure, sur x64 ou Arm64
-• WSL 3.0.5 ou version ultérieure. Pour l’obtenir, exécutez « wsl --update » dans un terminal. WSL 3.0.3 et 3.0.4 fonctionnent avec des limitations.
+• WSL 3.0.5 ou version ultérieure. Pour l’obtenir, exécutez « wsl --update » dans un terminal. WSL 3.0.3 et 3.0.4 fonctionnent avec des limitations. Certaines fonctionnalités nécessitent WSL 3.1.0 ou version ultérieure.
 
 PodWin est développé par Brian Swiger et publié par MightyB.
 ```

@@ -791,7 +791,7 @@ full ID and asks for the new name, for example ``example/web:local``. When you s
 field what is wrong. If another image already has the name, PodWin refuses it and says which
 image: by its other name, or by its short ID if it has none. The second step is the consent.
 It names the exact image, the exact name and your PodWin session, and **Cancel** has the
-focus and is the default button, so Enter there never adds the tag. **Back** returns to the
+focus and is the default button, so Enter adds no tag while the focus is there. **Back** returns to the
 first step with the name that you typed.
 
 For a moment after each step, the first button stays off: for the double-click time of
