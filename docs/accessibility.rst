@@ -63,10 +63,15 @@ Agent connection card's copy actions use ``AgentMcpCopyJson``,
 ``AgentMcpCopyForGitHubCopilot``, ``AgentMcpCopyForVisualStudioCode`` and
 ``AgentMcpCopyForClaudeDesktop``. While MCP is off the three buttons are disabled
 and their description says why. The notice about earlier configurations
-(``AgentMcpEarlierConfigurations``) sets no live region: the result line
-(``AgentSandboxesLastAction``) says it once when MCP turns on. The notice's
-accessible name is its title and its message, with a sentence end after the title
-so that a screen reader pauses before the message.
+(``AgentMcpEarlierConfigurations``) sets no live region: its bar says it once, when
+it opens, and through the shared voice when it stays open and says something else
+(MCP turns on while the notice from the start of the launch shows). The result line
+(``AgentSandboxesLastAction``) says only that the preference was saved and never
+repeats the sentence, and the notice opens or says its new message after the result
+line, because the two bars announce that they opened under the same id and a screen
+reader keeps only the newest. The notice's accessible name is its title and its
+message, with a sentence end after the title so that a screen reader pauses before the
+message.
 
 In the Destroy approval and in the retained-data dialog, the tag is also a line
 above the fields (``ConsentConsequence``). The dialog and its primary button
@@ -256,15 +261,15 @@ the new result. The card has nothing new then and stays silent.
 
 Every press of a copy button is confirmed, also a second press for the same
 item: the status line is cleared first and then set, because the same text again
-is not a change. Four bars show a result that can change while they are open: the
-result banner, the result of an Agent Sandboxes action, the retained-storage
-notice and the notice of the shell. Their ``InfoBar`` gets its automation peer when it has loaded
-(``InfoBarVoice``), so a result that opens it is read. A result that the page still
-holds when it is visited again is not read again: the bar opens while the page is
-built, and WinUI says that a bar opened when it applies its template if the peer
-exists by then. A result that replaces an open one is said through the peer as a
-notification, also when the text is the same, and the bar stays open, so WinUI
-does not say that it was dismissed in between.
+is not a change. Five bars show a result that can change while they are open: the
+result banner, the result of an Agent Sandboxes action, the retained-storage notice,
+the notice about earlier configurations and the notice of the shell. Their ``InfoBar``
+gets its automation peer when it has loaded (``InfoBarVoice``), so a result that opens
+it is read. A result that the page still holds when it is visited again is not read
+again: the bar opens while the page is built, and WinUI says that a bar opened when it
+applies its template if the peer exists by then. A result that replaces an open one is
+said through the peer as a notification, also when the text is the same, and the bar
+stays open, so WinUI does not say that it was dismissed in between.
 
 A contract test pins the list of lines that announce, with the mode, the phase
 and the subject of each. It reads the C# without comments and string literals, so

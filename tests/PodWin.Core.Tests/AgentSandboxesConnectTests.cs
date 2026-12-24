@@ -465,9 +465,10 @@ public sealed class AgentSandboxesConnectTests
         Assert.False(view.IsEarlierConfigurationsVisible);
     }
 
-    // One event, one voice: the result line says it, once, when MCP turns on, and the notice is not a live region.
+    // One event, one voice: the notice says that earlier configurations no longer work, once, and its bar speaks when it opens.
+    // The result line says only that the preference was saved, so a screen reader doesn't read the sentence twice.
     [Fact]
-    public async Task TheResultLineSaysThatEarlierConfigurationsNoLongerWorkOnceWhenMcpTurnsOn()
+    public async Task TheNoticeSaysThatEarlierConfigurationsNoLongerWorkAndTheResultLineDoesNotRepeatIt()
     {
         await using var h = new SandboxUiHarness();
         using var view = Build(h, new LaunchController(h.Session), out var settings);
@@ -476,19 +477,93 @@ public sealed class AgentSandboxesConnectTests
         const string saved = "Preference saved. Only this launch's UI action controls the listener.";
 
         await view.SetMcpEnabledAsync(true, CancellationToken.None);
-        Assert.Equal(
-            saved + " If you copied a configuration in an earlier launch, it no longer works. Copy a new one and replace the old one in your client.",
-            view.LastAction);
 
-        // Turning MCP off says nothing about it. After a copy, turning MCP on again says that this launch's configuration
-        // no longer works either.
+        Assert.Equal(saved, view.LastAction);
+        Assert.True(view.IsEarlierConfigurationsVisible);
+        Assert.Equal(
+            "If you copied a configuration in an earlier launch, it no longer works. Copy a new one and replace the old one in your client.",
+            view.EarlierConfigurationsMessage);
+        Assert.DoesNotContain(view.EarlierConfigurationsMessage, view.LastAction, StringComparison.Ordinal);
+
+        // Turning MCP off says nothing about it. After a copy, turning MCP on again opens the notice with the sentence for this
+        // launch, and the result line still says only that the preference was saved.
         view.CopyClientConfiguration(McpClientFormat.Json, new RecordingClipboard());
         await view.SetMcpEnabledAsync(false, CancellationToken.None);
         Assert.Equal(saved, view.LastAction);
         await view.SetMcpEnabledAsync(true, CancellationToken.None);
+        Assert.Equal(saved, view.LastAction);
+        Assert.True(view.IsEarlierConfigurationsVisible);
         Assert.Equal(
-            saved + " MCP is on again with a new connection. A configuration you copied before doesn't work. Copy a new one and replace the old one in your client.",
-            view.LastAction);
+            "MCP is on again with a new connection. A configuration you copied before doesn't work. Copy a new one and replace the old one in your client.",
+            view.EarlierConfigurationsMessage);
+        Assert.DoesNotContain(view.EarlierConfigurationsMessage, view.LastAction, StringComparison.Ordinal);
+    }
+
+    // A notice that is already open when MCP turns on says something else: the one from the start of the launch gives way to
+    // the one for a configuration from an earlier launch. A bar says nothing for a message that changes while it is open, so the
+    // page says it through the shared voice, and the view model tells it. A notice that opens, closes or stays the same is no
+    // such change: its bar says it when it opens.
+    [Fact]
+    public async Task ANoticeThatIsOpenWhenMcpTurnsOnSaysItsNewMessageOnceAndOneThatOpensDoesNot()
+    {
+        await using var h = new SandboxUiHarness();
+        h.Store.Settings = new(Appearance.Dark, null, new(true, new NetworkPolicy([]), new SandboxLimits(), 2, 2048));
+        using var view = Build(h, new LaunchController(h.Session), out var settings);
+        await settings.LoadAsync(CancellationToken.None);
+        var said = new List<string>();
+        view.OpenEarlierConfigurationsChanged += (_, _) => said.Add(view.EarlierConfigurationsMessage);
+        view.Activate();
+        await view.RefreshAsync(CancellationToken.None);
+        Assert.True(view.IsEarlierConfigurationsVisible);
+        var atStart = view.EarlierConfigurationsMessage;
+        Assert.Empty(said);
+
+        await view.SetMcpEnabledAsync(true, CancellationToken.None);
+        await view.RefreshAsync(CancellationToken.None);
+
+        Assert.True(view.IsEarlierConfigurationsVisible);
+        Assert.NotEqual(atStart, view.EarlierConfigurationsMessage);
+        Assert.Equal([view.EarlierConfigurationsMessage], said);
+
+        // Turning MCP off closes it, and turning it on opens it again: its bar says it, and the event does not.
+        await view.SetMcpEnabledAsync(false, CancellationToken.None);
+        Assert.False(view.IsEarlierConfigurationsVisible);
+        await view.SetMcpEnabledAsync(true, CancellationToken.None);
+        await view.RefreshAsync(CancellationToken.None);
+        Assert.True(view.IsEarlierConfigurationsVisible);
+        Assert.Single(said);
+    }
+
+    // Both bars say that they opened under the same id, and a screen reader keeps only the newest of them. The result of the
+    // request that turns MCP on therefore opens first, and the notice after it, so that the result does not replace the
+    // notice before it is read. That holds for a notice that opens and for one that is open and says something new.
+    [Theory]
+    [InlineData(false, "notice opens")]
+    [InlineData(true, "notice says its new message")]
+    public async Task TheNoticeOpensOrSaysItsNewMessageAfterTheResultOfTheRequestThatTurnsMcpOn(bool openAtStart, string notice)
+    {
+        await using var h = new SandboxUiHarness();
+        h.Store.Settings = new(Appearance.Dark, null, new(openAtStart, new NetworkPolicy([]), new SandboxLimits(), 2, 2048));
+        using var view = Build(h, new LaunchController(h.Session), out var settings);
+        await settings.LoadAsync(CancellationToken.None);
+        view.Activate();
+        await view.RefreshAsync(CancellationToken.None);
+        Assert.Equal(openAtStart, view.IsEarlierConfigurationsVisible);
+        var order = new List<string>();
+        view.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(AgentSandboxesViewModel.HasLastAction) && view.HasLastAction)
+                order.Add("result opens");
+            if (args.PropertyName == nameof(AgentSandboxesViewModel.IsEarlierConfigurationsVisible) &&
+                view.IsEarlierConfigurationsVisible)
+                order.Add("notice opens");
+        };
+        view.OpenEarlierConfigurationsChanged += (_, _) => order.Add("notice says its new message");
+
+        await view.SetMcpEnabledAsync(true, CancellationToken.None);
+
+        Assert.Equal(["result opens", notice], order);
+        Assert.True(view.IsEarlierConfigurationsVisible);
     }
 
     // The name is a bound property. It is raised together with the message, or a screen reader would read the name that
@@ -973,8 +1048,11 @@ public sealed class AgentSandboxesConnectTests
         Assert.Equal("{x:Bind ViewModel.IsEarlierConfigurationsVisible, Mode=TwoWay}",
             (string?)ById("AgentMcpEarlierConfigurations").Attribute("IsOpen"));
         Assert.Equal("True", (string?)ById("AgentMcpEarlierConfigurations").Attribute("IsClosable"));
-        // One event, one voice: the result line announces it when MCP turns on, so the notice sets no live region, and what a
-        // screen reader says when it has focus follows the message that changes.
+        // One event, one voice: the bar of the notice says its sentence when it opens, once (the page prepares it with the
+        // shared voice, see LiveRegionContractTests), so it sets no live region, and the result line never repeats it. What a
+        // screen reader says when the notice has focus follows the message that changes.
+        Assert.Equal("EarlierConfigurationsNotice",
+            (string?)ById("AgentMcpEarlierConfigurations").Attribute(xaml + "Name"));
         Assert.Null(ById("AgentMcpEarlierConfigurations").Attribute("AutomationProperties.LiveSetting"));
         Assert.Equal("{x:Bind ViewModel.EarlierConfigurationsName, Mode=OneWay}",
             (string?)ById("AgentMcpEarlierConfigurations").Attribute("AutomationProperties.Name"));

@@ -73,4 +73,50 @@ public sealed class WrapLayoutTests
         Assert.True(measure < collapsed, "The row skips a collapsed child before it has measured it.");
         Assert.Equal(1, row.Split("child.Measure(", StringSplitOptions.None).Length - 1);
     }
+
+    // The last item of a line can ask for the end of the line, so that the button of a header stays at the end of it.
+    [Fact]
+    public void TheLastItemOfASharedLineCanSitAtTheEndAndOneThatIsAloneStartsTheLine()
+    {
+        double[] widths = [140, 120, 100];
+
+        Assert.Equal([0, 148, 420], WrapLayout.Starts(widths, 520, 8, lastAtEnd: true));
+        // Items that don't ask for it follow each other.
+        Assert.Equal([0, 148, 276], WrapLayout.Starts(widths, 520, 8, lastAtEnd: false));
+        Assert.Equal([0, 148], WrapLayout.Starts([140, 120], 520, 8, lastAtEnd: false));
+        // Alone on its line, it starts the line.
+        Assert.Equal([0], WrapLayout.Starts([330], 520, 8, lastAtEnd: true));
+        Assert.Empty(WrapLayout.Starts([], 520, 8, lastAtEnd: true));
+        // It never overlaps the item before it: where the line is exactly full or too full, the items keep following each other.
+        Assert.Equal([0, 212], WrapLayout.Starts([204, 308], 520, 8, lastAtEnd: true));
+        Assert.Equal([0, 308], WrapLayout.Starts([300, 300], 520, 8, lastAtEnd: true));
+    }
+
+    // The Agent connection card: heading, status and action. At 100% text all three share a line and the action stands at the
+    // end of the row. At 200% text the action doesn't fit beside the other two, and it moves below them to the start of its own
+    // line, while the heading keeps its natural width instead of being squeezed into the room that the action leaves.
+    [Fact]
+    public void TheActionOfTheConnectionCardStaysAtTheEndOfTheRowAndMovesBelowTheHeadingWhenItDoesNotFit()
+    {
+        double[] normal = [140, 120, 100];
+        double[] large = [240, 170, 318];
+
+        Assert.Equal([0, 0, 0], WrapLayout.Lines(normal, 560, 8));
+        Assert.Equal([0, 148, 460], WrapLayout.Starts(normal, 560, 8, lastAtEnd: true));
+        Assert.Equal([0, 0, 1], WrapLayout.Lines(large, 560, 8));
+        Assert.Equal([0, 248], WrapLayout.Starts(large[..2], 560, 8, lastAtEnd: false));
+        Assert.Equal([0], WrapLayout.Starts(large[2..], 560, 8, lastAtEnd: true));
+    }
+
+    // The tests above cover the rule, so the row has to place its lines by it.
+    [Fact]
+    public void TheRowPlacesTheItemsOfEachLineWithTheRuleThatTheTestsCover()
+    {
+        var row = SourceTree.Read(Path.Combine("src", "PodWin.App", "Controls", "WrapRow.cs")).ReplaceLineEndings("\n");
+
+        Assert.Matches(
+            @"WrapLayout\.Starts\(\[\.\. row\.Select\(item => item\.Width\)\], finalSize\.Width, ColumnSpacing, row\[\^1\]\.AtEnd\)",
+            row);
+        Assert.Contains("GetAlignEnd(child)", row, StringComparison.Ordinal);
+    }
 }

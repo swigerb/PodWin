@@ -7,7 +7,8 @@ namespace PodWin.App.Controls;
 
 /// <summary>
 /// A toolbar that wraps. Items keep their natural size and move to a new line when they don't fit, so large text or a
-/// narrow window never squeezes them. An item with <c>FillFrom</c> takes the rest of its line, and at least that width.
+/// narrow window never squeezes them. An item with <c>FillFrom</c> takes the rest of its line, and at least that width. The
+/// last item with <c>AlignEnd</c> sits at the end of its line when other items share it, and starts its line when it is alone.
 /// </summary>
 public sealed partial class WrapRow : Panel
 {
@@ -15,6 +16,8 @@ public sealed partial class WrapRow : Panel
     public static readonly DependencyProperty RowSpacingProperty = RegisterSpacing(nameof(RowSpacing));
     public static readonly DependencyProperty FillFromProperty = DependencyProperty.RegisterAttached(
         "FillFrom", typeof(double), typeof(WrapRow), new PropertyMetadata(double.NaN));
+    public static readonly DependencyProperty AlignEndProperty = DependencyProperty.RegisterAttached(
+        "AlignEnd", typeof(bool), typeof(WrapRow), new PropertyMetadata(false));
     private readonly List<Item> items = [];
     private readonly List<double> lineTops = [];
 
@@ -34,6 +37,8 @@ public sealed partial class WrapRow : Panel
 
     public static double GetFillFrom(DependencyObject element) => (double)element.GetValue(FillFromProperty);
     public static void SetFillFrom(DependencyObject element, double value) => element.SetValue(FillFromProperty, value);
+    public static bool GetAlignEnd(DependencyObject element) => (bool)element.GetValue(AlignEndProperty);
+    public static void SetAlignEnd(DependencyObject element, bool value) => element.SetValue(AlignEndProperty, value);
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -47,7 +52,8 @@ public sealed partial class WrapRow : Panel
             child.Measure(new Size(availableSize.Width, double.PositiveInfinity));
             if (child.Visibility == Visibility.Collapsed)
                 continue;
-            items.Add(new(child, double.IsNaN(fillFrom) ? child.DesiredSize.Width : fillFrom, !double.IsNaN(fillFrom)));
+            items.Add(new(
+                child, double.IsNaN(fillFrom) ? child.DesiredSize.Width : fillFrom, !double.IsNaN(fillFrom), GetAlignEnd(child)));
         }
 
         var lines = WrapLayout.Lines([.. items.Select(item => item.Width)], availableSize.Width, ColumnSpacing);
@@ -78,13 +84,12 @@ public sealed partial class WrapRow : Panel
         lineTops.Clear();
         foreach (var line in items.GroupBy(item => item.Line))
         {
-            var height = line.Max(item => item.Element.DesiredSize.Height);
-            var left = 0.0;
-            foreach (var item in line)
-            {
-                item.Element.Arrange(new Rect(left, top, Math.Min(item.Width, Math.Max(0, finalSize.Width - left)), height));
-                left += item.Width + ColumnSpacing;
-            }
+            var row = line.ToList();
+            var height = row.Max(item => item.Element.DesiredSize.Height);
+            var starts = WrapLayout.Starts([.. row.Select(item => item.Width)], finalSize.Width, ColumnSpacing, row[^1].AtEnd);
+            for (var index = 0; index < row.Count; index++)
+                row[index].Element.Arrange(new Rect(
+                    starts[index], top, Math.Min(row[index].Width, Math.Max(0, finalSize.Width - starts[index])), height));
             lastLine = top;
             lineTops.Add(top);
             top += height + RowSpacing;
@@ -97,11 +102,12 @@ public sealed partial class WrapRow : Panel
         name, typeof(double), typeof(WrapRow),
         new PropertyMetadata(0.0, static (sender, _) => ((WrapRow)sender).InvalidateMeasure()));
 
-    private sealed class Item(UIElement element, double width, bool fills)
+    private sealed class Item(UIElement element, double width, bool fills, bool atEnd)
     {
         public UIElement Element { get; } = element;
         public double Width { get; set; } = width;
         public bool Fills { get; } = fills;
+        public bool AtEnd { get; } = atEnd;
         public int Line { get; set; }
     }
 }
