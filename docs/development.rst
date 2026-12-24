@@ -467,7 +467,7 @@ and the shell that the review picks selects the outcome (``/bin/bash`` is not fo
 ``/opt/podwin/fails`` fails to start, ``/opt/podwin/no-terminal`` has no Windows Terminal,
 ``/opt/podwin/slow`` takes four seconds to start, and any other path opens a shell that lasts
 until the window closes). In the
-connected PodWin session the scenario checks the row menu (its access key, pressed alone in the open menu, on a running
+connected PodWin session the scenario checks the row menu (its access key, pressed in the access key mode of the open menu, on a running
 container, and the reason on an exited one), the same item in Container details (by its key and by choosing it, with the
 focus back on the Details button), the review (exact session, container, full ID and user, the shell
 choice, Cancel as the default, the review whole inside its dialog with the longest reason of a path showing, and a path that can't be used,
@@ -479,7 +479,11 @@ question on closing PodWin while a shell is open. It runs alone, rejects ``-Unkn
 ``-RightToLeft`` and ``-Language``, and is the scenario for ``-ExpectTextScale 2`` and
 ``-ExpectHighContrast``. The fake's shell is pending for only 150 ms, so the question of Disconnect meets a shell that
 is open, never one that is still opening; the sentence for an opening shell is proven by unit tests only. The hosted
-``UI journeys`` run starts it on every push to ``dev``, at 100% text, at 200% text, and at 200% text in High Contrast.
+``UI journeys`` run starts it on every push to ``dev``, at 100% text, at 200% text, and at 200% text in High Contrast. The
+keys of a menu are an access key scope of their own that WinUI enters only in access key mode, for the item that has the focus:
+with the menu open, the plain key does nothing and the chord Alt+key reaches only the keys of the main window. So the
+journey enters the mode first, as a person taps Alt (the smoke build's ``NativeSmokeAccessKeyToggle``, the same one that
+``-AccessKeyTips`` uses), waits for the key tip, and then presses the key.
 
 Seven scenarios check the result of an operation whose list read fails once: ``-ImageLoad``, ``-ImagePull``, ``-ContainerRun``, ``-ContainerActions`` (Delete), ``-ImagePrune``, ``-Volumes`` (Delete and Create volume) and ``-OwnedSession`` (network Delete, Create network, and Connect). Each requires a warning that names both results, with its text and **Refresh inventory** on screen together, then one read and no second operation, then success. Each saves a ``*-refresh-failed*`` capture.
 ``-Volumes`` launches ``--native-smoke-volumes``; the fixture never fails an

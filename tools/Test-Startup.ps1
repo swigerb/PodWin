@@ -12,7 +12,7 @@ ContainerStart selects a full-ID, exited synthetic container, verifies Start is
 offered in row and details actions, accepts exact-target consent, and requires one
 Start and a refresh that observes Running.
 ContainerShell drives Open shell against a fake launcher that starts no terminal and no process. In the connected PodWin
-session it checks the row menu (the access key, pressed alone in the open menu, on a running container, and the reason on an
+session it checks the row menu (the access key, pressed in the access key mode of the open menu, on a running container, and the reason on an
 exited one), the same item in Container details (by its key and by choosing it, with the focus back on the Details
 button), the review (exact session, container, full ID and user, the choice of shell, Cancel as the default, the review
 whole inside its dialog with the longest reason of a path showing, and a path
