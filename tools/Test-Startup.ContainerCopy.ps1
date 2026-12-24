@@ -160,7 +160,7 @@ function Assert-ContainerCopyConsequence([string] $Direction, [string] $Conseque
     } 5000
     if (-not $described) {
         $title = Get-ContainerCopyText "ContainerCopy${Direction}ReviewTitle"
-        $shown = (By-Id 'PrimaryButton').Current.HelpText
+        $shown = Get-UiDiagnosticValue { $primary.Current.HelpText }
         throw "The Copy $Direction review described Copy as '$shown' instead of '$Consequence'. UI Automation shows: $(Get-ConsentPrimaryFacts $title)"
     }
     if ([string] $cancel.Current.HelpText) {
