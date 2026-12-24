@@ -57,10 +57,27 @@ public sealed class QuietWaitTests
         Assert.Equal(5000, result);
     }
 
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(64, false)]
+    public void AWaitThatDotNetRefusesOnTheUiThreadGoesStraightToDotNet(int count, bool waitAll)
+    {
+        var events = Enumerable.Range(0, count).Select(_ => new ManualResetEvent(true)).ToArray();
+        try
+        {
+            Assert.Equal(5000, QuietWait.Run(Handles(events), waitAll, 5000, (_, _, milliseconds) => milliseconds));
+        }
+        finally
+        {
+            foreach (var item in events)
+                item.Dispose();
+        }
+    }
+
     // The freeze itself, with a message in the place of the timer: the UI thread waits to write, and what the message runs has to
-    // read under the same lock. With the wait of .NET it runs inside the wait, and a reader waits for as long as a writer does.
-    // The read has a time limit here, so that the test can tell. Once the wait of .NET no longer does that, the second case
-    // fails, and PodWin doesn't need QuietWait any more.
+    // read under the same lock. With .NET's wait it runs inside the wait, and a new reader has to wait while a writer is waiting.
+    // The read has a time limit here, so that the test can tell. If the second case fails, .NET's wait no longer lets messages
+    // in. .NET can also mend its table without that: .squad\decisions.md says when PodWin no longer needs QuietWait.
     [Theory]
     [InlineData(true, null)]
     [InlineData(false, false)]
@@ -81,14 +98,22 @@ public sealed class QuietWaitTests
         Assert.Equal(readInsideTheWait, read);
     }
 
-    // A revert of this one line would bring the freeze back, and no journey would show it: it happened once in about 75 runs.
+    // Without one of these lines the freeze comes back, and no journey would show it: it happened once in about 75 runs.
     [Fact]
     public void TheUiThreadWaitsQuietly()
     {
-        var program = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupSources", "Program.cs"));
+        var program = Source("Program.cs");
+        var context = Source("UiThreadSynchronizationContext.cs");
 
         Assert.Contains("new UiThreadSynchronizationContext(DispatcherQueue.GetForCurrentThread())", program, StringComparison.Ordinal);
         Assert.DoesNotContain("new DispatcherQueueSynchronizationContext(", program, StringComparison.Ordinal);
+        Assert.Matches(@"\{\s*this\.queue = queue;\s*SetWaitNotificationRequired\(\);\s*\}", context);
+        Assert.Matches(@"override SynchronizationContext CreateCopy\(\) =>\s*new UiThreadSynchronizationContext\(queue\);", context);
+        Assert.Matches(
+            @"override int Wait\(nint\[\] waitHandles, bool waitAll, int millisecondsTimeout\) =>\s*" +
+            @"QuietWait\.Run\(waitHandles, waitAll, millisecondsTimeout, WaitHelper\);", context);
+
+        static string Source(string file) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupSources", file));
     }
 
     // Null when nothing ran inside the wait, or else whether what ran there could read.
@@ -116,8 +141,8 @@ public sealed class QuietWaitTests
         Assert.NotEqual(0, window);
         try
         {
-            // The finalizer of .NET is the other thread in the app. It holds the lock until the message was answered inside the
-            // wait, or for as long as it takes to see that nothing answers.
+            // .NET's finalizer thread is most likely the other thread in the app. This one holds the lock until the message was
+            // answered inside the wait, or for as long as it takes to see that nothing answers.
             var holder = new Thread(() =>
             {
                 table.EnterWriteLock();
@@ -130,11 +155,14 @@ public sealed class QuietWaitTests
             { Priority = ThreadPriority.Highest };
             holder.Start();
             held.WaitOne();
-            SynchronizationContext.SetSynchronizationContext(new WaitContext(quiet, waiting));
+            var context = new WaitContext(quiet, waiting);
+            SynchronizationContext.SetSynchronizationContext(context);
             table.EnterWriteLock();
             var inside = read;
             table.ExitWriteLock();
             holder.Join();
+            Assert.True(context.LetMessagesIn != quiet,
+                quiet ? "The other thread got no processor time and held the lock for a second." : "The thread never waited.");
             return inside;
         }
         finally
@@ -165,12 +193,20 @@ public sealed class QuietWaitTests
             SetWaitNotificationRequired();
         }
 
+        public bool LetMessagesIn { get; private set; }
+
         public override int Wait(nint[] waitHandles, bool waitAll, int millisecondsTimeout)
         {
             waiting.Set();
             return quiet
-                ? QuietWait.Run(waitHandles, waitAll, millisecondsTimeout, WaitHelper)
-                : WaitHelper(waitHandles, waitAll, millisecondsTimeout);
+                ? QuietWait.Run(waitHandles, waitAll, millisecondsTimeout, WaitWithMessages)
+                : WaitWithMessages(waitHandles, waitAll, millisecondsTimeout);
+        }
+
+        private int WaitWithMessages(nint[] waitHandles, bool waitAll, int millisecondsTimeout)
+        {
+            LetMessagesIn = true;
+            return WaitHelper(waitHandles, waitAll, millisecondsTimeout);
         }
     }
 

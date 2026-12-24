@@ -4,8 +4,9 @@ using PodWin.Presentation;
 namespace PodWin.App;
 
 /// <summary>
-/// The synchronization context of the UI thread. It is the one of WinUI, except that nothing else runs on the thread while it
-/// waits for a lock (<see cref="QuietWait"/> says why). .NET asks the context of a thread to wait only when it wants to.
+/// The synchronization context of the UI thread. It is WinUI's context, except that nothing else runs on the thread during the
+/// first second of a wait (<see cref="QuietWait"/> says why). .NET hands a thread's waits to its context only when the context
+/// asks for that, as this constructor does.
 /// </summary>
 internal sealed class UiThreadSynchronizationContext : DispatcherQueueSynchronizationContext
 {

@@ -72,7 +72,7 @@
     <Compile Include="..\..\src\PodWin.App\NativeSmokeRuntime.cs" Link="NativeSmokeRuntime.cs" />
     <Compile Include="..\..\src\PodWin.App\NativeSmokeRuntime.ContainerCopy.cs" Link="NativeSmokeRuntime.ContainerCopy.cs" />
     <Compile Include="..\..\src\PodWin.App\NativeSmokeShellLauncher.cs" Link="NativeSmokeShellLauncher.cs" />
-    <None Include="..\..\src\PodWin.App\Program.cs;..\..\src\PodWin.App\App.xaml.cs"
+    <None Include="..\..\src\PodWin.App\Program.cs;..\..\src\PodWin.App\App.xaml.cs;..\..\src\PodWin.App\UiThreadSynchronizationContext.cs"
           Link="StartupSources\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\..\src\PodWin.App\NavigationShortcuts.cs" Link="NavigationShortcuts.cs" />
     <Compile Include="..\..\src\PodWin.App\ResettableObservableCollection.cs" Link="ResettableObservableCollection.cs" />
