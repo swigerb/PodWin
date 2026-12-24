@@ -324,9 +324,9 @@ files; the compatibility note is in Settings > About PodWin > Release notes.
 ## Screenshot and asset plan
 
 - Use fictional sample data from the fake-runtime NativeSmoke build (its listing scenario). Capture
-  PodWin's real interface at 1920 × 1080 PNG, 1366 × 768 or larger and at most 50 MB per screenshot.
-  The PodWin session, containers, images, networks and agent sandboxes in the pictures are made up; do
-  not present them as a real WSLc session.
+  PodWin's real interface at 1366 × 768 PNG (the size that the capture tool makes, and the smallest that the
+  Store takes) and at most 50 MB per screenshot. The PodWin session, containers, images, networks, and agent
+  sandboxes in the pictures are made up; do not present them as a real WSLc session.
 - Replace these synthetic-data captures with real-WSLc Store-build captures
   from the qualification VM as a follow-up after the first submission.
 - Required screenshots in this order:

@@ -429,7 +429,7 @@ sessions. Unknown, not-read, and last-known values are in secondary italic text.
 covers containers and images, not volumes, networks, or live machine usage.
 
 .. figure:: images/synthetic/environment-light.png
-   :alt: PodWin title bar reading "WSLc container manager"; Environment page in light theme with Runtime versions cards showing WSLc version 3.1.0 and Session manager version 3.1.0, a Session and inventory card saying Connected to PodWin with 5 containers and 6 images, and an External WSLc sessions card saying that no external sessions were found.
+   :alt: PodWin title bar reading "WSLc container manager"; Environment page in light theme with a Runtime versions card (WSLc version 3.1.0, Session manager version 3.1.0, and WSL version Not reported), a Session and inventory card saying Connected to PodWin with 5 containers and 6 images, and an External WSLc sessions card saying that no external sessions were found.
    :width: 100%
 
 Managed by your organization
@@ -481,7 +481,7 @@ reported**, never zero or healthy. The state dot reflects the reported state onl
 its own icon and word.
 
 .. figure:: images/synthetic/containers-light.png
-   :alt: PodWin title bar reading "WSLc container manager"; Containers page in light theme with the Filter containers field, Running only check box, Sort: Name (A-Z) control, Refresh, and Read resource usage, and five rows with their images, ports, Details and More actions: nginx-web, postgres-db, redis-cache and task-worker running (three of them with a Healthy check) and nightly-backup exited with Not reported ports.
+   :alt: PodWin title bar reading "WSLc container manager"; Containers page in light theme with the Filter containers field, Running only check box, Sort: Name (A-Z) control, Refresh, and Read resource usage, and five rows with their images, ports, Details, and More actions: nginx-web, postgres-db, redis-cache, and task-worker running (three of them with a Healthy check), and nightly-backup exited with Not reported ports.
    :width: 100%
 
 * Type part of a name, image, or ID in **Filter containers…**. Search ignores case and
@@ -588,7 +588,7 @@ using columns. The name, ID, and row menu stay in view. Select the arrow at the 
 to see its other fields.
 
 .. figure:: images/synthetic/images-light.png
-   :alt: PodWin title bar reading "WSLc container manager"; Images page in light theme with Filter images…, Sort: Repository (A-Z), Dangling only (untagged), an About image usage counts button, Refresh, Remove unused images…, Pull image…, Snapshot · 6 images, and six rows (alpine, nginx, postgres, python, redis and ubuntu), each with its tag, short image ID, Not reported creation time, size, and how many containers use it.
+   :alt: PodWin title bar reading "WSLc container manager"; Images page in light theme with Filter images…, Sort: Repository (A-Z), Dangling only (untagged), an About image usage counts button, Refresh, Remove unused images…, Pull image…, Snapshot · 6 images, and six rows (alpine, nginx, postgres, python, redis, and ubuntu), each with its tag, short image ID, Not reported creation time, size, and how many containers use it.
    :width: 100%
 
 The caption above the list reports the snapshot, for example **Snapshot · 3 images**. When
@@ -1354,7 +1354,7 @@ only in that open dialog; the action then reads **Values revealed**. Closing the
 discards the details.
 
 .. figure:: images/synthetic/volumes-light.png
-   :alt: PodWin title bar reading "WSLc container manager"; Volumes page in light theme with the Filter volumes field, Sort: Name (A-Z), Refresh, Create volume…, Snapshot · 4 volumes, and four rows (backups, pgdata, redis-data and web-content) with their driver, scope, mountpoint, size, and Details and More actions.
+   :alt: PodWin title bar reading "WSLc container manager"; Volumes page in light theme with the Filter volumes field, Sort: Name (A-Z), Refresh, Create volume…, Snapshot · 4 of 4 volumes, and four rows (backups, pgdata, redis-data, and web-content) with their driver, scope, mountpoint, size, Details, and More actions.
    :width: 100%
 
 Refresh and inspect errors are shown as failures, never as successful empty inventories.
@@ -1455,7 +1455,7 @@ reference inventory. Observed endpoints, including none, never prove that a netw
 or safe to delete. Visiting these pages performs no runtime operation.
 
 .. figure:: images/synthetic/networks-light.png
-   :alt: PodWin title bar reading "WSLc container manager"; Networks page in light theme with the Filter networks field, Sort: Name (A-Z), Refresh, Create network…, Snapshot · 3 networks, and three rows (app-net, backend and bridge) with their driver and scope, short ID, endpoint count, Copy ID, and More actions.
+   :alt: PodWin title bar reading "WSLc container manager"; Networks page in light theme with the Filter networks field, Sort: Name (A-Z), Refresh, Create network…, Snapshot · 3 of 3 networks, and three rows (app-net, backend, and bridge) with their driver and scope, short ID, endpoint count, Copy ID, and More actions.
    :width: 100%
 
 **Create a network**

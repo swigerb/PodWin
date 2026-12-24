@@ -5,13 +5,13 @@ Voyez quels conteneurs s’exécutent, quel est leur état de santé et quels po
 Extrayez une image depuis une liste d’images de départ prêtes à l’emploi, comme PostgreSQL.
 
 03-run-container-light.png
-Choisissez un nom, des ports, des paramètres et un dossier, puis vérifiez tout avant l’exécution.
+Saisissez les valeurs d’environnement, gardez les mots de passe masqués, puis vérifiez tout avant l’exécution.
 
 04-live-usage-dark.png
 Suivez en direct l’utilisation du processeur et de la mémoire de vos conteneurs.
 
 05-networks-light.png
-Consultez vos réseaux et les conteneurs connectés à chacun.
+Voyez combien de conteneurs utilisent chaque réseau, créez un réseau et connectez-y des conteneurs.
 
 06-agentsandboxes-dark.png
 Consultez les bacs à sable de vos agents IA et arrêtez-en un immédiatement avec « Arrêt d’urgence ».

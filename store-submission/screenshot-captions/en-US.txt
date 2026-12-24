@@ -1,17 +1,17 @@
 01-containers-light.png
-See which containers are running, how healthy they are and which ports they use.
+See which containers are running, how healthy they are, and which ports they use.
 
 02-pull-image-light.png
 Pull an image from a list of ready-made starters, such as PostgreSQL.
 
 03-run-container-light.png
-Choose a name, ports, settings and a folder, then review everything before it runs.
+Fill in environment values, keep passwords hidden, and review everything before it runs.
 
 04-live-usage-dark.png
 Watch the CPU and memory use of your containers update live.
 
 05-networks-light.png
-See your networks and which containers are connected to each one.
+See how many containers use each network, create a network, and connect containers to it.
 
 06-agentsandboxes-dark.png
 See the sandboxes your AI agents use, and stop one at once with Kill Switch.

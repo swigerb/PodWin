@@ -985,6 +985,24 @@ public sealed class DocsContractTests
             StringComparison.Ordinal);
     }
 
+    // The pictures show the listing scenario: a snapshot caption reads "N of N" (the count of what is shown, and of what is
+    // there), and the Environment page has one Runtime versions card.
+    [Fact]
+    public void VolumesNetworksAndEnvironmentFigureAltTextsSayWhatTheirPicturesShow()
+    {
+        var guide = Read("docs", "user-guide.rst");
+        string Alt(string picture) =>
+            Regex.Match(guide, @"\.\. figure:: images/synthetic/" + picture + @"\s+:alt: (?<alt>[^\r\n]+)").Groups["alt"].Value;
+
+        var volumes = PodWin.App.NativeSmokeRuntime.ListingVolumeNames.Count;
+        Assert.Contains($"Snapshot · {volumes} of {volumes} volumes", Alt("volumes-light.png"), StringComparison.Ordinal);
+        var networks = PodWin.App.NativeSmokeRuntime.ListingNetworkNames.Count;
+        Assert.Contains($"Snapshot · {networks} of {networks} networks", Alt("networks-light.png"), StringComparison.Ordinal);
+        var environment = Alt("environment-light.png");
+        Assert.Contains("a Runtime versions card", environment, StringComparison.Ordinal);
+        Assert.DoesNotContain("Runtime versions cards", environment, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void NoDocOrStringClaimsNoBuildCanProveRunning()
     {
@@ -1548,7 +1566,9 @@ public sealed class DocsContractTests
         var plan = Flat(HeadingSection(raw, "## Screenshot and asset plan"));
 
         Assert.Contains("fake-runtime NativeSmoke build", plan, StringComparison.Ordinal);
-        Assert.Contains("1920 × 1080 PNG", plan, StringComparison.Ordinal);
+        // The pictures are 1366 × 768, the size that the capture tool makes with -Store, and no other size is promised.
+        Assert.Contains("1366 × 768 PNG", plan, StringComparison.Ordinal);
+        Assert.DoesNotContain("1920 × 1080 PNG", plan, StringComparison.Ordinal);
         Assert.Contains("are made up; do not present them as a real WSLc session", plan, StringComparison.Ordinal);
         Assert.DoesNotContain("UI smoke", plan, StringComparison.Ordinal);
         Assert.Contains("real-WSLc Store-build captures", plan, StringComparison.Ordinal);

@@ -5,13 +5,13 @@ Sehen Sie, welche Container laufen, wie es um ihre Integrität steht und welche 
 Rufen Sie ein Image aus einer Liste fertiger Starter ab, zum Beispiel PostgreSQL.
 
 03-run-container-light.png
-Legen Sie Name, Ports, Einstellungen und einen Ordner fest und überprüfen Sie alles vor dem Start.
+Geben Sie Umgebungswerte ein, halten Sie Kennwörter verborgen und überprüfen Sie alles vor dem Start.
 
 04-live-usage-dark.png
 Verfolgen Sie live, wie viel CPU und Arbeitsspeicher Ihre Container nutzen.
 
 05-networks-light.png
-Sehen Sie Ihre Netzwerke und welche Container mit welchem Netzwerk verbunden sind.
+Sehen Sie, wie viele Container jedes Netzwerk nutzen, erstellen Sie ein Netzwerk und verbinden Sie Container damit.
 
 06-agentsandboxes-dark.png
 Sehen Sie die Sandboxes Ihrer KI-Agenten und stoppen Sie eine davon sofort mit „Killswitch“.
