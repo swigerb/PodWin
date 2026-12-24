@@ -692,6 +692,27 @@ public sealed class ContainerFileUploaderTests
             new ContainerUploadResult(ContainerCopyStatus.Failed, PartialCopyMayRemain: true, IncompleteEntry: "src/a.bin"), result);
     }
 
+    [Fact]
+    public async Task AFileThatCanNotBeReadInTheMiddleIsRefusedAndNamed()
+    {
+        using var source = new UploadSource();
+        var file = source.Write("a.bin", new byte[200_000]);
+        // Another program has locked a range of the file, so the read stops there, after some of its data was sent.
+        await using var holder = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        holder.Lock(100_000, 50_000);
+        var process = new FakeCopyProcess();
+        var uploader = new ContainerFileUploader(process);
+        var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
+
+        var result = await uploader.UploadAsync(Request(plan), null, CancellationToken.None);
+
+        Assert.Equal(
+            new ContainerUploadResult(
+                ContainerCopyStatus.Refused, ContainerUploadRefusal.SourceUnreadable, PartialCopyMayRemain: true,
+                IncompleteEntry: "src/a.bin"),
+            result);
+    }
+
     /// <summary>A pipe whose other end went away: it takes bytes up to a limit, and then every write fails.</summary>
     private sealed class BrokenPipeSink(long capacity) : Stream
     {
