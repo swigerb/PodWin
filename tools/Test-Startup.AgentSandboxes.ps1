@@ -875,7 +875,8 @@ function Assert-ConsentHostList([string] $Label, [object[]] $Hosts) {
     if (By-Id 'ConsentFieldLabel8') { throw "$Label showed more fields than the destinations layout has." }
 }
 
-# Hosts is $null for the 1.6.0 layout, an empty array for a request without hosts, and one entry per requested host otherwise.
+# Hosts is $null for the layout that ships while destinations are off, an empty array for a request without hosts, and one entry
+# per requested host otherwise.
 # RequireGated says that the text must be longer than the window (the smallest window), ReadGatedWithKeyboard reads a gated text
 # with Tab and End instead of the wheel and leaves the focus on the text, so that the caller's Enter shows that Cancel is the
 # default. A theme name has the dialog measured in that theme.

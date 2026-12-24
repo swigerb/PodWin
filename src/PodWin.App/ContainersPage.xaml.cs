@@ -533,6 +533,9 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         foreach (var item in menu.Items.OfType<MenuFlyoutItem>().Where(item => item.Tag is not null))
         {
             var id = AutomationProperties.GetAutomationId(item);
+            // Open shell is decided below, last, by ShellMenuItems: nothing here touches its item.
+            if (ContainersViewModel.IsRowShell(id))
+                continue;
             if (ContainersViewModel.IsRowCopyAction(id))
             {
                 // A disabled copy item says why, to a screen reader and to a mouse.
@@ -542,9 +545,6 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
                 ToolTipService.SetToolTip(item, copyReason.Length == 0 ? null : copyReason);
                 continue;
             }
-            // Open shell is decided below, last, by ShellMenuItems: nothing here touches its item.
-            if (ContainersViewModel.IsRowShell(id))
-                continue;
             var action = ContainersViewModel.RowMutationAction(id);
             if (action is null)
             {

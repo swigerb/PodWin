@@ -291,17 +291,15 @@ function Invoke-CompiledMutation(
         'services.AddSingleton<AgentSandboxesViewModel>();',
         '#endif'
     ) -join $lineEnding
-    $dispatchAnchor = $dispatchBoundary + $lineEnding + '        services.AddSingleton<INetworkReader, OwnedNetworkReader>();'
     $dispatchReplacement = @(
         $dispatchBoundary,
         '#if PODWIN_UI_SMOKE',
         '        services.AddSingleton<Core.Contracts.ISandboxManager>(p => ActivatorUtilities.CreateInstance<PodWin.Core.WslcSandboxManager>(p));',
-        '#endif',
-        '        services.AddSingleton<INetworkReader, OwnedNetworkReader>();'
+        '#endif'
     ) -join $lineEnding
     Invoke-CompiledMutation `
         -RelativePath 'src\PodWin.App\AppServices.cs' `
-        -OldText $dispatchAnchor `
+        -OldText $dispatchBoundary `
         -NewText $dispatchReplacement `
         -Expected 'Production adapter found in native smoke: WslcSandboxManager'
     Invoke-CompiledMutation `

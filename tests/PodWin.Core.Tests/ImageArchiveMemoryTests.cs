@@ -214,19 +214,26 @@ public sealed class ImageArchiveMemoryCalibrationTests
         }
         var bytes = tar.ToArray();
         tar = null!;
+        var firstName = "d/00000" + new string('n', nameLength - 7);
 
-        var without = Settled();
-        var scan = ScanOf(bytes);
-        var with = Settled();
-
-        var perMember = (with - without) / (double)members;
-        var firstName = scan.Members[0].Name;
-        GC.KeepAlive(scan);
-        Assert.Equal(nameLength, firstName.Length);
+        // Tests that ran before can still free memory between the two readings of one measurement, so the middle one of three counts.
+        double[] measured = [Kept(), Kept(), Kept()];
+        Array.Sort(measured);
+        var perMember = measured[1];
         Assert.True(
             perMember <= ScanMemory.BytesPerMember + ScanMemory.OfString(firstName),
             $"A member with a name of {nameLength} characters keeps {perMember:F0} bytes; the worst case counts " +
             $"{ScanMemory.BytesPerMember + ScanMemory.OfString(firstName)}.");
         Assert.True(perMember >= ScanMemory.OfString(firstName), "The count of the name is too high: it is not what is kept.");
+
+        double Kept()
+        {
+            var without = Settled();
+            var scan = ScanOf(bytes);
+            var with = Settled();
+            Assert.Equal(firstName, scan.Members[0].Name);
+            GC.KeepAlive(scan);
+            return (with - without) / (double)members;
+        }
     }
 }

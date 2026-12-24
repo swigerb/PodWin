@@ -132,7 +132,6 @@ public sealed class VersionPinContractTests
                 $@"behaves as {escaped} did", 1, behavior),
             new("tests/PodWin.Core.Tests/SandboxNetworkTextsFollowTheSwitchTests.cs",
                 $@"legacy text for {escaped}", 1, behavior),
-            new("tools/Test-Startup.AgentSandboxes.ps1", $@"for the {escaped} layout", 1, behavior),
         ];
     }
 

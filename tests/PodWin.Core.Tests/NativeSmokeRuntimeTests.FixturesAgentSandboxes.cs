@@ -939,9 +939,8 @@ public sealed partial class NativeSmokeRuntimeTests
         // Only the scenario that runs at the smallest window requires the read-to-end gate: -HumanTrialBusy answers the same
         // requests in a window of the normal size, where the text fits at 100%. The agent's first request opens its dialog
         // while PodWin starts, and the title bar has no drag region under a dialog, so that resize does not measure it.
-        var startup = SourceTree.Read(@"tools\Test-Startup.ps1").ReplaceLineEndings("\n");
-        Assert.Contains("        Assert-AgentOperationConsentJourney -SmallestWindow\n", startup, StringComparison.Ordinal);
-        Assert.Contains("    if ($AgentOperationConsent) { Set-MinimumWindow -UnderDialog }\n", startup, StringComparison.Ordinal);
+        Assert.Contains("        Assert-AgentOperationConsentJourney -SmallestWindow\n", harness, StringComparison.Ordinal);
+        Assert.Contains("    if ($AgentOperationConsent) { Set-MinimumWindow -UnderDialog }\n", harness, StringComparison.Ordinal);
         Assert.Contains("        Assert-AgentOperationConsentJourney\n", FunctionBody(harness, "function Connect-HumanSandboxTrialImages("),
             StringComparison.Ordinal);
         AssertOrdered(FunctionBody(harness, "function Set-MinimumWindow {"),
