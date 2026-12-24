@@ -120,6 +120,12 @@ public sealed partial class ImageTagViewModel(
     public void PrimaryHoldEnded() => OnPropertyChanged(nameof(CanPrimary));
 
     /// <summary>
+    /// The guard of the first button. The dialog tells it when a pointer presses that button, and asks it before a click acts, so
+    /// that the second click of a double click does not confirm the next step also when this thread handles it after the hold.
+    /// </summary>
+    public StepGuard Guard => guard;
+
+    /// <summary>
     /// Whether Enter presses the first button. In the step that asks for the name it reviews the name, as a person expects, and
     /// it never closes the dialog and loses what was typed. In the consent, and while nothing can be reviewed, Cancel is the
     /// default.
