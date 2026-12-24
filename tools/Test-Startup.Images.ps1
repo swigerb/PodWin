@@ -354,7 +354,7 @@ function Assert-ImageTagJourney {
     if ($box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -cne $alias) {
         throw 'Back from the review did not keep the name that was typed.'
     }
-    if (Visible-Name $consentTitle) { throw 'Back from the review left the consent on screen.' }
+    $null = Wait-ForUi { -not (Visible-Name $consentTitle) } 'the consent to leave the screen after Back'
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id 'ContentScrollViewer') } 'the local tag dialog to close after Back'
     Assert-ImageTagMutationDelta $before 0 'back'
