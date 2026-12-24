@@ -69,6 +69,32 @@ public static class VolumeMutationPlanner
         return new(VolumeMutationKind.Prune, inventory.Session, preview, blocked);
     }
 
+    /// <summary>
+    /// Checks one volume to create against the list that PodWin holds. An existing name is refused, never reused.
+    /// A name that differs only by case is refused too: a VHD volume's disk is a file named after it, and Windows
+    /// treats the two names as one file.
+    /// </summary>
+    public static VolumeCreatePlan PlanCreate(
+        VolumeInventory inventory, VolumeCreateRequest request, RuntimeCapabilityContext capabilities)
+    {
+        ValidateInventory(inventory);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(capabilities);
+        List<ResourceCreateError> errors = [.. VolumeCreateValidator.Validate(request)];
+        if (errors.All(error => error.Code is not (ResourceCreateErrorCode.NameRequired or
+                ResourceCreateErrorCode.NameTooLong or ResourceCreateErrorCode.NameInvalidStart or
+                ResourceCreateErrorCode.NameInvalidCharacter)))
+        {
+            if (inventory.Items.Any(item => string.Equals(item.Volume.Name, request.Name, StringComparison.Ordinal)))
+                errors.Add(new(ResourceCreateErrorCode.NameExists));
+            else if (inventory.Items.Any(item =>
+                         string.Equals(item.Volume.Name, request.Name, StringComparison.OrdinalIgnoreCase)))
+                errors.Add(new(ResourceCreateErrorCode.NameExistsDifferingCase));
+        }
+
+        return new(inventory.Session, request, errors, ResourceCreationCapability.Evaluate(capabilities));
+    }
+
     internal static List<VolumeMutationBlock> CapabilityBlocks(RuntimeCapabilityContext capabilities)
     {
         List<VolumeMutationBlock> blocked = [];

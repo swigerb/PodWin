@@ -90,7 +90,7 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.DoesNotContain("Invoke-Button", network, StringComparison.Ordinal);
 
         var ownedJourney = FunctionBody(source, "function Assert-OwnedSessionJourney {");
-        Assert.Contains("$button.Current.Name -ceq 'Refresh networks of the owned session'",
+        Assert.Contains("$button.Current.Name -ceq 'Refresh networks of the PodWin session'",
             ownedJourney, StringComparison.Ordinal);
         Assert.Contains("^Snapshot · 2 of 2 networks · ", ownedJourney, StringComparison.Ordinal);
         Assert.Contains("^Snapshot · 0 of 2 networks · ", ownedJourney, StringComparison.Ordinal);

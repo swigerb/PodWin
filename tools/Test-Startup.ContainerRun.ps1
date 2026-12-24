@@ -211,41 +211,94 @@ function Get-ContainerRunRowLine([string] $LabelKey, [int] $Number, [string] $Te
     (Get-ResourceValue 'ContainerRunRowMessage') -f ((Get-ResourceValue $LabelKey) -f $Number), $Text
 }
 
+# Brings an element of the form into the visible part of the form, and returns it once it has stayed there. A request for the focus
+# is not enough: while the form is still scrolling to the row that was just added, the request leaves the element below the visible
+# part for good, and a wait that only looks never sees it come. The element is looked up again on each try, because a row can be
+# replaced while the form settles. A control that takes the focus has it when it returns, as when a person works in it.
+function Wait-ContainerRunFormElement([string] $Id, [string] $Description, [switch] $Enabled) {
+    $find = {
+        try {
+            $element = By-Id $Id
+            if ($element -and (-not $Enabled -or $element.Current.IsEnabled)) { $element }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    }
+    for ($attempt = 1; ; $attempt++) {
+        try { return Wait-InViewport $find $Description }
+        catch {
+            if ($attempt -ge 3 -or -not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    }
+}
+
+# A button of the scrolling part of the form: it is brought into view first, then invoked. Invoke-Button asks for the focus once and
+# then only waits, which is not enough there. The buttons below the form (Review and Cancel) don't scroll and use Invoke-Button.
+function Invoke-ContainerRunButton([string] $Id) {
+    $button = Wait-ContainerRunFormElement $Id "the $Id button in the form" -Enabled
+    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
+
+# What takes the keyboard in a control: the control itself, or for a number box the text box inside it. A number box is not
+# focusable, and UI Automation reports its text box as the focused element. Nothing when no part can take the focus.
+function Get-ContainerRunFocusTarget($Element) {
+    if ($Element.Current.IsKeyboardFocusable) { return $Element }
+    $edit = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)
+    $part = $Element.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $edit)
+    if ($part -and $part.Current.IsKeyboardFocusable) { return $part }
+}
+
 # Like a person, works in the focused box, so the form scrolls to keep that box's message in view.
 function Set-ContainerRunField([string] $Id, [string] $Text) {
-    $box = Wait-ForUi { By-Id $Id } "the $Id box"
-    $box.SetFocus()
+    $box = Wait-ContainerRunFormElement $Id "the $Id box"
     $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Text)
 }
 
+# The same for a number box, which gets its focus through its text box. The value goes in through the number box, as the number
+# of a spin box, so that it is a number when it arrives.
 function Set-ContainerRunNumber([string] $Id, [int] $Number) {
-    $box = Wait-ForUi { By-Id $Id } "the $Id box"
-    $box.SetFocus()
+    $box = Wait-ContainerRunFormElement $Id "the $Id box"
+    $target = Get-ContainerRunFocusTarget $box
+    if (-not $target) { throw "The $Id box has no part that can take the keyboard focus." }
+    $target.SetFocus()
     $box.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue($Number)
 }
 
+# A box that is replaced while the form settles has no value to read. That is nothing, like a box that is not there yet.
 function Get-ContainerRunField([string] $Id) {
     $box = Wait-ForUi { By-Id $Id } "the $Id box"
-    $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+    try { $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
 }
 
 function Get-ContainerRunNumber([string] $Id) {
     $box = Wait-ForUi { By-Id $Id } "the $Id box"
-    [int] $box.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).Current.Value
+    try { [int] $box.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).Current.Value }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
 }
 
 function Test-ContainerRunToggle([string] $Id, [bool] $On) {
     $box = Wait-ForUi { By-Id $Id } "the $Id check box"
     $wanted = if ($On) { [System.Windows.Automation.ToggleState]::On } else { [System.Windows.Automation.ToggleState]::Off }
-    $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq $wanted
+    try { $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq $wanted }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        $false
+    }
 }
 
 function Set-ContainerRunToggle([string] $Id, [bool] $On) {
-    $box = Wait-ForUi { By-Id $Id } "the $Id check box"
+    $box = Wait-ContainerRunFormElement $Id "the $Id check box"
     $toggle = $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
     $wanted = if ($On) { [System.Windows.Automation.ToggleState]::On } else { [System.Windows.Automation.ToggleState]::Off }
     if ($toggle.Current.ToggleState -ne $wanted) { $toggle.Toggle() }
-    $null = Wait-ForUi { $toggle.Current.ToggleState -eq $wanted } "$Id to be $wanted"
+    $null = Wait-ForUi { Test-ContainerRunToggle $Id $On } "$Id to be $wanted"
 }
 
 function Get-ContainerRunGroupPattern([string] $Id) {
@@ -283,8 +336,7 @@ function Find-ContainerRunListItem([string] $Name) {
 
 # Opens a list and chooses one item by its name. A popup that closes before the item is found is opened again.
 function Select-ContainerRunListItem([string] $Id, [string] $Name) {
-    $list = Wait-ForUi { By-Id $Id } "the $Id list"
-    $list.SetFocus()
+    $list = Wait-ContainerRunFormElement $Id "the $Id list"
     $expand = $list.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
     $item = $null
     for ($attempt = 1; $attempt -le 3 -and -not $item; $attempt++) {
@@ -293,15 +345,27 @@ function Select-ContainerRunListItem([string] $Id, [string] $Name) {
     }
     if (-not $item) { throw "The $Id list did not offer '$Name'." }
     $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    # The list is looked up again, because the form may replace it while the popup closes.
     $null = Wait-ForUi {
-        $expand.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Collapsed
+        try {
+            $current = By-Id $Id
+            $current -and $current.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Current.ExpandCollapseState -eq
+                [System.Windows.Automation.ExpandCollapseState]::Collapsed
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
     } "the $Id list to close after choosing '$Name'"
 }
 
-# A note that stays on the form says what it should, and is brought into view to be read.
+# A note that stays on the form says what it should, and is brought into view to be read. A note whose text has just changed is read
+# until it says what it should, and is looked up again each time, because the form may replace it while it settles.
 function Assert-ContainerRunNote([string] $Id, [string] $Text, [string] $What) {
-    $note = Wait-InViewport { By-Id $Id } $What -PreserveFocus
-    if ($note.Current.Name -cne $Text) { throw "$What said '$($note.Current.Name)' instead of '$Text'." }
+    $null = Wait-InViewport { By-Id $Id } $What -PreserveFocus
+    if (-not (Wait-ForUiOptional { Test-ContainerRunText $Id $Text } 5000)) {
+        $note = By-Id $Id
+        throw "$What said '$(if ($note) { $note.Current.Name })' instead of '$Text'."
+    }
 }
 
 # One refusal, as a person meets it: the field says what is wrong beside itself, the same words stand next to Review, and
@@ -354,11 +418,21 @@ function Test-ContainerRunFocusWithin([string] $Id) {
 }
 
 # A hidden value is typed in a password box, which UI Automation can't fill in, so it goes in with the keyboard. The focus has
-# to be in the box first, or the text would land in another field.
+# to be in the box first, or the text would land in another field. The box is looked up again on each try, because the text box of
+# the row is replaced by the password box when the value starts hidden, and the focus is asked for again until it is there.
 function Send-ContainerRunHiddenValue([string] $Id, [string] $Secret) {
-    $box = Wait-ForUi { $element = By-Id $Id; if ($element -and $element.Current.IsPassword) { $element } } "the hidden value box $Id"
-    $box.SetFocus()
-    $null = Wait-ForUi { Test-ContainerRunFocusedId $Id } "the focus in the hidden value box $Id"
+    $null = Wait-ForUi {
+        try {
+            $element = By-Id $Id
+            if ($element -and $element.Current.IsPassword -and $element.Current.IsKeyboardFocusable) {
+                $element.SetFocus()
+                Test-ContainerRunFocusedId $Id
+            }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    } "the focus in the hidden value box $Id"
     Send-Text $Secret
 }
 
@@ -473,20 +547,22 @@ function Assert-ContainerRunFormGroups($Form, [int] $Baseline) {
         throw 'Add a port was enabled before the first port was published.'
     }
     Set-ContainerRunPort 8085
-    Invoke-Button 'ContainerRunAddPort'
+    Invoke-ContainerRunButton 'ContainerRunAddPort'
     # The keyboard goes to a new row's first input, and never to its Remove button. Removing a row passes the keyboard to the
     # row that took its place, else to the row before it, else to Add a port.
     $null = Wait-ForUi { Test-ContainerRunFocusWithin (Get-ContainerRunRowId 'PortHost' 1) } 'the focus in the host port of the new port row'
-    Invoke-Button 'ContainerRunAddPort'
+    Invoke-ContainerRunButton 'ContainerRunAddPort'
     $null = Wait-ForUi { Test-ContainerRunFocusWithin (Get-ContainerRunRowId 'PortHost' 2) } 'the focus in the host port of the second new port row'
-    Invoke-Button (Get-ContainerRunRowId 'PortRemove' 2)
+    Invoke-ContainerRunButton (Get-ContainerRunRowId 'PortRemove' 2)
     $null = Wait-ForUi { Test-ContainerRunFocusWithin (Get-ContainerRunRowId 'PortHost' 1) } 'the focus in the row before the port row that was removed'
-    Invoke-Button 'ContainerRunAddPort'
-    Invoke-Button (Get-ContainerRunRowId 'PortRemove' 1)
+    Invoke-ContainerRunButton 'ContainerRunAddPort'
+    $null = Wait-ForUi { Test-ContainerRunFocusWithin (Get-ContainerRunRowId 'PortHost' 2) } 'the focus in the host port of the port row that was added after a removal'
+    Invoke-ContainerRunButton (Get-ContainerRunRowId 'PortRemove' 1)
     $null = Wait-ForUi { Test-ContainerRunFocusWithin (Get-ContainerRunRowId 'PortHost' 1) } 'the focus in the port row that took the place of the one that was removed'
-    Invoke-Button (Get-ContainerRunRowId 'PortRemove' 1)
+    $null = Wait-ForUi { -not (By-Id (Get-ContainerRunRowId 'PortHost' 2)) } 'the second port row to be gone after the first one was removed'
+    Invoke-ContainerRunButton (Get-ContainerRunRowId 'PortRemove' 1)
     $null = Wait-ForUi { Test-ContainerRunFocusedId 'ContainerRunAddPort' } 'the focus on Add a port after the last port row was removed'
-    Invoke-Button 'ContainerRunAddPort'
+    Invoke-ContainerRunButton 'ContainerRunAddPort'
     $null = Wait-ForUi { Test-ContainerRunFocusWithin (Get-ContainerRunRowId 'PortHost' 1) } 'the focus in the host port of the port row that was added again'
     Set-ContainerRunNumber (Get-ContainerRunRowId 'PortContainer' 1) 8086
     Set-ContainerRunNumber (Get-ContainerRunRowId 'PortHost' 1) 8090
@@ -505,7 +581,7 @@ function Assert-ContainerRunFormGroups($Form, [int] $Baseline) {
 
     # Environment values: a name that is not one, then a plain value and a hidden one.
     Open-ContainerRunGroup 'ContainerRunGroupEnvironment'
-    Invoke-Button 'ContainerRunAddEnvironment'
+    Invoke-ContainerRunButton 'ContainerRunAddEnvironment'
     $null = Wait-ForUi { Test-ContainerRunFocusWithin (Get-ContainerRunRowId 'EnvName' 1) } 'the focus in the name of the new environment value'
     Set-ContainerRunField (Get-ContainerRunRowId 'EnvName' 1) '1BAD'
     $badName = Get-ResourceValue 'ContainerRunErrorEnvironmentNameInvalid'
@@ -518,7 +594,12 @@ function Assert-ContainerRunFormGroups($Form, [int] $Baseline) {
     # A box that does not keep the character can't be typed into, which leaves the checks of the form alone.
     $ctrlZValue = 'smoke' + [char] 0x1A + 'tail'
     Set-ContainerRunField (Get-ContainerRunRowId 'EnvValue' 1) $ctrlZValue
-    if ((Get-ContainerRunField (Get-ContainerRunRowId 'EnvValue' 1)) -ceq $ctrlZValue) {
+    # A box that was just replaced reads as nothing. That is not an answer, so wait for a value.
+    $kept = (Wait-ForUi {
+        $value = Get-ContainerRunField (Get-ContainerRunRowId 'EnvValue' 1)
+        if ($null -ne $value) { [pscustomobject]@{ Value = $value } }
+    } 'the first environment value to be readable').Value
+    if ($kept -ceq $ctrlZValue) {
         $ctrlZ = Get-ResourceValue 'ContainerRunErrorEnvironmentValueControlZ'
         $ctrlZLine = Get-ContainerRunRowLine 'ContainerRunRowLabelEnvironment' 1 $ctrlZ
         Assert-ContainerRunRefusal (Get-ContainerRunRowId 'EnvValueError' 1) $ctrlZ $ctrlZLine 'the environment value with Ctrl+Z'
@@ -529,7 +610,8 @@ function Assert-ContainerRunFormGroups($Form, [int] $Baseline) {
         Write-Host 'NOTE: the environment value box does not keep a Ctrl+Z character, so its refusal was not checked in the window.'
         Set-ContainerRunField (Get-ContainerRunRowId 'EnvValue' 1) 'smoke'
     }
-    Invoke-Button 'ContainerRunAddEnvironment'
+    Invoke-ContainerRunButton 'ContainerRunAddEnvironment'
+    $null = Wait-ForUi { Test-ContainerRunFocusWithin (Get-ContainerRunRowId 'EnvName' 2) } 'the focus in the name of the second new environment value'
     Set-ContainerRunField (Get-ContainerRunRowId 'EnvName' 2) 'API_TOKEN'
     $null = Wait-ForUi { Test-ContainerRunToggle (Get-ContainerRunRowId 'EnvHidden' 2) $true } 'the value of API_TOKEN to start hidden'
     Send-ContainerRunHiddenValue (Get-ContainerRunRowId 'EnvValue' 2) $secret
@@ -537,9 +619,9 @@ function Assert-ContainerRunFormGroups($Form, [int] $Baseline) {
 
     # Folders and volumes: a folder starts read-only, and a folder that does not exist is refused.
     Open-ContainerRunGroup 'ContainerRunGroupMounts'
-    Invoke-Button 'ContainerRunAddFolder'
+    Invoke-ContainerRunButton 'ContainerRunAddFolder'
     $null = Wait-ForUi { Test-ContainerRunFocusWithin (Get-ContainerRunRowId 'MountSource' 1) } 'the focus in the folder of the new folder row'
-    Invoke-Button (Get-ContainerRunRowId 'MountBrowse' 1)
+    Invoke-ContainerRunButton (Get-ContainerRunRowId 'MountBrowse' 1)
     $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'MountSource' 1)) -ceq 'C:\SmokeData' } 'the folder that the picker chose'
     if (-not (Test-ContainerRunToggle (Get-ContainerRunRowId 'MountReadOnly' 1) $true)) { throw 'A new folder was not read-only.' }
     Set-ContainerRunField (Get-ContainerRunRowId 'MountTarget' 1) '/data'
@@ -558,7 +640,7 @@ function Assert-ContainerRunFormGroups($Form, [int] $Baseline) {
     Set-ContainerRunField (Get-ContainerRunRowId 'MountSource' 1) 'C:\SMOKED~1'
     Assert-ContainerRunFixed (Get-ContainerRunRowId 'MountSourceError' 1) $unplaced $unplacedLine 'the folder that Windows cannot place'
     Set-ContainerRunToggle (Get-ContainerRunRowId 'MountReadOnly' 1) $false
-    Invoke-Button 'ContainerRunAddVolume'
+    Invoke-ContainerRunButton 'ContainerRunAddVolume'
     $null = Wait-ForUi { Test-ContainerRunFocusWithin (Get-ContainerRunRowId 'MountSource' 2) } 'the focus in the volume list of the new volume row'
     Select-ContainerRunListItem (Get-ContainerRunRowId 'MountSource' 2) 'smoke-volume'
     Set-ContainerRunField (Get-ContainerRunRowId 'MountTarget' 2) '/vol'
@@ -578,14 +660,14 @@ function Assert-ContainerRunFormGroups($Form, [int] $Baseline) {
     # One preset. The result of saving it comes into view, because it appears below its buttons.
     Open-ContainerRunGroup 'ContainerRunGroupPresets'
     Set-ContainerRunField 'ContainerRunPresetName' 'smoke-preset'
-    Invoke-Button 'ContainerRunPresetSave'
+    Invoke-ContainerRunButton 'ContainerRunPresetSave'
     $saved = (Get-ResourceValue 'ContainerRunPresetSaved') -f 'smoke-preset'
     $null = Wait-ForUi { Test-ContainerRunText 'ContainerRunPresetMessage' $saved } 'the message that the preset was saved'
     Save-DetailsScreenshot 'container-run-form-groups'
 
     # Applying the preset in this same form must not bring the hidden value back. The preset left it out, so Review goes off
     # and the message names the value until it is typed again.
-    Invoke-Button 'ContainerRunPresetApply'
+    Invoke-ContainerRunButton 'ContainerRunPresetApply'
     $needed = Get-ContainerRunRowLine 'ContainerRunRowLabelEnvironment' 2 ((Get-ResourceValue 'ContainerRunErrorEnvironmentValueRequired') -f 'API_TOKEN')
     $null = Wait-ForUi { Test-ContainerRunText 'ContainerRunReviewHint' $needed } 'the message that the hidden value is needed again after Apply in the same form'
     $null = Wait-ForUi { $review = By-Id 'ContainerRunReview'; if ($review -and -not $review.Current.IsEnabled) { $review } } 'Review disabled after Apply in the same form'
@@ -611,7 +693,7 @@ function Assert-ContainerRunFormPreset($Form, [int] $Baseline) {
     Initialize-ContainerRunForm $Form $name
     Open-ContainerRunGroup 'ContainerRunGroupPresets'
     Select-ContainerRunListItem 'ContainerRunPresetPick' 'smoke-preset'
-    Invoke-Button 'ContainerRunPresetApply'
+    Invoke-ContainerRunButton 'ContainerRunPresetApply'
     $applied = (Get-ResourceValue 'ContainerRunPresetApplied') -f 'smoke-preset'
     $null = Wait-ForUi { Test-ContainerRunText 'ContainerRunPresetMessage' $applied } 'the message that the preset was applied'
     $null = Wait-ForUi { (Get-ContainerRunField 'ContainerRunWorkingDirectory') -ceq '/app' } 'the working directory of the preset'
@@ -652,9 +734,9 @@ function Assert-ContainerRunFormMinimum($Form, [int] $Baseline) {
         Open-ContainerRunGroup $id
     }
     Set-ContainerRunPort 8085
-    Invoke-Button 'ContainerRunAddPort'
-    Invoke-Button 'ContainerRunAddEnvironment'
-    Invoke-Button 'ContainerRunAddFolder'
+    Invoke-ContainerRunButton 'ContainerRunAddPort'
+    Invoke-ContainerRunButton 'ContainerRunAddEnvironment'
+    Invoke-ContainerRunButton 'ContainerRunAddFolder'
     Set-ContainerRunField 'ContainerRunName' ''
     $needsName = Get-ResourceValue 'ContainerRunErrorNameRequired'
     $null = Wait-ForUi { Test-ContainerRunText 'ContainerRunReviewHint' $needsName } 'the reason that Review is off at the minimum window size'

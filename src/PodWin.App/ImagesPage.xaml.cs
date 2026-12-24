@@ -24,6 +24,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
     private readonly ImagesControlsCapState imagesControlsCap = new();
     private readonly InventoryRows rows;
     public ImagesViewModel ViewModel { get; private set; } = null!;
+    public SessionSwitchViewModel SessionSwitch { get; private set; } = null!;
     public bool ShowsImagePull { get; private set; }
     public bool ShowsImageLoad { get; private set; }
     public static bool Both(bool first, bool second) => first && second;
@@ -79,6 +80,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         ShowsImagePull = pages.ChannelCapabilities.ShowsImagePull;
         ShowsImageLoad = pages.ChannelCapabilities.ShowsImageLoad;
         ViewModel = pages.Main.Images;
+        SessionSwitch = pages.SessionSwitch;
         ViewModel.PropertyChanged += Images_PropertyChanged;
         ViewModel.Pull.PropertyChanged += Pull_PropertyChanged;
         uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
@@ -162,6 +164,40 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
     }
 
     private void EmptyStateConnect_Click(object sender, RoutedEventArgs e) => pages.ConnectOrOpenSession();
+
+    private void SessionSwitch_Click(object sender, RoutedEventArgs e) => RequestSessionSwitchAction();
+
+    // One label and one command for the bar and the Pull dialog: the switch when it is offered, otherwise the
+    // session controls, which already carry the text and action for that case.
+    private void RequestSessionSwitchAction()
+    {
+        pullFocus.Cancel();
+        if (SessionSwitch.Action == SessionSwitchAction.Switch)
+            pages.SwitchToPodWinSession();
+        else
+            pages.OpenSessionControls();
+    }
+
+    // Load and Run need the PodWin session. While the connection can't serve them, one dialog says why, names the real
+    // cause, and offers the same action as the bar and the Pull dialog. Cancel is the default and changes nothing. True
+    // means that the person chose the action, which moves focus itself, so the caller must not restore it.
+    private async Task<bool> ExplainSessionNeedAsync(string titleKey)
+    {
+        try
+        {
+            var chosen = await ContentDialogPresenter.ConfirmAsync(
+                XamlRoot, SessionConsentText.SessionNeeded(pages.Strings, titleKey, SessionSwitch),
+                pages.AppLifetimeToken,
+                dialog => AutomationProperties.SetAutomationId(dialog, "SessionNeededDialog"));
+            if (chosen)
+                RequestSessionSwitchAction();
+            return chosen;
+        }
+        catch (OperationCanceledException) when (pages.AppLifetimeToken.IsCancellationRequested)
+        {
+            return true;
+        }
+    }
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await ExecuteAsync();
 
     private async void Outcome_RefreshRequested(object? sender, EventArgs e)
@@ -184,6 +220,12 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             return;
         var lifetime = pages.AppLifetimeToken;
         pullFocus.Cancel();
+        if (SessionSwitch.Need != SessionNeed.None)
+        {
+            if (!await ExplainSessionNeedAsync("SessionNeedLoadTitle"))
+                FocusRestorer.Restore(pullFocus, ImagesLoadOpenButton);
+            return;
+        }
         var timer = DispatcherQueue.CreateTimer();
         timer.Interval = TimeSpan.FromMilliseconds(200);
         timer.Tick += (_, _) => ViewModel.Load.UpdateProgress();
@@ -258,7 +300,11 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         var focus = ImagesPullOpenButton.FocusState;
         ImagesPullOpenButton.Style = style;
         if (focus != FocusState.Unfocused)
+        {
+            // The same state again, which may be a keyboard or pointer one: the app's own move, not a person's.
+            using var moving = AppFocus.Moving();
             ImagesPullOpenButton.Focus(focus);
+        }
     }
 
     // Replacing ItemsSource can clear the native selection; the view model decides what survives.
@@ -377,6 +423,11 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         try
         {
             ImagesActionStatus.Text = "";
+            if (SessionSwitch.Need != SessionNeed.None)
+            {
+                await ExplainSessionNeedAsync("SessionNeedRunTitle");
+                return;
+            }
             var model = pages.CreateContainerRunViewModel(row);
             ContainerRunDialog? dialog = null;
             await ContentDialogPresenter.ShowOwnedAsync(XamlRoot, () => dialog = new ContainerRunDialog(model) { RequestedTheme = ActualTheme },
@@ -641,7 +692,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             // Three local reads, so the dialog opens complete: the catalog, the saved lists and the policy.
             await picker.LoadAsync(lifetime);
             var shown = await ContentDialogPresenter.ShowOwnedAsync(XamlRoot,
-                () => dialog = new ImagePullDialog(ViewModel.Pull, picker) { RequestedTheme = ActualTheme },
+                () => dialog = new ImagePullDialog(ViewModel.Pull, picker, SessionSwitch) { RequestedTheme = ActualTheme },
                 prepare: opened => opened.FitToWindow(), lifetime);
             if (shown && dialog is { Accepted: true })
             {
@@ -660,8 +711,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         }
         if (dialog is { OpenSessionControlsRequested: true })
         {
-            pullFocus.Cancel();
-            pages.OpenSessionControls();
+            RequestSessionSwitchAction();
             return;
         }
         // Dismissed, declined, finished or failed: the launcher is where the user started, but it

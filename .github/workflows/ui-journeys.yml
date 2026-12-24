@@ -43,6 +43,7 @@ jobs:
             'default', '-Maximize', '-MinimumSize', '-LargeInventory', '-LargeInventory -MinimumSize'
             '-PrerequisiteRetry', '-UnknownArchitecture', '-DialogGeometry', '-MissingGuide', '-ConsentPreview'
             '-OwnedSession', '-OwnedStartFailure', '-EmptyPicker', '-EmptyPicker -Language de-DE'
+            '-EmptyPicker -OwnedSession', '-SessionSwitch', '-LateTermination', '-LongSessionName', '-RetainedReusableClose'
             '-SandboxDestinations', '-RetainedStorage', '-CommandPalette -RightToLeft', '-AccessKeyTips'
             '-ImagePicker', '-ImagePicker -MinimumSize', '-ImagePull', '-ImagePull -PseudoLocale'
             '-ImageLoad', '-ImageLoad -MinimumSize', '-ImageLoad -PseudoLocale', '-ImageTag', '-ImageTag -MinimumSize'
@@ -65,7 +66,7 @@ jobs:
               throw "'$scenario' is not a scenario."
             }
           }
-          $size = 9
+          $size = 10
           $jobs = foreach ($mode in $modes) {
             for ($start = 0; $start -lt $scenarios.Count; $start += $size) {
               $part = $scenarios[$start..([Math]::Min($start + $size, $scenarios.Count) - 1)]
