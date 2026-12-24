@@ -760,9 +760,9 @@ In **Images**, select **Load archive…** and pick one trusted local ``.tar``, `
    the file is on an image in your list, under any of its spellings, the dialog says that the
    tag will point to the loaded image. If the image is for another type of PC, such as arm64
    on an x64 PC, it says that PodWin can store the image but that it cannot run on this PC.
-   Select **Load** to agree, or **Cancel**. If a
-   drive does not have the space, or Windows cannot say how much is free, **Load** stays off
-   and the line above the buttons says why. PodWin never guesses.
+   Select **Load** to agree, or **Cancel**. If a drive does not have the space, or Windows
+   cannot say how much is free, **Load** stays off and the line above the buttons says why.
+   PodWin never guesses.
 
 If PodWin does not load the file, the dialog says why, in words of its own, and **Choose
 another file** asks for another one. The one text that comes from the file is the list of
