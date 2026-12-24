@@ -75,8 +75,9 @@ public sealed class ReadmeContractTests
         Assert.Equal(callers.Length, oneClickStopLabels.Length);
     }
 
-    // The setup card offers Create session first. Its one consent creates the session, checks it and connects. If the
-    // card stays open, it offers Check state, then Connect. Pull image… appears only after the connection.
+    // The setup card offers Create session first. Its one consent creates the session, checks it and connects. If a
+    // step fails, the card keeps the session and offers one action: Check & connect after step 2, Connect after step 3.
+    // Pull image… appears only after the connection.
     [Fact]
     public void GetStartedNamesTheAppsRealButtonsInTheOrderYouPressThem()
     {
@@ -86,8 +87,8 @@ public sealed class ReadmeContractTests
             Bold(CardButton(FirstRunSessionSetupState.None, FirstRunSetupAction.Create)),
             Bold(Label("SessionSetupDialog.PrimaryButtonText")),
             Bold(Label("SessionLaunchCreateConnectConfirm")),
-            Bold(CardButton(FirstRunSessionSetupState.Started, FirstRunSetupAction.CheckState)),
-            Bold(CardButton(FirstRunSessionSetupState.Running, FirstRunSetupAction.Connect)),
+            Bold(CardButton(FirstRunSessionSetupState.VerifyFailed, FirstRunSetupAction.CheckAndConnect)),
+            Bold(CardButton(FirstRunSessionSetupState.ReadFailed, FirstRunSetupAction.Connect)),
             Bold(Label("ImagesPullOpenIdleLabel")),
             Bold(Label("ImagePullDialog.PrimaryButtonText")),
             Bold(Label("ImagePullConfirmButton")),

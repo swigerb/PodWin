@@ -9,6 +9,8 @@ public sealed partial class AgentSandboxItemViewModel
     // Machine IDs use the full compact GUID so no two rows can collide; ShortId stays for visible text only.
     public static string KillAutomationId(Guid id) => "AgentSandboxKill_" + id.ToString("N");
 
+    public static string KillTagAutomationId(Guid id) => "AgentSandboxKillTag_" + id.ToString("N");
+
     public static string CopyIdAutomationId(Guid id) => "AgentSandboxCopyId_" + id.ToString("N");
 
     public static string CopyContainerIdAutomationId(Guid id) => "AgentSandboxCopyContainerId_" + id.ToString("N");

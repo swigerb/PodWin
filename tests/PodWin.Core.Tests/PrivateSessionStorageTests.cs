@@ -968,11 +968,16 @@ public sealed class PrivateSessionStorageTests
             @"src/PodWin.Core/ContainerCopy/ContainerFileDownloader.cs|Directory.Move",
             @"src/PodWin.Core/ContainerCopy/ContainerFileDownloader.cs|File.Move",
             @"src/PodWin.Core/ContainerCopy/ContainerFileDownloader.cs|File.Move",
+            // The private file of environment values: PodWin deletes it after the command, and at startup if one was left.
+            @"src/PodWin.Core/RunEnvironmentFiles.cs|File.Delete",
             @"src/PodWin.Presentation/ImageShortListsStore.cs|File.Delete",
             @"src/PodWin.Presentation/LegacySettingsMigration.cs|File.Delete",
             @"src/PodWin.Presentation/LegacySettingsMigration.cs|File.Move",
             @"src/PodWin.Presentation/LocalDiagnostics.cs|File.Move",
             @"src/PodWin.Presentation/LocalDiagnostics.cs|File.Move",
+            // The presets file: the staging file is removed after a save, and a file that PodWin can't read is moved aside, never deleted.
+            @"src/PodWin.Presentation/RunPresetStore.cs|File.Delete",
+            @"src/PodWin.Presentation/RunPresetStore.cs|File.Move",
             @"src/PodWin.Presentation/SettingsStore.cs|File.Delete",
             @"src/PodWin.Presentation/SettingsStore.cs|File.Move",
             @"src/PodWin.Presentation/SettingsStore.cs|File.Replace",

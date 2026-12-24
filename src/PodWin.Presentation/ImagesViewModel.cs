@@ -6,10 +6,11 @@ using PodWin.Core;
 
 namespace PodWin.Presentation;
 
-public sealed partial class ImagesViewModel : ObservableObject
+public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
 {
     private readonly IUiStrings strings;
     private readonly ContainersViewModel? inventory;
+    private readonly ImagePickerServices? picker;
     private ImageListItem[]? images;
     private IReadOnlyList<ImageSummary>? imageSnapshot;
     private IReadOnlyList<ContainerSummary>? containerSnapshot;
@@ -18,12 +19,14 @@ public sealed partial class ImagesViewModel : ObservableObject
     private RuntimeSession? mutationSession;
     private DateTimeOffset? capturedAt;
 
-    public ImagesViewModel(IUiStrings strings, ContainersViewModel? inventory = null, TimeProvider? timeProvider = null)
+    public ImagesViewModel(IUiStrings strings, ContainersViewModel? inventory = null, TimeProvider? timeProvider = null,
+        ImagePickerServices? picker = null)
     {
         this.strings = strings;
+        this.picker = picker;
         Outcome = new(strings, timeProvider is null ? null : timeProvider.GetUtcNow);
         Outcome.PropertyChanged += OnOutcomePropertyChanged;
-        Pull = new ImagePullViewModel(strings, Outcome);
+        Pull = new ImagePullViewModel(strings, Outcome, picker?.Lists);
         Pull.PropertyChanged += OnPullPropertyChanged;
         Load = new ImageLoadViewModel(strings, Outcome);
         Load.PropertyChanged += OnLoadPropertyChanged;
@@ -42,6 +45,15 @@ public sealed partial class ImagesViewModel : ObservableObject
     public OutcomeBannerViewModel Outcome { get; }
     public ImagePullViewModel Pull { get; }
     public ImageLoadViewModel Load { get; }
+
+    /// <summary>
+    /// The chooser of one opening of the Pull image dialog. It fills in <see cref="Pull"/>'s reference and nothing else, and
+    /// the page disposes it when the dialog closes. The app always gives the page its services.
+    /// </summary>
+    public ImagePickerViewModel CreatePicker() => picker is null
+        ? throw new InvalidOperationException("The images page has no picker services.")
+        : new ImagePickerViewModel(
+            strings, Pull, picker.Lists, picker.LoadCatalog, picker.ReadPolicy, picker.Host, registries: picker.Registries?.Invoke());
     public IReadOnlyList<ImageListItem>? InventoryItems => images;
 
     [ObservableProperty]
@@ -141,6 +153,12 @@ public sealed partial class ImagesViewModel : ObservableObject
     public bool IsToolbarStatusVisible => IsStatusVisible && !Pull.IsPulling && !Load.IsLoading;
     public bool IsPullInventoryStatusVisible => IsStatusVisible && Pull.IsPulling;
     public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
+
+    // What VoiceOrder needs to know about this page.
+    public bool IsTransferRunning => Pull.IsPulling || Load.IsLoading;
+    public bool IsListCurrent => InventoryState == ContainerInventoryState.Ready;
+    public bool IsListOutOfDate => InventoryState is ContainerInventoryState.Stale or ContainerInventoryState.Failed;
+    public bool IsReadLineShown => IsToolbarStatusVisible;
 
     // Shared by the Usage header tooltip and its keyboard-accessible information flyout.
     public string UsageNote => strings.GetString("ImagesUsageNote");

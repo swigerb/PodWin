@@ -281,7 +281,7 @@ public sealed class UserGuideTests
             (string?)scroll.Attribute("Visibility"));
         var status = Assert.Single(dialog.Descendants(), e => e.Name.LocalName == "TextBlock"
             && (string?)e.Attribute("Text") == "{x:Bind ViewModel.Status, Mode=OneWay}");
-        Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Polite", LiveRegionSource.Announces(status));
         var statusPanel = Assert.Single(dialog.Descendants(), e =>
             (string?)e.Attribute("AutomationProperties.AutomationId") == "UserGuideStatus");
         Assert.Equal("UserGuideStatus", (string?)statusPanel.Attribute(xaml + "Uid"));

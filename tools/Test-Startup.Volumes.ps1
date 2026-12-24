@@ -28,6 +28,60 @@
     Write-Host "PASS: $Theme Volume details header and all structured/redacted cards fit the dialog."
 }
 
+# The Options, Labels and Status data cards list their rows in an ItemsRepeater, which realizes a row only near the visible
+# part of the dialog's scroll viewer, and UI Automation has no element for a row that is not realized. At 900 x 640 and at
+# large text a card below the visible part has no row until a person scrolls to it. So the harness reads down the dialog
+# as a person does: to the heading of the card first, which is always there, and then to its row.
+function Get-VolumeDetailsCards {
+    @(
+        [pscustomobject]@{ Heading = 'VolumeDetailsOptions'; Value = 'VolumeDetailsOptionsValue_0'
+            Secret = 'synthetic-volume-option-secret'; What = 'volume options' }
+        [pscustomobject]@{ Heading = 'VolumeDetailsLabels'; Value = 'VolumeDetailsLabelsValue_0'
+            Secret = 'synthetic-volume-label-secret'; What = 'volume labels' }
+        [pscustomobject]@{ Heading = 'VolumeDetailsInspectStatus'; Value = 'VolumeDetailsInspectStatusValue_0'
+            Secret = 'synthetic-volume-status-secret'; What = 'volume status data' }
+    )
+}
+
+# What scrolls the details of a volume, or nothing when they fit the dialog.
+function Get-VolumeDetailsScroll {
+    $status = Wait-ForUi { By-Id 'VolumeDetailsStatus' } 'the volume details status line'
+    $viewer = @((Get-ViewportChain $status { By-Id 'VolumeDetailsStatus' } 'the volume details status line').Viewers) |
+        Select-Object -First 1
+    $scroll = $null
+    if ($viewer -and $viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+        $scroll.Current.VerticallyScrollable) { $scroll }
+}
+
+# Reads down the details from the top, a page at a time, until some of the element is on screen, and then puts all of it
+# in view. UI Automation has no rectangle for an element that is off screen, so there is no direction to scroll to
+# until a part of it shows.
+function Show-VolumeDetailsElement([string] $Id, [string] $Description) {
+    $scroll = Get-VolumeDetailsScroll
+    if ($scroll) {
+        $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+        $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+        while ([DateTime]::UtcNow -lt $deadline) {
+            Start-Sleep -Milliseconds 100
+            $element = By-Id $Id
+            if ($element -and -not $element.Current.IsOffscreen) { break }
+            if ($scroll.Current.VerticalScrollPercent -ge 99) { break }
+            $scroll.ScrollVertical([System.Windows.Automation.ScrollAmount]::LargeIncrement)
+        }
+    }
+    Wait-InViewport { By-Id $Id } $Description -PreserveFocus
+}
+
+function Show-VolumeDetailsValue([string] $HeadingId, [string] $ValueId, [string] $Description) {
+    $null = Show-VolumeDetailsElement $HeadingId "the $Description card"
+    Wait-InViewport { By-Id $ValueId } $Description -PreserveFocus
+}
+
+# The overview is the first card, and its rows are there only while it is in view.
+function Show-VolumeDetailsOverview {
+    Show-VolumeDetailsElement 'VolumeDetailsOverviewValue_Mountpoint' 'the structured volume mountpoint'
+}
+
 function Assert-VolumesJourney {
     Initialize-KeyboardInput
     Initialize-PointerInput
@@ -327,6 +381,8 @@ function Assert-VolumesJourney {
     if (By-Name 'synthetic-list-secret') { throw 'Volume list labels leaked through the inventory UI.' }
     Assert-Calls 3 $doubleClickTrace
     Save-DetailsScreenshot 'volumes-inventory'
+    Assert-InventoryRowSurvivesResize 'Volumes' 'VolumeInventoryHeader' 'VolumeInventory' 'VolumesRowActions_'
+    Assert-Calls 3 $doubleClickTrace
 
     try {
         Set-DialogAppearance 'Dark'
@@ -456,25 +512,8 @@ function Assert-VolumesJourney {
         Save-DetailsScreenshot 'volumes-pseudo-locale-details'
         Write-Host 'PASS: pseudo-locale Volume details header/badge fit and Close is visible.'
     }
-    $null = Wait-InViewport { By-Id 'VolumeDetailsOptions' } 'volume options card'
-    $optionsId = 'VolumeDetailsOptionsValue_0'
-    $null = Wait-InViewport { By-Id $optionsId } 'redacted volume options'
-    $null = Wait-InViewport { By-Id 'VolumeDetailsLabels' } 'volume labels card' -PreserveFocus
-    $labelsId = 'VolumeDetailsLabelsValue_0'
-    $null = Wait-InViewport { By-Id $labelsId } 'redacted volume labels' -PreserveFocus
-    $null = Wait-InViewport {
-        By-Id 'VolumeDetailsInspectStatus'
-    } 'volume status card' -PreserveFocus
-    $statusId = 'VolumeDetailsInspectStatusValue_0'
-    $null = Wait-InViewport { By-Id $statusId } 'redacted volume status data' -PreserveFocus
     $redactedValue = Get-ExpectedUiText (Get-ResourceValue 'SensitiveValueRedacted')
-    foreach ($elementId in @($optionsId, $labelsId, $statusId)) {
-        $null = Wait-InViewport { By-Id $elementId } "redacted volume $elementId" -PreserveFocus
-        $text = & $readVolumeValueById $elementId
-        if (-not $text.Contains($redactedValue)) { throw "Volume details did not redact '$elementId'." }
-        if ($text.Contains('synthetic-volume-')) { throw "Volume details leaked '$elementId'." }
-    }
-    $mountpoint = Wait-ForUi { By-Id 'VolumeDetailsOverviewValue_Mountpoint' } 'structured volume mountpoint'
+    $null = Show-VolumeDetailsOverview
     if ((& $readVolumeValueById 'VolumeDetailsOverviewValue_Mountpoint') -cne
         '/synthetic/volumes/smoke-volume') {
         throw 'Volume details did not expose the structured mountpoint value.'
@@ -483,18 +522,30 @@ function Assert-VolumesJourney {
     $inspectTrace += ',copy:volume-mountpoint'
     if (By-Name 'synthetic-list-secret') { throw 'The volume list label secret leaked in the details dialog.' }
     Assert-Calls 3 $inspectTrace
+    foreach ($card in Get-VolumeDetailsCards) {
+        $null = Show-VolumeDetailsValue $card.Heading $card.Value "redacted $($card.What)"
+        $text = & $readVolumeValueById $card.Value
+        if (-not $text.Contains($redactedValue)) { throw "Volume details did not redact '$($card.Value)'." }
+        if ($text.Contains('synthetic-volume-')) { throw "Volume details leaked '$($card.Value)'." }
+    }
     Assert-H2cVolumeDetailsLayout 'Dark'
     Save-DetailsScreenshot 'volume-details-redacted'
 
     Invoke-Button 'VolumeDetailsReveal'
-    $null = Wait-ForUi {
-        (& $readVolumeValueById 'VolumeDetailsOptionsValue_0').
-            Contains('synthetic-volume-option-secret') -and
-        (& $readVolumeValueById 'VolumeDetailsLabelsValue_0').
-            Contains('synthetic-volume-label-secret') -and
-        (& $readVolumeValueById 'VolumeDetailsInspectStatusValue_0').
-            Contains('synthetic-volume-status-secret')
-    } 'explicitly revealed volume values'
+    # Reveal is disabled by the press, and the page puts focus on the Options heading. That is checked first, before
+    # anything scrolls or reads: the looks below page through the dialog for seconds, and a check that waited behind them
+    # found focus on Delete (-Volumes at 100% text).
+    Assert-FocusedId 'VolumeDetailsOptions' 'volume details options after Reveal'
+    foreach ($card in Get-VolumeDetailsCards) {
+        $null = Show-VolumeDetailsValue $card.Heading $card.Value "revealed $($card.What)"
+        $null = Wait-ForUi {
+            (& $readVolumeValueById $card.Value).Contains($card.Secret)
+        } "explicitly revealed $($card.What)"
+    }
+    # The looks scroll the dialog. Where the focus is after them is measured only, so that a run says whether they moved it.
+    $focusAfterLooks = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }
+    Write-Host ('MEASURED: after the looks at the revealed values the focus is on [{0}].' -f
+        (Format-FocusedElementFailureDetails $focusAfterLooks))
     $null = Wait-ForUi {
         $button = By-Id 'VolumeDetailsReveal'
         if ($button -and -not $button.Current.IsEnabled -and
@@ -507,7 +558,6 @@ function Assert-VolumesJourney {
         Get-ExpectedUiText (Get-ResourceValue 'VolumeDetailsRevealed'))) {
         throw 'Volume details status did not reflect the revealed state.'
     }
-    Assert-FocusedId 'VolumeDetailsOptions' 'volume details options after Reveal'
     Assert-Calls 3 $inspectTrace
     Save-DetailsScreenshot 'volume-details-revealed'
     Close-Dialog 'Volume details' 'VolumesRowDetails_' -OpenerPrefix -GoneId 'VolumeDetailsStatus'
@@ -521,13 +571,11 @@ function Assert-VolumesJourney {
     Invoke-Button 'VolumesRowDetails_' -Prefix
     $reopenedInspectTrace = "$inspectTrace,gate:Inspect,info,volume-inspect"
     $null = Wait-ForUi { By-Id 'VolumeDetailsHeaderName' } 'reopened volume details'
-    foreach ($elementId in @(
-        'VolumeDetailsOptionsValue_0',
-        'VolumeDetailsLabelsValue_0',
-        'VolumeDetailsInspectStatusValue_0')) {
-        $text = Read-ElementText (Wait-ForUi { By-Id $elementId } "redacted reopened volume $elementId")
-        if (-not $text.Contains($redactedValue)) { throw "Reopened volume details did not redact '$elementId'." }
-        if ($text.Contains('synthetic-volume-')) { throw "Reopened volume details leaked '$elementId'." }
+    foreach ($card in Get-VolumeDetailsCards) {
+        $null = Show-VolumeDetailsValue $card.Heading $card.Value "redacted reopened $($card.What)"
+        $text = & $readVolumeValueById $card.Value
+        if (-not $text.Contains($redactedValue)) { throw "Reopened volume details did not redact '$($card.Value)'." }
+        if ($text.Contains('synthetic-volume-')) { throw "Reopened volume details leaked '$($card.Value)'." }
     }
     $null = Wait-ForUi {
         $button = By-Id 'VolumeDetailsReveal'
@@ -596,22 +644,403 @@ function Assert-VolumesJourney {
 
     $script:phase = 'volume Delete with a failed refresh'
     $volumeRead = 'volumes,containers,inspect'
+    # One listener serves the rest of the journey. The first read proves that it hears, then it records what the failed
+    # refresh does and what the refresh from the result does, and the check that ends the journey needs it too. It is
+    # always stopped.
+    Start-LiveRegionListener
+    try {
+        Invoke-Button 'VolumesReadInventory'
+        $rereadTrace = "$reconnectedTrace,gate:Inspect,info,$volumeRead"
+        Assert-Calls 6 $rereadTrace
+        # No result banner reports this read, so the count line says the new snapshot, once. A person waits for that.
+        Assert-VolumesSnapshotAnnouncedOnce 'the Volumes snapshot after the explicit read'
+        $readMark = Get-LiveRegionMark
+        $list = Wait-ForUi { By-Id 'VolumeInventory' } 'volume inventory before the confirmed Delete'
+        $target = Wait-ForUi { Find-RowByText $list 'smoke-volume' } 'the volume row before the confirmed Delete'
+        $actions = Find-DescendantByIdPrefix $target 'VolumesRowActions_'
+        $deleteId = $actions.Current.AutomationId.Replace('VolumesRowActions_', 'VolumesRowDelete_')
+        $actions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Invoke-Button $deleteId -Popup
+        $null = Wait-ForUi { Visible-Name $deleteTitle } 'the confirmed volume Delete dialog'
+        Invoke-Button 'PrimaryButton'
+        $failedRefreshTrace = "$rereadTrace,gate:VolumeRemove,info,$volumeRead,volume-remove,gate:Inspect,info,volumes-fail"
+        $deletedTrace = "$failedRefreshTrace,gate:Inspect,info,$volumeRead"
+        # The result says that the Delete worked and the list was not read again. The stale line and the count line say the
+        # same, so they stay silent, and the check waits out their pause before the button below can cancel it.
+        Assert-FailedRefreshRecovery 'VolumesOutcome' 'VolumesDeleteSucceeded' '' 'volume Delete' `
+            'volume-delete-refresh-failed' $failedRefreshTrace $deletedTrace 7 8 -AtMinimumSize `
+            -Framing (New-OutcomeFramingWithoutButtons) -BeforeRefresh {
+                Assert-VolumesResultSpeaksAlone 'the Volumes lines while the result reports the failed refresh' -Since $readMark
+            }
+        Assert-VolumesResultSpeaksAlone 'the Volumes lines after the result refreshed the list' -Since $readMark
+        if (Find-RowByText (Wait-ForUi { By-Id 'VolumeInventory' } 'volume inventory after the Delete') 'smoke-volume') {
+            throw 'The deleted volume is still listed after the refresh.'
+        }
+        Assert-VolumeCreateIsOffOutsideTheOwnedSession $deletedTrace 8
+        Connect-VolumesOwnedSession
+        $created = Get-VolumesCreateBaseline
+        Assert-VolumeCreateJourney $created.Trace $created.Reads
+        # The result of the last Create is open and reports its read. A filter is no read, so the count line says what it
+        # changed. The journey ends with this check, so that PodWin is closed while that line waits to be read: the check
+        # clears the filter, which changes the count once more (see Set-StatusLineChanged).
+        Assert-FilterCountAnnouncedOnce 'VolumesSearch' 'no-such-volume' 'VolumesInventoryCount' `
+            'the Volumes count that a filter changed while the result is open'
+    }
+    finally {
+        Stop-LiveRegionListener
+    }
+}
+
+# PodWin creates a volume only in the session that it created. UI smoke is not that session, so the button is off, and
+# the page says why in text that the keyboard and a screen reader reach, not only in a tooltip. Nothing is dispatched.
+function Assert-VolumeCreateIsOffOutsideTheOwnedSession([string] $Trace, [int] $Reads) {
+    $script:phase = 'Create volume is off in a session that PodWin did not create'
+    $reason = Get-VolumeCreateText 'VolumesCreateUnavailableOwner'
+    $null = Wait-ForUi { Test-VolumeCreateText 'VolumesCreateNotice' $reason } 'the reason that Create volume is off, as text on the page'
+    $create = Wait-ForUi { By-Id 'VolumesCreateButton' } 'the Create volume button in UI smoke'
+    if ($create.Current.IsEnabled) { throw 'Create volume was on in a session that PodWin did not create.' }
+    if ($create.Current.HelpText -cne $reason) {
+        throw "The help text of the off Create volume button was '$($create.Current.HelpText)'."
+    }
+    Save-DetailsScreenshot 'volume-create-owner-required'
+    Assert-Calls $Reads $Trace
+    Write-Host 'PASS: Create volume was off in UI smoke, which PodWin did not create, and the page said why; nothing was dispatched.'
+}
+
+# The session that PodWin creates is the only one in which Create volume works, so the harness makes it the way a person
+# does: it disconnects from UI smoke, then creates and connects that session, and opens the Volumes page again.
+function Connect-VolumesOwnedSession {
+    $script:phase = 'Create volume: the session that PodWin creates'
+    Open-SessionFlyout
+    Invoke-Button 'DisconnectButton'
+    $null = Wait-ForUi {
+        $empty = By-Name (Get-ExpectedUiText (Get-ResourceValue 'VolumesEmptyTitleNotConnected'))
+        if ($empty -and (By-Id 'VolumesConnectSession')) { $true }
+    } 'the disconnected Volumes page before PodWin creates its session'
+    Open-SessionFlyout
+    Invoke-Button 'CreateOwnedSessionButton'
+    Continue-DefaultSessionSetup 'Volumes journey create'
+    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $null = Wait-ForUi { Visible-Name $createTitle } 'Volumes journey create consent title'
+    Invoke-Button 'PrimaryButton'
+    Assert-RunningOwnedSessionFlyout 'Volumes journey owned session' 'Connected · PodWin session'
+    Close-SessionFlyout
+    (Wait-ForUi { By-Id 'NavigateVolumes' } 'Volumes navigation in the PodWin session').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $null = Wait-ForUi { By-Id 'VolumesReadInventory' } 'the not-read Volumes page of the PodWin session'
     Invoke-Button 'VolumesReadInventory'
-    $rereadTrace = "$reconnectedTrace,gate:Inspect,info,$volumeRead"
-    Assert-Calls 6 $rereadTrace
-    $list = Wait-ForUi { By-Id 'VolumeInventory' } 'volume inventory before the confirmed Delete'
-    $target = Wait-ForUi { Find-RowByText $list 'smoke-volume' } 'the volume row before the confirmed Delete'
-    $actions = Find-DescendantByIdPrefix $target 'VolumesRowActions_'
+}
+
+# Creating and connecting the session adds calls that this script doesn't spell out, so the Create journey counts from
+# what the page reports once the list of that session was read. NativeSmokeVolumeCreateTests pins every call after it.
+function Get-VolumesCreateBaseline {
+    $null = Wait-ForUi {
+        $create = By-Id 'VolumesCreateButton'
+        if ($create -and $create.Current.IsEnabled -and (By-Id 'VolumeInventory')) { $true }
+    } 'Create volume to turn on once the list of the PodWin session was read'
+    Start-Sleep -Milliseconds 1000
+    $title = Wait-ForUi { By-Id 'PageTitle' } 'the calls of the fake runtime'
+    $match = [regex]::Match(
+        $title.Current.ItemStatus,
+        '^NativeSmoke;Reads=(?<Reads>\d+);Trace=(?<Trace>.*);Theme=',
+        [Text.RegularExpressions.RegexOptions]::CultureInvariant)
+    if (-not $match.Success) { throw "Native smoke did not report its calls: $($title.Current.ItemStatus)" }
+    $baseline = [pscustomobject]@{
+        Reads = [int] $match.Groups['Reads'].Value
+        Trace = $match.Groups['Trace'].Value
+    }
+    foreach ($token in 'storage:create', 'owner:create', 'owner:start') {
+        if ($baseline.Trace.IndexOf($token, [StringComparison]::Ordinal) -lt 0) {
+            throw "The PodWin session was not created before the Create journey: $($baseline.Trace)"
+        }
+    }
+    if (-not $baseline.Trace.EndsWith(',gate:Inspect,info,volumes,containers,inspect', [StringComparison]::Ordinal)) {
+        throw "The last call before the Create journey was not the volume read of the PodWin session: $($baseline.Trace)"
+    }
+    Assert-Calls $baseline.Reads $baseline.Trace
+    $baseline
+}
+
+# Create volume. A person opens the form from the toolbar, so the harness does too. A form, a refusal and Cancel dispatch
+# nothing, and every command that is dispatched is dispatched once. The traces are the ones that the same services leave
+# on the same fake; NativeSmokeVolumeCreateTests pins every one of them.
+function Test-VolumeCreateText([string] $Id, [string] $Message) {
+    try {
+        $element = By-Id $Id
+        [bool] ($element -and $element.Current.Name -ceq $Message -and -not $element.Current.IsOffscreen)
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        $false
+    }
+}
+
+function Test-VolumeCreateReview([bool] $Enabled) {
+    try {
+        $review = By-Id 'VolumeCreateReview'
+        [bool] ($review -and $review.Current.IsEnabled -eq $Enabled)
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        $false
+    }
+}
+
+function Get-VolumeCreateText([string] $Key, [object[]] $Values = @()) {
+    $text = Get-ExpectedUiText (Get-ResourceValue $Key)
+    if ($Values.Count -gt 0) { $text -f $Values } else { $text }
+}
+
+function Open-VolumeCreateForm {
+    Invoke-Button 'VolumesCreateButton'
+    $null = Wait-ForUi { By-Id 'VolumeCreateDialog' } 'the Create volume form'
+    $needsName = Get-VolumeCreateText 'VolumeCreateErrorNameRequired'
+    $null = Wait-ForUi { Test-VolumeCreateText 'VolumeCreateReviewHint' $needsName } 'the reason that Review is disabled in a new Create volume form'
+    $null = Wait-ForUi { Test-VolumeCreateReview $false } 'Review disabled in a new Create volume form'
+}
+
+function Close-VolumeCreateForm {
+    Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
+    $null = Wait-ForUi { -not (By-Id 'VolumeCreateDialog') } 'Esc to close the Create volume form without effect'
+}
+
+function Set-VolumeCreateName([string] $Name) {
+    $box = Wait-ForUi { By-Id 'VolumeCreateName' } 'the volume name box'
+    $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Name)
+}
+
+function Select-VolumeCreateVhd([int] $Gigabytes) {
+    $vhd = Wait-ForUi { By-Id 'VolumeCreateTypeVhd' } 'the VHD volume type'
+    $vhd.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $size = Wait-ForUi { By-Id 'VolumeCreateSize' } 'the maximum size box'
+    $size.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue([double] $Gigabytes)
+}
+
+# One name, one message: the same text beside the field and next to Review, and Review stays off.
+function Assert-VolumeCreateNameMessage([string] $Name, [string] $Message, [string] $Label) {
+    Set-VolumeCreateName $Name
+    foreach ($id in 'VolumeCreateNameError', 'VolumeCreateReviewHint') {
+        $null = Wait-ForUi { Test-VolumeCreateText $id $Message } "the $Label message in $id"
+    }
+    $null = Wait-ForUi { Test-VolumeCreateReview $false } "Review disabled for the $Label"
+}
+
+function Assert-VolumeCreateRefusals([string] $Trace, [int] $Reads) {
+    $taken = 'smoke-volume-001'
+    Open-VolumeCreateForm
+    Assert-VolumeCreateNameMessage $taken (Get-VolumeCreateText 'VolumeCreateErrorNameExists' @($taken)) 'taken name'
+    Assert-VolumeCreateNameMessage $taken.ToUpperInvariant() (Get-VolumeCreateText 'VolumeCreateErrorNameExistsCase') 'name in other capitalization'
+    Assert-VolumeCreateNameMessage '-bad' (Get-VolumeCreateText 'VolumeCreateErrorNameInvalid') 'name that starts with a hyphen'
+    Save-DetailsScreenshot 'volume-create-refused'
+    Set-VolumeCreateName 'zz-guest'
+    $null = Wait-ForUi { Test-VolumeCreateReview $true } 'Review enabled for a valid name'
+    $null = Wait-ForUi { -not (By-Id 'VolumeCreateNameError') -and -not (By-Id 'VolumeCreateReviewHint') } 'the messages to clear for a valid name'
+    Close-VolumeCreateForm
+    Assert-Calls $Reads $Trace
+    Write-Host 'PASS: the Create volume form refused a taken name, a name in other capitalization and a bad name beside the field and next to Review, and dispatched nothing.'
+}
+
+# At the smallest window the reason that Review is off stays in view, with Review and Cancel beside it, however tall the
+# text is. The VHD type is the longest form.
+function Assert-VolumeCreateFormFitsTheWindow {
+    Open-VolumeCreateForm
+    Select-VolumeCreateVhd 10
+    Set-VolumeCreateName '-bad'
+    $message = Get-VolumeCreateText 'VolumeCreateErrorNameInvalid'
+    $null = Wait-ForUi { Test-VolumeCreateText 'VolumeCreateReviewHint' $message } 'the reason that Review is off in the VHD form'
+    $bounds = $window.Current.BoundingRectangle
+    foreach ($id in 'VolumeCreateReviewHint', 'VolumeCreateReview', 'CloseButton') {
+        $element = Wait-ForUi { By-Id $id } "$id in the Create volume form"
+        Assert-VisibleBounds $element $bounds "the Create volume form's $id"
+    }
+    Save-DetailsScreenshot 'volume-create-form-minimum'
+    Close-VolumeCreateForm
+    Write-Host 'PASS: at 900 x 640 the Create volume form shows why Review is off, with Review and Cancel, wholly inside the window.'
+}
+
+# The smallest window leaves a dialog the least room. $Check runs there, and the window returns to its size, because the
+# journey goes on from it. A maximized window is not resized.
+function Invoke-AtMinimumWindowSize([scriptblock] $Check, [string] $Label) {
+    if ($Maximize) {
+        Write-Host "SKIP: the $Label is not checked at 900 x 640, because the window is maximized."
+        return
+    }
+    $original = $window.Current.BoundingRectangle
+    $transform = $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
+    if (-not $transform.Current.CanResize) { throw 'The window cannot be resized.' }
+    $transform.Resize(1, 1)
+    try {
+        $script:smallestBounds = [System.Windows.Rect]::Empty
+        $smallest = Wait-ForUi {
+            $now = $window.Current.BoundingRectangle
+            $same = $now -eq $script:smallestBounds
+            $script:smallestBounds = $now
+            if ($same -and $now.Width -le $original.Width + 2 -and $now.Height -le $original.Height + 2) { $now }
+        } "the window to settle at 900 x 640 for the $Label"
+        if ([Math]::Abs(($smallest.Width / $smallest.Height) / (900 / 640) - 1) -gt 0.03) {
+            throw "The $Label check needs a 900 x 640 window, but the window is $smallest."
+        }
+        & $Check
+    }
+    finally {
+        $transform.Resize($original.Width, $original.Height)
+    }
+    $null = Wait-ForUi {
+        $bounds = $window.Current.BoundingRectangle
+        if ([Math]::Abs($bounds.Width - $original.Width) -le 2 -and [Math]::Abs($bounds.Height - $original.Height) -le 2) { $bounds }
+    } "the window to return from 900 x 640 after the $Label"
+}
+
+function Open-VolumeCreateReview([string] $Name, [int] $Gigabytes = 0) {
+    Open-VolumeCreateForm
+    Set-VolumeCreateName $Name
+    if ($Gigabytes -gt 0) { Select-VolumeCreateVhd $Gigabytes }
+    $null = Wait-ForUi { Test-VolumeCreateReview $true } "Review enabled for $Name"
+    Invoke-Button 'VolumeCreateReview'
+    $title = Get-VolumeCreateText 'VolumesCreateConsentTitle' @($Name)
+    $null = Wait-ForUi { Visible-Name $title } "the Create volume review for $Name"
+    Assert-FocusedId 'CloseButton' "Cancel is the default action in the review of $Name"
+}
+
+function Assert-VolumeCreateReviewValues([string[]] $Expected, [string] $Label) {
+    for ($index = 0; $index -lt $Expected.Count; $index++) {
+        $want = $Expected[$index]
+        $null = Wait-ForUi {
+            $value = By-Id "ConsentFieldValue$index"
+            $value -and ((Read-ElementText $value) -ceq $want)
+        } "the $Label review value $index '$want'"
+    }
+    if (By-Id "ConsentFieldValue$($Expected.Count)") {
+        throw "The $Label review showed more values than the command sends."
+    }
+}
+
+# Cancel in the review changes nothing and leaves no result.
+function Assert-VolumeCreateCanceled(
+    [string] $Name, [int] $Gigabytes, [string[]] $Expected, [string] $Explanation, [string] $Trace, [int] $Reads,
+    [string] $Label) {
+    Open-VolumeCreateReview $Name $Gigabytes
+    Assert-VolumeCreateReviewValues $Expected $Label
+    $null = Wait-ForUi { Visible-Name $Explanation } "the $Label review explanation"
+    Save-DetailsScreenshot "volume-create-review-$Label"
+    Invoke-Button 'CloseButton'
+    $title = Get-VolumeCreateText 'VolumesCreateConsentTitle' @($Name)
+    $null = Wait-ForUi { -not (Visible-Name $title) } "Cancel to close the $Label review"
+    if (By-Id 'VolumesOutcome') { throw "Cancel in the $Label review left a result." }
+    Assert-Calls $Reads $Trace
+    Write-Host "PASS: the $Label review named every value that is sent, Cancel was the default, and Cancel dispatched nothing."
+}
+
+function Confirm-VolumeCreate([string] $Name, [int] $Gigabytes = 0) {
+    Open-VolumeCreateReview $Name $Gigabytes
+    Invoke-Button 'PrimaryButton'
+    $title = Get-VolumeCreateText 'VolumesCreateConsentTitle' @($Name)
+    $null = Wait-ForUi { -not (Visible-Name $title) } "the review of $Name to close"
+}
+
+function Assert-VolumeCreateOutcome(
+    [string] $Severity, [string] $Title, [string] $Message, [string] $Label, [switch] $OffersRefresh) {
+    Assert-OperationOutcome 'VolumesOutcome' $Severity $Title $Message $Label -OffersRefresh:$OffersRefresh
+}
+
+# The new row is selected and in view, and it can be deleted: WSLc lists the volume that it made with its own driver and
+# scope, and nothing uses it.
+function Assert-NewVolumeRowSelected([string] $Name, [string] $Driver) {
+    $row = Wait-ForUi {
+        try {
+            $candidate = Find-RowByText (By-Id 'VolumeInventory') $Name
+            if ($candidate -and
+                $candidate.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) {
+                $candidate
+            }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    } "the new volume row $Name, selected and in view"
+    if ((Get-RowTexts $row) -cnotcontains $Driver) { throw "The new row $Name did not show the driver $Driver." }
+    $actions = Find-DescendantByIdPrefix $row 'VolumesRowActions_'
     $deleteId = $actions.Current.AutomationId.Replace('VolumesRowActions_', 'VolumesRowDelete_')
     $actions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    Invoke-Button $deleteId -Popup
-    $null = Wait-ForUi { Visible-Name $deleteTitle } 'the confirmed volume Delete dialog'
-    Invoke-Button 'PrimaryButton'
-    $failedRefreshTrace = "$rereadTrace,gate:VolumeRemove,info,$volumeRead,volume-remove,gate:Inspect,info,volumes-fail"
-    $deletedTrace = "$failedRefreshTrace,gate:Inspect,info,$volumeRead"
-    Assert-FailedRefreshRecovery 'VolumesOutcome' 'VolumesDeleteSucceeded' '' 'volume Delete' `
-        'volume-delete-refresh-failed' $failedRefreshTrace $deletedTrace 7 8 -AtMinimumSize
-    if (Find-RowByText (Wait-ForUi { By-Id 'VolumeInventory' } 'volume inventory after the Delete') 'smoke-volume') {
-        throw 'The deleted volume is still listed after the refresh.'
-    }
+    $delete = Wait-ForUi { By-Id $deleteId } "the Delete action of the new volume $Name"
+    if (-not $delete.Current.IsEnabled) { throw "Delete was off for the new volume $Name, which nothing uses." }
+    Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
+    $null = Wait-ForUi { -not (By-Id $deleteId) } "the row menu of $Name to close"
+}
+
+function Assert-VolumeCreateJourney([string] $BaselineTrace, [int] $BaselineReads) {
+    $script:phase = 'Create volume'
+    $volumeRead = 'volumes,containers,inspect'
+    $guestValues = @('PodWin', 'zz-guest', (Get-VolumeCreateText 'VolumesCreateTypeGuest'))
+    $vhdValues = @('PodWin', 'zz-vhd', (Get-VolumeCreateText 'VolumesCreateTypeVhd'),
+        (Get-VolumeCreateText 'VolumesCreateSizeFormat' @(10, 10737418240)), '8 GB')
+    $vhdExplanation = (Get-VolumeCreateText 'VolumesCreateExplanationVhd') + ' ' +
+        (Get-VolumeCreateText 'VolumesCreateExplanationVhdLarge')
+
+    Assert-VolumeCreateRefusals $BaselineTrace $BaselineReads
+    Invoke-AtMinimumWindowSize { Assert-VolumeCreateFormFitsTheWindow } 'Create volume form'
+    Assert-VolumeCreateCanceled 'zz-guest' 0 $guestValues (Get-VolumeCreateText 'VolumesCreateExplanationGuest') `
+        $BaselineTrace $BaselineReads 'guest'
+    Assert-VolumeCreateCanceled 'zz-vhd' 10 $vhdValues $vhdExplanation $BaselineTrace $BaselineReads 'vhd'
+
+    $script:phase = 'Create volume: guest'
+    Confirm-VolumeCreate 'zz-guest'
+    $createdGuestTrace = "$BaselineTrace,gate:VolumeRemove,info,$volumeRead,volume-create:zz-guest,gate:Inspect,info,$volumeRead"
+    Assert-VolumeCreateOutcome 'Success' (Get-VolumeCreateText 'VolumesCreateSucceeded' @('zz-guest')) `
+        (Get-VolumeCreateText 'OutcomeRefreshed') 'guest volume Create'
+    Assert-Calls ($BaselineReads + 2) $createdGuestTrace
+    Assert-NewVolumeRowSelected 'zz-guest' 'guest'
+    Save-DetailsScreenshot 'volume-created'
+
+    $script:phase = 'Create volume: VHD'
+    Confirm-VolumeCreate 'zz-vhd' 4
+    $createdVhdTrace = "$createdGuestTrace,gate:VolumeRemove,info,$volumeRead,volume-create:zz-vhd,gate:Inspect,info,$volumeRead"
+    Assert-VolumeCreateOutcome 'Success' (Get-VolumeCreateText 'VolumesCreateSucceeded' @('zz-vhd')) `
+        (Get-VolumeCreateText 'OutcomeRefreshed') 'VHD volume Create'
+    Assert-Calls ($BaselineReads + 4) $createdVhdTrace
+    Assert-NewVolumeRowSelected 'zz-vhd' 'vhd'
+
+    $script:phase = 'Create volume: a name that was taken meanwhile'
+    Confirm-VolumeCreate 'zz-race'
+    $createdRaceTrace = "$createdVhdTrace,gate:VolumeRemove,info,$volumeRead,volume-create:zz-race,gate:Inspect,info,$volumeRead"
+    Assert-VolumeCreateOutcome 'Error' (Get-VolumeCreateText 'VolumesCreateFailed') `
+        (Get-VolumeCreateText 'VolumesCreateExistsDetail' @('zz-race')) 'Create of a name that was taken meanwhile'
+    Assert-Calls ($BaselineReads + 6) $createdRaceTrace
+
+    $script:phase = 'Create volume: an unknown result'
+    Confirm-VolumeCreate 'zz-unknown'
+    $createdUnknownTrace = "$createdRaceTrace,gate:VolumeRemove,info,$volumeRead,volume-create:zz-unknown,gate:Inspect,info,$volumeRead"
+    $unknownMessage = (Get-VolumeCreateText 'VolumesCreateUnknownMissing' @('zz-unknown')) + ' ' +
+        (Get-VolumeCreateText 'OutcomeRefreshed')
+    Assert-VolumeCreateOutcome 'Warning' (Get-VolumeCreateText 'OutcomeUnknownTitle') $unknownMessage `
+        'Create with an unknown result'
+    Assert-Calls ($BaselineReads + 8) $createdUnknownTrace
+
+    $script:phase = 'Create volume: a list that lags behind'
+    Confirm-VolumeCreate 'zz-lag'
+    $createdLagTrace = "$createdUnknownTrace,gate:VolumeRemove,info,$volumeRead,volume-create:zz-lag,gate:Inspect,info,$volumeRead"
+    Assert-VolumeCreateOutcome 'Warning' (Get-VolumeCreateText 'VolumesCreateNotListedTitle' @('zz-lag')) `
+        (Get-VolumeCreateText 'OutcomeRefreshNeeded') 'Create with a list that lags behind' -OffersRefresh
+    Assert-Calls ($BaselineReads + 10) $createdLagTrace
+    Invoke-Button 'VolumesOutcomeRefresh'
+    $createdLagReadTrace = "$createdLagTrace,gate:Inspect,info,$volumeRead"
+    Assert-VolumeCreateOutcome 'Success' (Get-VolumeCreateText 'VolumesCreateSucceeded' @('zz-lag')) `
+        (Get-VolumeCreateText 'OutcomeRefreshed') 'Create after the list caught up'
+    Assert-Calls ($BaselineReads + 11) $createdLagReadTrace
+
+    $script:phase = 'Create volume: a failed refresh'
+    Confirm-VolumeCreate 'zz-refresh-fails'
+    $createdFailedRefreshTrace = "$createdLagReadTrace,gate:VolumeRemove,info,$volumeRead,volume-create:zz-refresh-fails,gate:Inspect,info,volumes-fail"
+    $failedTitle = Get-VolumeCreateText 'OutcomeRefreshFailedTitle' @((Get-VolumeCreateText 'VolumesCreateSucceeded' @('zz-refresh-fails')))
+    $failedMessage = Get-VolumeCreateText 'OutcomeRefreshNeeded'
+    Assert-VolumeCreateOutcome 'Warning' $failedTitle $failedMessage 'Create with a failed refresh' -OffersRefresh
+    Assert-Calls ($BaselineReads + 12) $createdFailedRefreshTrace
+    Save-DetailsScreenshot 'volume-create-refresh-failed'
+    Assert-OperationOutcomeAtMinimumSize 'VolumesOutcome' 'Warning' $failedTitle $failedMessage 'Create with a failed refresh'
+    Invoke-Button 'VolumesOutcomeRefresh'
+    $createdRecoveredTrace = "$createdFailedRefreshTrace,gate:Inspect,info,$volumeRead"
+    Assert-VolumeCreateOutcome 'Success' (Get-VolumeCreateText 'VolumesCreateSucceeded' @('zz-refresh-fails')) `
+        (Get-VolumeCreateText 'OutcomeRefreshed') 'Create after Refresh inventory'
+    Assert-Calls ($BaselineReads + 13) $createdRecoveredTrace
+    Write-Host 'PASS: Create volume made a guest and a VHD volume in the PodWin session, refused a taken name, called an unknown result unknown, said when the list lagged or failed, and dispatched each command once.'
 }

@@ -97,7 +97,7 @@ SANDBOXES FOR AI CODING AGENTS
 Sandbox isolation has not been independently verified.
 
 PRIVATE BY DEFAULT
-PodWin has no account, sends no telemetry, and does not watch your containers in the background. Its diagnostic logs stay on your PC and never contain container output.
+PodWin has no account, sends no telemetry, and does not watch your containers in the background. It looks up images at a registry only when you ask, and only after you allow it. Its diagnostic logs stay on your PC and never contain container output.
 
 MADE FOR WINDOWS 11
 Fluent design in light, dark, or high contrast. Keyboard shortcuts, a command palette (Ctrl+K), and screen reader support. Available in English, German, Spanish, French, and Japanese.
@@ -113,7 +113,7 @@ SYSTEM REQUIREMENTS
 PodWin is developed by Brian Swiger and published by MightyB.
 ```
 
-**Character count:** 2471. **Limit:** 10,000 characters.
+**Character count:** 2552. **Limit:** 10,000 characters.
 
 ### Product features
 
@@ -239,20 +239,20 @@ The x64 and Arm64 packages require Windows 11 24H2 (build 26100) or later. Hands
 
 On a host without a qualified WSLc runtime, launch PodWin and verify that it shows prerequisite guidance and remains usable for Settings and the built-in User Guide without crashing. Use Check again. No runtime setup action is required from the tester.
 
-On a qualified host, use session discovery. Connect to an existing session only after confirming consent, or create the PodWin-owned session with consent. Verify reconnect, check state and terminate. Browse, filter, and sort containers; inspect details; view bounded logs and open published loopback ports. Verify image inventory and pull consent, unused-network Delete with consent, in PodWin-owned session, and redacted Volumes inventory. From Images, run a local image. Review and confirm in the dialog; nothing starts before confirmation, with no elevation. Verify unused-volume Delete with WSLc client 3.0.3 or later on Windows 11 24H2 (build 26100) or later; cancel or confirm. Use Ctrl+K from anywhere in the main window to open the Command Palette.
+On a qualified host, use session discovery. Connect to an existing session only after confirming consent, or create the PodWin-owned session with consent. Verify reconnect, check state and terminate. Browse, filter, and sort containers; inspect details; view bounded logs and open published loopback ports. Verify image inventory and pull consent, unused-network Delete with consent, in PodWin-owned session, and redacted Volumes inventory. Pull image contacts a registry only after you choose Allow. Not now sends nothing to it. From Images, run a local image. Review and confirm in the dialog; nothing starts before confirmation, with no elevation. Verify unused-volume Delete; cancel or confirm. Use Ctrl+K from anywhere in the main window to open the Command Palette.
 
-No account or login is required. Most user-initiated operations that change state ask for confirmation. Kill Switch and Stop sandbox are the exceptions: one click stops the exact owned sandbox with no second dialog and no disk deletion. An agent request is never user consent. The MCP listener is off by default. On the top-level Agent Sandboxes page (Ctrl+6), select Enable MCP for this launch. PodWin then asks "Enable agent MCP for this launch?" and requires "Enable for this launch". Enablement applies only to that launch. Use a stdio MCP client with the configuration produced by Copy client config, which uses the podwin-mcp.exe alias. If the sidecar runs under a different Windows account or elevation, it reports "PodWin refused this MCP sidecar (it must run as the same Windows user and at the same elevation as PodWin)" and sends no MCP data.
+No account or login is required. Most user-initiated operations that change state ask for confirmation. Kill Switch and Stop sandbox are the exceptions: one click stops the exact owned sandbox with no second dialog and no disk deletion. An agent request is never user consent. The MCP listener is off by default. On the top-level Agent Sandboxes page (Ctrl+6), select Enable MCP for this launch. PodWin then asks "Enable agent MCP for this launch?" and requires "Enable for this launch". Enablement applies only to that launch. Use a stdio MCP client with the configuration produced by "Copy JSON config", which uses the podwin-mcp.exe alias. If the sidecar runs under a different Windows account or elevation, it reports "PodWin refused this MCP sidecar (it must run as the same Windows user and at the same elevation as PodWin)" and sends no MCP data.
 
 Exercise the four MCP tools. Each create, execute, and destroy request still requires fresh, specific confirmation in PodWin. The create confirmation says, "Create pulls this image from its registry into a new private WSLc session and starts one container with networking disabled."
 
 The owned-session disk and ownership record stay outside the package at %USERPROFILE%\.podwin\PodWin.Sessions.Store and survive session termination, uninstall, and Reset. Agent Sandbox disks and ownership records stay at %USERPROFILE%\.podwin\PodWin.Sandboxes.Store and survive Destroy, uninstall, and Reset. WSLc registrations can also outlive PodWin. PodWin never deletes them on its own. The removal steps are in the app's User Guide and on the PodWin website, including verification that a WSLc registration is absent before deleting retained data.
 
-Verify that Settings > Updates and startup > Start at sign-in can be turned on or off in the Store build. Verify that Microsoft Store manages updates and PodWin performs no in-app update check.
+Verify that Settings > Updates and startup > Start at sign-in can be turned on or off. Verify that Microsoft Store manages updates and PodWin performs no in-app update check.
 
 Open the in-app User Guide from Settings > About PodWin. Test only the Store build and do not require real credentials or private data.
 ```
 
-**Character count:** 3991.
+**Character count:** 3987.
 
 ## Interface shortcut map
 
@@ -348,6 +348,27 @@ This document assigns no regional age rating.
 ## Privacy facts the published policy must match (Store build)
 
 - PodWin sends no telemetry, analytics, advertising, or remote crash reporting.
+- PodWin contacts a public registry only when the user asks in Pull image
+  (Search, Look up, opening a repository, applying a tag filter, looking up a
+  tag, or Show more) and has allowed that registry in a first-use notice that
+  names its hosts and what it receives. Microsoft Artifact Registry
+  (`mcr.microsoft.com`) receives the name of a repository that the user opens
+  and of a tag that the user looks up, and no search text or tag filter,
+  because PodWin searches its public lists on the PC. Docker Hub
+  (`hub.docker.com`) receives the exact repository name and tag name. To show
+  the anonymous pull limit, PodWin also contacts `auth.docker.io` and
+  `registry-1.docker.io` with a fixed test name. `auth.docker.io` issues an
+  anonymous token, which PodWin presents only to `registry-1.docker.io`. Quay.io
+  (`quay.io`) receives the search text, the repository name, the tag filter and
+  the tag name. Each host also receives the PC's IP address. PodWin sends no
+  account, cookie or identifier of the user or the PC, and uses the fixed user
+  agent `PodWin`.
+- Registry requests use HTTPS to those five hosts only, refuse redirects, stop
+  after 15 seconds and 4 MB, and are never repeated by PodWin on its own.
+  Search text and results are neither logged nor saved; results stay in memory
+  for a short time. The answer to the first-use notice is kept in the same
+  small file in `LocalFolder` as the Recent and Pinned image lists, which
+  Reset removes.
 - Settings are stored in the package `LocalFolder` using
   schema v2 (from `JsonSettingsStore.CurrentSchemaVersion`).
 - Diagnostics are stored in `LocalFolder\logs`. They contain fixed event names
@@ -373,10 +394,16 @@ This document assigns no regional age rating.
 - Most user-initiated operations that change state are confirmation-gated. **Kill
   Switch** and **Stop sandbox** are deliberate one-click stops with no second
   dialog and no disk deletion.
-- Network inventory is read-only and requires a running PodWin-owned session.
-- Volume values are redacted by default. PodWin deletes unused volumes with
-  WSLc 3.0.3 or later on qualified hosts.
-  Creation, in-use removal, force removal,
+- The network list, and the containers that use each network, are read only from a
+  running PodWin-owned session. PodWin creates a network, connects a container to
+  one, disconnects it and deletes an unused network only after a review that
+  names the exact targets and defaults to Cancel. Pruning and force removal are
+  unavailable.
+- Volume values are redacted by default. PodWin creates a volume, in a running
+  PodWin-owned session only, with WSLc 3.1.0
+  or later and deletes unused volumes with WSLc 3.0.3 or later on qualified
+  hosts, each only after a review that defaults to Cancel.
+  In-use removal, force removal,
   pruning and reclamation are unavailable.
 - The MCP listener is off by default. Agent requests never replace user
   consent, and PodWin performs no background polling. A sidecar under a
@@ -394,7 +421,7 @@ This document assigns no regional age rating.
 | Paste-ready block | Characters | Limit |
 |---|---:|---:|
 | Short description | 232 | 270 recommended; 1,000 allowed |
-| Description | 2471 | 10,000 |
+| Description | 2552 | 10,000 |
 | Product features | 20 entries; 923 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
 | What's new | 864 | 1,500 characters |
@@ -402,7 +429,7 @@ This document assigns no regional age rating.
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |
 | Restricted capability justification (runFullTrust) | 533 | Plain text; one per declared restricted capability |
-| Certification notes | 3991 | PodWin ceiling 4,000; no verified Partner Center limit |
+| Certification notes | 3987 | PodWin ceiling 4,000; no verified Partner Center limit |
 
 ## Accuracy review
 
@@ -418,7 +445,7 @@ This document assigns no regional age rating.
 | Network reads | Available in Store 1.0 only with a running owned session on Windows 11 build 26100 or later | Say that unused networks can be removed |
 | Container logs and Follow | Available on Windows 11 build 26100 or later; newer WSLc versions are not blocked, and a client newer than 3.1.0 or an unreviewed Windows build shows the informational notice after successful discovery | Describe following, searching and saving logs |
 | Container health | Rows and Details show healthy, unhealthy or starting for a running container that has a health check. PodWin reads it from the list or the inspect data when it refreshes or opens Details, never in the background | Say that PodWin shows the result. Do not claim monitoring, alerts, restarts or that PodWin runs the check |
-| Container file copy | Copies one file or folder out of or into a container in the PodWin-owned session after a review. A copy out saves into a folder that the person chooses, after PodWin checks everything that the container sent. A copy into a container replaces files with the same names, deletes a folder there that has the name of a file that is sent, and keeps the other files of a folder with the same name as a folder that is sent, whose owner becomes root. A container that is not running needs WSLc 3.0.4 or later. Available with a running owned session on Windows 11 build 26100 or later | Say that the person reviews each copy first, and that a copy into a container can replace or delete what is there. Do not claim folder sync, several paths at once, links, permissions, backups or that PodWin can undo a copy |
+| Container file copy | Copies one file or folder out of or into a container in the PodWin session after a review. A copy out saves into a folder that the person chooses, after PodWin checks everything that the container sent. A copy into a container replaces files with the same names, deletes a folder there that has the name of a file that is sent, and keeps the other files of a folder with the same name as a folder that is sent, whose owner becomes root. A container that is not running needs WSLc 3.0.4 or later. Available with a running PodWin session on Windows 11 build 26100 or later | Say that the person reviews each copy first, and that a copy into a container can replace or delete what is there. Do not claim folder sync, several paths at once, links, permissions, backups or that PodWin can undo a copy |
 | Volume inventory and Delete | Reads and Delete use WSLc 3.0.3 or later with Windows 11 24H2 (build 26100) or later | Say that unused volumes can be removed. Keep the unavailable operations in the user guide |
 | MCP server and Agent Sandboxes | Available in Store 1.0 on Windows 11 build 26100 or later; builds 26100 and 26200 require installed WSLc runtime 3.0.5 or later | Say that networking is off, that each sandbox and command needs approval, that agent access is off by default and per launch, and that isolation is not independently verified |
 | Compose files | No top-level destination; not loaded or run | State the limitation in About and keep Compose out of paste-ready feature copy |

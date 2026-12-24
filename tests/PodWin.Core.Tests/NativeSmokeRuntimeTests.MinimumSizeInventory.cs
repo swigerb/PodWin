@@ -297,7 +297,7 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public void MinimumSizeAgentSandboxesPinsStrictEmptyStateFoldCheck()
+    public void MinimumSizeAgentSandboxesKeepsTheStrictFoldCheckAtNormalTextAndScrollsToTheTitleAtLargerText()
     {
         var script = HarnessSource.ReadSource()
             .ReplaceLineEndings("\n");
@@ -305,25 +305,27 @@ public sealed partial class NativeSmokeRuntimeTests
             "Save-DetailsScreenshot \"agentsandboxes-mcp-unavailable-$mcpTheme\"",
             StringComparison.Ordinal);
         Assert.True(screenshot >= 0, "Missing minimum-size Agent Sandboxes screenshot.");
-        var titleCheck = script.IndexOf("$emptyTitle = By-Id 'AgentSandboxesEmptyStateTitle'",
+        var call = script.IndexOf("Assert-AgentSandboxesEmptyStateTitleReachable $mcpTheme\n",
             screenshot, StringComparison.Ordinal);
-        Assert.True(titleCheck > screenshot, "Missing strict Agent Sandboxes title lookup.");
-        var boundsCheck = script.IndexOf(
-            "Assert-VisibleBounds $emptyTitle $window.Current.BoundingRectangle",
-            titleCheck, StringComparison.Ordinal);
+        Assert.True(call > screenshot, "Missing Agent Sandboxes title check after the screenshot.");
+        Assert.DoesNotContain("$emptyTitle", script[screenshot..call], StringComparison.Ordinal);
 
-        Assert.True(boundsCheck > titleCheck, "Missing Agent Sandboxes title bounds assertion.");
-        var foldGate = script[screenshot..boundsCheck];
-        Assert.Contains("throw \"The $mcpTheme Agent Sandboxes empty-state title is below the fold at 900x640.\"",
-            foldGate, StringComparison.Ordinal);
-        Assert.DoesNotContain("Wait-InViewport", foldGate, StringComparison.Ordinal);
+        var check = FunctionBody(script, "function Assert-AgentSandboxesEmptyStateTitleReachable(");
+        var larger = check.IndexOf("if ((Get-NativeScale).Text -gt 1) {", StringComparison.Ordinal);
+        var scroll = check.IndexOf("Wait-InViewport", StringComparison.Ordinal);
+        var strict = check.IndexOf("elseif (-not $emptyTitle -or $emptyTitle.Current.IsOffscreen) {", StringComparison.Ordinal);
+        var bounds = check.IndexOf(
+            "Assert-VisibleBounds $emptyTitle $window.Current.BoundingRectangle", StringComparison.Ordinal);
+        Assert.True(0 <= larger && larger < scroll && scroll < strict && strict < bounds,
+            "The title is scrolled to only at larger text, the strict gate stays for normal text, and the title must be whole in the window after both.");
+        Assert.Equal(check.LastIndexOf("Wait-InViewport", StringComparison.Ordinal), scroll);
 
-        var lines = foldGate.Split('\n').Select(line => line.Trim()).ToArray();
+        // At normal text the gate is as it was: the title is on the first screen, or the check fails.
+        var lines = check.Split('\n').Select(line => line.Trim()).ToArray();
         var strictGate = Array.FindIndex(lines,
-            line => line == "if (-not $emptyTitle -or $emptyTitle.Current.IsOffscreen) {");
+            line => line == "elseif (-not $emptyTitle -or $emptyTitle.Current.IsOffscreen) {");
         var foldThrow = Array.FindIndex(lines,
-            line => line.Contains("throw \"The $mcpTheme Agent Sandboxes empty-state title is below the fold",
-                StringComparison.Ordinal));
+            line => line == "throw \"The $Theme Agent Sandboxes empty-state title is below the fold at 900x640.\"");
         Assert.True(strictGate >= 0 && foldThrow == strictGate + 1,
             "The strict empty-title offscreen gate must immediately precede the fold throw.");
     }
@@ -1260,6 +1262,9 @@ public sealed partial class NativeSmokeRuntimeTests
             $script:polls = 0
             $script:vanishOnce = $true
             $TimeoutSeconds = 5
+            # A row that is there: UI Automation answers a request for its properties.
+            $row = [pscustomobject]@{}
+            $row | Add-Member -MemberType ScriptMethod -Name GetCurrentPropertyValue -Value { param($Property) 'row' }
             function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
                 for ($attempt = 0; $attempt -lt 10; $attempt++) {
                     $result = & $Condition
@@ -1289,7 +1294,7 @@ public sealed partial class NativeSmokeRuntimeTests
                 }
                 if ($script:polls -le 3) { "label:$Name" }
             }
-            Close-StackedRow 'row' 'VolumesRowMore_' @('Driver', 'Scope') 'Volumes'
+            Close-StackedRow $row 'VolumesRowMore_' @('Driver', 'Scope') 'Volumes'
             Write-Output ($script:log -join '|')
             Write-Output "polls=$($script:polls)"
             """);
@@ -1333,9 +1338,16 @@ public sealed partial class NativeSmokeRuntimeTests
             function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $PreserveFocus) {
                 $script:log.Add('in-view:' + $script:state.Bounds.Width)
             }
-            function Assert-OperationOutcome([string] $Id, [string] $Severity, [string] $Title, [string] $Message, [string] $Label, [switch] $OffersRefresh) {
-                $script:log.Add("outcome:$($script:state.Bounds.Width)x$($script:state.Bounds.Height):$Label")
+            $script:mode = 'Whole'
+            $script:buttonsFail = $false
+            function Get-OutcomeFramingNow($Framing) { if ($Framing) { $script:mode } else { 'Legacy' } }
+            function Assert-OperationOutcome([string] $Id, [string] $Severity, [string] $Title, [string] $Message, [string] $Label, [switch] $OffersRefresh, $Framing = $null) {
+                $script:log.Add("outcome:$($script:state.Bounds.Width)x$($script:state.Bounds.Height):$Label$(if ($Framing) { ':framed' })")
                 if ($script:outcomeFails) { throw 'The result is cut off.' }
+            }
+            function Assert-OutcomeButtonsReachable($Framing, [string] $Label) {
+                $script:log.Add("buttons:$Label")
+                if ($script:buttonsFail) { throw 'The button is out of reach.' }
             }
             $transform = [pscustomobject]@{ Current = [pscustomobject]@{ CanResize = $true } }
             $transform | Add-Member ScriptMethod Resize {
@@ -1350,14 +1362,22 @@ public sealed partial class NativeSmokeRuntimeTests
             $window | Add-Member ScriptMethod GetCurrentPattern { param($Pattern) $transform }
             $window | Add-Member ScriptMethod FindAll { param($Scope, $Condition) @() }
 
-            function Try-Check([double] $Width, [double] $Height, [switch] $Maximized, [switch] $OutcomeFails, [switch] $CannotShrink) {
+            function Try-Check([double] $Width, [double] $Height, [switch] $Maximized, [switch] $OutcomeFails, [switch] $CannotShrink,
+                [string] $Mode = '', [switch] $ButtonsFail) {
                 $script:log.Clear()
                 $script:state.Bounds = [System.Windows.Rect]::new(0, 0, $Width, $Height)
                 $script:state.Shrinks = -not $CannotShrink
                 $script:outcomeFails = $OutcomeFails.IsPresent
+                $script:buttonsFail = $ButtonsFail.IsPresent
                 $script:Maximize = $Maximized.IsPresent
                 $failure = ''
-                try { Assert-OperationOutcomeAtMinimumSize 'VolumesOutcome' 'Warning' 'T' 'M' 'volume Delete' }
+                try {
+                    if ($Mode) {
+                        $script:mode = $Mode
+                        Assert-OperationOutcomeAtMinimumSize 'ImagesOutcome' 'Warning' 'T' 'M' 'pull' ([pscustomobject]@{ ButtonIds = @('ImagesPullOpenButton') })
+                    }
+                    else { Assert-OperationOutcomeAtMinimumSize 'VolumesOutcome' 'Warning' 'T' 'M' 'volume Delete' }
+                }
                 catch { $failure = $_.Exception.Message }
                 [pscustomobject]@{
                     Error = $failure
@@ -1371,6 +1391,10 @@ public sealed partial class NativeSmokeRuntimeTests
                 Maximized = Try-Check 1920 1080 -Maximized
                 OutcomeFails = Try-Check 1280 800 -OutcomeFails
                 CannotShrink = Try-Check 1280 800 -CannotShrink
+                Whole = Try-Check 1280 800 -Mode 'Whole'
+                First = Try-Check 1280 800 -Mode 'First'
+                FirstAlreadySmallest = Try-Check 900 640 -Mode 'First'
+                ButtonsOutOfReach = Try-Check 1280 800 -Mode 'Whole' -ButtonsFail
             } | ConvertTo-Json -Depth 5 -Compress
             """);
 
@@ -1400,5 +1424,23 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("needs a 900 x 640 window", Error("CannotShrink"), StringComparison.Ordinal);
         Assert.DoesNotContain(Log("CannotShrink"), entry => entry.StartsWith("outcome:", StringComparison.Ordinal));
         Assert.Equal("1280x800", Final("CannotShrink"));
+
+        // With a framing the result is checked in the mode that the smallest window asks for (the rule is on
+        // ImagesVerticalBudget): the whole result is scrolled into view as a person does after the window shrank, and the
+        // buttons that made it have to be reachable. A result that the page can't show whole is read from the top, so
+        // nothing is scrolled to. The window comes back in every case.
+        Assert.Equal("", Error("Whole"));
+        Assert.Equal(
+            ["resize:1 x 1", "in-view:900", "outcome:900x640:pull at 900 x 640:framed", "buttons:pull at 900 x 640", "resize:1280 x 800"],
+            Log("Whole"));
+        Assert.Equal(
+            ["resize:1 x 1", "outcome:900x640:pull at 900 x 640:framed", "buttons:pull at 900 x 640", "resize:1280 x 800"],
+            Log("First"));
+        Assert.Equal(
+            ["resize:1 x 1", "outcome:900x640:pull at 900 x 640:framed", "buttons:pull at 900 x 640", "resize:900 x 640"],
+            Log("FirstAlreadySmallest"));
+        Assert.Equal("The button is out of reach.", Error("ButtonsOutOfReach"));
+        Assert.Equal("resize:1280 x 800", Log("ButtonsOutOfReach")[^1]);
+        Assert.Equal("1280x800", Final("ButtonsOutOfReach"));
     }
 }

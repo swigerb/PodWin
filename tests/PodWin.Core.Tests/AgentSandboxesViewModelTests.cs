@@ -621,7 +621,7 @@ public sealed class AgentSandboxesViewModelTests
         Assert.Equal(pseudo["AgentSandboxesListenerNotAuthorized"], vm.LastAction);
         dialogs.Accept = true;
         await vm.SetMcpEnabledAsync(true, CancellationToken.None);
-        Assert.Equal(pseudo["AgentSandboxesPreferenceSaved"], vm.LastAction);
+        Assert.Equal(pseudo["AgentSandboxesPreferenceSaved"] + " " + pseudo["McpEarlierConfigurationsLaunch"], vm.LastAction);
     }
 
     [Theory]
@@ -820,8 +820,9 @@ public sealed class AgentSandboxesViewModelTests
         Assert.Equal(tone == ContainerStateTone.Running, row.IsRunningState);
         Assert.Equal(tone == ContainerStateTone.Attention, row.IsAttentionState);
         Assert.Equal(tone == ContainerStateTone.Neutral, row.IsNeutralState);
-        Assert.Equal(LocalizationTests.English.GetString(
-            retry ? "AgentSandboxKillRetryHelp" : "AgentSandboxKillHelp"), row.KillHelp);
+        Assert.Equal(string.Format(CultureInfo.CurrentCulture, LocalizationTests.English.GetString(
+            retry ? "AgentSandboxKillRetryHelp" : "AgentSandboxKillHelp"),
+            LocalizationTests.English.GetString("AgentSandboxKillTag")), row.KillHelp);
     }
 
     [Theory]
@@ -918,6 +919,85 @@ public sealed class AgentSandboxesViewModelTests
         vm.ReportContainerIdCopied(false);
         Assert.Equal(LocalizationTests.English.GetString("AgentSandboxesIdCopyFailed"), vm.LastAction);
         Assert.Equal(0, manager.Reads);
+    }
+
+    // The bar says its severity, title and message when it opens, and nothing when an open bar shows a new result. So a
+    // result that replaces an open one is said through OpenResultChanged, also when it says the same as before, and the
+    // first result is left to the bar.
+    [Fact]
+    public void EveryResultThatReplacesAnOpenOneIsSaidAndTheFirstIsLeftToTheBar()
+    {
+        using var vm = Create(new NotificationManager(), new ImmediateSandboxDispatcher());
+        var said = new List<string>();
+        vm.OpenResultChanged += (_, _) => said.Add(vm.LastAction);
+
+        vm.ReportIdCopied(true);
+        Assert.Empty(said);
+
+        vm.ReportIdCopied(true);
+        vm.ReportContainerIdCopied(true);
+        vm.ReportIdCopied(false);
+
+        var strings = LocalizationTests.English;
+        Assert.Equal(
+            [strings.GetString("AgentSandboxesIdCopied"), strings.GetString("AgentSandboxesContainerIdCopied"),
+                strings.GetString("AgentSandboxesIdCopyFailed")],
+            said);
+    }
+
+    // Closing the bar between two results would make WinUI say that it was dismissed.
+    [Fact]
+    public void TheBarStaysOpenFromOneResultToTheNext()
+    {
+        using var vm = Create(new NotificationManager(), new ImmediateSandboxDispatcher());
+        var open = new List<bool>();
+        vm.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(vm.HasLastAction))
+                open.Add(vm.HasLastAction);
+        };
+
+        vm.ReportIdCopied(true);
+        vm.ReportContainerIdCopied(true);
+        vm.ReportIdCopied(false);
+
+        Assert.NotEmpty(open);
+        Assert.All(open, isOpen => Assert.True(isOpen));
+    }
+
+    // A create failure shows over whatever result is open, and the bar opens with its title and severity in place.
+    [Fact]
+    public async Task ACreateFailureThatReplacesAnOpenResultIsSaidAndTheBarOpensWithItsTitleAndSeverityInPlace()
+    {
+        var manager = new NotificationManager { Empty = true };
+        var dispatcher = new QueuedDispatcher();
+        var session = new AgentSandboxSession();
+        using var vm = Create(manager, dispatcher, session: session);
+        vm.Activate();
+        await dispatcher.RunUntilAsync(() => manager.Reads == 1 && dispatcher.Actions.IsEmpty);
+        var atOpening = new List<(string Title, bool IsError)>();
+        vm.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(vm.HasLastAction) && atOpening.Count == 0)
+                atOpening.Add((vm.LastActionTitle, vm.HasLastActionError));
+        };
+        var said = new List<string>();
+        vm.OpenResultChanged += (_, _) => said.Add(vm.LastAction);
+
+        session.ReportCreateFailure();
+        dispatcher.RunOne();
+
+        var strings = LocalizationTests.English;
+        Assert.Equal([(strings.GetString("AgentSandboxesActionTitle"), true)], atOpening);
+        Assert.Empty(said);
+
+        vm.ReportIdCopied(true);
+        Assert.Single(said);
+        session.ReportCreateFailure();
+        dispatcher.RunOne();
+
+        Assert.Equal([strings.GetString("AgentSandboxesIdCopied"), strings.GetString("AgentSandboxesCreateFailed")], said);
+        Assert.True(vm.HasLastActionError);
     }
 
     [Fact]
@@ -1504,12 +1584,11 @@ public sealed class AgentSandboxesViewModelTests
         using var view = BuildMcpView(h, new FixedMcpController { State = AgentMcpState.Serving, ClientConfiguration = servingConfiguration });
         view.Activate();
 
+        var json = McpClientConfigurations.Build(McpClientFormat.Json, "podwin-mcp", ["--stdio"]);
         Assert.True(view.HasMcpEndpointPreview);
-        Assert.Equal(servingConfiguration, view.McpEndpointPreview);
+        Assert.Equal(McpClientFormat.Json, view.PreviewFormat);
+        Assert.Equal(json, view.McpEndpointPreview);
         Assert.Equal(servingConfiguration, view.ClientConfiguration);
-
-        view.ShowRawClientConfiguration = true;
-        Assert.Equal("podwin-mcp --stdio", view.McpEndpointPreview);
     }
 
     [Theory]

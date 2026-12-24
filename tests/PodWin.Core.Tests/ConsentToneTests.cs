@@ -33,10 +33,16 @@ public sealed class ConsentToneTests
     [InlineData("StoreStartup", ConsentTone.Informational)]
     [InlineData("RetainedRemoval", ConsentTone.Caution)]
     [InlineData("Switch", ConsentTone.Informational)]
+    [InlineData("CheckAndConnect", ConsentTone.Informational)]
+    [InlineData("SwitchToPodWinSession", ConsentTone.Informational)]
+    [InlineData("SessionNeeded", ConsentTone.Informational)]
     [InlineData("RepairStorage", ConsentTone.Informational)]
     [InlineData("RemoveEmptySessionRoot", ConsentTone.Caution)]
     [InlineData("NetworkRemove", ConsentTone.Caution)]
     [InlineData("VolumeRemove", ConsentTone.Caution)]
+    [InlineData("NetworkConsentText.Create", ConsentTone.Informational)]
+    [InlineData("NetworkConsentText.Attachment", ConsentTone.Informational)]
+    [InlineData("VolumeConsentText.Create", ConsentTone.Informational)]
     [InlineData("ContainerStart", ConsentTone.Caution)]
     [InlineData("ContainerStop", ConsentTone.Caution)]
     [InlineData("ContainerRestart", ConsentTone.Caution)]
@@ -96,6 +102,9 @@ public sealed class ConsentToneTests
                     "SessionConsentText.Exit" => "Exit",
                     "SessionConsentText.UnknownExit" => "UnknownExit",
                     "SessionConsentText.Switch" => "Switch",
+                    "SessionConsentText.CheckAndConnect" => "CheckAndConnect",
+                    "SessionConsentText.SwitchToPodWinSession" => "SwitchToPodWinSession",
+                    "SessionConsentText.SessionNeeded" => "SessionNeeded",
                     "SessionConsentText.RepairStorage" => "RepairStorage",
                     "SessionConsentText.RemoveEmptySessionRoot" => "RemoveEmptySessionRoot",
                     "AgentMcpText.Enable" => "SandboxEnable",
@@ -175,6 +184,13 @@ public sealed class ConsentToneTests
                         new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero))],
                     null)),
             "Switch" => SessionConsentText.Switch(strings, session, new RuntimeSession(71, "other")),
+            "CheckAndConnect" => SessionConsentText.CheckAndConnect(strings, session),
+            "SwitchToPodWinSession" => SessionConsentText.SwitchToPodWinSession(
+                strings, RuntimeChannel.Direct,
+                new SessionSwitchReview(
+                    SessionSwitchPlan.Reopen, new RuntimeSession(71, "other"), "alpha-7", session, request)),
+            "SessionNeeded" => SessionConsentText.SessionNeeded(
+                strings, "SessionNeedLoadTitle", new SessionSwitchViewModel(strings)),
             "RepairStorage" => SessionConsentText.RepairStorage(strings, @"C:\Users\alpha\.podwin", "alpha"),
             "RemoveEmptySessionRoot" => SessionConsentText.RemoveEmptySessionRoot(
                 strings, @"C:\Users\alpha\.podwin\sessions\empty"),
@@ -254,9 +270,40 @@ public sealed class ConsentToneTests
                     @"C:\Source\notes.txt", "notes.txt", false,
                     [new PodWin.Core.ContainerCopy.ContainerUploadEntry("notes.txt", false, 12, 0)]),
                 "/srv/app"),
+            "NetworkConsentText.Create" => NetworkConsentText.Create(
+                strings,
+                NetworkMutationPlanner.PlanCreate(
+                    new NetworkMutationInventory(session, [new(NetworkInspectNamed("data", new string('a', 64)), 0)]),
+                    new NetworkCreateRequest("fresh"), capable31)),
+            "NetworkConsentText.Attachment" => NetworkConsentText.Attachment(
+                strings,
+                NetworkAttachmentPlanner.Plan(
+                    new NetworkMutationInventory(
+                        session, [new(NetworkInspectNamed("data", new string('a', 64)), 0)],
+                        [new(new string('1', 64), "web", "running", "bridge", ["bridge"], [])]),
+                    new NetworkAttachmentRequest(NetworkAttachmentAction.Connect, new string('a', 64), new string('1', 64)),
+                    capable31)),
+            "VolumeConsentText.Create" => VolumeConsentText.Create(
+                strings,
+                VolumeMutationPlanner.PlanCreate(
+                    new VolumeInventory(session, [], DateTimeOffset.UtcNow, null),
+                    new VolumeCreateRequest("fresh"), capable31),
+                null),
             _ => throw new ArgumentOutOfRangeException(nameof(factory), factory, null)
         };
     }
+
+    private static readonly RuntimeCapabilityContext capable31 = new(
+        "3.1.0", "3.1.0", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+
+    private static NetworkInspect NetworkInspectNamed(string name, string id) => new()
+    {
+        Id = id, Name = name, Created = "", Driver = "bridge", Scope = "local", EnableIPv4 = true,
+        EnableIPv6 = false, Internal = false, Attachable = false, Ingress = false, ConfigOnly = false,
+        ConfigFrom = new() { Network = "" }, IPAM = new() { Driver = "default", Options = [] },
+        Options = [], Labels = [], Containers = [],
+        Status = System.Text.Json.JsonSerializer.SerializeToElement(new { })
+    };
 
     private static OrdinaryContainerRunPlan ContainerRunPlan(RuntimeSession session) =>
         new(

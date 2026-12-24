@@ -51,7 +51,9 @@ public sealed class ResourcePageToolbarContractTests
         var caption = document.Descendants().Single(element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "ContainersInventoryCount");
         Assert.Equal("TextBlock", caption.Name.LocalName);
-        Assert.Null(caption.Attribute("AutomationProperties.LiveSetting"));
+        // The page raises the event for this count itself when filtering changes it, and a screen reader treats only an
+        // element that sets a live setting as a live region. A TextBlock raises nothing by itself, so this is no live line.
+        Assert.Equal("Polite", (string?)caption.Attribute("AutomationProperties.LiveSetting"));
     }
 
     [Fact]
@@ -169,7 +171,7 @@ public sealed class ResourcePageToolbarContractTests
             (string?)command.Attribute("AccessKey"));
         Assert.Equal("R", resources["NetworksReadActionAccessKey"]);
         Assert.Equal("Refresh", resources["NetworksRefreshActionText"]);
-        Assert.Equal("Refresh networks of the owned session",
+        Assert.Equal("Refresh networks of the PodWin session",
             resources["NetworksRefreshActionName"]);
         Assert.True(refreshExempt);
         Assert.DoesNotContain(toolbar.Descendants(ui + "Button"), element =>

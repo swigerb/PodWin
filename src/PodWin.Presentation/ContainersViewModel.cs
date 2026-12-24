@@ -5,7 +5,7 @@ using PodWin.Core;
 
 namespace PodWin.Presentation;
 
-public sealed partial class ContainersViewModel : ObservableObject
+public sealed partial class ContainersViewModel : ObservableObject, IPageVoices
 {
     private readonly IUiStrings strings;
     private IReadOnlyList<ContainerSummary>? containers;
@@ -210,6 +210,14 @@ public sealed partial class ContainersViewModel : ObservableObject
         (InventoryState == ContainerInventoryState.Failed ||
             InventoryState == ContainerInventoryState.Loading && containers is not null);
     public bool IsCountVisible => containers is not null;
+
+    // What VoiceOrder needs to know about this page. Its count caption is not a live line: the footer says a read, and the
+    // page says only what filtering did to the count (VoiceOrder.PageSpeaksForCount). So the footer has this page's read
+    // to itself, except while the page shows its status line.
+    public bool IsTransferRunning => false;
+    public bool IsListCurrent => InventoryState == ContainerInventoryState.Ready;
+    public bool IsListOutOfDate => InventoryState is ContainerInventoryState.Stale or ContainerInventoryState.Failed;
+    public bool IsReadLineShown => IsStatusVisible;
     public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
     public bool IsStale => InventoryState == ContainerInventoryState.Stale;
     public bool IsSessionStopped => SessionStoppedAt is not null;

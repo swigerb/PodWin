@@ -8,13 +8,27 @@ namespace PodWin.Presentation;
 // What is wrong with the reference typed into the pull dialog, before any consent is requested.
 public enum ImagePullDraftIssue { None, InvalidReference }
 
-public sealed partial class ImagePullViewModel(IUiStrings strings, OutcomeBannerViewModel outcome) : ObservableObject
+/// <summary>
+/// What the pull dialog knows about the reference that it fills in, so the exact-reference review can repeat it. It applies
+/// to that exact reference and to no other. A tag can move, so the digest that the registry reported is only what the tag
+/// pointed to when the person looked.
+/// </summary>
+public sealed record ChosenImageFacts(string Reference, string? ArchitectureNotice, string? Digest = null);
+
+public sealed partial class ImagePullViewModel(
+    IUiStrings strings, OutcomeBannerViewModel outcome, ImageShortListsKeeper? shortLists = null) : ObservableObject
 {
     private CancellationTokenSource? cancellation;
     private ImagePullProgress? latestProgress;
 
     [ObservableProperty]
     public partial string Reference { get; set; } = "";
+
+    /// <summary>
+    /// Notes of the picker about <see cref="Reference"/>. The review shows them, so a person who typed or chose an image
+    /// that has no build for this PC hears that once more before anything downloads. The dialog is closed by then.
+    /// </summary>
+    public ChosenImageFacts? ChosenFacts { get; set; }
 
     [ObservableProperty]
     public partial bool AllTags { get; set; }
@@ -40,6 +54,11 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, OutcomeBanner
 
     [ObservableProperty]
     public partial string Status { get; private set; } = strings.GetString("ImagePullUnavailable");
+
+    // The status carries a byte count that keeps changing, so assistive technology is told when the step changes
+    // and not for every count.
+    [ObservableProperty]
+    public partial string StatusPhase { get; private set; } = "";
 
     public bool IsIdle => !IsPulling;
     public bool CanPull => HasRunningOwner && !IsPulling;
@@ -96,9 +115,19 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, OutcomeBanner
     public string ConfirmButton => strings.GetString("ImagePullConfirmButton");
     public string CancelButton => strings.GetString("ImagePullCancelButton");
 
-    public string ConfirmationMessage(ImagePullRequest request, RuntimeSession target) =>
-        string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagePullConfirmationMessage"),
+    public string ConfirmationMessage(ImagePullRequest request, RuntimeSession target)
+    {
+        var message = string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagePullConfirmationMessage"),
             request.Reference, target.Name);
+        // What the dialog knows applies to the exact reference that it filled in, and to no other.
+        if (ChosenFacts is not { } facts || !string.Equals(facts.Reference, request.Reference, StringComparison.Ordinal))
+            return message;
+        if (facts.ArchitectureNotice is { Length: > 0 } notice)
+            message += "\n\n" + notice;
+        if (facts.Digest is { Length: > 0 } digest)
+            message += "\n\n" + string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagePullConfirmationDigest"), digest);
+        return message;
+    }
 
     public async Task RunAsync(
         RuntimeSession target,
@@ -116,6 +145,10 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, OutcomeBanner
         IsCancelRequested = false;
         IsPulling = true;
         Status = strings.GetString("ImagePullStarting");
+        // The reference that was confirmed, whatever the text box holds when the pull ends.
+        var pulledReference = Reference;
+        var finished = false;
+        StatusPhase = "Starting";
         // Callbacks only replace one slot. The UI samples it, avoiding an unbounded
         // dispatcher queue if the native SDK reports progress faster than rendering.
         var progress = new LatestProgress(value => Interlocked.Exchange(ref latestProgress, value));
@@ -124,6 +157,7 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, OutcomeBanner
         {
             await operation(progress, source.Token);
             source.Token.ThrowIfCancellationRequested();
+            finished = true;
             report = new(OperationResult.Succeeded, strings.GetString("ImagePullOutcomeSucceededTitle"));
         }
         catch (OperationCanceledException) when (source.IsCancellationRequested)
@@ -143,9 +177,13 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, OutcomeBanner
             IsCancelRequested = false;
             IsPulling = false;
             Status = strings.GetString("ImagePullUnavailable");
+            StatusPhase = "";
         }
         // The pull never reads the list on its own, so the result asks for that read.
         outcome.Show(report, target);
+        // Only a pull that WSLc reported as finished is remembered. A canceled or failed one is not.
+        if (finished && shortLists is not null)
+            _ = shortLists.RecordPulledAsync(pulledReference, CancellationToken.None);
     }
 
     private OperationReport FailureReport(Exception failure)
@@ -181,6 +219,7 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, OutcomeBanner
                 BinarySizeFormatter.Format(total, CultureInfo.CurrentCulture))
             : string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagePullProgressUnknownFormatted"), stage,
                 BinarySizeFormatter.Format(update.CurrentBytes, CultureInfo.CurrentCulture));
+        StatusPhase = "Pulling";
     }
 
     [RelayCommand]
@@ -188,6 +227,7 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, OutcomeBanner
     {
         if (cancellation is null) return;
         Status = strings.GetString("ImagePullCanceling");
+        StatusPhase = "Canceling";
         IsCancelRequested = true;
         cancellation.Cancel();
     }

@@ -718,6 +718,9 @@ function Assert-DialogGeometry([string] $Label, [string] $Theme, [string[]] $Ids
     }
 }
 
+# The window goes to a state and waits until its bounds hold still inside the work area. Expanded grows it to the target,
+# which has to be larger than the window was. Target sets exactly the size of the target, larger or smaller. Minimum puts
+# back the window that was there before.
 function Resize-DialogGeometryWindow([string] $State, $Original, $ResizeTarget) {
     $transform = $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
     if (-not $transform.Current.CanResize) {
@@ -729,7 +732,7 @@ function Resize-DialogGeometryWindow([string] $State, $Original, $ResizeTarget) 
         throw 'The window cannot be moved for dialog geometry.'
     }
     $before = $window.Current.BoundingRectangle
-    if ($State -eq 'Expanded') {
+    if ($State -in 'Expanded', 'Target') {
         $transform.Move($ResizeTarget.Left, $ResizeTarget.Top)
         $transform.Resize($ResizeTarget.Width, $ResizeTarget.Height)
     }
@@ -748,6 +751,8 @@ function Resize-DialogGeometryWindow([string] $State, $Original, $ResizeTarget) 
         $targetMet = if ($State -eq 'Expanded') {
             $now.Width -ge $ResizeTarget.Width - 1 -and $now.Height -ge $ResizeTarget.Height - 1 -and
                 $now.Width -gt $Original.Width -and $now.Height -gt $Original.Height
+        } elseif ($State -eq 'Target') {
+            [Math]::Abs($now.Width - $ResizeTarget.Width) -le 1 -and [Math]::Abs($now.Height - $ResizeTarget.Height) -le 1
         } else {
             [Math]::Abs($now.Left - $Original.Left) -le 1 -and
                 [Math]::Abs($now.Top - $Original.Top) -le 1 -and

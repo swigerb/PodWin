@@ -145,11 +145,10 @@ function ConvertTo-LfText([string] $Text) {
 }
 
 function Wait-UpdateStatus([string] $Expected, [string] $What) {
-    # The status TextBlock's AutomationProperties.Name is the fixed "Update status" label, so read its text instead.
-    $null = Wait-InViewport { By-Name 'Update status' } $What -PreserveFocus
+    $null = Wait-InViewport { By-Id 'UpdatesStatus' } $What -PreserveFocus
     $null = Wait-ForUi {
-        $status = Visible-Name 'Update status'
-        if ($status -and (Read-ElementText $status) -ceq $Expected) { $status }
+        $status = By-Id 'UpdatesStatus'
+        if ($status -and -not $status.Current.IsOffscreen -and (Read-ElementText $status) -ceq $Expected) { $status }
     } $What
 }
 

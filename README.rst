@@ -52,12 +52,12 @@ Get started
    <https://apps.microsoft.com/detail/9P48Q1CXZ8KH>`_, or run
    ``winget install --id 9P48Q1CXZ8KH --source msstore``.
 2. Open PodWin. On the setup card, select **Create session**, then **Continue**,
-   then **Create & connect**. This sets up a private WSL environment for your
-   containers. If the card shows **Reconnect** instead, select that, then
-   **Reconnect & connect**. If the card stays open, use **Check state**, then
-   **Connect**.
-3. On **Images**, select **Pull image…**. Enter a public image, such as
-   ``docker.io/library/nginx:alpine``, then select **Review pull…** and
+   then **Create & connect**. This sets up your private PodWin session. If the
+   card shows **Reconnect** instead, select that, then **Reconnect & connect**.
+   If a step fails, select **Check & connect** or **Connect**.
+3. On **Images**, select **Pull image…**. Pick an image under **Safe starters**, or
+   choose **Type a reference** and enter a public image, such as
+   ``docker.io/library/nginx:alpine``. Then select **Review pull…** and
    **Pull image**. When the pull finishes, select **Refresh inventory**.
 4. Open the image's menu, select **Run…**, and enter a container name. To see
    this example in your browser, turn on **Publish one port to this PC only**
@@ -71,6 +71,9 @@ Privacy and safety
 
 * PodWin has no account and sends no telemetry. Its own logs stay on your PC and
   never contain container output.
+* PodWin looks up images at a public registry only when you ask it to, and only
+  after you allow that registry. See `what PodWin sends
+  <docs/user-guide.rst#what-podwin-sends>`_.
 * PodWin asks before it downloads an image, copies a file into or out of a
   container, or runs, changes, or deletes a container, image, volume, or
   network. The only exception is stopping a

@@ -66,14 +66,15 @@ public sealed class ImageLoadUiContractTests
     [Fact]
     public void LoadOpenTooltipUsesLocalizedPlainKeysInEveryShippedLocale()
     {
+        // The bar on the Images page explains why Load is unavailable, so only the available state has a tooltip.
         var source = Read("src", "PodWin.App", "ImageRowText.cs");
-        Assert.Contains("ownerRunning ? \"ImagesLoadOpenAvailableTooltip\" : \"EnvironmentCapabilityReasonOwner\"",
+        Assert.Contains("ownerRunning ? Strings.GetString(\"ImagesLoadOpenAvailableTooltip\") : null",
             source, StringComparison.Ordinal);
         foreach (var locale in locales)
         {
             var strings = Strings(locale);
             Assert.False(string.IsNullOrWhiteSpace(strings["ImagesLoadOpenAvailableTooltip"]));
-            Assert.False(string.IsNullOrWhiteSpace(strings["EnvironmentCapabilityReasonOwner"]));
+            Assert.False(string.IsNullOrWhiteSpace(strings["SessionNeedAnotherProgram"]));
         }
     }
 
@@ -214,6 +215,51 @@ public sealed class ImageLoadUiContractTests
         gate.SetResult(Result(ImageLoadOutcome.Canceled) with { Dispatched = true });
         await run;
         Assert.StartsWith(Strings("en-US")["ImageLoadCanceled"], outcome.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheStatusNamesItsPhaseSoAGrowingByteCountIsNotAnnouncedEachTime()
+    {
+        var model = Create();
+        var gate = new TaskCompletionSource<ImageLoadResult>();
+        IProgress<ImageLoadProgress>? reporter = null;
+        var run = model.RunAsync(session, (progress, _) => { reporter = progress; return gate.Task; }, NoRead, default);
+        Assert.Equal("Copying", model.StatusPhase);
+
+        reporter!.Report(new(ImageLoadPhase.Staging, 1024, 4096, null));
+        model.UpdateProgress();
+        var copyingSoon = model.Status;
+        reporter.Report(new(ImageLoadPhase.Staging, 3072, 4096, null));
+        model.UpdateProgress();
+        Assert.NotEqual(copyingSoon, model.Status);
+        Assert.Equal("Copying", model.StatusPhase);
+
+        reporter.Report(new(ImageLoadPhase.Loading, 4096, 4096, null));
+        model.UpdateProgress();
+        Assert.Equal("Loading", model.StatusPhase);
+
+        model.CancelCommand.Execute(null);
+        Assert.Equal("Canceling", model.StatusPhase);
+
+        gate.SetResult(Result(ImageLoadOutcome.Canceled));
+        await run;
+        Assert.Equal("", model.StatusPhase);
+    }
+
+    [Fact]
+    public async Task TheListReadThatFollowsALoadIsItsOwnPhase()
+    {
+        var model = Create();
+        var read = new TaskCompletionSource<ImageLoadRefresh>();
+        var run = model.RunAsync(session,
+            (_, _) => Task.FromResult(Result(ImageLoadOutcome.Succeeded) with { Dispatched = true }),
+            _ => read.Task, default);
+
+        Assert.Equal("Refreshing", model.StatusPhase);
+
+        read.SetResult(new ImageLoadRefresh(InventoryRefresh.Succeeded));
+        await run;
+        Assert.Equal("", model.StatusPhase);
     }
 
     [Fact]

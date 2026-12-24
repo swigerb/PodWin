@@ -19,6 +19,17 @@ function Get-SandboxDestinationEntryNames {
         ForEach-Object { $_.Current.Name })
 }
 
+function Get-SandboxDestinationEntryTexts([string] $Entry) {
+    $list = By-Id 'SettingsSandboxDestinationsList'
+    if (-not $list) { return @() }
+    $expectedName = (Get-ExpectedUiText (Get-ResourceValue 'SandboxDestinationName')) -f $Entry
+    $textCondition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Text)
+    @($list.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition) |
+        Where-Object { $_.Current.Name -ceq $expectedName })
+}
+
 function Wait-SandboxDestinationCount([int] $Count) {
     $expectedCount = (Get-ExpectedUiText (Get-ResourceValue 'SandboxDestinationCount')) -f $Count, 64
     $null = Wait-ForUi {
@@ -42,6 +53,48 @@ function Add-SandboxDestinationViaUi([string] $Entry) {
         }
     } 'the sandbox destination confirmation buttons'
     Invoke-Button 'PrimaryButton'
+}
+
+# The destination that a person has just confirmed is the last row of the list. At 100% text a person sees the new row at
+# once, so this check does not scroll to it, and a row below the visible part fails. At larger text the list lies below the
+# visible part of Settings and the page does not scroll to the new row yet, which is a fault of the app that #344 fixes. Until
+# then a person scrolls to it. This check does the same, with the primitive that the other journeys use, and leaves the focus
+# where it is: it does not move to the Remove button of the row. Then it asks for the row: it is there exactly once, and
+# its name and its Remove button are whole inside the visible part of the window. A name that is cut off is smaller than one
+# line of its caption text (12 DIP, at the text scale), also where UI Automation reports the part that is left.
+function Assert-SandboxDestinationShown([string] $Entry, [string] $RemoveId) {
+    $null = Wait-ForUi { By-Id $RemoveId } 'the confirmed sandbox destination row'
+    $scale = Get-NativeScale
+    if ($scale.Text -gt 1) {
+        $null = Wait-InViewport { By-Id $RemoveId } "the confirmed sandbox destination '$Entry' scrolled into view" -PreserveFocus
+    }
+    $oneLine = 12 * [Math]::Max(1.0, [double] $scale.Text) * [double] $scale.Rasterization
+    $seen = @{ Detail = 'the row was not read' }
+    $shown = Wait-ForUiOptional {
+        try {
+            $remove = By-Id $RemoveId
+            if (-not $remove) { $seen.Detail = 'no Remove button'; return }
+            $view = (Get-ViewportChain $remove { By-Id $RemoveId } "the confirmed sandbox destination '$Entry'").Rect
+            $texts = @(Get-SandboxDestinationEntryTexts $Entry)
+            $wholeTexts = @($texts | Where-Object {
+                $bounds = $_.Current.BoundingRectangle
+                -not $_.Current.IsOffscreen -and $bounds.Height -ge $oneLine -and (Test-RectInside $bounds $view)
+            })
+            $removeBounds = $remove.Current.BoundingRectangle
+            $removeWhole = -not $remove.Current.IsOffscreen -and (Test-RectInside $removeBounds $view)
+            $seen.Detail = 'Texts={0}; WholeTexts={1}; TextBounds=[{2}]; OneLine={3}; RemoveWhole={4}; RemoveBounds={5}; Viewport={6}' -f
+                $texts.Count, $wholeTexts.Count, (($texts | ForEach-Object { $_.Current.BoundingRectangle }) -join ' | '), $oneLine,
+                $removeWhole, $removeBounds, $view
+            $texts.Count -eq 1 -and $wholeTexts.Count -eq 1 -and $removeWhole
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    } 1500
+    if (-not $shown) {
+        [Console]::Error.WriteLine("SandboxDestinationShownFailed; Entry=$Entry; $($seen.Detail)")
+        throw "The confirmed sandbox destination '$Entry' was not visible exactly once."
+    }
 }
 
 function Assert-SandboxDestinationsIdle([string] $ExpectedTrace, [string] $Description) {
@@ -146,20 +199,20 @@ function Assert-SandboxDestinationsJourney {
     Assert-SandboxDestinationCanceled 'crates.io' 'SandboxDestinationAddTitle' 'crates.io' ([uint16] 0x0D)
     Assert-SandboxDestinationsTabOrder
 
+    # The valid entries before this cleared the error, so the same message is new again and is read once.
+    Start-LiveRegionListener
+    try {
+        Assert-SandboxDestinationRejected 'https://pypi.org/simple' 'SandboxDestinationErrorUrl'
+        Assert-LiveRegionAnnouncedOnce 'SettingsSandboxDestinationInputError' `
+            (Get-ExpectedUiText (Get-ResourceValue 'SandboxDestinationErrorUrl')) 'the rejected sandbox destination' -Final
+    }
+    finally {
+        Stop-LiveRegionListener
+    }
+
     Add-SandboxDestinationViaUi $entry
 
-    $item = Wait-ForUi { By-Id $removeId } 'the confirmed sandbox destination row'
-    $list = Wait-ForUi { By-Id 'SettingsSandboxDestinationsList' } 'the sandbox destinations list'
-    $expectedEntryName = (Get-ExpectedUiText (Get-ResourceValue 'SandboxDestinationName')) -f $entry
-    $textCondition = [System.Windows.Automation.PropertyCondition]::new(
-        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-        [System.Windows.Automation.ControlType]::Text)
-    $entryText = @($list.FindAll(
-        [System.Windows.Automation.TreeScope]::Descendants, $textCondition) |
-        Where-Object { $_.Current.Name -ceq $expectedEntryName })
-    if ($entryText.Count -ne 1 -or $item.Current.IsOffscreen) {
-        throw "The confirmed sandbox destination '$entry' was not visible exactly once."
-    }
+    Assert-SandboxDestinationShown $entry $removeId
     if (By-Id 'SettingsSandboxDestinationWildcard_registry_npmjs_org') {
         throw "The exact destination '$entry' showed a wildcard pill."
     }

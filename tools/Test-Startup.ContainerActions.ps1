@@ -50,7 +50,7 @@ function Wait-ContainerLogStoppedStatus([string] $Step) {
     $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     do {
         try {
-            $status = By-Name 'Log stream status'
+            $status = By-Id 'ContainerLogsState'
             if ($status -and -not $status.Current.IsOffscreen -and
                 (Read-ElementText $status).Trim() -ceq 'Log following stopped') { return $status }
         }
@@ -205,7 +205,8 @@ function Assert-ContainerActions {
         throw 'The stale list notice repeats what the container Delete result already says.'
     }
     Assert-FailedRefreshRecovery 'ContainersOutcome' 'ContainersDeleteSucceeded' '' 'container Delete' `
-        'container-delete-refresh-failed-dark' $failedRefreshTrace $deletedTrace 3 5
+        'container-delete-refresh-failed-dark' $failedRefreshTrace $deletedTrace 3 5 `
+        -Framing (New-OutcomeFramingWithoutButtons)
     # Only the deleted container leaves. The health containers stay, as the other containers of a real list do.
     if (By-Id ('ContainerActions_' + ('a' * 64))) { throw 'The deleted container is still listed after the refresh.' }
     if (-not (By-IdPrefix 'ContainerActions_')) { throw 'The refresh dropped the containers that were not deleted.' }

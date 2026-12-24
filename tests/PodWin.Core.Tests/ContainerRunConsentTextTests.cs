@@ -162,6 +162,24 @@ public sealed class ContainerRunConsentTextTests
     }
 
     [Fact]
+    public void AnExitWithoutACodeNamesTheContainerAndNeverInventsACode()
+    {
+        var presentation = ContainerRunOutcomePresenter.Report(
+            LocalizationTests.English,
+            new(OrdinaryContainerRunOutcome.ExitedQuickly, OrdinaryContainerRunFailure.None, "container-1", null, null));
+        var withCode = ContainerRunOutcomePresenter.Report(
+            LocalizationTests.English,
+            new(OrdinaryContainerRunOutcome.ExitedQuickly, OrdinaryContainerRunFailure.None, "container-1", 3, null));
+
+        Assert.Equal("Container exited quickly", presentation.Title);
+        Assert.Contains("exited during the observation window.", presentation.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("exit code", presentation.Detail, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("container-1", presentation.Detail, StringComparison.Ordinal);
+        Assert.Contains("exit code 3", withCode.Detail, StringComparison.Ordinal);
+        Assert.True(presentation.MayHaveChanged);
+    }
+
+    [Fact]
     public void ConflictFailuresUseSpecificMessages()
     {
         var name = ContainerRunOutcomePresenter.Report(
@@ -181,11 +199,37 @@ public sealed class ContainerRunConsentTextTests
     }
 
     [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("es-ES")]
+    [InlineData("fr-FR")]
+    [InlineData("ja-JP")]
+    public void AFailureToMakeThePrivateFileHasItsOwnMessageInEveryLocaleAndSaysNothingWasCreated(string locale)
+    {
+        var values = XDocument.Load(Path.Combine(
+                SourceTree.Root(), "src", "PodWin.App", "Strings", locale, "Resources.resw")).Root!
+            .Elements("data").ToDictionary(
+                element => (string)element.Attribute("name")!, element => (string)element.Element("value")!);
+        var strings = new ResourceStrings(key => values[key]);
+
+        var report = ContainerRunOutcomePresenter.Report(
+            strings,
+            new(OrdinaryContainerRunOutcome.CreateFailed, OrdinaryContainerRunFailure.PrivateFileUnavailable, null, null, null));
+
+        Assert.Equal(values["ContainerRunOutcomeCreatePrivateFileMessage"], report.Detail);
+        Assert.NotEqual(values["ContainerRunOutcomeCreateFailedMessage"], report.Detail);
+        Assert.False(report.MayHaveChanged);
+        Assert.Equal(OperationResult.Failed, report.Result);
+    }
+
+    [Theory]
     [InlineData(OrdinaryContainerRunFailure.OwnerBusy, "Another PodWin operation is running")]
     [InlineData(OrdinaryContainerRunFailure.StalePlan, "changed after you reviewed")]
     [InlineData(OrdinaryContainerRunFailure.SessionUnavailable, "session is not running")]
     [InlineData(OrdinaryContainerRunFailure.CapabilityUnavailable, "not available on this PC")]
     [InlineData(OrdinaryContainerRunFailure.Unclassified, "could not check the image")]
+    [InlineData(OrdinaryContainerRunFailure.MountRefused, "shared folder changed after you reviewed")]
+    [InlineData(OrdinaryContainerRunFailure.PortRefused, "published port is no longer free")]
     [InlineData(OrdinaryContainerRunFailure.None, "Nothing was changed.")]
     public void RefusedOutcomeNamesItsReason(OrdinaryContainerRunFailure failure, string expected)
     {
@@ -208,6 +252,8 @@ public sealed class ContainerRunConsentTextTests
                 OrdinaryContainerRunFailure.SessionUnavailable,
                 OrdinaryContainerRunFailure.CapabilityUnavailable,
                 OrdinaryContainerRunFailure.Unclassified,
+                OrdinaryContainerRunFailure.MountRefused,
+                OrdinaryContainerRunFailure.PortRefused,
                 OrdinaryContainerRunFailure.None
             }
             .Select(failure => ContainerRunOutcomePresenter.Report(
@@ -238,7 +284,9 @@ public sealed class ContainerRunConsentTextTests
             "ContainerRunOutcomeRefusedStalePlanMessage",
             "ContainerRunOutcomeRefusedSessionUnavailableMessage",
             "ContainerRunOutcomeRefusedCapabilityUnavailableMessage",
-            "ContainerRunOutcomeRefusedUnclassifiedMessage"
+            "ContainerRunOutcomeRefusedUnclassifiedMessage",
+            "ContainerRunOutcomeRefusedMountMessage",
+            "ContainerRunOutcomeRefusedPortMessage"
         ];
 
         foreach (var key in keys)

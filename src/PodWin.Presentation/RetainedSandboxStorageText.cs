@@ -51,7 +51,8 @@ public static class RetainedSandboxStorageText
                 new(strings.GetString("RetainedSandboxFieldLastUsed"), lastUsed)
             ],
             strings.GetString("RetainedSandboxRemoveExplanation"), strings.GetString("RetainedSandboxRemovePrimary"),
-            strings.GetString("AgentSandboxConsentCancel"), ConsentTone.Caution);
+            strings.GetString("AgentSandboxConsentCancel"), ConsentTone.Caution,
+            strings.GetString("RetainedSandboxRemoveTag"));
     }
 
     public static string Status(IUiStrings strings, RetainedSandboxStorageState state) => strings.GetString(state switch

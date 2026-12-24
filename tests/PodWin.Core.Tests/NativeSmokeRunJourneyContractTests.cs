@@ -51,7 +51,7 @@ public sealed class NativeSmokeRunJourneyContractTests
     {
         string script = Script();
         string app = AppSource();
-        var ids = Regex.Matches(script, @"(?:By-Id|By-IdPrefix|Invoke-Button)\s+'(?<id>[A-Za-z_]+)'")
+        var ids = Regex.Matches(script, @"(?:By-Id|By-IdPrefix|Invoke-Button|Invoke-ContainerRunButton)\s+'(?<id>[A-Za-z_]+)'")
             .Select(match => match.Groups["id"].Value)
             .Concat(Regex.Matches(script, @"StartsWith\('(?<id>[A-Za-z_]+)'")
                 .Select(match => match.Groups["id"].Value))
@@ -130,7 +130,7 @@ public sealed class NativeSmokeRunJourneyContractTests
     }
 
     [Fact]
-    public void RunDocsStateProductionAvailabilityAndV1Boundaries()
+    public void RunDocsStateProductionAvailabilityAndTheBoundariesOfTheForm()
     {
         string guide = Flat(GuideSection());
         string configuration = Flat(ConfigurationSection());
@@ -147,8 +147,8 @@ public sealed class NativeSmokeRunJourneyContractTests
         Assert.Contains("**Run…** is in an image's menu while your PodWin session is connected.", guide);
         Assert.Contains("production flow", configurationDoc);
         Assert.Contains("exact-target review", guide);
-        Assert.Contains("V1 supports", guide);
-        Assert.Contains("does not expose", guide);
+        Assert.Contains("The form starts with the container name, the arguments and one published port.", guide);
+        Assert.Contains("Run has no TTY, standard input, entry point, user, label, CPU or memory limit", guide);
         Assert.Contains("outcome unknown", guide);
         Assert.Contains("CapabilityUnavailable", configurationDoc);
         Assert.Contains("specific consent", configurationDoc);
@@ -156,6 +156,55 @@ public sealed class NativeSmokeRunJourneyContractTests
         Assert.DoesNotMatch(@"(?i)\.\. (figure|image)::|screenshot", guide + configuration);
         Assert.DoesNotMatch(@"(?i)will be available|coming soon|\bsoon\b|\bin 20\d\d\b|\bnext (release|version)\b",
             guide + configuration);
+    }
+
+    // The numbers that the docs state are the numbers of the code, so a limit can't move without the docs.
+    [Fact]
+    public void RunDocsStateTheLimitsOfTheCodeAndEveryGroupOfTheForm()
+    {
+        string guide = Flat(GuideSection());
+        string configurationDoc = Flat(ReadRepoFile("docs", "run-configuration.rst"));
+
+        Assert.Equal(10, OrdinaryContainerRunPlan.MaximumPorts);
+        Assert.Equal(50, OrdinaryContainerRunPlan.MaximumEnvironmentValues);
+        Assert.Equal(10, OrdinaryContainerRunPlan.MaximumMounts);
+        Assert.Equal(50, PodWin.Presentation.RunPresetLimits.MaximumPresets);
+        Assert.Contains("Publish up to ten ports in all.", guide);
+        Assert.Contains("Set up to 50 names and values.", guide);
+        Assert.Contains("Share up to ten Windows folders and named volumes", guide);
+        Assert.Contains("You can keep up to 50.", guide);
+        Assert.Contains("up to ten TCP ports bound to ``127.0.0.1``", configurationDoc);
+        Assert.Contains("up to 50 environment values, up to ten Windows folders and named volumes", configurationDoc);
+        Assert.Contains("It holds up to 50 presets with unique names of 1 to 64 characters", configurationDoc);
+        foreach (string group in new[] { "More ports", "Environment values", "Folders and volumes", "Advanced", "Presets" })
+            Assert.Contains($"* **{group}:**", GuideSection(), StringComparison.Ordinal);
+        foreach (string heading in new[]
+        {
+            "How a Run reaches WSLc", "Environment values and secrets", "Windows folders and volumes", "Host ports",
+            "Run presets", "Filling in the form from code"
+        })
+            Assert.Contains($"\n{heading}\n{new string('-', heading.Length)}\n",
+                ReadRepoFile("docs", "run-configuration.rst").ReplaceLineEndings("\n"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheGuideAndTheDevelopmentGuideDescribeWhereRunPresetsLiveWhatRestartNeedsAndWhatTheJourneyProves()
+    {
+        string guide = Flat(ReadRepoFile("docs", "user-guide.rst"));
+        string development = Flat(ReadRepoFile("docs", "development.rst"));
+
+        Assert.Contains(
+            "Your saved Run presets are there too, in ``run-presets.json``. A preset holds a hidden value only if you chose to " +
+            "save it, and the file isn't encrypted.", guide);
+        Assert.Contains("**WSLc 3.1.0 or later:** A restart policy for Run needs it on the WSLc client and in the installed runtime.", guide);
+        Assert.Contains("A restart policy can't be changed after the container is created", guide);
+        Assert.Equal("run-presets.json", PodWin.Presentation.JsonRunPresetStore.FileName);
+        Assert.Equal("3.1.0", OrdinaryRunRouter.CliRouteMinimumVersion.ToString(3));
+        Assert.Contains("``-ContainerRun`` launches ``--native-smoke-container-run``", development);
+        Assert.Contains("It never prints that value.", development);
+        Assert.Contains("It rejects ``-Maximize``.", development);
+        Assert.Contains("if ($ContainerRun -and $Maximize) { throw 'ContainerRun cannot be combined with Maximize.' }",
+            Flat(File.ReadAllText(HarnessSource.SourceEntry)));
     }
 
     [Fact]
@@ -167,7 +216,7 @@ public sealed class NativeSmokeRunJourneyContractTests
 
         Assert.Contains("Arguments are one per line, with no shell.", guide);
         Assert.Contains("Never join argv into shell text.", configurationDoc);
-        Assert.Contains("V1 accepts a container name, one argv element per line", configuration);
+        Assert.Contains("The form takes a container name, one argv element per line", configuration);
     }
 
     [Fact]
@@ -177,8 +226,9 @@ public sealed class NativeSmokeRunJourneyContractTests
 
         Assert.Contains(
             "Ordinary Run admission composes ``BuildPreview``, preserves all of its errors, and requires an observed " +
-            "WSLc client 3.0.3 or later. The production flow turns that validated plan into an SDK-owned operation " +
-            "only after specific consent and exact-session revalidation. The runtime capability gate requires a " +
+            "WSLc client 3.0.3 or later. The production flow turns that validated plan into an operation under the held SDK " +
+            "owner, through the SDK or, for a restart policy, through the WSLc command line, only after specific consent and " +
+            "exact-session revalidation. The runtime capability gate requires a " +
             "recognized x64 or Arm64 architecture, a Direct or Store channel, Windows 11 build 26100 or later, " +
             $"exact SDK {WslcSdk.PackageVersion}, and an installed WSLc runtime at version 3.0.3 or later. On Windows builds 26100 and " +
             "26200, that gate requires installed runtime 3.0.5 or later. Newer client and Windows versions do not " +
@@ -376,7 +426,7 @@ public sealed class NativeSmokeRunJourneyContractTests
         Assert.DoesNotContain("full ID", guide);
         Assert.DoesNotContain("describes the behavior being qualified", guide);
         Assert.DoesNotContain("not from other computers", guide);
-        Assert.Contains("one optional TCP port bound to ``127.0.0.1``", guide);
+        Assert.Contains("A published port is TCP and bound to ``127.0.0.1``, so only this PC can reach it.", guide);
         Assert.DoesNotMatch(@"(?i)\bguarantee", guide + configuration);
     }
 
@@ -781,6 +831,541 @@ public sealed class NativeSmokeRunJourneyContractTests
         {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public void EveryContainerRunNameTheScriptUsesIsAnIdOrAResourceKeyOfTheApp()
+    {
+        string code = CodeOnly(Script());
+        string app = AppSource();
+        string resources = ReadRepoFile("src", "PodWin.App", "Strings", "en-US", "Resources.resw");
+        var names = Regex.Matches(code, @"'(?<name>(?:ContainerRun|Volumes|Navigate|Volume)[A-Za-z]*)'")
+            .Select(match => Regex.Replace(match.Groups["name"].Value, "(?<=Outcome)Refresh$", ""))
+            .Distinct(StringComparer.Ordinal).ToArray();
+
+        Assert.Contains("ContainerRunGroupEnvironment", names);
+        Assert.Contains("ContainerRunErrorMountFolderMissing", names);
+        Assert.All(names, name => Assert.True(
+            resources.Contains($"<data name=\"{name}\"", StringComparison.Ordinal) ||
+            app.Contains($"AutomationId=\"{name}\"", StringComparison.Ordinal) ||
+            app.Contains($"\"{name}\"", StringComparison.Ordinal),
+            $"The Run journey names {name}, which is neither a resource key nor an AutomationId of the app."));
+    }
+
+    [Fact]
+    public void EveryRowPartTheScriptNamesIsARowIdOfTheDialogAndFormsTheIdThatTheAppForms()
+    {
+        string script = Script().Replace("\r\n", "\n");
+        string xaml = ReadRepoFile("src", "PodWin.App", "ContainerRunDialog.xaml");
+        var parts = Regex.Matches(CodeOnly(script), @"Get-ContainerRunRowId '(?<part>[A-Za-z]+)' \d+")
+            .Select(match => match.Groups["part"].Value).Distinct(StringComparer.Ordinal).ToArray();
+
+        Assert.Contains("MountBrowse", parts);
+        Assert.Contains("EnvValue", parts);
+        Assert.All(parts, part => Assert.Contains($"ContainerRunDialog.RowId('{part}', Number", xaml, StringComparison.Ordinal));
+        Assert.Contains("\"ContainerRun$Part$Number\"", FunctionBody(script, "Get-ContainerRunRowId"), StringComparison.Ordinal);
+        Assert.Equal("ContainerRunEnvName1", PodWin.Presentation.RunRowIds.Of("EnvName", 1));
+        Assert.Equal("ContainerRunPortHostError2", PodWin.Presentation.RunRowIds.Of("PortHostError", 2));
+    }
+
+    [Fact]
+    public void TheFormJourneyUsesTheFoldersTheVolumeAndThePortThatTheSmokeFixtureFakes()
+    {
+        string code = CodeOnly(Script());
+
+        Assert.Contains($"'{NativeSmokeRuntime.RunSmokeFolder}'", code, StringComparison.Ordinal);
+        Assert.Contains($"'{NativeSmokeRuntime.RunSmokeMissingFolder}'", code, StringComparison.Ordinal);
+        Assert.Contains($"'{NativeSmokeRuntime.RunSmokeAliasFolder}'", code, StringComparison.Ordinal);
+        Assert.Contains($"'{NativeSmokeRuntime.RunSmokeUnplacedFolder}'", code, StringComparison.Ordinal);
+        Assert.Contains($"'{NativeSmokeRuntime.SmokeVolumeName}'", code, StringComparison.Ordinal);
+        Assert.Matches(@"'PortHost' 1\) " + NativeSmokeRuntime.RunSmokePortInUse + @"\n", code);
+        Assert.Matches(@"'PortHost' 1\) " + NativeSmokeRuntime.RunSmokePortReserved + @"\n", code);
+        Assert.Equal("3.1.1", NativeSmokeRuntime.RunSmokeWslcVersion);
+    }
+
+    // The hidden value is typed and looked for. It is never put into a text that is printed, a failure or a wait description.
+    [Fact]
+    public void TheFormJourneyUsesItsHiddenValueOnlyToTypeItAndToLookForIt()
+    {
+        string code = CodeOnly(Script());
+        string[] allowed =
+        [
+            @"^\s*\$secret = 'smoke-secret-[0-9a-f]+'$",
+            @"^\s*Assert-NoSecretInWindow \$secret '[^'$]+'$",
+            @"^\s*Send-ContainerRunHiddenValue \(Get-ContainerRunRowId 'EnvValue' 2\) \$secret$",
+            @"^function Send-ContainerRunHiddenValue\(\[string\] \$Id, \[string\] \$Secret\) \{$",
+            @"^function Assert-NoSecretInWindow\(\[string\] \$Secret, \[string\] \$Where\) \{$",
+            @"^\s*if \(\$text -and \$text\.Contains\(\$Secret\)\) \{ \$hit = \$true; \$hitId = \$current\.AutomationId \}$",
+            @"^\s*Send-Text \$Secret$"
+        ];
+        var lines = code.Split('\n').Where(line => line.Contains("$secret", StringComparison.OrdinalIgnoreCase)).ToArray();
+
+        Assert.True(lines.Length >= 7, "The journey no longer types and looks for its hidden value.");
+        Assert.All(lines, line => Assert.True(
+            allowed.Any(pattern => Regex.IsMatch(line, pattern)),
+            $"The hidden value of the journey is used in a way that is not allowed: {line.Trim()}"));
+    }
+
+    [Fact]
+    public async Task EveryCommandTheRunJourneyCallsIsDefinedByTheHarnessOrByPowerShell()
+    {
+        string scriptPath = RepoFilePath("tools", scriptName).Replace("'", "''");
+        string tools = Path.GetDirectoryName(RepoFilePath("tools", scriptName))!.Replace("'", "''");
+        string path = Path.Combine(Path.GetTempPath(), "podwin-run-commands-" + Guid.NewGuid().ToString("N") + ".ps1");
+        File.WriteAllText(path, $$"""
+            $ErrorActionPreference = 'Stop'
+            $known = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+            foreach ($file in Get-ChildItem -LiteralPath '{{tools}}' -Filter '*.ps1') {
+                $tokens = $null; $errors = $null
+                $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref] $tokens, [ref] $errors)
+                foreach ($function in $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
+                    [void] $known.Add($function.Name)
+                }
+            }
+            $tokens = $null; $errors = $null
+            $journey = [System.Management.Automation.Language.Parser]::ParseFile('{{scriptPath}}', [ref] $tokens, [ref] $errors)
+            if ($errors.Count -ne 0) { Write-Output 'syntax=journey' }
+            foreach ($command in $journey.FindAll({ param($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true)) {
+                $name = $command.GetCommandName()
+                if (-not $name -or $name -notmatch '^[A-Za-z]+-[A-Za-z]+$') { continue }
+                if ($known.Contains($name) -or (Get-Command $name -ErrorAction SilentlyContinue)) { continue }
+                Write-Output "undefined=$name"
+            }
+            Write-Output 'checked=done'
+            """, new System.Text.UTF8Encoding(true));
+        try
+        {
+            foreach (string host in PowerShellHosts())
+            {
+                var output = (await RunHostAsync(host, path, TimeSpan.FromSeconds(120)))
+                    .ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+                Assert.Equal(["checked=done"], output);
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static readonly string[] formFunctions =
+    [
+        "Get-ContainerRunRowId", "Get-ContainerRunRowLine", "Send-ContainerRunHiddenValue",
+        "Assert-NoSecretInWindow", "Get-ContainerRunWindowNames", "Assert-ContainerRunReviewTexts"
+    ];
+
+    private static readonly Dictionary<string, string> expectedForm = new(StringComparer.Ordinal)
+    {
+        ["row-id"] = "ContainerRunEnvName2",
+        ["row-line"] = "[ContainerRunRowLabelPort]3: oops",
+        ["secret-absent"] = "OK",
+        ["secret-in-name"] = "THREW",
+        ["secret-in-id"] = "THREW",
+        ["secret-in-help"] = "THREW",
+        ["secret-in-status"] = "THREW",
+        ["secret-in-text-value"] = "THREW",
+        ["secret-in-a-password-box-is-never-read"] = "OK",
+        ["secret-failure-names-the-element-not-the-secret"] = "True",
+        ["secret-scan-skips-a-vanished-element"] = "OK",
+        ["secret-is-found-after-a-vanished-element"] = "True",
+        ["secret-scan-rethrows-other-failures"] = "True",
+        ["review-text-with-line-breaks"] = "OK",
+        ["review-text-is-case-sensitive"] = "THREW",
+        ["review-text-missing"] = "THREW",
+        ["hidden-value-typed-after-focus"] = "sent=hidden",
+        ["hidden-value-not-typed-when-focus-is-elsewhere"] = "THREW;sent=",
+        ["hidden-value-not-typed-into-a-plain-box"] = "THREW;sent=",
+        ["hidden-value-not-typed-into-a-box-that-cannot-take-the-focus"] = "THREW;sent=;focus=0"
+    };
+
+    private const string formHarness = """
+        $ErrorActionPreference = 'Stop'
+        Set-StrictMode -Version Latest
+        Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+        $script:tree = @()
+        $script:focusedId = ''
+        $script:sent = @()
+        $script:boxIsPassword = $true
+        $script:boxIsFocusable = $true
+        $script:focusCalls = 0
+        function Test-UiElementUnavailable($e) {
+            for ($c = $e; $c; $c = $c.InnerException) { if ($c.Message -eq 'unavailable') { return $true } }
+            $false
+        }
+        function Get-ResourceValue($key) { if ($key -eq 'ContainerRunRowMessage') { '{0}: {1}' } else { "[$key]{0}" } }
+        function Wait-ForUi([scriptblock] $Block, [string] $What) {
+            for ($i = 0; $i -lt 3; $i++) { $r = & $Block; if ($r) { return $r } }
+            throw "timeout: $What"
+        }
+        function Send-Text([string] $Text) { $script:sent += $Text }
+        function New-Element($name, $id = '', $help = '', $status = '', $value = $null, [bool] $password = $false) {
+            $e = [pscustomobject] @{
+                Current = [pscustomobject] @{
+                    Name = $name; AutomationId = $id; HelpText = $help; ItemStatus = $status; IsPassword = $password; IsKeyboardFocusable = $true
+                }
+                Value = $value
+            }
+            $e | Add-Member -MemberType ScriptMethod -Name TryGetCurrentPattern -Value {
+                param($pattern, [ref] $found)
+                if ($null -eq $this.Value) { return $false }
+                $found.Value = [pscustomobject] @{ Current = [pscustomobject] @{ Value = $this.Value } }
+                $true
+            }
+            $e
+        }
+        # PowerShell turns an exception of a property getter into $null, so an element that vanished has empty properties and
+        # fails where UI Automation fails for real: in a method call.
+        function New-VanishedElement($message = 'unavailable') {
+            $e = [pscustomobject] @{
+                Current = [pscustomobject] @{ Name = $null; AutomationId = $null; HelpText = $null; ItemStatus = $null; IsPassword = $null }
+                Message = $message
+            }
+            $e | Add-Member -MemberType ScriptMethod -Name TryGetCurrentPattern -Value {
+                param($pattern, [ref] $found)
+                throw [System.Exception]::new($this.Message)
+            }
+            $e
+        }
+        $window = [pscustomobject] @{}
+        $window | Add-Member -MemberType ScriptMethod -Name FindAll -Value { param($scope, $condition) $script:tree }
+        function By-Id($id) {
+            $box = New-Element 'box' $id '' '' $null $script:boxIsPassword
+            $box.Current.IsKeyboardFocusable = $script:boxIsFocusable
+            $box | Add-Member -MemberType ScriptMethod -Name SetFocus -Value { $script:focusCalls++ }
+            $box
+        }
+        function Test-ContainerRunFocusedId([string] $Id) { $script:focusedId -ceq $Id }
+        """;
+
+    private const string formCases = """
+        $marker = 'smoke-secret-9c41f7'
+        function Case($name, [scriptblock] $body) {
+            try { $value = & $body; Write-Output "$name=$value" } catch { Write-Output "$name=THREW" }
+        }
+        function Scan($tree) { $script:tree = $tree; Assert-NoSecretInWindow $marker 'in a test'; 'OK' }
+        Case 'row-id' { Get-ContainerRunRowId 'EnvName' 2 }
+        Case 'row-line' { Get-ContainerRunRowLine 'ContainerRunRowLabelPort' 3 'oops' }
+        Case 'secret-absent' { Scan @((New-Element 'Run' 'ContainerRunReview'), (New-Element 'API_TOKEN: hidden' 'ConsentFieldValue6' 'help' 'status' 'smoke')) }
+        Case 'secret-in-name' { Scan @((New-Element "value $marker")) }
+        Case 'secret-in-id' { Scan @((New-Element 'x' "id$marker")) }
+        Case 'secret-in-help' { Scan @((New-Element 'x' 'y' "help $marker")) }
+        Case 'secret-in-status' { Scan @((New-Element 'x' 'y' '' "status $marker")) }
+        Case 'secret-in-text-value' { Scan @((New-Element 'box' 'ContainerRunEnvValue1' '' '' "$marker")) }
+        Case 'secret-in-a-password-box-is-never-read' { Scan @((New-Element 'box' 'ContainerRunEnvValue2' '' '' $marker $true)) }
+        Case 'secret-failure-names-the-element-not-the-secret' {
+            try { Scan @((New-Element 'x' 'ContainerRunEnvValue9' "help $marker")); 'no failure' }
+            catch { ($_.Exception.Message -like '*ContainerRunEnvValue9*') -and ($_.Exception.Message -notlike "*$marker*") }
+        }
+        Case 'secret-scan-skips-a-vanished-element' { Scan @((New-VanishedElement), (New-Element 'Run' 'ContainerRunReview')) }
+        Case 'secret-is-found-after-a-vanished-element' {
+            try { Scan @((New-VanishedElement), (New-Element 'x' 'ContainerRunEnvValue8' "help $marker")); 'no failure' }
+            catch { [bool] ($_.Exception.Message -like '*ContainerRunEnvValue8*') }
+        }
+        Case 'secret-scan-rethrows-other-failures' {
+            try { Scan @((New-VanishedElement 'boom')); 'no failure' } catch { [bool] ($_.Exception.Message -like '*boom*') }
+        }
+        $script:tree = @((New-Element "Line one`r`nLine two"), (New-Element 'Other'))
+        Case 'review-text-with-line-breaks' { Assert-ContainerRunReviewTexts @("Line one`r`nLine two", 'Other') 'a test'; 'OK' }
+        Case 'review-text-is-case-sensitive' { Assert-ContainerRunReviewTexts @('other') 'a test'; 'OK' }
+        Case 'review-text-missing' { Assert-ContainerRunReviewTexts @('Absent') 'a test'; 'OK' }
+        Case 'hidden-value-typed-after-focus' {
+            $script:sent = @(); $script:boxIsPassword = $true; $script:focusedId = 'ContainerRunEnvValue2'
+            Send-ContainerRunHiddenValue 'ContainerRunEnvValue2' 'hidden'
+            "sent=$($script:sent -join '|')"
+        }
+        Case 'hidden-value-not-typed-when-focus-is-elsewhere' {
+            $script:sent = @(); $script:boxIsPassword = $true; $script:focusedId = 'ContainerRunName'
+            try { Send-ContainerRunHiddenValue 'ContainerRunEnvValue2' 'hidden'; 'typed' } catch { "THREW;sent=$($script:sent -join '|')" }
+        }
+        Case 'hidden-value-not-typed-into-a-plain-box' {
+            $script:sent = @(); $script:boxIsPassword = $false; $script:focusedId = 'ContainerRunEnvValue2'
+            try { Send-ContainerRunHiddenValue 'ContainerRunEnvValue2' 'hidden'; 'typed' } catch { "THREW;sent=$($script:sent -join '|')" }
+        }
+        Case 'hidden-value-not-typed-into-a-box-that-cannot-take-the-focus' {
+            $script:sent = @(); $script:boxIsPassword = $true; $script:boxIsFocusable = $false; $script:focusCalls = 0; $script:focusedId = 'ContainerRunEnvValue2'
+            try { Send-ContainerRunHiddenValue 'ContainerRunEnvValue2' 'hidden'; 'typed' } catch { "THREW;sent=$($script:sent -join '|');focus=$($script:focusCalls)" }
+        }
+        """;
+
+    [Fact]
+    public async Task TheFormJourneyHelpersFindTheHiddenValueAndTypeItOnlyIntoItsBoxInWindowsPowerShellAndPwsh()
+    {
+        string script = Script().Replace("\r\n", "\n");
+        string functions = string.Join("\n", formFunctions.Select(name => FunctionBody(script, name)));
+        string path = Path.Combine(Path.GetTempPath(), "podwin-run-form-" + Guid.NewGuid().ToString("N") + ".ps1");
+        File.WriteAllText(path, formHarness + "\n" + functions + "\n" + formCases, new System.Text.UTF8Encoding(true));
+        try
+        {
+            foreach (string host in PowerShellHosts())
+            {
+                string output = await RunHostAsync(host, path, TimeSpan.FromSeconds(60));
+                var actual = ParseResults(output);
+                var differences = expectedForm
+                    .Where(pair => !actual.TryGetValue(pair.Key, out var value) || value != pair.Value)
+                    .Select(pair => $"{pair.Key}: expected '{pair.Value}' but got '{(actual.TryGetValue(pair.Key, out var got) ? got : "<missing>")}'")
+                    .Concat(actual.Keys.Except(expectedForm.Keys).Select(key => $"unexpected case {key}"))
+                    .ToArray();
+
+                Assert.True(differences.Length == 0, $"{Path.GetFileName(host)}: {string.Join("; ", differences)}");
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static readonly string[] viewFunctions =
+    [
+        "Wait-ContainerRunFormElement", "Invoke-ContainerRunButton", "Get-ContainerRunFocusTarget", "Set-ContainerRunField",
+        "Set-ContainerRunNumber", "Get-ContainerRunField", "Get-ContainerRunNumber", "Test-ContainerRunToggle", "Set-ContainerRunToggle"
+    ];
+
+    private const string waitForAddPort = "viewport:the ContainerRunAddPort button in the form";
+    private const string waitForPortHost = "viewport:the ContainerRunPortHost1 box";
+    private const string findTextBox = "find:Descendants:AutomationElementIdentifiers.ControlTypeProperty=ControlType.Edit";
+
+    private static readonly Dictionary<string, string> expectedView = new(StringComparer.Ordinal)
+    {
+        ["number-box-takes-the-focus-in-its-text-box"] =
+            $"{waitForPortHost}|{findTextBox}|focus:InputBox|RangeValue:ContainerRunPortHost1=8090",
+        ["number-box-takes-the-focus-itself-when-it-can"] =
+            $"{waitForPortHost}|focus:ContainerRunPortHost1|RangeValue:ContainerRunPortHost1=8090",
+        ["number-box-whose-text-box-takes-no-focus-is-not-set"] = $"THREW;{waitForPortHost}|{findTextBox}",
+        ["number-box-without-a-text-box-is-not-set"] = $"THREW;{waitForPortHost}|{findTextBox}",
+        ["text-box-is-brought-into-view-before-its-text-is-set"] = "viewport:the ContainerRunName box|Value:ContainerRunName=web",
+        ["button-is-brought-into-view-before-it-is-invoked"] = $"{waitForAddPort}|Invoke:ContainerRunAddPort",
+        ["disabled-button-is-not-invoked"] = $"THREW;{waitForAddPort}",
+        ["button-that-never-comes-into-view-is-not-invoked"] = $"THREW;{waitForAddPort}",
+        ["button-that-was-replaced-is-waited-for-again"] =
+            $"{waitForAddPort}|{waitForAddPort}|{waitForAddPort}|Invoke:ContainerRunAddPort",
+        ["button-that-keeps-vanishing-is-given-up-after-three-tries"] = $"THREW;{waitForAddPort}|{waitForAddPort}|{waitForAddPort}",
+        ["check-box-is-brought-into-view-before-it-is-switched"] =
+            "viewport:the ContainerRunMountReadOnly1 check box|Toggle:ContainerRunMountReadOnly1",
+        ["text-of-a-box-is-read"] = "[7]",
+        ["text-of-a-box-that-vanished-is-nothing"] = "[]",
+        ["number-of-a-box-that-vanished-is-nothing"] = "[]",
+        ["another-failure-while-reading-a-box-is-not-hidden"] = "THREW;",
+        ["check-box-that-vanished-is-not-switched"] = "False"
+    };
+
+    private const string viewHarness = """
+        $ErrorActionPreference = 'Stop'
+        Set-StrictMode -Version Latest
+        Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+        $script:log = [System.Collections.Generic.List[string]]::new()
+        $script:boxes = @{}
+        $script:viewportFailures = 0
+        $script:viewportFailure = 'unavailable'
+        function Test-UiElementUnavailable($e) {
+            for ($c = $e; $c; $c = $c.InnerException) { if ($c.Message -eq 'unavailable') { return $true } }
+            $false
+        }
+        function By-Id([string] $Id) { if ($script:boxes.ContainsKey($Id)) { $script:boxes[$Id] } }
+        function Wait-ForUi([scriptblock] $Block, [string] $What) {
+            for ($i = 0; $i -lt 3; $i++) { $r = & $Block; if ($r) { return $r } }
+            throw "timeout: $What"
+        }
+        # Like the real one: the lookup runs inside, and the wait fails when the element does not show or was replaced.
+        function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $PreserveFocus) {
+            $script:log.Add("viewport:$Description")
+            if ($script:viewportFailures -gt 0) {
+                $script:viewportFailures--
+                throw [System.Exception]::new($script:viewportFailure)
+            }
+            $element = & $Find
+            if (-not $element) { throw "timeout: $Description" }
+            $element
+        }
+        function New-Box([string] $Id, [bool] $Focusable = $true, [bool] $Enabled = $true, $Part = $null) {
+            $box = [pscustomobject] @{
+                Id = $Id; Part = $Part; Failure = ''; Toggled = $true
+                Current = [pscustomobject] @{ AutomationId = $Id; IsKeyboardFocusable = $Focusable; IsEnabled = $Enabled }
+            }
+            # Like UI Automation, an element that can't take the focus refuses it.
+            $box | Add-Member -MemberType ScriptMethod -Name SetFocus -Value {
+                if (-not $this.Current.IsKeyboardFocusable) { throw [System.InvalidOperationException]::new('Target element cannot receive focus.') }
+                $script:log.Add("focus:$($this.Id)")
+            }
+            $box | Add-Member -MemberType ScriptMethod -Name FindFirst -Value {
+                param($scope, $condition)
+                $type = [System.Windows.Automation.ControlType]::LookupById($condition.Value)
+                $script:log.Add("find:${scope}:$($condition.Property.ProgrammaticName)=$($type.ProgrammaticName)")
+                $this.Part
+            }
+            $box | Add-Member -MemberType ScriptMethod -Name GetCurrentPattern -Value {
+                param($pattern)
+                if ($this.Failure) { throw [System.Exception]::new($this.Failure) }
+                $state = if ($this.Toggled) { [System.Windows.Automation.ToggleState]::On } else { [System.Windows.Automation.ToggleState]::Off }
+                $made = [pscustomobject] @{
+                    Owner = $this; Kind = ($pattern.ProgrammaticName -replace 'PatternIdentifiers\.Pattern$', '')
+                    Current = [pscustomobject] @{ Value = 7; ToggleState = $state }
+                }
+                $made | Add-Member -MemberType ScriptMethod -Name SetValue -Value { param($value) $script:log.Add("$($this.Kind):$($this.Owner.Id)=$value") }
+                $made | Add-Member -MemberType ScriptMethod -Name Invoke -Value { $script:log.Add("Invoke:$($this.Owner.Id)") }
+                $made | Add-Member -MemberType ScriptMethod -Name Toggle -Value {
+                    $script:log.Add("Toggle:$($this.Owner.Id)")
+                    $this.Owner.Toggled = -not $this.Owner.Toggled
+                }
+                $made
+            }
+            $box
+        }
+        """;
+
+    private const string viewCases = """
+        function Entries { $script:log -join '|' }
+        function Case($name, [scriptblock] $body) {
+            $script:log.Clear()
+            $script:boxes = @{}
+            $script:viewportFailures = 0
+            $script:viewportFailure = 'unavailable'
+            try { $value = & $body; Write-Output "$name=$value" } catch { Write-Output "$name=THREW;$(Entries)" }
+        }
+        Case 'number-box-takes-the-focus-in-its-text-box' {
+            $script:boxes['ContainerRunPortHost1'] = New-Box 'ContainerRunPortHost1' $false $true (New-Box 'InputBox')
+            Set-ContainerRunNumber 'ContainerRunPortHost1' 8090
+            Entries
+        }
+        Case 'number-box-takes-the-focus-itself-when-it-can' {
+            $script:boxes['ContainerRunPortHost1'] = New-Box 'ContainerRunPortHost1'
+            Set-ContainerRunNumber 'ContainerRunPortHost1' 8090
+            Entries
+        }
+        Case 'number-box-whose-text-box-takes-no-focus-is-not-set' {
+            $script:boxes['ContainerRunPortHost1'] = New-Box 'ContainerRunPortHost1' $false $true (New-Box 'InputBox' $false)
+            Set-ContainerRunNumber 'ContainerRunPortHost1' 8090
+            'set'
+        }
+        Case 'number-box-without-a-text-box-is-not-set' {
+            $script:boxes['ContainerRunPortHost1'] = New-Box 'ContainerRunPortHost1' $false
+            Set-ContainerRunNumber 'ContainerRunPortHost1' 8090
+            'set'
+        }
+        Case 'text-box-is-brought-into-view-before-its-text-is-set' {
+            $script:boxes['ContainerRunName'] = New-Box 'ContainerRunName'
+            Set-ContainerRunField 'ContainerRunName' 'web'
+            Entries
+        }
+        Case 'button-is-brought-into-view-before-it-is-invoked' {
+            $script:boxes['ContainerRunAddPort'] = New-Box 'ContainerRunAddPort'
+            Invoke-ContainerRunButton 'ContainerRunAddPort'
+            Entries
+        }
+        Case 'disabled-button-is-not-invoked' {
+            $script:boxes['ContainerRunAddPort'] = New-Box 'ContainerRunAddPort' $true $false
+            Invoke-ContainerRunButton 'ContainerRunAddPort'
+            'invoked'
+        }
+        Case 'button-that-never-comes-into-view-is-not-invoked' {
+            $script:boxes['ContainerRunAddPort'] = New-Box 'ContainerRunAddPort'
+            $script:viewportFailures = 9; $script:viewportFailure = 'boom'
+            Invoke-ContainerRunButton 'ContainerRunAddPort'
+            'invoked'
+        }
+        Case 'button-that-was-replaced-is-waited-for-again' {
+            $script:boxes['ContainerRunAddPort'] = New-Box 'ContainerRunAddPort'
+            $script:viewportFailures = 2
+            Invoke-ContainerRunButton 'ContainerRunAddPort'
+            Entries
+        }
+        Case 'button-that-keeps-vanishing-is-given-up-after-three-tries' {
+            $script:boxes['ContainerRunAddPort'] = New-Box 'ContainerRunAddPort'
+            $script:viewportFailures = 9
+            Invoke-ContainerRunButton 'ContainerRunAddPort'
+            'invoked'
+        }
+        Case 'check-box-is-brought-into-view-before-it-is-switched' {
+            $script:boxes['ContainerRunMountReadOnly1'] = New-Box 'ContainerRunMountReadOnly1'
+            Set-ContainerRunToggle 'ContainerRunMountReadOnly1' $false
+            Entries
+        }
+        Case 'text-of-a-box-is-read' {
+            $script:boxes['X'] = New-Box 'X'
+            "[$(Get-ContainerRunField 'X')]"
+        }
+        Case 'text-of-a-box-that-vanished-is-nothing' {
+            $script:boxes['X'] = New-Box 'X'; $script:boxes['X'].Failure = 'unavailable'
+            "[$(Get-ContainerRunField 'X')]"
+        }
+        Case 'number-of-a-box-that-vanished-is-nothing' {
+            $script:boxes['X'] = New-Box 'X'; $script:boxes['X'].Failure = 'unavailable'
+            "[$(Get-ContainerRunNumber 'X')]"
+        }
+        Case 'another-failure-while-reading-a-box-is-not-hidden' {
+            $script:boxes['X'] = New-Box 'X'; $script:boxes['X'].Failure = 'boom'
+            Get-ContainerRunField 'X'
+        }
+        Case 'check-box-that-vanished-is-not-switched' {
+            $script:boxes['X'] = New-Box 'X'; $script:boxes['X'].Failure = 'unavailable'
+            Test-ContainerRunToggle 'X' $true
+        }
+        """;
+
+    // The form scrolls, and so does the number box that is not focusable itself. Each control of the form is brought into view before
+    // it is used, and a number box gets the focus through its text box. A single request for the focus left Add a port below the
+    // visible part of the form at 200% text, and SetFocus on the number box failed with "Target element cannot receive focus."
+    [Fact]
+    public async Task TheFormJourneyBringsEveryControlIntoViewAndFocusesANumberBoxThroughItsTextBoxInWindowsPowerShellAndPwsh()
+    {
+        string script = Script().Replace("\r\n", "\n");
+        string functions = string.Join("\n", viewFunctions.Select(name => FunctionBody(script, name)));
+        string path = Path.Combine(Path.GetTempPath(), "podwin-run-view-" + Guid.NewGuid().ToString("N") + ".ps1");
+        File.WriteAllText(path, viewHarness + "\n" + functions + "\n" + viewCases, new System.Text.UTF8Encoding(true));
+        try
+        {
+            foreach (string host in PowerShellHosts())
+            {
+                var actual = ParseResults(await RunHostAsync(host, path, TimeSpan.FromSeconds(60)));
+                var differences = expectedView
+                    .Where(pair => !actual.TryGetValue(pair.Key, out var value) || value != pair.Value)
+                    .Select(pair => $"{pair.Key}: expected '{pair.Value}' but got '{(actual.TryGetValue(pair.Key, out var got) ? got : "<missing>")}'")
+                    .Concat(actual.Keys.Except(expectedView.Keys).Select(key => $"unexpected case {key}"))
+                    .ToArray();
+
+                Assert.True(differences.Length == 0, $"{Path.GetFileName(host)}: {string.Join("; ", differences)}");
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static readonly string[] formStepFunctions =
+        ["Assert-ContainerRunFormGroups", "Assert-ContainerRunFormPreset", "Assert-ContainerRunFormMinimum"];
+
+    private static readonly string[] buttonsOutsideTheScrollingPart =
+        ["'CloseButton'", "'ContainerRunReview'", "'PrimaryButton'", "'VolumesRefreshButton'"];
+
+    private static readonly string[] buttonsInTheScrollingPart =
+    [
+        "'ContainerRunAddPort'", "'ContainerRunAddEnvironment'", "'ContainerRunAddFolder'", "'ContainerRunAddVolume'",
+        "'ContainerRunPresetSave'", "'ContainerRunPresetApply'", "(Get-ContainerRunRowId 'PortRemove' 1)",
+        "(Get-ContainerRunRowId 'MountBrowse' 1)"
+    ];
+
+    private static readonly string[] helpersThatBringTheControlIntoViewFirst =
+    [
+        "Invoke-ContainerRunButton", "Set-ContainerRunField", "Set-ContainerRunNumber", "Set-ContainerRunToggle",
+        "Select-ContainerRunListItem"
+    ];
+
+    [Fact]
+    public void TheFormJourneyKeepsInvokeButtonForTheButtonsThatDoNotScrollAndUsesTheScrollingHelperForTheRest()
+    {
+        string script = Script().Replace("\r\n", "\n");
+        string form = string.Join("\n", formStepFunctions.Select(name => CodeOnly(FunctionBody(script, name))));
+        var invoked = Regex.Matches(form, @"Invoke-Button (?<id>\S+)").Select(match => match.Groups["id"].Value).Distinct().ToArray();
+
+        Assert.Contains("'ContainerRunReview'", invoked);
+        Assert.All(invoked, id => Assert.True(
+            buttonsOutsideTheScrollingPart.Contains(id), $"{id} is in the scrolling part of the form, so it needs Invoke-ContainerRunButton."));
+        Assert.All(buttonsInTheScrollingPart, call => Assert.Contains($"Invoke-ContainerRunButton {call}", form, StringComparison.Ordinal));
+        Assert.All(helpersThatBringTheControlIntoViewFirst, name =>
+            Assert.Contains("Wait-ContainerRunFormElement", FunctionBody(script, name), StringComparison.Ordinal));
+        Assert.Contains("Wait-InViewport", FunctionBody(script, "Wait-ContainerRunFormElement"), StringComparison.Ordinal);
     }
 
     private static readonly string[] argumentsFunctions =

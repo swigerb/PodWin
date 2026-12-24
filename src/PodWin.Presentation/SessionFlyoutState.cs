@@ -37,6 +37,9 @@ public sealed record SessionFlyoutActions(
         else
         {
             var ready = input.RuntimeReady && input.HasSuccessfulDiscovery;
+            // After an unknown result or a taken name, a kept or registered session may exist. Only a check
+            // clears that, so neither Create session nor Reconnect is offered until it does.
+            var held = input.SetupHold != SessionSetupHold.None;
             // Mirrors the shell rule: only a retained owner that a consented check proved Running can be connected
             // without picking a session.
             var ownerProvenRunning = ready && !input.DiscoveryFailed && input.HasOwnedTarget &&
@@ -45,7 +48,7 @@ public sealed record SessionFlyoutActions(
                 primary.Add(SessionFlyoutAction.Connect);
             if (input.HasOwnedTarget)
                 primary.Add(SessionFlyoutAction.CheckState);
-            else if (ready && input.OwnedSessionsSupported)
+            else if (ready && input.OwnedSessionsSupported && !held)
             {
                 if (input.RetainedSession == RetainedSessionProbeResult.EmptyPrivateRoot)
                 {
@@ -62,8 +65,9 @@ public sealed record SessionFlyoutActions(
                 }
             }
             if (ready && !input.HasOwnedTarget &&
-                input.RetainedSession == RetainedSessionProbeResult.Unknown &&
-                input.RetainedSessionProbeFailed && !input.RetainedSessionProbeInFlight)
+                (held ||
+                    input.RetainedSession == RetainedSessionProbeResult.Unknown &&
+                    input.RetainedSessionProbeFailed && !input.RetainedSessionProbeInFlight))
                 primary.Add(SessionFlyoutAction.CheckAgain);
             primary.Add(SessionFlyoutAction.Discover);
         }
@@ -85,7 +89,8 @@ public sealed record SessionFlyoutState(
     SessionCapability Capability,
     string? CapabilityText,
     string? Guidance,
-    string BadgeAutomationName)
+    string BadgeAutomationName,
+    SessionSwitchPlan SwitchPlan = SessionSwitchPlan.None)
 {
     private const string neutralGlyph = "\uE703";
     private const string busyGlyph = "\uE895";
@@ -132,7 +137,8 @@ public sealed record SessionFlyoutState(
             capability,
             capabilityText,
             CalculateGuidance(input, strings),
-            badgeAutomationName);
+            badgeAutomationName,
+            SessionSwitchPlanner.For(input));
     }
 
     public static SessionCapability CalculateCapability(SessionStatusInput input)
@@ -151,15 +157,33 @@ public sealed record SessionFlyoutState(
         ArgumentNullException.ThrowIfNull(strings);
         if (CalculateCapability(input) != SessionCapability.External)
             return null;
+        return strings.GetString(GuidanceKey(input));
+    }
+
+    // Create session never appears in text while a kept session may exist: an unknown result, a taken name, and a
+    // kept-session check that has not finished or failed all send the person to Check again. While PodWin itself holds
+    // the attempt, Check again can't help, so the text says to close and reopen PodWin instead.
+    internal static string GuidanceKey(SessionStatusInput input)
+    {
         if (input.HasOwnedTarget)
-            return strings.GetString("SessionFlyoutGuidanceOwned");
-        return strings.GetString(input.RetainedSession switch
+            return input.OwnedState == SessionState.Stopped
+                ? "OwnedSessionStoppedGuidance"
+                : "SessionFlyoutGuidanceOwned";
+        if (input.SetupHold != SessionSetupHold.None && input.SetupHoldHeldByPodWin)
+            return input.SetupHold == SessionSetupHold.ReopenResultUnknown
+                ? "SessionFlyoutGuidanceExternalHeldReopen"
+                : "SessionFlyoutGuidanceExternalHeld";
+        if (input.SetupHold != SessionSetupHold.None ||
+            input.RetainedSession == RetainedSessionProbeResult.Unknown ||
+            input.RetainedSessionProbeFailed || input.RetainedSessionProbeInFlight)
+            return "SessionFlyoutGuidanceExternalCheck";
+        return input.RetainedSession switch
         {
             RetainedSessionProbeResult.Reusable => "SessionFlyoutGuidanceExternalReconnect",
             RetainedSessionProbeResult.Unusable => "SessionFlyoutGuidanceExternalUnusable",
             RetainedSessionProbeResult.EmptyPrivateRoot => "SessionFlyoutGuidanceExternalEmptyPrivateRoot",
             _ => "SessionFlyoutGuidanceExternalCreate"
-        });
+        };
     }
 
     public static bool ShowsOwnedStatusLine(

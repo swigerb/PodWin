@@ -2,7 +2,7 @@
     $sdkOwnerNotQualified = $wslc305OnlySdkHostBuilds -contains $HostBuild
     Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_DiscoveryInventory', 'Discovery and inventory. Supported on this PC.'))
     Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_Logs', 'Container logs. Supported on this PC.'))
-    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_OwnedImagePull', $(if ($sdkOwnerNotQualified) { 'Owned-session image pull. Not qualified.' } else { 'Owned-session image pull. Needs a confirmed running owner.' })))
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_OwnedImagePull', $(if ($sdkOwnerNotQualified) { 'Image pull in the PodWin session. Not qualified.' } else { 'Image pull in the PodWin session. Needs a confirmed running owner.' })))
     Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_OrdinaryContainerActions', $(if ($sdkOwnerNotQualified) { 'Ordinary container actions. Not qualified.' } else { 'Ordinary container actions. Supported on this PC.' })))
     Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_AgentSandboxCreation', $(if ($sdkOwnerNotQualified) { 'Agent sandbox creation. Not qualified.' } else { 'Agent sandbox creation. Supported on this PC.' })))
 }

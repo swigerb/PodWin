@@ -23,7 +23,8 @@ public static class ContainerRunOutcomePresenter
                 "ContainerRunOutcomeImageChangedTitle", "ContainerRunOutcomeImageChangedMessage", true),
             OrdinaryContainerRunOutcome.CreateFailed => (OperationResult.Failed,
                 "ContainerRunOutcomeCreateFailedTitle", CreateFailureMessageKey(result.Failure),
-                result.Failure is OrdinaryContainerRunFailure.NameConflict or OrdinaryContainerRunFailure.PortConflict),
+                result.Failure is OrdinaryContainerRunFailure.NameConflict or OrdinaryContainerRunFailure.PortConflict
+                    or OrdinaryContainerRunFailure.PrivateFileUnavailable),
             OrdinaryContainerRunOutcome.CreatedStartFailed => (OperationResult.Failed,
                 "ContainerRunOutcomeCreatedStartFailedTitle", "ContainerRunOutcomeCreatedStartFailedMessage", false),
             OrdinaryContainerRunOutcome.Running => (OperationResult.Succeeded,
@@ -60,6 +61,8 @@ public static class ContainerRunOutcomePresenter
     {
         OrdinaryContainerRunFailure.OwnerBusy => "ContainerRunOutcomeRefusedOwnerBusyMessage",
         OrdinaryContainerRunFailure.StalePlan => "ContainerRunOutcomeRefusedStalePlanMessage",
+        OrdinaryContainerRunFailure.MountRefused => "ContainerRunOutcomeRefusedMountMessage",
+        OrdinaryContainerRunFailure.PortRefused => "ContainerRunOutcomeRefusedPortMessage",
         OrdinaryContainerRunFailure.SessionUnavailable => "ContainerRunOutcomeRefusedSessionUnavailableMessage",
         OrdinaryContainerRunFailure.CapabilityUnavailable => "ContainerRunOutcomeRefusedCapabilityUnavailableMessage",
         OrdinaryContainerRunFailure.Unclassified => "ContainerRunOutcomeRefusedUnclassifiedMessage",
@@ -70,6 +73,7 @@ public static class ContainerRunOutcomePresenter
     {
         OrdinaryContainerRunFailure.NameConflict => "ContainerRunOutcomeCreateNameConflictMessage",
         OrdinaryContainerRunFailure.PortConflict => "ContainerRunOutcomeCreatePortConflictMessage",
+        OrdinaryContainerRunFailure.PrivateFileUnavailable => "ContainerRunOutcomeCreatePrivateFileMessage",
         _ => "ContainerRunOutcomeCreateFailedMessage"
     };
 
