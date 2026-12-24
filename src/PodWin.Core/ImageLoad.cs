@@ -6,10 +6,11 @@ namespace PodWin.Core;
 public sealed record ImageLoadRequest(string SourcePath, string FileName, long Length);
 
 /// <summary>
-/// The steps that report progress. <see cref="Staging"/> writes PodWin's copy of the archive, and <see cref="Verifying"/> reads
-/// that copy once more to compare it. Each counts bytes of the file from nothing, so a count never says more than its length.
+/// The steps that report progress once the person has chosen Load. <see cref="Staging"/> writes PodWin's copy of the archive, and
+/// <see cref="Verifying"/> reads that copy once more to compare it. Each counts bytes of the file from nothing, so a count never
+/// says more than its length. The check of the file came before and is the dialog's.
 /// </summary>
-public enum ImageLoadPhase { Staging, Loading, Checking, Verifying }
+public enum ImageLoadPhase { Staging, Loading, Verifying }
 
 public sealed record ImageLoadProgress(
     ImageLoadPhase Phase, long CopiedBytes, long TotalBytes, ImagePullProgress? Native);

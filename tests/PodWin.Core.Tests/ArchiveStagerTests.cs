@@ -59,9 +59,11 @@ public sealed class ArchiveStagerTests
             .Select(method => method.DeclaringType!.Name + "." + method.Name)
             .Order(StringComparer.Ordinal)
             .ToArray();
+        // OwnedSessionService.MeasureDiskSpaceAsync only forwards to the staging that measured; the callers list below proves
+        // that it makes no result of its own.
         Assert.Equal(
-            ["IImageLoadStaging.MeasureDiskSpaceAsync", "PinnedImageLoadStaging.MeasureDiskSpaceAsync",
-                "StoreImageLoadStaging.MeasureDiskSpaceAsync"],
+            ["IImageLoadStaging.MeasureDiskSpaceAsync", "OwnedSessionService.MeasureDiskSpaceAsync",
+                "PinnedImageLoadStaging.MeasureDiskSpaceAsync", "StoreImageLoadStaging.MeasureDiskSpaceAsync"],
             makers);
 
         var root = SourceTree.Root();

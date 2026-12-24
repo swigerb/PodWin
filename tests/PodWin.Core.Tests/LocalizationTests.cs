@@ -39,7 +39,8 @@ public sealed class LocalizationTests
             "ConsentFieldCpus", "AgentSandboxFieldContainer", "AgentSandboxFieldImage", "CommandPaletteGroupImages",
             "ImageDetailsConfigurationEntrypointLabel", "ImageDetailsConfigurationLabelsLabel", "ImageDetailsConfigurationVolumesLabel",
             "ShellUpdateDownloadSourceEffect", "ContainerRunFieldImage", "ContainerRunFieldName", "ContainerRunImageLabel.Text",
-            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay", "ImagePickerTagList.AutomationProperties.Name"
+            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay", "ImagePickerTagList.AutomationProperties.Name",
+            "ImageLoadFactFormat", "ImageLoadFactSystem", "ImageLoadFactTags"
         ],
         ["es-ES"] = [
             "EnvironmentDiagnosticsChannelDirect", "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "SessionSetupCpu.Header",
@@ -81,7 +82,8 @@ public sealed class LocalizationTests
             "ShellUpdateDownloadSourceEffect", "SandboxDestinationFieldDestination", "ContainerRunFieldImage", "ContainerRunFieldCommand",
             "ContainerRunImageLabel.Text", "ContainerRunArguments.Header",
             "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay",
-            "ImagePickerWindowMinute", "ImagePickerWindowMinutes"
+            "ImagePickerWindowMinute", "ImagePickerWindowMinutes",
+            "ImageLoadFactFormat", "ImageLoadRowSession"
         ],
         ["ja-JP"] = [
             "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text",

@@ -1712,6 +1712,11 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string ImageLoadFailName = "smoke-load-fail.tar";
     internal const string ImageLoadCancelName = "smoke-load-cancel.tar";
     internal const string ImageLoadReadFailName = "smoke-load-readfail.tar";
+    internal const string ImageLoadRefusedName = "smoke-load-refused.tar";
+    internal const string ImageLoadOtherArchitectureName = "smoke-load-arm64.tar";
+    internal const string ImageLoadLowDiskName = "smoke-load-lowdisk.tar";
+    internal const string ImageLoadSlowName = "smoke-load-slow.tar";
+    internal const string ImageLoadTaggedName = "smoke-load-tagged.tar";
 
     // Never shows a real picker or touches disk: each pick yields the next synthetic archive name.
     internal static IImageArchivePicker CreateImageArchivePicker() => new ImageLoadPicker();
@@ -1720,9 +1725,16 @@ internal sealed partial class NativeSmokeRuntime(
 
     private sealed class ImageLoadPicker : IImageArchivePicker
     {
-        // Journey order: decline, fail, cancel, success (new tag), success whose follow-up read fails.
+        // Journey order. The dialog is declined before anything is read, then checked and canceled at the facts. A refused archive
+        // offers Choose another file, which asks for the next name, an archive of another architecture and one that does not fit
+        // on the drive. The slow one is stopped and then checked again. Then the loads: failure, cancellation, success, an archive
+        // with a tag that the list already has, and a success whose follow-up read fails.
         private static readonly string[] names =
-            [ImageLoadOkName, ImageLoadFailName, ImageLoadCancelName, ImageLoadOkName, ImageLoadReadFailName];
+        [
+            ImageLoadOkName, ImageLoadOkName, ImageLoadRefusedName, ImageLoadOtherArchitectureName, ImageLoadLowDiskName,
+            ImageLoadSlowName, ImageLoadFailName, ImageLoadCancelName, ImageLoadOkName, ImageLoadTaggedName,
+            ImageLoadReadFailName
+        ];
         private int next;
 
         public Task<ImageArchivePick?> PickAsync(CancellationToken cancellationToken) =>
@@ -1732,40 +1744,80 @@ internal sealed partial class NativeSmokeRuntime(
 
     private sealed class ImageLoadStagingFake(NativeSmokeRuntime fixture) : IImageLoadStaging
     {
-        public Task<ImageArchiveCheckResult> CheckAsync(ImageLoadRequest request,
+        private int slowChecks;
+
+        public async Task<ImageArchiveCheckResult> CheckAsync(ImageLoadRequest request,
             IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken)
         {
+            fixture.Record("owned:image-check");
+            if (request.FileName == ImageLoadRefusedName)
+            {
+                progress?.Report(new(request.Length, request.Length));
+                return new(ArchiveStageFailure.UnsupportedFormat, Refusal: new(ImageArchiveRefusal.SeveralImages));
+            }
+            // The first check of the slow archive ends only when the person stops it, so that Stop can be pressed in the middle.
+            if (request.FileName == ImageLoadSlowName && Interlocked.Increment(ref slowChecks) == 1)
+            {
+                progress?.Report(new(request.Length / 4, request.Length));
+                try
+                {
+                    await Task.Delay(Timeout.Infinite, cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    fixture.Record("owned:image-check-stop");
+                    throw;
+                }
+            }
             progress?.Report(new(request.Length, request.Length));
-            return Task.FromResult(new ImageArchiveCheckResult(ArchiveStageFailure.None, new CheckFake(request)));
+            return new(ArchiveStageFailure.None, new CheckFake(request, fixture));
         }
 
-        // The synthetic session has no data folder on a disk, and the fake never writes one: the drives have room.
+        // The synthetic session has no data folder on a disk, and the fake never writes one: the drives have room, except for the
+        // archive that is made not to fit.
         public Task<ImageLoadDiskSpace> MeasureDiskSpaceAsync(IImageArchiveCheck check, string sessionDataFolder,
-            CancellationToken cancellationToken) =>
-            Task.FromResult(ImageLoadDiskSpace.Calculate(
-                check.Facts.UnpackedBytes, new(@"C:\", long.MaxValue / 4), new(@"C:\", long.MaxValue / 4)));
+            CancellationToken cancellationToken)
+        {
+            fixture.Record("owned:image-space");
+            var free = check.Request.FileName == ImageLoadLowDiskName ? 1024L * 1024 * 1024 : long.MaxValue / 4;
+            return Task.FromResult(ImageLoadDiskSpace.Calculate(
+                check.Facts.UnpackedBytes, new(@"C:\", free), new(@"C:\", free)));
+        }
 
         public Task<ImageLoadStageResult> StageAsync(IImageArchiveCheck check, ImageLoadDiskSpace diskSpace,
             IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken)
         {
+            fixture.Record("owned:image-stage");
             progress?.Report(new(check.Request.Length, check.Request.Length));
+            progress?.Report(new(check.Request.Length, check.Request.Length, ReadingBack: true));
             return Task.FromResult(new ImageLoadStageResult(
                 ArchiveStageFailure.None, new StagedFake("smoke://staged/" + check.Request.FileName, fixture)));
         }
     }
 
-    // A synthetic archive with one image. It never touches a disk.
-    private sealed class CheckFake(ImageLoadRequest request) : IImageArchiveCheck
+    // A synthetic archive with one image. It never touches a disk, and it says when it was let go of.
+    private sealed class CheckFake(ImageLoadRequest request, NativeSmokeRuntime fixture) : IImageArchiveCheck
     {
+        private int released;
+
         public ImageLoadRequest Request => request;
 
-        public ImageArchiveFacts Facts { get; } = new(
-            ImageArchiveFormat.Flat, ImageArchiveCompression.None, ["smoke/example:latest"], "linux", "amd64", null,
-            ArchitectureSupport.Supported, 1, request.Length, request.Length);
-
-        public void Dispose()
+        public ImageArchiveFacts Facts { get; } = request.FileName switch
         {
-        }
+            ImageLoadOtherArchitectureName => new(
+                ImageArchiveFormat.DockerBlobs, ImageArchiveCompression.Archive | ImageArchiveCompression.Layers,
+                ["smoke/other:latest"], "linux", "arm64", "v8", ArchitectureSupport.NotSupported, 3,
+                request.Length, request.Length),
+            ImageLoadTaggedName => new(
+                ImageArchiveFormat.OciLayout, ImageArchiveCompression.None, [OwnedPullReference], "linux", "amd64", null,
+                ArchitectureSupport.Supported, 2, request.Length, request.Length),
+            _ => new(
+                ImageArchiveFormat.Flat, ImageArchiveCompression.None, ["smoke/example:latest"], "linux", "amd64", null,
+                ArchitectureSupport.Supported, 1, request.Length, request.Length)
+        };
+
+        public void Dispose() =>
+            fixture.Record(Interlocked.Exchange(ref released, 1) == 0 ? "owned:image-check-release" : "owned:image-check-released-twice");
     }
 
     private sealed class StagedFake(string path, NativeSmokeRuntime fixture) : IStagedArchive

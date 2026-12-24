@@ -141,21 +141,6 @@ public sealed class ImageLoadTests
     }
 
     [Fact]
-    public async Task AFileThatChangedAfterConsentRefusesWithoutStagingOrDispatch()
-    {
-        await using var rig = await Rig.CreateAsync();
-        rig.Staging.StalePlan = true;
-
-        var result = await rig.LoadAsync();
-
-        Assert.Equal((ImageLoadOutcome.Refused, ImageLoadRefusal.StalePlan, false),
-            (result.Outcome, result.Refusal, result.Dispatched));
-        Assert.Equal(new ArchiveCleanupResult(ArchiveCleanupState.NotNeeded), result.Cleanup);
-        Assert.Equal(["check"], rig.Staging.Order);
-        Assert.Empty(rig.Owner.Paths);
-    }
-
-    [Fact]
     public async Task TheFileIsCheckedThenTheSpaceIsMeasuredThenTheCopyIsMadeFromThatCheckAndTheFileIsHeldUntilTheLoadIsOver()
     {
         await using var rig = await Rig.CreateAsync();
@@ -176,95 +161,36 @@ public sealed class ImageLoadTests
     }
 
     [Fact]
-    public async Task ProgressNamesTheCheckThenTheCopyThenTheReadOfTheCopy()
+    public async Task ProgressNamesTheCopyThenTheReadOfTheCopyEachFromNothingToTheLengthOfTheFile()
     {
         await using var rig = await Rig.CreateAsync();
         var seen = new List<(ImageLoadPhase Phase, long Done, long Total)>();
         var progress = new ImmediateProgress<ImageLoadProgress>(p => seen.Add((p.Phase, p.CopiedBytes, p.TotalBytes)));
 
-        await ImageLoadFlow.RunAsync(rig.Service, rig.Staging, request, rig.Target, progress, CancellationToken.None);
+        await rig.LoadAsync(progress: progress);
 
-        Assert.Equal(
-            [(ImageLoadPhase.Checking, 5L, 10L), (ImageLoadPhase.Staging, 7L, 10L), (ImageLoadPhase.Verifying, 10L, 10L)], seen);
-    }
-
-    [Theory]
-    [InlineData(ArchiveStageFailure.Missing)]
-    [InlineData(ArchiveStageFailure.AccessDenied)]
-    [InlineData(ArchiveStageFailure.SharingViolation)]
-    [InlineData(ArchiveStageFailure.InvalidPath)]
-    [InlineData(ArchiveStageFailure.ReparsePoint)]
-    [InlineData(ArchiveStageFailure.NotFile)]
-    [InlineData(ArchiveStageFailure.NotDisk)]
-    [InlineData(ArchiveStageFailure.TooLarge)]
-    [InlineData(ArchiveStageFailure.UnsupportedFormat)]
-    [InlineData(ArchiveStageFailure.Failed)]
-    public async Task AFileThatCannotBeCheckedFailsBeforeAnythingIsCopied(ArchiveStageFailure failure)
-    {
-        await using var rig = await Rig.CreateAsync();
-        rig.Staging.CheckFailure = failure;
-
-        var result = await rig.LoadAsync();
-
-        Assert.Equal((ImageLoadOutcome.Failed, failure, false), (result.Outcome, result.StageFailure, result.Dispatched));
-        Assert.Equal(new ArchiveCleanupResult(ArchiveCleanupState.NotNeeded), result.Cleanup);
-        Assert.Equal(["check"], rig.Staging.Order);
-        Assert.Equal(0, rig.Staging.Calls);
-        Assert.Empty(rig.Owner.Paths);
+        // The check came before, in the dialog, and is not a step of the load any more.
+        Assert.Equal([(ImageLoadPhase.Staging, 7L, 10L), (ImageLoadPhase.Verifying, 10L, 10L)], seen);
     }
 
     [Fact]
-    public async Task ARefusedArchiveCarriesItsNameAndDetailToTheResult()
-    {
-        await using var rig = await Rig.CreateAsync();
-        var refusal = new ImageArchiveRefusalInfo(ImageArchiveRefusal.NoPlatformForThisPc, null, "linux/arm64, linux/s390x");
-        rig.Staging.CheckFailure = ArchiveStageFailure.UnsupportedFormat;
-        rig.Staging.CheckRefusal = refusal;
-
-        var result = await rig.LoadAsync();
-
-        Assert.Equal(refusal, result.Archive);
-        Assert.Equal(ArchiveStageFailure.UnsupportedFormat, result.StageFailure);
-        Assert.Equal(0, rig.Staging.Calls);
-    }
-
-    [Fact]
-    public async Task AStopDuringTheCheckIsACancelAndNothingIsCopied()
-    {
-        await using var rig = await Rig.CreateAsync();
-        rig.Staging.CheckFailure = ArchiveStageFailure.Canceled;
-
-        var result = await rig.LoadAsync();
-
-        Assert.Equal((ImageLoadOutcome.Canceled, ArchiveStageFailure.Canceled, false),
-            (result.Outcome, result.StageFailure, result.Dispatched));
-        Assert.Equal(0, rig.Staging.Calls);
-        Assert.Empty(rig.Owner.Paths);
-    }
-
-    [Fact]
-    public async Task AFailedCopyStillReleasesTheCheck()
+    public async Task AFailedCopyLeavesTheCheckOpenForTheCallerWhoReleasesItAfterwards()
     {
         await using var rig = await Rig.CreateAsync();
         rig.Staging.Failure = ArchiveStageFailure.Failed;
         rig.Staging.StageCleanup = new(ArchiveCleanupState.Succeeded);
+        var checkResult = await rig.Staging.CheckAsync(request, null, CancellationToken.None);
+        var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
 
-        var result = await rig.LoadAsync();
+        var result = await rig.Service.LoadImageAsync(
+            check, ArchiveRun.PlentyOfSpace(check), request, rig.Target, rig.Staging, noProgress, CancellationToken.None);
 
         Assert.Equal((ImageLoadOutcome.Failed, ArchiveStageFailure.Failed), (result.Outcome, result.StageFailure));
-        Assert.Equal(["check", "space", "stage", "dispose"], rig.Staging.Order);
         Assert.Empty(rig.Owner.Paths);
-    }
-
-    [Fact]
-    public async Task ACopyThatThrowsStillReleasesTheCheck()
-    {
-        await using var rig = await Rig.CreateAsync();
-        rig.Staging.AfterCopy = () => throw new InvalidOperationException("The copy failed in an unexpected way.");
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => rig.LoadAsync());
-
-        Assert.Equal(["check", "space", "stage", "dispose"], rig.Staging.Order);
+        // The load does not let go of the person's file: the one who holds the check does, on every way out.
+        Assert.False(rig.Staging.LastCheck!.IsDisposed);
+        check.Dispose();
+        Assert.Equal(["check", "stage", "dispose"], rig.Staging.Order);
     }
 
     [Fact]
@@ -536,22 +462,7 @@ public sealed class ImageLoadTests
     }
 
     [Fact]
-    public async Task WhenWindowsCannotSayHowMuchSpaceIsFreeNothingIsWrittenAndTheResultSaysSo()
-    {
-        await using var rig = await Rig.CreateAsync();
-        rig.Staging.SpaceFailure = new IOException("Windows could not say which volume holds the folder.");
-
-        var result = await rig.LoadAsync();
-
-        Assert.Equal((ImageLoadOutcome.Failed, ArchiveStageFailure.SpaceUnknown, false),
-            (result.Outcome, result.StageFailure, result.Dispatched));
-        Assert.Null(result.Space);
-        Assert.Equal(["check", "space", "dispose"], rig.Staging.Order);
-        Assert.Equal(0, rig.Staging.Calls);
-    }
-
-    [Fact]
-    public async Task TheSpaceIsMeasuredForTheFolderOfTheDataOfTheOwnedSession()
+    public async Task TheSpaceIsMeasuredForTheFolderOfTheDataOfTheOwnedSessionAndThereIsNoResultWithoutOne()
     {
         await using var rig = await Rig.CreateAsync();
 
@@ -559,6 +470,14 @@ public sealed class ImageLoadTests
 
         Assert.Equal("private-storage", rig.Staging.MeasuredFor);
         Assert.Equal("private-storage", rig.Service.SessionDataFolder);
+
+        // A session that was shut down holds no folder: nothing is measured, and the caller finds out and does not guess.
+        await rig.Service.ShutdownAsync(rig.Target, CancellationToken.None);
+        var checkResult = await rig.Staging.CheckAsync(request, null, CancellationToken.None);
+        using var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
+        var before = rig.Staging.Order.Count;
+        Assert.Null(await rig.Service.MeasureDiskSpaceAsync(rig.Staging, check, CancellationToken.None));
+        Assert.Equal(before, rig.Staging.Order.Count);
     }
 
     [Fact]
@@ -831,9 +750,20 @@ public sealed class ImageLoadTests
             return new() { Service = service, Target = lifecycle.Target, Owner = owner };
         }
 
-        // The three steps of a screen that asks once, the way the app runs them.
-        public Task<ImageLoadResult> LoadAsync(RuntimeSession? target = null, CancellationToken token = default) =>
-            ImageLoadFlow.RunAsync(Service, Staging, request, target ?? Target, noProgress, token);
+        // What the window does with what the dialog hands over: the check, the space that was measured for it, and the load from
+        // both, with the check released when the load is over. The steps of the dialog itself are in ImageLoadDialogTests.
+        public async Task<ImageLoadResult> LoadAsync(
+            RuntimeSession? target = null, IProgress<ImageLoadProgress>? progress = null, CancellationToken token = default)
+        {
+            var checkResult = await Staging.CheckAsync(request, null, token);
+            using var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
+            // A session that was shut down after the person confirmed holds no folder: the window refuses as stale.
+            if (await Service.MeasureDiskSpaceAsync(Staging, check, token) is not { } space)
+                return new(ImageLoadOutcome.Refused, ImageLoadRefusal.StalePlan, ArchiveStageFailure.None, null,
+                    new(ArchiveCleanupState.NotNeeded));
+            return await Service.LoadImageAsync(
+                check, space, request, target ?? Target, Staging, progress ?? noProgress, token);
+        }
 
         // The call that loads, with a check and a disk-space result that the test made.
         public async Task<ImageLoadResult> LoadCheckedAsync(
@@ -900,27 +830,17 @@ public sealed class ImageLoadTests
 
         public long FreeBytes { get; set; } = long.MaxValue / 4;
 
-        /// <summary>Set to make the measuring of the drives fail, as it does when Windows cannot say which drive a folder is on.</summary>
-        public Exception? SpaceFailure { get; set; }
-
         /// <summary>The folder of the session's data that the last measuring was asked for.</summary>
         public string? MeasuredFor { get; private set; }
 
-        public int Checks { get; private set; }
         public List<string> Log { get; } = [];
 
         /// <summary>The calls and the release of the check, in the order they happened.</summary>
         public List<string> Order { get; } = [];
 
-        public List<(ImageLoadPhase Phase, long Done)> Progress { get; } = [];
         public ArchiveStageFailure Failure { get; set; }
-        public ArchiveStageFailure CheckFailure { get; set; }
-        public ImageArchiveRefusalInfo? CheckRefusal { get; set; }
         public ImageLoadRequest? CheckedRequest { get; private set; }
         public FakeCheck? LastCheck { get; private set; }
-
-        /// <summary>The file is not the one that was confirmed. The check says so.</summary>
-        public bool StalePlan { get; set; }
 
         public ArchiveCleanupResult? StageCleanup { get; set; }
         public ArchiveCleanupResult CleanupResult { get; set; } = new(ArchiveCleanupState.Succeeded);
@@ -928,14 +848,9 @@ public sealed class ImageLoadTests
         public Task<ImageArchiveCheckResult> CheckAsync(
             ImageLoadRequest request, IProgress<ArchiveCopyProgress>? progress, CancellationToken token)
         {
-            Checks++;
             Order.Add("check");
             CheckedRequest = request;
             progress?.Report(new(5, 10));
-            if (StalePlan)
-                return Task.FromResult(new ImageArchiveCheckResult(ArchiveStageFailure.None, StalePlan: true));
-            if (CheckFailure != ArchiveStageFailure.None)
-                return Task.FromResult(new ImageArchiveCheckResult(CheckFailure, Refusal: CheckRefusal));
             LastCheck = new FakeCheck(this, request);
             return Task.FromResult(new ImageArchiveCheckResult(ArchiveStageFailure.None, LastCheck));
         }
@@ -945,8 +860,6 @@ public sealed class ImageLoadTests
         {
             Order.Add("space");
             MeasuredFor = sessionDataFolder;
-            if (SpaceFailure is not null)
-                throw SpaceFailure;
             return Task.FromResult(ImageLoadDiskSpace.Calculate(
                 check.Facts.UnpackedBytes, new(@"C:\", FreeBytes), new(@"D:\", FreeBytes)));
         }

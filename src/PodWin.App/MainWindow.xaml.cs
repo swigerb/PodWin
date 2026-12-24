@@ -1304,48 +1304,77 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 return;
             }
             var target = lifecycle.Target;
-            if (await picker.PickAsync(token) is not { } pick)
+            // The dialog reads nothing until the person chooses Check file, measures the space after the check, and gives the
+            // check away only with Load. This is what it asks of the window.
+            var ports = new ImageLoadDialogPorts(
+                (request, progress, cancellation) => staging.CheckAsync(request, progress, cancellation),
+                (check, cancellation) => ownedSession.MeasureDiskSpaceAsync(staging, check, cancellation),
+                () => !closing && !closePending && ImageLoadAvailable() &&
+                    ownedSession.Lifecycle is { State: SessionState.Running } current &&
+                    ReferenceEquals(current, lifecycle) && current.Target == target && target == connectedSession,
+                () => viewModel.Containers.InventoryState == ContainerInventoryState.Ready ? inventory?.Images : null);
+            if (await ChooseImageArchiveAsync(picker, model, target, ports, token) is not { } choice)
                 return;
+            try
+            {
+                // The consent covers the file, the facts and the session that the dialog showed. Read the owner again so that a
+                // change since the dialog closed is refused.
+                if (ownedSession.Lifecycle is not { State: SessionState.Running } confirmed ||
+                    !ReferenceEquals(confirmed, lifecycle) || confirmed.Target != target || target != connectedSession ||
+                    !ImageLoadAvailable())
+                {
+                    model.ShowRefusal(model.StaleMessage, connectedSession);
+                    return;
+                }
+                var request = new ImageLoadRequest(choice.Pick.Path, choice.Pick.FileName, choice.Pick.Length);
+                var before = viewModel.Containers.InventoryState == ContainerInventoryState.Ready ? inventory : null;
+                await model.RunAsync(
+                    target,
+                    (progress, cancellation) => ownedSession.LoadImageAsync(
+                        choice.Handover.Check, choice.Handover.Space, request, target, staging, progress, cancellation),
+                    cancellation => RefreshAfterLoadAsync(confirmed, target, before, cancellation),
+                    token);
+            }
+            finally
+            {
+                // The file stays open until the load is over, and is let go of here on every way out.
+                choice.Handover.Check.Dispose();
+            }
+        }, validation: false);
+    }
+
+    private sealed record ArchiveChoice(ImageArchivePick Pick, ImageLoadHandover Handover);
+
+    // Asks for a file and shows its dialog. A file is asked for again only when the person chooses another one after a refusal.
+    // What comes back is the file and what the person agreed to load: the caller disposes its check when the load is over. The
+    // dialog's model is the window's, so the open file is let go of when the dialog has closed, whichever way it closed.
+    private async Task<ArchiveChoice?> ChooseImageArchiveAsync(
+        IImageArchivePicker picker, ImageLoadViewModel model, RuntimeSession target, ImageLoadDialogPorts ports,
+        CancellationToken token)
+    {
+        while (true)
+        {
+            if (await picker.PickAsync(token) is not { } pick)
+                return null;
             if (pick.Length <= 0)
             {
                 model.ShowRefusal(strings.GetString("ImageLoadSourceRejected"), target);
-                return;
+                return null;
             }
             if (pick.Length > ImageLoadLimits.MaximumArchiveBytes)
             {
                 model.ShowRefusal(model.TooLargeMessage, target);
-                return;
+                return null;
             }
-            var request = new ImageLoadRequest(pick.Path, pick.FileName, pick.Length);
-            var dialog = new ContentDialog
-            {
-                XamlRoot = Root.XamlRoot,
-                RequestedTheme = DialogTheme.Of(Root.XamlRoot),
-                Title = model.ConfirmationTitle,
-                Content = model.ConfirmationMessage(pick, target),
-                PrimaryButtonText = model.ConfirmButton,
-                CloseButtonText = model.CancelButton,
-                DefaultButton = ContentDialogButton.Close
-            };
-            if (await ContentDialogPresenter.ShowAsync(dialog, token) != ContentDialogResult.Primary)
-                return;
+            using var dialogModel = model.CreateDialog(pick, target, ports, token);
+            var shown = await ContentDialogPresenter.ShowOwnedAsync(
+                Root.XamlRoot, () => new ImageLoadDialog(dialogModel), null, token);
+            if (dialogModel.TakeHandover() is { } handover)
+                return new(pick, handover);
             token.ThrowIfCancellationRequested();
-            // Consent covers only the file and session shown; re-read the owner so a change while the dialog was open is refused.
-            if (ownedSession.Lifecycle is not { State: SessionState.Running } confirmed ||
-                !ReferenceEquals(confirmed, lifecycle) || confirmed.Target != target || target != connectedSession ||
-                !ImageLoadAvailable())
-            {
-                model.ShowRefusal(model.StaleMessage, connectedSession);
-                return;
-            }
-            var before = viewModel.Containers.InventoryState == ContainerInventoryState.Ready ? inventory : null;
-            await model.RunAsync(
-                target,
-                (progress, cancellation) =>
-                    ImageLoadFlow.RunAsync(ownedSession, staging, request, target, progress, cancellation),
-                cancellation => RefreshAfterLoadAsync(confirmed, target, before, cancellation),
-                token);
-        }, validation: false);
+            if (!shown || dialogModel.Result != ImageLoadDialogResult.ChooseAnother)
+                return null;
+        }
     }
 
     // Runs inside the load operation (busy is still held) so it never re-enters RunOperationAsync. The read is only

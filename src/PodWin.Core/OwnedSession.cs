@@ -350,6 +350,22 @@ public sealed class OwnedSessionService(
     public string? SessionDataFolder => lease?.StoragePath;
 
     /// <summary>
+    /// The second step of a load, after the check of the file: measures the free space of the drive of PodWin's private folder and
+    /// of the drive of the data of the session that PodWin owns, and says what loading this archive needs on each.
+    /// </summary>
+    /// <returns>The result, or null when PodWin owns no session any more: there is no folder to measure then.</returns>
+    /// <exception cref="IOException">Windows cannot say which drive a folder is on, or how much space is free on it.</exception>
+    public async Task<ImageLoadDiskSpace?> MeasureDiskSpaceAsync(
+        IImageLoadStaging staging, IImageArchiveCheck check, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(staging);
+        ArgumentNullException.ThrowIfNull(check);
+        if (SessionDataFolder is not { } sessionDataFolder)
+            return null;
+        return await staging.MeasureDiskSpaceAsync(check, sessionDataFolder, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Refuses. A request alone is not a way to load an archive: PodWin checks the file first and measures the disk space, and
     /// loads only with both results, through the call that takes them. Nothing is checked, written or loaded here.
     /// </summary>
@@ -366,9 +382,9 @@ public sealed class OwnedSessionService(
 
     /// <summary>
     /// The only way to write PodWin's copy of an archive and to load it: with the check of the file and the disk-space result
-    /// that was measured for that check (see <see cref="ImageLoadFlow"/>). The caller keeps the check, and with it the open
-    /// source file, and disposes it when the load is over. Nothing is written unless the result is for this check and says that
-    /// every drive has what the load needs.
+    /// that was measured for that check, which the dialog of Load shows to the person before it hands them over. The caller
+    /// keeps the check, and with it the open source file, and disposes it when the load is over. Nothing is written unless the
+    /// result is for this check and says that every drive has what the load needs.
     /// </summary>
     public async Task<ImageLoadResult> LoadImageAsync(IImageArchiveCheck check, ImageLoadDiskSpace diskSpace,
         ImageLoadRequest? confirmedRequest, RuntimeSession? confirmedTarget, IImageLoadStaging? staging,

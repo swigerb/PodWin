@@ -6595,8 +6595,8 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ImageLoadRefusedStale" xml:space="preserve"><value>El archivo o la sesión cambiaron después de confirmar. No se cargó nada.</value></data>
   <data name="ImageLoadUnavailable" xml:space="preserve"><value>La carga de archivos de imágenes no está disponible para esta sesión.</value></data>
   <data name="ImageLoadTooLarge" xml:space="preserve"><value>El archivo supera el límite de 16 GiB. No se cargó nada.</value></data>
-  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>Elija un fichero .tar que no esté vacío en una unidad local. No se admiten rutas de red ni enlaces.</value></data>
-  <data name="ImageLoadUnsupportedFormat" xml:space="preserve"><value>El archivo está dañado o no es compatible. Use la estructura plana .tar de la guía del usuario: una imagen de Linux/amd64, una etiqueta y una capa sin comprimir.</value></data>
+  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>Elija un fichero .tar, .tar.gz o .tgz que no esté vacío en una unidad local. No se admiten rutas de red ni enlaces.</value></data>
+  <data name="ImageLoadUnsupportedFormat" xml:space="preserve"><value>PodWin no puede cargar este archivo. PodWin lee un fichero .tar, .tar.gz o .tgz con una imagen de Linux. Consulte la guía del usuario para ver los diseños que PodWin lee.</value></data>
   <data name="ImageLoadSourceUnreadable" xml:space="preserve"><value>PodWin no pudo leer este fichero. Compruebe que existe, que no está en uso y que puede abrirlo.</value></data>
   <data name="ImageLoadCleanupFailed" xml:space="preserve"><value>PodWin no pudo eliminar la copia temporal del archivo. Está en la carpeta de caché privada de PodWin y puede eliminarse manualmente.</value></data>
   <data name="ImagesStaleAfterLoad" xml:space="preserve"><value>Una carga de imágenes puede haber cambiado este inventario. Actualice para ver las imágenes actuales.</value></data>
@@ -6625,6 +6625,80 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ImageLoadNotEnoughSpace" xml:space="preserve"><value>No hay suficiente espacio libre en disco para cargar este archivo. Libere espacio e inténtelo de nuevo. No se cargó nada.</value></data>
   <data name="ImageLoadNotEnoughSpaceDrive" xml:space="preserve"><value>{0} necesita {1} libres y tiene {2}.</value></data>
   <data name="ImageLoadSpaceUnknown" xml:space="preserve"><value>PodWin no pudo averiguar cuánto espacio libre hay en disco. No se cargó nada.</value></data>
+  <data name="ImageLoadDialogTitle" xml:space="preserve"><value>Cargar archivo de imágenes</value></data>
+  <data name="ImageLoadDialogChooseNote" xml:space="preserve"><value>PodWin lee este fichero solo después de que elija Comprobar fichero. Todavía no se ha copiado ni cargado nada.</value></data>
+  <data name="ImageLoadCheckButton" xml:space="preserve"><value>Comprobar fichero</value></data>
+  <data name="ImageLoadStopButton" xml:space="preserve"><value>Detener</value></data>
+  <data name="ImageLoadChooseAnotherButton" xml:space="preserve"><value>Elegir otro fichero</value></data>
+  <data name="ImageLoadDialogStopping" xml:space="preserve"><value>Deteniendo…</value></data>
+  <data name="ImageLoadDialogStopped" xml:space="preserve"><value>Comprobación detenida. No se cargó nada.</value></data>
+  <data name="ImageLoadDialogChecked" xml:space="preserve"><value>Archivo de imágenes comprobado. Revise lo que contiene antes de cargarlo.</value></data>
+  <data name="ImageLoadFileChanged" xml:space="preserve"><value>El fichero cambió después de elegirlo. Elíjalo de nuevo. No se cargó nada.</value></data>
+  <data name="ImageLoadDialogScroll.AutomationProperties.Name" xml:space="preserve"><value>Detalles del archivo de imágenes</value></data>
+  <data name="ImageLoadCheckProgress.AutomationProperties.Name" xml:space="preserve"><value>Progreso de la comprobación del archivo</value></data>
+  <data name="ImageLoadRowFile" xml:space="preserve"><value>Fichero</value></data>
+  <data name="ImageLoadRowSize" xml:space="preserve"><value>Tamaño</value></data>
+  <data name="ImageLoadRowSession" xml:space="preserve"><value>Sesión</value></data>
+  <data name="ImageLoadFactFormat" xml:space="preserve"><value>Formato</value></data>
+  <data name="ImageLoadFactTags" xml:space="preserve"><value>Etiquetas</value></data>
+  <data name="ImageLoadFactSystem" xml:space="preserve"><value>Sistema</value></data>
+  <data name="ImageLoadFactLayers" xml:space="preserve"><value>Capas</value></data>
+  <data name="ImageLoadFactUnpacked" xml:space="preserve"><value>Tamaño descomprimido</value></data>
+  <data name="ImageLoadFactSpace" xml:space="preserve"><value>Espacio en disco</value></data>
+  <data name="ImageLoadFactSpaceUnknown" xml:space="preserve"><value>Desconocido</value></data>
+  <data name="ImageLoadFormatFlat" xml:space="preserve"><value>Diseño plano</value></data>
+  <data name="ImageLoadFormatDockerBlobs" xml:space="preserve"><value>Diseño con carpeta de blobs</value></data>
+  <data name="ImageLoadFormatDockerLegacy" xml:space="preserve"><value>Diseño con fichero de configuración</value></data>
+  <data name="ImageLoadFormatOciLayout" xml:space="preserve"><value>Diseño OCI</value></data>
+  <data name="ImageLoadCompressionArchive" xml:space="preserve"><value>fichero comprimido con gzip</value></data>
+  <data name="ImageLoadCompressionLayers" xml:space="preserve"><value>capas comprimidas con gzip</value></data>
+  <data name="ImageLoadArchitectureOther" xml:space="preserve"><value>Esta imagen es para {0}. PodWin puede almacenarla, pero no se puede ejecutar en este PC.</value></data>
+  <data name="ImageLoadArchitectureUnknown" xml:space="preserve"><value>PodWin no puede saber si esta imagen se ejecuta en este PC.</value></data>
+  <data name="ImageLoadTagMoves" xml:space="preserve"><value>{0} apuntará a la imagen cargada.</value></data>
+  <data name="ImageLoadRefusalInLayer" xml:space="preserve"><value>Capa {0}: {1}</value></data>
+  <data name="ImageLoadRefusalNotAnArchive" xml:space="preserve"><value>Este fichero no es un archivo tar ni un fichero gzip.</value></data>
+  <data name="ImageLoadRefusalUnsupportedCompression" xml:space="preserve"><value>Este archivo está comprimido con {0}. PodWin solo lee gzip. Guarde la imagen de nuevo sin comprimir o con gzip.</value></data>
+  <data name="ImageLoadRefusalGzipDamaged" xml:space="preserve"><value>Los datos gzip están dañados o terminan demasiado pronto. Guarde la imagen de nuevo.</value></data>
+  <data name="ImageLoadRefusalGzipTrailingData" xml:space="preserve"><value>Hay más datos después del final de los datos gzip. Guarde la imagen de nuevo.</value></data>
+  <data name="ImageLoadRefusalGzipSeveralMembers" xml:space="preserve"><value>El fichero contiene más de un flujo gzip y PodWin solo lee uno. Guarde la imagen de nuevo.</value></data>
+  <data name="ImageLoadRefusalExpansionTooLarge" xml:space="preserve"><value>El fichero se descomprime a más de {0} veces su tamaño, lo que supera lo que PodWin acepta.</value></data>
+  <data name="ImageLoadRefusalTarDamaged" xml:space="preserve"><value>El archivo tar está dañado. Guarde la imagen de nuevo.</value></data>
+  <data name="ImageLoadRefusalTarTruncated" xml:space="preserve"><value>El archivo termina a mitad de un fichero, por lo que puede estar incompleto. Guarde la imagen de nuevo.</value></data>
+  <data name="ImageLoadRefusalTarNoEndMarker" xml:space="preserve"><value>El archivo tar no termina como debería, por lo que puede estar incompleto. Guarde la imagen de nuevo.</value></data>
+  <data name="ImageLoadRefusalTarTrailingData" xml:space="preserve"><value>Hay más datos después del final del archivo tar. Guarde la imagen de nuevo.</value></data>
+  <data name="ImageLoadRefusalExtensionRecordTooLarge" xml:space="preserve"><value>El archivo contiene un registro de extensión mayor de lo que PodWin acepta.</value></data>
+  <data name="ImageLoadRefusalTooManyMembers" xml:space="preserve"><value>El archivo contiene más de {0} ficheros, lo que supera lo que PodWin acepta.</value></data>
+  <data name="ImageLoadRefusalUnsafeName" xml:space="preserve"><value>Un nombre de fichero del archivo no es seguro: es absoluto, sale del archivo o no es válido. PodWin no lo carga.</value></data>
+  <data name="ImageLoadRefusalDuplicateName" xml:space="preserve"><value>Dos ficheros del archivo tienen el mismo nombre. Los nombres que solo se diferencian en mayúsculas y minúsculas cuentan como iguales.</value></data>
+  <data name="ImageLoadRefusalMemberTextTooLarge" xml:space="preserve"><value>Los nombres de los ficheros del archivo suman más de lo que PodWin acepta.</value></data>
+  <data name="ImageLoadRefusalUnsupportedMemberType" xml:space="preserve"><value>El archivo contiene un tipo de fichero que un archivo de imágenes nunca contiene, como un dispositivo o una canalización.</value></data>
+  <data name="ImageLoadRefusalLinkNotAllowed" xml:space="preserve"><value>Los ficheros de la imagen en el archivo son enlaces. PodWin solo acepta ficheros normales.</value></data>
+  <data name="ImageLoadRefusalLinkOutsideArchive" xml:space="preserve"><value>Un enlace del archivo apunta fuera de él, a un fichero que falta o a otro enlace.</value></data>
+  <data name="ImageLoadRefusalNotAnImageArchive" xml:space="preserve"><value>Esto no es un archivo de imágenes: no tiene manifest.json ni diseño OCI. Guarde una imagen en un fichero .tar e inténtelo de nuevo.</value></data>
+  <data name="ImageLoadRefusalRootFilesystemExport" xml:space="preserve"><value>Este archivo contiene un sistema de ficheros raíz completo, no una imagen. PodWin solo carga archivos de imágenes.</value></data>
+  <data name="ImageLoadRefusalUnsupportedLayout" xml:space="preserve"><value>Los ficheros del archivo no tienen los nombres de un diseño que PodWin lea. Consulte la guía del usuario para ver los diseños que PodWin lee.</value></data>
+  <data name="ImageLoadRefusalManifestInvalid" xml:space="preserve"><value>El manifiesto de la imagen en el archivo no es válido.</value></data>
+  <data name="ImageLoadRefusalConfigInvalid" xml:space="preserve"><value>La configuración de la imagen en el archivo no es válida.</value></data>
+  <data name="ImageLoadRefusalJsonTooLarge" xml:space="preserve"><value>Un fichero JSON del archivo es mayor de lo que PodWin acepta.</value></data>
+  <data name="ImageLoadRefusalSeveralImages" xml:space="preserve"><value>El archivo contiene más de una imagen y PodWin carga una imagen cada vez. Guarde por separado la imagen que quiera.</value></data>
+  <data name="ImageLoadRefusalNoImageName" xml:space="preserve"><value>La imagen del archivo no tiene nombre. Guárdela con un nombre y una etiqueta.</value></data>
+  <data name="ImageLoadRefusalInvalidTag" xml:space="preserve"><value>Una etiqueta de la imagen no es un nombre de imagen válido.</value></data>
+  <data name="ImageLoadRefusalTooManyTags" xml:space="preserve"><value>La imagen tiene más de {0} etiquetas, lo que supera lo que PodWin acepta.</value></data>
+  <data name="ImageLoadRefusalMissingMember" xml:space="preserve"><value>Falta en el archivo un fichero que nombra el manifiesto, por lo que el archivo puede estar incompleto.</value></data>
+  <data name="ImageLoadRefusalHashMismatch" xml:space="preserve"><value>Un fichero del archivo no coincide con su hash o su tamaño, por lo que el archivo puede estar dañado.</value></data>
+  <data name="ImageLoadRefusalDiffIdMismatch" xml:space="preserve"><value>Una capa no coincide con lo que indica la configuración de la imagen, por lo que el archivo puede estar dañado.</value></data>
+  <data name="ImageLoadRefusalLayerCountMismatch" xml:space="preserve"><value>El número de capas no coincide con la configuración de la imagen.</value></data>
+  <data name="ImageLoadRefusalForeignLayer" xml:space="preserve"><value>Una capa de esta imagen no está en el archivo y se obtendría desde una URL. PodWin no carga eso.</value></data>
+  <data name="ImageLoadRefusalWindowsImage" xml:space="preserve"><value>Esta es una imagen de Windows. WSLc solo ejecuta imágenes de Linux.</value></data>
+  <data name="ImageLoadRefusalUnsupportedSystem" xml:space="preserve"><value>Esta imagen no es para Linux. WSLc solo ejecuta imágenes de Linux.</value></data>
+  <data name="ImageLoadRefusalNoPlatformForThisPc" xml:space="preserve"><value>El archivo contiene imágenes para {0}, y ninguna es para este PC. Guarde la imagen para la plataforma de este PC.</value></data>
+  <data name="ImageLoadRefusalFileTooLarge" xml:space="preserve"><value>El fichero es mayor de {0}, lo que supera lo que PodWin acepta.</value></data>
+  <data name="ImageLoadRefusalUnpackedTooLarge" xml:space="preserve"><value>Las capas descomprimidas son mayores de {0}, lo que supera lo que PodWin acepta.</value></data>
+  <data name="ImageLoadRefusalLayerTooLarge" xml:space="preserve"><value>Una capa descomprimida es mayor de {0}, lo que supera lo que PodWin acepta.</value></data>
+  <data name="ImageLoadRefusalTooManyLayers" xml:space="preserve"><value>La imagen tiene más de {0} capas, lo que supera lo que PodWin acepta.</value></data>
+  <data name="ImageLoadRefusalTooManyEntries" xml:space="preserve"><value>Una capa contiene más de {0} ficheros, lo que supera lo que PodWin acepta.</value></data>
+  <data name="ImageLoadRefusalSeveralPlatformsTooLarge" xml:space="preserve"><value>El archivo contiene imágenes para varias plataformas y, juntas, son mayores de lo que PodWin acepta. Guarde solo la imagen para la plataforma de este PC.</value></data>
+  <data name="ImageLoadRefusalSourceChanged" xml:space="preserve"><value>El fichero cambió mientras PodWin lo copiaba. No se cargó nada. Compruebe el fichero de nuevo.</value></data>
   <data name="ImagePullOutcomeFailedTitle" xml:space="preserve"><value>Imagen no extraída</value></data>
   <data name="ImagePullFailed" xml:space="preserve"><value>Compruebe el nombre y la etiqueta de la imagen, la conexión de red y el espacio libre en disco. Aún no se admiten registros privados. Pueden quedar capas parciales.</value></data>
   <data name="ContainersStartFailed" xml:space="preserve"><value>Contenedor no iniciado</value></data>

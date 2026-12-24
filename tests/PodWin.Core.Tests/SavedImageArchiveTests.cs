@@ -378,8 +378,9 @@ public sealed class SavedImageArchiveTests
         var model = new ImagesViewModel(LocalizationTests.English).Load;
         var message = model.Report(new(ImageLoadOutcome.Failed, ImageLoadRefusal.None,
             ArchiveStageFailure.UnsupportedFormat, null, new(ArchiveCleanupState.Succeeded))).Detail;
-        Assert.Contains("Linux/amd64", message, StringComparison.Ordinal);
-        Assert.Contains(".tar", message, StringComparison.Ordinal);
+        Assert.Contains("one Linux image", message, StringComparison.Ordinal);
+        Assert.Contains(".tar, .tar.gz or .tgz", message, StringComparison.Ordinal);
+        Assert.Contains("user guide", message, StringComparison.Ordinal);
         Assert.DoesNotContain("0x", message, StringComparison.Ordinal);
     }
 
