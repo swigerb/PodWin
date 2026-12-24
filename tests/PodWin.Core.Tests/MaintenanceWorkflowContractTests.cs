@@ -7,7 +7,7 @@ public sealed class MaintenanceWorkflowContractTests
 {
     // About 12.3m of estimated ARM64 setup (9.1m measured before the Store smoke build, plus about 3.2m for it) with margin.
     private const int setupAllowanceMinutes = 17;
-    private const int nativeSmokeJobTimeoutMinutes = 65;
+    private const int nativeSmokeJobTimeoutMinutes = 95;
 
     [Fact]
     public void CoreEvidenceUploadsOnceAfterStrictNativeValidation()
@@ -134,12 +134,12 @@ public sealed class MaintenanceWorkflowContractTests
             perScenarioStart + perScenario.Length,
             StringComparison.Ordinal);
         var perScenarioStep = smoke[perScenarioStart..perScenarioEnd];
-        Assert.Contains("timeout-minutes: 18", perScenarioStep, StringComparison.Ordinal);
-        Assert.Contains("timeout-minutes: 25", smoke, StringComparison.Ordinal);
+        Assert.Contains("timeout-minutes: 30", perScenarioStep, StringComparison.Ordinal);
+        Assert.Contains("timeout-minutes: 40", smoke, StringComparison.Ordinal);
         AssertNativeSmokeStepTimeouts(workflow);
         var stepMutant = workflow.Replace(
-            "        timeout-minutes: 18",
-            "        timeout-minutes: 24",
+            "        timeout-minutes: 30",
+            "        timeout-minutes: 36",
             StringComparison.Ordinal);
         var error = Assert.ThrowsAny<Xunit.Sdk.XunitException>(
             () => AssertNativeSmokeStepTimeouts(stepMutant));
@@ -212,7 +212,7 @@ public sealed class MaintenanceWorkflowContractTests
         await RunStepAsync(combinedStepName, "none", "", 0, false, 0, combined);
 
         Assert.Equal(20, perScenario.Count);
-        Assert.Equal(33, combined.Count);
+        Assert.Equal(36, combined.Count);
         foreach (var record in perScenario)
         {
             var arguments = record.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -895,7 +895,7 @@ public sealed class MaintenanceWorkflowContractTests
         var header = combinedStep[..headerEnd];
         Assert.Contains("        if: ${{ !cancelled() }}", header, StringComparison.Ordinal);
         Assert.DoesNotContain("continue-on-error:", header, StringComparison.Ordinal);
-        Assert.Contains("timeout-minutes: 25", header, StringComparison.Ordinal);
+        Assert.Contains("timeout-minutes: 40", header, StringComparison.Ordinal);
         Assert.Contains("hosted x64 10m38s", combinedStep, StringComparison.Ordinal);
         Assert.Contains("hosted ARM64 12m10s", combinedStep, StringComparison.Ordinal);
 
@@ -933,7 +933,10 @@ public sealed class MaintenanceWorkflowContractTests
             "[pscustomobject]@{ Name = 'ContainerStart'; Arguments = @('-ContainerStart') }",
             "[pscustomobject]@{ Name = 'Events'; Arguments = @('-Events') }",
             "[pscustomobject]@{ Name = 'AgentSandboxes'; Arguments = @('-AgentSandboxes') }",
-            "[pscustomobject]@{ Name = 'AgentSandboxMcpEnable'; Arguments = @('-AgentSandboxMcpEnable') }"
+            "[pscustomobject]@{ Name = 'AgentSandboxMcpEnable'; Arguments = @('-AgentSandboxMcpEnable') }",
+            "[pscustomobject]@{ Name = 'ContainerCopy'; Arguments = @('-ContainerCopy') }",
+            "[pscustomobject]@{ Name = 'StorageInsights'; Arguments = @('-StorageInsights') }",
+            "[pscustomobject]@{ Name = 'ImageTag'; Arguments = @('-ImageTag') }"
         };
         var table = Regex.Match(
             combinedStep,
@@ -1207,7 +1210,7 @@ public sealed class MaintenanceWorkflowContractTests
         var finallyIndex = step.IndexOf("finally {", StringComparison.Ordinal);
         Assert.True(start >= 0 && start < firstSweep && firstSweep < loop && loop < finallyIndex,
             "The combined step must start the intruder watcher before its sweeps and scenarios, and clean up in finally.");
-        Assert.Contains("& $ScriptPath -WatchSeconds 1500", step, StringComparison.Ordinal);
+        Assert.Contains("& $ScriptPath -WatchSeconds 2400", step, StringComparison.Ordinal);
         Assert.Contains("Stop-Job -Job $intruderWatcher", step[finallyIndex..], StringComparison.Ordinal);
         Assert.Contains("Receive-Job -Job $intruderWatcher", step[finallyIndex..], StringComparison.Ordinal);
         Assert.Contains("throw \"NativeSmoke scenarios failed:", step[..finallyIndex], StringComparison.Ordinal);

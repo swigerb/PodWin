@@ -949,7 +949,7 @@ public sealed class WorkflowHardeningContractTests
             smoke,
             StringComparison.Ordinal);
         Assert.Contains(
-            "& $ScriptPath -WatchSeconds 1200",
+            "& $ScriptPath -WatchSeconds 1800",
             smoke,
             StringComparison.Ordinal);
         Assert.Contains("finally {", smoke, StringComparison.Ordinal);

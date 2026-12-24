@@ -764,7 +764,7 @@ against the Store build, including ``-Maximize``, ``-AltF4Close``,
 ``-RetainedStorage``, ``-AgentSandboxKill``, ``-OwnedSession``,
 ``-OwnedStartFailure``, and ``-ImagePull``. Only the legacy ``-UpdateRestart`` and
 ``-UpdateRestartFailure`` checks run against the Direct build. The second smoke
-step also runs 17 journeys of ``ui-journeys.yml``, so that a manual run covers
+step also runs 20 journeys of ``ui-journeys.yml``, so that a manual run covers
 them on ARM64. A few journeys of that workflow don't fit the time limit of the
 step and don't run on ARM64; the comment above the step names them and gives
 the numbers. ``MaintenanceWorkflowContractTests`` fails when a journey of that
@@ -777,7 +777,7 @@ payload gate proves this with compiled and byte-level rejection cases for both
 pairs of builds, and the Store payload gate rejects mutations of the Store package.
 Successful compilation/resources alone are not native
 XAML proof, and the maximized pass does not close the default-size layout gate.
-The job's time limit is 65 minutes; comments in the workflow show how the budget
+The job's time limit is 95 minutes; comments in the workflow show how the budget
 adds up.
 Every push to ``dev`` that changes more than ``.squad``, ``store-submission`` or Markdown
 files in the root starts the ``UI journeys`` workflow. It runs the Store smoke build at
