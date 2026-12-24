@@ -271,7 +271,7 @@
                                                                    AutomationProperties.Name="{x:Bind StateName, Mode=OneWay}" />
                                                     </StackPanel>
                                                 </Border>
-                                                <Border Style="{StaticResource PodWinPillStyle}"
+                                                <Border Style="{StaticResource PodWinStateNeutralPillStyle}"
                                                         Visibility="{x:Bind IsNeutralState, Mode=OneWay}">
                                                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
                                                         <Ellipse Style="{StaticResource PodWinStateNeutralDotStyle}"
@@ -289,13 +289,13 @@
                                                 <Border Style="{StaticResource PodWinStateAttentionPillStyle}"
                                                         Visibility="{x:Bind IsTtlUrgent, Mode=OneWay}"
                                                         VerticalAlignment="Stretch">
-                                                    <TextBlock Text="{x:Bind TtlText, Mode=OneWay}"
+                                                    <TextBlock Text="{x:Bind TtlText, Mode=OneWay}" VerticalAlignment="Center"
                                                                Style="{StaticResource PodWinSemanticPillTextStyle}" />
                                                 </Border>
                                                 <Border Style="{StaticResource PodWinPillStyle}"
                                                         Visibility="{x:Bind IsTtlNeutral, Mode=OneWay}"
                                                         VerticalAlignment="Stretch">
-                                                    <TextBlock Text="{x:Bind TtlText, Mode=OneWay}"
+                                                    <TextBlock Text="{x:Bind TtlText, Mode=OneWay}" VerticalAlignment="Center"
                                                                Style="{StaticResource PodWinSemanticPillTextStyle}" />
                                                 </Border>
                                             </Grid>
