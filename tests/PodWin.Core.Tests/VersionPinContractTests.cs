@@ -83,6 +83,7 @@ public sealed class VersionPinContractTests
         var jaReleasePattern = $@"^(## Previous release notes \({escaped}\)|PodWin {escaped})";
         var historicalNotesTest = $@"Read\(""release-notes"", ""{escaped}\.md""\)";
         var withoutImport = previousVersion == versionWithoutRecordedImport;
+        const string behavior = "a comment on how the previous release behaved, where the code keeps that behavior";
 
         return
         [
@@ -115,6 +116,23 @@ public sealed class VersionPinContractTests
                 "the historical curated-release-note fixture"),
             new("tests/PodWin.Core.Tests/DocsContractTests.cs", historicalNotesTest, 2,
                 "the tests of the previous release notes"),
+            new("src/PodWin.App/AgentSandboxes/AgentMcpController.cs",
+                $@"saved hosts are read as {escaped} read them", 1, behavior),
+            new("src/PodWin.App/AppServices.cs", $@"journey sees both the {escaped} layout", 1, behavior),
+            new("src/PodWin.App/NativeSmokeRuntime.cs", $@"or the {escaped} layout", 1, behavior),
+            new("src/PodWin.App/SettingsPage.xaml.cs", $@"The {escaped} sentence says", 1, behavior),
+            new("src/PodWin.McpServer/SandboxMcpTools.cs", $@"keeps the {escaped} behavior", 1, behavior),
+            new("src/PodWin.Presentation/AgentMcpText.cs", $@"keeps the {escaped} layout", 1, behavior),
+            new("src/PodWin.Presentation/AgentSandboxConsent.cs", $@"read as it was in {escaped}\.", 1, behavior),
+            new("src/PodWin.Presentation/AgentSandboxItemViewModel.cs",
+                $@"keep the card of {escaped} as it was", 1, behavior),
+            new("tests/PodWin.Core.Tests/NativeSmokeRuntimeTests.FixturesAgentSandboxes.cs",
+                $@"in the {escaped} layout", 1, behavior),
+            new("tests/PodWin.Core.Tests/SandboxDestinationsDarkGateTests.cs",
+                $@"behaves as {escaped} did", 1, behavior),
+            new("tests/PodWin.Core.Tests/SandboxNetworkTextsFollowTheSwitchTests.cs",
+                $@"legacy text for {escaped}", 1, behavior),
+            new("tools/Test-Startup.AgentSandboxes.ps1", $@"for the {escaped} layout", 1, behavior),
         ];
     }
 
