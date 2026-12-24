@@ -300,9 +300,10 @@ stream otherwise failed. PodWin shows no runtime details, never reconnects on
 its own, and keeps the lines already received on screen. After this message or
 **Log stream ended**, **Stop** is off: choose **Follow** to start a new stream. That is
 your own request, so PodWin rechecks the prerequisites and the exact session first, and
-the same message comes back if the recheck fails again. A new stream clears the previous
-lines and counters. Lines labeled ``[stderr]`` are container output, not by themselves a
-CLI failure.
+the same message comes back if the recheck fails again. The previous lines and counters
+stay on screen while PodWin rechecks, and also when the recheck fails again. A new stream
+clears them when it starts. Lines labeled ``[stderr]`` are container output, not by
+themselves a CLI failure.
 Other Logs tab messages:
 
 * **Stopping logs timed out. The process may still be stopping; close the dialog

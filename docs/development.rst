@@ -1562,10 +1562,15 @@ factory, which checks the prerequisites and the exact session again. A stream th
 started twice. A stop that timed out (``StopTimedOut``) keeps its stream, and the old process may still
 run, so **Follow** starts nothing while the view model holds that stream. ``ContainerLogsView`` hands the
 start to ``LiveText.Confirming`` for the state line, so that a second failure, which reads like the
-first, is said once. The view model tests prove the restart after a failure, the second failure and
-the timed-out stop; no ``-ContainerDetails`` step fails a stream yet. ``-ContainerDetails`` follows once
-more after the natural end, for the terminal-style stream, and the trace then holds three reads of the
-logs.
+first, is said once. The lines, counters and caches of the old stream stay until the new stream
+exists, so a check that fails, and a stop or a close during the start, leave the lines to read and
+copy. ``StartAsync`` clears them in the lock that installs the new stream, with ``Lines`` last,
+because the view refreshes from inside the change of ``Lines`` while a stream is read, and that
+refresh must not bring the old lines back. The view model tests prove the restart after a failure,
+the second failure with the old lines still shown, the old lines and counters during a pending
+start, the refresh from inside the change of ``Lines`` and the timed-out stop; no ``-ContainerDetails``
+step fails a stream yet. ``-ContainerDetails`` follows once more after the natural end, for the
+terminal-style stream, and the trace then holds three reads of the logs.
 
 The logs view moves the focus by code, for example to **Follow** after **Stop**, and WinUI does
 not scroll a dialog to such a focus. At 200 percent text the focused button and the state line
