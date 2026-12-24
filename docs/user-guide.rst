@@ -429,7 +429,7 @@ sessions. Unknown, not-read, and last-known values are in secondary italic text.
 covers containers and images, not volumes, networks, or live machine usage.
 
 .. figure:: images/synthetic/environment-light.png
-   :alt: PodWin title bar reading "WSLc container manager"; Environment page in light theme with WSLc and session manager version 3.0.4 cards, UI smoke inventory status showing 1 container and 1 image row, and a discovered UI smoke session.
+   :alt: PodWin title bar reading "WSLc container manager"; Environment page in light theme with Runtime versions cards showing WSLc version 3.1.0 and Session manager version 3.1.0, a Session and inventory card saying Connected to PodWin with 5 containers and 6 images, and an External WSLc sessions card saying that no external sessions were found.
    :width: 100%
 
 Managed by your organization
@@ -481,7 +481,7 @@ reported**, never zero or healthy. The state dot reflects the reported state onl
 its own icon and word.
 
 .. figure:: images/synthetic/containers-light.png
-   :alt: PodWin title bar reading "WSLc container manager"; Containers page in light theme with the Filter containers field, Running only check box, Sort: Name (A-Z) control, Refresh, and one running smoke-web row for smoke:latest with Not reported ports and Details and More actions.
+   :alt: PodWin title bar reading "WSLc container manager"; Containers page in light theme with the Filter containers field, Running only check box, Sort: Name (A-Z) control, Refresh, and Read resource usage, and five rows with their images, ports, Details and More actions: nginx-web, postgres-db, redis-cache and task-worker running (three of them with a Healthy check) and nightly-backup exited with Not reported ports.
    :width: 100%
 
 * Type part of a name, image, or ID in **Filter containers…**. Search ignores case and
@@ -588,7 +588,7 @@ using columns. The name, ID, and row menu stay in view. Select the arrow at the 
 to see its other fields.
 
 .. figure:: images/synthetic/images-light.png
-   :alt: PodWin title bar reading "WSLc container manager"; Images page in light theme with Filter images…, Sort: Repository (A-Z), Dangling only (untagged), an About image usage counts button, Refresh, Pull image…, Snapshot · 1 image, and one smoke:latest row showing a short image ID, Not reported creation time, 1 MB size, and In use by 1 container.
+   :alt: PodWin title bar reading "WSLc container manager"; Images page in light theme with Filter images…, Sort: Repository (A-Z), Dangling only (untagged), an About image usage counts button, Refresh, Remove unused images…, Pull image…, Snapshot · 6 images, and six rows (alpine, nginx, postgres, python, redis and ubuntu), each with its tag, short image ID, Not reported creation time, size, and how many containers use it.
    :width: 100%
 
 The caption above the list reports the snapshot, for example **Snapshot · 3 images**. When
@@ -1098,7 +1098,7 @@ container from a current successful snapshot, with a valid ID, and the exact con
 session.
 
 .. figure:: images/synthetic/container-logs-light.png
-   :alt: PodWin title bar reading "WSLc container manager"; Container details dialog for smoke-web in light theme with the Logs tab selected, an idle prompt to start following logs, Follow and Stop controls, a Search logs field, Idle status, collapsed Options, and no log lines.
+   :alt: PodWin title bar reading "WSLc container manager"; Container details dialog for nginx-web in light theme with the Logs tab selected, an Idle status, a Search logs field, stdout and stderr filters, collapsed Options, a Start following logs button, and an Export section that warns that logs may contain secrets.
    :width: 100%
 
 Opening the tab leaves it **Idle** and reads no logs. The output area explains that
@@ -1354,7 +1354,7 @@ only in that open dialog; the action then reads **Values revealed**. Closing the
 discards the details.
 
 .. figure:: images/synthetic/volumes-light.png
-   :alt: PodWin title bar reading "WSLc container manager"; Volumes page in light theme showing the Filter volumes field, Sort: Name (A-Z), Refresh, and centered Volume inventory not read empty state with a Read volume inventory action.
+   :alt: PodWin title bar reading "WSLc container manager"; Volumes page in light theme with the Filter volumes field, Sort: Name (A-Z), Refresh, Create volume…, Snapshot · 4 volumes, and four rows (backups, pgdata, redis-data and web-content) with their driver, scope, mountpoint, size, and Details and More actions.
    :width: 100%
 
 Refresh and inspect errors are shown as failures, never as successful empty inventories.
@@ -1455,7 +1455,7 @@ reference inventory. Observed endpoints, including none, never prove that a netw
 or safe to delete. Visiting these pages performs no runtime operation.
 
 .. figure:: images/synthetic/networks-light.png
-   :alt: PodWin title bar reading "WSLc container manager"; Networks page in light theme showing the centered Switch to PodWin session action and the PodWin session required state with guidance that Network reads need the PodWin session.
+   :alt: PodWin title bar reading "WSLc container manager"; Networks page in light theme with the Filter networks field, Sort: Name (A-Z), Refresh, Create network…, Snapshot · 3 networks, and three rows (app-net, backend and bridge) with their driver and scope, short ID, endpoint count, Copy ID, and More actions.
    :width: 100%
 
 **Create a network**
@@ -1672,7 +1672,7 @@ Agent Sandboxes and opt-in MCP
   registry. This message never shows error numbers or runtime text.
 
 .. figure:: images/synthetic/agentsandboxes-light.png
-   :alt: PodWin title bar reading "WSLc container manager"; Agent Sandboxes page in light theme. The description is Local agents, sandboxes, and MCP. MCP is off. The warning says MCP is unavailable with NativeSmoke: listener unavailable (fake only). The Enable MCP for this launch action is visible. The Preview scope message says Kill Switch stops the sandbox container without deleting disk storage. This panel does not destroy sandboxes or reclaim storage. No agent sandboxes are active.
+   :alt: PodWin title bar reading "WSLc container manager"; Agent Sandboxes page in light theme. The description is Local agents, sandboxes, and MCP. The Owned sandboxes heading has Refresh registry and the line Kill Switch: Stops now. Keeps data. Below are cards for three sandboxes: two Running ones, each with its short Sandbox and Container IDs and copy buttons, the time left, a Kill Switch button, and its TTL deadline, output and token use, and a Stopped one under them.
    :width: 100%
 
 * The MCP listener is off by default. **Enable MCP for this launch** requires a disclosure and

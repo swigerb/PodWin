@@ -970,23 +970,15 @@ public sealed class DocsContractTests
     public void AgentSandboxesFigureAltTextMatchesTheCurrentImage()
     {
         var guide = Read("docs", "user-guide.rst");
+        var alt = Regex.Match(guide, @"\.\. figure:: images/synthetic/agentsandboxes-light\.png\s+:alt: (?<alt>[^\r\n]+)")
+            .Groups["alt"].Value;
 
-        Assert.Contains(
-            "Local agents, sandboxes, and MCP.",
-            guide,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "Preview scope",
-            guide,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "This panel does not destroy sandboxes or reclaim storage.",
-            guide,
-            StringComparison.Ordinal);
-        Assert.DoesNotContain(
-            "Supported scope",
-            guide,
-            StringComparison.Ordinal);
+        Assert.NotEmpty(alt);
+        foreach (var shown in new[]
+                 { "Local agents, sandboxes, and MCP.", "Owned sandboxes", "Kill Switch: Stops now. Keeps data.", "Running", "Stopped" })
+            Assert.Contains(shown, alt, StringComparison.Ordinal);
+        foreach (var gone in new[] { "Preview scope", "Supported scope", "NativeSmoke", "fake only", "UI smoke", "No agent sandboxes are active" })
+            Assert.DoesNotContain(gone, guide, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "Destroy and Reclaim storage are unavailable",
             guide,
