@@ -459,6 +459,42 @@ public sealed partial class NativeSmokeRuntimeTests
             run.Error, StringComparison.Ordinal);
     }
 
+    // A scroll to the end that WinUI takes back is repeated. A list that never stays ends without an error after a few tries,
+    // because the check that follows looks at the rows.
+    [Fact]
+    public async Task TheEventsListIsScrolledUntilItStaysAtItsEnd()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Move-EventsList"],
+            """
+            Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+            function Start-Sleep { param([int] $Milliseconds) }
+            function Try-Move([string] $Name, [int] $TakenBack, [double] $Settles = 100) {
+                $scroll = [pscustomobject]@{ Current = [pscustomobject]@{ VerticalScrollPercent = 0.0 }; Calls = 0 }
+                $scroll | Add-Member -MemberType ScriptMethod -Name SetScrollPercent -Value ({
+                    param($Horizontal, $Vertical)
+                    $this.Calls++
+                    $this.Current.VerticalScrollPercent = if ($this.Calls -le $TakenBack) { 0.0 } else { $Settles }
+                }.GetNewClosure())
+                $script:list = [pscustomobject]@{}
+                $script:list | Add-Member -MemberType ScriptMethod -Name GetCurrentPattern -Value ({ param($Pattern) $scroll }.GetNewClosure())
+                Move-EventsList 100
+                "$Name=calls $($scroll.Calls), at $($scroll.Current.VerticalScrollPercent)"
+            }
+            function By-Id([string] $Id) { $script:list }
+
+            Try-Move 'stays at once' 0
+            Try-Move 'taken back twice' 2
+            Try-Move 'never stays' 99
+            Try-Move 'nothing to scroll' 0 -1
+            """);
+
+        Assert.True(run.ExitCode == 0, run.Error);
+        Assert.Equal(
+            ["stays at once=calls 1, at 100", "taken back twice=calls 3, at 100", "never stays=calls 5, at 0", "nothing to scroll=calls 1, at -1"],
+            run.Output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries));
+    }
+
     [Fact]
     public async Task EventsScenarioSendsTheHeldBurstsOnlyAfterEachPauseOfTheSecondWatch()
     {

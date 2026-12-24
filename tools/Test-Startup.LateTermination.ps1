@@ -215,10 +215,18 @@ function Get-RealizedEventRowNames {
     @(Get-RealizedListItems $list | ForEach-Object { $_.Current.Name } | Where-Object { $_ })
 }
 
+# Scrolls the list to one of its ends until it stays there. UI Automation gives the focus to what it scrolls, and WinUI can then
+# bring the row with the focus into view again: a scroll to the end left the list at its start (hosted run 51539311766). A list
+# that never stays is no error here, because the check that follows looks at its rows.
 function Move-EventsList([double] $Percent) {
     $list = By-Id 'SessionEventsList'
     $scroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
-    $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, $Percent)
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, $Percent)
+        Start-Sleep -Milliseconds 300
+        $now = $scroll.Current.VerticalScrollPercent
+        if ($now -lt 0 -or [Math]::Abs($now - $Percent) -le 1) { return }
+    }
 }
 
 function Wait-EventsPauseButton([string] $Name, [string] $Description) {
