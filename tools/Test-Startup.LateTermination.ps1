@@ -215,19 +215,15 @@ function Get-RealizedEventRowNames {
     @(Get-RealizedListItems $list | ForEach-Object { $_.Current.Name } | Where-Object { $_ })
 }
 
-# Scrolls the list to one of its ends until it stays there. UI Automation gives the focus to what it scrolls, and WinUI can then
-# bring the row with the focus into view again: a scroll to the end left the list at its start (hosted run 51539311766). A list
-# that never stays is no error here, because the check that follows looks at its rows.
-function Move-EventsList([double] $Percent) {
-    $list = By-Id 'SessionEventsList'
-    $scroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
-    for ($attempt = 1; $attempt -le 5; $attempt++) {
-        $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, $Percent)
-        Start-Sleep -Milliseconds 300
-        $now = $scroll.Current.VerticalScrollPercent
-        if ($now -lt 0 -or [Math]::Abs($now - $Percent) -le 1) { return }
-    }
-    [Console]::Error.WriteLine("EventsListDidNotStay; Percent=$Percent; Now=$now")
+# Takes the list to its first or its last event with the key that a person uses, Home or End, which moves the focus and the view
+# together. A scroll through UI Automation gives the focus to the first row, and WinUI brings that row back into view a moment
+# later: the check at the end of the list then read its start (hosted run 51539311766, and in the VM).
+function Move-EventsList([ValidateSet('Start', 'End')] [string] $To) {
+    Initialize-KeyboardInput
+    $list = Wait-ForUi { By-Id 'SessionEventsList' } 'the session event list'
+    $list.SetFocus()
+    Assert-FocusWithin 'SessionEventsList' "the session event list before it goes to its $To"
+    Send-Chord ([uint16[]] @()) ([uint16] $(if ($To -eq 'End') { 0x23 } else { 0x24 }))
 }
 
 function Wait-EventsPauseButton([string] $Name, [string] $Description) {
@@ -261,11 +257,11 @@ function Wait-EventRows([scriptblock] $Meets) {
 # dialog, at large text sizes by a whole row. So the list is compared at its two ends: the oldest event is still the first row,
 # the newest is still the last, and no held event is in sight. The list goes back to its start for the next step.
 function Assert-EventsListKept([string] $Oldest, [string] $Newest) {
-    Move-EventsList 0
+    Move-EventsList Start
     $atStart = Wait-EventRows { param($names) $names[0] -clike "*$Oldest" }
-    Move-EventsList 100
+    Move-EventsList End
     $atEnd = Wait-EventRows { param($names) $names[$names.Count - 1] -clike "*$Newest" }
-    Move-EventsList 0
+    Move-EventsList Start
     $held = @(@($atStart.Names) + @($atEnd.Names) | Where-Object { $_ -clike '*native-smoke-held-*' })
     if (-not $atStart.Met -or -not $atEnd.Met -or $held.Count -gt 0) {
         [Console]::Error.WriteLine(
@@ -307,12 +303,12 @@ function Assert-EventsPauseJourney {
     Invoke-Button 'SessionEventsPause'
     $null = Wait-EventsPauseButton $pauseName 'Pause offered again after Resume'
     $null = Wait-EventsStatus $watchingStatus 'watching status line after Resume'
-    Move-EventsList 0
+    Move-EventsList Start
     $null = Wait-ForUi {
         $names = @(Get-EventRowNames)
         if ($names.Count -gt 0 -and $names[0] -clike '*native-smoke-event-14') { $true }
     } 'the 12 held events shown after Resume, the 12 oldest dropped by the list limit'
-    Move-EventsList 100
+    Move-EventsList End
     $null = Wait-ForUi { Find-RowByText (By-Id 'SessionEventsList') 'native-smoke-held-12' } 'newest held event after Resume'
 
     Invoke-Button 'SessionEventsPause'
@@ -331,9 +327,9 @@ function Assert-EventsPauseJourney {
     Invoke-Button 'SessionEventsPause'
     $null = Wait-EventsPauseButton $pauseName 'Pause offered after the second Resume'
     $null = Wait-ForUi { -not (By-Id 'SessionEventsPausedDropped') } 'dropped-event note cleared by Resume'
-    Move-EventsList 100
+    Move-EventsList End
     $null = Wait-ForUi { Find-RowByText (By-Id 'SessionEventsList') 'native-smoke-held-142' } 'newest event after the second Resume'
-    Move-EventsList 0
+    Move-EventsList Start
     $null = Wait-ForUi {
         $names = @(Get-EventRowNames)
         if ($names.Count -gt 0 -and $names[0] -clike '*native-smoke-held-43') { $true }
