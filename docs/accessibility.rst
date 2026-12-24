@@ -421,14 +421,15 @@ No automated check covers Narrator.
 
 A refresh keeps the place of a person in the list of Containers, Images, Volumes and Networks
 (``RefreshPlaceKeeper``, see ``development.rst``). When the read is over, the list goes back to where it
-was, without animation, and the row that had the keyboard focus, or else the first selected row, stays whole
-in view if it was. Each page says whether that also holds when the refresh brought other rows
+was, without animation, and the selected row that had the keyboard focus, or else the first selected row,
+stays whole in view if it was. A row that the edge of the list had cut off goes back as it was and is not
+made whole. Each page says whether that also holds when the refresh brought other rows
 (``RefreshRowsPolicy``). Containers restore then too: the row keeps its place in the view, and when the row
 is gone the list keeps its scroll offset. Images, Volumes and Networks restore only when the rows are the same,
 so that a refresh that brings the row that **Create** just added leaves the list where the page scrolled it,
-to the new row. If that row had the focus and the list itself or a row
-that is not selected has it now, the focus goes back to the row. A button, the search box or a selected row
-keeps it. Nothing moves for a person who clicked, pressed a key, used the wheel or dragged the scroll bar
+to the new row. If the list itself or a row that is not selected has the focus when the read is over, the focus
+goes to the row that holds the place. A button, the search box or a
+selected row keeps it. Nothing moves for a person who clicked, pressed a key, used the wheel or dragged the scroll bar
 while it read, except the key or the click that asked for the read, and nothing runs after the window began
 to close. Only the two passes that follow the read, and a change of the height of the list in the 1.5 seconds
 after them, move the list. A scroll that assistive technology makes in between is left alone: after the passes,

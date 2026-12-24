@@ -86,7 +86,7 @@ internal sealed class RefreshPlaceKeeper
         if (viewer is not null && anchor is not null && list.ContainerFromItem(anchor) is FrameworkElement container)
             (top, height) = Measure(container, viewer);
         var before = new RefreshPlace(
-            keys, viewer?.VerticalOffset ?? 0, viewer?.ViewportHeight ?? 0, top, height, holding is not null);
+            keys, viewer?.VerticalOffset ?? 0, viewer?.ViewportHeight ?? 0, top, height, anchor is not null);
         var current = new Refresh(
             new InventoryRefreshRestore(before, rows), viewer, anchor is null ? null : keyOf(anchor));
         current.Watch();
@@ -183,7 +183,8 @@ internal sealed class RefreshPlaceKeeper
 
     private string[] RowKeys() => list.Items.Select(keyOf).ToArray();
 
-    // The row whose container, or an element in it such as its Details button, has the focus, selected or not.
+    // The row whose container, or an element in it such as its Details button, has the focus, selected or not. It holds the
+    // place only when it is selected (InventoryRefreshRestore.ChooseAnchor).
     private object? RowHoldingFocus()
     {
         if (list.XamlRoot is not { } root || FocusManager.GetFocusedElement(root) is not DependencyObject focused)
@@ -194,8 +195,8 @@ internal sealed class RefreshPlaceKeeper
         return null;
     }
 
-    // The focus goes back to the row that had it only when it has nowhere else to be: on the list itself, or on a row that
-    // is not selected. A button, the search box or a selected row keeps it.
+    // The focus goes to the row that holds the place only when it has nowhere else to be: on the list itself, or on a row that
+    // is not selected, such as one out of view that the list put it on. A button, the search box or a selected row keeps it.
     private void RestoreFocus(string key)
     {
         if (!list.IsLoaded || list.XamlRoot is not { } root)

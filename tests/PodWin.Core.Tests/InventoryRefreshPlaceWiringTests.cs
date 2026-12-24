@@ -52,7 +52,7 @@ public sealed class InventoryRefreshPlaceWiringTests
     {
         Assert.Matches(createScroll, SourceTree.ReadCode($@"src\PodWin.App\{page}.xaml.cs"));
         var list = new RefreshListModel(RefreshListModel.SmokeRows(1000), 92, 200, 45900, "smoke-0500");
-        var restore = new InventoryRefreshRestore(list.Place(hadFocus: true), PolicyOf(page));
+        var restore = new InventoryRefreshRestore(list.Place(), PolicyOf(page));
 
         list.Insert(1000, "smoke-created");
         list.ScrollTo("smoke-created");
@@ -65,7 +65,7 @@ public sealed class InventoryRefreshPlaceWiringTests
     public void ContainersKeepTheirPlaceWhenAContainerAppearsAboveTheRowThatHoldsIt()
     {
         var list = new RefreshListModel(RefreshListModel.SmokeRows(1000), 92, 200, 45900, "smoke-0500");
-        var restore = new InventoryRefreshRestore(list.Place(hadFocus: true), PolicyOf("ContainersPage"));
+        var restore = new InventoryRefreshRestore(list.Place(), PolicyOf("ContainersPage"));
         var placeInView = list.AnchorTop;
 
         list.Insert(0, "smoke-new");
@@ -196,7 +196,7 @@ public sealed class InventoryRefreshPlaceWiringTests
     }
 
     [Fact]
-    public void TheKeeperTakesTheFirstSelectedRowWhenNoRowHasTheFocus()
+    public void TheKeeperTakesTheSelectedRowAsThePlaceAndAsksForTheFocusToGoBackToIt()
     {
         var keeper = SourceTree.ReadCode(keeperPath);
 
@@ -204,6 +204,11 @@ public sealed class InventoryRefreshPlaceWiringTests
         Assert.Matches(
             @"InventoryRefreshRestore\.ChooseAnchor\(holding, list\.SelectedItems\.Cast<object>\(\)\.ToArray\(\)\)", keeper);
         Assert.DoesNotContain("ContainerListPlace", keeper, StringComparison.Ordinal);
+        // The focus goes to the row that holds the place whether or not it had the focus: the smallest-window journey leaves
+        // the focus on a row out of view that is not selected, and the refresh puts it on the selected row, as it always did.
+        Assert.Matches(
+            @"new RefreshPlace\(\s*keys,\s*viewer\?\.VerticalOffset \?\? 0,\s*viewer\?\.ViewportHeight \?\? 0,\s*top,\s*height,\s*anchor is not null\)",
+            keeper);
     }
 
     // What the page tells its keeper that a refresh which brings other rows does, as the page says it.

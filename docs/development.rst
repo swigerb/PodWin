@@ -890,9 +890,10 @@ and Networks each own one RefreshPlaceKeeper (src\PodWin.App\Controls) and read 
 its KeepAsync, inside the LiveText.Confirming that names the line of the read; no page
 has a restore of its own. Before the read, the keeper notes the identity of every row,
 how far the list is scrolled and how high its view is, and the row that holds the place
-(InventoryRefreshRestore.ChooseAnchor: the row that has the focus, or else the first
-selected row, also when several are selected and the focus is on Refresh) with where it
-starts in the view and whether it had the focus. When the read is over it runs two
+(InventoryRefreshRestore.ChooseAnchor: the selected row that has the focus, or else the
+first selected row, also when several are selected and the focus is on Refresh; a row
+that has the focus without being selected does not hold the place) with where it starts
+in the view. When the read is over it runs two
 passes as late work through AppShutdown.Run, the first after the
 layout and the second after the rows settle, and corrects a change of the height of
 the list (it gets lower or higher) for 1.5 seconds, with at most six passes in all. Each
@@ -914,8 +915,11 @@ Networks, and the read that shows the row must not pull the list back from it. F
 page: a row that was whole in view stays whole, and a row that the edge had cut off
 goes back where it was; a click, a key, the wheel, or a scroll that is still moving ends
 it, except the key or click that asked for the read, which is still on its way up the
-page when the read begins; the focus goes back to the row that had it only when the
-list itself or a row that is not selected has it. The keeper puts the list back with
+page when the read begins; the focus goes to the row that holds the place when the
+list itself or a row that is not selected has it, whether or not that row had it before
+the read (the smallest-window -LargeInventory journey leaves it on a row out of view that
+is not selected, and expects the selected row to have it after the refresh, as Containers
+always did). The keeper puts the list back with
 ChangeView without animation and never calls ScrollIntoView, which would realize a row
 far from the view and would scroll for a person who already scrolled.
 InventoryRefreshPlaceWiringTests pins the wiring of the four pages.
