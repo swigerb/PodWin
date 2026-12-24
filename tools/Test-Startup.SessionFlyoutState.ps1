@@ -337,6 +337,19 @@ function Assert-OutcomeFraming(
     if (($Mode -in 'First', 'Top') -and $OffersRefresh -and -not $reading.RefreshWhole) { Assert-OutcomeRefreshReachable $Id $Label }
 }
 
+# Puts a viewer back where it was. UI Automation gives the focus to what it scrolls, for a viewer its first control, and WinUI
+# then scrolls that control into view: the search box of Volumes took a result away again. So the offset is set until it stays.
+# This runs after a check, also one that failed, so it never throws; what comes next sees where the viewer is.
+function Restore-OutcomeScroll($Scroll, [double] $Percent, [string] $Label) {
+    if (-not $Scroll) { return }
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        $Scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, $Percent)
+        Start-Sleep -Milliseconds 400
+        if ($Percent -lt 0 -or [Math]::Abs($Scroll.Current.VerticalScrollPercent - $Percent) -le 1) { return }
+    }
+    [Console]::Error.WriteLine("OutcomeScrollNotRestored; Label=$Label; Percent=$Percent; Now=$($Scroll.Current.VerticalScrollPercent)")
+}
+
 # A result that is longer than the room is read from the top. Its button is reached by scrolling and with the keyboard.
 # The scroll offset goes back afterwards, so that whatever comes next sees what the page showed.
 function Assert-OutcomeRefreshReachable([string] $Id, [string] $Label) {
@@ -354,7 +367,7 @@ function Assert-OutcomeRefreshReachable([string] $Id, [string] $Label) {
         }
     }
     finally {
-        if ($scroll) { $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, $percent) }
+        Restore-OutcomeScroll $scroll $percent "$Label result"
     }
     Write-Host "PASS: the Refresh inventory button of the $Label result is reached by scrolling and by keyboard focus."
 }
@@ -648,7 +661,7 @@ function Assert-OutcomeButtonsReachable($Framing, [string] $Label) {
             }
         }
         finally {
-            if ($scroll) { $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, $percent) }
+            Restore-OutcomeScroll $scroll $percent "$Label result"
         }
     }
     Write-Host "PASS: the buttons of the $Label result are reached by scrolling and by keyboard focus."

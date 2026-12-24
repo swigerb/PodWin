@@ -11,7 +11,7 @@ public sealed partial class NativeSmokeRuntimeTests
     [
         "Get-OutcomeFramingMode", "New-OutcomeFraming", "Test-OutcomeLastLineWhole", "Get-OutcomeBottomGap",
         "Read-OutcomeFraming", "Get-OutcomeView", "Get-OutcomeShownHeight",
-        "Test-OutcomeFramingMet", "Assert-OutcomeFraming", "Assert-OutcomeRefreshReachable",
+        "Test-OutcomeFramingMet", "Assert-OutcomeFraming", "Assert-OutcomeRefreshReachable", "Restore-OutcomeScroll",
         "Get-OutcomeFramingModeWithoutButtons", "New-OutcomeFramingWithoutButtons",
         .. OutcomeTimeoutFunctions
     ];
@@ -448,6 +448,39 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal("completed pull|162.5", Assert.Single(result.GetProperty("Whole").EnumerateArray()).GetString());
         Assert.Equal("completed pull|NaN", Assert.Single(result.GetProperty("CutOff").EnumerateArray()).GetString());
         Assert.Equal(0, result.GetProperty("Failed").GetInt32());
+    }
+
+    // UI Automation gives the focus to the search box when it scrolls the controls, and WinUI scrolls that box into view. The first
+    // attempt to put the view back is undone that way, so it is repeated until the view stays.
+    [Theory]
+    [InlineData(1, "23.5", 2)]
+    [InlineData(99, "0", 5)]
+    public async Task AViewIsPutBackUntilItStays(int undone, string ends, int attempts)
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Restore-OutcomeScroll"],
+            $$"""
+            Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = [System.Globalization.CultureInfo]::InvariantCulture
+            $script:attempts = 0
+            $script:now = 60.0
+            $script:pulled = $false
+            function Start-Sleep { param([int] $Milliseconds) if ($script:pulled) { $script:now = 0.0; $script:pulled = $false } }
+            $scroll = [pscustomobject]@{}
+            $scroll | Add-Member ScriptProperty Current { [pscustomobject]@{ VerticalScrollPercent = $script:now } }
+            $scroll | Add-Member ScriptMethod SetScrollPercent {
+                param($Horizontal, $Vertical)
+                $script:attempts++
+                $script:now = $Vertical
+                $script:pulled = $script:attempts -le {{undone}}
+            }
+            Restore-OutcomeScroll $scroll 23.5 'volume Delete result'
+            "$script:now after $script:attempts"
+            """);
+
+        Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+        Assert.Equal($"{ends} after {attempts}", run.Output.Trim());
+        Assert.Equal(undone > 5, run.Error.Contains("OutcomeScrollNotRestored; Label=volume Delete result; Percent=23.5; Now=0", StringComparison.Ordinal));
     }
 
     [Fact]
