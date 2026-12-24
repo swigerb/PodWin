@@ -1,9 +1,85 @@
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using PodWin.App;
+
 namespace PodWin.Core.Tests;
 
 public sealed class CaptureSyntheticScreenshotsContractTests
 {
+    private static readonly string[] locales = ["en-US", "de-DE", "es-ES", "fr-FR", "ja-JP"];
+
     private static string Script => SourceTree.Read(@"tools\Capture-SyntheticScreenshots.ps1")
         .ReplaceLineEndings("\n");
+
+    private static string[] Quoted(string text) =>
+        [.. Regex.Matches(text, "'([^']+)'").Select(match => match.Groups[1].Value)];
+
+    // The owner's release check, the capture script and every caption file name the six pictures of the listing. A rename that
+    // misses one of them makes the check refuse the pictures, or pairs a caption with the wrong picture.
+    [Fact]
+    public void TheSixListingPicturesHaveTheSameNamesInTheScriptTheReleaseCheckAndEveryCaptionFile()
+    {
+        var fromScript = Quoted(Regex.Match(Script, @"\$listingShots = @\((?<names>[^)]*)\)").Groups["names"].Value)
+            .Select(name => name + ".png").ToArray();
+        Assert.Equal(6, fromScript.Length);
+        Assert.Equal("01-containers-light.png", fromScript[0]);
+
+        var check = SourceTree.Read(@"tools\Invoke-StoreReleaseCheck.ps1").ReplaceLineEndings("\n");
+        Assert.Equal(fromScript, Quoted(Regex.Match(check, @"\$shots = (?<names>[^\n]*,\n[^\n]*)").Groups["names"].Value));
+        foreach (var locale in locales)
+        {
+            var captions = SourceTree.Read($@"store-submission\screenshot-captions\{locale}.txt").ReplaceLineEndings("\n")
+                .Split('\n').Where(line => line.EndsWith(".png", StringComparison.Ordinal));
+            Assert.Equal(fromScript, captions);
+        }
+    }
+
+    [Fact]
+    public void TheListingScenarioIsLaunchedAndThePictureIsCroppedToTheVisibleFrameOfTheWindow()
+    {
+        var script = Script;
+
+        Assert.Contains($"$startInfo.Arguments = '{NativeSmokeRuntime.ListingArgument}'", script, StringComparison.Ordinal);
+        Assert.Contains("--native-smoke-language=$Language", script, StringComparison.Ordinal);
+        Assert.Contains("Set-VisibleWindowSize $handle $width $height", script, StringComparison.Ordinal);
+        // DWMWA_EXTENDED_FRAME_BOUNDS is the visible frame; GetWindowRect also holds the invisible resize border.
+        Assert.Contains("DwmGetWindowAttribute($Handle, 9, [ref] $frame, $size)", script, StringComparison.Ordinal);
+        var crop = script.IndexOf("$bitmap = $full.Clone($visible, $full.PixelFormat)", StringComparison.Ordinal);
+        var blackEdge = script.IndexOf("$blackEdge = Test-BlackEdge $bitmap", StringComparison.Ordinal);
+        Assert.True(crop > 0 && blackEdge > crop && blackEdge < script.IndexOf("$out.Save($path", StringComparison.Ordinal),
+            "A picture is cropped to the visible frame, then checked for a black edge, and only then saved.");
+    }
+
+    // The promotion review: no picture may show what the Store app of 2.0.0 does not have, or text that only a test says.
+    [Fact]
+    public void NoPictureIsTakenThatShowsAFeatureThatShipsOffOrTestText()
+    {
+        var script = Script;
+
+        var guard = script.IndexOf("if (-not $Subfolder) { Assert-NothingForbiddenOnScreen $Name }", StringComparison.Ordinal);
+        Assert.True(guard > 0 && guard < script.IndexOf("PrintWindow($compositeHandle", StringComparison.Ordinal),
+            "The elements on screen are read before a picture is taken.");
+        var ids = Quoted(Regex.Match(script, @"\$offFeatureIdPrefixes = @\((?<ids>[^)]*)\)").Groups["ids"].Value);
+        foreach (var feature in new[]
+                 { "ImagesLoad", "ImageTagDialog", "ContainerShellAction", "EnvironmentStorageCompact", "SandboxDestinations" })
+            Assert.Contains(feature, ids);
+        // The tag column of the Images page is not the feature: its cells are ImageTagCell_<key>.
+        Assert.DoesNotContain(ids, id => "ImageTagCell_".StartsWith(id, StringComparison.Ordinal));
+        foreach (var text in new[] { "NativeSmoke", "fake only", "UI smoke", "smoke-", "sandbox-a" })
+            Assert.Contains($"'{text}'", script, StringComparison.Ordinal);
+
+        // The labels are the app's own texts, so every language of the pictures must have each one.
+        var keys = Quoted(Regex.Match(script, @"\$offFeatureLabelKeys = @\((?<keys>[^)]*)\)").Groups["keys"].Value);
+        Assert.Equal(5, keys.Length);
+        foreach (var locale in locales)
+        {
+            var resources = XDocument.Parse(SourceTree.Read($@"src\PodWin.App\Strings\{locale}\Resources.resw"))
+                .Descendants("data").ToDictionary(data => (string)data.Attribute("name")!, data => (string?)data.Element("value"));
+            foreach (var key in keys)
+                Assert.True(resources.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value),
+                    $"{locale}: the capture script reads {key}, which the app does not have.");
+        }
+    }
 
     [Fact]
     public void DocumentationModeKeepsItsCaptureDefaults()

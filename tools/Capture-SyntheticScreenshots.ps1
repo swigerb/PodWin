@@ -107,6 +107,8 @@ public static class PodWinShot {
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr window);
     [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr context);
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out RECT rect, int size);
 }
 '@
@@ -129,8 +131,6 @@ if ($Store) {
         throw 'Store screenshot capture cannot write under docs\images.'
     }
     if ($Language) {
-        . (Join-Path $PSScriptRoot 'Test-Startup.ConsentUpdate.ps1')
-        . (Join-Path $PSScriptRoot 'Test-Startup.MinimumSize.ps1')
         . (Join-Path $PSScriptRoot 'Test-Startup.KeyboardPalette.ps1')
         $OutputDirectory = Join-Path $OutputDirectory $Language
         # The six pictures of the Store listing in upload order. Invoke-StoreReleaseCheck.ps1 expects these names.
@@ -138,6 +138,10 @@ if ($Store) {
             '04-live-usage-dark', '05-networks-light', '06-agentsandboxes-dark')
     }
 }
+# Scrolling a page or a form to the part that a picture shows (Get-ScrollViewport), in both modes.
+. (Join-Path $PSScriptRoot 'Test-Startup.MinimumSize.ps1')
+# The texts of the app in the language of the run (Get-ResourceValue), for the check that no picture shows a feature that ships off.
+. (Join-Path $PSScriptRoot 'Test-Startup.ConsentUpdate.ps1')
 $process = $null
 $window = $null
 $stderr = $null
@@ -146,6 +150,17 @@ $phase = 'preflight'
 $width = 1280
 $height = 800
 $problems = [System.Collections.Generic.List[string]]::new()
+# What the Store app of 2.0.0 does not have: Load archive, Add tag, Open shell, Compact and approved destinations are off.
+# An element with one of these ids, or with the app's own text for one of them, must not be on screen in any picture.
+$offFeatureIdPrefixes = @('ImagesLoad', 'ImageTagDialog', 'ImageTagUnavailable', 'ImageTagTarget', 'ImageTagReview',
+    'ContainerShellAction', 'ContainerShellChoices', 'ContainerShellReview', 'EnvironmentStorageCompact', 'SandboxDestinations')
+$offFeatureIdParts = @('AddTagAutomationId')
+$offFeatureLabelKeys = @('ImagesLoadOpenButton.Content', 'ImageTagDialog.Title', 'ContainerShellAction.Text',
+    'EnvironmentStorageCompact.Content', 'SandboxDestinationsHeader.Text')
+$offFeatureLabels = $null
+# What only a test says. The fake runtime and its fixtures must not show in a picture.
+$testTexts = @('NativeSmoke', 'fake only', 'synthetic', 'UI smoke', 'smoke-', 'smoke:', 'sandbox-a', 'fixture',
+    'Test-only', 'example.invalid')
 
 function Test-UiElementUnavailable([System.Exception] $Exception) {
     $current = $Exception
@@ -349,31 +364,93 @@ function Test-NotUniform([Drawing.Bitmap] $Bitmap) {
 }
 
 # What a person sees of the window is its visible frame (DWMWA_EXTENDED_FRAME_BOUNDS, in physical pixels). GetWindowRect also
-# holds the invisible resize border that Windows 11 puts around a window, which PrintWindow fills with black.
+# holds the invisible resize border that Windows 11 puts around a window, which PrintWindow fills with black. The answer of DWM is
+# written with the result, so that a run says what DWM said.
 function Get-VisibleFrame([IntPtr] $Handle) {
     $frame = New-Object PodWinShot+RECT
     $size = [Runtime.InteropServices.Marshal]::SizeOf([type] 'PodWinShot+RECT')
-    if ([PodWinShot]::DwmGetWindowAttribute($Handle, 9, [ref] $frame, $size) -ne 0) {
-        # A window that DWM has no frame for has no invisible border either.
+    $result = [PodWinShot]::DwmGetWindowAttribute($Handle, 9, [ref] $frame, $size)
+    if ($result -ne 0) {
+        Write-Host ('NOTE: DwmGetWindowAttribute answered 0x{0:X8}; the window rectangle stands in for the visible frame.' -f $result)
         if (-not [PodWinShot]::GetWindowRect($Handle, [ref] $frame)) { throw 'GetWindowRect failed.' }
     }
     $frame
 }
 
-# Sizes the window so that its visible frame is as large as asked. The invisible border is not part of that frame, so the
-# window is asked for that much more until the frame is right.
+# The width of the columns (Left, Right) or rows (Bottom) of pure black that PrintWindow leaves where Windows 11 keeps the
+# invisible resize border, counted from that edge inwards. No page starts with a black column.
+function Get-BlackRun([Drawing.Bitmap] $Bitmap, [string] $Side) {
+    $count = 0
+    $horizontal = $Side -eq 'Bottom'
+    $depth = if ($horizontal) { $Bitmap.Height } else { $Bitmap.Width }
+    $length = if ($horizontal) { $Bitmap.Width } else { $Bitmap.Height }
+    for ($offset = 0; $offset -lt 40 -and $offset -lt $depth; $offset++) {
+        $black = $true
+        for ($i = 0; $i -lt $length; $i += 4) {
+            if ($Side -eq 'Left') { $pixel = $Bitmap.GetPixel($offset, $i) }
+            elseif ($Side -eq 'Right') { $pixel = $Bitmap.GetPixel($Bitmap.Width - 1 - $offset, $i) }
+            else { $pixel = $Bitmap.GetPixel($i, $Bitmap.Height - 1 - $offset) }
+            if ($pixel.R -gt 6 -or $pixel.G -gt 6 -or $pixel.B -gt 6) { $black = $false; break }
+        }
+        if (-not $black) { break }
+        $count++
+    }
+    $count
+}
+
+# The line along the top of the visible frame: PrintWindow paints it in one color, white in a light window and black in a dark one,
+# and it is the border of the window and not the page. It counts when its whole run (between the black columns, when they are
+# cut) is one color and the row below is not that color.
+function Test-FrameLine([Drawing.Bitmap] $Bitmap, [int] $FromLeft = 0, [int] $FromRight = 0) {
+    $first = $Bitmap.GetPixel($FromLeft, 0).ToArgb()
+    for ($x = $FromLeft + 1; $x -lt $Bitmap.Width - $FromRight; $x += 3) {
+        if ($Bitmap.GetPixel($x, 0).ToArgb() -ne $first) { return $false }
+    }
+    $Bitmap.GetPixel([int](($FromLeft + $Bitmap.Width - $FromRight) / 2), 1).ToArgb() -ne $first
+}
+
+# The window as PrintWindow draws it, and how much of its edges is border: black columns and rows, and the line along the top.
+function Measure-WindowBorder([IntPtr] $Handle) {
+    $rect = New-Object PodWinShot+RECT
+    if (-not [PodWinShot]::GetWindowRect($Handle, [ref] $rect)) { throw 'GetWindowRect failed.' }
+    $bitmap = [Drawing.Bitmap]::new($rect.Right - $rect.Left, $rect.Bottom - $rect.Top)
+    $graphics = [Drawing.Graphics]::FromImage($bitmap)
+    try {
+        $dc = $graphics.GetHdc()
+        try { $null = [PodWinShot]::PrintWindow($Handle, $dc, 2) }
+        finally { $graphics.ReleaseHdc($dc) }
+        $left = Get-BlackRun $bitmap 'Left'
+        $right = Get-BlackRun $bitmap 'Right'
+        $top = 0
+        if ($left -lt 40 -and $right -lt 40 -and (Test-FrameLine $bitmap $left $right)) { $top = 1 }
+        [pscustomobject]@{
+            Width = $bitmap.Width; Height = $bitmap.Height
+            Left = $left; Right = $right; Bottom = Get-BlackRun $bitmap 'Bottom'; Top = $top
+        }
+    }
+    finally { $graphics.Dispose(); $bitmap.Dispose() }
+}
+
+# Sizes the window so that what a person sees of it is as large as asked. The visible frame is what DWM says, and what is left of
+# the picture of the window when its border goes. The invisible border is not part of it, so the window is asked for that
+# much more until the picture is right. A window that has not drawn yet is black all over, which is no measure, so it is waited for.
 function Set-VisibleWindowSize([IntPtr] $Handle, [int] $VisibleWidth, [int] $VisibleHeight) {
     $outerWidth = $VisibleWidth
     $outerHeight = $VisibleHeight
     $gotWidth = 0
     $gotHeight = 0
-    for ($attempt = 0; $attempt -lt 8; $attempt++) {
+    for ($attempt = 0; $attempt -lt 10; $attempt++) {
         # SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE; retried because the app may settle its own size at startup.
         if (-not [PodWinShot]::SetWindowPos($Handle, [IntPtr]::Zero, 0, 0, $outerWidth, $outerHeight, 0x0016)) { throw 'SetWindowPos failed.' }
-        Start-Sleep -Milliseconds 500
+        Start-Sleep -Milliseconds 700
+        $border = Measure-WindowBorder $Handle
         $frame = Get-VisibleFrame $Handle
-        $gotWidth = $frame.Right - $frame.Left
-        $gotHeight = $frame.Bottom - $frame.Top
+        Write-Host ("NOTE: window asked ${outerWidth}x${outerHeight}; rectangle $($border.Width)x$($border.Height); border " +
+            "left $($border.Left), right $($border.Right), bottom $($border.Bottom), top line $($border.Top); DWM frame " +
+            "$($frame.Right - $frame.Left)x$($frame.Bottom - $frame.Top).")
+        if ($border.Left -ge 40 -or $border.Right -ge 40 -or $border.Bottom -ge 40) { continue }
+        $gotWidth = $border.Width - $border.Left - $border.Right
+        $gotHeight = $border.Height - $border.Bottom - $border.Top
         if ($gotWidth -eq $VisibleWidth -and $gotHeight -eq $VisibleHeight) { return }
         $outerWidth += $VisibleWidth - $gotWidth
         $outerHeight += $VisibleHeight - $gotHeight
@@ -399,6 +476,77 @@ function Test-BlackEdge([Drawing.Bitmap] $Bitmap) {
     }
 }
 
+function Get-OffFeatureLabels {
+    if ($null -eq $script:offFeatureLabels) {
+        $labels = [System.Collections.Generic.List[string]]::new()
+        foreach ($key in $offFeatureLabelKeys) {
+            $text = (Get-ResourceValue $key).Trim().TrimEnd([char[]] @([char] 0x2026, '.', ':', ' ')).Trim()
+            if ($text.Length -ge 4) { $labels.Add($text) }
+        }
+        $script:offFeatureLabels = @($labels)
+    }
+    $script:offFeatureLabels
+}
+
+# No picture may show what the Store app of 2.0.0 does not have, or what only a test says. The elements on screen are read just
+# before a picture is taken: the window, and the popups of the process, which are windows of their own.
+function Assert-NothingForbiddenOnScreen([string] $Picture) {
+    $labels = Get-OffFeatureLabels
+    $roots = [System.Collections.Generic.List[object]]::new()
+    $roots.Add($window)
+    $processCondition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)
+    foreach ($popup in [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+            [System.Windows.Automation.TreeScope]::Children, $processCondition)) {
+        if (-not [System.Windows.Automation.Automation]::Compare($popup, $window)) { $roots.Add($popup) }
+    }
+    $hits = [System.Collections.Generic.List[string]]::new()
+    foreach ($root in $roots) {
+        foreach ($element in $root.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                [System.Windows.Automation.Condition]::TrueCondition)) {
+            try {
+                $current = $element.Current
+                if ($current.IsOffscreen -or $current.BoundingRectangle.IsEmpty) { continue }
+                $id = [string] $current.AutomationId
+                $name = [string] $current.Name
+                foreach ($prefix in $offFeatureIdPrefixes) {
+                    if ($id.StartsWith($prefix, [StringComparison]::Ordinal)) { $hits.Add("id $id (a feature that ships off)"); break }
+                }
+                foreach ($part in $offFeatureIdParts) {
+                    if ($id.Contains($part)) { $hits.Add("id $id (a feature that ships off)"); break }
+                }
+                foreach ($label in $labels) {
+                    if ($name.IndexOf($label, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                        $hits.Add("'$name' (a feature that ships off)")
+                        break
+                    }
+                }
+                foreach ($text in $testTexts) {
+                    if ($name.IndexOf($text, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $hits.Add("'$name' (test text)"); break }
+                }
+            }
+            catch { if (-not (Test-UiElementUnavailable $_.Exception)) { throw } }
+        }
+    }
+    if ($hits.Count -gt 0) {
+        throw "$Picture shows what 2.0.0 does not have or what only a test says: $(($hits | Select-Object -Unique) -join '; ')"
+    }
+}
+
+# The focus rectangles of the keyboard are not part of what a person sees in a picture, and whether a window shows them depends on
+# what it heard last. One click on the empty part of the rail, below its buttons, which no page, dialog or flyout reacts to, makes the
+# pointer the last input, so every picture looks the same.
+function Reset-FocusVisuals {
+    $rect = New-Object PodWinShot+RECT
+    if (-not [PodWinShot]::GetWindowRect($process.MainWindowHandle, [ref] $rect)) { throw 'GetWindowRect failed.' }
+    $null = [PodWinShot]::SetCursorPos($rect.Left + 28, $rect.Top + [int](($rect.Bottom - $rect.Top) * 0.6))
+    Start-Sleep -Milliseconds 150
+    # MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP
+    [PodWinShot]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+    [PodWinShot]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 400
+}
+
 function Save-Shot([string] $Name, [IntPtr] $Handle = [IntPtr]::Zero, [string] $Subfolder = '') {
     $directory = $OutputDirectory
     if ($Subfolder) {
@@ -408,6 +556,9 @@ function Save-Shot([string] $Name, [IntPtr] $Handle = [IntPtr]::Zero, [string] $
     }
     Start-Sleep -Milliseconds 800
     Assert-Running
+    if (-not $Subfolder) { Assert-NothingForbiddenOnScreen $Name }
+    # A flyout closes when the pointer goes elsewhere, and a failed picture shows the window as it is.
+    if ($Handle -eq [IntPtr]::Zero -and $Subfolder -ne 'failed') { Reset-FocusVisuals }
     if ($Handle -eq [IntPtr]::Zero) { $Handle = $process.MainWindowHandle }
     $compositeHandle = $Handle
     if ($Store -and $Handle -ne $process.MainWindowHandle) {
@@ -452,18 +603,36 @@ function Save-Shot([string] $Name, [IntPtr] $Handle = [IntPtr]::Zero, [string] $
             }
             finally { $popupGraphics.Dispose(); $popup.Dispose() }
         }
-        # Keep what a person sees of the window and nothing of its invisible border.
+        # Keep what a person sees of the window and nothing of its invisible border: the visible frame that DWM reports. A picture
+        # that still has a black edge then has the frame of something else than what is drawn, so its black edges are cut off.
         $visible = [Drawing.Rectangle]::new(
             $frame.Left - $rect.Left, $frame.Top - $rect.Top, $frame.Right - $frame.Left, $frame.Bottom - $frame.Top)
         if ($visible.Left -lt 0 -or $visible.Top -lt 0 -or $visible.Right -gt $fullWidth -or $visible.Bottom -gt $fullHeight) {
             throw "The visible frame $visible is not inside the window ${fullWidth}x${fullHeight}."
         }
         $bitmap = $full.Clone($visible, $full.PixelFormat)
+        if ($Subfolder) { $full.Save((Join-Path $directory "$Name-uncropped.png"), [Drawing.Imaging.ImageFormat]::Png) }
+        if (Test-BlackEdge $bitmap) {
+            $cutLeft = Get-BlackRun $full 'Left'
+            $cutRight = Get-BlackRun $full 'Right'
+            $cutBottom = Get-BlackRun $full 'Bottom'
+            Write-Host ("NOTE: the DWM frame $visible of the window ${fullWidth}x${fullHeight} kept a black edge; " +
+                "cutting left $cutLeft, right $cutRight, bottom $cutBottom instead.")
+            $bitmap.Dispose()
+            $visible = [Drawing.Rectangle]::new($cutLeft, 0, $fullWidth - $cutLeft - $cutRight, $fullHeight - $cutBottom)
+            $bitmap = $full.Clone($visible, $full.PixelFormat)
+        }
+        # The line that is painted along the top is the border of the window, as the black columns are, and no part of the page.
+        if (Test-FrameLine $bitmap) {
+            $page = $bitmap.Clone([Drawing.Rectangle]::new(0, 1, $bitmap.Width, $bitmap.Height - 1), $bitmap.PixelFormat)
+            $bitmap.Dispose()
+            $bitmap = $page
+        }
         $w = $bitmap.Width
         $h = $bitmap.Height
         if (-not (Test-NotUniform $bitmap)) { throw "$Name capture is a single color." }
         $blackEdge = Test-BlackEdge $bitmap
-        if ($blackEdge) { throw "$Name capture has a black edge on its $blackEdge side." }
+        if ($blackEdge -and -not $Subfolder) { throw "$Name capture has a black edge on its $blackEdge side." }
         $path = Join-Path $directory "$Name.png"
         $scale = if ($MaxWidth -gt 0) { [math]::Min(1.0, $MaxWidth / [double]$w) } else { 1.0 }
         while ($true) {
@@ -524,12 +693,16 @@ function Wait-ForAnyName([string[]] $Names, [string] $Description) {
     } $Description
 }
 
-# The rows of a page that lists something. A page that has not read its list yet reads it when asked, as a person does.
+# The rows of a page that lists something. A page that has not read its list yet reads it when asked, as a person does, and a
+# read of the PodWin session is confirmed first.
 function Wait-ForInventoryRows([string[]] $RowNames, [string] $ReadButtonId, [string] $Description) {
     $found = Wait-ForUiOrNull {
         foreach ($candidate in $RowNames) { $e = By-Name $candidate; if ($e) { return $e } }
     } 8
-    if (-not $found -and $ReadButtonId -and (Get-ShownById $ReadButtonId)) { Invoke-Enabled $ReadButtonId }
+    if (-not $found -and $ReadButtonId -and (Get-ShownById $ReadButtonId)) {
+        Invoke-Enabled $ReadButtonId
+        if (Wait-ForUiOrNull { Get-ShownById 'PrimaryButton' } 6) { Invoke-Enabled 'PrimaryButton' }
+    }
     $null = Wait-ForAnyName $RowNames $Description
     Start-Sleep -Milliseconds 600
 }
@@ -573,16 +746,17 @@ function Restore-Ui {
 }
 
 # One picture. A picture that fails is named at the end, what the window showed is written, and the next picture still gets its turn.
-function Invoke-Picture([string] $Name, [scriptblock] $Body, [switch] $Optional) {
-    $script:phase = "picture $Name"
+# The parameters have names that no page, theme or destination variable of a caller has: the body runs in the scope of this function.
+function Invoke-Picture([string] $PictureName, [scriptblock] $Body, [switch] $Optional) {
+    $script:phase = "picture $PictureName"
     try { & $Body }
     catch {
         Assert-Running
-        $message = $_.Exception.Message
-        if (-not $Optional) { $problems.Add("${Name}: $message") }
-        [Console]::Error.WriteLine("Picture $Name failed during ${script:phase}: $message")
-        Write-UiDump $Name
-        try { Save-Shot "FAILED-$Name" -Subfolder 'failed' }
+        $failure = $_.Exception.Message
+        if (-not $Optional) { $problems.Add("${PictureName}: $failure") }
+        [Console]::Error.WriteLine("Picture $PictureName failed during ${script:phase}: $failure")
+        Write-UiDump $PictureName
+        try { Save-Shot "FAILED-$PictureName" -Subfolder 'failed' }
         catch { [Console]::Error.WriteLine("The window could not be saved: $($_.Exception.Message)") }
         try { Restore-Ui }
         catch { [Console]::Error.WriteLine("The window could not be restored: $($_.Exception.Message)") }
@@ -744,6 +918,17 @@ function Show-LiveUsage {
 function Show-AgentSandboxes {
     Open-Destination 'AgentSandboxes' 'AgentSandboxesPageReady'
     $null = Wait-ForUi { By-Id 'AgentSandboxesList' } 'the sandbox cards'
+    # The notice about earlier configurations comes once while the page is in front, and a person closes it, and so does this step.
+    $notice = Get-ShownById 'AgentMcpEarlierConfigurations'
+    if ($notice) {
+        $closeNotice = $notice.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'CloseButton'))
+        if ($closeNotice) {
+            $closeNotice.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            $null = Wait-ForUiOrNull { -not (Get-ShownById 'AgentMcpEarlierConfigurations') } 5
+        }
+    }
     Start-Sleep -Seconds 1
 }
 
@@ -763,13 +948,13 @@ function Invoke-ListingPictures {
     }
     Invoke-Picture $listingShots[1] {
         Open-PullDialog
-        Select-Starter 'postgres-17' 'databases-caches'
+        Select-Starter 'postgres-17' 'category_databases-caches'
         Save-Shot $listingShots[1]
     }
     Invoke-Picture $listingShots[2] {
         if (-not (Get-ShownById 'ImagePullAndRun')) {
             Open-PullDialog
-            Select-Starter 'postgres-17' 'databases-caches'
+            Select-Starter 'postgres-17' 'category_databases-caches'
         }
         Start-PullAndRun
         Set-RunFormValues
@@ -787,13 +972,6 @@ function Invoke-ListingPictures {
         Save-Shot $listingShots[4]
     }
     if ($Candidates) {
-        Invoke-Picture 'candidate-storage' -Optional {
-            Open-Destination 'Environment' 'EnvironmentPageReady'
-            Invoke-Enabled 'EnvironmentStorageMeasure'
-            $null = Wait-ForUi { Get-ShownById 'EnvironmentStorageMeasured' } 'the measured storage'
-            Scroll-ToTop (Wait-ForUi { By-Id 'EnvironmentStorageCard' } 'the Storage card') 8
-            Save-Candidate '05-storage-light'
-        }
         Invoke-Picture 'candidate-volumes' -Optional {
             Open-Destination 'Volumes' 'VolumesPageReady'
             Wait-ForInventoryRows @('pgdata') 'VolumesRefreshButton' 'the volumes of the PodWin session'
@@ -853,7 +1031,7 @@ function Invoke-DocsPictures {
                     'Images' { Wait-ForInventoryRows @('postgres:17-alpine', 'postgres') $null 'the image rows' }
                     'Volumes' { Wait-ForInventoryRows @('pgdata') 'VolumesRefreshButton' 'the volume rows' }
                     'Networks' { Wait-ForInventoryRows @('app-net') 'NetworksRead' 'the network rows' }
-                    'AgentSandboxes' { Show-AgentSandboxes }
+                    'AgentSandboxes' { Show-AgentSandboxes; Select-SandboxCards }
                 }
                 $script:phase = "capture $name $theme"
                 Save-Shot "$($name.ToLowerInvariant())-$($theme.ToLowerInvariant())"
@@ -931,6 +1109,9 @@ try {
     $dpi = [PodWinShot]::GetDpiForWindow($handle)
     $width = [int]([math]::Round($WindowWidth * $dpi / 96))
     $height = [int]([math]::Round($WindowHeight * $dpi / 96))
+    # The window has to have drawn its page before its black edges can be measured.
+    $null = Wait-ForUi { By-Id 'NavigateContainers' } 'the navigation'
+    Start-Sleep -Seconds 2
     # The size that was asked for is the one that a person sees: the visible frame, without the invisible resize border.
     Set-VisibleWindowSize $handle $width $height
 
