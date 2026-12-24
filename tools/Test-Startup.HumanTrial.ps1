@@ -79,8 +79,9 @@ function Open-HumanSandboxTrialConsent {
         $candidate = By-IdPrefix 'ImageTryInSandboxAction_'
         if ($candidate -and $candidate.Current.IsEnabled) { $candidate }
     } 'enabled Try in sandbox action'
-    if ($action.Current.Name -cne 'Try in sandbox') {
-        throw "The human trial action was '$($action.Current.Name)', not 'Try in sandbox'."
+    $actionName = Get-ResourceValue 'ImageTryInSandboxAction.AutomationProperties.Name'
+    if ($action.Current.Name -cne $actionName) {
+        throw "The human trial action was '$($action.Current.Name)', not '$actionName'."
     }
     Invoke-Button 'ImageTryInSandboxAction_' -Prefix -Popup
 }

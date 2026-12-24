@@ -7254,8 +7254,10 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="HumanSandboxTrialStop.AutomationProperties.Name" xml:space="preserve"><value>Detener espacio aislado</value></data>
   <data name="HumanSandboxTrialStop.AccessKey" xml:space="preserve"><value>S</value></data>
   <data name="HumanSandboxTrialStopProgress.AutomationProperties.Name" xml:space="preserve"><value>Deteniendo el espacio aislado</value></data>
-  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>Probar en espacio aislado</value></data>
-  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>Probar en espacio aislado</value></data>
+  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>Probar en espacio aislado…</value></data>
+  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>Probar en espacio aislado…</value></data>
+  <data name="ImagePickerTryInSandbox.Content" xml:space="preserve"><value>Probar en espacio aislado…</value></data>
+  <data name="ImagePickerTrialName" xml:space="preserve"><value>Probar en espacio aislado: {0}</value><comment>The name that assistive technology reads for the link under a starter in the Pull image dialog. {0} is the name of the starter. The visible text of the link is ImagePickerTryInSandbox.Content, and the name keeps its words, so that a person who speaks the visible text reaches it.</comment></data>
   <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Resolviendo la referencia de extracción exacta antes de la prueba.</value></data>
   <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>Ya hay una prueba en espacio aislado en ejecución. Espere a su resultado antes de iniciar otra.</value></data>
   <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>No hay ninguna referencia de imagen que se pueda extraer.</value></data>

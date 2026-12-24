@@ -483,6 +483,11 @@ the dialog opens on **Safe starters**.
   a note: an image that starts a shell stops at once in PodWin's **Run**, which has no
   terminal, and an image that needs your files or code can't run without them. Choosing a
   row only fills in the reference. **Review pull…** is still what starts the review.
+  A starter that is good for a sandbox trial, and whose image is already on this PC, also has
+  **Try in sandbox…** under it. It closes the dialog and starts the trial of that image, which
+  shows its own review. It pulls nothing, and nothing starts until you confirm that review.
+  The link is not there while the trial is off on this PC. If the image has no build for this
+  PC, the row says so and offers no trial.
 * The pin button on a row adds the image to **Pinned**. **Recent** lists the images that
   PodWin pulled for you, newest first. The two lists stay on this PC in a small file next to
   your settings. PodWin writes that file only when you pin or unpin an image, when a pull
@@ -618,9 +623,10 @@ you load anything again.
 Try an image in a sandbox
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**Try in sandbox** is an action in an image row's menu. It needs a pullable repository tag
+**Try in sandbox…** is an action in an image row's menu. It needs a pullable repository tag
 or repository digest; a row without one is refused when you choose it. A local image ID is
-not a pull reference. It is separate from MCP: it
+not a pull reference. A starter in the Pull image dialog that is good for a trial has it too,
+once its image is already on this PC. It is separate from MCP: it
 works with the MCP listener off and needs no MCP setup. For agent-driven sandboxes, see
 Agent Sandboxes and opt-in MCP in this guide.
 
@@ -1464,7 +1470,7 @@ Limits
   close PodWin. PodWin never writes into another app's files. You paste the configuration
   yourself.
 * Network allowlisting is deny-all only: any listed host is refused.
-* **Try in sandbox** runs one of five fixed, read-only commands with networking off. You can't
+* **Try in sandbox…** runs one of five fixed, read-only commands with networking off. You can't
   type a command, mount a folder, set an environment value or publish a port.
 * A trial starts its sandbox with the image's own ``sleep`` program. An image without it
   can't run a trial, and PodWin shows a general failure message.

@@ -2858,8 +2858,10 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="HumanSandboxTrialStop.AutomationProperties.Name" xml:space="preserve"><value>Stop sandbox</value></data>
   <data name="HumanSandboxTrialStop.AccessKey" xml:space="preserve"><value>S</value></data>
   <data name="HumanSandboxTrialStopProgress.AutomationProperties.Name" xml:space="preserve"><value>Stopping sandbox</value></data>
-  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>Try in sandbox</value></data>
-  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>Try in sandbox</value></data>
+  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>Try in sandbox…</value></data>
+  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>Try in sandbox…</value></data>
+  <data name="ImagePickerTryInSandbox.Content" xml:space="preserve"><value>Try in sandbox…</value></data>
+  <data name="ImagePickerTrialName" xml:space="preserve"><value>Try in sandbox: {0}</value><comment>The name that assistive technology reads for the link under a starter in the Pull image dialog. {0} is the name of the starter. The visible text of the link is ImagePickerTryInSandbox.Content, and the name keeps its words, so that a person who speaks the visible text reaches it.</comment></data>
   <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Resolving the exact pull reference before the trial.</value></data>
   <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>A sandbox trial is already running. Wait for its result before starting another.</value></data>
   <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>No pullable image reference is available.</value></data>

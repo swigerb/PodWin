@@ -61,7 +61,46 @@ public sealed class ImagePickerWiringTests
     {
         var images = new ImagesViewModel(LocalizationTests.English);
 
-        Assert.Throws<InvalidOperationException>(images.CreatePicker);
+        Assert.Throws<InvalidOperationException>(() => images.CreatePicker());
+    }
+
+    // The picker offers the trial from the images that the page lists, whatever its search hides, and only while their identity is
+    // usable and a trial is on for this PC. A picker that was not given the gate offers none.
+    [Fact]
+    public async Task TheImagesPageGivesThePickerItsOwnImagesAndWhetherATrialIsOn()
+    {
+        var alpine = new ImageSummary("sha256:" + new string('a', 64), "alpine", "latest", "8 MB");
+        // An image whose ID is not a full digest has no identity to start a trial from, so the link never names it.
+        var unusable = new ImageSummary("abc123", "alpine", "latest", "8 MB");
+        var images = new ImagesViewModel(
+            LocalizationTests.English, picker: Services(new ImageShortListsKeeper(new FakeShortListsStore()))) { CanRefresh = true };
+        images.Apply([unusable, alpine], []);
+        images.SearchText = "nothing matches this";
+        Assert.Empty(images.Items);
+        var trialOn = true;
+
+        using var picker = images.CreatePicker(() => trialOn);
+        await picker.LoadAsync(CancellationToken.None);
+        var row = picker.Rows.Single(candidate => candidate.IdSuffix == "alpine-latest");
+
+        Assert.True(row.ShowsTrial);
+        var started = Assert.IsType<ImageListItem>(picker.TrialImageFor(row));
+        Assert.Same(alpine, started.Image);
+        Assert.True(images.CanUseIdentity(started.Image));
+
+        using var withoutTheGate = images.CreatePicker();
+        await withoutTheGate.LoadAsync(CancellationToken.None);
+        Assert.All(withoutTheGate.Rows, candidate => Assert.False(candidate.ShowsTrial));
+
+        trialOn = false;
+        picker.Filter = "library/alpine:latest";
+        Assert.False(picker.Rows.Single().ShowsTrial);
+
+        trialOn = true;
+        images.CanRefresh = false;
+        picker.Filter = "alpine:latest";
+        Assert.False(picker.Rows.Single().ShowsTrial);
+        Assert.Null(picker.TrialImageFor(picker.Rows.Single()));
     }
 
     [Fact]
@@ -496,6 +535,53 @@ public sealed class ImagePickerWiringTests
         Assert.Equal("Pin_Click", (string?)pin.Attribute("Click"));
         Assert.Empty(dialog.Descendants("{http://schemas.microsoft.com/winfx/2006/xaml/presentation}ToggleButton"));
         Assert.Contains(list, pin.Ancestors());
+    }
+
+    // The link under a starter is a button of its own in the row: a click on the row only chooses it. The link closes the dialog and
+    // names the image of this PC, and the page starts the trial from it after the dialog is gone. Nothing is pulled from it.
+    [Fact]
+    public void TheTrialLinkUnderAStarterClosesTheDialogAndLeavesTheTrialAndEveryPullToThePage()
+    {
+        var dialog = XDocument.Load(Path.Combine(SourceTree.Root(), @"src\PodWin.App\ImagePullDialog.xaml"));
+        var link = Assert.Single(dialog.Descendants("{http://schemas.microsoft.com/winfx/2006/xaml/presentation}Button"),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId") == "{x:Bind TrialAutomationId}");
+        var notice = Assert.Single(dialog.Descendants("{http://schemas.microsoft.com/winfx/2006/xaml/presentation}TextBlock"),
+            element => (string?)element.Attribute("Text") == "{x:Bind TrialNotice, Mode=OneWay}");
+
+        Assert.Contains(ById(dialog, "ImagePickerList"), link.Ancestors());
+        Assert.Equal("ImagePickerTryInSandbox", (string?)link.Attribute(xaml + "Uid"));
+        Assert.Equal("TryInSandbox_Click", (string?)link.Attribute("Click"));
+        Assert.Equal("{x:Bind}", (string?)link.Attribute("Tag"));
+        Assert.Equal("{x:Bind ShowsTrial, Mode=OneWay}", (string?)link.Attribute("Visibility"));
+        Assert.Equal("{x:Bind TrialName, Mode=OneWay}", (string?)link.Attribute("AutomationProperties.Name"));
+        Assert.Equal("{x:Bind ShowsTrialNotice, Mode=OneWay}", (string?)notice.Attribute("Visibility"));
+
+        var code = SourceTree.Read(@"src\PodWin.App\ImagePullDialog.xaml.cs").ReplaceLineEndings("\n");
+        var click = Body(code, "private void TryInSandbox_Click(");
+        Assert.Contains("Picker.TrialImageFor(row) is not { } image", click, StringComparison.Ordinal);
+        Assert.Contains("TrialRequested = image;", click, StringComparison.Ordinal);
+        Assert.Contains("Accepted = false;", click, StringComparison.Ordinal);
+        Assert.Contains("Hide();", click, StringComparison.Ordinal);
+        Assert.DoesNotContain("PullImage", click, StringComparison.Ordinal);
+
+        var page = SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs").ReplaceLineEndings("\n");
+        var pull = Body(page, "private async void Pull_Click(");
+        var branch = pull[pull.IndexOf("dialog is { TrialRequested:", StringComparison.Ordinal)..];
+        branch = branch[..(branch.IndexOf("return;", StringComparison.Ordinal) + "return;".Length)];
+        Assert.Contains("HumanSandboxTrialQualification.IsQualified(pages.HumanSandboxTrialAvailability)", pull, StringComparison.Ordinal);
+        Assert.Contains("ViewModel.CreatePicker(", pull, StringComparison.Ordinal);
+        Assert.True(pull.IndexOf("dialog is { Accepted: true }", StringComparison.Ordinal) <
+            pull.IndexOf("dialog is { TrialRequested:", StringComparison.Ordinal));
+        Assert.Contains("ViewModel.CanUseIdentity(trialImage.Image)", branch, StringComparison.Ordinal);
+        Assert.Contains("await StartTrialAsync(trialImage);", branch, StringComparison.Ordinal);
+        Assert.DoesNotContain("PullImageAsync", branch, StringComparison.Ordinal);
+        Assert.Equal(1, Regex.Count(pull, "PullImageAsync", RegexOptions.CultureInvariant));
+        // The menu of the row and the link in the dialog start the same trial the same way.
+        Assert.Contains("await StartTrialAsync(row);", Body(page, "private async void TryInSandbox_Click("), StringComparison.Ordinal);
+        var start = Body(page, "private async Task StartTrialAsync(");
+        Assert.Contains("trialResult.RefreshAsync(", start, StringComparison.Ordinal);
+        Assert.Contains("trialResult.IsRunning", start, StringComparison.Ordinal);
+        Assert.Contains("trialEntryPoint.TryRunAsync(() => TryInSandboxAsync(row))", start, StringComparison.Ordinal);
     }
 
     // The window and the text size change while the dialog is open, so the dialog fits its body again each time. How much it

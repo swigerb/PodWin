@@ -45,7 +45,9 @@ internal sealed class PickerFixture
         Func<WslPolicySnapshot>? policy = null,
         ImageRegistries? registries = null,
         TimeProvider? time = null,
-        IUiStrings? strings = null)
+        IUiStrings? strings = null,
+        ImagePickerTrial? trial = null,
+        CatalogLoadResult? catalog = null)
     {
         var fixture = new PickerFixture(hasRunningOwner, strings ?? LocalizationTests.English);
         if (lists is not null)
@@ -58,7 +60,7 @@ internal sealed class PickerFixture
             {
                 fixture.CatalogReads++;
                 return Task.FromResult(catalogReadable
-                    ? ShippedSafeStartersCatalogTests.Shipped()
+                    ? catalog ?? ShippedSafeStartersCatalogTests.Shipped()
                     : SafeStartersCatalogLoader.Load("{}"u8.ToArray()));
             },
             () =>
@@ -69,7 +71,8 @@ internal sealed class PickerFixture
             host,
             static action => action(),
             registries,
-            time);
+            time,
+            trial);
         await fixture.Picker.LoadAsync(CancellationToken.None);
         return fixture;
     }

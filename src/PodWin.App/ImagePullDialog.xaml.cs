@@ -63,6 +63,10 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     // The person chose the action of the unavailable bar. The page decides between the switch and the session controls.
     public bool OpenSessionControlsRequested { get; private set; }
 
+    // The person chose the link to the sandbox trial of a starter whose image is already on this PC: the image that the page starts
+    // the trial from. The dialog closes without a pull, and the page starts the trial after it.
+    public ImageListItem? TrialRequested { get; private set; }
+
     // True only when the user chose Review pull with a reference that passed the same validation the
     // shell applies. Closing, Escape and any refused attempt leave it false.
     public bool Accepted { get; private set; }
@@ -350,6 +354,15 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     private void OpenSessionControls_Click(object sender, RoutedEventArgs args)
     {
         OpenSessionControlsRequested = true;
+        Accepted = false;
+        Hide();
+    }
+
+    private void TryInSandbox_Click(object sender, RoutedEventArgs args)
+    {
+        if (sender is not Button { Tag: ImagePickerRow row } || Picker.TrialImageFor(row) is not { } image)
+            return;
+        TrialRequested = image;
         Accepted = false;
         Hide();
     }

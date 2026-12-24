@@ -31,6 +31,7 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
     private readonly Func<CancellationToken, Task<CatalogLoadResult>> loadCatalog;
     private readonly Func<WslPolicySnapshot> readPolicy;
     private readonly RuntimeArchitecture host;
+    private readonly ImagePickerTrial? trial;
     private readonly Action<Action> post;
     private readonly TimeProvider time;
     private readonly CancellationTokenSource lifetime = new();
@@ -40,6 +41,7 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
     private readonly Dictionary<string, string> categoryLabels = new(StringComparer.Ordinal);
     private ImmutableArray<StarterImageItem> starters = [];
     private ImmutableArray<StarterCategory> categories = [];
+    private SandboxTrialStarters trialStarters = SandboxTrialStarters.Empty;
     private WslPolicySnapshot? policy;
     private string selectedPillId = AllPillId;
     private bool loaded;
@@ -54,6 +56,10 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
     /// nothing in it can use the network.
     /// </param>
     /// <param name="time">The clock that turns the time to try again, which a registry reports, into a time of day.</param>
+    /// <param name="trial">
+    /// The images of this PC and whether a trial is on for it. With it, a starter that the catalog marks for the sandbox trial and
+    /// whose image is on this PC offers the trial. Without it the dialog offers none.
+    /// </param>
     public ImagePickerViewModel(
         IUiStrings strings,
         ImagePullViewModel pull,
@@ -63,7 +69,8 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
         RuntimeArchitecture host,
         Action<Action>? post = null,
         ImageRegistries? registries = null,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        ImagePickerTrial? trial = null)
     {
         ArgumentNullException.ThrowIfNull(strings);
         ArgumentNullException.ThrowIfNull(pull);
@@ -76,6 +83,7 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
         this.loadCatalog = loadCatalog;
         this.readPolicy = readPolicy;
         this.host = host;
+        this.trial = trial;
         this.time = time ?? TimeProvider.System;
         var context = SynchronizationContext.Current;
         this.post = post ?? (action =>
@@ -327,6 +335,7 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
     {
         starters = [];
         categories = [];
+        trialStarters = SandboxTrialStarters.Empty;
         startersByReference.Clear();
         starterRows.Clear();
         categoryLabels.Clear();
@@ -340,6 +349,7 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
         CatalogMessage = "";
         starters = catalog.Items;
         categories = catalog.Categories;
+        trialStarters = new SandboxTrialStarters(catalog);
         foreach (var item in starters)
             startersByReference.TryAdd(item.PullReference, item);
         foreach (var category in categories)
@@ -530,6 +540,7 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
     // Sets what is true of a row now: whether it is pinned, chosen or blocked, and the names that say so.
     private void RefreshRow(ImagePickerRow row)
     {
+        RefreshTrial(row);
         var current = lists.Lists;
         row.IsBlocked = IsBlocked(row.Reference);
         row.IsPinned = current.Pinned.Contains(row.Reference, StringComparer.Ordinal);
@@ -568,6 +579,37 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
     {
         foreach (var row in Rows)
             RefreshRow(row);
+    }
+
+    // The sandbox trial of a starter. The link needs a starter that the catalog marks for it, its image on this PC, and a trial that
+    // is on for this PC: without the last, every such starter would offer something that can't start. A starter whose image has no
+    // build for this PC shows the notice instead, and no trial.
+    private void RefreshTrial(ImagePickerRow row)
+    {
+        var offer = SandboxTrialOffer.NotOffered;
+        if (trial is not null && row.Kind == ImagePickerRowKind.Starter &&
+            startersByReference.TryGetValue(row.Reference, out var starter) && starter.SandboxFriendly && trial.IsAvailable() &&
+            LocalImageOf(starter) is not null)
+            offer = SandboxTrialStarters.OfferFor(starter, imageIsPresent: true, host);
+        row.TrialOffer = offer;
+        row.TrialName = offer == SandboxTrialOffer.Offered ? Format("ImagePickerTrialName", row.Name) : "";
+        row.TrialNotice = offer == SandboxTrialOffer.ArchitectureNotice && ArchitectureNoteFor(row.Reference) is { } note
+            ? note.Short + " " + strings.GetString("ImagesTrialArchitectureNoTrial")
+            : "";
+    }
+
+    // The image of this PC that is the starter's: its reference is the starter's, however Docker Hub is written.
+    private ImageListItem? LocalImageOf(StarterImageItem starter) =>
+        trial?.LocalImages().FirstOrDefault(image => trialStarters.Find(image.Reference)?.Id == starter.Id);
+
+    /// <summary>
+    /// The image of this PC that the sandbox trial of the row starts from, or null when the row offers none. The page starts the
+    /// trial from this image, as it does from the menu of the same image.
+    /// </summary>
+    public ImageListItem? TrialImageFor(ImagePickerRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return row.ShowsTrial && startersByReference.TryGetValue(row.Reference, out var starter) ? LocalImageOf(starter) : null;
     }
 
     // The lists and the policy.

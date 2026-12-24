@@ -7254,8 +7254,10 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="HumanSandboxTrialStop.AutomationProperties.Name" xml:space="preserve"><value>Arrêter le bac à sable</value></data>
   <data name="HumanSandboxTrialStop.AccessKey" xml:space="preserve"><value>S</value></data>
   <data name="HumanSandboxTrialStopProgress.AutomationProperties.Name" xml:space="preserve"><value>Arrêt du bac à sable en cours</value></data>
-  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>Essayer en bac à sable</value></data>
-  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>Essayer en bac à sable</value></data>
+  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>Essayer en bac à sable…</value></data>
+  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>Essayer en bac à sable…</value></data>
+  <data name="ImagePickerTryInSandbox.Content" xml:space="preserve"><value>Essayer en bac à sable…</value></data>
+  <data name="ImagePickerTrialName" xml:space="preserve"><value>Essayer en bac à sable : {0}</value><comment>The name that assistive technology reads for the link under a starter in the Pull image dialog. {0} is the name of the starter. The visible text of the link is ImagePickerTryInSandbox.Content, and the name keeps its words, so that a person who speaks the visible text reaches it.</comment></data>
   <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Résolution de la référence d'extraction exacte avant l'essai.</value></data>
   <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>Un essai en bac à sable est déjà en cours. Attendez son résultat avant d'en lancer un autre.</value></data>
   <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>Aucune référence d'image pouvant être extraite n'est disponible.</value></data>

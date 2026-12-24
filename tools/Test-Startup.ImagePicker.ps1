@@ -154,6 +154,19 @@ function Assert-ImagePickerNoDispatch([string] $Trace, [string] $Description) {
     Write-Host "PASS: $Description dispatched nothing; $Trace"
 }
 
+# The ordered fake calls of the launch so far, as the title of the page reports them. Null while the title is not there to read.
+function Get-ImagePickerTrace {
+    try {
+        $title = By-Id 'PageTitle'
+        if (-not $title) { return }
+        $match = [regex]::Match($title.Current.ItemStatus, ';Trace=(?<trace>.*?);Theme=')
+        if ($match.Success) { $match.Groups['trace'].Value }
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
+}
+
 # A registry text box takes its value through UI Automation, as a person types it. Typing sends nothing: only Search or Look up, or Enter, does.
 function Set-ImagePickerLiveText([string] $Id, [string] $Text, [string] $Description) {
     $box = Wait-ForUi { By-Id $Id } $Description
@@ -796,6 +809,52 @@ function Assert-ImagePickerJourney {
     $null = Wait-ForUi { -not (By-Id 'ImagePullDialog') -and -not (By-Id 'ImagePickerScroll') } 'the next Escape closing the dialog'
     $liveTrace += ',lookup:mcr:search:slow:1'
     Assert-ImagePickerNoDispatch $liveTrace 'the two Escapes, and closing the dialog'
+
+    $script:phase = 'the trial of a starter whose image is on this PC'
+    $alpine = @($items | Where-Object { $_.id -ceq 'alpine-latest' })[0]
+    if (-not $alpine -or $alpine.sandboxFriendly -ne $true) {
+        throw 'The shipped catalog lacks Alpine Linux marked for the sandbox trial, which the image picker journey uses.'
+    }
+    Open-ImagePickerDialog
+    Wait-ImagePickerRows $allIds 'every starter in the list before the link to the trial is looked for'
+    # Only the image of Alpine Linux is on this PC, and the catalog marks it for the trial: its row has the link, named after the
+    # starter and keeping the words of its text, and no other row has one.
+    $trialName = (Get-ResourceValue 'ImagePickerTrialName') -f $alpine.displayName
+    $link = Wait-ForUi {
+        $candidate = By-Id "ImagePickerTrial_$($alpine.id)"
+        if ($candidate -and $candidate.Current.Name -ceq $trialName) { $candidate }
+    } 'the link to the trial under Alpine Linux, named after the starter'
+    $linkText = (Get-ResourceValue 'ImagePickerTryInSandbox.Content').TrimEnd([char]0x2026)
+    if (-not $trialName.StartsWith($linkText, [StringComparison]::Ordinal)) {
+        throw "The name of the link ('$trialName') does not keep the words of its text ('$linkText')."
+    }
+    $others = @($items | Where-Object { $_.id -cne $alpine.id -and (By-Id "ImagePickerTrial_$($_.id)") } | ForEach-Object { $_.id })
+    if ($others.Count -gt 0) { throw "These starters offered the trial although their image is not on this PC: $($others -join ', ')." }
+    Assert-ImagePickerNoDispatch $liveTrace 'the link to the trial on the screen'
+    Show-Element $link
+    $link.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    # The dialog closes without a pull, and the trial that the link started shows its own review, which is canceled here.
+    $null = Wait-ForUi { -not (By-Id 'ImagePullDialog') -and -not (By-Id 'ImagePickerScroll') } 'the Pull image dialog closed by the link'
+    $null = Wait-HumanTrialAppearance 'IHumanSandboxTrialConfirmation' 'the review of the trial that the link started'
+    Invoke-Button 'CloseButton'
+    $null = Wait-HumanTrialAppearance 'HumanSandboxTrialDialog' 'the result of the canceled trial that the link started'
+    Assert-HumanTrialStatus (Get-ResourceValue 'HumanSandboxTrialCanceled') 'the canceled trial that the link started'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'HumanSandboxTrialDialog') } 'the result of the trial to close'
+    # The trial read the image and nothing else: the calls have grown by the ones that name it, and by no pull and no other change.
+    $afterTrial = Wait-ForUi {
+        $reported = Get-ImagePickerTrace
+        if ($reported -and $reported.StartsWith("$liveTrace,", [StringComparison]::Ordinal) -and
+            $reported.Contains(',owned:image-inspect')) { $reported }
+    } 'the calls that read the image of the trial'
+    Start-Sleep -Milliseconds 1000
+    $afterTrial = Get-ImagePickerTrace
+    if (-not $afterTrial -or -not $afterTrial.StartsWith("$liveTrace,", [StringComparison]::Ordinal) -or
+        $afterTrial.Substring($liveTrace.Length) -notmatch '^(,(info|owned:image-inspect))+$') {
+        throw "The trial that the link started did more than read its image: the calls are '$afterTrial', after '$liveTrace'."
+    }
+    $liveTrace = $afterTrial
+    Assert-ImagePickerNoDispatch $liveTrace 'the trial that the link started'
     $pullTrace = "$liveTrace,owned:image-pull"
 
     $script:phase = 'a pull is remembered as recent'

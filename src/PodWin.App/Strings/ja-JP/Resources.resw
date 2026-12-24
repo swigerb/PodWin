@@ -7253,8 +7253,10 @@ ID: {1}
   <data name="HumanSandboxTrialStop.AutomationProperties.Name" xml:space="preserve"><value>サンドボックスを停止</value></data>
   <data name="HumanSandboxTrialStop.AccessKey" xml:space="preserve"><value>S</value></data>
   <data name="HumanSandboxTrialStopProgress.AutomationProperties.Name" xml:space="preserve"><value>サンドボックスを停止しています</value></data>
-  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>サンドボックスで試す</value></data>
-  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>サンドボックスで試す</value></data>
+  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>サンドボックスで試す…</value></data>
+  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>サンドボックスで試す…</value></data>
+  <data name="ImagePickerTryInSandbox.Content" xml:space="preserve"><value>サンドボックスで試す…</value></data>
+  <data name="ImagePickerTrialName" xml:space="preserve"><value>サンドボックスで試す: {0}</value><comment>The name that assistive technology reads for the link under a starter in the Pull image dialog. {0} is the name of the starter. The visible text of the link is ImagePickerTryInSandbox.Content, and the name keeps its words, so that a person who speaks the visible text reaches it.</comment></data>
   <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>試行の前に、正確なプル参照を解決しています。</value></data>
   <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>サンドボックス試行は既に実行中です。結果が出てから、次の試行を開始してください。</value></data>
   <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>プル可能なイメージ参照がありません。</value></data>

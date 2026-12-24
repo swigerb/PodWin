@@ -469,8 +469,14 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         if (sender is not MenuFlyoutItem { Tag: ImageListItem row } ||
             !ViewModel.CanUseIdentity(row))
             return;
+        await StartTrialAsync(row);
+    }
+
+    // The trial of one image, whether it starts from the menu of its row or from the link under a starter in the Pull image dialog.
+    private async Task StartTrialAsync(ImageListItem row)
+    {
         // The last trial's sandbox may have stopped by itself when its lifetime ended, so the registry is asked first. A sandbox
-        // that is stopping or stopped is not live: the trial then says what holds the slot before it shows its review.
+        // that is stopping or stopped is not live: the trial then names it in its review, which lets go of it first once confirmed.
         await trialResult.RefreshAsync(CancellationToken.None);
         if (trialResult.IsRunning)
         {
@@ -687,7 +693,8 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         timer.Interval = TimeSpan.FromMilliseconds(200);
         timer.Tick += (_, _) => ViewModel.Pull.UpdateProgress();
         ImagePullDialog? dialog = null;
-        using var picker = ViewModel.CreatePicker();
+        using var picker = ViewModel.CreatePicker(
+            () => HumanSandboxTrialQualification.IsQualified(pages.HumanSandboxTrialAvailability));
         try
         {
             // Three local reads, so the dialog opens complete: the catalog, the saved lists and the policy.
@@ -713,6 +720,13 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         if (dialog is { OpenSessionControlsRequested: true })
         {
             RequestSessionSwitchAction();
+            return;
+        }
+        // The link under a starter whose image is already here: the dialog closed without a pull, and the trial starts from that
+        // image, with its own review. Nothing is pulled.
+        if (dialog is { TrialRequested: { } trialImage } && ViewModel.CanUseIdentity(trialImage.Image))
+        {
+            await StartTrialAsync(trialImage);
             return;
         }
         // Dismissed, declined, finished or failed: the launcher is where the user started, but it

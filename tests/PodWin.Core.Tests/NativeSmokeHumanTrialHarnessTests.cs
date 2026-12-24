@@ -481,6 +481,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                     HumanSandboxTrialTimedOut = 'Timed out'
                     HumanSandboxTrialStopRequested = 'Stop requested'
                     HumanSandboxTrialStorageRetained = 'Storage retained'
+                    'ImageTryInSandboxAction.AutomationProperties.Name' = 'Try in sandbox…'
                 }
                 $values[$Name]
             }
@@ -499,7 +500,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
             }
             function By-IdPrefix([string] $Prefix) {
                 if ($Prefix -ceq 'ImageTryInSandboxAction_') {
-                    New-Element $Prefix 'Try in sandbox'
+                    New-Element $Prefix 'Try in sandbox…'
                 }
             }
             function By-Id([string] $Id) {

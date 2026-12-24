@@ -7155,8 +7155,10 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="HumanSandboxTrialStop.AutomationProperties.Name" xml:space="preserve"><value>Sandbox beenden</value></data>
   <data name="HumanSandboxTrialStop.AccessKey" xml:space="preserve"><value>S</value></data>
   <data name="HumanSandboxTrialStopProgress.AutomationProperties.Name" xml:space="preserve"><value>Sandbox wird beendet</value></data>
-  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>In Sandbox testen</value></data>
-  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>In Sandbox testen</value></data>
+  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>In Sandbox testen…</value></data>
+  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>In Sandbox testen…</value></data>
+  <data name="ImagePickerTryInSandbox.Content" xml:space="preserve"><value>In Sandbox testen…</value></data>
+  <data name="ImagePickerTrialName" xml:space="preserve"><value>In Sandbox testen: {0}</value><comment>The name that assistive technology reads for the link under a starter in the Pull image dialog. {0} is the name of the starter. The visible text of the link is ImagePickerTryInSandbox.Content, and the name keeps its words, so that a person who speaks the visible text reaches it.</comment></data>
   <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Die exakte Abrufreferenz wird vor dem Testlauf aufgelöst.</value></data>
   <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>Ein Sandbox-Testlauf wird bereits ausgeführt. Warten Sie auf sein Ergebnis, bevor Sie einen weiteren starten.</value></data>
   <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>Es ist keine abrufbare Imagereferenz verfügbar.</value></data>

@@ -15,7 +15,7 @@ public sealed class HumanSandboxTrialDocsTests
 
         foreach (var phrase in new[]
                  {
-                     "**Try in sandbox**",
+                     "**Try in sandbox…**",
                      "A local image ID is not a pull reference.",
                      "A row without one is refused when you choose it.",
                      "works with the MCP listener off",
@@ -90,6 +90,25 @@ public sealed class HumanSandboxTrialDocsTests
         Assert.Contains($"**{heading}**", mcp);
         Assert.Contains("user guide", mcp);
         Assert.Contains("separate from MCP", mcp);
+    }
+
+    // The link under a starter is in the section of the Pull dialog, where a person looks for it, and says what it does and does not.
+    [Fact]
+    public void UserGuideSaysWhatTheTrialLinkUnderAStarterDoes()
+    {
+        var guide = Regex.Replace(Read("docs", "user-guide.rst"), @"\s+", " ");
+        var starters = guide[guide.IndexOf("* **Safe starters** lists", StringComparison.Ordinal)..];
+        starters = starters[..starters.IndexOf("* The pin button on a row", StringComparison.Ordinal)];
+
+        foreach (var phrase in new[]
+                 {
+                     "A starter that is good for a sandbox trial, and whose image is already on this PC, also has **Try in sandbox…** under it.",
+                     "It closes the dialog and starts the trial of that image, which shows its own review.",
+                     "It pulls nothing, and nothing starts until you confirm that review.",
+                     "The link is not there while the trial is off on this PC.",
+                     "If the image has no build for this PC, the row says so and offers no trial."
+                 })
+            Assert.Contains(phrase, starters, StringComparison.Ordinal);
     }
 
     private static string Subsection(string guide)
