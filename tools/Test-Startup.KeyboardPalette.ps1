@@ -141,6 +141,24 @@ function Get-PaletteGroupHeader([string] $Name) {
                 [System.Windows.Automation.AutomationElement]::NameProperty, $Name)))
 }
 
+# The rectangle of each rendered line without the blanks at its end. A line that wraps keeps its last blank, and a mirrored
+# window draws that blank outside the text, where there is nothing to cut off.
+function Get-LineRectanglesWithoutEndBlanks($Range) {
+    $end = [System.Windows.Automation.Text.TextPatternRangeEndpoint]::End
+    $line = $Range.Clone()
+    $line.MoveEndpointByRange($end, $Range, [System.Windows.Automation.Text.TextPatternRangeEndpoint]::Start)
+    $line.ExpandToEnclosingUnit([System.Windows.Automation.Text.TextUnit]::Line)
+    do {
+        $visible = $line.Clone()
+        $lineText = $visible.GetText(-1)
+        $blanks = $lineText.Length - $lineText.TrimEnd().Length
+        if ($blanks -gt 0) {
+            $null = $visible.MoveEndpointByUnit($end, [System.Windows.Automation.Text.TextUnit]::Character, -$blanks)
+        }
+        $visible.GetBoundingRectangles()
+    } while ($line.Move([System.Windows.Automation.Text.TextUnit]::Line, 1) -eq 1)
+}
+
 function Assert-CommandPaletteTextFit($Element, $Viewport, [string] $Label, [string] $ExpectedText) {
     Assert-VisibleBounds $Element $Viewport $Label
     $range = $Element.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).DocumentRange
@@ -148,8 +166,10 @@ function Assert-CommandPaletteTextFit($Element, $Viewport, [string] $Label, [str
     if (-not [string]::Equals($text, $ExpectedText, [StringComparison]::Ordinal)) {
         throw "$Label text '$text' does not equal the expected text '$ExpectedText'."
     }
-    $lineRects = @($range.GetBoundingRectangles())
+    $lineRects = @(Get-LineRectanglesWithoutEndBlanks $range)
+    $lineCount = @($range.GetBoundingRectangles()).Count
     if ($lineRects.Count -eq 0) { throw "$Label returned no rendered text line rectangles." }
+    if ($lineRects.Count -ne $lineCount) { throw "$Label rendered $lineCount lines, but $($lineRects.Count) were measured." }
     foreach ($rect in $lineRects) {
         if ($rect.IsEmpty -or $rect.Width -le 0 -or $rect.Height -le 0) {
             throw "$Label returned an empty rendered text line rectangle."
