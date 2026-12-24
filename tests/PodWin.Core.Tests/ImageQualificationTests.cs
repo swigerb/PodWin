@@ -104,15 +104,34 @@ public sealed class ImageQualificationTests
         var factory = SourceTree.Read(@"src\PodWin.App\SdkSessionOwnerFactory.cs");
         Assert.Contains("channelCapabilities.SupportsImageTag ? new SdkImageTagOwner(target, session) : null", factory,
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheWindowMakesThePortWithTheOwnerOfTheConnectedSession()
+    {
         var window = System.Text.RegularExpressions.Regex.Replace(
             SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs"), @"\s+", " ");
         Assert.Contains(
             "new WslcImageMutationPort( mutationRunner, model.TargetSession, ContainerCapabilityContext(), " +
             "ownedSession.ImageTagOwnerFor(model.TargetSession))",
             window, StringComparison.Ordinal);
-        // The menu asks the same question as the action, so an entry that is on is an action that has an owner.
+    }
+
+    [Fact]
+    public void TheMenuAsksTheSameQuestionAsTheAction()
+    {
+        // An entry that is on is an action that has an owner: both read the owner of the connection that is open.
+        var window = System.Text.RegularExpressions.Regex.Replace(
+            SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs"), @"\s+", " ");
         Assert.Contains("ImageTagOwnerAvailable(connectedSession) ? null : strings.GetString(\"ImageTagUnavailableReason\")",
             window, StringComparison.Ordinal);
+        Assert.Contains("var available = inventory is not null && ImageTagOwnerAvailable(connectedSession) &&",
+            window, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ThePageDecidesTheEntryFromTheTableTheRowAndTheReasonOfTheConnection()
+    {
         var page = System.Text.RegularExpressions.Regex.Replace(
             SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs"), @"\s+", " ");
         Assert.Contains("ImageTagMenuState.For( pages.ChannelCapabilities.ShowsImageTag, ViewModel.CanUseIdentity(row), " +
