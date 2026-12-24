@@ -31,10 +31,11 @@ internal sealed record ShellPages(MainViewModel Main, SettingsViewModel Settings
     internal Action<ContainerSummary> ShowContainer { get; init; } = null!;
     internal Func<ImageSummary, CancellationToken, Task<ImageInspect>> InspectImageAsync { get; init; } = null!;
     internal Func<ImageListItem, ImageTagViewModel> CreateImageTagViewModel { get; init; } = null!;
+    // Why adding a tag is off for the connection that is open, or null when it is on. Only the running PodWin session has the route.
+    internal Func<string?> ImageTagUnavailableReason { get; init; } = null!;
     internal Func<HumanSandboxTrialViewModel> CreateHumanSandboxTrial { get; init; } = null!;
     internal IHumanSandboxTrialAvailability? HumanSandboxTrialAvailability { get; init; }
-    internal Func<ImageTagViewModel, ImageMutationPlan, XamlRoot?, Task<ImageMutationExecutionResult>>
-        TagImageAsync { get; init; } = null!;
+    internal Func<ImageTagViewModel, Task<ImageTagRun>> TagImageAsync { get; init; } = null!;
     internal Func<ImageListItem, ContainerRunViewModel> CreateContainerRunViewModel { get; init; } = null!;
     internal Func<ContainerRunViewModel, XamlRoot?, Task<ContainerRunFlowResult>> RunContainerAsync { get; init; } = null!;
     // Pull & run: the page that shows the dialogs, the root they open on, and the lifetime of the app. The flow is the window's.

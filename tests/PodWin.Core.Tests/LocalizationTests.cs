@@ -41,7 +41,8 @@ public sealed class LocalizationTests
             "ImageDetailsConfigurationEntrypointLabel", "ImageDetailsConfigurationLabelsLabel", "ImageDetailsConfigurationVolumesLabel",
             "ShellUpdateDownloadSourceEffect", "ContainerRunFieldImage", "ContainerRunFieldName", "ContainerRunImageLabel.Text",
             "StorageSandboxTitle", "RetainedSandboxBatchFieldSandbox", "NetworksAttachFieldContainer", "NetworksAttachFieldAlias",
-            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay", "ImagePickerTagList.AutomationProperties.Name"
+            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay", "ImagePickerTagList.AutomationProperties.Name",
+            "ImageLoadFactFormat", "ImageLoadFactSystem", "ImageLoadFactTags"
         ],
         ["es-ES"] = [
             "SandboxPresetNameGitHubDocs",
@@ -85,7 +86,8 @@ public sealed class LocalizationTests
             "ShellUpdateDownloadSourceEffect", "SandboxDestinationFieldDestination", "ContainerRunFieldImage", "ContainerRunFieldCommand",
             "ContainerRunImageLabel.Text", "ContainerRunArguments.Header", "StorageTotal", "NetworksAttachFieldAlias",
             "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay",
-            "ImagePickerWindowMinute", "ImagePickerWindowMinutes"
+            "ImagePickerWindowMinute", "ImagePickerWindowMinutes",
+            "ImageLoadFactFormat", "ImageLoadRowSession"
         ],
         ["ja-JP"] = [
             "SandboxPresetNameGitHubDocs",

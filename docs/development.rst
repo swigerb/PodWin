@@ -1724,25 +1724,354 @@ The SDK cancellation source evidence is microsoft/WSL commit
 and ``Helpers.h``: `commit 42efa52 <https://github.com/microsoft/WSL/commit/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0>`_.
 SDK 3.1.0 does not establish prompt remote cancellation.
 
-Saved-image Load is a separate Store SDK-owner operation. It requires native
-x64, Windows build 26300 and WSLc client and runtime 3.1.0 or later. Load is
-proven per SDK version: ``ImageLoadQualification.QualifiedSdkVersion`` names the
-last SDK that passed on a real host, and Load stays off with any other SDK. It is
-off with SDK 3.1.0 until that check is repeated.
-Discovery controls visibility. The SDK adapter checks the versions again and
-rechecks the exact running owner immediately before dispatch. The owner and
-the private archive lease stay held through native settlement, even on cancel.
+Loading saved images
+~~~~~~~~~~~~~~~~~~~~
 
-Only after confirmation, the adapter stages the local file under
-``LocalCacheFolder\cache\ImageLoadStaging``, not the settings folder. It checks
-the three-member Docker-save layout in the user guide without extracting files.
-The manifest (at most 64 KiB) must reference the SHA-256-named image config
-(at most 1 MiB) and the single uncompressed layer. The config must identify
-Linux/amd64 and its root filesystem digest must match the layer. Only plain
-USTAR regular files and directories are supported in the layer (at most 32,768
-entries). A format check is not a trust check. New formats, hosts or SDK
-versions need separate disposable qualification before enabling them. A newer
-WSLc version does not turn Load off.
+Saved-image Load is a separate Store SDK-owner operation. Discovery controls
+visibility. The SDK adapter checks the versions again and rechecks the exact running
+owner immediately before dispatch. The owner and the private archive lease are held
+through native settlement, even on cancel.
+
+``ImageLoadQualification`` is a table. A row is a type of PC, a Windows build and a
+WSLc SDK version with which Load passed on a real host. Load is on only in the Store
+app, on a PC that is exactly one row, with WSLc client and runtime 3.1.0 or later.
+Parts of different rows do not add up to a row. A new row needs the same real-host
+check with its own combination. Today the table has one row, x64 with Windows build
+26300 and the SDK that Load was last proven with, so Load is off with SDK 3.1.0 until
+that check is repeated. ``ImageLoadUnavailableReason`` names the first part that keeps
+Load off. A newer WSLc version does not turn Load off.
+
+``ImageTagQualification`` is the same kind of table for tagging an image, and it is the only
+switch. It is empty, so the tag menu entry stays hidden in production, and only the
+interface-test build counts as proven. A row shows the entry and gives the PodWin session
+an owner of the SDK route: ``SdkSessionOwnerFactory`` makes ``SdkImageTagOwner`` only on a
+PC that has a row, ``OwnedSessionService.ImageTagOwnerFor`` hands it out for the running
+PodWin session and for no other connection, and the window makes ``WslcImageMutationPort``
+with it. For any other connection there is no owner, and the entry is off, with its reason in
+the tooltip and the help text (``ImageTagMenuState``), instead of an action that could not
+finish. The owner looks at its session again at the moment of sending, with the owner gate
+held through the blocking SDK call, and sends nothing when that session is gone, stopped or
+replaced, or when another operation holds the gate.
+
+A tag that was not sent (``ImageTagNotSentReasons``: no owner, the owner of another session,
+a session that is gone, a busy owner, a read of the list that failed right before the send)
+ends as *Tag not added* with its reason, and no list is read after it. *Unknown* is only for
+a call that went out. What follows it is decided by the list alone: the tag must be there with
+the reviewed image ID and the old tags must remain, also when the call threw after it was sent,
+and what the list cannot show is unknown.
+
+**One name, several spellings.** The engine reads ``nginx:latest``, ``library/nginx:latest``,
+``docker.io/library/nginx:latest`` and ``index.docker.io/library/nginx:latest`` as one name and
+lists the short one. ``ImageReferenceName.Listed`` writes a reference the way the list shows it
+(``docker.io/`` and ``index.docker.io/`` go away, a single ``library/`` goes away, and the
+registry host is compared exactly, as Docker does, so ``quay.io/library/nginx`` stays another
+name); it rests on ``RegistryServer.Split``, which is the split of Docker for the registry and
+the path. Every place that compares a name that a person or a file typed with a name that the
+list shows uses it on both sides: ``ImageTagHolder``, ``ImageMutationService.IsMappedTo``, the
+"will point to" note of the Load dialog and the tags that its facts show, and the look-up of the
+pulled image (``PulledImageIdentity``). Two listed names are compared as they are, because
+the list wrote both. A tag plan keeps the listed name, so what the dialog reviews, what
+``ImageTagFlow`` sends and what the list shows afterwards are one text, and the flow stops
+before the first read if its plan names anything else. A reference that Docker would list as
+the name of another registry (``docker.io/localhost/app``) is refused
+(``ImageReferenceName.ListsAsItself``). The NativeSmoke fake accepts only a listed name, so a
+caller that sends the typed spelling fails a journey instead of passing it.
+
+A usage check that finds the image of a container by its ``Image`` text
+(``ImageUsage.ResolveReference``) does not use the function, and does not need to: a spelling
+that it does not know ends as *usage unknown*, and never as *not in use*.
+
+**Check, measure and stage.** ``IImageLoadStaging`` has three calls. *Check* reads the file
+that the person chose, from its first byte to its last, and returns what the archive holds:
+the layout, the tags, the system and the architecture, the number of layers and their
+unpacked size. An accepted check keeps the source file open, with a sharing mode that
+lets others read it and stops them from changing, renaming or deleting it, until the
+check is disposed. *Measure* asks Windows how much space is free on the drive of PodWin's
+private folder and on the drive of the data of the session (the storage folder of the
+owned session), and returns what the load needs on each (*Disk space*, below). *Stage*
+writes PodWin's own archive from that same handle into ``LocalCacheFolder\cache\ImageLoadStaging``,
+not the settings folder, and does not open the person's path again. Checking reads only the
+person's file; the cache folder is resolved when the space is measured or staging starts.
+
+Nothing is written without the result of the measuring. ``Stage`` asks for it as a
+parameter, so that a caller cannot forget it, and writes nothing, not even the private
+folder, unless the result was measured for this check and every drive has what it needs.
+``OwnedSessionService.LoadImageAsync`` with a check and that result is the only call that
+stages. The call that has only a request refuses (``NotChecked``) and checks, writes and
+loads nothing. The dialog of Load archive calls the first two steps and shows what they
+return before the person can choose the third (*The dialog*, below).
+``OwnedSessionService.MeasureDiskSpaceAsync`` asks the staging to measure the folder of the
+data of the session that PodWin owns, and returns ``null`` when PodWin owns no session any
+more, so that the caller finds out and does not guess. The caller keeps the check and releases
+it when the load is over, so that the person's file stays held from the first read to the
+end. When Windows cannot say how much space is free, nothing is written, **Load** stays off
+and the dialog says so, and never that the disk is full. The reader and the writer are in
+``PodWin.Core\Archives`` and work on streams, so they are tested without WinUI and without a
+real WSLc session.
+
+**The dialog.** ``ImageLoadDialogViewModel`` is the whole logic of the dialog of Load
+archive, and ``ImageLoadDialog`` only shows it. It has four steps: *Choose* (the file, its
+size and the session, nothing read), *Checking* (progress in bytes, **Stop**), *Facts* (what
+the file holds, the space, the consent) and *Refused* (the reason, and **Choose another
+file**). Cancel is the default button in every step, and the dialog puts the focus on it
+after each change of step. The first button stays off after each change of step, so that the
+second click of a double click does not press the button of the next step: ``StepGuard``
+holds it for the double-click time of Windows (``DoubleClickGuard`` reads it with
+``GetDoubleClickTime``, at most one second), ``CanPrimary`` is false while it holds, and
+``PrimaryHoldTimer`` turns the button on again. The guard measures with a ``TimeProvider``, so
+the tests move the clock by hand, and a test that does not look at the hold passes
+``StepGuard.Off()``. The model asks the window for four things through
+``ImageLoadDialogPorts``: the check, the measuring of the space for that check, whether the
+session that the person chose is still the running one, and the images of the last list. A
+test gives it the same calls in the same order as the window.
+
+The model owns the open file. The window makes the model and disposes it after the dialog has
+closed, so every way out ends in ``Dispose``: **Cancel**, Escape, **Choose another file**,
+an error, and PodWin closing (the lifetime token ends the read, and the window disposes the
+model). The one way out that keeps the file is **Load**: ``TryLoad`` hands the check and the
+space that were shown to the window, which takes them with ``TakeHandover`` before it
+disposes the model, and the window disposes the check when the load is over. A handover that
+nobody took is disposed with the model. Nothing is read again from the file name after
+**Load**, so what the person saw is what is loaded. The window refuses the load as stale if
+the session is not the one that was shown when the dialog closes, and the load refuses it
+again at its own start.
+
+**Stop** answers at once: the step is *Choose* again when ``Stop`` returns, and the read
+notices the end later. A second check does not start while a read still runs
+(``IsScanRunning``), and a check that arrives after a stop is disposed and not measured. The
+dialog has two lines that speak, the status and the reason, and no moment has text in both:
+the status is cleared before a reason is set, and a step that has a reason has no status.
+``LiveText`` reads the status when its phase changes, and not for every count of bytes.
+
+**What PodWin accepts.** Four layouts, each as a plain tar file or as a ``.tar.gz`` or
+``.tgz`` of itself:
+
+* the flat layout of go-containerregistry (``crane``) and Jib: ``manifest.json``, the
+  config as ``sha256:<hash>``, ``<hash>`` or ``config.json``, and the layers as
+  ``<hash>.tar``, ``<hash>.tar.gz`` or ``<hash>.tar.zst``. A layer that is zstd is refused
+  with its compression named;
+* ``docker save`` since Docker 25 and ``docker buildx build --output type=docker``:
+  ``manifest.json`` and every file that it names as ``blobs/sha256/<hash>``. Depending on
+  the tool, an ``index.json``, an ``oci-layout`` and a ``repositories`` file sit beside
+  them, and PodWin does not read those;
+* the older ``docker save``, and ``podman save`` and ``skopeo copy`` to ``docker-archive``:
+  ``manifest.json``, the config as ``<hash>.json`` and the layers as ``<id>/layer.tar`` or
+  ``<hash>.tar``. A layer ``<id>/layer.tar`` may be a link to the layer file of another
+  folder of the same archive, which Docker before 25 writes for a layer that an image
+  has twice. The link is followed in one step and has to stay inside the archive. A link
+  in the outer archive that a manifest uses in any other place is refused, and one that
+  no manifest uses is ignored;
+* the OCI layout of ``podman save --format oci-archive``, ``skopeo copy`` to
+  ``oci-archive`` and ``docker buildx build --output type=oci``: ``oci-layout``,
+  ``index.json`` and the blobs. The image is the one that the named descriptors of
+  ``index.json`` point to. The names come from ``io.containerd.image.name`` and then from
+  ``org.opencontainers.image.ref.name`` when that is a full reference with a tag; a name
+  with only a digest is no name. An index of platforms is read without its attestations:
+  one image is that image, several give the one for this PC, and none for this PC is
+  refused with the list of what the archive holds. A blob has to match the hash and the
+  size of its descriptor.
+
+A ``manifest.json`` decides when it is next to an OCI index, so that one archive is read
+one way only. A layer is a plain tar or a gzip file, and which one comes from its first
+bytes, not from its media type or its name. An archive holds one image with at least one
+tag. PodWin refuses, each with its own name in ``ImageArchiveRefusal``, archives with
+several images or with an image that has no name, Windows images and other systems,
+layers that are fetched from URLs or are missing, layers packed with zstd, bzip2 or xz,
+a tar of a whole root file system, and archives that are damaged, cut or over a limit.
+An image for another type of PC is accepted; the facts say whether it can run on this PC.
+
+**Reading safely.** PodWin reads tar headers with its own code, because ``TarReader``
+reads a PAX or GNU extension record whole before PodWin can compare its size with a
+limit. It decodes gzip with its own code, because the library stream reads several members
+as one and shows neither the trailer nor what follows it, and PodWin has to check the CRC-32
+and the length of the member and to require that nothing follows it.
+
+The first pass reads the whole file once. It reports how far it got in the file after
+every MiB, or after 250 ms when that comes first, also while it reads one big layer. It
+keeps only small JSON documents in memory, records the name, size and SHA-256 of each
+file, and reads each file that can be a layer as a tar archive, through gzip when it is
+one, to count its entries, check its structure and hash the unpacked bytes. A layer that
+is damaged is not an error of the archive until a manifest names it. The outer archive
+holds regular files and folders (and the layer links above), no absolute name, no ``..``
+part, no backslash, no colon except in ``sha256:``, and
+no two names that differ only by upper and lower case. One leading ``./``, as
+``tar -C folder .`` writes it, is taken off before a name is judged and compared, and the
+entry for the folder itself, ``./``, is skipped. A name that is a hash has to match
+the SHA-256 of the file as it is stored; the folder of a layer ``<id>/layer.tar`` is an ID
+and not such a hash. In a layer, links, long names and device entries are normal, as in
+real images, and WSLc unpacks them inside the session as after a pull. PodWin checks
+structure, sizes and end markers of a layer, refuses a name with a ``..`` part and counts
+the entries. It reads a tar as Go does: a header with the magic ``ustar`` and any version
+is USTAR, and one empty block and the end of the file end an archive as two do. A size
+that cannot be added to the padding of its last block in 63 bits is refused, because a
+skip of it would skip nothing and the data would be read as headers.
+
+In the objects that PodWin reads, no name is repeated, no two names differ
+only by letter case, and every name is plain ASCII: Go folds a few other letters (the
+long s and the Kelvin sign) to ASCII letters that .NET keeps apart, so a name like
+``digeſt`` could be read by WSLc as ``digest`` and not by PodWin. A map of text, such as
+the annotations of a descriptor, is read by the exact name, as Go does, so only a name
+that repeats by letter case is refused there.
+The config lists the hash of every unpacked layer, and the reader compares it with the
+hash that it computed.
+
+The limits are the values of ``ImageArchiveLimits``, which tests lower so that no test
+needs a big file:
+
+* the file: 16 GiB;
+* all layers together, unpacked: 32 GiB, which counts what a layer gave out before it
+  failed, also when no manifest names it; one layer: less than 8 GiB, because PodWin
+  writes USTAR headers; 128 layers; 1,000,000 entries in all layers together; 4,096
+  members of the outer archive; 8 tags;
+* a PAX or GNU extension record: 1 MiB, checked before it is read;
+* the names and link targets of the members of the outer archive: 8 MiB together in
+  memory, two bytes for each character. A link target of more than 4,096 bytes is not
+  kept, because nothing can follow it;
+* JSON: 1 MiB for one document, 8 MiB for all documents held in memory together, and
+  32 levels;
+* lists in a JSON document: the parser knows how long an array is before it reads an
+  element, so a list of layers of more than 128 names (in a ``manifest.json``, a config
+  or an OCI manifest) and a list of entries of an OCI index of more than 4,096 (the
+  limit of members of the outer archive) are refused by their length, before one element
+  is read or kept, with ``TooManyLayers`` and ``TooManyMembers``. A list of tags may
+  repeat a tag, so its length proves nothing: the loop stops at the ninth different tag
+  and does not check or keep the rest;
+* gzip: a stream is stopped when it gave out more than 1 GiB and that is more than 200
+  times its input, so that a layer with a file of 300 MiB of zeros is read. A gzip file
+  may unpack to at most 33 GiB. A check may have 1,024 blocks of any kind that give out
+  nothing, and after that each further block has to bring 1 KiB of output on average.
+  The count is one for the whole check: the outer gzip file and every gzip layer share
+  it, and the output of all of them is credit for the blocks that come after it. A count
+  for each stream would give each of thousands of streams an allowance of its own. The
+  second pass, the copy, starts a count of its own, because it reads a part of the same
+  streams. A block costs the work of its header, a block of dynamic codes also the work
+  for its code tables, and a block of the fixed code or a stored block can be a few bits
+  or five bytes long. Without this rule a file of 16 GiB could keep a check busy for
+  hours without giving out a byte. With it, the blocks of a check are at most one for each
+  KiB that all its streams gave out, which is about 68 million and a few minutes of work.
+  The code tables have two levels, a root of ten bits and small tables for longer codes,
+  so that a block of 31 bytes does not cost 32,768 entries.
+
+The limits for all layers together (32 GiB and 1,000,000 entries) count the layers of every
+platform that an OCI index lists and the archive holds, also those that PodWin would not
+load, because reading them costs the same time and memory. When one of them is reached and
+the archive holds an index with images for several platforms, the refusal is
+``SeveralPlatformsTooLarge``: each image may fit alone, and together they do not. The
+first pass then goes on without reading a layer, only to see what the index lists, so that
+the reason is the same whatever the order of the members. Otherwise the refusal is the
+limit itself, ``UnpackedTooLarge`` or ``TooManyEntries``.
+
+These limits keep the memory of a check below 64 MiB for any input. Until the check is
+over, at most 20 MiB stay: 4 MiB of records for 4,096 members, 8 MiB of names and link
+targets and 8 MiB of JSON. For a moment more is in use: while a layer is read, the
+extension records of one entry and the copies of them, and while the manifest is
+resolved, the three documents that are open at once in an OCI layout with the arrays that
+the JSON parser keeps for them. That is at most 34 MiB, and 54 MiB with what stays. A
+test adds this up from the values of ``ImageArchiveLimits``, so that a limit that is
+raised cannot break it without a test failing.
+
+The second pass is staging. It reads the source from its start once more and writes the
+private archive in the order below: the config, each layer unpacked, and the manifest
+last. It hashes every layer again while it writes it and stops at the first difference to
+the first pass. Staging then fails with ``SourceChanged`` and deletes the output. After
+the write, the staged file is opened again and held open with a sharing mode that denies
+writing and deleting (it is not made read-only). It is read back once more and compared
+with the plan: the headers, the config, the manifest, the hash of every layer and the
+end. Only that pinned file is given to WSLc. A format check is not a trust check.
+
+The write and the read back are two steps with a count each, from nothing to the length of
+the file (``ArchiveCopyProgress.ReadingBack`` tells them apart). The page says **Preparing
+archive… {0} copied** and then **Checking the copy… {0} read**, so a file of 1 GiB never
+reads as 2 GB copied, and the second step is announced once like the first.
+
+**The private archive.** PodWin hands WSLc neither the person's file nor a plain copy of
+it. WSLc sees one layout whatever came in:
+
+* ``sha256:<config hash>``, with the bytes of the config unchanged;
+* one ``<layer hash>.tar`` for each distinct layer in image order, with the unpacked
+  bytes unchanged; the hash is the one that the config lists;
+* ``manifest.json`` last: ``[{"Config":"sha256:<hash>","RepoTags":[...],"Layers":
+  ["<layer hash>.tar",...]}]``, compact, with the tags sorted and without repeats and
+  the layers in image order, a layer that comes twice listed twice.
+
+The headers are plain USTAR with mode 0644, user and group 0 and the time 0. Two empty
+blocks end the archive, and nothing follows them. An image with the same config, layers
+and tags therefore gives the same file, byte for byte, whichever of the layouts above it
+came in, and a test checks this for each layout. Because PodWin writes the archive, WSLc
+does not read the outer part of the file that the person chose (its names, links and
+compression); it reads the one layout above, whose parts PodWin has hashed. The inside of
+a layer goes to WSLc as it is.
+
+The real-host check that adds a row to ``ImageLoadQualification`` loads an image with
+several layers and several tags, because the private archive can hold both. The ID that
+WSLc shows for the loaded image may differ from the ID of the source image when its
+engine uses the containerd image store, which names an image by the digest of its
+manifest and not by the hash of its config. The check records what it sees, and no text
+of PodWin promises that the ID stays the same.
+
+**Disk space.** ``ImageLoadDiskSpace`` is a pure function of the unpacked size and the
+two volumes with their free bytes. PodWin's private copy needs the unpacked size on the
+volume of the private folder. The session needs twice that on the volume of its data,
+because Docker unpacks the archive into a temporary folder before it applies the layers,
+and holds both for a while; the real-host check confirms or corrects this factor. When
+both are on one volume that volume needs all three. Each volume also needs 2 GiB
+that the load does not use. The function returns what each volume needs and has, and
+remembers the unpacked size that it was calculated for. Only ``Calculate`` makes one, so
+there is no result without a drive. ``Calculate`` is internal, and the one code that calls
+it is ``ImageArchiveStaging.MeasureDiskSpaceAsync`` (the fake runtime of the harness makes
+its own, because only the NativeSmoke build of ``PodWin.Core`` shows its internals to the
+app). No public code makes a result, so nothing that stages can take a result that nobody
+measured, and a test lists the public methods that return one. The load compares the size
+with that of its own check: a result for another archive is not used, also when it says
+that there is room.
+``VolumeProbe.Measure`` measures the volume that holds a folder: its root, the bytes free
+for the person, and its identity. It asks Windows, so a junction that leads to another
+drive gives that drive, and the spellings of one path that a test tries (letter case, a
+closing backslash, ``..`` and the ``\\?\`` form) give one volume. When both volumes have
+an identity, it decides whether they are one; the text of two paths does not. A folder
+that does not exist yet is measured on the nearest folder above it, and a failure is an
+``IOException`` and not a volume with no space.
+
+Turning Load and local tags on for a check on a real PC
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Load is off because no row of its table has the SDK that PodWin is built with, and tags
+are off because their table is empty. The check on a real PC needs a build of your own,
+made on the PC where you check. It is never committed, shipped or uploaded.
+
+* **Load.** In ``ImageLoadQualification``, add a row with the type of the PC, its Windows
+  build and ``WslcSdk.PackageVersion`` of that build. The Store app is the only channel
+  that shows Load, so check with the Store build, which has the package identity. The tests
+  that pin the table fail for the new row. That is on purpose: a row is added only with
+  its proof.
+* **Tags.** One change. Add a row to ``ImageTagQualification``, with the type of the PC, its
+  Windows build and ``WslcSdk.PackageVersion`` of that build. The row shows the menu entry
+  and gives the PodWin session its owner of the SDK route, so nothing else is wired. The
+  tests that pin the empty table fail for the new row. That is on purpose: a row is added
+  only with its proof.
+
+The check that proves a row loads an archive of each tool that the guide names, packed and
+unpacked, with one layer and with several, and an archive for another architecture. It
+reads the dialog's facts against the file, presses **Stop** during a check of a large file,
+and closes PodWin during one, and then deletes the file: it must be free at once. It fills
+the drive of the session's data until the dialog refuses, and confirms the factor of two
+for that drive. It records the ID that WSLc shows for the loaded image, and checks that the
+list shows the tags of the archive. For tags it adds a tag, repeats it (the result says
+that nothing changed), asks for a name that another image has (the dialog refuses it and
+names that image), and checks the list after each. It also connects to the session of
+another program and requires the entry to be off, with its reason in the tooltip. The
+synthetic journeys ``-ImageLoad`` and ``-ImageTag`` run in the NativeSmoke build and prove
+the dialogs, not WSLc; they run at 100% and 200% text and at 200% High Contrast on the
+hosted runners. ``-ImageTag -PseudoLocale`` is supported, with every name that it looks for
+transformed, and the list of the workflow does not run it yet. They wait for the first button
+of a step to come on, and the check that Load
+stays off for a drive that is short waits the hold out. They also type the long spellings of
+a name (``docker.io/library/podwin-long:latest``) and require the listed name in the review,
+in the one line, in what is sent and in the list. The hold of the first button is looked at
+right after the click that changes the step, and a PC that is too slow to see it is told so
+with a NOTE and not failed. What only a real PC proves: how Narrator reads the dialogs, that
+Enter in the name box reaches the review inside a ``ContentDialog``, and what WSLc does with
+the long spellings of Docker Hub names.
 
 Networks
 ~~~~~~~~

@@ -4733,13 +4733,13 @@ Réseaux : {11}</value>
     <value>Ajouter une étiquette locale</value>
   </data>
   <data name="ImageTagDialog.PrimaryButtonText" xml:space="preserve">
-    <value>Vérifier l'étiquette…</value>
+    <value>Vérifier l’étiquette…</value>
   </data>
   <data name="ImageTagDialog.CloseButtonText" xml:space="preserve">
     <value>Annuler</value>
   </data>
   <data name="ImageTagDialog.AutomationProperties.Name" xml:space="preserve">
-    <value>Ajouter une étiquette d'image locale</value>
+    <value>Ajouter une étiquette d’image locale</value>
   </data>
   <data name="ImageTagUnavailable.Title" xml:space="preserve">
     <value>Étiquetage local indisponible</value>
@@ -4748,10 +4748,10 @@ Réseaux : {11}</value>
     <value>Étiquetage local indisponible</value>
   </data>
   <data name="ImageTagUnavailableReason" xml:space="preserve">
-    <value>L'étiquetage nécessite la session PodWin actuellement en cours d'exécution et un adaptateur qualifié. Le chemin d'étiquetage WSLc de production n'est pas qualifié.</value>
+    <value>Pour ajouter une étiquette, la session PodWin en cours d’exécution est nécessaire. Passez d’abord à celle-ci.</value>
   </data>
   <data name="ImageTagSourceLabel.Text" xml:space="preserve">
-    <value>ID de l'image source</value>
+    <value>ID de l’image source</value>
   </data>
   <data name="ImageTagTarget.Header" xml:space="preserve">
     <value>Nouveau dépôt et nouvelle étiquette</value>
@@ -4766,47 +4766,61 @@ Réseaux : {11}</value>
     <value>Saisissez un dépôt:étiquette explicite. Les destinations par empreinte ne sont pas acceptées.</value>
   </data>
   <data name="ImageTagValidation.AutomationProperties.Name" xml:space="preserve">
-    <value>Problème d'étiquette d'image locale</value>
+    <value>Problème d’étiquette d’image locale</value>
   </data>
   <data name="ImageTagInvalidReference" xml:space="preserve">
-    <value>Saisissez un dépôt:étiquette explicite et valide. N'utilisez ni une empreinte ni une référence déjà affectée à une autre image.</value>
+    <value>Saisissez un dépôt:étiquette explicite et valide. N’utilisez ni une empreinte ni une référence déjà affectée à une autre image.</value>
   </data>
   <data name="ImageTagDraftError" xml:space="preserve">
-    <value>L'étiquette n'a pas pu être préparée. Vérifiez l'image source, puis réessayez.</value>
+    <value>L’étiquette n’a pas pu être préparée. Vérifiez l’image source, puis réessayez.</value>
   </data>
   <data name="ImageTagConfirmationTitle" xml:space="preserve">
-    <value>Ajouter cette étiquette d'image locale ?</value>
+    <value>Ajouter cette étiquette d’image locale ?</value>
   </data>
   <data name="ImageTagConfirmationMessage" xml:space="preserve">
-    <value>Ajouter {1} à l'image {0} dans la session {2} ? Les étiquettes existantes seront conservées. PodWin n'effectuera aucun envoi, suppression, retrait d'étiquette, nettoyage ni forçage.</value>
+    <value>Ajouter {1} à l’image {0} dans la session {2} ? Les étiquettes existantes seront conservées. PodWin n’effectuera aucun envoi, suppression, retrait d’étiquette, nettoyage ni forçage.</value>
   </data>
   <data name="ImageTagConfirm" xml:space="preserve">
-    <value>Ajouter l'étiquette locale</value>
+    <value>Ajouter l’étiquette locale</value>
   </data>
   <data name="ImageTagCancel" xml:space="preserve">
     <value>Annuler</value>
   </data>
   <data name="ImageTagAlreadyTagged" xml:space="preserve">
-    <value>Déjà étiquetée. La référence demandée pointe déjà vers cette image ; rien n'a changé.</value>
+    <value>Déjà étiquetée. La référence demandée pointe déjà vers cette image ; rien n’a changé.</value>
   </data>
   <data name="ImageTagSucceeded" xml:space="preserve">
-    <value>Étiquette locale ajoutée. La nouvelle référence pointe vers l'image source et ses étiquettes existantes sont conservées.</value>
+    <value>Étiquette locale ajoutée. La nouvelle référence pointe vers l’image source et ses étiquettes existantes sont conservées.</value>
   </data>
   <data name="ImageTagPlanStale" xml:space="preserve">
-    <value>Étiquette refusée. L'inventaire des images a changé après la vérification ; rien n'a été envoyé ni modifié. Actualisez, puis vérifiez de nouveau.</value>
+    <value>Étiquette refusée. L’inventaire des images a changé après la vérification ; rien n’a été envoyé ni modifié. Actualisez, puis vérifiez de nouveau.</value>
   </data>
   <data name="ImageTagSessionUnavailable" xml:space="preserve">
-    <value>Étiquette indisponible. PodWin n'a pas pu confirmer la session active requise ; rien n'a été envoyé.</value>
+    <value>Étiquette indisponible. PodWin n’a pas pu confirmer la session active requise ; rien n’a été envoyé.</value>
   </data>
   <data name="ImageTagUnknownOutcome" xml:space="preserve">
-    <value>Le résultat de l'étiquette est inconnu après l'envoi. PodWin n'a pas pu vérifier la correspondance demandée ni la conservation des étiquettes. Actualisez avant d'inspecter ou de réessayer.</value>
+    <value>Le résultat de l’étiquette est inconnu après l’envoi. PodWin n’a pas pu vérifier la correspondance demandée ni la conservation des étiquettes. Actualisez avant d’inspecter ou de réessayer.</value>
   </data>
   <data name="ImageTagCanceled" xml:space="preserve">
-    <value>Étiquette annulée. Rien n'a été envoyé ; aucune étiquette d'image n'a changé.</value>
+    <value>Étiquette annulée. Rien n’a été envoyé ; aucune étiquette d’image n’a changé.</value>
   </data>
   <data name="ImageTagNotStarted" xml:space="preserve">
-    <value>Étiquetage non démarré. L'opération n'a pas pu commencer ; rien n'a été envoyé ni modifié.</value>
+    <value>Étiquetage non démarré. L’opération n’a pas pu commencer ; rien n’a été envoyé ni modifié.</value>
   </data>
+  <data name="ImageTagOwnerBusy" xml:space="preserve">
+    <value>Étiquetage non démarré. La session est occupée par une autre opération ; rien n’a été envoyé ni modifié. Réessayez lorsqu’elle sera terminée.</value>
+  </data>
+  <data name="ImageTagStepEditTitle" xml:space="preserve"><value>Ajouter une étiquette locale</value></data>
+  <data name="ImageTagReviewButton" xml:space="preserve"><value>Vérifier l’étiquette…</value></data>
+  <data name="ImageTagBack" xml:space="preserve"><value>Retour</value></data>
+  <data name="ImageTagHeldByAnother" xml:space="preserve"><value>{0} désigne déjà l’image {1} ({2}). Choisissez une autre étiquette.</value></data>
+  <data name="ImageTagHeldByAnotherUnnamed" xml:space="preserve"><value>{0} désigne déjà une autre image ({1}). Choisissez une autre étiquette.</value></data>
+  <data name="ImageTagTitleAdded" xml:space="preserve"><value>Étiquette ajoutée</value></data>
+  <data name="ImageTagResultAdded" xml:space="preserve"><value>{0} désigne maintenant l’image {1}. Ses autres étiquettes sont conservées.</value></data>
+  <data name="ImageTagTitleAlreadyTagged" xml:space="preserve"><value>Déjà étiquetée</value></data>
+  <data name="ImageTagResultAlreadyTagged" xml:space="preserve"><value>{0} désigne déjà cette image. Rien n’a été modifié.</value></data>
+  <data name="ImageTagTitleNotAdded" xml:space="preserve"><value>Étiquette non ajoutée</value></data>
+  <data name="ImageTagListedAs" xml:space="preserve"><value>WSLc affiche ce nom sous la forme {0}.</value></data>
   <data name="ImagesActionIdCopied" xml:space="preserve">
     <value>ID de l'image copié. Il est exclu de l'historique du Presse-papiers et n'est pas synchronisé avec d'autres appareils.</value>
   </data>
@@ -7938,14 +7952,16 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ImageLoadRefusedStale" xml:space="preserve"><value>Le fichier ou la session a changé après votre confirmation. Rien n’a été chargé.</value></data>
   <data name="ImageLoadUnavailable" xml:space="preserve"><value>Le chargement d’archives d’images n’est pas disponible pour cette session.</value></data>
   <data name="ImageLoadTooLarge" xml:space="preserve"><value>L’archive dépasse la limite de 16 Gio. Rien n’a été chargé.</value></data>
-  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>Choisissez un fichier .tar non vide sur un lecteur local. Les chemins réseau et les liens ne sont pas pris en charge.</value></data>
-  <data name="ImageLoadUnsupportedFormat" xml:space="preserve"><value>L’archive est endommagée ou incompatible. Utilisez la structure .tar sans sous-dossiers décrite dans le guide de l’utilisateur : une image Linux/amd64, une balise et une couche non compressée.</value></data>
+  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>Choisissez un fichier .tar, .tar.gz ou .tgz non vide sur un lecteur local. Les chemins réseau et les liens ne sont pas pris en charge.</value></data>
+  <data name="ImageLoadUnsupportedFormat" xml:space="preserve"><value>PodWin ne peut pas charger cette archive. PodWin lit un fichier .tar, .tar.gz ou .tgz contenant une image Linux. Consultez le guide de l’utilisateur pour connaître les structures que PodWin lit.</value></data>
   <data name="ImageLoadSourceUnreadable" xml:space="preserve"><value>PodWin n’a pas pu lire ce fichier. Vérifiez qu’il existe, qu’il n’est pas utilisé et que vous pouvez l’ouvrir.</value></data>
   <data name="ImageLoadCleanupFailed" xml:space="preserve"><value>PodWin n’a pas pu supprimer la copie temporaire de l’archive. Elle se trouve dans le dossier de cache privé de PodWin et peut être supprimée manuellement.</value></data>
   <data name="ImagesStaleAfterLoad" xml:space="preserve"><value>Un chargement d’images a peut-être modifié cet inventaire. Actualisez pour voir les images actuelles.</value></data>
   <data name="ContainersStaleSnapshotAfterLoad" xml:space="preserve"><value>Un chargement d’images a peut-être modifié cet inventaire. Affichage du dernier instantané connu de {0}. Actualisez pour mettre à jour les états des conteneurs.</value></data>
   <data name="ShellSnapshotStaleAfterLoad" xml:space="preserve"><value>Dernier instantané connu : {0:g}. Actualisez pour inclure les modifications liées au chargement d’images.</value></data>
+  <data name="ImageLoadProgressChecking" xml:space="preserve"><value>Vérification de l’archive… {0} lus</value></data>
   <data name="ImageLoadProgressCopying" xml:space="preserve"><value>Préparation de l’archive… {0} copiés</value></data>
+  <data name="ImageLoadProgressVerifying" xml:space="preserve"><value>Vérification de la copie… {0} lus</value></data>
   <data name="ImageLoadProgressLoading" xml:space="preserve"><value>Chargement des images dans la session…</value></data>
   <data name="InventoryRowMore" xml:space="preserve"><value>Plus d'informations sur {0}</value><comment>Name of the button that opens a stacked image, network or volume row to show its other fields. {0} is the item's name. UI Automation reports expanded or collapsed separately.</comment></data>
   <data name="OutcomeBar.AutomationProperties.Name" xml:space="preserve"><value>Résultat de l’opération</value></data>
@@ -7967,6 +7983,83 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ImageLoadCanceledTitle" xml:space="preserve"><value>Chargement annulé</value></data>
   <data name="ImageLoadNothingLoaded" xml:space="preserve"><value>Rien n’a été chargé.</value></data>
   <data name="ImageLoadCopyFailed" xml:space="preserve"><value>PodWin n’a pas pu copier l’archive. Vérifiez l’espace libre sur ce PC. Rien n’a été chargé.</value></data>
+  <data name="ImageLoadNotEnoughSpace" xml:space="preserve"><value>L’espace disque libre est insuffisant pour charger cette archive. Libérez de l’espace, puis réessayez. Rien n’a été chargé.</value></data>
+  <data name="ImageLoadNotEnoughSpaceDrive" xml:space="preserve"><value>{0} nécessite {1} d’espace libre et en dispose de {2}.</value></data>
+  <data name="ImageLoadSpaceUnknown" xml:space="preserve"><value>PodWin n’a pas pu déterminer l’espace disque libre. Rien n’a été chargé.</value></data>
+  <data name="ImageLoadDialogTitle" xml:space="preserve"><value>Charger une archive d’images</value></data>
+  <data name="ImageLoadDialogChooseNote" xml:space="preserve"><value>PodWin ne lit ce fichier qu’après que vous avez choisi Vérifier le fichier. Rien n’a encore été copié ni chargé.</value></data>
+  <data name="ImageLoadCheckButton" xml:space="preserve"><value>Vérifier le fichier</value></data>
+  <data name="ImageLoadStopButton" xml:space="preserve"><value>Arrêter</value></data>
+  <data name="ImageLoadChooseAnotherButton" xml:space="preserve"><value>Choisir un autre fichier</value></data>
+  <data name="ImageLoadDialogStopping" xml:space="preserve"><value>Arrêt en cours…</value></data>
+  <data name="ImageLoadDialogStopped" xml:space="preserve"><value>Vérification arrêtée. Rien n’a été chargé.</value></data>
+  <data name="ImageLoadDialogChecked" xml:space="preserve"><value>Archive vérifiée. Examinez son contenu avant de la charger.</value></data>
+  <data name="ImageLoadFileChanged" xml:space="preserve"><value>Le fichier a changé après que vous l’avez choisi. Choisissez-le de nouveau. Rien n’a été chargé.</value></data>
+  <data name="ImageLoadDialogScroll.AutomationProperties.Name" xml:space="preserve"><value>Détails de l’archive</value></data>
+  <data name="ImageLoadCheckProgress.AutomationProperties.Name" xml:space="preserve"><value>Progression de la vérification de l’archive</value></data>
+  <data name="ImageLoadRowFile" xml:space="preserve"><value>Fichier</value></data>
+  <data name="ImageLoadRowSize" xml:space="preserve"><value>Taille</value></data>
+  <data name="ImageLoadRowSession" xml:space="preserve"><value>Session</value></data>
+  <data name="ImageLoadFactFormat" xml:space="preserve"><value>Format</value></data>
+  <data name="ImageLoadFactTags" xml:space="preserve"><value>Balises</value></data>
+  <data name="ImageLoadFactSystem" xml:space="preserve"><value>Système</value></data>
+  <data name="ImageLoadFactLayers" xml:space="preserve"><value>Couches</value></data>
+  <data name="ImageLoadFactUnpacked" xml:space="preserve"><value>Taille décompressée</value></data>
+  <data name="ImageLoadFactSpace" xml:space="preserve"><value>Espace disque</value></data>
+  <data name="ImageLoadFactSpaceUnknown" xml:space="preserve"><value>Inconnu</value></data>
+  <data name="ImageLoadFormatFlat" xml:space="preserve"><value>Structure plate</value></data>
+  <data name="ImageLoadFormatDockerBlobs" xml:space="preserve"><value>Structure avec un dossier blobs</value></data>
+  <data name="ImageLoadFormatDockerLegacy" xml:space="preserve"><value>Structure avec un fichier de configuration</value></data>
+  <data name="ImageLoadFormatOciLayout" xml:space="preserve"><value>Structure OCI</value></data>
+  <data name="ImageLoadCompressionArchive" xml:space="preserve"><value>fichier compressé avec gzip</value></data>
+  <data name="ImageLoadCompressionLayers" xml:space="preserve"><value>couches compressées avec gzip</value></data>
+  <data name="ImageLoadArchitectureOther" xml:space="preserve"><value>Cette image est destinée à {0}. PodWin peut la stocker, mais elle ne peut pas s’exécuter sur ce PC.</value></data>
+  <data name="ImageLoadArchitectureUnknown" xml:space="preserve"><value>PodWin ne peut pas savoir si cette image s’exécute sur ce PC.</value></data>
+  <data name="ImageLoadTagMoves" xml:space="preserve"><value>{0} désignera l’image chargée.</value></data>
+  <data name="ImageLoadRefusalInLayer" xml:space="preserve"><value>Couche {0} : {1}</value></data>
+  <data name="ImageLoadRefusalNotAnArchive" xml:space="preserve"><value>Ce fichier n’est ni une archive tar ni un fichier gzip.</value></data>
+  <data name="ImageLoadRefusalUnsupportedCompression" xml:space="preserve"><value>Cette archive est compressée avec {0}. PodWin ne lit que gzip. Enregistrez de nouveau l’image sans compression ou avec gzip.</value></data>
+  <data name="ImageLoadRefusalGzipDamaged" xml:space="preserve"><value>Les données gzip sont endommagées ou se terminent trop tôt. Enregistrez de nouveau l’image.</value></data>
+  <data name="ImageLoadRefusalGzipTrailingData" xml:space="preserve"><value>Des données supplémentaires suivent la fin des données gzip. Enregistrez de nouveau l’image.</value></data>
+  <data name="ImageLoadRefusalGzipSeveralMembers" xml:space="preserve"><value>Le fichier contient plusieurs flux gzip et PodWin n’en lit qu’un. Enregistrez de nouveau l’image.</value></data>
+  <data name="ImageLoadRefusalExpansionTooLarge" xml:space="preserve"><value>Le fichier se décompresse en plus de {0} fois sa taille, ce qui dépasse ce que PodWin accepte.</value></data>
+  <data name="ImageLoadRefusalTarDamaged" xml:space="preserve"><value>L’archive tar est endommagée. Enregistrez de nouveau l’image.</value></data>
+  <data name="ImageLoadRefusalTarTruncated" xml:space="preserve"><value>L’archive se termine au milieu d’un fichier ; elle est peut-être incomplète. Enregistrez de nouveau l’image.</value></data>
+  <data name="ImageLoadRefusalTarNoEndMarker" xml:space="preserve"><value>L’archive tar ne se termine pas comme elle le devrait ; elle est peut-être incomplète. Enregistrez de nouveau l’image.</value></data>
+  <data name="ImageLoadRefusalTarTrailingData" xml:space="preserve"><value>Des données supplémentaires suivent la fin de l’archive tar. Enregistrez de nouveau l’image.</value></data>
+  <data name="ImageLoadRefusalExtensionRecordTooLarge" xml:space="preserve"><value>L’archive contient un enregistrement d’extension plus grand que ce que PodWin accepte.</value></data>
+  <data name="ImageLoadRefusalTooManyMembers" xml:space="preserve"><value>L’archive contient plus de {0} fichiers, ce qui dépasse ce que PodWin accepte.</value></data>
+  <data name="ImageLoadRefusalUnsafeName" xml:space="preserve"><value>Un nom de fichier de l’archive n’est pas sûr : il est absolu, sort de l’archive ou n’est pas valide. PodWin ne le charge pas.</value></data>
+  <data name="ImageLoadRefusalDuplicateName" xml:space="preserve"><value>Deux fichiers de l’archive portent le même nom. Des noms qui ne diffèrent que par les majuscules et les minuscules comptent comme identiques.</value></data>
+  <data name="ImageLoadRefusalMemberTextTooLarge" xml:space="preserve"><value>Les noms des fichiers de l’archive sont, ensemble, plus longs que ce que PodWin accepte.</value></data>
+  <data name="ImageLoadRefusalUnsupportedMemberType" xml:space="preserve"><value>L’archive contient un type de fichier qu’une archive d’images ne contient jamais, comme un périphérique ou un tube.</value></data>
+  <data name="ImageLoadRefusalLinkNotAllowed" xml:space="preserve"><value>Les fichiers de l’image dans l’archive sont des liens. PodWin n’accepte que des fichiers ordinaires.</value></data>
+  <data name="ImageLoadRefusalLinkOutsideArchive" xml:space="preserve"><value>Un lien de l’archive pointe hors de l’archive, vers un fichier manquant ou vers un autre lien.</value></data>
+  <data name="ImageLoadRefusalNotAnImageArchive" xml:space="preserve"><value>Ce n’est pas une archive d’images : elle n’a ni manifest.json ni structure OCI. Enregistrez une image dans un fichier .tar, puis réessayez.</value></data>
+  <data name="ImageLoadRefusalRootFilesystemExport" xml:space="preserve"><value>Cette archive contient un système de fichiers racine complet, et non une image. PodWin ne charge que des archives d’images.</value></data>
+  <data name="ImageLoadRefusalUnsupportedLayout" xml:space="preserve"><value>Les fichiers de l’archive ne portent pas les noms d’une structure que PodWin lit. Consultez le guide de l’utilisateur pour connaître les structures que PodWin lit.</value></data>
+  <data name="ImageLoadRefusalManifestInvalid" xml:space="preserve"><value>Le manifeste de l’image dans l’archive n’est pas valide.</value></data>
+  <data name="ImageLoadRefusalConfigInvalid" xml:space="preserve"><value>La configuration de l’image dans l’archive n’est pas valide.</value></data>
+  <data name="ImageLoadRefusalJsonTooLarge" xml:space="preserve"><value>Un fichier JSON de l’archive est plus grand que ce que PodWin accepte.</value></data>
+  <data name="ImageLoadRefusalSeveralImages" xml:space="preserve"><value>L’archive contient plus d’une image et PodWin charge une image à la fois. Enregistrez séparément l’image souhaitée.</value></data>
+  <data name="ImageLoadRefusalNoImageName" xml:space="preserve"><value>L’image de l’archive n’a pas de nom. Enregistrez-la avec un nom et une balise.</value></data>
+  <data name="ImageLoadRefusalInvalidTag" xml:space="preserve"><value>Une balise de l’image n’est pas un nom d’image valide.</value></data>
+  <data name="ImageLoadRefusalTooManyTags" xml:space="preserve"><value>L’image a plus de {0} balises, ce qui dépasse ce que PodWin accepte.</value></data>
+  <data name="ImageLoadRefusalMissingMember" xml:space="preserve"><value>Un fichier que le manifeste nomme est absent de l’archive ; elle est peut-être incomplète.</value></data>
+  <data name="ImageLoadRefusalHashMismatch" xml:space="preserve"><value>Un fichier de l’archive ne correspond pas à son hachage ou à sa taille ; elle est peut-être endommagée.</value></data>
+  <data name="ImageLoadRefusalDiffIdMismatch" xml:space="preserve"><value>Une couche ne correspond pas à ce qu’indique la configuration de l’image ; l’archive est peut-être endommagée.</value></data>
+  <data name="ImageLoadRefusalLayerCountMismatch" xml:space="preserve"><value>Le nombre de couches ne correspond pas à la configuration de l’image.</value></data>
+  <data name="ImageLoadRefusalForeignLayer" xml:space="preserve"><value>Une couche de cette image n’est pas dans l’archive et serait récupérée depuis une URL. PodWin ne charge pas cela.</value></data>
+  <data name="ImageLoadRefusalWindowsImage" xml:space="preserve"><value>Il s’agit d’une image Windows. WSLc n’exécute que des images Linux.</value></data>
+  <data name="ImageLoadRefusalUnsupportedSystem" xml:space="preserve"><value>Cette image n’est pas destinée à Linux. WSLc n’exécute que des images Linux.</value></data>
+  <data name="ImageLoadRefusalNoPlatformForThisPc" xml:space="preserve"><value>L’archive contient des images pour {0}, mais aucune n’est destinée à ce PC. Enregistrez l’image pour la plateforme de ce PC.</value></data>
+  <data name="ImageLoadRefusalFileTooLarge" xml:space="preserve"><value>Le fichier est plus grand que {0}, ce qui dépasse ce que PodWin accepte.</value></data>
+  <data name="ImageLoadRefusalUnpackedTooLarge" xml:space="preserve"><value>Les couches décompressées sont plus grandes que {0}, ce qui dépasse ce que PodWin accepte.</value></data>
+  <data name="ImageLoadRefusalLayerTooLarge" xml:space="preserve"><value>Une couche décompressée est plus grande que {0}, ce qui dépasse ce que PodWin accepte.</value></data>
+  <data name="ImageLoadRefusalTooManyLayers" xml:space="preserve"><value>L’image a plus de {0} couches, ce qui dépasse ce que PodWin accepte.</value></data>
+  <data name="ImageLoadRefusalTooManyEntries" xml:space="preserve"><value>Les couches contiennent ensemble plus de {0} fichiers, ce qui dépasse ce que PodWin accepte.</value></data>
+  <data name="ImageLoadRefusalSeveralPlatformsTooLarge" xml:space="preserve"><value>L’archive contient des images pour plusieurs plateformes et, ensemble, elles dépassent ce que PodWin accepte. Enregistrez uniquement l’image pour la plateforme de ce PC.</value></data>
+  <data name="ImageLoadRefusalSourceChanged" xml:space="preserve"><value>Le fichier a changé pendant que PodWin le copiait. Rien n’a été chargé. Vérifiez de nouveau le fichier.</value></data>
   <data name="ImagePullOutcomeFailedTitle" xml:space="preserve"><value>Image non extraite</value></data>
   <data name="ImagePullFailed" xml:space="preserve"><value>Vérifiez le nom et la balise de l’image, la connexion réseau et l’espace disque libre. Les registres privés ne sont pas encore pris en charge. Des couches partielles peuvent subsister.</value></data>
   <data name="ContainersStartFailed" xml:space="preserve"><value>Conteneur non démarré</value></data>

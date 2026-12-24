@@ -12,6 +12,8 @@ public sealed record ImageLoadRefresh(InventoryRefresh Result, ImageTagCompariso
 public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBannerViewModel outcome) : ObservableObject
 {
     private const string copyingPhase = "Copying";
+    private const string verifyingPhase = "Verifying";
+    private const string loadingPhase = "Loading";
     private CancellationTokenSource? cancellation;
     private ImageLoadProgress? latestProgress;
 
@@ -49,9 +51,6 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
     public bool CanCancel => IsLoading && !IsRefreshing && !IsCancelRequested;
     public bool CleanupWarningVisible => HasCleanupFailure && !IsLoading;
     public string CleanupWarning => strings.GetString("ImageLoadCleanupFailed");
-    public string ConfirmationTitle => strings.GetString("ImageLoadConfirmTitle");
-    public string ConfirmButton => strings.GetString("ImageLoadConfirmButton");
-    public string CancelButton => strings.GetString("ImageLoadCancelButton");
     public string TooLargeMessage => strings.GetString("ImageLoadTooLarge");
     public string UnavailableMessage => strings.GetString("ImageLoadUnavailable");
     public string StaleMessage => strings.GetString("ImageLoadRefusedStale");
@@ -65,11 +64,19 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
         outcome.Show(NotLoaded(message), session);
     }
 
-    public string ConfirmationMessage(ImageArchivePick pick, RuntimeSession target) =>
-        string.Format(CultureInfo.CurrentCulture, strings.GetString("ImageLoadConfirmMessage"),
-            pick.FileName, BinarySizeFormatter.Format(pick.Length, CultureInfo.CurrentCulture), target.Name);
+    /// <summary>
+    /// The dialog of one chosen file: the check, the facts and the consent. It owns the open file until the person chooses Load
+    /// and hands it over, and lets go of it on every other way out.
+    /// </summary>
+    public ImageLoadDialogViewModel CreateDialog(
+        ImageArchivePick pick, RuntimeSession target, ImageLoadDialogPorts ports, CancellationToken lifetime,
+        StepGuard? stepGuard = null) =>
+        new(strings, pick, target, ports, lifetime, stepGuard);
 
-    /// <summary>Runs the load, then reads the list once if WSLc started the load, then shows one result for both.</summary>
+    /// <summary>
+    /// Runs the load from what the dialog handed over, then reads the list once if WSLc started the load, then shows one result
+    /// for both. The file was checked and its facts were shown, so the first step here is the copy.
+    /// </summary>
     public async Task RunAsync(
         RuntimeSession target,
         Func<IProgress<ImageLoadProgress>, CancellationToken, Task<ImageLoadResult>> operation,
@@ -162,12 +169,16 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
             { StageFailure: ArchiveStageFailure.Canceled } => Canceled("ImageLoadNothingLoaded", nothingChanged: true),
             { Outcome: ImageLoadOutcome.Canceled } =>
                 Canceled(result.Dispatched ? "ImageLoadCanceled" : "ImageLoadCanceledBeforeDispatch"),
+            { Outcome: ImageLoadOutcome.Refused, Refusal: ImageLoadRefusal.NotEnoughSpace } =>
+                NotLoaded(ImageLoadSpaceText.NotEnough(strings, result.Space)),
             { Outcome: ImageLoadOutcome.Refused } => NotLoaded(strings.GetString(result.Refusal switch
             {
                 ImageLoadRefusal.OwnerBusy => "ImageLoadRefusedBusy",
                 ImageLoadRefusal.StalePlan => "ImageLoadRefusedStale",
                 _ => "ImageLoadUnavailable"
             })),
+            { StageFailure: ArchiveStageFailure.NotEnoughSpace } => NotLoaded(ImageLoadSpaceText.NotEnough(strings, null)),
+            { StageFailure: ArchiveStageFailure.SpaceUnknown } => NotLoaded(strings.GetString("ImageLoadSpaceUnknown")),
             { StageFailure: not ArchiveStageFailure.None } => NotLoaded(strings.GetString(result.StageFailure switch
             {
                 ArchiveStageFailure.Missing or ArchiveStageFailure.AccessDenied or
@@ -176,6 +187,8 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
                     ArchiveStageFailure.NotFile or ArchiveStageFailure.NotDisk => "ImageLoadSourceRejected",
                 ArchiveStageFailure.TooLarge => "ImageLoadTooLarge",
                 ArchiveStageFailure.UnsupportedFormat => "ImageLoadUnsupportedFormat",
+                // The bytes of the file were not the bytes that the person was shown: nothing was loaded.
+                ArchiveStageFailure.SourceChanged => ImageArchiveRefusalText.Key(ImageArchiveRefusal.SourceChanged),
                 _ => "ImageLoadCopyFailed"
             })),
             _ => LoadFailed(result.HResult ?? unchecked((int)0x80004005))
@@ -212,10 +225,15 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
         if (!IsLoading || IsRefreshing || cancellation?.IsCancellationRequested == true ||
             Interlocked.Exchange(ref latestProgress, null) is not { } update)
             return;
-        Status = update.Phase == ImageLoadPhase.Staging
-            ? CopyingText(update.CopiedBytes)
-            : strings.GetString("ImageLoadProgressLoading");
-        StatusPhase = update.Phase == ImageLoadPhase.Staging ? copyingPhase : "Loading";
+        // Reading and writing the archive is preparation. Only the phase of WSLc says that images are loading. The read of the
+        // finished copy is a step of its own with a count of its own, and does not say copied. None of the texts says how large
+        // the file is. The check of the file was the dialog's, before the person chose Load.
+        (Status, StatusPhase) = update.Phase switch
+        {
+            ImageLoadPhase.Loading => (strings.GetString("ImageLoadProgressLoading"), loadingPhase),
+            ImageLoadPhase.Verifying => (VerifyingText(update.CopiedBytes), verifyingPhase),
+            _ => (CopyingText(update.CopiedBytes), copyingPhase)
+        };
     }
 
     [RelayCommand]
@@ -232,6 +250,10 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
     private string CopyingText(long copied) =>
         string.Format(CultureInfo.CurrentCulture, strings.GetString("ImageLoadProgressCopying"),
             BinarySizeFormatter.Format(copied, CultureInfo.CurrentCulture));
+
+    private string VerifyingText(long read) =>
+        string.Format(CultureInfo.CurrentCulture, strings.GetString("ImageLoadProgressVerifying"),
+            BinarySizeFormatter.Format(read, CultureInfo.CurrentCulture));
 
     private static string HResultText(int hresult) =>
         "0x" + hresult.ToString("X8", CultureInfo.InvariantCulture);

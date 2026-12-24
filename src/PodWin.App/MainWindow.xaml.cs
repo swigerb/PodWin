@@ -199,6 +199,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ConnectNetworkAsync = ConnectNetworkAsync,
             DisconnectNetworkAsync = DisconnectNetworkAsync,
             CreateImageTagViewModel = CreateImageTagViewModel,
+            ImageTagUnavailableReason = ImageTagUnavailableReason,
             TagImageAsync = TagImageAsync,
             CreateContainerRunViewModel = CreateContainerRunViewModel,
             RunContainerAsync = RunContainerAsync,
@@ -1413,84 +1414,65 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 #endif
     }
 
+    // The PodWin session is the one connection with an SDK route to tag through, and only while it runs, on a PC that has a row in
+    // ImageTagQualification. Any other connection has no owner: adding a tag is off for it, with its reason, instead of an action
+    // that could not finish.
+    private bool ImageTagOwnerAvailable(RuntimeSession? target) =>
+#if PODWIN_UI_SMOKE
+        // The synthetic runtime tags through its own port, so the owner only has to be the running PodWin session.
+        channelCapabilities.SupportsImageTag &&
+        ownedSession.Lifecycle is { State: SessionState.Running } lifecycle && lifecycle.Target == target;
+#else
+        channelCapabilities.SupportsImageTag && ownedSession.ImageTagOwnerFor(target) is not null;
+#endif
+
+    private string? ImageTagUnavailableReason() =>
+        ImageTagOwnerAvailable(connectedSession) ? null : strings.GetString("ImageTagUnavailableReason");
+
     private ImageTagViewModel CreateImageTagViewModel(ImageListItem row)
     {
         var target = connectedSession ?? new RuntimeSession(0, "");
-        var available = channelCapabilities.SupportsImageTag &&
-            inventory is not null &&
-            ownedSession.Lifecycle is { State: SessionState.Running } owner &&
-            owner.Target == connectedSession &&
+        var available = inventory is not null &&
+            ImageTagOwnerAvailable(connectedSession) &&
             viewModel.Images.CanUseIdentity(row.Image);
         var reason = available ? "" : strings.GetString("ImageTagUnavailableReason");
         return new(strings, inventory ?? new([], [], DateTimeOffset.MinValue),
-            row.Image, target, available, reason);
+            row.Image, target, available, reason, DoubleClickGuard.Create());
     }
 
-    private async Task<ImageMutationExecutionResult> TagImageAsync(
-        ImageTagViewModel model, ImageMutationPlan plan, XamlRoot? xamlRoot)
+    private async Task<ImageTagRun> TagImageAsync(ImageTagViewModel model)
     {
-        ImageMutationExecutionResult? outcome = null;
+        ImageTagRun? run = null;
         await RunOperationAsync(async token =>
         {
+            // The dialog's review step was the consent, for this image, this name and this session. What can still have changed
+            // is read again here: the session, and the list, right before the change.
             if (!channelCapabilities.SupportsImageTag ||
                 ownedSession.Lifecycle is not { State: SessionState.Running } owner ||
                 owner.Target != model.TargetSession ||
                 model.TargetSession != connectedSession)
             {
-                outcome = ImageTagOutcomeFactory.SessionUnavailable(model.SourceId);
-                return;
-            }
-            var content = string.Format(System.Globalization.CultureInfo.CurrentCulture,
-                strings.GetString("ImageTagConfirmationMessage"),
-                model.SourceId, plan.TargetReference, model.TargetSession.Name);
-            var dialog = new ContentDialog
-            {
-                XamlRoot = Root.XamlRoot,
-                RequestedTheme = DialogTheme.Of(Root.XamlRoot),
-                Title = strings.GetString("ImageTagConfirmationTitle"),
-                Content = content,
-                PrimaryButtonText = strings.GetString("ImageTagConfirm"),
-                CloseButtonText = strings.GetString("ImageTagCancel"),
-                DefaultButton = ContentDialogButton.Close
-            };
-            if (await ContentDialogPresenter.ShowAsync(dialog, token) != ContentDialogResult.Primary)
-            {
-                outcome = ImageTagOutcomeFactory.ConsentCanceled(model.SourceId);
-                return;
-            }
-
-            token.ThrowIfCancellationRequested();
-            if (ownedSession.Lifecycle is not { State: SessionState.Running } current ||
-                current.Target != model.TargetSession ||
-                model.TargetSession != connectedSession)
-            {
-                outcome = ImageTagOutcomeFactory.SessionUnavailable(model.SourceId);
+                run = new(ImageTagOutcomeFactory.SessionUnavailable(model.SourceId), InventoryRefresh.NotRun);
                 return;
             }
 #if PODWIN_UI_SMOKE
-            var port = new NativeSmokeImageMutationPort(
-                mutationRunner, model.TargetSession, plan.TargetReference!);
+            var port = new NativeSmokeImageMutationPort(mutationRunner, model.TargetSession, model.Reference);
 #else
+            // The route is the PodWin session's SDK owner, which looks at its session again at the moment of sending. For any
+            // other connection there is no owner: the port then sends nothing, and the result says so.
             var port = new WslcImageMutationPort(
-                mutationRunner, model.TargetSession, ContainerCapabilityContext());
+                mutationRunner, model.TargetSession, ContainerCapabilityContext(),
+                ownedSession.ImageTagOwnerFor(model.TargetSession));
 #endif
-            var service = new ImageMutationService(port);
-            try
-            {
-                outcome = await service.ExecuteAsync(plan, service.Confirm(plan), token);
-            }
-            catch (ImageMutationPlanStaleException)
-            {
-                outcome = ImageTagOutcomeFactory.PlanStale(model.SourceId);
-                return;
-            }
-            if (outcome.IsSuccess)
-            {
-                var refreshed = await port.ReadInventoryAsync(token);
-                ApplyInventory(refreshed);
-            }
+            var flow = await ImageTagFlow.RunAsync(port, model.SourceId, model.Reference, token);
+            // One list read follows a tag that can have gone out, and its failure belongs to the result and not to the tag.
+            run = await ImageTagFlow.ReadAfterAsync(
+                flow,
+                cancellation => TryReadResultInventoryAsync(
+                    model.TargetSession, () => connectedSession == model.TargetSession, cancellation),
+                token);
         });
-        return outcome ?? ImageTagOutcomeFactory.NotStarted(model.SourceId);
+        return run ?? new(ImageTagOutcomeFactory.NotStarted(model.SourceId), InventoryRefresh.NotRun);
     }
 
     private ContainerRunViewModel CreateContainerRunViewModel(ImageListItem row)
@@ -1573,7 +1555,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         {
             var model = viewModel.Images.Load;
             var picker = imageArchivePicker;
-            if (!ImageLoadAvailable() || imageLoadStaging is null || picker is null)
+            if (!ImageLoadAvailable() || imageLoadStaging is not { } staging || picker is null)
                 return;
             var lifecycle = ownedSession.Lifecycle;
             if (lifecycle?.State != SessionState.Running || lifecycle.Target != connectedSession)
@@ -1582,48 +1564,77 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 return;
             }
             var target = lifecycle.Target;
-            if (await picker.PickAsync(token) is not { } pick)
+            // The dialog reads nothing until the person chooses Check file, measures the space after the check, and gives the
+            // check away only with Load. This is what it asks of the window.
+            var ports = new ImageLoadDialogPorts(
+                (request, progress, cancellation) => staging.CheckAsync(request, progress, cancellation),
+                (check, cancellation) => ownedSession.MeasureDiskSpaceAsync(staging, check, cancellation),
+                () => !closing && !closePending && ImageLoadAvailable() &&
+                    ownedSession.Lifecycle is { State: SessionState.Running } current &&
+                    ReferenceEquals(current, lifecycle) && current.Target == target && target == connectedSession,
+                () => viewModel.Containers.InventoryState == ContainerInventoryState.Ready ? inventory?.Images : null);
+            if (await ChooseImageArchiveAsync(picker, model, target, ports, token) is not { } choice)
                 return;
+            try
+            {
+                // The consent covers the file, the facts and the session that the dialog showed. Read the owner again so that a
+                // change since the dialog closed is refused.
+                if (ownedSession.Lifecycle is not { State: SessionState.Running } confirmed ||
+                    !ReferenceEquals(confirmed, lifecycle) || confirmed.Target != target || target != connectedSession ||
+                    !ImageLoadAvailable())
+                {
+                    model.ShowRefusal(model.StaleMessage, connectedSession);
+                    return;
+                }
+                var request = new ImageLoadRequest(choice.Pick.Path, choice.Pick.FileName, choice.Pick.Length);
+                var before = viewModel.Containers.InventoryState == ContainerInventoryState.Ready ? inventory : null;
+                await model.RunAsync(
+                    target,
+                    (progress, cancellation) => ownedSession.LoadImageAsync(
+                        choice.Handover.Check, choice.Handover.Space, request, target, staging, progress, cancellation),
+                    cancellation => RefreshAfterLoadAsync(confirmed, target, before, cancellation),
+                    token);
+            }
+            finally
+            {
+                // The file stays open until the load is over, and is let go of here on every way out.
+                choice.Handover.Check.Dispose();
+            }
+        }, validation: false);
+    }
+
+    private sealed record ArchiveChoice(ImageArchivePick Pick, ImageLoadHandover Handover);
+
+    // Asks for a file and shows its dialog. A file is asked for again only when the person chooses another one after a refusal.
+    // What comes back is the file and what the person agreed to load: the caller disposes its check when the load is over. The
+    // dialog's model is the window's, so the open file is let go of when the dialog has closed, whichever way it closed.
+    private async Task<ArchiveChoice?> ChooseImageArchiveAsync(
+        IImageArchivePicker picker, ImageLoadViewModel model, RuntimeSession target, ImageLoadDialogPorts ports,
+        CancellationToken token)
+    {
+        while (true)
+        {
+            if (await picker.PickAsync(token) is not { } pick)
+                return null;
             if (pick.Length <= 0)
             {
                 model.ShowRefusal(strings.GetString("ImageLoadSourceRejected"), target);
-                return;
+                return null;
             }
             if (pick.Length > ImageLoadLimits.MaximumArchiveBytes)
             {
                 model.ShowRefusal(model.TooLargeMessage, target);
-                return;
+                return null;
             }
-            var request = new ImageLoadRequest(pick.Path, pick.FileName, pick.Length);
-            var dialog = new ContentDialog
-            {
-                XamlRoot = Root.XamlRoot,
-                RequestedTheme = DialogTheme.Of(Root.XamlRoot),
-                Title = model.ConfirmationTitle,
-                Content = model.ConfirmationMessage(pick, target),
-                PrimaryButtonText = model.ConfirmButton,
-                CloseButtonText = model.CancelButton,
-                DefaultButton = ContentDialogButton.Close
-            };
-            if (await ContentDialogPresenter.ShowAsync(dialog, token) != ContentDialogResult.Primary)
-                return;
+            using var dialogModel = model.CreateDialog(pick, target, ports, token, DoubleClickGuard.Create());
+            var shown = await ContentDialogPresenter.ShowOwnedAsync(
+                Root.XamlRoot, () => new ImageLoadDialog(dialogModel), null, token);
+            if (dialogModel.TakeHandover() is { } handover)
+                return new(pick, handover);
             token.ThrowIfCancellationRequested();
-            // Consent covers only the file and session shown; re-read the owner so a change while the dialog was open is refused.
-            if (ownedSession.Lifecycle is not { State: SessionState.Running } confirmed ||
-                !ReferenceEquals(confirmed, lifecycle) || confirmed.Target != target || target != connectedSession ||
-                !ImageLoadAvailable())
-            {
-                model.ShowRefusal(model.StaleMessage, connectedSession);
-                return;
-            }
-            var before = viewModel.Containers.InventoryState == ContainerInventoryState.Ready ? inventory : null;
-            await model.RunAsync(
-                target,
-                (progress, cancellation) =>
-                    ownedSession.LoadImageAsync(request, request, target, imageLoadStaging, progress, cancellation),
-                cancellation => RefreshAfterLoadAsync(confirmed, target, before, cancellation),
-                token);
-        }, validation: false);
+            if (!shown || dialogModel.Result != ImageLoadDialogResult.ChooseAnother)
+                return null;
+        }
     }
 
     // Runs inside the load operation (busy is still held) so it never re-enters RunOperationAsync. The read is only

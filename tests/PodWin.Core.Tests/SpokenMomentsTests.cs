@@ -715,7 +715,7 @@ public sealed class SpokenMomentsTests
     }
 
     [Fact]
-    public async Task ALoadIsSpokenAsCopyingLoadingRefreshingOnceEachAndThenTheBanner()
+    public async Task ALoadIsSpokenAsCopyingCheckingTheCopyLoadingRefreshingOnceEachAndThenTheBanner()
     {
         var (model, containers, stage) = Images();
 
@@ -724,6 +724,12 @@ public sealed class SpokenMomentsTests
             for (var update = 1; update <= 300; update++)
             {
                 progress.Report(new ImageLoadProgress(ImageLoadPhase.Staging, update * 1_048_576L, 300L * 1_048_576, null));
+                model.Load.UpdateProgress();
+                stage.Advance(TimeSpan.FromMilliseconds(200));
+            }
+            for (var update = 1; update <= 300; update++)
+            {
+                progress.Report(new ImageLoadProgress(ImageLoadPhase.Verifying, update * 1_048_576L, 300L * 1_048_576, null));
                 model.Load.UpdateProgress();
                 stage.Advance(TimeSpan.FromMilliseconds(200));
             }
@@ -742,10 +748,11 @@ public sealed class SpokenMomentsTests
         stage.Advance(second);
 
         Assert.Equal(
-            ["ImageLoadStatus", "ImageLoadStatus", "ImageLoadStatus", "Banner"], stage.HeardLines);
+            ["ImageLoadStatus", "ImageLoadStatus", "ImageLoadStatus", "ImageLoadStatus", "Banner"], stage.HeardLines);
         Assert.StartsWith("Preparing archive", stage.Heard[0].Text, StringComparison.Ordinal);
-        Assert.Equal(LocalizationTests.English.GetString("ImageLoadProgressLoading"), stage.Heard[1].Text);
-        Assert.Equal(LocalizationTests.English.GetString("ImagesLoadingRefresh"), stage.Heard[2].Text);
+        Assert.StartsWith("Checking the copy", stage.Heard[1].Text, StringComparison.Ordinal);
+        Assert.Equal(LocalizationTests.English.GetString("ImageLoadProgressLoading"), stage.Heard[2].Text);
+        Assert.Equal(LocalizationTests.English.GetString("ImagesLoadingRefresh"), stage.Heard[3].Text);
     }
 
     // ---- Containers ----

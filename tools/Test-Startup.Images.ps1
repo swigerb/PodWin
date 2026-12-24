@@ -124,25 +124,68 @@ function Assert-ImagesSplitReturns([string] $Label) {
     Write-Host "PASS: the Images page took the usual split back after the $Label result closed."
 }
 
-function Open-ImageTagDialog([string]$reference) {
-    $imageList = Wait-ForUi { By-Id 'ImageInventory' } 'the image inventory list'
-    $row = Wait-ForUi {
-        foreach ($item in Get-RealizedListItems $imageList) {
-            if ((Get-RowTexts $item) -contains 'smoke') {
-                Scroll-ElementIntoView $item 'the source image row'
-                return $item
-            }
+# The first row of the image list that is realized and has this repository. A row that is replaced while the list scrolls can no
+# longer be read, and it is no row.
+function Find-RealizedImageRow($List, [string] $Repository) {
+    foreach ($item in Get-RealizedListItems $List) {
+        try {
+            if ((Get-RowTexts $item) -contains $Repository) { return $item }
         }
-    } 'the source image row'
-    $buttons = @($row.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-        [System.Windows.Automation.Condition]::TrueCondition))
-    $more = @($buttons | Where-Object {
-        $_.Current.AutomationId.StartsWith('ImagesRowActions_', [StringComparison]::Ordinal)
-    })[0]
-    if (-not $more) { throw 'The source image row did not expose its More button.' }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    }
+}
+
+# The row of an image repository. The list keeps only the rows near its view, and how many that are depends on the window and on
+# the text size, so the list is scrolled from the top in steps until the row is realized. The row stays where the search found it.
+function Find-ImageRowByRepository([string] $Repository) {
+    $list = By-Id 'ImageInventory'
+    if (-not $list) { return }
+    $found = Find-RealizedImageRow $list $Repository
+    if ($found) { return $found }
+    $scroll = $null
+    if (-not $list.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -or
+        -not $scroll.Current.VerticallyScrollable) { return }
+    foreach ($percent in 0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100) {
+        $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, $percent)
+        Start-Sleep -Milliseconds 150
+        $found = Find-RealizedImageRow $list $Repository
+        if ($found) { return $found }
+    }
+}
+
+# The image list shows a name: a row with this repository and this tag, as the page lists it.
+function Assert-ImageListShowsName([string] $Repository, [string] $Tag, [string] $Description) {
+    $row = Wait-ForUi { Find-ImageRowByRepository $Repository } "$Description row of $Repository in the image list"
+    $texts = @(Get-RowTexts $row)
+    if ($texts -cnotcontains $Tag) {
+        throw "$Description row of $Repository showed '$($texts -join "', '")' and not the tag '$Tag'."
+    }
+    Write-Host "PASS: $Description the image list shows ${Repository}:${Tag}."
+}
+
+function Open-ImageTagDialog([string]$reference) {
+    $null = Wait-ForUi { By-Id 'ImageInventory' } 'the image inventory list'
+    # The row of the source image is brought into view, and its More button is looked up in that row and used by its pattern.
+    $more = Wait-ForUi {
+        $item = Find-ImageRowByRepository 'smoke'
+        if (-not $item) { return }
+        try {
+            Scroll-ElementIntoView $item 'the source image row'
+            $action = Find-DescendantByIdPrefix $item 'ImagesRowActions_' -IncludeOffscreen
+            if ($action -and $action.Current.IsEnabled) { $action }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    } 'the More button of the source image row'
     $more.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    $addName = Get-ResourceValue 'ImageAddTagAction.AutomationProperties.Name'
-    $add = Wait-ForUi { By-Name $addName } 'Add local tag menu item'
+    $addName = Get-ExpectedUiText (Get-ResourceValue 'ImageAddTagAction.AutomationProperties.Name')
+    $add = Wait-ForUi {
+        $candidate = By-Name $addName
+        if ($candidate -and $candidate.Current.IsEnabled) { $candidate }
+    } 'Add local tag menu item'
     $add.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $box = Wait-ForUi { By-Id 'ImageTagTarget' } 'the local tag target box'
     $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($reference)
@@ -182,27 +225,87 @@ function Assert-ImageTagMutationDelta(
     }
 }
 
-function Assert-ImageTagStatusCleared([string] $Description) {
-    $null = Wait-ForUi {
-        # An empty status takes no space, so it isn't in the UI Automation tree.
-        -not (By-Id 'ImagesActionStatus')
-    } "$Description cleared status"
+# A result of the page has a Close button of its own. It has the AutomationId of the Close button of a dialog, and it is found first,
+# so a journey that closes a dialog with Close closes the result first, and then the one Close button is the dialog's.
+function Close-ImagesOutcome([string] $Description) {
+    $bar = By-Id 'ImagesOutcome'
+    if (-not $bar) { return }
+    $close = Find-OutcomeCloseButton $bar
+    if (-not $close) { throw "The $Description result has no Close button that the harness can invoke." }
+    $close.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $null = Wait-ForUi { -not (By-Id 'ImagesOutcome') } "the $Description result to close"
 }
 
-function Assert-ImageTagStatus([string] $ResourceKey, [string] $Description) {
-    $expected = Get-ResourceValue $ResourceKey
-    $status = Wait-ForUi {
-        $candidate = By-Id 'ImagesActionStatus'
-        if ($candidate -and $candidate.Current.Name -ceq $expected) { $candidate }
-    } "$Description exact resource status"
-    Assert-StatusText $status $window.Current.BoundingRectangle $Description
+# A result of a tag is shown by the page's result banner, and a dialog that was declined leaves none.
+function Assert-ImageTagNoResult([string] $Description) {
+    $null = Wait-ForUi { -not (By-Id 'ImagesOutcome') } "$Description leaves no result"
+}
+
+# The second step of the dialog is the consent: the exact image, the exact name and the session, with Cancel in focus. A name that
+# was typed in a longer spelling than the one that WSLc lists is reviewed, sent and listed as the listed one, and the review says
+# so in one line; with -Listed the line is required, and without it the line must not be there.
+function Assert-ImageTagReviewStep([string] $Reference, [string] $Description, [switch] $Listed) {
+    $consentTitle = Get-ExpectedUiText (Get-ResourceValue 'ImageTagConfirmationTitle')
+    $null = Wait-ForUi { Visible-Name $consentTitle } "$Description review step"
+    $sourceId = 'sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210'
+    $consentMessage = (Get-ExpectedUiText (Get-ResourceValue 'ImageTagConfirmationMessage')) -f $sourceId, $Reference, 'PodWin'
+    $null = Wait-ForUi { Visible-Name $consentMessage } "$Description exact source, destination, and session"
+    if ($Listed) {
+        $listedNote = (Get-ExpectedUiText (Get-ResourceValue 'ImageTagListedAs')) -f $Reference
+        $null = Wait-ForUi {
+            $note = By-Id 'ImageTagListedNote'
+            if ($note -and $note.Current.Name -ceq $listedNote) { $note }
+        } "$Description note that WSLc lists the name as $Reference"
+    }
+    elseif (By-Id 'ImageTagListedNote') {
+        throw "$Description showed a note about the listed name, and the name is listed the way it was typed."
+    }
+    Assert-ConsentFocusedId 'CloseButton' "$Description review step: Cancel has the focus"
+}
+
+# Enter, as a person presses it at the keyboard. The key goes to the element that has the focus.
+function Send-ImageTagEnter {
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+}
+
+# Review tag…, with a look at the first button of the review. It stays off for the double-click time of Windows after the step
+# changed, so that the second click of a double click does not land on Add local tag, and it comes on again. The reading is made as
+# soon as the click returns, so it is never later than the time since the step changed. A PC that is slow enough to read it only
+# after the hold ran out can't say anything about the hold, and the check says so and stands down: a double-click time is at least
+# 200 ms, so a reading within 150 ms that finds the button on is a fault.
+function Invoke-ImageTagReview([string] $Description) {
+    $review = Wait-ForUi {
+        $candidate = By-Id 'ImageTagReview'
+        if ($candidate -and $candidate.Current.IsEnabled) { $candidate }
+    } "$Description Review tag to be on"
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    $review.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $confirm = By-Id 'ImageTagConfirm'
+    $isOn = [bool] ($confirm -and $confirm.Current.IsEnabled)
+    $elapsed = $clock.ElapsedMilliseconds
+    if (-not $confirm) {
+        Write-Host "NOTE: $Description review had no Add local tag button to read after $elapsed ms, so the hold of the first button was not looked at."
+    }
+    elseif (-not $isOn) {
+        Write-Host "PASS: $Description Add local tag was off $elapsed ms after the step changed, and it is waited for."
+    }
+    elseif ($elapsed -lt 150) {
+        throw "$Description Add local tag was on $elapsed ms after the step changed: the first button must stay off for the double-click time."
+    }
+    else {
+        Write-Host "NOTE: $Description Add local tag was read after $elapsed ms, too late to see the hold of the first button."
+    }
+    $null = Wait-ForUi {
+        $candidate = By-Id 'ImageTagConfirm'
+        if ($candidate -and $candidate.Current.IsEnabled) { $candidate }
+    } "$Description Add local tag to come on after the hold"
 }
 
 function Assert-ImageTagJourney {
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'Image tag create'
-    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $createTitle = (Get-ExpectedUiText (Get-ResourceValue 'SessionLaunchCreateConnectTitle')) -f 'PodWin'
     $null = Wait-ForUi { Visible-Name $createTitle } 'image tag create consent title'
     Invoke-Button 'PrimaryButton'
     Assert-RunningOwnedSessionFlyout 'image-tag owned session' 'Connected · PodWin session'
@@ -211,67 +314,158 @@ function Assert-ImageTagJourney {
     $null = Wait-ForUi { By-Id 'ImageInventory' } 'local tag image inventory'
 
     $alias = 'example.invalid/podwin/alias:fixture'
+    $existing = 'example.invalid/podwin/existing:fixture'
+    $collision = 'example.invalid/podwin/collision:fixture'
+    $stale = 'example.invalid/podwin/stale:fixture'
+    $uncertain = 'example.invalid/podwin/uncertain:fixture'
+    # Names on Docker Hub in the long spellings that Docker reads as the short ones. The list shows the short ones: another image
+    # has held:hub, the image of the journey has smoke:latest, and podwin-long:latest is free.
+    $heldLong = 'index.docker.io/library/held:hub'
+    $heldListed = 'held:hub'
+    $smokeLong = 'docker.io/library/smoke:latest'
+    $smokeListed = 'smoke:latest'
+    $freeLong = 'docker.io/library/podwin-long:latest'
+    $freeListed = 'podwin-long:latest'
+    $sourceShort = 'fedcba987654'
+    $collisionHolderShort = 'bbbbbbbbbbbb'
+    $heldHolderShort = 'dddddddddddd'
+    $consentTitle = Get-ExpectedUiText (Get-ResourceValue 'ImageTagConfirmationTitle')
+    # The page has no button of its own to keep in view with the result of a tag.
+    $tagFraming = New-OutcomeFramingWithoutButtons
+
+    # Cancel in the review step adds nothing and leaves no result. The first button of the review is off for a moment and comes on.
     $before = Get-ImageTagMutationCount
     $null = Open-ImageTagDialog $alias
-    Assert-ImageTagStatusCleared 'cancel'
-    Invoke-Button 'ImageTagReview'
-    $consentTitle = Get-ResourceValue 'ImageTagConfirmationTitle'
-    $null = Wait-ForUi { Visible-Name $consentTitle } 'local tag consent'
-    $sourceId = 'sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210'
-    $consentMessage = (Get-ResourceValue 'ImageTagConfirmationMessage') -f $sourceId, $alias, 'PodWin'
-    $null = Wait-ForUi { Visible-Name $consentMessage } 'consent exact source, destination, and session'
+    Assert-ImageTagNoResult 'cancel'
+    Invoke-ImageTagReview 'cancel'
+    Assert-ImageTagReviewStep $alias 'cancel'
     Invoke-Button 'CloseButton'
-    Assert-ImageTagStatus 'ImageTagCanceled' 'cancel'
+    $null = Wait-ForUi { -not (By-Id 'ContentScrollViewer') } 'the canceled local tag dialog to close'
+    Assert-ImageTagNoResult 'cancel after the dialog closed'
     Assert-ImageTagMutationDelta $before 0 'cancel'
 
+    # Back from the review keeps what was typed, and Cancel there adds nothing either.
     $before = Get-ImageTagMutationCount
-    $null = Open-ImageTagDialog 'example.invalid/podwin/collision:fixture'
-    Assert-ImageTagStatusCleared 'collision'
+    $box = Open-ImageTagDialog $alias
     Invoke-Button 'ImageTagReview'
-    $null = Wait-ForUi { By-Id 'ImageTagValidation' } 'collision validation'
-    $null = Wait-ForUi {
-        By-Name (Get-ResourceValue 'ImageTagInvalidReference')
-    } 'collision exact validation resource'
+    Assert-ImageTagReviewStep $alias 'back'
+    Invoke-Button 'SecondaryButton'
+    $box = Wait-ForUi { By-Id 'ImageTagTarget' } 'the local tag name box after Back'
+    if ($box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -cne $alias) {
+        throw 'Back from the review did not keep the name that was typed.'
+    }
+    if (Visible-Name $consentTitle) { throw 'Back from the review left the consent on screen.' }
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'ContentScrollViewer') } 'the local tag dialog to close after Back'
+    Assert-ImageTagMutationDelta $before 0 'back'
+
+    # Enter in the name box reviews the name, as Review tag does, and the dialog stays open. In the review Cancel is the default, so
+    # Enter there closes the dialog and adds nothing.
+    $before = Get-ImageTagMutationCount
+    $box = Open-ImageTagDialog $alias
+    Show-Element $box
+    Assert-ConsentFocusedId 'ImageTagTarget' 'the name box before Enter'
+    Send-ImageTagEnter
+    Assert-ImageTagReviewStep $alias 'Enter in the name box'
+    Send-ImageTagEnter
+    $null = Wait-ForUi { -not (By-Id 'ContentScrollViewer') } 'the local tag dialog to close after Enter in the review'
+    Assert-ImageTagNoResult 'Enter in the review'
+    Assert-ImageTagMutationDelta $before 0 'Enter in the review'
+
+    # A name that another image has is refused beside the field with that image's short ID. The dialog stays on its first step.
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog $collision
+    Assert-ImageTagNoResult 'collision'
+    Invoke-Button 'ImageTagReview'
+    $heldText = (Get-ExpectedUiText (Get-ResourceValue 'ImageTagHeldByAnotherUnnamed')) -f $collision, $collisionHolderShort
+    $heldReason = Wait-ForUi {
+        $candidate = By-Id 'ImageTagTargetError'
+        if ($candidate -and $candidate.Current.Name -ceq $heldText) { $candidate }
+    } 'the collision reason beside the field, with the short ID of the other image'
     if (Visible-Name $consentTitle) { throw 'A colliding local tag opened confirmation.' }
     Assert-ImageTagMutationDelta $before 0 'collision'
     Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'ContentScrollViewer') } 'the local tag dialog to close after the collision'
 
+    # The image has the name already: the review is the consent, and the result says that nothing changed.
     $before = Get-ImageTagMutationCount
-    $null = Open-ImageTagDialog 'example.invalid/podwin/existing:fixture'
-    Assert-ImageTagStatusCleared 'already-tagged'
+    $null = Open-ImageTagDialog $existing
     Invoke-Button 'ImageTagReview'
-    $null = Wait-ForUi { Visible-Name $consentTitle } 'already-tagged confirmation'
-    Invoke-Button 'PrimaryButton'
-    Assert-ImageTagStatus 'ImageTagAlreadyTagged' 'already-tagged'
+    Assert-ImageTagReviewStep $existing 'already-tagged'
+    Invoke-Button 'ImageTagConfirm'
+    Assert-OperationOutcome 'ImagesOutcome' 'Success' (Get-OutcomeText 'ImageTagTitleAlreadyTagged') (
+        (Get-OutcomeText 'ImageTagResultAlreadyTagged') -f $existing) 'already-tagged' -Framing $tagFraming
     Assert-ImageTagMutationDelta $before 0 'already-tagged'
 
+    # A tag that goes out: one list read follows it, and the result says both.
     $before = Get-ImageTagMutationCount
     $null = Open-ImageTagDialog $alias
-    Assert-ImageTagStatusCleared 'alias success'
     Invoke-Button 'ImageTagReview'
-    $null = Wait-ForUi { Visible-Name $consentTitle } 'alias success confirmation'
-    Invoke-Button 'PrimaryButton'
-    Assert-ImageTagStatus 'ImageTagSucceeded' 'alias success'
+    Assert-ImageTagReviewStep $alias 'alias success'
+    Invoke-Button 'ImageTagConfirm'
+    Assert-OperationOutcome 'ImagesOutcome' 'Success' (Get-OutcomeText 'ImageTagTitleAdded') (
+        ((Get-OutcomeText 'ImageTagResultAdded') -f $alias, $sourceShort) + ' ' + (Get-OutcomeText 'OutcomeRefreshed')) 'alias success' -Framing $tagFraming
     Assert-ImageTagMutationDelta $before 1 'alias success'
 
+    # The long spelling of a name that another image has is that name: the list shows held:hub, so the dialog refuses it beside
+    # the field with the name as listed and the short ID of the other image, and nothing is sent. The result of the alias is closed
+    # first, so that the one Close button is the dialog's.
+    Close-ImagesOutcome 'alias success'
     $before = Get-ImageTagMutationCount
-    $null = Open-ImageTagDialog 'example.invalid/podwin/stale:fixture'
-    Assert-ImageTagStatusCleared 'stale-plan'
+    $null = Open-ImageTagDialog $heldLong
     Invoke-Button 'ImageTagReview'
-    $null = Wait-ForUi { Visible-Name $consentTitle } 'stale-plan confirmation'
-    Invoke-Button 'PrimaryButton'
-    Assert-ImageTagStatus 'ImageTagPlanStale' 'stale-plan'
+    $heldHubText = (Get-ExpectedUiText (Get-ResourceValue 'ImageTagHeldByAnotherUnnamed')) -f $heldListed, $heldHolderShort
+    $null = Wait-ForUi {
+        $candidate = By-Id 'ImageTagTargetError'
+        if ($candidate -and $candidate.Current.Name -ceq $heldHubText) { $candidate }
+    } 'the reason beside the field for the long spelling of a name that another image has'
+    if (Visible-Name $consentTitle) { throw 'The long spelling of a name that another image has opened confirmation.' }
+    Assert-ImageTagMutationDelta $before 0 'long spelling of a held name'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'ContentScrollViewer') } 'the local tag dialog to close after the long spelling of a held name'
+
+    # The long spelling of a name that this image has is that name: the review names it as listed and says so in one line, and
+    # the result says that nothing changed.
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog $smokeLong
+    Invoke-Button 'ImageTagReview'
+    Assert-ImageTagReviewStep $smokeListed 'long spelling already on the image' -Listed
+    Invoke-Button 'ImageTagConfirm'
+    Assert-OperationOutcome 'ImagesOutcome' 'Success' (Get-OutcomeText 'ImageTagTitleAlreadyTagged') (
+        (Get-OutcomeText 'ImageTagResultAlreadyTagged') -f $smokeListed) 'long spelling already on the image' -Framing $tagFraming
+    Assert-ImageTagMutationDelta $before 0 'long spelling already on the image'
+
+    # The long spelling of a free name: the review names it as listed, exactly that name goes out, and the list shows it.
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog $freeLong
+    Invoke-Button 'ImageTagReview'
+    Assert-ImageTagReviewStep $freeListed 'long spelling of a free name' -Listed
+    Invoke-Button 'ImageTagConfirm'
+    Assert-OperationOutcome 'ImagesOutcome' 'Success' (Get-OutcomeText 'ImageTagTitleAdded') (
+        ((Get-OutcomeText 'ImageTagResultAdded') -f $freeListed, $sourceShort) + ' ' + (Get-OutcomeText 'OutcomeRefreshed')) 'long spelling of a free name' -Framing $tagFraming
+    Assert-ImageTagMutationDelta $before 1 'long spelling of a free name'
+    Assert-ImageListShowsName 'podwin-long' 'latest' 'long spelling of a free name'
+
+    # The list changed after the review: nothing is sent.
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog $stale
+    Invoke-Button 'ImageTagReview'
+    Assert-ImageTagReviewStep $stale 'stale-plan'
+    Invoke-Button 'ImageTagConfirm'
+    Assert-OperationOutcome 'ImagesOutcome' 'Error' (Get-OutcomeText 'ImageTagTitleNotAdded') (
+        Get-OutcomeText 'ImageTagPlanStale') 'stale-plan' -Framing $tagFraming
     Assert-ImageTagMutationDelta $before 0 'stale-plan'
 
+    # The tag went out and the check of the result failed: unknown, never a repeat.
     $before = Get-ImageTagMutationCount
-    $null = Open-ImageTagDialog 'example.invalid/podwin/uncertain:fixture'
-    Assert-ImageTagStatusCleared 'uncertain outcome'
+    $null = Open-ImageTagDialog $uncertain
     Invoke-Button 'ImageTagReview'
-    $null = Wait-ForUi { Visible-Name $consentTitle } 'uncertain outcome confirmation'
-    Invoke-Button 'PrimaryButton'
-    Assert-ImageTagStatus 'ImageTagUnknownOutcome' 'uncertain outcome'
+    Assert-ImageTagReviewStep $uncertain 'uncertain outcome'
+    Invoke-Button 'ImageTagConfirm'
+    Assert-OperationOutcome 'ImagesOutcome' 'Warning' (Get-OutcomeText 'OutcomeUnknownTitle') (
+        ((Get-OutcomeText 'OutcomeUnknownMessage') -f $uncertain) + ' ' + (Get-OutcomeText 'OutcomeRefreshed')) 'uncertain outcome' -Framing $tagFraming
     Assert-ImageTagMutationDelta $before 1 'uncertain outcome'
-    Write-Host 'PASS: local tag cancel, collision, already-present, alias, stale-plan, and uncertain-outcome journeys completed.'
+    Write-Host 'PASS: local tag cancel, back, Enter, collision, already-present, alias, long spellings of a held, a present and a free name, stale-plan, and uncertain-outcome journeys completed.'
 }
 
 function Assert-ImagePullSignpostNoOverlap(

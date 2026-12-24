@@ -60,14 +60,18 @@ public static class ImageMutationPlanner
             throw new ArgumentException("Tag destinations cannot contain a digest.", nameof(targetReference));
         if (targetReference.LastIndexOf(':') <= targetReference.LastIndexOf('/'))
             throw new ArgumentException("Tag destinations must include an explicit tag.", nameof(targetReference));
+        if (!ImageReferenceName.ListsAsItself(targetReference))
+            throw new ArgumentException("The list would show this destination as the name of another registry.", nameof(targetReference));
 
-        if (inventory.Images.Any(image =>
-                image.Id != exactImageId &&
-                string.Equals($"{image.Repository}:{image.Tag}", targetReference, StringComparison.Ordinal)))
+        // The plan carries the name the way WSLc lists it, and that one text is what the review shows, what is sent and what the
+        // list shows after it. Docker reads every spelling of a name as one name, so a spelling of a name that another image
+        // has is refused too.
+        var name = ImageReferenceName.Listed(targetReference);
+        if (ImageTagHolder.Of(inventory, exactImageId, name) is not null)
             throw new ArgumentException("The target reference already identifies a different image.", nameof(targetReference));
 
         return Create(ImageMutationKind.Tag, snapshot,
-            [new ImageMutationTarget(exactImageId, null)], false, targetReference);
+            [new ImageMutationTarget(exactImageId, null)], false, name);
     }
 
     internal static string ComputeInventoryFingerprint(Inventory inventory) =>
@@ -141,6 +145,43 @@ public static class ImageMutationPlanner
 
     private static string Hash(string value) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+}
+
+/// <summary>
+/// Finds the image that already has a name. A tag points to one image, and PodWin does not move it from an image that has it:
+/// the person has to choose another name, and the check and the refusal both say which image holds this one. A name is
+/// compared the way the list shows it (<see cref="ImageReferenceName"/>), because Docker moves a tag whichever way its name was
+/// spelled.
+/// </summary>
+public static class ImageTagHolder
+{
+    /// <returns>The image that has <paramref name="reference"/> and is not <paramref name="exactImageId"/>, or null.</returns>
+    public static ImageSummary? Of(Inventory inventory, string exactImageId, string reference)
+    {
+        ArgumentNullException.ThrowIfNull(inventory);
+        var name = ImageReferenceName.Listed(reference);
+        return inventory.Images.FirstOrDefault(image =>
+            !string.Equals(image.Id, exactImageId, StringComparison.Ordinal) &&
+            string.Equals(ImageReferenceName.Listed(image), name, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// What else the image is called, so that a person can tell which image holds the name: its first other reference in
+    /// order, or null when the name is the only one that it has.
+    /// </summary>
+    public static string? OtherNameOf(Inventory inventory, ImageSummary holder, string reference)
+    {
+        ArgumentNullException.ThrowIfNull(inventory);
+        ArgumentNullException.ThrowIfNull(holder);
+        var name = ImageReferenceName.Listed(reference);
+        return inventory.Images
+            .Where(image => string.Equals(image.Id, holder.Id, StringComparison.Ordinal))
+            .Select(image => ImageReferenceName.Listed(image))
+            .OfType<string>()
+            .Where(other => !string.Equals(other, name, StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal)
+            .FirstOrDefault();
+    }
 }
 
 internal static class ImageIdentity

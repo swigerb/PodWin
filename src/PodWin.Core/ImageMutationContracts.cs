@@ -116,6 +116,11 @@ public interface IImageMutationPort
         bool force,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Sends one tag. <see cref="ImageMutationItemStatus.Failed"/> means that nothing was sent, and the code says why: no read of
+    /// the list follows it. Any other result, and an exception that is not a cancellation, means that the call may have gone out,
+    /// so only a read of the list can say whether the tag exists.
+    /// </summary>
     Task<ImageMutationPortResult> TagImageAsync(
         string exactImageId,
         string targetReference,

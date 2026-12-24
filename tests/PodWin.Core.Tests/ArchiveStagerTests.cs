@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Reflection;
 using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -34,6 +35,50 @@ public sealed class ArchiveStagerTests
         finally { DeleteWorkspace(workspace); }
     }
 
+    // The only way to a staged file is a checked archive with a disk-space result that the staging measured for it. Nothing copies
+    // a file by itself, no public code makes a space result, and no code outside the measuring calls Calculate: PodWin.Presentation
+    // may see it, because PodWin.Core shows it its internals, and the fake runtime of the harness may too.
+    [Fact]
+    public void NothingCopiesAFileWithoutACheckAndNoSpaceResultComesFromOutsideTheMeasuring()
+    {
+        const BindingFlags every = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public |
+            BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+        var core = typeof(ArchiveStager).Assembly;
+        Assert.Null(core.GetType("PodWin.Core.Archives.IArchiveStager"));
+        Assert.False(typeof(ArchiveStager).IsPublic);
+        Assert.DoesNotContain(typeof(ArchiveStager).GetMethods(every),
+            method => method.GetParameters().Any(parameter => parameter.ParameterType == typeof(PinnedArchiveSource)));
+
+        Assert.Empty(typeof(ImageLoadDiskSpace).GetConstructors(BindingFlags.Instance | BindingFlags.Public));
+        Assert.False(Assert.Single(typeof(ImageLoadDiskSpace).GetMethods(every), method => method.Name == "Calculate").IsPublic);
+        var makers = core.GetExportedTypes()
+            .Where(type => type != typeof(ImageLoadDiskSpace))
+            .SelectMany(type => type.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.DeclaredOnly))
+            .Where(method => !method.IsSpecialName &&
+                (method.ReturnType == typeof(ImageLoadDiskSpace) || method.ReturnType == typeof(Task<ImageLoadDiskSpace>)))
+            .Select(method => method.DeclaringType!.Name + "." + method.Name)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        // OwnedSessionService.MeasureDiskSpaceAsync only forwards to the staging that measured; the callers list below proves
+        // that it makes no result of its own.
+        Assert.Equal(
+            ["IImageLoadStaging.MeasureDiskSpaceAsync", "OwnedSessionService.MeasureDiskSpaceAsync",
+                "PinnedImageLoadStaging.MeasureDiskSpaceAsync", "StoreImageLoadStaging.MeasureDiskSpaceAsync"],
+            makers);
+
+        var root = SourceTree.Root();
+        string[] projects = ["PodWin.Core", "PodWin.Presentation", "PodWin.App"];
+        var callers = projects
+            .SelectMany(project => Directory.EnumerateFiles(Path.Combine(root, "src", project), "*.cs", SearchOption.AllDirectories))
+            .Where(path => !path.Contains(@"\obj\", StringComparison.Ordinal) && !path.Contains(@"\bin\", StringComparison.Ordinal))
+            .Where(path => SourceTree.StripCommentsAndLiterals(File.ReadAllText(path))
+                .Contains("ImageLoadDiskSpace.Calculate(", StringComparison.Ordinal))
+            .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(["src/PodWin.App/NativeSmokeRuntime.cs", "src/PodWin.Core/Archives/ImageArchiveStaging.cs"], callers);
+    }
+
     [Fact]
     public async Task StoreStagingProvisionsPrivateCacheOnlyAfterValidSourceAndReusesIt()
     {
@@ -43,23 +88,29 @@ public sealed class ArchiveStagerTests
             var cache = Path.Combine(workspace, "cache");
             var staging = PinnedImageLoadStaging.ForStore(workspace);
             var source = Path.Combine(workspace, "fixture.tar");
-            var request = new ImageLoadRequest(source, "fixture.tar", 3);
-            var missing = await staging.StageAsync(request, null, CancellationToken.None);
+            var image = new TinyImage();
+            var fixture = ImageFixture(image);
+            var request = new ImageLoadRequest(source, "fixture.tar", fixture.Length);
+            var missing = await CheckAndStageAsync(staging, request);
             Assert.Equal(ArchiveStageFailure.Missing, missing.Failure);
-            await File.WriteAllBytesAsync(source, [1, 2, 3]);
-            var changed = await staging.StageAsync(request with { Length = 4 }, null, CancellationToken.None);
+            await File.WriteAllBytesAsync(source, fixture);
+            var changed = await CheckAndStageAsync(staging, request with { Length = fixture.Length + 1 });
             Assert.True(changed.StalePlan);
             Assert.False(Directory.Exists(cache));
+            // The check reads only the person's file. Only the copy provisions the cache.
+            var checkResult = await staging.CheckAsync(request, null, CancellationToken.None);
+            using (var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check))
+                Assert.False(Directory.Exists(cache));
 
             var root = Path.Combine(cache, "ImageLoadStaging");
             for (int attempt = 0; attempt < 2; attempt++)
             {
-                var result = await staging.StageAsync(request, null, CancellationToken.None);
+                var result = await CheckAndStageAsync(staging, request);
                 using var archive = Assert.IsAssignableFrom<IStagedArchive>(result.Staged);
                 AssertPrivateRoot(cache);
                 AssertPrivateRoot(root);
                 Assert.StartsWith(root + Path.DirectorySeparatorChar, archive.Path, StringComparison.OrdinalIgnoreCase);
-                Assert.Equal(new byte[] { 1, 2, 3 }, await File.ReadAllBytesAsync(archive.Path));
+                Assert.Equal(ArchiveRun.Expected(image), await File.ReadAllBytesAsync(archive.Path));
                 Assert.Equal(ArchiveCleanupState.Succeeded, archive.Cleanup().State);
                 Assert.Empty(Directory.EnumerateFileSystemEntries(root));
             }
@@ -75,9 +126,10 @@ public sealed class ArchiveStagerTests
         {
             var staging = PinnedImageLoadStaging.ForStore(workspace);
             var source = Path.Combine(workspace, "fixture.tar");
-            await File.WriteAllBytesAsync(source, [1]);
-            var request = new ImageLoadRequest(source, "fixture.tar", 1);
-            var first = await staging.StageAsync(request, null, CancellationToken.None);
+            var fixture = ImageFixture();
+            await File.WriteAllBytesAsync(source, fixture);
+            var request = new ImageLoadRequest(source, "fixture.tar", fixture.Length);
+            var first = await CheckAndStageAsync(staging, request);
             using (var archive = Assert.IsAssignableFrom<IStagedArchive>(first.Staged))
                 Assert.Equal(ArchiveCleanupState.Succeeded, archive.Cleanup().State);
 
@@ -93,7 +145,7 @@ public sealed class ArchiveStagerTests
                     InheritanceFlags.None, PropagationFlags.None, AccessControlType.Allow));
             root.SetAccessControl(weak);
 
-            var second = await staging.StageAsync(request, null, CancellationToken.None);
+            var second = await CheckAndStageAsync(staging, request);
 
             Assert.Equal(ArchiveStageFailure.Failed, second.Failure);
             Assert.Empty(root.EnumerateFileSystemInfos());
@@ -131,10 +183,12 @@ public sealed class ArchiveStagerTests
             var inherited = localCache.GetAccessControl().GetAccessRules(false, true, typeof(SecurityIdentifier));
             Assert.Contains(inherited.Cast<FileSystemAccessRule>(), rule => other.Equals(rule.IdentityReference));
             var source = Path.Combine(workspace, "fixture.tar");
-            await File.WriteAllBytesAsync(source, [1]);
+            var fixture = ImageFixture();
+            await File.WriteAllBytesAsync(source, fixture);
 
-            var result = await PinnedImageLoadStaging.ForStore(localCache.FullName)
-                .StageAsync(new(source, "fixture.tar", 1), null, CancellationToken.None);
+            var result = await CheckAndStageAsync(
+                PinnedImageLoadStaging.ForStore(localCache.FullName),
+                new(source, "fixture.tar", fixture.Length));
 
             Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
             Assert.Empty(localCache.EnumerateFileSystemInfos());
@@ -159,10 +213,11 @@ public sealed class ArchiveStagerTests
         {
             AddFamilyAces(workspace, new SecurityIdentifier(familySid), observedShape: true);
             var source = Path.Combine(workspace, "fixture.tar");
-            await File.WriteAllBytesAsync(source, [1]);
+            var fixture = ImageFixture();
+            await File.WriteAllBytesAsync(source, fixture);
 
-            var result = await PinnedImageLoadStaging.ForStore(workspace)
-                .StageAsync(new(source, "fixture.tar", 1), null, CancellationToken.None);
+            var result = await CheckAndStageAsync(
+                PinnedImageLoadStaging.ForStore(workspace), new(source, "fixture.tar", fixture.Length));
             using var archive = Assert.IsAssignableFrom<IStagedArchive>(result.Staged);
 
             Assert.Equal(ArchiveStageFailure.None, result.Failure);
@@ -200,10 +255,11 @@ public sealed class ArchiveStagerTests
             }
             AddFamilyAces(localCache, sid, observedShape: !wrongShape);
             var source = Path.Combine(workspace, "fixture.tar");
-            await File.WriteAllBytesAsync(source, [1]);
+            var fixture = ImageFixture();
+            await File.WriteAllBytesAsync(source, fixture);
 
-            var result = await PinnedImageLoadStaging.ForStore(localCache)
-                .StageAsync(new(source, "fixture.tar", 1), null, CancellationToken.None);
+            var result = await CheckAndStageAsync(
+                PinnedImageLoadStaging.ForStore(localCache), new(source, "fixture.tar", fixture.Length));
 
             Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
             Assert.False(Directory.Exists(Path.Combine(localCache, "cache")));
@@ -238,9 +294,10 @@ public sealed class ArchiveStagerTests
         {
             var staging = PinnedImageLoadStaging.ForStore(workspace);
             var source = Path.Combine(workspace, "fixture.tar");
-            var request = new ImageLoadRequest(source, "fixture.tar", 3);
-            await File.WriteAllBytesAsync(source, [1, 2, 3]);
-            var first = await staging.StageAsync(request, null, CancellationToken.None);
+            var fixture = ImageFixture();
+            var request = new ImageLoadRequest(source, "fixture.tar", fixture.Length);
+            await File.WriteAllBytesAsync(source, fixture);
+            var first = await CheckAndStageAsync(staging, request);
             using (var archive = Assert.IsAssignableFrom<IStagedArchive>(first.Staged))
                 Assert.Equal(ArchiveCleanupState.Succeeded, archive.Cleanup().State);
 
@@ -256,7 +313,7 @@ public sealed class ArchiveStagerTests
                     propagation, AccessControlType.Allow));
             root.SetAccessControl(weak);
 
-            var second = await staging.StageAsync(request, null, CancellationToken.None);
+            var second = await CheckAndStageAsync(staging, request);
 
             Assert.Equal(ArchiveStageFailure.Failed, second.Failure);
         }
@@ -279,14 +336,13 @@ public sealed class ArchiveStagerTests
         try
         {
             string root = Path.Combine(workspace, "staging");
-            using var opened = OpenSource(workspace, [4, 5, 6]);
             string stalePath = Path.Combine(root, "stale");
             Directory.CreateDirectory(stalePath);
             string lockPath = Path.Combine(stalePath, ArchiveStager.ActiveLockName);
             await File.WriteAllTextAsync(lockPath, "released");
             await File.WriteAllTextAsync(Path.Combine(stalePath, ArchiveStager.StagedFileName), "partial");
             var observed = new List<bool>();
-            var stager = new ArchiveStager(root, maximumArchiveBytes: 1024)
+            var stager = new ArchiveStager(root)
             {
                 BeforeStaleStagedFileDelete = operation =>
                 {
@@ -304,7 +360,7 @@ public sealed class ArchiveStagerTests
                 }
             };
 
-            var result = await stager.StageAsync(opened.PinnedSource!, CancellationToken.None);
+            var result = await StageBytesAsync(stager, [4, 5, 6]);
             using var staged = Assert.IsAssignableFrom<IStagedArchive>(result.StagedArchive);
 
             Assert.Equal(ArchiveStageFailure.None, result.Failure);
@@ -316,6 +372,31 @@ public sealed class ArchiveStagerTests
 
     private const string familySid =
         "S-1-15-3-4081533370-4280459025-3873091705-2967492570-4273976460-2122881566-668642536";
+
+    // Staging reads and checks the archive, so these tests need a real, small one.
+    private static byte[] ImageFixture(TinyImage? image = null) => ImageArchiveBuilder.Flat(image ?? new TinyImage()).ToTar();
+
+    // The two calls that the owner makes: check the person's file, then write the private archive from the same open file.
+    private static async Task<ImageLoadStageResult> CheckAndStageAsync(
+        PinnedImageLoadStaging staging, ImageLoadRequest request, IProgress<ArchiveCopyProgress>? progress = null,
+        CancellationToken token = default)
+    {
+        var checkResult = await staging.CheckAsync(request, progress, token);
+        if (checkResult.Check is not { } check)
+            return new(checkResult.Failure, StalePlan: checkResult.StalePlan, Refusal: checkResult.Refusal);
+        using (check)
+            return await staging.StageAsync(check, ArchiveRun.PlentyOfSpace(check), progress, token);
+    }
+
+    // A file that PodWin writes itself: the stager hands over the new private file, and takes it back when the writer is done.
+    // This is the one way that the stager stages, as the staging of a checked archive uses it.
+    private static Task<ArchiveStageResult> StageBytesAsync(
+        ArchiveStager stager, byte[] content, CancellationToken token = default) =>
+        stager.StageAsync(async (output, writeToken) =>
+        {
+            await output.WriteAsync(content, writeToken);
+            return ArchiveStageFailure.None;
+        }, token);
 
     private static void AddFamilyAces(string path, SecurityIdentifier sid, bool observedShape)
     {
@@ -348,10 +429,11 @@ public sealed class ArchiveStagerTests
             var before = target.GetAccessControl().GetSecurityDescriptorBinaryForm();
             PrivateSessionStorageTests.CreateJunction(link, target.FullName);
             var source = Path.Combine(workspace, "fixture.tar");
-            await File.WriteAllBytesAsync(source, [1]);
+            var fixture = ImageFixture();
+            await File.WriteAllBytesAsync(source, fixture);
 
-            var result = await PinnedImageLoadStaging.ForStore(localCache)
-                .StageAsync(new(source, "fixture.tar", 1), null, CancellationToken.None);
+            var result = await CheckAndStageAsync(
+                PinnedImageLoadStaging.ForStore(localCache), new(source, "fixture.tar", fixture.Length));
 
             Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
             Assert.Empty(target.EnumerateFileSystemInfos());
@@ -367,11 +449,9 @@ public sealed class ArchiveStagerTests
         try
         {
             string root = Path.Combine(workspace, "staging");
-            using var opened = OpenSource(workspace, [1, 2, 3]);
-            var stager = new ArchiveStager(root, maximumArchiveBytes: 1024);
+            var stager = new ArchiveStager(root);
 
-            var result = await stager.StageAsync(
-                opened.PinnedSource!, CancellationToken.None);
+            var result = await StageBytesAsync(stager, [1, 2, 3]);
             using var staged = result.StagedArchive;
 
             Assert.Equal(ArchiveStageFailure.None, result.Failure);
@@ -392,13 +472,10 @@ public sealed class ArchiveStagerTests
         {
             string root = Path.Combine(workspace, "staging");
             byte[] expected = Enumerable.Range(0, 128).Select(value => (byte)value).ToArray();
-            using var opened = OpenSource(workspace, expected);
-            var stager = new ArchiveStager(root, maximumArchiveBytes: 1024);
+            var stager = new ArchiveStager(root);
 
-            var first = await stager.StageAsync(
-                opened.PinnedSource!, CancellationToken.None);
-            var second = await stager.StageAsync(
-                opened.PinnedSource!, CancellationToken.None);
+            var first = await StageBytesAsync(stager, expected);
+            var second = await StageBytesAsync(stager, expected);
             using var firstArchive = Assert.IsAssignableFrom<IStagedArchive>(first.StagedArchive);
             using var secondArchive = Assert.IsAssignableFrom<IStagedArchive>(second.StagedArchive);
 
@@ -421,30 +498,6 @@ public sealed class ArchiveStagerTests
     }
 
     [Fact]
-    public async Task StagesBytesOnlyThroughThePinnedSource()
-    {
-        var workspace = NewWorkspace();
-        try
-        {
-            string root = Path.Combine(workspace, "staging");
-            byte[] expected = [7, 6, 5, 4, 3, 2, 1];
-            using var opened = OpenSource(workspace, expected);
-            var stager = new ArchiveStager(root, maximumArchiveBytes: 1024);
-
-            var result = await stager.StageAsync(
-                opened.PinnedSource!, CancellationToken.None);
-            using var staged = Assert.IsAssignableFrom<IStagedArchive>(result.StagedArchive);
-
-            Assert.Equal(ArchiveStageFailure.None, result.Failure);
-            Assert.Equal(expected, await File.ReadAllBytesAsync(staged.Path));
-        }
-        finally
-        {
-            DeleteWorkspace(workspace);
-        }
-    }
-
-    [Fact]
     public async Task CreateNewNeverOverwritesAStagedName()
     {
         var workspace = NewWorkspace();
@@ -454,16 +507,17 @@ public sealed class ArchiveStagerTests
             Directory.CreateDirectory(operationPath);
             string existing = Path.Combine(operationPath, ArchiveStager.StagedFileName);
             await File.WriteAllTextAsync(existing, "preserve");
-            using var opened = OpenSource(workspace, [9, 9, 9]);
-            var stager = new ArchiveStager(
-                Path.Combine(workspace, "staging"),
-                maximumArchiveBytes: 1024);
+            var wrote = false;
 
-            var result = await stager.StageIntoAsync(
-                opened.PinnedSource!, operationPath, CancellationToken.None);
+            var result = await ArchiveStager.StageWriteIntoAsync((_, _) =>
+            {
+                wrote = true;
+                return Task.FromResult(ArchiveStageFailure.None);
+            }, operationPath, CancellationToken.None);
             using var staged = result.StagedArchive;
 
             Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
+            Assert.False(wrote);
             Assert.Equal("preserve", await File.ReadAllTextAsync(existing));
             Assert.Null(result.StagedPath);
         }
@@ -480,16 +534,16 @@ public sealed class ArchiveStagerTests
         try
         {
             string root = Path.Combine(workspace, "staging");
-            using var opened = OpenSource(workspace, new byte[256 * 1024]);
             using var cancellation = new CancellationTokenSource();
-            var progress = new CancelAfterFirstWrite(cancellation);
-            var stager = new ArchiveStager(
-                root,
-                maximumArchiveBytes: 1024 * 1024,
-                progress);
+            var stager = new ArchiveStager(root);
 
-            var result = await stager.StageAsync(
-                opened.PinnedSource!, cancellation.Token);
+            var result = await stager.StageAsync(async (output, token) =>
+            {
+                await output.WriteAsync(new byte[256 * 1024], token);
+                await cancellation.CancelAsync();
+                token.ThrowIfCancellationRequested();
+                return ArchiveStageFailure.None;
+            }, cancellation.Token);
 
             Assert.Equal(ArchiveStageFailure.Canceled, result.Failure);
             Assert.Equal(ArchiveCleanupState.Succeeded, result.CleanupResult?.State);
@@ -502,119 +556,29 @@ public sealed class ArchiveStagerTests
         }
     }
 
-    [Fact]
-    public async Task CopiedLengthMismatchFailsAndCleansThePartialArchive()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AWriterThatFailsOrThrowsLeavesNoPartialArchiveAndReleasesTheLock(bool throws)
     {
         var workspace = NewWorkspace();
         try
         {
             string root = Path.Combine(workspace, "staging");
-            using var opened = OpenSource(workspace, new byte[256 * 1024]);
-            var stager = new ArchiveStager(
-                root,
-                maximumArchiveBytes: 1024 * 1024,
-                progress: null,
-                _ => new LengthMismatchStream(new byte[128]));
+            var stager = new ArchiveStager(root);
 
-            var result = await stager.StageAsync(
-                opened.PinnedSource!, CancellationToken.None);
-            using var staged = result.StagedArchive;
-
-            Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
-            Assert.Equal(ArchiveCleanupState.Succeeded, result.CleanupResult?.State);
-            Assert.Empty(Directory.EnumerateDirectories(root));
-            Assert.Empty(Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories));
-        }
-        finally
-        {
-            DeleteWorkspace(workspace);
-        }
-    }
-
-    [Fact]
-    public async Task ProgressExceptionCleansThePartialArchiveAndReleasesTheLock()
-    {
-        var workspace = NewWorkspace();
-        try
-        {
-            string root = Path.Combine(workspace, "staging");
-            using var opened = OpenSource(workspace, new byte[256 * 1024]);
-            var stager = new ArchiveStager(
-                root,
-                maximumArchiveBytes: 1024 * 1024,
-                new ThrowAfterFirstWrite());
-
-            var result = await stager.StageAsync(
-                opened.PinnedSource!, CancellationToken.None);
-            using var staged = result.StagedArchive;
-
-            Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
-            Assert.Equal(ArchiveCleanupState.Succeeded, result.CleanupResult?.State);
-            Assert.Empty(Directory.EnumerateDirectories(root));
-            Assert.Empty(Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories));
-        }
-        finally
-        {
-            DeleteWorkspace(workspace);
-        }
-    }
-
-    [Fact]
-    public async Task ProgressIsMonotonicAndNeverExceedsTheBoundedTotal()
-    {
-        var workspace = NewWorkspace();
-        try
-        {
-            byte[] content = new byte[256 * 1024];
-            using var opened = OpenSource(workspace, content);
-            var samples = new List<ArchiveCopyProgress>();
-            var stager = new ArchiveStager(
-                Path.Combine(workspace, "staging"),
-                maximumArchiveBytes: content.Length,
-                new ProgressCollector(samples));
-
-            var result = await stager.StageAsync(
-                opened.PinnedSource!, CancellationToken.None);
-            using var staged = Assert.IsAssignableFrom<IStagedArchive>(result.StagedArchive);
-
-            Assert.Equal(ArchiveStageFailure.None, result.Failure);
-            Assert.NotEmpty(samples);
-            Assert.Equal(0, samples[0].BytesCopied);
-            Assert.Equal(content.Length, samples[^1].BytesCopied);
-            Assert.All(samples, sample =>
+            var result = await stager.StageAsync(async (output, token) =>
             {
-                Assert.InRange(sample.BytesCopied, 0, content.Length);
-                Assert.InRange(sample.TotalBytes, 0, content.Length);
-                Assert.InRange(sample.BytesCopied, 0, sample.TotalBytes);
-            });
-            Assert.All(
-                samples.Zip(samples.Skip(1)),
-                pair => Assert.True(pair.Second.BytesCopied >= pair.First.BytesCopied));
-        }
-        finally
-        {
-            DeleteWorkspace(workspace);
-        }
-    }
-
-    [Fact]
-    public async Task ArchiveSizeCapRejectsAndCleansAnOversizedSource()
-    {
-        var workspace = NewWorkspace();
-        try
-        {
-            string root = Path.Combine(workspace, "staging");
-            using var opened = OpenSource(workspace, new byte[17]);
-            var stager = new ArchiveStager(root, maximumArchiveBytes: 16);
-
-            var result = await stager.StageAsync(
-                opened.PinnedSource!, CancellationToken.None);
+                await output.WriteAsync(new byte[256 * 1024], token);
+                return throws ? throw new IOException("The writer failed.") : ArchiveStageFailure.SourceChanged;
+            }, CancellationToken.None);
             using var staged = result.StagedArchive;
 
-            Assert.Equal(ArchiveStageFailure.TooLarge, result.Failure);
+            Assert.Equal(throws ? ArchiveStageFailure.Failed : ArchiveStageFailure.SourceChanged, result.Failure);
             Assert.Equal(ArchiveCleanupState.Succeeded, result.CleanupResult?.State);
             Assert.Null(result.StagedArchive);
             Assert.Empty(Directory.EnumerateDirectories(root));
+            Assert.Empty(Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories));
         }
         finally
         {
@@ -628,12 +592,8 @@ public sealed class ArchiveStagerTests
         var workspace = NewWorkspace();
         try
         {
-            using var opened = OpenSource(workspace, [1, 2, 3]);
-            var stager = new ArchiveStager(
-                Path.Combine(workspace, "staging"),
-                maximumArchiveBytes: 1024);
-            var result = await stager.StageAsync(
-                opened.PinnedSource!, CancellationToken.None);
+            var stager = new ArchiveStager(Path.Combine(workspace, "staging"));
+            var result = await StageBytesAsync(stager, [1, 2, 3]);
             using var staged = Assert.IsAssignableFrom<IStagedArchive>(result.StagedArchive);
             using var holder = new FileStream(
                 staged.Path,
@@ -674,10 +634,8 @@ public sealed class ArchiveStagerTests
             using var active = new FileStream(
                 Path.Combine(busy, ArchiveStager.ActiveLockName), FileMode.Create, FileAccess.ReadWrite, FileShare.None);
             await File.WriteAllBytesAsync(Path.Combine(busy, ArchiveStager.StagedFileName), [9]);
-            using var opened = OpenSource(workspace, [1]);
 
-            var result = await new ArchiveStager(root, maximumArchiveBytes: 1024)
-                .StageAsync(opened.PinnedSource!, CancellationToken.None);
+            var result = await StageBytesAsync(new ArchiveStager(root), [1]);
             using var staged = Assert.IsAssignableFrom<IStagedArchive>(result.StagedArchive);
 
             Assert.True(File.Exists(Path.Combine(busy, ArchiveStager.StagedFileName)));
@@ -697,10 +655,8 @@ public sealed class ArchiveStagerTests
             string archive = Path.Combine(stale, ArchiveStager.StagedFileName);
             await File.WriteAllBytesAsync(archive, [9]);
             using var holder = new FileStream(archive, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-            using var opened = OpenSource(workspace, [1]);
 
-            var result = await new ArchiveStager(root, maximumArchiveBytes: 1024)
-                .StageAsync(opened.PinnedSource!, CancellationToken.None);
+            var result = await StageBytesAsync(new ArchiveStager(root), [1]);
 
             Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
             Assert.Equal(ArchiveCleanupState.Failed, result.CleanupResult?.State);
@@ -716,8 +672,7 @@ public sealed class ArchiveStagerTests
         try
         {
             string root = Path.Combine(workspace, "staging");
-            using var opened = OpenSource(workspace, [4, 5, 6]);
-            var stager = new ArchiveStager(root, maximumArchiveBytes: 1024);
+            var stager = new ArchiveStager(root);
             string stalePath = Path.Combine(root, "stale");
             Directory.CreateDirectory(stalePath);
             await File.WriteAllTextAsync(
@@ -727,8 +682,7 @@ public sealed class ArchiveStagerTests
                 Path.Combine(stalePath, "partial"),
                 "partial");
 
-            var result = await stager.StageAsync(
-                opened.PinnedSource!, CancellationToken.None);
+            var result = await StageBytesAsync(stager, [4, 5, 6]);
             using var staged = Assert.IsAssignableFrom<IStagedArchive>(result.StagedArchive);
 
             Assert.Equal(ArchiveStageFailure.None, result.Failure);
@@ -754,11 +708,9 @@ public sealed class ArchiveStagerTests
             await File.WriteAllTextAsync(targetArchive, "preserve");
             string stalePath = Path.Combine(root, "stale-junction");
             PrivateSessionStorageTests.CreateJunction(stalePath, target);
-            using var opened = OpenSource(workspace, [4, 5, 6]);
-            var stager = new ArchiveStager(root, maximumArchiveBytes: 1024);
+            var stager = new ArchiveStager(root);
 
-            var result = await stager.StageAsync(
-                opened.PinnedSource!, CancellationToken.None);
+            var result = await StageBytesAsync(stager, [4, 5, 6]);
             using var staged = result.StagedArchive;
 
             Assert.Equal(ArchiveStageFailure.None, result.Failure);
@@ -782,11 +734,9 @@ public sealed class ArchiveStagerTests
             Directory.CreateDirectory(target);
             PrivateSessionStorageTests.CreateJunction(root, target);
             var before = new DirectoryInfo(target).GetAccessControl().GetSecurityDescriptorBinaryForm();
-            using var opened = OpenSource(workspace, [1, 2, 3]);
-            var stager = new ArchiveStager(root, maximumArchiveBytes: 1024);
+            var stager = new ArchiveStager(root);
 
-            var result = await stager.StageAsync(
-                opened.PinnedSource!, CancellationToken.None);
+            var result = await StageBytesAsync(stager, [1, 2, 3]);
             using var staged = result.StagedArchive;
 
             Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
@@ -809,16 +759,17 @@ public sealed class ArchiveStagerTests
             string operationPath = Path.Combine(workspace, "operation");
             Directory.CreateDirectory(target);
             PrivateSessionStorageTests.CreateJunction(operationPath, target);
-            using var opened = OpenSource(workspace, [1, 2, 3]);
-            var stager = new ArchiveStager(
-                Path.Combine(workspace, "staging"),
-                maximumArchiveBytes: 1024);
+            var wrote = false;
 
-            var result = await stager.StageIntoAsync(
-                opened.PinnedSource!, operationPath, CancellationToken.None);
+            var result = await ArchiveStager.StageWriteIntoAsync((_, _) =>
+            {
+                wrote = true;
+                return Task.FromResult(ArchiveStageFailure.None);
+            }, operationPath, CancellationToken.None);
             using var staged = result.StagedArchive;
 
             Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
+            Assert.False(wrote);
             Assert.Empty(Directory.EnumerateFileSystemEntries(target));
         }
         finally
@@ -833,17 +784,12 @@ public sealed class ArchiveStagerTests
         var workspace = NewWorkspace();
         try
         {
-            using var opened = OpenSource(workspace, [1, 2, 3]);
             var stager = new ArchiveStager(
                 Path.Combine(workspace, "staging"),
-                maximumArchiveBytes: 1024,
-                progress: null,
-                source => source.OpenReadStream(),
                 validatePrivateRoot: (_, _, _) =>
                     throw new IOException("Injected root validation failure."));
 
-            var result = await stager.StageAsync(
-                opened.PinnedSource!, CancellationToken.None);
+            var result = await StageBytesAsync(stager, [1, 2, 3]);
             using var staged = result.StagedArchive;
 
             Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
@@ -861,7 +807,6 @@ public sealed class ArchiveStagerTests
         var workspace = NewWorkspace();
         try
         {
-            using var opened = OpenSource(workspace, [1, 2, 3]);
             var directory = new DirectoryInfo(workspace);
             var security = directory.GetAccessControl();
             security.AddAccessRule(new FileSystemAccessRule(
@@ -871,12 +816,9 @@ public sealed class ArchiveStagerTests
                 PropagationFlags.None,
                 AccessControlType.Allow));
             directory.SetAccessControl(security);
-            var stager = new ArchiveStager(
-                Path.Combine(workspace, "staging"),
-                maximumArchiveBytes: 1024);
+            var stager = new ArchiveStager(Path.Combine(workspace, "staging"));
 
-            var result = await stager.StageAsync(
-                opened.PinnedSource!, CancellationToken.None);
+            var result = await StageBytesAsync(stager, [1, 2, 3]);
             using var staged = result.StagedArchive;
 
             Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
@@ -894,17 +836,12 @@ public sealed class ArchiveStagerTests
         var workspace = NewWorkspace();
         try
         {
-            using var opened = OpenSource(workspace, [1, 2, 3]);
             var stager = new ArchiveStager(
                 Path.Combine(workspace, "staging"),
-                maximumArchiveBytes: 1024,
-                progress: null,
-                source => source.OpenReadStream(),
                 createPrivateDirectory: (_, _) =>
                     throw new Win32Exception(5, "private native message"));
 
-            var result = await stager.StageAsync(
-                opened.PinnedSource!, CancellationToken.None);
+            var result = await StageBytesAsync(stager, [1, 2, 3]);
 
             Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
             Assert.Null(result.StagedArchive);
@@ -937,16 +874,6 @@ public sealed class ArchiveStagerTests
         });
         Assert.Contains(rules, rule => user.Equals(rule.IdentityReference));
         Assert.Contains(rules, rule => system.Equals(rule.IdentityReference));
-    }
-
-    private static ArchiveSourceHandle OpenSource(string workspace, byte[] content)
-    {
-        string sourcePath = Path.Combine(workspace, "source-" + Guid.NewGuid().ToString("N"));
-        File.WriteAllBytes(sourcePath, content);
-        var opened = ArchiveSourceHandle.Open(sourcePath);
-        Assert.Equal(ArchiveStageFailure.None, opened.Failure);
-        Assert.NotNull(opened.PinnedSource);
-        return opened;
     }
 
     internal static string NewWorkspace()
@@ -1030,64 +957,6 @@ public sealed class ArchiveStagerTests
         {
             throw new InvalidOperationException(
                 "Refusing to delete a path that is not a generated direct child of the temp directory.");
-        }
-    }
-
-    private sealed class ProgressCollector(List<ArchiveCopyProgress> samples)
-        : IProgress<ArchiveCopyProgress>
-    {
-        public void Report(ArchiveCopyProgress value) => samples.Add(value);
-    }
-
-    private sealed class CancelAfterFirstWrite(CancellationTokenSource cancellation)
-        : IProgress<ArchiveCopyProgress>
-    {
-        public void Report(ArchiveCopyProgress value)
-        {
-            if (value.BytesCopied > 0)
-                cancellation.Cancel();
-        }
-    }
-
-    private sealed class LengthMismatchStream(byte[] content) : Stream
-    {
-        private readonly MemoryStream inner = new(content, writable: false);
-
-        public override bool CanRead => inner.CanRead;
-        public override bool CanSeek => inner.CanSeek;
-        public override bool CanWrite => false;
-        public override long Length => inner.Length + 1;
-        public override long Position
-        {
-            get => inner.Position;
-            set => inner.Position = value;
-        }
-
-        public override int Read(byte[] buffer, int offset, int count) =>
-            inner.Read(buffer, offset, count);
-        public override ValueTask<int> ReadAsync(
-            Memory<byte> buffer,
-            CancellationToken cancellationToken = default) =>
-            inner.ReadAsync(buffer, cancellationToken);
-        public override long Seek(long offset, SeekOrigin origin) => inner.Seek(offset, origin);
-        public override void Flush() => inner.Flush();
-        public override void SetLength(long value) => throw new NotSupportedException();
-        public override void Write(byte[] buffer, int offset, int count) =>
-            throw new NotSupportedException();
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-                inner.Dispose();
-            base.Dispose(disposing);
-        }
-    }
-
-    private sealed class ThrowAfterFirstWrite : IProgress<ArchiveCopyProgress>
-    {
-        public void Report(ArchiveCopyProgress value)
-        {
-            if (value.BytesCopied > 0)
-                throw new InvalidOperationException("Progress failed.");
         }
     }
 }

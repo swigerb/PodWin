@@ -27,18 +27,14 @@ public sealed record PulledImageMatch(ImageSummary? Image, PulledImageProblem Pr
 /// <summary>
 /// Finds the image that a pull produced in a list that was read after it: the one row whose repository and tag are exactly the
 /// reference that was pulled, with a full digest for its ID. The Docker engine inside WSLc lists an image of Docker Hub in its
-/// short form (<c>nginx:alpine</c>) and any other registry in full, so both sides are first written the way Docker does it:
-/// the registry in front, <c>docker.io</c> for a name that has none, <c>library/</c> for an official image, and <c>latest</c>
-/// for a missing tag. After that the two have to be equal, character for character. A row of another registry, another
-/// repository or another tag is never taken, and neither is one of two rows that look the same.
+/// short form (<c>nginx:alpine</c>) and any other registry in full, so both sides are first written the way Docker does it
+/// (<see cref="ImageReferenceName.Full(string)"/>, the one place that knows the rules): the registry in front,
+/// <c>docker.io</c> for a name that has none, <c>library/</c> for an official image, and <c>latest</c> for a missing tag. After
+/// that the two have to be equal, character for character. A row of another registry, another repository or another tag is
+/// never taken, and neither is one of two rows that look the same.
 /// </summary>
 public static class PulledImageIdentity
 {
-    private const string dockerHub = "docker.io";
-    private const string legacyDockerHub = "index.docker.io";
-    private const string localhost = "localhost";
-    private const string officialPrefix = "library/";
-
     public static PulledImageMatch Find(string pulledReference, IReadOnlyList<ImageSummary> images)
     {
         ArgumentNullException.ThrowIfNull(pulledReference);
@@ -81,29 +77,6 @@ public static class PulledImageIdentity
         if (repository.Length == 0 || tag.Length == 0 || repository == "<none>" || tag == "<none>" ||
             tag.StartsWith("sha256:", StringComparison.Ordinal))
             return null;
-        return Normalize(repository) + ":" + tag;
-    }
-
-    // The rules of Docker's reference normalization, which WSLc follows: https://github.com/distribution/reference
-    private static string Normalize(string repository)
-    {
-        var slash = repository.IndexOf('/', StringComparison.Ordinal);
-        if (slash < 0)
-            return $"{dockerHub}/{officialPrefix}{repository}";
-
-        var domain = repository[..slash];
-        var path = repository[(slash + 1)..];
-        if (domain == legacyDockerHub)
-            domain = dockerHub;
-        else if (domain != localhost && domain.AsSpan().IndexOfAny('.', ':') < 0 && !domain.Any(char.IsUpper))
-        {
-            // The first part is not a registry. It is the first part of a path on Docker Hub.
-            domain = dockerHub;
-            path = repository;
-        }
-
-        if (domain == dockerHub && !path.Contains('/', StringComparison.Ordinal))
-            path = officialPrefix + path;
-        return $"{domain}/{path}";
+        return ImageReferenceName.Full(repository) + ":" + tag;
     }
 }

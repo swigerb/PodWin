@@ -4747,7 +4747,7 @@ ID: {1}
     <value>ローカル タグ付けを使用できません</value>
   </data>
   <data name="ImageTagUnavailableReason" xml:space="preserve">
-    <value>タグ付けには、現在実行中の PodWin セッションと、検証済みアダプターが必要です。運用環境の WSLc タグ付けルートは検証されていません。</value>
+    <value>タグを追加するには、実行中の PodWin セッションが必要です。先にそのセッションに切り替えてください。</value>
   </data>
   <data name="ImageTagSourceLabel.Text" xml:space="preserve">
     <value>ソース イメージ ID</value>
@@ -4806,6 +4806,20 @@ ID: {1}
   <data name="ImageTagNotStarted" xml:space="preserve">
     <value>タグ付けは開始されていません。操作を開始できなかったため、何も送信も変更もされていません。</value>
   </data>
+  <data name="ImageTagOwnerBusy" xml:space="preserve">
+    <value>タグ付けは開始されていません。セッションは別の操作を実行中のため、何も送信も変更もされていません。完了してからもう一度お試しください。</value>
+  </data>
+  <data name="ImageTagStepEditTitle" xml:space="preserve"><value>ローカル タグを追加</value></data>
+  <data name="ImageTagReviewButton" xml:space="preserve"><value>タグを確認…</value></data>
+  <data name="ImageTagBack" xml:space="preserve"><value>戻る</value></data>
+  <data name="ImageTagHeldByAnother" xml:space="preserve"><value>{0} は既にイメージ {1} ({2}) を指しています。別のタグを選んでください。</value></data>
+  <data name="ImageTagHeldByAnotherUnnamed" xml:space="preserve"><value>{0} は既に別のイメージ ({1}) を指しています。別のタグを選んでください。</value></data>
+  <data name="ImageTagTitleAdded" xml:space="preserve"><value>タグを追加しました</value></data>
+  <data name="ImageTagResultAdded" xml:space="preserve"><value>{0} がイメージ {1} を指すようになりました。他のタグは保持されます。</value></data>
+  <data name="ImageTagTitleAlreadyTagged" xml:space="preserve"><value>既にタグ付け済みです</value></data>
+  <data name="ImageTagResultAlreadyTagged" xml:space="preserve"><value>{0} は既にこのイメージを指しています。何も変更されていません。</value></data>
+  <data name="ImageTagTitleNotAdded" xml:space="preserve"><value>タグを追加できませんでした</value></data>
+  <data name="ImageTagListedAs" xml:space="preserve"><value>WSLc では、この名前は {0} と表示されます。</value></data>
   <data name="ImagesActionIdCopied" xml:space="preserve">
     <value>イメージ ID をコピーしました。クリップボードの履歴には残らず、他のデバイスにも同期されません。</value>
   </data>
@@ -7937,14 +7951,16 @@ ID: {1}
   <data name="ImageLoadRefusedStale" xml:space="preserve"><value>確認後にファイルまたはセッションが変更されました。何も読み込まれていません。</value></data>
   <data name="ImageLoadUnavailable" xml:space="preserve"><value>このセッションではイメージ アーカイブを読み込めません。</value></data>
   <data name="ImageLoadTooLarge" xml:space="preserve"><value>アーカイブが 16 GiB の上限を超えています。何も読み込まれていません。</value></data>
-  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>ローカル ドライブ上の空でない .tar ファイルを選択してください。ネットワーク パスとリンクはサポートされていません。</value></data>
-  <data name="ImageLoadUnsupportedFormat" xml:space="preserve"><value>アーカイブが破損しているか、形式がサポートされていません。ユーザー ガイドに記載のフラットな .tar 形式を使用してください。Linux/amd64 イメージ、タグ、非圧縮レイヤーが 1 つずつ必要です。</value></data>
+  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>ローカル ドライブ上の空でない .tar、.tar.gz、または .tgz ファイルを選択してください。ネットワーク パスとリンクはサポートされていません。</value></data>
+  <data name="ImageLoadUnsupportedFormat" xml:space="preserve"><value>PodWin はこのアーカイブを読み込めません。PodWin が読み取れるのは、Linux イメージを 1 つ含む .tar、.tar.gz、または .tgz ファイルです。読み取れるレイアウトについては、ユーザー ガイドを参照してください。</value></data>
   <data name="ImageLoadSourceUnreadable" xml:space="preserve"><value>PodWin はこのファイルを読み取れませんでした。ファイルが存在し、使用中ではなく、開く権限があることを確認してください。</value></data>
   <data name="ImageLoadCleanupFailed" xml:space="preserve"><value>PodWin はアーカイブの一時コピーを削除できませんでした。コピーは PodWin のプライベート キャッシュ フォルダーにあり、手動で削除できます。</value></data>
   <data name="ImagesStaleAfterLoad" xml:space="preserve"><value>イメージの読み込みにより、このインベントリが変更された可能性があります。最新のイメージを表示するには更新してください。</value></data>
   <data name="ContainersStaleSnapshotAfterLoad" xml:space="preserve"><value>イメージの読み込みにより、このインベントリが変更された可能性があります。最終確認時 ({0}) のスナップショットを表示しています。更新して現在のコンテナーの状態を確認してください。</value></data>
   <data name="ShellSnapshotStaleAfterLoad" xml:space="preserve"><value>前回取得したスナップショット: {0:g}。イメージの読み込みによる変更を反映するには、表示を更新してください。</value></data>
+  <data name="ImageLoadProgressChecking" xml:space="preserve"><value>アーカイブを確認中… {0} 読み取り済み</value></data>
   <data name="ImageLoadProgressCopying" xml:space="preserve"><value>アーカイブを準備中… {0} コピー済み</value></data>
+  <data name="ImageLoadProgressVerifying" xml:space="preserve"><value>コピーを確認中… {0} 読み取り済み</value></data>
   <data name="ImageLoadProgressLoading" xml:space="preserve"><value>イメージをセッションに読み込み中…</value></data>
   <data name="InventoryRowMore" xml:space="preserve"><value>{0} の詳細情報</value><comment>Name of the button that opens a stacked image, network or volume row to show its other fields. {0} is the item's name. UI Automation reports expanded or collapsed separately.</comment></data>
   <data name="OutcomeBar.AutomationProperties.Name" xml:space="preserve"><value>操作の結果</value></data>
@@ -7966,6 +7982,83 @@ ID: {1}
   <data name="ImageLoadCanceledTitle" xml:space="preserve"><value>読み込みをキャンセルしました</value></data>
   <data name="ImageLoadNothingLoaded" xml:space="preserve"><value>何も読み込まれていません。</value></data>
   <data name="ImageLoadCopyFailed" xml:space="preserve"><value>PodWin はアーカイブをコピーできませんでした。この PC の空き領域を確認してください。何も読み込まれていません。</value></data>
+  <data name="ImageLoadNotEnoughSpace" xml:space="preserve"><value>このアーカイブを読み込むための空きディスク領域が足りません。空き領域を増やしてから、もう一度お試しください。何も読み込まれていません。</value></data>
+  <data name="ImageLoadNotEnoughSpaceDrive" xml:space="preserve"><value>{0} には {1} の空き領域が必要ですが、空きは {2} です。</value></data>
+  <data name="ImageLoadSpaceUnknown" xml:space="preserve"><value>PodWin は空きディスク領域を確認できませんでした。何も読み込まれていません。</value></data>
+  <data name="ImageLoadDialogTitle" xml:space="preserve"><value>イメージ アーカイブの読み込み</value></data>
+  <data name="ImageLoadDialogChooseNote" xml:space="preserve"><value>「ファイルを確認」を選択するまで、PodWin はこのファイルを読み取りません。まだ何もコピーも読み込みもされていません。</value></data>
+  <data name="ImageLoadCheckButton" xml:space="preserve"><value>ファイルを確認</value></data>
+  <data name="ImageLoadStopButton" xml:space="preserve"><value>停止</value></data>
+  <data name="ImageLoadChooseAnotherButton" xml:space="preserve"><value>別のファイルを選択</value></data>
+  <data name="ImageLoadDialogStopping" xml:space="preserve"><value>停止しています…</value></data>
+  <data name="ImageLoadDialogStopped" xml:space="preserve"><value>確認を停止しました。何も読み込まれていません。</value></data>
+  <data name="ImageLoadDialogChecked" xml:space="preserve"><value>アーカイブを確認しました。読み込む前に内容を確認してください。</value></data>
+  <data name="ImageLoadFileChanged" xml:space="preserve"><value>選択後にファイルが変更されました。もう一度選択してください。何も読み込まれていません。</value></data>
+  <data name="ImageLoadDialogScroll.AutomationProperties.Name" xml:space="preserve"><value>アーカイブの詳細</value></data>
+  <data name="ImageLoadCheckProgress.AutomationProperties.Name" xml:space="preserve"><value>アーカイブ確認の進行状況</value></data>
+  <data name="ImageLoadRowFile" xml:space="preserve"><value>ファイル</value></data>
+  <data name="ImageLoadRowSize" xml:space="preserve"><value>サイズ</value></data>
+  <data name="ImageLoadRowSession" xml:space="preserve"><value>セッション</value></data>
+  <data name="ImageLoadFactFormat" xml:space="preserve"><value>形式</value></data>
+  <data name="ImageLoadFactTags" xml:space="preserve"><value>タグ</value></data>
+  <data name="ImageLoadFactSystem" xml:space="preserve"><value>システム</value></data>
+  <data name="ImageLoadFactLayers" xml:space="preserve"><value>レイヤー</value></data>
+  <data name="ImageLoadFactUnpacked" xml:space="preserve"><value>展開後のサイズ</value></data>
+  <data name="ImageLoadFactSpace" xml:space="preserve"><value>ディスク領域</value></data>
+  <data name="ImageLoadFactSpaceUnknown" xml:space="preserve"><value>不明</value></data>
+  <data name="ImageLoadFormatFlat" xml:space="preserve"><value>フラット レイアウト</value></data>
+  <data name="ImageLoadFormatDockerBlobs" xml:space="preserve"><value>blobs フォルダーのあるレイアウト</value></data>
+  <data name="ImageLoadFormatDockerLegacy" xml:space="preserve"><value>構成ファイルのあるレイアウト</value></data>
+  <data name="ImageLoadFormatOciLayout" xml:space="preserve"><value>OCI レイアウト</value></data>
+  <data name="ImageLoadCompressionArchive" xml:space="preserve"><value>gzip で圧縮されたファイル</value></data>
+  <data name="ImageLoadCompressionLayers" xml:space="preserve"><value>gzip で圧縮されたレイヤー</value></data>
+  <data name="ImageLoadArchitectureOther" xml:space="preserve"><value>このイメージは {0} 用です。PodWin は保存できますが、この PC では実行できません。</value></data>
+  <data name="ImageLoadArchitectureUnknown" xml:space="preserve"><value>このイメージがこの PC で実行できるかどうか、PodWin には判断できません。</value></data>
+  <data name="ImageLoadTagMoves" xml:space="preserve"><value>{0} は読み込んだイメージを指すようになります。</value></data>
+  <data name="ImageLoadRefusalInLayer" xml:space="preserve"><value>レイヤー {0}: {1}</value></data>
+  <data name="ImageLoadRefusalNotAnArchive" xml:space="preserve"><value>このファイルは tar アーカイブでも gzip ファイルでもありません。</value></data>
+  <data name="ImageLoadRefusalUnsupportedCompression" xml:space="preserve"><value>このアーカイブは {0} で圧縮されています。PodWin が読み取れるのは gzip のみです。圧縮なし、または gzip でイメージをもう一度保存してください。</value></data>
+  <data name="ImageLoadRefusalGzipDamaged" xml:space="preserve"><value>gzip データが破損しているか、途中で終わっています。イメージをもう一度保存してください。</value></data>
+  <data name="ImageLoadRefusalGzipTrailingData" xml:space="preserve"><value>gzip データの終了後に余分なデータがあります。イメージをもう一度保存してください。</value></data>
+  <data name="ImageLoadRefusalGzipSeveralMembers" xml:space="preserve"><value>ファイルに複数の gzip ストリームが含まれており、PodWin が読み取れるのは 1 つだけです。イメージをもう一度保存してください。</value></data>
+  <data name="ImageLoadRefusalExpansionTooLarge" xml:space="preserve"><value>ファイルが元のサイズの {0} 倍を超えて展開されます。これは PodWin が受け入れる上限を超えています。</value></data>
+  <data name="ImageLoadRefusalTarDamaged" xml:space="preserve"><value>tar アーカイブが破損しています。イメージをもう一度保存してください。</value></data>
+  <data name="ImageLoadRefusalTarTruncated" xml:space="preserve"><value>アーカイブがファイルの途中で終わっているため、不完全な可能性があります。イメージをもう一度保存してください。</value></data>
+  <data name="ImageLoadRefusalTarNoEndMarker" xml:space="preserve"><value>tar アーカイブが正しく終了していないため、不完全な可能性があります。イメージをもう一度保存してください。</value></data>
+  <data name="ImageLoadRefusalTarTrailingData" xml:space="preserve"><value>tar アーカイブの終了後に余分なデータがあります。イメージをもう一度保存してください。</value></data>
+  <data name="ImageLoadRefusalExtensionRecordTooLarge" xml:space="preserve"><value>アーカイブに、PodWin が受け入れる上限より大きい拡張レコードが含まれています。</value></data>
+  <data name="ImageLoadRefusalTooManyMembers" xml:space="preserve"><value>アーカイブに {0} 個を超えるファイルが含まれています。これは PodWin が受け入れる上限を超えています。</value></data>
+  <data name="ImageLoadRefusalUnsafeName" xml:space="preserve"><value>アーカイブ内のファイル名が安全ではありません。絶対パスである、アーカイブの外に出る、または無効な名前です。PodWin は読み込みません。</value></data>
+  <data name="ImageLoadRefusalDuplicateName" xml:space="preserve"><value>アーカイブ内の 2 つのファイルが同じ名前です。大文字と小文字だけが異なる名前も同じと見なされます。</value></data>
+  <data name="ImageLoadRefusalMemberTextTooLarge" xml:space="preserve"><value>アーカイブ内のファイル名の合計が、PodWin が受け入れる上限を超えています。</value></data>
+  <data name="ImageLoadRefusalUnsupportedMemberType" xml:space="preserve"><value>アーカイブに、イメージ アーカイブには含まれない種類のファイル (デバイスやパイプなど) が含まれています。</value></data>
+  <data name="ImageLoadRefusalLinkNotAllowed" xml:space="preserve"><value>アーカイブ内のイメージ ファイルがリンクです。PodWin が受け入れるのは通常のファイルのみです。</value></data>
+  <data name="ImageLoadRefusalLinkOutsideArchive" xml:space="preserve"><value>アーカイブ内のリンクが、アーカイブの外、存在しないファイル、または別のリンクを指しています。</value></data>
+  <data name="ImageLoadRefusalNotAnImageArchive" xml:space="preserve"><value>これはイメージ アーカイブではありません。manifest.json も OCI レイアウトもありません。イメージを .tar ファイルとして保存して、もう一度お試しください。</value></data>
+  <data name="ImageLoadRefusalRootFilesystemExport" xml:space="preserve"><value>このアーカイブにはイメージではなく、ルート ファイル システム全体が含まれています。PodWin はイメージ アーカイブのみを読み込みます。</value></data>
+  <data name="ImageLoadRefusalUnsupportedLayout" xml:space="preserve"><value>アーカイブ内のファイルが、PodWin が読み取れるレイアウトの名前になっていません。PodWin が読み取れるレイアウトについては、ユーザー ガイドを参照してください。</value></data>
+  <data name="ImageLoadRefusalManifestInvalid" xml:space="preserve"><value>アーカイブ内のイメージ マニフェストが無効です。</value></data>
+  <data name="ImageLoadRefusalConfigInvalid" xml:space="preserve"><value>アーカイブ内のイメージ構成が無効です。</value></data>
+  <data name="ImageLoadRefusalJsonTooLarge" xml:space="preserve"><value>アーカイブ内の JSON ファイルが、PodWin が受け入れる上限より大きくなっています。</value></data>
+  <data name="ImageLoadRefusalSeveralImages" xml:space="preserve"><value>アーカイブに複数のイメージが含まれています。PodWin は一度に 1 つのイメージを読み込みます。目的のイメージだけを単独で保存してください。</value></data>
+  <data name="ImageLoadRefusalNoImageName" xml:space="preserve"><value>アーカイブ内のイメージに名前がありません。名前とタグを付けて保存してください。</value></data>
+  <data name="ImageLoadRefusalInvalidTag" xml:space="preserve"><value>イメージのタグが、有効なイメージ名ではありません。</value></data>
+  <data name="ImageLoadRefusalTooManyTags" xml:space="preserve"><value>イメージに {0} 個を超えるタグがあります。これは PodWin が受け入れる上限を超えています。</value></data>
+  <data name="ImageLoadRefusalMissingMember" xml:space="preserve"><value>マニフェストに記載されたファイルがアーカイブにないため、アーカイブが不完全な可能性があります。</value></data>
+  <data name="ImageLoadRefusalHashMismatch" xml:space="preserve"><value>アーカイブ内のファイルがハッシュまたはサイズと一致しないため、アーカイブが破損している可能性があります。</value></data>
+  <data name="ImageLoadRefusalDiffIdMismatch" xml:space="preserve"><value>レイヤーがイメージ構成の記載と一致しないため、アーカイブが破損している可能性があります。</value></data>
+  <data name="ImageLoadRefusalLayerCountMismatch" xml:space="preserve"><value>レイヤーの数がイメージ構成と一致しません。</value></data>
+  <data name="ImageLoadRefusalForeignLayer" xml:space="preserve"><value>このイメージのレイヤーがアーカイブになく、URL から取得されることになります。PodWin はこれを読み込みません。</value></data>
+  <data name="ImageLoadRefusalWindowsImage" xml:space="preserve"><value>これは Windows イメージです。WSLc が実行できるのは Linux イメージのみです。</value></data>
+  <data name="ImageLoadRefusalUnsupportedSystem" xml:space="preserve"><value>このイメージは Linux 用ではありません。WSLc が実行できるのは Linux イメージのみです。</value></data>
+  <data name="ImageLoadRefusalNoPlatformForThisPc" xml:space="preserve"><value>アーカイブには {0} 用のイメージが含まれていますが、この PC 用のものはありません。この PC のプラットフォーム用のイメージを保存してください。</value></data>
+  <data name="ImageLoadRefusalFileTooLarge" xml:space="preserve"><value>ファイルが {0} を超えています。これは PodWin が受け入れる上限を超えています。</value></data>
+  <data name="ImageLoadRefusalUnpackedTooLarge" xml:space="preserve"><value>すべてのレイヤーを展開した合計が {0} を超えています。これは PodWin が受け入れる上限を超えています。</value></data>
+  <data name="ImageLoadRefusalLayerTooLarge" xml:space="preserve"><value>1 つのレイヤーを展開すると {0} を超えます。これは PodWin が受け入れる上限を超えています。</value></data>
+  <data name="ImageLoadRefusalTooManyLayers" xml:space="preserve"><value>イメージのレイヤーが {0} 個を超えています。これは PodWin が受け入れる上限を超えています。</value></data>
+  <data name="ImageLoadRefusalTooManyEntries" xml:space="preserve"><value>すべてのレイヤーを合わせると {0} 個を超えるファイルが含まれています。これは PodWin が受け入れる上限を超えています。</value></data>
+  <data name="ImageLoadRefusalSeveralPlatformsTooLarge" xml:space="preserve"><value>アーカイブに複数のプラットフォーム用のイメージが含まれており、合計が PodWin の受け入れる上限を超えています。この PC のプラットフォーム用のイメージだけを保存してください。</value></data>
+  <data name="ImageLoadRefusalSourceChanged" xml:space="preserve"><value>PodWin がコピーしている間にファイルが変更されました。何も読み込まれていません。ファイルをもう一度確認してください。</value></data>
   <data name="ImagePullOutcomeFailedTitle" xml:space="preserve"><value>イメージをプルできませんでした</value></data>
   <data name="ImagePullFailed" xml:space="preserve"><value>イメージ名とタグ、ネットワーク接続、ディスクの空き領域を確認してください。プライベート レジストリにはまだ対応していません。一部のレイヤーが残っている可能性があります。</value></data>
   <data name="ContainersStartFailed" xml:space="preserve"><value>コンテナーを開始できませんでした</value></data>

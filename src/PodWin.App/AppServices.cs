@@ -16,7 +16,8 @@ internal static partial class AppServices
 #if PODWIN_UI_SMOKE
         true;
 #else
-        false;
+        ImageTagQualification.IsHostQualified(
+            HostArchitecture.Current(), Environment.OSVersion.Version.Build, WslcSdk.PackageVersion);
 #endif
     private static bool SupportsContainerRun => true;
     private static bool SupportsImageLoad =>
