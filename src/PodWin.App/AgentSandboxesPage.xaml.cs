@@ -3,6 +3,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using PodWin.App.Controls;
@@ -18,6 +19,7 @@ public sealed partial class AgentSandboxesPage : Page
         new("ms-appx:///Styles/CriticalButtonResources.xaml", UriKind.Absolute);
     private ShellPages pages = null!;
     private readonly FocusRestoration retainedFocus = new();
+    private ScrollReveal? retainedReveal;
     public AgentSandboxesViewModel ViewModel { get; private set; } = null!;
     public AgentSandboxesPage()
     {
@@ -291,6 +293,27 @@ public sealed partial class AgentSandboxesPage : Page
                     : id == Guid.Empty && RetainedStorageRemoveSelected.IsEnabled ? RetainedStorageRemoveSelected
                     : RetainedStorageRefresh;
             FocusRestorer.Restore(retainedFocus, target);
+            RevealRetainedProblem(target);
+        });
+    }
+
+    // The focus goes back to the button of the sandbox, and the page scrolls there. The notice above the list says what went wrong
+    // and what is still in the folder, so in a small window it was out of sight. The button is shown with it when both fit. A
+    // person who moves the focus on has taken over.
+    private void RevealRetainedProblem(Control target)
+    {
+        if (ViewModel.RetainedStorage is not { NoticeKind: RetainedStorageNoticeKind.Warning or RetainedStorageNoticeKind.Error })
+            return;
+        retainedReveal ??= new ScrollReveal(this, AgentSandboxesViewport);
+        retainedReveal.Show(() =>
+        {
+            if (XamlRoot is null || !RetainedNotice.IsOpen)
+                return null;
+            var focus = FocusManager.GetFocusedElement(XamlRoot);
+            return new ScrollReveal.Target(
+                RetainedNotice, target,
+                () => XamlRoot is not null && RetainedNotice.IsOpen &&
+                    ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), focus));
         });
     }
 
@@ -341,6 +364,7 @@ public sealed partial class AgentSandboxesPage : Page
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         retainedFocus.Cancel();
+        retainedReveal?.Stop();
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
         ViewModel.OpenResultChanged -= LastAction_OpenResultChanged;
         ViewModel.OpenEarlierConfigurationsChanged -= EarlierConfigurations_OpenChanged;

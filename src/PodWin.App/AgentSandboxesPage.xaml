@@ -5,7 +5,7 @@
       xmlns:controls="using:PodWin.App.Controls"
       xmlns:local="using:PodWin.App"
       Style="{StaticResource PodWinPageStyle}">
-    <ScrollViewer HorizontalContentAlignment="Stretch"
+    <ScrollViewer x:Name="AgentSandboxesViewport" HorizontalContentAlignment="Stretch"
                   HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
                   VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
         <Grid HorizontalAlignment="Stretch">

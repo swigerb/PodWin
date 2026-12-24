@@ -679,6 +679,13 @@ function Assert-RetainedStorageJourney {
         & $fail 'RetainedStoragePartialStatusFailed;' "B status was '$statusBText'."
     }
     Assert-FocusedId "RetainedSandboxRemove_$($ids.B)" 'B Remove focus after partial removal'
+    # The focus takes the page to the card of B, and the notice above the list says what is still there. It has to stay in sight:
+    # on ARM64 the page had scrolled it away before this script read it (hosted run 51539311766). The page corrects its place for
+    # a moment, so it is read again after that.
+    Start-Sleep -Milliseconds 1700
+    $null = Wait-ForUi {
+        InfoBar-Message 'AgentSandboxesRetainedNotice' $partial
+    } 'partial retained removal notice still in sight after the focus went back to B'
     Assert-Calls 0 $partialTrace
     Write-Host 'PASS: retained B reported verified 512 KB removed, 4.00 KB remaining, and stayed Partially removed.'
     Write-Host "PASS: retained storage finished with the exact fake dispatch and no other runtime trace: $partialTrace"
