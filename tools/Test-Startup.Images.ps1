@@ -17,12 +17,17 @@
 # Where the Images page split its height between the controls and the list. The smoke build reports it on the page
 # (ImagesPage.PublishSplit): the cap that the controls got, the cap that they get at this height with no result open, the
 # page's height, what the list keeps (one whole stacked row and its gap, and half of that), and whether a result is open.
+# It also says what the viewer of the controls measured for itself: its own height, the height of what it shows, its
+# content, where it is scrolled, and for each parent up to the page its type, height, clip and how far the viewer reaches
+# past it (Format-OutcomePageSplit prints them for a failed run).
 function Get-ImagesSplit {
     try {
         $page = By-Id 'ImagesPageReady'
         if (-not $page) { return }
-        $match = [regex]::Match([string] $page.Current.ItemStatus,
-            '^NativeSmokeImagesSplit;Cap=(?<Cap>[0-9.]+|Infinity);Usual=(?<Usual>[0-9.]+);Host=(?<Host>[0-9.]+);Room=(?<Room>[0-9.]+);Floor=(?<Floor>[0-9.]+);Result=(?<Result>open|closed)$',
+        $number = '[-+0-9.eE]+'
+        $viewer = '(?:;Viewer=(?<Viewer>{0});Port=(?<Port>{0});Extent=(?<Extent>{0});Offset=(?<Offset>{0});Clips=(?<Clips>[^;]*))?' -f $number
+        $pattern = '^NativeSmokeImagesSplit;Cap=(?<Cap>[0-9.]+|Infinity);Usual=(?<Usual>[0-9.]+);Host=(?<Host>[0-9.]+);Room=(?<Room>[0-9.]+);Floor=(?<Floor>[0-9.]+);Result=(?<Result>open|closed)' + $viewer + '$'
+        $match = [regex]::Match([string] $page.Current.ItemStatus, $pattern,
             [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
         if (-not $match.Success) { return }
         $invariant = [Globalization.CultureInfo]::InvariantCulture
@@ -34,6 +39,15 @@ function Get-ImagesSplit {
             Room = [double]::Parse($match.Groups['Room'].Value, $invariant)
             Floor = [double]::Parse($match.Groups['Floor'].Value, $invariant)
             ResultOpen = $match.Groups['Result'].Value -ceq 'open'
+            Viewer = if ($match.Groups['Viewer'].Success) {
+                [pscustomobject]@{
+                    Actual = [double]::Parse($match.Groups['Viewer'].Value, $invariant)
+                    Port = [double]::Parse($match.Groups['Port'].Value, $invariant)
+                    Extent = [double]::Parse($match.Groups['Extent'].Value, $invariant)
+                    Offset = [double]::Parse($match.Groups['Offset'].Value, $invariant)
+                    Clips = $match.Groups['Clips'].Value
+                }
+            } else { $null }
         }
     }
     catch {

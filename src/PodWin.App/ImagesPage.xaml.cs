@@ -145,15 +145,56 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
     // For the smoke harness: where the page split its height between the controls and the list. Cap is what the controls
     // got, Usual what they get with no result open at this height, and Result whether one is open. After a result has
     // closed the two have to be the same. Room is one whole stacked row with the gap above it, and Floor half of that: what
-    // the list keeps, by the rule on ImagesVerticalBudget.
+    // the list keeps, by the rule on ImagesVerticalBudget. Viewer, Port, Extent and Offset are what the viewer of the controls
+    // measured for itself: its own height, the height of what it shows, its content and where it is scrolled. Clips says
+    // for each parent up to the page its type, its height, the height of its Clip and how far the bottom of the viewer
+    // reaches past it. A run that fails prints them, so that it says whether the viewer is laid out taller than what shows.
     private void PublishSplit()
     {
+        if (!viewerWatched)
+        {
+            viewerWatched = true;
+            ImagesControlsViewport.SizeChanged += (_, _) => PublishSplit();
+            ImagesControlsViewport.ViewChanged += (_, args) =>
+            {
+                if (!args.IsIntermediate)
+                    PublishSplit();
+            };
+        }
         var usual = ImagesVerticalBudget.ControlCap(ImagesLayout.ActualHeight, uiSettings.TextScaleFactor, rows.IsStacked);
         var room = ImagesVerticalBudget.ListRoom(uiSettings.TextScaleFactor, rows.IsStacked);
         var floor = ImagesVerticalBudget.ListRoomAtFloor(uiSettings.TextScaleFactor, rows.IsStacked);
         var result = ImagesOutcomeBar.Visibility == Visibility.Visible ? "open" : "closed";
         AutomationProperties.SetItemStatus(ImagesLayout, FormattableString.Invariant(
-            $"NativeSmokeImagesSplit;Cap={ImagesControlsViewport.MaxHeight};Usual={usual};Host={ImagesLayout.ActualHeight};Room={room};Floor={floor};Result={result}"));
+            $"NativeSmokeImagesSplit;Cap={ImagesControlsViewport.MaxHeight};Usual={usual};Host={ImagesLayout.ActualHeight};Room={room};Floor={floor};Result={result};Viewer={ImagesControlsViewport.ActualHeight};Port={ImagesControlsViewport.ViewportHeight};Extent={ImagesControlsViewport.ExtentHeight};Offset={ImagesControlsViewport.VerticalOffset};Clips={ViewerClips()}"));
+    }
+
+    private bool viewerWatched;
+
+    private string ViewerClips()
+    {
+        try
+        {
+            var clips = new List<string>();
+            for (var node = VisualTreeHelper.GetParent(ImagesControlsViewport); node is not null; node = VisualTreeHelper.GetParent(node))
+            {
+                if (node is not FrameworkElement parent)
+                    continue;
+                var past = ImagesControlsViewport.TransformToVisual(parent)
+                    .TransformPoint(new Windows.Foundation.Point(0, ImagesControlsViewport.ActualHeight)).Y - parent.ActualHeight;
+                var clip = parent.Clip is { } geometry
+                    ? geometry.Rect.Height.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)
+                    : "none";
+                clips.Add(FormattableString.Invariant($"{parent.GetType().Name}:{parent.ActualHeight:0.#}:{clip}:{past:0.#}"));
+                if (parent is Page)
+                    break;
+            }
+            return string.Join('|', clips);
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            return "unknown";
+        }
     }
 #endif
 

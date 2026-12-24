@@ -955,6 +955,14 @@ controls up to the search box afterwards must not be pulled back by the next cha
 of room. It stops listening when the result closes, when the person took over, and
 when the bar leaves the window.
 
+When the framing of the Images result times out or fails, the run prints what the
+page measured for itself, next to the readings of UI Automation: the height of the
+viewer of the controls, the height of what it shows, its content, where it is
+scrolled, and for each parent up to the page its height, the height of its clip, and
+how far the bottom of the viewer reaches past it (``Split=[... Viewer=[...]]``,
+reported by ImagesPage.PublishSplit in the smoke build). The numbers of UI Automation
+and the page's own can differ, and the failure shows both.
+
 The header of an inventory list copies the widths of its columns from the first row
 that shows columns. A stacked row doesn't lay out its columns, and a row that was
 switched to columns a moment ago hasn't laid them out yet: such a row can report an
