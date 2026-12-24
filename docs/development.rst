@@ -83,8 +83,10 @@ when unknown; the evaluator performs no probes or SDK compatibility negotiation.
 This allowlist does not replace the SDK's runtime negotiation or prove runtime health.
 JSON stats/events use CLI; GPU, VHD volumes, environment creation,
 pull, container create/start/stop/delete, and non-TTY process APIs use the SDK owner.
-Restart policies, HostLoopback, SDK network inventory, SDK TTY, and the unimplemented
-external Terminal integration are unavailable; there is no route substitution.
+Restart policies, HostLoopback, SDK network inventory, and SDK TTY are unavailable; there is
+no route substitution. External Terminal (Open shell) uses the CLI route when the WSLc client and
+the installed runtime are both 3.1.0 or later (``ShellQualification``); a newer version never
+turns it off.
 Windows build 22621 is the Direct app and code-policy floor, not a verified SDK
 minimum. The Store manifest requires Windows 11 24H2 (build 26100). Store
 packaged SDK activation and PodWin-owned sessions are qualified on Windows 11
@@ -458,6 +460,27 @@ It rejects ``-Maximize``.
 ``-ContainerRun`` launches ``--native-smoke-container-run`` (NativeSmoke build only). The fixture reports WSLc 3.1.1 as the client and the installed runtime, so that a restart policy is available, and fakes what the Run form reads from this PC: the folders ``C:\SmokeData`` (a plain folder), ``C:\SmokeMissing``, ``C:\SmokeLink``, ``C:\SMOKED~1`` (a short name that the fixture says is ``C:\SmokeData``) and ``C:\SmokeUnplaced`` (a folder that Windows can't place), a folder picker that returns ``C:\SmokeData``, one host port in use (8090) and one that Windows doesn't let PodWin use (8091), the ``smoke-volume`` volume, and an in-memory preset store. The harness creates and connects the PodWin-owned session, then runs the Run journey against ten synthetic images. For each it checks the exact-target review, that Esc and Cancel change nothing, and the honest outcome with its text, container ID and link. It then fills in one form with every group, in this order. A new form shows every group closed, and **Add a volume** is off with its note until the Volumes list was read, so the harness closes the form, refreshes Volumes and opens the form again. **More ports** needs the first port, and refuses a host port that another program uses and one that Windows doesn't let PodWin use, each with its own message, the second with its number. It also adds and removes port rows to prove where the keyboard goes: after **Add a port** into the new row's host port and never to its **Remove** button, and after a removal into the row that took its place, else the row before it, else back to **Add a port**. The same focus check follows **Add an environment value**, **Add a folder** and **Add a volume**. **Environment values** refuses a name that starts with a digit and, when the value box keeps the character, a value with Ctrl+Z (U+001A), then takes a plain value and a value whose name makes it start hidden, which the harness types into the password box with the keyboard after it has the focus. **Folders and volumes** takes the picker's folder, which starts read-only, refuses a folder that does not exist and a folder that Windows can't place, then takes the short name of the picker's folder, which the review must show as the real path, as a read-write folder, and the volume. **Advanced** refuses a relative working directory and takes the restart policy Always. **Presets** saves the form, and the result of saving comes into view. Applying that preset in the same form must empty the hidden value and name it next to **Review** until it is typed again. Each refusal is checked in three places: the message beside the field, the same words next to **Review**, and **Review** off; fixing the field clears all three. The harness works in the form like a person: it scrolls the fields and buttons of the rows into view before it uses them, and it gives a number box the keyboard through the text box inside it, because the number box itself can't take the focus. The review must list every group, name the hidden value without showing it, and carry the write warning, the restart note and the command line note, and the Run then goes to the fixture. After the hidden value is typed, in the review and after the Run, the harness reads every UI Automation name, id, help text, status and text value of the window, and fails if the hidden value is in one of them. It never prints that value. A second form applies the saved preset, which leaves the hidden value out, so **Review** stays off with a message that names the value until it is typed again, and the review is canceled with no dispatch. Last, at the 900 x 640 minimum window, with every group open and the form scrolled to its end, the reason why **Review** is off, **Review** and **Cancel** must be on screen, because they are outside the part of the form that scrolls. It rejects ``-Maximize``. Run it in the VM once at 100 percent text and once with ``-ExpectTextScale 2``, and once with ``-ExpectHighContrast``. It proves the form, the review and the fixture's Run, not the WSLc command line route, a real volume, a real folder picker, a real port list or a real reserved range. Those need a real PC.
 
 ``-PullAndRun`` launches ``--native-smoke-pull-and-run`` (NativeSmoke build only). The fixture reports WSLc 3.1.1, fakes what the Run form reads from this PC as ``-ContainerRun`` does (here only port 8080 is in use), and answers the pull and the lists of the owned session for nine starters of the shipped catalog that each end in their own way: NGINX runs, Caddy exits at once, Apache is created and can't start, Prometheus can't be pulled, the pull of MongoDB ends without an answer (the image is in the list, so a flow that went on would open step 2), Redis is pulled and the next list read fails once, Valkey is pulled and is not in the list, Memcached changes its image ID between the list and the run, and PostgreSQL needs a password. Each ID is a full digest. Once a starter was pulled, a container named ``nginx-web`` is in the list, so the form of NGINX numbers its name, and a tag of the same repository and a base image sit in the list as noise. The harness creates and connects the PodWin-owned session, then requires that **Pull & run…** and **Pull only…** are offered for a starter that keeps running, **Review pull…** only for any other starter and for a typed reference, and that **Pull only…** is the plain review. It declines step 1 and requires that nothing was pulled, declines the form and then the review of step 2 and requires that the image stayed and nothing was created, and then takes each starter to its end. For each it requires the step in the title of the form and of the review, the name, the moved port (8081, with its note), **Cancel** as the default of each review, the run result with its link where there is one, the one result on the Images page with its title and severity, and the exact fake trace: ``owned:image-pull``, ``owned:image-pull-fail`` and ``owned:image-pull-unknown`` count the pulls, and ``owned:run-create`` and ``owned:run-start`` must not change for any exit before the second confirmation. The password of PostgreSQL keeps **Review** off, with the reason beside its field and next to **Review**, until the harness types it into the password box with the keyboard after the box has the focus. The harness reads every UI Automation text of the window for it and never prints it. Last, at the 900 x 640 minimum window, the three buttons of the dialog and the line above them must be whole and must not overlap, and one row of the list must be whole. It runs alone, rejects ``-Maximize``, ``-Language``, ``-RightToLeft`` and ``-UnknownArchitecture``, and needs English. Run it in the VM once at 100 percent text, once with ``-ExpectTextScale 2`` and once with ``-ExpectHighContrast``. It proves the flow, the dialogs and the fixture's pull and run, not a real pull, a real port list, the WSLc command line or a real browser. Those need a real PC.
+``-ContainerShell`` launches ``--native-smoke-container-shell`` (NativeSmoke build only). The
+fake runtime reports WSLc 3.1.0 with a running, a stopped and a stopping container, and
+``NativeSmokeShellLauncher`` stands in for Windows Terminal and ``wslc``: it starts no process,
+and the shell that the review picks selects the outcome (``/bin/bash`` is not found,
+``/opt/podwin/fails`` fails to start, ``/opt/podwin/no-terminal`` has no Windows Terminal,
+``/opt/podwin/slow`` takes four seconds to start, and any other path opens a shell that lasts
+until the window closes). In the
+connected PodWin session the scenario checks the row menu (its access key, pressed in the open menu, on a running
+container, and the reason on an exited one), the same item in Container details (by its key and by choosing it, with the
+focus back on the Details button), the review (exact session, container, full ID and user, the shell
+choice, Cancel as the default, and a path that can't be used, with its own reason for a space at an end and for a control
+character), Esc and Cancel with no launch and
+the focus back on the row, a shell that is not found, a container that stopped after the list was
+read, a shell that opens with its status line, Windows Terminal that goes missing, Disconnect with a shell open (it asks,
+Cancel keeps PodWin connected, and Disconnect leaves the shell open), and the
+question on closing PodWin while a shell is open. It runs alone, rejects ``-UnknownArchitecture``,
+``-RightToLeft`` and ``-Language``, and is the scenario for ``-ExpectTextScale 2`` and
+``-ExpectHighContrast``. The fake's shell is pending for only 150 ms, so the question of Disconnect meets a shell that
+is open, never one that is still opening; the sentence for an opening shell is proven by unit tests only. The hosted
+``UI journeys`` run starts it on every push to ``dev``, at 100% text, at 200% text, and at 200% text in High Contrast.
+
 Seven scenarios check the result of an operation whose list read fails once: ``-ImageLoad``, ``-ImagePull``, ``-ContainerRun``, ``-ContainerActions`` (Delete), ``-ImagePrune``, ``-Volumes`` (Delete and Create volume) and ``-OwnedSession`` (network Delete, Create network, and Connect). Each requires a warning that names both results, with its text and **Refresh inventory** on screen together, then one read and no second operation, then success. Each saves a ``*-refresh-failed*`` capture.
 ``-Volumes`` launches ``--native-smoke-volumes``; the fixture never fails an
 inventory read on its own, reports WSLc client 3.1.0 (the first version that creates a volume) and runs alone except with ``-MinimumSize``. It connects to the fake session, verifies
@@ -1493,6 +1516,78 @@ Delete requires the exact target name to be confirmed and WSLc CLI
 3.0.3 or later (the supported floor). Network creation and pruning
 remain unavailable. A connected read supplies fresh attachment evidence immediately
 before the Delete plan is executed.
+
+Open shell
+~~~~~~~~~~
+
+Open shell starts a shell in Windows Terminal for one running container. Three layers
+share the work:
+
+* ``PodWin.Core.Shells`` holds the token, the pipe, the identity checks of both ends, the typed
+  messages, the argument builders for ``wslc`` and ``wt.exe``, the launcher that finds Windows
+  Terminal through its package, and ``ShellLaunchCoordinator``, which runs one launch and
+  always reports one end state. The broker is a mode of the packaged MCP program
+  (``podwin-mcp.exe --shell-broker <token>``), because MakeAppx accepts one execution alias per
+  application.
+* ``PodWin.Presentation`` holds ``OpenShellList`` (the open and pending shells, names and a state
+  only), ``OpenShellText`` (every sentence of the feature, in one place),
+  ``ContainersViewModel.Shell.cs`` (when the action is offered, the review, the checks after it
+  and the launch) and ``ShellLaunchDiagnostics``. It uses only the pure Core types, and a
+  source test enforces that.
+* ``PodWin.App`` holds the row and Details items, ``ShellReviewDialog`` and
+  ``ContainerShells\WindowsContainerShellLauncher``, the only app code that uses the Windows
+  implementations. The NativeSmoke configuration leaves that folder out and compiles
+  ``NativeSmokeShellLauncher`` instead, so the interface-test build can't start a terminal.
+
+Where the action is shown is a separate switch from the capability, like Load:
+``ShellQualification.IsHostQualified`` lists the architectures that the owner proved on real
+hardware. The list is empty, so the action is hidden in production. Add a row only with the
+owner's result for that architecture. A Direct build never qualifies.
+
+The page gives one reason, in one fixed order: not offered, list not current, not the PodWin
+session, managed by Agent Sandboxes, not running, WSLc version, another capability, and then what
+Windows needs (the shell helper, its alias, Windows Terminal and its alias). After the review the
+same checks run again. Just before the request goes out, the launch's guard reads the container
+again by its full ID on the same connection and requires it running with the reviewed user. The
+launch is not an operation in the page's gate, so other actions stay available. Its result comes
+back through the page's banner, and only while PodWin is still connected to the session of the
+shell. A pending shell counts as open in every question that asks about shells. Every end state
+removes the shell from the list.
+
+Turning Open shell on for a check on a real PC
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+No build that people can get shows Open shell. The checks on a real PC (the item **Shell. Off
+until checked.** in the list of checks on real PCs before the release) need a build that does.
+The owner makes it for the PC under test:
+
+#. In ``src\PodWin.Core\Shells\ShellQualification.cs``, change the one line
+   ``provenArchitectures = [];`` to the architecture of that PC, for example
+   ``provenArchitectures = [RuntimeArchitecture.X64];`` (or ``Arm64``). Only the Store channel
+   qualifies, because 2.0.0 is Store only.
+#. Build the Store configuration locally (``-p:PodWinChannel=Store``) and install that package
+   on that PC.
+#. Work through that item there: ``sh`` in Alpine and ``bash`` in Ubuntu, typing, Ctrl+C,
+   resizing, Unicode, a full-screen program, closing the window while the container keeps
+   running, and an image without a shell.
+
+Such a build is never shipped. Don't commit the changed line, push it, tag it, upload the package or
+give it to anyone. Put the line back when the check is done. While it is changed,
+``ShellQualificationTests.NoArchitectureIsProvenYetSoTheActionStaysHiddenInProduction`` fails.
+That is its job: it keeps the change out of the repository.
+
+When the result for an architecture is in, the change is made for good, in one pull request:
+
+* the line in ``ShellQualification.cs`` gets that architecture;
+* in ``NoArchitectureIsProvenYetSoTheActionStaysHiddenInProduction``, the ``(Store, X64)`` or
+  ``(Store, Arm64)`` row goes, and the test asserts that ``IsHostQualified`` is true for it, and
+  false for Direct and for the other architecture;
+* the guide (*Open a shell* and *Limits*) and the troubleshooting page replace the sentence that
+  Open shell is turned off with the kind of PC where it is on;
+* the Store texts change at the release.
+
+Nothing else changes: ``AppServices.SupportsOpenShell`` reads the qualification, and both menus
+and the view model follow it.
 
 Navigation, keyboard, and localization
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

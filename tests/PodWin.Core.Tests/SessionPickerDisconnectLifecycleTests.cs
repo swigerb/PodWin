@@ -174,7 +174,12 @@ public sealed class SessionPickerDisconnectLifecycleTests
         Assert.Matches(@"Func<Task>\s+ConnectSelectedAsync,\s*Action\s+Disconnect,\s*Action\s+InvalidSelection", presenter);
         Assert.Matches(@"ConnectSessionAsync,\s*DisconnectSession,\s*\(\)\s*=>\s*ShowOperationFailureNotice", window);
         Assert.Matches(@"DisconnectSession\s*=\s*\(\)\s*=>\s*sessionFlyout\.DisconnectFromPage\(\)", window);
-        Assert.Matches(@"public void DisconnectFromPage\(\)\s*\{\s*Dismiss\(\);\s*Disconnect\(\);\s*\}", presenter);
+        // Disconnecting has no question, except while a shell is open (#338): then DisconnectFlow asks first, and only a Yes
+        // runs the local disconnection.
+        Assert.Matches(
+            @"public void DisconnectFromPage\(\)\s*\{\s*Dismiss\(\);\s*" +
+            @"_ = FinishDisconnectAsync\(DisconnectFlow\.RunAsync\(DisconnectQuestion\(\), Disconnect\), restoreFocus: false\);\s*\}",
+            presenter);
         Assert.StartsWith("{ClearConnection();viewModel.Networks.UpdateAvailability();SetNotice(", windowChain);
         Assert.EndsWith("UpdateControls();}", windowChain);
     }

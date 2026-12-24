@@ -84,7 +84,8 @@ WinUI creates late or creates again carries it too. The VM scenarios
 the tag in the description of the primary button.
 
 Container rows use the ``ContainerDetails_``, ``ContainerActions_``,
-``ContainerCopyIdAction_`` and ``ContainerLogsAction_`` prefixes followed by the
+``ContainerCopyIdAction_``, ``ContainerLogsAction_``, ``ContainerShellAction_`` and
+``ContainerShellReason_`` prefixes followed by the
 full container ID, not the 12-character short ID shown in the row, so two
 containers whose IDs share a prefix still get distinct IDs. An ID that is not
 1-64 hexadecimal characters uses an ``id-`` suffix followed by 16 lowercase hex
@@ -297,6 +298,25 @@ Narrator or Voice Access focuses inside the viewer can be scrolled out of view a
 by the correction, until the window runs out or a key, a click or the wheel ends it.
 No automated check covers Narrator.
 
+**Open shell…** (H) is turned off in this version of PodWin, so no production build shows it; the
+interface-test build shows it with a fake launcher. When it is on, it is in each container row's
+**More** menu and in the **Actions** menu of **Container details**. When it can't be used, the
+item is off, its help text and a visible line under it give the reason, and the line has its own
+AutomationId. The review (``ContainerShellReviewDialog``) is a default-Cancel dialog, so the
+focus starts on **Cancel**. The choice of shell is a radio group with a labeled path field. A
+path that can't be used shows its reason beside the field, linked to it as its description, and
+**Open shell** stays off until the path is valid. The reasons are an empty path, a space at an
+end, a control character, and the general rule; a space that came with a paste is taken off when
+the field loses the focus. When the review closes, the focus returns to where it came from, or to the
+row if that is gone. **Opening shell…** is a status line on Containers that speaks through
+``controls:LiveText.Announces`` like the other lines: it is read once when it has been showing for
+the pause, it waits while a dialog is open, such as the review that has just closed, and it is not
+read at all when the shell opens within the pause. Each shell that starts is read once. No dialog
+blocks while a shell opens. The result uses the page's result banner, which speaks at once, as above.
+A shell that ends or is lost later shows its report in that banner like any other late result:
+the latest result owns the banner. Verify the menu, the review, the status line and the banner in the native app at 200
+percent text scaling and in high contrast, and with Narrator.
+
 Contributor review checklist
 ----------------------------
 
@@ -355,7 +375,7 @@ An authorized owner records, for
 each dialog (user guide, command palette, connect confirmation, Pull image, image pull
 confirmation, PodWin session confirmation, container details, container logs,
 image details, network read confirmation, agent sandbox consent,
-launch-at-sign-in confirmation):
+launch-at-sign-in confirmation, Open shell review):
 
 * no clipped title, body, or buttons at 100 percent and 200 percent text scale;
 * no clipped or unreachable controls at the 900 by 640 minimum window;

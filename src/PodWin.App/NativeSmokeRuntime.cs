@@ -147,7 +147,7 @@ internal sealed partial class NativeSmokeRuntime(
     bool containerRun = false, bool sandboxDestinations = false,
     TimeProvider? containerRunTimeProvider = null, bool imageLoad = false,
     RuntimeChannel channel = RuntimeChannel.Direct, bool pullAndRun = false, bool sessionSwitchConnectFailure = false,
-    bool sessionSwitch = false, bool ownedSessionLaunch = false)
+    bool sessionSwitch = false, bool containerShell = false, bool ownedSessionLaunch = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -160,6 +160,7 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string UnknownArchitectureArgument = "--native-smoke-unknown-architecture";
     internal const string ContainerRunArgument = "--native-smoke-container-run";
     internal const string PullAndRunArgument = "--native-smoke-pull-and-run";
+    internal const string ContainerShellArgument = "--native-smoke-container-shell";
     internal const string OwnedSessionArgument = "--native-smoke-owned-session";
     internal const string OwnedStartFailureArgument = "--native-smoke-owned-start-failure";
     internal const string LateTerminationArgument = "--native-smoke-late-termination";
@@ -305,7 +306,7 @@ internal sealed partial class NativeSmokeRuntime(
     internal bool IsImageLoadScenario { get; } = imageLoad;
     private volatile bool ownedImagePulled;
     private readonly bool imageTagScenario = imageTag;
-    private readonly string smokeClientVersion = newerWslc ? "3.1.1" : "3.0.4";
+    private readonly string smokeClientVersion = containerShell ? "3.1.0" : newerWslc ? "3.1.1" : "3.0.4";
     // Creating needs WSLc 3.1.0, the newest version that was tested, so the Volumes journey and the owned-session launch
     // report it and can cover Create volume and Create network. Every other scenario keeps the version of the probe.
     private string ClientVersionReported => volumesScenario || ownedSessionLaunch ? "3.1.0" : smokeClientVersion;
@@ -322,6 +323,7 @@ internal sealed partial class NativeSmokeRuntime(
     private int agentSandboxOperations;
     private readonly bool unknownArchitectureMode = unknownArchitecture;
     private readonly bool containerRunMode = containerRun;
+    private readonly bool containerShellMode = containerShell;
     private readonly bool pullAndRunMode = pullAndRun;
     // The scenarios that run an image through the real executor against the fake session.
     private bool RunFakeMode => containerRunMode || pullAndRunMode;
@@ -508,6 +510,10 @@ internal sealed partial class NativeSmokeRuntime(
         if (pullAndRunScenario && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The pull-and-run native smoke scenario runs alone.", nameof(arguments));
+        var containerShellScenario = arguments.Contains(ContainerShellArgument, StringComparer.Ordinal);
+        if (containerShellScenario && arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
+            throw new ArgumentException("The container-shell native smoke scenario runs alone.", nameof(arguments));
         var sandboxDestinationsScenario = arguments.Contains(SandboxDestinationsArgument, StringComparer.Ordinal);
         if (sandboxDestinationsScenario && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
@@ -537,7 +543,8 @@ internal sealed partial class NativeSmokeRuntime(
             throw new ArgumentException("The human sandbox trial native smoke scenario runs alone.",
                 nameof(arguments));
         return new(retry,
-            succeed || events || imageTag || imageLoad || containerRunScenario || pullAndRunScenario || volumes || sessionSwitch ||
+            succeed || events || imageTag || imageLoad || containerRunScenario || pullAndRunScenario ||
+                containerShellScenario || volumes || sessionSwitch ||
                 sessionSwitchConnectFailure ? NativeSmokeOwnedScenario.Succeed
             : fail ? NativeSmokeOwnedScenario.StartFails
             : late ? NativeSmokeOwnedScenario.LateTermination : NativeSmokeOwnedScenario.Refuse,
@@ -560,7 +567,7 @@ internal sealed partial class NativeSmokeRuntime(
             newerWslc: newerWslcScenario, containerRun: containerRunScenario,
             sandboxDestinations: sandboxDestinationsScenario, imageLoad: imageLoad, channel: channel,
             pullAndRun: pullAndRunScenario, sessionSwitchConnectFailure: sessionSwitchConnectFailure, sessionSwitch: sessionSwitch,
-            ownedSessionLaunch: succeed);
+            containerShell: containerShellScenario, ownedSessionLaunch: succeed);
     }
 
     internal IRuntimeEventSource CreateEventSource()
@@ -1504,6 +1511,58 @@ internal sealed partial class NativeSmokeRuntime(
             }.ToJsonString())));
     }
 
+    // The container-shell scenario: a running container that has a user, an exited one, and one that the list shows as running
+    // but that has already stopped when it is read again for the review.
+    internal const string ShellRunningId = "5555555555555555555555555555555555555555555555555555555555555555";
+    internal const string ShellStoppedId = "6666666666666666666666666666666666666666666666666666666666666666";
+    internal const string ShellStoppingId = "7777777777777777777777777777777777777777777777777777777777777777";
+    internal const string ShellRunningName = "smoke-shell";
+    internal const string ShellStoppedName = "smoke-stopped";
+    internal const string ShellStoppingName = "smoke-stopping";
+    internal const string ShellRunningUser = "1000:1000";
+
+    internal bool IsContainerShell => containerShellMode;
+
+    private static string ShellContainerList() => string.Join('\n',
+        ShellContainerRow(ShellRunningId, ShellRunningName, "running", "Up"),
+        ShellContainerRow(ShellStoppedId, ShellStoppedName, "exited", "Exited"),
+        ShellContainerRow(ShellStoppingId, ShellStoppingName, "running", "Up"));
+
+    private static string ShellContainerRow(string id, string name, string state, string status) => new JsonObject
+    {
+        ["ID"] = id, ["Names"] = name, ["Image"] = "smoke:latest", ["State"] = state, ["Status"] = status, ["Ports"] = ""
+    }.ToJsonString();
+
+    private static bool IsShellContainerId(string id) => id is ShellRunningId or ShellStoppedId or ShellStoppingId;
+
+    private static string ShellContainerInspect(IEnumerable<string> ids)
+    {
+        var array = new JsonArray();
+        foreach (var id in ids)
+        {
+            var running = id == ShellRunningId;
+            var node = JsonNode.Parse(ownedNetworkContainerInspect)!.AsArray()[0]!.DeepClone();
+            var name = id switch
+            {
+                ShellRunningId => ShellRunningName,
+                ShellStoppedId => ShellStoppedName,
+                _ => ShellStoppingName
+            };
+            node["Id"] = id;
+            node["Name"] = "/" + name;
+            node["State"]!["Status"] = running ? "running" : "exited";
+            node["State"]!["Running"] = running;
+            node["State"]!["ExitCode"] = running ? 0 : 1;
+            node["Config"]!["User"] = running ? ShellRunningUser : "";
+            array.Add(node);
+        }
+        return array.ToJsonString();
+    }
+
+    internal void RecordShell(string state) => Record("shell:" + state);
+
+    internal IContainerShellLauncher CreateShellLauncher() => new NativeSmokeShellLauncher(this);
+
     // The Volumes list reads every container in one call, and the fixed endpoint container is one of them.
     private string RunContainerInspect(IEnumerable<string> ids)
     {
@@ -1750,6 +1809,7 @@ internal sealed partial class NativeSmokeRuntime(
             ["container", "list", "--all", "--no-trunc", "--format", "json"] =>
                 ("owned:containers", ownedScenarioMode == NativeSmokeOwnedScenario.LateTermination
                     ? lateTerminationContainers
+                    : containerShellMode ? ShellContainerList()
                     : RunFakeMode ? RunContainerList()
                     : ownedSessionLaunch ? OwnedContainerList() : ownedNetworkContainers),
             ["container", "inspect", "--format", "json", .. var inspectIds] when ownedSessionLaunch &&
@@ -1758,6 +1818,9 @@ internal sealed partial class NativeSmokeRuntime(
                 ("owned:container-inspect", inspected),
             ["container", "inspect", "--format", "json", OwnedNetworkEndpointContainerId] =>
                 ("owned:container-inspect", ownedNetworkContainerInspect),
+            ["container", "inspect", "--format", "json", .. var shellIds] when containerShellMode &&
+                shellIds.Length > 0 && shellIds.All(IsShellContainerId) =>
+                ("owned:container-inspect", ShellContainerInspect(shellIds)),
             ["container", "inspect", "--format", "json", .. var ids] when RunFakeMode && ids.Length > 0 &&
                 ids.All(id => { lock (gate) return id == OwnedNetworkEndpointContainerId || runRows.ContainsKey(id); }) =>
                 ("owned:container-inspect", RunContainerInspect(ids)),

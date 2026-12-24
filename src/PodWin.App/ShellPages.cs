@@ -49,6 +49,7 @@ internal sealed record ShellPages(MainViewModel Main, SettingsViewModel Settings
     internal Func<RuntimeSession, bool> IsConnectedTo { get; init; } = null!;
     internal Func<ContainerSummary, ContainerMutationAction, XamlRoot?, Task<bool>>
         MutateContainerAsync { get; init; } = null!;
+    internal Func<ContainerSummary, XamlRoot?, Task> OpenShellAsync { get; init; } = null!;
     internal Func<VolumeSummary, CancellationToken, Task<VolumeInspect>> InspectVolumeAsync { get; init; } = null!;
     internal Func<VolumeListItem, XamlRoot?, Task> DeleteVolumeAsync { get; init; } = null!;
     internal Func<VolumeCreateRequest, XamlRoot?, Task> CreateVolumeAsync { get; init; } = null!;
