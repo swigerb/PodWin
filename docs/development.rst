@@ -539,7 +539,10 @@ in each review, the review of a guest volume and of a 10 GB VHD volume name ever
 ``PodWin``, and the VHD
 review also names the exact bytes and the fixture's 8 GB of free space), and Cancel dispatches nothing. Then it creates
 a guest volume (``zz-guest``) and a 4 GB VHD volume (``zz-vhd``), and requires the success result, one dispatch
-each, and the new row selected, in view, with the driver that WSLc lists and a **Delete** action that is on.
+each, and the new row selected, in view, with the driver that WSLc lists and a **Delete** action that is on. Where the
+list is too narrow for its columns, as at 200% text, the rows stack and show only their name and path, with the driver
+behind the button that opens the other fields, so there the driver is read from the accessible name of the row, which
+says it at every size (``Assert-NewVolumeRowDriver``).
 It creates names for the other results: ``zz-race`` exists in WSLc but not in the list (already exists, nothing
 changed), ``zz-unknown`` gets no answer (unknown, and the list is read once), ``zz-lag`` is left out of the first list
 read (the warning that the list doesn't show it yet, and one **Refresh inventory** settles it) and ``zz-refresh-fails``

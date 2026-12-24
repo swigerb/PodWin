@@ -988,6 +988,23 @@ function Assert-VolumeCreateOutcome(
     Assert-OperationOutcome 'VolumesOutcome' $Severity $Title $Message $Label -OffersRefresh:$OffersRefresh
 }
 
+# A row shows its driver in a cell of its own, until the list is too narrow for the columns and the rows stack. A stacked row
+# keeps its driver with the other fields, behind the button that opens them, so there it is read where it is also said: in
+# the accessible name of the row, which gives name, driver, scope, mountpoint and size at every size.
+function Assert-NewVolumeRowDriver($Row, [string] $Name, [string] $Driver) {
+    $list = Wait-ForUi { By-Id 'VolumeInventory' } 'the volume list after the create'
+    if (-not (Test-StackedRowsExpected 'VolumeInventoryHeader' $list)) {
+        if ((Get-RowTexts $Row) -cnotcontains $Driver) { throw "The new row $Name did not show the driver $Driver." }
+        return
+    }
+    $format = Get-ExpectedUiText (Get-ResourceValue 'VolumesRowAccessibleName')
+    $expected = $format.Substring(0, $format.IndexOf('{2}', [StringComparison]::Ordinal)) -f $Name, $Driver
+    $actual = $Row.Current.Name
+    if (-not $actual.StartsWith($expected, [StringComparison]::Ordinal)) {
+        throw "The new stacked row $Name did not say the driver $Driver in its name: '$actual' does not start with '$expected'."
+    }
+}
+
 # The new row is selected and in view, and it can be deleted: WSLc lists the volume that it made with its own driver and
 # scope, and nothing uses it.
 function Assert-NewVolumeRowSelected([string] $Name, [string] $Driver) {
@@ -1003,7 +1020,7 @@ function Assert-NewVolumeRowSelected([string] $Name, [string] $Driver) {
             if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
         }
     } "the new volume row $Name, selected and in view"
-    if ((Get-RowTexts $row) -cnotcontains $Driver) { throw "The new row $Name did not show the driver $Driver." }
+    Assert-NewVolumeRowDriver $row $Name $Driver
     $actions = Find-DescendantByIdPrefix $row 'VolumesRowActions_'
     $deleteId = $actions.Current.AutomationId.Replace('VolumesRowActions_', 'VolumesRowDelete_')
     $actions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
