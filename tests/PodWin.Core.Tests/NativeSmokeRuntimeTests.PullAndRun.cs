@@ -464,6 +464,21 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.DoesNotContain("Get-ViewportChain", assert, StringComparison.Ordinal);
     }
 
+    // A form that opens with a refusal in a group shows the message beside its field in the part of the form that scrolls, below the fields
+    // above it, and the Run journey asks for that message on screen. The journey scrolls to it first, and asks for it in no other way.
+    [Fact]
+    public void PullAndRunScriptScrollsToTheMessageBesideAFieldBeforeItAsksForItOnScreen()
+    {
+        var code = PullAndRunCode();
+        var wrapper = HarnessFunction(code, "Assert-PullAndRunRefusal");
+
+        var scroll = wrapper.IndexOf("Wait-ContainerRunFormElement $MessageId", StringComparison.Ordinal);
+        Assert.True(scroll >= 0, "The refusal does not scroll to its message first.");
+        Assert.True(wrapper.IndexOf("Assert-ContainerRunRefusal $MessageId", StringComparison.Ordinal) > scroll);
+        Assert.Equal(1, Regex.Count(code, @"Assert-ContainerRunRefusal\b"));
+        Assert.Contains("Assert-PullAndRunRefusal (Get-ContainerRunRowId 'EnvValueError' 1)", code, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void PullAndRunScriptIsAPartWithItsByteOrderMarkAndCrlfLineEndings()
     {

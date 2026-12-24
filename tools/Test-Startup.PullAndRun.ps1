@@ -265,6 +265,14 @@ function Close-PullAndRunRunReview {
     $null = Wait-ForUi { -not (By-Id 'ContainerRunReviewDialog') } 'the step 2 review to close'
 }
 
+# A form that opens with a refusal in a group shows the message beside its field only after the person scrolls to it: the field is in the
+# part of the form that scrolls, below the fields above it, and the reason next to Review is what is in view. The message is brought into
+# view first, as a person scrolls to it, and is then read as the Run journey reads a refusal, on screen, beside its field and next to Review.
+function Assert-PullAndRunRefusal([string] $MessageId, [string] $BesideField, [string] $NextToReview, [string] $What) {
+    $null = Wait-ContainerRunFormElement $MessageId "the $What message beside its field"
+    Assert-ContainerRunRefusal $MessageId $BesideField $NextToReview $What
+}
+
 # A result from an earlier launch must not satisfy the check of the next one.
 function Close-PullAndRunBanner {
     if (-not (By-Id 'ImagesOutcome')) { return }
@@ -521,7 +529,7 @@ function Assert-PullAndRunJourney {
     if (By-Id 'ContainerRunHostPortNote') { throw 'A port that was free carried a note that PodWin moved it.' }
     $required = (Get-ResourceValue 'ContainerRunErrorEnvironmentValueRequired') -f 'POSTGRES_PASSWORD'
     $requiredLine = Get-ContainerRunRowLine 'ContainerRunRowLabelEnvironment' 1 $required
-    Assert-ContainerRunRefusal (Get-ContainerRunRowId 'EnvValueError' 1) $required $requiredLine 'the PostgreSQL password that the person has not entered'
+    Assert-PullAndRunRefusal (Get-ContainerRunRowId 'EnvValueError' 1) $required $requiredLine 'the PostgreSQL password that the person has not entered'
     Save-DetailsScreenshot 'pull-and-run-password-needed'
     Send-ContainerRunHiddenValue (Get-ContainerRunRowId 'EnvValue' 1) $secret
     Assert-ContainerRunFixed (Get-ContainerRunRowId 'EnvValueError' 1) $required $requiredLine 'the PostgreSQL password'
