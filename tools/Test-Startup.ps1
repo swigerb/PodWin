@@ -2562,6 +2562,14 @@ finally {
                         }
                         Invoke-Button 'PrimaryButton'
                     }
+                    elseif ($Volumes) {
+                        # The Create journey made the PodWin session and left it running, so closing PodWin asks to release it.
+                        # That dialog is -OwnedSession's to prove. Here it is answered, as a person does, so that PodWin closes.
+                        $exitTitle = Get-ExpectedUiText (
+                            Get-ResourceValue 'OwnedSessionExitTitle')
+                        $null = Wait-ForUi { Visible-Name $exitTitle } 'owned-session exit consent'
+                        Invoke-Button 'PrimaryButton'
+                    }
                     $null = $process.WaitForExit($TimeoutSeconds * 1000)
                 }
                 $hasExited = $process.HasExited

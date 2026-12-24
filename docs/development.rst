@@ -519,7 +519,9 @@ text and the page text ``VolumesCreateNotice`` give the owner reason, and nothin
 creates and connects the PodWin session through the session flyout, as a person does, opens the Volumes page and reads
 its list. The fake gives that session the same answers and the same trace names as UI smoke, and the owner is only
 registered once the create flow ran. The Create journey counts from the ``Reads`` and ``Trace`` that the page reports
-at that point, because making the session adds calls that the script doesn't spell out.
+at that point, because making the session adds calls that the script doesn't spell out. That session is still running when the
+run ends, so the close at the end asks "Close PodWin and release its session?", and the harness answers it with the primary
+button, as it does in the other scenarios that hold an owned session; ``-OwnedSession`` proves that dialog.
 The last part of the journey creates volumes in the PodWin session through **Create volume…**, with ``zz-`` names that sort after
 the synthetic rows. It runs at the window size of the run, and the form check runs again at 900 x 640 and
 puts the window back. The form refuses a taken name, the same name in other capitals and ``-bad``
@@ -833,7 +835,9 @@ is. A routed handler is removed with the delegate that was added, never with a
 new one. The native smoke scenarios close PodWin at their end, in some of them
 within 1.5 seconds after a result, and require exit code zero. The -Volumes
 scenario ends with the check that clears the filter of the count line, so PodWin
-closes while that line waits its 400 ms to be read. Every run says how long after
+is asked to close while that line waits its 400 ms to be read. The session that
+its Create journey made is released at that close, and the harness answers the
+consent that asks, so the app itself closes a moment after that wait. Every run says how long after
 the last result, and after the last marked status line, it closed, and whether that
 was inside the wait (a PASS) or after it (a NOTE).
 
