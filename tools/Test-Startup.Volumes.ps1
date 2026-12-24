@@ -758,7 +758,10 @@ function Assert-VolumesJourney {
 function Assert-VolumeCreateIsOffOutsideTheOwnedSession([string] $Trace, [int] $Reads) {
     $script:phase = 'Create volume is off in a session that PodWin did not create'
     $reason = Get-VolumeCreateText 'VolumesCreateUnavailableOwner'
+    # A result is open above the note. With long texts at 200%, a person scrolls the controls to the note.
+    $null = Show-VolumesControl 'VolumesCreateNotice' 'the reason that Create volume is off, in view'
     $null = Wait-ForUi { Test-VolumeCreateText 'VolumesCreateNotice' $reason } 'the reason that Create volume is off, as text on the page'
+    Reset-VolumesControlsScroll
     $create = Wait-ForUi { By-Id 'VolumesCreateButton' } 'the Create volume button in UI smoke'
     if ($create.Current.IsEnabled) { throw 'Create volume was on in a session that PodWin did not create.' }
     if ($create.Current.HelpText -cne $reason) {
