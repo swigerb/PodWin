@@ -379,6 +379,11 @@ On the Images page that also holds after the window ran out: a change of room ca
 bring the result back into view until a key, a click or the wheel in the page ends it.
 No automated check covers Narrator.
 
+When a pull or a load ends, the focus returns to **Pull image…** or **Load archive…** without a scroll, so the
+result stays where the banner put it. The focus rectangle shows if the last input was the keyboard. In the smallest
+window a long result comes first and its button can be out of view; it keeps the focus, and Tab or Shift+Tab
+scrolls to the next control.
+
 A refresh keeps the place of a person in the list of Containers, Images, Volumes and Networks
 (``RefreshPlaceKeeper``, see ``development.rst``). When the read is over, the list goes back to where it
 was, without animation, and the row that had the keyboard focus, or else the first selected row, stays whole

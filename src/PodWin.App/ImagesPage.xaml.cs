@@ -285,7 +285,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         if (SessionSwitch.Need != SessionNeed.None)
         {
             if (!await ExplainSessionNeedAsync("SessionNeedLoadTitle"))
-                FocusRestorer.Restore(pullFocus, ImagesLoadOpenButton);
+                ReturnFocusTo(ImagesLoadOpenButton);
             return;
         }
         var timer = DispatcherQueue.CreateTimer();
@@ -304,8 +304,14 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         {
             timer.Stop();
         }
-        FocusRestorer.Restore(pullFocus, ImagesLoadOpenButton);
+        ReturnFocusTo(ImagesLoadOpenButton);
     }
+
+    // Focus goes back to the button that started an operation while the bar of its result frames the controls. It is never
+    // asked for with keyboard focus: WinUI scrolls an element that gets that into view with 20 DIP around it, which moves the
+    // controls under the result, and the bar can take that for the person's scroll and stop. Programmatic focus scrolls
+    // nothing, and WinUI still shows the focus rectangle when the last input was the keyboard.
+    private void ReturnFocusTo(Button launcher) => FocusRestorer.Restore(pullFocus, launcher, FocusState.Programmatic);
 
     public bool CanExecute => ViewModel?.CanRefresh == true;
 
@@ -360,10 +366,11 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         var style = (Style)Resources[key];
         if (ReferenceEquals(ImagesPullOpenButton.Style, style))
             return;
-        var focus = ImagesPullOpenButton.FocusState;
+        var hadFocus = ImagesPullOpenButton.FocusState != FocusState.Unfocused;
         ImagesPullOpenButton.Style = style;
-        if (focus != FocusState.Unfocused)
-            ImagesPullOpenButton.Focus(focus);
+        // The button keeps the focus that it had, and the view stays where it is (see ReturnFocusTo).
+        if (hadFocus)
+            ImagesPullOpenButton.Focus(FocusState.Programmatic);
     }
 
     // Replacing ItemsSource can clear the native selection; the view model decides what survives.
@@ -794,7 +801,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         }
         // Dismissed, declined, finished or failed: the launcher is where the user started, but it
         // was disabled while the operation ran, so return focus explicitly.
-        FocusRestorer.Restore(pullFocus, ImagesPullOpenButton);
+        ReturnFocusTo(ImagesPullOpenButton);
     }
 
     private bool isShown;

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PodWin.Core;
 using PodWin.Presentation;
@@ -174,5 +175,30 @@ public sealed class OutcomeRevealTests
                      .Where(path => !path.EndsWith("ImagesPage.xaml.cs", StringComparison.Ordinal) &&
                                     !path.EndsWith("OutcomeBar.xaml.cs", StringComparison.Ordinal)))
             Assert.DoesNotContain("ReframesResult", SourceTree.ReadCode(Path.GetRelativePath(SourceTree.Root(), other)), StringComparison.Ordinal);
+    }
+
+    // WinUI scrolls an element that gets keyboard focus into view with 20 DIP around it. The page gives the focus back to the
+    // button that started a pull or a load while the bar of the result frames the controls, and a scroll then moves them under
+    // the result that the bar had placed: the buttons and the result no longer fit together at 200% text, and a result that comes
+    // first in the smallest window was pushed out of view. Programmatic focus scrolls nothing.
+    [Fact]
+    public void ThePageGivesFocusBackToItsButtonsWithoutAScrollThatMovesTheFramedResult()
+    {
+        var page = SourceTree.ReadCode(Path.Combine("src", "PodWin.App", "ImagesPage.xaml.cs")).ReplaceLineEndings("\n");
+
+        // Every focus that the page sets asks for no scroll, and every return of focus goes through one method.
+        Assert.DoesNotMatch(@"\.Focus\((?!FocusState\.Programmatic\))", page);
+        Assert.DoesNotContain("FocusState.Keyboard", page, StringComparison.Ordinal);
+        Assert.Equal(1, Regex.Count(page, @"FocusRestorer\.Restore\("));
+        Assert.Contains("FocusRestorer.Restore(pullFocus, launcher, FocusState.Programmatic)", page, StringComparison.Ordinal);
+
+        // A pull and a load end with it, after the operation and not only after a dialog that was declined.
+        foreach (var (handler, launcher) in new[] { ("Pull_Click", "ImagesPullOpenButton"), ("Load_Click", "ImagesLoadOpenButton") })
+        {
+            var start = page.IndexOf($"private async void {handler}(", StringComparison.Ordinal);
+            Assert.True(start > 0, handler);
+            var body = page[start..page.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+            Assert.EndsWith($"ReturnFocusTo({launcher});", body.TrimEnd(), StringComparison.Ordinal);
+        }
     }
 }
