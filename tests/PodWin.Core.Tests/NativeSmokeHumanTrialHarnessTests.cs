@@ -778,6 +778,12 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                             $script:expanded = $true
                             $script:focus = 'ChoiceItem'
                             $script:listLog.Add('expand')
+                            # As the review did when it moved the focus back to Cancel: the focus leaves the list, and the list
+                            # closes with it, at once.
+                            if ($script:fault -ceq 'ClosesAtOnce') {
+                                $script:expanded = $false
+                                $script:focus = 'CloseButton'
+                            }
                         }
                         $list | Add-Member ScriptMethod Collapse {
                             $script:listLog.Add('collapse')
@@ -818,6 +824,8 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                         $Condition.Value -ne [System.Windows.Automation.ControlType]::Text.Id) { return $null }
                     $limit = if ($script:fault -ceq 'CutOffRight') { 700 } else { 380 }
                     $bottom = if ($script:fault -ceq 'CutOffBottom') { 140 } else { 75 }
+                    # The list closes after its text was read, as it does when the review takes the focus back a moment late.
+                    if ($script:fault -ceq 'ClosesWhenMeasured') { $script:expanded = $false }
                     return (New-Element 'ChoiceText' $this.Current.Name '' $true $false 45 $bottom 10 $limit)
                 }
                 $item
@@ -1001,11 +1009,26 @@ public sealed class NativeSmokeHumanTrialHarnessTests
             foreach ($fault in @(
                     'NoChoice', 'ChoiceNotNamed', 'ChoiceBelow', 'NoCancelFocus', 'CommandStuck', 'NoMemory',
                     'MissingAsError', 'ExitZero', 'StopDisabled', 'ListIncomplete', 'Unreadable', 'WrongWords',
-                    'OutputHidden', 'NoSelectedText', 'CutOffRight', 'CutOffBottom', 'ListStaysOpen')) {
+                    'OutputHidden', 'NoSelectedText', 'CutOffRight', 'CutOffBottom', 'ListStaysOpen',
+                    'ClosesAtOnce', 'ClosesWhenMeasured')) {
                 Reset-Probes $fault
                 try { Assert-HumanSandboxTrialJourney 'HumanTrialProbes' }
                 catch { continue }
                 throw "The probes journey accepted the fault '$fault'."
+            }
+
+            # A list that the review closes by itself, right after a screen reader or Voice Access opened it, fails the journey with
+            # its own words, and not with a wait for the choice that only runs out.
+            foreach ($case in @(
+                    @{ Fault = 'ClosesAtOnce'; Message = 'closed by itself right after it was opened' },
+                    @{ Fault = 'ClosesWhenMeasured'; Message = 'closed by itself while its choice was measured' })) {
+                Reset-Probes $case.Fault
+                $message = ''
+                try { Assert-HumanSandboxTrialJourney 'HumanTrialProbes' }
+                catch { $message = $_.Exception.Message }
+                if ($message -notlike "*$($case.Message)*") {
+                    throw "The fault '$($case.Fault)' failed the journey with '$message', not with '$($case.Message)'."
+                }
             }
             'ok'
             """);
