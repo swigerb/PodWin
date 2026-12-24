@@ -173,8 +173,12 @@ or calls WSLc. The buttons come back when the compaction ends. The compaction of
 disk doesn't turn them off.
 
 The result says the size on disk before and after, or that nothing could be freed, and the card
-measures again. If PodWin shows that another program has the disk open, close that program and
-try again. Compaction can take a few minutes for a large disk. Swap isn't touched.
+measures again. If Windows can't report how far the compaction is, PodWin asks Windows to end it
+and says that it couldn't tell whether Windows finished. That result names no size, because
+PodWin doesn't know how the disk looks at the end, and the card doesn't measure by itself: choose
+**Measure again** to see the disk as it is. If PodWin shows that another program has the disk open,
+close that program and try again. Compaction can take a few minutes for a large disk. Swap isn't
+touched.
 
 Retained session storage access repair
 --------------------------------------

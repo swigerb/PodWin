@@ -280,6 +280,28 @@ public sealed class StorageInsightsCompactionTests
     }
 
     [Fact]
+    public async Task AnEndThatWindowsCouldNotReportIsSaidSoAndTheCardKeepsItsSizesAndMeasuresNothingMore()
+    {
+        using var h = await OpenAsync();
+        h.Compactor.Result = new(VirtualDiskCompactionOutcome.Unknown, DiskCompactionRefusal.None, 5_000_000, 5_000_000, null);
+        var measures = h.Meter.Calls;
+        var sizeBefore = h.Session.SizeText;
+
+        await h.View.CompactAsync(h.Session);
+
+        Assert.Equal("Compaction result unknown", h.View.Outcome.Title);
+        Assert.Equal("PodWin couldn't tell whether Windows finished. The disk keeps its data. Measure again.",
+            h.View.Outcome.Message);
+        Assert.Equal(OutcomeSeverity.Warning, h.View.Outcome.Severity);
+        // Windows may still work on the disk, so the size that a measurement would read now means nothing yet.
+        Assert.Equal(measures, h.Meter.Calls);
+        Assert.Equal(sizeBefore, h.Session.SizeText);
+        Assert.False(h.View.IsCompacting);
+        Assert.False(h.Gate.IsBusy);
+        Assert.True(h.View.MeasureCommand.CanExecute(null));
+    }
+
+    [Fact]
     public async Task ACompactionThatWindowsRefusedIsExplainedAndDoesNotMeasureAgain()
     {
         using var h = await OpenAsync();

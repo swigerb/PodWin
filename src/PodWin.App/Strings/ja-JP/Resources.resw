@@ -609,6 +609,8 @@
   <data name="StorageCompactDeclinedDetail" xml:space="preserve"><value>何も変更されていません。</value></data>
   <data name="StorageCompactCanceledDetail" xml:space="preserve"><value>失われたものはなく、{0} のディスクはこれまでどおり開けます。ディスク上のサイズは、以前は {1}、現在は {2} です。圧縮はもう一度実行できます。</value></data>
   <data name="StorageCompactCanceledUnchanged" xml:space="preserve"><value>失われたものはなく、{0} のディスクはこれまでどおり開けます。ディスク上のサイズは変わらず {1} です。圧縮はもう一度実行できます。</value></data>
+  <data name="StorageCompactUnknownTitle" xml:space="preserve"><value>圧縮の結果は不明です</value></data>
+  <data name="StorageCompactUnknownDetail" xml:space="preserve"><value>Windows が圧縮を完了したかどうかを PodWin は確認できませんでした。ディスクのデータはそのまま保たれています。もう一度測定してください。</value></data>
   <data name="StorageCompactFailedTitle" xml:space="preserve"><value>圧縮が完了しませんでした</value></data>
   <data name="StorageCompactFailedDetail" xml:space="preserve"><value>Windows が {0} のディスクの圧縮を停止しました (0x{1:X8})。失われたものはなく、ディスクはこれまでどおり開けます。ディスク上のサイズは、以前は {2}、現在は {3} です。もう一度お試しください。</value></data>
   <data name="StorageCompactUnexpectedDetail" xml:space="preserve"><value>PodWin は {0} のディスクを圧縮できませんでした (0x{1:X8})。何も変更されていません。</value></data>

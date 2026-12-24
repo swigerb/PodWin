@@ -366,6 +366,24 @@ public sealed class DiskCompactionServiceTests
     }
 
     [Fact]
+    public async Task AnEndThatTheCompactorCouldNotTellIsPassedOnAsUnknownWithNoCodeAndNoFreedSpace()
+    {
+        var h = new Harness();
+        var review = await h.ReviewSandboxAsync();
+        // The compactor gave sizes, as it must for any result, but they say nothing about how the compaction ended.
+        h.Compactor.Result = new(VirtualDiskCompactionOutcome.Unknown, DiskCompactionRefusal.None, 5_000_000, 3_000_000, null);
+
+        var result = await h.Service.CompactAsync(review, null, default);
+
+        Assert.Equal(DiskCompactionOutcome.Unknown, result.Outcome);
+        Assert.Equal(DiskCompactionRefusal.None, result.Refusal);
+        Assert.Null(result.ErrorCode);
+        Assert.Equal(5_000_000, result.BytesBefore);
+        Assert.Equal(5_000_000, result.BytesAfter);
+        Assert.Equal(0, result.BytesFreed);
+    }
+
+    [Fact]
     public async Task OnlyOneCompactionRunsAtATimeAndTheOtherIsRefusedAsInUse()
     {
         var h = new Harness();

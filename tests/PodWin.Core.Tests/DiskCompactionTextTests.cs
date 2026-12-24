@@ -96,6 +96,23 @@ public sealed class DiskCompactionTextTests
     }
 
     [Fact]
+    public void AnEndThatPodWinCouldNotTellIsSaidSoWithNoSizeAndTheDiskKeepsItsData()
+    {
+        var unknown = new DiskCompactionResult(
+            DiskCompactionOutcome.Unknown, DiskCompactionRefusal.None, 5_368_709_120, 5_368_709_120, null);
+
+        var report = DiskCompactionText.Report(strings, DiskCompactionTarget.ForSession, unknown);
+
+        Assert.Equal(OperationResult.Unknown, report.Result);
+        Assert.Equal("Compaction result unknown", report.Title);
+        Assert.Equal("PodWin couldn't tell whether Windows finished. The disk keeps its data. Measure again.", report.Detail);
+        // Nothing in the session changed, and no size is named: PodWin doesn't know what the disk looks like now.
+        Assert.True(report.NothingChanged);
+        Assert.DoesNotContain("GB", report.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("0x", report.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void EveryRefusalHasItsOwnReasonThatNamesTheDiskAndSaysThatNothingWasChanged()
     {
         var sandboxTarget = DiskCompactionTarget.ForSandbox(sandbox);

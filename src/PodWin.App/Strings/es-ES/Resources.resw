@@ -610,6 +610,8 @@
   <data name="StorageCompactDeclinedDetail" xml:space="preserve"><value>No se cambió nada.</value></data>
   <data name="StorageCompactCanceledDetail" xml:space="preserve"><value>No se perdió nada y el disco {0} se abre como antes. Ocupaba {1} en disco antes y ahora ocupa {2}. Puede volver a ejecutar la compactación.</value></data>
   <data name="StorageCompactCanceledUnchanged" xml:space="preserve"><value>No se perdió nada y el disco {0} se abre como antes. Sigue ocupando {1} en disco. Puede volver a ejecutar la compactación.</value></data>
+  <data name="StorageCompactUnknownTitle" xml:space="preserve"><value>Resultado de la compactación desconocido</value></data>
+  <data name="StorageCompactUnknownDetail" xml:space="preserve"><value>PodWin no pudo saber si Windows terminó. El disco conserva sus datos. Vuelva a medir.</value></data>
   <data name="StorageCompactFailedTitle" xml:space="preserve"><value>La compactación no terminó</value></data>
   <data name="StorageCompactFailedDetail" xml:space="preserve"><value>Windows detuvo la compactación del disco {0} (0x{1:X8}). No se perdió nada y el disco se abre como antes. Ocupaba {2} en disco antes y ahora ocupa {3}. Puede intentarlo de nuevo.</value></data>
   <data name="StorageCompactUnexpectedDetail" xml:space="preserve"><value>PodWin no pudo compactar el disco {0} (0x{1:X8}). No se cambió nada.</value></data>

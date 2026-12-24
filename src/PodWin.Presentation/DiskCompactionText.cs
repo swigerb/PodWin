@@ -5,7 +5,8 @@ namespace PodWin.Presentation;
 
 /// <summary>
 /// The words of compacting a disk: why it is off, the one review, what it is doing, why PodWin refused, and what it did. A
-/// result always says the sizes on disk before and after, and says so when nothing could be freed.
+/// result that knows how the compaction ended says the sizes on disk before and after, and says so when nothing could be
+/// freed. A result of a compaction whose end PodWin couldn't tell says that, and claims no size.
 /// </summary>
 public static class DiskCompactionText
 {
@@ -103,6 +104,9 @@ public static class DiskCompactionText
                     : Format(strings, "StorageCompactCanceledDetail", name, Size(result.BytesBefore), Size(result.BytesAfter)),
                 NothingChanged: true),
             DiskCompactionOutcome.Refused => Refused(strings, target, result.Refusal, result.ErrorCode),
+            // PodWin lost track of Windows' progress. It says so and claims no size, because it doesn't know the end.
+            DiskCompactionOutcome.Unknown => new(OperationResult.Unknown, strings.GetString("StorageCompactUnknownTitle"),
+                strings.GetString("StorageCompactUnknownDetail"), NothingChanged: true),
             _ => new(OperationResult.Failed, strings.GetString("StorageCompactFailedTitle"),
                 Format(strings, "StorageCompactFailedDetail", name, result.ErrorCode ?? 0, Size(result.BytesBefore),
                     Size(result.BytesAfter)), NothingChanged: true)

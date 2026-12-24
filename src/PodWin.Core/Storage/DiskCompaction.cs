@@ -68,7 +68,16 @@ public sealed record DiskCompactionReview(
     public bool IsReady => Refusal == DiskCompactionRefusal.None && Disk is not null;
 }
 
-public enum DiskCompactionOutcome { Freed, NothingFreed, Canceled, Refused, Failed }
+public enum DiskCompactionOutcome
+{
+    Freed, NothingFreed, Canceled, Refused, Failed,
+
+    /// <summary>
+    /// Windows couldn't report how far the compaction was, so PodWin couldn't tell whether it finished. The disk keeps its
+    /// data, and the sizes say nothing.
+    /// </summary>
+    Unknown
+}
 
 /// <summary>
 /// What a compaction did. The sizes are the size on disk of the disk file right before and right after. Nothing in the disk
@@ -95,7 +104,13 @@ public interface IDiskCompactionSource
     string? SandboxDiskPath(Guid sandboxId);
 }
 
-public enum VirtualDiskCompactionOutcome { Completed, Canceled, Refused, Failed }
+public enum VirtualDiskCompactionOutcome
+{
+    Completed, Canceled, Refused, Failed,
+
+    /// <summary>The operation's progress couldn't be read, so how it ends is not known. The sizes say nothing.</summary>
+    Unknown
+}
 
 public sealed record VirtualDiskCompactionResult(
     VirtualDiskCompactionOutcome Outcome, DiskCompactionRefusal Refusal, long BytesBefore, long BytesAfter, int? ErrorCode);
@@ -171,6 +186,8 @@ public sealed class DiskCompactionService(
                     DiskCompactionOutcome.Canceled, DiskCompactionRefusal.None, native.BytesBefore, native.BytesAfter, null),
                 VirtualDiskCompactionOutcome.Refused => new(
                     DiskCompactionOutcome.Refused, native.Refusal, native.BytesBefore, native.BytesAfter, native.ErrorCode),
+                VirtualDiskCompactionOutcome.Unknown => new(
+                    DiskCompactionOutcome.Unknown, DiskCompactionRefusal.None, native.BytesBefore, native.BytesBefore, null),
                 _ => new(DiskCompactionOutcome.Failed, DiskCompactionRefusal.None, native.BytesBefore, native.BytesAfter,
                     native.ErrorCode)
             };

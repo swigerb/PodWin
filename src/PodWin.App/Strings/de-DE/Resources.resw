@@ -574,6 +574,8 @@
   <data name="StorageCompactDeclinedDetail" xml:space="preserve"><value>Es wurde nichts geändert.</value></data>
   <data name="StorageCompactCanceledDetail" xml:space="preserve"><value>Es ging nichts verloren, und der Datenträger {0} lässt sich wie zuvor öffnen. Er belegte vorher {1} und belegt jetzt {2}. Sie können das Kompaktieren erneut ausführen.</value></data>
   <data name="StorageCompactCanceledUnchanged" xml:space="preserve"><value>Es ging nichts verloren, und der Datenträger {0} lässt sich wie zuvor öffnen. Er belegt weiterhin {1}. Sie können das Kompaktieren erneut ausführen.</value></data>
+  <data name="StorageCompactUnknownTitle" xml:space="preserve"><value>Ergebnis des Kompaktierens unbekannt</value></data>
+  <data name="StorageCompactUnknownDetail" xml:space="preserve"><value>PodWin konnte nicht feststellen, ob Windows den Vorgang beendet hat. Der Datenträger behält seine Daten. Messen Sie erneut.</value></data>
   <data name="StorageCompactFailedTitle" xml:space="preserve"><value>Das Kompaktieren wurde nicht abgeschlossen</value></data>
   <data name="StorageCompactFailedDetail" xml:space="preserve"><value>Windows hat das Kompaktieren des Datenträgers {0} beendet (0x{1:X8}). Es ging nichts verloren, und der Datenträger lässt sich wie zuvor öffnen. Er belegte vorher {2} und belegt jetzt {3}. Sie können es erneut versuchen.</value></data>
   <data name="StorageCompactUnexpectedDetail" xml:space="preserve"><value>PodWin konnte den Datenträger {0} nicht kompaktieren (0x{1:X8}). Es wurde nichts geändert.</value></data>

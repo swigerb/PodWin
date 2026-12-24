@@ -571,6 +571,12 @@ you reviewed it. Measure again, review it, and try again.
 on disk before and after. Nothing was lost. Try again, and if the same code returns, keep the disk and
 ask for help (see `Support <../SUPPORT.rst>`_).
 
+**Compaction result unknown** means Windows couldn't report how far the compaction was, so PodWin
+couldn't tell whether Windows finished. PodWin asked Windows to end it and waited for it. Nothing was
+lost, and the disk keeps its data. Choose **Measure again**. If the disk then shows as in use, close
+PodWin and open it again: when Windows may still be working on a disk, PodWin keeps that disk open until
+it closes.
+
 **Nothing could be freed** means Windows found no unused space to give back. It releases only parts of
 the disk that hold nothing but zeros, so a disk can stay as large as it is even when the files inside
 it are small.
