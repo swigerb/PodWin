@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PodWin.App;
 using PodWin.App.DirectStartup;
 using PodWin.Core;
+using PodWin.Core.Archives;
 using PodWin.Core.Contracts;
 using PodWin.Presentation;
 
@@ -51,9 +52,14 @@ public sealed partial class NativeSmokeRuntimeTests
         var picker = NativeSmokeRuntime.CreateImageArchivePicker();
         var staging = fake.CreateImageLoadStaging();
         using var cancel = new CancellationTokenSource();
-        foreach (var expected in new[] { ImageLoadOutcome.Succeeded, ImageLoadOutcome.Failed, ImageLoadOutcome.Canceled })
+        foreach (var (expected, name) in new[]
         {
-            var pick = (await picker.PickAsync(default))!;
+            (ImageLoadOutcome.Succeeded, NativeSmokeRuntime.ImageLoadOkName),
+            (ImageLoadOutcome.Failed, NativeSmokeRuntime.ImageLoadFailName),
+            (ImageLoadOutcome.Canceled, NativeSmokeRuntime.ImageLoadCancelName)
+        })
+        {
+            var pick = await PickNamedAsync(picker, name);
             var checkResult = await staging.CheckAsync(new(pick.Path, pick.FileName, pick.Length), null, default);
             using var check = checkResult.Check!;
             var staged = await staging.StageAsync(check, ArchiveRun.PlentyOfSpace(check), null, default);
@@ -78,9 +84,9 @@ public sealed partial class NativeSmokeRuntimeTests
         var loaded = Assert.Single(fake.Trace.Split(','), e => e == "owned:images");
         Assert.NotNull(loaded);
 
-        var okPick = (await picker.PickAsync(default))!;
+        var okPick = await PickNamedAsync(picker, NativeSmokeRuntime.ImageLoadOkName);
         Assert.Equal(NativeSmokeRuntime.ImageLoadOkName, okPick.FileName);
-        var failPick = (await picker.PickAsync(default))!;
+        var failPick = await PickNamedAsync(picker, NativeSmokeRuntime.ImageLoadReadFailName);
         Assert.Equal(NativeSmokeRuntime.ImageLoadReadFailName, failPick.FileName);
         var readFail = await load.LoadImageAsync(
             "smoke://staged/" + failPick.FileName, new Progress<ImagePullProgress>(), () => true, default);
@@ -101,6 +107,84 @@ public sealed partial class NativeSmokeRuntimeTests
         var recovered = await client.ReadInventoryAsync(target, default);
         Assert.NotNull(recovered);
         Assert.DoesNotContain(fake.Trace.Split(',').Skip(before), e => e.EndsWith("-fail", StringComparison.Ordinal));
+    }
+
+    // The picker offers the names of the journey in its own order and then starts again. A test takes the next one that it needs.
+    private static async Task<ImageArchivePick> PickNamedAsync(IImageArchivePicker picker, string name)
+    {
+        for (var attempt = 0; attempt < 32; attempt++)
+        {
+            var pick = (await picker.PickAsync(default))!;
+            if (pick.FileName == name)
+                return pick;
+        }
+        throw new InvalidOperationException($"The picker did not offer {name}.");
+    }
+
+    // The journey of Load asks for these names one after the other: it declines the first, cancels at the facts of the second,
+    // and so on. A change of this order breaks the journey, so the order is pinned here and nowhere else.
+    [Fact]
+    public async Task TheImageArchivePickerOffersTheNamesInTheOrderThatTheJourneyAsksForThem()
+    {
+        var picker = NativeSmokeRuntime.CreateImageArchivePicker();
+        var offered = new List<string>();
+        for (var i = 0; i < 11; i++)
+            offered.Add((await picker.PickAsync(default))!.FileName);
+
+        Assert.Equal(
+        [
+            NativeSmokeRuntime.ImageLoadOkName, NativeSmokeRuntime.ImageLoadOkName, NativeSmokeRuntime.ImageLoadRefusedName,
+            NativeSmokeRuntime.ImageLoadOtherArchitectureName, NativeSmokeRuntime.ImageLoadLowDiskName,
+            NativeSmokeRuntime.ImageLoadSlowName, NativeSmokeRuntime.ImageLoadFailName, NativeSmokeRuntime.ImageLoadCancelName,
+            NativeSmokeRuntime.ImageLoadOkName, NativeSmokeRuntime.ImageLoadTaggedName, NativeSmokeRuntime.ImageLoadReadFailName
+        ], offered);
+    }
+
+    [Fact]
+    public async Task TheFakeStagingGivesEachArchiveOfTheJourneyItsOwnBehaviorAndRecordsWhenTheFileIsLetGo()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.ImageLoadArgument]);
+        var staging = fake.CreateImageLoadStaging();
+        static ImageLoadRequest Named(string name) => new("smoke://picked/" + name, name, 1024 * 1024);
+        int Count(string entry) => fake.Trace.Split(',').Count(e => e == entry);
+
+        var refused = await staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadRefusedName), null, default);
+        Assert.Null(refused.Check);
+        Assert.Equal(ImageArchiveRefusal.SeveralImages, refused.Refusal!.Reason);
+
+        using (var other = (await staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadOtherArchitectureName), null, default)).Check!)
+        {
+            Assert.Equal(ArchitectureSupport.NotSupported, other.Facts.ThisPc);
+            Assert.Equal("arm64", other.Facts.Architecture);
+        }
+        Assert.Equal(1, Count("owned:image-check-release"));
+
+        // Only the archive that is made not to fit is short of room, and only on the drive that the fake measures.
+        using (var fits = (await staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadOkName), null, default)).Check!)
+        {
+            Assert.True((await staging.MeasureDiskSpaceAsync(fits, @"C:\", default)).IsEnough);
+            Assert.Equal(["smoke/example:latest"], fits.Facts.Tags);
+        }
+        using (var tight = (await staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadLowDiskName), null, default)).Check!)
+            Assert.False((await staging.MeasureDiskSpaceAsync(tight, @"C:\", default)).IsEnough);
+
+        using (var tagged = (await staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadTaggedName), null, default)).Check!)
+            Assert.Equal([NativeSmokeRuntime.OwnedPullReference], tagged.Facts.Tags);
+
+        // The first check of the slow archive waits for the person to stop it. The next one ends by itself.
+        using var stop = new CancellationTokenSource();
+        var slow = staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadSlowName), null, stop.Token);
+        Assert.False(slow.IsCompleted);
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => slow);
+        Assert.Equal(1, Count("owned:image-check-stop"));
+        using (var again = (await staging.CheckAsync(Named(NativeSmokeRuntime.ImageLoadSlowName), null, default)).Check!)
+            Assert.NotNull(again);
+
+        // Every check that was accepted was let go of once, and none twice.
+        Assert.Equal(5, Count("owned:image-check-release"));
+        Assert.Equal(0, Count("owned:image-check-released-twice"));
+        Assert.Equal(0, Count("owned:image-stage"));
     }
 
     [Fact]

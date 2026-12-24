@@ -245,7 +245,8 @@ function Assert-ImageLoadJourney {
         -Format $blobsFormat
     $otherArchitecture = (Get-ExpectedUiText (Get-ResourceValue 'ImageLoadArchitectureOther')) -f 'linux/arm64/v8'
     $null = Wait-ForUi { By-Name $otherArchitecture } 'the note that this image cannot run on this PC'
-    if (-not (By-Id 'ImageLoadConfirm').Current.IsEnabled) { throw 'An image for another architecture can be stored, so Load must stay on.' }
+    $loadButton = Wait-ForUi { By-Id 'ImageLoadConfirm' } 'Load in the facts of the archive for another architecture'
+    if (-not $loadButton.Current.IsEnabled) { throw 'An image for another architecture can be stored, so Load must stay on.' }
     Invoke-Button 'CloseButton'
     Wait-ImageLoadDialogClosed 'the dialog of the other architecture'
     Assert-ImageLoadTraceChanges $before @{
@@ -269,7 +270,8 @@ function Assert-ImageLoadJourney {
     # One voice: with a reason on screen, the status line is not.
     $status = By-Id 'ImageLoadDialogStatus'
     if ($status -and -not $status.Current.IsOffscreen) { throw 'A reason and a status were both on screen: two voices.' }
-    if ((By-Id 'ImageLoadConfirm').Current.IsEnabled) { throw 'Load must be off while a drive does not have the room that it needs.' }
+    $loadButton = Wait-ForUi { By-Id 'ImageLoadConfirm' } 'Load in the facts of the archive that does not fit'
+    if ($loadButton.Current.IsEnabled) { throw 'Load must be off while a drive does not have the room that it needs.' }
     Assert-ConsentFocusedId 'CloseButton' 'archive that does not fit: Cancel has the focus'
     Invoke-Button 'CloseButton'
     Wait-ImageLoadDialogClosed 'the dialog of the archive that does not fit'
