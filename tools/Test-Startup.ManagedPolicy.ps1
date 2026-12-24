@@ -67,8 +67,10 @@ function Wait-ManagedPolicyButtonAbsentOrDisabled([string] $Id, [string] $Descri
 function Assert-ManagedPolicySection {
     $heading = Get-ResourceValue 'ManagedPolicyHeading'
     $longest = Get-ManagedPolicyLongestRegistry
+    # The section is the last on the page, below the tiles and the capabilities, so it starts off screen: read down from the top
+    # until the heading shows, and then bring Refresh wholly into view.
+    $null = Show-ManagedPolicyElement { By-Name $heading } 'the heading Managed by your organization' -FromTop -SomeOfIt
     $null = Wait-InViewport { By-Id 'EnvironmentManagedRefresh' } 'Refresh in Managed by your organization'
-    $null = Wait-InViewport { By-Name $heading } 'the heading Managed by your organization'
 
     # Three rows, three states that are never merged: Blocked, Couldn't read (a value that is text) and Allowed (a list).
     $unreadable = (Get-ResourceValue 'ManagedPolicyCouldNotRead') + ' ' + (Get-ResourceValue 'ManagedPolicyReasonWrongType')
@@ -212,14 +214,14 @@ function Assert-ManagedPolicyJourney {
     Write-Host "PASS: WSLc's answer wins on both sides: the card offered Create session while WSLc accepted, said first that containers are turned off once WSLc refused, and offered only Check again; $refusedTrace,gate:Discover"
 }
 
-# A policy that is not set is neither Allowed nor Blocked. The -ImagePicker fixture sets only a list of two registries, so on
+# A policy that is not set is neither Allowed nor Blocked. The -ImagePicker fixture sets only a list of registries (three), so on
 # Environment the two switches say Not configured and the list says Allowed. It runs at the end of that journey, where the
 # fake runtime stays untouched: reading the policy asks WSLc nothing.
 function Assert-ManagedPolicyNotConfigured {
     Select-Navigation 'NavigateEnvironment' 'Environment with only a list of registries set'
     $null = Wait-ForUi { By-Id 'EnvironmentPageReady' } 'the Environment page with only a list of registries set'
     $null = Wait-InViewport { By-Id 'EnvironmentManagedRefresh' } 'Refresh in Managed by your organization'
-    $listed = (Get-ResourceValue 'ManagedPolicyRegistriesAllowedMany') -f 2
+    $listed = (Get-ResourceValue 'ManagedPolicyRegistriesAllowedMany') -f 3
     $rows = @(
         @('EnvironmentManagedContainers', (Get-ManagedPolicyRowName 'ManagedPolicyContainersLabel' 'ManagedPolicyStateNotConfigured' (Get-ResourceValue 'ManagedPolicyContainersNotConfigured'))),
         @('EnvironmentManagedPrivileged', (Get-ManagedPolicyRowName 'ManagedPolicyPrivilegedLabel' 'ManagedPolicyStateNotConfigured' (Get-ResourceValue 'ManagedPolicyPrivilegedNote'))),

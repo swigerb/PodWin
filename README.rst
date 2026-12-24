@@ -52,23 +52,23 @@ Get started
 2. Open PodWin. On the setup card, select **Create session**, then **Continue**,
    then **Create & connect**. This sets up your private PodWin session. If the
    card shows **Reconnect** instead, select that, then **Reconnect & connect**.
-   If a step fails, select **Check & connect** or **Connect**.
-3. On **Images**, select **Pull image…**. Pick an image under **Safe starters**, or
-   choose **Type a reference** and enter a public image, such as
-   ``docker.io/library/nginx:alpine``. Then select **Review pull…** and
-   **Pull image**. When the pull finishes, select **Refresh inventory**.
-4. Open the image's menu, select **Run…**, and enter a container name. To see
-   this example in your browser, turn on **Publish one port to this PC only**
-   and set host port 8080 and container port 80. Then select **Review**,
-   **Run**, and **Open in browser**.
+3. On **Images**, select **Pull image…**. Under **Safe starters**, choose NGINX,
+   then **Pull & run…**. PodWin asks before it pulls the image, and again before
+   it runs it.
+4. When the container runs, select **Open in browser**.
 
-Press **F1** in PodWin to open the built-in user guide.
+The user guide shows `every step, and how to run any other image
+<docs/user-guide.rst#start-an-app-from-a-starter>`_. In PodWin, press **F1** to
+open it.
 
 Privacy and safety
 ------------------
 
 * PodWin has no account and sends no telemetry. Its own logs stay on your PC and
   never contain container output.
+* PodWin reads a session only when you ask, or while live usage is on. Live usage
+  is off each time PodWin starts, asks first, and ends after 10 minutes without
+  input at the latest.
 * PodWin looks up images at a public registry only when you ask it to, and only
   after you allow that registry. See `what PodWin sends
   <docs/user-guide.rst#what-podwin-sends>`_.

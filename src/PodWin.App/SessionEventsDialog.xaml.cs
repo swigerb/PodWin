@@ -41,6 +41,8 @@ public sealed partial class SessionEventsDialog : ContentDialog, IAsyncDisposabl
 
     public static Visibility Visible(bool value) => value ? Visibility.Visible : Visibility.Collapsed;
     public static Visibility Hidden(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
+    // Segoe Fluent Icons: Play while paused, Pause while watching.
+    public static string PauseGlyph(bool paused) => paused ? "\uE768" : "\uE769";
 
     DialogViewport IDialogViewport.Viewport => viewport;
 
@@ -71,6 +73,14 @@ public sealed partial class SessionEventsDialog : ContentDialog, IAsyncDisposabl
         PrimaryButtonText = ViewModel.IsRunning
             ? strings.GetString("SessionEventsStop")
             : strings.GetString("SessionEventsStart");
+    }
+
+    private void Pause_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.TogglePause();
+#if PODWIN_UI_SMOKE
+        NativeSmokeRuntime.Instance.NoteEventsPauseChanged(ViewModel.IsPaused);
+#endif
     }
 
     private void SecondaryButton_Click(ContentDialog sender, ContentDialogButtonClickEventArgs args)

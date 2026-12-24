@@ -85,7 +85,7 @@ public sealed class ManagedPolicyHarnessTests
         Assert.Equal(NativeSmokeManagedPolicyRegistry.LongestRegistry, string.Join('.', labels));
         Assert.Equal(253, NativeSmokeManagedPolicyRegistry.LongestRegistry.Length);
         // The row of the list says how many registries the fake holds: 200 in this scenario, and in the visit at the end of
-        // the -ImagePicker journey the two of that fixture.
+        // the -ImagePicker journey the ones of that fixture.
         Assert.Equal([NativeSmokeManagedPolicyRegistry.RegistryCount, pickerList], counts);
         Assert.Contains($"'{NativeSmokeManagedPolicyRegistry.Registries[1]}'", journey, StringComparison.Ordinal);
         // The last name of the list is the one that the journey scrolls the page to.

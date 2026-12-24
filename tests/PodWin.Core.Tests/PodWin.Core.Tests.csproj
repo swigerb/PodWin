@@ -70,6 +70,7 @@
     <ProjectReference Include="..\..\src\PodWin.Presentation\PodWin.Presentation.csproj" />
     <Compile Include="..\..\src\PodWin.App\WindowActivation.cs" Link="WindowActivation.cs" />
     <Compile Include="..\..\src\PodWin.App\NativeSmokeRuntime.cs" Link="NativeSmokeRuntime.cs" />
+    <Compile Include="..\..\src\PodWin.App\NativeSmokeShellLauncher.cs" Link="NativeSmokeShellLauncher.cs" />
     <None Include="..\..\src\PodWin.App\Program.cs;..\..\src\PodWin.App\App.xaml.cs"
           Link="StartupSources\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\..\src\PodWin.App\NavigationShortcuts.cs" Link="NavigationShortcuts.cs" />
@@ -107,6 +108,7 @@
     <Compile Include="..\..\src\PodWin.App\NativeSmokeImagePicker.cs" Link="NativeSmokeImagePicker.cs" />
     <Compile Include="..\..\src\PodWin.App\NativeSmokePolicy.cs" Link="NativeSmokePolicy.cs" />
     <Compile Include="..\..\src\PodWin.App\NativeSmokeRegistries.cs" Link="NativeSmokeRegistries.cs" />
+    <Compile Include="..\..\src\PodWin.App\NativeSmokeCrashRecord.cs" Link="NativeSmokeCrashRecord.cs" />
     <Compile Include="..\..\src\PodWin.App\AppServiceLifetime.cs" Link="AppServiceLifetime.cs" />
     <Compile Include="..\..\src\PodWin.App\WindowCloseCoordinator.cs" Link="WindowCloseCoordinator.cs" />
     <Compile Include="..\..\src\PodWin.App\DirectUpdates\UpdateViewModel.cs;..\..\src\PodWin.App\DirectUpdates\UpdateRestartPreparation.cs;..\..\src\PodWin.App\DirectUpdates\UpdateManifest.cs;..\..\src\PodWin.App\DirectUpdates\UpdateTrustRoot.cs;..\..\src\PodWin.App\DirectUpdates\VerifiedUpdateFeed.cs;..\..\src\PodWin.App\DirectUpdates\NativeSmokeUpdateBackend.cs"

@@ -148,12 +148,13 @@ public sealed partial class ContainersViewModel
             return false;
         }
 
+        var shells = ShellCountsFor(session, target.Id);
         var prompt = action switch
         {
             ContainerMutationAction.Start => ContainerMutationConsentText.Start(strings, session, target),
-            ContainerMutationAction.Stop => ContainerMutationConsentText.Stop(strings, session, target),
-            ContainerMutationAction.Restart => ContainerMutationConsentText.Restart(strings, session, target),
-            ContainerMutationAction.Delete => ContainerMutationConsentText.Remove(strings, session, target),
+            ContainerMutationAction.Stop => ContainerMutationConsentText.Stop(strings, session, target, shells),
+            ContainerMutationAction.Restart => ContainerMutationConsentText.Restart(strings, session, target, shells),
+            ContainerMutationAction.Delete => ContainerMutationConsentText.Remove(strings, session, target, shells),
             _ => throw new ArgumentOutOfRangeException(nameof(action))
         };
         var options = await confirm(prompt, cancellationToken);

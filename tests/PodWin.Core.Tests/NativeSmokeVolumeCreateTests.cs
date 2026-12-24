@@ -279,6 +279,9 @@ public sealed class NativeSmokeVolumeCreateTests
         Assert.True(make.IndexOf("'DisconnectButton'", StringComparison.Ordinal) <
             make.IndexOf("'CreateOwnedSessionButton'", StringComparison.Ordinal));
         Assert.Contains("'Connected · PodWin session'", make, StringComparison.Ordinal);
+        // The pseudo-locale run reads the title of the consent dialog in the pseudo-locale.
+        Assert.Contains("(Get-ExpectedUiText (Get-ResourceValue 'SessionLaunchCreateConnectTitle')) -f 'PodWin'", make,
+            StringComparison.Ordinal);
 
         var create = FunctionBody("function Assert-VolumeCreateJourney(");
         Assert.DoesNotContain("UI smoke", create, StringComparison.Ordinal);

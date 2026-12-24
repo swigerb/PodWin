@@ -11,6 +11,15 @@ default-off Delete options, and requires zero container mutations.
 ContainerStart selects a full-ID, exited synthetic container, verifies Start is
 offered in row and details actions, accepts exact-target consent, and requires one
 Start and a refresh that observes Running.
+ContainerShell drives Open shell against a fake launcher that starts no terminal and no process. In the connected PodWin
+session it checks the row menu (the access key, pressed in the open menu, on a running container, and the reason on an
+exited one), the same item in Container details (by its key and by choosing it, with the focus back on the Details
+button), the review (exact session, container, full ID and user, the choice of shell, Cancel as the default, and a path
+that can't be used, with its own reason for a space at an end and for a control character), Esc and Cancel with no
+launch, a shell that is not found, a container that stopped after the list was read, a shell that opens with its status
+line, Windows Terminal that goes missing, Disconnect with a shell open (it asks, Cancel keeps PodWin connected, and
+Disconnect leaves the shell open), and the question on closing PodWin with a shell open. It is the scenario for
+-ExpectTextScale 2 and -ExpectHighContrast.
 Copy buttons use a fixture-whitelisted in-memory sink; the Windows clipboard is
 neither read nor changed. Close/reopen resets reveal.
 EvidenceDirectory, when supplied, must already exist and receives only images
@@ -188,7 +197,9 @@ on screen inside the inventory list. It then pulls a synthetic failing reference
 .PARAMETER ImagePicker
 Drives the Pull image dialog against the owned-session fixture. The launch starts the dialog's lists file damaged, lets policy block Quay.io and makes this PC ARM64, all from memory: no file, registry key or network is touched, and the three registries answer from memory. It opens the dialog and checks the Safe starters list, its pills, the filter, the reading order of a row, the damaged-file notice with Start a new list, and that every one of these dispatches nothing (the exact fake trace stays as it was). It chooses a starter with Down and Enter, reviews it and declines the confirmation with no dispatch, then chooses an x64-only starter and requires the short architecture notice in the line above the buttons, not the sentence in full, and the sentence in full in the confirmation. Under Type a reference it requires the reason for an empty, an invalid and a blocked reference and the notice for a typed starter. It requires a blocked row that cannot be chosen. Under Microsoft Artifact Registry it requires that choosing it and typing ask nothing, that Search shows the first-use notice with Not now focused, that Not now asks nothing, and that Allow asks once; then it opens a repository with Enter, filters and looks up a tag, chooses one, and requires that the line above the buttons does not carry the digest, and that the review does, with the sentence of the architecture notice for a tag of another architecture. It requires the answers for no results, offline, a rate limit with the time to try again, a canceled search (Cancel search and Escape, with no retry) and a second page. Under Docker Hub it requires Look up instead of Search, the three hosts in the notice, the remaining anonymous pulls, a permission that is remembered, Take back, and a tag of another architecture. It requires that policy disables Quay.io and that leaving the choice cancels a running search. Every lookup is a lookup: entry in the exact fake trace, so the run proves that nothing asked a registry before Allow. After Start a new list it requires the focus back in the filter box, pins and unpins, confirms one synthetic pull (owned:image-pull) and requires it under Recent. In Light and Dark it requires the line above the buttons and both buttons fully visible and at least one whole row. The short notice about the architecture is in the line above the buttons, or at the top of the list when the window leaves the list less than one whole row, and it is in the line at the default window with the usual text size. Add -MinimumSize, and run it at 200 percent text size with -ExpectTextScale 2, for the 900 x 640 requirement. Fake-only.
 .PARAMETER ManagedPolicy
-Launches --native-smoke-managed-policy, a NativeSmoke-only fixture of an organization that turned off WSL containers. The policy key is a fake in memory (containers Blocked, the privileged policy a text value, 200 allowed registries and the first of them 253 characters long), and the fake WSLc accepts the first discovery and refuses every later call with WSLC_E_CONTAINER_DISABLED, as WSLc refuses once the policy took effect. Nothing real is read, asked or changed. The harness requires that the setup card offers Create session while WSLc accepts, although the policy says Blocked. It opens Environment and requires Managed by your organization with the exact name of each row (Blocked, Couldn't read and Allowed), a list of 200 registries that has no scroll bar of its own and continues down the page, which scrolls to its last name, the longest name wrapped inside the list, and that Copy list and Refresh say what they did and dispatch nothing, in Light and Dark. Reading the policy again must leave Create session in place. A Refresh followed by an explicit discovery must take away the line that said when Refresh read the policy, because discovery reads the policy too. That discovery is refused: the notice names the policy plainly, the first step of the setup card says first that containers are turned off, no session or storage action remains and Check again is the one action, and Check again is refused again with the same result. It needs English and runs alone or with -MinimumSize. It reads the page as UI Automation sees it at 200 percent text in 900 x 640: an element that is off screen has no rectangle, so it reads down the page a screen at a time, and a text that is taller than the viewport is read by name. Run it at 200 percent text size with -ExpectTextScale 2 and with -ExpectHighContrast. Fake-only. The -ImagePicker journey ends with a visit to Environment, where its fixture (only a list of two registries is set) shows Not configured for the two switches and Allowed for the list.
+Launches --native-smoke-managed-policy, a NativeSmoke-only fixture of an organization that turned off WSL containers. The policy key is a fake in memory (containers Blocked, the privileged policy a text value, 200 allowed registries and the first of them 253 characters long), and the fake WSLc accepts the first discovery and refuses every later call with WSLC_E_CONTAINER_DISABLED, as WSLc refuses once the policy took effect. Nothing real is read, asked or changed. The harness requires that the setup card offers Create session while WSLc accepts, although the policy says Blocked. It opens Environment and requires Managed by your organization with the exact name of each row (Blocked, Couldn't read and Allowed), a list of 200 registries that has no scroll bar of its own and continues down the page, which scrolls to its last name, the longest name wrapped inside the list, and that Copy list and Refresh say what they did and dispatch nothing, in Light and Dark. Reading the policy again must leave Create session in place. A Refresh followed by an explicit discovery must take away the line that said when Refresh read the policy, because discovery reads the policy too. That discovery is refused: the notice names the policy plainly, the first step of the setup card says first that containers are turned off, no session or storage action remains and Check again is the one action, and Check again is refused again with the same result. It needs English and runs alone or with -MinimumSize. It reads the page as UI Automation sees it at 200 percent text in 900 x 640: an element that is off screen has no rectangle, so it reads down the page a screen at a time, and a text that is taller than the viewport is read by name. Run it at 200 percent text size with -ExpectTextScale 2 and with -ExpectHighContrast. Fake-only. The -ImagePicker journey ends with a visit to Environment, where its fixture (only a list of registries is set) shows Not configured for the two switches and Allowed for the list.
+.PARAMETER PullAndRun
+Drives "Pull & run" against the owned-session fixture (launch argument --native-smoke-pull-and-run, which runs alone and takes no -Language, -RightToLeft or -UnknownArchitecture). It creates and connects the PodWin-owned session and checks, on the Images page, that Pull & run and Pull only are offered only for a starter that keeps running, and Review pull only for any other starter and for a typed reference; that the review of Pull only has no second step; that declining the review of step 1 pulls nothing; and that declining the form of step 2, or declining its review, keeps the image and creates nothing. Nine synthetic starters then end in their own ways: one runs and shows its link, one exits at once, one is created and cannot start, one has its ID changed before the run, one cannot be pulled, one has a pull that ends without an answer, one is pulled but is not in the list, one is pulled and its list cannot be read, and PostgreSQL needs a password that the harness types with the keyboard. Each launch must end in one banner that names what happened to the image and to the container. The exact fake trace is the oracle: owned:image-pull, owned:image-pull-fail and owned:image-pull-unknown count the pulls, and owned:run-create and owned:run-start must stay as they were for every exit before the second confirmation. The port 8080 is in use on the fixture's PC, so the forms move to 8081 and say so. Last, at the 900 x 640 minimum window, the three buttons of the dialog and the line above them must be whole and not overlap. Run it once at 100 percent text, once with -ExpectTextScale 2, and once with -ExpectHighContrast. It rejects -Maximize. Fake-only.
 .PARAMETER ImageLoad
 Drives the dark image archive load journey against the owned-session fixture with a fake file picker and fake staging (no real picker, disk copy or WSLc). On Images it declines the load confirmation (no owned:image-load), then loads a synthetic archive that fails (owned:image-load-fail), one that is canceled with Cancel load (owned:image-load-cancel), and one that succeeds (owned:image-load), requiring the exact outcome text each time and one owned:image-load-cleanup per dispatched load.
 It checks the after-load snapshot message and verifies that the synthetic image appears only after Refresh. Fake-only.
@@ -346,6 +357,8 @@ param(
     [switch] $ContainerActions,
     [switch] $ContainerStart,
     [switch] $ContainerRun,
+    [switch] $PullAndRun,
+    [switch] $ContainerShell,
     [switch] $PrerequisiteRetry,
     [switch] $UnknownArchitecture,
     [switch] $RightToLeft,
@@ -454,6 +467,21 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
             throw ("Invalid native smoke scenario combination: -ContainerRun -{0}." -f $option)
         }
     }
+    # The app accepts --native-smoke-pull-and-run alone as well, and compares the English text of its dialogs.
+    if ($boundScenarios -contains 'PullAndRun' -and $BoundParameters.ContainsKey('UnknownArchitecture')) {
+        throw 'Invalid native smoke scenario combination: -PullAndRun -UnknownArchitecture.'
+    }
+    foreach ($option in @('RightToLeft', 'Language')) {
+        if ($boundScenarios -contains 'PullAndRun' -and $BoundParameters.ContainsKey($option)) {
+            throw ("Invalid native smoke scenario combination: -PullAndRun -{0}." -f $option)
+        }
+    }
+    # The same holds for --native-smoke-container-shell.
+    foreach ($option in @('UnknownArchitecture', 'RightToLeft', 'Language')) {
+        if ($boundScenarios -contains 'ContainerShell' -and $BoundParameters.ContainsKey($option)) {
+            throw ("Invalid native smoke scenario combination: -ContainerShell -{0}." -f $option)
+        }
+    }
     if ($boundScenarios -contains 'SandboxDestinations') {
         if ($BoundParameters.ContainsKey('UnknownArchitecture')) {
             throw 'Invalid native smoke scenario combination: -SandboxDestinations -UnknownArchitecture.'
@@ -544,8 +572,62 @@ $missingGuideDirectory = $null
 $missingGuideOwned = $false
 # Set from the running app once the shell is ready.
 $script:NativeSmokeChannel = $null
+# A crash of the NativeSmoke build leaves a record in the file that this run names in PODWIN_SMOKE_CRASH_RECORD: the exception
+# type, its HRESULT, message and stack. The crash dialog keeps the process alive, so without the record a run would go on and fail
+# with whatever it finds next. The path is new for each run, so a record is always this run's.
+$script:PodWinCrashRecordPath = $null
+function Enable-PodWinCrashRecord {
+    $script:PodWinCrashRecordPath = Join-Path ([IO.Path]::GetTempPath()) ('podwin-smoke-crash-{0}.txt' -f [Guid]::NewGuid().ToString('N'))
+    $env:PODWIN_SMOKE_CRASH_RECORD = $script:PodWinCrashRecordPath
+}
+
+function Remove-PodWinCrashRecord {
+    $path = Get-PodWinCrashRecordPath
+    if ($path) {
+        try { [IO.File]::Delete($path) } catch { }
+    }
+    $script:PodWinCrashRecordPath = $null
+    $env:PODWIN_SMOKE_CRASH_RECORD = $null
+}
+
+# Strict mode refuses a variable that was never set, so a run that did not start the record asks like this.
+function Get-PodWinCrashRecordPath {
+    $variable = Get-Variable -Name PodWinCrashRecordPath -Scope Script -ErrorAction SilentlyContinue
+    if ($variable -and $variable.Value) { return [string] $variable.Value }
+    ''
+}
+
+# The record of a crash, or nothing while the app has not crashed. A file that is not complete yet is nothing either.
+function Get-PodWinCrashRecord {
+    $path = Get-PodWinCrashRecordPath
+    if (-not $path) { return $null }
+    try {
+        if (-not [IO.File]::Exists($path)) { return $null }
+        $text = ([IO.File]::ReadAllText($path, [Text.Encoding]::UTF8)).Trim()
+    }
+    catch { return $null }
+    if ($text.StartsWith('NativeSmokeCrash; ', [StringComparison]::Ordinal)) { return $text }
+    $null
+}
+
+# The record with the first frames of each stack: what a line of a failure has room for.
+function Get-PodWinCrashSummary([string] $Record) {
+    $parts = [regex]::Match(
+        $Record, '^(?<head>.*?)(?:; Stack=(?<stack>.*?))?(?:; InnerStack=(?<inner>.*))?$',
+        [System.Text.RegularExpressions.RegexOptions]::Singleline)
+    if (-not $parts.Success -or -not $parts.Groups['stack'].Success) { return $Record }
+    $frames = { param([string] $Text) ($Text -split ' \| ' | Select-Object -First 4) -join ' | ' }
+    $summary = $parts.Groups['head'].Value + '; Stack=' + (& $frames $parts.Groups['stack'].Value)
+    if ($parts.Groups['inner'].Success) { $summary += '; InnerStack=' + (& $frames $parts.Groups['inner'].Value) }
+    $summary
+}
+
 function Assert-Running {
     $process.Refresh()
+    $crash = Get-PodWinCrashRecord
+    if ($crash) {
+        throw "PodWin crashed during $phase. $(Get-PodWinCrashSummary $crash)"
+    }
     if ($process.HasExited) {
         throw "PodWin exited during $phase (exit code $($process.ExitCode))."
     }
@@ -1052,6 +1134,9 @@ function Stop-CloseWithDialogWatchdog {
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerRun.ps1')
 
+. (Join-Path $PSScriptRoot 'Test-Startup.PullAndRun.ps1')
+. (Join-Path $PSScriptRoot 'Test-Startup.ContainerShell.ps1')
+
 . (Join-Path $PSScriptRoot 'Test-Startup.TextFit.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerDetails.ps1')
@@ -1214,6 +1299,7 @@ try {
     if ($AccessKeyTips -and $Maximize) { throw 'AccessKeyTips cannot be combined with Maximize.' }
     if ($LongSessionName -and $Maximize) { throw 'LongSessionName cannot be combined with Maximize.' }
     if ($ContainerRun -and $Maximize) { throw 'ContainerRun cannot be combined with Maximize.' }
+    if ($PullAndRun -and $Maximize) { throw 'PullAndRun cannot be combined with Maximize.' }
     if ($PseudoLocale -and $Maximize) { throw 'PseudoLocale cannot be combined with Maximize.' }
     if ($PseudoLocale -and $Language -and $Language -ine 'qps-ploc') {
         throw 'PseudoLocale cannot be combined with a non-qps-ploc -Language override.'
@@ -1247,6 +1333,8 @@ try {
         $path = New-MissingGuidePayload $path
     }
     $phase = 'launch'
+    # The crash preview crashes on purpose and expects its dialog, so only the other runs ask for a record.
+    if (-not $CrashPreview) { Enable-PodWinCrashRecord }
     $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
     $startInfo.FileName = $path
     $startInfo.WorkingDirectory = Split-Path -Parent $path
@@ -1278,6 +1366,8 @@ try {
     if ($ContainerActions) { $startInfo.Arguments = '--native-smoke-container-actions' }
     if ($ContainerStart) { $startInfo.Arguments = '--native-smoke-container-start' }
     if ($ContainerRun) { $startInfo.Arguments = '--native-smoke-container-run' }
+    if ($PullAndRun) { $startInfo.Arguments = '--native-smoke-pull-and-run' }
+    if ($ContainerShell) { $startInfo.Arguments = '--native-smoke-container-shell' }
     if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }
     if ($ImageRemove) { $startInfo.Arguments = '--native-smoke-image-remove' }
     if ($ImagePrune) { $startInfo.Arguments = '--native-smoke-image-prune' }
@@ -1673,6 +1763,16 @@ try {
         Assert-ContainerRun
         return
     }
+    if ($PullAndRun) {
+        $phase = 'synthetic pull and run'
+        Assert-PullAndRunJourney
+        return
+    }
+    if ($ContainerShell) {
+        $phase = 'synthetic container shell'
+        Assert-ContainerShell
+        return
+    }
 
     if ($MissingGuide) {
         $phase = 'missing user guide'
@@ -1913,6 +2013,9 @@ try {
                     $state = By-Id 'AgentMcpState'
                     $state -and $state.Current.Name -eq 'MCP is unavailable'
                 } 'the Agent Sandboxes MCP state reads MCP is unavailable'
+                # The status beside the heading wraps below it when they don't fit, so it is whole at every window size and text
+                # size. It is asked for before anything that lies below the fold.
+                Assert-AgentMcpBadgeWhole (Get-ResourceValue 'AgentSandboxesMcpBadgeUnavailable') 'the Agent Sandboxes MCP unavailable badge'
                 if (By-Id 'AgentMcpEndpoint') { throw 'Agent Sandboxes showed the MCP endpoint preview while MCP is unavailable.' }
                 if ($MinimumSize -and $EvidenceDirectory) {
                     foreach ($mcpTheme in 'Light', 'Dark') {
@@ -2456,7 +2559,7 @@ finally {
                         Invoke-Button 'PrimaryButton'
                     }
                     elseif ($OwnedSession -or $Events -or $ImagePull -or $ImagePicker -or
-                            $resolvedScenario -eq 'ImageTag' -or $resolvedScenario -eq 'ImageLoad' -or $LateTermination -or $ContainerRun) {
+                            $resolvedScenario -eq 'ImageTag' -or $resolvedScenario -eq 'ImageLoad' -or $LateTermination -or $ContainerRun -or $PullAndRun -or $ContainerShell) {
                         $exitTitle = Get-ExpectedUiText (
                             Get-ResourceValue 'OwnedSessionExitTitle')
                         $null = Wait-ForUi { Visible-Name $exitTitle } 'owned-session exit consent'
@@ -2513,6 +2616,7 @@ finally {
     }
     }
     finally {
+        Remove-PodWinCrashRecord
         if ($crashPreviewOwned) {
             try { Remove-OwnedCrashPreviewFixture $crashPreviewDirectory }
             catch { Write-Warning "Crash preview fixture cleanup failed; inspect and remove it manually: $crashPreviewDirectory" }

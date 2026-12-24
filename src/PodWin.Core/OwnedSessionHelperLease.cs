@@ -69,9 +69,14 @@ public sealed class OwnedSessionHelperLease : IAsyncDisposable
         IReadOnlyList<string> networkIds, RuntimeCapabilityContext context, CancellationToken cancellationToken) =>
         RunAsync(token => client.InspectNetworksAsync(Target, networkIds, context, token), cancellationToken);
 
+    /// <param name="skipWhenBusy">
+    /// Refuse with <see cref="SessionOperationBusyException"/> instead of waiting when another operation holds the
+    /// owner gate. A repeating read uses it, so it never queues behind a long operation.
+    /// </param>
     internal async IAsyncEnumerable<T> ReadTelemetryAsync<T>(
         Func<Action, CancellationToken, IAsyncEnumerable<WslcJsonLineStreamItem<T>>> read,
-        [EnumeratorCancellation] CancellationToken cancellationToken) where T : class
+        [EnumeratorCancellation] CancellationToken cancellationToken,
+        bool skipWhenBusy = false) where T : class
     {
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         var ownerGateHeld = false;
@@ -85,7 +90,15 @@ public sealed class OwnedSessionHelperLease : IAsyncDisposable
         try
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            await ownerOperationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            if (skipWhenBusy)
+            {
+                if (!await ownerOperationGate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+                    throw new SessionOperationBusyException();
+            }
+            else
+            {
+                await ownerOperationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
             ownerGateHeld = true;
             ObjectDisposedException.ThrowIf(ownerDisposed(), this);
             if (ownerState() != SessionState.Running)

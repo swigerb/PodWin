@@ -1203,7 +1203,7 @@ public sealed class DocsContractTests
 
     // Each language states these facts in this order: WSL is separate, networking is off, every sandbox and command is
     // approved, an agent request is not consent, agent access is off by default, isolation is unverified, disks stay
-    // after uninstall or Reset, no telemetry, not a Docker client.
+    // after uninstall or Reset, no telemetry, reading only when asked or while live usage is on, not a Docker client.
     private static readonly (string Locale, string RequirementsHeading, string[] Facts)[] storeSafetyFacts =
     [
         ("en-US", "SYSTEM REQUIREMENTS",
@@ -1213,6 +1213,7 @@ public sealed class DocsContractTests
             "never counts as your consent", "Agent access is off by default",
             "Sandbox isolation has not been independently verified.",
             "stay on your PC if you uninstall or reset PodWin", "sends no telemetry",
+            "reads your containers only when you ask, or while you keep live usage on",
             "PodWin is not a Docker client. It does not support the Docker API or Kubernetes."
         ]),
         ("de-DE", "SYSTEMANFORDERUNGEN",
@@ -1222,6 +1223,7 @@ public sealed class DocsContractTests
             "gilt nie als Ihre Zustimmung", "Der Agentenzugriff ist standardmäßig ausgeschaltet",
             "Die Isolation der Sandboxes wurde nicht unabhängig geprüft.",
             "bleiben auf Ihrem PC, wenn Sie PodWin deinstallieren oder zurücksetzen", "sendet keine Telemetrie",
+            "liest Ihre Container nur, wenn Sie es verlangen, oder solange Sie die Live-Nutzung eingeschaltet lassen",
             "PodWin ist kein Docker-Client. Die Docker-API und Kubernetes werden nicht unterstützt."
         ]),
         ("es-ES", "REQUISITOS DEL SISTEMA",
@@ -1232,6 +1234,7 @@ public sealed class DocsContractTests
             "El acceso de los agentes está desactivado de forma predeterminada",
             "El aislamiento de estos espacios no se ha verificado de forma independiente.",
             "permanecen en su equipo si desinstala o restablece PodWin", "no envía telemetría",
+            "solo lee sus contenedores cuando usted lo pide o mientras mantenga activado el uso en vivo",
             "PodWin no es un cliente de Docker. No es compatible con la API de Docker ni con Kubernetes."
         ]),
         ("fr-FR", "CONFIGURATION SYSTÈME REQUISE",
@@ -1241,6 +1244,7 @@ public sealed class DocsContractTests
             "ne vaut jamais consentement de votre part", "L’accès des agents est désactivé par défaut",
             "L’isolement des bacs à sable n’a pas été vérifié de manière indépendante.",
             "restent sur votre PC si vous désinstallez ou réinitialisez PodWin", "n’envoie aucune télémétrie",
+            "ne lit vos conteneurs que lorsque vous le demandez ou tant que vous gardez l’utilisation en temps réel activée",
             "PodWin n’est pas un client Docker. Il ne prend en charge ni l’API Docker ni Kubernetes."
         ]),
         ("ja-JP", "システム要件",
@@ -1252,9 +1256,37 @@ public sealed class DocsContractTests
             "サンドボックスの分離は、独立した検証を受けていません。",
             "アンインストールまたはリセットしても、セッションとサンドボックスのディスクはPCに残ります",
             "テレメトリを送信せず",
+            "コンテナーを読み取るのは、ユーザーが依頼したときと、ライブ使用状況をオンにしている間だけです",
             "PodWinはDockerクライアントではありません。Docker APIとKubernetesには対応していません。"
         ]),
     ];
+
+    // PodWin reads on a timer while live usage is on, so no listing may promise that nothing runs in the background.
+    // The owner's original copy at the end of store-listing.md is history, and says so.
+    [Fact]
+    public void StoreTextNoLongerPromisesThatNothingRunsInTheBackground()
+    {
+        var retired = new (string Locale, string[] Phrases)[]
+        {
+            ("en-US", ["in the background", "background polling"]),
+            ("de-DE", ["im Hintergrund"]),
+            ("es-ES", ["en segundo plano"]),
+            ("fr-FR", ["en arrière-plan"]),
+            ("ja-JP", ["バックグラウンド"]),
+        };
+        foreach (var (locale, phrases) in retired)
+        {
+            var listing = Read("store-submission", $"{locale}.md");
+            foreach (var phrase in phrases)
+                Assert.DoesNotContain(phrase, listing, StringComparison.OrdinalIgnoreCase);
+        }
+
+        var canonical = Read("docs", "distribution", "store-listing.md");
+        var history = canonical.IndexOf("## Owner's original copy (for reference)", StringComparison.Ordinal);
+        Assert.True(history > 0, "The owner's original copy section moved.");
+        foreach (var phrase in retired[0].Phrases)
+            Assert.DoesNotContain(phrase, canonical[..history], StringComparison.OrdinalIgnoreCase);
+    }
 
     [Fact]
     public void StoreDescriptionsLeadWithThePurposeAndEndWithRequirements()
@@ -3076,9 +3108,15 @@ public sealed class DocsContractTests
     }
 
     [Fact]
-    public void Client305CopyKeepsOneShotResourceUsageInEveryReleaseNote()
+    public void Client305CopyKeepsTheResourceUsageScopeInEveryReleaseNote()
     {
-        const string scope = "PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as \"Not reported\". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.";
+        // The scope in the code's own numbers: the intervals and the inactivity limit are not retyped here.
+        string snapshotScope = "PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin session after consent.";
+        string liveScope = "Live usage is a separate switch in that dialog. It is off by default, asks its own consent, and repeats the same read about every " +
+            $"{ContainerResourceUsageViewModel.ShortLiveIntervalSeconds} or {ContainerResourceUsageViewModel.LongLiveIntervalSeconds} seconds only until you stop it, close the dialog, minimize the window, change the session or give no input for {(int)LiveStatsSession.InactivityLimit.TotalMinutes} minutes, or until a reading fails; " +
+            "runtime metrics that are not reported are shown as \"Not reported\".";
+        string eventsScope = "Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available.";
+        string endScope = "If the stream ends or fails, or the PodWin session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.";
         const string oldScope = "Stats and events are Core-only and are not shown in the UI.";
         string[] oldSnapshotPhrases =
         [
@@ -3087,17 +3125,26 @@ public sealed class DocsContractTests
             "each container's snapshot",
             "exact container row",
         ];
+        // Live usage exists, so no note may still say that nothing live or streaming is available.
+        string[] retiredNoLiveClaims =
+        [
+            "single snapshot with no live",
+            "does not live-update or stream stats",
+            "no live statistics",
+            "no live, auto-refreshing, or streaming stats",
+        ];
         // The user guide has its own words for this: one bullet about resource usage and a section about events.
         (string Name, string Text, string[] Facts)[] releaseNotes =
         [
             ("user guide", Read("docs", "user-guide.rst"),
             [
-                "the dialog does not live-update or stream stats", "**Not reported**",
+                "The dialog keeps that one snapshot until you turn on **Live usage**", "**Not reported**",
                 "**Watch session events** in the session flyout", "Select **Start watching** to begin.",
                 "Earlier events are not available.", "the dialog says that the list is incomplete"
             ]),
-            ("development", Read("docs", "development.rst"), [scope]),
-            ("About", LocalizationTests.English.GetString("AboutNotesQualifiedBody.Text"), [scope]),
+            ("development", Read("docs", "development.rst"), [snapshotScope, liveScope, eventsScope, endScope]),
+            ("About", LocalizationTests.English.GetString("AboutNotesQualifiedBody.Text"),
+                [snapshotScope, liveScope, eventsScope, endScope]),
         ];
 
         foreach (var releaseNote in releaseNotes)
@@ -3108,6 +3155,8 @@ public sealed class DocsContractTests
             Assert.DoesNotContain("Events remain Core-only.", flat, StringComparison.Ordinal);
             foreach (string oldSnapshotPhrase in oldSnapshotPhrases)
                 Assert.DoesNotContain(oldSnapshotPhrase, flat, StringComparison.OrdinalIgnoreCase);
+            foreach (string retired in retiredNoLiveClaims)
+                Assert.DoesNotContain(retired, flat, StringComparison.OrdinalIgnoreCase);
             foreach (string sentence in Regex.Split(flat, @"(?<=[.!?])\s+"))
             {
                 bool mentionsLive = sentence.Contains("live", StringComparison.OrdinalIgnoreCase);
@@ -3118,6 +3167,37 @@ public sealed class DocsContractTests
                     $"{releaseNote.Name} claims live stats and events are available: {sentence}");
             }
         }
+    }
+
+    // The messages that the troubleshooting guide quotes are the app's own first sentences, so a reworded message
+    // in the app fails here until the guide says it too.
+    [Fact]
+    public void TroubleshootingQuotesTheLiveUsageMessagesAsTheAppSaysThem()
+    {
+        var troubleshooting = Flat(Read("docs", "troubleshooting.rst"));
+        var quoted = new[]
+        {
+            "ResourceUsageLiveStoppedDialogClosed", "ResourceUsageLiveStoppedMinimized",
+            "ResourceUsageLiveStoppedSessionChanged", "ResourceUsageLiveStoppedInactive",
+            "ResourceUsageLiveStoppedFailed", "ResourceUsageLiveBusyNote",
+            "ResourceUsageLiveRefreshOff"
+        };
+
+        foreach (var key in quoted)
+        {
+            var message = string.Format(
+                System.Globalization.CultureInfo.InvariantCulture, LocalizationTests.English.GetString(key),
+                (int)LiveStatsSession.InactivityLimit.TotalMinutes);
+            var firstSentence = message[..(message.IndexOf(". ", StringComparison.Ordinal) is var end and >= 0
+                ? end + 1
+                : message.Length)];
+            Assert.Contains($"**{firstSentence}**", troubleshooting, StringComparison.Ordinal);
+        }
+
+        // A reading that hangs fails after the limit of the read itself, so the guide names that number.
+        var seconds = (int)OwnedRuntimeTelemetry.StatsReadLimit.TotalSeconds;
+        Assert.Contains($"took longer than {seconds} seconds", troubleshooting, StringComparison.Ordinal);
+        Assert.Contains($"takes longer than {seconds} seconds", Flat(Read("docs", "user-guide.rst")), StringComparison.Ordinal);
     }
 
     [Fact]

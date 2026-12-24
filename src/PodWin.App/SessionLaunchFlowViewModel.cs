@@ -172,6 +172,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     private readonly PodWinChannelCapabilities channelCapabilities;
     private readonly LocalDiagnostics? diagnostics;
     private readonly Func<bool>? isHostQualifiedForCreate;
+    private readonly OpenShellList? openShells;
     private readonly SynchronizationContext? synchronizationContext;
     private SessionState state;
     private bool stateUncertain;
@@ -196,7 +197,8 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
 
     public SessionLaunchFlowViewModel(
         ISessionLaunchFlowActions actions, IUiStrings strings, PodWinChannelCapabilities channelCapabilities,
-        LocalDiagnostics? diagnostics = null, Func<bool>? isHostQualifiedForCreate = null)
+        LocalDiagnostics? diagnostics = null, Func<bool>? isHostQualifiedForCreate = null,
+        OpenShellList? openShells = null)
     {
         ArgumentNullException.ThrowIfNull(actions);
         ArgumentNullException.ThrowIfNull(strings);
@@ -206,6 +208,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         this.channelCapabilities = channelCapabilities;
         this.diagnostics = diagnostics;
         this.isHostQualifiedForCreate = isHostQualifiedForCreate;
+        this.openShells = openShells;
         synchronizationContext = SynchronizationContext.Current;
         actions.StateChanged += OnActionsStateChanged;
         var initialState = actions.State;
@@ -750,7 +753,8 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         {
             SessionLaunchAction.Observe when consolidated => SessionConsentText.CheckAndConnect(strings, target),
             SessionLaunchAction.Observe => SessionConsentText.Observe(strings, target),
-            SessionLaunchAction.Terminate => SessionConsentText.Terminate(strings, target),
+            SessionLaunchAction.Terminate => SessionConsentText.Terminate(
+                strings, target, openShells?.CountsIn(target) ?? ShellCounts.None),
             _ => throw new ArgumentOutOfRangeException(nameof(action))
         }, null, target);
 

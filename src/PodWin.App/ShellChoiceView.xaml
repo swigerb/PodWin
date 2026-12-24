@@ -1,0 +1,22 @@
+<UserControl
+    x:Class="PodWin.App.ShellChoiceView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+        <RadioButtons x:Name="Choices"
+                      SelectionChanged="Choices_SelectionChanged"
+                      AutomationProperties.AutomationId="ContainerShellChoices" />
+        <TextBox x:Name="PathBox"
+                 Visibility="Collapsed"
+                 IsSpellCheckEnabled="False"
+                 IsTextPredictionEnabled="False"
+                 TextChanged="PathBox_TextChanged"
+                 LostFocus="PathBox_LostFocus"
+                 AutomationProperties.AutomationId="ContainerShellPath" />
+        <TextBlock x:Name="PathMessage"
+                   Style="{StaticResource PodWinFieldErrorStyle}"
+                   TextWrapping="Wrap"
+                   Visibility="Collapsed"
+                   AutomationProperties.AutomationId="ContainerShellPathMessage" />
+    </StackPanel>
+</UserControl>

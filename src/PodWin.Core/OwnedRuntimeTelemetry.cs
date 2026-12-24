@@ -9,19 +9,45 @@ public sealed class OwnedRuntimeTelemetry(
     IRuntimePrerequisites prerequisites,
     IReadOnlyList<string>? executablePrefixArguments = null,
     WslcJsonLineReaderOptions? readerOptions = null,
-    int maxStandardErrorBytes = 65_536)
+    int maxStandardErrorBytes = 65_536,
+    TimeSpan? statsReadLimit = null,
+    TimeProvider? timeProvider = null)
 {
+    /// <summary>
+    /// How long one stats snapshot may take, like every other one-shot WSLc read. A hung process then ends as a
+    /// failure instead of freezing a repeating read that says it is reading.
+    /// </summary>
+    public static readonly TimeSpan StatsReadLimit = TimeSpan.FromSeconds(30);
+
+    private readonly TimeSpan statsLimit = statsReadLimit ?? StatsReadLimit;
+    private readonly TimeProvider clock = timeProvider ?? TimeProvider.System;
+
     public RuntimeSession? Target =>
         owner.Lifecycle is { State: SessionState.Running } lifecycle ? lifecycle.Target : null;
 
-    /// <summary>One finite snapshot of running containers, applied only after successful process exit.</summary>
+    /// <summary>
+    /// One finite snapshot of running containers, applied only after successful process exit. It never waits for an
+    /// operation that holds the owner gate: it refuses with <see cref="SessionOperationBusyException"/>. A snapshot
+    /// that has not finished after <see cref="StatsReadLimit"/> is stopped and fails with a <see cref="TimeoutException"/>.
+    /// </summary>
     public async Task<IReadOnlyList<ContainerStatsSample>> ReadStatsSnapshotAsync(
         RuntimeSession? confirmedTarget, CancellationToken cancellationToken)
     {
         List<ContainerStatsSample> samples = [];
-        await foreach (var sample in ReadAsync(confirmedTarget, RuntimeOperation.JsonStats,
-            ["container", "stats", "--no-trunc"], WslcJson.ParseStatsLine, cancellationToken).ConfigureAwait(false))
-            samples.Add(sample);
+        using var limit = new CancellationTokenSource(statsLimit, clock);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
+        try
+        {
+            await foreach (var sample in ReadAsync(confirmedTarget, RuntimeOperation.JsonStats,
+                ["container", "stats", "--no-trunc"], WslcJson.ParseStatsLine, linked.Token,
+                skipWhenBusy: true).ConfigureAwait(false))
+                samples.Add(sample);
+            linked.Token.ThrowIfCancellationRequested();
+        }
+        catch (OperationCanceledException) when (limit.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException($"WSLc did not finish within {statsLimit.TotalSeconds:0} seconds.");
+        }
         cancellationToken.ThrowIfCancellationRequested();
         return samples.AsReadOnly();
     }
@@ -32,7 +58,8 @@ public sealed class OwnedRuntimeTelemetry(
 
     private async IAsyncEnumerable<T> ReadAsync<T>(
         RuntimeSession? confirmedTarget, RuntimeOperation operation, IReadOnlyList<string> arguments,
-        Func<string, T> parseLine, [EnumeratorCancellation] CancellationToken cancellationToken) where T : class
+        Func<string, T> parseLine, [EnumeratorCancellation] CancellationToken cancellationToken,
+        bool skipWhenBusy = false) where T : class
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (Target is not { } target || target != confirmedTarget)
@@ -42,7 +69,7 @@ public sealed class OwnedRuntimeTelemetry(
             (started, token) => WslcProcessStreamReader.ReadCoreAsync(
                 executable, helper.Target, confirmedTarget, prerequisites, operation, arguments, parseLine,
                 executablePrefixArguments, maxStandardErrorBytes, readerOptions, started, token),
-            cancellationToken).ConfigureAwait(false))
+            cancellationToken, skipWhenBusy).ConfigureAwait(false))
             yield return value;
     }
 

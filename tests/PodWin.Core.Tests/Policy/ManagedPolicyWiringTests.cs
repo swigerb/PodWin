@@ -259,7 +259,7 @@ public sealed class ManagedPolicyWiringTests
         Assert.Equal(WslPolicyState.NotConfigured, none.Containers.State);
         Assert.Equal(WslPolicyState.NotConfigured, none.PrivilegedContainers.State);
         Assert.Equal(RegistryAllowlistState.NotConfigured, none.Registries.State);
-        Assert.Equal(["mcr.microsoft.com", "docker.io"], picker.Registries.Entries.Select(entry => entry.Value));
+        Assert.Equal(["mcr.microsoft.com", "docker.io", "example.invalid"], picker.Registries.Entries.Select(entry => entry.Value));
         Assert.Equal(WslPolicyState.NotConfigured, picker.Containers.State);
         Assert.Equal(WslPolicyState.Blocked, managed.Containers.State);
         Assert.Equal(new WslPolicyValue(WslPolicyState.CouldNotRead, WslPolicyReadFailure.WrongType), managed.PrivilegedContainers);

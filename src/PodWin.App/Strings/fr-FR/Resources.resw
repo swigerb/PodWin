@@ -1973,7 +1973,7 @@ Aucun conteneur ne sera créé, démarré, arrêté ou supprimé. Si une étape 
     <value>Observer les événements de la session : {0}</value>
   </data>
   <data name="SessionEventsConsentExplanation.Text" xml:space="preserve">
-    <value>Le démarrage autorise l’observation des événements futurs de cette session PodWin exacte et en cours d’exécution tant que cette boîte de dialogue reste ouverte. Les événements antérieurs au démarrage ne sont pas disponibles.</value>
+    <value>Le démarrage autorise l’observation des événements futurs de cette session PodWin exacte et en cours d’exécution tant que cette boîte de dialogue reste ouverte. Les événements antérieurs au démarrage ne sont pas disponibles. Suspendre arrête seulement l’affichage, pas la lecture.</value>
   </data>
   <data name="SessionEventsSessionLabel.Text" xml:space="preserve">
     <value>Session</value>
@@ -2225,10 +2225,10 @@ Aucun conteneur ne sera créé, démarré, arrêté ou supprimé. Si une étape 
     <value>Inspectez les images dans la session connectée.</value>
   </data>
   <data name="ShellDescriptionVolumes" xml:space="preserve">
-    <value>Parcourez l'inventaire et les détails des volumes, créez des volumes et supprimez les volumes inutilisés dans la session connectée.</value>
+    <value>Parcourez les volumes, créez-en de nouveaux et supprimez les volumes inutilisés.</value>
   </data>
   <data name="ShellDescriptionNetworks" xml:space="preserve">
-    <value>Inspectez et créez des réseaux, supprimez ceux qui sont inutilisés et connectez-y des conteneurs, dans la session PodWin.</value>
+    <value>Créez des réseaux et connectez des conteneurs dans la session PodWin.</value>
   </data>
   <data name="ShellDescriptionCompose" xml:space="preserve">
     <value>Consultez la prise en charge des fichiers Compose de PodWin.</value>
@@ -3234,7 +3234,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <comment>Release notes group title.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>Après une découverte réussie, PodWin affiche l’avis informatif « Plus récent que les versions testées » pour un client WSLc plus récent que 3.1.0 ou pour un build de Windows à partir de 26100 que PodWin n’a pas examiné (les builds examinés sont 26100, 26200, 26300 et 28000). Les versions WSLc et les builds Windows plus récents ne sont jamais bloqués. PodWin refuse les versions de client ou de runtime WSLc absentes, mal formées ou antérieures à 3.0.3 et affiche le motif. Les restrictions liées à l’hôte et au canal s’appliquent. PodWin s’exécute sur les PC x64 et ARM64. PodWin peut lire un instantané ponctuel de l’utilisation des ressources de toute la session pour les conteneurs en cours d’exécution dans la session PodWin exacte après le consentement. Il s’agit d’un seul instantané sans statistiques en direct, actualisation automatique ou streaming ; les métriques du runtime qui ne sont pas signalées sont indiquées comme « Non signalé ». Ouvrez Observer les événements de la session depuis le panneau contextuel d’état de la barre de titre. Choisissez Démarrer l’observation dans la boîte de dialogue pour démarrer le flux ; les événements antérieurs à Démarrer l’observation ne sont pas disponibles. Si le flux se termine ou échoue, ou si la session PodWin ou son propriétaire change, la boîte de dialogue indique que la surveillance est déconnectée et que la chronologie est incomplète. PodWin peut gérer la session PodWin, extraire des images et utiliser le parcours Agent Sandboxes. Les lectures de liste et d’inspection des réseaux sont prises en charge après confirmation que cette session est En cours d'exécution. Les sessions PodWin, l’extraction d’images et les Agent Sandboxes nécessitent le build 26100 de Windows 11 ou ultérieur. Sur les builds 26100 et 26200, les parcours SDK pour les sessions PodWin, l’extraction d’images et les Agent Sandboxes nécessitent le runtime WSLc 3.0.5 ou ultérieur installé. À partir du build 26300, les runtimes installés 3.0.3 ou ultérieur fonctionnent pour ces parcours. PodWin est compilé avec le SDK 3.1.0 de WSLc. Les actions ordinaires sur les conteneurs utilisent le parcours SDK propriétaire et conservent toutes les restrictions SDK, ainsi que la limite du client WSLc 3.0.3 ou ultérieur. Les lectures des parcours CLI et la suppression d’images, de réseaux et de volumes nécessitent le client WSLc 3.0.3 ou ultérieur.</value>
+    <value>Après une découverte réussie, PodWin affiche l’avis informatif « Plus récent que les versions testées » pour un client WSLc plus récent que 3.1.0 ou pour un build de Windows à partir de 26100 que PodWin n’a pas examiné (les builds examinés sont 26100, 26200, 26300 et 28000). Les versions WSLc et les builds Windows plus récents ne sont jamais bloqués. PodWin refuse les versions de client ou de runtime WSLc absentes, mal formées ou antérieures à 3.0.3 et affiche le motif. Les restrictions liées à l’hôte et au canal s’appliquent. PodWin s’exécute sur les PC x64 et ARM64. PodWin peut lire un instantané ponctuel de l’utilisation des ressources de toute la session pour les conteneurs en cours d’exécution dans la session PodWin exacte après le consentement. L’utilisation en temps réel est un commutateur distinct dans cette boîte de dialogue. Il est désactivé par défaut, demande son propre consentement et répète la même lecture environ toutes les 2 ou 5 secondes, uniquement jusqu’à ce que vous l’arrêtiez, fermiez la boîte de dialogue, réduisiez la fenêtre, changiez de session ou restiez 10 minutes sans saisie, ou jusqu’à l’échec d’une lecture ; les métriques du runtime qui ne sont pas signalées sont indiquées comme « Non signalé ». Ouvrez Observer les événements de la session depuis le panneau contextuel d’état de la barre de titre. Choisissez Démarrer l’observation dans la boîte de dialogue pour démarrer le flux ; les événements antérieurs à Démarrer l’observation ne sont pas disponibles. Si le flux se termine ou échoue, ou si la session PodWin ou son propriétaire change, la boîte de dialogue indique que la surveillance est déconnectée et que la chronologie est incomplète. PodWin peut gérer la session PodWin, extraire des images et utiliser le parcours Agent Sandboxes. Les lectures de liste et d’inspection des réseaux sont prises en charge après confirmation que cette session est En cours d'exécution. Les sessions PodWin, l’extraction d’images et les Agent Sandboxes nécessitent le build 26100 de Windows 11 ou ultérieur. Sur les builds 26100 et 26200, les parcours SDK pour les sessions PodWin, l’extraction d’images et les Agent Sandboxes nécessitent le runtime WSLc 3.0.5 ou ultérieur installé. À partir du build 26300, les runtimes installés 3.0.3 ou ultérieur fonctionnent pour ces parcours. PodWin est compilé avec le SDK 3.1.0 de WSLc. Les actions ordinaires sur les conteneurs utilisent le parcours SDK propriétaire et conservent toutes les restrictions SDK, ainsi que la limite du client WSLc 3.0.3 ou ultérieur. Les lectures des parcours CLI et la suppression d’images, de réseaux et de volumes nécessitent le client WSLc 3.0.3 ou ultérieur.</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
     <value>Versions WSLc absentes, mal formées ou anciennes</value>
@@ -3603,6 +3603,33 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainerLogsStderrLabel" xml:space="preserve">
     <value>stderr</value>
   </data>
+  <data name="ContainerLogsFilterLabel.Text" xml:space="preserve">
+    <value>Afficher</value>
+  </data>
+  <data name="ContainerLogsStreamToggleName" xml:space="preserve">
+    <value>Afficher les lignes {0}</value>
+  </data>
+  <data name="ContainerLogsStreamLastNote" xml:space="preserve">
+    <value>Un flux reste toujours activé.</value>
+  </data>
+  <data name="ContainerLogsFilterEmptyStdout" xml:space="preserve">
+    <value>Aucune ligne stdout pour l’instant. Affichez stderr pour voir les autres lignes.</value>
+  </data>
+  <data name="ContainerLogsFilterEmptyStderr" xml:space="preserve">
+    <value>Aucune ligne stderr pour l’instant. Un conteneur exécuté avec un terminal (TTY) envoie tout sur stdout. Affichez stdout pour voir ces lignes.</value>
+  </data>
+  <data name="ContainerLogsCopyFilteredText" xml:space="preserve">
+    <value>Copier les lignes filtrées</value>
+  </data>
+  <data name="ContainerLogsSaveFilteredText" xml:space="preserve">
+    <value>Enregistrer les lignes filtrées</value>
+  </data>
+  <data name="ContainerLogsCopyFilteredName" xml:space="preserve">
+    <value>Copier les lignes filtrées</value>
+  </data>
+  <data name="ContainerLogsSaveFilteredName" xml:space="preserve">
+    <value>Enregistrer les lignes filtrées</value>
+  </data>
   <data name="ContainerLogsStateIdle" xml:space="preserve">
     <value>Inactif</value>
   </data>
@@ -3735,6 +3762,81 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ResourceUsageCancel" xml:space="preserve">
     <value>Annuler</value>
   </data>
+  <data name="ResourceUsageLiveConsentTitle" xml:space="preserve">
+    <value>Activer l’utilisation en temps réel pour « {0} » (ID {1}) ?</value>
+  </data>
+  <data name="ResourceUsageLiveIntervalLabel" xml:space="preserve">
+    <value>Intervalle</value>
+  </data>
+  <data name="ResourceUsageLiveIntervalOption" xml:space="preserve">
+    <value>Environ toutes les {0} secondes</value>
+  </data>
+  <data name="ResourceUsageLiveConsentExplanation" xml:space="preserve">
+    <value>PodWin lira le CPU et la mémoire de tous les conteneurs en cours d’exécution dans cette session PodWin exacte, environ toutes les {0} secondes, jusqu’à ce que vous l’arrêtiez. Chaque lecture utilise du CPU et peut garder la VM de la session éveillée. L’utilisation en temps réel s’arrête aussi lorsque vous fermez la boîte de dialogue Utilisation des ressources, lorsque la fenêtre est réduite, lorsqu’une lecture échoue, lorsque la session change ou se termine, et après {1} minutes sans saisie. PodWin retient votre choix d’intervalle tant qu’il s’exécute, mais pas cette confirmation.</value>
+  </data>
+  <data name="ResourceUsageLiveConsentConfirm" xml:space="preserve">
+    <value>Démarrer l’utilisation en temps réel</value>
+  </data>
+  <data name="ResourceUsageLiveStarted" xml:space="preserve">
+    <value>L’utilisation en temps réel est activée. PodWin lit environ toutes les {0} secondes jusqu’à ce que vous l’arrêtiez.</value>
+  </data>
+  <data name="ResourceUsageLiveResumed" xml:space="preserve">
+    <value>L’utilisation en temps réel a repris. PodWin lit environ toutes les {0} secondes.</value>
+  </data>
+  <data name="ResourceUsageLivePaused" xml:space="preserve">
+    <value>L’utilisation en temps réel est en pause. PodWin ne lit rien tant que vous ne reprenez pas.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedPerson" xml:space="preserve">
+    <value>L’utilisation en temps réel est désactivée. PodWin ne lit à nouveau que sur votre demande.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedDialogClosed" xml:space="preserve">
+    <value>L’utilisation en temps réel s’est arrêtée parce que la boîte de dialogue a été fermée. Réactivez-la pour continuer.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedMinimized" xml:space="preserve">
+    <value>L’utilisation en temps réel s’est arrêtée parce que la fenêtre a été réduite. Réactivez-la pour continuer.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve">
+    <value>L’utilisation en temps réel s’est arrêtée parce que la session a changé, s’est terminée ou n’est plus confirmée en cours d’exécution. Fermez cette boîte de dialogue, connectez ou vérifiez la session avec le bouton de session de la barre de titre, puis choisissez à nouveau Lire l’utilisation des ressources.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedFailed" xml:space="preserve">
+    <value>L’utilisation en temps réel s’est arrêtée parce qu’une lecture a échoué. Les valeurs affichées, le cas échéant, sont anciennes. Fermez cette boîte de dialogue, vérifiez la session avec le bouton de session de la barre de titre, choisissez à nouveau Lire l’utilisation des ressources, puis réactivez l’utilisation en temps réel.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve">
+    <value>L’utilisation en temps réel s’est arrêtée après {0} minutes sans saisie. Réactivez-la pour continuer.</value>
+  </data>
+  <data name="ResourceUsageLiveRefreshOff" xml:space="preserve">
+    <value>Actualiser est désactivé tant que l’utilisation en temps réel est activée. Désactivez-la pour prendre un instantané.</value>
+  </data>
+  <data name="ResourceUsageLiveLockNote" xml:space="preserve">
+    <value>L’intervalle et Actualiser sont désactivés tant que l’utilisation en temps réel est activée. Désactivez-la pour les modifier.</value>
+  </data>
+  <data name="ResourceUsageLiveBusyNote" xml:space="preserve">
+    <value>PodWin est occupé par une autre opération et ignore donc cette lecture.</value>
+  </data>
+  <data name="ResourceUsageLivePause" xml:space="preserve">
+    <value>Suspendre</value>
+  </data>
+  <data name="ResourceUsageLiveResume" xml:space="preserve">
+    <value>Reprendre</value>
+  </data>
+  <data name="ResourceUsageLiveRowName" xml:space="preserve">
+    <value>{0}, ID du conteneur {1}</value>
+    <comment>Accessible name of a live usage row. It has no values, because a name that changed with every reading would be announced again. {0} is the container name, {1} is the container ID.</comment>
+  </data>
+  <data name="ResourceUsageChartCpuLabel" xml:space="preserve">
+    <value>CPU</value>
+  </data>
+  <data name="ResourceUsageChartMemoryLabel" xml:space="preserve">
+    <value>Mémoire</value>
+  </data>
+  <data name="ResourceUsageChartText" xml:space="preserve">
+    <value>{0} : maintenant {1}, minimum {2}, maximum {3}. Échelle de 0 à {4}. Lectures affichées : {5}.</value>
+    <comment>Text of a usage chart. {0} is CPU or Memory, {1} is the newest value, {2} the lowest, {3} the highest, {4} the top of the scale, {5} the number of readings the chart shows.</comment>
+  </data>
+  <data name="ResourceUsageChartNoValues" xml:space="preserve">
+    <value>{0} : non signalé. Lectures affichées : {1}.</value>
+    <comment>{0} is CPU or Memory, {1} is the number of readings the chart shows.</comment>
+  </data>
   <data name="ContainerResourceUsageDialog.Title" xml:space="preserve">
     <value>Utilisation des ressources</value>
   </data>
@@ -3776,6 +3878,27 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   </data>
   <data name="ContainerResourceUsageClose.AutomationProperties.Name" xml:space="preserve">
     <value>Fermer l'utilisation des ressources</value>
+  </data>
+  <data name="ContainerResourceUsageLive.Header" xml:space="preserve">
+    <value>Utilisation en temps réel</value>
+  </data>
+  <data name="ContainerResourceUsageLive.AutomationProperties.Name" xml:space="preserve">
+    <value>Utilisation en temps réel</value>
+  </data>
+  <data name="ContainerResourceUsageInterval.Header" xml:space="preserve">
+    <value>Intervalle</value>
+  </data>
+  <data name="ContainerResourceUsageInterval.AutomationProperties.Name" xml:space="preserve">
+    <value>Intervalle de l’utilisation en temps réel</value>
+  </data>
+  <data name="ContainerResourceUsageLiveOld.Title" xml:space="preserve">
+    <value>Valeurs anciennes</value>
+  </data>
+  <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve">
+    <value>Ces valeurs proviennent d’une lecture précédente. Relisez pour les mettre à jour.</value>
+  </data>
+  <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve">
+    <value>Utilisation des ressources en temps réel par conteneur</value>
   </data>
   <data name="ContainerOnlyRunning.Content" xml:space="preserve">
     <value>En cours d'exécution uniquement</value>
@@ -4776,6 +4899,40 @@ Ports : {5}</value>
   <data name="SessionEventsRowAccessibleName" xml:space="preserve">
     <value>{0}, {1} {2}, {3}</value>
     <comment>Accessible name of a session event row. {0} is the local time, {1} is the resource type, {2} is the action, {3} is the short identifier.</comment>
+  </data>
+  <data name="SessionEventsPause" xml:space="preserve">
+    <value>Suspendre</value>
+  </data>
+  <data name="SessionEventsResume" xml:space="preserve">
+    <value>Reprendre</value>
+  </data>
+  <data name="SessionEventsResumeNew" xml:space="preserve">
+    <value>Reprendre ({0:N0} nouveaux)</value>
+    <comment>Label of the Resume button while events are paused. {0} is the number of events that arrived since the pause.</comment>
+  </data>
+  <data name="SessionEventsPauseHelp" xml:space="preserve">
+    <value>Suspendre arrête l’affichage des événements. PodWin continue de lire et compte les nouveaux.</value>
+  </data>
+  <data name="SessionEventsPausedStatus" xml:space="preserve">
+    <value>En pause. PodWin continue de lire et compte les nouveaux événements.</value>
+  </data>
+  <data name="SessionEventsPausedEmpty" xml:space="preserve">
+    <value>En pause. Les nouveaux événements s’affichent à la reprise.</value>
+  </data>
+  <data name="SessionEventsPausedDropped" xml:space="preserve">
+    <value>{0:N0} nouveaux événements ont été ignorés. La liste contient les {1} événements les plus récents.</value>
+    <comment>{0} is the number of events dropped during the pause, {1} is the number of events the list holds.</comment>
+  </data>
+  <data name="SessionEventsPausedDroppedOne" xml:space="preserve">
+    <value>1 nouvel événement a été ignoré. La liste contient les {0} événements les plus récents.</value>
+    <comment>{0} is the number of events the list holds.</comment>
+  </data>
+  <data name="SessionEventsPausedCount" xml:space="preserve">
+    <value>{0:N0} nouveaux événements depuis la pause.</value>
+    <comment>Description of the Resume button. {0} is the number of events that arrived since the pause.</comment>
+  </data>
+  <data name="SessionEventsPausedCountOne" xml:space="preserve">
+    <value>1 nouvel événement depuis la pause.</value>
   </data>
   <data name="ContainersRowAccessibleName" xml:space="preserve">
     <value>{0}, {1}, {2}, image {3}</value>
@@ -7299,6 +7456,33 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunGroupHeaderAttention" xml:space="preserve"><value>{0} (à vérifier)</value></data>
   <data name="ContainerRunMorePortsNeedPublish" xml:space="preserve"><value>Activez d’abord « Publier un seul port sur ce PC uniquement ». Vous pourrez ensuite ajouter d’autres ports.</value></data>
   <data name="ContainerRunPortsUnknown" xml:space="preserve"><value>PodWin n’a pas pu lire les ports utilisés par ce PC et ne peut donc pas dire si ce port est libre.</value></data>
+  <data name="ContainerRunPortMovedInUse" xml:space="preserve"><value>Le port {0} est utilisé. PodWin a choisi le {1}.</value><comment>Under the host port of a starter's form. {0} is the port that the starter suggested, {1} the free port that PodWin put in its place.</comment></data>
+  <data name="ContainerRunPortMovedReserved" xml:space="preserve"><value>Windows ne permet pas à PodWin d’utiliser le port {0}. PodWin a choisi le {1}.</value><comment>Under the host port of a starter's form. {0} is the port that the starter suggested, {1} the free port that PodWin put in its place.</comment></data>
+  <data name="ContainerRunRowEnvironmentDerivedNote" xml:space="preserve"><value>{0} prend la valeur {1} lorsque vous acceptez la licence.</value><comment>Stands where the field of a value would be, when only accepting a license sets that value. {0} is the name of the environment value, {1} what it is set to.</comment></data>
+  <data name="ContainerRunMountOptional" xml:space="preserve"><value>Ce dossier est facultatif. Laissez-le vide pour ne rien partager.</value></data>
+  <data name="StarterLaunchStep" xml:space="preserve"><value>Étape {0} sur {1}</value><comment>Which of the two steps of Pull and run a dialog or status line belongs to.</comment></data>
+  <data name="StarterLaunchStepTitle" xml:space="preserve"><value>Étape {0} sur {1} : {2}</value><comment>Title of a dialog of Pull and run. {0} is the step, {1} the number of steps, {2} what the dialog asks.</comment></data>
+  <data name="StarterLaunchRunFormTitle" xml:space="preserve"><value>Exécuter l’image</value><comment>Follows "Step 2 of 2:" in the title of the Run form of Pull and run.</comment></data>
+  <data name="StarterLaunchRunFormName" xml:space="preserve"><value>Exécuter une image comme conteneur</value><comment>Follows "Step 2 of 2:" in the accessible name of the Run form of Pull and run.</comment></data>
+  <data name="StarterLaunchReviewImage" xml:space="preserve"><value>PodWin a extrait cette image à l’étape 1. Le conteneur démarre exactement à partir de cet ID d’image.</value></data>
+  <data name="StarterLaunchPullMessage" xml:space="preserve"><value>Télécharger {0} dans {1} ? Cette opération utilise de la bande passante réseau et de l’espace disque, et peut laisser des couches partielles en cas d’échec ou d’annulation. Quand le téléchargement se termine, PodWin lit la liste des images et vous redemande, à l’étape 2, avant de créer ou de démarrer quoi que ce soit. Aucun conteneur n’est créé ni démarré à cette étape.</value><comment>Step 1 of Pull and run. {0} is the exact image reference and {1} the name of the session. Replaces the message of the plain pull review, which says that no environment starts and that the list needs a refresh.</comment></data>
+  <data name="StarterLaunchPullScrollName" xml:space="preserve"><value>Détails et informations sur le consentement</value><comment>Accessible name of the scrolling text of the review of step 1 of Pull and run. The same words as ConsentContentScroll, the shared consent layout.</comment></data>
+  <data name="StarterLaunchOutcomeNotIdentifiedTitle" xml:space="preserve"><value>Image extraite. Aucun conteneur n’a été démarré, car PodWin n’a pas pu identifier l’image</value><comment>Title of the result of Pull and run when the pulled image is not in the list that was read after the pull, or its row can't be told apart from another.</comment></data>
+  <data name="StarterLaunchOutcomeNotIdentifiedMessage" xml:space="preserve"><value>Actualisez la liste, trouvez l’image et exécutez-la depuis sa ligne.</value></data>
+  <data name="StarterLaunchOutcomeChangedTitle" xml:space="preserve"><value>Image extraite. Aucun conteneur n’a été démarré, car la session ou sa liste d’images a changé</value><comment>Title of the result of Pull and run when the environment or the list changed between the pull and step 2.</comment></data>
+  <data name="StarterLaunchOutcomeChangedMessage" xml:space="preserve"><value>Pour le démarrer, exécutez l’image depuis sa ligne.</value></data>
+  <data name="StarterLaunchOutcomeDeclinedTitle" xml:space="preserve"><value>Image extraite. Aucun conteneur n’a été démarré</value><comment>Title of the result of Pull and run when the person did not go on with step 2.</comment></data>
+  <data name="StarterLaunchOutcomeDeclinedMessage" xml:space="preserve"><value>L’image reste dans la liste.</value></data>
+  <data name="StarterLaunchOutcomeNotStartedTitle" xml:space="preserve"><value>Image extraite. Le conteneur n’a pas démarré</value><comment>Title of the result of Pull and run when the run was refused or failed. The reason follows in the message.</comment></data>
+  <data name="StarterLaunchOutcomeReason" xml:space="preserve"><value>{0}. {1}</value><comment>The reason that a run did not start. {0} is the title of the run result, without a final period, and {1} its message.</comment></data>
+  <data name="StarterLaunchOutcomeUnknownTitle" xml:space="preserve"><value>Image extraite. PodWin ne peut pas savoir si le conteneur a démarré</value></data>
+  <data name="StarterLaunchOutcomeExitedTitle" xml:space="preserve"><value>Image extraite. Le conteneur a démarré et s’est arrêté aussitôt</value></data>
+  <data name="StarterLaunchOutcomeExitedMessage" xml:space="preserve"><value>Ouvrez ses journaux pour en voir la raison. {0}</value><comment>{0} is what the run result says about the end of the container.</comment></data>
+  <data name="StarterLaunchOutcomeStartedTitle" xml:space="preserve"><value>Image extraite. {0} est en cours d’exécution</value><comment>{0} is the name of the container.</comment></data>
+  <data name="StarterLaunchPullAndRunText" xml:space="preserve"><value>Extraire et exécuter…</value><comment>Button of the image picker for a starter that keeps running. It opens the review of step 1. Nothing downloads from this button.</comment></data>
+  <data name="StarterLaunchPullOnlyText" xml:space="preserve"><value>Extraire seulement…</value><comment>Button of the image picker for a starter that keeps running. It opens the review of the pull and starts no container.</comment></data>
+  <data name="StarterLaunchPullAndRunHelp" xml:space="preserve"><value>Vérifie d’abord l’extraction. Une fois l’image extraite, PodWin vous redemande avant de démarrer un conteneur.</value></data>
+  <data name="StarterLaunchPullOnlyHelp" xml:space="preserve"><value>Vérifie l’extraction. Aucun conteneur n’est démarré.</value></data>
   <data name="ContainerRunVolumesUnavailable" xml:space="preserve"><value>Vous ne pouvez pas choisir de volume pour le moment, car la liste des volumes n’est pas à jour. Ouvrez les volumes et actualisez la liste.</value></data>
   <data name="ContainerRunRestartUnavailable" xml:space="preserve"><value>Les stratégies de redémarrage nécessitent WSLc 3.1.0 ou version ultérieure dans PodWin et dans le runtime installé.</value></data>
   <data name="ContainerRunRestartNote" xml:space="preserve"><value>La stratégie de redémarrage ne peut plus être modifiée une fois le conteneur créé. Pour la changer, créez à nouveau le conteneur.</value></data>
@@ -7503,4 +7687,81 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ImagesRemoveFailed" xml:space="preserve"><value>Images non supprimées</value></data>
   <data name="ImagesRemovePartial" xml:space="preserve"><value>{0} images supprimées sur {1}</value><comment>{0} is the number of images removed. {1} is the number of images in the request.</comment></data>
   <data name="ImagesPruneNothingTitle" xml:space="preserve"><value>Rien à supprimer</value></data>
+  <data name="ContainerShellAction.Text" xml:space="preserve"><value>Ouvrir un shell…</value></data>
+  <data name="ContainerShellAction.AutomationProperties.Name" xml:space="preserve"><value>Ouvrir un shell dans le conteneur</value></data>
+  <data name="ContainerShellAction.AccessKey" xml:space="preserve"><value>H</value></data>
+  <data name="ContainerShellUnavailableReason.Text" xml:space="preserve"><value>Ouvrir un shell indisponible</value></data>
+  <data name="ContainerShellUnavailableReason.AutomationProperties.Name" xml:space="preserve"><value>Ouvrir un shell indisponible</value></data>
+  <data name="ContainerShellReasonSession" xml:space="preserve"><value>Ouvrir un shell nécessite la session PodWin connectée.</value></data>
+  <data name="ContainerShellReasonManaged" xml:space="preserve"><value>Ouvrir un shell n'est pas disponible pour les conteneurs gérés par Agent Sandboxes.</value></data>
+  <data name="ContainerShellReasonNotRunning" xml:space="preserve"><value>Ouvrir un shell nécessite un conteneur en cours d'exécution.</value></data>
+  <data name="ContainerShellReasonWslc" xml:space="preserve"><value>Ouvrir un shell nécessite le client et le runtime WSLc 3.1.0 ou version ultérieure.</value></data>
+  <data name="ContainerShellReasonHost" xml:space="preserve"><value>Ouvrir un shell n'est pas disponible sur ce PC.</value></data>
+  <data name="ContainerShellReasonCapability" xml:space="preserve"><value>Ouvrir un shell n'est pas disponible : {0}</value></data>
+  <data name="ContainerShellReasonBrokerMissing" xml:space="preserve"><value>L'assistant de shell de PodWin est introuvable. Réinstallez PodWin à partir du Microsoft Store.</value></data>
+  <data name="ContainerShellReasonBrokerAlias" xml:space="preserve"><value>Activez l'alias d'exécution d'application podwin-mcp.exe dans les paramètres Windows.</value></data>
+  <data name="ContainerShellReasonBrokerPath" xml:space="preserve"><value>Windows Terminal ne peut pas utiliser le chemin de l'assistant de shell de PodWin.</value></data>
+  <data name="ContainerShellReasonTerminalMissing" xml:space="preserve"><value>Windows Terminal n'est pas installé. Obtenez-le dans le Microsoft Store.</value></data>
+  <data name="ContainerShellReasonTerminalAlias" xml:space="preserve"><value>Activez l'alias d'exécution d'application wt.exe dans les paramètres Windows.</value></data>
+  <data name="ContainerShellReviewTitle" xml:space="preserve"><value>Ouvrir un shell dans {0} ?</value></data>
+  <data name="ContainerShellReviewConfirm" xml:space="preserve"><value>Ouvrir un shell</value></data>
+  <data name="ContainerShellFieldFullId" xml:space="preserve"><value>ID complet</value></data>
+  <data name="ContainerShellFieldUser" xml:space="preserve"><value>S'exécute en tant que</value></data>
+  <data name="ContainerShellUserRoot" xml:space="preserve"><value>root (par défaut)</value></data>
+  <data name="ContainerShellChoiceHeader" xml:space="preserve"><value>Shell à exécuter</value></data>
+  <data name="ContainerShellChoiceSh" xml:space="preserve"><value>{0} (par défaut)</value></data>
+  <data name="ContainerShellChoiceOther" xml:space="preserve"><value>Autre chemin…</value></data>
+  <data name="ContainerShellPathHeader" xml:space="preserve"><value>Chemin du shell dans le conteneur</value></data>
+  <data name="ContainerShellPathEmpty" xml:space="preserve"><value>Saisissez le chemin du shell. Il commence par /.</value></data>
+  <data name="ContainerShellPathInvalid" xml:space="preserve"><value>Un chemin commence par /, comporte au plus {0} caractères et ne contient aucun caractère de contrôle.</value></data>
+  <data name="ContainerShellPathSpaces" xml:space="preserve"><value>Supprimez l'espace au début ou à la fin du chemin.</value></data>
+  <data name="ContainerShellPathControl" xml:space="preserve"><value>Supprimez du chemin les caractères de contrôle, par exemple une tabulation ou un saut de ligne.</value></data>
+  <data name="ContainerShellReviewData" xml:space="preserve"><value>Un shell peut lire et modifier les données de ce conteneur, y compris les secrets qu'il contient, ainsi que les données des dossiers Windows qui y sont montés.</value></data>
+  <data name="ContainerShellReviewKeepsRunning" xml:space="preserve"><value>La fermeture de la fenêtre n'arrête pas le conteneur. Les programmes que vous avez lancés dans le shell peuvent continuer à s'exécuter.</value></data>
+  <data name="ContainerShellReviewSession" xml:space="preserve"><value>Si vous fermez PodWin d'abord, la session continue de s'exécuter jusqu'à la fin de ce shell. Ensuite, la session et tous ses conteneurs s'arrêtent.</value></data>
+  <data name="ContainerShellReviewHistory" xml:space="preserve"><value>Windows Terminal peut conserver son propre historique. PodWin n'enregistre pas ce que vous saisissez ou voyez.</value></data>
+  <data name="ContainerShellOpening" xml:space="preserve"><value>Ouverture du shell…</value></data>
+  <data name="ContainerShellResultOpened" xml:space="preserve"><value>Shell ouvert pour {0}</value></data>
+  <data name="ContainerShellResultEnded" xml:space="preserve"><value>Le shell de {0} s'est terminé ou a été détaché</value></data>
+  <data name="ContainerShellResultEndedDetail" xml:space="preserve"><value>Les programmes lancés dans ce shell peuvent continuer à s'exécuter.</value></data>
+  <data name="ContainerShellResultNotStarted" xml:space="preserve"><value>Le shell ne s'est pas lancé</value></data>
+  <data name="ContainerShellResultNotFoundDetail" xml:space="preserve"><value>Cette image n'a peut-être pas {0}.</value></data>
+  <data name="ContainerShellResultStartFailedDetail" xml:space="preserve"><value>La fenêtre du terminal en indique la raison.</value></data>
+  <data name="ContainerShellResultStoppedDetail" xml:space="preserve"><value>Le conteneur n'est pas en cours d'exécution.</value></data>
+  <data name="ContainerShellResultLost" xml:space="preserve"><value>PodWin a perdu le contact avec la fenêtre du shell de {0}</value></data>
+  <data name="ContainerShellResultLostDetail" xml:space="preserve"><value>Le shell et les programmes lancés dans ce shell peuvent continuer à s'exécuter.</value></data>
+  <data name="ContainerShellResultNotOpened" xml:space="preserve"><value>Le shell n'a pas été ouvert</value></data>
+  <data name="ContainerShellDetailNoBroker" xml:space="preserve"><value>Windows Terminal n'a pas ouvert le shell. Rien n'a été lancé dans le conteneur.</value></data>
+  <data name="ContainerShellDetailTerminalNotStarted" xml:space="preserve"><value>Windows Terminal n'a pas pu être lancé. Il est peut-être bloqué ou supprimé. Rien n'a été lancé dans le conteneur.</value></data>
+  <data name="ContainerShellDetailElevation" xml:space="preserve"><value>PodWin et la fenêtre du terminal n'ont pas les mêmes droits. Rien n'a été lancé. Vérifiez si l'un des deux s'exécute en tant qu'administrateur.</value></data>
+  <data name="ContainerShellDetailRefused" xml:space="preserve"><value>PodWin n'a pas pu vérifier le programme de la fenêtre du terminal et n'a donc rien envoyé. Rien n'a été lancé dans le conteneur.</value></data>
+  <data name="ContainerShellDetailNotPrepared" xml:space="preserve"><value>PodWin n'a pas pu préparer la demande. Rien n'a été lancé dans le conteneur.</value></data>
+  <data name="ContainerShellDetailChanged" xml:space="preserve"><value>Le conteneur ou la connexion a changé. Actualisez la liste, puis réessayez.</value></data>
+  <data name="ContainerShellDetailNotConfirmed" xml:space="preserve"><value>PodWin n'a pas pu confirmer que le conteneur est toujours celui que vous avez examiné.</value></data>
+  <data name="ContainerShellDetailCancelled" xml:space="preserve"><value>Rien n'a été lancé dans le conteneur.</value></data>
+  <data name="ContainerShellDetailPipe" xml:space="preserve"><value>PodWin n'a pas pu préparer la connexion à la fenêtre du terminal. Rien n'a été lancé dans le conteneur.</value></data>
+  <data name="ContainerShellDetailNotRead" xml:space="preserve"><value>PodWin n'a pas pu lire les détails du conteneur. Rien n'a été lancé dans le conteneur.</value></data>
+  <data name="ContainerShellExitOpenOne" xml:space="preserve"><value>Un shell est encore ouvert. Si vous fermez PodWin maintenant, la session continue de s'exécuter jusqu'à la fin du shell. Ensuite, la session et tous ses conteneurs s'arrêtent.</value></data>
+  <data name="ContainerShellExitOpenMany" xml:space="preserve"><value>{0} shells sont encore ouverts. Si vous fermez PodWin maintenant, la session continue de s'exécuter jusqu'à la fin des shells. Ensuite, la session et tous ses conteneurs s'arrêtent.</value></data>
+  <data name="ContainerShellExitOpeningOne" xml:space="preserve"><value>Un shell est en cours d'ouverture. Si vous fermez PodWin maintenant, la session peut continuer de s'exécuter jusqu'à la fin du shell. Ensuite, la session et tous ses conteneurs s'arrêtent.</value></data>
+  <data name="ContainerShellExitOpeningMany" xml:space="preserve"><value>{0} shells sont en cours d'ouverture. Si vous fermez PodWin maintenant, la session peut continuer de s'exécuter jusqu'à la fin des shells. Ensuite, la session et tous ses conteneurs s'arrêtent.</value></data>
+  <data name="ContainerShellExitKeepOpen" xml:space="preserve"><value>Garder PodWin ouvert</value></data>
+  <data name="ContainerShellExitOnlyTitle" xml:space="preserve"><value>Fermer PodWin alors qu'un shell est ouvert ?</value></data>
+  <data name="ContainerShellExitOnlyConfirm" xml:space="preserve"><value>Fermer PodWin</value></data>
+  <data name="ContainerShellTerminateOne" xml:space="preserve"><value>Un shell est ouvert ou en cours d'ouverture dans cette session. Il se termine lorsque la session s'arrête.</value></data>
+  <data name="ContainerShellTerminateMany" xml:space="preserve"><value>{0} shells sont ouverts ou en cours d'ouverture dans cette session. Ils se terminent lorsque la session s'arrête.</value></data>
+  <data name="ContainerShellContainerOne" xml:space="preserve"><value>Un shell est ouvert ou en cours d'ouverture dans ce conteneur. Il se termine lorsque le conteneur s'arrête.</value></data>
+  <data name="ContainerShellContainerMany" xml:space="preserve"><value>{0} shells sont ouverts ou en cours d'ouverture dans ce conteneur. Ils se terminent lorsque le conteneur s'arrête.</value></data>
+  <data name="ContainerShellDisconnectOne" xml:space="preserve"><value>Un shell est ouvert. La déconnexion ne le ferme pas. Il reste ouvert et maintient la session en cours d'exécution.</value></data>
+  <data name="ContainerShellDisconnectMany" xml:space="preserve"><value>{0} shells sont ouverts. La déconnexion ne les ferme pas. Ils restent ouverts et maintiennent la session en cours d'exécution.</value></data>
+  <data name="ContainerShellDisconnectOpeningOne" xml:space="preserve"><value>Un shell est en cours d'ouverture. Si vous vous déconnectez maintenant, il peut ne pas s'ouvrir.</value></data>
+  <data name="ContainerShellDisconnectOpeningMany" xml:space="preserve"><value>{0} shells sont en cours d'ouverture. Si vous vous déconnectez maintenant, ils peuvent ne pas s'ouvrir.</value></data>
+  <data name="ContainerShellDisconnectTitle" xml:space="preserve"><value>Se déconnecter de {0} ?</value></data>
+  <data name="ContainerShellDisconnectConfirm" xml:space="preserve"><value>Déconnecter</value></data>
+  <data name="ContainerShellBrokerBanner" xml:space="preserve"><value>Shell PodWin : conteneur {0} dans la session {1}</value></data>
+  <data name="ContainerShellBrokerStartFailed" xml:space="preserve"><value>Le shell ne s'est pas lancé. PodWin n'a pas pu démarrer le client WSLc (wslc.exe).</value></data>
+  <data name="ContainerShellBrokerShellNotFound" xml:space="preserve"><value>Le shell ne s'est pas lancé. Cette image n'a peut-être pas {0}.</value></data>
+  <data name="ContainerShellBrokerEarlyExit" xml:space="preserve"><value>Le shell ne s'est pas lancé. Les messages ci-dessus en indiquent la raison.</value></data>
+  <data name="ContainerShellBrokerPressEnter" xml:space="preserve"><value>Appuyez sur Entrée pour fermer cette fenêtre.</value></data>
+  <data name="ContainerShellBrokerDeclined" xml:space="preserve"><value>Le shell n'a pas été ouvert. Le conteneur ou la connexion a peut-être changé depuis l'examen.</value></data>
 </root>

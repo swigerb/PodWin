@@ -13,6 +13,10 @@ internal interface IWindowCloseHost
     Task HideActiveDialogAndWaitAsync();
     Task<bool?> ConfirmExitAsync(RuntimeSession target);
     Task<bool?> ConfirmUnknownExitAsync(SessionCreationRequest request);
+    /// <summary>The shells that are open or opening. Closing PodWin asks about them. Every host says so: there is no default.</summary>
+    ShellCounts OpenShells { get; }
+    /// <summary>The question when shells are open but PodWin has no session of its own to release.</summary>
+    Task<bool?> ConfirmShellsExitAsync(ShellCounts shells);
     Task BeginTeardownAsync();
     void ResumeDialogPresentation();
     void ShowNotice(WindowCloseNotice notice);
@@ -212,7 +216,8 @@ internal sealed class WindowCloseCoordinator(IWindowCloseHost host, OwnedSession
         await WithSlowNoticeAsync(ownerRequest);
         var unknownRequest = await ownerRequest;
         var target = ownedSession.Lifecycle?.Target;
-        if (target is null && unknownRequest is null)
+        var shells = host.OpenShells;
+        if (target is null && unknownRequest is null && shells.IsNone)
             return true;
 
         closeConsentActive = true;
@@ -222,7 +227,9 @@ internal sealed class WindowCloseCoordinator(IWindowCloseHost host, OwnedSession
         {
             accepted = target is not null
                 ? await host.ConfirmExitAsync(target)
-                : await host.ConfirmUnknownExitAsync(unknownRequest!);
+                : unknownRequest is not null
+                    ? await host.ConfirmUnknownExitAsync(unknownRequest)
+                    : await host.ConfirmShellsExitAsync(shells);
         }
         catch
         {
