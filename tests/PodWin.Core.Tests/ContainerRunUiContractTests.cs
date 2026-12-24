@@ -299,6 +299,34 @@ public sealed class ContainerRunUiContractTests
         }
     }
 
+    // A box that takes several lines grows with its text unless it is bounded. Enter near the top of a box that is taller than the
+    // view then moves everything below it, which the reveal counts as a change of the page, and its next look pulls the view
+    // from the caret back to the message. A bounded box scrolls its text inside itself, so the caret stays where it is.
+    [Fact]
+    public void EveryBoxOfTheFormThatTakesSeveralLinesIsBoundedSoThatTheCaretScrollsInsideItAndNotTheForm()
+    {
+        var doc = Dialog();
+        var boxes = doc.Descendants()
+            .Where(e => e.Name.LocalName == "TextBox" &&
+                ((string?)e.Attribute("AcceptsReturn") == "True" || (string?)e.Attribute("TextWrapping") == "Wrap"))
+            .ToArray();
+
+        Assert.Equal(["ContainerRunArguments"], boxes.Select(box => (string?)box.Attribute(automationId)));
+        Assert.All(boxes, box =>
+        {
+            // A box without a height is not bounded either: a missing value is NaN, and NaN is not at most 144.
+            var max = Height(box, "MaxHeight");
+            Assert.True(max <= 144, $"MaxHeight of {(string?)box.Attribute(automationId)} is {max}.");
+            Assert.True(max >= Height(box, "MinHeight"), "MaxHeight is below MinHeight, or MinHeight is not set.");
+            Assert.Equal("Auto", (string?)box.Attribute("ScrollViewer.VerticalScrollBarVisibility"));
+        });
+    }
+
+    private static double Height(XElement box, string name) =>
+        double.TryParse((string?)box.Attribute(name), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var value)
+            ? value
+            : double.NaN;
+
     [Fact]
     public void ArgumentsAreMultilineMonospaceAndThePortUsesNoAddressField()
     {

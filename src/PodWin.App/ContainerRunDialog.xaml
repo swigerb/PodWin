@@ -278,7 +278,8 @@
                 <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                     <TextBox x:Name="ArgumentsBox" x:Uid="ContainerRunArguments"
                              AutomationProperties.AutomationId="ContainerRunArguments"
-                             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96"
+                             AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96" MaxHeight="144"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
                              FontFamily="{StaticResource PodWinMonospaceFont}"
                              Text="{x:Bind ViewModel.ArgumentsText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     <TextBlock x:Name="ArgumentsError" Style="{StaticResource PodWinFieldErrorStyle}"
