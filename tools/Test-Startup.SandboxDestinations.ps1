@@ -354,12 +354,30 @@ function Assert-ConsentFieldValues([string] $Label, [string[]] $Values) {
     }
 }
 
+# The explanation is the last text of a dialog. It is read by its name, whole, wherever the dialog is scrolled to.
+function Assert-ConsentExplanationHas([string] $Label, [string] $Text, [bool] $Expected) {
+    $explanation = Wait-ForUi { By-Id 'ConsentExplanation' } "$Label explanation"
+    if ($explanation.Current.Name.Contains($Text) -ne $Expected) {
+        [Console]::Error.WriteLine("ConsentExplanationFailed; Title=$Label; Expected=$Expected; Text=$Text; Actual=$($explanation.Current.Name)")
+        throw $(if ($Expected) { "$Label did not say '$Text'." } else { "$Label said '$Text', which does not belong to it." })
+    }
+}
+
+# The dialog of Package Registries Only is the shortest of the three. At the smallest window and 100% text it can fit without
+# scrolling, and then there is no text to read to its end and no gate to see, so its gate is required at larger text only. The
+# dialogs of a changed list and of the saved list are longer than the window at every size and always require it.
+function Test-RegistriesConfirmationMustBeGated {
+    [double] (Get-NativeScale).Text -gt 1
+}
+
 # Reads the whole list with the mouse wheel and turns the primary action on. Cancel keeps its default focus all the time. At the
-# smallest window the text is longer than the window, so the gate must be shown, and one wheel notch must not open it. A theme
-# name, or -Measure, has the dialog measured: everything that a person has to read or press is inside it.
-function Read-SandboxPresetConfirmation([string] $Label, [string] $Primary, [string] $Theme = '', [switch] $Measure) {
+# smallest window the text is longer than the window, so the gate must be shown, and one wheel notch must not open it, unless
+# the caller says that the text can fit (-RequireGated $false), and then the gate is not asked for. A theme name, or -Measure,
+# has the dialog measured: everything that a person has to read or press is inside it.
+function Read-SandboxPresetConfirmation([string] $Label, [string] $Primary, [string] $Theme = '', [switch] $Measure,
+    [bool] $RequireGated = $true) {
     Assert-FocusedId 'CloseButton' "$Label default focus"
-    $gate = Wait-ConsentReadGate $Label $Primary -RequireGated
+    $gate = Wait-ConsentReadGate $Label $Primary -RequireGated:$RequireGated
     Assert-ConsentGateHoldsAfterOneNotch $Label $Primary
     Scroll-ConsentTextWithWheel $Label
     Assert-FocusedId 'CloseButton' "$Label default focus after reading"
@@ -420,12 +438,17 @@ function Assert-SandboxPresetsIdle([int] $Count, [string] $ExpectedTrace, [strin
 }
 
 function Open-SandboxRegistriesConfirmation([switch] $Measure) {
+    # Asked before the dialog opens: the text size is the same for the whole journey.
+    $mustBeGated = Test-RegistriesConfirmationMustBeGated
     Invoke-Button 'SettingsSandboxPresetChoose_PackageRegistries'
     $name = Get-ResourceValue 'SandboxPresetNamePackageRegistries'
     $title = (Get-ResourceValue 'SandboxPresetConsentTitle') -f $name
     $null = Wait-ForUi { Visible-Name $title } 'the Package Registries Only confirmation'
     Assert-ConsentHostNames 'the Package Registries Only confirmation' (Get-SandboxRegistryHosts)
-    Read-SandboxPresetConfirmation 'the Package Registries Only confirmation' (Get-ResourceValue 'SandboxPresetConsentPrimary') -Measure:$Measure
+    # The hosts of a preset are exact names, so the note about wildcards belongs only to a list that has one.
+    Assert-ConsentExplanationHas 'the Package Registries Only confirmation' (Get-ResourceValue 'SandboxCustomWildcardNote') $false
+    Read-SandboxPresetConfirmation 'the Package Registries Only confirmation' (Get-ResourceValue 'SandboxPresetConsentPrimary') `
+        -Measure:$Measure -RequireGated $mustBeGated
     $title
 }
 
@@ -495,12 +518,17 @@ function Assert-SandboxPresetsJourney {
     if ($keptAction.Current.Name -cne $keptActionName) {
         throw "The review of the kept list read '$($keptAction.Current.Name)' instead of '$keptActionName'."
     }
-    $keptHosts = @((Get-SandboxRegistryHosts) + 'example.com')
+    # The review shows the nine hosts that the typed list now holds, in the order of its text: the eight that were in force when the
+    # person chose Deny All (the seven of the preset, then example.com), then the wildcard that was saved before the preset. The
+    # saved list from before the preset also held pypi.org, which is one of the seven, so it is listed once. The wildcard is why
+    # the dialog says what a wildcard allows.
+    $keptHosts = @((Get-SandboxRegistryHosts) + 'example.com' + '*.githubusercontent.com')
     $keptTitle = Get-ResourceValue 'SandboxCustomConsentTitle'
     foreach ($round in 'cancel', 'allow') {
         Invoke-Button 'SettingsSandboxPresetChoose_Custom'
         $null = Wait-ForUi { Visible-Name $keptTitle } 'the confirmation of the kept list'
         Assert-ConsentHostNames 'the confirmation of the kept list' $keptHosts
+        Assert-ConsentExplanationHas 'the confirmation of the kept list' (Get-ResourceValue 'SandboxCustomWildcardNote') $true
         Read-SandboxPresetConfirmation 'the confirmation of the kept list' (Get-ResourceValue 'SandboxPresetConsentPrimary')
         if ($round -ceq 'cancel') {
             Send-Chord @() ([uint16] 0x1B)
@@ -514,15 +542,15 @@ function Assert-SandboxPresetsJourney {
             Assert-SandboxChangeInView { By-Id 'SettingsSandboxPresetState_Custom' } 'the row of Custom Approved Hosts'
         }
     }
-    Wait-SandboxDestinationCount 8
-    $trace = "$trace,settings:destinations:8"
+    Wait-SandboxDestinationCount 9
+    $trace = "$trace,settings:destinations:9"
     $null = Wait-ForUi { if ((@(Get-SandboxDestinationsTrace) -join ',') -ceq $trace) { $true } } 'the trace of the kept list that came back'
     $custom = Wait-ForUi { By-Id 'SettingsSandboxPresetState_Custom' } 'Custom Approved Hosts after the kept list came back'
     if ($custom.Current.Name -cne $current) { throw "Custom Approved Hosts read '$($custom.Current.Name)' after the kept list came back." }
     if (By-Id 'SettingsSandboxPresetChoose_Custom') { throw 'The current Custom Approved Hosts row still offered to review a list.' }
-    Assert-SandboxPresetsIdle 8 $trace 'allowing the kept list again'
+    Assert-SandboxPresetsIdle 9 $trace 'allowing the kept list again'
     Assert-FocusedId 'SettingsSandboxPresetChoose_DenyAll' 'the keyboard focus after the kept list was allowed'
-    Write-Host 'PASS: Package Registries Only showed its seven hosts and was saved only after the list was read to its end; Escape saved nothing; adding one host made the choice Custom; Deny All needed no dialog and kept the typed list, which came back only after its whole text was read and the person agreed; the trace records only the counts.'
+    Write-Host 'PASS: Package Registries Only showed its seven hosts and was saved only after the list was read to its end; Escape saved nothing; adding one host made the choice Custom; Deny All needed no dialog and kept the typed list, nine hosts, which came back, wildcard note included, only after its whole text was read and the person agreed; the trace records only the counts.'
 }
 
 # The Agent Sandboxes page shows one network row per sandbox, with only words and counts, and opens the full list on request.

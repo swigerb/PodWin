@@ -287,17 +287,19 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("Assert-FocusedId 'SettingsSandboxPresetUpdateReview'",
             FunctionBody(script, "function Assert-SandboxPresetUpdateNotice("), StringComparison.Ordinal);
 
-        // The dialogs of the presets are longer than the window at its smallest, so they must be gated; one wheel notch must
-        // not open the gate, and everything that a person has to read or press is inside the dialog.
+        // The dialogs of a changed list and of the saved list are longer than the window at its smallest, so they must be gated; one
+        // wheel notch must not open the gate, and everything that a person has to read or press is inside the dialog. The dialog
+        // of Package Registries Only is the shortest and can fit at 100% text: it is gated only at larger text.
         var read = FunctionBody(script, "function Read-SandboxPresetConfirmation(");
         AssertOrdered(read,
         [
-            "Wait-ConsentReadGate $Label $Primary -RequireGated",
+            "Wait-ConsentReadGate $Label $Primary -RequireGated:$RequireGated",
             "Assert-ConsentGateHoldsAfterOneNotch $Label $Primary",
             "Scroll-ConsentTextWithWheel $Label",
             "Assert-ConsentReadGateOpen $Label $gate $Primary",
             "Assert-ConsentDialogContained $Label $Theme"
         ], "the preset confirmation");
+        Assert.Contains("[bool] $RequireGated = $true", read, StringComparison.Ordinal);
         var open = FunctionBody(script, "function Assert-ConsentReadGateOpen(");
         Assert.Contains("Assert-ConsentTextEndInView $Label", open, StringComparison.Ordinal);
         var contained = FunctionBody(script, "function Assert-ConsentDialogContained(");
@@ -394,8 +396,6 @@ public sealed partial class NativeSmokeRuntimeTests
         ], "the destinations journey");
     }
 
-    private static void AssertOrdered(string body, string[] ordered, string what)
-    {
     // After a host was added the focus is in the empty box, and after the last host was removed it is on the Remove button of the
     // host before it. Both are asked for in the first part of the journey, and the canceled add gives the focus back to Add.
     [Fact]
@@ -477,6 +477,85 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal("failed", cases["focus elsewhere"]);
     }
 
+    // The dialog of Package Registries Only is the shortest of the three and can fit the smallest window at 100% text. Its gate is
+    // required at larger text only; the dialogs of a changed list and of the saved list always require it.
+    [Fact]
+    public async Task TheGateOfThePlainPresetDialogIsRequiredAtLargerTextOnlyAndTheOtherTwoAlwaysRequireIt()
+    {
+        var script = File.ReadAllText(HarnessSource.ExpandedSourcePath()).ReplaceLineEndings("\n");
+        var open = FunctionBody(script, "function Open-SandboxRegistriesConfirmation(");
+        AssertOrdered(open,
+        [
+            "$mustBeGated = Test-RegistriesConfirmationMustBeGated",
+            "Invoke-Button 'SettingsSandboxPresetChoose_PackageRegistries'",
+            "-Measure:$Measure -RequireGated $mustBeGated"
+        ], "the plain preset dialog");
+        Assert.DoesNotContain("-RequireGated", FunctionBody(script, "function Assert-SandboxPresetUpdateNotice("),
+            StringComparison.Ordinal);
+        var presets = FunctionBody(script, "function Assert-SandboxPresetsJourney {");
+        Assert.DoesNotContain("-RequireGated", presets, StringComparison.Ordinal);
+
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-RegistriesConfirmationMustBeGated"],
+            """
+            function Case([string] $Name, [double] $Text) {
+                function Get-NativeScale { [pscustomobject]@{ Text = $Text } }
+                "$Name=$(Test-RegistriesConfirmationMustBeGated)"
+            }
+            Case 'at 100 percent text' 1.0
+            Case 'at 125 percent text' 1.25
+            Case 'at 200 percent text' 2.0
+            """);
+
+        Assert.True(run.ExitCode == 0, $"The gate probe failed: {run.Output}\n{run.Error}");
+        var cases = run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(line => line.Contains('=')).ToDictionary(line => line.Split('=')[0], line => line.Split('=')[1]);
+        Assert.Equal("False", cases["at 100 percent text"]);
+        Assert.Equal("True", cases["at 125 percent text"]);
+        Assert.Equal("True", cases["at 200 percent text"]);
+    }
+
+    // The saved list holds a wildcard, so its dialog says what a wildcard allows. The dialog of the preset holds exact names only
+    // and does not.
+    [Fact]
+    public async Task TheWildcardNoteIsRequiredInTheKeptListDialogAndForbiddenInThePresetDialog()
+    {
+        var script = File.ReadAllText(HarnessSource.ExpandedSourcePath()).ReplaceLineEndings("\n");
+        Assert.Contains(
+            "Assert-ConsentExplanationHas 'the confirmation of the kept list' (Get-ResourceValue 'SandboxCustomWildcardNote') $true",
+            FunctionBody(script, "function Assert-SandboxPresetsJourney {"), StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-ConsentExplanationHas 'the Package Registries Only confirmation' (Get-ResourceValue 'SandboxCustomWildcardNote') $false",
+            FunctionBody(script, "function Open-SandboxRegistriesConfirmation("), StringComparison.Ordinal);
+
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-ConsentExplanationHas"],
+            """
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) { & $Condition }
+            function By-Id([string] $Id) {
+                if ($Id -ceq 'ConsentExplanation') { [pscustomobject]@{ Current = [pscustomobject]@{ Name = $script:text } } }
+            }
+            function Case([string] $Name, [string] $Text, [bool] $Expected) {
+                $script:text = $Text
+                try { Assert-ConsentExplanationHas 'the dialog' 'Entries that start with *.' $Expected; "$Name=passed" } catch { "$Name=failed" }
+            }
+            Case 'said and expected' ('Programs may reach them.' + "`n`n" + 'Entries that start with *. allow every subdomain.') $true
+            Case 'said and forbidden' ('Programs may reach them.' + "`n`n" + 'Entries that start with *. allow every subdomain.') $false
+            Case 'not said and expected' 'Programs may reach them.' $true
+            Case 'not said and forbidden' 'Programs may reach them.' $false
+            """);
+
+        Assert.True(run.ExitCode == 0, $"The explanation probe failed: {run.Output}\n{run.Error}");
+        var cases = run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(line => line.Contains('=')).ToDictionary(line => line.Split('=')[0], line => line.Split('=')[1]);
+        Assert.Equal("passed", cases["said and expected"]);
+        Assert.Equal("failed", cases["said and forbidden"]);
+        Assert.Equal("failed", cases["not said and expected"]);
+        Assert.Equal("passed", cases["not said and forbidden"]);
+    }
+
+    private static void AssertOrdered(string body, string[] ordered, string what)
+    {
         var cursor = 0;
         foreach (var expected in ordered)
         {
