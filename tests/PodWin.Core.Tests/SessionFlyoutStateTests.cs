@@ -1190,7 +1190,7 @@ public sealed class SessionFlyoutStateTests
         var presenter = MethodBody(presenterSource, "public void DisconnectFromFlyout()");
 
         Assert.Contains("DisconnectFromFlyout();", click);
-        Assert.Contains("Disconnect();", presenter);
+        Assert.Contains("DisconnectFlow.RunAsync(DisconnectQuestion(), Disconnect)", presenter);
         Assert.Contains("ClearConnection();", body);
         Assert.DoesNotContain("SessionPicker.SelectedItem", body, StringComparison.Ordinal);
         Assert.DoesNotMatch(
@@ -1213,7 +1213,7 @@ public sealed class SessionFlyoutStateTests
         Assert.Contains("parts.Picker.SelectedItem is not SessionPickerItem", selection);
         Assert.Equal(1, Regex.Count(selection, @"callbacks\.ClearConnection\(\);"));
         Assert.Contains("callbacks.ShowDisconnectedSelectionNotice();", selection);
-        Assert.Contains("SessionConsentText.Switch", confirmation);
+        Assert.Contains("SessionConsentText.ConnectOrSwitch", confirmation);
         Assert.Contains("sessionFlyout.SelectConnectedSession(connectedSession);", confirmation);
         Assert.Contains("ClearConnection();", confirmation);
     }

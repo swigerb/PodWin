@@ -3,13 +3,16 @@ namespace PodWin.Core.Tests;
 public sealed partial class NativeSmokeRuntimeTests
 {
     // The real Assert-RefreshRetention runs against stub UIA elements. Offsets and bounds follow a
-    // 72 DIP row pitch with the anchor row half clipped at 35964, as in the hosted x64 failure.
+    // 72 DIP row pitch with the anchor row half clipped at 35964, as in the hosted x64 failure. Every list is read before and
+    // after its refresh and says what moved when it fails; only the clipped anchor variant prints its readings when it passes
+    // and has an extent delta that excuses a moved offset. The timeline of what changed while the refresh ran sleeps and reads
+    // for a second and a half, so the cases give it a fixed answer and say whether it began after the refresh was invoked.
     [Fact]
     public async Task RefreshRetentionRecordsGeometryTraceWithoutChangingTheVerdict()
     {
         var run = await RunExtractedHarnessFunctionsAsync(
             [
-                "Get-InventoryViewport", "Get-InventoryOffset", "Get-InventoryExtentHeight",
+                "Get-InventoryViewport", "Get-InventoryOffset", "Get-InventoryExtentHeight", "Get-InventoryViewportHeight",
                 "Get-RefreshRetentionGeometry", "Get-RefreshAnchorSample", "Assert-RefreshRetention"
             ],
             $$"""
@@ -95,6 +98,11 @@ public sealed partial class NativeSmokeRuntimeTests
                     $global:State.SleepOffsets = @($global:State.SleepOffsets | Select-Object -Skip 1)
                 }
             }
+            function Get-RefreshLayoutTimeline([scriptblock] $Read, [int] $Milliseconds) {
+                $global:Timelines += [pscustomobject]@{ Milliseconds = $Milliseconds; AfterInvoke = [bool] $global:State.Refreshed }
+                '+0ms Frame=735x531; List=72; Refresh=off'
+                '+120ms Frame=735x531; List=72; Refresh=on'
+            }
 
             function Invoke-Case(
                 [double] $Drift, [bool] $Mouse = $true, [bool] $Clipped = $true,
@@ -110,6 +118,7 @@ public sealed partial class NativeSmokeRuntimeTests
                 }
                 $global:Hosted = @()
                 $global:Slept = @()
+                $global:Timelines = @()
                 $MinimumSize = $Clipped
                 $caught = $null
                 try {
@@ -118,7 +127,9 @@ public sealed partial class NativeSmokeRuntimeTests
                         -FocusRefreshButton:$Mouse
                 }
                 catch { $caught = $_.Exception.Message }
-                [pscustomobject]@{ Error = $caught; Hosted = ($global:Hosted -join "`n"); Slept = @($global:Slept) }
+                [pscustomobject]@{
+                    Error = $caught; Hosted = ($global:Hosted -join "`n"); Slept = @($global:Slept); Timelines = @($global:Timelines)
+                }
             }
 
             function Assert-True([bool] $Condition, [string] $Message) { if (-not $Condition) { throw $Message } }
@@ -127,6 +138,8 @@ public sealed partial class NativeSmokeRuntimeTests
                 $pass = Invoke-Case 0 $mouse
                 Assert-True ($null -eq $pass.Error) "Unchanged offset must pass (mouse=$mouse): $($pass.Error)"
                 Assert-True ($pass.Slept.Count -eq 0) 'The success path must not sleep or retry.'
+                Assert-True ($pass.Timelines.Count -eq 1 -and $pass.Timelines[0].AfterInvoke -and $pass.Timelines[0].Milliseconds -eq 1500) `
+                    "The layout is recorded once, from the invoke on, for a second and a half (mouse=$mouse)."
                 foreach ($point in 'a-anchor-captured', 'b-refresh-finished', 'c-offset-settled', 'd-assertion') {
                     Assert-True ($pass.Hosted -match "RefreshGeometry\[$point\]: Offset=35964; Extent=72000; ViewportDip=72; Row=10,136 1300x72; List=10,100 1300x72; Focused=Id=FocusStub; Scrolls=ContainerInventory/ScrollViewer:Viewport=1319x72") `
                         "Pass trace is missing or wrong for $point (mouse=$mouse): $($pass.Hosted)"
@@ -205,19 +218,39 @@ public sealed partial class NativeSmokeRuntimeTests
             }
 
             $plainCompensated = Invoke-Case 64 $true -Clipped $false -ExtentDrift 64 -RowTopAfter 136
-            Assert-True ($null -ne $plainCompensated.Error -and $plainCompensated.Slept.Count -eq 0) `
+            Assert-True ($null -ne $plainCompensated.Error -and $plainCompensated.Slept.Count -eq 5) `
                 'A variant without measured row bounds must keep the strict offset check even when the extent moved.'
 
+            # Every list says what moved when it fails, not only the clipped anchor: the readings before and after the refresh,
+            # the five samples after the verdict, and the timeline of what changed while the refresh ran.
             $plain = Invoke-Case 64 $true -Clipped $false
-            Assert-True ($null -ne $plain.Error -and $plain.Error -notmatch 'RefreshGeometry') `
-                'The non-clipped variant must keep the exact check and carry no clipped-anchor trace.'
-            Assert-True ($plain.Slept.Count -eq 0) 'The non-clipped variant must not sample.'
+            Assert-True ($null -ne $plain.Error -and $plain.Error -match 'lost scroll offset, focus, or selection\. Geometry trace: ') `
+                'The non-clipped variant keeps the exact check and says what moved.'
+            foreach ($point in 'a2-before-invoke', 'b-refresh-finished', 'c-offset-settled', 'd-assertion', 'e1-after-failure', 'e5-after-failure') {
+                Assert-True ($plain.Error.Contains("RefreshGeometry[$point]: Offset=")) "The non-clipped failure lacks the reading $point."
+            }
+            Assert-True ($plain.Error.Contains('RefreshGeometry[a2-before-invoke]: Offset=35964;')) 'The reading before the refresh shows the offset before it.'
+            Assert-True ($plain.Error.Contains('RefreshGeometry[d-assertion]: Offset=36028;')) 'The reading at the verdict shows the offset after it.'
+            Assert-True ($plain.Error -notmatch 'RefreshGeometry\[a-anchor-captured\]') 'The anchor is read where it is set, for the clipped variant only.'
+            Assert-True ($plain.Slept.Count -eq 5) 'The non-clipped failure samples five times, after the verdict.'
             $plainPass = Invoke-Case 0 $true -Clipped $false
             Assert-True ($null -eq $plainPass.Error -and $plainPass.Hosted -notmatch 'RefreshGeometry') `
                 'The non-clipped passing variant must not trace.'
+            Assert-True ($plainPass.Slept.Count -eq 0) 'The non-clipped passing variant must not sample.'
+            Assert-True ($plainPass.Timelines.Count -eq 1) 'The non-clipped passing variant records the layout once and prints nothing of it.'
             """);
 
         Assert.True(run.ExitCode == 0,
             $"Refresh retention geometry trace behavior failed: {run.Output}\n{run.Error}");
+        // A failure says whether the list changed its height while its offset moved, and what changed while the refresh ran.
+        Assert.Contains(
+            "RefreshRetentionMoved; Label=Containers mouse; ListBefore=72; ListAfter=72; OffsetMoved=64",
+            run.Error, StringComparison.Ordinal);
+        Assert.Contains(
+            "RefreshRetentionTimeline; Label=Containers mouse; +0ms Frame=735x531; List=72; Refresh=off",
+            run.Error, StringComparison.Ordinal);
+        Assert.Contains(
+            "RefreshRetentionTimeline; Label=Containers mouse; +120ms Frame=735x531; List=72; Refresh=on",
+            run.Error, StringComparison.Ordinal);
     }
 }

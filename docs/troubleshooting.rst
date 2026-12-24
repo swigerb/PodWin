@@ -151,11 +151,12 @@ began later finds no kept session and no session with the requested name.
 this attempt. Close that program, close PodWin, then open PodWin again.**
 
 WSLc refuses a second session with the same name. This happens when another program still has
-the session open after PodWin closed. WSLc refuses the name when the session starts, which is
-after PodWin took its folder, so PodWin holds the attempt, as above. Close that program and
-PodWin, then open PodWin again. PodWin never creates a session under another name, and it never
-deletes anything. PodWin knows that it did not create a second session, so this is not an
-unknown result.
+the session open after PodWin closed. A shell window that you opened with **Open shell…** is
+such a program. End the shell or close its window. WSLc refuses the name when the session
+starts, which is after PodWin took its folder, so PodWin holds the attempt, as above. Close
+that program and PodWin, then open PodWin again. PodWin never creates a session under another
+name, and it never deletes anything. PodWin knows that it did not create a second session, so
+this is not an unknown result.
 
 **The session {name} is still running, because another program has it open. Close that program,
 then select Check again.** PodWin shows this text when it finds the name taken before it starts
@@ -214,6 +215,38 @@ it to **Search** or **Look up**. **Type a reference** works whatever a registry 
   **Take back** stays until the save works.
 * **PodWin asks before it contacts a registry again:** You took the permission back, started a
   new list, or reset PodWin. Choose **Allow** in the notice to continue.
+
+Pull & run: when no container started
+-------------------------------------
+
+**Pull & run…** pulls the image, reads the list of images once, and asks again before it creates
+a container. The result on the Images page says what happened to the image and to the container.
+No container is created before you confirm step 2.
+
+* **Pull & run… isn't in the dialog:** It is offered only for a starter in **Safe starters** that
+  keeps running, on a PC where PodWin knows that the runtime can create and start a container.
+  A typed reference, a search result, an image with no build for this PC and a starter that stops
+  by itself, such as a language runtime, have **Review pull…** only. Run such an image from its
+  row once it is pulled.
+* **Image pulled. No container was started, because PodWin couldn't identify the image:** PodWin
+  takes the one row of the list whose repository and tag are the pulled reference and whose ID is
+  a full digest. It found no such row, more than one, or couldn't read the list. Choose **Refresh
+  inventory**, find the image in the list, and run it from its row.
+* **Image pulled. No container was started, because the session or its image list changed:** The
+  environment that you chose stopped or was replaced, or you asked to close PodWin, while the
+  image was pulled, so PodWin never read the list. Or the pulled image was no longer in the list
+  when step 2 was about to open. Nothing was started. Refresh the list and run the image from its
+  row.
+* **Review is off in step 2:** A value that the starter leaves for you, such as a password, or a
+  license that you haven't accepted, is named beside its field and next to **Review**. Enter the
+  value or accept the license. PodWin never fills in a password for you.
+* **Image pulled. The container didn't start:** The result gives the reason, for example that
+  another PodWin operation was running. If the container was created, it stays in place, and
+  PodWin never deletes it or tries again. Check **Containers** before you run the image again.
+* **Image pulled. PodWin can't tell whether the container started:** PodWin lost contact with the
+  operation. Check **Containers** before you try another action.
+* **Image pulled. The container started and ended right away:** Open its logs from **Containers**
+  to see why.
 
 Log and inventory failures
 --------------------------
@@ -349,6 +382,90 @@ Nothing was changed, and PodWin doesn't read the list again, because nothing ran
 An empty list belongs only to the connected session. PodWin cannot show containers from Docker
 Desktop.
 
+Resource usage and live usage
+-----------------------------
+
+**Live usage stopped because the dialog was closed.**, **Live usage stopped because the window
+was minimized.**, **Live usage stopped because the session changed, ended or is no longer
+confirmed running.** and **Live usage stopped after 10 minutes without input.** name why live
+usage ended. Turn it on again to continue. Live usage never starts again by itself, and it reads
+nothing while it is stopped or paused. After a changed, ended or unconfirmed session, close the
+dialog, use the session button in the title bar to connect or check the session, then choose
+**Read resource usage** again.
+
+**Live usage stopped because a reading failed.** means that a reading did not work or took longer
+than 30 seconds. PodWin keeps the last values and marks them as old. It does not try again by
+itself, because a failed reading also makes PodWin lose track of whether the session is running.
+Close the dialog, use the session button in the title bar to check the session, then choose
+**Read resource usage** and turn live usage on again.
+
+**PodWin is busy with another operation, so it skips this reading.** means that a pull, a run, a
+stop, or another action holds the session. The skipped reading is not a failure, and live usage
+goes on when the action is done.
+
+**Refresh is off while live usage is on.** Turn live usage off to take a snapshot. The interval
+cannot change while live usage is on, either.
+Open shell
+----------
+
+**Open shell…** is turned off in this version of PodWin, so no menu shows it. PodWin shows it
+only on a kind of PC (x64 or Arm64) where it has been checked with real WSLc and Windows
+Terminal. The rest of this section says what you see when it is on.
+
+**Open shell…** is in the **More** menu of a running container and in the **Actions** menu of
+**Container details**. When PodWin can't open a shell, the item is off and the line under it
+says why:
+
+* **Open shell needs the connected PodWin session.** Choose **Switch to PodWin session**.
+  PodWin opens shells only in the session that it holds.
+* **Open shell isn't available for containers that Agent Sandboxes manage.** Agent Sandboxes
+  own those containers.
+* **Open shell needs a running container.** Start the container and refresh the list.
+* **Open shell needs WSLc client and runtime 3.1.0 or later.** Update WSLc. A newer version is
+  never a problem.
+* **Windows Terminal isn't installed. Get it from the Microsoft Store.** and **Turn on the
+  wt.exe app execution alias in Windows Settings.** Install Windows Terminal, or turn on its
+  alias in **Settings > Apps > Advanced app settings > App execution aliases**.
+* **Turn on the podwin-mcp.exe app execution alias in Windows Settings.** PodWin starts its
+  shell helper through the same alias that MCP clients use. Turn it on again there.
+* **PodWin's shell helper is missing. Reinstall PodWin from the Microsoft Store.** means the
+  packaged program isn't where PodWin expects it.
+
+In the review, **Open shell** stays off while a path of your own can't be used, and the line
+beside the field says why: **Enter the path of the shell**, **Remove the space at the start or
+end of the path**, **Remove control characters, such as a tab or a line break, from the path**,
+or the rule that a path starts with ``/`` and has at most 255 characters. PodWin runs exactly
+the path that the review shows.
+
+The result of a shell appears as a banner on **Containers**. It says only what PodWin saw:
+
+* **Shell opened for** *name*: the program in the container runs. PodWin can't see that Windows
+  Terminal shows it.
+* **The shell for** *name* **ended or was detached**: the shell ended, or you detached from it.
+  Programs started in it may keep running.
+* **The shell didn't start**: the terminal window shows why. **This image may not have**
+  the shell that you chose means that the program wasn't found. **The container isn't
+  running.** appears only after PodWin read that this is so.
+* **PodWin lost contact with the shell window for** *name*: the connection to the window broke,
+  or PodWin stopped following it. The shell and programs started in it may keep running.
+  Check the terminal window.
+* **The shell wasn't opened**: nothing was started in the container. The detail says whether
+  Windows Terminal didn't open the shell within 30 seconds or couldn't be started (it may be
+  blocked or removed), whether the container or the connection changed since the review, whether
+  PodWin couldn't confirm within 15 seconds that it hadn't, or whether PodWin and the terminal
+  window don't have the same rights. In that last case, check whether one of them runs as
+  administrator. PodWin doesn't say which one, because it can't tell.
+
+PodWin doesn't start a second try, another console, or an elevated process. If a terminal window
+says **This shell has ended. Open a new one from PodWin.**, press Enter to close it. Each
+confirmation opens exactly one shell, so restarting that window never starts another.
+
+``diagnostics.log`` gets one event for each way that a shell launch ends: ``ShellOpened``,
+``ShellEnded``, ``ShellNotFound``, ``ShellStartFailed``, ``ShellConnectionLost``, ``ShellNoBroker``,
+``ShellTerminalNotStarted``, ``ShellElevationDiffers``, ``ShellRefused``, ``ShellDeclined``,
+``ShellCancelled``, ``ShellAbandoned``, and ``ShellUnavailable``. The number is the reason code
+of the launch, not a Windows error, and no name, path, command, input or output is written.
+
 Closing PodWin
 --------------
 
@@ -371,6 +488,15 @@ disk.
 Without an owner or owner operation in flight, close proceeds without a
 release dialog.
 
+When a shell from **Open shell…** is open or still opening, PodWin asks before it closes,
+whatever else it holds. The question says that the session keeps running until the shell ends,
+and that the session and all its containers stop then. **Keep PodWin open** is the default.
+With no session of its own to release, PodWin asks only this question. Ending the PodWin
+session, switching to another session, and stopping, restarting or deleting the container
+already ask first; with a shell open, each question also says what happens to the shell.
+Disconnecting asks only while a shell is open or still opening. An open shell stays open, and
+a shell that is still opening may not open.
+
 If the close confirmation cannot be shown because another dialog is open or
 the window's Xaml root is unavailable, PodWin shows **Shutdown incomplete**:
 **The close confirmation could not be shown. No shutdown was requested. Close
@@ -384,6 +510,15 @@ is still completing; the owner gate, sandbox close, and owner release are never
 time-boxed or skipped. After the owner phase completes, provider disposal is
 bounded so that service cleanup cannot keep the window or process open
 indefinitely.
+
+One reading of live usage is the exception to waiting for the owner gate. A reading
+that does not answer holds that gate, so PodWin gives it two seconds after the close
+request and then cancels it. A normal reading ends within those two seconds and is
+left alone. If the close does not go on within those two seconds, for example because
+you decline it, the reading is left alone too, however long it takes. A canceled
+reading makes PodWin lose track of whether the session is
+running. If you choose **Cancel** and keep PodWin open, the title bar can say
+**(state unknown)**: use the session button in the title bar and choose **Check state**.
 
 **Shutdown incomplete** means owner or teardown cleanup failed before the owner
 phase completed. It is not an empty or stopped environment. Runtime actions are

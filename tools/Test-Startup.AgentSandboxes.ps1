@@ -49,6 +49,21 @@
     Write-Host 'PASS: Agent Sandboxes MCP setup guide opened from the keyboard at its section and restored link focus with zero runtime dispatch.'
 }
 
+function Assert-AgentSandboxesEmptyStateTitleReachable([string] $Theme) {
+    $emptyTitle = By-Id 'AgentSandboxesEmptyStateTitle'
+    if ((Get-NativeScale).Text -gt 1) {
+        # At larger text the card "Agent connection" fills the window at 900 x 640, so the title is not on the first screen.
+        # A person scrolls to it, and it must then be whole in the window.
+        $emptyTitle = Wait-InViewport {
+            By-Id 'AgentSandboxesEmptyStateTitle'
+        } "the $Theme Agent Sandboxes empty-state title scrolled into view"
+    }
+    elseif (-not $emptyTitle -or $emptyTitle.Current.IsOffscreen) {
+        throw "The $Theme Agent Sandboxes empty-state title is below the fold at 900x640."
+    }
+    Assert-VisibleBounds $emptyTitle $window.Current.BoundingRectangle "AgentSandboxesEmptyStateTitle $Theme"
+}
+
 function Assert-AgentSandboxLogsShortcut([hashtable] $Sandbox, [string] $Theme, [string] $ExpectedTrace) {
     $logsId = "AgentSandboxLogs_$($Sandbox.MachineId)"
     $containerId = [string]::new([char] $Sandbox.ContainerCharacter, 64)
@@ -980,9 +995,9 @@ function Assert-AgentConnectionActions([bool] $Serving) {
     }
 }
 
-# Turning MCP on says that earlier configurations no longer work. The result line carries the sentence and is the one voice.
-# The notice repeats it on the connection card and is not a live region. Nothing is copied in these journeys,
-# so the sentence is the one for a configuration from an earlier launch.
+# Turning MCP on says that earlier configurations no longer work. The notice on the connection card is the one voice for that
+# sentence: its bar says it when it opens, and the result line says only that the preference was saved. Nothing is copied in
+# these journeys, so the sentence is the one for a configuration from an earlier launch.
 function Assert-EarlierConfigurationsNotice([bool] $Visible) {
     $launch = Get-ResourceValue 'McpEarlierConfigurationsLaunch'
     if (-not $Visible) {
@@ -1009,15 +1024,28 @@ function Assert-EarlierConfigurationsNotice([bool] $Visible) {
         [Console]::Error.WriteLine("AgentEarlierConfigurationsFailed; Step=NoticeName; Name=$($notice.Current.Name)")
         throw 'The notice did not give its title and its message as its accessible name.'
     }
-    $expectedLine = (Get-ResourceValue 'AgentSandboxesPreferenceSaved') + ' ' + $launch
+    $saved = Get-ResourceValue 'AgentSandboxesPreferenceSaved'
     $line = Wait-ForUiOptional {
         $element = By-Id 'AgentSandboxesLastAction'
-        if ($element -and $element.Current.Name -ceq $expectedLine) { $element }
+        if ($element -and $element.Current.Name -ceq $saved) { $element }
     } 5000
     if (-not $line) {
-        [Console]::Error.WriteLine('AgentEarlierConfigurationsFailed; Step=ResultLine')
-        throw 'Turning MCP on did not say in the result line that a configuration from an earlier launch no longer works.'
+        $actual = By-Id 'AgentSandboxesLastAction'
+        [Console]::Error.WriteLine("AgentEarlierConfigurationsFailed; Step=ResultLine; RepeatsNotice=$([bool] ($actual -and $actual.Current.Name.Contains($launch)))")
+        throw 'Turning MCP on did not say in the result line that the preference was saved, and nothing else. The notice is the one voice for the earlier configurations.'
     }
+}
+
+# The status beside the "Agent connection" heading wraps below the heading when they don't fit side by side, so its whole text is
+# drawn at every text size. The NativeSmoke build publishes how that text was laid out (NativeSmokeTextLayoutProbe), and the
+# check requires it not to be trimmed.
+function Assert-AgentMcpBadgeWhole([string] $ExpectedText, [string] $Label) {
+    $badge = Wait-ForUi {
+        $element = By-Id 'AgentMcpBadge'
+        if ($element -and $element.Current.Name -ceq $ExpectedText -and
+            ([string] $element.Current.ItemStatus).StartsWith('NativeSmokeTextLayout;', [StringComparison]::Ordinal)) { $element }
+    } "$Label with its text layout"
+    Assert-NativeSmokeTextElementFits $badge $Label
 }
 
 function Assert-AgentSandboxMcpEnableJourney {
@@ -1059,6 +1087,7 @@ function Assert-AgentSandboxMcpEnableJourney {
                 "AgentSandboxMcpStateFailed; Theme=$Theme; Expected=$expectedOff; State=Other")
             throw 'The per-launch MCP listener did not start Disabled.'
         }
+        Assert-AgentMcpBadgeWhole $expectedOff "$Theme Agent MCP off badge"
         $endpoint = By-Id 'AgentMcpEndpoint'
         if ($endpoint -and -not $endpoint.Current.IsOffscreen) {
             [Console]::Error.WriteLine(
@@ -1175,6 +1204,7 @@ function Assert-AgentSandboxMcpEnableJourney {
         throw 'Confirming listener enablement did not expose the exact synthetic serving state.'
     }
     Assert-VisibleBounds $endpoint $window.Current.BoundingRectangle 'synthetic MCP client configuration'
+    Assert-AgentMcpBadgeWhole $expectedOn 'Dark Agent MCP on badge'
     Assert-AgentConnectionActions $true
     Assert-EarlierConfigurationsNotice $true
     $disable = Wait-ForUi { $element = By-Id 'AgentMcpDisable'; if ($element -and $element.Current.IsEnabled) { $element } } `

@@ -21,12 +21,8 @@ internal static class FocusRestorer
             var dialogOpen = root is not null && VisualTreeHelper.GetOpenPopupsForXamlRoot(root)
                 .Any(popup => popup.Child is ContentDialog);
             var usable = target.IsEnabled && target.IsTabStop && target.Visibility == Visibility.Visible;
-            if (!state.ShouldRestore(token, loaded, usable, dialogOpen))
-                return;
-            // This move asks for a keyboard or pointer state, so it reports an input device like a person's Tab. A result bar
-            // that is still being shown must not take it for the person's, and AppFocus says that it is the app's own.
-            using var moving = AppFocus.Moving();
-            target.Focus(focus);
+            if (state.ShouldRestore(token, loaded, usable, dialogOpen))
+                target.Focus(focus);
         }));
     }
 

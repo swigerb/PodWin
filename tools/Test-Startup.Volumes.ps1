@@ -720,7 +720,7 @@ function Connect-VolumesOwnedSession {
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'Volumes journey create'
-    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $createTitle = (Get-ExpectedUiText (Get-ResourceValue 'SessionLaunchCreateConnectTitle')) -f 'PodWin'
     $null = Wait-ForUi { Visible-Name $createTitle } 'Volumes journey create consent title'
     Invoke-Button 'PrimaryButton'
     Assert-RunningOwnedSessionFlyout 'Volumes journey owned session' 'Connected · PodWin session'

@@ -58,11 +58,13 @@ public sealed class LiveRegionContractTests
         Code("ContainerDetailsDialog.xaml", "ContainerDetailsOverviewActionStatus"),
         new("ContainerDetailsDialog.xaml", "PublishedPortStatus"),
         Code("ContainerLogsView.xaml", "ContainerLogsActionStatus"),
+        Code("ContainerLogsView.xaml", "ContainerLogsFilterNote"),
         Code("ContainerLogsView.xaml", "ContainerLogsOptionsStatus"),
         new("ContainerLogsView.xaml", "ContainerLogsState"),
         new("ContainerResourceUsageDialog.xaml", "ContainerResourceUsageStatus"),
         Code("ContainerRunDialog.xaml", "ContainerRunReviewHint"),
         Code("ContainersPage.xaml", "ContainerActionStatus"),
+        new("ContainersPage.xaml", "ContainerShellStatus"),
         Code("ContainersPage.xaml", "ContainersInventoryCount"),
         Code("ContainersPage.xaml", "InventoryStatus"),
         new("EnvironmentPage.xaml", "EnvironmentCopyDiagnosticsStatus"),
@@ -111,6 +113,8 @@ public sealed class LiveRegionContractTests
             [@"FromElement\(\s*OverviewCopyStatus\s*\)"], [@"\bAnnounceOverviewCopyStatus\(\)\s*;"]),
         new("ContainerLogsActionStatus", "ContainerLogsView.xaml.cs", "SetStatus",
             [], [@"\bSetStatus\(\s*ActionStatus\s*,"]),
+        new("ContainerLogsFilterNote", "ContainerLogsView.xaml.cs", "SetStatus",
+            [], [@"\bSetStatus\(\s*FilterNote\s*,"]),
         new("ContainerLogsOptionsStatus", "ContainerLogsView.xaml.cs", "SetStatus",
             [], [@"\bSetStatus\(\s*OptionsStatus\s*,"]),
         new("ContainerRunReviewHint", "ContainerRunDialog.xaml.cs", "AnnounceTimer_Tick",
@@ -542,9 +546,10 @@ public sealed class LiveRegionContractTests
         Assert.Matches(@"line\.Enable\(", Member(adapter, @"public void Enable\(", 8));
     }
 
-    // Four bars can show a new result while they are open: the result banner, the two notices of Agent Sandboxes and the
-    // notice of the shell. WinUI says nothing for that, and closing a bar to say it makes WinUI say "dismissed", so every one of
-    // them gets its peer from the shared voice and says a replaced result through it. No other file raises a notification for a bar.
+    // Five bars can show a new result while they are open: the result banner, the result of an Agent Sandboxes action, the
+    // two notices of that page (retained storage, earlier configurations) and the notice of the shell. WinUI says nothing for
+    // that, and closing a bar to say it makes WinUI say "dismissed", so every one of them gets its peer from the shared voice
+    // and says a replaced result through it. No other file raises a notification for a bar.
     [Fact]
     public void BarsThatChangeWhileOpenAreHeardThroughOneSharedVoice()
     {
@@ -565,15 +570,19 @@ public sealed class LiveRegionContractTests
         Assert.Matches(@"InfoBarVoice\.SayChange\(\s*Bar\s*,", Member(banner, @"void Outcome_OpenResultChanged\("));
 
         var page = Stripped("AgentSandboxesPage.xaml.cs");
-        foreach (var bar in new[] { "AgentSandboxesLastAction", "RetainedNotice" })
+        foreach (var bar in new[] { "AgentSandboxesLastAction", "RetainedNotice", "EarlierConfigurationsNotice" })
         {
             Assert.Contains($"InfoBarVoice.Prepare({bar});", page, StringComparison.Ordinal);
             Assert.Matches($@"InfoBarVoice\.SayChange\(\s*{bar}\s*,", page);
         }
+        // Narrator tells one kind of notification from another by its id, so each bar says what changes in it with an id of its own.
+        Assert.Matches(
+            @"InfoBarVoice\.SayChange\(\s*EarlierConfigurationsNotice\s*,[^;]*InfoBarVoice\.EarlierConfigurationsNotice\s*\)", page);
         foreach (var subscription in new[]
         {
             "ViewModel.OpenResultChanged {0}= LastAction_OpenResultChanged;",
-            "retained.OpenNoticeChanged {0}= RetainedStorage_OpenNoticeChanged;"
+            "retained.OpenNoticeChanged {0}= RetainedStorage_OpenNoticeChanged;",
+            "ViewModel.OpenEarlierConfigurationsChanged {0}= EarlierConfigurations_OpenChanged;"
         })
             foreach (var sign in new[] { "+", "-" })
                 Assert.Contains(string.Format(System.Globalization.CultureInfo.InvariantCulture, subscription, sign),
@@ -638,7 +647,7 @@ public sealed class LiveRegionContractTests
         Assert.Matches(@"InfoBarVoice\.Prepare\(\s*Bar\s*\);", Member(banner, @"public OutcomeBar\(\)"));
         var page = Stripped("AgentSandboxesPage.xaml.cs");
         var built = Member(page, @"public AgentSandboxesPage\(\)");
-        foreach (var bar in new[] { "AgentSandboxesLastAction", "RetainedNotice" })
+        foreach (var bar in new[] { "AgentSandboxesLastAction", "RetainedNotice", "EarlierConfigurationsNotice" })
             Assert.Matches($@"InfoBarVoice\.Prepare\(\s*{bar}\s*\);", built);
         Assert.DoesNotContain("InfoBarVoice.Prepare", Member(page, @"override void OnNavigatedTo\("), StringComparison.Ordinal);
 

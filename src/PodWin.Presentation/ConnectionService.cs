@@ -12,6 +12,12 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
     private RuntimeSession? connectedSession;
     private long connectionGeneration;
 
+    /// <summary>
+    /// Changes with every connect and disconnect, so a check can tell that it is still on the connection that it started on.
+    /// It can be read from any thread.
+    /// </summary>
+    public long Generation => Volatile.Read(ref connectionGeneration);
+
     public void Disconnect()
     {
         connectedSession = null;
@@ -66,12 +72,16 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
     }
 
     public async Task<string> ReadInspectJsonAsync(
-        RuntimeSession session, ContainerSummary container, CancellationToken cancellationToken)
+        RuntimeSession session, ContainerSummary container, CancellationToken cancellationToken) =>
+        await ReadInspectJsonAsync(session, container.Id, cancellationToken);
+
+    public async Task<string> ReadInspectJsonAsync(
+        RuntimeSession session, string containerId, CancellationToken cancellationToken)
     {
         var currentGeneration = RequireConnection(session);
         await ConfirmSessionAsync(session, RuntimeOperation.Inspect, cancellationToken, currentGeneration);
         RequireConnection(session, currentGeneration);
-        return await client.InspectContainerJsonAsync(session, container.Id, cancellationToken);
+        return await client.InspectContainerJsonAsync(session, containerId, cancellationToken);
     }
 
     public async Task<ImageInspect> ReadImageInspectAsync(

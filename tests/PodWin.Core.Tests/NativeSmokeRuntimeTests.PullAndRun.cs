@@ -1,0 +1,391 @@
+using System.Collections.Immutable;
+using System.Text.RegularExpressions;
+using PodWin.App;
+using PodWin.Core.Catalog;
+using PodWin.Core.Tests.Catalog;
+
+namespace PodWin.Core.Tests;
+
+// The fixture and the harness of the Pull & run journey. The journey itself is in tools\Test-Startup.PullAndRun.ps1 and runs in the QA
+// VM; what is proven here is the part that needs no window: each starter ends the way that its journey expects, and the script
+// uses only ids, texts and starters that exist.
+public sealed partial class NativeSmokeRuntimeTests
+{
+    private const string pullAndRunScript = @"tools\Test-Startup.PullAndRun.ps1";
+
+    private static readonly string[] pullAndRunReferences =
+    [
+        "docker.io/library/nginx:alpine", "docker.io/library/caddy:alpine", "docker.io/library/httpd:alpine",
+        "quay.io/prometheus/prometheus:latest", "docker.io/library/redis:7-alpine", "docker.io/valkey/valkey:8-alpine",
+        "docker.io/library/memcached:alpine", "docker.io/library/postgres:17-alpine"
+    ];
+
+    // The pull of this starter ends without an answer. It is apart from the others because it throws where they succeed.
+    private const string pullAndRunUnknownReference = "docker.io/library/mongo:8";
+
+    private static IEnumerable<string> PullAndRunAllReferences => pullAndRunReferences.Append(pullAndRunUnknownReference);
+
+    private static (NativeSmokeRuntime Fake, IImagePullOwner Pull, IContainerRunOwner Run) PullAndRunFixture()
+    {
+        var fake = new NativeSmokeRuntime(
+            ownedScenario: NativeSmokeOwnedScenario.Succeed, pullAndRun: true,
+            containerRunTimeProvider: new InstantRunTimeProvider());
+        fake.CreateNew(NativeSmokeRuntime.OwnedRequest).Dispose();
+        var owner = fake.Create(NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedStoragePath);
+        owner.Start();
+        return (fake, Assert.IsAssignableFrom<IImagePullOwner>(owner), Assert.IsAssignableFrom<IContainerRunOwner>(owner));
+    }
+
+    private static Task PullStarterAsync(IImagePullOwner owner, string reference) =>
+        owner.PullImageAsync(new ImagePullRequest(reference), new Progress<ImagePullProgress>(), default);
+
+    private static async Task<Inventory> PullAndRunInventoryAsync(NativeSmokeRuntime fake) =>
+        await new WslcClient(fake).ReadInventoryAsync(runTarget, default);
+
+    // The name that Docker lists for a pull reference: an official image of Docker Hub by its short name.
+    private static (string Repository, string Tag) PullAndRunListedName(string reference)
+    {
+        var name = reference.StartsWith("docker.io/library/", StringComparison.Ordinal) ? reference["docker.io/library/".Length..]
+            : reference.StartsWith("docker.io/", StringComparison.Ordinal) ? reference["docker.io/".Length..]
+            : reference;
+        var split = name.LastIndexOf(':');
+        return (name[..split], name[(split + 1)..]);
+    }
+
+    private static ImageSummary? PullAndRunListed(Inventory inventory, string reference)
+    {
+        var (repository, tag) = PullAndRunListedName(reference);
+        return inventory.Images.SingleOrDefault(image => image.Repository == repository && image.Tag == tag);
+    }
+
+    private static Task<OrdinaryContainerRunResult> PullAndRunRunAsync(IContainerRunOwner owner, ImageSummary image) =>
+        owner.RunContainerAsync(
+            new OrdinaryContainerRunPlan(
+                runTarget, $"{image.Repository}:{image.Tag}", image.Id, "smoke-starter", ImmutableArray<string>.Empty, null),
+            default);
+
+    [Fact]
+    public void PullAndRunArgumentTurnsTheScenarioOnAndRunsAlone()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.PullAndRunArgument]);
+        fake.CreateNew(NativeSmokeRuntime.OwnedRequest).Dispose();
+        var owner = fake.Create(NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedStoragePath);
+
+        Assert.IsAssignableFrom<IImagePullOwner>(owner);
+        Assert.IsAssignableFrom<IContainerRunOwner>(owner);
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.PullAndRunArgument, NativeSmokeRuntime.LargeInventoryArgument]));
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.PullAndRunArgument, NativeSmokeRuntime.ContainerRunArgument]));
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.PullAndRunArgument, NativeSmokeRuntime.UnknownArchitectureArgument]));
+    }
+
+    // The fixture refuses any reference that is not one of its starters, so a journey can't pull something else by mistake. Each one is
+    // a service starter of the shipped catalog, because the picker offers Pull & run only for those.
+    [Fact]
+    public void PullAndRunEveryStarterOfTheFixtureIsAServiceStarterOfTheShippedCatalog()
+    {
+        var items = ShippedSafeStartersCatalogTests.Shipped().Catalog!.Items.ToDictionary(item => item.PullReference);
+
+        Assert.All(PullAndRunAllReferences, reference =>
+        {
+            Assert.True(items.TryGetValue(reference, out var item), $"The shipped catalog has no starter for {reference}.");
+            Assert.Equal(StarterLaunchKind.Service, item!.LaunchKind);
+        });
+    }
+
+    [Fact]
+    public async Task PullAndRunAnUnknownReferenceIsRefusedAndNothingIsPulled()
+    {
+        var (fake, pull, _) = PullAndRunFixture();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => PullStarterAsync(pull, "docker.io/library/alpine:3"));
+
+        Assert.DoesNotContain("owned:image-pull", fake.Trace, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PullAndRunNothingOfTheStartersIsListedAndNoContainerExistsBeforeThePull()
+    {
+        var (fake, _, _) = PullAndRunFixture();
+
+        var inventory = await PullAndRunInventoryAsync(fake);
+
+        Assert.All(pullAndRunReferences, reference => Assert.Null(PullAndRunListed(inventory, reference)));
+        Assert.DoesNotContain(inventory.Containers, container => container.Name == "nginx-web");
+        Assert.Equal(0, fake.ContainerRunCreates);
+    }
+
+    // Every starter is listed by its short name, with a full digest of its own, and only once it was pulled. Two rows that are not
+    // the image of a starter are in the list as well: a tag of the same repository as NGINX, and a base image.
+    [Fact]
+    public async Task PullAndRunAPulledStarterIsListedByItsShortNameWithAFullDigestOfItsOwn()
+    {
+        var (fake, pull, _) = PullAndRunFixture();
+        var pulled = pullAndRunReferences.Where(reference =>
+            !reference.Contains("prometheus", StringComparison.Ordinal) && !reference.Contains("redis", StringComparison.Ordinal)).ToArray();
+        foreach (var reference in pulled)
+            await PullStarterAsync(pull, reference);
+
+        var read = await PullAndRunInventoryAsync(fake);
+        var listed = pullAndRunReferences.Select(reference => PullAndRunListed(read, reference)).OfType<ImageSummary>().ToArray();
+
+        Assert.All(listed, image => Assert.Matches("^sha256:[0-9a-f]{64}$", image.Id));
+        Assert.Equal(listed.Length, listed.Select(image => image.Id).Distinct().Count());
+        // Valkey is pulled and is not listed, and Prometheus and Redis were not pulled here.
+        Assert.Null(PullAndRunListed(read, "docker.io/valkey/valkey:8-alpine"));
+        Assert.Null(PullAndRunListed(read, "quay.io/prometheus/prometheus:latest"));
+        Assert.Equal(pulled.Length - 1, listed.Length);
+        Assert.Equal(listed.Length + 2, read.Images.Count);
+        Assert.Contains(read.Images, image => image.Repository == "alpine" && image.Tag == "3");
+        var stable = Assert.Single(read.Images, image => image.Repository == "nginx" && image.Tag == "stable");
+        Assert.NotEqual(PullAndRunListed(read, "docker.io/library/nginx:alpine")!.Id, stable.Id);
+    }
+
+    // The name of the form of NGINX is taken once a starter was pulled, so the form of the journey numbers it.
+    [Fact]
+    public async Task PullAndRunAContainerNamedLikeTheNginxPresetExistsOnceAStarterWasPulled()
+    {
+        var (fake, pull, _) = PullAndRunFixture();
+        await PullStarterAsync(pull, "docker.io/library/caddy:alpine");
+
+        var inventory = await PullAndRunInventoryAsync(fake);
+
+        var existing = Assert.Single(inventory.Containers, container => container.Name == "nginx-web");
+        Assert.NotEqual("running", existing.State);
+        Assert.Equal(0, fake.ContainerRunCreates);
+    }
+
+    [Fact]
+    public async Task PullAndRunTheTraceCountsEveryPullAndEveryFailedPullAndNothingIsCreatedByPulling()
+    {
+        var (fake, pull, _) = PullAndRunFixture();
+
+        foreach (var reference in pullAndRunReferences)
+        {
+            if (reference.Contains("prometheus", StringComparison.Ordinal))
+                await Assert.ThrowsAsync<ImagePullException>(() => PullStarterAsync(pull, reference));
+            else
+                await PullStarterAsync(pull, reference);
+        }
+
+        var trace = fake.Trace.Split(',');
+        Assert.Equal(pullAndRunReferences.Length - 1, trace.Count(entry => entry == "owned:image-pull"));
+        Assert.Equal(1, trace.Count(entry => entry == "owned:image-pull-fail"));
+        Assert.Equal(0, fake.ContainerRunCreates);
+        Assert.DoesNotContain("owned:run-create", trace);
+        Assert.DoesNotContain("owned:run-start", trace);
+    }
+
+    // The pull of MongoDB ends without an answer, as a pull does when the runtime stops answering: it throws a timeout, which the pull
+    // reports as unknown. The image did arrive and is in the next list, so a flow that took an unknown pull for a success would find it.
+    [Fact]
+    public async Task PullAndRunAPullThatEndsWithoutAnAnswerIsUnknownAndLeavesTheImageInTheListAndCreatesNothing()
+    {
+        var (fake, pull, _) = PullAndRunFixture();
+
+        await Assert.ThrowsAsync<TimeoutException>(() => PullStarterAsync(pull, pullAndRunUnknownReference));
+
+        var trace = fake.Trace.Split(',');
+        Assert.Contains("owned:image-pull-unknown", trace);
+        Assert.DoesNotContain("owned:image-pull", trace);
+        Assert.DoesNotContain("owned:image-pull-fail", trace);
+        var listed = PullAndRunListed(await PullAndRunInventoryAsync(fake), pullAndRunUnknownReference);
+        Assert.NotNull(listed);
+        Assert.Matches("^sha256:[0-9a-f]{64}$", listed!.Id);
+        Assert.Equal(0, fake.ContainerRunCreates);
+    }
+
+    [Fact]
+    public async Task PullAndRunAFailedPullLeavesNoImageInTheList()
+    {
+        var (fake, pull, _) = PullAndRunFixture();
+
+        await Assert.ThrowsAsync<ImagePullException>(() => PullStarterAsync(pull, "quay.io/prometheus/prometheus:latest"));
+
+        Assert.Null(PullAndRunListed(await PullAndRunInventoryAsync(fake), "quay.io/prometheus/prometheus:latest"));
+        var trace = fake.Trace.Split(',');
+        Assert.DoesNotContain("owned:image-pull", trace);
+        Assert.Contains("owned:image-pull-fail", trace);
+    }
+
+    // The pull of Redis works and the read of the list that follows it fails once. The next read works and lists the image.
+    [Fact]
+    public async Task PullAndRunTheListThatFollowsThePullOfRedisFailsOnceAndThenWorks()
+    {
+        var (fake, pull, _) = PullAndRunFixture();
+        await PullStarterAsync(pull, "docker.io/library/redis:7-alpine");
+
+        await Assert.ThrowsAnyAsync<Exception>(() => PullAndRunInventoryAsync(fake));
+        var inventory = await PullAndRunInventoryAsync(fake);
+
+        Assert.NotNull(PullAndRunListed(inventory, "docker.io/library/redis:7-alpine"));
+    }
+
+    public static TheoryData<string, OrdinaryContainerRunOutcome, OrdinaryContainerRunFailure, int, int?> PullAndRunRuns => new()
+    {
+        { "docker.io/library/nginx:alpine", OrdinaryContainerRunOutcome.Running, OrdinaryContainerRunFailure.None, 1, null },
+        { "docker.io/library/postgres:17-alpine", OrdinaryContainerRunOutcome.Running, OrdinaryContainerRunFailure.None, 1, null },
+        { "docker.io/library/caddy:alpine", OrdinaryContainerRunOutcome.ExitedQuickly, OrdinaryContainerRunFailure.None, 1, 3 },
+        { "docker.io/library/httpd:alpine", OrdinaryContainerRunOutcome.CreatedStartFailed, OrdinaryContainerRunFailure.PortConflict, 1, null },
+        { "docker.io/library/memcached:alpine", OrdinaryContainerRunOutcome.ImageChanged, OrdinaryContainerRunFailure.ImageChanged, 0, null }
+    };
+
+    // The run uses the full ID that the list gave for the pulled image. Each starter then ends the way that the journey expects, and the
+    // image whose ID changes between the list and the run is refused before anything is created.
+    [Theory]
+    [MemberData(nameof(PullAndRunRuns))]
+    public async Task PullAndRunAStarterRunsFromTheIdThatTheListGaveAndEndsInItsOwnWay(
+        string reference, OrdinaryContainerRunOutcome outcome, OrdinaryContainerRunFailure failure, int creates, int? exitCode)
+    {
+        var (fake, pull, run) = PullAndRunFixture();
+        await PullStarterAsync(pull, reference);
+        var image = PullAndRunListed(await PullAndRunInventoryAsync(fake), reference)!;
+
+        var result = await PullAndRunRunAsync(run, image);
+
+        Assert.Equal(outcome, result.Outcome);
+        Assert.Equal(failure, result.Failure);
+        Assert.Equal(creates, fake.ContainerRunCreates);
+        Assert.Equal(exitCode, result.ExitCode);
+        Assert.Equal(creates, fake.Trace.Split(',').Count(entry => entry == "owned:run-create"));
+    }
+
+    // Before the pull the image is not in the list of the run executor, so a run that came first would create nothing.
+    [Fact]
+    public async Task PullAndRunAnImageThatWasNotPulledCannotBeRun()
+    {
+        var (fake, pull, run) = PullAndRunFixture();
+        await PullStarterAsync(pull, "docker.io/library/caddy:alpine");
+        var caddy = PullAndRunListed(await PullAndRunInventoryAsync(fake), "docker.io/library/caddy:alpine")!;
+        var notPulled = new ImageSummary("sha256:" + new string('1', 64), "nginx", "alpine", caddy.Size);
+
+        var result = await PullAndRunRunAsync(run, notPulled);
+
+        Assert.NotEqual(OrdinaryContainerRunOutcome.Running, result.Outcome);
+        Assert.Equal(0, fake.ContainerRunCreates);
+    }
+
+    // Port 8080 is in use on the fixture's PC, so the forms of the web starters move to 8081, and a port that is free stays.
+    [Fact]
+    public void PullAndRunPort8080IsInUseSoTheNextFreePortIsChosen()
+    {
+        var (fake, _, _) = PullAndRunFixture();
+        var snapshot = fake.RunPortReader.Read();
+
+        Assert.True(snapshot.IsInUse(8080));
+        Assert.Equal(new HostPortChoice(HostPortChoiceKind.Moved, 8081), snapshot.Choose(8080));
+        Assert.Equal(new HostPortChoice(HostPortChoiceKind.AsRequested, 5432), snapshot.Choose(5432));
+    }
+
+    [Fact]
+    public void PullAndRunSwitchIsDispatchedOnlyWithTheExactLaunchArgumentAndEntryPoint()
+    {
+        var startup = File.ReadAllText(HarnessSource.SourceEntry).ReplaceLineEndings("\n");
+        var flat = Regex.Replace(startup, @"\s+", " ");
+
+        Assert.Contains("    [switch] $PullAndRun,\n", startup, StringComparison.Ordinal);
+        Assert.Equal(1, Regex.Count(startup,
+            @"(?m)^    if \(\$PullAndRun\) \{ \$startInfo\.Arguments = '" + Regex.Escape(NativeSmokeRuntime.PullAndRunArgument) + @"' \}$"));
+        Assert.Equal(1, Regex.Count(startup, @"\bAssert-PullAndRunJourney\b"));
+        Assert.Contains("if ($PullAndRun) { $phase = 'synthetic pull and run' Assert-PullAndRunJourney return }", flat, StringComparison.Ordinal);
+        Assert.Contains("if ($PullAndRun -and $Maximize) { throw 'PullAndRun cannot be combined with Maximize.' }", flat, StringComparison.Ordinal);
+        // The app accepts the argument alone, so the resolver refuses what the app would not take, before any journey runs.
+        Assert.Contains(
+            "if ($boundScenarios -contains 'PullAndRun' -and $BoundParameters.ContainsKey('UnknownArchitecture')) { throw 'Invalid native smoke scenario combination: -PullAndRun -UnknownArchitecture.' }",
+            flat, StringComparison.Ordinal);
+        Assert.Contains("-or $ContainerRun -or $PullAndRun) {", flat, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PullAndRunScriptUsesOnlyAutomationIdsAndTextsThatExist()
+    {
+        var script = SourceTree.Read(pullAndRunScript);
+        var app = string.Join('\n', Directory.EnumerateFiles(Path.Combine(SourceTree.Root(), "src", "PodWin.App"), "*.*", SearchOption.AllDirectories)
+            .Where(file => (file.EndsWith(".xaml", StringComparison.Ordinal) || file.EndsWith(".cs", StringComparison.Ordinal)) &&
+                !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") &&
+                !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"))
+            .Select(File.ReadAllText));
+        var resources = SourceTree.Read(@"src\PodWin.App\Strings\en-US\Resources.resw");
+        var ids = Regex.Matches(script, @"(?:By-Id|Invoke-Button)\s+'(?<id>[A-Za-z_]+)'")
+            .Select(match => match.Groups["id"].Value).Distinct(StringComparer.Ordinal).ToArray();
+        var keys = Regex.Matches(script, @"Get-ResourceValue\s+'(?<key>[A-Za-z0-9_.]+)'").Select(match => match.Groups["key"].Value)
+            .Concat(Regex.Matches(script, @"Texts = @\((?<list>[^)]*)\)")
+                .SelectMany(match => Regex.Matches(match.Groups["list"].Value, @"'([A-Za-z0-9]+)'").Select(item => item.Groups[1].Value)))
+            .Distinct(StringComparer.Ordinal).ToArray();
+
+        Assert.Contains("ImagePullAndRun", ids);
+        Assert.Contains("ImagePullStart", ids);
+        Assert.NotEmpty(keys);
+        // OutcomeBar names its button after the banner.
+        Assert.All(ids.Select(id => Regex.Replace(id, "(?<=Outcome)Refresh$", "")), id => Assert.True(
+            app.Contains($"\"{id}\"", StringComparison.Ordinal) || app.Contains($"AutomationId=\"{id}", StringComparison.Ordinal),
+            $"Unknown AutomationId in the Pull and run journey: {id}"));
+        Assert.All(keys, key => Assert.True(
+            resources.Contains($"<data name=\"{key}\"", StringComparison.Ordinal), $"Unknown resource text in the Pull and run journey: {key}"));
+    }
+
+    // Every starter that the script names is a starter of the fixture, and the journey ends every exit in the banner that names both facts.
+    [Fact]
+    public void PullAndRunScriptDrivesEveryStarterOfTheFixtureAndEveryExitOfTheFlow()
+    {
+        var script = SourceTree.Read(pullAndRunScript);
+        var named = Regex.Matches(script, @"Get-PullAndRunStarter\s+'(?<reference>[^']+)'").Select(match => match.Groups["reference"].Value)
+            .ToArray();
+
+        Assert.Equal(PullAndRunAllReferences.Order(StringComparer.Ordinal), named.Order(StringComparer.Ordinal));
+        foreach (var key in new[]
+        {
+            "StarterLaunchOutcomeDeclinedTitle", "StarterLaunchOutcomeStartedTitle", "StarterLaunchOutcomeExitedTitle",
+            "StarterLaunchOutcomeNotStartedTitle", "StarterLaunchOutcomeNotIdentifiedTitle", "ImagePullOutcomeFailedTitle",
+            "OutcomeUnknownTitle"
+        })
+            Assert.Contains($"'{key}'", script, StringComparison.Ordinal);
+        // Every launch is followed by the trace: the creates must be as the exit says, and the starts follow the creates.
+        Assert.True(Regex.Count(script, @"Assert-PullAndRunCounts\s+\d") >= 12);
+        Assert.Contains("owned:run-create", script, StringComparison.Ordinal);
+        Assert.Contains("owned:run-start", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PullAndRunScriptNeverStartsAProgramAndNeverPrintsAHiddenValue()
+    {
+        var script = SourceTree.Read(pullAndRunScript);
+        var code = string.Join('\n', script.ReplaceLineEndings("\n").Split('\n').Where(line => !line.TrimStart().StartsWith('#')));
+
+        Assert.DoesNotMatch(@"(?i)(?<![\w.-])(wsl|wslc|docker|podman)(\.exe)?(?![\w.-])", code);
+        Assert.DoesNotMatch(@"(?i)\b(Start-Process|Invoke-Expression|Invoke-WebRequest|Invoke-RestMethod|iex)\b", code);
+        Assert.DoesNotMatch(@"(?i)(Set-Content|Out-File|Add-Content|New-Item|Remove-Item)", code);
+        // The hidden value goes into the password box and is looked for in the window. It is never printed or built into a message.
+        Assert.All(Regex.Matches(code, @"[^\r\n]*\$secret[^\r\n]*").Select(match => match.Value), line =>
+        {
+            Assert.DoesNotMatch(@"Write-Host|Write-Output|Write-Error|throw|\[Console\]", line);
+        });
+    }
+
+    // The From choice is a ComboBox: the journey reads it through its selected item, as the sort lists of the other journeys are read, and
+    // never through a Value pattern. So it does not call the helper of the picker journey, which reads one.
+    [Fact]
+    public void PullAndRunScriptReadsTheFromChoiceThroughItsSelectionAndNeverThroughAValue()
+    {
+        var script = SourceTree.Read(pullAndRunScript);
+        var code = string.Join('\n', script.ReplaceLineEndings("\n").Split('\n').Where(line => !line.TrimStart().StartsWith('#')));
+
+        Assert.Contains("Select-PullAndRunSource 'ImagePickerSourceDirect'", code, StringComparison.Ordinal);
+        Assert.Contains("[System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("Select-ImagePickerSource", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("ValuePattern", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PullAndRunScriptIsAPartWithItsByteOrderMarkAndCrlfLineEndings()
+    {
+        var bytes = File.ReadAllBytes(Path.Combine(SourceTree.Root(), pullAndRunScript));
+        var text = System.Text.Encoding.UTF8.GetString(bytes);
+
+        Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, bytes[..3]);
+        Assert.Equal(0, Regex.Count(text, @"(?<!\r)\n"));
+        Assert.EndsWith("}\r\n", text, StringComparison.Ordinal);
+    }
+}

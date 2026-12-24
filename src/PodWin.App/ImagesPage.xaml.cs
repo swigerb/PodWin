@@ -8,12 +8,13 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using PodWin.App.Controls;
 using PodWin.Core;
+using PodWin.Core.Catalog;
 using PodWin.Presentation;
 using Windows.UI.ViewManagement;
 
 namespace PodWin.App;
 
-public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
+public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, IStarterLaunchPage
 {
     private ShellPages pages = null!;
     private bool synchronizingRows;
@@ -67,6 +68,10 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         // is not always its last one.
         ImagesOutcomeBar.RevealButtons = [ImagesPullOpenButton, ImagesLoadOpenButton];
         ImagesOutcomeBar.SizeChanged += (_, _) => UpdateImagesControlsCap();
+        // The toolbar above an open result wraps with the width of the page, the length of its labels and the style of its
+        // buttons. When it grows, the result moves down without changing size, and the room that the controls need goes
+        // with it.
+        ImagesToolbar.SizeChanged += (_, _) => UpdateImagesControlsCap();
         ImagesOutcomeBar.ResultChanged += (_, _) =>
         {
             ImagesOutcomeBar.UpdateLayout();
@@ -76,6 +81,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         pages = (ShellPages)e.Parameter;
+        MarkShown();
         ImageRowText.Use(pages.Strings);
         ShowsImagePull = pages.ChannelCapabilities.ShowsImagePull;
         ShowsImageLoad = pages.ChannelCapabilities.ShowsImageLoad;
@@ -92,6 +98,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
     }
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
+        isShown = false;
         pullFocus.Cancel();
         ViewModel.Pull.PropertyChanged -= Pull_PropertyChanged;
         ViewModel.PropertyChanged -= Images_PropertyChanged;
@@ -300,11 +307,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         var focus = ImagesPullOpenButton.FocusState;
         ImagesPullOpenButton.Style = style;
         if (focus != FocusState.Unfocused)
-        {
-            // The same state again, which may be a keyboard or pointer one: the app's own move, not a person's.
-            using var moving = AppFocus.Moving();
             ImagesPullOpenButton.Focus(focus);
-        }
     }
 
     // Replacing ItemsSource can clear the native selection; the view model decides what survives.
@@ -675,8 +678,8 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
     }
 
     // Pull image… opens a dialog that only chooses the reference. A pull is dispatched solely by
-    // pages.PullImageAsync, which shows its own safe-default consent dialog after this one has closed,
-    // so accepting the text alone never starts a download and dialogs never stack.
+    // pages.PullImageAsync, or by the flow of Pull & run for a starter, and each of them shows its own safe-default consent dialog
+    // after this one has closed, so accepting the text alone never starts a download and dialogs never stack.
     private async void Pull_Click(object sender, RoutedEventArgs e)
     {
         if (!ShowsImagePull)
@@ -688,6 +691,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         timer.Tick += (_, _) => ViewModel.Pull.UpdateProgress();
         ImagePullDialog? dialog = null;
         using var picker = ViewModel.CreatePicker();
+        picker.OffersRun = pages.ChannelCapabilities.ShowsContainerRun && pages.CanOfferPullAndRun();
         try
         {
             // Three local reads, so the dialog opens complete: the catalog, the saved lists and the policy.
@@ -698,7 +702,10 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             if (shown && dialog is { Accepted: true })
             {
                 timer.Start();
-                await pages.PullImageAsync();
+                if (dialog.StarterToRun is { } starter)
+                    await LaunchStarterAsync(starter);
+                else
+                    await pages.PullImageAsync();
             }
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
@@ -718,5 +725,54 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         // Dismissed, declined, finished or failed: the launcher is where the user started, but it
         // was disabled while the operation ran, so return focus explicitly.
         FocusRestorer.Restore(pullFocus, ImagesPullOpenButton);
+    }
+
+    private bool isShown;
+    private TaskCompletionSource? shownAgain;
+    private int launchInFlight;
+
+    // The page is on screen, and a launch that waited for it goes on.
+    private void MarkShown()
+    {
+        isShown = true;
+        shownAgain?.TrySetResult();
+        shownAgain = null;
+    }
+
+    // Pull & run: the flow belongs to the window, and the page shows what it asks for. The review of the pull and the review of the
+    // run are each asked for by the flow, after this page's dialog has closed, so no dialog stacks on another.
+    private async Task LaunchStarterAsync(StarterImageItem starter)
+    {
+        if (Interlocked.CompareExchange(ref launchInFlight, 1, 0) != 0)
+            return;
+        try
+        {
+            var result = await pages.RunStarterLaunchAsync(starter, this, XamlRoot, pages.AppLifetimeToken);
+            await StarterLaunchPresenter.PresentAsync(XamlRoot, pages, ViewModel, result);
+        }
+        catch (OperationCanceledException) when (pages.AppLifetimeToken.IsCancellationRequested)
+        {
+            // Window closure ends the launch.
+        }
+        finally
+        {
+            Volatile.Write(ref launchInFlight, 0);
+        }
+    }
+
+    public Task WaitUntilVisibleAsync(CancellationToken cancellationToken)
+    {
+        if (isShown)
+            return Task.CompletedTask;
+        shownAgain ??= new(TaskCreationOptions.RunContinuationsAsynchronously);
+        return shownAgain.Task.WaitAsync(cancellationToken);
+    }
+
+    public async Task<bool> ShowRunFormAsync(ContainerRunViewModel model)
+    {
+        ContainerRunDialog? dialog = null;
+        await ContentDialogPresenter.ShowOwnedAsync(XamlRoot, () => dialog = new ContainerRunDialog(model) { RequestedTheme = ActualTheme },
+            prepare: null, pages.AppLifetimeToken);
+        return dialog?.Accepted == true;
     }
 }

@@ -33,6 +33,9 @@ internal static class CrashReporter
 
         try
         {
+#if PODWIN_UI_SMOKE
+            NativeSmokeCrashRecord.Write(operation.ToString(), exception);
+#endif
             var saved = diagnostics.Record(operation, exception?.HResult);
             var guidance = CrashGuidance.Create(saved, diagnostics.DirectoryPath, Directory.Exists);
             var choice = ShowDialog(

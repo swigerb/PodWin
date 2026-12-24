@@ -121,7 +121,7 @@ try {
     if ($appText.Contains('NativeSmokeRuntime')) {
         throw 'Test-only runtime found in Store payload.'
     }
-    foreach ($type in 'NativeSmokeSandboxServices', 'NativeSmokeStartup') {
+    foreach ($type in 'NativeSmokeSandboxServices', 'NativeSmokeStartup', 'NativeSmokeShellLauncher') {
         if ($appText.Contains($type)) { throw "Test-only smoke type found in Store payload: $type" }
     }
     # User strings are UTF-16 and may start on an odd byte, so decode the assembly at both alignments.

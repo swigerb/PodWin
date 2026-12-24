@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace PodWin.Core.Shells;
 
 public interface IShellBrokerConsole
@@ -84,18 +86,20 @@ public sealed class ShellBrokerSession(
     IShellProcessLauncher launcher,
     IShellBrokerConsole console,
     TimeProvider? timeProvider = null,
-    ShellLaunchOptions? options = null)
+    ShellLaunchOptions? options = null,
+    CultureInfo? culture = null)
 {
     /// <summary>
     /// The text of the broker's own, for when PodWin could not send its texts. PodWin's banner says why. The rest of what
-    /// the window shows comes from PodWin in the person's language.
+    /// the window shows comes from PodWin in the person's language. This is the English row of
+    /// <see cref="ShellBrokerSentences"/>; the window shows the row of the current UI language.
     /// </summary>
     public const string NotStartedSentence =
         "PodWin could not start the shell. Press Enter to close this window, then try again from PodWin.";
 
     /// <summary>
     /// The other text of the broker's own, for a broker that runs again after its shell ended or its token ran out. The
-    /// pipe is gone, so there is nothing to wait for.
+    /// pipe is gone, so there is nothing to wait for. The English row of <see cref="ShellBrokerSentences"/>.
     /// </summary>
     public const string EndedSentence = "This shell has ended. Open a new one from PodWin.";
 
@@ -109,7 +113,8 @@ public sealed class ShellBrokerSession(
         // is one that Windows Terminal started again, so it does not wait ten seconds for a pipe that will not come back.
         if (!pipe.Exists(token))
             return await ShellBrokerScreen.ShowAsync(
-                console, EndedSentence, ShellBrokerExitCodes.ShellEnded, cancellationToken).ConfigureAwait(false);
+                console, ShellBrokerSentences.Get(ShellBrokerSentence.Ended, culture), ShellBrokerExitCodes.ShellEnded,
+                cancellationToken).ConfigureAwait(false);
         IShellPipeConnection connection;
         try
         {
@@ -238,7 +243,8 @@ public sealed class ShellBrokerSession(
     }
 
     private Task<int> GiveUpAsync(int failureCode, CancellationToken cancellationToken) =>
-        ShellBrokerScreen.ShowAsync(console, NotStartedSentence, failureCode, cancellationToken);
+        ShellBrokerScreen.ShowAsync(
+            console, ShellBrokerSentences.Get(ShellBrokerSentence.NotStarted, culture), failureCode, cancellationToken);
 
     // A text from PodWin, in the person's language, and its line that says how to close the window.
     private Task<int> ShowAsync(string text, string prompt, int failureCode, CancellationToken cancellationToken)

@@ -45,6 +45,19 @@ Assert ((Get-NativeSmokeExitFailureText $ownCheck ([pscustomobject]@{ HasExited 
 Assert ((Get-NativeSmokeExitFailureText $ownCheck $null) -ceq
     'NativeSmokeExitFailure; Reason=Native smoke did not exit with code zero.; HasExited=False; ExitCode=none') `
     'A process that cannot be read is not an error of its own'
+# A crash at close leaves its record, which the harness reads from the file that it named (Test-Startup.ps1). The exit failure
+# names the exception type and its HRESULT, and nothing else of it: the rest is in the failure record.
+function Get-PodWinCrashRecord {
+    'NativeSmokeCrash; Event=UiCrash; Type=System.Runtime.InteropServices.COMException; HResult=0x802B0014; Message=a private path: C:\Users\someone; Stack=at A'
+}
+Assert ((Get-NativeSmokeExitFailureText $ownCheck $crashed) -ceq
+    'NativeSmokeExitFailure; Reason=Native smoke did not exit with code zero.; HasExited=True; ExitCode=-1073741189 (0xC000027B); PodWinCrash=System.Runtime.InteropServices.COMException/0x802B0014') `
+    'A crash at close names the type and HRESULT of the exception, and not its message'
+function Get-PodWinCrashRecord { $null }
+Assert ((Get-NativeSmokeExitFailureText $ownCheck $crashed) -ceq
+    'NativeSmokeExitFailure; Reason=Native smoke did not exit with code zero.; HasExited=True; ExitCode=-1073741189 (0xC000027B)') `
+    'A run without a record has the exit failure of before'
+Remove-Item Function:\Get-PodWinCrashRecord
 # How long after its last result the run closed: nothing without a result, a pass inside the 1.5 s of the reveal, a note after.
 Assert ((Get-CloseAfterResultText $null $true) -ceq '') 'A run without a result says nothing about it'
 Assert ((Get-CloseAfterResultText 400 $true) -ceq
@@ -213,6 +226,8 @@ try {
         $script:exitKills++
         $process.HasExited = $true
     }
+    # The run removes the file that its crash record was written to, whatever its result.
+    function Remove-PodWinCrashRecord { $script:crashRecordRemovals++ }
     $exitCases = @(
         @{ Exits = $true; Code = 0; Windows = 0; Fails = $false; Kills = 0; Exited = $false; Owned = $false },
         @{ Exits = $true; Code = 42; Windows = 0; Fails = $true; Kills = 0; Exited = $false; Owned = $false },
@@ -229,6 +244,7 @@ try {
         foreach ($case in $exitCases) {
             $script:exitWindowCount = $case.Windows
             $script:exitKills = 0
+            $script:crashRecordRemovals = 0
             $script:secondProcess = $null
             $process = [pscustomobject]@{
                 HasExited = [bool]$case.Exited; ExitCode = $case.Code; ExitsNormally = $case.Exits
@@ -242,7 +258,7 @@ try {
             }
             $process | Add-Member ScriptMethod Dispose { $this.Disposals++ }
             $failed = $false; $stderr = $null; $TimeoutSeconds = 1; $caught = $null
-            $OwnedSession = $false; $ImagePull = $false; $ImagePicker = $false; $ImageTag = $false; $Events = $false; $ContainerRun = $false;
+            $OwnedSession = $false; $ImagePull = $false; $ImagePicker = $false; $ImageTag = $false; $Events = $false; $ContainerRun = $false; $ContainerShell = $false;
             $resolvedScenario = 'Startup'
             $OwnedStartFailure = $case.Owned;
             $LateTermination = $false; $CrashPreview = $null
@@ -254,6 +270,7 @@ try {
                 Assert ($caught.Exception.Message -ceq 'Expected non-clean native exit') 'Non-clean exit fails explicitly'
             }
             Assert ($script:exitKills -eq $case.Kills) 'Only a still-running fake process requires cleanup'
+            Assert ($script:crashRecordRemovals -eq 1) 'The finalizer removes the crash record file exactly once'
             $expectedCloses = if ($case.Exited) { 0 } else { 1 }
             Assert ($process.CloseCalls -eq $expectedCloses -and $process.Disposals -eq 1) 'Normal close and process disposal occur exactly once'
         }

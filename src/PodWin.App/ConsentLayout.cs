@@ -6,7 +6,9 @@ namespace PodWin.App;
 
 internal static class ConsentLayout
 {
-    public static FrameworkElement Build(ConsentContent content) => new ConsentLayoutView(content);
+    /// <param name="beforeExplanation">A control that belongs between the facts and the explanation, such as a choice.</param>
+    public static FrameworkElement Build(ConsentContent content, UIElement? beforeExplanation = null) =>
+        new ConsentLayoutView(content, beforeExplanation);
 
     /// <summary>The consent view with controls above it, below it, or both. See <see cref="ConsentPanel" />.</summary>
     public static ConsentPanel Around(
