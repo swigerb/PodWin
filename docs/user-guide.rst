@@ -40,11 +40,16 @@ Then run your first container:
    step 3.
 3. On **Images**, select **Pull image…**. Pick an image under **Safe starters**, or
    choose **Type a reference** in **From** and enter a public image, such as
-   ``docker.io/library/nginx:alpine``. Select **Review pull…**, then **Pull image**. When
-   the pull finishes, select **Refresh inventory**.
+   ``docker.io/library/nginx:alpine``. Select **Review pull…** (for a starter that keeps
+   running, **Pull only…**), then **Pull image**. When the pull finishes, select
+   **Refresh inventory**.
 4. Open the image's menu, select **Run…**, and enter a container name. To open this example
    in your browser, turn on **Publish one port to this PC only**, and set host port 8080
    and container port 80. Select **Review**, then **Run**, then **Open in browser**.
+
+For a starter that keeps running, such as NGINX, steps 3 and 4 can be one flow: choose it
+under **Safe starters** and select **Pull & run…**. Each of its two steps still asks for its
+own confirmation. See `Start an app from a starter`_.
 
 PodWin asks before it downloads, runs, changes, or deletes anything. The only exception is
 stopping a sandbox: **Kill Switch** and **Stop sandbox** act at once.
@@ -482,7 +487,9 @@ the dialog opens on **Safe starters**.
   chooses it. A row can carry
   a note: an image that starts a shell stops at once in PodWin's **Run**, which has no
   terminal, and an image that needs your files or code can't run without them. Choosing a
-  row only fills in the reference. **Review pull…** is still what starts the review.
+  row only fills in the reference. **Review pull…** is still what starts the review. For a
+  starter that keeps running, the dialog offers **Pull & run…** and **Pull only…** instead.
+  See `Start an app from a starter`_.
 * The pin button on a row adds the image to **Pinned**. **Recent** lists the images that
   PodWin pulled for you, newest first. The two lists stay on this PC in a small file next to
   your settings. PodWin writes that file only when you pin or unpin an image, when a pull
@@ -517,6 +524,56 @@ organization blocks a registry through Windows policy, its rows say **Blocked by
 organization** and can't be chosen, its search is off, and **Review pull…** is off for a typed
 reference to it. Opening the dialog, choosing a registry, typing, filtering the starters,
 choosing a row and pinning contact no registry and start nothing.
+
+Start an app from a starter
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+When you choose a starter that keeps running in **Safe starters**, such as a web server, a
+database or a cache, the first button of the dialog is **Pull & run…** and the second is
+**Pull only…**. **Pull only…** is the review of the pull that is described above, with no
+second step. **Pull & run…** is that review with one more step after it, and each step asks
+for its own confirmation. A language, a runtime or a base system has **Review pull…** only,
+because nothing keeps it running. A typed reference, a search result and an image with no
+build for this PC have **Review pull…** only as well, and so does a PC where PodWin knows the
+runtime can't run a container.
+
+1. **Step 1 of 2: Pull this image?** names the exact reference and your session, and says
+   that PodWin asks again before it creates or starts anything. **Cancel** is the default.
+   Confirm it, and PodWin pulls the image and reads the list of images once. No container is
+   created or started in this step.
+2. PodWin looks for the row that the pull made, by repository and tag, and uses its full
+   image ID. If it finds no such row, more than one, or no list because the read failed, it
+   stops here, starts nothing, and says what happened to the image.
+3. **Step 2 of 2: Run image** is the Run form, filled in from the starter: the container name
+   (PodWin adds a number when a container already has that name), the arguments, the published
+   port, the environment values and the folders that the starter suggests. You can change
+   every value. A folder that the starter suggests stays empty and is left out unless you
+   choose a Windows folder, which starts read-only. If the port that the starter suggests is
+   in use on this PC, the form proposes the next free one and says so under the port.
+   A value that the starter leaves for you, such as the password of a database, is named
+   beside its field and next to **Review**, and **Review** stays off until you enter it.
+   PodWin never makes up a password. A license, such as the one of SQL Server, is accepted
+   only when you select its check box.
+4. The review of step 2 names the container, the image and its ID, the ports and every
+   other value, and says that the image is the one that step 1 pulled. **Cancel** is the
+   default again. The container starts from exactly that image ID. If the image has changed
+   or was removed since, PodWin creates nothing.
+
+If you decline step 1, nothing was pulled and there is no result. If the pull fails or you
+cancel it, the result is the one of the pull, and there is no step 2. Every other way out ends
+in one result on the Images page that says what happened to the image and to the container.
+If you decline step 2, or its review, the image stays in the list and the result says that no
+container was started. If the run is refused, can't start, or the container exits right away,
+the result says so after the image was pulled, and the container that was created stays in
+place. If the container runs, the result says so, PodWin reads the list of containers again,
+and the result dialog of the run offers **Open in browser** for the exact ``127.0.0.1`` port
+of a web page. PodWin never opens the browser by itself. If PodWin can't read the list after
+the pull or the run, the result says so and offers **Refresh inventory**.
+
+PodWin starts nothing if you close it, if the session that you chose is no longer the
+connected one, or if the image can't be identified, and it never starts a container before you
+confirmed step 2. If you leave the Images page while the image is pulled, step 2 opens when
+you come back, and no dialog opens over another page.
 
 What PodWin sends
 ~~~~~~~~~~~~~~~~~
@@ -1400,6 +1457,12 @@ Limits
   looked: PodWin pulls the tag, and a tag can move.
 * Run has no TTY, standard input, entry point, user, label, CPU or memory limit, health check,
   environment file, UDP port, port range, or network choice.
+* Pull & run is offered only for a starter of **Safe starters** that keeps running. A typed
+  reference, a search result, an image with no build for this PC, and a starter that stops by
+  itself have **Review pull…** only. PodWin finds the pulled image by repository and tag in
+  the one list that it reads after the pull, and starts nothing if it finds no row, more
+  than one, or cannot read the list. Its **Open in browser** link follows only a web port of the
+  starter, never a database port, and PodWin never opens the browser by itself.
 * Run can share a Windows folder only on a local drive, and never through a link, a whole
   drive, a folder that belongs to Windows, or PodWin's own data, by any name that Windows
   gives the folder. A restart policy can't be changed after the container is created, and a

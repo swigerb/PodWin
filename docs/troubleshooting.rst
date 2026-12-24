@@ -215,6 +215,38 @@ it to **Search** or **Look up**. **Type a reference** works whatever a registry 
 * **PodWin asks before it contacts a registry again:** You took the permission back, started a
   new list, or reset PodWin. Choose **Allow** in the notice to continue.
 
+Pull & run: when no container started
+-------------------------------------
+
+**Pull & run…** pulls the image, reads the list of images once, and asks again before it creates
+a container. The result on the Images page says what happened to the image and to the container.
+No container is created before you confirm step 2.
+
+* **Pull & run… isn't in the dialog:** It is offered only for a starter in **Safe starters** that
+  keeps running, on a PC where PodWin knows that the runtime can create and start a container.
+  A typed reference, a search result, an image with no build for this PC and a starter that stops
+  by itself, such as a language runtime, have **Review pull…** only. Run such an image from its
+  row once it is pulled.
+* **Image pulled. No container was started, because PodWin couldn't identify the image:** PodWin
+  takes the one row of the list whose repository and tag are the pulled reference and whose ID is
+  a full digest. It found no such row, more than one, or couldn't read the list. Choose **Refresh
+  inventory**, find the image in the list, and run it from its row.
+* **Image pulled. No container was started, because the session or its image list changed:** The
+  environment that you chose stopped or was replaced, or you asked to close PodWin, while the
+  image was pulled, so PodWin never read the list. Or the pulled image was no longer in the list
+  when step 2 was about to open. Nothing was started. Refresh the list and run the image from its
+  row.
+* **Review is off in step 2:** A value that the starter leaves for you, such as a password, or a
+  license that you haven't accepted, is named beside its field and next to **Review**. Enter the
+  value or accept the license. PodWin never fills in a password for you.
+* **Image pulled. The container didn't start:** The result gives the reason, for example that
+  another PodWin operation was running. If the container was created, it stays in place, and
+  PodWin never deletes it or tries again. Check **Containers** before you run the image again.
+* **Image pulled. PodWin can't tell whether the container started:** PodWin lost contact with the
+  operation. Check **Containers** before you try another action.
+* **Image pulled. The container started and ended right away:** Open its logs from **Containers**
+  to see why.
+
 Log and inventory failures
 --------------------------
 

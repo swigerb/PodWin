@@ -115,9 +115,17 @@ public sealed partial class ImagePullViewModel(
     public string ConfirmButton => strings.GetString("ImagePullConfirmButton");
     public string CancelButton => strings.GetString("ImagePullCancelButton");
 
-    public string ConfirmationMessage(ImagePullRequest request, RuntimeSession target)
+    /// <summary>The title of the review while the pull is step 1 of "Pull &amp; run": "Step 1 of 2: Pull this image?".</summary>
+    public string StarterConfirmationTitle => StarterLaunchText.WithStep(strings, 1, ConfirmationTitle);
+
+    /// <param name="startsRun">
+    /// True when the pull is step 1 of "Pull &amp; run". The review then says what follows the pull: PodWin reads the list and asks
+    /// again before it creates or starts anything. The plain review says that no environment starts and that the list needs a refresh.
+    /// </param>
+    public string ConfirmationMessage(ImagePullRequest request, RuntimeSession target, bool startsRun = false)
     {
-        var message = string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagePullConfirmationMessage"),
+        var message = string.Format(CultureInfo.CurrentCulture,
+            strings.GetString(startsRun ? "StarterLaunchPullMessage" : "ImagePullConfirmationMessage"),
             request.Reference, target.Name);
         // What the dialog knows applies to the exact reference that it filled in, and to no other.
         if (ChosenFacts is not { } facts || !string.Equals(facts.Reference, request.Reference, StringComparison.Ordinal))
@@ -129,10 +137,16 @@ public sealed partial class ImagePullViewModel(
         return message;
     }
 
-    public async Task RunAsync(
+    /// <param name="continuesOnSuccess">
+    /// True when a flow goes on after a pull that finished. Its own result then says what happened to the image, so the pull shows
+    /// none. A pull that failed, was canceled or has an unknown outcome still shows its result.
+    /// </param>
+    /// <returns>What the pull did, whether or not it showed it.</returns>
+    public async Task<OperationReport> RunAsync(
         RuntimeSession target,
         Func<IProgress<ImagePullProgress>, CancellationToken, Task> operation,
-        CancellationToken lifetime)
+        CancellationToken lifetime,
+        bool continuesOnSuccess = false)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(operation);
@@ -180,10 +194,12 @@ public sealed partial class ImagePullViewModel(
             StatusPhase = "";
         }
         // The pull never reads the list on its own, so the result asks for that read.
-        outcome.Show(report, target);
+        if (!(finished && continuesOnSuccess))
+            outcome.Show(report, target);
         // Only a pull that WSLc reported as finished is remembered. A canceled or failed one is not.
         if (finished && shortLists is not null)
             _ = shortLists.RecordPulledAsync(pulledReference, CancellationToken.None);
+        return report;
     }
 
     private OperationReport FailureReport(Exception failure)

@@ -53,14 +53,20 @@ Get started
    then **Create & connect**. This sets up your private PodWin session. If the
    card shows **Reconnect** instead, select that, then **Reconnect & connect**.
    If a step fails, select **Check & connect** or **Connect**.
-3. On **Images**, select **Pull image…**. Pick an image under **Safe starters**, or
+3. On **Images**, select **Pull image…**. Pick a **Safe starters** image, or
    choose **Type a reference** and enter a public image, such as
-   ``docker.io/library/nginx:alpine``. Then select **Review pull…** and
-   **Pull image**. When the pull finishes, select **Refresh inventory**.
+   ``docker.io/library/nginx:alpine``. Then select **Review pull…** (for a starter
+   that keeps running, **Pull only…**) and **Pull image**. Afterward, select
+   **Refresh inventory**.
 4. Open the image's menu, select **Run…**, and enter a container name. To see
    this example in your browser, turn on **Publish one port to this PC only**
    and set host port 8080 and container port 80. Then select **Review**,
    **Run**, and **Open in browser**.
+
+For a starter that keeps running, such as NGINX, steps 3 and 4 can be one flow: choose it
+under **Safe starters** and select **Pull & run…**. Each of its two steps asks for its own
+confirmation. See `Start an app from a starter
+<docs/user-guide.rst#start-an-app-from-a-starter>`_.
 
 Press **F1** in PodWin to open the built-in user guide.
 

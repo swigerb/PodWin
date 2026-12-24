@@ -430,7 +430,15 @@ Unit tests pin what the Pull image dialog decides: which key does what in each p
 They do not prove focus, speech, or rendering. The ``-ImagePicker`` journey checks the visible
 texts, names, and focus that UI Automation reports, and ``-ImagePicker -MinimumSize`` with
 ``-ExpectTextScale 2`` checks that the line above the buttons, both buttons, and one whole row
-stay visible. An authorized owner records, for the Store build:
+stay visible. The ``-PullAndRun`` journey checks the three buttons of a starter that keeps running
+(**Pull & run…**, **Pull only…** and **Cancel**) the same way, at the default window and at the
+900 by 640 minimum window, so it is run at 100 percent text, with ``-ExpectTextScale 2`` and with
+``-ExpectHighContrast``. It also checks the step in the title of each dialog and that **Cancel** is
+the default of each review, and at the 900 by 640 window it takes the review of step 1 to the end
+of its scroll area and requires that the message ends inside it and that both buttons are inside
+the window. The body of the dialog gives up the extra height that wrapped buttons
+take (``DialogBodyLayout.Fit`` with ``chromeExtra``). An authorized owner records, for the Store
+build:
 
 * [ ] The dialog opens with the focus in the filter box (in the reference box under **Type a
   reference**), and Narrator says that box first, not **From**.
@@ -465,6 +473,19 @@ stay visible. An authorized owner records, for the Store build:
   buttons, or at the top of the list when the window leaves the list less than one whole row,
   and Narrator reads it once, with the reference, when the image is chosen. The digest and the
   sentence in full are in the review. A notice does not rely on its caution glyph alone.
+* [ ] For a starter that keeps running, **Pull & run…**, **Pull only…** and **Cancel** share one
+  row. At 200 percent text scale, at the 900 by 640 minimum window, in high contrast and in
+  every language that PodWin ships, no label is cut off, the three buttons and the line above
+  them stay visible, and the list shows at least one whole row. Narrator reads the help of
+  **Pull & run…**: the review comes first, and PodWin asks again after the image is pulled.
+* [ ] The review of step 1, the Run form of step 2 and its review carry "Step 1 of 2" or "Step 2
+  of 2" in their titles, and Narrator reads the title when each one opens. The keyboard focus is
+  on **Cancel** in both reviews. The text of the review of step 1 is a scroll area that Tab reaches
+  and that the arrow keys and Page Down scroll. At 200 percent text
+  scale, at the 900 by 640 minimum window, in German and in French (the longest texts), no part of
+  it is cut off, and it scrolls to its end. When a host port was moved, Narrator reads the note
+  under the port once when the form opens. After the launch, Narrator reads the result dialog of
+  the run once, and then the one result on the Images page once.
 
 These checks stay unchecked until that evidence exists.
 

@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using PodWin.Core.Catalog;
 using PodWin.Presentation;
 using Windows.UI.ViewManagement;
 
@@ -27,10 +28,14 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     private readonly ImagePickerAnnouncer announcer;
     private readonly DialogFirstFocus firstFocus = new();
     private readonly double bodyAllowance;
+    // What the first button says while only a review is on offer. The resource file gives it, so a translation is the one place for it.
+    private readonly string reviewPullText;
     private XamlRoot? observedRoot;
     private KeyEventHandler? dialogKeys;
+    private FrameworkElement? buttonRow;
     private NoticePlace noticePlace = NoticePlace.LineAboveTheButtons;
     private bool noticeQueued;
+    private bool fitQueued;
     private bool noticeLayoutAttached;
     private bool firstUseShown;
     private bool disposed;
@@ -41,6 +46,7 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
         Picker = picker;
         SessionSwitch = sessionSwitch;
         InitializeComponent();
+        reviewPullText = PrimaryButtonText;
         Bindings.Update();
         bodyAllowance = DialogBody.MaxHeight;
         announcer = new ImagePickerAnnouncer(picker.ResultAnnouncement, picker.ReviewAnnouncement);
@@ -63,9 +69,15 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     // The person chose the action of the unavailable bar. The page decides between the switch and the session controls.
     public bool OpenSessionControlsRequested { get; private set; }
 
-    // True only when the user chose Review pull with a reference that passed the same validation the
+    // True only when the user chose Review pull, Pull & run or Pull only with a reference that passed the same validation the
     // shell applies. Closing, Escape and any refused attempt leave it false.
     public bool Accepted { get; private set; }
+
+    /// <summary>
+    /// The starter that Pull &amp; run… was chosen for. Null when the person chose Review pull… or Pull only…, which are the same review
+    /// and have no second step. The page starts the flow only for a starter.
+    /// </summary>
+    public StarterImageItem? StarterToRun { get; private set; }
 
     public static Visibility VisibleWithText(string text) =>
         text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -92,26 +104,89 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
 
     // Sizes the body to the window before the dialog shows and again when the window or the text size changes, so the line
     // above the buttons stays in view: DialogViewport does the same for the detail dialogs. Safe starters and the registries
-    // keep one height while their lists change; a typed reference needs only what it takes.
+    // keep one height while their lists change; a typed reference needs only what it takes. The row of buttons can be higher than
+    // one line, because its buttons wrap, and what it takes beyond that comes out of the body.
     internal void FitToWindow()
     {
         if (disposed || XamlRoot is not { } root)
             return;
         var keepsHeight = ViewModel.HasRunningOwner && (Picker.IsStartersVisible || Picker.IsLiveVisible);
-        var (min, max) = DialogBodyLayout.Fit(root.Size.Height, uiSettings.TextScaleFactor, bodyAllowance, templateMaxHeight, keepsHeight);
+        var (min, max) = DialogBodyLayout.Fit(
+            root.Size.Height, uiSettings.TextScaleFactor, bodyAllowance, templateMaxHeight, keepsHeight, ButtonRowExtra());
         if (Math.Abs(DialogBody.MaxHeight - max) > 0.0001)
             DialogBody.MaxHeight = max;
         if (Math.Abs(DialogBody.MinHeight - min) > 0.0001)
             DialogBody.MinHeight = min;
     }
 
-    private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
+    // The buttons share one row, and the row is as high as its highest button. Cancel is one line, and Review pull…, Pull & run… and
+    // Pull only… wrap. Each reports the height that it asked for at the width that it has, so the extra is what the highest asks
+    // beyond Cancel's one line. A button that is not shown asks for nothing.
+    private double ButtonRowExtra()
     {
-        // Distinguish this dialog's review button from the consent dialog's PrimaryButton.
+        if (GetTemplateChild("CloseButton") is not FrameworkElement close || close.DesiredSize.Height <= 0)
+            return 0;
+        var highest = 0.0;
+        foreach (var name in new[] { "PrimaryButton", "SecondaryButton" })
+        {
+            if (GetTemplateChild(name) is FrameworkElement button)
+                highest = Math.Max(highest, button.DesiredSize.Height);
+        }
+        return Math.Max(0, highest - close.DesiredSize.Height);
+    }
+
+    // The row may be higher after a layout pass than the pass before it: a label that was one line wraps, or a label changes. The body
+    // is fitted again once that pass is over, and a fit that changes nothing stops there.
+    private void QueueFit()
+    {
+        if (disposed || fitQueued)
+            return;
+        fitQueued = true;
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            fitQueued = false;
+            AppShutdown.Run(DialogBody, FitToWindow);
+        });
+    }
+
+    private void ButtonRow_SizeChanged(object sender, SizeChangedEventArgs args) => QueueFit();
+
+    // What the buttons say and which one does what. While a starter that keeps running is chosen, the first button is Pull & run… and
+    // the second is Pull only…, and while anything else is, the first is Review pull… and there is no second. The identifier follows
+    // what the button does, so one identifier is never two different things. Each button says what it does in a tooltip and in its help.
+    private void ApplyActionButtons()
+    {
+        var runs = ViewModel.HasRunningOwner && Picker.CanPullAndRun;
+        PrimaryButtonText = runs ? Picker.PullAndRunText : reviewPullText;
+        SecondaryButtonText = runs ? Picker.PullOnlyText : "";
+        // Distinguish this dialog's review buttons from the consent dialog's PrimaryButton.
         if (GetTemplateChild("PrimaryButton") is Control primary)
         {
-            AutomationProperties.SetAutomationId(primary, "ImagePullStart");
+            AutomationProperties.SetAutomationId(primary, runs ? "ImagePullAndRun" : "ImagePullStart");
             primary.Visibility = ViewModel.HasRunningOwner ? Visibility.Visible : Visibility.Collapsed;
+            Describe(primary, runs ? Picker.PullAndRunHelp : "");
+        }
+        if (GetTemplateChild("SecondaryButton") is Control secondary)
+        {
+            AutomationProperties.SetAutomationId(secondary, "ImagePullStart");
+            Describe(secondary, runs ? Picker.PullOnlyHelp : "");
+        }
+        QueueFit();
+    }
+
+    private static void Describe(Control button, string help)
+    {
+        AutomationProperties.SetHelpText(button, help);
+        ToolTipService.SetToolTip(button, help.Length == 0 ? null : help);
+    }
+
+    private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
+    {
+        ApplyActionButtons();
+        if (GetTemplateChild("CommandSpace") is FrameworkElement row && buttonRow is null)
+        {
+            buttonRow = row;
+            row.SizeChanged += ButtonRow_SizeChanged;
         }
         if (observedRoot is null && XamlRoot is { } root)
         {
@@ -138,6 +213,11 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     {
         DetachDialogKeys();
         DetachNoticeLayout();
+        if (buttonRow is not null)
+        {
+            buttonRow.SizeChanged -= ButtonRow_SizeChanged;
+            buttonRow = null;
+        }
         if (observedRoot is null)
             return;
         observedRoot.Changed -= XamlRoot_Changed;
@@ -344,6 +424,16 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
         // Review is off until the reference is valid, so this only guards a click that raced a change. The line above the
         // buttons says why. Nothing is dispatched from here.
         Accepted = Picker.CanAccept(ViewModel.CheckDraft());
+        // While Pull & run… is on offer this is its button, and the reference is the one of the starter. Anything else is the review.
+        StarterToRun = Accepted ? Picker.ServiceStarter : null;
+        args.Cancel = !Accepted;
+    }
+
+    // Pull only…: the review of the pull that Review pull… opens, and no second step.
+    private void Dialog_SecondaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
+    {
+        Accepted = Picker.CanAccept(ViewModel.CheckDraft());
+        StarterToRun = null;
         args.Cancel = !Accepted;
     }
 
@@ -382,6 +472,9 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
                 break;
             case nameof(ImagePickerViewModel.SourceIndex):
                 FitToWindow();
+                break;
+            case nameof(ImagePickerViewModel.ServiceStarter):
+                ApplyActionButtons();
                 break;
         }
     }

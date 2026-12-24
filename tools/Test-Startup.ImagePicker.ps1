@@ -276,17 +276,31 @@ function Assert-ImagePickerLayout([string] $Label) {
     Assert-VisibleBounds $close $windowRect "the $Label Cancel button"
     $startBounds = $start.Current.BoundingRectangle
     $closeBounds = $close.Current.BoundingRectangle
-    foreach ($buttonBounds in $startBounds, $closeBounds) {
+    # For a starter that keeps running, the first button is Pull & run. Review pull is then the second button, named Pull only.
+    $runButton = By-Id 'ImagePullAndRun'
+    $buttonList = [System.Collections.Generic.List[System.Windows.Rect]]::new()
+    $buttonList.Add($startBounds)
+    $buttonList.Add($closeBounds)
+    if ($runButton) {
+        Assert-VisibleBounds $runButton $windowRect "the $Label Pull & run button"
+        $buttonList.Add($runButton.Current.BoundingRectangle)
+    }
+    foreach ($buttonBounds in $buttonList) {
         if ($reviewBounds.IntersectsWith($buttonBounds)) {
             throw "The $Label line above the buttons overlaps a dialog button."
+        }
+    }
+    for ($first = 0; $first -lt $buttonList.Count; $first++) {
+        for ($second = $first + 1; $second -lt $buttonList.Count; $second++) {
+            if ($buttonList[$first].IntersectsWith($buttonList[$second])) { throw "Two buttons of the $Label dialog overlap." }
         }
     }
     $scroll = By-Id 'ImagePickerScroll'
     if ($scroll -and $scroll.Current.BoundingRectangle.IntersectsWith($reviewBounds)) {
         throw "The $Label scrolling area overlaps the line above the buttons."
     }
-    Write-Host "MEASURED: $Label card=$card; line=$reviewBounds; review=$startBounds; cancel=$closeBounds."
-    Write-Host "PASS: the $Label line above the buttons and both buttons are fully visible and do not overlap."
+    Write-Host "MEASURED: $Label card=$card; line=$reviewBounds; review=$startBounds; cancel=$closeBounds; buttons=$($buttonList.Count)."
+    Write-Host "PASS: the $Label line above the buttons and every button are fully visible and do not overlap."
 }
 
 # The line above the buttons is a Border, which has no UI Automation element of its own, so it is what its texts cover: the chosen
