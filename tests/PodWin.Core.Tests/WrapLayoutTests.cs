@@ -57,4 +57,20 @@ public sealed class WrapLayoutTests
         Assert.Equal(0, WrapLayout.FirstLineTop(lines, [0], [3, 1]));
         Assert.Null(WrapLayout.FirstLineTop([], [], [0]));
     }
+
+    // A child that the row skipped while it was collapsed was never measured, and when it became visible it was measured again with no
+    // room, found itself the same size as before and told the row nothing. Cancel search in Pull image starts collapsed and never showed.
+    // The row measures every child with the room that it would have, collapsed or not, as a StackPanel does. Only a window shows the
+    // difference (-ImagePicker waits for the button), so the row's code is read here.
+    [Fact]
+    public void ARowMeasuresEveryChildWithItsRoomBeforeItSkipsTheCollapsedOnes()
+    {
+        var row = SourceTree.Read(Path.Combine("src", "PodWin.App", "Controls", "WrapRow.cs")).ReplaceLineEndings("\n");
+        var measure = row.IndexOf("child.Measure(new Size(availableSize.Width, double.PositiveInfinity));", StringComparison.Ordinal);
+        var collapsed = row.IndexOf("if (child.Visibility == Visibility.Collapsed)", StringComparison.Ordinal);
+
+        Assert.True(measure > 0 && collapsed > 0);
+        Assert.True(measure < collapsed, "The row skips a collapsed child before it has measured it.");
+        Assert.Equal(1, row.Split("child.Measure(", StringSplitOptions.None).Length - 1);
+    }
 }
