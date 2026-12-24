@@ -169,6 +169,9 @@ public sealed partial class RetainedSandboxStorageViewModel(
     {
         IsEmpty = IsAvailable && Items.Count == 0;
         OnPropertyChanged(nameof(HasItems));
+        // The page binds the buttons before the first read, and a button keeps the answer of its command until the command
+        // says that it changed. Select all follows what the list holds, so it is told whenever the list was read.
+        NotifySelectionCommands();
         var measured = Items.Where(item => item.Entry.State is
             RetainedSandboxStorageState.Removable or RetainedSandboxStorageState.PartiallyRemoved &&
             item.Entry.AllocatedBytes.HasValue).ToArray();
