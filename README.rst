@@ -53,11 +53,11 @@ Get started
    then **Create & connect**. This sets up your private PodWin session. If the
    card shows **Reconnect** instead, select that, then **Reconnect & connect**.
    If a step fails, select **Check & connect** or **Connect**.
-3. On **Images**, select **Pull image…**. Pick an image under **Safe starters**, or
+3. On **Images**, select **Pull image…**. Pick a **Safe starters** image, or
    choose **Type a reference** and enter a public image, such as
    ``docker.io/library/nginx:alpine``. Then select **Review pull…** (for a starter
-   that keeps running, **Pull only…**) and **Pull image**. When the pull finishes,
-   select **Refresh inventory**.
+   that keeps running, **Pull only…**) and **Pull image**. Afterward, select
+   **Refresh inventory**.
 4. Open the image's menu, select **Run…**, and enter a container name. To see
    this example in your browser, turn on **Publish one port to this PC only**
    and set host port 8080 and container port 80. Then select **Review**,
