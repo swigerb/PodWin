@@ -124,6 +124,8 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
         FitToWindow();
         ShowNotice();
         QueueNoticePlacement();
+        // Without a session there is no box to start in, and the focus that From gets after the session starts is the person's.
+        firstFocus.Opened(hasControlToStartIn: FirstControl() is not null);
         FocusFirstControl();
         AnnounceOpeningNotices();
     }
