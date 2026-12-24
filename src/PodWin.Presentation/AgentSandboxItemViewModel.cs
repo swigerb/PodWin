@@ -90,8 +90,9 @@ public sealed partial class AgentSandboxItemViewModel : ObservableObject
 
     /// <summary>
     /// The one network row of a card: "Network: off", or the name of the preset (or Custom Approved Hosts) with the number of
-    /// destinations, the state if the network is not simply active, and how many connections were refused. Only counts and
-    /// fixed words are shown here. An unknown fact says so instead of reading as zero.
+    /// destinations, the state if the network is not simply active, and how many connections were refused. A sandbox that
+    /// has only some of the hosts of one listed preset is named for that preset with the part: "2 of 7 destinations". Only
+    /// counts and fixed words are shown here. An unknown fact says so instead of reading as zero.
     /// </summary>
     public static string FormatNetwork(IUiStrings strings, SandboxConfig? config, SandboxNetworkStatus? status)
     {
@@ -101,12 +102,15 @@ public sealed partial class AgentSandboxItemViewModel : ObservableObject
         if (hosts.IsDefaultOrEmpty)
             return strings.GetString("AgentSandboxNetworkOff");
 
-        var name = strings.GetString(SandboxDestinationPresets.Match(hosts) is { } preset
-            ? SandboxDestinationText.PresetNameKey(preset.Name)
-            : SandboxDestinationText.PresetNameKey(SandboxDestinationText.CustomKey));
-        var destinations = hosts.Length == 1
-            ? string.Format(CultureInfo.CurrentCulture, strings.GetString("AgentSandboxNetworkHostsSingular"), name)
-            : string.Format(CultureInfo.CurrentCulture, strings.GetString("AgentSandboxNetworkHostsPlural"), name, hosts.Length);
+        var exact = SandboxDestinationPresets.Match(hosts);
+        var preset = exact ?? SandboxDestinationPresets.Containing(hosts);
+        var name = strings.GetString(SandboxDestinationText.PresetNameKey(preset?.Name ?? SandboxDestinationText.CustomKey));
+        var destinations = preset is not null && exact is null
+            ? string.Format(CultureInfo.CurrentCulture, strings.GetString("AgentSandboxNetworkHostsSubset"),
+                name, hosts.Length, preset.Hosts.Length)
+            : hosts.Length == 1
+                ? string.Format(CultureInfo.CurrentCulture, strings.GetString("AgentSandboxNetworkHostsSingular"), name)
+                : string.Format(CultureInfo.CurrentCulture, strings.GetString("AgentSandboxNetworkHostsPlural"), name, hosts.Length);
         var stateKey = status?.State switch
         {
             SandboxNetworkState.Starting => "AgentSandboxNetworkStarting",

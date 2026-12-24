@@ -115,6 +115,22 @@ public static class SandboxDestinationPresets
             set.SetEquals(preset.Hosts));
     }
 
+    /// <summary>
+    /// The one listed preset that has every one of these hosts, so that a card can name the network of a sandbox by the preset
+    /// that it narrows: an agent may ask for only some of a preset's hosts, and the person did not choose Custom Approved Hosts
+    /// for that. Null for no host, for a host that no listed preset has, for hosts that belong to different presets, and for
+    /// a host that more than one listed preset has.
+    /// </summary>
+    public static SandboxDestinationPreset? Containing(IEnumerable<string> hosts)
+    {
+        ArgumentNullException.ThrowIfNull(hosts);
+        var set = new HashSet<string>(hosts, StringComparer.Ordinal);
+        if (set.Count == 0)
+            return null;
+        var containing = Listed.Where(preset => !preset.Hosts.IsEmpty && set.IsSubsetOf(preset.Hosts)).Take(2).ToArray();
+        return containing.Length == 1 ? containing[0] : null;
+    }
+
     /// <summary>Finds a built preset by its saved name, listed or not. Custom Approved Hosts is not a preset.</summary>
     public static SandboxDestinationPreset? Find(string? name) => name switch
     {

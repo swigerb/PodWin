@@ -6313,6 +6313,7 @@ ID: {1}
   <data name="AgentSandboxNetworkUnknown" xml:space="preserve"><value>ネットワーク: 不明</value></data>
   <data name="AgentSandboxNetworkHostsSingular" xml:space="preserve"><value>ネットワーク: {0}、接続先 1 個</value></data>
   <data name="AgentSandboxNetworkHostsPlural" xml:space="preserve"><value>ネットワーク: {0}、接続先 {1} 個</value></data>
+  <data name="AgentSandboxNetworkHostsSubset" xml:space="preserve"><value>ネットワーク: {0}、接続先 {2} 個中 {1} 個</value></data>
   <data name="AgentSandboxNetworkStarting" xml:space="preserve"><value>{0} (開始中)</value></data>
   <data name="AgentSandboxNetworkStopped" xml:space="preserve"><value>{0} (停止)</value></data>
   <data name="AgentSandboxNetworkFailed" xml:space="preserve"><value>{0} (利用不可)</value></data>

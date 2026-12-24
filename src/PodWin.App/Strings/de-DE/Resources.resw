@@ -6280,6 +6280,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="AgentSandboxNetworkUnknown" xml:space="preserve"><value>Netzwerk: unbekannt</value></data>
   <data name="AgentSandboxNetworkHostsSingular" xml:space="preserve"><value>Netzwerk: {0}, 1 Ziel</value></data>
   <data name="AgentSandboxNetworkHostsPlural" xml:space="preserve"><value>Netzwerk: {0}, {1} Ziele</value></data>
+  <data name="AgentSandboxNetworkHostsSubset" xml:space="preserve"><value>Netzwerk: {0}, {1} von {2} Zielen</value></data>
   <data name="AgentSandboxNetworkStarting" xml:space="preserve"><value>{0} (wird gestartet)</value></data>
   <data name="AgentSandboxNetworkStopped" xml:space="preserve"><value>{0} (beendet)</value></data>
   <data name="AgentSandboxNetworkFailed" xml:space="preserve"><value>{0} (nicht verfügbar)</value></data>

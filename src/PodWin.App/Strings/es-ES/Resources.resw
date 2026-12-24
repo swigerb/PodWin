@@ -6314,6 +6314,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="AgentSandboxNetworkUnknown" xml:space="preserve"><value>Red: desconocida</value></data>
   <data name="AgentSandboxNetworkHostsSingular" xml:space="preserve"><value>Red: {0}, 1 destino</value></data>
   <data name="AgentSandboxNetworkHostsPlural" xml:space="preserve"><value>Red: {0}, {1} destinos</value></data>
+  <data name="AgentSandboxNetworkHostsSubset" xml:space="preserve"><value>Red: {0}, {1} de {2} destinos</value></data>
   <data name="AgentSandboxNetworkStarting" xml:space="preserve"><value>{0} (iniciando)</value></data>
   <data name="AgentSandboxNetworkStopped" xml:space="preserve"><value>{0} (detenida)</value></data>
   <data name="AgentSandboxNetworkFailed" xml:space="preserve"><value>{0} (no disponible)</value></data>

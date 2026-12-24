@@ -33,27 +33,48 @@ public sealed class SandboxCardNetworkRowTests
     }
 
     [Fact]
-    public void APresetIsNamedWhateverTheOrderOfItsHostsAndAnyOtherListIsCustom()
+    public void APresetIsNamedWhateverTheOrderOfItsHostsAndAPartOfOnePresetIsNamedWithItsPart()
     {
         var registries = SandboxDestinationPresets.PackageRegistries.Hosts.Reverse().ToArray();
         var active = Status(SandboxNetworkState.Active, notAllowed: 2, notHttps: 1);
 
         Assert.Equal("Network: Package Registries Only, 7 destinations" + dot + "3 connections refused",
             AgentSandboxItemViewModel.FormatNetwork(English, Config(registries), active));
-        Assert.Equal("Network: Custom Approved Hosts, 2 destinations" + dot + "3 connections refused",
+        Assert.Equal("Network: Package Registries Only, 2 of 7 destinations" + dot + "3 connections refused",
             AgentSandboxItemViewModel.FormatNetwork(English, Config("pypi.org", "crates.io"), active));
-        Assert.Equal("Network: Custom Approved Hosts, 6 destinations" + dot + "3 connections refused",
+        Assert.Equal("Network: Package Registries Only, 6 of 7 destinations" + dot + "3 connections refused",
             AgentSandboxItemViewModel.FormatNetwork(English, Config(registries[1..]), active));
-        Assert.Equal("Network: Custom Approved Hosts, 1 destination" + dot + "3 connections refused",
+        Assert.Equal("Network: Package Registries Only, 1 of 7 destinations" + dot + "3 connections refused",
             AgentSandboxItemViewModel.FormatNetwork(English, Config("pypi.org"), active));
         Assert.Null(SandboxDestinationPresets.Match([]));
         Assert.Null(SandboxDestinationPresets.Match([.. registries, "extra.example.com"]));
     }
 
     [Fact]
+    public void AListWithAHostThatNoListedPresetHasIsCustomAndNoHostIsNoPreset()
+    {
+        var active = Status(SandboxNetworkState.Active);
+
+        Assert.Equal("Network: Custom Approved Hosts, 2 destinations" + dot + "0 connections refused",
+            AgentSandboxItemViewModel.FormatNetwork(English, Config("pypi.org", "evil.example.com"), active));
+        Assert.Equal("Network: Custom Approved Hosts, 1 destination" + dot + "0 connections refused",
+            AgentSandboxItemViewModel.FormatNetwork(English, Config("evil.example.com"), active));
+        Assert.Equal("Network: Custom Approved Hosts, 1 destination" + dot + "0 connections refused",
+            AgentSandboxItemViewModel.FormatNetwork(English, Config("*.pythonhosted.org"), active));
+        Assert.Equal("Network: Custom Approved Hosts, 8 destinations" + dot + "0 connections refused",
+            AgentSandboxItemViewModel.FormatNetwork(English,
+                Config([.. SandboxDestinationPresets.PackageRegistries.Hosts, "extra.example.com"]), active));
+        Assert.Null(SandboxDestinationPresets.Containing([]));
+        Assert.Null(SandboxDestinationPresets.Containing(["pypi.org", "evil.example.com"]));
+        Assert.Same(SandboxDestinationPresets.PackageRegistries, SandboxDestinationPresets.Containing(["pypi.org"]));
+        // GitHub + Docs is not listed while it is hidden, so a part of it is not named for it.
+        Assert.Null(SandboxDestinationPresets.Containing(["github.com"]));
+    }
+
+    [Fact]
     public void TheRefusedCountIsTheSumOfTheRefusedKindsAndNeverReadsAsZeroWhenItIsUnknown()
     {
-        var one = Config("pypi.org");
+        var one = Config("api.example.com");
 
         Assert.Equal("Network: Custom Approved Hosts, 1 destination" + dot + "0 connections refused",
             AgentSandboxItemViewModel.FormatNetwork(English, one, Status(SandboxNetworkState.Active)));
@@ -73,7 +94,7 @@ public sealed class SandboxCardNetworkRowTests
     [InlineData(SandboxNetworkState.Active, "Network: Custom Approved Hosts, 1 destination")]
     public void TheStateIsAddedInWordsOnlyWhenTheNetworkIsNotSimplyActive(SandboxNetworkState state, string expected) =>
         Assert.Equal(expected + dot + "0 connections refused",
-            AgentSandboxItemViewModel.FormatNetwork(English, Config("pypi.org"), Status(state)));
+            AgentSandboxItemViewModel.FormatNetwork(English, Config("api.example.com"), Status(state)));
 
     [Fact]
     public async Task TheRowShowsOnlyWhereDestinationsAreAvailableAndThenTheCaptionStopsRepeatingTheRequest()
@@ -128,7 +149,7 @@ public sealed class SandboxCardNetworkRowTests
         await using var h = new SandboxUiHarness();
         using var view = NewView(h, withDestinations: true);
         var instance = Instance();
-        var config = Config("pypi.org", "crates.io");
+        var config = Config("api.example.com", "cdn.example.com");
         var row = new AgentSandboxItemViewModel(instance, null, config, view, null, Status(SandboxNetworkState.Starting));
 
         Assert.Equal("Network: Custom Approved Hosts, 2 destinations (starting)" + dot + "0 connections refused", row.NetworkText);

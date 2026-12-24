@@ -6314,6 +6314,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="AgentSandboxNetworkUnknown" xml:space="preserve"><value>Réseau : inconnu</value></data>
   <data name="AgentSandboxNetworkHostsSingular" xml:space="preserve"><value>Réseau : {0}, 1 destination</value></data>
   <data name="AgentSandboxNetworkHostsPlural" xml:space="preserve"><value>Réseau : {0}, {1} destinations</value></data>
+  <data name="AgentSandboxNetworkHostsSubset" xml:space="preserve"><value>Réseau : {0}, {1} sur {2} destinations</value></data>
   <data name="AgentSandboxNetworkStarting" xml:space="preserve"><value>{0} (démarrage)</value></data>
   <data name="AgentSandboxNetworkStopped" xml:space="preserve"><value>{0} (arrêté)</value></data>
   <data name="AgentSandboxNetworkFailed" xml:space="preserve"><value>{0} (indisponible)</value></data>

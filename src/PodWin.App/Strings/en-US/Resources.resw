@@ -2541,6 +2541,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="AgentSandboxNetworkUnknown" xml:space="preserve"><value>Network: unknown</value></data>
   <data name="AgentSandboxNetworkHostsSingular" xml:space="preserve"><value>Network: {0}, 1 destination</value><comment>{0} is the name of the preset or Custom Approved Hosts.</comment></data>
   <data name="AgentSandboxNetworkHostsPlural" xml:space="preserve"><value>Network: {0}, {1} destinations</value><comment>{0} is the name of the preset or Custom Approved Hosts and {1} is the number of destinations.</comment></data>
+  <data name="AgentSandboxNetworkHostsSubset" xml:space="preserve"><value>Network: {0}, {1} of {2} destinations</value><comment>{0} is the name of a preset, {1} is the number of its destinations that the sandbox has, and {2} is the number of destinations that the preset has. An agent may ask for only some of the destinations of the preset that the person allowed.</comment></data>
   <data name="AgentSandboxNetworkStarting" xml:space="preserve"><value>{0} (starting)</value><comment>{0} is the network text of a sandbox whose network is starting.</comment></data>
   <data name="AgentSandboxNetworkStopped" xml:space="preserve"><value>{0} (stopped)</value><comment>{0} is the network text of a sandbox whose network has stopped.</comment></data>
   <data name="AgentSandboxNetworkFailed" xml:space="preserve"><value>{0} (unavailable)</value><comment>{0} is the network text of a sandbox whose network could not start or failed.</comment></data>
