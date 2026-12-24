@@ -217,7 +217,8 @@ function Get-RealizedEventRowNames {
 
 # Takes the list to its first or its last event with the key that a person uses, Home or End, which moves the focus and the view
 # together. A scroll through UI Automation gives the focus to the first row, and WinUI brings that row back into view a moment
-# later: the check at the end of the list then read its start (hosted run 51539311766, and in the VM).
+# later: the check at the end of the list then read its start (hosted run 51539311766, and in the VM). A list that still takes in
+# events moves its view once more after the key, so whoever waits for a row at an end presses it again with each look.
 function Move-EventsList([ValidateSet('Start', 'End')] [string] $To) {
     Initialize-KeyboardInput
     $list = Wait-ForUi { By-Id 'SessionEventsList' } 'the session event list'
@@ -240,12 +241,14 @@ function Wait-EventsStatus([string] $Expected, [string] $Description) {
     } $Description
 }
 
-# The names of the rows that the list holds once they meet the test, or the last rows seen when they do not within a short bound.
-function Wait-EventRows([scriptblock] $Meets) {
+# The names of the rows that the list holds at one of its ends once they meet the test, or the last rows seen when they do not
+# within a short bound.
+function Wait-EventRows([string] $At, [scriptblock] $Meets) {
     $deadline = [DateTime]::UtcNow.AddSeconds([Math]::Min($TimeoutSeconds, 5))
     $names = @()
     do {
         Assert-Running
+        Move-EventsList $At
         $names = @(Get-RealizedEventRowNames)
         if ($names.Count -gt 0 -and (& $Meets $names)) { return [pscustomobject]@{ Met = $true; Names = $names } }
         Start-Sleep -Milliseconds 200
@@ -257,10 +260,8 @@ function Wait-EventRows([scriptblock] $Meets) {
 # dialog, at large text sizes by a whole row. So the list is compared at its two ends: the oldest event is still the first row,
 # the newest is still the last, and no held event is in sight. The list goes back to its start for the next step.
 function Assert-EventsListKept([string] $Oldest, [string] $Newest) {
-    Move-EventsList Start
-    $atStart = Wait-EventRows { param($names) $names[0] -clike "*$Oldest" }
-    Move-EventsList End
-    $atEnd = Wait-EventRows { param($names) $names[$names.Count - 1] -clike "*$Newest" }
+    $atStart = Wait-EventRows Start { param($names) $names[0] -clike "*$Oldest" }
+    $atEnd = Wait-EventRows End { param($names) $names[$names.Count - 1] -clike "*$Newest" }
     Move-EventsList Start
     $held = @(@($atStart.Names) + @($atEnd.Names) | Where-Object { $_ -clike '*native-smoke-held-*' })
     if (-not $atStart.Met -or -not $atEnd.Met -or $held.Count -gt 0) {
@@ -303,13 +304,15 @@ function Assert-EventsPauseJourney {
     Invoke-Button 'SessionEventsPause'
     $null = Wait-EventsPauseButton $pauseName 'Pause offered again after Resume'
     $null = Wait-EventsStatus $watchingStatus 'watching status line after Resume'
-    Move-EventsList Start
     $null = Wait-ForUi {
+        Move-EventsList Start
         $names = @(Get-EventRowNames)
         if ($names.Count -gt 0 -and $names[0] -clike '*native-smoke-event-14') { $true }
     } 'the 12 held events shown after Resume, the 12 oldest dropped by the list limit'
-    Move-EventsList End
-    $null = Wait-ForUi { Find-RowByText (By-Id 'SessionEventsList') 'native-smoke-held-12' } 'newest held event after Resume'
+    $null = Wait-ForUi {
+        Move-EventsList End
+        Find-RowByText (By-Id 'SessionEventsList') 'native-smoke-held-12'
+    } 'newest held event after Resume'
 
     Invoke-Button 'SessionEventsPause'
     $null = Wait-EventsPauseButton $resumeName 'Resume offered during the second pause'
@@ -327,10 +330,12 @@ function Assert-EventsPauseJourney {
     Invoke-Button 'SessionEventsPause'
     $null = Wait-EventsPauseButton $pauseName 'Pause offered after the second Resume'
     $null = Wait-ForUi { -not (By-Id 'SessionEventsPausedDropped') } 'dropped-event note cleared by Resume'
-    Move-EventsList End
-    $null = Wait-ForUi { Find-RowByText (By-Id 'SessionEventsList') 'native-smoke-held-142' } 'newest event after the second Resume'
-    Move-EventsList Start
     $null = Wait-ForUi {
+        Move-EventsList End
+        Find-RowByText (By-Id 'SessionEventsList') 'native-smoke-held-142'
+    } 'newest event after the second Resume'
+    $null = Wait-ForUi {
+        Move-EventsList Start
         $names = @(Get-EventRowNames)
         if ($names.Count -gt 0 -and $names[0] -clike '*native-smoke-held-43') { $true }
     } 'only the 100 newest events kept after the overflow'
