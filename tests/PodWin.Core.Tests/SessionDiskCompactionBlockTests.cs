@@ -267,6 +267,53 @@ public sealed class SessionDiskCompactionBlockTests
         Assert.NotEqual(sentence, card.SessionStatus);
     }
 
+    // ----- the presenter of the flyout -----
+
+    // The presenter is WinUI code, so it is pinned by the order of its source: each of its three early refusals comes before
+    // the first thing that opens a dialog, reads the session folder, authorizes a connection or runs the switch.
+    private static List<string> PresenterGuardErrors(string source)
+    {
+        string Between(string start, string end)
+        {
+            var from = source.IndexOf(start, StringComparison.Ordinal);
+            var to = from < 0 ? -1 : source.IndexOf(end, from, StringComparison.Ordinal);
+            return from < 0 || to < 0 ? "" : source[from..to];
+        }
+
+        var errors = new List<string>();
+        var create = Between("public async Task CreateOwnedSessionAsync()", "var request = await ConfigureOwnedSessionAsync();");
+        if (!create.Contains("sessionFlow.RefuseWhileDiskIsCompacted() is { } compacting", StringComparison.Ordinal))
+            errors.Add("Create session must be refused before its settings form opens.");
+
+        var reconnect = Between("public Task ReconnectOwnedSessionAsync()", "private async void ObserveOwnedSession_Click");
+        var refusal = reconnect.IndexOf("sessionFlow.RefuseWhileDiskIsCompacted() is { } compacting", StringComparison.Ordinal);
+        var authorize = reconnect.IndexOf("sessionFlow.AuthorizeConsolidatedConnect();", StringComparison.Ordinal);
+        var resolve = reconnect.IndexOf("RetainedSessionRequestResolver.Resolve(", StringComparison.Ordinal);
+        if (refusal < 0 || authorize < 0 || resolve < 0 || refusal > authorize || refusal > resolve)
+            errors.Add("Reconnect must be refused before anything is authorized and before the retained settings are read.");
+
+        var switchStart = Between("public async Task SwitchToPodWinSessionAsync()", "await callbacks.RunOperationAsync(");
+        if (!switchStart.Contains("sessionFlow.IsStartBlocked && callbacks.ConnectedSession() is { } connected", StringComparison.Ordinal) ||
+            !switchStart.Contains("callbacks.ReportSwitch(", StringComparison.Ordinal))
+            errors.Add("The switch must be refused, with its notice, before any review or settings form runs.");
+        return errors;
+    }
+
+    [Fact]
+    public void TheFlyoutPresenterRefusesBeforeItAsksAuthorizesOrOpensAnything() =>
+        Assert.Empty(PresenterGuardErrors(SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs")));
+
+    [Theory]
+    [InlineData("sessionFlow.RefuseWhileDiskIsCompacted() is { } compacting", "sessionFlow.RefuseUnqualifiedCreate() is { } compacting")]
+    [InlineData("sessionFlow.IsStartBlocked && callbacks.ConnectedSession() is { } connected", "false && callbacks.ConnectedSession() is { } connected")]
+    public void ThePresenterGuardContractRejectsMutationsOfProductionSource(string before, string after)
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+        Assert.Contains(before, source);
+
+        Assert.NotEmpty(PresenterGuardErrors(source.Replace(before, after, StringComparison.Ordinal)));
+    }
+
     private static SessionStatusInput Connected(RetainedSessionProbeResult retained, bool compacting = false) => new(
         ConnectedSessionName: external.Name,
         ConnectedIsOwned: false,
