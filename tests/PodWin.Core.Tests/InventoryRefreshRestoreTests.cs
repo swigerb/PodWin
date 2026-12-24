@@ -27,9 +27,9 @@ public sealed class InventoryRefreshRestoreTests
     ];
 
     private static RefreshPlace Before(
-        double? anchorTop = 560, double anchorHeight = 40, bool hadFocus = true, double offset = scrolledTo,
+        double? anchorTop = 560, double anchorHeight = 40, bool hasAnchor = true, double offset = scrolledTo,
         double viewport = viewHeight) =>
-        new(rows, offset, viewport, anchorTop, anchorHeight, hadFocus);
+        new(rows, offset, viewport, anchorTop, anchorHeight, hasAnchor);
 
     private static RefreshNow Now(
         double offset, double viewport = viewHeight, double? anchorTop = 560, double anchorHeight = 40,
@@ -100,7 +100,7 @@ public sealed class InventoryRefreshRestoreTests
     public void ListWithNoRowThatHoldsThePlaceGoesBackToItsOffset()
     {
         var restore = new InventoryRefreshRestore(
-            Before(anchorTop: null, anchorHeight: 0, hadFocus: false), sameRowsOnly);
+            Before(anchorTop: null, anchorHeight: 0, hasAnchor: false), sameRowsOnly);
 
         var decision = restore.Decide(Now(0, anchorTop: null, anchorHeight: 0));
 
@@ -146,12 +146,13 @@ public sealed class InventoryRefreshRestoreTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void FocusGoesBackOnlyToARowThatHadIt(bool rowHadFocus)
+    public void FocusGoesBackToTheRowThatHoldsThePlaceWhetherOrNotItHadTheFocus(bool hasAnchor)
     {
-        var restore = new InventoryRefreshRestore(Before(hadFocus: rowHadFocus), sameRowsOnly);
+        // The page decides where the focus is now (it stays on a button or a selected row), and asks only when a row holds the place.
+        var restore = new InventoryRefreshRestore(Before(hasAnchor: hasAnchor), sameRowsOnly);
 
-        Assert.Equal(rowHadFocus, restore.Decide(Now(scrolledTo + 20, anchorTop: 540)).RestoreFocus);
-        Assert.Equal(rowHadFocus, restore.Decide(Now(scrolledTo)).RestoreFocus);
+        Assert.Equal(hasAnchor, restore.Decide(Now(scrolledTo + 20, anchorTop: 540)).RestoreFocus);
+        Assert.Equal(hasAnchor, restore.Decide(Now(scrolledTo)).RestoreFocus);
     }
 
     [Fact]
@@ -410,13 +411,49 @@ public sealed class InventoryRefreshRestoreTests
     }
 
     [Fact]
-    public void TheRowThatHasTheFocusHoldsThePlaceAndElseTheFirstSelectedRow()
+    public void TheSelectedRowThatHasTheFocusHoldsThePlaceAndElseTheFirstSelectedRow()
     {
-        // Several rows selected and the focus on Refresh: the first selected row holds the place, as it always did.
-        Assert.Equal("a", InventoryRefreshRestore.ChooseAnchor("a", ["b", "c"]));
-        Assert.Equal("b", InventoryRefreshRestore.ChooseAnchor<string>(null, ["b", "c"]));
-        Assert.Equal("b", InventoryRefreshRestore.ChooseAnchor<string>(null, ["b"]));
-        Assert.Null(InventoryRefreshRestore.ChooseAnchor<string>(null, []));
+        var first = new object();
+        var second = new object();
+        var third = new object();
+        var notSelected = new object();
+
+        // A selected row that has the focus.
+        Assert.Same(second, InventoryRefreshRestore.ChooseAnchor(second, [first, second, third]));
+        // The focus is on a row that is not selected, such as one out of view that the list put it on: the selection holds the
+        // place, as it always did on Containers, and the focus goes back to it.
+        Assert.Same(first, InventoryRefreshRestore.ChooseAnchor(notSelected, [first, second]));
+        // Several rows selected and the focus on Refresh: the first selected row.
+        Assert.Same(first, InventoryRefreshRestore.ChooseAnchor<object>(null, [first, second]));
+        Assert.Same(first, InventoryRefreshRestore.ChooseAnchor<object>(null, [first]));
+        // Nothing is selected: no row holds the place, also when a row has the focus.
+        Assert.Null(InventoryRefreshRestore.ChooseAnchor(notSelected, []));
+        Assert.Null(InventoryRefreshRestore.ChooseAnchor<object>(null, []));
+    }
+
+    // The journey that moved the focus of Containers in the smallest window: 1000 rows of 72 DIP in a list 72 DIP high, the
+    // selected row smoke-0500 cut off by half at the bottom (offset 35964, on purpose), and the keyboard focus on a row out of
+    // view that is not selected. Before the refresh, the offset of the list and the cut row stay as they were, and the focus
+    // goes to the selected row. A row that was cut off is not made whole.
+    [Fact]
+    public void ARowThatTheEdgeCutOffStaysWhereItWasAndTheFocusGoesBackToIt()
+    {
+        var list = new RefreshListModel(RefreshListModel.SmokeRows(1000), 72, 72, 35964, "smoke-0500");
+        Assert.False(list.IsWhole("smoke-0500"));
+        var restore = new InventoryRefreshRestore(list.Place(), alsoWhenRowsChange);
+
+        list.Offset += 10;
+        var moved = restore.Decide(list.Look());
+        list.Apply(moved);
+
+        Assert.Equal(35964, list.Offset);
+        Assert.False(list.IsWhole("smoke-0500"));
+        Assert.True(moved.RestoreFocus);
+
+        var unmoved = restore.Decide(list.Look());
+
+        Assert.Null(unmoved.Offset);
+        Assert.True(unmoved.RestoreFocus);
     }
 
     [Theory]
@@ -449,7 +486,7 @@ public sealed class InventoryRefreshRestoreTests
     public void ListThatWasLowerForAMomentIsBackWhereItWasWhenItIsHighAgain(double viewport, double offset, double movedTo)
     {
         var list = new RefreshListModel(RefreshListModel.SmokeRows(1000), 92, viewport, offset, "smoke-0500");
-        var restore = new InventoryRefreshRestore(list.Place(hadFocus: true), sameRowsOnly);
+        var restore = new InventoryRefreshRestore(list.Place(), sameRowsOnly);
 
         list.Resize(viewport - 20);
         Assert.Equal(movedTo, list.Offset);
@@ -467,7 +504,7 @@ public sealed class InventoryRefreshRestoreTests
     public void ListThatWasLowerForAMomentIsLeftToThePersonWhoScrolledInTheMeantime()
     {
         var list = new RefreshListModel(RefreshListModel.SmokeRows(1000), 92, 200, 45900, "smoke-0500");
-        var restore = new InventoryRefreshRestore(list.Place(hadFocus: true), sameRowsOnly);
+        var restore = new InventoryRefreshRestore(list.Place(), sameRowsOnly);
 
         list.Resize(180);
         restore.MarkUserInteraction();
@@ -489,7 +526,7 @@ public sealed class InventoryRefreshRestoreTests
     public void SameRowsOnlyLeavesCreatesOwnScrollToTheNewRowAlone(int newRowIndex, bool createScrollsFirst)
     {
         var list = new RefreshListModel(RefreshListModel.SmokeRows(1000), 92, 200, 45900, "smoke-0500");
-        var restore = new InventoryRefreshRestore(list.Place(hadFocus: true), sameRowsOnly);
+        var restore = new InventoryRefreshRestore(list.Place(), sameRowsOnly);
 
         list.Insert(newRowIndex, "smoke-created");
         if (createScrollsFirst)
@@ -509,7 +546,7 @@ public sealed class InventoryRefreshRestoreTests
     public void AlsoWhenRowsChangeWouldPullCreatesScrollToTheNewRowBack(int newRowIndex)
     {
         var list = new RefreshListModel(RefreshListModel.SmokeRows(1000), 92, 200, 45900, "smoke-0500");
-        var restore = new InventoryRefreshRestore(list.Place(hadFocus: true), alsoWhenRowsChange);
+        var restore = new InventoryRefreshRestore(list.Place(), alsoWhenRowsChange);
 
         list.Insert(newRowIndex, "smoke-created");
         list.ScrollTo("smoke-created");

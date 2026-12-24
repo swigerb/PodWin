@@ -11,14 +11,17 @@ namespace PodWin.Presentation;
 /// drawn.
 /// </param>
 /// <param name="AnchorHeight">The height of that row.</param>
-/// <param name="AnchorHadFocus">Whether that row had the keyboard focus.</param>
+/// <param name="HasAnchor">
+/// Whether a row holds the place. The focus goes back to that row when it ended up on the list itself or on a row that is not
+/// selected, whether or not the row had the focus before the read.
+/// </param>
 public sealed record RefreshPlace(
     IReadOnlyList<string> RowKeys,
     double Offset,
     double ViewportHeight,
     double? AnchorTop,
     double AnchorHeight,
-    bool AnchorHadFocus)
+    bool HasAnchor)
 {
     private const double tolerance = 0.5;
 
@@ -127,17 +130,21 @@ public sealed class InventoryRefreshRestore
     public bool TryStartPass() => passesStarted++ < PassLimit;
 
     /// <summary>
-    /// The row that holds the person's place when a refresh begins: the row that has the focus, selected or not, because that
-    /// is where the person is working, and else the first row that is selected. With several rows selected and the focus on a
-    /// button such as Refresh, the first of them is the place. (The selection area of Containers asks for exactly one row
-    /// instead, <see cref="ContainerListPlace.ChooseAnchor{T}"/>, because it brings back a row that a click just selected.)
+    /// The row that holds the person's place when a refresh begins: the selected row that has the focus, and else the first row
+    /// that is selected. A row that has the focus without being selected is not the place: the selection is what a refresh
+    /// keeps, and the focus can sit on a row that the list put it on, such as one that is out of view after a scroll; the
+    /// focus goes back to the selected row instead. With several rows selected and the focus on a button such as Refresh, the
+    /// first of them is the place. (The selection area of Containers asks for exactly one row instead,
+    /// <see cref="ContainerListPlace.ChooseAnchor{T}"/>, because it brings back a row that a click just selected.)
     /// </summary>
     /// <param name="rowHoldingFocus">The row whose container, or an element in it, has the focus. Null when none has.</param>
     /// <param name="selectedRows">The rows that are selected, in the order of the selection.</param>
     public static T? ChooseAnchor<T>(T? rowHoldingFocus, IReadOnlyList<T> selectedRows) where T : class
     {
         ArgumentNullException.ThrowIfNull(selectedRows);
-        return rowHoldingFocus ?? (selectedRows.Count > 0 ? selectedRows[0] : null);
+        if (rowHoldingFocus is not null && selectedRows.Any(row => ReferenceEquals(row, rowHoldingFocus)))
+            return rowHoldingFocus;
+        return selectedRows.Count > 0 ? selectedRows[0] : null;
     }
 
     /// <summary>
@@ -194,7 +201,7 @@ public sealed class InventoryRefreshRestore
         !UserInteracted && elapsedMilliseconds >= 0 && elapsedMilliseconds < SettleMilliseconds &&
         (listChangedHeight || Math.Abs(viewportHeight - lastViewportHeight) > tolerance);
 
-    /// <summary>Where the list belongs now, and whether the focus goes back to the row that held it.</summary>
+    /// <summary>Where the list belongs now, and whether the focus goes back to the row that holds the place.</summary>
     public InventoryRefreshRestoreDecision Decide(RefreshNow now)
     {
         ArgumentNullException.ThrowIfNull(now);
@@ -209,7 +216,7 @@ public sealed class InventoryRefreshRestore
         if (before.AnchorWasWhollyInView && anchorContentTop is double contentTop)
             target = Math.Clamp(
                 KeepWhole(target, contentTop, now.AnchorHeight, now.ViewportHeight), 0, Math.Max(0, now.ScrollableHeight));
-        return new(Math.Abs(target - now.Offset) > tolerance ? target : null, before.AnchorHadFocus);
+        return new(Math.Abs(target - now.Offset) > tolerance ? target : null, before.HasAnchor);
     }
 
     public static bool ShouldBringSelectionIntoView(bool isLoaded, bool hasSingleSelection) =>
