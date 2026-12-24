@@ -58,6 +58,46 @@ distinct IDs. The tag under each Kill Switch button uses
 ``AgentSandboxKillTag_<id>``, and the tag under each Remove retained data button
 uses ``RetainedSandboxRemoveTag_<id>``. Each tag is visible text and is also part
 of its button's accessible description, so it is read out with the action. The
+**Storage** card on the Environment page uses ``EnvironmentStorageMeasure``,
+``EnvironmentStorageCancel``, ``EnvironmentStorageProgress`` (the text that says a
+measurement runs; Cancel is off when none runs), ``EnvironmentStorageOutcome`` (the
+page's one result banner), ``EnvironmentStorageMeasured`` and ``EnvironmentStorageTotal``.
+Each row uses ``EnvironmentStorageTitle_<suffix>``, ``EnvironmentStorageSize_<suffix>``,
+``EnvironmentStorageCaption_<suffix>`` and ``EnvironmentStorageDetail_<suffix>``, where
+``<suffix>`` is ``Session`` or the sandbox's full 32-hex compact GUID. The size's accessible
+name repeats the item and says the unit ("PodWin session: 5.00 GB on disk"). A size that
+PodWin could not read says "size not measured", never a number. Each row with a measured
+disk has a **Compact** button (``EnvironmentStorageCompact_<suffix>``) whose accessible name
+says which disk it compacts ("Compact the disk of your PodWin session") and whose
+description says that nothing in the disk is deleted. ``EnvironmentStorageCompactCancel`` is
+**Cancel compaction**, ``EnvironmentStorageCompactStatus`` says what the compaction does with
+the percentage that Windows reports, and ``EnvironmentStorageCompactProgress`` is the progress
+bar ("Compaction progress"). Where compaction is off, the card shows why in
+``EnvironmentStorageCompactionOff`` and has no **Compact** button. While a compaction runs,
+**Measure again** and every **Compact** button are off, **Cancel compaction** is on, and the
+focus is on it. After the review is canceled, after a compaction ends or is canceled, and
+after a refusal, the focus returns to the **Compact** button of that disk. While the disk of
+the PodWin session is compacted, **Create session**, **Reconnect** and **Switch to PodWin
+session** are off, and the sentence that says why is the guidance text of the session
+controls (``SessionFlyoutGuidance``) and the session line of the setup card
+(``FirstRunSessionStatus``). A request that still gets through is refused with the same
+sentence in the shell notice, which is the one voice for it. The review is the
+shared consent dialog with **Cancel** as the default. It has no consequence line, because
+compaction deletes nothing. On Agent Sandboxes,
+each retained sandbox that PodWin can remove has a check box named "Select retained data
+for sandbox" with its full GUID (``RetainedSandboxSelect_<id>``). The reason that a check
+refused a sandbox is the text beside it (``RetainedSandboxSelectionNote_<id>``). The
+buttons are ``AgentSandboxesRetainedSelectAll``, ``AgentSandboxesRetainedClearSelection``,
+``AgentSandboxesRetainedRemoveSelected`` and ``AgentSandboxesRetainedBatchCancel``. The tag
+under Remove selected (``AgentSandboxesRetainedRemoveSelectedTag``) is visible text and part
+of its description, as for one sandbox. How many sandboxes are selected, and how many Select
+all left out, is ``AgentSandboxesRetainedSelection``, a polite live region. What a running
+removal does is ``AgentSandboxesRetainedBatchStatus``. The results are
+``AgentSandboxesRetainedResults``, with one ``RetainedBatchResult_<id>`` line for each
+sandbox. The progress ring is hidden from screen readers, so that the status is said once.
+After a check, the focus returns to the check box that was selected, or to Select all. While
+a removal runs it is on Cancel. After a review that was canceled it returns to Remove
+selected, and after a removal it goes to Refresh, because nothing is selected then. The
 Agent connection card's copy actions use ``AgentMcpCopyJson``,
 ``AgentMcpCopyRaw`` and ``AgentMcpCopyFor``. The menu items of **Copy for** use
 ``AgentMcpCopyForGitHubCopilot``, ``AgentMcpCopyForVisualStudioCode`` and
@@ -82,6 +122,57 @@ when it opens and again after every layout pass until it closes, so a button tha
 WinUI creates late or creates again carries it too. The VM scenarios
 ``-AgentOperationConsent`` and ``-RetainedStorage`` check that UI Automation shows
 the tag in the description of the primary button.
+
+Where destinations are available (``SandboxEgressFeature.IsEnabled``, which is
+off), the approval dialog for a new sandbox lists the requested hosts before
+every other detail. The accessible name of ``ConsentHost<n>`` is the host and its
+mark in words, ``<host>, Allowed by you`` or ``<host>, Not allowed``, and the
+icon and the mark text are not read a second time. ``ConsentHostsHeading``,
+``ConsentHostsNote`` and ``ConsentHostsNone`` name the heading, the note that the
+sandbox starts without the hosts that are not allowed, and the text of a request
+without hosts. The primary action of that dialog stays off until the end of the
+text was in view in every scroll viewer around it, or the text fits. The hint
+(``ConsentReadToEnd``) sits above the list and is also the description of the
+primary action. It is shown without being read again, because the dialog that opens
+is read first, and it names the keyboard route (Tab to the text, then End). When
+the end is reached the hint is replaced by the line that says that the primary
+action is on, and that line is read once, through ``LiveText`` like every other
+status line. A text that asks to be read but has no end to measure keeps the primary
+action off, so that only Cancel is left. Cancel keeps its default focus and is never
+turned off. The gate sets no timer and moves no focus, so the person can read with
+the wheel, with touch, or with the keyboard. The Settings presets use
+``SettingsSandboxPresetsList``, ``SettingsSandboxPreset_<name>``,
+``SettingsSandboxPresetState_<name>`` and ``SettingsSandboxPresetChoose_<name>``;
+the notice that a list changed is ``SettingsSandboxPresetUpdate`` with the action
+``SettingsSandboxPresetUpdateReview``. The preset rows are one object each for as
+long as the list is shown, and the state, the description and the action change
+where they stand. The Custom Approved Hosts row has the action
+``SettingsSandboxPresetChoose_Custom`` only while a typed list is saved but not in
+force: it reviews that list. The dialog of a choice takes the keyboard focus and
+the buttons are off while its question is open, so when it ends the page gives
+the focus back: to the button that was pressed if it is still shown (the notice's
+button for the review of the notice), else to the first preset action that is
+left, else to the input for a destination. The same holds for a host. After a host
+was saved the focus goes to the input, which is empty now, so that the next host
+can be typed. When the person said no, or the host was not saved, the focus goes
+back to the **Add** button and the text stays in the input. A host is removed where
+it stands, so the other rows keep their objects and their buttons, and the focus
+goes to the **Remove** button of the host that took its place, else of the host
+before it, else to the input. A change that was saved (a host that was
+added, the row of the preset that was chosen) is brought into view with
+``StartBringIntoView``, without moving the focus, and not when the person scrolled
+away in the meantime. A page that got shorter or longer moves its view by itself,
+so a view that moved together with its size is not counted as the scroll of the
+person. The card of a sandbox uses
+``AgentSandboxNetwork_<id>`` for its network row and
+``AgentSandboxDestinations_<id>`` for the expander with the full list. A card names
+the preset that a sandbox narrows with the part, for example ``Package Registries
+Only, 2 of 7 destinations``, and calls a list Custom Approved Hosts only when it
+holds a host that no listed preset has. Verify in the native app, with Narrator, that
+each host is read once with its mark, that the primary action turns on when the end
+is reached and that this is said once, that the focus is where this text says after
+each choice, add and removal, and that the dialog, the presets and the card stay
+usable at 200 percent text and in high contrast.
 
 Container rows use the ``ContainerDetails_``, ``ContainerActions_``,
 ``ContainerCopyIdAction_``, ``ContainerLogsAction_``, ``ContainerShellAction_`` and
@@ -351,11 +442,15 @@ The Run form, and the dialogs that create a volume or a network and connect a co
 message into view when it appears (``ScrollReveal``, see ``development.rst``): the message under
 the field that you work in, with the field when both fit (when they don't, by the smallest scroll,
 so that the lower part of the field, where you type, stays in view), and the result of a preset
-action, with the button that made it. It looks again for up to half a second while the layout
+action, with the button that made it. It looks again for a fraction of a second while the layout
 settles, scrolls without animation and never moves the focus. It ends when you click in the
 dialog, turn the wheel over the form, press a key that moves the focus or the view (Tab and
 Shift+Tab, the arrows, Page Up and Page Down, Home, End and Escape), and when the view moves in a
-way that nothing explains, such as a pan. Typing does not end it, because the message appears
+way that nothing explains, such as a pan with a touchpad or a scroll of a screen reader, which
+send no key, click or wheel. A scroll that WinUI makes by itself to keep the field that you type
+in on screen comes in the first moments, a frame or two after the message, and the reveal goes
+on for it; after that, a view that moves, or that a pan holds where it was, is left alone and is
+not scrolled back at every look. Typing does not end it, because the message appears
 since you typed. A message is followed only while the focus is in its field, a result only while
 the focus stays on its button, and the first message after a refused Review only while the focus
 stays where it was. So focus that Narrator or Voice Access moves, which raises no key or click,
@@ -550,6 +645,11 @@ build:
 * [ ] Narrator reads a starter row as name, publisher, architectures, and reference, and a tag
   row as tag, architectures, size, date, and whether it is chosen. Badges, architectures, and a
   blocked row are said in words.
+* [ ] A starter that is good for a trial, and whose image is already on this PC, has **Try in
+  sandbox…** under its text. Tab reaches it after the row and before the pin button, and
+  Narrator names it with the name of the starter ("Try in sandbox: Alpine Linux"). A row without
+  the link has no such stop. Choosing it closes the dialog and opens the review of the trial,
+  and nothing is pulled.
 * [ ] **Search** or **Look up** shows the first-use notice and moves the focus to **Not now**,
   and Narrator says the notice once. A result count, a failure, a canceled lookup, and a new
   list are each said once, and pressing the same button again says the same words again.

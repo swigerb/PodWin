@@ -79,8 +79,9 @@ function Open-HumanSandboxTrialConsent {
         $candidate = By-IdPrefix 'ImageTryInSandboxAction_'
         if ($candidate -and $candidate.Current.IsEnabled) { $candidate }
     } 'enabled Try in sandbox action'
-    if ($action.Current.Name -cne 'Try in sandbox') {
-        throw "The human trial action was '$($action.Current.Name)', not 'Try in sandbox'."
+    $actionName = Get-ResourceValue 'ImageTryInSandboxAction.AutomationProperties.Name'
+    if ($action.Current.Name -cne $actionName) {
+        throw "The human trial action was '$($action.Current.Name)', not '$actionName'."
     }
     Invoke-Button 'ImageTryInSandboxAction_' -Prefix -Popup
 }
@@ -307,18 +308,51 @@ function Assert-HumanSandboxTrialProbesJourney {
     Write-Host 'PASS: HumanTrialProbes review, remembered choice and missing program journey.'
 }
 
-# The stop was requested and never confirmed, as on a real PC with WSLc 3.1.0, so the sandbox of the first trial keeps the one
-# slot until PodWin closes. A second trial says so in its result before it shows any review, and it does not send the person
-# back to Stop, which would give the same answer again.
-function Assert-HumanTrialSlotHeldAfterStop {
-    Open-HumanSandboxTrialConsent
-    $null = Wait-HumanTrialAppearance 'HumanSandboxTrialDialog' 'second human trial result dialog'
-    if (By-Id 'IHumanSandboxTrialConfirmation') {
-        throw 'A second human trial showed its review although the sandbox of the first trial holds the slot.'
+# The last field of a review that closes the sandbox of the last trial first: its label, and its text, which is the text of the app
+# with the first eight hex digits of the sandbox ID in place of {0}, as the list of retained sandbox data shows an ID. The field
+# is the ninth: the eight that every review has come before it. It returns the short ID, so that a later review can be compared
+# with it.
+function Get-HumanTrialClosesFirstId([string] $Description) {
+    $label = Wait-HumanTrialAppearance 'ConsentFieldLabel8' "$Description field that names the sandbox that closes first"
+    $expectedLabel = Get-ResourceValue 'HumanSandboxTrialFieldClosesFirst'
+    if ($label.Current.Name -cne $expectedLabel) {
+        throw "The last field of the $Description is '$($label.Current.Name)', not '$expectedLabel'."
     }
-    Assert-HumanTrialStatus (Get-ResourceValue 'HumanSandboxTrialSlotHeld') 'slot text of the second human trial'
+    $value = Wait-HumanTrialAppearance 'ConsentFieldValue8' "$Description sandbox that closes first"
+    $pattern = '^' + [regex]::Escape((Get-ResourceValue 'HumanSandboxTrialValueClosesFirst')).Replace('\{0}', '(?<id>[0-9a-f]{8})') + '$'
+    if ($value.Current.Name -cmatch $pattern) { return $Matches['id'] }
+    throw "The sandbox that the $Description closes first reads '$($value.Current.Name)', which is not the text of the app with an ID of eight hex digits."
+}
+
+# The stop was requested and never confirmed, as on a real PC with WSLc 3.1.0, so the sandbox of the first trial is stopping and
+# still holds the one slot. A second trial is no refusal: its review names that sandbox in its last field, "Closes first", and
+# says that its storage stays. Cancel lets go of nothing, so the next review names the same sandbox. Confirm lets it go and runs
+# the new trial. The fake has one slot, so a result proves that the first sandbox was closed before the second was created.
+function Assert-HumanTrialClosesFirstAfterStop {
+    Open-HumanSandboxTrialConsent
+    $null = Wait-HumanTrialAppearance 'IHumanSandboxTrialConfirmation' 'review of the second human trial'
+    $closing = Get-HumanTrialClosesFirstId 'review of the second human trial'
+    Assert-ConsentReadable 'Sandbox trial that closes the last sandbox first' 'smoke:latest'
+    Invoke-Button 'CloseButton'
+    $null = Wait-HumanTrialAppearance 'HumanSandboxTrialDialog' 'result of the canceled second human trial'
+    Assert-HumanTrialStatus (Get-ResourceValue 'HumanSandboxTrialCanceled') 'canceled second human trial'
+    $stop = Wait-ForUi { By-Id 'HumanSandboxTrialStop' } 'canceled second human trial Stop action'
+    if ($stop.Current.IsEnabled) { throw 'A canceled second human trial exposed an enabled Stop action.' }
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'HumanSandboxTrialDialog') } 'canceled second human trial result dialog to close'
+
+    Open-HumanSandboxTrialConsent
+    $null = Wait-HumanTrialAppearance 'IHumanSandboxTrialConfirmation' 'review of the second human trial after Cancel'
+    $again = Get-HumanTrialClosesFirstId 'review of the second human trial after Cancel'
+    if ($again -cne $closing) {
+        throw "Cancel let go of the sandbox ${closing}: the next review names ${again}."
+    }
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-HumanTrialAppearance 'HumanSandboxTrialDialog' 'result of the second human trial'
+    Assert-HumanTrialStatus (Get-ResourceValue 'HumanSandboxTrialSucceeded') 'result of the second human trial'
+    Assert-HumanTrialOutput
     $stop = Wait-ForUi { By-Id 'HumanSandboxTrialStop' } 'second human trial Stop action'
-    if ($stop.Current.IsEnabled) { throw 'A second human trial that the held slot refused exposed an enabled Stop action.' }
+    if (-not $stop.Current.IsEnabled) { throw 'The second human trial did not keep an enabled Stop action.' }
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id 'HumanSandboxTrialDialog') } 'second human trial result dialog to close'
 }
@@ -353,7 +387,7 @@ function Assert-HumanSandboxTrialJourney([string] $Scenario) {
     $null = Wait-ForUi { -not (By-Id 'HumanSandboxTrialDialog') } `
         "$Scenario result dialog to close"
     if ($Scenario -ceq 'HumanTrialStop') {
-        Assert-HumanTrialSlotHeldAfterStop
+        Assert-HumanTrialClosesFirstAfterStop
     }
     Write-Host "PASS: $Scenario human sandbox trial consent and result journey."
 }

@@ -16,8 +16,12 @@ public sealed class LabelInNameContractTests
     {
         ["AgentSandboxKill"] = ("{x:Bind KillName}", "AgentSandboxKillName"),
         ["RetainedSandboxRemove"] = ("{x:Bind RemoveName}", "RetainedSandboxRemoveName"),
+        ["EnvironmentStorageCompact"] = ("{x:Bind CompactName, Mode=OneWay}", "StorageCompactName"),
         ["SandboxDestinationRemove"] = ("{x:Bind RemoveName}", "SandboxDestinationRemoveName"),
         ["SandboxDestinationEntry"] = ("{x:Bind EntryName}", "SandboxDestinationName"),
+        ["AgentSandboxNetworkShow"] = ("{x:Bind ShowDestinationsName}", "AgentSandboxNetworkShowName"),
+        ["SandboxPresetUpdateReview"] =
+            ("{x:Bind Destinations.PresetUpdateActionName, Mode=OneWay}", "SandboxPresetUpdateReviewName"),
         ["ContainerRowActions"] = ("{x:Bind local:ContainerRowText.ActionName(Name, Id)}", "ContainersRowActionName"),
         ["ContainerRowDetails"] = ("{x:Bind local:ContainerRowText.DetailsName(Name, Id)}", "ContainersRowDetailsName"),
         ["ContainerDetailsReveal"] =
@@ -33,7 +37,8 @@ public sealed class LabelInNameContractTests
         ["VolumeDetailsReveal"] =
             ("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}", "VolumeDetailsRevealAccessibleName"),
         ["ImageDetailsReveal"] =
-            ("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}", "ImageDetailsRevealAccessibleName")
+            ("{x:Bind ViewModel.RevealAccessibleName, Mode=OneWay}", "ImageDetailsRevealAccessibleName"),
+        ["ImagePickerTryInSandbox"] = ("{x:Bind TrialName, Mode=OneWay}", "ImagePickerTrialName")
     };
     private static readonly Dictionary<string, string> resources =
         XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Localization", "Resources.resw"))

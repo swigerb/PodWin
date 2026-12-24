@@ -92,7 +92,9 @@
                         </StackPanel>
                         <StackPanel>
                             <TextBlock x:Uid="AboutNotesAgentHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />
-                            <TextBlock x:Uid="AboutNotesAgentBody" Style="{StaticResource PodWinCaptionStyle}" />
+                            <TextBlock x:Name="AgentNoteLegacy" x:Uid="AboutNotesAgentBody" Style="{StaticResource PodWinCaptionStyle}" />
+                            <TextBlock x:Name="AgentNoteDestinations" x:Uid="AboutNotesAgentBodyDestinations" Style="{StaticResource PodWinCaptionStyle}"
+                                       Visibility="Collapsed" />
                         </StackPanel>
                         <StackPanel>
                             <TextBlock x:Uid="AboutNotesComposeHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />

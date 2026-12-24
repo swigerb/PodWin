@@ -35,4 +35,31 @@ public sealed class ScrollRevealGuardTests
     [Fact]
     public void ARequestThatWasNotMeasuredDoesNotExcuseAMove() =>
         Assert.True(ScrollRevealGuard.IsForeignScroll(120, 0, double.NaN, false, false));
+
+    // A list that got shorter clamps the view of the page, and one that got longer can move it: the page changed, not the person.
+    [Theory]
+    [InlineData(1200, 1200, 500, 500, false)]
+    [InlineData(1200, 1200.4, 500, 500, false)]
+    [InlineData(1200, 1200.5, 500, 500, true)]
+    [InlineData(1200, 760, 500, 500, true)]
+    [InlineData(1200, 1480, 500, 500, true)]
+    [InlineData(1200, 1200, 500, 540, true)]
+    [InlineData(1200, 1200, 500, 499.6, false)]
+    [InlineData(double.NaN, 1200, 500, 500, false)]
+    public void ThePageChangedWhenItsContentOrItsViewportChangedSize(
+        double extentBefore, double extentNow, double viewportBefore, double viewportNow, bool expected) =>
+        Assert.Equal(expected, ScrollRevealGuard.PageChanged(extentBefore, extentNow, viewportBefore, viewportNow));
+
+    [Fact]
+    public void AViewThatWasClampedByAShorterPageIsNotTheScrollOfThePerson()
+    {
+        var left = 640.0;
+        var clamped = 310.0;
+
+        Assert.True(ScrollRevealGuard.IsForeignScroll(clamped, left, null, pageChanged: false, focusMoved: false));
+        Assert.False(ScrollRevealGuard.IsForeignScroll(
+            clamped, left, null, ScrollRevealGuard.PageChanged(1400, 1070, 500, 500), focusMoved: false));
+        Assert.True(ScrollRevealGuard.IsForeignScroll(
+            clamped, left, null, ScrollRevealGuard.PageChanged(1400, 1400, 500, 500), focusMoved: false));
+    }
 }

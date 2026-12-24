@@ -1156,7 +1156,8 @@ public sealed class MaintenanceWorkflowContractTests
             using var process = Process.Start(start) ?? throw new InvalidOperationException("powershell did not start.");
             var stdout = process.StandardOutput.ReadToEndAsync();
             var stderr = process.StandardError.ReadToEndAsync();
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(170));
+            // The step starts one fake for each scenario of its list, which takes minutes on a busy ARM64 runner.
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(300));
             try
             {
                 await process.WaitForExitAsync(timeout.Token);
@@ -1164,6 +1165,7 @@ public sealed class MaintenanceWorkflowContractTests
             catch (OperationCanceledException)
             {
                 process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync(CancellationToken.None);
                 throw;
             }
 

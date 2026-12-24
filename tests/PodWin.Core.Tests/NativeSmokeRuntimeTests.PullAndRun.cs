@@ -424,10 +424,11 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Empty(mentioned.Intersect(withoutElement));
     }
 
-    // The line is what its texts cover, as the picker journey reads it. A layout wait ends at the first read that has nothing wrong with
-    // it and does not ask for two reads that are the same, and one that never ends names the parts that are missing or wrong.
+    // The line is what its texts cover, as the picker journey reads it. A layout wait returns a read only when it is whole and its rectangles
+    // equal those of the read before it, which has to be whole too, and one that never ends names the parts that are missing, wrong or
+    // still moving.
     [Fact]
-    public void PullAndRunLayoutIsReadThroughTheTextsOfTheLineAndSaysWhatIsMissing()
+    public void PullAndRunLayoutIsReadThroughTheTextsOfTheLineAndStandsStillBetweenTwoWholeReads()
     {
         var code = PullAndRunCode();
         var measure = HarnessFunction(code, "Measure-PullAndRunLayout");
@@ -438,30 +439,167 @@ public sealed partial class NativeSmokeRuntimeTests
             Assert.Contains(button, measure, StringComparison.Ordinal);
         Assert.Contains("$missing.Add(", measure, StringComparison.Ordinal);
         Assert.Contains("Get-PullAndRunLayoutProblems $read $window.Current.BoundingRectangle", assert, StringComparison.Ordinal);
-        Assert.Contains("$seen.Problems -join '; '", assert, StringComparison.Ordinal);
+        Assert.Contains("Get-PullAndRunLayoutMoves $previous $read", assert, StringComparison.Ordinal);
+        Assert.Contains("$seen.Reason -join '; '", assert, StringComparison.Ordinal);
         Assert.Contains("PullAndRunLayoutFailed", assert, StringComparison.Ordinal);
         Assert.DoesNotContain("ImagePickerReview", code, StringComparison.Ordinal);
-        Assert.DoesNotContain("stand still", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("Wait-PullAndRunLayoutSettled", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("Get-PullAndRunLayoutRects", code, StringComparison.Ordinal);
+    }
+
+    // The buttons wrap and the body is laid out after them, so a layout that is right before it settles can pass a check that returns at the
+    // first whole read. The function of the journey runs against scripted reads: it returns the second of two whole reads that are the same, it
+    // goes on while a whole read differs from the one before, a read with a problem forgets the read before it, and a part that is missing or
+    // that keeps moving is named.
+    [Fact]
+    public async Task PullAndRunLayoutReturnsOnlyAWholeReadThatEqualsTheWholeReadBeforeIt()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-PullAndRunLayout", "Get-PullAndRunLayoutProblems", "Get-PullAndRunLayoutMoves", "Test-RectInside"], """
+            Add-Type -AssemblyName WindowsBase
+            $window = [pscustomobject] @{ Current = [pscustomobject] @{ BoundingRectangle = [System.Windows.Rect]::new(0, 0, 1200, 800) } }
+            function Box([double] $x, [double] $y, [double] $w, [double] $h) { [System.Windows.Rect]::new($x, $y, $w, $h) }
+            function Whole([double] $runWidth = 220) {
+                [pscustomobject] @{ Missing = @(); Offscreen = @(); Rects = [ordered] @{
+                    Card = (Box 100 100 700 600); Line = (Box 110 500 680 34)
+                    ImagePullAndRun = (Box 100 600 $runWidth 47); ImagePullStart = (Box 330 600 220 47); CloseButton = (Box 560 600 240 47) } }
+            }
+            function NoLine {
+                [pscustomobject] @{ Missing = @('the line above the buttons (a text of it on screen)'); Offscreen = @(); Rects = [ordered] @{
+                    Card = (Box 100 100 700 600)
+                    ImagePullAndRun = (Box 100 600 220 47); ImagePullStart = (Box 330 600 220 47); CloseButton = (Box 560 600 240 47) } }
+            }
+            function StartOffScreen { $measure = Whole; $measure.Offscreen = @('ImagePullStart'); $measure }
+            function Measure-PullAndRunLayout {
+                $script:reads++
+                $item = $script:plan[[Math]::Min($script:reads, $script:plan.Count) - 1]
+                & $item $script:reads
+            }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                for ($attempt = 0; $attempt -lt 10; $attempt++) { $result = & $Condition; if ($result) { return $result } }
+                throw 'Native UI assertion timed out.'
+            }
+            function Try-Layout([string] $Name, [scriptblock[]] $Plan) {
+                $script:reads = 0
+                $script:plan = $Plan
+                try { Assert-PullAndRunLayout 'test' *> $null; "RESULT $Name; passed; reads=$($script:reads)" }
+                catch { "RESULT $Name; failed; reads=$($script:reads); $($_.Exception.Message)" }
+            }
+            Try-Layout 'equal' @({ Whole 220 }, { Whole 220 })
+            Try-Layout 'settles' @({ Whole 220 }, { Whole 225 }, { Whole 225 })
+            Try-Layout 'forgets' @({ Whole }, { StartOffScreen }, { Whole }, { Whole })
+            Try-Layout 'moves' @({ param($n) Whole (200 + $n) })
+            Try-Layout 'missing' @({ NoLine })
+            """);
+
+        Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+        var results = run.Output.ReplaceLineEndings("\n").Split('\n').Where(line => line.StartsWith("RESULT ", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(5, results.Length);
+        Assert.Equal("RESULT equal; passed; reads=2", results[0]);
+        // The first whole read is not enough: the second one differs, and only the third equals it.
+        Assert.Equal("RESULT settles; passed; reads=3", results[1]);
+        // A read with a problem forgets the whole read before it, so the whole read after it needs one more to equal.
+        Assert.Equal("RESULT forgets; passed; reads=4", results[2]);
+        Assert.StartsWith("RESULT moves; failed; reads=10; The test dialog never had", results[3], StringComparison.Ordinal);
+        Assert.Contains("standing still: ImagePullAndRun moved from", results[3], StringComparison.Ordinal);
+        Assert.StartsWith("RESULT missing; failed; reads=10; The test dialog never had", results[4], StringComparison.Ordinal);
+        Assert.Contains("the line above the buttons (a text of it on screen) was not found", results[4], StringComparison.Ordinal);
+        var failures = run.Error.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(2, failures.Length);
+        Assert.All(failures, line => Assert.StartsWith("PullAndRunLayoutFailed; Label=test; ", line, StringComparison.Ordinal));
     }
 
     // Every banner is read for its title, its severity and each part of its message, and a banner that never has them all names the ones
-    // that it lacks. It is then brought into view by scrolling the page, as a person does to read it, and it is not asked to be on screen
-    // before that: the page may be scrolled at a large text size.
+    // that it lacks. The title has to be inside its scrolling area, and the journey does not scroll to it: the result of an operation
+    // brings itself into view, so a title that is not in view is a finding about the app, said with both rectangles.
     [Fact]
-    public void PullAndRunBannerIsReadForEveryPartScrolledIntoViewAndSaysWhatItLacks()
+    public void PullAndRunBannerIsReadForEveryPartAndItsTitleMustBeInViewWithoutTheJourneyScrolling()
     {
         var code = PullAndRunCode();
         var missing = HarnessFunction(code, "Get-PullAndRunBannerMissing");
+        var view = HarnessFunction(code, "Get-PullAndRunBannerViewProblem");
         var assert = HarnessFunction(code, "Assert-PullAndRunBanner");
 
         Assert.Contains("Test-ElementText $bar $Title", missing, StringComparison.Ordinal);
         Assert.Contains("Test-OutcomeSeverity $bar $Severity", missing, StringComparison.Ordinal);
         Assert.Contains("Test-PullAndRunBannerPart $bar $part", missing, StringComparison.Ordinal);
+        Assert.Contains("Get-ViewportChain $bar", missing, StringComparison.Ordinal);
+        Assert.Contains("Get-PullAndRunBannerViewProblem (Find-DescendantByExactName $bar $Title) $view $Title", missing, StringComparison.Ordinal);
+        Assert.Contains("Test-VisibleBounds $TitleElement $View", view, StringComparison.Ordinal);
         Assert.Contains("$seen.Missing -join '; '", assert, StringComparison.Ordinal);
         Assert.Contains("PullAndRunBannerFailed", assert, StringComparison.Ordinal);
-        Assert.Contains("Wait-InViewport { Find-DescendantByExactName (By-Id 'ImagesOutcome') $Title }", assert, StringComparison.Ordinal);
-        Assert.DoesNotContain("Test-VisibleBounds", assert, StringComparison.Ordinal);
-        Assert.DoesNotContain("Get-ViewportChain", assert, StringComparison.Ordinal);
+        Assert.Contains("Get-PullAndRunBannerMissing $Severity $Title $MessageParts $Label", assert, StringComparison.Ordinal);
+        // Nothing of the banner check scrolls or asks for the focus.
+        foreach (var scroll in new[]
+        {
+            "Wait-InViewport", "Scroll-ElementIntoView", "ScrollIntoView", "ScrollPattern", "SetScrollPercent", "ScrollVertical", "Show-Element", "SetFocus"
+        })
+            Assert.All(new[] { missing, view, assert }, body => Assert.DoesNotContain(scroll, body, StringComparison.Ordinal));
+    }
+
+    // The banner function of the journey runs against scripted reads, with every way to scroll replaced by one that fails. It passes when the
+    // title is inside its area at once, and when the page brings it there by itself between two reads. It never scrolls, and a title that
+    // is never inside its area is a failure that says so and gives both rectangles.
+    [Fact]
+    public async Task PullAndRunBannerWaitsForThePageToBringItsTitleIntoViewAndNeverScrollsToIt()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-PullAndRunBanner", "Get-PullAndRunBannerMissing", "Get-PullAndRunBannerViewProblem"], """
+            Add-Type -AssemblyName WindowsBase
+            $script:scrolls = 0
+            $script:reads = 0
+            $script:insideFrom = 1
+            function Wait-InViewport { $script:scrolls++; throw 'the journey scrolled' }
+            function Scroll-ElementIntoView { $script:scrolls++; throw 'the journey scrolled' }
+            function Show-Element { $script:scrolls++; throw 'the journey scrolled' }
+            function Test-UiElementUnavailable($Exception) { $false }
+            function Set-OutcomeSeen { }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                for ($attempt = 0; $attempt -lt 8; $attempt++) { $result = & $Condition; if ($result) { return $result } }
+                throw 'Native UI assertion timed out.'
+            }
+            $bar = [pscustomobject] @{ Name = 'bar' }
+            function By-Id([string] $Id) { if ($Id -ceq 'ImagesOutcome') { $bar } }
+            function Test-ElementText($element, [string] $text) { $true }
+            function Test-OutcomeSeverity($Bar, [string] $Severity) { $true }
+            function Test-PullAndRunBannerPart($Bar, [string] $Part) { $true }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Label = 'viewport chain') {
+                [pscustomobject] @{ Rect = [System.Windows.Rect]::new(0, 100, 1000, 500) }
+            }
+            function Find-DescendantByExactName($Root, [string] $Name) {
+                $script:reads++
+                $top = if ($script:reads -ge $script:insideFrom) { 150 } else { 700 }
+                [pscustomobject] @{ Current = [pscustomobject] @{
+                    IsOffscreen = $false; BoundingRectangle = [System.Windows.Rect]::new(10, $top, 400, 30) } }
+            }
+            function Test-VisibleBounds($Element, $View) {
+                -not $Element.Current.IsOffscreen -and $View.Contains($Element.Current.BoundingRectangle)
+            }
+            function Try-Banner([string] $Name, [int] $InsideFrom) {
+                $script:scrolls = 0
+                $script:reads = 0
+                $script:insideFrom = $InsideFrom
+                try {
+                    Assert-PullAndRunBanner 'Success' 'Image pulled' @('Inventory refreshed.') 'test' *> $null
+                    "RESULT $Name; passed; reads=$($script:reads); scrolls=$($script:scrolls)"
+                }
+                catch { "RESULT $Name; failed; reads=$($script:reads); scrolls=$($script:scrolls); $($_.Exception.Message)" }
+            }
+            Try-Banner 'inside' 1
+            Try-Banner 'by-itself' 3
+            Try-Banner 'never' 99
+            """);
+
+        Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+        var results = run.Output.ReplaceLineEndings("\n").Split('\n').Where(line => line.StartsWith("RESULT ", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(3, results.Length);
+        Assert.Equal("RESULT inside; passed; reads=1; scrolls=0", results[0]);
+        Assert.Equal("RESULT by-itself; passed; reads=3; scrolls=0", results[1]);
+        Assert.StartsWith("RESULT never; failed; reads=8; scrolls=0; The test banner never had all that it was asked for", results[2], StringComparison.Ordinal);
+        Assert.Contains("the title 'Image pulled' inside its scrolling area, which the page should have scrolled to by itself (the title is at ", results[2], StringComparison.Ordinal);
+        Assert.Contains(", the area is ", results[2], StringComparison.Ordinal);
+        var failure = Assert.Single(run.Error.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        Assert.StartsWith("PullAndRunBannerFailed; Label=test; Missing=the title 'Image pulled' inside its scrolling area", failure, StringComparison.Ordinal);
     }
 
     // A form that opens with a refusal in a group shows the message beside its field in the part of the form that scrolls, below the fields

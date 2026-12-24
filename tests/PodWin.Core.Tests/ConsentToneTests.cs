@@ -56,6 +56,8 @@ public sealed class ConsentToneTests
     [InlineData("SessionConsentText.DisconnectQuestion", ConsentTone.Informational)]
     [InlineData("SessionConsentText.ConnectOrSwitch", ConsentTone.Informational)]
     [InlineData("SessionConsentText.ExitWithShells", ConsentTone.Caution)]
+    [InlineData("RetainedSandboxBatchText.Review", ConsentTone.Caution)]
+    [InlineData("DiskCompactionText.Review", ConsentTone.Informational)]
     public void EveryConsentFactoryUsesTheExpectedTone(string factory, ConsentTone expected)
     {
         Assert.Equal(expected, Build(factory).Tone);
@@ -130,7 +132,9 @@ public sealed class ConsentToneTests
             }
         }
 
-        foreach (var operation in Enum.GetNames<SandboxOperation>())
+        // Release is the person's own action, which the review of a trial names, so no agent can ask for it: there is no agent
+        // consent factory for it, and AgentMcpText.Operation refuses it.
+        foreach (var operation in Enum.GetNames<SandboxOperation>().Where(name => name != nameof(SandboxOperation.Release)))
             names.Add($"Sandbox{operation}");
 
         return names;
@@ -148,6 +152,15 @@ public sealed class ConsentToneTests
         Assert.NotEqual(informational, caution);
         Assert.NotEqual(informational.GetHashCode(), caution.GetHashCode());
     }
+
+    private static RetainedSandboxStorageEntry RetainedSandbox() => new(
+        Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e"),
+        RetainedSandboxStorageState.Removable,
+        RetainedSandboxStorageIssue.None,
+        [new RetainedSandboxStorageObject(
+            "owner-v2.json", false, 1, 2, 1024,
+            new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero))],
+        null);
 
     private static ConsentContent Build(string factory)
     {
@@ -175,17 +188,13 @@ public sealed class ConsentToneTests
             "RestartOwned" => DistributionConsentText.DirectRestart(strings, "1.2.3", session),
             "DirectStartup" => DistributionConsentText.DirectStartup(strings, @"""C:\PodWin.exe"" --startup"),
             "StoreStartup" => DistributionConsentText.StoreStartup(strings),
-            "RetainedRemoval" => RetainedSandboxStorageText.Consent(
-                strings,
-                PodWinChannelCapabilities.Direct,
-                new RetainedSandboxStorageEntry(
-                    Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e"),
-                    RetainedSandboxStorageState.Removable,
-                    RetainedSandboxStorageIssue.None,
-                    [new RetainedSandboxStorageObject(
-                        "owner-v2.json", false, 1, 2, 1024,
-                        new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero))],
-                    null)),
+            "RetainedRemoval" => RetainedSandboxStorageText.Consent(strings, PodWinChannelCapabilities.Direct, RetainedSandbox()),
+            "RetainedSandboxBatchText.Review" => RetainedSandboxBatchText.Review(
+                strings, PodWinChannelCapabilities.Direct, [RetainedSandbox()]),
+            "DiskCompactionText.Review" => DiskCompactionText.Review(
+                strings, PodWinChannelCapabilities.Direct,
+                new DiskCompactionDisk(
+                    new DiskCompactionTarget(DiskCompactionTargetKind.Session), @"C:\alpha\storage.vhdx", 1, 2, 1024, null, "alpha-7")),
             "Switch" => SessionConsentText.Switch(strings, session, new RuntimeSession(71, "other")),
             "CheckAndConnect" => SessionConsentText.CheckAndConnect(strings, session),
             "SwitchToPodWinSession" => SessionConsentText.SwitchToPodWinSession(

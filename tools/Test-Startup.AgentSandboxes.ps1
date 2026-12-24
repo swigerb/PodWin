@@ -209,6 +209,13 @@ function Assert-AgentSandboxesJourney {
         }
 
         foreach ($sandbox in $expectedSandboxes) {
+            # The network row and the list of destinations belong to destinations that are not available yet. With the switch off
+            # a card has neither, so the page is the one that people have.
+            foreach ($networkId in "AgentSandboxNetwork_$($sandbox.MachineId)", "AgentSandboxDestinations_$($sandbox.MachineId)") {
+                if (By-Id $networkId) {
+                    throw "The populated Agent Sandboxes page showed '$networkId' while approved destinations are off."
+                }
+            }
             $copySandboxId = "AgentSandboxCopyId_$($sandbox.MachineId)"
             $copyContainerId = "AgentSandboxCopyContainerId_$($sandbox.MachineId)"
             $killId = "AgentSandboxKill_$($sandbox.MachineId)"
@@ -665,6 +672,7 @@ function Assert-RetainedStorageJourney {
     Assert-Calls 0 $partialTrace
     Write-Host 'PASS: retained B reported verified 512 KB removed, 4.00 KB remaining, and stayed Partially removed.'
     Write-Host "PASS: retained storage finished with the exact fake dispatch and no other runtime trace: $partialTrace"
+    Assert-RetainedBatchJourney $partialTrace
 }
 
 function Get-AgentOperationCount {
@@ -696,7 +704,8 @@ function Scroll-ConsentTextWithWheel([string] $Label) {
     if (-not $scroll) { return }
     $x = [int] ($scroll.Bounds.Left + $scroll.Bounds.Width / 2)
     $y = [int] ($scroll.Bounds.Top + $scroll.Bounds.Height / 2)
-    for ($notch = 0; $notch -lt 60 -and $scroll.Pattern.Current.VerticalScrollPercent -lt 99; $notch++) {
+    # A dialog that keeps its primary action off until the text was read needs the very end in view, so go on to the end.
+    for ($notch = 0; $notch -lt 60 -and $scroll.Pattern.Current.VerticalScrollPercent -lt 99.9; $notch++) {
         Invoke-PointerWheel $x $y -1
     }
     if ($scroll.Pattern.Current.VerticalScrollPercent -lt 99) {
@@ -748,13 +757,147 @@ function Get-ConsentPrimaryFacts([string] $Title) {
     }
 }
 
+# A Create dialog that lists hosts keeps its primary button off until the end of its text was in view. The hint above the list
+# says why. When the text fits there is nothing to read, so the button is on at once and there is no hint. A dialog that is
+# known to be longer than the window (at the smallest window) must be gated: -RequireGated does not accept the branch that fits.
+function Wait-ConsentReadGate([string] $Label, [string] $Primary, [switch] $RequireGated) {
+    $hint = (Get-ResourceValue 'ConsentReadToEndHint') -f $Primary
+    $state = Wait-ForUi {
+        $button = By-Id 'PrimaryButton'
+        if (-not $button) { return }
+        $shown = By-Id 'ConsentReadToEnd'
+        if (Get-ConsentScroll) {
+            if (-not $button.Current.IsEnabled -and $shown -and $shown.Current.Name -ceq $hint) { return 'gated' }
+        }
+        elseif ($button.Current.IsEnabled -and -not $shown) { return 'fits' }
+    } "$Label read-to-end state"
+    if ($RequireGated -and $state -cne 'gated') {
+        throw "$Label fit without scrolling at the smallest window, so its read-to-end gate was never shown. The gated branch is required there."
+    }
+    $state
+}
+
+# One wheel notch that does not reach the end of the text changes nothing: the primary action stays off and the hint stays.
+function Assert-ConsentGateHoldsAfterOneNotch([string] $Label, [string] $Primary) {
+    $scroll = Get-ConsentScroll
+    if (-not $scroll) { return }
+    $x = [int] ($scroll.Bounds.Left + $scroll.Bounds.Width / 2)
+    $y = [int] ($scroll.Bounds.Top + $scroll.Bounds.Height / 2)
+    Invoke-PointerWheel $x $y -1
+    Start-Sleep -Milliseconds 400
+    $percent = $scroll.Pattern.Current.VerticalScrollPercent
+    if ($percent -ge 99) {
+        Write-Host "NOTE: $Label reached its end with one wheel notch ($percent percent), so the middle of the text cannot be checked."
+        return
+    }
+    $button = Wait-ForUi { By-Id 'PrimaryButton' } "$Label primary action after one wheel notch"
+    $hint = By-Id 'ConsentReadToEnd'
+    $expectedHint = (Get-ResourceValue 'ConsentReadToEndHint') -f $Primary
+    if ($button.Current.IsEnabled -or -not $hint -or $hint.Current.Name -cne $expectedHint) {
+        $hintName = if ($hint) { $hint.Current.Name } else { '<missing>' }
+        [Console]::Error.WriteLine(
+            "ConsentGateMiddleFailed; Title=$Label; Percent=$percent; PrimaryEnabled=$($button.Current.IsEnabled); Hint=$hintName")
+        throw "$Label turned its primary action on or lost its hint before the end of the text was in view."
+    }
+    Write-Host "PASS: $Label kept its primary action off and its hint after one wheel notch ($percent percent of the text)."
+}
+
+function Assert-ConsentReadGateOpen([string] $Label, [string] $State, [string] $Primary) {
+    $done = (Get-ResourceValue 'ConsentReadToEndDone') -f $Primary
+    $null = Wait-ForUi {
+        $button = By-Id 'PrimaryButton'
+        if (-not $button -or -not $button.Current.IsEnabled) { return }
+        $shown = By-Id 'ConsentReadToEnd'
+        if ($State -ceq 'gated') {
+            if ($shown -and $shown.Current.Name -ceq $done) { return $true }
+        }
+        elseif (-not $shown) { return $true }
+    } "$Label primary action to turn on after the text was read to its end"
+    if ($State -ceq 'gated') { Assert-ConsentTextEndInView $Label }
+}
+
+# The primary action turns on only when the end of the text was in view, so the last paragraph is in view when it does.
+function Assert-ConsentTextEndInView([string] $Label) {
+    $explanation = Wait-ForUi { By-Id 'ConsentExplanation' } "$Label explanation"
+    $chain = Get-ViewportChain $explanation { By-Id 'ConsentExplanation' } "$Label explanation"
+    $bounds = $chain.Element.Current.BoundingRectangle
+    if ($chain.Element.Current.IsOffscreen -or $bounds.Bottom -gt $chain.Rect.Bottom + 1) {
+        [Console]::Error.WriteLine("ConsentEndNotInView; Title=$Label; Bounds=$bounds; Viewport=$($chain.Rect)")
+        throw "$Label turned its primary action on before its last text was in view."
+    }
+}
+
+# At the smallest window everything that a person has to read or press is inside the dialog: the hint, the heading and every
+# host of the list, the note when there is one, and both buttons. A theme name measures the background of the dialog too.
+function Assert-ConsentDialogContained([string] $Label, [string] $Theme = '') {
+    $ids = [System.Collections.Generic.List[string]]::new()
+    foreach ($id in 'ConsentReadToEnd', 'ConsentHostsHeading') {
+        if (By-Id $id) { $ids.Add($id) }
+    }
+    for ($index = 0; (By-Id "ConsentHost$index"); $index++) { $ids.Add("ConsentHost$index") }
+    if (By-Id 'ConsentHostsNote') { $ids.Add('ConsentHostsNote') }
+    $geometry = @{ Ids = $ids.ToArray(); Buttons = @('PrimaryButton', 'CloseButton'); CheckTheme = [bool] $Theme }
+    Assert-DialogGeometry $Label $(if ($Theme) { $Theme } else { 'default' }) @geometry
+}
+
+# The requested hosts come first, each with words (and an icon that has no name of its own), in the order of the request.
+function Assert-ConsentHostList([string] $Label, [object[]] $Hosts) {
+    $heading = Wait-ForUi { By-Id 'ConsentHostsHeading' } "$Label destinations heading"
+    if ($heading.Current.Name -cne (Get-ResourceValue 'AgentSandboxHostsHeading')) {
+        throw "$Label destinations heading was '$($heading.Current.Name)'."
+    }
+    $notAllowed = $false
+    if ($Hosts.Count -eq 0) {
+        $none = Wait-ForUi { By-Id 'ConsentHostsNone' } "$Label no-network text"
+        if ($none.Current.Name -cne (Get-ResourceValue 'AgentSandboxHostsNone')) {
+            throw "$Label no-network text was '$($none.Current.Name)'."
+        }
+    }
+    for ($index = 0; $index -lt $Hosts.Count; $index++) {
+        $mark = Get-ResourceValue $(if ($Hosts[$index].Allowed) { 'AgentSandboxHostAllowed' } else { 'AgentSandboxHostNotAllowed' })
+        if (-not $Hosts[$index].Allowed) { $notAllowed = $true }
+        $expectedName = (Get-ResourceValue 'AgentSandboxHostRowName') -f $Hosts[$index].Host, $mark
+        $row = Wait-ForUi { By-Id "ConsentHost$index" } "$Label destination $index"
+        if ($row.Current.Name -cne $expectedName) {
+            [Console]::Error.WriteLine(
+                "AgentOperationConsentHostsFailed; Title=$Label; Row=$index; Expected=$expectedName; Actual=$($row.Current.Name)")
+            throw "$Label destination $index did not read '$expectedName'."
+        }
+    }
+    if (By-Id "ConsentHost$($Hosts.Count)") { throw "$Label listed more destinations than were requested." }
+    $note = By-Id 'ConsentHostsNote'
+    if ($notAllowed) {
+        if (-not $note -or $note.Current.Name -cne (Get-ResourceValue 'AgentSandboxHostsNotAllowedNote')) {
+            throw "$Label did not say that the sandbox starts without the hosts that are not allowed."
+        }
+    }
+    elseif ($note) { throw "$Label said that hosts are not allowed although every requested host is allowed." }
+    if (By-Id 'ConsentFieldLabel8') { throw "$Label showed more fields than the destinations layout has." }
+}
+
+# Hosts is $null for the 1.6.0 layout, an empty array for a request without hosts, and one entry per requested host otherwise.
+# RequireGated says that the text must be longer than the window (the smallest window), ReadGatedWithKeyboard reads a gated text
+# with Tab and End instead of the wheel and leaves the focus on the text, so that the caller's Enter shows that Cancel is the
+# default. A theme name has the dialog measured in that theme.
 function Assert-AgentOperationDialog(
     [string] $Title, [string] $Id, [string] $ContainerId, [string] $Primary,
-    [string] $Command = '', [switch] $ReadWithKeyboard, [string] $Consequence = '') {
+    [string] $Command = '', [switch] $ReadWithKeyboard, [string] $Consequence = '', [object[]] $Hosts = $null,
+    [switch] $RequireGated, [switch] $ReadGatedWithKeyboard, [string] $Theme = '') {
     $null = Wait-ForUi { Visible-Name $Title } "$Title consent"
     Assert-ConsentFocusedId 'CloseButton' "$Title Close button before scrolling consent"
-    Scroll-ConsentTextWithWheel "$Title consent"
-    Assert-ConsentFocusedId 'CloseButton' "$Title Close button after scrolling consent"
+    $listsHosts = $null -ne $Hosts
+    $gate = if ($listsHosts -and $Hosts.Count -gt 0) { Wait-ConsentReadGate $Title $Primary -RequireGated:$RequireGated } else { '' }
+    if ($gate -ceq 'gated') { Assert-ConsentGateHoldsAfterOneNotch "$Title consent" $Primary }
+    $keyboardRead = $gate -ceq 'gated' -and $ReadGatedWithKeyboard
+    if ($keyboardRead) {
+        Read-ConsentTextWithKeyboard "$Title consent"
+    }
+    else {
+        Scroll-ConsentTextWithWheel "$Title consent"
+        Assert-ConsentFocusedId 'CloseButton' "$Title Close button after scrolling consent"
+    }
+    if ($gate) { Assert-ConsentReadGateOpen $Title $gate $Primary }
+    if ($listsHosts) { Assert-ConsentHostList $Title $Hosts }
     $resources = (Get-ResourceValue 'AgentSandboxValueResources') -f `
         '2', (Get-ResourceValue 'ConsentFieldCpus'), ((Get-ResourceValue 'ConsentValueMemory') -f '1024')
     $allowedHost = (Get-ResourceValue 'AgentSandboxValueAllowedHost') -f 'api.github.com'
@@ -767,8 +910,11 @@ function Assert-AgentOperationDialog(
         $Id,
         $ContainerId,
         'ubuntu:24.04',
-        $resources,
-        $allowedHost,
+        $resources
+    )
+    # The destinations layout lists the hosts first and has no field for them.
+    if (-not $listsHosts) { $expected += $allowedHost }
+    $expected += @(
         $timeouts,
         $output,
         (Get-ResourceValue 'AgentSandboxTokenBudgetDisabled')
@@ -810,12 +956,39 @@ function Assert-AgentOperationDialog(
     if ([string] $closeButton.Current.HelpText) {
         throw "$Title described Cancel as '$($closeButton.Current.HelpText)'. The action tag belongs only to the primary action."
     }
-    Assert-ConsentFocusedId 'CloseButton' "$Title Close button to receive default focus"
+    # After a read with the keyboard the focus is on the text. The caller's Enter then shows that Cancel is the default.
+    if (-not $keyboardRead) { Assert-ConsentFocusedId 'CloseButton' "$Title Close button to receive default focus" }
     if (-not $closeButton.Current.IsEnabled) {
         throw "$Title Cancel is not enabled."
     }
     Write-Host "PASS: $Title showed the exact synthetic sandbox summary and focused the Cancel default."
+    # UI Automation focuses what it scrolls, so the dialog that was read with the keyboard is not measured: its Enter has to show
+    # that Cancel is the default. A dialog is measured when a theme is named, which the journey does for the same request in
+    # Light and in Dark.
+    if ($gate -ceq 'gated' -and $Theme) { Assert-ConsentDialogContained $Title $Theme }
     if ($ReadWithKeyboard) { Read-ConsentTextWithKeyboard "$Title consent" }
+}
+
+# The Create dialog that ships while the switch is off lists no destinations: the hosts are one field, the primary action is on
+# at once, and the explanation says that the container has networking disabled. It is the dialog that people have, so it is
+# checked in the real UI beside the destinations layout.
+function Assert-LegacyCreateDialogLayout([string] $Title) {
+    foreach ($id in 'ConsentHostsHeading', 'ConsentHostsNote', 'ConsentHostsNone', 'ConsentHost0', 'ConsentReadToEnd') {
+        if (By-Id $id) { throw "$Title showed '$id', which belongs to the destinations layout, in the layout that ships." }
+    }
+    $capability = Get-ResourceValue 'AgentSandboxesCapability'
+    $note = ((Get-ResourceValue 'AgentSandboxAuthorizeCreateNote') -f $capability) + ' ' +
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreateNetworkNote')
+    $expected = (Get-ResourceValue 'AgentSandboxAuthorizeExplanation') -f $note
+    $explanation = Wait-ForUi { By-Id 'ConsentExplanation' } "$Title explanation"
+    if ($explanation.Current.Name -cne $expected) {
+        [Console]::Error.WriteLine(
+            "AgentOperationConsentLegacyExplanationFailed; Title=$Title; Expected=$expected; Actual=$($explanation.Current.Name)")
+        throw "$Title explanation was not the text that ships, which says that the container has networking disabled."
+    }
+    $primary = Wait-ForUi { By-Id 'PrimaryButton' } "$Title primary action"
+    if (-not $primary.Current.IsEnabled) { throw "$Title primary action was off in the layout that ships, which has no text to read to the end." }
+    Write-Host "PASS: $Title kept the layout that ships: its hosts in one field, no list of destinations, the primary action on at once, and the text that says that networking is disabled."
 }
 
 function Assert-AgentOperationConsentJourney {
@@ -825,9 +998,19 @@ function Assert-AgentOperationConsentJourney {
     $existingId = '95a95a95-0000-0000-0000-000000000002'
     $containerId = [string]::new([char] 'd', 64)
     $argv = '["/usr/bin/printf","%s","native-smoke-execute"]'
+    # The scenario asks for the three dialogs that ship while the switch is off first (a Create with its hosts in one field,
+    # Execute and Destroy), then, with destinations available, a mixed request, the same mixed request again in Light and in Dark
+    # (this journey chooses each theme before it is asked), a request for a host that is not allowed, a request without hosts,
+    # and last the allowed request that this journey accepts. The destinations Create dialogs list their hosts first. The window
+    # is at its smallest, so the mixed request is longer than the window and its primary action starts off.
+    $allowedRequest = @(@{ Host = 'api.github.com'; Allowed = $true })
+    $notAllowedRequest = @(@{ Host = 'internal.example.com'; Allowed = $false })
+    $mixedRequest = @($allowedRequest[0], $notAllowedRequest[0])
+    $createTitle = Get-ResourceValue 'AgentSandboxAuthorizeCreateTitle'
     Assert-AgentOperationDialog `
-        (Get-ResourceValue 'AgentSandboxAuthorizeCreateTitle') $createId 'not created' `
+        $createTitle $createId 'not created' `
         (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary')
+    Assert-LegacyCreateDialogLayout $createTitle
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
 
     Assert-AgentOperationDialog `
@@ -841,9 +1024,36 @@ function Assert-AgentOperationConsentJourney {
         -Consequence (Get-ResourceValue 'AgentSandboxDestroyTag')
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
 
+    # The first mixed request is read with the keyboard (Tab to the text, then End): that turns the primary action on, and the
+    # Enter that follows cancels because Cancel is the default.
     Assert-AgentOperationDialog `
-        (Get-ResourceValue 'AgentSandboxAuthorizeCreateTitle') $createId 'not created' `
-        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary')
+        $createTitle $createId 'not created' `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts $mixedRequest -RequireGated -ReadGatedWithKeyboard
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+
+    foreach ($theme in 'Light', 'Dark') {
+        Set-DialogAppearance $theme
+        Assert-AgentOperationDialog `
+            $createTitle $createId 'not created' `
+            (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts $mixedRequest -RequireGated -Theme $theme
+        # The measurement scrolls the text, and UI Automation focuses what it scrolls, so Cancel is pressed here. Its default
+        # focus was asserted before the measurement.
+        Invoke-Button 'CloseButton'
+    }
+
+    Assert-AgentOperationDialog `
+        $createTitle $createId 'not created' `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts $notAllowedRequest
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+
+    Assert-AgentOperationDialog `
+        $createTitle $createId 'not created' `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts @()
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+
+    Assert-AgentOperationDialog `
+        $createTitle $createId 'not created' `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts $allowedRequest
     if ((Get-AgentOperationCount) -ne 0) {
         throw 'A canceled synthetic agent operation was recorded.'
     }

@@ -13,8 +13,14 @@ public enum HumanSandboxTrialSlotHolder
     TrialRunning,
 
     /// <summary>
-    /// The sandbox of the last trial of this launch in any other state: stopping, stopped or unknown. Nothing ends that by
-    /// itself. The slot stays held until PodWin lets the sandbox go, and waiting does not help.
+    /// The sandbox of the last trial of this launch, and it is stopping or stopped. Nothing ends that by itself, but a person can
+    /// agree to let go of it first: the next review names it, and a confirmed review releases it.
+    /// </summary>
+    TrialStopped,
+
+    /// <summary>
+    /// The sandbox of the last trial of this launch in any other state, such as unknown. PodWin can't tell that it stopped, so it
+    /// does not let go of it. The slot stays held until PodWin closes, and waiting does not help.
     /// </summary>
     TrialEnded,
 
@@ -39,6 +45,8 @@ public static class HumanSandboxTrialSlot
             return HumanSandboxTrialSlotHolder.Other;
         return listed.Any(item => item.State == SandboxState.Running)
             ? HumanSandboxTrialSlotHolder.TrialRunning
-            : HumanSandboxTrialSlotHolder.TrialEnded;
+            : listed.All(item => item.State is SandboxState.Stopping or SandboxState.Stopped)
+                ? HumanSandboxTrialSlotHolder.TrialStopped
+                : HumanSandboxTrialSlotHolder.TrialEnded;
     }
 }

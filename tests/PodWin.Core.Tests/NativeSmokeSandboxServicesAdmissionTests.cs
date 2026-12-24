@@ -311,6 +311,61 @@ public sealed class NativeSmokeSandboxServicesAdmissionTests
         Assert.DoesNotContain(await services.ListAsync(CancellationToken.None), item => item.Id == created.Id);
     }
 
+    // Like the manager: a person lets go of the stopped sandbox of their trial and nothing is deleted. A sandbox that runs, an
+    // approval of another operation or of another sandbox, and an agent's sandbox are refused and consume nothing. No agent
+    // authorizer is asked: the release is the person's own action.
+    [Fact]
+    public async Task HumanReleaseFreesTheSlotOfAStoppedSandboxAndRefusesAnythingElse()
+    {
+        var services = Services(operationConsent: true, out _, out var authorizer);
+        var human = (ISandboxUserOperations)services;
+        var created = await human.CreateAsync(CreateApproval(), CancellationToken.None);
+        var whileRunning = SandboxUserApproval.ForRelease(TrialConfig(), created.Id);
+
+        await Assert.ThrowsAsync<SandboxBusyException>(() => human.ReleaseAsync(whileRunning, CancellationToken.None));
+        Assert.False(whileRunning.IsConsumed);
+
+        await services.KillAsync(created.Id, CancellationToken.None);
+        var askedBeforeRelease = authorizer.Calls;
+        var otherSandbox = SandboxUserApproval.ForRelease(TrialConfig(), Guid.NewGuid());
+        var otherOperation = SandboxUserApproval.ForDestroy(TrialConfig(), created.Id);
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
+            human.ReleaseAsync(otherSandbox, CancellationToken.None));
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
+            human.ReleaseAsync(otherOperation, CancellationToken.None));
+        Assert.False(otherSandbox.IsConsumed);
+        Assert.False(otherOperation.IsConsumed);
+        Assert.Contains(await services.ListAsync(CancellationToken.None), item => item.Id == created.Id);
+
+        var release = SandboxUserApproval.ForRelease(TrialConfig(), created.Id);
+        await human.ReleaseAsync(release, CancellationToken.None);
+
+        Assert.True(release.IsConsumed);
+        Assert.DoesNotContain(await services.ListAsync(CancellationToken.None), item => item.Id == created.Id);
+        Assert.Equal(askedBeforeRelease, authorizer.Calls);
+        // The approval is spent, and there is nothing left to let go of.
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
+            human.ReleaseAsync(SandboxUserApproval.ForRelease(TrialConfig(), created.Id), CancellationToken.None));
+        var next = await human.CreateAsync(CreateApproval(), CancellationToken.None);
+        Assert.NotEqual(created.Id, next.Id);
+    }
+
+    [Fact]
+    public async Task HumanReleaseNeverFreesTheSlotOfAnAgent()
+    {
+        var services = Services(operationConsent: true, out _, out _);
+        var human = (ISandboxUserOperations)services;
+        await services.CreateAsync(NativeSmokeRuntime.AgentOperationConfig, CancellationToken.None);
+        var approval = SandboxUserApproval.ForRelease(TrialConfig(), NativeSmokeRuntime.AgentOperationCreateId);
+
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
+            human.ReleaseAsync(approval, CancellationToken.None));
+
+        Assert.False(approval.IsConsumed);
+        await Assert.ThrowsAsync<SandboxBusyException>(() =>
+            human.CreateAsync(CreateApproval(), CancellationToken.None));
+    }
+
     [Fact]
     public async Task HumanAndAgentRoutesShareSlotButKeepSeparateAuthorization()
     {

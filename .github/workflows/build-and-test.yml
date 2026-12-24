@@ -338,7 +338,7 @@ jobs:
         # -MinimumSize (130 s), -ImagePull -PseudoLocale (95 s), -Volumes -MinimumSize (155 s) and -Volumes -PseudoLocale
         # (155 s). Left out for the same reason, with guesses for the seconds because they are red in that run after
         # 19 s: -ManagedPolicy (about 50 s) and -ManagedPolicy -MinimumSize (about 60 s). Left out for the same reason,
-        # with guesses for the seconds because they were not on dev when this was written:
+        # with guesses for the seconds because no hosted run has timed them (the first four are not on dev yet):
         # -ContainerCopy (about 60 s), -ContainerCopy -Language fr-FR (about 60 s), -ImageTag (about 35 s),
         # -ImageTag -MinimumSize (about 35 s) and -StorageInsights (about 40 s). Together they add about 1,330 s, which
         # would put this step at about 2,680 s, above its 1,500 s limit. Measure again when the journeys that are red
