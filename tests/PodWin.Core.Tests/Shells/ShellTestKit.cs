@@ -104,6 +104,9 @@ internal sealed class ManualTimeProvider : TimeProvider
 
 internal static class ShellTestData
 {
+    /// <summary>The broker's own sentences are chosen by language. Tests that compare them say which language they mean.</summary>
+    public static readonly System.Globalization.CultureInfo English = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+
     public const string UserSid = "S-1-5-21-1111111111-2222222222-3333333333-1001";
     public const string OtherUserSid = "S-1-5-21-1111111111-2222222222-3333333333-1002";
     public const string PackageFamily = "MightyB.PodWin_d0y5j9g26c5nc";

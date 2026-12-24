@@ -61,4 +61,28 @@ public sealed class DialogFirstFocusTests
 
         Assert.False(focus.TakeHandOn(isProgrammatic: true, fromInsideFirstControl: false));
     }
+
+    // The dialog opens before the session runs: From and the filter box are hidden, and the dialog's own first focus goes elsewhere.
+    // Nothing was handed on, so the first move to From after the session starts would be handed on and land in the filter box, though
+    // a screen reader or UI Automation asked for From.
+    [Fact]
+    public void ADialogThatOpensWithoutAControlToStartInHandsNothingOnWhenFromShowsLater()
+    {
+        var focus = new DialogFirstFocus();
+
+        focus.Opened(hasControlToStartIn: false);
+
+        Assert.False(focus.TakeHandOn(isProgrammatic: true, fromInsideFirstControl: false));
+    }
+
+    [Fact]
+    public void ADialogThatOpensWithAControlToStartInStillHandsItsFirstFocusOn()
+    {
+        var focus = new DialogFirstFocus();
+
+        focus.Opened(hasControlToStartIn: true);
+
+        Assert.True(focus.TakeHandOn(isProgrammatic: true, fromInsideFirstControl: false));
+        Assert.False(focus.TakeHandOn(isProgrammatic: true, fromInsideFirstControl: false));
+    }
 }

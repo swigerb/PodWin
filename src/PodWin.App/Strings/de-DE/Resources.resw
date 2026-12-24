@@ -6460,6 +6460,108 @@ Ports: {5}</value>
   <data name="WslcFailureRegistryBlocked" xml:space="preserve">
     <value>Ihre Organisation lässt keine Images aus dieser Registrierung zu. Verwenden Sie eine zugelassene Registrierung, oder wenden Sie sich an Ihren Administrator.</value>
   </data>
+  <data name="ManagedPolicyHeading" xml:space="preserve">
+    <value>Von Ihrer Organisation verwaltet</value>
+  </data>
+  <data name="ManagedPolicyCaption" xml:space="preserve">
+    <value>Ihre Organisation legt diese WSL-Richtlinien fest. PodWin liest sie, wenn diese Seite geöffnet wird, wenn Sie „Aktualisieren“ wählen, wenn Sie „Image abrufen“ öffnen und wenn PodWin nach Sitzungen sucht. PodWin ändert sie nie.</value>
+  </data>
+  <data name="ManagedPolicyContainersLabel" xml:space="preserve">
+    <value>WSL-Container</value>
+  </data>
+  <data name="ManagedPolicyPrivilegedLabel" xml:space="preserve">
+    <value>Privilegierte Container</value>
+  </data>
+  <data name="ManagedPolicyRegistriesLabel" xml:space="preserve">
+    <value>Zugelassene Registrierungen</value>
+  </data>
+  <data name="ManagedPolicyStateAllowed" xml:space="preserve">
+    <value>Zugelassen</value>
+  </data>
+  <data name="ManagedPolicyStateBlocked" xml:space="preserve">
+    <value>Blockiert</value>
+  </data>
+  <data name="ManagedPolicyStateNotConfigured" xml:space="preserve">
+    <value>Nicht konfiguriert</value>
+  </data>
+  <data name="ManagedPolicyStateCouldNotRead" xml:space="preserve">
+    <value>Nicht lesbar</value>
+  </data>
+  <data name="ManagedPolicyContainersBlocked" xml:space="preserve">
+    <value>Ihre Organisation hat WSL-Container deaktiviert. Wenden Sie sich an Ihren Administrator, wenn Sie sie benötigen.</value>
+  </data>
+  <data name="ManagedPolicyContainersNotConfigured" xml:space="preserve">
+    <value>Es ist keine Regel festgelegt, daher lässt WSL Container zu.</value>
+  </data>
+  <data name="ManagedPolicyPrivilegedNote" xml:space="preserve">
+    <value>PodWin startet nie privilegierte Container.</value>
+  </data>
+  <data name="ManagedPolicyRegistriesNotConfigured" xml:space="preserve">
+    <value>Es ist keine Liste festgelegt, daher lädt WSL Images aus jeder Registrierung.</value>
+  </data>
+  <data name="ManagedPolicyRegistriesAllowedOne" xml:space="preserve">
+    <value>WSL lädt Images nur aus dieser Registrierung.</value>
+  </data>
+  <data name="ManagedPolicyRegistriesAllowedMany" xml:space="preserve">
+    <value>WSL lädt Images nur aus diesen {0} Registrierungen.</value>
+  </data>
+  <data name="ManagedPolicyCouldNotRead" xml:space="preserve">
+    <value>PodWin konnte diese Richtlinie nicht lesen. WSLc entscheidet, was geschieht.</value>
+  </data>
+  <data name="ManagedPolicyReasonAccessDenied" xml:space="preserve">
+    <value>Windows hat den Zugriff verweigert.</value>
+  </data>
+  <data name="ManagedPolicyReasonWrongType" xml:space="preserve">
+    <value>Der Wert hat den falschen Typ.</value>
+  </data>
+  <data name="ManagedPolicyReasonInvalidValue" xml:space="preserve">
+    <value>Der Wert ist weder 0 noch 1.</value>
+  </data>
+  <data name="ManagedPolicyReasonFailed" xml:space="preserve">
+    <value>Windows konnte sie nicht lesen.</value>
+  </data>
+  <data name="ManagedPolicyRowName" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="ManagedPolicyRowNameDetail" xml:space="preserve">
+    <value>{0}: {1}. {2}</value>
+  </data>
+  <data name="ManagedPolicyRefresh" xml:space="preserve">
+    <value>Aktualisieren</value>
+  </data>
+  <data name="ManagedPolicyRefreshName" xml:space="preserve">
+    <value>Richtlinie der Organisation aktualisieren</value>
+  </data>
+  <data name="ManagedPolicyCopyList" xml:space="preserve">
+    <value>Liste kopieren</value>
+  </data>
+  <data name="ManagedPolicyCopyListName" xml:space="preserve">
+    <value>Liste kopieren: zugelassene Registrierungen</value>
+  </data>
+  <data name="ManagedPolicyCopied" xml:space="preserve">
+    <value>Die Liste der zugelassenen Registrierungen wurde kopiert.</value>
+  </data>
+  <data name="ManagedPolicyCopyFailed" xml:space="preserve">
+    <value>Die Liste konnte nicht kopiert werden.</value>
+  </data>
+  <data name="ManagedPolicyRead" xml:space="preserve">
+    <value>Zuletzt gelesen: {0}.</value>
+  </data>
+  <data name="ManagedSetupContainersBlocked" xml:space="preserve">
+    <value>Ihre Organisation hat WSL-Container auf diesem PC deaktiviert (Richtlinie „WSL-Container zulassen“). PodWin kann keine Sitzung erstellen. Wenden Sie sich an Ihren Administrator, und wählen Sie dann Nochmals prüfen.</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyContainers" xml:space="preserve">
+    <value>Richtlinie für WSL-Container</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyPrivileged" xml:space="preserve">
+    <value>Richtlinie für privilegierte Container</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyRegistries" xml:space="preserve">
+    <value>Richtlinie für die Zulassungsliste der Registrierungen</value>
+  </data>
+  <data name="EnvironmentDiagnosticsPolicyConfigured" xml:space="preserve">
+    <value>Konfiguriert</value>
+  </data>
   <data name="AgentSandboxSettingsScopeHeader.Text" xml:space="preserve">
     <value>Listener und Netzwerk</value>
   </data>
@@ -7288,7 +7390,9 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>Wählen Sie ein abrufbares Repository-Tag oder einen Repository-Digest eines Images aus. Eine lokale Image-ID ist keine Abrufreferenz.</value></data>
   <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>Der Sandbox-Testlauf wurde abgebrochen. Es wurde nichts erstellt oder ausgeführt.</value></data>
   <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>Ein anderer Sandbox-Vorgang oder eine Bereinigung beibehaltener Daten belegt noch den einzigen Sandbox-Platz. Versuchen Sie es später erneut.</value></data>
+  <data name="HumanSandboxTrialSlotHeld" xml:space="preserve"><value>Die Sandbox des letzten Testlaufs belegt weiterhin den einzigen Sandbox-Platz. Schließen Sie PodWin, um den Platz freizugeben, und starten Sie den Testlauf danach erneut. Der Sandbox-Speicher bleibt auf diesem PC erhalten. Nachdem Sie PodWin geschlossen und wieder geöffnet haben, können Sie diesen Speicher unter Agent-Sandboxes &gt; Vorgehaltene Sandbox-Daten entfernen.</value></data>
   <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>Der Sandbox-Testlauf ist nicht verfügbar, weil die erforderliche Laufzeit- oder Netzwerkdurchsetzungsfunktion nicht qualifiziert ist.</value></data>
+  <data name="HumanSandboxTrialHostNotChecked" xml:space="preserve"><value>Der Sandbox-Testlauf wurde auf {0} mit Windows Build {1} noch nicht geprüft.</value><comment>{0} is the processor type, x64 or ARM64. {1} is the Windows build number.</comment></data>
   <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>Die Lebensdauer der Sandbox ist abgelaufen.</value></data>
   <data name="HumanSandboxTrialTimedOut" xml:space="preserve"><value>Beim Sandbox-Befehl ist nach dem Senden eine Zeitüberschreitung aufgetreten.</value></data>
   <data name="HumanSandboxTrialStopUnconfirmed" xml:space="preserve"><value>Das Beenden des Sandbox-Befehls konnte nicht bestätigt werden.</value></data>
@@ -7305,15 +7409,24 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="HumanSandboxTrialFieldCumulative" xml:space="preserve"><value>Grenzwert für die kumulierte Ausgabe</value></data>
   <data name="HumanSandboxTrialValueSeconds" xml:space="preserve"><value>{0} Sekunden</value><comment>{0} is the exact configured whole-second limit.</comment></data>
   <data name="HumanSandboxTrialValueBytes" xml:space="preserve"><value>{0:N0} UTF-8-Bytes</value><comment>{0} is the exact configured byte limit.</comment></data>
-  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin ruft genau diese Imagereferenz über das Netzwerk in eine separate Sandbox-Sitzung ab. Der Testlauf führt nur cat /etc/os-release aus, gewährt der Workload keinen Netzwerkzugriff und speichert die Ausgabe nur im Arbeitsspeicher. Das Beenden oder Ablaufen löscht keinen beibehaltenen Sandbox-Speicher; die Bereinigung bleibt eine separate Aktion, die Ihre Zustimmung erfordert.</value></data>
+  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin ruft genau diese Imagereferenz über das Netzwerk in eine separate Sandbox-Sitzung ab. PodWin führt den hier angezeigten Befehl und einen kleinen Helfer aus, der ihn verfolgt. Der Testlauf gewährt der Workload keinen Netzwerkzugriff und speichert die Ausgabe nur im Arbeitsspeicher. Das Beenden oder Ablaufen löscht keinen beibehaltenen Sandbox-Speicher; die Bereinigung bleibt eine separate Aktion, die Ihre Zustimmung erfordert.</value></data>
   <data name="HumanSandboxTrialConsentPrimary" xml:space="preserve"><value>Testlauf ausführen</value></data>
+  <data name="HumanSandboxTrialProbeHeader" xml:space="preserve"><value>Was ausgeführt wird</value></data>
+  <data name="HumanSandboxTrialProbeLinuxRelease" xml:space="preserve"><value>Linux-Version</value></data>
+  <data name="HumanSandboxTrialProbeKernelAndArchitecture" xml:space="preserve"><value>Kernel und Architektur</value></data>
+  <data name="HumanSandboxTrialProbeCurrentUser" xml:space="preserve"><value>Aktueller Benutzer</value></data>
+  <data name="HumanSandboxTrialProbeDiskSpace" xml:space="preserve"><value>Speicherplatz</value></data>
+  <data name="HumanSandboxTrialProbeTopLevelFolders" xml:space="preserve"><value>Ordner auf oberster Ebene</value></data>
+  <data name="HumanSandboxTrialProbeChoice" xml:space="preserve"><value>{0}: {1}</value><comment>{0} is the name of the check. {1} is the exact command that it runs.</comment></data>
+  <data name="HumanSandboxTrialProbeMissing" xml:space="preserve"><value>Dieses Image enthält {0} nicht.</value><comment>{0} is the program that the command needs, such as df.</comment></data>
+  <data name="HumanSandboxTrialProbeNotStarted" xml:space="preserve"><value>Dieses Image konnte {0} nicht starten. Es enthält das Programm möglicherweise nicht.</value><comment>{0} is the program that the command needs, such as df. An image without a shell answers a missing program this way.</comment></data>
   <data name="HumanSandboxTrialSucceeded" xml:space="preserve"><value>Der Befehl wurde mit Exitcode 0 abgeschlossen.</value></data>
   <data name="HumanSandboxTrialNonzero" xml:space="preserve"><value>Der Befehl wurde mit dem beobachteten Exitcode {0} abgeschlossen.</value><comment>{0} is the exact nonzero command exit code.</comment></data>
   <data name="HumanSandboxTrialOutputTruncated" xml:space="preserve"><value>Die zurückgegebene Ausgabe wurde begrenzt und gekürzt.</value></data>
   <data name="HumanSandboxTrialCanceledAfterExecute" xml:space="preserve"><value>Der Befehl wurde nach dem Senden abgebrochen; er wurde möglicherweise ausgeführt.</value></data>
   <data name="HumanSandboxTrialCanceledDuringCreate" xml:space="preserve"><value>Die Erstellung der Sandbox wurde abgebrochen. Die Erstellung hat keinen Erfolg gemeldet, und PodWin kann nicht nachweisen, dass kein teilweise angelegter Speicher zurückbleibt.</value></data>
   <data name="HumanSandboxTrialCanceledBeforeCreate" xml:space="preserve"><value>Der Testlauf wurde vor der Erstellung abgebrochen. Es wurde nichts erstellt oder ausgeführt.</value></data>
-  <data name="HumanSandboxTrialStorageRetained" xml:space="preserve"><value>Beenden oder Abbrechen löscht keinen beibehaltenen Sandbox-Speicher; für die Bereinigung ist eine separate Zustimmung erforderlich.</value></data>
+  <data name="HumanSandboxTrialStorageRetained" xml:space="preserve"><value>Beenden oder Abbrechen löscht keinen beibehaltenen Sandbox-Speicher; für die Bereinigung ist eine separate Zustimmung erforderlich. Nachdem Sie PodWin geschlossen und wieder geöffnet haben, können Sie diesen Speicher unter Agent-Sandboxes &gt; Vorgehaltene Sandbox-Daten entfernen.</value></data>
   <data name="HumanSandboxTrialStopRequested" xml:space="preserve"><value>Das Beenden der Sandbox wurde angefordert, aber noch nicht bestätigt.</value></data>
   <data name="HumanSandboxTrialStopped" xml:space="preserve"><value>Das Beenden der Sandbox wurde bestätigt.</value></data>
   <data name="HumanSandboxTrialStopCanceled" xml:space="preserve"><value>Der Beenden-Vorgang wurde abgebrochen, bevor sein Ergebnis bestätigt werden konnte.</value></data>
@@ -7347,6 +7460,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Die exakte Abrufreferenz wird vor dem Testlauf aufgelöst.</value></data>
   <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>Ein Sandbox-Testlauf wird bereits ausgeführt. Warten Sie auf sein Ergebnis, bevor Sie einen weiteren starten.</value></data>
   <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>Es ist keine abrufbare Imagereferenz verfügbar.</value></data>
+  <data name="ImagesTrialArchitectureNoTrial" xml:space="preserve"><value>PodWin bietet dafür keinen Sandbox-Testlauf an.</value><comment>The second sentence of the notice for an image that is not built for this PC. The first sentence is the one of the Pull dialog (ImagePickerArchitectureNotice or ImagePickerArchitectureNoticeNone).</comment></data>
   <data name="ImagesTrialDialogOpen" xml:space="preserve"><value>Der Testlauf wurde nicht gestartet, weil ein anderes Dialogfeld geöffnet ist. Schließen Sie es, und wählen Sie dann erneut „In Sandbox testen“.</value></data>
   <data name="ImagesTrialResultNotPresented" xml:space="preserve"><value>Das Ergebnis des Sandbox-Testlaufs liegt vor, aber das Dialogfeld konnte nicht angezeigt werden. Wählen Sie „Ergebnis des Sandbox-Testlaufs anzeigen“.</value></data>
   <data name="ImagesTrialResultStillLive" xml:space="preserve"><value>Ein vorheriger Sandbox-Testlauf hat noch eine aktive Sandbox. Wählen Sie „Ergebnis des Sandbox-Testlaufs anzeigen“, um „Sandbox beenden“ zu erreichen, bevor Sie einen weiteren Testlauf starten.</value></data>
@@ -7456,6 +7570,33 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunGroupHeaderAttention" xml:space="preserve"><value>{0} (erfordert Aufmerksamkeit)</value></data>
   <data name="ContainerRunMorePortsNeedPublish" xml:space="preserve"><value>Aktivieren Sie zuerst „Einen Port nur auf diesem PC veröffentlichen“. Danach können Sie weitere Ports hinzufügen.</value></data>
   <data name="ContainerRunPortsUnknown" xml:space="preserve"><value>PodWin konnte nicht lesen, welche Ports dieser PC verwendet, und kann deshalb nicht sagen, ob dieser Port frei ist.</value></data>
+  <data name="ContainerRunPortMovedInUse" xml:space="preserve"><value>Port {0} wird verwendet. PodWin hat {1} gewählt.</value><comment>Under the host port of a starter's form. {0} is the port that the starter suggested, {1} the free port that PodWin put in its place.</comment></data>
+  <data name="ContainerRunPortMovedReserved" xml:space="preserve"><value>Windows erlaubt PodWin nicht, Port {0} zu verwenden. PodWin hat {1} gewählt.</value><comment>Under the host port of a starter's form. {0} is the port that the starter suggested, {1} the free port that PodWin put in its place.</comment></data>
+  <data name="ContainerRunRowEnvironmentDerivedNote" xml:space="preserve"><value>{0} wird auf {1} gesetzt, sobald Sie die Lizenz akzeptieren.</value><comment>Stands where the field of a value would be, when only accepting a license sets that value. {0} is the name of the environment value, {1} what it is set to.</comment></data>
+  <data name="ContainerRunMountOptional" xml:space="preserve"><value>Dieser Ordner ist optional. Lassen Sie ihn leer, um nichts freizugeben.</value></data>
+  <data name="StarterLaunchStep" xml:space="preserve"><value>Schritt {0} von {1}</value><comment>Which of the two steps of Pull and run a dialog or status line belongs to.</comment></data>
+  <data name="StarterLaunchStepTitle" xml:space="preserve"><value>Schritt {0} von {1}: {2}</value><comment>Title of a dialog of Pull and run. {0} is the step, {1} the number of steps, {2} what the dialog asks.</comment></data>
+  <data name="StarterLaunchRunFormTitle" xml:space="preserve"><value>Image ausführen</value><comment>Follows "Step 2 of 2:" in the title of the Run form of Pull and run.</comment></data>
+  <data name="StarterLaunchRunFormName" xml:space="preserve"><value>Ein Image als Container ausführen</value><comment>Follows "Step 2 of 2:" in the accessible name of the Run form of Pull and run.</comment></data>
+  <data name="StarterLaunchReviewImage" xml:space="preserve"><value>PodWin hat dieses Image in Schritt 1 abgerufen. Der Container startet genau von dieser Image-ID.</value></data>
+  <data name="StarterLaunchPullMessage" xml:space="preserve"><value>{0} in {1} herunterladen? Dadurch werden Netzwerkbandbreite und Speicherplatz verwendet. Bei einem Fehler oder Abbruch können Teilschichten zurückbleiben. Wenn der Download endet, liest PodWin die Liste der Images und fragt Sie in Schritt 2 erneut, bevor etwas erstellt oder gestartet wird. In diesem Schritt wird kein Container erstellt oder gestartet.</value><comment>Step 1 of Pull and run. {0} is the exact image reference and {1} the name of the session. Replaces the message of the plain pull review, which says that no environment starts and that the list needs a refresh.</comment></data>
+  <data name="StarterLaunchPullScrollName" xml:space="preserve"><value>Einwilligungsdetails und -hinweise</value><comment>Accessible name of the scrolling text of the review of step 1 of Pull and run. The same words as ConsentContentScroll, the shared consent layout.</comment></data>
+  <data name="StarterLaunchOutcomeNotIdentifiedTitle" xml:space="preserve"><value>Image abgerufen. Es wurde kein Container gestartet, weil PodWin das Image nicht identifizieren konnte</value><comment>Title of the result of Pull and run when the pulled image is not in the list that was read after the pull, or its row can't be told apart from another.</comment></data>
+  <data name="StarterLaunchOutcomeNotIdentifiedMessage" xml:space="preserve"><value>Aktualisieren Sie die Liste, suchen Sie das Image, und führen Sie es über seine Zeile aus.</value></data>
+  <data name="StarterLaunchOutcomeChangedTitle" xml:space="preserve"><value>Image abgerufen. Es wurde kein Container gestartet, weil sich die Sitzung oder ihre Image-Liste geändert hat</value><comment>Title of the result of Pull and run when the environment or the list changed between the pull and step 2.</comment></data>
+  <data name="StarterLaunchOutcomeChangedMessage" xml:space="preserve"><value>Führen Sie das Image über seine Zeile aus, um es zu starten.</value></data>
+  <data name="StarterLaunchOutcomeDeclinedTitle" xml:space="preserve"><value>Image abgerufen. Es wurde kein Container gestartet</value><comment>Title of the result of Pull and run when the person did not go on with step 2.</comment></data>
+  <data name="StarterLaunchOutcomeDeclinedMessage" xml:space="preserve"><value>Das Image bleibt in der Liste.</value></data>
+  <data name="StarterLaunchOutcomeNotStartedTitle" xml:space="preserve"><value>Image abgerufen. Der Container wurde nicht gestartet</value><comment>Title of the result of Pull and run when the run was refused or failed. The reason follows in the message.</comment></data>
+  <data name="StarterLaunchOutcomeReason" xml:space="preserve"><value>{0}. {1}</value><comment>The reason that a run did not start. {0} is the title of the run result, without a final period, and {1} its message.</comment></data>
+  <data name="StarterLaunchOutcomeUnknownTitle" xml:space="preserve"><value>Image abgerufen. PodWin kann nicht sagen, ob der Container gestartet wurde</value></data>
+  <data name="StarterLaunchOutcomeExitedTitle" xml:space="preserve"><value>Image abgerufen. Der Container wurde gestartet und sofort wieder beendet</value></data>
+  <data name="StarterLaunchOutcomeExitedMessage" xml:space="preserve"><value>Öffnen Sie seine Protokolle, um den Grund zu sehen. {0}</value><comment>{0} is what the run result says about the end of the container.</comment></data>
+  <data name="StarterLaunchOutcomeStartedTitle" xml:space="preserve"><value>Image abgerufen. {0} wird ausgeführt</value><comment>{0} is the name of the container.</comment></data>
+  <data name="StarterLaunchPullAndRunText" xml:space="preserve"><value>Abrufen &amp; ausführen…</value><comment>Button of the image picker for a starter that keeps running. It opens the review of step 1. Nothing downloads from this button.</comment></data>
+  <data name="StarterLaunchPullOnlyText" xml:space="preserve"><value>Nur abrufen…</value><comment>Button of the image picker for a starter that keeps running. It opens the review of the pull and starts no container.</comment></data>
+  <data name="StarterLaunchPullAndRunHelp" xml:space="preserve"><value>Prüft zuerst den Abruf. Nach dem Abruf des Images fragt PodWin Sie erneut, bevor ein Container gestartet wird.</value></data>
+  <data name="StarterLaunchPullOnlyHelp" xml:space="preserve"><value>Prüft den Abruf. Es wird kein Container gestartet.</value></data>
   <data name="ContainerRunVolumesUnavailable" xml:space="preserve"><value>Sie können jetzt kein Volume auswählen, weil die Liste der Volumes nicht aktuell ist. Öffnen Sie die Volumes, und aktualisieren Sie die Liste.</value></data>
   <data name="ContainerRunRestartUnavailable" xml:space="preserve"><value>Neustartrichtlinien erfordern WSLc 3.1.0 oder höher in PodWin und in der installierten Runtime.</value></data>
   <data name="ContainerRunRestartNote" xml:space="preserve"><value>Die Neustartrichtlinie kann nach dem Erstellen des Containers nicht mehr geändert werden. Erstellen Sie den Container dazu erneut.</value></data>
@@ -7660,4 +7801,81 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ImagesRemoveFailed" xml:space="preserve"><value>Images nicht entfernt</value></data>
   <data name="ImagesRemovePartial" xml:space="preserve"><value>{0} von {1} Images entfernt</value><comment>{0} is the number of images removed. {1} is the number of images in the request.</comment></data>
   <data name="ImagesPruneNothingTitle" xml:space="preserve"><value>Nichts zu entfernen</value></data>
+  <data name="ContainerShellAction.Text" xml:space="preserve"><value>Shell öffnen…</value></data>
+  <data name="ContainerShellAction.AutomationProperties.Name" xml:space="preserve"><value>Shell im Container öffnen</value></data>
+  <data name="ContainerShellAction.AccessKey" xml:space="preserve"><value>H</value></data>
+  <data name="ContainerShellUnavailableReason.Text" xml:space="preserve"><value>Shell öffnen nicht verfügbar</value></data>
+  <data name="ContainerShellUnavailableReason.AutomationProperties.Name" xml:space="preserve"><value>Shell öffnen nicht verfügbar</value></data>
+  <data name="ContainerShellReasonSession" xml:space="preserve"><value>Shell öffnen erfordert die verbundene PodWin-Sitzung.</value></data>
+  <data name="ContainerShellReasonManaged" xml:space="preserve"><value>Shell öffnen ist für Container, die Agent Sandboxes verwaltet, nicht verfügbar.</value></data>
+  <data name="ContainerShellReasonNotRunning" xml:space="preserve"><value>Shell öffnen erfordert einen laufenden Container.</value></data>
+  <data name="ContainerShellReasonWslc" xml:space="preserve"><value>Shell öffnen erfordert WSLc-Client und -Runtime ab Version 3.1.0.</value></data>
+  <data name="ContainerShellReasonHost" xml:space="preserve"><value>Shell öffnen ist auf diesem PC nicht verfügbar.</value></data>
+  <data name="ContainerShellReasonCapability" xml:space="preserve"><value>Shell öffnen ist nicht verfügbar: {0}</value></data>
+  <data name="ContainerShellReasonBrokerMissing" xml:space="preserve"><value>Die Shell-Hilfe von PodWin fehlt. Installieren Sie PodWin erneut aus dem Microsoft Store.</value></data>
+  <data name="ContainerShellReasonBrokerAlias" xml:space="preserve"><value>Aktivieren Sie den App-Ausführungsalias podwin-mcp.exe in den Windows-Einstellungen.</value></data>
+  <data name="ContainerShellReasonBrokerPath" xml:space="preserve"><value>Windows Terminal kann den Pfad der Shell-Hilfe von PodWin nicht verarbeiten.</value></data>
+  <data name="ContainerShellReasonTerminalMissing" xml:space="preserve"><value>Windows Terminal ist nicht installiert. Holen Sie es im Microsoft Store.</value></data>
+  <data name="ContainerShellReasonTerminalAlias" xml:space="preserve"><value>Aktivieren Sie den App-Ausführungsalias wt.exe in den Windows-Einstellungen.</value></data>
+  <data name="ContainerShellReviewTitle" xml:space="preserve"><value>Shell in {0} öffnen?</value></data>
+  <data name="ContainerShellReviewConfirm" xml:space="preserve"><value>Shell öffnen</value></data>
+  <data name="ContainerShellFieldFullId" xml:space="preserve"><value>Vollständige ID</value></data>
+  <data name="ContainerShellFieldUser" xml:space="preserve"><value>Ausgeführt als</value></data>
+  <data name="ContainerShellUserRoot" xml:space="preserve"><value>root (Standard)</value></data>
+  <data name="ContainerShellChoiceHeader" xml:space="preserve"><value>Auszuführende Shell</value></data>
+  <data name="ContainerShellChoiceSh" xml:space="preserve"><value>{0} (Standard)</value></data>
+  <data name="ContainerShellChoiceOther" xml:space="preserve"><value>Anderer Pfad…</value></data>
+  <data name="ContainerShellPathHeader" xml:space="preserve"><value>Pfad der Shell im Container</value></data>
+  <data name="ContainerShellPathEmpty" xml:space="preserve"><value>Geben Sie den Pfad der Shell ein. Er beginnt mit /.</value></data>
+  <data name="ContainerShellPathInvalid" xml:space="preserve"><value>Ein Pfad beginnt mit /, hat höchstens {0} Zeichen und enthält keine Steuerzeichen.</value></data>
+  <data name="ContainerShellPathSpaces" xml:space="preserve"><value>Entfernen Sie das Leerzeichen am Anfang oder Ende des Pfads.</value></data>
+  <data name="ContainerShellPathControl" xml:space="preserve"><value>Entfernen Sie Steuerzeichen, zum Beispiel einen Tabulator oder einen Zeilenumbruch, aus dem Pfad.</value></data>
+  <data name="ContainerShellReviewData" xml:space="preserve"><value>Eine Shell kann Daten in diesem Container lesen und ändern, auch darin gespeicherte Geheimnisse, sowie Daten in Windows-Ordnern, die darin eingebunden sind.</value></data>
+  <data name="ContainerShellReviewKeepsRunning" xml:space="preserve"><value>Das Schließen des Fensters beendet den Container nicht. Programme, die Sie in der Shell gestartet haben, laufen möglicherweise weiter.</value></data>
+  <data name="ContainerShellReviewSession" xml:space="preserve"><value>Wenn Sie zuerst PodWin schließen, läuft die Sitzung weiter, bis diese Shell beendet ist. Danach werden die Sitzung und alle ihre Container beendet.</value></data>
+  <data name="ContainerShellReviewHistory" xml:space="preserve"><value>Windows Terminal speichert möglicherweise einen eigenen Verlauf. PodWin zeichnet nicht auf, was Sie eingeben oder sehen.</value></data>
+  <data name="ContainerShellOpening" xml:space="preserve"><value>Shell wird geöffnet…</value></data>
+  <data name="ContainerShellResultOpened" xml:space="preserve"><value>Shell für {0} geöffnet</value></data>
+  <data name="ContainerShellResultEnded" xml:space="preserve"><value>Die Shell für {0} wurde beendet oder getrennt</value></data>
+  <data name="ContainerShellResultEndedDetail" xml:space="preserve"><value>In ihr gestartete Programme laufen möglicherweise weiter.</value></data>
+  <data name="ContainerShellResultNotStarted" xml:space="preserve"><value>Die Shell wurde nicht gestartet</value></data>
+  <data name="ContainerShellResultNotFoundDetail" xml:space="preserve"><value>Dieses Image enthält möglicherweise {0} nicht.</value></data>
+  <data name="ContainerShellResultStartFailedDetail" xml:space="preserve"><value>Das Terminalfenster zeigt den Grund.</value></data>
+  <data name="ContainerShellResultStoppedDetail" xml:space="preserve"><value>Der Container wird nicht ausgeführt.</value></data>
+  <data name="ContainerShellResultLost" xml:space="preserve"><value>PodWin hat den Kontakt zum Shell-Fenster für {0} verloren</value></data>
+  <data name="ContainerShellResultLostDetail" xml:space="preserve"><value>Die Shell und darin gestartete Programme laufen möglicherweise weiter.</value></data>
+  <data name="ContainerShellResultNotOpened" xml:space="preserve"><value>Die Shell wurde nicht geöffnet</value></data>
+  <data name="ContainerShellDetailNoBroker" xml:space="preserve"><value>Windows Terminal hat die Shell nicht geöffnet. Im Container wurde nichts gestartet.</value></data>
+  <data name="ContainerShellDetailTerminalNotStarted" xml:space="preserve"><value>Windows Terminal konnte nicht gestartet werden. Es ist möglicherweise blockiert oder entfernt. Im Container wurde nichts gestartet.</value></data>
+  <data name="ContainerShellDetailElevation" xml:space="preserve"><value>PodWin und das Terminalfenster haben nicht dieselben Rechte. Es wurde nichts gestartet. Prüfen Sie, ob eines von beiden als Administrator ausgeführt wird.</value></data>
+  <data name="ContainerShellDetailRefused" xml:space="preserve"><value>PodWin konnte das Programm im Terminalfenster nicht überprüfen und hat deshalb nichts gesendet. Im Container wurde nichts gestartet.</value></data>
+  <data name="ContainerShellDetailNotPrepared" xml:space="preserve"><value>PodWin konnte die Anforderung nicht vorbereiten. Im Container wurde nichts gestartet.</value></data>
+  <data name="ContainerShellDetailChanged" xml:space="preserve"><value>Der Container oder die Verbindung hat sich geändert. Aktualisieren Sie die Liste, und versuchen Sie es erneut.</value></data>
+  <data name="ContainerShellDetailNotConfirmed" xml:space="preserve"><value>PodWin konnte nicht bestätigen, dass der Container noch der ist, den Sie geprüft haben.</value></data>
+  <data name="ContainerShellDetailCancelled" xml:space="preserve"><value>Im Container wurde nichts gestartet.</value></data>
+  <data name="ContainerShellDetailPipe" xml:space="preserve"><value>PodWin konnte die Verbindung zum Terminalfenster nicht vorbereiten. Im Container wurde nichts gestartet.</value></data>
+  <data name="ContainerShellDetailNotRead" xml:space="preserve"><value>PodWin konnte die Details des Containers nicht lesen. Im Container wurde nichts gestartet.</value></data>
+  <data name="ContainerShellExitOpenOne" xml:space="preserve"><value>Eine Shell ist noch geöffnet. Wenn Sie PodWin jetzt schließen, läuft die Sitzung weiter, bis die Shell beendet ist. Danach werden die Sitzung und alle ihre Container beendet.</value></data>
+  <data name="ContainerShellExitOpenMany" xml:space="preserve"><value>{0} Shells sind noch geöffnet. Wenn Sie PodWin jetzt schließen, läuft die Sitzung weiter, bis die Shells beendet sind. Danach werden die Sitzung und alle ihre Container beendet.</value></data>
+  <data name="ContainerShellExitOpeningOne" xml:space="preserve"><value>Eine Shell wird noch geöffnet. Wenn Sie PodWin jetzt schließen, läuft die Sitzung möglicherweise weiter, bis die Shell beendet ist. Danach werden die Sitzung und alle ihre Container beendet.</value></data>
+  <data name="ContainerShellExitOpeningMany" xml:space="preserve"><value>{0} Shells werden noch geöffnet. Wenn Sie PodWin jetzt schließen, läuft die Sitzung möglicherweise weiter, bis die Shells beendet sind. Danach werden die Sitzung und alle ihre Container beendet.</value></data>
+  <data name="ContainerShellExitKeepOpen" xml:space="preserve"><value>PodWin geöffnet lassen</value></data>
+  <data name="ContainerShellExitOnlyTitle" xml:space="preserve"><value>PodWin schließen, während eine Shell geöffnet ist?</value></data>
+  <data name="ContainerShellExitOnlyConfirm" xml:space="preserve"><value>PodWin schließen</value></data>
+  <data name="ContainerShellTerminateOne" xml:space="preserve"><value>Eine Shell ist in dieser Sitzung geöffnet oder wird geöffnet. Sie wird beendet, wenn die Sitzung beendet wird.</value></data>
+  <data name="ContainerShellTerminateMany" xml:space="preserve"><value>{0} Shells sind in dieser Sitzung geöffnet oder werden geöffnet. Sie werden beendet, wenn die Sitzung beendet wird.</value></data>
+  <data name="ContainerShellContainerOne" xml:space="preserve"><value>Eine Shell ist in diesem Container geöffnet oder wird geöffnet. Sie wird beendet, wenn der Container beendet wird.</value></data>
+  <data name="ContainerShellContainerMany" xml:space="preserve"><value>{0} Shells sind in diesem Container geöffnet oder werden geöffnet. Sie werden beendet, wenn der Container beendet wird.</value></data>
+  <data name="ContainerShellDisconnectOne" xml:space="preserve"><value>Eine Shell ist geöffnet. Durch das Trennen wird sie nicht geschlossen. Sie bleibt geöffnet und hält die Sitzung am Laufen.</value></data>
+  <data name="ContainerShellDisconnectMany" xml:space="preserve"><value>{0} Shells sind geöffnet. Durch das Trennen werden sie nicht geschlossen. Sie bleiben geöffnet und halten die Sitzung am Laufen.</value></data>
+  <data name="ContainerShellDisconnectOpeningOne" xml:space="preserve"><value>Eine Shell wird noch geöffnet. Wenn Sie jetzt trennen, wird die Shell möglicherweise nicht geöffnet.</value></data>
+  <data name="ContainerShellDisconnectOpeningMany" xml:space="preserve"><value>{0} Shells werden noch geöffnet. Wenn Sie jetzt trennen, werden die Shells möglicherweise nicht geöffnet.</value></data>
+  <data name="ContainerShellDisconnectTitle" xml:space="preserve"><value>Von {0} trennen?</value></data>
+  <data name="ContainerShellDisconnectConfirm" xml:space="preserve"><value>Trennen</value></data>
+  <data name="ContainerShellBrokerBanner" xml:space="preserve"><value>PodWin-Shell: Container {0} in Sitzung {1}</value></data>
+  <data name="ContainerShellBrokerStartFailed" xml:space="preserve"><value>Die Shell wurde nicht gestartet. PodWin konnte den WSLc-Client (wslc.exe) nicht starten.</value></data>
+  <data name="ContainerShellBrokerShellNotFound" xml:space="preserve"><value>Die Shell wurde nicht gestartet. Dieses Image enthält möglicherweise {0} nicht.</value></data>
+  <data name="ContainerShellBrokerEarlyExit" xml:space="preserve"><value>Die Shell wurde nicht gestartet. Die Meldungen oben nennen den Grund.</value></data>
+  <data name="ContainerShellBrokerPressEnter" xml:space="preserve"><value>Drücken Sie die Eingabetaste, um dieses Fenster zu schließen.</value></data>
+  <data name="ContainerShellBrokerDeclined" xml:space="preserve"><value>Die Shell wurde nicht geöffnet. Der Container oder die Verbindung hat sich seit der Prüfung möglicherweise geändert.</value></data>
 </root>

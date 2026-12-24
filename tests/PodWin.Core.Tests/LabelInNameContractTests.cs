@@ -214,7 +214,7 @@ public sealed class LabelInNameContractTests
         return null;
     }
 
-    private static string Normalize(string text)
+    internal static string Normalize(string text)
     {
         var builder = new StringBuilder();
         foreach (var character in text.ToLowerInvariant())

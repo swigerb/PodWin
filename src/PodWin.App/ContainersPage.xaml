@@ -155,6 +155,10 @@
             <TextBlock x:Name="ActionStatus" Text="{x:Bind ViewModel.ContainerActionStatus, Mode=OneWay}"
                        TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                        AutomationProperties.AutomationId="ContainerActionStatus" />
+            <TextBlock x:Name="ShellStatus" Text="{x:Bind ViewModel.ShellStatus, Mode=OneWay}"
+                       TextWrapping="Wrap" controls:LiveText.Announces="Polite"
+                       Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(ViewModel.ShellStatus), Mode=OneWay}"
+                       AutomationProperties.AutomationId="ContainerShellStatus" />
         </StackPanel>
         <Grid x:Name="ContainerContentLayout" Grid.Row="2" RowSpacing="{StaticResource PodWinSpaceSmall}"
               ColumnSpacing="{StaticResource PodWinSpaceMedium}">
@@ -319,6 +323,12 @@
                                         <MenuFlyoutItem x:Uid="ContainerLogsAction" Tag="{x:Bind}"
                                                         AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.LogsActionId(Id)}"
                                                         Click="RowLogs_Click" />
+                                        <MenuFlyoutItem x:Uid="ContainerShellAction" Tag="{x:Bind}"
+                                                        AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.ShellActionId(Id)}"
+                                                        Click="RowShell_Click" />
+                                        <MenuFlyoutItem x:Uid="ContainerShellUnavailableReason"
+                                                        IsEnabled="False" Visibility="Collapsed"
+                                                        AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.ShellReasonId(Id)}" />
                                         <MenuFlyoutSeparator />
                                         <MenuFlyoutItem x:Uid="ContainerStartAction" Tag="{x:Bind}"
                                                         AutomationProperties.AutomationId="{x:Bind local:ContainerRowText.StartActionId(Id)}"

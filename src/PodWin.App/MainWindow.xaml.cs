@@ -76,6 +76,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private readonly IRunUiThread runUi;
     private readonly IImageArchivePicker? imageArchivePicker;
     private readonly IImageLoadStaging? imageLoadStaging;
+    private readonly OpenShellList openShells;
     private readonly RunFormServices runFormServices;
 #if PODWIN_DIRECT
     private RuntimeSession? updateConfirmedTarget;
@@ -96,7 +97,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         OwnedRuntimeTelemetry telemetry,
         AppServiceLifetime serviceLifetime, ConnectionService connection, ConnectionDialogsHost connectionDialogs,
         AgentSandboxesViewModel agentSandboxes, StorageInsightsViewModel storageInsights, IPrivateStorageRepairer storageRepairer,
-        IPortLinkLauncher portLinkLauncher,
+        IPortLinkLauncher portLinkLauncher, OpenShellList openShells, IContainerShellLauncher shellLauncher,
         RunFormServices runFormServices
 #if PODWIN_UI_SMOKE
         , NativeSmokeSandboxServices agentOperationConsent
@@ -132,6 +133,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         this.channelCapabilities = channelCapabilities;
         this.storageRepairer = storageRepairer;
         this.ownedSession = ownedSession;
+        this.openShells = openShells;
         runUi = new DispatcherRunUiThread(DispatcherQueue);
         this.ownedTelemetry = telemetry;
         resourceUsage = new(strings, (target, token) =>
@@ -200,6 +202,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             TagImageAsync = TagImageAsync,
             CreateContainerRunViewModel = CreateContainerRunViewModel,
             RunContainerAsync = RunContainerAsync,
+            RunStarterLaunchAsync = RunStarterLaunchAsync,
+            CanOfferPullAndRun = CanOfferPullAndRun,
             LaunchPortLinkAsync = portLinkLauncher.LaunchAsync,
             PodWinVersion = CurrentPodWinVersion(channelCapabilities.Channel),
             DiagnosticsChannel = channelCapabilities.Channel,
@@ -235,8 +239,18 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             InspectImageAsync = InspectImageAsync,
             LoadImageAsync = LoadImageAsync,
             ResourceUsage = resourceUsage,
-            ReadResourceUsageAsync = ReadResourceUsageAsync
+            ReadResourceUsageAsync = ReadResourceUsageAsync,
+            OpenShellAsync = OpenShellAsync
         };
+        viewModel.Containers.ConfigureShells(new ContainerShellHost(
+            openShells,
+            shellLauncher,
+            () => channelCapabilities.ShowsOpenShell,
+            () => ownedSession.Lifecycle is { State: SessionState.Running } owner ? owner.Target : null,
+            () => connection.Generation,
+            (session, containerId, token) => connection.ReadInspectJsonAsync(session, containerId, token),
+            // A shell can end at any time, also while PodWin closes. Late work never touches a window that is closing.
+            ContainerShellHost.PostUnlessClosing(action => DispatcherQueue.TryEnqueue(() => action()), () => closing)));
         InitializeComponent();
         // The notice can show a new result while it is open, such as a second failed check, and WinUI says nothing for
         // that. It gets its automation peer once it has loaded, so a result that opens it is heard, and SetNotice says a
@@ -349,7 +363,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 ApplySessionStatus,
                 UpdateControls,
                 close.NotifyIdle,
-                lifetime.Token));
+                lifetime.Token,
+                DisconnectQuestion));
         paletteHost = new(
             commandPalette,
             viewModel,
@@ -556,10 +571,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         ;
 
     Task<bool?> IWindowCloseHost.ConfirmExitAsync(RuntimeSession target) =>
-        ConfirmCloseAsync(SessionConsentText.Exit(strings, target, sessionFlow.State));
+        ConfirmCloseAsync(SessionConsentText.Exit(strings, target, sessionFlow.State, openShells.Counts));
+
+    ShellCounts IWindowCloseHost.OpenShells => openShells.Counts;
+
+    Task<bool?> IWindowCloseHost.ConfirmShellsExitAsync(ShellCounts shells) =>
+        ConfirmCloseAsync(SessionConsentText.ExitWithShells(strings, shells));
 
     Task<bool?> IWindowCloseHost.ConfirmUnknownExitAsync(SessionCreationRequest request) =>
-        ConfirmCloseAsync(SessionConsentText.UnknownExit(strings, request));
+        ConfirmCloseAsync(SessionConsentText.UnknownExit(strings, request, openShells.Counts));
 
     private async Task<bool?> ConfirmCloseAsync(ConsentContent content)
     {
@@ -856,9 +876,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         return true;
     }
 
-    // Disconnect only clears PodWin's own connection state: no runtime call, no termination, no consent dialog, because
-    // nothing in any session is read or changed. A retained PodWin-owned session stays retained and is reported as
-    // detached; the pages fall back to their existing not-connected state through the same path as a picker change.
+    // Disconnect only clears PodWin's own connection state: no runtime call, no termination, because nothing in any session
+    // is read or changed. The one question is for a shell that is open or opening: an open shell stays open and keeps the
+    // session running, and a shell that is still opening may not open. A retained PodWin-owned session stays retained and is
+    // reported as detached; the pages fall back to their existing not-connected state through the same path as a picker change.
+    private Task<bool>? DisconnectQuestion(RuntimeSession session) =>
+        SessionConsentText.DisconnectQuestion(strings, session, openShells) is { } question
+            ? ContentDialogPresenter.ConfirmAsync(Root.XamlRoot, question, lifetime.Token)
+            : null;
+
     private void DisconnectSession()
     {
         ClearConnection();
@@ -1024,9 +1050,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var current = connectedSession;
         var accepted = await ContentDialogPresenter.ConfirmAsync(
             Root.XamlRoot,
-            current is not null && current != selected
-                ? SessionConsentText.Switch(strings, selected, current)
-                : SessionConsentText.Connect(strings, selected),
+            SessionConsentText.ConnectOrSwitch(strings, selected, current, openShells),
             cancellationToken);
         if (accepted)
         {
@@ -1202,6 +1226,22 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         });
         return success;
     }
+
+    // The review runs inside the page's operation, like every other confirmation. The shell itself does not: once the
+    // person confirms, the operation ends and the launch goes on in the background. It ends with the window.
+    private Task OpenShellAsync(ContainerSummary row, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var session = connectedSession;
+            viewModel.Containers.SetManagedContainerIds(
+                pages.AgentSandboxes.Items.Select(item => item.ContainerId));
+            viewModel.Containers.SetMutationContext(session, session, ContainerCapabilityContext());
+            await viewModel.Containers.OpenShellAsync(
+                row,
+                (content, model, cancellation) =>
+                    ShellReviewDialog.ConfirmAsync(xamlRoot, content, model, strings, cancellation),
+                token);
+        });
 
     private Task DeleteVolumeAsync(VolumeListItem row, XamlRoot? xamlRoot) =>
         RunOperationAsync(async token =>
@@ -1480,12 +1520,18 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         return new(strings, row.Image, target, context, isAvailable, reason, form);
     }
 
-    private async Task<ContainerRunFlowResult> RunContainerAsync(ContainerRunViewModel model, XamlRoot? xamlRoot)
+    private Task<ContainerRunFlowResult> RunContainerAsync(ContainerRunViewModel model, XamlRoot? xamlRoot) =>
+        RunContainerAsync(model, xamlRoot, observe: null);
+
+    // The run of a plain Run and the run of step 2 of Pull & run are the same run. Step 2 passes a decorator for the ports, so its flow
+    // sees the review and the dispatch. The ports themselves are the same for both.
+    private async Task<ContainerRunFlowResult> RunContainerAsync(
+        ContainerRunViewModel model, XamlRoot? xamlRoot, Func<ContainerRunHostPorts, ContainerRunHostPorts>? observe)
     {
         ContainerRunFlowResult? outcome = null;
         await RunOperationAsync(async token =>
         {
-            outcome = await ContainerRunComposition.RunAsync(containerRunFlow, model, new ContainerRunHostPorts(
+            var host = new ContainerRunHostPorts(
                 IsOwnerReady: () => channelCapabilities.SupportsContainerRun &&
                     ownedSession.Lifecycle is { State: SessionState.Running } owner &&
                     owner.Target == model.Target &&
@@ -1502,7 +1548,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     return summary is null
                         ? null
                         : WslcJson.ParseContainerInspect(await connection.ReadInspectJsonAsync(model.Target, summary, t));
-                }), runUi, token);
+                });
+            outcome = await ContainerRunComposition.RunAsync(
+                containerRunFlow, model, observe is null ? host : observe(host), runUi, token);
         });
         return outcome ?? new(ContainerRunFlowStatus.Completed,
             new(OrdinaryContainerRunOutcome.NotStarted, OrdinaryContainerRunFailure.None, null, null, null),
@@ -1750,6 +1798,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         {
             RequestedTheme = DialogTheme.Of(Root.XamlRoot)
         }, dialog => dialog.SelectLogsTab(), lifetime.Token);
+        if (viewModel.Containers.TakeRequestedShell(container) &&
+            !lifetime.IsCancellationRequested &&
+            viewModel.Containers.CanOpenShell(container))
+            await OpenShellAsync(container, Root.XamlRoot);
         if (viewModel.Containers.TakeRequestedMutation(container) is { } action &&
             !lifetime.IsCancellationRequested &&
             viewModel.Containers.CanMutate(container, action))
@@ -1938,6 +1990,13 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             connectedSession is { } session &&
             session == sessionFlow.Target)
             viewModel.Containers.MarkSessionStopped(DateTimeOffset.Now);
+        // WSLc refused Create session because the organization turned off WSL containers. That is its answer, so the setup
+        // card says it now and offers no session action, instead of keeping an older "accepted" until Check again.
+        if (sessionFlow.RefusedByPolicy)
+        {
+            viewModel.Policy.NoteAnswer(WslcContainersAnswer.Refused);
+            ApplyFirstRunSetup();
+        }
         var severity = state switch
         {
             SessionLaunchFlowState.Running => InfoBarSeverity.Success,
@@ -2302,6 +2361,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             : viewModel.Environment?.MeetsBaseline == true
                 ? FirstRunPrerequisiteState.Ready
                 : FirstRunPrerequisiteState.NeedsAttention;
+        // The organization may have turned off WSL containers. The first step says so, and no session action is offered.
+        prerequisites = ManagedSetupNotice.Gate(prerequisites, viewModel.ManagedSetup.Update());
         var retained = sessionFlyout.RetainedSessionState;
         var retainedProbeUnknown = retained == RetainedSessionProbeResult.Unknown;
         var retainedProbeExhausted =

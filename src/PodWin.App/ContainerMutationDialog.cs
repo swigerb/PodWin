@@ -19,22 +19,22 @@ internal static class ContainerMutationDialog
 
         CheckBox? force = null;
         CheckBox? volumes = null;
-        var layout = new StackPanel { Spacing = 12 };
-        layout.Children.Add(ConsentLayout.Build(prompt.Content));
+        List<FrameworkElement> options = [];
         if (prompt.ShowForce)
         {
             force = CreateOption(
                 "ContainerDeleteForce",
                 strings.GetString("ContainersDeleteForce"));
-            layout.Children.Add(force);
+            options.Add(force);
         }
         if (prompt.ShowRemoveVolumes)
         {
             volumes = CreateOption(
                 "ContainerDeleteVolumes",
                 strings.GetString("ContainersDeleteVolumes"));
-            layout.Children.Add(volumes);
+            options.Add(volumes);
         }
+        var layout = ConsentLayout.Around(prompt.Content, null, [.. options]);
 
         var dialog = new ContentDialog
         {

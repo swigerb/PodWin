@@ -981,6 +981,49 @@ public sealed class AppServicesCompositionTests
         Assert.Equal(["begin-teardown", "close-window"], host.Calls);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ShellsThatAreOpenMakeCloseAskEvenWhenPodWinHoldsNoSessionOfItsOwn(bool accepted)
+    {
+        using var log = new DiagnosticScope();
+        var edges = new Edges();
+        await using var provider = edges.Build(log.Diagnostics);
+        var host = new FakeCloseHost { Shells = new ShellCounts(Open: 1, Opening: 2), ShellsConfirmation = accepted };
+        var close = new WindowCloseCoordinator(host,
+            provider.GetRequiredService<OwnedSessionService>(),
+            provider.GetRequiredService<AppServiceLifetime>(), log.Diagnostics);
+
+        close.RequestClose();
+        await close.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(
+            ["confirm-shells:1:2"], host.Calls.Where(call => call.StartsWith("confirm-", StringComparison.Ordinal)));
+        Assert.Equal(accepted, host.Calls.Contains("begin-teardown"));
+        Assert.Equal(accepted, host.Calls.Contains("close-window"));
+        Assert.Equal(!accepted, log.Events().Contains("ShutdownDeclined"));
+    }
+
+    [Fact]
+    public async Task ASessionOfPodWinsOwnAndOpenShellsAreOneQuestionAndNotTwo()
+    {
+        using var log = new DiagnosticScope();
+        var edges = new Edges();
+        await using var provider = edges.Build(log.Diagnostics);
+        await provider.GetRequiredService<OwnedSessionService>().CreateAsync(Request, Request, default);
+        var host = new FakeCloseHost { Shells = new ShellCounts(1, 0) };
+        var close = new WindowCloseCoordinator(host,
+            provider.GetRequiredService<OwnedSessionService>(),
+            provider.GetRequiredService<AppServiceLifetime>(), log.Diagnostics);
+
+        close.RequestClose();
+        await close.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Single(host.Calls, call => call.StartsWith("confirm-exit:", StringComparison.Ordinal));
+        Assert.DoesNotContain(host.Calls, call => call.StartsWith("confirm-shells:", StringComparison.Ordinal));
+        Assert.Contains("close-window", host.Calls);
+    }
+
     private sealed class FailingDisposable : IDisposable
     {
         public IOException Failure { get; } = new("synthetic provider cleanup failure");
@@ -1174,6 +1217,42 @@ public sealed class AppServicesCompositionTests
         Assert.Equal(SessionState.Stopped, flow.State);
     }
 
+    [Fact]
+    public async Task TerminateNamesTheShellsOfThatSessionAndNoOthers()
+    {
+        var edges = new Edges();
+        var shells = new OpenShellList();
+        await using var provider = edges.Services().AddSingleton(shells)
+            .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        var flow = provider.GetRequiredService<SessionLaunchFlowViewModel>();
+        await flow.CreateAsync(Request, Consent(accept: true).Confirm, CancellationToken.None);
+        using var here = shells.Begin(Target, new string('5', 64), "web");
+        using var there = shells.Begin(new RuntimeSession(Target.Id + 1, "Other"), new string('6', 64), "db");
+        var (decline, declined) = Consent(accept: false);
+
+        await flow.TerminateAsync(decline, CancellationToken.None);
+
+        Assert.EndsWith(
+            "\n\n1 shell is open or opening in this session. It ends when the session stops.",
+            Assert.Single(declined).Content.Explanation, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TerminateWithoutShellsAsksTheQuestionItAlwaysAsked()
+    {
+        var edges = new Edges();
+        await using var provider = edges.Services().AddSingleton(new OpenShellList())
+            .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        var flow = provider.GetRequiredService<SessionLaunchFlowViewModel>();
+        await flow.CreateAsync(Request, Consent(accept: true).Confirm, CancellationToken.None);
+        var (decline, declined) = Consent(accept: false);
+
+        await flow.TerminateAsync(decline, CancellationToken.None);
+
+        Assert.Equal(
+            SessionConsentText.Terminate(LocalizationTests.English, Target), Assert.Single(declined).Content);
+    }
+
     private static (Func<SessionLaunchConfirmation, CancellationToken, Task<bool>> Confirm,
         List<SessionLaunchConfirmation> Seen) Consent(bool accept)
     {
@@ -1333,6 +1412,8 @@ public sealed class AppServicesCompositionTests
         public int SealCalls { get; private set; }
         public bool? ExitConfirmation { get; set; } = true;
         public bool? UnknownConfirmation { get; set; } = true;
+        public ShellCounts Shells { get; set; }
+        public bool? ShellsConfirmation { get; set; } = true;
         public BlockingGate? TeardownGate { get; set; }
         public List<string> Calls { get; } = [];
         public Queue<TaskCompletionSource<bool?>> ExitConfirmations { get; } = [];
@@ -1367,6 +1448,14 @@ public sealed class AppServicesCompositionTests
         {
             Calls.Add("confirm-unknown");
             return Task.FromResult(UnknownConfirmation);
+        }
+
+        public ShellCounts OpenShells => Shells;
+
+        public Task<bool?> ConfirmShellsExitAsync(ShellCounts shells)
+        {
+            Calls.Add($"confirm-shells:{shells.Open}:{shells.Opening}");
+            return Task.FromResult(ShellsConfirmation);
         }
 
         public async Task BeginTeardownAsync()

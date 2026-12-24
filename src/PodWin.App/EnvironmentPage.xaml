@@ -332,6 +332,121 @@
                     </StackPanel>
                 </Border>
                 <controls:StorageCard x:Name="StorageCardView" />
+                <Border x:Name="ManagedPolicyCard" Style="{StaticResource PodWinCardStyle}"
+                        Visibility="{x:Bind local:EnvironmentPage.StatusVisibility(ViewModel.Managed.IsVisible), Mode=OneWay}"
+                        AutomationProperties.AutomationId="EnvironmentManagedSection">
+                    <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+                        <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                                          RowSpacing="{StaticResource PodWinSpaceSmall}">
+                            <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
+                                <FontIcon Glyph="&#xE72E;" Style="{StaticResource PodWinCardHeaderIconStyle}"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                                <TextBlock Text="{x:Bind ViewModel.Managed.Heading}"
+                                           Style="{StaticResource PodWinSectionTitleStyle}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button x:Name="ManagedPolicyRefreshButton"
+                                    Style="{StaticResource SubtleButtonStyle}"
+                                    Click="ManagedPolicyRefresh_Click"
+                                    AutomationProperties.AutomationId="EnvironmentManagedRefresh"
+                                    AutomationProperties.Name="{x:Bind ViewModel.Managed.RefreshAccessibleName}">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
+                                    <FontIcon Glyph="&#xE72C;" Style="{StaticResource PodWinCardHeaderIconStyle}"
+                                              AutomationProperties.AccessibilityView="Raw" />
+                                    <TextBlock Text="{x:Bind ViewModel.Managed.RefreshLabel}" />
+                                </StackPanel>
+                            </Button>
+                        </controls:WrapRow>
+                        <TextBlock Text="{x:Bind ViewModel.Managed.Caption}"
+                                   Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap" />
+                        <ItemsControl x:Name="ManagedPolicyRows"
+                                      IsTabStop="False"
+                                      ItemsSource="{x:Bind ViewModel.Managed.Rows, Mode=OneWay}"
+                                      AutomationProperties.AutomationId="EnvironmentManagedRows">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="presentation:ManagedPolicyRow">
+                                    <ListViewItem IsTabStop="True"
+                                                  HorizontalContentAlignment="Stretch"
+                                                  Padding="0"
+                                                  UseSystemFocusVisuals="True"
+                                                  FocusVisualMargin="2"
+                                                  FocusVisualPrimaryBrush="{ThemeResource SystemControlFocusVisualPrimaryBrush}"
+                                                  FocusVisualSecondaryBrush="{ThemeResource SystemControlFocusVisualSecondaryBrush}"
+                                                  FocusVisualPrimaryThickness="2"
+                                                  FocusVisualSecondaryThickness="1"
+                                                  AutomationProperties.AutomationId="{x:Bind PolicyAutomationId}"
+                                                  AutomationProperties.Name="{x:Bind AccessibleName}">
+                                        <ListViewItem.MinHeight>0</ListViewItem.MinHeight>
+                                        <StackPanel Padding="{StaticResource PodWinListRowPadding}"
+                                                    Spacing="{StaticResource PodWinSpaceXSmall}">
+                                            <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceLarge}"
+                                                              RowSpacing="{StaticResource PodWinSpaceXSmall}">
+                                                <TextBlock Text="{x:Bind Label}"
+                                                           Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                           TextWrapping="Wrap" />
+                                                <Border Style="{StaticResource PodWinPillStyle}">
+                                                    <TextBlock Text="{x:Bind StateText}"
+                                                               Style="{StaticResource PodWinCaptionStyle}"
+                                                               TextWrapping="Wrap" />
+                                                </Border>
+                                            </controls:WrapRow>
+                                            <TextBlock Text="{x:Bind Detail}"
+                                                       Visibility="{x:Bind local:EnvironmentPage.StatusVisibility(HasDetail)}"
+                                                       Style="{StaticResource PodWinCaptionStyle}"
+                                                       TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </ListViewItem>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Spacing="{StaticResource PodWinSpaceSmall}"
+                                    Visibility="{x:Bind local:EnvironmentPage.StatusVisibility(ViewModel.Managed.HasRegistries), Mode=OneWay}">
+                            <ListView x:Name="ManagedPolicyRegistryList"
+                                      ItemsSource="{x:Bind ViewModel.Managed.Registries, Mode=OneWay}"
+                                      SelectionMode="None" IsItemClickEnabled="False"
+                                      ScrollViewer.VerticalScrollMode="Disabled"
+                                      ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                                      ScrollViewer.HorizontalScrollMode="Disabled"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                      AutomationProperties.Name="{x:Bind ViewModel.Managed.RegistryListName}"
+                                      AutomationProperties.AutomationId="EnvironmentManagedRegistryList">
+                                <ListView.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <ItemsStackPanel />
+                                    </ItemsPanelTemplate>
+                                </ListView.ItemsPanel>
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <TextBlock Text="{x:Bind}" TextWrapping="Wrap"
+                                                   IsTextSelectionEnabled="True"
+                                                   AutomationProperties.Name="{x:Bind}" />
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                            <Button x:Name="ManagedPolicyCopyListButton"
+                                    Click="ManagedPolicyCopyList_Click"
+                                    AutomationProperties.AutomationId="EnvironmentManagedCopyList"
+                                    AutomationProperties.Name="{x:Bind ViewModel.Managed.CopyListAccessibleName}">
+                                <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
+                                    <FontIcon Glyph="&#xE8C8;" Style="{StaticResource PodWinCardHeaderIconStyle}"
+                                              AutomationProperties.AccessibilityView="Raw" />
+                                    <TextBlock Text="{x:Bind ViewModel.Managed.CopyListLabel}" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <TextBlock x:Name="ManagedPolicyStatus"
+                                   Text="{x:Bind ViewModel.Managed.Status, Mode=OneWay}"
+                                   TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
+                                   Visibility="{x:Bind local:EnvironmentPage.StatusVisibility(ViewModel.Managed.IsStatusVisible), Mode=OneWay}"
+                                   AutomationProperties.AutomationId="EnvironmentManagedStatus"
+                                   controls:LiveText.Announces="Polite" />
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </Grid>
     </ScrollViewer>

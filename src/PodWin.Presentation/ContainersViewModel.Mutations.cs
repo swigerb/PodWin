@@ -148,12 +148,13 @@ public sealed partial class ContainersViewModel
             return false;
         }
 
+        var shells = ShellCountsFor(session, target.Id);
         var prompt = action switch
         {
             ContainerMutationAction.Start => ContainerMutationConsentText.Start(strings, session, target),
-            ContainerMutationAction.Stop => ContainerMutationConsentText.Stop(strings, session, target),
-            ContainerMutationAction.Restart => ContainerMutationConsentText.Restart(strings, session, target),
-            ContainerMutationAction.Delete => ContainerMutationConsentText.Remove(strings, session, target),
+            ContainerMutationAction.Stop => ContainerMutationConsentText.Stop(strings, session, target, shells),
+            ContainerMutationAction.Restart => ContainerMutationConsentText.Restart(strings, session, target, shells),
+            ContainerMutationAction.Delete => ContainerMutationConsentText.Remove(strings, session, target, shells),
             _ => throw new ArgumentOutOfRangeException(nameof(action))
         };
         var options = await confirm(prompt, cancellationToken);
@@ -190,6 +191,14 @@ public sealed partial class ContainersViewModel
         {
             throw;
         }
+        catch (Exception exception) when (
+            PolicyRefusal.Report(strings, VerbKey(action) + "Failed", exception) is { } refusal)
+        {
+            // WSLc refused at its first call, before it ran anything, and it says why. Like a check that ends a command
+            // first, this changed nothing, and WSLc would refuse the read too, so no list is read again.
+            Outcome.Show(refusal, session);
+            return false;
+        }
         catch
         {
             status = ContainerLifecycleItemStatus.Unknown;
@@ -224,13 +233,7 @@ public sealed partial class ContainersViewModel
     private OperationReport MutationReport(
         ContainerMutationAction action, ContainerLifecycleItemStatus status, ContainerSummary target)
     {
-        var verb = action switch
-        {
-            ContainerMutationAction.Start => "ContainersStart",
-            ContainerMutationAction.Stop => "ContainersStop",
-            ContainerMutationAction.Restart => "ContainersRestart",
-            _ => "ContainersDelete"
-        };
+        var verb = VerbKey(action);
         return status switch
         {
             ContainerLifecycleItemStatus.Succeeded =>
@@ -241,6 +244,14 @@ public sealed partial class ContainersViewModel
             _ => OperationReport.Failed(strings, verb + "Failed", TargetName(target))
         };
     }
+
+    private static string VerbKey(ContainerMutationAction action) => action switch
+    {
+        ContainerMutationAction.Start => "ContainersStart",
+        ContainerMutationAction.Stop => "ContainersStop",
+        ContainerMutationAction.Restart => "ContainersRestart",
+        _ => "ContainersDelete"
+    };
 
     // WSLc accepts a start before the container has proved that it can run, so only the list can confirm it.
     private OperationReport StartReport(ContainerSummary target, IReadOnlyList<ContainerSummary> rows)

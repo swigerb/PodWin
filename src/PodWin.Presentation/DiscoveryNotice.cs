@@ -19,6 +19,12 @@ public sealed record DiscoveryNotice(string Title, string Message, bool IsError,
     public string? HelpLabel { get; private init; }
     public bool HasHelpLink => HelpUri is not null;
     public bool CanRetryPrerequisites { get; private init; } = true;
+
+    /// <summary>
+    /// WSLc itself refused because the organization turned off WSL containers (0x8004060C). It is WSLc's answer, not
+    /// PodWin's reading of the policy.
+    /// </summary>
+    public bool ContainersRefused { get; init; }
     public IReadOnlyList<PrerequisiteChecklistItem> Checklist { get; private init; } = [];
     public bool HasChecklist => Checklist.Count > 0;
     public RuntimeAvailability RuntimeAvailability => Checklist switch
@@ -32,6 +38,7 @@ public sealed record DiscoveryNotice(string Title, string Message, bool IsError,
     public bool Equals(DiscoveryNotice? other) =>
         other is not null && Title == other.Title && Message == other.Message && IsError == other.IsError &&
         ActionLabel == other.ActionLabel && CanRetryPrerequisites == other.CanRetryPrerequisites &&
+        ContainersRefused == other.ContainersRefused &&
         Equals(HelpUri, other.HelpUri) && HelpLabel == other.HelpLabel &&
         Checklist.SequenceEqual(other.Checklist);
 
@@ -43,6 +50,7 @@ public sealed record DiscoveryNotice(string Title, string Message, bool IsError,
         hash.Add(IsError);
         hash.Add(ActionLabel);
         hash.Add(CanRetryPrerequisites);
+        hash.Add(ContainersRefused);
         hash.Add(HelpUri);
         hash.Add(HelpLabel);
         foreach (var item in Checklist)
@@ -91,7 +99,8 @@ public sealed record DiscoveryNotice(string Title, string Message, bool IsError,
         var classified = WslcSdkFailures.Classify(error);
         if (classified == WslcSdkFailure.ContainersBlockedByPolicy &&
             WslcSdkFailureText.MessageKey(classified) is { } reasonKey)
-            return Notice(strings, "DiscoveryNoticeContainersBlockedTitle", reasonKey, isError: true, retry: true);
+            return Notice(strings, "DiscoveryNoticeContainersBlockedTitle", reasonKey, isError: true, retry: true)
+                with { ContainersRefused = true };
         var (title, message) = error switch
         {
             FileNotFoundException or DirectoryNotFoundException or Win32Exception { NativeErrorCode: 2 or 3 } =>
@@ -162,7 +171,9 @@ public sealed record DiscoveryNotice(string Title, string Message, bool IsError,
             primary.HelpUri, primary.HelpLabel)
         {
             Checklist = checklist,
-            CanRetryPrerequisites = canRetry
+            CanRetryPrerequisites = canRetry,
+            ContainersRefused = orderedIssues.Any(issue =>
+                WslcSdkFailures.Classify(issue.HResult) == WslcSdkFailure.ContainersBlockedByPolicy)
         };
     }
 

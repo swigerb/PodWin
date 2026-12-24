@@ -26,6 +26,13 @@ internal static partial class AppServices
         ImageLoadQualification.IsHostQualified(DistributionChannel, HostArchitecture.Current(),
             Environment.OSVersion.Version.Build, WslcSdk.PackageVersion);
 #endif
+    // Open shell needs the host qualification of ShellQualification. The interface-test build shows it with a fake launcher.
+    private static bool SupportsOpenShell =>
+#if PODWIN_UI_SMOKE
+        true;
+#else
+        PodWin.Core.Shells.ShellQualification.IsHostQualified(DistributionChannel, HostArchitecture.Current());
+#endif
     internal static string WslcExecutable { get; } =
 #if PODWIN_UI_SMOKE
         "Test-only in-memory runtime";
@@ -67,9 +74,11 @@ internal static partial class AppServices
         var services = new ServiceCollection();
         services.AddLogging(logging => logging.AddProvider(diagnostics));
         services.AddSingleton(diagnostics);
-        services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag, SupportsContainerRun, SupportsImageLoad));
+        services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag, SupportsContainerRun, SupportsImageLoad, SupportsOpenShell));
+        services.AddSingleton<OpenShellList>();
 #if PODWIN_UI_SMOKE
-        services.AddSingleton<ICommandRunner>(NativeSmokeRuntime.Instance);
+        services.AddSingleton<ICommandRunner>(NativeSmokePolicy.WrapRunner(NativeSmokeRuntime.Instance));
+        services.AddSingleton<IContainerShellLauncher>(NativeSmokeRuntime.Instance.CreateShellLauncher());
         services.AddSingleton<ISessionStorage>(NativeSmokeRuntime.Instance);
         services.AddSingleton<ISessionOwnerFactory>(NativeSmokeRuntime.Instance);
         services.AddSingleton<ISettingsStore>(NativeSmokeRuntime.Instance);
@@ -96,6 +105,8 @@ internal static partial class AppServices
             services.AddSingleton<IImageLoadStaging>(_ => new StoreImageLoadStaging(
                 () => Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path));
         services.AddSingleton<ICommandRunner>(_ => new CommandRunner(WslcExecutable, TimeSpan.FromSeconds(30)));
+        services.AddSingleton<IContainerShellLauncher>(provider => new ContainerShells.WindowsContainerShellLauncher(
+            new ShellLaunchDiagnostics(provider.GetRequiredService<LocalDiagnostics>())));
         services.AddSingleton<ISdkPrerequisiteProbe, SdkPrerequisiteProbe>();
         services.AddSingleton<Func<int?>>(() => Environment.OSVersion.Version.Build);
         services.AddSingleton(provider => new NativeRuntimeObserver(
@@ -148,6 +159,7 @@ internal static partial class AppServices
         });
 #endif
         services.AddSessionServices();
+        services.AddPolicyServices();
         services.AddImagePickerServices(storagePaths);
         services.AddSingleton<RunPresetCatalog>();
         services.AddSingleton(provider => new RunFormServices

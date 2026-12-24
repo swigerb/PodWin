@@ -36,6 +36,62 @@ public sealed class ImagePullOutcomeLifetimeTests
     }
 
     [Fact]
+    public async Task APullThatAFlowContinuesAfterShowsNoResultOfItsOwnAndStillSaysWhatItDid()
+    {
+        var images = new ImagesViewModel(LocalizationTests.English, null, new ManualClock(start));
+        images.Pull.HasRunningOwner = true;
+        Apply(images, start.AddSeconds(-5));
+
+        var report = await images.Pull.RunAsync(session, (_, _) => Task.CompletedTask, CancellationToken.None, continuesOnSuccess: true);
+
+        Assert.Equal(OperationResult.Succeeded, report.Result);
+        Assert.Equal("Image pulled", report.Title);
+        Assert.False(images.Outcome.IsOpen);
+        Assert.False(images.Pull.IsPulling);
+    }
+
+    [Theory]
+    [InlineData(false, OperationResult.Failed, OutcomeSeverity.Error)]
+    [InlineData(true, OperationResult.Canceled, OutcomeSeverity.Warning)]
+    public async Task APullThatDidNotFinishShowsItsOwnResultEvenWhenAFlowWouldHaveContinued(
+        bool cancel, OperationResult expected, OutcomeSeverity severity)
+    {
+        var images = new ImagesViewModel(LocalizationTests.English, null, new ManualClock(start));
+        images.Pull.HasRunningOwner = true;
+        Apply(images, start.AddSeconds(-5));
+        using var source = new CancellationTokenSource();
+
+        var report = await images.Pull.RunAsync(session, async (_, token) =>
+        {
+            if (!cancel)
+                throw new InvalidOperationException("registry rejected the reference");
+            images.Pull.CancelCommand.Execute(null);
+            await Task.Delay(Timeout.Infinite, token);
+        }, source.Token, continuesOnSuccess: true);
+
+        Assert.Equal(expected, report.Result);
+        Assert.Equal(severity, images.Outcome.Severity);
+        Assert.Equal(report.Title, images.Outcome.Title);
+    }
+
+    [Fact]
+    public void TheReviewOfStepOneNamesTheStepAndSaysWhatFollowsThePullInsteadOfThatNothingStarts()
+    {
+        var images = new ImagesViewModel(LocalizationTests.English, null, new ManualClock(start));
+        var request = new ImagePullRequest("docker.io/library/nginx:alpine");
+
+        Assert.Equal("Step 1 of 2: Pull this image?", images.Pull.StarterConfirmationTitle);
+        var starter = images.Pull.ConfirmationMessage(request, session, startsRun: true);
+        var plain = images.Pull.ConfirmationMessage(request, session);
+
+        Assert.StartsWith("Download docker.io/library/nginx:alpine into PodWin?", starter, StringComparison.Ordinal);
+        Assert.Contains("asks you again, in step 2, before it creates or starts anything", starter, StringComparison.Ordinal);
+        Assert.DoesNotContain("Inventory will need a refresh", starter, StringComparison.Ordinal);
+        Assert.Contains("No environment will be created or started", plain, StringComparison.Ordinal);
+        Assert.Equal("Pull this image?", images.Pull.ConfirmationTitle);
+    }
+
+    [Fact]
     public async Task ANewerSnapshotConfirmsTheSuccessAndTheNextOneClosesIt()
     {
         var (images, _) = await SettledAsync();

@@ -77,7 +77,7 @@ public sealed partial class ContainerRunViewModel : ObservableObject
     public partial bool PublishPort { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HostPortValue))]
+    [NotifyPropertyChangedFor(nameof(HostPortValue), nameof(HostPortNote))]
     public partial int? HostPort { get; set; }
 
     [ObservableProperty]
@@ -123,7 +123,7 @@ public sealed partial class ContainerRunViewModel : ObservableObject
     public OrdinaryContainerRunPlan? ConfirmedPlan { get; private set; }
     public bool IsReviewConfirmed => ConfirmedPlan is not null;
     public ConsentContent? ReviewContent => Plan is { } plan
-        ? ContainerRunConsentText.Review(strings, plan)
+        ? ContainerRunConsentText.Review(strings, plan, IsStarterLaunch)
         : null;
 
     partial void OnNameChanged(string value)
@@ -282,7 +282,7 @@ public sealed partial class ContainerRunViewModel : ObservableObject
             License = row.License?.Name,
             LicenseAccepted = row.LicenseAccepted
         })],
-        Mounts = [.. Mounts.Select(row => new ContainerMount
+        Mounts = [.. UsedMounts().Select(row => new ContainerMount
         {
             Kind = row.IsFolder ? ContainerMountKind.Bind : ContainerMountKind.NamedVolume,
             Source = row.Source,
@@ -291,6 +291,9 @@ public sealed partial class ContainerRunViewModel : ObservableObject
         })],
         RestartPolicy = Restart == OrdinaryRestartPolicy.No ? null : OrdinaryRestartPolicyNames.ToName(Restart)
     };
+
+    // An optional folder that nothing has filled in is only a suggestion. It is not part of the Run, so it can't keep Review off.
+    private RunMountRow[] UsedMounts() => [.. Mounts.Where(row => !row.IsUnused)];
 
     private static ContainerPortMapping Mapping(int? hostPort, int? containerPort) => new()
     {
@@ -307,7 +310,10 @@ public sealed partial class ContainerRunViewModel : ObservableObject
         OnPropertyChanged(nameof(Validation));
         OnPropertyChanged(nameof(Plan));
         OnPropertyChanged(nameof(Errors));
-        var messages = RunFieldErrorText.ByField(strings, validation.Errors.Select(RunFieldPath.PortToForm));
+        var rowOfMount = Enumerable.Range(0, Mounts.Count).Where(index => !Mounts[index].IsUnused).ToArray();
+        var messages = RunFieldErrorText.ByField(strings, validation.Errors
+            .Select(RunFieldPath.PortToForm)
+            .Select(error => RunFieldPath.MountToForm(error, rowOfMount)));
         ReviewHint = IsAvailable ? messages.First : UnavailableReason;
         Messages = Gate(messages);
         ShowRowMessages();

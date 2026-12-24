@@ -19,6 +19,34 @@ public static class HumanSandboxTrialText
 
     internal static string Unavailable(IUiStrings strings) =>
         strings.GetString("HumanSandboxTrialUnavailable");
+    // What a person is told when the one sandbox slot is not free, or null when it is. A trial's own sandbox keeps the slot until
+    // PodWin lets it go, so that says to close PodWin, and "try again later" is only for a holder that can really end.
+    internal static string? SlotRefusal(IUiStrings strings, HumanSandboxTrialSlotHolder holder) => holder switch
+    {
+        HumanSandboxTrialSlotHolder.Nobody => null,
+        HumanSandboxTrialSlotHolder.TrialRunning => strings.GetString("ImagesTrialResultStillLive"),
+        HumanSandboxTrialSlotHolder.TrialEnded => strings.GetString("HumanSandboxTrialSlotHeld"),
+        HumanSandboxTrialSlotHolder.Other => strings.GetString("HumanSandboxTrialBusy"),
+        _ => throw new ArgumentOutOfRangeException(nameof(holder), holder, null)
+    };
+    // The notice for an image that is not built for this PC, or null when it is or when nothing is known. It names the
+    // processors only when the image says one that PodWin names. The first sentence is the one that the Pull dialog says for the
+    // same image, with the same processor names, so that the two places never say it differently. The trial adds that it offers
+    // none.
+    internal static string? ArchitectureNotice(
+        IUiStrings strings, HumanSandboxTrialImage image, RuntimeArchitecture host)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        if (ImageHostSupport.For(image.Os, image.Architecture, host) != ArchitectureSupport.NotSupported)
+            return null;
+        var thisPc = ArchitectureName(strings, host);
+        var reason = ImageHostSupport.BuiltFor(image.Os, image.Architecture) is var built && built != RuntimeArchitecture.Unknown
+            ? Format(strings, "ImagePickerArchitectureNotice", ArchitectureName(strings, built), thisPc)
+            : Format(strings, "ImagePickerArchitectureNoticeNone", thisPc);
+        return reason + " " + strings.GetString("ImagesTrialArchitectureNoTrial");
+    }
+    private static string ArchitectureName(IUiStrings strings, RuntimeArchitecture architecture) =>
+        strings.GetString(architecture == RuntimeArchitecture.Arm64 ? "ImagePickerArchNameArm64" : "ImagePickerArchNameX64");
     internal static ConsentContent Consent(
         IUiStrings strings, SandboxConfig config, ImmutableArray<string> argv)
     {
@@ -44,8 +72,13 @@ public static class HumanSandboxTrialText
             strings.GetString("HumanSandboxTrialConsentPrimary"),
             strings.GetString("AgentSandboxConsentCancel"));
     }
-    internal static string Result(IUiStrings strings, ExecResult result)
+    internal static string Result(IUiStrings strings, ExecResult result, SandboxTrialProbe? probe = null)
     {
+        // The image does not have the program, or its engine could not start it: say so plainly, as the result that it is.
+        if (probe is not null && SandboxTrialProbes.IsProgramMissing(result))
+            return Format(strings, "HumanSandboxTrialProbeMissing", probe.Program);
+        if (probe is not null && SandboxTrialProbes.CouldNotStartProgram(result))
+            return Format(strings, "HumanSandboxTrialProbeNotStarted", probe.Program);
         var status = result.ExitCode == 0
             ? strings.GetString("HumanSandboxTrialSucceeded")
             : Format(strings, "HumanSandboxTrialNonzero", result.ExitCode);
@@ -53,6 +86,36 @@ public static class HumanSandboxTrialText
             ? status + " " + strings.GetString("HumanSandboxTrialOutputTruncated")
             : status;
     }
+    // The review of one trial: the proposal for the probe that the review shows first, and a whole proposal for each other probe.
+    // onChosen hears every probe that the person chooses in the review.
+    internal static HumanSandboxTrialProposal Proposal(
+        IUiStrings strings, SandboxConfig config, SandboxTrialProbe initial,
+        Action<SandboxTrialProbe>? onChosen = null)
+    {
+        HumanSandboxTrialProposal Build(SandboxTrialProbe probe) =>
+            new(config, probe.Argv, Consent(strings, config, probe.Argv)) { Probe = probe, OnProbeChosen = onChosen };
+        return Build(initial) with
+        {
+            Alternatives = [.. SandboxTrialProbes.All.Where(probe => probe.Id != initial.Id).Select(Build)]
+        };
+    }
+    public static string ProbeHeader(IUiStrings strings) => strings.GetString("HumanSandboxTrialProbeHeader");
+    public static string ProbeName(IUiStrings strings, SandboxTrialProbe probe)
+    {
+        ArgumentNullException.ThrowIfNull(probe);
+        return strings.GetString(probe.Id switch
+        {
+            SandboxTrialProbeId.LinuxRelease => "HumanSandboxTrialProbeLinuxRelease",
+            SandboxTrialProbeId.KernelAndArchitecture => "HumanSandboxTrialProbeKernelAndArchitecture",
+            SandboxTrialProbeId.CurrentUser => "HumanSandboxTrialProbeCurrentUser",
+            SandboxTrialProbeId.DiskSpace => "HumanSandboxTrialProbeDiskSpace",
+            SandboxTrialProbeId.TopLevelFolders => "HumanSandboxTrialProbeTopLevelFolders",
+            _ => throw new ArgumentOutOfRangeException(nameof(probe))
+        });
+    }
+    // What the list shows for a probe: its name and the exact command that it runs.
+    public static string ProbeChoice(IUiStrings strings, SandboxTrialProbe probe) =>
+        Format(strings, "HumanSandboxTrialProbeChoice", ProbeName(strings, probe), probe.Command);
     internal static string Canceled(
         IUiStrings strings, bool createDispatched, bool createCommitted, bool executeDispatched)
     {

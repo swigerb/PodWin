@@ -421,7 +421,7 @@ public sealed class OperationOutcomeTests
             Assert.Contains($"viewer.AddHandler({input}, {handler}, true);", watch, StringComparison.Ordinal);
             Assert.Contains($"viewer.RemoveHandler({input}, {handler});", unwatch, StringComparison.Ordinal);
         }
-        Assert.Contains("private void RevealInput(object sender, RoutedEventArgs e) => EndReveal();", code, StringComparison.Ordinal);
+        Assert.Contains("private void RevealInput(object sender, RoutedEventArgs e)\n    {", code, StringComparison.Ordinal);
 
         // A view that moved without the bar, the page or focus is the person's, so the window ends. The page's own
         // changes move the view too, and the window is there to correct those.
@@ -430,7 +430,7 @@ public sealed class OperationOutcomeTests
         Assert.Contains("pageChanged: Math.Abs(viewer.ExtentHeight - look.Extent) >= 0.5 ||", once, StringComparison.Ordinal);
         Assert.Contains("Math.Abs(viewer.ViewportHeight - look.Viewport) >= 0.5,", once, StringComparison.Ordinal);
         Assert.Contains("focusMoved: !ReferenceEquals(focus, look.Focus)", once, StringComparison.Ordinal);
-        Assert.True(once.IndexOf("EndReveal();", once.IndexOf("IsForeignScroll(", StringComparison.Ordinal), StringComparison.Ordinal) <
+        Assert.True(once.IndexOf("TakeOver();", once.IndexOf("IsForeignScroll(", StringComparison.Ordinal), StringComparison.Ordinal) <
             once.IndexOf("ChangeView(", StringComparison.Ordinal));
         Assert.Contains("revealLook = new(viewer.VerticalOffset, offset, viewer.ExtentHeight, viewer.ViewportHeight, focus);",
             once, StringComparison.Ordinal);

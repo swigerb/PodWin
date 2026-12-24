@@ -178,6 +178,17 @@ public sealed partial class ContainerDetailsDialog : ContentDialog, IAsyncDispos
         ActionReasonItem.Visibility = combinedReason.Length > 0
             ? Visibility.Visible
             : Visibility.Collapsed;
+        // Last, and the only writer of the shell item, its reason and its separator.
+        ShellMenuItems.Apply(ShellItem, ShellReasonItem, containers.ShellMenu(row), ShellSeparator);
+    }
+
+    // Like a mutation: the dialog closes first, and the page opens the review.
+    private void Shell_Click(object sender, RoutedEventArgs args)
+    {
+        if (actionableRow is not { } row || !containers.CanOpenShell(row))
+            return;
+        containers.RequestShell(row);
+        Hide();
     }
 
     private void Action_Click(object sender, RoutedEventArgs args)

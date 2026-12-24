@@ -138,9 +138,9 @@ public sealed partial class VolumesViewModel
         }
         catch (CommandNotStartedException stopped)
         {
-            // A check ended it before the command, so nothing was changed and there is no list to read again.
-            Outcome.Show(new OperationReport(OperationResult.NotStarted, strings.GetString("VolumesCreateFailed"),
-                CommandNotStartedText.For(strings, stopped.Reason)), connectedSession);
+            // A check ended it before the command, so nothing was changed and there is no list to read again. A refusal
+            // of WSLc because of policy says so in its own words.
+            Outcome.Show(CommandNotStartedText.Report(strings, "VolumesCreateFailed", stopped), connectedSession);
             return false;
         }
         catch

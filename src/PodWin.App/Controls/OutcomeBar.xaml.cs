@@ -25,12 +25,16 @@ public sealed partial class OutcomeBar : UserControl
 
     // A result opens while the page around it still changes: panels close, the viewport gets its cap and focus returns.
     // So the scroll that shows the result is checked again for a moment, and for as long as the layout still changes on a
-    // PC that lays it out late (RevealWindow). It ends at once when the person takes over: a key or a click anywhere in the
-    // window, or the wheel in the viewer. Tab from the navigation pane, an access key and a click put the focus into the
-    // viewer without a key that the viewer sees, and WinUI scrolls the element that gets the focus into view, which the bar
-    // must not scroll away again. A pan or an assistive technology that scrolls leaves only a view that moved. Focus that
-    // assistive technology moves through UI Automation is programmatic, like the app's own Focus() calls, and raises no key
-    // or click, so nothing tells the two apart and it keeps the reveal until the window runs out.
+    // PC that lays it out late (RevealWindow). It ends at once when the person takes over: a key or a click in the page, or
+    // the wheel in the viewer. Tab from the navigation pane, an access key and a click put the focus into the viewer
+    // without a key that the viewer sees, and WinUI scrolls the element that gets the focus into view, which the bar
+    // must not scroll away again, so the bar listens at the root of the window. What comes from outside the page may take the
+    // person to another page, so it only pauses the reveal and the bar keeps what it owes. A pan or an assistive technology
+    // that scrolls leaves only a view that moved. Focus that assistive technology moves through UI Automation is
+    // programmatic, like the app's own Focus() calls, and raises no key or click, so nothing tells the two apart and it keeps
+    // the reveal until the window runs out. A page that changes the room of its result later (ReframesResult) gets the result
+    // shown again when that happens and when the page is back, until the person takes over, and it keeps listening for the
+    // person for as long as the result is open: the one who scrolls away after the window ran out is not pulled back.
     private static readonly TimeSpan revealInterval = TimeSpan.FromMilliseconds(50);
     // WinUI removes a routed handler by the COM object that it was given, and every new delegate is a new COM object.
     // So the delegates that were added are the ones that are removed.
@@ -145,6 +149,24 @@ public sealed partial class OutcomeBar : UserControl
     /// that holds one of them. Where none of them is shown, the last line stands for them.
     /// </summary>
     public IReadOnlyCollection<UIElement> RevealButtons { get; set; } = [];
+
+    /// <summary>
+    /// The page changes the room of its result after the reveal ran out, as the Images page does with the cap of its
+    /// controls. The bar then brings the result into view again when the page says that its room changed
+    /// (<see cref="Reframe"/>) and when the page is back, for as long as the person has not taken over.
+    /// </summary>
+    public bool ReframesResult { get; set; }
+
+    /// <summary>
+    /// The room of the result changed: the page gave its viewport another cap, or its toolbar wrapped differently. A
+    /// reveal that ran out looked at the layout before, so the result is brought into view again, unless the person took
+    /// over or a key or click from outside the page holds it back. A reveal that still runs looks again by itself.
+    /// </summary>
+    public void Reframe()
+    {
+        if (ReframesResult && revealWindow is null && IsLoaded && pendingReveal.CanReframe(Bar.IsOpen, AppShutdown.HasBegun))
+            StartReveal();
+    }
 
     /// <summary>
     /// What the open result needs in its scroll viewer, with the buttons that made it and alone. Null while the
@@ -272,7 +294,9 @@ public sealed partial class OutcomeBar : UserControl
         }, StopReveal));
     }
 
-    // Ends the checks and keeps what the bar owes: the bar left the window, or a new window starts.
+    // Ends the checks and keeps what the bar owes: the bar left the window, or a new window starts. A page that changes the room
+    // of its result keeps listening for the person while the result is open (KeepsWatching): the person who scrolls away after
+    // the window ran out must not be pulled back by the next change of room.
     private void StopReveal()
     {
         revealGeneration++;
@@ -284,14 +308,28 @@ public sealed partial class OutcomeBar : UserControl
         revealTimer = null;
         revealWindow = null;
         revealLook = null;
-        UnwatchInput();
+        if (!KeepsWatching)
+            UnwatchInput();
     }
 
-    // Over for good: the person took over, or the result went. Nothing is left to show when the bar is back.
+    // A window that is closing is asked nothing: its elements may be gone, and this runs as the stop of a late tick.
+    private bool KeepsWatching =>
+        !AppShutdown.HasBegun && pendingReveal.KeepsWatching(ReframesResult, Bar.IsOpen, IsLoaded);
+
+    // Over for good: the result went. Nothing is left to show when the bar is back, and nobody is listened to.
     private void EndReveal()
     {
         StopReveal();
         pendingReveal.Pay();
+        UnwatchInput();
+    }
+
+    // The person scrolled, clicked or typed in the page, or the view moved by itself: it is theirs now. Nothing shows the
+    // result again, not a new room and not the page's return, until another result opens, and nobody is listened to.
+    private void TakeOver()
+    {
+        pendingReveal.TakeOver();
+        StopReveal();
     }
 
     // The bar is back in the window. A page that comes back lays itself out before its bar has loaded, and a bar that has
@@ -305,11 +343,17 @@ public sealed partial class OutcomeBar : UserControl
     }
 
     // A result that came while the bar was away, and one whose window it left before the window ran out, was never shown
-    // whole. One that was shown, or that the person took over, is not shown again.
+    // whole. One that was shown, or that the person took over, is not shown again, except by a page that changes the room of
+    // its result: the viewer of a cached page can be back at its start, and the result cut off at the cap that the page gave it.
     private void ResumeReveal()
     {
         if (pendingReveal.StartsOnReturn(Bar.IsOpen, AppShutdown.HasBegun))
+        {
             StartReveal();
+            return;
+        }
+        pendingReveal.Return();
+        Reframe();
     }
 
     // A tick of the window that is closing ends the reveal and touches nothing: Unloaded may not come before the window
@@ -359,7 +403,7 @@ public sealed partial class OutcomeBar : UserControl
                     Math.Abs(viewer.ViewportHeight - look.Viewport) >= 0.5,
                 focusMoved: !ReferenceEquals(focus, look.Focus)))
         {
-            EndReveal();
+            TakeOver();
             return;
         }
         var top = Bar.TransformToVisual(content).TransformPoint(default).Y;
@@ -400,6 +444,8 @@ public sealed partial class OutcomeBar : UserControl
     // Whoever scrolls or types in the viewer has taken over, so the bar stops helping. So does whoever presses a key or a
     // pointer anywhere in the window: the root hears them all, also the ones that a control handled (handledEventsToo), the
     // way a page counts the input of the person (NetworksPage). A dialog is a popup, outside the root, and has its own viewer.
+    // Input from outside the page, such as the navigation pane, may take the person to another page, where the result is
+    // still owed when they are back. It only pauses the reveal then, and the input of the page itself ends it for good.
     private void WatchInput(ScrollViewer viewer)
     {
         if (ReferenceEquals(revealViewer, viewer))
@@ -439,7 +485,25 @@ public sealed partial class OutcomeBar : UserControl
         }
     }
 
-    private void RevealInput(object sender, RoutedEventArgs e) => EndReveal();
+    private void RevealInput(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject source && PageScope() is { } scope && VisualTree.IsWithin(source, scope))
+            TakeOver();
+        else
+        {
+            StopReveal();
+            pendingReveal.Pause();
+        }
+    }
+
+    // The page that holds the bar. A bar that is not on a page, such as the bar of a dialog, has its viewer.
+    private DependencyObject? PageScope()
+    {
+        for (var node = VisualTreeHelper.GetParent(this); node is not null; node = VisualTreeHelper.GetParent(node))
+            if (node is Page page)
+                return page;
+        return revealViewer;
+    }
 
     // InfoBar breaks its title and message only between words, so a container ID or a long image reference is cut off at
     // the edge. Both let a word that doesn't fit wrap anywhere. The text parts exist once the template is applied.

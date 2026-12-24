@@ -510,6 +510,59 @@ public sealed class ConsentDialogContractTests
         }
     }
 
+    // A content dialog never scrolls its content, and the consent view scrolls itself only when its parent gives it a height
+    // that ends. A vertical StackPanel does not: it gave the view all the height that it asked for, so at large text the review
+    // of a sandbox trial cut off its command, limits and explanation with nothing to scroll to them, and the two removal
+    // dialogs could do the same. The panel gives each control its own height and the view the rest.
+    [Fact]
+    public void AControlBesideTheConsentViewNeverTakesTheLimitOnItsHeightAway()
+    {
+        var panel = SourceTree.ReadCode(@"src\PodWin.App\ConsentLayout.cs");
+
+        Assert.Matches(@"class ConsentPanel\s*:\s*Grid\b", panel);
+        Assert.DoesNotContain("StackPanel", panel);
+        Assert.Equal(1, Regex.Count(panel, @"GridUnitType\.Star"));
+        Assert.Matches(@"Add\(ConsentLayout\.Build\(content\),\s*new GridLength\(1,\s*GridUnitType\.Star\)\)", panel);
+        Assert.Matches(@"Add\(above,\s*GridLength\.Auto\)", panel);
+        Assert.Matches(@"Add\(control,\s*GridLength\.Auto\)", panel);
+        // The row and the place in the Tab order belong to the view, so a new view takes both of the old one.
+        var show = ExtractMethodBody(panel, "public void Show(ConsentContent content)");
+        Assert.Contains("SetRow(view, viewRow);", show);
+        Assert.Contains("Children[viewIndex] = view;", show);
+
+        foreach (var path in new[]
+                 {
+                     @"src\PodWin.App\HumanSandboxTrialReview.cs", @"src\PodWin.App\ImageMutationDialog.cs",
+                     @"src\PodWin.App\ContainerMutationDialog.cs"
+                 })
+        {
+            var code = SourceTree.ReadCode(path);
+            Assert.Contains("ConsentLayout.Around(", code);
+            Assert.DoesNotContain("StackPanel", code);
+            Assert.DoesNotContain("ConsentLayout.Build(", code);
+        }
+        // Everything else puts the view straight into its dialog, as the content of the dialog with nothing beside it. A control that
+        // belongs with the view goes into the view: the shell choice of the Open shell review sits between the facts and the
+        // explanation, inside the part that scrolls.
+        var builders = Directory.EnumerateFiles(
+                Path.Combine(SourceTree.Root(), "src", "PodWin.App"), "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains(@"\obj\", StringComparison.Ordinal) &&
+                !path.Contains(@"\bin\", StringComparison.Ordinal))
+            .Where(path => Regex.IsMatch(
+                SourceTree.StripCommentsAndLiterals(File.ReadAllText(path)), @"\bConsentLayout\.Build\("))
+            .OrderBy(path => Path.GetFileName(path), StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(
+            ["ConsentLayout.cs", "ContentDialogPresenter.cs", "ShellReviewDialog.cs"],
+            builders.Select(path => Path.GetFileName(path)!).ToArray());
+        foreach (var path in builders.Where(path => Path.GetFileName(path) != "ConsentLayout.cs"))
+        {
+            var code = SourceTree.StripCommentsAndLiterals(File.ReadAllText(path));
+            Assert.Matches(@"Content\s*=\s*ConsentLayout\.Build\(", code);
+            Assert.DoesNotContain("StackPanel", code);
+        }
+    }
+
     [Fact]
     public void ConsentCallersUseTheSharedHelper()
     {
@@ -517,7 +570,7 @@ public sealed class ConsentDialogContractTests
         var networks = SourceTree.Read(@"src\PodWin.App\NetworksPage.xaml.cs");
         var sandbox = SourceTree.Read(@"src\PodWin.App\AgentSandboxes\WinUiSandboxConsent.cs");
 
-        Assert.Contains("SessionConsentText.Connect(", mainWindow);
+        Assert.Contains("SessionConsentText.ConnectOrSwitch(", mainWindow);
         Assert.Contains("SessionConsentText.NetworkRead(", networks);
         Assert.Matches(@"ContentDialogPresenter\.ConfirmAsync\(\s*XamlRoot,", networks);
         Assert.Matches(@"ContentDialogPresenter\.ConfirmAsync\(\s*xamlRoot,", sandbox);

@@ -1002,7 +1002,8 @@ function Assert-AgentConnectionActions([bool] $Serving) {
 function Assert-EarlierConfigurationsNotice([bool] $Visible) {
     $launch = Get-ResourceValue 'McpEarlierConfigurationsLaunch'
     if (-not $Visible) {
-        # A closed notice has no size. An open notice that is scrolled out of view still has one.
+        # A closed notice has no size, and neither has an element that is scrolled out of view. So this relies on the page having just
+        # been opened: it stands at its top, where an open notice is in view.
         $closed = Wait-ForUiOptional {
             $element = By-Id 'AgentMcpEarlierConfigurations'
             if (-not $element) { return $true }
@@ -1039,13 +1040,17 @@ function Assert-EarlierConfigurationsNotice([bool] $Visible) {
 
 # The status beside the "Agent connection" heading wraps below the heading when they don't fit side by side, so its whole text is
 # drawn at every text size. The NativeSmoke build publishes how that text was laid out (NativeSmokeTextLayoutProbe), and the
-# check requires it not to be trimmed.
+# check requires it not to be trimmed. The page stands where the last step left it: after MCP turned on it was scrolled to the
+# client configuration, and UI Automation gives an element that is scrolled out of view an empty rectangle, which reads as a
+# width of -Infinity. So the status is scrolled into view first, as a person would, and the focus stays where it is.
 function Assert-AgentMcpBadgeWhole([string] $ExpectedText, [string] $Label) {
-    $badge = Wait-ForUi {
+    $find = {
         $element = By-Id 'AgentMcpBadge'
         if ($element -and $element.Current.Name -ceq $ExpectedText -and
             ([string] $element.Current.ItemStatus).StartsWith('NativeSmokeTextLayout;', [StringComparison]::Ordinal)) { $element }
-    } "$Label with its text layout"
+    }
+    $null = Wait-ForUi $find "$Label with its text layout"
+    $badge = Wait-InViewport $find "$Label in view" -PreserveFocus
     Assert-NativeSmokeTextElementFits $badge $Label
 }
 
