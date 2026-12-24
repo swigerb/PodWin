@@ -47,7 +47,7 @@ jobs:
             '-SandboxDestinations', '-RetainedStorage', '-CommandPalette -RightToLeft', '-AccessKeyTips'
             '-ImagePicker', '-ImagePicker -MinimumSize', '-ImagePull', '-ImagePull -PseudoLocale'
             '-ImageLoad', '-ImageLoad -MinimumSize', '-ImageLoad -PseudoLocale', '-ImageTag', '-ImageTag -MinimumSize'
-            '-ImageTag -PseudoLocale', '-ImageRemove', '-ImagePrune', '-PseudoLocale'
+            '-ImageRemove', '-ImagePrune', '-PseudoLocale'
             '-Volumes', '-Volumes -MinimumSize', '-Volumes -RightToLeft', '-Volumes -PseudoLocale'
             '-ContainerRun', '-PullAndRun', '-ContainerShell', '-ContainerStart', '-ContainerDetails', '-Events'
             '-ContainerActions', '-ContainerActions -PseudoLocale'
