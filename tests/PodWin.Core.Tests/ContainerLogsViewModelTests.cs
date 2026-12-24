@@ -444,23 +444,266 @@ public sealed class ContainerLogsViewModelTests
         Assert.Equal("[stderr] fresh", model.BuildCopyText(true));
     }
 
+    // Stop is off once a stream has ended, and the focus goes to Follow. Follow must start a new stream then, as it does after
+    // Stop (hosted run of 54acb2ea: Follow after the end of a stream dispatched nothing).
+    [Fact]
+    public async Task FollowAfterTheStreamEndedByItselfStartsANewStreamWithAFreshBuffer()
+    {
+        var sources = new Queue<Source>([new("old one\nold two\n", complete: true), new("fresh\n", complete: true)]);
+        await using var model = new ContainerLogsViewModel(_ => sources.Dequeue());
+        await model.StartAsync();
+        await model.Completion.WaitAsync(deadline);
+        model.Refresh();
+        Assert.Equal(ContainerLogsState.Completed, model.State);
+        Assert.False(model.NeedsPolling);
+        Assert.Equal(["old one", "old two"], model.Lines.Select(line => line.Line.Text));
+
+        await model.StartAsync();
+        await model.Completion.WaitAsync(deadline);
+        model.Refresh();
+
+        Assert.Empty(sources);
+        Assert.Equal(ContainerLogsState.Completed, model.State);
+        Assert.Equal(["fresh"], model.Lines.Select(line => line.Line.Text));
+        Assert.Equal(1, model.Lines[0].Line.Id);
+    }
+
+    // Only a stream that has ended or failed is replaced. One that still goes is followed already, and Follow starts nothing.
+    [Fact]
+    public async Task FollowWhileTheStreamStillGoesStartsNothingAndKeepsItsLines()
+    {
+        var source = new FollowingSource();
+        var asked = 0;
+        await using var model = new ContainerLogsViewModel(_ =>
+        {
+            asked++;
+            return source;
+        });
+        await model.StartAsync();
+        await source.Waiting.Task.WaitAsync(deadline);
+
+        await model.StartAsync();
+        model.Refresh();
+
+        Assert.Equal(1, asked);
+        Assert.Equal(1, source.Reads);
+        Assert.Equal(0, source.Disposals);
+        Assert.Equal(ContainerLogsState.Reading, model.State);
+        Assert.True(model.NeedsPolling);
+    }
+
+    // A failure stays what it is until the person acts: nothing reads again by itself, and Stop only releases the failed stream.
+    // Follow is that act (FollowAfterTheSourceFailedStartsANewStreamThroughTheFactoryWithAFreshBuffer).
     [Fact]
     public async Task OwnerLossIsStableFailureWithoutExceptionTextOrReconnect()
     {
         var source = new Source("", fail: true);
-        await using var model = new ContainerLogsViewModel(_ => source);
+        var asked = 0;
+        await using var model = new ContainerLogsViewModel(_ =>
+        {
+            asked++;
+            return source;
+        });
         await model.StartAsync();
         await model.Completion.WaitAsync(deadline);
         model.Refresh();
         Assert.Equal(ContainerLogsState.Failed, model.State);
         Assert.Equal(ContainerLogsFailure.SourceFailed, model.Failure);
         Assert.Empty(model.Lines);
-        await model.StartAsync();
+        model.Refresh();
         await model.StopAsync();
         Assert.Equal(ContainerLogsState.Failed, model.State);
+        Assert.Equal(1, asked);
         Assert.Equal(1, source.Reads);
         Assert.Equal(1, source.Disposals);
         Assert.DoesNotContain("private", model.Failure.ToString());
+    }
+
+    // Stop is off after a failure, and the status said "No automatic reconnect was attempted" with no way on (hosted run of
+    // f15f03dd: Follow did nothing). Follow is the person's own act, so it reads again, through the factory, which checks the
+    // prerequisites and the exact session again. The failed stream is released once.
+    [Fact]
+    public async Task FollowAfterTheSourceFailedStartsANewStreamThroughTheFactoryWithAFreshBuffer()
+    {
+        var failing = new Source("old\n", fail: true);
+        var sources = new Queue<Source>([failing, new("fresh\n", complete: true)]);
+        var asked = 0;
+        await using var model = new ContainerLogsViewModel(_ =>
+        {
+            asked++;
+            return sources.Dequeue();
+        });
+        await model.StartAsync();
+        await model.Completion.WaitAsync(deadline);
+        model.Refresh();
+        Assert.Equal(ContainerLogsState.Failed, model.State);
+        Assert.Equal(ContainerLogsFailure.SourceFailed, model.Failure);
+        Assert.False(model.NeedsPolling);
+        Assert.Equal(["old"], model.Lines.Select(line => line.Line.Text));
+        Assert.Equal(1, asked);
+
+        await model.StartAsync();
+        await model.Completion.WaitAsync(deadline);
+        model.Refresh();
+
+        Assert.Equal(2, asked);
+        Assert.Empty(sources);
+        Assert.Equal(1, failing.Reads);
+        Assert.Equal(1, failing.Disposals);
+        Assert.Equal(ContainerLogsState.Completed, model.State);
+        Assert.Equal(ContainerLogsFailure.None, model.Failure);
+        Assert.Equal(["fresh"], model.Lines.Select(line => line.Line.Text));
+        Assert.Equal(1, model.Lines[0].Line.Id);
+    }
+
+    // The check can fail again: the state is Failed again, the state line goes through Following once, and the failed stream
+    // is not kept. The lines of the first stream are still there to read and copy next to the failure, because the new stream
+    // clears them only once it exists.
+    [Fact]
+    public async Task FollowAfterTheSourceFailedFailsAgainWhenTheFactoryChecksFailAgain()
+    {
+        var failing = new Source("old\n", fail: true);
+        var asked = 0;
+        await using var model = new ContainerLogsViewModel(_ =>
+        {
+            if (++asked == 1)
+                return failing;
+            throw new IOException("private session detail");
+        });
+        await model.StartAsync();
+        await model.Completion.WaitAsync(deadline);
+        model.Refresh();
+        Assert.Equal(ContainerLogsFailure.SourceFailed, model.Failure);
+        var states = new List<ContainerLogsState>();
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(model.State))
+                states.Add(model.State);
+        };
+
+        await model.StartAsync();
+
+        Assert.Equal(2, asked);
+        Assert.Equal([ContainerLogsState.Reading, ContainerLogsState.Failed], states);
+        Assert.Equal(ContainerLogsState.Failed, model.State);
+        Assert.Equal(ContainerLogsFailure.SourceFailed, model.Failure);
+        Assert.False(model.NeedsPolling);
+        Assert.Equal(["old"], model.Lines.Select(line => line.Line.Text));
+        Assert.Equal(1, failing.Reads);
+        Assert.Equal(1, failing.Disposals);
+    }
+
+    // While Follow checks the prerequisites again, and until the new stream exists, the lines of the old stream stay with their
+    // counters, so the person can still read and copy them. A refresh of the view in between shows the old lines with the old
+    // counters, and the new stream replaces all of them in one step.
+    [Fact]
+    public async Task FollowKeepsTheOldLinesAndTheirCountersUntilTheNewStreamExists()
+    {
+        var factoryEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFactory = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var asked = 0;
+        await using var model = new ContainerLogsViewModel(async (_, _) =>
+        {
+            if (++asked == 1)
+                return new Source(
+                    new string('x', 4096) + "x\n" + string.Concat(Enumerable.Repeat("kept\n", 2000)),
+                    complete: true, stdout: true);
+            factoryEntered.TrySetResult();
+            await releaseFactory.Task;
+            return new FollowingSource();
+        });
+        await model.StartAsync();
+        await model.Completion.WaitAsync(deadline);
+        model.Refresh();
+        Assert.Equal(2000, model.Lines.Count);
+        Assert.Equal(1, model.DroppedLines);
+        Assert.Equal(1, model.TruncatedLines);
+        var oldText = model.BuildCopyText(true);
+
+        var following = model.StartAsync();
+        await factoryEntered.Task.WaitAsync(deadline);
+
+        Assert.Equal(ContainerLogsState.Reading, model.State);
+        Assert.Equal(2000, model.Lines.Count);
+        Assert.Equal(2000, model.BufferedLineCount);
+        Assert.Equal(1, model.DroppedLines);
+        Assert.Equal(1, model.TruncatedLines);
+        model.Refresh();
+        Assert.Equal(2000, model.Lines.Count);
+        Assert.Equal(2000, model.BufferedLineCount);
+        Assert.Equal(1, model.DroppedLines);
+        Assert.Equal(1, model.TruncatedLines);
+        Assert.Equal(oldText, model.BuildCopyText(true));
+
+        releaseFactory.TrySetResult();
+        await following.WaitAsync(deadline);
+
+        Assert.Empty(model.Lines);
+        Assert.Equal(0, model.BufferedLineCount);
+        Assert.Equal(0, model.DroppedLines);
+        Assert.Equal(0, model.TruncatedLines);
+        Assert.False(model.IsBufferLimited);
+        Assert.Equal(ContainerLogsState.Reading, model.State);
+    }
+
+    // The view refreshes from inside the change of Lines while a stream is read (ContainerLogsView.RefreshOutput), and that
+    // refresh runs in the lock of the change. It must not bring the old lines back from a snapshot that is not cleared yet:
+    // they would stand next to the counters of the new stream.
+    [Fact]
+    public async Task ARefreshFromInsideTheChangeOfLinesNeverBringsTheOldLinesBack()
+    {
+        var sources = new Queue<IContainerLogSource>([new Source("old one\nold two\n", complete: true), new FollowingSource()]);
+        await using var model = new ContainerLogsViewModel(_ => sources.Dequeue());
+        await model.StartAsync();
+        await model.Completion.WaitAsync(deadline);
+        model.Refresh();
+        Assert.Equal(["old one", "old two"], model.Lines.Select(line => line.Line.Text));
+        var refreshes = 0;
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName != nameof(model.Lines) || model.State != ContainerLogsState.Reading)
+                return;
+            refreshes++;
+            model.Refresh();
+        };
+
+        await model.StartAsync();
+
+        Assert.True(refreshes > 0, "The view's refresh from inside the change of Lines did not run.");
+        Assert.Equal(ContainerLogsState.Reading, model.State);
+        Assert.Empty(model.Lines);
+        Assert.Equal(0, model.BufferedLineCount);
+        Assert.Equal(0, model.MatchCount);
+    }
+
+    // A stop that timed out keeps its stream, and the old process may still run: the text says to close the dialog. Follow
+    // starts nothing then, also once the old source has ended, until the dialog is closed.
+    [Fact]
+    public async Task FollowAfterAStopThatTimedOutStartsNothingEvenOnceTheOldSourceEnded()
+    {
+        var stuck = new CancellationIgnoringSource();
+        var asked = 0;
+        await using var model = new ContainerLogsViewModel(_ =>
+        {
+            asked++;
+            return stuck;
+        });
+        await model.StartAsync();
+        await stuck.Waiting.Task.WaitAsync(deadline);
+        await Assert.ThrowsAsync<TimeoutException>(model.StopAsync);
+        Assert.Equal(ContainerLogsState.Failed, model.State);
+        Assert.Equal(ContainerLogsFailure.StopTimedOut, model.Failure);
+
+        await model.StartAsync();
+        Assert.Equal(1, asked);
+
+        stuck.Release.TrySetResult();
+        await model.Completion.WaitAsync(deadline);
+        await model.StartAsync();
+
+        Assert.Equal(1, asked);
+        Assert.Equal(ContainerLogsState.Failed, model.State);
+        Assert.Equal(ContainerLogsFailure.StopTimedOut, model.Failure);
     }
 
     [Fact]

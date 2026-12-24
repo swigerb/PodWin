@@ -162,6 +162,26 @@ public sealed class WslcProcessStreamTests
         Assert.DoesNotContain("sensitive", error.ToString());
     }
 
+    // WSLc refuses a call once the organization turned off containers, and it says so only on standard error. The stream keeps
+    // that one code name and nothing else of what the process printed, so the resource usage can tell the person why.
+    [Theory]
+    [InlineData("[Console]::Error.WriteLine('Error code: WSLC_E_CONTAINER_DISABLED'); exit 1", true)]
+    [InlineData("[Console]::Error.Write('Error code: WSLC_E_CONTAINER_DISABLED'); exit 1", true)]
+    [InlineData("[Console]::Error.WriteLine('Error code: WSLC_E_CONTAINER_DISABLED_LATER'); exit 1", false)]
+    [InlineData("[Console]::Error.WriteLine('Error code: WSLC_E_OTHER'); exit 1", false)]
+    [InlineData("exit 1", false)]
+    public async Task AFailedStreamNamesTheRefusalOfTurnedOffContainersAndKeepsNoOtherText(string script, bool refused)
+    {
+        var error = await Assert.ThrowsAsync<WslcJsonLineStreamException>(() =>
+            ReadAll("[Console]::Error.WriteLine('secret-private-text'); " + script));
+
+        Assert.Equal(WslcJsonLineStreamFailureKind.ProcessFailed, error.Kind);
+        Assert.Equal(1, error.ExitCode);
+        Assert.Equal(
+            refused ? WslcSdkFailure.ContainersBlockedByPolicy : WslcSdkFailure.None, WslcSdkFailures.Classify(error));
+        Assert.DoesNotContain("secret-private-text", error.ToString());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

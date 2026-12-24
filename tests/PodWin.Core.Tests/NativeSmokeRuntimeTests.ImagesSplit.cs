@@ -137,6 +137,56 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("ImagesSplitNotReturned; Label=failed pull; Last=no reading", run.Error, StringComparison.Ordinal);
     }
 
+    // A failed run says whether the viewer of the controls is laid out taller than what shows: the page reports the viewer's
+    // own height and scroll state and what clips it, the harness reads them with the split, and the failure prints them.
+    // A page that reports no viewer (an older build) is still read, and another page prints nothing.
+    [Fact]
+    public async Task TheViewerOfTheControlsIsReadWithTheSplitAndPrintedForAFailedRun()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            [.. ImagesSplitFunctions, "Format-OutcomePageSplit"],
+            imagesSplitFakes + """
+
+            $script:queue.Enqueue('NativeSmokeImagesSplit;Cap=335;Usual=281;Host=469;Room=100;Floor=56;Result=open;Viewer=413;Port=335;Extent=448;Offset=35;Clips=Grid:469:none:-56|ImagesPage:469:none:-56')
+            $withViewer = Get-ImagesSplit
+            $printed = Format-OutcomePageSplit 'ImagesOutcome'
+            $script:queue.Clear(); $script:queue.Enqueue((Status 335 281 'open'))
+            $withoutViewer = Get-ImagesSplit
+            $printedWithout = Format-OutcomePageSplit 'ImagesOutcome'
+            $printedOther = Format-OutcomePageSplit 'VolumesOutcome'
+            # A reading that is cut off or has a viewer without its parts is no reading.
+            $script:queue.Clear(); $script:queue.Enqueue('NativeSmokeImagesSplit;Cap=335;Usual=281;Host=469;Room=100;Floor=56;Result=open;Viewer=413;Port=335')
+            $partial = Get-ImagesSplit
+
+            [pscustomobject]@{
+                WithViewer = "$($withViewer.Viewer.Actual)|$($withViewer.Viewer.Port)|$($withViewer.Viewer.Extent)|$($withViewer.Viewer.Offset)|$($withViewer.Viewer.Clips)"
+                Printed = $printed
+                WithoutViewer = ($null -eq $withoutViewer.Viewer) -and ($withoutViewer.Cap -eq 335)
+                PrintedWithout = $printedWithout
+                PrintedOther = $printedOther
+                Partial = ($null -eq $partial)
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"The viewer reading run failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var result = document.RootElement;
+
+        Assert.Equal("413|335|448|35|Grid:469:none:-56|ImagesPage:469:none:-56", result.GetProperty("WithViewer").GetString());
+        Assert.Equal(
+            "; Split=[Cap=335; Usual=281; Host=469; ResultOpen=True; Viewer=[Actual=413; Port=335; Extent=448; Offset=35; Clips=Grid:469:none:-56|ImagesPage:469:none:-56]]",
+            result.GetProperty("Printed").GetString());
+        Assert.True(result.GetProperty("WithoutViewer").GetBoolean());
+        Assert.Equal("; Split=[Cap=335; Usual=281; Host=465; ResultOpen=True]", result.GetProperty("PrintedWithout").GetString());
+        Assert.Equal("", result.GetProperty("PrintedOther").GetString());
+        Assert.True(result.GetProperty("Partial").GetBoolean());
+
+        // Both failures of the framing print it, the timeout and the result that did not stay in view.
+        var source = File.ReadAllText(HarnessSource.ExpandedOutputPath()).ReplaceLineEndings("\n");
+        Assert.Contains("OutcomeFramingTimedOut; Label=$Label; Mode=$Mode; $detail$(Format-OutcomePageSplit $Id)", source, StringComparison.Ordinal);
+        Assert.Contains("OutcomeFramingFailed; Label=$Label; Mode=$Mode; $detail$(Format-OutcomePageSplit $Id)", source, StringComparison.Ordinal);
+    }
+
     // The rule on ImagesVerticalBudget, read from what the page reports: the list keeps one whole stacked row wherever the
     // open result leaves the room for it, and half a row at the least. A page of 465 or 312 DIP, 100 for a whole row.
     [Fact]
@@ -253,7 +303,7 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains(
             "ImagesOutcomeBar.ResultChanged += (_, _) =>\n        {\n            ImagesOutcomeBar.UpdateLayout();\n            UpdateImagesControlsCap();\n        };",
             page, StringComparison.Ordinal);
-        Assert.Contains("ImagesOutcomeBar.SizeChanged += (_, _) => UpdateImagesControlsCap();", page, StringComparison.Ordinal);
+        Assert.Contains("ImagesControlsStack.SizeChanged += (_, _) =>", page, StringComparison.Ordinal);
 
         // The split is reported after every update, inside the smoke build and nowhere else.
         var update = page[page.IndexOf("    private void UpdateImagesControlsCap()", StringComparison.Ordinal)..];
@@ -261,8 +311,14 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("#if PODWIN_UI_SMOKE\n        PublishSplit();\n#endif", update, StringComparison.Ordinal);
         Assert.Contains("#if PODWIN_UI_SMOKE\n    // For the smoke harness:", update, StringComparison.Ordinal);
         Assert.Contains(
-            "$\"NativeSmokeImagesSplit;Cap={ImagesControlsViewport.MaxHeight};Usual={usual};Host={ImagesLayout.ActualHeight};Room={room};Floor={floor};Result={result}\"",
+            "$\"NativeSmokeImagesSplit;Cap={ImagesControlsViewport.MaxHeight};Usual={usual};Host={ImagesLayout.ActualHeight};Room={room};Floor={floor};Result={result};" +
+            "Viewer={ImagesControlsViewport.ActualHeight};Port={ImagesControlsViewport.ViewportHeight};Extent={ImagesControlsViewport.ExtentHeight};" +
+            "Offset={ImagesControlsViewport.VerticalOffset};Clips={ViewerClips()}\"",
             update, StringComparison.Ordinal);
+        // The viewer's own numbers follow the viewer: the page publishes again when it changes size or scrolls, from inside the
+        // smoke build, so that a run that fails reads them as they are then and not as they were at the last cap.
+        Assert.Contains("ImagesControlsViewport.SizeChanged += (_, _) => PublishSplit();", update, StringComparison.Ordinal);
+        Assert.Contains("if (!args.IsIntermediate)\n                    PublishSplit();", update, StringComparison.Ordinal);
         Assert.Contains("var usual = ImagesVerticalBudget.ControlCap(ImagesLayout.ActualHeight, uiSettings.TextScaleFactor, rows.IsStacked);", update, StringComparison.Ordinal);
         Assert.Contains("var room = ImagesVerticalBudget.ListRoom(uiSettings.TextScaleFactor, rows.IsStacked);", update, StringComparison.Ordinal);
         Assert.Contains("var floor = ImagesVerticalBudget.ListRoomAtFloor(uiSettings.TextScaleFactor, rows.IsStacked);", update, StringComparison.Ordinal);

@@ -70,14 +70,42 @@ public sealed class RevealInputTests
         var end = Member(code, "    private void EndReveal()");
 
         Assert.Matches(
-            @"if \(e\.OriginalSource is DependencyObject source && PageScope\(\) is \{ \} scope && VisualTree\.IsWithin\(source, scope\)\)\s*EndReveal\(\);\s*else\s*StopReveal\(\);",
+            @"if \(e\.OriginalSource is DependencyObject source && PageScope\(\) is \{ \} scope && VisualTree\.IsWithin\(source, scope\)\)\s*TakeOver\(\);\s*else\s*\{\s*StopReveal\(\);\s*pendingReveal\.Pause\(\);\s*\}",
             input);
         // The page is the one that holds the bar, and a bar that is on no page has its viewer.
         Assert.Contains("if (node is Page page)", scope, StringComparison.Ordinal);
         Assert.Contains("return revealViewer;", scope, StringComparison.Ordinal);
-        // A pause keeps what the bar owes, and only the end pays it.
+        // A pause keeps what the bar owes, and only the end pays it. What the person does in the page takes over.
         Assert.DoesNotContain("pendingReveal", stop, StringComparison.Ordinal);
         Assert.Contains("pendingReveal.Pay();", end, StringComparison.Ordinal);
+        Assert.Contains("pendingReveal.TakeOver();", Member(code, "    private void TakeOver()"), StringComparison.Ordinal);
+    }
+
+    // The person who scrolls the controls away after the first reveal must not be pulled back by the next change of room, so
+    // a bar whose page changes the room of its result keeps listening while the result is open, also after its window ran
+    // out. It stops when the result closes (EndReveal), when the person took over (TakeOver) and when the bar leaves the
+    // window (Unloaded, where IsLoaded is false). A bar of another page stops as it always did.
+    [Fact]
+    public void ABarThatReframesKeepsItsInputHandlersWhileItsResultIsOpenAndLetsThemGoWhenItCloses()
+    {
+        var code = Code("src", "PodWin.App", "Controls", "OutcomeBar.xaml.cs");
+        var stop = Member(code, "    private void StopReveal()");
+        var end = Member(code, "    private void EndReveal()");
+        var takeOver = Member(code, "    private void TakeOver()");
+
+        Assert.Matches(@"if \(!KeepsWatching\)\s*UnwatchInput\(\);", stop);
+        // A closing window is asked nothing: the check of the shutdown comes before any element is read, and the stop of a late
+        // tick runs this when the window is closing.
+        Assert.Contains(
+            "!AppShutdown.HasBegun && pendingReveal.KeepsWatching(ReframesResult, Bar.IsOpen, IsLoaded);", code, StringComparison.Ordinal);
+        Assert.Contains("StopReveal();\n        pendingReveal.Pay();\n        UnwatchInput();", end, StringComparison.Ordinal);
+        // The take over is known before the reveal stops, so the stop ends the listening.
+        Assert.Contains("pendingReveal.TakeOver();\n        StopReveal();", takeOver, StringComparison.Ordinal);
+        Assert.Contains(
+            "Unloaded += (_, _) =>\n        {\n            if (!IsLoaded)\n                StopReveal();\n        };", code, StringComparison.Ordinal);
+        // Only a look attaches the handlers, and a window that ran out does not remove them.
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(code, @"WatchInput\(viewer\);"));
+        Assert.DoesNotContain("UnwatchInput();", Member(code, "    private void RevealTimer_Tick("), StringComparison.Ordinal);
     }
 
     [Fact]

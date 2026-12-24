@@ -1,3 +1,4 @@
+using System.Xml.Linq;
 using PodWin.Core;
 using PodWin.Presentation;
 
@@ -116,16 +117,62 @@ public sealed class OutcomeRevealTests
         // Leaving the window ends the checks and pays nothing.
         Assert.DoesNotContain("pendingReveal", stopReveal, StringComparison.Ordinal);
         Assert.Contains("Unloaded += (_, _) =>\n        {\n            if (!IsLoaded)\n                StopReveal();\n        };", code, StringComparison.Ordinal);
-        // Coming back starts the checks for a result that is still owed and open, unless the window is closing.
+        // Coming back starts the checks for a result that is still owed and open, unless the window is closing. A result that
+        // was shown is shown again only by a page that asks for it (ReframesResult), and not once the person took over.
         Assert.Contains("Loaded += (_, _) => AppShutdown.Run(this, Resume);", code, StringComparison.Ordinal);
-        Assert.Contains("if (pendingReveal.StartsOnReturn(Bar.IsOpen, AppShutdown.HasBegun))\n            StartReveal();", resume, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (pendingReveal.StartsOnReturn(Bar.IsOpen, AppShutdown.HasBegun))\n        {\n            StartReveal();\n            return;\n        }\n" +
+            "        pendingReveal.Return();\n        Reframe();", resume, StringComparison.Ordinal);
         // The checks end for good in EndReveal, which pays, and a window that ran out pays only if the bar was on screen.
         Assert.Contains("StopReveal();\n        pendingReveal.Pay();", endReveal, StringComparison.Ordinal);
         Assert.Contains("StopReveal();\n                pendingReveal.WindowRanOut(IsLoaded);", tick, StringComparison.Ordinal);
         // Nothing else touches the debt.
         Assert.Equal(
-            ["Owe", "Pay", "StartsOnReturn", "WindowRanOut"],
+            ["CanReframe", "KeepsWatching", "Owe", "Pause", "Pay", "Return", "StartsOnReturn", "TakeOver", "WindowRanOut"],
             System.Text.RegularExpressions.Regex.Matches(code, @"pendingReveal\.(\w+)")
                 .Select(match => match.Groups[1].Value).Order().ToArray());
+    }
+
+    // A page that changes the room of its result after the window ran out asks the bar to show the result again. The Images
+    // page does, with the cap of its controls, and the bar answers only while the page is on screen, no reveal runs, and the
+    // person has not taken over or paused it.
+    [Fact]
+    public void ThePageThatChangesTheRoomOfItsResultGetsItShownAgainUnlessThePersonTookOver()
+    {
+        var code = SourceTree.ReadCode(Path.Combine("src", "PodWin.App", "Controls", "OutcomeBar.xaml.cs")).ReplaceLineEndings("\n");
+        var start = code.IndexOf("    public void Reframe()", StringComparison.Ordinal);
+        Assert.True(start > 0);
+        var reframe = code[start..code.IndexOf("\n    }\n", start, StringComparison.Ordinal)];
+        var takeOver = code[code.IndexOf("    private void TakeOver()", StringComparison.Ordinal)..];
+        takeOver = takeOver[..takeOver.IndexOf("\n    }\n", StringComparison.Ordinal)];
+
+        Assert.Matches(
+            @"if \(ReframesResult && revealWindow is null && IsLoaded && pendingReveal\.CanReframe\(Bar\.IsOpen, AppShutdown\.HasBegun\)\)\s*StartReveal\(\);",
+            reframe);
+        // The person is heard before the reveal stops listening, so a take over also takes the listening away.
+        Assert.Contains("pendingReveal.TakeOver();\n        StopReveal();", takeOver, StringComparison.Ordinal);
+
+        var page = SourceTree.ReadCode(Path.Combine("src", "PodWin.App", "ImagesPage.xaml.cs")).ReplaceLineEndings("\n");
+        Assert.Contains("ImagesOutcomeBar.ReframesResult = true;", page, StringComparison.Ordinal);
+        // The room of the result changes with the size of the controls and with anything above it, and everything above it is
+        // one stack (ImagesControlsStack): the toolbar, the bar of a session switch and the result. The cap follows it, and the
+        // result is shown again. The toolbar and the bar have no hooks of their own.
+        Assert.Contains("ImagesControlsViewport.SizeChanged += (_, _) => ImagesOutcomeBar.Reframe();", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("ImagesToolbar.SizeChanged", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("ImagesOutcomeBar.SizeChanged", page, StringComparison.Ordinal);
+        var markup = XDocument.Parse(SourceTree.Read(Path.Combine("src", "PodWin.App", "ImagesPage.xaml")));
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XNamespace ui = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        var viewer = markup.Descendants(ui + "ScrollViewer").Single(element => (string?)element.Attribute(xaml + "Name") == "ImagesControlsViewport");
+        var stack = Assert.Single(viewer.Elements());
+        Assert.Equal("StackPanel", stack.Name.LocalName);
+        Assert.Equal("ImagesControlsStack", (string?)stack.Attribute(xaml + "Name"));
+        foreach (var child in new[] { "ImagesToolbar", "ImagesSessionSwitchBar", "ImagesOutcomeBar" })
+            Assert.Contains(stack.Elements(), element => (string?)element.Attribute(xaml + "Name") == child);
+        // Only that page asks. The other pages keep the reveal that they had.
+        foreach (var other in Directory.EnumerateFiles(Path.Combine(SourceTree.Root(), "src", "PodWin.App"), "*.xaml.cs", SearchOption.AllDirectories)
+                     .Where(path => !path.EndsWith("ImagesPage.xaml.cs", StringComparison.Ordinal) &&
+                                    !path.EndsWith("OutcomeBar.xaml.cs", StringComparison.Ordinal)))
+            Assert.DoesNotContain("ReframesResult", SourceTree.ReadCode(Path.GetRelativePath(SourceTree.Root(), other)), StringComparison.Ordinal);
     }
 }

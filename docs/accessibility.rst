@@ -105,6 +105,28 @@ any runtime operation. Verify in the native app that the dialog, resulting
 state text, focus order, access keys, Narrator announcements, theme variants,
 and 200 percent text scaling remain usable.
 
+The Environment section **Managed by your organization** has two buttons, **Refresh**
+(``EnvironmentManagedRefresh``, name "Refresh organization policy") and **Copy list**
+(``EnvironmentManagedCopyList``, name "Copy list of allowed registries"). Each name contains
+its visible label in all five languages (in English, Spanish and French it also starts with
+it), and neither button has an access key. The three policy rows are
+list items whose accessible name is one sentence, such as "WSL containers: Blocked."
+followed by the row's explanation. The list of allowed registries has no scroll bar of its
+own: it continues down the page, which is the one place that scrolls. It wraps long names
+and keeps its text selectable. The status line under the section
+(``EnvironmentManagedStatus``) announces through the shared helper like the other copy status
+lines: it says when the policy was read and whether **Copy list** worked, once for each press,
+and it is empty when the page opens. The line that says when the policy was read goes when
+something else reads the policy, such as **Retry discovery**, so it never names a read that
+is not the last one. The section is hidden when no policy is set. It is the last card on
+the page, below the tiles and the capabilities, so a long list pushes nothing else down, and
+the order of reading and of the Tab key is the order on screen. On the
+setup card, the message that containers are turned off replaces the text of the first step
+and adds no new live region. When WSLc refuses **Create session** because containers are
+turned off, the card says so at once. Verify in the native app that Narrator reads each row, the
+list and the status line, and that the section stays usable in high contrast and at 200
+percent text scaling.
+
 **Switch to PodWin session** has the same label and accessible name in the
 flyout, on Networks, on Images, and in the Pull dialog. It opens one
 default-Cancel review (``SessionSwitchReviewDialog``) that names the connection
@@ -289,14 +311,41 @@ a click anywhere in the window, or the wheel in the scroll viewer. That covers T
 and Shift+Tab from the navigation pane or the list and an access key, which put the
 focus into the viewer. A key or a click from outside the page, such as the navigation
 pane, only pauses the correction: if that took you to another page, the result is
-shown when you are back. A key or a click in the page ends it for good. It does not
-stop for focus that assistive technology moves
+shown when you are back. A key or a click in the page ends it for good. On the Images
+page the result is also brought into view again when its room changes after the
+correction ended (the controls get another height, the toolbar or the bar of a session
+switch wraps differently) and when you come back to the page with its viewer at the
+start, for as long as you have not taken over by a key, a click or the wheel in the
+page; the page keeps listening for them while the result is open, so scrolling the
+controls up to the search box is not undone by a later change of room. It
+does not stop for focus that assistive technology moves
 through UI Automation. UI Automation calls ``Focus(FocusState.Programmatic)``, like
 the page's own programmatic focus moves, and raises no key or click, so the app
 cannot tell the two apart. So while a result is being shown, an element that
 Narrator or Voice Access focuses inside the viewer can be scrolled out of view again
 by the correction, until the window runs out or a key, a click or the wheel ends it.
+On the Images page that also holds after the window ran out: a change of room can
+bring the result back into view until a key, a click or the wheel in the page ends it.
 No automated check covers Narrator.
+
+A refresh keeps the place of a person in the list of Containers, Images, Volumes and Networks
+(``RefreshPlaceKeeper``, see ``development.rst``). When the read is over, the list goes back to where it
+was, without animation, and the row that had the keyboard focus, or else the first selected row, stays whole
+in view if it was. Each page says whether that also holds when the refresh brought other rows
+(``RefreshRowsPolicy``). Containers restore then too: the row keeps its place in the view, and when the row
+is gone the list keeps its scroll offset. Images, Volumes and Networks restore only when the rows are the same,
+so that a refresh that brings the row that **Create** just added leaves the list where the page scrolled it,
+to the new row. If that row had the focus and the list itself or a row
+that is not selected has it now, the focus goes back to the row. A button, the search box or a selected row
+keeps it. Nothing moves for a person who clicked, pressed a key, used the wheel or dragged the scroll bar
+while it read, except the key or the click that asked for the read, and nothing runs after the window began
+to close. Only the two passes that follow the read, and a change of the height of the list in the 1.5 seconds
+after them, move the list. A scroll that assistive technology makes in between is left alone: after the passes,
+a change of the view that leaves the list as high as the last pass saw it, with an offset that is neither where
+that pass found the list nor where it left it, is taken for the person's, like a click, and ends the restore. A
+scroll that the page makes while the list is lower or higher is the page's own and is corrected. Like the
+correction of a result banner above, the passes cannot tell the focus that assistive technology moves through UI
+Automation from the page's own, and no automated check covers Narrator.
 
 The Run form, and the dialogs that create a volume or a network and connect a container, bring a
 message into view when it appears (``ScrollReveal``, see ``development.rst``): the message under
@@ -324,7 +373,8 @@ AutomationId. The review (``ContainerShellReviewDialog``) is a default-Cancel di
 focus starts on **Cancel**. The choice of shell is a radio group with a labeled path field. A
 path that can't be used shows its reason beside the field, linked to it as its description, and
 **Open shell** stays off until the path is valid. The reasons are an empty path, a space at an
-end, a control character, and the general rule; a space that came with a paste is taken off when
+end, a control character (so is a character that isn't shown or that changes the direction of the
+text), and the general rule; a space that came with a paste is taken off when
 the field loses the focus. When the review closes, the focus returns to where it came from, or to the
 row if that is gone. **Opening shell…** is a status line on Containers that speaks through
 ``controls:LiveText.Announces`` like the other lines: it is read once when it has been showing for
@@ -332,7 +382,9 @@ the pause, it waits while a dialog is open, such as the review that has just clo
 read at all when the shell opens within the pause. Each shell that starts is read once. No dialog
 blocks while a shell opens. The result uses the page's result banner, which speaks at once, as above.
 A shell that ends or is lost later shows its report in that banner like any other late result:
-the latest result owns the banner. Verify the menu, the review, the status line and the banner in the native app at 200
+the latest result owns the banner. Two reports are the exception: that a shell opened and that it
+ended never replace an error, a warning or a result that offers **Refresh inventory**. A shell that
+is lost, and one that could not be opened, always show their reports. Verify the menu, the review, the status line and the banner in the native app at 200
 percent text scaling and in high contrast, and with Narrator.
 
 Contributor review checklist
@@ -401,11 +453,21 @@ launch-at-sign-in confirmation, Open shell review):
 
 These checks stay unchecked until that evidence exists.
 
+The review of a sandbox trial has a **What to run** list as its first control, above the
+fields. The list stays out of the Tab order until the dialog is open, so the review opens
+on **Cancel**. The list keeps its place and the fields scroll beneath it, as the fields of
+the other consent dialogs do. Tab reaches the text after the list, and Home and End move
+it. The name and the command of a choice wrap at large text, so the choice on screen and the
+choices of the open list are not cut off. The ``-HumanTrialProbes`` scenario drives the list with a fake runtime and reads both
+reviews to their end, and it requires the text of the choice in the open list to lie inside its item. The box of the closed list shows UI Automation no text, so only a screenshot shows the choice in it. An authorized owner also records that Narrator reads the list's name
+and the chosen command, and that the fields below the list show that command, at 100 percent
+and 200 percent text and in high contrast.
+
 Container logs focus (owner-gated)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 WinUI does not scroll a dialog to a focus that code sets. The Logs tab moves the focus by code in
-four places: to **Follow** when **Stop** has the focus and the stream stops or ends, to **Stop** or
+four places: to **Follow** when **Stop** has the focus and the stream stops, ends or fails, to **Stop** or
 **Follow** after you start from the idle prompt, to **Tail** or **Since (UTC)** when an option is
 invalid, and to the acknowledgment when you copy or save without it. So that you see where the
 focus is and what happened, the view brings the focused control into view. For the first two it brings

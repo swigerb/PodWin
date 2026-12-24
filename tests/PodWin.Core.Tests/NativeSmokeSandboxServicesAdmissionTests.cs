@@ -301,7 +301,8 @@ public sealed class NativeSmokeSandboxServicesAdmissionTests
 
         var stopped = (await services.ListAsync(CancellationToken.None)).Single(item => item.Id == created.Id);
         Assert.Equal(created.Id, stopped.Id);
-        Assert.Equal(SandboxState.Stopped, stopped.State);
+        // The stop is signaled and never confirmed, as on a real PC with WSLc 3.1.0.
+        Assert.Equal(SandboxState.Stopping, stopped.State);
         await Assert.ThrowsAsync<SandboxBusyException>(() =>
             ((ISandboxUserOperations)services).CreateAsync(CreateApproval(), CancellationToken.None));
 

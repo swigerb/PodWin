@@ -68,6 +68,7 @@ public sealed class LiveRegionContractTests
         Code("ContainersPage.xaml", "ContainersInventoryCount"),
         Code("ContainersPage.xaml", "InventoryStatus"),
         new("EnvironmentPage.xaml", "EnvironmentCopyDiagnosticsStatus"),
+        new("EnvironmentPage.xaml", "EnvironmentManagedStatus"),
         new("HumanSandboxTrialProgressView.xaml", "HumanSandboxTrialRunStatus"),
         new("ImageDetailsDialog.xaml", "ImageDetailsConfigurationStatus"),
         new("ImageDetailsDialog.xaml", "ImageDetailsEnvironmentStatus"),
@@ -720,15 +721,19 @@ public sealed class LiveRegionContractTests
     {
         var images = Member(Stripped("ImagesPage.xaml.cs"), @"\bTask ExecuteAsync\(");
         Assert.Matches(
-            @"LiveText\.Confirming\(\s*pages\.RefreshAsync\s*,\s*ImagesInventoryStatusLine\s*,\s*ImagesPullInventoryStatusLine\s*\);",
+            @"LiveText\.Confirming\(\s*\(\)\s*=>\s*refreshPlace\.KeepAsync\(pages\.RefreshAsync\)\s*,\s*" +
+            @"ImagesInventoryStatusLine\s*,\s*ImagesPullInventoryStatusLine\s*\);",
             images);
         var volumes = Member(Stripped("VolumesPage.xaml.cs"), @"\basync Task ExecuteAsync\(");
         Assert.Matches(
-            @"await LiveText\.Confirming\(\s*pages\.RefreshVolumesAsync\s*,\s*VolumesCountLine\s*\);", volumes);
+            @"await LiveText\.Confirming\(\s*\(\)\s*=>\s*refreshPlace\.KeepAsync\(pages\.RefreshVolumesAsync\)\s*,\s*" +
+            @"VolumesCountLine\s*\);",
+            volumes);
         var networks = Member(Stripped("NetworksPage.xaml.cs"), @"\basync Task ReadAsync\(");
         Assert.True(Regex.IsMatch(
             networks,
-            @"await LiveText\.Confirming\(\s*\(\)\s*=>\s*ViewModel\.RefreshAsync\(.*\)\s*,\s*NetworksStatusLine\s*\);",
+            @"await LiveText\.Confirming\(\s*\(\)\s*=>\s*refreshPlace\.KeepAsync\(\s*\(\)\s*=>\s*" +
+            @"ViewModel\.RefreshAsync\(.*?\)\s*\)\s*,\s*NetworksStatusLine\s*\);",
             RegexOptions.Singleline));
         // Nothing confirms a line by hand: the confirmation would outlive a request that ran no read.
         var root = Path.Combine(SourceTree.Root(), "src", "PodWin.App");

@@ -36,6 +36,18 @@ public sealed class HumanSandboxTrialDocsTests
                      "stop was confirmed",
                      "does not delete retained sandbox storage",
                      "separate consent",
+                     "**Agent Sandboxes** > **Retained sandbox data**",
+                     "`Retained sandbox data`_",
+                     "any build from 26100 on",
+                     "newer than 26300",
+                     "\"The sandbox trial hasn't been checked on ARM64 with Windows build 28000 yet.\"",
+                     "an Arm64-only image on an x64 PC",
+                     "PodWin also runs a small helper with the image's shell to track the command.",
+                     "``/tmp/.podwin-command-pids``",
+                     "The five commands only read, and the sandbox has no network.",
+                     "PodWin runs one trial sandbox at a time.",
+                     "keeps the one place until you close PodWin, also after you stop it and after its lifetime ends.",
+                     "While that sandbox still runs, the new trial tells you to stop it first.",
                      "stays unavailable, with its reason shown, until PodWin observes a qualified native runtime on this PC. On other PCs it stays disabled."
                  })
         {

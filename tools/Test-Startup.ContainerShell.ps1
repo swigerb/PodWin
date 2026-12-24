@@ -88,20 +88,34 @@ function Assert-ContainerShellExposedAccessKey($Item, [string] $Description) {
     }
 }
 
-# The access key opens the review while the menu is open: the key alone, or with Alt, as people press it. A menu item
-# without the key, or with another one, opens nothing, and this fails.
+# An access key works in access key mode, which a person enters by tapping Alt. The keys of a menu are a scope of their own,
+# and WinUI enters that scope only in that mode, for the element that has the focus: the first item of the open menu. So in an
+# open menu the plain key does nothing, and the chord Alt+key looks only at the keys of the main window. Neither opens the
+# review, and neither says whether the item has a key. The smoke build exposes AccessKeyManager.EnterDisplayMode as a toggle,
+# which the access key tips journey uses as its Alt tap, and this journey uses it the same way. Where the toggle can't be
+# reached, Alt is tapped.
+function Enter-ContainerShellAccessKeyMode {
+    Initialize-KeyboardInput
+    $toggle = Wait-ForUiOptional { By-Id 'NativeSmokeAccessKeyToggle' } 3000
+    if ($toggle) { $toggle.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+    else { Send-Chord ([uint16[]] @()) ([uint16] 0x12) }
+}
+
+# The access key opens the review while the menu is open: the mode is entered, the key tip of the item is waited for (it shows
+# that the keys are those of the menu), and then the plain key is pressed, as a person does. A menu item without the key, or
+# with another one, opens nothing, and this fails.
 function Invoke-ContainerShellAccessKey([string] $Description) {
     $key = Get-ResourceValue 'ContainerShellAction.AccessKey'
     if ($key -cnotmatch '^[A-Z0-9]$') { throw "$Description has the access key '$key', which is not one letter or digit." }
-    $code = [uint16] [char] $key
-    Initialize-KeyboardInput
-    Send-Chord ([uint16[]] @()) $code
-    $review = Wait-ForUiOptional { By-Id 'ContainerShellReviewDialog' } 3000
+    Enter-ContainerShellAccessKeyMode
+    $tip = Wait-ForUiOptional { Get-AccessKeyTipWindows | Where-Object { $_.Keys -ccontains $key } | Select-Object -First 1 } 3000
+    Send-Chord ([uint16[]] @()) ([uint16] [char] $key)
+    $review = Wait-ForUiOptional { By-Id 'ContainerShellReviewDialog' } 10000
     if (-not $review) {
-        Send-Chord ([uint16[]] @([uint16] 0x12)) $code
-        $review = Wait-ForUiOptional { By-Id 'ContainerShellReviewDialog' } 3000
+        $shown = @(Get-AccessKeyTipWindows | ForEach-Object { $_.Keys } | Sort-Object -Unique) -join ','
+        [Console]::Error.WriteLine("ContainerShellAccessKeyFailed; Key=$key; KeyTipSeen=$($null -ne $tip); KeyTips=$shown")
+        throw "${Description}: the access key $key opened no Open shell review."
     }
-    if (-not $review) { throw "${Description}: the access key $key opened no Open shell review." }
     return $review
 }
 
@@ -217,6 +231,12 @@ function Assert-ContainerShellReview([string] $ContainerId, [string] $Name, [str
     $invalid = Get-ExpectedUiText ((Get-ResourceValue 'ContainerShellPathInvalid') -f 255)
     $null = Wait-ForUi { Test-ContainerShellPathMessage $invalid } 'the message for a path that is not absolute'
     $null = Wait-ForUi { Test-ContainerShellPrimary $false } 'Open shell to refuse a path that is not absolute'
+    # The review is as tall as it gets here, with the longest reason beside the path. At 200% text this is the check that the
+    # choices, the path, its reason, the explanation and both buttons fit. This journey keeps the default appearance, so the
+    # label only names it and the background is not measured.
+    Assert-DialogGeometry 'Open shell review' 'Default' `
+        -Ids @('ContainerShellChoices', 'ContainerShellPath', 'ContainerShellPathMessage', 'ConsentExplanation') `
+        -Buttons @('PrimaryButton', 'CloseButton')
     # What runs is exactly what the review shows: a space at an end, or a control character such as a tab, is refused with
     # its own reason beside the field, and Open shell stays off.
     Set-ContainerShellPath ' /usr/bin/zsh'
@@ -272,11 +292,12 @@ function Open-ContainerShellDetailsMenu([string] $ContainerId) {
     return Wait-ForUi { By-Id 'ContainerDetailsShell' } 'the Open shell item in Container details'
 }
 
+# The dialog closes with its header button while the Actions menu is open, as the Start journey closes it. A key sent to a menu
+# inside a dialog is not what this journey is about.
 function Close-ContainerShellDetails {
-    Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
-    $null = Wait-ForUi { -not (By-Id 'ContainerDetailsShell') } 'the Actions menu of Container details to close'
     Invoke-Button 'ContainerDetailsHeaderClose'
     $null = Wait-ForUi { -not (By-Id 'ContainerDetailsTabs') } 'Container details to close'
+    $null = Wait-ForUi { -not (By-Id 'ContainerDetailsShell') } 'the Actions menu of Container details to close with it'
 }
 
 # Like the row menu: the same name and key, and when it can't be used, the reason is on the item and beside it.
@@ -381,9 +402,9 @@ function Assert-ContainerShell {
     }
     Write-Host 'PASS: the review named the exact target, defaulted to Cancel, and started nothing on Esc or Cancel.'
 
-    # The access key works while the menu is open, and fails here when the item has none. Container details has the same item:
-    # choosing it, or pressing its key, closes the dialog and opens the review, and Esc or Cancel gives the focus back to the
-    # Details button.
+    # The access key works in the access key mode of the open menu, and fails here when the item has none. Container details has
+    # the same item: choosing it, or pressing its key, closes the dialog and opens the review, and Esc or Cancel gives the focus
+    # back to the Details button.
     $script:phase = 'Open shell: the access key and Container details'
     $null = Open-ContainerShellMenu $runningId
     $null = Invoke-ContainerShellAccessKey 'Open shell in the row menu'

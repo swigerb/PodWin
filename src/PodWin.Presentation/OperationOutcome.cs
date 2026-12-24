@@ -167,26 +167,31 @@ public sealed partial class OutcomeBannerViewModel(IUiStrings strings, Func<Date
     /// </summary>
     /// <param name="read">The session whose list was read. A read that doesn't say which one proves nothing.</param>
     /// <param name="observed">What the new list shows about the operation, when the list can tell.</param>
-    public void NoteRefreshed(RuntimeSession? read, DateTimeOffset? capturedAt, OperationReport? observed = null)
+    /// <returns>
+    /// True when this read was the result's own first proof, the list that a failed or missing read of the operation
+    /// left open, so the result now says what the list shows. A page that brings a new row into view does it then.
+    /// </returns>
+    public bool NoteRefreshed(RuntimeSession? read, DateTimeOffset? capturedAt, OperationReport? observed = null)
     {
         if (read is null || read != Session || report is not { MayHaveChanged: true } ||
             capturedAt is not { } captured || captured <= settledAt)
-            return;
+            return false;
         settledAt = captured;
         if (refresh == InventoryRefresh.Succeeded)
         {
             if (Severity == OutcomeSeverity.Success)
             {
                 Dismiss();
-                return;
+                return false;
             }
             newerReadSeen = true;
             OnPropertyChanged(nameof(ReportsRead));
-            return;
+            return false;
         }
         refresh = InventoryRefresh.Succeeded;
         report = observed ?? report;
         Update(announce: true);
+        return true;
     }
 
     /// <summary>

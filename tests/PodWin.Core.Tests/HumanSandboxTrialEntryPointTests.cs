@@ -107,7 +107,10 @@ public sealed class HumanSandboxTrialEntryPointTests
         var click = MethodBody(code, "private async void TryInSandbox_Click", "private async Task TryInSandboxAsync");
         var run = MethodBody(code, "private async Task TryInSandboxAsync", "private async void HumanSandboxTrialResult_Click");
         Assert.Contains("trialEntryPoint.TryRunAsync", click);
-        Assert.Contains("trialResult.CanStop", click);
+        // The page asks the registry again before it sends a person back to Stop, because a sandbox can end by itself.
+        Assert.Contains("trialResult.RefreshAsync(", click);
+        Assert.Contains("trialResult.IsRunning", click);
+        Assert.DoesNotContain("trialResult.CanStop", click);
         Assert.Contains("ContentDialogPresenter.IsShowing(root)", run);
         Assert.Contains("new HumanSandboxTrialDialog(", code);
         Assert.Contains("HumanSandboxTrialLaunchFlow.InlineStatusKey(outcome)", code);
@@ -318,6 +321,55 @@ public sealed class HumanSandboxTrialEntryPointTests
         Assert.Equal("Ready to run the bounded sandbox trial.", first.Status);
     }
 
+    // Each trial is a fresh view model, so what the launch remembers lives in the one memory that the factory shares: the command
+    // that was chosen last, and the sandbox that holds the slot.
+    [Fact]
+    public async Task TrialsOfTheFactoryShareTheLastChoiceAndTheSandboxThatHoldsTheSlot()
+    {
+        var confirmation = new ChoosingConfirmation(SandboxTrialProbeId.DiskSpace);
+        var manager = new CompositionManager();
+        var services = new ServiceCollection();
+        services.AddSingleton<ISandboxManager>(manager);
+        services.AddSingleton(new AgentSandboxSession());
+        services.AddSingleton<IAgentSandboxDialogs>(new Dialogs());
+        services.AddSingleton<IAgentSandboxDispatcher>(new InlineDispatcher());
+        services.AddSingleton<AgentSandboxConsent>();
+        services.AddSingleton<IUiStrings>(LocalizationTests.English);
+        services.AddSingleton(PodWinChannelCapabilities.Direct);
+        services.AddSingleton<IHumanSandboxTrialConfirmation>(confirmation);
+        services.AddSingleton<IHumanSandboxTrialAvailability>(FakeQualifiedHumanSandboxTrialAvailability.Instance);
+        services.AddTransient<HumanSandboxTrialViewModel>();
+        services.AddHumanSandboxTrialFactory();
+        await using var provider = services.BuildServiceProvider(
+            new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        var factory = provider.GetRequiredService<Func<HumanSandboxTrialViewModel>>();
+        HumanSandboxTrialViewModel Next()
+        {
+            var trial = factory();
+            trial.SelectedImage = new("sha256:" + new string('a', 64), "registry.example/pod", "latest", []);
+            return trial;
+        }
+
+        var first = Next();
+        await first.RunAsync(CancellationToken.None);
+        Assert.False(first.HasError);
+        Assert.Equal<SandboxTrialProbeId>([SandboxTrialProbeId.LinuxRelease], confirmation.Offered);
+
+        // The sandbox of the first trial still runs, so the second one says so and shows no review.
+        var second = Next();
+        await second.RunAsync(CancellationToken.None);
+        Assert.True(second.HasError);
+        Assert.Equal(LocalizationTests.English.GetString("ImagesTrialResultStillLive"), second.Status);
+        Assert.Single(confirmation.Offered);
+        Assert.Equal(1, manager.CreateCalls);
+
+        // When nothing holds the slot, the next review starts with the command that was chosen last.
+        manager.Forget();
+        await Next().RunAsync(CancellationToken.None);
+        Assert.Equal<SandboxTrialProbeId>(
+            [SandboxTrialProbeId.LinuxRelease, SandboxTrialProbeId.DiskSpace], confirmation.Offered);
+    }
+
     [Fact]
     public void ProgressAndResourcesStayLocalizedAccessibleAndNonCancelable()
     {
@@ -411,6 +463,21 @@ public sealed class HumanSandboxTrialEntryPointTests
             Task.FromResult<HumanSandboxTrialProposal?>(null);
     }
 
+    // Confirms the proposal for one fixed command, as a person who picks that command in the review does.
+    private sealed class ChoosingConfirmation(SandboxTrialProbeId choice) : IHumanSandboxTrialConfirmation
+    {
+        public List<SandboxTrialProbeId> Offered { get; } = [];
+
+        public Task<HumanSandboxTrialProposal?> ConfirmAsync(
+            HumanSandboxTrialProposal proposal, CancellationToken token)
+        {
+            Offered.Add(proposal.Probe!.Id);
+            var chosen = proposal.Choices.Single(item => item.Probe?.Id == choice);
+            chosen.OnProbeChosen?.Invoke(chosen.Probe!);
+            return Task.FromResult<HumanSandboxTrialProposal?>(chosen);
+        }
+    }
+
     private sealed class CompositionManager : ISandboxManager, ISandboxUserOperations
     {
         private static readonly Guid returnedId =
@@ -420,6 +487,8 @@ public sealed class HumanSandboxTrialEntryPointTests
         public int CreateCalls { get; private set; }
         public int ExecuteCalls { get; private set; }
         public Action? OnExecute { get; set; }
+        // As a registry that no longer lists the sandbox, for example after it was removed.
+        public void Forget() => snapshot = null;
         public Task<SandboxInstance> CreateAsync(SandboxConfig config, CancellationToken token) => throw new NotSupportedException();
         public Task<ExecResult> ExecuteAsync(Guid id, ImmutableArray<string> command, CancellationToken token) => throw new NotSupportedException();
         public Task<ImmutableArray<SandboxInstance>> ListAsync(CancellationToken token) =>
