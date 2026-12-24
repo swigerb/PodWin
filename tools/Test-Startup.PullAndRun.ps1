@@ -265,6 +265,16 @@ function Close-PullAndRunRunReview {
     $null = Wait-ForUi { -not (By-Id 'ContainerRunReviewDialog') } 'the step 2 review to close'
 }
 
+# The review shows the environment as one block of text with a line for each value, in the order of the starter, so a text that is looked
+# for by its name is the whole block and never one of its lines. A hidden value is only named, and a value that is not hidden is shown.
+function Get-PullAndRunEnvironmentReviewText($Starter) {
+    $lines = foreach ($variable in @($Starter.runPreset.environment)) {
+        if ($variable.isSecret) { (Get-ResourceValue 'ContainerRunReviewEnvironmentHidden') -f $variable.name }
+        else { (Get-ResourceValue 'ContainerRunReviewEnvironmentVisible') -f $variable.name, $variable.defaultValue }
+    }
+    @($lines) -join "`r`n"
+}
+
 # A form that opens with a refusal in a group shows the message beside its field only after the person scrolls to it: the field is in the
 # part of the form that scrolls, below the fields above it, and the reason next to Review is what is in view. The message is brought into
 # view first, as a person scrolls to it, and is then read as the Run journey reads a refusal, on screen, beside its field and next to Review.
@@ -535,7 +545,7 @@ function Assert-PullAndRunJourney {
     Assert-ContainerRunFixed (Get-ContainerRunRowId 'EnvValueError' 1) $required $requiredLine 'the PostgreSQL password'
     Assert-NoSecretInWindow $secret 'after the password was typed'
     Open-PullAndRunRunReview $postgresName 5432 5432
-    Assert-ContainerRunReviewTexts @(((Get-ResourceValue 'ContainerRunReviewEnvironmentHidden') -f 'POSTGRES_PASSWORD')) 'the step 2 review of PostgreSQL'
+    Assert-ContainerRunReviewTexts @((Get-PullAndRunEnvironmentReviewText $postgres)) 'the step 2 review of PostgreSQL'
     Assert-NoSecretInWindow $secret 'in the review'
     Invoke-Button 'PrimaryButton'
     Assert-ContainerRunOutcome @{ Name = 'pull and run database'; Id = $true; Link = $false; Texts = @('ContainerRunOutcomeRunningTitle') }

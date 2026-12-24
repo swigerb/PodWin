@@ -479,6 +479,85 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("Assert-PullAndRunRefusal (Get-ContainerRunRowId 'EnvValueError' 1)", code, StringComparison.Ordinal);
     }
 
+    // Runs one function of the journey in Windows PowerShell, as strict as the harness is, on a starter of the shipped catalog, with the English
+    // text of the resources that it asks for. What it prints is what the journey would look for in the window.
+    private static async Task<string> RunPullAndRunFunctionAsync(string function, string call, string starterId, params string[] resourceKeys)
+    {
+        var script = $$"""
+            Set-StrictMode -Version Latest
+            $ErrorActionPreference = 'Stop'
+            $texts = $env:PODWIN_TEST_RESOURCES | ConvertFrom-Json
+            function Get-ResourceValue([string] $Key) { $texts.$Key }
+            {{function}}
+            $catalog = Get-Content -LiteralPath $env:PODWIN_TEST_CATALOG -Raw -Encoding UTF8 | ConvertFrom-Json
+            $starter = @($catalog.items | Where-Object { $_.id -ceq $env:PODWIN_TEST_STARTER })[0]
+            [Console]::Out.Write(({{call}}))
+            """;
+        var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(
+            Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        start.Environment["PSModulePath"] = Path.Combine(Path.GetDirectoryName(start.FileName)!, "Modules");
+        start.Environment["PODWIN_TEST_RESOURCES"] = System.Text.Json.JsonSerializer.Serialize(
+            resourceKeys.ToDictionary(key => key, key => LocalizationTests.English.GetString(key)));
+        start.Environment["PODWIN_TEST_CATALOG"] = Path.Combine(SourceTree.Root(), "src", "PodWin.App", "Assets", "Catalog", "safe-starters.json");
+        start.Environment["PODWIN_TEST_STARTER"] = starterId;
+        foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script })
+            start.ArgumentList.Add(argument);
+
+        using var process = System.Diagnostics.Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        try
+        {
+            await process.WaitForExitAsync(limit.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
+            throw;
+        }
+        Assert.True(process.ExitCode == 0, await error);
+        return await output;
+    }
+
+    // The review shows the environment of PostgreSQL as one block with a line for each value, and an element is looked for by its whole
+    // name. The journey once looked for one line ("POSTGRES_PASSWORD: hidden"), an element that does not exist, and waited 30 seconds
+    // for it. What the journey builds from the catalog is what the app shows, and the typed password is in neither.
+    [Fact]
+    public async Task PullAndRunScriptExpectsTheEnvironmentOfTheReviewAsTheOneBlockThatTheAppShows()
+    {
+        var strings = LocalizationTests.English;
+        var postgres = ShippedSafeStartersCatalogTests.Shipped().Catalog!.Items.Single(item => item.Id == "postgres-17");
+        var model = RunFormFixtures.Create(new PodWin.Presentation.RunFormServices
+        {
+            Ports = new RunFormFixtures.FakePorts([]),
+            Folders = new RunFormFixtures.FakeFolders(_ => RunFolderProblem.None),
+            CurrentVolumeNames = () => []
+        });
+        var applied = model.ApplyStarter(postgres, []);
+        Assert.True(applied.Applied, applied.Problem);
+        const string typed = "typed-by-the-test";
+        model.EnvironmentValues.Single(row => row.Name == "POSTGRES_PASSWORD").Value = typed;
+        Assert.True(model.IsRunEnabled, model.ReviewHint);
+        var review = PodWin.Presentation.ContainerRunConsentText.Review(strings, model.Plan!, afterPull: true);
+        var shown = review.Fields.Single(field => field.Label == strings.GetString("ContainerRunFieldEnvironment")).Value;
+
+        var built = await RunPullAndRunFunctionAsync(
+            HarnessFunction(PullAndRunCode(), "Get-PullAndRunEnvironmentReviewText"), "Get-PullAndRunEnvironmentReviewText $starter",
+            postgres.Id, "ContainerRunReviewEnvironmentHidden", "ContainerRunReviewEnvironmentVisible");
+
+        Assert.Equal(3, shown.ReplaceLineEndings("\n").Split('\n').Length);
+        Assert.Equal(shown.ReplaceLineEndings("\n"), built.ReplaceLineEndings("\n"));
+        Assert.DoesNotContain(typed, shown, StringComparison.Ordinal);
+        Assert.Contains("Assert-ContainerRunReviewTexts @((Get-PullAndRunEnvironmentReviewText $postgres))", PullAndRunCode(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void PullAndRunScriptIsAPartWithItsByteOrderMarkAndCrlfLineEndings()
     {
