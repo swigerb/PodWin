@@ -69,65 +69,82 @@ function Get-PullAndRunStepTitle([int] $Step, [string] $Title) {
     (Get-ResourceValue 'StarterLaunchStepTitle') -f $Step, 2, $Title
 }
 
-# The rectangles that the layout check compares, read together, or nothing while one of the parts is missing or gone.
-function Get-PullAndRunLayoutRects {
+# The line above the buttons is a Border, and a Border has no UI Automation element of its own, so By-Id finds nothing for
+# ImagePickerReview at any text size. The line is what its texts cover, read as the picker journey reads it. The parts of the dialog
+# that the layout check compares are read together, and each part that was not found, or is off screen, is named, so a wait that does
+# not end says what it was waiting for.
+function Measure-PullAndRunLayout {
+    $rects = [ordered]@{}
+    $missing = [System.Collections.Generic.List[string]]::new()
+    $offscreen = [System.Collections.Generic.List[string]]::new()
     try {
         $parts = Get-DialogParts
-        $line = By-Id 'ImagePickerReview'
-        if (-not $parts -or -not $line) { return }
-        $rects = [ordered]@{ Card = $parts.Host.Current.BoundingRectangle; Line = $line.Current.BoundingRectangle }
+        if ($parts) { $rects['Card'] = $parts.Host.Current.BoundingRectangle } else { $missing.Add('the card of the dialog') }
+        $line = Get-ImagePickerLineBounds
+        if ($line.IsEmpty) { $missing.Add('the line above the buttons (a text of it on screen)') } else { $rects['Line'] = $line }
         foreach ($buttonId in 'ImagePullAndRun', 'ImagePullStart', 'CloseButton') {
             $button = By-Id $buttonId
-            if (-not $button) { return }
+            if (-not $button) { $missing.Add("the $buttonId button"); continue }
             $rects[$buttonId] = $button.Current.BoundingRectangle
+            if ($button.Current.IsOffscreen) { $offscreen.Add($buttonId) }
         }
-        $rects
     }
     catch {
         if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        $missing.Add('an element of the dialog that went away while it was read')
     }
+    [pscustomobject]@{ Rects = $rects; Missing = @($missing); Offscreen = @($offscreen) }
 }
 
-# The buttons wrap their text and the body of the dialog is fitted after the row of buttons has its height, so the layout moves for
-# a moment after a row is chosen. It is measured once it has stood still for two reads.
-function Wait-PullAndRunLayoutSettled([string] $Label) {
-    $seen = @{ Text = '' }
-    $null = Wait-ForUi {
-        $rects = Get-PullAndRunLayoutRects
-        if (-not $rects) { $seen.Text = ''; return }
-        $text = (@($rects.Keys | ForEach-Object { '{0}={1}' -f $_, $rects[$_] })) -join ';'
-        if ($text -ceq $seen.Text) { return $true }
-        $seen.Text = $text
-    } "the $Label dialog layout to stand still"
-}
-
-# The three buttons of the Pull image dialog and the line above them are whole, inside the window, and do not overlap.
-function Assert-PullAndRunLayout([string] $Label) {
-    Wait-PullAndRunLayoutSettled $Label
-    $parts = Wait-ForUi { Get-DialogParts } "the $Label dialog card"
-    $card = $parts.Host.Current.BoundingRectangle
-    $line = Wait-ForUi { By-Id 'ImagePickerReview' } "the $Label line above the buttons"
-    Assert-VisibleBounds $line $card "the $Label line above the buttons in the dialog card" -UseRoundingTolerance
-    $windowRect = $window.Current.BoundingRectangle
+# What is wrong with a measure, as sentences, or nothing when the line above the buttons and the three buttons are whole, inside the
+# window, and apart. A part that was not read is the only thing said while it is missing: nothing else can be judged without it.
+function Get-PullAndRunLayoutProblems($Measure, [System.Windows.Rect] $WindowRect) {
+    if (@($Measure.Missing).Count -gt 0) { return @($Measure.Missing | ForEach-Object { "$_ was not found" }) }
+    $problems = [System.Collections.Generic.List[string]]::new()
+    $rects = $Measure.Rects
+    if (-not (Test-RectInside $rects['Line'] $rects['Card'])) {
+        $problems.Add("the line above the buttons $($rects['Line']) is not inside the card $($rects['Card'])")
+    }
     $buttonIds = @('ImagePullAndRun', 'ImagePullStart', 'CloseButton')
-    $buttonBounds = @{}
     foreach ($buttonId in $buttonIds) {
-        $button = Wait-ForUi { By-Id $buttonId } "the $Label $buttonId button"
-        Assert-VisibleBounds $button $windowRect "the $Label $buttonId button"
-        $buttonBounds[$buttonId] = $button.Current.BoundingRectangle
+        if (@($Measure.Offscreen) -contains $buttonId) { $problems.Add("$buttonId is off screen") }
+        elseif (-not (Test-RectInside $rects[$buttonId] $WindowRect)) {
+            $problems.Add("$buttonId $($rects[$buttonId]) is not inside the window $WindowRect")
+        }
     }
-    $lineBounds = $line.Current.BoundingRectangle
     for ($first = 0; $first -lt $buttonIds.Count; $first++) {
-        if ($lineBounds.IntersectsWith($buttonBounds[$buttonIds[$first]])) {
-            throw "The $Label line above the buttons overlaps $($buttonIds[$first])."
+        if ($rects['Line'].IntersectsWith($rects[$buttonIds[$first]])) {
+            $problems.Add("the line above the buttons overlaps $($buttonIds[$first])")
         }
         for ($second = $first + 1; $second -lt $buttonIds.Count; $second++) {
-            if ($buttonBounds[$buttonIds[$first]].IntersectsWith($buttonBounds[$buttonIds[$second]])) {
-                throw "The $Label buttons $($buttonIds[$first]) and $($buttonIds[$second]) overlap."
+            if ($rects[$buttonIds[$first]].IntersectsWith($rects[$buttonIds[$second]])) {
+                $problems.Add("$($buttonIds[$first]) and $($buttonIds[$second]) overlap")
             }
         }
     }
-    Write-Host "MEASURED: $Label card=$card; line=$lineBounds; run=$($buttonBounds['ImagePullAndRun']); only=$($buttonBounds['ImagePullStart']); cancel=$($buttonBounds['CloseButton'])."
+    @($problems)
+}
+
+# The three buttons of the Pull image dialog and the line above them are whole, inside the window, and do not overlap. The buttons
+# wrap their text and the body of the dialog is fitted after the row of buttons has its height, so the layout can move for a moment
+# after a row is chosen: the wait ends at the first measure that has nothing wrong with it, and one that never does names what is.
+function Assert-PullAndRunLayout([string] $Label) {
+    $seen = @{ Problems = @('nothing was read') }
+    try {
+        $measure = Wait-ForUi {
+            $read = Measure-PullAndRunLayout
+            $seen.Problems = @(Get-PullAndRunLayoutProblems $read $window.Current.BoundingRectangle)
+            if ($seen.Problems.Count -eq 0) { $read }
+        } "the $Label dialog with its line above the buttons and its three buttons whole, inside the window and apart"
+    }
+    catch {
+        if ($_.Exception.Message -notmatch 'timed out') { throw }
+        $reason = $seen.Problems -join '; '
+        [Console]::Error.WriteLine("PullAndRunLayoutFailed; Label=$Label; $reason")
+        throw "The $Label dialog never had its line above the buttons and its three buttons whole, inside the window and apart: $reason."
+    }
+    $rects = $measure.Rects
+    Write-Host "MEASURED: $Label card=$($rects['Card']); line=$($rects['Line']); run=$($rects['ImagePullAndRun']); only=$($rects['ImagePullStart']); cancel=$($rects['CloseButton'])."
     Write-Host "PASS: the $Label line above the buttons and the three buttons are whole, inside the window, and do not overlap."
 }
 

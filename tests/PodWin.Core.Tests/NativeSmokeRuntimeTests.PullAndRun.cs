@@ -378,6 +378,71 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.DoesNotContain("ValuePattern", code, StringComparison.Ordinal);
     }
 
+    // The script without its comment lines, with LF line ends.
+    private static string PullAndRunCode() =>
+        string.Join('\n', SourceTree.Read(pullAndRunScript).ReplaceLineEndings("\n").Split('\n').Where(line => !line.TrimStart().StartsWith('#')));
+
+    // Identifiers in the XAML of the app that belong to an element that only lays out (a Border, a Grid, a StackPanel) and has no name.
+    // Such an element has no UI Automation element, so a journey that asks for it by its identifier waits for nothing at any text size.
+    private static HashSet<string> XamlIdsWithoutUiAutomationElement()
+    {
+        string[] layoutOnly = ["Border", "Grid", "StackPanel", "RelativePanel", "Canvas", "controls:WrapRow"];
+        var resources = SourceTree.Read(@"src\PodWin.App\Strings\en-US\Resources.resw");
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(SourceTree.Root(), "src", "PodWin.App"), "*.xaml", SearchOption.AllDirectories)
+                     .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") &&
+                         !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")))
+        {
+            foreach (Match tag in Regex.Matches(
+                File.ReadAllText(file), @"<(?<type>[A-Za-z][\w.:]*)(?<attributes>(?:\s+[^\s=<>/]+\s*=\s*(?:""[^""]*""|'[^']*'))*)\s*/?>"))
+            {
+                var attributes = tag.Groups["attributes"].Value;
+                var id = Regex.Match(attributes, @"AutomationProperties\.AutomationId=""(?<id>[^""{][^""]*)""");
+                if (!id.Success || !layoutOnly.Contains(tag.Groups["type"].Value))
+                    continue;
+                var uid = Regex.Match(attributes, @"x:Uid=""(?<uid>[^""]+)""");
+                var named = attributes.Contains("AutomationProperties.Name=", StringComparison.Ordinal) ||
+                    (uid.Success && resources.Contains($"<data name=\"{uid.Groups["uid"].Value}.AutomationProperties.Name\"", StringComparison.Ordinal));
+                if (!named)
+                    ids.Add(id.Groups["id"].Value);
+            }
+        }
+        return ids;
+    }
+
+    // The line above the buttons of the Pull image dialog is a Border, and the journey once waited for it by its identifier: it has no UI
+    // Automation element, so the wait never ended, at any text size. No identifier in the script may be one that has no element.
+    [Fact]
+    public void PullAndRunScriptLooksUpNoElementThatOnlyLaysOutAndHasNoName()
+    {
+        var mentioned = Regex.Matches(PullAndRunCode(), @"'(?<id>[A-Z][A-Za-z0-9_]+)'").Select(match => match.Groups["id"].Value)
+            .ToHashSet(StringComparer.Ordinal);
+        var withoutElement = XamlIdsWithoutUiAutomationElement();
+
+        Assert.Contains("ImagePickerReview", withoutElement);
+        Assert.Empty(mentioned.Intersect(withoutElement));
+    }
+
+    // The line is what its texts cover, as the picker journey reads it. A layout wait ends at the first read that has nothing wrong with
+    // it and does not ask for two reads that are the same, and one that never ends names the parts that are missing or wrong.
+    [Fact]
+    public void PullAndRunLayoutIsReadThroughTheTextsOfTheLineAndSaysWhatIsMissing()
+    {
+        var code = PullAndRunCode();
+        var measure = HarnessFunction(code, "Measure-PullAndRunLayout");
+        var assert = HarnessFunction(code, "Assert-PullAndRunLayout");
+
+        Assert.Contains("Get-ImagePickerLineBounds", measure, StringComparison.Ordinal);
+        foreach (var button in new[] { "'ImagePullAndRun'", "'ImagePullStart'", "'CloseButton'" })
+            Assert.Contains(button, measure, StringComparison.Ordinal);
+        Assert.Contains("$missing.Add(", measure, StringComparison.Ordinal);
+        Assert.Contains("Get-PullAndRunLayoutProblems $read $window.Current.BoundingRectangle", assert, StringComparison.Ordinal);
+        Assert.Contains("$seen.Problems -join '; '", assert, StringComparison.Ordinal);
+        Assert.Contains("PullAndRunLayoutFailed", assert, StringComparison.Ordinal);
+        Assert.DoesNotContain("ImagePickerReview", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("stand still", code, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void PullAndRunScriptIsAPartWithItsByteOrderMarkAndCrlfLineEndings()
     {
