@@ -144,6 +144,73 @@ public sealed class RevealLooksTests
         Assert.Equal(new RevealStep(20, false), step);
     }
 
+    // The field at 200..270 and its message at 280..320, in a view of 300: the smallest scroll that shows both is 20.
+    private static RevealView Pan(double offset, double extentHeight = extent) =>
+        View(offset: offset, top: 280, bottom: 320, withTop: 200, withBottom: 270, extentHeight: extentHeight);
+
+    [Fact]
+    public void APanThatHoldsTheViewWithTheFieldWholeIsScrolledBackOnlyInTheFirstThreeLooksAndThenLeftAlone()
+    {
+        var looks = new RevealLooks();
+        Assert.Equal(new RevealStep(20, false), looks.Look(Pan(0)));
+
+        // A touchpad pan, or a screen reader, holds the view at 5 and sends no key, click or wheel. The field is whole in it, which a
+        // scroll of WinUI for the caret does too, so the first looks excuse it and ask again.
+        Assert.Equal(new RevealStep(20, false), looks.Look(Pan(5)));
+        Assert.Equal(new RevealStep(20, false), looks.Look(Pan(5)));
+
+        // From the fourth look the view is where the last look found it, although that look asked for a scroll: it is held, and it
+        // is left alone instead of being scrolled back at every look until the limit.
+        Assert.Equal(new RevealStep(null, true), looks.Look(Pan(5)));
+        Assert.Equal(RevealEnd.ForeignScroll, looks.Ended);
+    }
+
+    [Fact]
+    public void AScrollThatKeepsTheFieldWholeIsExcusedOnlyInTheFirstThreeLooks()
+    {
+        var early = new RevealLooks();
+        Assert.Equal(new RevealStep(20, false), early.Look(Pan(0)));
+        Assert.Equal(new RevealStep(null, false), early.Look(Pan(20)));
+        // The third look: the view went back to 5 and the field is whole in it.
+        Assert.Equal(new RevealStep(20, false), early.Look(Pan(5)));
+
+        var late = new RevealLooks();
+        Assert.Equal(new RevealStep(20, false), late.Look(Pan(0)));
+        Assert.Equal(new RevealStep(null, false), late.Look(Pan(20)));
+        Assert.Equal(new RevealStep(null, false), late.Look(Pan(20, extentHeight: extent + 1)));
+        // The same at the fourth look is not WinUI's caret any more.
+        Assert.Equal(new RevealStep(null, true), late.Look(Pan(5, extentHeight: extent + 1)));
+        Assert.Equal(RevealEnd.ForeignScroll, late.Ended);
+    }
+
+    [Fact]
+    public void AViewThatTookTheLastRequestIsNotPulledBackAndTheLooksGoOnAfterTheFirstThree()
+    {
+        var looks = new RevealLooks();
+        Assert.Equal(new RevealStep(20, false), looks.Look(View()));
+        Assert.Equal(new RevealStep(null, false), looks.Look(View(offset: 20)));
+        // The layout moved the message by 10 at the third look, which needs a scroll of 10 more.
+        Assert.Equal(new RevealStep(30, false), looks.Look(View(offset: 20, top: 290, bottom: 330, extentHeight: extent + 10)));
+
+        // The fourth look finds the view where it was asked to be: that is the looks' own scroll, and they settle.
+        Assert.Equal(new RevealStep(null, false), looks.Look(View(offset: 30, top: 290, bottom: 330, extentHeight: extent + 10)));
+        Assert.Equal(new RevealStep(null, true), looks.Look(View(offset: 30, top: 290, bottom: 330, extentHeight: extent + 10)));
+        Assert.Equal(RevealEnd.Settled, looks.Ended);
+    }
+
+    [Fact]
+    public void AViewerThatHasNotTakenARequestByTheFourthLookIsLeftAlone()
+    {
+        var looks = new RevealLooks();
+        Assert.Equal(new RevealStep(20, false), looks.Look(View()));
+        Assert.Equal(new RevealStep(20, false), looks.Look(View()));
+        Assert.Equal(new RevealStep(20, false), looks.Look(View()));
+
+        // Late is a few looks at most. After that a view that does not move is held, or the viewer is not taking requests.
+        Assert.Equal(new RevealStep(null, true), looks.Look(View()));
+        Assert.Equal(RevealEnd.ForeignScroll, looks.Ended);
+    }
+
     [Fact]
     public void TheLooksEndAfterTheMaximumWhenTheViewIsRightAndAfterTheLimitWhateverTheyFind()
     {
@@ -163,7 +230,7 @@ public sealed class RevealLooksTests
         Assert.True(ended);
         Assert.Equal(RevealEnd.Exhausted, changing.Ended);
 
-        // A scroll that is asked for and never comes is asked for again until the limit, and then the looks end.
+        // A scroll that is needed in a layout that keeps changing is asked for again until the limit, and then the looks end.
         var lost = new RevealLooks();
         for (var count = 1; count < RevealLooks.Limit; count++)
             Assert.False(lost.Look(View(top: 280 + count, bottom: 320 + count, extentHeight: extent + count)).IsOver);

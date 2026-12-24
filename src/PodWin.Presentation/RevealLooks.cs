@@ -28,17 +28,19 @@ public readonly record struct RevealStep(double? ScrollTo, bool IsOver);
 /// look at the moment it appears can see nothing to show. The first look comes after that pass. A few more follow, a
 /// tenth of a second apart, for the layout that settles late: a group that opens, a hint that wraps and a viewport that
 /// shrinks with it. The looks end when the message is whole in view and the layout stayed as it was for
-/// <see cref="QuietLooks"/> looks in a row, when the view moves away from the message when nothing explains it, or after
-/// <see cref="Maximum"/> looks, or after <see cref="Limit"/> looks while a scroll is still needed. They scroll, and never
-/// move the focus.
+/// <see cref="QuietLooks"/> looks in a row, when somebody else moves the view or holds it where it was (a pan), or after
+/// <see cref="Maximum"/> looks, or after <see cref="Limit"/> looks while the view follows what they ask for and a scroll is
+/// still needed. They scroll, and never move the focus.
 /// </summary>
 /// <remarks>
 /// A result bar looks for a while longer (<see cref="RevealWindow"/>) because its page changes for much longer around it.
 /// WinUI scrolls the form too, for the caret and the focus of the field that a person types in. It does so after the
-/// message and the hint under the form have appeared, which can be a frame or two after the first look, and a scroll that it
-/// worked out before can take the place of the one that the look asked for. Such a scroll keeps that field in view: the
-/// looks go on and correct the view. A scroll that takes the field out of view, or the view away from the message, is
-/// the person's (a pan that sends no key, click or wheel) and the looks end and leave it alone.
+/// message and the hint under the form have appeared, which is a frame or two after the first look, and a scroll that it
+/// worked out before can take the place of the one that the look asked for. So the first <see cref="EarlyLooks"/> looks excuse
+/// a scroll that keeps that field in view or goes toward the message, and ask again. From the next look on, a scroll that
+/// nothing explains, or a view that is where the last look found it although that look asked for a scroll, is a pan that
+/// sends no key, click or wheel (a touchpad, a screen reader): the looks end and leave it alone, and do not scroll it back
+/// at every look.
 /// </remarks>
 public sealed class RevealLooks
 {
@@ -46,10 +48,16 @@ public sealed class RevealLooks
     public const int Maximum = 6;
 
     /// <summary>
-    /// The most looks of one reveal that go on while a scroll is still needed. A scroll that was asked for can be late, or lost,
-    /// on a PC that is busy, and it is asked for again at the next look.
+    /// The most looks of one reveal that go on while a scroll is still needed, in a layout that keeps changing or with a view that
+    /// does what the looks ask. A view that does not is left from the look after <see cref="EarlyLooks"/>.
     /// </summary>
     public const int Limit = 20;
+
+    /// <summary>
+    /// The first looks of a reveal, which excuse a scroll that WinUI makes for the caret of the field that a person types in. That
+    /// scroll comes a frame or two after the first look. A scroll that nothing explains after them is somebody else's.
+    /// </summary>
+    public const int EarlyLooks = 3;
 
     /// <summary>
     /// The looks in a row that need no scroll, in a layout that is as it was, before everything counts as settled. One is not
@@ -75,9 +83,8 @@ public sealed class RevealLooks
 
     /// <summary>
     /// Decides what one look does. A look that finds no layout for the element scrolls nothing and says nothing about
-    /// the layout, so the next look decides. A view that moved without the layout or the focus moving is the person's, and
-    /// ends the looks without a scroll, when it is farther from the message than it was and the field is not whole in it.
-    /// Otherwise it is the page's own, and the looks go on.
+    /// the layout, so the next look decides. A view that somebody else moved, or holds, ends the looks without a scroll
+    /// (see <see cref="EarlyLooks"/> for what the first looks excuse). Otherwise the looks go on.
     /// </summary>
     public RevealStep Look(RevealView view)
     {
@@ -105,17 +112,22 @@ public sealed class RevealLooks
             Count >= Limit || (Count >= Maximum && requested is null && quiet == 0) ? RevealEnd.Exhausted : RevealEnd.None);
     }
 
-    // A view that moved when neither the layout nor the focus explains it is the person's, unless the field that the person types
-    // in is still whole in it, or it is no farther from the message than it was. WinUI scrolls for the caret of that field, and a
-    // scroll that it worked out before the look can arrive after the look and take the place of what the look asked for: that
-    // keeps the field in view, whether it is toward the message or back from it.
-    private static bool IsTakeover(RevealView view, LastLook before, double top, double bottom, double? with)
+    // Whether the view that this look found is the doing of somebody else. A layout or a focus that changed explains a view that
+    // moved, and a view that is where the last look asked for it is the look's own. In the first looks, a scroll that WinUI makes
+    // for the caret of the field that a person types in is excused as well: it keeps that field in view, toward the message or
+    // back from it, and it can come after the look and take the place of what the look asked for. After them a view that moved
+    // when nothing explains it is a pan, and so is a view that is where the last look found it although that look asked for a
+    // scroll: something pulled it back, or holds it. Scrolling it back at every look would fight the person.
+    private bool IsTakeover(RevealView view, LastLook before, double top, double bottom, double? with)
     {
-        if (!ScrollRevealGuard.IsForeignScroll(
-                view.Offset, before.Offset, before.Requested,
-                pageChanged: Math.Abs(view.Extent - before.Layout.Extent) >= tolerance ||
-                    Math.Abs(view.Viewport - before.Layout.Viewport) >= tolerance,
-                focusMoved: !ReferenceEquals(view.Focus, before.Focus)))
+        var pageChanged = Math.Abs(view.Extent - before.Layout.Extent) >= tolerance ||
+            Math.Abs(view.Viewport - before.Layout.Viewport) >= tolerance;
+        var focusMoved = !ReferenceEquals(view.Focus, before.Focus);
+        var unexplained = ScrollRevealGuard.IsForeignScroll(
+            view.Offset, before.Offset, before.Requested, pageChanged, focusMoved);
+        if (Count > EarlyLooks)
+            return unexplained || (!pageChanged && !focusMoved && IsPulledBack(view, before));
+        if (!unexplained)
             return false;
         if (with is { } fieldTop && view.WithBottom is { } fieldBottom && double.IsFinite(fieldBottom) &&
             view.Offset <= fieldTop + tolerance && fieldBottom <= view.Offset + view.Viewport + tolerance)
@@ -124,6 +136,10 @@ public sealed class RevealLooks
         return Overhang(view.Offset, view.Viewport, span, bottom) >
             Overhang(before.Offset, view.Viewport, span, bottom) + ScrollRevealGuard.Tolerance;
     }
+
+    // The last look asked for a scroll, and the view is where that look found it.
+    private static bool IsPulledBack(RevealView view, LastLook before) =>
+        before.Requested is not null && Math.Abs(view.Offset - before.Offset) < ScrollRevealGuard.Tolerance;
 
     private RevealStep Over(double? scrollTo, RevealEnd end)
     {

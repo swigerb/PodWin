@@ -898,8 +898,8 @@ apart for a layout that settles late. The looks end when the message is whole in
 layout stayed as it was for two looks in a row (QuietLooks), not for one: WinUI scrolls the form
 for the caret of the field that a person types in, and a scroll that it worked out before the first
 look can arrive a frame or two after it, even after the scroll that the look asked for was applied.
-A scroll that is asked for and does not come, because the viewer is busy, is asked for again
-past the sixth look, until the twentieth. The view moves without animation and the focus never does. A message is
+A scroll that is still needed in a layout that keeps changing is asked for again until the
+twentieth look. The view moves without animation and the focus never does. A message is
 followed only while the focus is in its field, and is shown with its field when both fit. When
 they don't, the smallest scroll shows the message, and the lower part of the field stays in view,
 where a person who types has the caret. A box that takes several lines is bounded (MaxHeight): Enter in a
@@ -911,11 +911,14 @@ first message comes into view wherever it is, while the focus stays where it was
 The looks end when a person takes over, by the rule of the result bar adapted to a form: a click
 anywhere in the dialog, the wheel in the form, a key that moves the focus or the view, a view that
 moved when nothing explains it (ScrollRevealGuard, applied by RevealLooks), and the dialog closing.
-A view that moved by itself is the person's only when it took the view away from the message and
-the field that the person types in is no longer whole in it. WinUI's own scroll for the caret or
-the focus keeps that field in view, whether it goes toward the message or takes back part of what
-the look asked for, so it is not the person's and the looks correct the view again, while a pan
-that leaves the field is left alone. A dialog is a popup
+A pan with a touchpad, or a scroll of a screen reader, sends none of those, so the looks see only
+the view. In the first three looks (EarlyLooks) a view that moved by itself is excused when it
+keeps the field that the person types in whole, or goes toward the message: that is WinUI's own
+scroll for the caret or the focus, which comes a frame or two after the first look and can take
+the place of what the look asked for, and the looks correct the view again. From the fourth look
+on nothing is excused: a view that moved when nothing explains it, or that is where the last look
+found it although that look asked for a scroll (a pan holds it, or the viewer takes no request),
+ends the looks and is left alone, and is not scrolled back at every look. A dialog is a popup
 outside the root of the window, so the dialog is the root of its form: it hears the keys and
 clicks of the form, also after a control handled them. Typing is the normal case in a form, and a
 message appears because the person typed, so the keys of typing do not end the looks: letters,
