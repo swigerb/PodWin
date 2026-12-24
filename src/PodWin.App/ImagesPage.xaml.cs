@@ -366,10 +366,10 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         var style = (Style)Resources[key];
         if (ReferenceEquals(ImagesPullOpenButton.Style, style))
             return;
-        var hadFocus = ImagesPullOpenButton.FocusState != FocusState.Unfocused;
+        var focus = ImagesPullOpenButton.FocusState;
         ImagesPullOpenButton.Style = style;
         // The button keeps the focus that it had, and the view stays where it is (see ReturnFocusTo).
-        if (hadFocus)
+        if (focus != FocusState.Unfocused)
             ImagesPullOpenButton.Focus(FocusState.Programmatic);
     }
 
