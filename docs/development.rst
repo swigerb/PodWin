@@ -512,8 +512,9 @@ verifies option, label, and status values are redacted, then proves the explicit
 Reveal action changes only the open dialog by reopening details and requiring
 the values to be redacted again. The count line of the page (state and count in one line, one line high, at the edge of
 the filter) can lie below the buttons and the notice, outside the area that the page caps for its controls, as at 200%
-text in the pseudo-locale in the smallest window. ``Assert-VolumesSnapshotCaption`` reads down that area from its top, as
-a person does, measures the line against the filter and puts the area back. It then disconnects and requires the list and
+text in the pseudo-locale in the smallest window. ``Assert-VolumesSnapshotCaption`` reads down that area from its top to its
+end, as a person does, where the count line (the last element) is whole, because UI Automation reports only the part of an
+element that shows. It measures the line there against the filter and puts the area back. It then disconnects and requires the list and
 details action to clear, reconnects, and requires the page to remain not read
 without stale rows until the next Refresh. It then deletes ``smoke-volume`` with a list read that
 fails once, as described above.

@@ -5,7 +5,8 @@ namespace PodWin.Core.Tests;
 // The count line of the Volumes page sits below the buttons and the notice, in an area that the page caps at 60% of its
 // height. At 200% text in the pseudo-locale in the smallest window the area holds more than it shows, and the count line is
 // off screen until a person scrolls the area (the hosted run of 54acb2ea: "The volume snapshot caption was not visible in
-// Ready"). The step reads down the area as a person does, measures the line against the filter, and puts the area back.
+// Ready"). The step reads down the area to its end as a person does, where the count line (its last element) is whole, measures
+// the line against the filter, and puts the area back.
 public sealed partial class NativeSmokeRuntimeTests
 {
     [Fact]
@@ -58,6 +59,10 @@ public sealed partial class NativeSmokeRuntimeTests
                         if ($o.Offset -eq $o.CaptionPage) {
                             return New-Fake ([System.Windows.Rect]::new($o.CaptionLeft, 300, $o.CaptionWidth, $o.CaptionHeight)) $false 'count'
                         }
+                        # UI Automation reports only the part of a line that shows: a page before the end can show a sliver of it.
+                        if ($o.Offset -eq $o.PartialPage) {
+                            return New-Fake ([System.Windows.Rect]::new($o.CaptionLeft, 300, $o.CaptionWidth, $o.PartialHeight)) $false 'count'
+                        }
                         return New-Fake ([System.Windows.Rect]::Empty) $true 'count'
                     }
                     # The filter is out of view as soon as the area has scrolled, and is still there.
@@ -80,7 +85,7 @@ public sealed partial class NativeSmokeRuntimeTests
                 $o = @{
                     Pages = 1; CaptionPage = 1; Offset = 0; Text = 'Snapshot · 40 of 40 volumes · 12:00 PM'
                     CaptionLeft = 441.0; CaptionWidth = 300.0; CaptionHeight = 18.0; SearchLeft = 441.0; SearchWidth = 300.0
-                    TextScale = 1.0
+                    TextScale = 1.0; PartialPage = -1; PartialHeight = 9.0
                 }
                 foreach ($key in $Case.Keys) { $o[$key] = $Case[$key] }
                 $script:o = $o
@@ -95,6 +100,8 @@ public sealed partial class NativeSmokeRuntimeTests
                 Below = Try-Caption @{}
                 Fits = Try-Caption @{ Pages = 0; CaptionPage = 0 }
                 NeverShows = Try-Caption @{ CaptionPage = 5 }
+                SliverFirst = Try-Caption @{ Pages = 2; CaptionPage = 2; PartialPage = 1 }
+                WrappedSeenInPartFirst = Try-Caption @{ Pages = 2; CaptionPage = 2; PartialPage = 1; CaptionHeight = 66.0; PartialHeight = 12.0 }
                 Wrapped = Try-Caption @{ CaptionHeight = 66.0 }
                 WrappedAtLargeText = Try-Caption @{ CaptionHeight = 66.0; TextScale = 2.0 }
                 Misaligned = Try-Caption @{ CaptionLeft = 460.0 }
@@ -120,6 +127,28 @@ public sealed partial class NativeSmokeRuntimeTests
             ],
             Log("Below"));
         Assert.Equal(0, Offset("Below"));
+
+        // The paging goes to the end of the area, where the count line (the last element) is whole. A page before it shows a
+        // sliver, which UI Automation reports as a line of 9 DIP: it must neither pass for the line nor stop the paging.
+        Assert.Equal("", Failure("SliverFirst"));
+        Assert.Equal(
+            [
+                "to-top:-1,0", "to-top:-1,0", "page-down:LargeIncrement", "page-down:LargeIncrement",
+                "in-view:the volume snapshot caption in Ready|focus-kept",
+                "MEASURED: volume caption window=900x640; edgeDelta=0.0px; height=18.0DIP; single-line max=24.0DIP.", "to-top:-1,0"
+            ],
+            Log("SliverFirst"));
+        Assert.Equal(0, Offset("SliverFirst"));
+
+        // The part of a wrapped line that shows first is no longer than a line. Measured there, two lines would pass.
+        Assert.Equal(
+            "The volume snapshot caption wrapped across multiple lines; height=66 DIP, limit=24 DIP.", Failure("WrappedSeenInPartFirst"));
+        Assert.Equal(
+            [
+                "to-top:-1,0", "to-top:-1,0", "page-down:LargeIncrement", "page-down:LargeIncrement",
+                "in-view:the volume snapshot caption in Ready|focus-kept"
+            ],
+            Log("WrappedSeenInPartFirst"));
 
         // Controls that fit are not scrolled.
         Assert.Equal("", Failure("Fits"));
@@ -164,5 +193,12 @@ public sealed partial class NativeSmokeRuntimeTests
         var back = check.LastIndexOf("Reset-VolumesControlsScroll", StringComparison.Ordinal);
         Assert.True(reset > 0 && anchor > reset && show > anchor && back > show,
             "the filter is measured at the top of the controls, then the line is brought into view, and the area goes back");
+
+        // The paging stops only at the end of the area. A page that shows some of the line is no place to measure its height,
+        // so the loop does not look at the line.
+        var paging = FunctionBody(source, "function Show-VolumesControl(");
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(paging, @"\bbreak\b"));
+        Assert.Contains("VerticalScrollPercent -ge 99", paging, StringComparison.Ordinal);
+        Assert.DoesNotContain("IsOffscreen", paging, StringComparison.Ordinal);
     }
 }

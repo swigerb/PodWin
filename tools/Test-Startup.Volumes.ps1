@@ -104,9 +104,9 @@ function Reset-VolumesControlsScroll {
     $null = Wait-ForUi { if ($scroll.Current.VerticalScrollPercent -lt 0.5) { $true } } 'the controls of the Volumes page back at their top'
 }
 
-# Reads down the controls from their top, a page at a time, until some of the element is on screen, and then puts all of it
-# in view. UI Automation has no rectangle for an element that is off screen, so there is no direction to scroll to until a
-# part of it shows.
+# Reads down the controls from their top, a page at a time, to their end, and then puts the element in view. It is for the last
+# element of the area, which is whole at the end: UI Automation reports only the part of an element that shows, so the first
+# page that shows some of a line is no place to measure its height, and nothing is reported for an element that is off screen.
 function Show-VolumesControl([string] $Id, [string] $Description) {
     $scroll = Get-VolumesControlsScroll
     if ($scroll) {
@@ -114,8 +114,6 @@ function Show-VolumesControl([string] $Id, [string] $Description) {
         $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
         while ([DateTime]::UtcNow -lt $deadline) {
             Start-Sleep -Milliseconds 100
-            $element = By-Id $Id
-            if ($element -and -not $element.Current.IsOffscreen) { break }
             if ($scroll.Current.VerticalScrollPercent -ge 99) { break }
             $scroll.ScrollVertical([System.Windows.Automation.ScrollAmount]::LargeIncrement)
         }
@@ -124,8 +122,8 @@ function Show-VolumesControl([string] $Id, [string] $Description) {
 }
 
 # The count line of a Volumes page that was read: the state and the count in one line that a person can bring into view, one
-# line high, and at the leading edge of the filter. The filter is measured at the top of the controls, because the count line
-# is below it and one of the two is out of view when the area has scrolled to the other.
+# line high, and at the leading edge of the filter. The filter is measured at the top of the controls and the count line at
+# their end, where it is whole, because one of the two is out of view when the area has scrolled to the other.
 function Assert-VolumesSnapshotCaption([string] $CaptionPrefix) {
     $captionText = Read-ElementText (Wait-ForUi { By-Id 'VolumesInventoryCount' } 'merged volume snapshot count')
     if (-not $captionText.StartsWith($CaptionPrefix, [StringComparison]::Ordinal)) {
