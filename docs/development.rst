@@ -731,7 +731,9 @@ failure ends, before the line that reports it. It never raises: a capture that f
 its type and does not hide the failure. It is left out while a value that must not be saved could
 be on screen, and then says ``FailureCaptureSkipped``. ``-ContainerRun`` holds the capture
 (``Suspend-FailureCapture``) when it types its hidden value, and gives it back
-(``Resume-FailureCapture``) when the form and its review are gone.
+(``Resume-FailureCapture``) as soon as a scan of the window (``Assert-NoSecretInWindow``, after
+each typing) finds the value in no text of UI Automation. The box shows only bullets, as in the
+captures that a success saves, so a failure after the scan is captured.
 An online interactive runner is required; a queued or skipped job is not evidence.
 
 Configure these exact required status checks in branch protection:

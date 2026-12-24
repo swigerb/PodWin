@@ -906,31 +906,47 @@ public sealed class NativeSmokeRunJourneyContractTests
             $"The hidden value of the journey is used in a way that is not allowed: {line.Trim()}"));
     }
 
-    // A failure saves the window as it was, except while the hidden value can be on screen: from the moment that it is typed until
-    // the form that holds it is gone. The preset form types it again, and holds the capture again.
+    // A failure saves the window as it was, except from the moment that the hidden value is typed until a scan of the window finds
+    // it in no text of UI Automation. The box shows bullets, as in the captures that a success saves. Each typing is followed by
+    // that scan, and the capture comes back right after it, so a failure of any wait that follows is captured.
     [Fact]
-    public void TheJourneyHoldsTheFailureCaptureFromTheTypingOfTheHiddenValueUntilItsFormIsGone()
+    public void TheJourneyHoldsTheFailureCaptureFromTheTypingOfTheHiddenValueUntilAScanFindsItNowhere()
     {
         string script = Script().Replace("\r\n", "\n");
         string code = CodeOnly(script);
         string send = FunctionBody(script, "Send-ContainerRunHiddenValue");
-        string groups = FunctionBody(script, "Assert-ContainerRunFormGroups");
-        string preset = FunctionBody(script, "Assert-ContainerRunFormPreset");
 
         // Only the one function that types the value holds the capture, and it does so before any key is sent.
         Assert.Equal(1, Regex.Count(code, @"Suspend-FailureCapture "));
         Assert.True(send.IndexOf("Suspend-FailureCapture '", StringComparison.Ordinal) > 0);
         Assert.True(send.IndexOf("Suspend-FailureCapture '", StringComparison.Ordinal) < send.IndexOf("Send-Text $Secret", StringComparison.Ordinal));
-        // The capture comes back where the form is gone: after the Run, and after Cancel on the review of the applied preset.
-        Assert.Equal(1, Regex.Count(groups, @"Resume-FailureCapture"));
-        Assert.Contains("Assert-NoSecretInWindow $secret 'after the Run'", groups, StringComparison.Ordinal);
-        Assert.True(groups.IndexOf("Assert-NoSecretInWindow $secret 'after the Run'", StringComparison.Ordinal) <
-            groups.IndexOf("Resume-FailureCapture", StringComparison.Ordinal));
-        Assert.Equal(1, Regex.Count(preset, @"Resume-FailureCapture"));
-        Assert.Contains("Assert-ContainerRunCalls $Baseline 'Cancel on the review of the applied preset'", preset, StringComparison.Ordinal);
-        Assert.True(preset.IndexOf("Assert-ContainerRunCalls $Baseline 'Cancel on the review of the applied preset'", StringComparison.Ordinal) <
-            preset.IndexOf("Resume-FailureCapture", StringComparison.Ordinal));
-        Assert.Equal(2, Regex.Count(code, @"Resume-FailureCapture"));
+
+        // The capture comes back after each typing, and only after a scan that found the value nowhere.
+        int typings = 0, resumes = 0;
+        bool typed = false, scanned = false;
+        foreach (string line in code.Split('\n').Select(text => text.Trim()))
+        {
+            if (line.StartsWith("Send-ContainerRunHiddenValue (Get-ContainerRunRowId 'EnvValue' 2) $secret", StringComparison.Ordinal))
+            {
+                Assert.False(typed, "The value was typed again before the capture came back.");
+                typed = true;
+                scanned = false;
+                typings++;
+            }
+            else if (typed && line.StartsWith("Assert-NoSecretInWindow $secret", StringComparison.Ordinal))
+                scanned = true;
+            else if (line == "Resume-FailureCapture")
+            {
+                Assert.True(typed && scanned, "The capture came back with no scan of the window after the typing.");
+                typed = false;
+                resumes++;
+            }
+        }
+
+        Assert.Equal(3, typings);
+        Assert.Equal(3, resumes);
+        Assert.False(typed, "The capture was never given back after the last typing.");
+        Assert.Equal(3, Regex.Count(code, @"Resume-FailureCapture"));
     }
 
     [Fact]
