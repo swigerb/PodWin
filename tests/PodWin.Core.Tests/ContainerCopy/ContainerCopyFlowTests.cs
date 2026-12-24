@@ -43,6 +43,31 @@ public sealed class ContainerCopyFlowTests
         Assert.Equal(1L << 30, request.Limits.MaxBytes);
     }
 
+    // The copier answers and asks from another thread. The host shows dialogs and progress, and WinUI throws when that is not
+    // done on the UI thread: Copy from container then ended with "operation failed" before the review.
+    [Fact]
+    public Task EveryCallToTheHostComesFromTheThreadThatStartedTheCopy() => SingleThread.RunAsync(async ui =>
+    {
+        var harness = new FlowHarness(ui: ui);
+        harness.Copier.InsideCopy = async (_, token) =>
+            await harness.Copier.ResolveClash!(new ContainerCopyClash("report.txt", false, false, true), token);
+
+        await harness.Flow.CopyFromAsync(FromRequest(), harness.Host, CancellationToken.None);
+        ui.Note("the end of a copy from the container");
+        Assert.Equal(
+            ["owner:True", "confirm", "owner:True", "read", "progress:Copying from web", "download", "clash"], harness.Log);
+
+        harness.Copier.InsideCopy = null;
+        harness.Log.Clear();
+        using var folder = new CopyTestFolder();
+        await harness.Flow.CopyToAsync(ToRequest(PlanOf(folder)), harness.Host, CancellationToken.None);
+        ui.Note("the end of a copy to the container");
+        Assert.Equal(
+            ["owner:True", "confirm", "owner:True", "read", "progress:Copying into web", "upload"], harness.Log);
+
+        Assert.Empty(ui.CalledFromElsewhere);
+    });
+
     [Fact]
     public async Task TheFromReviewShowsWhatWillRunAndTheDefaultIsToCancel()
     {

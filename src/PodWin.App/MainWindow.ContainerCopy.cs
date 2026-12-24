@@ -102,6 +102,7 @@ public sealed partial class MainWindow
 
     private ContainerCopyHost CreateCopyHost(RuntimeSession session, string reviewDialogId) => new()
     {
+        Ui = runUi,
         IsOwnerReady = () => CopyOwnerReady(session),
         ReadContainerAsync = async (row, token) =>
             (await connection.RefreshAsync(session, token)).Containers

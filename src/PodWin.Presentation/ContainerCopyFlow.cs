@@ -36,6 +36,9 @@ public sealed record ContainerCopyOutcome(OperationReport? Report, string? Folde
 /// <summary>What the shell does for a copy: the dialogs, the progress and the facts that only it knows.</summary>
 public sealed class ContainerCopyHost
 {
+    /// <summary>The way back to the UI thread, for a question that the copy asks from its own thread.</summary>
+    public required IRunUiThread Ui { get; init; }
+
     /// <summary>The connected session is the running session that PodWin created, and WSLc can copy.</summary>
     public required Func<bool> IsOwnerReady { get; init; }
 
@@ -56,6 +59,8 @@ public sealed class ContainerCopyHost
 /// <summary>
 /// One copy, in order: review, then the container is read again, then the copy. Nothing that the person did not
 /// confirm runs, and WSLc starts only when the container is still the one that was confirmed.
+/// The host shows dialogs and progress, so the flow stays on the UI thread that starts it: no await here leaves that
+/// thread with ConfigureAwait(false).
 /// </summary>
 public sealed class ContainerCopyFlow(IUiStrings strings, IContainerFileCopier copier, LocalDiagnostics? diagnostics = null)
 {
@@ -76,18 +81,18 @@ public sealed class ContainerCopyFlow(IUiStrings strings, IContainerFileCopier c
         if (!host.IsOwnerReady())
             return new(ContainerCopyText.Unavailable(strings));
         // The drive of the folder may not keep the mark of the web. The review says it, because it can't change later.
-        var target = await copier.InspectTargetAsync(request.TargetFolder, cancellationToken).ConfigureAwait(false);
+        var target = await copier.InspectTargetAsync(request.TargetFolder, cancellationToken);
         if (!await host.ConfirmAsync(
                 ContainerCopyText.FromReview(
                     strings, request.Session, container, path, request.TargetFolder, request.LimitBytes, target.CanMarkFiles),
-                cancellationToken).ConfigureAwait(false))
+                cancellationToken))
             return new(null);
 
         cancellationToken.ThrowIfCancellationRequested();
         // The confirmation covered this container, this path and this folder. WSLc starts only if all are still there.
         if (!host.IsOwnerReady())
             return new(ContainerCopyText.Unavailable(strings));
-        var current = await host.ReadContainerAsync(container, cancellationToken).ConfigureAwait(false);
+        var current = await host.ReadContainerAsync(container, cancellationToken);
         if (current is null || !string.Equals(current.Id, container.Id, StringComparison.Ordinal))
             return new(ContainerCopyText.ContainerGone(strings, container));
         if (IsBlockedWhileStopped(current, request.Capabilities))
@@ -101,9 +106,10 @@ public sealed class ContainerCopyFlow(IUiStrings strings, IContainerFileCopier c
         await host.RunWithProgressAsync(
             ContainerCopyText.ProgressTitle(strings, fromContainer: true, container),
             async (progress, token) => result = await copier.DownloadAsync(
-                download, (clash, clashToken) => host.ResolveClashAsync(clash, request.TargetFolder, clashToken),
-                progress, token).ConfigureAwait(false),
-            cancellationToken).ConfigureAwait(false);
+                download,
+                (clash, clashToken) => host.Ui.InvokeAsync(() => host.ResolveClashAsync(clash, request.TargetFolder, clashToken)),
+                progress, token),
+            cancellationToken);
 
         result ??= new ContainerDownloadResult(ContainerCopyStatus.Canceled);
         Log(result.Status, fromContainer: true);
@@ -124,13 +130,13 @@ public sealed class ContainerCopyFlow(IUiStrings strings, IContainerFileCopier c
             return new(ContainerCopyText.Unavailable(strings));
         if (!await host.ConfirmAsync(
                 ContainerCopyText.ToReview(strings, request.Session, container, request.Plan, folder),
-                cancellationToken).ConfigureAwait(false))
+                cancellationToken))
             return new(null);
 
         cancellationToken.ThrowIfCancellationRequested();
         if (!host.IsOwnerReady())
             return new(ContainerCopyText.Unavailable(strings));
-        var current = await host.ReadContainerAsync(container, cancellationToken).ConfigureAwait(false);
+        var current = await host.ReadContainerAsync(container, cancellationToken);
         if (current is null || !string.Equals(current.Id, container.Id, StringComparison.Ordinal))
             return new(ContainerCopyText.ContainerGone(strings, container));
         if (IsBlockedWhileStopped(current, request.Capabilities))
@@ -140,8 +146,8 @@ public sealed class ContainerCopyFlow(IUiStrings strings, IContainerFileCopier c
         ContainerUploadResult? result = null;
         await host.RunWithProgressAsync(
             ContainerCopyText.ProgressTitle(strings, fromContainer: false, container),
-            async (progress, token) => result = await copier.UploadAsync(upload, progress, token).ConfigureAwait(false),
-            cancellationToken).ConfigureAwait(false);
+            async (progress, token) => result = await copier.UploadAsync(upload, progress, token),
+            cancellationToken);
 
         result ??= new ContainerUploadResult(ContainerCopyStatus.Canceled, PartialCopyMayRemain: true);
         Log(result.Status, fromContainer: false);
