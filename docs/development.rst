@@ -970,6 +970,15 @@ the focus back to the control that started an operation through FocusRestorer.Re
 code only with FocusState.Programmatic, which scrolls nothing, and WinUI still draws the focus rectangle when the
 last input was the keyboard. A test fails when a focus call of those pages asks for another state.
 
+WinUI also moves focus by itself: a focused button that is disabled or collapsed hands it to the next control with the
+focus state that it had, and a keyboard state scrolls. The button that made a result is disabled while the page reads
+its list, and the result opens right after, so the scroll of that move can land after the first look of the bar. The
+look then finds the view moved, with the focus where it had seen it, and no key or click, and takes it for the person's
+(a hosted run found the focus in the search box and the controls scrolled to the top, with the result below them). So
+for a second after the window began, and for a second after every look that finds the focus elsewhere, a scroll that
+nothing else explains is the page's own (RevealWindow.FocusSettle). An assistive technology that scrolls in that second
+is corrected, as the one that moves focus is.
+
 The Run form and the dialogs that create a volume or a network and connect a container bring the
 message under the field that a person works in, and the result of a preset action, into view in
 the same way, with a shorter window (ScrollReveal in src\PodWin.App, and RevealLooks in

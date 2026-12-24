@@ -420,6 +420,8 @@ Narrator or Voice Access focuses inside the viewer can be scrolled out of view a
 by the correction, until the window runs out or a key, a click or the wheel ends it.
 On the Images page that also holds after the window ran out: a change of room can
 bring the result back into view until a key, a click or the wheel in the page ends it.
+A scroll that an assistive technology makes in the first second of the correction is corrected too, because WinUI scrolls
+the control that gets the focus into view a moment after the focus moved.
 No automated check covers Narrator.
 
 When a pull or a load ends, the focus returns to **Pull image…** or **Load archive…** without a scroll, so the
