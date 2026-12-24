@@ -1360,11 +1360,24 @@ check with its own combination. Today the table has one row, x64 with Windows bu
 that check is repeated. ``ImageLoadUnavailableReason`` names the first part that keeps
 Load off. A newer WSLc version does not turn Load off.
 
-``ImageTagQualification`` is the same kind of table for tagging an image. It is empty,
-so the tag menu entry stays hidden in production, and only the interface-test build
-counts as proven. The tag action has a second switch, ``WslcImageTagQualification``,
-and the production action makes its port without an SDK owner. A test fails when a row
-is added before both are wired.
+``ImageTagQualification`` is the same kind of table for tagging an image, and it is the only
+switch. It is empty, so the tag menu entry stays hidden in production, and only the
+interface-test build counts as proven. A row shows the entry and gives the PodWin session
+an owner of the SDK route: ``SdkSessionOwnerFactory`` makes ``SdkImageTagOwner`` only on a
+PC that has a row, ``OwnedSessionService.ImageTagOwnerFor`` hands it out for the running
+PodWin session and for no other connection, and the window makes ``WslcImageMutationPort``
+with it. For any other connection there is no owner, and the entry is off, with its reason in
+the tooltip and the help text (``ImageTagMenuState``), instead of an action that could not
+finish. The owner looks at its session again at the moment of sending, with the owner gate
+held through the blocking SDK call, and sends nothing when that session is gone, stopped or
+replaced, or when another operation holds the gate.
+
+A tag that was not sent (``ImageTagNotSentReasons``: no owner, the owner of another session,
+a session that is gone, a busy owner, a read of the list that failed right before the send)
+ends as *Tag not added* with its reason, and no list is read after it. *Unknown* is only for
+a call that went out. What follows it is decided by the list alone: the tag must be there with
+the reviewed image ID and the old tags must remain, also when the call threw after it was sent,
+and what the list cannot show is unknown.
 
 **Check, measure and stage.** ``IImageLoadStaging`` has three calls. *Check* reads the file
 that the person chose, from its first byte to its last, and returns what the archive holds:
@@ -1623,12 +1636,11 @@ made on the PC where you check. It is never committed, shipped or uploaded.
   that shows Load, so check with the Store build, which has the package identity. The tests
   that pin the table fail for the new row. That is on purpose: a row is added only with
   its proof.
-* **Tags.** Three changes. Add a row to ``ImageTagQualification``. Set
-  ``WslcImageTagQualification.IsQualified`` to ``true``. Wire the SDK adapter:
-  ``WslcImageMutationPort`` makes its port with ``sdkTagOwner: null``, and
-  ``SdkImageTagOwner`` is never passed to it, so with only the row the action ends
-  *unknown* after it sends the tag. ``ImageQualificationTests`` fails while the row comes
-  without the other two.
+* **Tags.** One change. Add a row to ``ImageTagQualification``, with the type of the PC, its
+  Windows build and ``WslcSdk.PackageVersion`` of that build. The row shows the menu entry
+  and gives the PodWin session its owner of the SDK route, so nothing else is wired. The
+  tests that pin the empty table fail for the new row. That is on purpose: a row is added
+  only with its proof.
 
 The check that proves a row loads an archive of each tool that the guide names, packed and
 unpacked, with one layer and with several, and an archive for another architecture. It
@@ -1638,9 +1650,11 @@ the drive of the session's data until the dialog refuses, and confirms the facto
 for that drive. It records the ID that WSLc shows for the loaded image, and checks that the
 list shows the tags of the archive. For tags it adds a tag, repeats it (the result says
 that nothing changed), asks for a name that another image has (the dialog refuses it and
-names that image), and checks the list after each. The synthetic journeys ``-ImageLoad``
-and ``-ImageTag`` run in the NativeSmoke build and prove the dialogs, not WSLc; they run
-at 100% and 200% text and at 200% High Contrast on the hosted runners.
+names that image), and checks the list after each. It also connects to the session of
+another program and requires the entry to be off, with its reason in the tooltip. The
+synthetic journeys ``-ImageLoad`` and ``-ImageTag`` run in the NativeSmoke build and prove
+the dialogs, not WSLc; they run at 100% and 200% text and at 200% High Contrast on the
+hosted runners.
 
 Networks
 ~~~~~~~~

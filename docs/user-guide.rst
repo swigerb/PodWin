@@ -527,7 +527,9 @@ Add a local tag
 **Add local tag…** in the menu of an image row is turned off in this version of PodWin, and
 the menu does not show it. PodWin keeps it off until the same kind of check that Load needs
 has passed for tags, on a type of PC, a build of Windows and a version of PodWin. When it is
-on, it is available only for an image of your PodWin session.
+on, it works only in your PodWin session. For a session of another program, and while the
+PodWin session is not running, the entry is off, and its tooltip says to switch to the
+PodWin session first.
 
 **Add local tag…** opens one dialog with two steps. The first step names the image by its
 full ID and asks for the new name, for example ``example/web:local``. When you select
@@ -540,10 +542,13 @@ the first step with the name that you typed.
 PodWin only adds a name to the image. It does not push the image, and it does not delete,
 untag, prune or force anything, so the names that the image has stay. It reads the list
 again right before it adds the name. If the image is gone or another image has taken the
-name since your review, PodWin sends nothing and says so. If the image has the name
-already, the result says that nothing changed. After a name is added, PodWin refreshes the
-list once and shows one result for both. If PodWin cannot confirm what happened, the result
-says so, and you check the list before you try again.
+name since your review, PodWin sends nothing and says so. It does the same when the PodWin
+session is gone or busy at that moment: the result says that the tag was not added. If the
+image has the name already, the result says that nothing changed. After PodWin has sent the
+name, only the list says whether it is there: the name must point to this image, and the
+names that the image had must stay. After a name is added, PodWin refreshes the list once
+and shows one result for both. If the list does not show the name, or cannot be read, the
+result says that the outcome is unknown, and you check the list before you try again.
 
 Load a saved image
 ~~~~~~~~~~~~~~~~~~
