@@ -70,6 +70,14 @@ function Find-RowByText($List, [string] $RowText) {
     }
 }
 
+# A row by its text whether it is in view or not. Find-RowByText sees only the rows that UI Automation does not call offscreen,
+# and a row that a short list holds below what it shows (or above) is in the list all the same, with its cells.
+function Find-RowByTextAnywhere($List, [string] $RowText) {
+    foreach ($item in Get-RealizedListItems $List) {
+        if ((Get-RowTexts $item) -contains $RowText) { return $item }
+    }
+}
+
 function Test-FocusOnRow([string] $RowText) {
     try {
         $focused = [System.Windows.Automation.AutomationElement]::FocusedElement

@@ -782,23 +782,54 @@ function Get-SmokeNetworkId([string] $Name) {
     finally { $sha.Dispose() }
 }
 
-# The row of a network in the list, found by its name.
+# The accessible name of a row says the name of its network first, then its kind. A row that is not realized has no cells, and
+# that name is all that says whose row it is.
+function Get-NetworkRowNamePrefix([string] $Name) {
+    $format = Get-ExpectedUiText (Get-ResourceValue 'NetworksRowAccessibleName')
+    $format.Substring(0, $format.IndexOf('{1}', [StringComparison]::Ordinal)) -f $Name
+}
+
+# A row of the list by its network, whether it is in view or not. Only the rows in view are children that are not offscreen, and
+# a row that was scrolled out is still in the list. A row that is not realized has no cells, so its name says whose it is.
+function Find-NetworkRowAnywhere($List, [string] $Name) {
+    $row = Find-RowByTextAnywhere $List $Name
+    if ($row) { return $row }
+    $prefix = Get-NetworkRowNamePrefix $Name
+    foreach ($item in Get-RealizedListItems $List) {
+        if ($item.Current.Name.StartsWith($prefix, [StringComparison]::Ordinal)) { return $item }
+    }
+}
+
+# The row of a network in the list, found by its name and scrolled to. The page leaves the list where its last change put it, at
+# the new row after a create, so at larger text a row that the next step needs can be above or below what shows. A person
+# scrolls to it, and so does the harness. A row that was scrolled out is in the list, and one that was never drawn has no
+# buttons yet, so the row is scrolled to until it has them.
 function Get-NetworkRow([string] $Name) {
     Wait-ForUi {
         try {
             $list = By-Id 'NetworkInventory'
-            if ($list) { Find-RowByText $list $Name }
+            $row = if ($list) { Find-NetworkRowAnywhere $list $Name }
+            if ($row) {
+                $row.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+                if (Find-DescendantByIdPrefix $row 'NetworkActions_' -IncludeOffscreen) { $row }
+            }
         }
         catch {
             if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
         }
-    } "the network row $Name"
+    } "the network row $Name, scrolled to"
+}
+
+# A button of a row, in view. A row that is open can push its last button below what shows, and a row that is taller than its
+# list never shows all of its buttons at once, so the list is scrolled until the button is whole.
+function Get-NetworkRowButton($Row, [string] $Prefix, [string] $Description) {
+    Wait-InViewport { Find-DescendantByIdPrefix $Row $Prefix -IncludeOffscreen } $Description -PreserveFocus
 }
 
 # The actions menu of a row, opened. The result is the part of the automation IDs that the controls of the row share.
 function Open-NetworkRowMenu([string] $Name) {
     $row = Get-NetworkRow $Name
-    $actions = Find-DescendantByIdPrefix $row 'NetworkActions_'
+    $actions = Get-NetworkRowButton $row 'NetworkActions_' "the actions button of the row of $Name"
     $suffix = $actions.Current.AutomationId.Replace('NetworkActions_', '')
     $actions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $null = Wait-ForUi { By-Id "NetworkDelete_$suffix" } "the actions menu of $Name"
@@ -955,7 +986,7 @@ function Open-NetworkEndpointList([string] $Network) {
     if (Test-StackedRowsExpected 'NetworksColumnName' $list) {
         Set-StackedRowExpanded $row 'NetworkMore_' $true "network $Network"
     }
-    $button = Wait-ForUi { Find-DescendantByIdPrefix $row 'NetworkEndpoints_' } "the endpoint list button of $Network"
+    $button = Get-NetworkRowButton $row 'NetworkEndpoints_' "the endpoint list button of $Network"
     $button.SetFocus()
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
     $null = Wait-ForUi { Find-VisibleSessionFlyoutElement 'PodWinInfoFlyout' } "the endpoint list of $Network"
