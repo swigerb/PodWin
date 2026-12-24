@@ -1531,6 +1531,27 @@ a call that went out. What follows it is decided by the list alone: the tag must
 the reviewed image ID and the old tags must remain, also when the call threw after it was sent,
 and what the list cannot show is unknown.
 
+**One name, several spellings.** The engine reads ``nginx:latest``, ``library/nginx:latest``,
+``docker.io/library/nginx:latest`` and ``index.docker.io/library/nginx:latest`` as one name and
+lists the short one. ``ImageReferenceName.Listed`` writes a reference the way the list shows it
+(``docker.io/`` and ``index.docker.io/`` go away, a single ``library/`` goes away, and the
+registry host is compared exactly, as Docker does, so ``quay.io/library/nginx`` stays another
+name); it rests on ``RegistryServer.Split``, which is the split of Docker for the registry and
+the path. Every place that compares a name that a person or a file typed with a name that the
+list shows uses it on both sides: ``ImageTagHolder``, ``ImageMutationService.IsMappedTo``, the
+"will point to" note of the Load dialog and the tags that its facts show, and the look-up of the
+pulled image (``PulledImageIdentity``). Two listed names are compared as they are, because
+the list wrote both. A tag plan keeps the listed name, so what the dialog reviews, what
+``ImageTagFlow`` sends and what the list shows afterwards are one text, and the flow stops
+before the first read if its plan names anything else. A reference that Docker would list as
+the name of another registry (``docker.io/localhost/app``) is refused
+(``ImageReferenceName.ListsAsItself``). The NativeSmoke fake accepts only a listed name, so a
+caller that sends the typed spelling fails a journey instead of passing it.
+
+A usage check that finds the image of a container by its ``Image`` text
+(``ImageUsage.ResolveReference``) does not use the function, and does not need to: a spelling
+that it does not know ends as *usage unknown*, and never as *not in use*.
+
 **Check, measure and stage.** ``IImageLoadStaging`` has three calls. *Check* reads the file
 that the person chose, from its first byte to its last, and returns what the archive holds:
 the layout, the tags, the system and the architecture, the number of layers and their
@@ -1564,7 +1585,13 @@ archive, and ``ImageLoadDialog`` only shows it. It has four steps: *Choose* (the
 size and the session, nothing read), *Checking* (progress in bytes, **Stop**), *Facts* (what
 the file holds, the space, the consent) and *Refused* (the reason, and **Choose another
 file**). Cancel is the default button in every step, and the dialog puts the focus on it
-after each change of step. The model asks the window for four things through
+after each change of step. The first button stays off after each change of step, so that the
+second click of a double click does not press the button of the next step: ``StepGuard``
+holds it for the double-click time of Windows (``DoubleClickGuard`` reads it with
+``GetDoubleClickTime``, at most one second), ``CanPrimary`` is false while it holds, and
+``PrimaryHoldTimer`` turns the button on again. The guard measures with a ``TimeProvider``, so
+the tests move the clock by hand, and a test that does not look at the hold passes
+``StepGuard.Off()``. The model asks the window for four things through
 ``ImageLoadDialogPorts``: the check, the measuring of the space for that check, whether the
 session that the person chose is still the running one, and the images of the last list. A
 test gives it the same calls in the same order as the window.
@@ -1806,7 +1833,16 @@ names that image), and checks the list after each. It also connects to the sessi
 another program and requires the entry to be off, with its reason in the tooltip. The
 synthetic journeys ``-ImageLoad`` and ``-ImageTag`` run in the NativeSmoke build and prove
 the dialogs, not WSLc; they run at 100% and 200% text and at 200% High Contrast on the
-hosted runners.
+hosted runners. ``-ImageTag -PseudoLocale`` is supported, with every name that it looks for
+transformed, and the list of the workflow does not run it yet. They wait for the first button
+of a step to come on, and the check that Load
+stays off for a drive that is short waits the hold out. They also type the long spellings of
+a name (``docker.io/library/podwin-long:latest``) and require the listed name in the review,
+in the one line, in what is sent and in the list. The hold of the first button is looked at
+right after the click that changes the step, and a PC that is too slow to see it is told so
+with a NOTE and not failed. What only a real PC proves: how Narrator reads the dialogs, that
+Enter in the name box reaches the review inside a ``ContentDialog``, and what WSLc does with
+the long spellings of Docker Hub names.
 
 Networks
 ~~~~~~~~

@@ -236,12 +236,24 @@ on, then that the check is done or stopped. Its byte count moves, so it names it
 reason sits in the line above the buttons, which never scrolls away, and is read when it
 appears. It says why **Load** is off or why PodWin does not load the file. **Cancel** is the
 default button of every step and gets the focus after each change of step, and while the
-file is read the same button is **Stop**. The facts, the notes and the consent are plain
+file is read the same button is **Stop**. After each change of step the first button
+(**Check file**, then **Load**) stays off for the double-click time of Windows, at most one
+second, so the second click of a double click cannot press the button of the next step; the
+focus is on **Cancel** meanwhile. The facts, the notes and the consent are plain
 text in an area that takes the focus, so the keyboard can scroll it at large text. The
 dialog of **Add local tag** has one line that speaks, the reason beside the name field. It
-says the same reason again when the person selects **Review tag…** again. A late tick of the
-timer that samples the progress does nothing once the window began to close
-(``AppShutdown``).
+says the same reason again when the person selects **Review tag…** again, or presses Enter
+in the name box, which does the same. The reason is not also the description of the field
+(``AutomationProperties.DescribedBy`` holds only the help of the field), so it is read once
+when it appears and not again when the focus comes back to the field. Whether Narrator
+treats a description this way, and whether Enter in the name box reaches **Review tag…**
+inside a ``ContentDialog`` on every build of Windows, only a real PC proves. In the first
+step of that dialog **Review tag…** is the default button, and Enter in the name box is
+handled by the box itself, so a name that was typed is never lost to a closed dialog. In the
+second step **Cancel** is the default button and has the focus. The consent names the listed
+name, and a line of the review says so when the typed name was longer. A late tick of the
+timer that samples the progress, and the timer that turns the first button on again, do
+nothing once the window began to close (``AppShutdown``).
 
 Setting up and switching the PodWin session add no rule of their own. They add
 these rows to the voices above:

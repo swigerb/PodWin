@@ -646,11 +646,25 @@ PodWin session first.
 
 **Add local tag…** opens one dialog with two steps. The first step names the image by its
 full ID and asks for the new name, for example ``example/web:local``. When you select
-**Review tag…**, PodWin checks the name and says beside the field what is wrong. If another
-image already has the name, PodWin refuses it and says which image: by its other name, or
-by its short ID if it has none. The second step is the consent. It names the exact image,
-the exact name and your PodWin session, and **Cancel** has the focus. **Back** returns to
-the first step with the name that you typed.
+**Review tag…**, or press Enter in the name box, PodWin checks the name and says beside the
+field what is wrong. If another image already has the name, PodWin refuses it and says which
+image: by its other name, or by its short ID if it has none. The second step is the consent.
+It names the exact image, the exact name and your PodWin session, and **Cancel** has the
+focus and is the default button, so Enter there never adds the tag. **Back** returns to the
+first step with the name that you typed.
+
+For a moment after each step, the first button stays off: for the double-click time of
+Windows, and for at most one second. The second click of a double click on **Review tag…**
+then does not land on **Add local tag** before you have read the consent.
+
+One name has several spellings. WSLc lists ``docker.io/library/nginx:mine`` and
+``index.docker.io/library/nginx:mine`` as ``nginx:mine``, as Docker does, so PodWin checks,
+shows, sends and compares the name the way the list shows it. If you type a longer spelling,
+the consent names the listed name, says so in one line (WSLc lists this name as
+``nginx:mine``), and exactly that name is sent and appears in the list. So you never lose a
+tag to another spelling of the same name: if another image has ``nginx:mine`` under any of
+its spellings, PodWin refuses the name with that image. The name of another registry, such
+as ``quay.io/library/nginx:mine``, is a different name.
 
 PodWin only adds a name to the image. It does not push the image, and it does not delete,
 untag, prune or force anything, so the names that the image has stay. It reads the list
@@ -678,7 +692,9 @@ In **Images**, select **Load archive…** and pick one trusted local ``.tar``, `
 
 1. The first step names the file, its size and your session. PodWin has read nothing and
    copied nothing yet. Select **Check file** to go on, or **Cancel** to stop. **Cancel** is the
-   default button in every step and has the focus.
+   default button in every step and has the focus. For a moment after each step, the first
+   button (**Check file**, then **Load**) stays off: for the double-click time of Windows, and
+   for at most one second. A double click on **Check file** then cannot reach **Load**.
 2. While PodWin checks the file, a bar and a count show how much of it has been read, and the
    last button is **Stop**. **Stop** ends the check at once and puts the dialog back at the
    first step. PodWin reads the whole file once and keeps it open while you decide, so that
@@ -686,15 +702,19 @@ In **Images**, select **Load archive…** and pick one trusted local ``.tar``, `
    another file or close PodWin, and when a load is over.
 3. The next step shows what the file holds: its layout, its tags, the system and architecture
    of the image, the number of layers and their size unpacked, and, for each drive that the
-   load uses, how much space it needs and how much is free. If a tag in the file is on an
-   image in your list, the dialog says that the tag will point to the loaded image. If the
-   image is for another type of PC, such as arm64 on an x64 PC, it says that PodWin can store
-   the image but that it cannot run on this PC. Select **Load** to agree, or **Cancel**. If a
+   load uses, how much space it needs and how much is free. The tags are written the way WSLc
+   lists them: ``docker.io/library/nginx:latest`` in a file is ``nginx:latest``. If a tag in
+   the file is on an image in your list, under any of its spellings, the dialog says that the
+   tag will point to the loaded image. If the image is for another type of PC, such as arm64
+   on an x64 PC, it says that PodWin can store the image but that it cannot run on this PC.
+   Select **Load** to agree, or **Cancel**. If a
    drive does not have the space, or Windows cannot say how much is free, **Load** stays off
    and the line above the buttons says why. PodWin never guesses.
 
-If PodWin does not load the file, the dialog says why, in words of its own and without any
-text from inside the archive, and **Choose another file** asks for another one. Canceling
+If PodWin does not load the file, the dialog says why, in words of its own, and **Choose
+another file** asks for another one. The one text that comes from the file is the list of
+platforms in an archive for several platforms when none of them is for this PC: each is a
+short name such as ``linux/arm64`` that PodWin has checked. Canceling
 the picker, or **Cancel** or **Stop** in the dialog, loads nothing and leaves no result.
 
 After **Load**, PodWin does not read your file name again. It writes its own copy of the
