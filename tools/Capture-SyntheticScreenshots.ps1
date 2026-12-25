@@ -176,6 +176,9 @@ function Test-UiElementUnavailable([System.Exception] $Exception) {
     $false
 }
 
+# UI Automation gives no rectangle at all for an element that goes away while it is read. Nothing of it is on screen then.
+function Test-NoBounds($Bounds) { $null -eq $Bounds -or $Bounds.IsEmpty }
+
 function Assert-Running {
     $process.Refresh()
     if ($process.HasExited) { throw "PodWin exited during $phase (exit code $($process.ExitCode))." }
@@ -348,7 +351,7 @@ function Open-Destination([string] $Name, [string] $ContentId) {
         if ($content) { $observed.ContentOffscreen = $content.Current.IsOffscreen; $observed.ContentBounds = $content.Current.BoundingRectangle.ToString() }
         # An empty ItemsControl has no bounds and reports IsOffscreen, so accept it once the page description is on screen.
         $description = By-Id 'PageDescription'
-        $contentReady = $content -and (-not $content.Current.IsOffscreen -or $content.Current.BoundingRectangle.IsEmpty)
+        $contentReady = $content -and (-not $content.Current.IsOffscreen -or (Test-NoBounds $content.Current.BoundingRectangle))
         $selected -and $contentReady -and $description -and -not $description.Current.IsOffscreen
     } "$Name page" }
     catch {
@@ -511,7 +514,7 @@ function Assert-NothingForbiddenOnScreen([string] $Picture) {
                 [System.Windows.Automation.Condition]::TrueCondition)) {
             try {
                 $current = $element.Current
-                if ($current.IsOffscreen -or $current.BoundingRectangle.IsEmpty) { continue }
+                if ($current.IsOffscreen -or (Test-NoBounds $current.BoundingRectangle)) { continue }
                 $id = [string] $current.AutomationId
                 $name = [string] $current.Name
                 foreach ($prefix in $offFeatureIdPrefixes) {
@@ -874,7 +877,7 @@ function Test-InputCutAt($Form, [double] $Y) {
         foreach ($element in $Form.Viewer.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
             try {
                 $bounds = $element.Current.BoundingRectangle
-                if (-not $bounds.IsEmpty -and $bounds.Top + 1 -lt $Y -and $bounds.Bottom - 1 -gt $Y) { return $true }
+                if (-not (Test-NoBounds $bounds) -and $bounds.Top + 1 -lt $Y -and $bounds.Bottom - 1 -gt $Y) { return $true }
             }
             catch { if (-not (Test-UiElementUnavailable $_.Exception)) { throw } }
         }
