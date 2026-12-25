@@ -231,8 +231,10 @@ next to the action on the page, in its dialog, in the user guide and here.
   command, releases the sandbox's network relay, and sends the container a kill
   signal. It then checks that the container is no longer running. The container
   and its disk stay. If PodWin can't confirm the stop, the page says that it
-  couldn't stop the sandbox. While a card shows **Stopping**, Kill Switch is off
-  for it, and PodWin never infers a stopped state from a stop request.
+  couldn't stop the sandbox and that the sandbox may still be running, and Kill
+  Switch is on again. After a stop that WSLc took, the card shows **Stopping** and
+  Kill Switch is off for it. PodWin never infers a stopped state from a stop
+  request.
 * **Destroy**: *Deletes the container. Keeps its disk.* Only an agent can request
   it, through ``destroy_sandbox``, and the page has no Destroy button. You approve
   each request in a dialog whose default is **Cancel**. PodWin then force-deletes

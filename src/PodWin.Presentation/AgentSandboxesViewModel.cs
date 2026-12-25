@@ -369,11 +369,13 @@ public sealed partial class AgentSandboxesViewModel(
 
     public async Task KillAsync(Guid sandboxId, CancellationToken token)
     {
-        if (Items.Any(item => item.Id == sandboxId && item.State == SandboxState.Stopping.ToString()))
+        var row = Items.SingleOrDefault(item => item.Id == sandboxId);
+        if (row is { IsStopPending: true })
         {
             SetLastAction(strings.GetString("AgentSandboxesStopAlreadyStopping"));
             return;
         }
+        row?.StopFailed = false;
         try
         {
             await consent.KillFromUserActionAsync(manager, sandboxId, token);
@@ -381,6 +383,8 @@ public sealed partial class AgentSandboxesViewModel(
         }
         catch (Exception ex)
         {
+            // This is the emergency stop. Without a confirmed stop the sandbox may still run, so the button stays usable.
+            row?.StopFailed = true;
             if (ex is OperationCanceledException)
                 SetLastAction(strings.GetString("AgentSandboxesStopCanceled"));
             else

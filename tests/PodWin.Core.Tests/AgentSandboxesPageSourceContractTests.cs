@@ -283,7 +283,7 @@ public sealed class AgentSandboxesPageSourceContractTests
             (string?)element.Attribute("Command") == "{x:Bind KillCommand}");
         Assert.Equal("{StaticResource PodWinStopOnlyButtonStyle}", (string?)kill.Attribute("Style"));
         Assert.Equal("KillButton_Loading", (string?)kill.Attribute("Loading"));
-        Assert.Equal("{x:Bind local:AgentSandboxesPage.CanKillSandbox(State, KillCommand.IsRunning), Mode=OneWay}",
+        Assert.Equal("{x:Bind local:AgentSandboxesPage.CanKillSandbox(IsStopPending, KillCommand.IsRunning), Mode=OneWay}",
             (string?)kill.Attribute("IsEnabled"));
         Assert.Equal("{x:Bind KillHelp, Mode=OneWay}",
             (string?)kill.Attribute("AutomationProperties.HelpText"));

@@ -559,7 +559,7 @@ public sealed class AgentSandboxesViewModelTests
         var kill = Assert.Single(page.Descendants(), element => (string?)element.Attribute("Command") == "{x:Bind KillCommand}");
         Assert.Equal("{x:Bind presentation:AgentSandboxItemViewModel.KillAutomationId(Id)}", (string?)kill.Attribute("AutomationProperties.AutomationId"));
         Assert.Equal("{x:Bind KillName}", (string?)kill.Attribute("AutomationProperties.Name"));
-        Assert.Equal("{x:Bind local:AgentSandboxesPage.CanKillSandbox(State, KillCommand.IsRunning), Mode=OneWay}",
+        Assert.Equal("{x:Bind local:AgentSandboxesPage.CanKillSandbox(IsStopPending, KillCommand.IsRunning), Mode=OneWay}",
             (string?)kill.Attribute("IsEnabled"));
         var remove = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute("Command") == "{x:Bind RemoveCommand}");
