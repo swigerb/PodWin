@@ -4978,10 +4978,10 @@ Metadaten:
     <value>Nein</value>
   </data>
   <data name="ImagesRemoveExplanation" xml:space="preserve">
-    <value>Diese genau bestimmten Images werden dauerhaft entfernt. Diese Aktion kann nicht rückgängig gemacht werden. Standardmäßig wird keine Force-Option verwendet; verwendete Images werden abgelehnt, sofern Sie das Kontrollkästchen für erzwungenes Entfernen nicht auswählen.</value>
+    <value>Diese genau bestimmten Images werden dauerhaft entfernt. Diese Aktion kann nicht rückgängig gemacht werden. Es wird keine Force-Option verwendet, daher bleiben verwendete Images erhalten.</value>
   </data>
   <data name="ImagesRemoveExplanationOne" xml:space="preserve">
-    <value>Dieses genau bestimmte Image wird dauerhaft entfernt. Diese Aktion kann nicht rückgängig gemacht werden. Standardmäßig wird keine Force-Option verwendet; wird das Image verwendet, wird das Entfernen abgelehnt, sofern Sie das Kontrollkästchen für erzwungenes Entfernen nicht auswählen.</value>
+    <value>Dieses genau bestimmte Image wird dauerhaft entfernt. Diese Aktion kann nicht rückgängig gemacht werden. Es wird keine Force-Option verwendet, daher bleibt ein verwendetes Image erhalten.</value>
   </data>
   <data name="ImagesRemoveForceExplanation" xml:space="preserve">
     <value>Diese genau bestimmten Images werden dauerhaft entfernt und können nicht wiederhergestellt werden. Sie erlauben ausdrücklich --force, da ein Image verwendet wird oder seine Verwendung unbekannt ist.</value>
@@ -4989,6 +4989,7 @@ Metadaten:
   <data name="ImagesRemoveForceExplanationOne" xml:space="preserve">
     <value>Dieses genau bestimmte Image wird dauerhaft entfernt und kann nicht wiederhergestellt werden. Sie erlauben ausdrücklich --force, da das Image verwendet wird oder seine Verwendung unbekannt ist.</value>
   </data>
+  <data name="ImagesRemoveSeveralTagsExplanation" xml:space="preserve"><value>WSLc entfernt ein Image mit mehreren Tags nur mit --force. Das Image wird mit allen hier gezeigten Tags dauerhaft entfernt. Diese Aktion kann nicht rückgängig gemacht werden.</value></data>
   <data name="ImagesRemoveForceOption" xml:space="preserve">
     <value>Auch entfernen, wenn Container diese Images verwenden oder ihre Verwendung unbekannt ist. Dadurch wird der Schutz für verwendete Images umgangen.</value>
   </data>
@@ -5638,10 +5639,10 @@ Ports: {5}</value>
     <value>Abgebrochen. PodWin wartet nicht mehr auf {0}.</value>
   </data>
   <data name="ImagePickerRepositoriesFound" xml:space="preserve">
-    <value>Gefundene Repositorys: {0}</value>
+    <value>Gefundene Repositorys: {0}.</value>
   </data>
   <data name="ImagePickerTagsFound" xml:space="preserve">
-    <value>Angezeigte Tags: {0}</value>
+    <value>Angezeigte Tags: {0}.</value>
   </data>
   <data name="ImagePickerMoreAvailable" xml:space="preserve">
     <value>Es sind weitere verfügbar.</value>

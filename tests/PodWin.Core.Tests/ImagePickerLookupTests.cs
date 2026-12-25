@@ -206,7 +206,7 @@ public sealed class ImagePickerLookupTests
         Assert.Equal(["search:prom:1"], live.Quay.Calls);
         Assert.Equal([quayHost], live.Fixture.Store.Saved.Last().AllowedLookups.ToArray());
         Assert.False(live.Picker.Live.IsFirstUseVisible);
-        Assert.Equal("Repositories found: 2", live.Picker.Live.Status);
+        Assert.Equal("Repositories found: 2.", live.Picker.Live.Status);
         Assert.Equal(["prometheus/prometheus", "prometheus/alertmanager"], live.Picker.Live.Repositories.Select(row => row.Name));
         Assert.True(live.Picker.Live.IsAllowed);
         Assert.Equal("You allowed PodWin to contact Quay.io.", live.Picker.Live.PermissionText);
@@ -313,7 +313,7 @@ public sealed class ImagePickerLookupTests
         Assert.Equal(callsBefore, live.Mcr.Calls.Count);
         Assert.True(picker.Live.ShowRepositories);
         Assert.False(picker.Live.ShowTags);
-        Assert.Equal("Repositories found: 2", picker.Live.Status);
+        Assert.Equal("Repositories found: 2.", picker.Live.Status);
 
         live.Pull.Reference = "alpine:latest";
 
@@ -349,7 +349,7 @@ public sealed class ImagePickerLookupTests
         Assert.Equal(
             "Docker Hub reports 87 of 100 anonymous pulls left for your internet address per 6 hours. Others on your network share them.",
             picker.Live.AllowanceText);
-        Assert.Equal("Tags shown: 2", picker.Live.Status);
+        Assert.Equal("Tags shown: 2.", picker.Live.Status);
         Assert.Equal(
             ["Architectures: x64 and ARM64", "Architectures: x64 only"], picker.Live.Tags.Select(row => row.ArchitecturesText));
         Assert.Equal("Compressed size: 27 MB", picker.Live.Tags[0].SizeText);
@@ -647,7 +647,7 @@ public sealed class ImagePickerLookupTests
         await first;
 
         Assert.Equal(["new/repo"], live.Picker.Live.Repositories.Select(row => row.Name));
-        Assert.Equal("Repositories found: 1", live.Picker.Live.Status);
+        Assert.Equal("Repositories found: 1.", live.Picker.Live.Status);
         Assert.False(live.Picker.Live.IsWorking);
         Assert.Equal(["search:old:1", "search:new:1"], live.Mcr.Calls);
     }
@@ -1125,7 +1125,7 @@ public sealed class ImagePickerLookupTests
         await live.Picker.SearchAsync();
 
         Assert.True(live.Picker.Live.CanShowMoreRepositories);
-        Assert.Equal("Repositories found: 100 More are available.", live.Picker.Live.Status);
+        Assert.Equal("Repositories found: 100. More are available.", live.Picker.Live.Status);
 
         live.Picker.LiveQuery = "edited after the search";
         await live.Picker.ShowMoreAsync();
@@ -1134,7 +1134,7 @@ public sealed class ImagePickerLookupTests
         Assert.Equal(120, live.Picker.Live.Repositories.Count);
         Assert.Equal(120, live.Picker.Live.Repositories.Select(row => row.Name).Distinct().Count());
         Assert.False(live.Picker.Live.CanShowMoreRepositories);
-        Assert.Equal("Repositories found: 120", live.Picker.Live.Status);
+        Assert.Equal("Repositories found: 120.", live.Picker.Live.Status);
     }
 
     [Fact]
@@ -1202,7 +1202,7 @@ public sealed class ImagePickerLookupTests
         Assert.False(char.IsHighSurrogate(rows[1].Description[^1]));
         Assert.Equal("", rows[2].Description);
         Assert.Equal("prometheus/three", rows[2].AccessibleName);
-        Assert.Equal("Repositories found: 3", live.Picker.Live.Status);
+        Assert.Equal("Repositories found: 3.", live.Picker.Live.Status);
     }
 
     // One hidden character, with no space beside it, in each place where a registry's words are shown: a name, a description and
@@ -1274,7 +1274,7 @@ public sealed class ImagePickerLookupTests
         Assert.Equal(4, announcements.Count);
         Assert.All(announcements.Take(2), text =>
             Assert.StartsWith("Contact Quay.io? Quay.io (quay.io) receives the text that you search for", text, StringComparison.Ordinal));
-        Assert.Equal(["Searching Quay.io…", "Repositories found: 2"], announcements.Skip(2));
+        Assert.Equal(["Searching Quay.io…", "Repositories found: 2."], announcements.Skip(2));
     }
 
     [Fact]

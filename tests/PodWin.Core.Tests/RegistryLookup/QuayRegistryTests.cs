@@ -68,17 +68,47 @@ public sealed class QuayRegistryTests
     [Fact]
     public async Task ADescriptionIsCutAtTwoHundredCharacters()
     {
-        var description = await DescribeAsync(new string('x', 300));
+        Assert.Equal(new string('x', 200), await DescribeAsync(new string('x', 200)));
+        Assert.Equal(new string('x', 199) + "…", await DescribeAsync(new string('x', 201)));
+    }
 
-        Assert.Equal(new string('x', 200), description);
+    // Quay answers with the README of a repository as it is. The first three are the starts of real ones.
+    [Theory]
+    [InlineData(
+        "<h1 align=\"center\" style=\"border-bottom: none\">\n    <a href=\"https://prometheus.io\" target=\"_blank\"><img alt=\"Prometheus\" " +
+        "src=\"/documentation/images/prometheus-logo.svg\"></a><br>Prometheus\n</h1>\n\n<p align=\"center\">Visit <a href=\"https://prometheus.io\">" +
+        "prometheus.io</a> for the full documentation.</p>",
+        "Prometheus Visit prometheus.io for the full documentation.")]
+    [InlineData(
+        "# Node exporter\n\n[![Build Status](https://example.org/badge.svg)](https://example.org/ci.yml)\n![CI][badge]\n\n" +
+        "Prometheus exporter for \\*NIX kernels, with **pluggable** `collectors`.",
+        "Node exporter Prometheus exporter for *NIX kernels, with pluggable collectors.")]
+    [InlineData(
+        "Exports metrics.  \n[https://example.org/a](https://example.org/a)\n[Docs][docs]",
+        "Exports metrics. https://example.org/a Docs")]
+    [InlineData("Title\r\n=====\r\n> quoted\r\n- one\r\n* two\r\n---\r\nC# &amp; F#&nbsp;tools", "Title quoted one two C# & F# tools")]
+    [InlineData("a < b and c > d, x<y", "a < b and c > d, x")]
+    [InlineData("<!-- a comment\nin two lines --> Text <a href=\"cut off here", "Text")]
+    [InlineData("[![only](badge)](link)\n<br/>", null)]
+    [InlineData(" \n\t ", null)]
+    public async Task ADescriptionIsOneLineWithTheWordsOfAReadme(string readme, string? expected) =>
+        Assert.Equal(expected, await DescribeAsync(readme));
+
+    [Fact]
+    public async Task ALongReadmeOfOpenMarksIsReadInAMoment()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        foreach (var mark in new[] { "<!--", "<a", "![", "[a](", "[", "# ", "**", "&#8238;" })
+            _ = await DescribeAsync(string.Concat(Enumerable.Repeat(mark, 20_000)));
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"Took {watch.Elapsed}.");
     }
 
     [Fact]
     public async Task HiddenCharactersInADescriptionAreShownAsVisibleCodes()
     {
-        var description = await DescribeAsync("Line one\nLine two \u202eend");
-
-        Assert.Equal(@"Line one\u000aLine two \u202eend", description);
+        Assert.Equal(@"Line one Line two \u202eend", await DescribeAsync("Line one\nLine two \u202eend"));
+        Assert.Equal(@"Written as code: \u202eend", await DescribeAsync("Written as code: &#8238;end"));
     }
 
     private static async Task<string?> DescribeAsync(string text)

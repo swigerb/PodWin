@@ -41,6 +41,23 @@ public sealed class McrRegistryTests
         Assert.Single(fixture.Handler.Requests);
     }
 
+    [Theory]
+    [InlineData("dotnet runtime", "dotnet/runtime,dotnet/runtime-deps,dotnet/nightly/runtime,runtime/dotnet-old")]
+    [InlineData("  Runtime   DOTNET ", "runtime/dotnet-old,dotnet/nightly/runtime,dotnet/runtime,dotnet/runtime-deps")]
+    [InlineData("dotnet/runtime", "dotnet/runtime,dotnet/runtime-deps")]
+    [InlineData("dotnet java", "")]
+    public async Task EveryWordOfASearchHasToBeInTheNameAndTheLikelyNameComesFirst(string query, string expected)
+    {
+        using var fixture = new LookupFixture();
+        fixture.Handler.OnJson(catalogUrl, """
+            {"repositories":["dotnet/nightly/runtime","runtime/dotnet-old","dotnet/runtime-deps","dotnet/sdk","dotnet/runtime","java/runtime"]}
+            """);
+
+        var page = await fixture.Lookups.Mcr.SearchAsync(query, 1, CancellationToken.None);
+
+        Assert.Equal(expected, string.Join(',', page.Items.Select(item => item.Name)));
+    }
+
     [Fact]
     public async Task ASearchWithoutAMatchIsAnEmptyPageAndNotAFailure()
     {

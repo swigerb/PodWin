@@ -192,7 +192,7 @@ public sealed class ImagePickerNoticeTests
         await picker.SearchAsync();
 
         Assert.False(picker.Live.IsError);
-        Assert.Equal("Repositories found: 1", picker.Live.Status);
+        Assert.Equal("Repositories found: 1.", picker.Live.Status);
         Assert.Equal(2, lookups.Handler.Requests.Count);
     }
 

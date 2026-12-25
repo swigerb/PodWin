@@ -70,9 +70,12 @@ public static class ImageConsentText
             ? strings.GetString("ImagesPruneTitle")
             : string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagesRemoveTitle"),
                 string.Join(", ", targets));
+        // A plan that is forced before anybody chose it is for an image with several tags that no container uses.
         var explanationKey = plan.Kind == ImageMutationKind.Prune
             ? "ImagesPruneExplanation"
-            : RemoveExplanationKey(plan.Force, plan.Targets.Count);
+            : plan.Force && plan.Targets.All(target => target is { IsInUse: false, IsUsageUnknown: false })
+                ? "ImagesRemoveSeveralTagsExplanation"
+                : RemoveExplanationKey(plan.Force, plan.Targets.Count);
         return new(
             title,
             [

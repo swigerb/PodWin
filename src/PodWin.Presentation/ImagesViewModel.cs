@@ -293,6 +293,12 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
             ? TryCreatePrunePlan() ?? throw new InvalidOperationException("Prune preview is unavailable.")
             : ImageMutationPlanner.CreateRemovePlan(
                 currentInventory, [row.Id]);
+        // WSLc removes an image that has several tags only with --force. The confirmation names every tag and says so. An image
+        // that a container uses keeps its own protection: there the person has to choose force.
+        var offersForce = plan.Kind == ImageMutationKind.Remove &&
+            plan.Targets.Any(target => target.IsInUse || target.IsUsageUnknown);
+        if (row is not null && !offersForce && currentInventory.Images.Count(image => image.Id == row.Id) > 1)
+            plan = ImageMutationPlanner.CreateRemovePlan(currentInventory, [row.Id], force: true);
         Outcome.Dismiss();
         if (plan.Targets.Count == 0)
         {
@@ -308,15 +314,13 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
         }
         var consent = await confirm(new(
             ImageConsentText.Mutation(strings, session, currentInventory, plan),
-            plan.Kind == ImageMutationKind.Remove &&
-            plan.Targets.Any(target => target.IsInUse || target.IsUsageUnknown),
+            offersForce,
             plan.Targets.Count), cancellationToken);
         if (!consent.Confirmed)
             return;
         if (consent.Force)
         {
-            if (plan.Kind != ImageMutationKind.Remove ||
-                !plan.Targets.Any(target => target.IsInUse || target.IsUsageUnknown))
+            if (!offersForce)
                 throw new InvalidOperationException("Force was not offered for this image mutation.");
             plan = ImageMutationPlanner.CreateRemovePlan(currentInventory, [row!.Id], force: true);
         }

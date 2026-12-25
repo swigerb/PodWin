@@ -1024,6 +1024,70 @@ public sealed class ImageMutationUiTests
         Assert.False(executed.Force);
     }
 
+    // Found with real WSLc: it refuses to remove an image that has several tags, "referenced in multiple repositories", unless it is
+    // forced. PodWin offered no way to do that. The review now names every tag and says what happens, and no choice leads into the refusal.
+    [Fact]
+    public async Task AnUnusedImageWithSeveralTagsIsRemovedWithForceAndTheReviewSaysSo()
+    {
+        var inventory = new Inventory([],
+            [new(imageId, "smoke", "1.0", "1 MB"), new(imageId, "smoke", "latest", "1 MB")], DateTimeOffset.UtcNow);
+        var model = new ImagesViewModel(LocalizationTests.English);
+        model.SetMutationContext(inventory, session, capabilities);
+        model.Apply(inventory.Images, inventory.Containers, inventory.CapturedAt);
+        model.CanRefresh = true;
+        ImageMutationPrompt? shown = null;
+        ImageMutationPlan? executed = null;
+
+        await model.MutateAsync(model.Items[0], session, capabilities,
+            (prompt, _) => { shown = prompt; return Task.FromResult(new ImageMutationConsent(true)); },
+            (plan, _) => { executed = plan; return Task.FromResult(Success(inventory)); },
+            _ => Task.FromResult(new Inventory([], [], DateTimeOffset.UtcNow)),
+            CancellationToken.None);
+
+        Assert.NotNull(shown);
+        Assert.False(shown.ShowForce);
+        Assert.Contains("smoke:1.0 (fedcba987654), smoke:latest (fedcba987654)", shown.Content.Title, StringComparison.Ordinal);
+        Assert.Equal("Yes (--force)", shown.Content.Fields[3].Value);
+        Assert.Equal("Remove with force", shown.Content.PrimaryButton);
+        Assert.Equal("Cancel", shown.Content.CloseButton);
+        Assert.Equal(LocalizationTests.English.GetString("ImagesRemoveSeveralTagsExplanation"), shown.Content.Explanation);
+        Assert.NotNull(executed);
+        Assert.True(executed.Force);
+        Assert.Equal(imageId, Assert.Single(executed.Targets).ImageId);
+        Assert.Equal("Image removed", model.Outcome.Title);
+    }
+
+    // Several tags are no way around the protection of an image that a container uses.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnImageWithSeveralTagsThatIsInUseStillNeedsTheChoiceOfThePerson(bool force)
+    {
+        var inventory = new Inventory([new("container", "web", "smoke:latest", "exited", "Exited (0)", "")],
+            [new(imageId, "smoke", "1.0", "1 MB"), new(imageId, "smoke", "latest", "1 MB")], DateTimeOffset.UtcNow);
+        var model = new ImagesViewModel(LocalizationTests.English);
+        model.SetMutationContext(inventory, session, capabilities);
+        model.Apply(inventory.Images, inventory.Containers, inventory.CapturedAt);
+        model.CanRefresh = true;
+        ImageMutationPlan? executed = null;
+
+        await model.MutateAsync(model.Items[0], session, capabilities,
+            (prompt, _) =>
+            {
+                Assert.True(prompt.ShowForce);
+                Assert.Equal("No", prompt.Content.Fields[3].Value);
+                Assert.Equal("Remove image", prompt.Content.PrimaryButton);
+                Assert.Equal(LocalizationTests.English.GetString("ImagesRemoveExplanationOne"), prompt.Content.Explanation);
+                return Task.FromResult(new ImageMutationConsent(true, Force: force));
+            },
+            (plan, _) => { executed = plan; return Task.FromResult(Success(inventory)); },
+            _ => Task.FromResult(inventory),
+            CancellationToken.None);
+
+        Assert.NotNull(executed);
+        Assert.Equal(force, executed.Force);
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]

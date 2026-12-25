@@ -2154,10 +2154,11 @@ Metadata:
   <data name="ImagesMutationFieldForce" xml:space="preserve"><value>Force removal</value></data>
   <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>Yes (--force)</value></data>
   <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>No</value></data>
-  <data name="ImagesRemoveExplanation" xml:space="preserve"><value>These exact images will be permanently removed. This action cannot be undone. By default, no force option is used; in-use images are refused unless you select the force checkbox.</value></data>
-  <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>This exact image will be permanently removed. This action cannot be undone. By default, no force option is used; if the image is in use, removal is refused unless you select the force checkbox.</value></data>
+  <data name="ImagesRemoveExplanation" xml:space="preserve"><value>These exact images will be permanently removed. This action cannot be undone. No force option is used, so images that are in use stay.</value></data>
+  <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>This exact image will be permanently removed. This action cannot be undone. No force option is used, so an image that is in use stays.</value></data>
   <data name="ImagesRemoveForceExplanation" xml:space="preserve"><value>These exact images will be permanently removed and cannot be undone. You are explicitly allowing --force because an image is in use or its usage is unknown.</value></data>
   <data name="ImagesRemoveForceExplanationOne" xml:space="preserve"><value>This exact image will be permanently removed and cannot be undone. You are explicitly allowing --force because the image is in use or its usage is unknown.</value></data>
+  <data name="ImagesRemoveSeveralTagsExplanation" xml:space="preserve"><value>WSLc removes an image with several tags only with --force. The image will be permanently removed with all tags shown here. This action cannot be undone.</value></data>
   <data name="ImagesRemoveForceOption" xml:space="preserve"><value>Also remove if containers use these images or their usage is unknown. This bypasses in-use protection.</value></data>
   <data name="ImagesRemoveForceOptionOne" xml:space="preserve"><value>Also remove if containers use this image or its usage is unknown. This bypasses in-use protection.</value></data>
   <data name="ImagesPruneExplanation" xml:space="preserve"><value>Every exact image listed in this preview will be permanently removed and cannot be undone. No force option will be used; no other image will be removed.</value></data>
@@ -2367,8 +2368,8 @@ Metadata:
   <data name="ImagePickerWorkingMore" xml:space="preserve"><value>Reading more from {0}…</value></data>
   <data name="ImagePickerWorkingTag" xml:space="preserve"><value>Looking up the tag on {0}…</value></data>
   <data name="ImagePickerLookupCanceled" xml:space="preserve"><value>Canceled. PodWin stopped waiting for {0}.</value></data>
-  <data name="ImagePickerRepositoriesFound" xml:space="preserve"><value>Repositories found: {0}</value></data>
-  <data name="ImagePickerTagsFound" xml:space="preserve"><value>Tags shown: {0}</value></data>
+  <data name="ImagePickerRepositoriesFound" xml:space="preserve"><value>Repositories found: {0}.</value></data>
+  <data name="ImagePickerTagsFound" xml:space="preserve"><value>Tags shown: {0}.</value></data>
   <data name="ImagePickerMoreAvailable" xml:space="preserve"><value>More are available.</value></data>
   <data name="ImagePickerNoRepositories" xml:space="preserve"><value>No repositories match that search. Try other words.</value></data>
   <data name="ImagePickerNoTags" xml:space="preserve"><value>No tags match. Change the filter, or look up a tag by its exact name.</value></data>

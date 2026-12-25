@@ -5764,10 +5764,10 @@ ID: {1}
     <value>キャンセルしました。PodWin は {0} の応答を待つのをやめました。</value>
   </data>
   <data name="ImagePickerRepositoriesFound" xml:space="preserve">
-    <value>見つかったリポジトリ: {0}</value>
+    <value>見つかったリポジトリ: {0}。</value>
   </data>
   <data name="ImagePickerTagsFound" xml:space="preserve">
-    <value>表示中のタグ: {0}</value>
+    <value>表示中のタグ: {0}。</value>
   </data>
   <data name="ImagePickerMoreAvailable" xml:space="preserve">
     <value>ほかにもあります。</value>
@@ -7500,10 +7500,11 @@ ID: {1}
   <data name="ImagesMutationFieldForce" xml:space="preserve"><value>強制削除</value></data>
   <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>はい (--force)</value></data>
   <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>いいえ</value></data>
-  <data name="ImagesRemoveExplanation" xml:space="preserve"><value>これらの特定のイメージは完全に削除されます。この操作は元に戻せません。既定では強制オプションは使用されません。強制チェック ボックスを選択しない限り、使用中のイメージは拒否されます。</value></data>
-  <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>この特定のイメージは完全に削除されます。この操作は元に戻せません。既定では強制オプションは使用されません。イメージが使用中の場合、強制チェック ボックスを選択しない限り、削除は拒否されます。</value></data>
+  <data name="ImagesRemoveExplanation" xml:space="preserve"><value>これらの特定のイメージは完全に削除されます。この操作は元に戻せません。強制オプションは使用されないため、使用中のイメージは削除されません。</value></data>
+  <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>この特定のイメージは完全に削除されます。この操作は元に戻せません。強制オプションは使用されないため、使用中のイメージは削除されません。</value></data>
   <data name="ImagesRemoveForceExplanation" xml:space="preserve"><value>これらの特定のイメージは完全に削除され、復元できません。イメージが使用中か、使用状況が不明なため、明示的に --force を許可しています。</value></data>
   <data name="ImagesRemoveForceExplanationOne" xml:space="preserve"><value>この特定のイメージは完全に削除され、復元できません。イメージが使用中か、使用状況が不明なため、明示的に --force を許可しています。</value></data>
+  <data name="ImagesRemoveSeveralTagsExplanation" xml:space="preserve"><value>WSLc は、複数のタグが付いたイメージを --force でのみ削除します。イメージは、ここに表示されているすべてのタグとともに完全に削除されます。この操作は元に戻せません。</value></data>
   <data name="ImagesRemoveForceOption" xml:space="preserve"><value>コンテナーがこれらのイメージを使用している場合、または使用状況が不明な場合も削除します。これは使用中の保護を無効にします。</value></data>
   <data name="ImagesRemoveForceOptionOne" xml:space="preserve"><value>コンテナーがこのイメージを使用している場合、または使用状況が不明な場合も削除します。これは使用中の保護を無効にします。</value></data>
   <data name="ImagesPruneExplanation" xml:space="preserve"><value>このプレビューに記載されたすべての特定のイメージは完全に削除され、復元できません。強制オプションは使用されず、他のイメージは削除されません。</value></data>

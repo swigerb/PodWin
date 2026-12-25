@@ -5765,10 +5765,10 @@ Ports : {5}</value>
     <value>Annulé. PodWin n'attend plus {0}.</value>
   </data>
   <data name="ImagePickerRepositoriesFound" xml:space="preserve">
-    <value>Référentiels trouvés : {0}</value>
+    <value>Référentiels trouvés : {0}.</value>
   </data>
   <data name="ImagePickerTagsFound" xml:space="preserve">
-    <value>Balises affichées : {0}</value>
+    <value>Balises affichées : {0}.</value>
   </data>
   <data name="ImagePickerMoreAvailable" xml:space="preserve">
     <value>D'autres sont disponibles.</value>
@@ -7501,10 +7501,11 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ImagesMutationFieldForce" xml:space="preserve"><value>Suppression forcée</value></data>
   <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>Oui (--force)</value></data>
   <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>Non</value></data>
-  <data name="ImagesRemoveExplanation" xml:space="preserve"><value>Ces images précises seront définitivement supprimées. Cette action est irréversible. Par défaut, aucune option de forçage n’est utilisée ; les images utilisées sont refusées, sauf si vous cochez la case de forçage.</value></data>
-  <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>Cette image précise sera définitivement supprimée. Cette action est irréversible. Par défaut, aucune option de forçage n’est utilisée. Si l’image est utilisée, la suppression est refusée, sauf si vous cochez la case de forçage.</value></data>
+  <data name="ImagesRemoveExplanation" xml:space="preserve"><value>Ces images précises seront définitivement supprimées. Cette action est irréversible. Aucune option de forçage n'est utilisée ; les images utilisées sont donc conservées.</value></data>
+  <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>Cette image précise sera définitivement supprimée. Cette action est irréversible. Aucune option de forçage n'est utilisée ; une image utilisée est donc conservée.</value></data>
   <data name="ImagesRemoveForceExplanation" xml:space="preserve"><value>Ces images précises seront définitivement supprimées et ne pourront pas être récupérées. Vous autorisez explicitement --force, car une image est utilisée ou son utilisation est inconnue.</value></data>
   <data name="ImagesRemoveForceExplanationOne" xml:space="preserve"><value>Cette image précise sera définitivement supprimée et ne pourra pas être récupérée. Vous autorisez explicitement --force, car l’image est utilisée ou son utilisation est inconnue.</value></data>
+  <data name="ImagesRemoveSeveralTagsExplanation" xml:space="preserve"><value>WSLc supprime une image avec plusieurs balises uniquement avec --force. L'image sera définitivement supprimée avec toutes les balises affichées ici. Cette action est irréversible.</value></data>
   <data name="ImagesRemoveForceOption" xml:space="preserve"><value>Supprimer également les images si des conteneurs les utilisent ou si leur utilisation est inconnue. Cette option contourne la protection des images utilisées.</value></data>
   <data name="ImagesRemoveForceOptionOne" xml:space="preserve"><value>Supprimer également l’image si des conteneurs l’utilisent ou si son utilisation est inconnue. Cette option contourne la protection des images utilisées.</value></data>
   <data name="ImagesPruneExplanation" xml:space="preserve"><value>Chaque image précise de cet aperçu sera définitivement supprimée, sans possibilité de récupération. Aucune option de forçage ne sera utilisée et aucune autre image ne sera supprimée.</value></data>

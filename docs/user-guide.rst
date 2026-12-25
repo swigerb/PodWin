@@ -606,7 +606,9 @@ how usage is determined and keeps the qualifier available to keyboard and screen
 users.
 
 **Remove unused images…** removes only untagged images that no container uses, and first asks
-you with a list of them. To remove a tagged image, choose **Remove…** in its row menu.
+you with a list of them. To remove a tagged image, choose **Remove…** in its row menu. An image
+with several tags goes with all of them: WSLc does that only with ``--force``, and the
+confirmation says so and names each tag.
 
 Choose an image and then **Image details** to review its configuration, digests, layers,
 and the containers that use it. The **Overview** separates labels and values and shows the
@@ -660,9 +662,10 @@ the dialog opens on **Safe starters**.
   that file, a notice offers **Start a new list**, and PodWin saves nothing until you select
   it. A new list also forgets the registries that you allowed.
 * **Microsoft Artifact Registry** and **Quay.io** search by name. Select **Search**, or press
-  Enter in the search box, then choose a repository to see its tags. Each tag shows the
-  architectures, compressed size and last update that the registry reports, and **Not
-  reported** where it reports nothing. **Filter tags** narrows the list, **Look up tag** finds
+  Enter in the search box, then choose a repository to see its tags. In Microsoft Artifact
+  Registry, several words, such as ``dotnet runtime``, find each name that has all of them.
+  Each tag shows the architectures, compressed size and last update that the registry
+  reports, and **Not reported** where it reports nothing. **Filter tags** narrows the list, **Look up tag** finds
   one tag by its exact name and also shows its architectures and its digest where the
   registry has them, and **Show more** reads the next 100. A tag can move to another image
   later. The review shows the digest that the registry reported when you looked, and PodWin
@@ -775,8 +778,8 @@ answer that is not saved lasts until you close PodWin, and PodWin asks again aft
 restart would search without asking. PodWin asks again until you close it, and the row keeps
 **Take back**, so you can choose it again to try the save again. When you close PodWin, it
 waits up to 2 seconds for a save that is running, and no longer.
-Registry text is untrusted: PodWin shows it as one short line, and shows hidden characters as
-codes. A failed lookup says so in plain words, says what to do next, and is never repeated by
+Registry text is untrusted: PodWin shows it as one short line of plain words, without the HTML,
+pictures and marks that a README may hold, and shows hidden characters as codes. A failed lookup says so in plain words, says what to do next, and is never repeated by
 itself. While a lookup runs, the first Escape stops it, wherever the focus is in the dialog, and
 the next Escape closes the dialog. **Cancel search** stops it too. A key that you hold down counts as
 one press: holding Enter in a search box or on a repository, a tag filter or an exact tag sends
