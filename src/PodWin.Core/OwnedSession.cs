@@ -468,9 +468,14 @@ public sealed class OwnedSessionService(
                 else if (!StillCurrent())
                     native = ImageLoadNativeResult.NotDispatched(ImageLoadOutcome.Refused);
                 else
+                {
+                    // WSLc 3.1.0 reports no progress of a load, so the step is named here. Without this the page said that the
+                    // copy is being checked for as long as the load took.
+                    progress.Report(new(ImageLoadPhase.Loading, 0, 0, null));
                     native = await loadOwner.LoadImageAsync(staged.Path,
                         new InlineProgress<ImagePullProgress>(p => progress.Report(
                             new(ImageLoadPhase.Loading, 0, 0, p))), StillCurrent, cancellationToken).ConfigureAwait(false);
+                }
             }
             catch (Exception ex) when (IsNonFatal(ex))
             {
