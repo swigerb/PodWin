@@ -298,7 +298,7 @@
     <value>PodWin no pudo crear ni abrir su almacenamiento privado de sesión. La acción de sesión no inició ninguna sesión.</value>
   </data>
   <data name="SessionStorageRetainedSessionUnusable" xml:space="preserve">
-    <value>PodWin encontró datos de sesión conservados o una carpeta de sesión incompleta en este equipo que no puede reutilizar. PodWin nunca los elimina. Para empezar de nuevo, cierre PodWin y siga los pasos de eliminación de la sección «Stored data» de la guía del usuario.</value>
+    <value>PodWin encontró datos de sesión conservados o una carpeta de sesión incompleta en este equipo que no puede reutilizar. PodWin nunca los elimina. Para empezar de nuevo, cierre PodWin y siga los pasos de eliminación de la sección «Stored data» de la guía del usuario. Al eliminar la carpeta se eliminan de forma permanente todos los contenedores, las imágenes y los volúmenes que contiene.</value>
   </data>
   <data name="SessionStorageEmptyPrivateRoot" xml:space="preserve">
     <value>Una carpeta de sesión privada vacía está bloqueando la creación. Quite la carpeta vacía y, a continuación, elija Crear sesión.</value>
@@ -1322,7 +1322,7 @@
     <value>Una carpeta de sesión privada vacía está bloqueando la configuración. Quítela antes de crear la sesión.</value>
   </data>
   <data name="FirstRunSessionUnusable" xml:space="preserve">
-    <value>PodWin encontró una carpeta de sesión que no puede reutilizar, por ejemplo tras una configuración que no terminó. PodWin nunca la elimina. Para empezar de nuevo, cierre PodWin y elimine la carpeta que aparece abajo. Los pasos están en la sección «Stored data» de la guía del usuario.</value>
+    <value>PodWin encontró una carpeta de sesión que no puede reutilizar, por ejemplo tras una configuración que no terminó. PodWin nunca la elimina. Para empezar de nuevo, cierre PodWin y elimine la carpeta que aparece abajo. Así se eliminan de forma permanente todos los contenedores, las imágenes y los volúmenes que contiene. Los pasos están en la sección «Stored data» de la guía del usuario.</value>
   </data>
   <data name="FirstRunSessionWorking" xml:space="preserve">
     <value>La acción de sesión confirmada está en curso.</value>
@@ -3061,7 +3061,7 @@ No se creará, iniciará, detendrá ni eliminará ningún contenedor. Si un paso
     <value>Detención cancelada; es posible que el resultado sea incierto. Actualice el registro observado.</value>
   </data>
   <data name="AgentSandboxesStopFailed" xml:space="preserve">
-    <value>PodWin no pudo detener este espacio aislado. No se solicitó la eliminación del disco.</value>
+    <value>PodWin no pudo detener este espacio aislado y es posible que siga en ejecución. Seleccione «Parada inmediata» para intentarlo de nuevo. No se solicitó la eliminación del disco.</value>
   </data>
   <data name="AgentSandboxesListenerNotAuthorized" xml:space="preserve">
     <value>No se autorizó la habilitación del agente de escucha.</value>

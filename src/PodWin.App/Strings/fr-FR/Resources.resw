@@ -298,7 +298,7 @@
     <value>PodWin n'a pas pu créer ou ouvrir son stockage de session privée. L'action de session n'a pas démarré de session.</value>
   </data>
   <data name="SessionStorageRetainedSessionUnusable" xml:space="preserve">
-    <value>PodWin a trouvé des données de session conservées ou un dossier de session incomplet sur ce PC qu'il ne peut pas réutiliser. PodWin ne les supprime jamais. Pour recommencer, fermez PodWin et suivez la section « Stored data » du guide de l'utilisateur pour connaître les étapes de suppression.</value>
+    <value>PodWin a trouvé des données de session conservées ou un dossier de session incomplet sur ce PC qu'il ne peut pas réutiliser. PodWin ne les supprime jamais. Pour recommencer, fermez PodWin et suivez la section « Stored data » du guide de l'utilisateur pour connaître les étapes de suppression. La suppression du dossier supprime définitivement tous les conteneurs, images et volumes qu'il contient.</value>
   </data>
   <data name="SessionStorageEmptyPrivateRoot" xml:space="preserve">
     <value>Un dossier de session privée vide bloque la création. Supprimez le dossier vide, puis choisissez Créer une session.</value>
@@ -1322,7 +1322,7 @@
     <value>Un dossier de session privé vide bloque la configuration. Supprimez-le avant de créer la session.</value>
   </data>
   <data name="FirstRunSessionUnusable" xml:space="preserve">
-    <value>PodWin a trouvé un dossier de session qu'il ne peut pas réutiliser, par exemple après une configuration inachevée. PodWin ne le supprime jamais. Pour recommencer, fermez PodWin et supprimez le dossier indiqué ci-dessous. Les étapes sont dans la section « Stored data » du guide de l'utilisateur.</value>
+    <value>PodWin a trouvé un dossier de session qu'il ne peut pas réutiliser, par exemple après une configuration inachevée. PodWin ne le supprime jamais. Pour recommencer, fermez PodWin et supprimez le dossier indiqué ci-dessous. Cela supprime définitivement tous les conteneurs, images et volumes qu'il contient. Les étapes sont dans la section « Stored data » du guide de l'utilisateur.</value>
   </data>
   <data name="FirstRunSessionWorking" xml:space="preserve">
     <value>L'action de session confirmée est en cours.</value>
@@ -3061,7 +3061,7 @@ Aucun conteneur ne sera créé, démarré, arrêté ou supprimé. Si une étape 
     <value>Arrêt annulé ; l'issue peut être incertaine. Actualisez le registre observé.</value>
   </data>
   <data name="AgentSandboxesStopFailed" xml:space="preserve">
-    <value>PodWin n'a pas pu arrêter ce bac à sable. Aucune suppression de disque n'a été demandée.</value>
+    <value>PodWin n'a pas pu arrêter ce bac à sable, et il est peut-être encore en cours d'exécution. Sélectionnez « Arrêt d'urgence » pour réessayer. Aucune suppression de disque n'a été demandée.</value>
   </data>
   <data name="AgentSandboxesListenerNotAuthorized" xml:space="preserve">
     <value>L'activation de l'écouteur n'a pas été autorisée.</value>

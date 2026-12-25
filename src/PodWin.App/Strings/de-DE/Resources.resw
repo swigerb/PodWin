@@ -298,7 +298,7 @@
     <value>PodWin konnte seinen privaten Sitzungsspeicher nicht erstellen oder öffnen. Die Sitzung-Aktion hat keine Sitzung gestartet.</value>
   </data>
   <data name="SessionStorageRetainedSessionUnusable" xml:space="preserve">
-    <value>PodWin fand beibehaltene Sitzungsdaten oder einen unvollständigen Sitzungsordner auf diesem PC, den er nicht wiederverwenden kann. PodWin löscht sie nie. Um neu zu beginnen, schließen Sie PodWin und folgen Sie dem Abschnitt „Stored data“ des Benutzerhandbuchs für Entfernungsschritte.</value>
+    <value>PodWin fand beibehaltene Sitzungsdaten oder einen unvollständigen Sitzungsordner auf diesem PC, den er nicht wiederverwenden kann. PodWin löscht sie nie. Um neu zu beginnen, schließen Sie PodWin und folgen Sie dem Abschnitt „Stored data“ des Benutzerhandbuchs für Entfernungsschritte. Wenn Sie den Ordner entfernen, löschen Sie alle Container, Images und Volumes darin endgültig.</value>
   </data>
   <data name="SessionStorageEmptyPrivateRoot" xml:space="preserve">
     <value>Ein leerer privater Sitzungsordner blockiert die Erstellung. Entfernen Sie den leeren Ordner und wählen Sie dann Sitzung erstellen.</value>
@@ -1286,7 +1286,7 @@
     <value>Ein leerer privater Sitzungsordner blockiert die Einrichtung. Entfernen Sie es, bevor Sie die Sitzung erstellen.</value>
   </data>
   <data name="FirstRunSessionUnusable" xml:space="preserve">
-    <value>PodWin hat einen Sitzungsordner gefunden, den PodWin nicht wiederverwenden kann, zum Beispiel nach einer Einrichtung, die nicht abgeschlossen wurde. PodWin löscht ihn nie. Um neu zu beginnen, schließen Sie PodWin, und entfernen Sie den unten angezeigten Ordner. Die Schritte stehen im Abschnitt „Stored data“ des Benutzerhandbuchs.</value>
+    <value>PodWin hat einen Sitzungsordner gefunden, den PodWin nicht wiederverwenden kann, zum Beispiel nach einer Einrichtung, die nicht abgeschlossen wurde. PodWin löscht ihn nie. Um neu zu beginnen, schließen Sie PodWin, und entfernen Sie den unten angezeigten Ordner. Damit löschen Sie alle Container, Images und Volumes darin endgültig. Die Schritte stehen im Abschnitt „Stored data“ des Benutzerhandbuchs.</value>
   </data>
   <data name="FirstRunSessionWorking" xml:space="preserve">
     <value>Die bestätigte Sitzungsaktion ist im Gange.</value>
@@ -3025,7 +3025,7 @@ Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt 
     <value>Stopp abgesagt; das Ergebnis kann unsicher sein. Aktualisieren Sie das beobachtete Register.</value>
   </data>
   <data name="AgentSandboxesStopFailed" xml:space="preserve">
-    <value>PodWin konnte diese Sandbox nicht beenden. Es wurde kein Löschen des Datenträgers angefordert.</value>
+    <value>PodWin konnte diese Sandbox nicht beenden, und sie läuft möglicherweise noch. Wählen Sie „Killswitch“, um es erneut zu versuchen. Es wurde kein Löschen des Datenträgers angefordert.</value>
   </data>
   <data name="AgentSandboxesListenerNotAuthorized" xml:space="preserve">
     <value>Die Listener Enablement wurde nicht autorisiert.</value>

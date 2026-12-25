@@ -92,7 +92,8 @@ PodWin keeps its data on this PC, in three places:
   ``run-presets.json``. A preset holds a hidden value only if you chose to save it, and the
   file isn't encrypted.
 * **Your PodWin session** is in ``%USERPROFILE%\.podwin\PodWin.Sessions.Store``. It has a
-  virtual disk (VHDX) and an ownership record, ``owner-v2.json``. Both stay when you
+  virtual disk (VHDX), one more disk for each volume of the type **VHD** (in
+  ``storage\volumes``), and an ownership record, ``owner-v2.json``. They stay when you
   uninstall or reset PodWin, so you can use **Reconnect** later. PodWin never deletes them.
 * **Agent sandboxes** are in ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store``, one folder
   for each sandbox. They stay too. To delete one, see `Retained sandbox data`_.
@@ -702,8 +703,10 @@ runtime can't run a container.
    (PodWin adds a number when a container already has that name), the arguments, the published
    port, the environment values and the folders that the starter suggests. You can change
    every value. A folder that the starter suggests stays empty and is left out unless you
-   choose a Windows folder, which starts read-only. If the port that the starter suggests is
-   in use on this PC, the form proposes the next free one and says so under the port.
+   choose a Windows folder. It starts read-only, except the data folder of a database or
+   another service that keeps its data there: the image can't run without changing it, so it
+   starts writable, and the form and the review say so. If the port that the starter suggests
+   is in use on this PC, the form proposes the next free one and says so under the port.
    A value that the starter leaves for you, such as the password of a database, is named
    beside its field and next to **Review**, and **Review** stays off until you enter it.
    PodWin never makes up a password. A license, such as the one of SQL Server, is accepted
@@ -1056,8 +1059,8 @@ one is also written next to **Review**, which stays off until the form is valid.
   A value can't contain the Ctrl+Z character (U+001A), because WSLc can read it as the end
   of the values and drop the rest.
 * **Folders and volumes:** Share up to ten Windows folders and named volumes with the
-  container. A folder starts read-only. If you let the container change a folder, the review
-  warns that it can change and delete files there. PodWin asks Windows where each folder
+  container. A folder that you add starts read-only. If you let the container change a folder,
+  the review warns that it can change and delete files there. PodWin asks Windows where each folder
   really is, so a short name such as ``PODWIN~2`` or a drive made with ``subst`` leads to the
   same answer as the long name. The review shows that real path, and the container gets it.
   PodWin refuses a folder on a network or device path, a whole drive, a link (a symbolic
@@ -1749,7 +1752,8 @@ dialogs and this guide give each one the same short tag:
 
 * After you use Kill Switch, the row shows **Stopping** and Kill Switch is off for that row. PodWin
   never infers a stopped state from a stop request. If PodWin can't confirm the stop, it says that
-  it couldn't stop the sandbox.
+  it couldn't stop the sandbox and that the sandbox may still be running. Kill Switch is then on
+  again, so that you can try once more.
 
 After confirmation, **Create** pulls the requested image into a new private WSLc session and
 starts one container with networking disabled. Execute preserves the exact argv within the

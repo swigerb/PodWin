@@ -641,9 +641,14 @@ internal sealed partial class PrivateSessionStorage :
     }
 
     /// <summary>
-    /// Requires storage entries to be a subset of {storage.vhdx, swap.vhdx}, each an ordinary non-reparse file.
+    /// Requires storage.vhdx and swap.vhdx to be ordinary files, and nothing in the storage folder to be a link.
     /// Returns whether storage.vhdx is present.
     /// </summary>
+    /// <remarks>
+    /// The folder is WSLc's own. The first VHD volume adds a folder "volumes", which stays when the volume is deleted
+    /// (src/windows/wslcsession/WSLCVhdVolume.cpp at tag 3.1.0), and a later WSLc may keep more there. A name that PodWin
+    /// doesn't know is no reason to refuse the session: that locks the person out of every container in it.
+    /// </remarks>
     private static bool RequireStorageEntries(string storagePath)
     {
         var hasDisk = false;
@@ -651,16 +656,32 @@ internal sealed partial class PrivateSessionStorage :
         {
             var name = Path.GetFileName(entry);
             var isDisk = string.Equals(name, runtimeDiskName, StringComparison.OrdinalIgnoreCase);
-            if (!isDisk && !string.Equals(name, runtimeSwapName, StringComparison.OrdinalIgnoreCase))
-                throw new IOException("Session storage contains unexpected or missing entries.");
+            var isKnownFile = isDisk || string.Equals(name, runtimeSwapName, StringComparison.OrdinalIgnoreCase);
             FileAttributes attributes;
             try { attributes = File.GetAttributes(entry); }
             catch (FileNotFoundException) when (!isDisk) { continue; } // transient swap deleted at idle teardown
-            if ((attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
+            if ((attributes & FileAttributes.ReparsePoint) != 0 ||
+                (isKnownFile && (attributes & FileAttributes.Directory) != 0))
                 throw new IOException("Session storage files must be ordinary files without reparse points.");
+            if (!isKnownFile && (attributes & FileAttributes.Directory) != 0)
+                RequireNoLinks(entry);
             hasDisk |= isDisk;
         }
         return hasDisk;
+    }
+
+    private static void RequireNoLinks(string folder)
+    {
+        foreach (var entry in Directory.EnumerateFileSystemEntries(folder))
+        {
+            FileAttributes attributes;
+            try { attributes = File.GetAttributes(entry); }
+            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) { continue; }
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("Session storage must not contain reparse points.");
+            if ((attributes & FileAttributes.Directory) != 0)
+                RequireNoLinks(entry);
+        }
     }
 
     private static void ValidateRuntimeDisk(string path, SecurityIdentifier user)

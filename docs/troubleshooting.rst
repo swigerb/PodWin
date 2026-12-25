@@ -104,7 +104,8 @@ to open it. To start over instead, follow the steps in `Stored data
 
 **PodWin found retained session data or an incomplete session folder on this PC
 that it can't reuse. PodWin never deletes it. To start over, close PodWin and
-follow the Stored data section of the user guide for removal steps.**
+follow the Stored data section of the user guide for removal steps. Removing the
+folder permanently deletes every container, image, and volume in it.**
 
 The session folder is there, but its ownership record, settings, or disk can't be used safely.
 This can happen after an interrupted **Create session**. PodWin hides **Create session** and
@@ -145,7 +146,8 @@ PodWin again. PodWin finds the folder that the attempt left, and the card shows 
 
 **PodWin found a session folder that it can't reuse, for example after a setup that didn't
 finish. PodWin never deletes it. To start over, close PodWin and remove the folder shown
-below. The Stored data section of the user guide has the steps.**
+below. That permanently deletes every container, image, and volume in it. The Stored data
+section of the user guide has the steps.**
 
 This is the card after PodWin opened again. The folder that a failed setup left has no usable
 ownership record or disk. If you might need what is in it, keep a copy. Follow the steps in

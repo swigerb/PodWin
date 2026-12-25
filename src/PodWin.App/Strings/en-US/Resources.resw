@@ -101,7 +101,7 @@
   <data name="SessionStorageRepairFailedMessage" xml:space="preserve"><value>PodWin could not repair {0}. The folder was not deleted. Open the user guide for manual steps.</value></data>
   <data name="SessionStorageRetainedSessionExists" xml:space="preserve"><value>A retained PodWin session already exists on this PC. Choose Reconnect to use it. To start a new session instead, first remove the retained session; see the Stored data section of the user guide.</value></data>
   <data name="SessionStorageUnavailable" xml:space="preserve"><value>PodWin could not create or open its private session storage. The session action did not start a session.</value></data>
-  <data name="SessionStorageRetainedSessionUnusable" xml:space="preserve"><value>PodWin found retained session data or an incomplete session folder on this PC that it can't reuse. PodWin never deletes it. To start over, close PodWin and follow the Stored data section of the user guide for removal steps.</value></data>
+  <data name="SessionStorageRetainedSessionUnusable" xml:space="preserve"><value>PodWin found retained session data or an incomplete session folder on this PC that it can't reuse. PodWin never deletes it. To start over, close PodWin and follow the Stored data section of the user guide for removal steps. Removing the folder permanently deletes every container, image, and volume in it.</value></data>
   <data name="SessionStorageEmptyPrivateRoot" xml:space="preserve"><value>An empty private session folder is blocking creation. Remove the empty folder, then choose Create session.</value></data>
   <data name="SessionStatusRetained" xml:space="preserve"><value>Retained PodWin session available</value></data>
   <data name="SessionStatusRetainedUnusable" xml:space="preserve"><value>Retained PodWin session data cannot be reused</value></data>
@@ -526,7 +526,7 @@
   <data name="FirstRunSessionCheckFailed" xml:space="preserve"><value>PodWin couldn't check for a retained PodWin session.</value></data>
   <data name="FirstRunSessionRetained" xml:space="preserve"><value>PodWin kept your session from last time. It can be reopened.</value></data>
   <data name="FirstRunSessionEmptyPrivateRoot" xml:space="preserve"><value>An empty private session folder is blocking setup. Remove it before creating the session.</value></data>
-  <data name="FirstRunSessionUnusable" xml:space="preserve"><value>PodWin found a session folder that it can't reuse, for example after a setup that didn't finish. PodWin never deletes it. To start over, close PodWin and remove the folder shown below. The Stored data section of the user guide has the steps.</value></data>
+  <data name="FirstRunSessionUnusable" xml:space="preserve"><value>PodWin found a session folder that it can't reuse, for example after a setup that didn't finish. PodWin never deletes it. To start over, close PodWin and remove the folder shown below. That permanently deletes every container, image, and volume in it. The Stored data section of the user guide has the steps.</value></data>
   <data name="FirstRunSessionWorking" xml:space="preserve"><value>The confirmed session action is in progress.</value></data>
   <data name="FirstRunSessionAwaitingConsent" xml:space="preserve"><value>Waiting for your confirmation.</value></data>
   <data name="FirstRunSessionStarted" xml:space="preserve"><value>PodWin holds your session. Check that it runs, then connect.</value></data>
@@ -1088,7 +1088,7 @@ No containers will be created, started, stopped, or removed. If a step fails, Po
   <data name="AgentSandboxesRefreshFailed" xml:space="preserve"><value>Registry refresh failed (0x{0:X8}). Showing the last known snapshot.</value></data>
   <data name="AgentSandboxesStopRequested" xml:space="preserve"><value>Stop requested for the exact owned workload. No disk deletion was requested.</value></data>
   <data name="AgentSandboxesStopCanceled" xml:space="preserve"><value>Stop canceled; outcome may be uncertain. Refresh the observed registry.</value></data>
-  <data name="AgentSandboxesStopFailed" xml:space="preserve"><value>PodWin couldn't stop this sandbox. No disk deletion was requested.</value></data>
+  <data name="AgentSandboxesStopFailed" xml:space="preserve"><value>PodWin couldn't stop this sandbox, and it may still be running. Select Kill Switch to try again. No disk deletion was requested.</value></data>
   <data name="AgentSandboxesListenerNotAuthorized" xml:space="preserve"><value>Listener enablement was not authorized.</value></data>
   <data name="AgentSandboxesPreferenceSaved" xml:space="preserve"><value>Preference saved. Only this launch's UI action controls the listener.</value></data>
   <data name="AgentSandboxesListenerCanceled" xml:space="preserve"><value>Listener change canceled; check its current status.</value></data>

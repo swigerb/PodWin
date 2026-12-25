@@ -1508,7 +1508,8 @@ public sealed class LocalizationTests
             "PodWin found retained session data or an incomplete session folder " +
             "on this PC that it can't reuse. " +
             "PodWin never deletes it. To start over, close PodWin and follow the " +
-            "Stored data section of the user guide for removal steps.",
+            "Stored data section of the user guide for removal steps. " +
+            "Removing the folder permanently deletes every container, image, and volume in it.",
             resources["SessionStorageRetainedSessionUnusable"]);
         Assert.Equal(
             "Retained PodWin session data cannot be reused",

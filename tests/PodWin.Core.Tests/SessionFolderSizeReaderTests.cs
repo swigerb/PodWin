@@ -157,7 +157,7 @@ public sealed class SessionFolderSizeReaderTests : IDisposable
 
     [Theory]
     [InlineData("root-file", RetainedSandboxStorageIssue.UnexpectedContent)]
-    [InlineData("storage-file", RetainedSandboxStorageIssue.UnexpectedContent)]
+
     [InlineData("no-record", RetainedSandboxStorageIssue.OwnershipRecord)]
     [InlineData("root-is-file", RetainedSandboxStorageIssue.UnexpectedContent)]
     public void SomethingThatPodWinDidNotCreateIsNamedAndNotCounted(string kind, RetainedSandboxStorageIssue issue)
@@ -168,9 +168,7 @@ public sealed class SessionFolderSizeReaderTests : IDisposable
             case "root-file":
                 File.WriteAllText(Path.Combine(root, "notes.txt"), "mine");
                 break;
-            case "storage-file":
-                File.WriteAllText(Path.Combine(root, "storage", "extra.bin"), "mine");
-                break;
+
             case "root-is-file":
                 StorageTestSupport.DeleteTree(root);
                 File.WriteAllText(root, "not a folder");
@@ -181,6 +179,46 @@ public sealed class SessionFolderSizeReaderTests : IDisposable
 
         Assert.Equal(StorageItemState.Unverifiable, item.State);
         Assert.Equal(issue, item.Issue);
+        Assert.Null(item.AllocatedBytes);
+    }
+
+    // The disks of VHD volumes are files of their own in the storage folder, and they can be the largest part of a session.
+    [Fact]
+    public void TheDisksOfVolumesAndEverythingElseInTheStorageCount()
+    {
+        var root = NewSession(diskBytes: 50_000);
+        var volumes = Path.Combine(root, "storage", "volumes");
+        Directory.CreateDirectory(volumes);
+        Assert.Equal(StorageItemState.Measured, new SessionFolderSizeReader(root).MeasureSession(default).State);
+        File.WriteAllBytes(Path.Combine(volumes, "data.vhdx"), new byte[400_000]);
+        File.WriteAllBytes(Path.Combine(volumes, "more.vhdx"), new byte[200_000]);
+        File.WriteAllBytes(Path.Combine(root, "storage", "later.bin"), new byte[100_000]);
+
+        var item = new SessionFolderSizeReader(root).MeasureSession(default);
+
+        Assert.Equal(StorageItemState.Measured, item.State);
+        Assert.Equal(
+            Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Sum(StorageTestSupport.Allocation), item.AllocatedBytes);
+        Assert.True(item.AllocatedBytes > 750_000);
+    }
+
+    [Theory]
+    [InlineData("volumes")]
+    [InlineData(@"volumes\data.vhdx")]
+    public void ALinkBelowTheStorageIsNotFollowed(string name)
+    {
+        var root = NewSession();
+        var target = Path.Combine(workspace, "elsewhere");
+        Directory.CreateDirectory(target);
+        File.WriteAllBytes(Path.Combine(target, "large.bin"), new byte[1_000_000]);
+        var link = Path.Combine(root, "storage", name);
+        Directory.CreateDirectory(Path.GetDirectoryName(link)!);
+        PrivateSessionStorageTests.CreateJunction(link, target);
+
+        var item = new SessionFolderSizeReader(root).MeasureSession(default);
+
+        Assert.Equal(StorageItemState.Unverifiable, item.State);
+        Assert.Equal(RetainedSandboxStorageIssue.Link, item.Issue);
         Assert.Null(item.AllocatedBytes);
     }
 

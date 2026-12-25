@@ -297,7 +297,7 @@
     <value>PodWin はプライベート セッション用ストレージを作成または開くことができませんでした。セッションは起動していません。</value>
   </data>
   <data name="SessionStorageRetainedSessionUnusable" xml:space="preserve">
-    <value>この PC に、PodWin で再利用できないセッション データまたは不完全なセッション フォルダーが見つかりました。PodWin はこれらを削除しません。最初からやり直すには、PodWin を閉じて、ユーザー ガイドの「Stored data」セクションにある削除手順に従ってください。</value>
+    <value>この PC に、PodWin で再利用できないセッション データまたは不完全なセッション フォルダーが見つかりました。PodWin はこれらを削除しません。最初からやり直すには、PodWin を閉じて、ユーザー ガイドの「Stored data」セクションにある削除手順に従ってください。フォルダーを削除すると、その中のコンテナー、イメージ、ボリュームはすべて完全に削除されます。</value>
   </data>
   <data name="SessionStorageEmptyPrivateRoot" xml:space="preserve">
     <value>空のプライベート セッション フォルダーがあるため、セッションを作成できません。空のフォルダーを削除してから、[セッションの作成] を選択してください。</value>
@@ -1321,7 +1321,7 @@
     <value>空のプライベート セッション フォルダーがあるため、セットアップできません。セッションを作成する前に、このフォルダーを削除してください。</value>
   </data>
   <data name="FirstRunSessionUnusable" xml:space="preserve">
-    <value>PodWin が再利用できないセッション フォルダーが見つかりました。完了しなかったセットアップの後などに起こります。PodWin はこのフォルダーを削除しません。最初からやり直すには、PodWin を閉じて、下に表示されているフォルダーを削除してください。手順は、ユーザー ガイドの「Stored data」セクションにあります。</value>
+    <value>PodWin が再利用できないセッション フォルダーが見つかりました。完了しなかったセットアップの後などに起こります。PodWin はこのフォルダーを削除しません。最初からやり直すには、PodWin を閉じて、下に表示されているフォルダーを削除してください。その中のコンテナー、イメージ、ボリュームはすべて完全に削除されます。手順は、ユーザー ガイドの「Stored data」セクションにあります。</value>
   </data>
   <data name="FirstRunSessionWorking" xml:space="preserve">
     <value>承認されたセッション操作を実行しています。</value>
@@ -3060,7 +3060,7 @@
     <value>停止操作はキャンセルされました。停止したかどうかは不明な場合があります。レジストリの表示を更新して状態を確認してください。</value>
   </data>
   <data name="AgentSandboxesStopFailed" xml:space="preserve">
-    <value>PodWin はこのサンドボックスを停止できませんでした。ディスクの削除は要求していません。</value>
+    <value>PodWin はこのサンドボックスを停止できませんでした。まだ実行中の可能性があります。もう一度試すには、[キル スイッチ] を選択してください。ディスクの削除は要求していません。</value>
   </data>
   <data name="AgentSandboxesListenerNotAuthorized" xml:space="preserve">
     <value>リスナーを有効にする許可がありませんでした。</value>
