@@ -33,8 +33,8 @@ public sealed record ContainerCopyProcessResult(
 /// <param name="Length">The length of the file in bytes.</param>
 /// <param name="Taken">
 /// Told how many bytes of the file WSLc has taken: 0 as soon as the process has started (from then on files may be in the
-/// container), then while it runs, and once more after the process has ended or was stopped, so that the caller knows exactly
-/// where a canceled or failed copy ended.
+/// container), then while it runs, and once more after the process has ended or was stopped, so that the caller knows closely
+/// where a canceled or failed copy ended. The service of WSLc can read a little more before it notices that the process is gone.
 /// </param>
 public sealed record ContainerCopyInput(SafeFileHandle File, long Length, Action<long> Taken);
 

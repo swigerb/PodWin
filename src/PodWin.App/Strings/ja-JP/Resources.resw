@@ -3803,7 +3803,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerCopyUploadReasonName" xml:space="preserve"><value>含まれる名前をコンテナーに送信できません。</value></data>
   <data name="ContainerCopyUploadReasonNamesTooLong" xml:space="preserve"><value>含まれるファイルとフォルダーの名前の合計が {0} を超えています。</value></data>
   <data name="ContainerCopyUploadReasonChanged" xml:space="preserve"><value>PodWin が読み取っている間に内容が変更されたため、処理を停止しました。</value></data>
-  <data name="ContainerCopyUploadReasonNoSpace" xml:space="preserve"><value>PodWin は、まずファイルをこの PC 上の一時ファイルにまとめますが、そのための空き領域が足りません。PodWin は {0} 以上の空き領域を残します。</value></data>
+  <data name="ContainerCopyUploadReasonNoSpace" xml:space="preserve"><value>この PC の空き領域が足りません。PodWin はまずファイルを一時ファイルにまとめ、その後でコンテナーにも保存されるため、コピーにはファイルの 2 倍の容量が必要です。PodWin は {0} 以上の空き領域を残します。</value></data>
   <data name="ContainerCopyUploadReasonTemporaryFile" xml:space="preserve"><value>PodWin は、この PC 上に一時ファイルを書き込めませんでした。</value></data>
   <data name="ContainerCopyIssuePathEmpty" xml:space="preserve"><value>コンテナー内のパスを入力してください。</value></data>
   <data name="ContainerCopyIssuePathNotAbsolute" xml:space="preserve"><value>パスはスラッシュで始まり、コンテナー内の完全なパスである必要があります。</value></data>

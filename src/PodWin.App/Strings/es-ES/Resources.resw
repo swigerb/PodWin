@@ -3804,7 +3804,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerCopyUploadReasonName" xml:space="preserve"><value>Un nombre que contiene no se puede enviar al contenedor.</value></data>
   <data name="ContainerCopyUploadReasonNamesTooLong" xml:space="preserve"><value>Los nombres de los archivos y carpetas que contiene suman más de {0}.</value></data>
   <data name="ContainerCopyUploadReasonChanged" xml:space="preserve"><value>Algo cambió mientras PodWin lo leía, por lo que PodWin se detuvo.</value></data>
-  <data name="ContainerCopyUploadReasonNoSpace" xml:space="preserve"><value>PodWin primero empaqueta los archivos en un archivo temporal de este equipo, y no hay suficiente espacio libre para él. PodWin deja libres al menos {0}.</value></data>
+  <data name="ContainerCopyUploadReasonNoSpace" xml:space="preserve"><value>No hay suficiente espacio libre en este equipo. PodWin primero empaqueta los archivos en un archivo temporal y después el contenedor también los guarda, así que la copia necesita el doble de su tamaño. PodWin deja libres al menos {0}.</value></data>
   <data name="ContainerCopyUploadReasonTemporaryFile" xml:space="preserve"><value>PodWin no pudo escribir su archivo temporal en este equipo.</value></data>
   <data name="ContainerCopyIssuePathEmpty" xml:space="preserve"><value>Escriba la ruta en el contenedor.</value></data>
   <data name="ContainerCopyIssuePathNotAbsolute" xml:space="preserve"><value>La ruta debe empezar por una barra diagonal y ser una ruta completa en el contenedor.</value></data>

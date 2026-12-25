@@ -3804,7 +3804,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainerCopyUploadReasonName" xml:space="preserve"><value>Un nom qu'il contient ne peut pas être envoyé dans le conteneur.</value></data>
   <data name="ContainerCopyUploadReasonNamesTooLong" xml:space="preserve"><value>Les noms des fichiers et dossiers qu'il contient totalisent plus de {0}.</value></data>
   <data name="ContainerCopyUploadReasonChanged" xml:space="preserve"><value>Quelque chose a changé pendant que PodWin le lisait ; PodWin s'est donc arrêté.</value></data>
-  <data name="ContainerCopyUploadReasonNoSpace" xml:space="preserve"><value>PodWin empaquette d'abord les fichiers dans un fichier temporaire sur ce PC, et il n'y a pas assez d'espace libre pour lui. PodWin garde au moins {0} de libre.</value></data>
+  <data name="ContainerCopyUploadReasonNoSpace" xml:space="preserve"><value>Il n'y a pas assez d'espace libre sur ce PC. PodWin empaquette d'abord les fichiers dans un fichier temporaire, puis le conteneur les stocke aussi. La copie a donc besoin du double de leur taille. PodWin garde au moins {0} de libre.</value></data>
   <data name="ContainerCopyUploadReasonTemporaryFile" xml:space="preserve"><value>PodWin n'a pas pu écrire son fichier temporaire sur ce PC.</value></data>
   <data name="ContainerCopyIssuePathEmpty" xml:space="preserve"><value>Saisissez le chemin dans le conteneur.</value></data>
   <data name="ContainerCopyIssuePathNotAbsolute" xml:space="preserve"><value>Le chemin doit commencer par une barre oblique et être un chemin complet dans le conteneur.</value></data>

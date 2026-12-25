@@ -428,9 +428,9 @@ folder that you chose is the way it was. For a copy into a container, **PodWin d
 means that nothing was sent to the container: the file or folder on this PC holds a link, a
 junction, a special file or something else that PodWin won't send, its names add up to more than
 64 MB, or a file in it changed or couldn't be read while PodWin packed it. A copy into a container
-first packs its files into a private temporary file on this PC and only then starts WSLc, so it
-also refuses when the drive would keep less than 1 GB free after that file, or when PodWin couldn't
-write it. Nothing was sent in any of these cases. A file that is
+first packs its files into a private temporary file on this PC and only then starts WSLc, and the
+container stores them once more on the same drive. So it also refuses when the drive doesn't have
+twice the size of the files plus 1 GB free, or when PodWin couldn't write its temporary file. Nothing was sent in any of these cases. A file that is
 only online in OneDrive needs OneDrive to be running and signed in. If Windows can't download
 it, PodWin says that it can't read the file or folder, and the result says that nothing was
 sent. Choose **Always keep on this device** for it in File Explorer, or try again when

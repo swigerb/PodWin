@@ -70,7 +70,7 @@ public sealed class ContainerCopyTextTests
             ContainerCopyText.UploadRefusal(english, ContainerUploadRefusal.NamesTooLong));
         // The temporary file of a copy into a container needs room, and PodWin keeps the same free space as for a copy out.
         Assert.Equal(
-            "PodWin first packs the files into a temporary file on this PC, and there isn't enough free space for it. PodWin keeps at least 1 GB free.",
+            "There isn't enough free space on this PC. PodWin first packs the files into a temporary file, and then the container stores them as well, so the copy needs twice their size. PodWin keeps at least 1 GB free.",
             ContainerCopyText.UploadRefusal(english, ContainerUploadRefusal.NotEnoughSpace));
         Assert.Equal("PodWin couldn't write its temporary file on this PC.",
             ContainerCopyText.UploadRefusal(english, ContainerUploadRefusal.TemporaryFileFailed));
@@ -242,7 +242,7 @@ public sealed class ContainerCopyTextTests
     // PodWin packs a file before WSLc starts, so a drive without room or a file that can't be written is a refusal before anything was sent.
     [Theory]
     [InlineData(ContainerUploadRefusal.NotEnoughSpace,
-        "PodWin first packs the files into a temporary file on this PC, and there isn't enough free space for it. PodWin keeps at least 1 GB free.")]
+        "There isn't enough free space on this PC. PodWin first packs the files into a temporary file, and then the container stores them as well, so the copy needs twice their size. PodWin keeps at least 1 GB free.")]
     [InlineData(ContainerUploadRefusal.TemporaryFileFailed, "PodWin couldn't write its temporary file on this PC.")]
     public void AFileThatPodWinCouldNotPackIsRefusedAndNothingWasSent(ContainerUploadRefusal refusal, string reason)
     {

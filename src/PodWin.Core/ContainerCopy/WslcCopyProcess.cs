@@ -156,8 +156,8 @@ public sealed class WslcCopyProcess(string executable, TimeSpan? exitTimeout = n
         }
     }
 
-    // After the process has ended or was stopped the position is final, so the caller knows exactly where a copy that was
-    // canceled or failed ended. A position that can't be read leaves the caller with the last one that it was told.
+    // After the process has ended or was stopped the position hardly moves any more, so the caller knows closely where a copy
+    // that was canceled or failed ended. A position that can't be read leaves the caller with the last one that it was told.
     private static void ReportPositionOnceMore(ContainerCopyInput input)
     {
         long position;

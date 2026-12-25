@@ -1810,16 +1810,18 @@ power failure leaves is deleted at the next start (``PrivateRunEnvironmentFiles.
 overwrite that an environment file gets, because a TAR can be many gigabytes. PodWin keeps its handle for writing open until
 the copy has ended, so that nobody else can write to the file, and opens a second one for WSLc that can only read and is
 synchronous: the processes that hold duplicates of a handle share its read position only when the handle is a synchronous one.
-Before anything is written, the exact length of the TAR is worked out from the plan, and the drive of the folder has to keep at
-least 1 GB free after it (``ContainerUploadRefusal.NotEnoughSpace``). A full disk while the file is written is the same reason,
+Before anything is written, the exact length of the TAR is worked out from the plan, and the drive of the folder has to have
+room for it twice and keep at least 1 GB free (``ContainerUploadRefusal.NotEnoughSpace``): the virtual disk of the session
+grows on the same drive while WSLc unpacks the files into the container. A full disk while the file is written is the same reason,
 and any other failure to make or write it is ``ContainerUploadRefusal.TemporaryFileFailed``.
 
 WSLc starts to read the file at its position and reads with explicit offsets from there (``InitializeFileOffset`` in
 ``src/windows/common/relay.cpp`` takes the position of the handle first), and a synchronous handle takes the end of each read
 as its position. So the position of PodWin's handle follows what WSLc has read, as measured with WSLc 3.1.0, where a file of
 1.5 GB arrived whole. ``WslcCopyProcess`` reads it about every 100 ms and tells ``ContainerCopyInput.Taken``: 0 as soon as the
-process has started, each change, and once more after the process has ended or was stopped, so that the caller knows exactly
-where a canceled or failed copy ended. The position is read with
+process has started, each change, and once more after the process has ended or was stopped, so that the caller knows closely
+where a canceled or failed copy ended. WSLc's session process stops only when it notices that ``wslc`` is gone, so it can read
+a little more. The position is read with
 ``NtQueryInformationFile`` and not with ``SetFilePointerEx``: that call reads the position and writes it back, and a write that
 comes after a read of WSLc puts the position back to where it was. A copy has no limit for the whole of it, but WSLc has to make
 progress: a copy that does not move the position for two minutes, and one that has taken the last byte and does not end within

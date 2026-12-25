@@ -65,8 +65,8 @@ internal sealed class ContainerUploadArchive : IDisposable
     /// <summary>
     /// Packs the plan into a new private file in the folder, which is made when it is not there. Nothing is sent to WSLc by
     /// it, so every way it can end has sent nothing. It throws <see cref="ContainerUploadRefusedException"/> for a source that
-    /// changed or can't be read, for a drive that would keep less than PodWin's limit free
-    /// (<see cref="ContainerUploadRefusal.NotEnoughSpace"/>, checked before anything is written), and for a file that can't
+    /// changed or can't be read, for a drive that would keep less than PodWin's limit free after the file and the same amount
+    /// again in the container (<see cref="ContainerUploadRefusal.NotEnoughSpace"/>, checked before anything is written), and for a file that can't
     /// be created or written (<see cref="ContainerUploadRefusal.TemporaryFileFailed"/>, or the same reason for a full
     /// disk). A cancel ends it with an <see cref="OperationCanceledException"/>. The file is gone when it throws.
     /// </summary>
@@ -87,7 +87,9 @@ internal sealed class ContainerUploadArchive : IDisposable
             using var identity = WindowsIdentity.GetCurrent();
             var user = identity.User ?? throw new IOException("A current-user identity is required.");
             var root = PrivateFolder(folder, user);
-            if (disk.FreeBytes(root) - length < ContainerCopyLimits.DefaultMinFreeBytes)
+            // The container stores the files as well, on the virtual disk of the session. That disk grows on the same drive, so
+            // the copy needs its size twice: once for the TAR and once more while WSLc unpacks it.
+            if (disk.FreeBytes(root) - 2 * length < ContainerCopyLimits.DefaultMinFreeBytes)
                 throw new ContainerUploadRefusedException(ContainerUploadRefusal.NotEnoughSpace);
 
             var path = Path.Combine(root, NamePrefix + Guid.NewGuid().ToString("N") + NameSuffix);

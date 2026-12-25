@@ -1654,7 +1654,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerCopyUploadReasonName" xml:space="preserve"><value>A name in it can't be sent into the container.</value></data>
   <data name="ContainerCopyUploadReasonNamesTooLong" xml:space="preserve"><value>The names of its files and folders add up to more than {0}.</value><comment>{0} is the most that PodWin keeps for the names of one copy, for example 64 MB.</comment></data>
   <data name="ContainerCopyUploadReasonChanged" xml:space="preserve"><value>Something changed while PodWin was reading it, so PodWin stopped.</value></data>
-  <data name="ContainerCopyUploadReasonNoSpace" xml:space="preserve"><value>PodWin first packs the files into a temporary file on this PC, and there isn't enough free space for it. PodWin keeps at least {0} free.</value><comment>{0} is the free space that PodWin keeps on the drive, for example 1 GB.</comment></data>
+  <data name="ContainerCopyUploadReasonNoSpace" xml:space="preserve"><value>There isn't enough free space on this PC. PodWin first packs the files into a temporary file, and then the container stores them as well, so the copy needs twice their size. PodWin keeps at least {0} free.</value><comment>{0} is the free space that PodWin keeps on the drive, for example 1 GB.</comment></data>
   <data name="ContainerCopyUploadReasonTemporaryFile" xml:space="preserve"><value>PodWin couldn't write its temporary file on this PC.</value></data>
   <data name="ContainerCopyIssuePathEmpty" xml:space="preserve"><value>Enter the path in the container.</value></data>
   <data name="ContainerCopyIssuePathNotAbsolute" xml:space="preserve"><value>The path must start with a slash and name a full path in the container.</value></data>

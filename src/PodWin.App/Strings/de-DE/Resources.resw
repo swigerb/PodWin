@@ -3768,7 +3768,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="ContainerCopyUploadReasonName" xml:space="preserve"><value>Ein Name darin kann nicht in den Container gesendet werden.</value></data>
   <data name="ContainerCopyUploadReasonNamesTooLong" xml:space="preserve"><value>Die Namen der darin enthaltenen Dateien und Ordner ergeben zusammen mehr als {0}.</value></data>
   <data name="ContainerCopyUploadReasonChanged" xml:space="preserve"><value>Etwas hat sich geändert, während PodWin es gelesen hat. Daher hat PodWin angehalten.</value></data>
-  <data name="ContainerCopyUploadReasonNoSpace" xml:space="preserve"><value>PodWin packt die Dateien zuerst in eine temporäre Datei auf diesem PC, und dafür ist nicht genug freier Speicherplatz vorhanden. PodWin lässt mindestens {0} frei.</value></data>
+  <data name="ContainerCopyUploadReasonNoSpace" xml:space="preserve"><value>Auf diesem PC ist nicht genug freier Speicherplatz vorhanden. PodWin packt die Dateien zuerst in eine temporäre Datei, und danach speichert der Container sie ebenfalls. Der Kopiervorgang braucht deshalb die doppelte Größe der Dateien. PodWin lässt mindestens {0} frei.</value></data>
   <data name="ContainerCopyUploadReasonTemporaryFile" xml:space="preserve"><value>PodWin konnte seine temporäre Datei auf diesem PC nicht schreiben.</value></data>
   <data name="ContainerCopyIssuePathEmpty" xml:space="preserve"><value>Geben Sie den Pfad im Container ein.</value></data>
   <data name="ContainerCopyIssuePathNotAbsolute" xml:space="preserve"><value>Der Pfad muss mit einem Schrägstrich beginnen und ein vollständiger Pfad im Container sein.</value></data>

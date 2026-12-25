@@ -85,7 +85,7 @@ your browser; images are not shown in this view.
 Stored data
 -----------
 
-PodWin keeps its data on this PC, in three places:
+PodWin keeps its data on this PC, in four places:
 
 * **Settings and diagnostics** are in the app's package folder. Windows removes them when
   you uninstall or reset PodWin. Your saved Run presets are there too, in
@@ -97,6 +97,10 @@ PodWin keeps its data on this PC, in three places:
   uninstall or reset PodWin, so you can use **Reconnect** later. PodWin never deletes them.
 * **Agent sandboxes** are in ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store``, one folder
   for each sandbox. They stay too. To delete one, see `Retained sandbox data`_.
+* **Temporary files** are in ``%USERPROFILE%\.podwin\PodWin.RunFiles.Store``: the packed files
+  of a copy into a container, and the environment values of some runs. Only you can open them.
+  PodWin deletes each one when the action ends, and deletes what a crash of Windows left when
+  it starts again. If you uninstall PodWin after such a crash, delete this folder yourself.
 
 Closing PodWin releases the session's WSLc registration. **Reconnect** re-registers the
 retained disk.
@@ -1314,9 +1318,10 @@ and a program that runs as another user may need ``chown``. Files keep their mod
 
 PodWin reads the contents of the source only after you confirm. First it packs the source into a private temporary file on this
 PC, because WSLc needs a file to read. Only you can open that file. PodWin deletes it when the copy ends, whichever way it ends:
-if PodWin or Windows stops in the middle, Windows deletes it with the last handle to it, and PodWin deletes what a power failure
-left at its next start. The drive needs room for the temporary file, which is as large as the source, and PodWin keeps at least
-1 GB free after it. Without that room PodWin refuses and says so, before it writes anything. While it packs, PodWin opens each
+if PodWin stops in the middle, Windows deletes the file with the last handle to it, and PodWin deletes what a power failure or a
+crash of Windows left at its next start. The drive needs room for twice the size of the source, because the temporary file is as
+large as the source and the container stores the files once more, and PodWin keeps at least 1 GB free after that. Without that
+room PodWin refuses and says so, before it writes anything. While it packs, PodWin opens each
 file again, checks that it is still the same file with the same size, and stops when something changed since the review. Only
 then does it start WSLc and send the temporary file.
 
@@ -2019,7 +2024,8 @@ Limits
   the name of a file that you send, the folder is deleted with everything in it. A folder with
   the same name as yours keeps its other files, and its owner becomes root. WSLc can't ask first,
   and PodWin can't undo it. A copy into a container first packs the files into a private temporary
-  file on this PC, which needs room: PodWin keeps at least 1 GB free after it. A copy into a
+  file on this PC, and the container stores them once more, so the drive needs twice their size
+  plus 1 GB. A copy into a
   container that is canceled or stops can leave the file that
   it was sending cut off, in place of a complete file with the same name; the result names it.
   `Copy files to and from a container`_ lists every limit.

@@ -887,7 +887,8 @@ public sealed class ContainerFileUploaderTests
         var length = ContainerUploadArchive.LengthOf(plan);
         var tight = new ContainerCopyDisk
         {
-            FreeBytes = _ => ContainerCopyLimits.DefaultMinFreeBytes + length - 1,
+            // Enough for the temporary file alone, but not for the files that the container then stores on the same drive.
+            FreeBytes = _ => ContainerCopyLimits.DefaultMinFreeBytes + 2 * length - 1,
             OpenArchiveWriter = stream =>
             {
                 packed = true;
@@ -904,13 +905,13 @@ public sealed class ContainerFileUploaderTests
     }
 
     [Fact]
-    public async Task ADriveThatKeepsExactlyTheLimitFreeAfterTheTarIsEnough()
+    public async Task ADriveThatKeepsExactlyTheLimitFreeAfterTheTarAndTheFilesInTheContainerIsEnough()
     {
         using var source = new UploadSource();
         source.Write("a.txt", "alpha");
         var process = new FakeCopyProcess();
         var plan = await Uploader(source, process).PlanAsync(source.Folder, CancellationToken.None);
-        var enough = new ContainerCopyDisk { FreeBytes = _ => ContainerCopyLimits.DefaultMinFreeBytes + ContainerUploadArchive.LengthOf(plan) };
+        var enough = new ContainerCopyDisk { FreeBytes = _ => ContainerCopyLimits.DefaultMinFreeBytes + 2 * ContainerUploadArchive.LengthOf(plan) };
 
         var result = await Uploader(source, process, enough).UploadAsync(Request(plan), null, CancellationToken.None);
 
