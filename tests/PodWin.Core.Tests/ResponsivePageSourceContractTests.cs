@@ -306,7 +306,15 @@ public sealed class ResponsivePageSourceContractTests
         var layout = pageName == "Containers" ? Named(page, "ContainersLayout") : root;
         Assert.Equal(pageName == "Containers" ? "ScrollViewer" : "Grid", root.Name.LocalName);
         Assert.Contains(RowHeights(layout), height => height is "*" or "3*");
-        Assert.DoesNotContain(page.Descendants(), element => (string?)element.Attribute("TextWrapping") == "NoWrap");
+        // Only a cell of one line does not wrap: it is cut at the letter instead of at a hyphen, and its tooltip has the whole text.
+        Assert.All(page.Descendants().Where(element => (string?)element.Attribute("TextWrapping") == "NoWrap"), element =>
+        {
+            Assert.Equal("1", (string?)element.Attribute("MaxLines"));
+            Assert.Equal("CharacterEllipsis", (string?)element.Attribute("TextTrimming"));
+            Assert.Equal((string?)element.Attribute("Text"), (string?)element.Attribute("ToolTipService.ToolTip"));
+        });
+        Assert.Contains(page.Descendants(), element => (string?)element.Attribute("TextWrapping") == "NoWrap" &&
+            (string?)element.Attribute("Text") == "{x:Bind local:ContainerRowText.Display(Name)}");
     }
 
     [Fact]

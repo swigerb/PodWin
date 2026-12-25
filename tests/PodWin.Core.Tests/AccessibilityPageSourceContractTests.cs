@@ -560,7 +560,8 @@ public sealed class AccessibilityPageSourceContractTests
         {
             var cell = Assert.Single(template.Descendants(presentation + "TextBlock"),
                 element => (string?)element.Attribute("Text") == "{x:Bind " + binding + "}");
-            Assert.Equal("Wrap", (string?)cell.Attribute("TextWrapping"));
+            // One line that may wrap ends at the last hyphen that fits, so the tag "4-management-alpine" was shown as "4…".
+            Assert.Equal("NoWrap", (string?)cell.Attribute("TextWrapping"));
             Assert.Equal("1", (string?)cell.Attribute("MaxLines"));
             Assert.Equal("CharacterEllipsis", (string?)cell.Attribute("TextTrimming"));
             Assert.Equal("Center", (string?)cell.Attribute("VerticalAlignment"));
@@ -568,7 +569,7 @@ public sealed class AccessibilityPageSourceContractTests
         var size = Assert.Single(template.Descendants(presentation + "TextBlock"),
             element => (string?)element.Attribute("Text") ==
                 "{x:Bind local:ImagesPage.FormatImageSize(Size)}");
-        Assert.Equal("Wrap", (string?)size.Attribute("TextWrapping"));
+        Assert.Equal("NoWrap", (string?)size.Attribute("TextWrapping"));
         Assert.Equal("1", (string?)size.Attribute("MaxLines"));
         Assert.Equal("CharacterEllipsis", (string?)size.Attribute("TextTrimming"));
         Assert.Equal("Center", (string?)size.Attribute("VerticalAlignment"));

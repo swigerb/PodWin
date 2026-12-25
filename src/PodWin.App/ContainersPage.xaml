@@ -266,7 +266,7 @@
                             <StackPanel Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
                                 <TextBlock Text="{x:Bind local:ContainerRowText.Display(Name)}"
                                            ToolTipService.ToolTip="{x:Bind local:ContainerRowText.Display(Name)}"
-                                           Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" MaxLines="1"
+                                           Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="NoWrap" MaxLines="1"
                                            TextTrimming="CharacterEllipsis" />
                                 <TextBlock Text="{x:Bind local:ContainerRowText.Display(Image)}"
                                            ToolTipService.ToolTip="{x:Bind local:ContainerRowText.Display(Image)}"
