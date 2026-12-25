@@ -31,7 +31,9 @@ public sealed record StarterRunFill(
 /// <summary>
 /// Turns the preset of a starter into the values of the Run form, with what this PC says: a free name and free host ports.
 /// It never makes up a value. A secret and a license stay empty for the person, and a folder stays empty too: a starter
-/// never proposes a Windows folder, because the form shares one only after Windows says where it really is.
+/// never proposes a Windows folder, because the form shares one only after Windows says where it really is. A folder starts
+/// read-only, except where the image keeps its data: a database ends at once when it can't change its data folder. The form
+/// and the review say that the container can change such a folder.
 /// </summary>
 public static class StarterRunFillBuilder
 {
@@ -57,7 +59,7 @@ public static class StarterRunFillBuilder
                 fill.HostPort.ToString(CultureInfo.InvariantCulture), fill.ContainerPort.ToString(CultureInfo.InvariantCulture)))],
             Environment = [.. preset.Environment.Select(variable => Variable(starter, variable))],
             Mounts = [.. preset.Mounts.Select(mount => new RunFormMount(
-                OrdinaryRunMountKind.WindowsFolder, "", mount.ContainerPath, ReadOnly: true, Optional: true, mount.Purpose))]
+                OrdinaryRunMountKind.WindowsFolder, "", mount.ContainerPath, ReadOnly: !mount.Writable, Optional: true, mount.Purpose))]
         };
         var web = preset.Ports.FirstOrDefault(port => port.BrowserScheme is not null);
         return new(values, fills, preset.DefaultContainerName, web?.ContainerPort);

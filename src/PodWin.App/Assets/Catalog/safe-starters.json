@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0",
-  "catalogRevision": "2026-12-23",
+  "catalogRevision": "2026-12-24",
   "categories": [
     {
       "id": "microsoft-dotnet",
@@ -156,7 +156,7 @@
           { "name": "MSSQL_PID", "defaultValue": "Developer", "required": false, "isSecret": false, "description": "SQL Server edition identifier." }
         ],
         "mounts": [
-          { "containerPath": "/var/opt/mssql", "purpose": "Database files and transaction logs" }
+          { "containerPath": "/var/opt/mssql", "purpose": "Database files and transaction logs", "writable": true }
         ]
       }
     },
@@ -184,7 +184,7 @@
         ],
         "environment": [],
         "mounts": [
-          { "containerPath": "/data", "purpose": "Persisted emulator storage data" }
+          { "containerPath": "/data", "purpose": "Persisted emulator storage data", "writable": true }
         ]
       }
     },
@@ -310,7 +310,7 @@
         ],
         "environment": [],
         "mounts": [
-          { "containerPath": "/prometheus", "purpose": "Time-series storage data" }
+          { "containerPath": "/prometheus", "purpose": "Time-series storage data", "writable": true }
         ]
       }
     },
@@ -340,7 +340,7 @@
           { "name": "POSTGRES_DB", "defaultValue": "appdb", "required": false, "isSecret": false, "description": "Initial database created at startup." }
         ],
         "mounts": [
-          { "containerPath": "/var/lib/postgresql/data", "purpose": "PostgreSQL data directory" }
+          { "containerPath": "/var/lib/postgresql/data", "purpose": "PostgreSQL data directory", "writable": true }
         ]
       }
     },
@@ -366,7 +366,7 @@
         ],
         "environment": [],
         "mounts": [
-          { "containerPath": "/data", "purpose": "Optional RDB/AOF persistence" }
+          { "containerPath": "/data", "purpose": "Optional RDB/AOF persistence", "writable": true }
         ]
       }
     },
@@ -392,7 +392,7 @@
         ],
         "environment": [],
         "mounts": [
-          { "containerPath": "/data", "purpose": "Optional persistence directory" }
+          { "containerPath": "/data", "purpose": "Optional persistence directory", "writable": true }
         ]
       }
     },
@@ -421,7 +421,7 @@
           { "name": "MARIADB_DATABASE", "defaultValue": "appdb", "required": false, "isSecret": false, "description": "Initial database to create." }
         ],
         "mounts": [
-          { "containerPath": "/var/lib/mysql", "purpose": "Database storage volume" }
+          { "containerPath": "/var/lib/mysql", "purpose": "Database storage volume", "writable": true }
         ]
       }
     },
@@ -450,7 +450,7 @@
           { "name": "MYSQL_DATABASE", "defaultValue": "appdb", "required": false, "isSecret": false, "description": "Initial database to create." }
         ],
         "mounts": [
-          { "containerPath": "/var/lib/mysql", "purpose": "Database storage volume" }
+          { "containerPath": "/var/lib/mysql", "purpose": "Database storage volume", "writable": true }
         ]
       }
     },
@@ -479,7 +479,7 @@
           { "name": "MONGO_INITDB_ROOT_PASSWORD", "defaultValue": "", "required": true, "isSecret": true, "description": "Root password. The image needs it together with the username." }
         ],
         "mounts": [
-          { "containerPath": "/data/db", "purpose": "MongoDB data directory" }
+          { "containerPath": "/data/db", "purpose": "MongoDB data directory", "writable": true }
         ]
       }
     },
@@ -509,7 +509,7 @@
           { "name": "RABBITMQ_DEFAULT_PASS", "defaultValue": "", "required": true, "isSecret": true, "description": "Initial management password. Required, because the image would otherwise use the well-known password guest." }
         ],
         "mounts": [
-          { "containerPath": "/var/lib/rabbitmq", "purpose": "Broker state and queues" }
+          { "containerPath": "/var/lib/rabbitmq", "purpose": "Broker state and queues", "writable": true }
         ]
       }
     },

@@ -46,6 +46,21 @@ public sealed class StarterRunFillTests
             OrdinaryRunMountKind.WindowsFolder, "", "/usr/share/nginx/html", ReadOnly: true, Optional: true, "Static site files"), mount);
     }
 
+    // Found with WSLc 3.1.0 on a real PC: PostgreSQL with its data folder shared read-only ended at once, "Read-only file system".
+    // Sources, published files and web pages stay protected from the container until the person allows it.
+    [Fact]
+    public void OnlyTheDataFolderOfAServiceThatKeepsItsDataThereStartsWritable()
+    {
+        var writable = Services()
+            .Where(item => StarterRunFillBuilder.Build(item, Ports(), []).Values.Mounts.Any(mount => !mount.ReadOnly))
+            .Select(item => item.Id).Order(StringComparer.Ordinal);
+
+        Assert.Equal(
+            ["azurite", "mariadb-11", "mongo-8", "mssql-server-2022", "mysql-8-4", "postgres-17", "prometheus", "rabbitmq-4",
+                "redis-7", "valkey-8"],
+            writable);
+    }
+
     [Fact]
     public void NoStarterEverProposesAWindowsFolderOrAVolumeOrARestartPolicyOrAWorkingDirectory()
     {
@@ -58,7 +73,6 @@ public sealed class StarterRunFillTests
                 Assert.Equal("", mount.Source);
                 Assert.Equal(OrdinaryRunMountKind.WindowsFolder, mount.Kind);
                 Assert.True(mount.Optional, item.Id);
-                Assert.True(mount.ReadOnly, item.Id);
             });
             Assert.Equal("", values.WorkingDirectory);
             Assert.Equal(OrdinaryRestartPolicy.No, values.Restart);
