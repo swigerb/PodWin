@@ -39,8 +39,8 @@ public sealed class OwnedRuntimeTelemetry(
         try
         {
             await foreach (var sample in ReadAsync(confirmedTarget, RuntimeOperation.JsonStats,
-                ["container", "stats", "--no-trunc"], WslcJson.ParseStatsLine, linked.Token,
-                skipWhenBusy: true).ConfigureAwait(false))
+                ["container", "stats", "--no-trunc"], WslcJson.ParseStatsLine,
+                skipWhenBusy: true, limit.Token, cancellationToken).ConfigureAwait(false))
                 samples.Add(sample);
             linked.Token.ThrowIfCancellationRequested();
         }
@@ -58,18 +58,19 @@ public sealed class OwnedRuntimeTelemetry(
 
     private async IAsyncEnumerable<T> ReadAsync<T>(
         RuntimeSession? confirmedTarget, RuntimeOperation operation, IReadOnlyList<string> arguments,
-        Func<string, T> parseLine, [EnumeratorCancellation] CancellationToken cancellationToken,
-        bool skipWhenBusy = false) where T : class
+        Func<string, T> parseLine, bool skipWhenBusy, CancellationToken limit,
+        [EnumeratorCancellation] CancellationToken cancellationToken) where T : class
     {
-        cancellationToken.ThrowIfCancellationRequested();
+        using var bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit);
+        bounded.Token.ThrowIfCancellationRequested();
         if (Target is not { } target || target != confirmedTarget)
             throw new InvalidOperationException("Explicit consent for this exact Running owner is required.");
-        await using var helper = await owner.AcquireHelperLeaseAsync(confirmedTarget, cancellationToken).ConfigureAwait(false);
+        await using var helper = await owner.AcquireHelperLeaseAsync(confirmedTarget, bounded.Token).ConfigureAwait(false);
         await foreach (var value in helper.ReadTelemetryAsync(
             (started, token) => WslcProcessStreamReader.ReadCoreAsync(
                 executable, helper.Target, confirmedTarget, prerequisites, operation, arguments, parseLine,
                 executablePrefixArguments, maxStandardErrorBytes, readerOptions, started, token),
-            cancellationToken, skipWhenBusy).ConfigureAwait(false))
+            skipWhenBusy, limit, cancellationToken).ConfigureAwait(false))
             yield return value;
     }
 
@@ -77,6 +78,6 @@ public sealed class OwnedRuntimeTelemetry(
     {
         public IAsyncEnumerable<RuntimeEvent> SubscribeAsync(CancellationToken cancellationToken) =>
             telemetry.ReadAsync(confirmedTarget, RuntimeOperation.JsonEvents,
-                ["system", "events"], WslcJson.ParseEvent, cancellationToken);
+                ["system", "events"], WslcJson.ParseEvent, skipWhenBusy: false, CancellationToken.None, cancellationToken);
     }
 }

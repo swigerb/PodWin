@@ -1875,12 +1875,13 @@ Live resource usage
 takes a ``TimeProvider``, one read function and the stop signals, so the tests move
 time by hand and never sleep. The next reading starts one interval after the previous
 one ended, a turn that finds the owner busy is skipped, a failed reading ends the run,
-and ten minutes without input stop it. Core drops its Running evidence for a failed or
-canceled admitted read, so after a failed reading the session is no longer confirmed
-and another reading could not get in. For the same reason an ordinary stop never
-cancels a reading in flight: the reading ends by itself and its result is dropped. A
-reading is canceled only when nothing is left to protect, and ``ReadingCancellation``
-says when: ``Now`` once the person has confirmed closing PodWin, when the window is gone
+and ten minutes without input stop it. Core drops its Running evidence for a failed
+admitted read, so after a failed reading the session is no longer confirmed and another
+reading could not get in. A read that its caller cancels keeps that evidence, because
+stopping a read says nothing about the session. An ordinary stop still doesn't cancel a
+reading in flight: it ends by itself within a second or two and its result is dropped, so
+no WSLc process is stopped without need. ``ReadingCancellation`` says when a reading is
+canceled: ``Now`` once the person has confirmed closing PodWin, when the window is gone
 and when the session no longer runs, and ``AfterGrace`` when PodWin is asked to close and
 the person has not decided yet. A close waits for the owner gate before it asks anything,
 and a reading stuck in ``wsl --version`` holds that gate. A normal reading ends within a
@@ -1893,8 +1894,8 @@ closing, and in ``SealDialogPresentation`` for a close that comes after the dial
 ``ResumeDialogPresentation``, which the close coordinator calls whenever a close does
 not go on, takes the grace back with ``KeepLiveReading``: the person stayed, so a slow
 but healthy reading ends by itself. A close that is asked again starts a new grace.
-A canceled reading leaves the session unconfirmed. A person who then declines to close
-finds **(state unknown)** in the title bar, and **Check state** confirms the session again.
+A canceled reading leaves the session confirmed, so a person who then declines to close
+finds everything as it was.
 A reading belongs to the run that began it. ``ContainerResourceUsageViewModel`` passes
 the session into the reading, and a reading that ends after its run stopped, after a
 newer run began, or while its run is paused is dropped.

@@ -804,6 +804,32 @@ public sealed class OwnedSessionTests
         Assert.Equal(["start"], factory.Owner.Calls);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OnlyAFailedReadOfAHelperEndsTheProofThatTheSessionRuns(bool canceled)
+    {
+        var factory = new Factory();
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, CancellationToken.None);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, CancellationToken.None));
+        await using var helper = await service.AcquireHelperLeaseAsync(lifecycle.Target, CancellationToken.None);
+        using var cancellation = new CancellationTokenSource();
+        factory.Discovery.OnRunAsync = _ =>
+        {
+            if (canceled)
+                cancellation.Cancel();
+            cancellation.Token.ThrowIfCancellationRequested();
+            throw new IOException("synthetic read failure");
+        };
+
+        var failure = await Assert.ThrowsAnyAsync<Exception>(() => helper.ReadInventoryAsync(cancellation.Token));
+
+        Assert.Equal(canceled, failure is OperationCanceledException);
+        Assert.Equal(canceled ? SessionState.Running : SessionState.Unknown, lifecycle.State);
+    }
+
     [Fact]
     public async Task FailedObservationDoesNotDispatchQueuedHelper()
     {
@@ -1096,7 +1122,7 @@ public sealed class OwnedSessionTests
         }
         static async Task ReadAsync(OwnedSessionHelperLease helper)
         {
-            await foreach (var _ in helper.ReadTelemetryAsync((started, token) => EmptyStream(), default, skipWhenBusy: true))
+            await foreach (var _ in helper.ReadTelemetryAsync((started, token) => EmptyStream(), skipWhenBusy: true, default, default))
             {
             }
         }
