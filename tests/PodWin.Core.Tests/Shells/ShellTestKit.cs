@@ -29,6 +29,12 @@ internal sealed class ManualTimeProvider : TimeProvider
 
     public override long TimestampFrequency => 1_000_000_000;
 
+    /// <summary>How many timers wait for this clock. A wait on the real clock is not one of them.</summary>
+    public int ArmedTimers
+    {
+        get { lock (gate) return timers.Count; }
+    }
+
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
         var timer = new ManualTimer(this, callback, state);

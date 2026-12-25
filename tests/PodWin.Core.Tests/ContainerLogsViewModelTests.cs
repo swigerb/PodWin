@@ -199,6 +199,7 @@ public sealed class ContainerLogsViewModelTests
         // The time limit of the drain ends only when the test says so. With the real clock, a busy PC had read 44 of these lines
         // when the limit passed.
         Task stopping = model.StopAsync();
+        Assert.Equal(1, clock.ArmedTimers);
         source.Release.TrySetResult();
         await source.Drained.Task.WaitAsync(deadline);
         Assert.False(stopping.IsCompleted, "Stop ended before its time limit, although the stream was still open.");

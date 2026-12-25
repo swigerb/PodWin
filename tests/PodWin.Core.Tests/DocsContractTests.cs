@@ -2988,6 +2988,11 @@ public sealed class DocsContractTests
         Assert.Contains("The Store package requires Windows 11 24H2 (build 26100) or later on x64 or ARM64 PCs", architecture);
         Assert.Contains("PodWin runs on x64 and ARM64. Hands-on verification covers x64 and one ARM64 device", architecture);
         Assert.Contains("Newer Windows builds run with an informational notice", architecture);
+        // The guide, About and the documents for contributors name the same hands-on tests on ARM64.
+        foreach (var text in new[] { architecture, Flat(Read("docs", "user-guide.rst")), Flat(Read("docs", "development.rst")),
+                     Flat(Read("docs", "mcp-integration.rst")) })
+            Assert.Contains("image pull and removal, Run, Start, Stop, Restart, Delete, inspect, logs, resource usage, " +
+                            "session events and Agent Sandbox", text);
     }
 
     // The guide's Compatibility section in the code's terms. If a gate moves, the section must change too.
