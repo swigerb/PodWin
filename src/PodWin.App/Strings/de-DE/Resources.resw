@@ -7991,7 +7991,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunAddFolder.Content" xml:space="preserve"><value>Ordner hinzufügen…</value></data>
   <data name="ContainerRunAddVolume.Content" xml:space="preserve"><value>Volume hinzufügen</value></data>
   <data name="ContainerRunEnvironmentHelp.Text" xml:space="preserve"><value>Verborgene Werte werden maskiert. PodWin zeigt sie nie in der Überprüfung an, speichert sie nur auf Ihren Wunsch in einer Voreinstellung und schreibt sie nie in ein Protokoll.</value></data>
-  <data name="ContainerRunMountsHelp.Text" xml:space="preserve"><value>Ein freigegebener Ordner oder ein Volume ist für den Container sichtbar. Ein Windows-Ordner ist zunächst schreibgeschützt.</value></data>
+  <data name="ContainerRunMountsHelp.Text" xml:space="preserve"><value>Ein freigegebener Ordner oder ein Volume ist für den Container sichtbar. Ein Windows-Ordner, den Sie hinzufügen, ist zunächst schreibgeschützt.</value></data>
   <data name="ContainerRunWorkingDirectory.Header" xml:space="preserve"><value>Arbeitsverzeichnis</value></data>
   <data name="ContainerRunWorkingDirectory.PlaceholderText" xml:space="preserve"><value>/app</value></data>
   <data name="ContainerRunWorkingDirectory.AutomationProperties.Name" xml:space="preserve"><value>Arbeitsverzeichnis im Container</value></data>

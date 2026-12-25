@@ -8089,7 +8089,7 @@ ID: {1}
   <data name="ContainerRunAddFolder.Content" xml:space="preserve"><value>フォルダーを追加…</value></data>
   <data name="ContainerRunAddVolume.Content" xml:space="preserve"><value>ボリュームを追加</value></data>
   <data name="ContainerRunEnvironmentHelp.Text" xml:space="preserve"><value>非表示の値はマスクされます。PodWin は、それらを確認画面に表示せず、お客様が求めない限りプリセットに保存せず、ログにも書き込みません。</value></data>
-  <data name="ContainerRunMountsHelp.Text" xml:space="preserve"><value>共有したフォルダーやボリュームは、コンテナーから見えます。Windows のフォルダーは、最初は読み取り専用です。</value></data>
+  <data name="ContainerRunMountsHelp.Text" xml:space="preserve"><value>共有したフォルダーやボリュームは、コンテナーから見えます。追加した Windows のフォルダーは、最初は読み取り専用です。</value></data>
   <data name="ContainerRunWorkingDirectory.Header" xml:space="preserve"><value>作業ディレクトリ</value></data>
   <data name="ContainerRunWorkingDirectory.PlaceholderText" xml:space="preserve"><value>/app</value></data>
   <data name="ContainerRunWorkingDirectory.AutomationProperties.Name" xml:space="preserve"><value>コンテナー内の作業ディレクトリ</value></data>
