@@ -12,6 +12,9 @@ public sealed class XamlSharedStyleContractTests
     private const string designResourcesPath = "src/PodWin.App/Styles/DesignResources.xaml";
     private const string englishResourcesPath = "src/PodWin.App/Strings/en-US/Resources.resw";
     private static readonly XNamespace xamlNs = "http://schemas.microsoft.com/winfx/2006/xaml";
+    private static readonly XNamespace presentationNs = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+    // What the heading and the row of a table take from the shared styles, so neither sets it.
+    private static readonly string[] tableLookAttributes = ["Padding", "ColumnSpacing", "BorderThickness", "BorderBrush"];
     private static readonly string[] spacingAttributes = ["Spacing", "RowSpacing", "ColumnSpacing"];
     private static readonly string[] brushAttributes = ["Foreground", "Background", "BorderBrush", "Fill", "Stroke"];
     private static readonly double[] tokenSpacingValues = [4, 6, 8, 12, 16];
@@ -573,6 +576,219 @@ public sealed class XamlSharedStyleContractTests
         Assert.All(highContrastOverrides, element =>
             Assert.NotEqual("SystemFillColorCriticalBrush", (string?)element.Attribute("ResourceKey")));
     }
+
+    // A table is a heading and rows that share their columns. The strong line under the heading, the thin line under each row, and the
+    // column names that stand exactly over their columns come from three shared styles, and the heading and the row can't differ.
+    [Theory]
+    [InlineData("ContainersPage.xaml", "ContainerInventoryHeader", "ContainerList")]
+    [InlineData("ImagesPage.xaml", "ImageInventoryHeader", "ImageList")]
+    [InlineData("VolumesPage.xaml", "VolumeInventoryHeader", "VolumeList")]
+    [InlineData("NetworksPage.xaml", "NetworksColumnHeaders", "NetworksList")]
+    [InlineData("ContainerResourceUsageDialog.xaml", "ContainerResourceUsageHeaders", "ContainerResourceUsageTable")]
+    [InlineData("ContainerResourceUsageDialog.xaml", "ContainerResourceUsageHeaders", "ContainerResourceUsageLiveTable")]
+    [InlineData("SessionEventsDialog.xaml", "EventColumns", "EventList")]
+    public void ATableHasItsLinesAndItsColumnNamesStandOverTheirColumns(string file, string headerName, string listName)
+    {
+        var document = LoadAppXaml(file);
+        var header = NamedElement(document, headerName);
+        var list = NamedElement(document, listName);
+        Assert.Equal("ListView", list.Name.LocalName);
+
+        // The heading and the row use the shared styles, so a line is under each and neither can differ in padding or spacing.
+        Assert.Equal("{StaticResource PodWinTableHeaderStyle}", (string?)header.Attribute("Style"));
+        var row = Assert.Single(Assert.Single(list.Elements(presentationNs + "ListView.ItemTemplate"))
+            .Element(presentationNs + "DataTemplate")!.Elements());
+        Assert.Equal("{StaticResource PodWinTableRowStyle}", (string?)row.Attribute("Style"));
+        foreach (var own in tableLookAttributes)
+        {
+            Assert.Null(header.Attribute(own));
+            Assert.Null(row.Attribute(own));
+        }
+        Assert.Equal(EffectiveValue(header, "Padding"), EffectiveValue(row, "Padding"));
+        Assert.Equal("{StaticResource PodWinListRowPadding}", EffectiveValue(row, "Padding"));
+
+        // The item container adds no padding, so the line of a row reaches both edges and the row starts where the heading starts.
+        Assert.Contains("PodWinTableItemStyle", ItemContainerStyleKeys(list));
+        Assert.Equal("{StaticResource PodWinNoPadding}", ItemContainerValue(list, "Padding"));
+        Assert.Equal("Stretch", ItemContainerValue(list, "HorizontalContentAlignment"));
+        Assert.Equal("Stretch", ItemContainerValue(list, "VerticalContentAlignment"));
+
+        // The column names stand over their columns: the same column definitions, and the same spacing between them. A row whose
+        // first line holds the columns (the live usage row, with its charts below) is compared by that line.
+        var columns = ColumnGridOf(row);
+        Assert.Equal(ColumnDefinitionsOf(header), ColumnDefinitionsOf(columns));
+        Assert.NotEmpty(ColumnDefinitionsOf(header));
+        Assert.Equal(EffectiveValue(header, "ColumnSpacing"), EffectiveValue(columns, "ColumnSpacing"));
+        Assert.Equal("{StaticResource PodWinSpaceMedium}", EffectiveValue(header, "ColumnSpacing"));
+    }
+
+    [Fact]
+    public void TheTableStylesGiveTheLinesAndTheSharedLook()
+    {
+        var resources = SharedResources();
+        var row = SharedStyle(resources, "PodWinTableRowStyle")!;
+        Assert.Equal("Grid", (string?)row.Attribute("TargetType"));
+        Assert.Equal("{StaticResource PodWinListRowPadding}", StyleSetter(row, "Padding"));
+        Assert.Equal("{StaticResource PodWinSpaceMedium}", StyleSetter(row, "ColumnSpacing"));
+        Assert.Equal("{StaticResource PodWinTableLineThickness}", StyleSetter(row, "BorderThickness"));
+        Assert.Equal("{ThemeResource PodWinTableRowLineBrush}", StyleSetter(row, "BorderBrush"));
+        Assert.Equal("0,0,0,1", SharedToken(resources, "PodWinTableLineThickness"));
+
+        // The heading is the row with a stronger line, so the two can't drift apart in padding or column spacing.
+        var header = SharedStyle(resources, "PodWinTableHeaderStyle")!;
+        Assert.Equal("Grid", (string?)header.Attribute("TargetType"));
+        Assert.Equal("{StaticResource PodWinTableRowStyle}", (string?)header.Attribute("BasedOn"));
+        Assert.Equal("{ThemeResource PodWinTableHeaderLineBrush}", StyleSetter(header, "BorderBrush"));
+        Assert.Equal(
+            ["BorderBrush"],
+            header.Elements(presentationNs + "Setter").Select(setter => (string)setter.Attribute("Property")!));
+
+        var item = SharedStyle(resources, "PodWinTableItemStyle")!;
+        Assert.Equal("ListViewItem", (string?)item.Attribute("TargetType"));
+        Assert.Equal("{StaticResource DefaultListViewItemStyle}", (string?)item.Attribute("BasedOn"));
+        Assert.Equal("Stretch", StyleSetter(item, "HorizontalContentAlignment"));
+        Assert.Equal("Stretch", StyleSetter(item, "VerticalContentAlignment"));
+        Assert.Equal("{StaticResource PodWinNoPadding}", StyleSetter(item, "Padding"));
+        Assert.Equal("0", SharedToken(resources, "PodWinNoPadding"));
+        // The default template stays, so the rounded highlight of a pointed-at or selected row and the focus rectangle stay.
+        Assert.DoesNotContain(item.Elements(presentationNs + "Setter"), setter =>
+            (string?)setter.Attribute("Property") == "Template");
+    }
+
+    // The divider brush has 6 to 8% opacity and is too faint to follow a row across a gap, so the lines have their own brushes.
+    [Fact]
+    public void BothTableLineBrushesExistInEveryThemeDictionary()
+    {
+        var resources = SharedResources();
+        var themes = Assert.Single(resources.Elements(), element =>
+            element.Name.LocalName.EndsWith(".ThemeDictionaries", StringComparison.Ordinal));
+        var expected = new Dictionary<string, (string Row, string Header)>
+        {
+            ["Default"] = ("SurfaceStrokeColorDefaultBrush", "ControlStrongStrokeColorDefaultBrush"),
+            ["Light"] = ("SurfaceStrokeColorDefaultBrush", "ControlStrongStrokeColorDefaultBrush"),
+            ["HighContrast"] = ("SystemColorWindowTextColorBrush", "SystemColorWindowTextColorBrush"),
+        };
+        Assert.Equal(
+            expected.Keys.Order(StringComparer.Ordinal),
+            themes.Elements().Select(element => (string)element.Attribute(xamlNs + "Key")!).Order(StringComparer.Ordinal));
+        foreach (var (theme, brushes) in expected)
+        {
+            var dictionary = Assert.Single(themes.Elements(), element => (string?)element.Attribute(xamlNs + "Key") == theme);
+            string? Alias(string key) => (string?)Assert.Single(dictionary.Elements(), element =>
+                (string?)element.Attribute(xamlNs + "Key") == key).Attribute("ResourceKey");
+            Assert.Equal(brushes.Row, Alias("PodWinTableRowLineBrush"));
+            Assert.Equal(brushes.Header, Alias("PodWinTableHeaderLineBrush"));
+        }
+    }
+
+    // Lists whose rows have a gap between their columns, so that the eye has to cross it (a name at the left and a button at the
+    // right edge), have the line under each row. They have no heading, so only the row and its item container are shared.
+    [Theory]
+    [InlineData("EnvironmentPage.xaml", "EnvironmentSessionsList", false)]
+    [InlineData("EnvironmentPage.xaml", "EnvironmentCapabilitiesList", false)]
+    [InlineData("SettingsPage.xaml", "SandboxPresetsList", false)]
+    [InlineData("SettingsPage.xaml", "SandboxDestinationsList", false)]
+    [InlineData("ImageDetailsDialog.xaml", "ImageDetailsUsedByList", true)]
+    [InlineData("NetworkAttachDialog.xaml", "NetworkAttachList", true)]
+    public void AListWithAGapBetweenItsColumnsHasTheLineUnderEachRow(string file, string listName, bool isListView)
+    {
+        var list = NamedElement(LoadAppXaml(file), listName);
+        var template = Assert.Single(list.Elements(), element =>
+            element.Name.LocalName.EndsWith(".ItemTemplate", StringComparison.Ordinal)).Element(presentationNs + "DataTemplate")!;
+        var root = Assert.Single(template.Elements());
+        // A row that is a ListViewItem of its own (for the focus) holds the grid.
+        var row = root.Name.LocalName == "ListViewItem"
+            ? Assert.Single(root.Elements(), element => element.Name.LocalName == "Grid")
+            : root;
+        Assert.Equal("Grid", row.Name.LocalName);
+        Assert.Equal("{StaticResource PodWinTableRowStyle}", (string?)row.Attribute("Style"));
+        Assert.All(tableLookAttributes, own => Assert.Null(row.Attribute(own)));
+        Assert.Null(row.Attribute("Margin"));
+        if (isListView)
+        {
+            Assert.Equal("ListView", list.Name.LocalName);
+            Assert.Equal("{StaticResource PodWinTableItemStyle}", (string?)list.Attribute("ItemContainerStyle"));
+        }
+    }
+
+    private static XDocument LoadAppXaml(string file) =>
+        XDocument.Load(Path.Combine(SourceTree.Root(), "src", "PodWin.App", file));
+
+    private static XElement SharedResources() => LoadAppXaml(@"Styles\DesignResources.xaml").Root!;
+
+    // An element by its x:Name or its automation ID.
+    private static XElement NamedElement(XDocument document, string name) =>
+        Assert.Single(document.Descendants(), element =>
+            (string?)element.Attribute(xamlNs + "Name") == name ||
+            (string?)element.Attribute("AutomationProperties.AutomationId") == name);
+
+    // A style of the shared resources, or null for a key that is not there, such as the default styles of WinUI.
+    private static XElement? SharedStyle(XElement resources, string key) =>
+        resources.Elements(presentationNs + "Style").SingleOrDefault(style => (string?)style.Attribute(xamlNs + "Key") == key);
+
+    private static string SharedToken(XElement resources, string key) =>
+        Assert.Single(resources.Elements(), element => (string?)element.Attribute(xamlNs + "Key") == key).Value.Trim();
+
+    private static string? StyleSetter(XElement style, string property) => style.Elements(presentationNs + "Setter")
+        .SingleOrDefault(setter => (string?)setter.Attribute("Property") == property)?.Attribute("Value")?.Value;
+
+    private static string? StyleKey(string? reference) =>
+        reference is not null && reference.StartsWith("{StaticResource ", StringComparison.Ordinal) && reference.EndsWith('}')
+            ? reference["{StaticResource ".Length..^1]
+            : null;
+
+    // What an element has for a property: its own attribute, else the setter of its style or of a style that this one is based on.
+    private static string? EffectiveValue(XElement element, string property) =>
+        (string?)element.Attribute(property) ?? StyleChainValue(StyleKey((string?)element.Attribute("Style")), property);
+
+    private static string? StyleChainValue(string? key, string property)
+    {
+        var resources = SharedResources();
+        while (key is not null && SharedStyle(resources, key) is { } style)
+        {
+            if (StyleSetter(style, property) is { } value)
+                return value;
+            key = StyleKey((string?)style.Attribute("BasedOn"));
+        }
+        return null;
+    }
+
+    // The keys of the styles that the item container of a list takes: the one it is given, and the ones that this is based on.
+    private static List<string> ItemContainerStyleKeys(XElement list)
+    {
+        var resources = SharedResources();
+        var inline = list.Element(presentationNs + "ListView.ItemContainerStyle")?.Element(presentationNs + "Style");
+        var key = inline is null
+            ? StyleKey((string?)list.Attribute("ItemContainerStyle"))
+            : StyleKey((string?)inline.Attribute("BasedOn"));
+        var keys = new List<string>();
+        while (key is not null && !keys.Contains(key))
+        {
+            keys.Add(key);
+            key = SharedStyle(resources, key) is { } style ? StyleKey((string?)style.Attribute("BasedOn")) : null;
+        }
+        return keys;
+    }
+
+    // What the item container of a list has for a property: a setter of a style of the list itself, else the shared style's.
+    private static string? ItemContainerValue(XElement list, string property)
+    {
+        var inline = list.Element(presentationNs + "ListView.ItemContainerStyle")?.Element(presentationNs + "Style");
+        return inline is not null && StyleSetter(inline, property) is { } own
+            ? own
+            : StyleChainValue(ItemContainerStyleKeys(list).FirstOrDefault(), property);
+    }
+
+    // The grid that holds the columns of a row: the row itself, or the first grid in it that has column definitions.
+    private static XElement ColumnGridOf(XElement row) =>
+        row.Element(presentationNs + "Grid.ColumnDefinitions") is not null
+            ? row
+            : row.Descendants().First(element => element.Element(presentationNs + "Grid.ColumnDefinitions") is not null);
+
+    private static string[] ColumnDefinitionsOf(XElement grid) => grid.Element(presentationNs + "Grid.ColumnDefinitions")!
+        .Elements(presentationNs + "ColumnDefinition")
+        .Select(column => $"{(string?)column.Attribute("Width")}|{(string?)column.Attribute("MinWidth")}")
+        .ToArray();
 
     private static IEnumerable<(string File, XDocument Document)> AppXaml()
     {

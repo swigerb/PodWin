@@ -133,10 +133,9 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
             <Grid x:Name="VolumeInventoryHeader" x:Uid="VolumeInventoryHeader" Grid.Row="0"
+                  Style="{StaticResource PodWinTableHeaderStyle}"
                   AutomationProperties.AutomationId="VolumeInventoryHeader"
-                  AutomationProperties.AccessibilityView="Content"
-                  Padding="{StaticResource PodWinListRowPadding}"
-                  ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                  AutomationProperties.AccessibilityView="Content">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="{StaticResource PodWinVolumeNameColumnWidth}" />
                     <ColumnDefinition Width="{StaticResource PodWinVolumeDriverColumnWidth}" />
@@ -162,6 +161,7 @@
             <ListView x:Name="VolumeList" Grid.Row="1" x:Uid="VolumesList" SelectionMode="Single"
                       AutomationProperties.AutomationId="VolumeInventory"
                       IsTabStop="True"
+                      ItemContainerStyle="{StaticResource PodWinTableItemStyle}"
                       SelectionChanged="VolumeList_SelectionChanged"
                       DoubleTapped="VolumeList_DoubleTapped"
                       ContainerContentChanging="VolumeList_ContainerContentChanging">
@@ -170,16 +170,9 @@
                         <ItemsStackPanel />
                     </ItemsPanelTemplate>
                 </ListView.ItemsPanel>
-                <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="Padding" Value="{StaticResource PodWinNoPadding}" />
-                    </Style>
-                </ListView.ItemContainerStyle>
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="presentation:VolumeListItem">
-                    <controls:InventoryRow Padding="{StaticResource PodWinListRowPadding}"
-                                           ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                    <controls:InventoryRow Style="{StaticResource PodWinTableRowStyle}"
                                            RowSpacing="{StaticResource PodWinSpaceXSmall}"
                                            LabelStyle="{StaticResource PodWinCaptionStyle}"
                                            ToggleStyle="{StaticResource SubtleButtonStyle}">

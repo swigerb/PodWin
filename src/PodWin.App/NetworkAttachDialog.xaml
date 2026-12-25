@@ -28,30 +28,32 @@
                            AutomationProperties.AutomationId="NetworkAttachInstruction" />
                 <ListView x:Name="ContainerList" x:Uid="NetworkAttachList" MaxHeight="260"
                           AutomationProperties.AutomationId="NetworkAttachList"
+                          ItemContainerStyle="{StaticResource PodWinTableItemStyle}"
                           SelectionMode="Single" IsItemClickEnabled="False"
                           ItemsSource="{x:Bind ViewModel.Candidates}"
                           SelectedItem="{x:Bind ViewModel.SelectedCandidate, Mode=TwoWay}">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="presentation:NetworkAttachCandidate">
-                            <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}"
-                                        Padding="{StaticResource PodWinListRowPadding}">
-                                <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{x:Bind Name}" TextWrapping="Wrap"
-                                               Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                    <TextBlock Grid.Column="1" Text="{x:Bind State}" TextWrapping="Wrap"
+                            <Grid Style="{StaticResource PodWinTableRowStyle}">
+                                <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                                    <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{x:Bind Name}" TextWrapping="Wrap"
+                                                   Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock Grid.Column="1" Text="{x:Bind State}" TextWrapping="Wrap"
+                                                   Style="{StaticResource PodWinCaptionStyle}" />
+                                    </Grid>
+                                    <TextBlock Text="{x:Bind ShortId}" ToolTipService.ToolTip="{x:Bind Id}"
+                                               FontFamily="{StaticResource PodWinMonospaceFont}"
                                                Style="{StaticResource PodWinCaptionStyle}" />
-                                </Grid>
-                                <TextBlock Text="{x:Bind ShortId}" ToolTipService.ToolTip="{x:Bind Id}"
-                                           FontFamily="{StaticResource PodWinMonospaceFont}"
-                                           Style="{StaticResource PodWinCaptionStyle}" />
-                                <TextBlock Text="{x:Bind Reason}" TextWrapping="Wrap"
-                                           Visibility="{x:Bind HasReason}"
-                                           Style="{StaticResource PodWinCaptionStyle}" />
-                            </StackPanel>
+                                    <TextBlock Text="{x:Bind Reason}" TextWrapping="Wrap"
+                                               Visibility="{x:Bind HasReason}"
+                                               Style="{StaticResource PodWinCaptionStyle}" />
+                                </StackPanel>
+                            </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>

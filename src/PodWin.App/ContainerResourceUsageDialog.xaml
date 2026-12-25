@@ -65,8 +65,7 @@
                        Visibility="{x:Bind local:ContainerResourceUsageDialog.VisibleText(ViewModel.LiveEmptyNote), Mode=OneWay}"
                        AutomationProperties.AutomationId="ContainerResourceUsageLiveEmptyNote" />
         </StackPanel>
-        <Grid Grid.Row="1" ColumnSpacing="{StaticResource PodWinSpaceMedium}"
-              Padding="{StaticResource PodWinListRowPadding}"
+        <Grid Grid.Row="1" Style="{StaticResource PodWinTableHeaderStyle}"
               AutomationProperties.AutomationId="ContainerResourceUsageHeaders">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="2*" />
@@ -85,15 +84,13 @@
                   HorizontalContentAlignment="Stretch"
                   AutomationProperties.AutomationId="ContainerResourceUsageTable">
             <ListView.ItemContainerStyle>
-                <Style TargetType="ListViewItem">
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Style TargetType="ListViewItem" BasedOn="{StaticResource PodWinTableItemStyle}">
                     <Setter Property="IsTabStop" Value="True" />
                 </Style>
             </ListView.ItemContainerStyle>
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="presentation:ContainerResourceUsageRow">
-                    <Grid Padding="{StaticResource PodWinListRowPadding}"
-                          ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                    <Grid Style="{StaticResource PodWinTableRowStyle}"
                           AutomationProperties.Name="{x:Bind AccessibleName}"
                           AutomationProperties.AccessibilityView="Content">
                         <Grid.ColumnDefinitions>
@@ -120,14 +117,14 @@
                   HorizontalContentAlignment="Stretch"
                   AutomationProperties.AutomationId="ContainerResourceUsageLiveTable">
             <ListView.ItemContainerStyle>
-                <Style TargetType="ListViewItem">
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Style TargetType="ListViewItem" BasedOn="{StaticResource PodWinTableItemStyle}">
                     <Setter Property="IsTabStop" Value="True" />
                 </Style>
             </ListView.ItemContainerStyle>
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="presentation:LiveUsageRow">
-                    <Grid Padding="{StaticResource PodWinListRowPadding}"
+                    <!-- The line goes under the whole row, charts included. The four columns of the first line are the columns of the heading. -->
+                    <Grid Style="{StaticResource PodWinTableRowStyle}"
                           RowSpacing="{StaticResource PodWinSpaceSmall}"
                           AutomationProperties.Name="{x:Bind AccessibleName}"
                           AutomationProperties.AccessibilityView="Content">

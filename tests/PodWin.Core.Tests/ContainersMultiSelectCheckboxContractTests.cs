@@ -71,18 +71,46 @@ public sealed class ContainersMultiSelectCheckboxContractTests
             "replaced the default item template",
             document =>
             {
-                var style = document.Descendants(presentation + "ListView.ItemContainerStyle")
-                    .Single()
-                    .Element(presentation + "Style")!;
-                style.Add(new XElement(
-                    presentation + "Setter",
-                    new XAttribute("Property", "Template"),
+                var list = FindContainerList(document);
+                list.Attribute("ItemContainerStyle")!.Remove();
+                list.AddFirst(new XElement(
+                    presentation + "ListView.ItemContainerStyle",
                     new XElement(
-                        presentation + "Setter.Value",
+                        presentation + "Style",
+                        new XAttribute("TargetType", "ListViewItem"),
                         new XElement(
-                            presentation + "ControlTemplate",
-                            new XAttribute("TargetType", "ListViewItem")))));
+                            presentation + "Setter",
+                            new XAttribute("Property", "Template"),
+                            new XElement(
+                                presentation + "Setter.Value",
+                                new XElement(
+                                    presentation + "ControlTemplate",
+                                    new XAttribute("TargetType", "ListViewItem")))))));
             });
+
+        // The list takes the shared table item style, so that style is what must keep the default template.
+        AssertResourceMutationFails(
+            baseline,
+            code,
+            "replaced the default item template of the shared table item style",
+            resources =>
+                Assert.Single(resources.Root!.Elements(presentation + "Style"), style =>
+                    (string?)style.Attribute(xaml + "Key") == "PodWinTableItemStyle")
+                    .Add(new XElement(
+                        presentation + "Setter",
+                        new XAttribute("Property", "Template"),
+                        new XElement(
+                            presentation + "Setter.Value",
+                            new XElement(
+                                presentation + "ControlTemplate",
+                                new XAttribute("TargetType", "ListViewItem"))))));
+
+        AssertMutationFails(
+            baseline,
+            code,
+            "left the shared table item style",
+            document =>
+                FindContainerList(document).Attribute("ItemContainerStyle")!.Remove());
 
         AssertMutationFails(
             baseline,
@@ -109,6 +137,9 @@ public sealed class ContainersMultiSelectCheckboxContractTests
     private static string LoadContainersPageCode() =>
         SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs");
 
+    private static XDocument LoadDesignResources() =>
+        XDocument.Parse(SourceTree.Read(@"src\PodWin.App\Styles\DesignResources.xaml"));
+
     private static void AssertMutationFails(
         XDocument baseline,
         string code,
@@ -124,7 +155,22 @@ public sealed class ContainersMultiSelectCheckboxContractTests
             $"Mutation '{mutationName}' did not fail the Containers multi-select checkbox contract.");
     }
 
-    private static List<string> CheckContract(XDocument document, string code)
+    private static void AssertResourceMutationFails(
+        XDocument baseline,
+        string code,
+        string mutationName,
+        Action<XDocument> mutation)
+    {
+        var resources = LoadDesignResources();
+        mutation(resources);
+
+        var diagnostics = CheckContract(baseline, code, resources);
+        Assert.True(
+            diagnostics.Count > 0,
+            $"Mutation '{mutationName}' did not fail the Containers multi-select checkbox contract.");
+    }
+
+    private static List<string> CheckContract(XDocument document, string code, XDocument? resources = null)
     {
         var errors = new List<string>();
 
@@ -154,9 +200,15 @@ public sealed class ContainersMultiSelectCheckboxContractTests
             (string?)list.Attribute("SelectionChanged") == "Containers_SelectionChanged",
             "ContainerList: SelectionChanged must remain wired");
 
+        // The container style is one of the list or the shared table item style. Either keeps the default template.
         var itemStyle = list.Descendants(presentation + "ListView.ItemContainerStyle")
             .SingleOrDefault()
             ?.Element(presentation + "Style");
+        if (itemStyle is null &&
+            (string?)list.Attribute("ItemContainerStyle") == "{StaticResource PodWinTableItemStyle}")
+            itemStyle = (resources ?? LoadDesignResources()).Root!
+                .Elements(presentation + "Style")
+                .SingleOrDefault(style => (string?)style.Attribute(xaml + "Key") == "PodWinTableItemStyle");
         Require(itemStyle is not null, "ContainerList: missing ListViewItem container style");
         if (itemStyle is not null)
         {

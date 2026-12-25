@@ -128,8 +128,7 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="presentation:SandboxDestinationPresetRowViewModel">
                                                 <Grid ColumnDefinitions="*,Auto"
-                                                      ColumnSpacing="{StaticResource PodWinSpaceSmall}"
-                                                      Margin="0,4,0,4">
+                                                      Style="{StaticResource PodWinTableRowStyle}">
                                                     <StackPanel VerticalAlignment="Center">
                                                         <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceSmall}"
                                                                           RowSpacing="{StaticResource PodWinSpaceXSmall}">
@@ -201,7 +200,7 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="presentation:SandboxDestinationItemViewModel">
                                             <Grid ColumnDefinitions="*,Auto"
-                                                  ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                                                  Style="{StaticResource PodWinTableRowStyle}">
                                                 <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center"
                                                       ColumnSpacing="{StaticResource PodWinSpaceSmall}">
                                                     <TextBlock x:Uid="SandboxDestinationEntry"
