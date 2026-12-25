@@ -20,7 +20,7 @@ PodWin does not block newer WSLc versions. After successful discovery, PodWin sh
 the informational "Newer than tested" notice when the WSLc client is newer than 3.1.0; it never blocks.
 PodWin shows the same notice, with a separate Windows-build sentence, when the Windows build is 26100 or later and not one of the reviewed builds (26100, 26200, 26300 and 28000); it never blocks.
 PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions,
-with the reason shown. Host and Direct/Store channel gates apply. PodWin runs on x64 and Arm64. Hands-on verification covers x64 on Windows 11 builds 26100, 26200 and 26300 and one Arm64 device (a Snapdragon X2 Elite PC on build 28000 with WSLc 3.1.0, container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and Agent Sandbox). Newer Windows builds run with an informational notice. The human sandbox trial stays x64-only: ``RuntimeCapabilities.HumanSandboxTrialPcs`` is a table of the architecture and Windows build pairs that have a recorded real-host result (x64 on builds 26100, 26200 and 26300), and the oldest row of a processor is its floor: an x64 build from 26100 on is allowed, also between the rows and newer than 26300. Arm64 has no row until the owner records a result, so the trial is off there for every build, and its reason says that the trial hasn't been checked on that PC.
+with the reason shown. Host and Direct/Store channel gates apply. PodWin runs on x64 and Arm64. Hands-on verification covers x64 on Windows 11 builds 26100, 26200 and 26300 and one Arm64 device (a Snapdragon X2 Elite PC on build 28000 with WSLc 3.1.0, container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and Agent Sandbox). Newer Windows builds run with an informational notice. The human sandbox trial is on for x64 and Arm64: ``RuntimeCapabilities.HumanSandboxTrialPcs`` is a table of architecture and Windows build pairs, and the oldest row of a processor is its floor, so every build from 26100 on is allowed, also between the rows and newer than 26300. The x64 rows (builds 26100, 26200 and 26300) have a recorded real-host result. The Arm64 row is there because WSLc supports Arm64; no real-host result is recorded for it.
 
 PodWin is built with WSLc SDK 3.1.0. On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300 and later, installed runtimes 3.0.3 or later work for those routes.
 Agent Sandbox streaming requires installed WSLc runtime 3.0.5 or later on every build.
@@ -94,9 +94,9 @@ packaged SDK activation and PodWin-owned sessions are qualified on Windows 11
 one Arm64 device (build 28000, WSLc 3.1.0). CLI
 read capabilities are independently available on those reviewed hosts.
 Other SDK OS builds from 26100 run with an informational notice and remain unverified.
-Arm64 verification covers only that device and its tested operations (container create,
-pull, inspect, logs, stats, events, Stop, Delete, image removal and Agent Sandbox);
-it does not cover Start, Restart or the Run wizard.
+Arm64 verification covers only that device and its tested operations: image pull and removal,
+Run, Start, Stop, Restart, Delete, inspect, logs, stats, events and Agent Sandbox. It does
+not cover Load archive, the human sandbox trial or anything that is new in 2.0.
 This models reviewed API coverage, not completed SDK integration, runtime health,
 GPU hardware qualification, or consent to start a VM or mutate resources.
 Owner-only qualification is still required before treating other
@@ -1989,14 +1989,16 @@ visibility. The SDK adapter checks the versions again and rechecks the exact run
 owner immediately before dispatch. The owner and the private archive lease are held
 through native settlement, even on cancel.
 
-``ImageLoadQualification`` is a table. A row is a type of PC, a Windows build and a
-WSLc SDK version with which Load passed on a real host. Load is on only in the Store
-app, on a PC that is exactly one row, with WSLc client and runtime 3.1.0 or later.
-Parts of different rows do not add up to a row. A new row needs the same real-host
-check with its own combination. Today the table has one row, x64 with Windows build
-26300 and SDK 3.1.0, so Load is off on every other kind of PC, and it goes off everywhere
-with the next SDK until that check is repeated. ``ImageLoadUnavailableReason`` names the
-first part that keeps Load off. A newer WSLc version does not turn Load off.
+``ImageLoadQualification`` is a table. A row is a type of PC, the oldest Windows build and a
+WSLc SDK version. Load is on only in the Store app, on a PC of that type with that build or a
+newer one, with WSLc client and runtime 3.1.0 or later. Parts of different rows do not add up
+to a row. Today the table has a row for x64 and one for Arm64, both from build 26100 on with
+SDK 3.1.0. Load passed on a real x64 PC with build 26300. It is on for the other PCs because
+WSLc 3.1.0 supports x64 and Arm64, looks at no Windows build above 26100, and hands an archive
+to its engine without a look at the build or the processor. With the next SDK, Load goes off
+everywhere until it passed on a real PC again.
+``ImageLoadUnavailableReason`` names the first part that keeps Load off. A newer WSLc version or
+a newer Windows build does not turn Load off.
 
 While a feature is off, no Store text and no release note of the version may offer it.
 ``SwitchedOffFeatureTextTests`` makes that check for Load, tags and every other feature that

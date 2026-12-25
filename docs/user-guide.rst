@@ -845,11 +845,10 @@ result says that the outcome is unknown, and you check the list before you try a
 Load a saved image
 ~~~~~~~~~~~~~~~~~~
 
-**Load archive…** is available in the Microsoft Store app on native x64 PCs with Windows 11
-build 26300 and WSLc client and runtime 3.1.0 or later. That is the kind of PC on which it
-passed its check with the WSLc SDK that PodWin is built with. On other builds of Windows and
-on Arm64 PCs the button is not there yet. Switch to your PodWin session first. A session that
-PodWin didn't create cannot receive a load.
+**Load archive…** is available in the Microsoft Store app on x64 and Arm64 PCs, from Windows 11
+build 26100 on, with WSLc client and runtime 3.1.0 or later. `Compatibility`_ says on which PCs
+it was tested. Switch to your PodWin session first. A session that PodWin didn't create cannot
+receive a load.
 
 In **Images**, select **Load archive…** and pick one trusted local ``.tar``, ``.tar.gz`` or
 ``.tgz`` file. PodWin opens one dialog for that file, with these steps:
@@ -924,8 +923,9 @@ Replace ``IMAGE`` with the name of the image, and use a ``.tar`` file. A ``.tar`
 you pack with gzip afterwards works too.
 
 If an archive is refused, ask the sender for the simplest layout: the flat,
-uncompressed USTAR format written by go-containerregistry v0.22.1, with one Linux/amd64
-image, one explicit repository tag and one uncompressed layer. Its files are
+uncompressed USTAR format written by go-containerregistry v0.22.1, with one Linux image for
+your type of PC (amd64 for x64, arm64 for Arm64), one explicit repository tag and one
+uncompressed layer. Its files are
 ``manifest.json`` (up to 1 MiB), ``sha256:<config hash>`` (up to 1 MiB)
 and ``<layer hash>.tar``. Both hashes are SHA-256. The names of the three files
 are relative, with no ``..`` component. A leading ``./``, as ``tar -C dir .`` writes it, is
@@ -964,14 +964,8 @@ Agent Sandboxes and opt-in MCP in this guide.
 
 **The action stays unavailable, with its reason shown, until PodWin observes a qualified
 native runtime on this PC. On other PCs it stays disabled.** This section describes what
-the flow shows when the action is available.
-
-PodWin turns the action on from a short list of PC types and Windows builds that have a
-recorded result. The list holds x64 PCs with Windows 11 builds 26100, 26200 and 26300. An
-x64 PC with any build from 26100 on is allowed too, a build between those and a build newer
-than 26300. An Arm64 PC has no entry yet, so the action stays off there until a result from
-a real Arm64 PC is recorded. The reason names the PC, for example "The sandbox trial hasn't
-been checked on ARM64 with Windows build 28000 yet."
+the flow shows when the action is available. It is available on x64 and Arm64 PCs, from
+Windows 11 build 26100 on. `Compatibility`_ says on which PCs it was tested.
 
 Before anything is created, a consent dialog names:
 
@@ -1974,8 +1968,8 @@ feature needs. PodWin is built with WSLc SDK 3.1.0.
 * **Tested WSLc versions:** 3.0.3, 3.0.4, 3.0.5 and 3.1.0.
 * **Tested PCs:** x64 PCs with Windows 11 builds 26100, 26200 and 26300, and one Arm64 PC (a
   Snapdragon X2 Elite with build 28000 and WSLc 3.1.0). On Arm64, these were tested by hand:
-  container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and Agent
-  Sandbox. Start, Restart and Run were not.
+  image pull and removal, Run, Start, Stop, Restart, Delete, inspect, logs, resource usage,
+  session events and Agent Sandbox.
 * **WSLc 3.0.5 or later:** Every feature is available on every supported Windows build, unless
   this guide names another limit.
 * **WSLc 3.1.0 or later for volumes and networks:** Creating a volume or a network, and connecting or disconnecting a
@@ -1999,9 +1993,10 @@ feature needs. PodWin is built with WSLc SDK 3.1.0.
   when the Windows build is 26100 or later and not one of the tested ones.
 * **Older or unreadable versions:** PodWin refuses a WSLc version that is older than 3.0.3,
   missing, or malformed, and shows the reason.
-* **Sandbox trial:** It is on for x64 PCs with Windows 11 build 26100 or later. Results are
-  recorded for builds 26100, 26200 and 26300. It stays off on Arm64 until a result from a
-  real Arm64 PC is recorded, and the reason names the PC and its build.
+* **Load archive… and Try in sandbox…:** Both are on for x64 and Arm64 PCs, from Windows 11
+  build 26100 on. Load archive was tested on an x64 PC with build 26300, and the sandbox trial on
+  x64 PCs with builds 26100, 26200 and 26300. The other builds and Arm64 are on because WSLc
+  supports them in the same way. They had not been tested when this version was released.
 
 Limits
 ------

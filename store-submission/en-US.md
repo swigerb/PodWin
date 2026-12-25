@@ -23,7 +23,8 @@ RUN AND MANAGE CONTAINERS
 • Start, stop, restart, and delete containers, and open their web pages in your browser
 • Copy files between Windows and a container
 • Create networks and volumes, and connect containers to a network
-• Try an image in a sandbox with networking off (supported x64 PCs only)
+• Load a saved image from an archive file (.tar or .tar.gz)
+• Try an image in a sandbox with networking off
 
 FIND PROBLEMS FASTER
 • See which containers are healthy
@@ -77,7 +78,7 @@ Watch session events as they happen
 Create networks and volumes
 Remove unused images, volumes, and networks
 See how much disk space sessions and sandboxes use
-Try an image in a sandbox with networking off (supported x64 PCs)
+Try an image in a sandbox with networking off
 Give a local AI coding agent a sandbox, and approve every command
 No account and no telemetry
 Native Windows 11 design in light, dark, or high contrast, readable at 200% text size
@@ -95,6 +96,7 @@ PodWin 2.0 makes it easier to find, run and manage containers.
 • Run with more ports, environment values, folders, volumes and a restart policy, and save the settings as a preset.
 • Set up your first session with one confirmation. Switch between sessions without disconnecting first.
 • Create networks and volumes, and connect containers to a network.
+• Load a saved image from an archive file, and try an image in a sandbox with networking off, on x64 and Arm64 PCs.
 • See a container's health, copy files in and out, watch live CPU and memory use, and filter logs.
 • See how much disk space sessions and sandboxes use, and remove several retained sandboxes at once.
 • Connect GitHub Copilot, Visual Studio Code or Claude Desktop with a ready-made configuration.

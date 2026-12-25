@@ -23,7 +23,8 @@ EXÉCUTER ET GÉRER DES CONTENEURS
 • Démarrer, arrêter, redémarrer et supprimer des conteneurs, et ouvrir leurs pages web dans le navigateur
 • Copier des fichiers entre Windows et un conteneur
 • Créer des réseaux et des volumes, et connecter des conteneurs à un réseau
-• Essayer une image dans un bac à sable sans réseau (PC x64 pris en charge uniquement)
+• Charger une image enregistrée depuis une archive (.tar ou .tar.gz)
+• Essayer une image dans un bac à sable sans réseau
 
 TROUVER LES PROBLÈMES PLUS VITE
 • Voir quels conteneurs fonctionnent correctement
@@ -77,7 +78,7 @@ Observer les événements de la session en temps réel
 Créer des réseaux et des volumes
 Supprimer les images, volumes et réseaux inutilisés
 Voir l’espace disque utilisé par les sessions et les bacs à sable
-Essayer une image dans un bac à sable sans réseau (PC x64 pris en charge)
+Essayer une image dans un bac à sable sans réseau
 Donner un bac à sable à un agent de codage IA local, et approuver chaque commande
 Aucun compte et aucune télémétrie
 Design natif Windows 11 en mode clair, sombre ou à contraste élevé, lisible avec un texte à 200 %
@@ -95,6 +96,7 @@ PodWin 2.0 facilite la recherche, l’exécution et la gestion des conteneurs.
 • Exécutez des conteneurs avec davantage de ports, de valeurs d’environnement, de dossiers, de volumes et une stratégie de redémarrage, et enregistrez les paramètres sous forme de préréglage.
 • Configurez votre première session en une seule confirmation. Passez d’une session à l’autre sans vous déconnecter d’abord.
 • Créez des réseaux et des volumes, et connectez des conteneurs à un réseau.
+• Chargez une image enregistrée depuis une archive, et essayez une image dans un bac à sable sans réseau, sur les PC x64 et Arm64.
 • Consultez l’état de santé d’un conteneur, copiez des fichiers vers un conteneur et depuis un conteneur, suivez l’utilisation du processeur et de la mémoire en temps réel et filtrez les journaux.
 • Consultez l’espace disque utilisé par les sessions et les bacs à sable, et supprimez en une seule fois les données conservées de plusieurs bacs à sable.
 • Connectez GitHub Copilot, Visual Studio Code ou Claude Desktop avec une configuration prête à l’emploi.

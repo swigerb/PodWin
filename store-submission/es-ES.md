@@ -23,7 +23,8 @@ EJECUTAR Y ADMINISTRAR CONTENEDORES
 • Iniciar, detener, reiniciar y eliminar contenedores, y abrir sus páginas web en el explorador
 • Copiar archivos entre Windows y un contenedor
 • Crear redes y volúmenes, y conectar contenedores a una red
-• Probar una imagen en un espacio aislado sin red (solo en equipos x64 compatibles)
+• Cargar una imagen guardada desde un archivo (.tar o .tar.gz)
+• Probar una imagen en un espacio aislado sin red
 
 ENCONTRAR PROBLEMAS MÁS RÁPIDO
 • Ver qué contenedores están en buen estado
@@ -77,7 +78,7 @@ Ver los eventos de la sesión en tiempo real
 Crear redes y volúmenes
 Eliminar imágenes, volúmenes y redes sin usar
 Ver cuánto espacio en disco usan las sesiones y los espacios aislados
-Probar una imagen en un espacio aislado sin red (equipos x64 compatibles)
+Probar una imagen en un espacio aislado sin red
 Dar a un agente local de programación con IA un espacio aislado y aprobar cada comando
 Sin cuenta y sin telemetría
 Diseño nativo de Windows 11 en modo claro, oscuro o de alto contraste, legible con texto al 200 %
@@ -95,6 +96,7 @@ PodWin 2.0 facilita encontrar, ejecutar y administrar contenedores.
 • Ejecute contenedores con más puertos, valores de entorno, carpetas, volúmenes y una directiva de reinicio, y guarde la configuración como valor preestablecido.
 • Configure su primera sesión con una sola confirmación. Cambie de sesión sin desconectarse primero.
 • Cree redes y volúmenes, y conecte contenedores a una red.
+• Cargue una imagen guardada desde un archivo y pruebe una imagen en un espacio aislado sin red, en equipos x64 y Arm64.
 • Vea el estado de salud de un contenedor, copie archivos hacia y desde un contenedor, observe el uso de CPU y memoria en directo y filtre los registros.
 • Vea cuánto espacio en disco usan las sesiones y los espacios aislados, y quite de una vez los datos conservados de varios espacios aislados.
 • Conecte GitHub Copilot, Visual Studio Code o Claude Desktop con una configuración lista para usar.

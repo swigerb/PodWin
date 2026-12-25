@@ -20,19 +20,14 @@ public sealed class SwitchedOffFeatureTextTests
 {
     // Words match in any case, as a part of a word too, so a bare word must not be part of another language's word
     // for files ("archivo" holds "archiv"). A row with SameLine matches only a line that also has one of those words:
-    // the trial is offered on x64, so only a line that offers it on Arm64 is wrong. Labels name the app's own text for
+    // while the trial is off on Arm64, only a line that offers it there is wrong. Labels name the app's own text for
     // the feature, so a rename in the app can't leave a row behind. A list of words can't know every wording, so the
     // sentences of ARewordedOfferIsFoundWhileItsFeatureIsOffAndALookAlikeIsNot are kept as data: when a word gets
     // lost, its sentence is no longer found and that test fails. A row with Proven is on by the rule above, from its table.
-    // LimitNote is the one line that may name the feature while it is not on for every type of PC, because it says exactly where
-    // it is on.
+    // The row of a feature that is on stays: a new SDK or a fault can turn the feature off again.
     private sealed record Row(
         string Feature, Func<bool> IsOn, string[] Words, string[] Labels, string[]? SameLine = null,
-        Func<IEnumerable<(RuntimeArchitecture Architecture, string SdkVersion)>>? Proven = null, string? LimitNote = null);
-
-    private const string whereLoadIsOn =
-        "- **Load archive…** works on x64 PCs with Windows 11 build 26300 and WSL 3.1.0 or later, and nowhere else yet. There it " +
-        "now also reads `.tar.gz` files and OCI archives, and shows what a file holds before you load it (#341).";
+        Func<IEnumerable<(RuntimeArchitecture Architecture, string SdkVersion)>>? Proven = null);
 
     private static readonly Row[] rows =
     [
@@ -40,7 +35,7 @@ public sealed class SwitchedOffFeatureTextTests
             ["archive", "saved image", "Archiv laden", "aus einem Archiv", "gespeichertes Image", "gespeicherte Images",
                 "cargar archivo", "cargar un archivo", "imagen guardada", "imágenes guardadas", "アーカイブ",
                 ".tar", "tar file", "tarファイル", "Archiv ", "Archiv.", "Cargue un archivo"],
-            ["ImagesLoadOpenButton.Content"]) with { LimitNote = whereLoadIsOn },
+            ["ImagesLoadOpenButton.Content"]),
         ProvenPerPc("Local tags", TagHosts,
             ["local tag", "tagging", "Lokales Tag", "Lokale Tags", "etiqueta local", "etiquetas locales",
                 "étiquette locale", "étiquettes locales", "ローカル タグ", "ローカルタグ",
@@ -113,9 +108,8 @@ public sealed class SwitchedOffFeatureTextTests
 
     // The capture tool refuses a picture that shows the app's own text for a feature that ships off, and it keeps that list by
     // hand. So a feature that the table holds off is added to the tool too, and one that goes on is taken out of it: otherwise the
-    // tool takes a picture of a feature that the release does not have, or refuses a picture of one that it has. Two rows are
-    // left out on purpose, because every picture shows an x64 PC, where they are on: the trial, which is wrong on one type of PC
-    // only (SameLine), and a feature that is on for one kind of PC (LimitNote).
+    // tool takes a picture of a feature that the release does not have, or refuses a picture of one that it has. One row is left
+    // out on purpose, because every picture shows an x64 PC: the trial, which can be off on Arm64 only (SameLine).
     [Fact]
     public void TheCaptureToolRefusesTheTextOfEveryFeatureThatTheTableHoldsOffForEveryPc()
     {
@@ -129,7 +123,7 @@ public sealed class SwitchedOffFeatureTextTests
 
         string[] inTheTable =
         [
-            .. rows.Where(row => row.SameLine is null && row.LimitNote is null && !row.IsOn()).SelectMany(row => row.Labels)
+            .. rows.Where(row => row.SameLine is null && !row.IsOn()).SelectMany(row => row.Labels)
         ];
 
         Assert.True(
@@ -137,19 +131,18 @@ public sealed class SwitchedOffFeatureTextTests
             "The labels of the features that ship off differ between the table of this class and $offFeatureLabelKeys in " +
             $@"tools\Capture-SyntheticScreenshots.ps1. Table: {string.Join(", ", inTheTable)}. Tool: {string.Join(", ", inTheTool)}.");
         Assert.Equal(["Sandbox trial on Arm64"], rows.Where(row => row.SameLine is not null).Select(row => row.Feature));
-        Assert.Equal(["Load archive"], rows.Where(row => row.LimitNote is not null).Select(row => row.Feature));
     }
 
-    // Load archive is on for one kind of PC. The notes name exactly that kind, in one line, and nothing else offers it.
-    [Fact]
-    public void TheNotesSayWhereLoadArchiveWorksAndOnlyInTheirOwnLine()
+    // Both are on for x64 and Arm64, so a text may offer them without naming a type of PC.
+    [Theory]
+    [InlineData("Load archive", "Load an image from an archive file")]
+    [InlineData("Sandbox trial on Arm64", "Try an image in a sandbox on x64 and Arm64 PCs")]
+    public void LoadArchiveAndTheTrialMayBeOfferedOnBothTypesOfPc(string feature, string line)
     {
-        var row = rows.Single(candidate => candidate.Feature == "Load archive") with { IsOn = () => false };
+        var row = rows.Single(candidate => candidate.Feature == feature);
 
-        Assert.Equal([new QualifiedHost(RuntimeArchitecture.X64, 26300, WslcSdk.PackageVersion)], ImageLoadQualification.QualifiedHosts);
-        Assert.Contains(whereLoadIsOn, SourceTree.Read("release-notes/2.0.0.md").ReplaceLineEndings("\n").Split('\n'));
-        Assert.Empty(Offered([row], [("test", whereLoadIsOn)]));
-        Assert.Single(Offered([row], [("test", whereLoadIsOn + " Load archives on any PC.")]));
+        Assert.True(row.IsOn(), $"{feature} is off for a type of PC, so the release texts must not offer it there.");
+        Assert.Empty(Offered([row], [("test", line)]));
     }
 
     [Theory]
@@ -292,7 +285,7 @@ public sealed class SwitchedOffFeatureTextTests
         var offers = new List<string>();
         var texts = lines.ToArray();
         foreach (var row in table.Where(row => !row.IsOn()))
-        foreach (var (source, line) in texts.Where(entry => entry.Line.Trim() != row.LimitNote && Offers(row, entry.Line)))
+        foreach (var (source, line) in texts.Where(entry => Offers(row, entry.Line)))
             offers.Add($"{row.Feature}: {source}: {line.Trim()}");
         return offers;
     }
@@ -350,9 +343,7 @@ public sealed class SwitchedOffFeatureTextTests
     }
 
     private static bool TrialIsOnForArm64() =>
-        HumanSandboxTrialQualification.IsQualified(new DiscoveredHumanSandboxTrialAvailability(
-            () => new RuntimeEnvironment("3.1.0", "3.1.0", []), new NativeRuntimeObservationState(),
-            WslcSdk.PackageVersion, 28000, RuntimeArchitecture.Arm64, RuntimeChannel.Store, true));
+        QualifiedPcTable.OldestBuild(RuntimeCapabilities.HumanSandboxTrialPcs, RuntimeArchitecture.Arm64) is not null;
 
     private static IEnumerable<(RuntimeArchitecture Architecture, string SdkVersion)> LoadHosts() =>
         ImageLoadQualification.QualifiedHosts.Select(host => (host.Architecture, host.SdkVersion));

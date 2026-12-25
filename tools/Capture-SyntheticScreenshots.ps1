@@ -152,8 +152,7 @@ $phase = 'preflight'
 $width = 1280
 $height = 800
 $problems = [System.Collections.Generic.List[string]]::new()
-# What the Store app of 2.0.0 does not have: Add tag, Open shell, Compact and approved destinations are off. Load archive is
-# on for x64 PCs with Windows build 26300, and the pictures show such a PC, so it may be in them.
+# What the Store app does not have: Add tag, Open shell, Compact and approved destinations are off.
 # An element with one of these ids, or with the app's own text for one of them, must not be on screen in any picture.
 # SwitchedOffFeatureTextTests compares the label keys with its table of the features that ship off, so a feature that is
 # switched off later has to be listed here too, and one that is switched on has to go.

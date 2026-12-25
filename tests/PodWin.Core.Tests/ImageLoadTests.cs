@@ -619,9 +619,7 @@ public sealed class ImageLoadTests
     [Fact]
     public void LoadNeedsTheQualifiedStoreHostAndWslc310OrLater()
     {
-        // Today the table has one row: Load passed on x64 with one Windows build and one SDK.
-        var row = Assert.Single(ImageLoadQualification.QualifiedHosts);
-        Assert.Equal((RuntimeArchitecture.X64, 26300), (row.Architecture, row.WindowsBuild));
+        var row = ImageLoadQualification.QualifiedHosts.Single(host => host.Architecture == RuntimeArchitecture.X64);
         var cell = new RuntimeCapabilityContext("3.1.0.0", "3.1.0", row.SdkVersion, row.WindowsBuild,
             HostArchitecture.Map(Architecture.X64, Architecture.X64), RuntimeChannel.Store);
         Assert.True(ImageLoadQualification.IsQualified(cell with { InstalledRuntimeVersion = null }, false));
@@ -630,12 +628,18 @@ public sealed class ImageLoadTests
         foreach (var runtime in accepted)
             Assert.True(ImageLoadQualification.IsQualified(
                 cell with { ClientVersion = client, InstalledRuntimeVersion = runtime }, true), $"{client} {runtime}");
+        foreach (var other in new[]
+        {
+            cell with { Architecture = HostArchitecture.Map(Architecture.Arm64, Architecture.Arm64) },
+            cell with { Architecture = HostArchitecture.Map(Architecture.Arm64, Architecture.X64) },
+            cell with { WindowsBuild = 26200 }, cell with { WindowsBuild = 26300 }, cell with { WindowsBuild = 28000 }
+        })
+            Assert.True(ImageLoadQualification.IsQualified(other, true), other.ToString());
         foreach (var unsupported in new[]
         {
-            cell with { Architecture = HostArchitecture.Map(Architecture.Arm64, Architecture.X64) },
-            cell with { Architecture = RuntimeArchitecture.Unknown }, cell with { Architecture = RuntimeArchitecture.Arm64 },
+            cell with { Architecture = RuntimeArchitecture.Unknown },
             cell with { Channel = RuntimeChannel.Unknown }, cell with { WindowsBuild = null },
-            cell with { WindowsBuild = 26200 }, cell with { WindowsBuild = 26301 }, cell with { WindowsBuild = 28000 },
+            cell with { WindowsBuild = 26099 }, cell with { WindowsBuild = 22631 },
             cell with { SdkPackageVersion = "4.0.0" }, cell with { SdkPackageVersion = null },
             cell with { Channel = RuntimeChannel.Direct }
         })
@@ -668,8 +672,8 @@ public sealed class ImageLoadTests
 
         Assert.Equal($"Loading saved images is off until it is qualified with WSLc SDK {WslcSdk.PackageVersion}.",
             ImageLoadQualification.UnavailableReason(store with { SdkPackageVersion = "4.0.0" }));
-        Assert.Contains("requires Store on native x64",
-            ImageLoadQualification.UnavailableReason(store with { WindowsBuild = 26200 }), StringComparison.Ordinal);
+        Assert.Contains("requires Store on x64 or ARM64",
+            ImageLoadQualification.UnavailableReason(store with { WindowsBuild = 26099 }), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -686,7 +690,10 @@ public sealed class ImageLoadTests
         Assert.Equal(!proven, section.Contains("is turned off in this version of PodWin", StringComparison.Ordinal));
         Assert.Equal(proven, section.Contains("**Load archive…** is available in the Microsoft Store app",
             StringComparison.Ordinal));
-        Assert.Contains("native x64 PCs with Windows 11 build 26300", section, StringComparison.Ordinal);
+        Assert.Contains("on x64 and Arm64 PCs, from Windows 11 build 26100 on", section, StringComparison.Ordinal);
+        // The guide says where Load was really tested, and claims no more.
+        Assert.Contains("Load archive was tested on an x64 PC with build 26300", guide, StringComparison.Ordinal);
+        Assert.Contains("They had not been tested when this version was released.", guide, StringComparison.Ordinal);
     }
 
     [Fact]
