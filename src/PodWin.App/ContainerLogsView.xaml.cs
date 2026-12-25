@@ -193,8 +193,13 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
 
     private void NativeSmokeRefreshTimer_Tick(object? sender, object? args)
     {
-        nativeSmokeTimerRunning = true;
-        nativeSmokeTimerTicks++;
+        // WinUI queues each tick, and Stop doesn't take back one that is already queued. Such a tick arrives after the timer
+        // stopped and is no sign that it runs.
+        if (refreshTimer.IsEnabled)
+        {
+            nativeSmokeTimerRunning = true;
+            nativeSmokeTimerTicks++;
+        }
         RefreshOutput();
         PublishNativeSmokeTimerStatus();
     }

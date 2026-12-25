@@ -240,7 +240,10 @@ public sealed partial class NativeSmokeRuntimeTests
 
         Assert.Contains("refreshTimer.Tick += NativeSmokeRefreshTimer_Tick;", logs,
             StringComparison.Ordinal);
-        Assert.Contains("nativeSmokeTimerTicks++;", logs, StringComparison.Ordinal);
+        // A tick that WinUI had queued before Stop arrives after it. Only a tick of a timer that runs may count.
+        Assert.Matches(
+            @"void NativeSmokeRefreshTimer_Tick\([^)]*\)\s*\{\s*(?://[^\n]*\s*)*if \(refreshTimer\.IsEnabled\)\s*\{\s*" +
+            @"nativeSmokeTimerRunning = true;\s*nativeSmokeTimerTicks\+\+;\s*\}", logs);
         Assert.Contains(
             "LogTimerTicks={nativeSmokeTimerTicks};LogTimerRunning={nativeSmokeTimerRunning}",
             logs, StringComparison.Ordinal);
