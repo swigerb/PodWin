@@ -171,8 +171,8 @@ public sealed class NativeSandboxOwner : ISandboxSessionOwner, ISandboxEgressOwn
               EgressShutdownReason.SandboxStopped)??Task.CompletedTask;
             try
             {
-                try{c.Stop(SandboxNativeSignal.Kill,StopTimeout);}catch(Exception)when(!c.IsRunning){}
-                if(c.IsRunning)throw new IOException("The sandbox container could not be confirmed stopped.");
+                try{c.Stop(SandboxNativeSignal.Kill,StopTimeout);}catch(Exception)when(c.HasEnded){}
+                if(!c.HasEnded)throw new IOException("The sandbox container could not be confirmed stopped.");
             }
             finally{await teardown.ConfigureAwait(false);}
         }, CancellationToken.None);

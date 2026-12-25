@@ -3053,8 +3053,8 @@
   <data name="AgentSandboxesRefreshFailed" xml:space="preserve">
     <value>レジストリを更新できませんでした (0x{0:X8})。前回取得したスナップショットを表示しています。</value>
   </data>
-  <data name="AgentSandboxesStopRequested" xml:space="preserve">
-    <value>アプリが所有するワークロードのうち、指定されたものだけの停止を要求しました。ディスクの削除は要求していません。</value>
+  <data name="AgentSandboxesStopConfirmed" xml:space="preserve">
+    <value>サンドボックスは停止しました。データはこの PC に残ります。</value>
   </data>
   <data name="AgentSandboxesStopCanceled" xml:space="preserve">
     <value>停止操作はキャンセルされました。停止したかどうかは不明な場合があります。レジストリの表示を更新して状態を確認してください。</value>

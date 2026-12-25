@@ -377,6 +377,26 @@ public class NativeSandboxOwnerTests
         await Assert.ThrowsAsync<IOException>(() => owner.KillAsync("c1", CancellationToken.None));
     }
 
+    // "Not running" is no proof. WSLc has an answer for "I can't tell", and an emergency stop may not take that for a stop.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task KillThrowsWhenWslcCannotTellWhetherTheContainerEnded(bool stopFails)
+    {
+        var container = new FakeContainer();
+        container.OnStop = () =>
+        {
+            container.IsRunning = false;
+            container.StateIsUnknown = true;
+            if (stopFails)
+                throw new IOException("The stop failed.");
+        };
+        var owner = new NativeSandboxOwner(new FakeSession { NextContainer = container });
+        await owner.CreateContainerAsync(Config(), CancellationToken.None);
+
+        await Assert.ThrowsAsync<IOException>(() => owner.KillAsync("c1", CancellationToken.None));
+    }
+
     [Fact]
     public async Task KillToleratesAStopFailureWhenAlreadyStopped()
     {
@@ -657,6 +677,18 @@ public class NativeSandboxOwnerTests
                 return isRunning;
             }
             set => isRunning = value;
+        }
+
+        /// <summary>WSLc can answer neither that the container runs nor that it ended.</summary>
+        public bool StateIsUnknown { get; set; }
+
+        public bool HasEnded
+        {
+            get
+            {
+                BeforeCall?.Invoke();
+                return !isRunning && !StateIsUnknown;
+            }
         }
 
         public Action? OnStart { get; set; }

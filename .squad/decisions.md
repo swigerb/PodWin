@@ -1133,7 +1133,7 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Tables.** Every list with columns has a strong line under its heading and a thin line under each row, and a column name stands exactly over its column. `docs/fluent-presentation.rst` has the rule, and `XamlSharedStyleContractTests` holds every table to it.
 - **What real WSLc showed, and no stand-in could.** Each of these is fixed and has a test that fails with the old code:
   1. Copying **into** a container was cut off, or reported success with nothing copied. `wslc container cp -` asks for the length of its input, and a pipe answers only with what waits in it. PodWin now gives it a private temporary file.
-  2. **Kill Switch** failed with `RPC_E_WRONG_THREAD` and the sandbox kept running. SDK objects answer only the kind of thread that created them, even for the ID of a container.
+  2. **Kill Switch** failed with `RPC_E_WRONG_THREAD` and the sandbox kept running. SDK objects answer only the kind of thread that created them, even for the ID of a container. After a stop the card then said "Stopping…" for good, because PodWin waited for the end of the whole session, and WSLc reports none. The state now follows what WSLc says about the container.
   3. After a VHD volume was created, PodWin refused to open its own session, because WSLc keeps a `volumes` folder that PodWin didn't know.
   4. PostgreSQL and other databases from the starter list ended at once, because their data folder was shared read-only.
   5. While WSLc loaded an archive, the status still said that the copy was being checked.
@@ -1141,6 +1141,7 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
   7. In the session events and in Resource usage, a long ID or name pushed columns away from their names.
   8. Closing the session events canceled a read, and PodWin took that for a failure of its session. Networks, resource usage, new volumes and copying were off until **Check state**. A read that its caller cancels no longer changes what PodWin knows about the session; a read that fails or runs into its limit still does.
 - **Two promotions.** #353 brought 2.0.0 to `main` as `fa977cf2` on 2026-12-24, before this check. A second pull request brings what the check found. The tag `v2.0.0` goes on the merge of the second one.
+- **A stop is proven by the container, not by the session.** A kill returns only after WSLc said that the container ended (`Exited` or `Deleted`); "not running" is not enough. The card, the trial and `list_sandboxes` then say "Stopped". The test runtime does the same.
 - **Lesson.** A fake that takes a pipe, an object or a folder the way PodWin expects can't find these. Before a release, each action that changes something runs once with real WSLc.
 - **Arm64.** The owner runs the Arm64 checks on his Surface Laptop with Scout after the release. The results go to #351. Until then 2.0.0 claims no check on Arm64.
 - **Evidence boundary.** One x64 PC, Windows 11 build 26300, WSL 3.1.0, a test build of the release code registered in developer mode, not the package that the Store signs.

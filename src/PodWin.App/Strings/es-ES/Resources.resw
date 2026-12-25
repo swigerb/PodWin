@@ -3054,8 +3054,8 @@ No se creará, iniciará, detendrá ni eliminará ningún contenedor. Si un paso
   <data name="AgentSandboxesRefreshFailed" xml:space="preserve">
     <value>No se pudo actualizar el registro (0x{0:X8}). Se muestra la última instantánea conocida.</value>
   </data>
-  <data name="AgentSandboxesStopRequested" xml:space="preserve">
-    <value>Detención solicitada para la carga de trabajo propia exacta. No se solicitó la eliminación del disco.</value>
+  <data name="AgentSandboxesStopConfirmed" xml:space="preserve">
+    <value>El espacio aislado se detuvo. Sus datos permanecen en este PC.</value>
   </data>
   <data name="AgentSandboxesStopCanceled" xml:space="preserve">
     <value>Detención cancelada; es posible que el resultado sea incierto. Actualice el registro observado.</value>

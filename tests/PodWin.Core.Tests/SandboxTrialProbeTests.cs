@@ -208,6 +208,7 @@ public sealed class SandboxTrialProbeTests
         public List<ImmutableArray<string>> Calls { get; } = [];
         public string Id => "missing-program";
         public bool IsRunning => true;
+        public bool HasEnded => false;
 
         public ISandboxNativeProcess CreateProcess(ImmutableArray<string> argv)
         {

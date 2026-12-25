@@ -3018,8 +3018,8 @@ Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt 
   <data name="AgentSandboxesRefreshFailed" xml:space="preserve">
     <value>Aktualisieren der Registrierung fehlgeschlagen (0x{0:X8}). Der zuletzt bekannte Snapshot wird angezeigt.</value>
   </data>
-  <data name="AgentSandboxesStopRequested" xml:space="preserve">
-    <value>Beenden für die genaue eigene Workload angefordert. Es wurde kein Löschen des Datenträgers angefordert.</value>
+  <data name="AgentSandboxesStopConfirmed" xml:space="preserve">
+    <value>Die Sandbox wurde gestoppt. Ihre Daten bleiben auf diesem PC.</value>
   </data>
   <data name="AgentSandboxesStopCanceled" xml:space="preserve">
     <value>Stopp abgesagt; das Ergebnis kann unsicher sein. Aktualisieren Sie das beobachtete Register.</value>

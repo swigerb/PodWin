@@ -302,7 +302,7 @@
                                             <Button x:Uid="AgentSandboxKill" Command="{x:Bind KillCommand}"
                                                     Style="{StaticResource PodWinStopOnlyButtonStyle}"
                                                     Loading="KillButton_Loading"
-                                                    IsEnabled="{x:Bind local:AgentSandboxesPage.CanKillSandbox(IsStopPending, KillCommand.IsRunning), Mode=OneWay}"
+                                                    IsEnabled="{x:Bind local:AgentSandboxesPage.CanKillSandbox(IsKillOff, KillCommand.IsRunning), Mode=OneWay}"
                                                     AutomationProperties.Name="{x:Bind KillName}"
                                                     AutomationProperties.HelpText="{x:Bind KillHelp, Mode=OneWay}"
                                                     ToolTipService.ToolTip="{x:Bind KillHelp, Mode=OneWay}"

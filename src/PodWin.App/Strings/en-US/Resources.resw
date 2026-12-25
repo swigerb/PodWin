@@ -1086,7 +1086,7 @@ No containers will be created, started, stopped, or removed. If a step fails, Po
   <data name="AgentSandboxesEmpty" xml:space="preserve"><value>No active app-owned sandboxes.</value></data>
   <data name="AgentSandboxesCached" xml:space="preserve"><value>Showing the cached app-owned registry.</value></data>
   <data name="AgentSandboxesRefreshFailed" xml:space="preserve"><value>Registry refresh failed (0x{0:X8}). Showing the last known snapshot.</value></data>
-  <data name="AgentSandboxesStopRequested" xml:space="preserve"><value>Stop requested for the exact owned workload. No disk deletion was requested.</value></data>
+  <data name="AgentSandboxesStopConfirmed" xml:space="preserve"><value>The sandbox stopped. Its data stays on this PC.</value></data>
   <data name="AgentSandboxesStopCanceled" xml:space="preserve"><value>Stop canceled; outcome may be uncertain. Refresh the observed registry.</value></data>
   <data name="AgentSandboxesStopFailed" xml:space="preserve"><value>PodWin couldn't stop this sandbox, and it may still be running. Select Kill Switch to try again. No disk deletion was requested.</value></data>
   <data name="AgentSandboxesListenerNotAuthorized" xml:space="preserve"><value>Listener enablement was not authorized.</value></data>

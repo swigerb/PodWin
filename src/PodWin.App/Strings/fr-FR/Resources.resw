@@ -3054,8 +3054,8 @@ Aucun conteneur ne sera créé, démarré, arrêté ou supprimé. Si une étape 
   <data name="AgentSandboxesRefreshFailed" xml:space="preserve">
     <value>Échec de l'actualisation du registre (0x{0:X8}). Affichage du dernier instantané connu.</value>
   </data>
-  <data name="AgentSandboxesStopRequested" xml:space="preserve">
-    <value>Arrêt demandé pour la charge de travail exacte appartenant à PodWin. Aucune suppression de disque n'a été demandée.</value>
+  <data name="AgentSandboxesStopConfirmed" xml:space="preserve">
+    <value>Le bac à sable s'est arrêté. Ses données restent sur ce PC.</value>
   </data>
   <data name="AgentSandboxesStopCanceled" xml:space="preserve">
     <value>Arrêt annulé ; l'issue peut être incertaine. Actualisez le registre observé.</value>

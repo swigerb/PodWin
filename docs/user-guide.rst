@@ -593,7 +593,7 @@ using columns. The name, ID, and row menu stay in view. Select the arrow at the 
 to see its other fields.
 
 .. figure:: images/synthetic/images-light.png
-   :alt: PodWin title bar reading "WSLc container manager"; Images page in light theme with Filter images…, Sort: Repository (A-Z), Dangling only (untagged), an About image usage counts button, Refresh, Remove unused images…, Pull image…, Snapshot · 6 images, and six rows (alpine, nginx, postgres, python, redis, and ubuntu), each with its tag, short image ID, Not reported creation time, size, and how many containers use it.
+   :alt: PodWin title bar reading "WSLc container manager"; Images page in light theme with Filter images…, Sort: Repository (A-Z), Dangling only (untagged), an About image usage counts button, Refresh, Remove unused images…, Pull image…, Load archive…, Snapshot · 6 images, and six rows (alpine, nginx, postgres, python, redis, and ubuntu), each with its tag, short image ID, Not reported creation time, size, and how many containers use it.
    :width: 100%
 
 The caption above the list reports the snapshot, for example **Snapshot · 3 images**. When
@@ -998,10 +998,9 @@ Choose **Run trial** to confirm. **Cancel** creates nothing and runs nothing.
 
 The result dialog shows the observed exit code and the bounded standard output and
 standard error. Output that reaches a limit is marked truncated. A command that runs past
-its timeout is reported as timed out. **Stop sandbox** reports either that a stop was
-requested but not yet confirmed, or that the stop was confirmed. WSLc 3.1.0 doesn't tell
-PodWin that a stopped sandbox has ended, so there the stop stays requested and
-**Stop sandbox** stays available.
+its timeout is reported as timed out. **Stop sandbox** ends the container. When WSLc reports
+that it ended, the result says that the stop was confirmed. If a stop was requested and WSLc
+doesn't confirm it, the result shows an error, and you can choose **Stop sandbox** again.
 
 Stopping the sandbox, or reaching its lifetime, does not delete retained sandbox storage.
 Cleaning it up needs its own separate consent. Every trial pulls the image again into a new
@@ -1762,10 +1761,10 @@ dialogs and this guide give each one the same short tag:
 * **Remove retained data**: Deletes files for good. It is a separate action for you only, with its
   own confirmation.
 
-* After you use Kill Switch, the row shows **Stopping** and Kill Switch is off for that row. PodWin
-  never infers a stopped state from a stop request. If PodWin can't confirm the stop, it says that
-  it couldn't stop the sandbox and that the sandbox may still be running. Kill Switch is then on
-  again, so that you can try once more.
+* After you use Kill Switch, the row shows **Stopping** until WSLc confirms that the container ended,
+  and then **Stopped**. Kill Switch is off for that row. If PodWin can't confirm the stop, it says
+  that it couldn't stop the sandbox and that the sandbox may still be running. Kill Switch is then
+  on again, so that you can try once more.
 
 After confirmation, **Create** pulls the requested image into a new private WSLc session and
 starts one container with networking disabled. Execute preserves the exact argv within the

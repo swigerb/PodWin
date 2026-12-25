@@ -336,7 +336,7 @@ public sealed partial class AgentSandboxesPage : Page
     };
     public static InfoBarSeverity ActionSeverity(bool hasError) =>
         hasError ? InfoBarSeverity.Error : InfoBarSeverity.Informational;
-    public static bool CanKillSandbox(bool isStopPending, bool isRunning) => !isRunning && !isStopPending;
+    public static bool CanKillSandbox(bool isKillOff, bool isRunning) => !isRunning && !isKillOff;
     public static Visibility ShowKillLabel(bool isStopPending) =>
         isStopPending ? Visibility.Collapsed : Visibility.Visible;
     public static Visibility ShowStoppingLabel(bool isStopPending) =>

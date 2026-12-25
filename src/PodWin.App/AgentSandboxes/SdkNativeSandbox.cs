@@ -91,6 +91,7 @@ internal sealed class SdkNativeContainer : ISandboxNativeContainer
 
     public string Id => container.Id;
     public bool IsRunning => container.State == ContainerState.Running;
+    public bool HasEnded => container.State is ContainerState.Exited or ContainerState.Deleted;
 
     public void Start() => container.Start();
 

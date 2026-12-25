@@ -740,7 +740,7 @@ public sealed class HumanSandboxTrialViewModelTests
         Assert.Empty(h.Confirmation.Proposals);
     }
 
-    // What a real PC does: the stop is requested and never confirmed, so the sandbox stays Stopping. The review of the next trial
+    // A stop that was requested and not confirmed leaves the sandbox Stopping. The review of the next trial
     // names that sandbox as the one that closes first, and nothing is let go of until the person confirms that review: declining
     // it leaves the sandbox where it is, and the next review names it again.
     [Fact]
@@ -748,6 +748,7 @@ public sealed class HumanSandboxTrialViewModelTests
     {
         var memory = new HumanSandboxTrialMemory();
         var first = Harness.Create(memory);
+        first.Manager.KillState = SandboxState.Stopping;
         first.Vm.SelectedImage = Image();
         await first.Vm.RunAsync(CancellationToken.None);
         await first.Vm.StopAsync(CancellationToken.None);
@@ -2034,8 +2035,8 @@ public sealed class HumanSandboxTrialViewModelTests
         public Exception? KillError { get; set; }
         public AgentSandboxConsent? Authorizer { get; set; }
         public ExecResult ExecutionResult { get; set; } = new(0, "NAME=PodWin", "", false);
-        // A stop on WSLc 3.1.0 leaves the sandbox Stopping: the session never reports that it ended before PodWin closes.
-        public SandboxState KillState { get; set; } = SandboxState.Stopping;
+        // Like the manager: a kill returns only with the proof that the container ended.
+        public SandboxState KillState { get; set; } = SandboxState.Stopped;
         public bool DropKillResult { get; set; }
 
         public Task<SandboxInstance> CreateAsync(SandboxConfig config, CancellationToken token)

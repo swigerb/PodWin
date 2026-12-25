@@ -136,9 +136,9 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
             await using var lease = authorization;
             if (!ReferenceEquals(humanSandbox, target))
                 throw new SandboxNotFoundException(id);
-            // As on a real PC with WSLc 3.1.0: the stop is signaled, but the session never reports that it ended, so the
-            // registry keeps the sandbox as Stopping and nothing here proves it stopped.
-            humanSandbox = target with { State = SandboxState.Stopping };
+            // As on a real PC: a kill returns only after WSLc said that the container ended, so the sandbox is stopped. It still
+            // holds the one slot.
+            humanSandbox = target with { State = SandboxState.Stopped };
             return;
         }
         await runtime.StopAgentSandboxAsync(id, token);

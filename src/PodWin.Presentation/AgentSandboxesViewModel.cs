@@ -379,7 +379,7 @@ public sealed partial class AgentSandboxesViewModel(
         try
         {
             await consent.KillFromUserActionAsync(manager, sandboxId, token);
-            SetLastAction(strings.GetString("AgentSandboxesStopRequested"));
+            SetLastAction(strings.GetString("AgentSandboxesStopConfirmed"));
         }
         catch (Exception ex)
         {

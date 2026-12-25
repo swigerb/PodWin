@@ -143,8 +143,8 @@ public sealed class SandboxLifecycleIntegrationTests
             await row.KillCommand.ExecuteAsync(null).WaitAsync(stop.Token);
             Assert.Equal(prompts, h.Dialogs.Operations.Count); // The click, not a second dialog, is the authority.
             Assert.Equal([row.ContainerId], h.Scopes.Owner.Kills);
-            Assert.Equal("Stopping", Assert.Single(h.View.Items).State);
-            Assert.NotEqual("Destroyed", Assert.Single(h.View.Items).State);
+            Assert.Equal("Stopped", Assert.Single(h.View.Items).State);
+            Assert.Equal(LocalizationTests.English.GetString("AgentSandboxesStopConfirmed"), h.View.LastAction);
             Assert.True((await executing).IsError);
             await h.View.KillAsync(row.Id, stop.Token);
             Assert.Single(h.Scopes.Owner.Kills);
@@ -186,8 +186,10 @@ public sealed class SandboxLifecycleIntegrationTests
         Assert.Same(row, Assert.Single(h.View.Items));
         Assert.Equal("Stopping", row.State);
         Assert.False(row.IsStopPending);
+        Assert.False(row.IsKillOff);
         Assert.Contains("PodWin doesn't ask you to confirm.", row.KillHelp, StringComparison.Ordinal);
         Assert.Contains(nameof(row.IsStopPending), changed);
+        Assert.Contains(nameof(row.IsKillOff), changed);
         Assert.Contains(nameof(row.KillHelp), changed);
 
         h.Scopes.Owner.KillFailure = null;
@@ -195,9 +197,11 @@ public sealed class SandboxLifecycleIntegrationTests
 
         Assert.Equal([row.ContainerId, row.ContainerId], h.Scopes.Owner.Kills);
         Assert.False(h.View.HasLastActionError);
-        Assert.True(row.IsStopPending);
+        Assert.Equal("Stopped", row.State);
+        Assert.True(row.IsKillOff);
+        Assert.False(row.IsStopPending);
 
-        // WSLc took this stop, so a third click asks for nothing.
+        // The sandbox stopped, so a third click asks for nothing.
         await row.KillCommand.ExecuteAsync(null);
         Assert.Equal(2, h.Scopes.Owner.Kills.Count);
     }
@@ -265,7 +269,7 @@ public sealed class SandboxLifecycleIntegrationTests
             Assert.Equal([instance.ContainerId], h.Scopes.Owner.Kills);
             Assert.Empty(replacement.Kills);
             Assert.Empty(replacement.Deletes);
-            Assert.Equal("Stopping", row.State);
+            Assert.Equal("Stopped", row.State);
             Assert.True(h.Manager.IsExecuting(instance.Id));
             Assert.False(executing.IsCompleted);
             Assert.False(h.Scopes.StorageDisposed);

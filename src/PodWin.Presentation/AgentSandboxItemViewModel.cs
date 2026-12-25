@@ -208,6 +208,7 @@ public sealed partial class AgentSandboxItemViewModel : ObservableObject
     public bool HasContainerId => ContainerId.Length > 0;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsStopPending))]
+    [NotifyPropertyChangedFor(nameof(IsKillOff))]
     [NotifyPropertyChangedFor(nameof(KillHelp))]
     public partial string State { get; private set; } = "";
 
@@ -217,12 +218,17 @@ public sealed partial class AgentSandboxItemViewModel : ObservableObject
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsStopPending))]
+    [NotifyPropertyChangedFor(nameof(IsKillOff))]
     [NotifyPropertyChangedFor(nameof(KillHelp))]
     public partial bool StopFailed { get; internal set; }
 
-    /// <summary>A stop was requested, and nothing says that it failed. Kill Switch is off and says Stopping… only then.</summary>
+    /// <summary>A stop was requested, and nothing says that it failed. Kill Switch says Stopping… only then.</summary>
     public bool IsStopPending =>
         !StopFailed && string.Equals(State, SandboxState.Stopping.ToString(), StringComparison.Ordinal);
+
+    /// <summary>Kill Switch has nothing to do: a stop is pending, or the sandbox stopped.</summary>
+    public bool IsKillOff =>
+        IsStopPending || string.Equals(State, SandboxState.Stopped.ToString(), StringComparison.Ordinal);
     [ObservableProperty]
     public partial string StateText { get; private set; } = "";
     [ObservableProperty]
@@ -274,7 +280,7 @@ public sealed partial class AgentSandboxItemViewModel : ObservableObject
     // The tag is the one visible sentence about what Kill Switch does; the help text repeats it so that it is read with the action.
     public string KillTag => parent.Strings.GetString("AgentSandboxKillTag");
     public string KillHelp => string.Format(CultureInfo.CurrentCulture, parent.Strings.GetString(
-        IsStopPending ? "AgentSandboxKillRetryHelp" : "AgentSandboxKillHelp"), KillTag);
+        IsKillOff ? "AgentSandboxKillRetryHelp" : "AgentSandboxKillHelp"), KillTag);
     public string KillProgressName => parent.Strings.GetString("AgentSandboxKillProgressName");
     public string IdName => string.Format(CultureInfo.CurrentCulture, parent.Strings.GetString("AgentSandboxIdName"), IdText);
     public string ContainerIdName =>
