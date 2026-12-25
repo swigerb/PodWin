@@ -10,7 +10,7 @@ namespace PodWin.Core.Shells;
 public static class ShellQualification
 {
     // One row per architecture that the owner has proven: x64 and ARM64 are separate gates. Add a row only with the
-    // owner's result for that architecture. A row for the Direct channel never exists, because 2.0.0 is Store only. For a
+    // owner's result for that architecture. A row for the Direct channel never exists, because PodWin is Store only. For a
     // check on a real PC the owner changes this one line in a local build, which is never committed or shipped; the steps are
     // in docs\development.rst, "Turning Open shell on for a check on a real PC".
     private static readonly RuntimeArchitecture[] provenArchitectures = [];

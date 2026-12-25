@@ -11,7 +11,7 @@ namespace PodWin.Core.Tests;
 public sealed class VersionPinContractTests
 {
     // Update to the version being replaced whenever the release version is bumped.
-    private const string previous = "1.6.0";
+    private const string previous = "2.0.0";
 
     [Fact]
     public void CurrentVersionLocationsStayPinnedToDirectoryBuildProps()
@@ -65,6 +65,14 @@ public sealed class VersionPinContractTests
     // previous version must be committed, or the scan fails.
     private const string versionWithoutRecordedImport = "1.6.0";
 
+    // That version was released on GitHub only, and the next one took its place before the Store got it. So the Store files keep
+    // the notes of the version before it, it has no import, and the notes of the next version and the runbook name it.
+    private const string versionNeverInTheStore = "2.0.0";
+
+    // These hold the version of the Squad CLI, which can be the same as one of PodWin.
+    private static readonly HashSet<string> filesWithTheVersionOfAnotherProduct =
+        new(StringComparer.OrdinalIgnoreCase) { ".mcp.json", ".github/agents/squad.agent.md" };
+
     // Each entry is keyed by file and a line regex (never a line number) and states how many
     // lines it must match, so a removed or added allowlisted line is itself a failure. A file that
     // records an owner action (an import into Partner Center) may be absent only where its entry says so.
@@ -75,6 +83,7 @@ public sealed class VersionPinContractTests
         allowed.MayBeAbsent && !fileExists ? 0 : allowed.Count;
 
     private const string behaviorReason = "a comment on how the previous release behaved, where the code keeps that behavior";
+    private const string previousNotesReason = "previous-release heading and notes";
 
     private static Allowed[] BuildAllowlist(string previousVersion)
     {
@@ -85,41 +94,42 @@ public sealed class VersionPinContractTests
         var jaReleasePattern = $@"^(## Previous release notes \({escaped}\)|PodWin {escaped})";
         var historicalNotesTest = $@"Read\(""release-notes"", ""{escaped}\.md""\)";
         var withoutImport = previousVersion == versionWithoutRecordedImport;
+        var inTheStore = previousVersion != versionNeverInTheStore;
+        var previousNotesCount = inTheStore ? 2 : 0;
         // The comments of those rows name the version whose behavior the code keeps, so the scan finds them only while that
         // version is the previous one.
         var behaviorCount = withoutImport ? 1 : 0;
 
         return
         [
-            new("docs/distribution/store-listing.md", releasePattern, 2,
-                "previous-release heading and notes"),
-            new("store-submission/de-DE.md", releasePattern, 2,
-                "previous-release heading and notes"),
-            new("store-submission/en-US.md", releasePattern, 2,
-                "previous-release heading and notes"),
-            new("store-submission/es-ES.md", releasePattern, 2,
-                "previous-release heading and notes"),
-            new("store-submission/fr-FR.md", releasePattern, 2,
-                "previous-release heading and notes"),
-            new("store-submission/ja-JP.md", jaReleasePattern, 2,
-                "previous-release heading and notes"),
+            new("docs/distribution/store-listing.md", releasePattern, previousNotesCount, previousNotesReason),
+            new("store-submission/de-DE.md", releasePattern, previousNotesCount, previousNotesReason),
+            new("store-submission/en-US.md", releasePattern, previousNotesCount, previousNotesReason),
+            new("store-submission/es-ES.md", releasePattern, previousNotesCount, previousNotesReason),
+            new("store-submission/fr-FR.md", releasePattern, previousNotesCount, previousNotesReason),
+            new("store-submission/ja-JP.md", jaReleasePattern, previousNotesCount, previousNotesReason),
             new("tools/Test-InstallLifecycleEvidenceGate.ps1", fixturePattern, 2,
                 "upgrade-from fixtures that model the previous release"),
             new("tests/PodWin.Core.Tests/VersionPinContractTests.cs",
-                @"^\s*private const string (previous|versionWithoutRecordedImport) = ", withoutImport ? 2 : 1,
+                @"^\s*private const string (previous|versionWithoutRecordedImport|versionNeverInTheStore) = ",
+                1 + (withoutImport ? 1 : 0) + (inTheStore ? 0 : 1),
                 "the version constants of this test"),
             new("docs/distribution/store-submission-runbook.rst",
                 $@"The {escaped} listing import was never recorded", withoutImport ? 1 : 0,
                 "the update checklist names the one import that was never recorded"),
+            new("docs/distribution/store-submission-runbook.rst", $@"{escaped} never went to the Store", inTheStore ? 0 : 1,
+                "the update checklist names the version that the Store never got"),
             new($"release-notes/{previousVersion}.md", escaped, 2,
                 "published previous release notes"),
+            new("release-notes/2.0.1.md", escaped, inTheStore ? 0 : 2,
+                "the notes of the version that took the place of the one that the Store never got"),
             new($"store-submission/listing-imports/{previousVersion}/" +
                 $"PodWin-{previousVersion}-listing-en-us-import.csv",
-                escaped, 1, "the exact previous listing import", MayBeAbsent: withoutImport),
+                escaped, 1, "the exact previous listing import", MayBeAbsent: withoutImport || !inTheStore),
             new("tests/PodWin.Core.Tests/ReleaseWorkflowContractTests.cs", escaped, 2,
                 "the historical curated-release-note fixture"),
-            new("tests/PodWin.Core.Tests/DocsContractTests.cs", historicalNotesTest, 2,
-                "the tests of the previous release notes"),
+            new("tests/PodWin.Core.Tests/DocsContractTests.cs", historicalNotesTest, withoutImport ? 2 : 0,
+                "the tests of the notes of one release"),
             new("src/PodWin.App/AgentSandboxes/AgentMcpController.cs",
                 $@"saved hosts are read as {escaped} read them", behaviorCount, behaviorReason),
             new("src/PodWin.App/AppServices.cs", $@"journey sees both the {escaped} layout", behaviorCount, behaviorReason),
@@ -168,6 +178,8 @@ public sealed class VersionPinContractTests
         foreach (var path in EnumerateTextFiles(root))
         {
             var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
+            if (filesWithTheVersionOfAnotherProduct.Contains(relative))
+                continue;
             string[] lines;
             try
             {
@@ -375,7 +387,7 @@ public sealed class VersionPinContractTests
 
     [Theory]
     [InlineData("1.5.0")]
-    [InlineData("2.0.0")]
+    [InlineData("2.0.1")]
     [InlineData("2.1.0")]
     public void AMissingListingImportOfAnyOtherPreviousVersionIsNotExcused(string previousVersion)
     {
@@ -384,6 +396,21 @@ public sealed class VersionPinContractTests
         Assert.DoesNotContain(allowlist, entry => entry.MayBeAbsent);
         var recorded = Assert.Single(allowlist, entry => entry.File.Contains("listing-imports", StringComparison.Ordinal));
         Assert.Equal(recorded.Count, ExpectedCount(recorded, fileExists: false));
+    }
+
+    [Fact]
+    public void TheVersionThatTheStoreNeverGotNeedsNoImportAndNoPreviousNotesAndEveryOtherDoes()
+    {
+        var allowlist = BuildAllowlist(versionNeverInTheStore);
+        var imported = Assert.Single(allowlist, entry => entry.File.Contains("listing-imports", StringComparison.Ordinal));
+        Assert.Equal(0, ExpectedCount(imported, fileExists: false));
+
+        foreach (var (rows, expected) in new[] { (allowlist, 0), (BuildAllowlist("9.8.7"), 2) })
+        {
+            var notes = rows.Where(entry => entry.Reason == previousNotesReason).ToArray();
+            Assert.Equal(6, notes.Length);
+            Assert.All(notes, entry => Assert.Equal(expected, entry.Count));
+        }
     }
 
     private static string WhatsNew(string text, string heading, string file)

@@ -15,7 +15,7 @@ posts comments or touches WSL.
 
 Press **O** to open File Explorer. For a published release, the standalone
 launcher always opens **its own folder**, for example
-``C:\PodWinRelease\2.0.0``. Open ``START-HERE.txt`` there. Rerunning the
+``C:\PodWinRelease\2.0.1``. Open ``START-HERE.txt`` there. Rerunning the
 check updates that guide without resetting checklists or screenshots.
 Any other key closes the window.
 
@@ -37,11 +37,11 @@ Use the tracked ``tools\Check-StoreRelease.cmd`` and
 newer checker with a previously published release, keep the clean ``main``
 checkout at the tagged commit in a folder named ``PodWin``. From the
 repository containing the updated tools, copy the pair **beside**, not
-inside, that folder. For example, for an existing 2.0.0 release checkout:
+inside, that folder. For example, for an existing 2.0.1 release checkout:
 
 .. code-block:: powershell
 
-   $folder = 'C:\PodWinRelease\2.0.0'
+   $folder = 'C:\PodWinRelease\2.0.1'
    git -C "$folder\PodWin" status --short --branch
    git -C "$folder\PodWin" rev-parse HEAD
    # Check the branch, clean status and exact release commit before copying.
@@ -157,7 +157,7 @@ repository root, set the output folder to the one beside
 
 .. code-block:: powershell
 
-   $images = 'C:\PodWinRelease\2.0.0\Screenshots'
+   $images = 'C:\PodWinRelease\2.0.1\Screenshots'
    dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -p:PodWinChannel=Store -r win-x64 -o artifacts\native-smoke
    if ($LASTEXITCODE) { throw 'NativeSmoke publish failed.' }
    foreach ($language in 'en-US','de-DE','es-ES','fr-FR','ja-JP') {
@@ -169,9 +169,8 @@ repository root, set the output folder to the one beside
 Start with an empty ``Screenshots`` folder, or old captions stay. Each capture
 copies ``store-submission\screenshot-captions\<locale>.txt``
 to ``Screenshots\<locale>\CAPTIONS.txt`` unless it already exists. The tool refuses
-a picture that has a black edge, that shows a feature that 2.0.0 ships off (Add
-tag, Open shell, Compact, or approved destinations), or that shows test text. Load
-archive may show, because the pictures show an x64 PC where it is on. The tool names
+a picture that has a black edge, that shows a feature that ships off (Add tag, Open
+shell, Compact, or approved destinations), or that shows test text. The tool names
 a refused picture at the end and keeps the others. Review
 the six PNGs and captions per language for accuracy, legibility, and privacy.
 Keep each numbered filename on its own line followed by one caption of

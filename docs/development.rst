@@ -751,7 +751,7 @@ Each Release publish explicitly targets its runtime (``win-x64`` or
 fails unless every ``Resources.resw`` key for each approved locale is present
 with its exact value and no unapproved language candidate exists. The
 ``PodWinApprovedLocales`` property in ``src\PodWin.App\PodWin.App.csproj`` is
-the release gate; 2.0.0 ships en-US, de-DE, es-ES, fr-FR, and ja-JP. On x64,
+the release gate; 2.0.1 ships en-US, de-DE, es-ES, fr-FR, and ja-JP. On x64,
 ``tools\Test-PriResourcesGate.ps1`` proves the check rejects changed, extra,
 removed, unapproved-locale, and corrupt input. This does not replace native
 ARM64 or clean-machine release acceptance.
@@ -830,7 +830,7 @@ Create unsigned local preview packages::
 
     .\tools\Package-Direct.ps1 -AllowUnsignedPreview
 
-The script defaults to product version ``2.0.0`` and accepts ``-Version`` for a
+The script defaults to product version ``2.0.1`` and accepts ``-Version`` for a
 different reviewed preview. The release workflow instead derives its version
 from the owner-created tag. The script refuses to reuse an existing publish
 folder. Generated outputs live under artifacts and are excluded from Git. Do
@@ -2406,7 +2406,7 @@ The owner makes it for the PC under test:
 #. In ``src\PodWin.Core\Shells\ShellQualification.cs``, change the one line
    ``provenArchitectures = [];`` to the architecture of that PC, for example
    ``provenArchitectures = [RuntimeArchitecture.X64];`` (or ``Arm64``). Only the Store channel
-   qualifies, because 2.0.0 is Store only.
+   qualifies, because PodWin is Store only.
 #. Build the unsigned Store package for the architecture of that PC, as *Build an unsigned
    package* above describes (``-p:PodWinChannel=Store`` with ``-r win-x64`` or ``-r win-arm64``).
    Windows refuses an unsigned package that is given to ``Add-AppxPackage -Path``, so install it

@@ -495,7 +495,7 @@ function Get-OffFeatureLabels {
     $script:offFeatureLabels
 }
 
-# No picture may show what the Store app of 2.0.0 does not have, or what only a test says. The elements on screen are read just
+# No picture may show what the Store app does not have, or what only a test says. The elements on screen are read just
 # before a picture is taken: the window, and the popups of the process, which are windows of their own.
 function Assert-NothingForbiddenOnScreen([string] $Picture) {
     $labels = Get-OffFeatureLabels
@@ -536,7 +536,7 @@ function Assert-NothingForbiddenOnScreen([string] $Picture) {
         }
     }
     if ($hits.Count -gt 0) {
-        throw "$Picture shows what 2.0.0 does not have or what only a test says: $(($hits | Select-Object -Unique) -join '; ')"
+        throw "$Picture shows what the Store app does not have or what only a test says: $(($hits | Select-Object -Unique) -join '; ')"
     }
 }
 

@@ -39,7 +39,7 @@ only together with ``StoreManifestAssetContractTests``,
      - ``PodWin``
    * - Version
      - Numeric prefix of ``<Version>`` in ``Directory.Build.props`` plus a
-       Revision of ``0`` (``2.0.0.0`` for product version ``2.0.0``). The Store requires
+       Revision of ``0`` (``2.0.1.0`` for product version ``2.0.1``). The Store requires
        Revision 0, and every update needs a higher version.
    * - Target device family
      - ``Windows.Desktop``, with ``MinVersion`` ``10.0.26100.0`` and
@@ -221,7 +221,7 @@ Steps 1-3 below are the alternative for **text only**.
 
    .. code-block:: powershell
 
-      $version = '2.0.0'
+      $version = '2.0.1'
       & .\tools\New-StoreListingImport.ps1 `
           -ExportPath <downloaded-export.csv> `
           -SubmissionDirectory .\store-submission `
@@ -314,13 +314,13 @@ tied to its commit by the release run's recorded SHA-256 values
 (``SHA256SUMS``) and the same-run WACK evidence, not by rebuilding.
 
 Both ``tools\Test-StorePayload.ps1`` and ``tools\New-StoreUpload.ps1`` pin
-the product identity version to ``2.0.0.0``. The
-``$identity.Version -cne '2.0.0.0'`` guard is in both scripts.
+the product identity version to ``2.0.1.0``. The
+``$identity.Version -cne '2.0.1.0'`` guard is in both scripts.
 
-The complete 2.0.0.0 pin set is:
+The complete 2.0.1.0 pin set is:
 
-* ``Directory.Build.props`` — ``<Version>2.0.0``
-* ``src\PodWin.App\Package.appxmanifest`` — ``Identity/Version="2.0.0.0"``
+* ``Directory.Build.props`` — ``<Version>2.0.1``
+* ``src\PodWin.App\Package.appxmanifest`` — ``Identity/Version="2.0.1.0"``
 * ``tools\Test-StorePayload.ps1``
 * ``tools\New-StoreUpload.ps1``
 * ``tools\Test-StoreStaging.ps1``
@@ -335,7 +335,7 @@ Change every pin together. For every update:
 * bump ``<Version>`` in ``Directory.Build.props``;
 * set ``Identity/Version`` to the matching ``Major.Minor.Build.0`` value in
   ``src\PodWin.App\Package.appxmanifest``;
-* replace both ``2.0.0.0`` script pins together;
+* replace both ``2.0.1.0`` script pins together;
 * update the test fixtures, assertions, and
   ``docs\distribution\store-listing.md`` field map;
 * change the places outside the pin list that ``VersionPinContractTests``
@@ -348,8 +348,8 @@ Change every pin together. For every update:
 * set the previous-version constant in
   ``tests\PodWin.Core.Tests\VersionPinContractTests.cs`` to the version being
   replaced, then move the previous-release notes and fixtures it allowlists to
-  that version. The 1.6.0 listing import was never recorded; only its row may
-  be absent.
+  that version. The 1.6.0 listing import was never recorded, and
+  2.0.0 never went to the Store; only their rows may be absent.
 * refresh every entry in the ``whatsNewHashes`` SHA-256 table in ``tests\PodWin.Core.Tests\VersionPinContractTests.cs``;
 * rerun ``release.yml`` and its ``wack`` job, then stage the manual upload of
   the release asset.
