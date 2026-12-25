@@ -104,6 +104,7 @@ public sealed class WslcCopyProcess(string executable, TimeSpan? exitTimeout = n
         finally
         {
             await StopAsync(process, exit, errorText, discard).ConfigureAwait(false);
+            await CloseOutputsAsync(process).ConfigureAwait(false);
             if (input is not null)
                 ReportPositionOnceMore(input);
         }

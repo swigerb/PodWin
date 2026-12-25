@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Runtime;
+using System.Runtime.Versioning;
 using PodWin.Core;
+using PodWin.Core.ContainerCopy;
 
 namespace PodWin.Core.Tests;
 
@@ -10,6 +12,7 @@ namespace PodWin.Core.Tests;
 /// of this process, so no other test may run next to them.
 /// </summary>
 [Collection("Memory")]
+[SupportedOSPlatform("windows")]
 public sealed class ProcessStreamHandleTests
 {
     private const int runs = 40;
@@ -23,6 +26,7 @@ public sealed class ProcessStreamHandleTests
     [InlineData("command")]
     [InlineData("JSON stream")]
     [InlineData("log")]
+    [InlineData("copy")]
     public async Task AFinishedProcessLeavesNoStreamOpen(string reader)
     {
         await ReadAsync(reader); // Loads the code and starts the threads that all later runs share.
@@ -75,6 +79,10 @@ public sealed class ProcessStreamHandleTests
                 await foreach (var _ in new WslcContainerLogSource(commandPrompt, session, "id", new(), printNothing)
                     .ReadAsync(CancellationToken.None))
                     Assert.Fail("The command printed something.");
+                break;
+            case "copy":
+                var copied = await new WslcCopyProcess(commandPrompt).RunAsync(printNothing, new(), CancellationToken.None);
+                Assert.Equal(0, copied.ExitCode);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(reader));
