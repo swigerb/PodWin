@@ -219,11 +219,17 @@ function Get-RealizedEventRowNames {
 # together. A scroll through UI Automation gives the focus to the first row, and WinUI brings that row back into view a moment
 # later: the check at the end of the list then read its start (hosted run 51539311766, and in the VM). A list that still takes in
 # events moves its view once more after the key, so whoever waits for a row at an end presses it again with each look.
+# The list has the focus for a moment before the key, as with a person. When both came in the same instant, WinUI gave the focus to
+# the last event and then showed the first ones again, and more keys did not change that (hosted ARM64 run 51757901961; in the VM
+# 4 of 20 tries under load, and none of 80 with the focus first).
 function Move-EventsList([ValidateSet('Start', 'End')] [string] $To) {
     Initialize-KeyboardInput
     $list = Wait-ForUi { By-Id 'SessionEventsList' } 'the session event list'
-    $list.SetFocus()
-    Assert-FocusWithin 'SessionEventsList' "the session event list before it goes to its $To"
+    if (-not (Test-ContainerRunFocusWithin 'SessionEventsList')) {
+        $list.SetFocus()
+        Assert-FocusWithin 'SessionEventsList' "the session event list before it goes to its $To"
+        Start-Sleep -Milliseconds 500
+    }
     Send-Chord ([uint16[]] @()) ([uint16] $(if ($To -eq 'End') { 0x23 } else { 0x24 }))
 }
 
