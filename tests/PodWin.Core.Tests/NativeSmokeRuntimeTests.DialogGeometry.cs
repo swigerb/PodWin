@@ -665,6 +665,8 @@ public sealed partial class NativeSmokeRuntimeTests
                 "Find-PodWinPickerItem",
                 "Get-PodWinToolTipText",
                 "Find-PodWinToolTip",
+                "Test-UiFocusRefused",
+                "Show-ButtonThatTakesFocus",
                 "Invoke-Button"
             ],
             """

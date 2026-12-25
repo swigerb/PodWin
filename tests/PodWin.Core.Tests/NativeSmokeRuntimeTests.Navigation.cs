@@ -56,6 +56,70 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.All(deletes, delete => Assert.Contains(delete.Value, ownedSession, StringComparison.Ordinal));
     }
 
+    // -ContainerDetails typed a name into the filter and pressed the button of the row at once. On a hosted PC the list showed
+    // its rows again in between, the button that was found first could not take the focus any more, and the journey failed.
+    [Fact]
+    public async Task InvokeButtonLooksAgainWhenTheAppReplacedTheButtonAndFailsForOneThatNeverTakesTheFocus()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Invoke-Button", "Show-ButtonThatTakesFocus", "Show-Element", "Test-UiFocusRefused", "Test-UiElementUnavailable"],
+            """
+            $SessionFlyoutControlIds = @()
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                for ($probe = 0; $probe -lt 6; $probe++) { $result = & $Condition; if ($result) { return $result } }
+                throw "Timed out waiting for $Description."
+            }
+            function Wait-ForStableBounds([scriptblock] $Find, [string] $Description) { & $Find }
+            function New-Button([string] $Name, [System.Exception] $Refusal) {
+                $button = [pscustomobject]@{ Name = $Name; Refusal = $Refusal; Current = [pscustomobject]@{
+                    IsEnabled = $true; ControlType = [System.Windows.Automation.ControlType]::Button } }
+                $button | Add-Member ScriptMethod GetSupportedPatterns { @() }
+                $button | Add-Member ScriptMethod SetFocus { $script:asked += $this.Name; if ($this.Refusal) { throw $this.Refusal } }
+                $button | Add-Member ScriptMethod GetCurrentPattern {
+                    param($Pattern)
+                    $press = [pscustomobject]@{ Name = $this.Name }
+                    $press | Add-Member ScriptMethod Invoke { $script:pressed += $this.Name }
+                    $press
+                }
+                $button
+            }
+            # The lookups find these buttons one after the other, and the last one from then on.
+            function By-Id([string] $Id) {
+                $index = [Math]::Min($script:lookups, $script:found.Count - 1)
+                $script:lookups++
+                $script:found[$index]
+            }
+            function Try-Press([string] $Case, [object[]] $Found) {
+                $script:found = $Found; $script:lookups = 0; $script:asked = @(); $script:pressed = @()
+                try { Invoke-Button $Case; $outcome = 'pressed' } catch { $outcome = $_.Exception.GetBaseException().Message }
+                "$Case=$outcome;asked=$($script:asked -join ',');pressed=$($script:pressed -join ',')"
+            }
+            $refused = [InvalidOperationException]::new('Target element cannot receive focus.')
+            $gone = [System.Windows.Automation.ElementNotAvailableException]::new('The element is gone.')
+            $broken = [UnauthorizedAccessException]::new('Access is denied.')
+
+            Try-Press 'steady' @((New-Button 'a' $null))
+            Try-Press 'replaced' @((New-Button 'old' $refused), (New-Button 'old' $refused), (New-Button 'new' $null))
+            Try-Press 'gone' @((New-Button 'old' $gone), (New-Button 'old' $gone), (New-Button 'new' $null))
+            Try-Press 'never' @((New-Button 'stuck' $refused))
+            Try-Press 'broken' @((New-Button 'locked' $broken))
+            """);
+
+        Assert.True(run.ExitCode == 0, run.Error);
+        Assert.Equal(
+            [
+                "steady=pressed;asked=a;pressed=a",
+                "replaced=pressed;asked=old,new;pressed=new",
+                "gone=pressed;asked=old,new;pressed=new",
+                // A button that never takes the focus fails, and so does any other fault, at once. Neither is pressed.
+                "never=Timed out waiting for never taking the focus.;asked=stuck,stuck,stuck,stuck,stuck,stuck;pressed=",
+                "broken=Access is denied.;asked=locked;pressed="
+            ],
+            run.Output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        Assert.Contains("FocusRefused; Id=never; Reason=Target element cannot receive focus.", run.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Id=replaced", run.Error, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void NavigationSelectionsWaitAfterThemeSwitchAndDialogReRealization()
     {
