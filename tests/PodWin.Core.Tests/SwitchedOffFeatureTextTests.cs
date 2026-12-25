@@ -113,8 +113,9 @@ public sealed class SwitchedOffFeatureTextTests
 
     // The capture tool refuses a picture that shows the app's own text for a feature that ships off, and it keeps that list by
     // hand. So a feature that the table holds off is added to the tool too, and one that goes on is taken out of it: otherwise the
-    // tool takes a picture of a feature that the release does not have, or refuses a picture of one that it has. The trial is
-    // left out on purpose: it is wrong on one type of PC only (SameLine), and every picture is taken on x64, where it is on.
+    // tool takes a picture of a feature that the release does not have, or refuses a picture of one that it has. Two rows are
+    // left out on purpose, because every picture shows an x64 PC, where they are on: the trial, which is wrong on one type of PC
+    // only (SameLine), and a feature that is on for one kind of PC (LimitNote).
     [Fact]
     public void TheCaptureToolRefusesTheTextOfEveryFeatureThatTheTableHoldsOffForEveryPc()
     {
@@ -128,7 +129,7 @@ public sealed class SwitchedOffFeatureTextTests
 
         string[] inTheTable =
         [
-            .. rows.Where(row => row.SameLine is null && !row.IsOn()).SelectMany(row => row.Labels)
+            .. rows.Where(row => row.SameLine is null && row.LimitNote is null && !row.IsOn()).SelectMany(row => row.Labels)
         ];
 
         Assert.True(
@@ -136,6 +137,7 @@ public sealed class SwitchedOffFeatureTextTests
             "The labels of the features that ship off differ between the table of this class and $offFeatureLabelKeys in " +
             $@"tools\Capture-SyntheticScreenshots.ps1. Table: {string.Join(", ", inTheTable)}. Tool: {string.Join(", ", inTheTool)}.");
         Assert.Equal(["Sandbox trial on Arm64"], rows.Where(row => row.SameLine is not null).Select(row => row.Feature));
+        Assert.Equal(["Load archive"], rows.Where(row => row.LimitNote is not null).Select(row => row.Feature));
     }
 
     // Load archive is on for one kind of PC. The notes name exactly that kind, in one line, and nothing else offers it.
