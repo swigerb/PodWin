@@ -1020,6 +1020,11 @@ public sealed class PrivateSessionStorageTests
                     "Delete")] =
                     (1, "The receiver is the PodWin native container seam, not the filesystem."),
                 [CallKey(
+                    "src/PodWin.Core/RegistryLookup/RegistryDescription.cs",
+                    "words = mark.Replace(words, stays);",
+                    "Replace")] =
+                    (1, "The receiver is a regular expression over the text of a registry."),
+                [CallKey(
                     "src/PodWin.Presentation/UserGuideDocument.cs",
                     @"var lines = source.Replace(""\r\n"", ""\n"", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');",
                     "Replace")] =

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Net;
 using System.Text.RegularExpressions;
 
@@ -13,18 +14,18 @@ internal static partial class RegistryDescription
     // Enough for the title and the first sentence behind a header of badges.
     private const int maximumInputRunes = 8_000;
 
+    // What a README holds besides its words, and what stays of it. The order counts: a badge is a picture inside a link.
+    private static readonly ImmutableArray<(Regex Mark, string Stays)> marks =
+        [(HtmlTag(), " "), (Picture(), " "), (Link(), "$1"), (LineMark(), ""), (Emphasis(), ""), (Escape(), "$1")];
+
     public static string? ToLine(string? text, int maximumRunes)
     {
         if (string.IsNullOrWhiteSpace(text))
             return null;
         var words = RegistryQuery.Truncate(text, maximumInputRunes);
-        words = HtmlTag().Replace(words, " ");
-        words = Picture().Replace(words, " ");
-        words = Link().Replace(words, "$1");
-        words = LineMark().Replace(words, "");
-        words = words.Replace("**", "", StringComparison.Ordinal).Replace("`", "", StringComparison.Ordinal);
-        words = Escape().Replace(words, "$1");
-        words = WhiteSpace().Replace(WebUtility.HtmlDecode(words), " ").Trim();
+        foreach (var (mark, stays) in marks)
+            words = mark.Replace(words, stays);
+        words = string.Join(' ', WebUtility.HtmlDecode(words).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         if (words.Length == 0)
             return null;
         var line = RegistryQuery.Truncate(words, maximumRunes);
@@ -50,10 +51,10 @@ internal static partial class RegistryDescription
     [GeneratedRegex(@"^[ \t]*(?:(?:\#{1,6}|>|[-*+])[ \t]+|[-=*_]{3,}[ \t]*\r?$)", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex LineMark();
 
+    [GeneratedRegex(@"\*\*|`", RegexOptions.CultureInvariant)]
+    private static partial Regex Emphasis();
+
     // \* and the like: the mark is meant as it stands.
     [GeneratedRegex(@"\\([!-/:-@\[-`{-~])", RegexOptions.CultureInvariant)]
     private static partial Regex Escape();
-
-    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
-    private static partial Regex WhiteSpace();
 }

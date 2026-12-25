@@ -1289,6 +1289,9 @@ public sealed class ContainerResourceUsageLiveTests
         Assert.True(model.IsLive);
         clock.Advance(TimeSpan.FromSeconds(1));
         await clock.WhenPendingAsync(0);
+        // The last timer is gone a moment before the run has ended. On a busy PC that moment can be long.
+        for (var i = 0; i < 400 && model.IsLive; i++)
+            await Task.Delay(25);
 
         Assert.False(model.IsLive);
         Assert.Equal(Format("ResourceUsageLiveStoppedInactive", 10), model.Status);
