@@ -25,7 +25,7 @@ public enum ResultFit
 /// <remarks>
 /// <para>
 /// <b>What the page shows of an open result.</b> A result is the next step, so the page shows it as its room allows. This
-/// is the one place that says how (decided for 2.0.0, measured at 200% text; the tests and the smoke harness refer to it).
+/// is the one place that says how (decided for 2.0, measured at 200% text; the tests and the smoke harness refer to it).
 /// </para>
 /// <list type="bullet">
 /// <item>At the default window (1200 x 800, a page 465 DIP high) the button row that made the result and the whole result

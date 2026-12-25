@@ -1157,6 +1157,21 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Why.** The test VM runs one journey at a time and would need most of a day for each release candidate. It is still used for journeys that fail and for changes that depend on the display scale or on Windows 11.
 - **No UX audit by routine.** The owner said on 2026-12-23: "We should NOT be doing a UX audit EVERY time, but only when requested." An audit with screenshots of the whole app runs only when he asks for it.
 
+### 2026-12-25: Load archive and Try in sandbox are on for x64 and Arm64 from Windows build 26100 on
+
+**By:** Owner (Brian Swiger), recorded by the Copilot session working on 2.0.1
+**Status:** Accepted
+
+- **Owner decision (verbatim).** "If it is supported on older Windows builds and ARM64, enable it." On builds 26100 and 26200: "We won't be able to test, but if the specifications of those builds are supported for what we require with PodWin, enable and allow those versions to run and function with PodWin and WSLc." And: "I have manually tested on ARM64, so we can enable all features there."
+- **What the specifications say.** All of this is from Microsoft, for WSLc 3.1.0:
+  - The README of the NuGet package `Microsoft.WSL.Containers` says "Supported platforms: x64 and ARM64". The package has a native library for both.
+  - In the public source of WSL (tag `3.1.0`), the highest Windows build that the container code asks for is 26100, in `HcsVirtualMachineBackend.cpp` and `WSLCVirtualMachineHost.cpp`. It treats 26200 and 26300 like 26100. The package of WSL itself names 26100 as the newest tested build.
+  - `WSLCSession::LoadImage` hands the archive to the engine and looks at no build and no processor. Microsoft's load tests don't skip ARM64. Only two container tests do (kernel messages and page reporting), and PodWin uses neither. That is no proof of a test there: the public test pipeline of 3.1.0 runs on x64 only.
+- **What changes.** `ImageLoadQualification` has a row for x64 and one for Arm64, both from build 26100 on, and a newer Windows build no longer turns Load off. `HumanSandboxTrialPcs` gets an Arm64 row from build 26100 on. Everything else was on for these PCs already. This replaces the two sentences on where Load archive is on in the entry "2.0.0 is checked with real WSLc" of 2026-12-24.
+- **Not tested when this was decided.** Load passed on a real x64 PC with build 26300, and the trial on x64 PCs with builds 26100, 26200 and 26300. The owner's Arm64 test could not cover either of them, because 2.0.0 keeps both off there. His Scout run on the Surface Laptop is their first check on Arm64 (#351). Nobody has a PC with build 26100 or 26200 for Load. The guide says so, and no Store text claims a test. The guide and About now also name Run, Start and Restart among the actions that were tested by hand on an Arm64 PC. That comes from the owner's report of 2026-12-21 on 1.6.0 (#317).
+- **Still off on every PC.** Add tag, Open shell, compacting a disk and approved destinations have never passed on a real PC, x64 included. This decision doesn't change them.
+- **Version.** This ships as 2.0.1. 2.0.0 is published on GitHub, and a published version doesn't change. The Microsoft Store never got 2.0.0, so it goes from 1.6.0 to 2.0.1. The tag and the release of 2.0.1 stay with the owner.
+
 ## Governance
 
 - All meaningful changes require team consensus

@@ -198,9 +198,21 @@ public sealed partial class NativeSmokeRuntimeTests
             }
             $script:elements = @{}
             $script:scrollCalls = 0
+            # A page that was just resized can leave the tree for a moment: the status row is missing in that many looks.
+            $script:looksWithoutStatusRow = 0
             function By-Id([string] $Id) {
+                if ($Id -eq 'SnapshotText' -and $script:looksWithoutStatusRow -gt 0) {
+                    $script:looksWithoutStatusRow--
+                    return $null
+                }
                 if ($script:elements.ContainsKey($Id)) { return $script:elements[$Id] }
                 $null
+            }
+            function Wait-ForUiOptional([scriptblock] $Condition, [int] $Milliseconds) {
+                for ($look = 0; $look -lt 4; $look++) {
+                    $found = & $Condition
+                    if ($found) { return $found }
+                }
             }
             function Element([string] $Id, [bool] $Visible, [double] $Left, [double] $Top,
                 [double] $Width, [double] $Height) {
@@ -221,6 +233,9 @@ public sealed partial class NativeSmokeRuntimeTests
             $script:elements['SessionStatusButton'] =
                 Element 'SessionStatusButton' $true 10 90 80 10
             $script:elements['ShellActionNotices'] = $null
+            $script:looksWithoutStatusRow = 4
+            $layoutFailure = try { $null = Measure-PageLayout 'Environment' 'EnvironmentPageReady'; '' } catch { "$_" }
+            $script:looksWithoutStatusRow = 2
             $null = Measure-PageLayout 'Environment' 'EnvironmentPageReady'
 
             $script:elements.Remove('EnvironmentPageReady')
@@ -295,6 +310,7 @@ public sealed partial class NativeSmokeRuntimeTests
                 BlankRejected = $blankRejected
                 SupportCardSource = $supportCard.Current.AutomationId
                 SentinelRejected = $sentinelRejected
+                LayoutFailure = $layoutFailure
             } | ConvertTo-Json -Compress
             """);
 
@@ -312,6 +328,9 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal("RuntimeUnavailableActions", document.RootElement.GetProperty("SupportCardSource").GetString());
         Assert.True(document.RootElement.GetProperty("SentinelRejected").GetBoolean());
         Assert.Contains("VisiblePageContentFailed", run.Error, StringComparison.Ordinal);
+        // A status row that comes back within the wait passes. One that stays away fails with its name.
+        Assert.Equal("Environment layout controls are missing: SnapshotText.",
+            document.RootElement.GetProperty("LayoutFailure").GetString());
     }
 
     [Fact]

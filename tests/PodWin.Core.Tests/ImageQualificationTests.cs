@@ -4,8 +4,8 @@ public sealed class ImageQualificationTests
 {
     private static readonly QualifiedHost[] table =
     [
-        new(RuntimeArchitecture.X64, 26300, "1.0.0"),
-        new(RuntimeArchitecture.Arm64, 26400, "2.0.0")
+        new(RuntimeArchitecture.X64, 26300, "7.0.0"),
+        new(RuntimeArchitecture.Arm64, 26400, "8.0.0")
     ];
 
     private static RuntimeCapabilityContext Context(
@@ -14,18 +14,23 @@ public sealed class ImageQualificationTests
         new(wslc, wslc, sdk, build, architecture, channel);
 
     [Theory]
-    [InlineData(RuntimeArchitecture.X64, 26300, "1.0.0", true)]
-    [InlineData(RuntimeArchitecture.Arm64, 26400, "2.0.0", true)]
-    // Every part is in a row, and the combination is not.
-    [InlineData(RuntimeArchitecture.X64, 26400, "1.0.0", false)]
-    [InlineData(RuntimeArchitecture.X64, 26300, "2.0.0", false)]
-    [InlineData(RuntimeArchitecture.Arm64, 26300, "2.0.0", false)]
-    [InlineData(RuntimeArchitecture.Arm64, 26400, "1.0.0", false)]
-    [InlineData(RuntimeArchitecture.Unknown, 26300, "1.0.0", false)]
-    [InlineData(RuntimeArchitecture.X64, null, "1.0.0", false)]
+    [InlineData(RuntimeArchitecture.X64, 26300, "7.0.0", true)]
+    [InlineData(RuntimeArchitecture.X64, 26301, "7.0.0", true)]
+    [InlineData(RuntimeArchitecture.X64, 28000, "7.0.0", true)]
+    [InlineData(RuntimeArchitecture.Arm64, 26400, "8.0.0", true)]
+    [InlineData(RuntimeArchitecture.Arm64, 28000, "8.0.0", true)]
+    // An older build of Windows, or a part that only the row of the other type of PC has.
+    [InlineData(RuntimeArchitecture.X64, 26299, "7.0.0", false)]
+    [InlineData(RuntimeArchitecture.X64, 26300, "8.0.0", false)]
+    [InlineData(RuntimeArchitecture.Arm64, 26300, "8.0.0", false)]
+    [InlineData(RuntimeArchitecture.Arm64, 26399, "8.0.0", false)]
+    [InlineData(RuntimeArchitecture.Arm64, 26400, "7.0.0", false)]
+    [InlineData(RuntimeArchitecture.Unknown, 26300, "7.0.0", false)]
+    [InlineData(RuntimeArchitecture.X64, null, "7.0.0", false)]
     [InlineData(RuntimeArchitecture.X64, 26300, null, false)]
-    [InlineData(RuntimeArchitecture.X64, 26300, "1.0.1", false)]
-    public void APcIsQualifiedOnlyWhenItIsExactlyOneRow(RuntimeArchitecture architecture, int? build, string? sdk, bool expected)
+    [InlineData(RuntimeArchitecture.X64, 26300, "7.0.1", false)]
+    public void APcIsQualifiedFromTheBuildOfItsOwnRowOnWithTheSdkOfThatRow(
+        RuntimeArchitecture architecture, int? build, string? sdk, bool expected)
     {
         Assert.Equal(expected,
             ImageLoadQualification.WhyHostIsNotQualified(RuntimeChannel.Store, architecture, build, sdk, table) ==
@@ -36,18 +41,20 @@ public sealed class ImageQualificationTests
     [Fact]
     public void LoadNamesTheFirstThingThatKeepsItOff()
     {
-        Assert.Equal(ImageLoadUnavailableReason.None, Why(RuntimeArchitecture.X64, 26300, "1.0.0"));
-        Assert.Equal(ImageLoadUnavailableReason.NotTheStoreApp, Why(RuntimeArchitecture.X64, 26300, "1.0.0", RuntimeChannel.Direct));
+        Assert.Equal(ImageLoadUnavailableReason.None, Why(RuntimeArchitecture.X64, 26300, "7.0.0"));
+        Assert.Equal(ImageLoadUnavailableReason.NotTheStoreApp, Why(RuntimeArchitecture.X64, 26300, "7.0.0", RuntimeChannel.Direct));
         // The channel counts first, then the type of PC, then the build, then the SDK.
         Assert.Equal(ImageLoadUnavailableReason.NotTheStoreApp, Why(RuntimeArchitecture.Unknown, 1, "9.9.9", RuntimeChannel.Direct));
-        Assert.Equal(ImageLoadUnavailableReason.PcTypeNotQualified, Why(RuntimeArchitecture.Unknown, 26300, "1.0.0"));
-        Assert.Equal(ImageLoadUnavailableReason.WindowsBuildNotQualified, Why(RuntimeArchitecture.X64, 26400, "1.0.0"));
-        Assert.Equal(ImageLoadUnavailableReason.WindowsBuildNotQualified, Why(RuntimeArchitecture.X64, null, "1.0.0"));
-        Assert.Equal(ImageLoadUnavailableReason.NotYetProvenWithThisSdk, Why(RuntimeArchitecture.X64, 26300, "2.0.0"));
+        Assert.Equal(ImageLoadUnavailableReason.PcTypeNotQualified, Why(RuntimeArchitecture.Unknown, 26300, "7.0.0"));
+        Assert.Equal(ImageLoadUnavailableReason.WindowsBuildNotQualified, Why(RuntimeArchitecture.X64, 26299, "7.0.0"));
+        Assert.Equal(ImageLoadUnavailableReason.WindowsBuildNotQualified, Why(RuntimeArchitecture.X64, null, "7.0.0"));
+        // A build that is new enough for x64 can still be too old for the row of ARM64.
+        Assert.Equal(ImageLoadUnavailableReason.WindowsBuildNotQualified, Why(RuntimeArchitecture.Arm64, 26300, "8.0.0"));
+        Assert.Equal(ImageLoadUnavailableReason.NotYetProvenWithThisSdk, Why(RuntimeArchitecture.X64, 26300, "8.0.0"));
         Assert.Equal(ImageLoadUnavailableReason.NotYetProvenWithThisSdk, Why(RuntimeArchitecture.X64, 26300, null));
         // A PC that is a row is on only with a WSLc that is new enough.
-        Assert.Equal(ImageLoadUnavailableReason.WslcTooOld, Why(RuntimeArchitecture.X64, 26300, "1.0.0", wslc: "3.0.9"));
-        Assert.Equal(ImageLoadUnavailableReason.None, Why(RuntimeArchitecture.X64, 26300, "1.0.0", wslc: "4.2.0"));
+        Assert.Equal(ImageLoadUnavailableReason.WslcTooOld, Why(RuntimeArchitecture.X64, 26300, "7.0.0", wslc: "3.0.9"));
+        Assert.Equal(ImageLoadUnavailableReason.None, Why(RuntimeArchitecture.X64, 26300, "7.0.0", wslc: "4.2.0"));
     }
 
     private static ImageLoadUnavailableReason Why(
@@ -56,20 +63,31 @@ public sealed class ImageQualificationTests
         ImageLoadQualification.WhyUnavailable(Context(architecture, build, sdk, channel, wslc), true, table);
 
     [Fact]
-    public void TodaysTableHasOneRowSoLoadIsOnForOneKindOfPcWithTheSdkThatWasChecked()
+    public void LoadIsOnForX64AndArm64FromWindowsBuild26100OnWithTheSdkThatWasChecked()
     {
-        // The row records where Load passed on a real host. Load is off with any other SDK, newer ones too, and the row before
-        // this one (3.0.3) went away with the SDK that it was for.
-        var row = Assert.Single(ImageLoadQualification.QualifiedHosts);
-        Assert.Equal(new QualifiedHost(RuntimeArchitecture.X64, 26300, "3.1.0"), row);
-        Assert.True(ImageLoadQualification.IsHostQualified(RuntimeChannel.Store, RuntimeArchitecture.X64, 26300, "3.1.0"));
-        Assert.False(ImageLoadQualification.IsHostQualified(RuntimeChannel.Store, RuntimeArchitecture.X64, 26300, "3.0.3"));
-        Assert.False(ImageLoadQualification.IsHostQualified(RuntimeChannel.Store, RuntimeArchitecture.X64, 26300, "3.1.1"));
-        Assert.False(ImageLoadQualification.IsHostQualified(RuntimeChannel.Store, RuntimeArchitecture.X64, 26200, "3.1.0"));
-        Assert.False(ImageLoadQualification.IsHostQualified(RuntimeChannel.Direct, RuntimeArchitecture.X64, 26300, "3.1.0"));
-        Assert.False(ImageLoadQualification.IsHostQualified(RuntimeChannel.Store, RuntimeArchitecture.Arm64, 26300, "3.1.0"));
+        Assert.Equal(
+            [
+                new QualifiedHost(RuntimeArchitecture.X64, 26100, "3.1.0"),
+                new QualifiedHost(RuntimeArchitecture.Arm64, 26100, "3.1.0")
+            ],
+            ImageLoadQualification.QualifiedHosts);
+        foreach (var architecture in new[] { RuntimeArchitecture.X64, RuntimeArchitecture.Arm64 })
+        {
+            foreach (var build in new[] { 26100, 26200, 26300, 28000, 28100 })
+                Assert.True(On(architecture, build, "3.1.0"), $"{architecture} {build}");
+            foreach (var build in new int?[] { null, 22621, 26099 })
+                Assert.False(On(architecture, build, "3.1.0"), $"{architecture} {build}");
+            // Load is off with any other SDK, newer ones too, and in the direct build.
+            Assert.False(On(architecture, 26300, "3.0.3"));
+            Assert.False(On(architecture, 26300, "3.1.1"));
+            Assert.False(On(architecture, 26300, "3.1.0", RuntimeChannel.Direct));
+        }
+        Assert.False(On(RuntimeArchitecture.Unknown, 26300, "3.1.0"));
         Assert.True(ImageLoadQualification.IsProvenWith("3.1.0"));
         Assert.False(ImageLoadQualification.IsProvenWith("3.0.3"));
+
+        static bool On(RuntimeArchitecture architecture, int? build, string sdk, RuntimeChannel channel = RuntimeChannel.Store) =>
+            ImageLoadQualification.IsHostQualified(channel, architecture, build, sdk);
     }
 
     [Fact]
@@ -81,10 +99,13 @@ public sealed class ImageQualificationTests
             ImageLoadQualification.UnavailableReason(store));
         foreach (var other in new[]
         {
-            Context(RuntimeArchitecture.Arm64, 26300, "3.1.0"), Context(RuntimeArchitecture.X64, 26200, "3.1.0"),
+            Context(RuntimeArchitecture.Unknown, 26300, "3.1.0"), Context(RuntimeArchitecture.X64, 26099, "3.1.0"),
             Context(RuntimeArchitecture.X64, 26300, "3.1.0", RuntimeChannel.Direct), Context(RuntimeArchitecture.X64, 26300, "3.1.0", wslc: "3.0.9")
         })
-            Assert.Contains("requires Store on native x64", ImageLoadQualification.UnavailableReason(other), StringComparison.Ordinal);
+            Assert.Equal(
+                "Loading saved images requires Store on x64 or ARM64, Windows build 26100 or later and WSLc client and runtime " +
+                "3.1.0 or later.",
+                ImageLoadQualification.UnavailableReason(other));
     }
 
     [Fact]

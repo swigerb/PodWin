@@ -461,8 +461,9 @@ Current limitations
 * Live App and sidecar qualification is not complete.
 * Native isolation is not complete.
 * Native ARM64 hands-on verification covers one device only (build 28000, WSLc 3.1.0;
-  container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and
-  Agent Sandbox). The human sandbox trial stays x64-only.
+  image pull and removal, Run, Start, Stop, Restart, Delete, inspect, logs, resource usage,
+  session events and Agent Sandbox). The human sandbox trial is on there too, without a
+  recorded check on an ARM64 PC.
 * Network allowlisting beyond deny-all and token metering aren't available yet.
   Compacting a disk is off until it has been proven on a real PC, and only the
   **Storage** card can do it.

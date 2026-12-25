@@ -46,21 +46,21 @@ public static class RuntimeCapabilities
     private static readonly Version minimumWslcVersion = new(3, 0, 3, 0);
     private static readonly Version streamAndSdkBuildMinimumVersion = new(3, 0, 5, 0);
     private static readonly Version newestTestedWslcVersion = new(3, 1, 0, 0);
-    private const int firstSdkWindowsBuild = 26100;
-    internal const int ImageLoadWindowsBuild = 26300;
+    internal const int FirstWslcWindowsBuild = 26100;
     private static readonly HashSet<int> reviewedWslc305WindowsBuilds =
         new HashSet<int> { 26100, 26200, 26300, 28000 };
     private static readonly HashSet<int> wslc305OnlySdkWindowsBuilds =
         new HashSet<int> { 26100, 26200 };
-    // The PCs on which the human sandbox trial passed on a real host. A row is a type of PC and a build of Windows. The oldest row
-    // of a type is the floor: a build that is not older than it is allowed too, as a newer WSLc version is, also between two
-    // rows. ARM64 has no row, so the trial stays off there for every build until the owner records a result on an ARM64 PC.
-    // That row is the one change that turns it on.
+    // Where the human sandbox trial is on. A row is a type of PC and a build of Windows. The oldest row of a type is the floor: a
+    // build that is not older than it is allowed too, as a newer WSLc version is, also between two rows. The x64 rows passed on a
+    // real host. The owner turned the trial on for ARM64 on 2026-12-25 (.squad/decisions.md): the WSLc SDK supports ARM64, agent
+    // sandboxes passed there, and WSLc treats every build from 26100 on alike.
     private static readonly QualifiedPc[] humanSandboxTrialPcs =
     [
         new(RuntimeArchitecture.X64, 26100),
         new(RuntimeArchitecture.X64, 26200),
-        new(RuntimeArchitecture.X64, 26300)
+        new(RuntimeArchitecture.X64, 26300),
+        new(RuntimeArchitecture.Arm64, 26100)
     ];
 
     public static bool IsReviewedClientVersion(string? version) =>
@@ -204,7 +204,7 @@ public static class RuntimeCapabilities
         List<RuntimeHostUnavailableReason> reasons = [];
         if (context.WindowsBuild is not >= 22621)
             reasons.Add(RuntimeHostUnavailableReason.UnsupportedWindowsBuild);
-        else if (route == RuntimeRoute.SdkOwner && context.WindowsBuild < firstSdkWindowsBuild)
+        else if (route == RuntimeRoute.SdkOwner && context.WindowsBuild < FirstWslcWindowsBuild)
             reasons.Add(RuntimeHostUnavailableReason.UnreviewedSdkWindowsBuild);
         if (context.Architecture == RuntimeArchitecture.Unknown)
             reasons.Add(RuntimeHostUnavailableReason.UnsupportedArchitecture);
@@ -218,7 +218,7 @@ public static class RuntimeCapabilities
         RuntimeHostUnavailableReason.UnsupportedWindowsBuild =>
             "Windows 11 build 22621 or later is required; the OS build is missing or unsupported.",
         RuntimeHostUnavailableReason.UnreviewedSdkWindowsBuild =>
-            $"SDK execution requires Windows build {firstSdkWindowsBuild} or later; this OS build is older.",
+            $"SDK execution requires Windows build {FirstWslcWindowsBuild} or later; this OS build is older.",
         RuntimeHostUnavailableReason.UnsupportedArchitecture =>
             "The processor architecture could not be recognized.",
         RuntimeHostUnavailableReason.UnknownChannel =>
@@ -228,11 +228,11 @@ public static class RuntimeCapabilities
 
     /// <summary>Informational only; never a gate. True for a build at or above 26100 outside the reviewed set.</summary>
     public static bool IsNewerWindowsBuildThanTested(int? build) =>
-        build is int value && value >= firstSdkWindowsBuild && !reviewedWslc305WindowsBuilds.Contains(value);
+        build is int value && value >= FirstWslcWindowsBuild && !reviewedWslc305WindowsBuilds.Contains(value);
 
     /// <summary>
-    /// The kinds of PC on which the human sandbox trial passed on a real host. <see cref="QualifiedPcTable"/> decides whether
-    /// a PC is one of them.
+    /// The kinds of PC on which the human sandbox trial is on. <see cref="QualifiedPcTable"/> decides whether a PC is one of
+    /// them.
     /// </summary>
     public static IReadOnlyList<QualifiedPc> HumanSandboxTrialPcs => humanSandboxTrialPcs;
 

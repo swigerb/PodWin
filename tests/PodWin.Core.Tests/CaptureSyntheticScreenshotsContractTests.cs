@@ -50,7 +50,7 @@ public sealed class CaptureSyntheticScreenshotsContractTests
             "A picture is cropped to the visible frame, then checked for a black edge, and only then saved.");
     }
 
-    // The promotion review: no picture may show what the Store app of 2.0.0 does not have, or text that only a test says.
+    // The promotion review: no picture may show what the Store app does not have, or text that only a test says.
     [Fact]
     public void NoPictureIsTakenThatShowsAFeatureThatShipsOffOrTestText()
     {

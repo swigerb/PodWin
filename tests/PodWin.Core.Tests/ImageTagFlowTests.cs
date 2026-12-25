@@ -624,7 +624,7 @@ public sealed class ImageTagFlowTests
         }
     }
 
-    // The new texts of French use the typographic apostrophe, as the other texts of 2.0.0 do. The tag texts had the straight one.
+    // The new texts of French use the typographic apostrophe, as the other new texts do. The tag texts had the straight one.
     [Fact]
     public void TheFrenchTextsOfTheTagAndLoadDialogsUseTheTypographicApostropheOnly()
     {

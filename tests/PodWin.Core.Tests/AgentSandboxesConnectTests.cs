@@ -15,7 +15,7 @@ public sealed class AgentSandboxesConnectTests
     private const string command =
         @"C:\Users\Jane Doe\AppData\Local\Microsoft\WindowsApps\MightyB.PodWin_d0y5j9g26c5nc\podwin-mcp.exe";
     private const string appExecutable =
-        @"C:\Program Files\WindowsApps\MightyB.PodWin_2.0.0.0_x64__d0y5j9g26c5nc\PodWin.exe";
+        @"C:\Program Files\WindowsApps\MightyB.PodWin_2.0.1.0_x64__d0y5j9g26c5nc\PodWin.exe";
     private const string lifetime = "It works until you turn off MCP or close PodWin.";
     private const string tagKill = "Stops now. Keeps data.";
     private const string tagDestroy = "Deletes the container. Keeps its disk.";

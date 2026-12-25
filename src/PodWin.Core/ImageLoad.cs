@@ -102,14 +102,18 @@ public static class ImageLoadLimits
 }
 
 /// <summary>
-/// A kind of PC with which something passed on a real host: the type of the PC, the build of Windows and the WSLc SDK.
-/// A combination that has no row is off, also when each of its parts is in another row.
+/// A kind of PC on which something is on: the type of the PC, the oldest build of Windows and the WSLc SDK. A newer build of
+/// Windows is on too, as a newer WSLc version is. A combination that has no row is off, also when each of its parts is in
+/// another row.
 /// </summary>
 public sealed record QualifiedHost(RuntimeArchitecture Architecture, int WindowsBuild, string SdkVersion)
 {
-    /// <summary>True when the PC is exactly this one. Every part has to be the same.</summary>
+    /// <summary>True when the PC is of this type, its build of Windows is not older, and the SDK is the same.</summary>
     internal bool Matches(RuntimeArchitecture architecture, int? build, string? sdkVersion) =>
-        Architecture == architecture && WindowsBuild == build && SdkVersion == sdkVersion;
+        Architecture == architecture && HasBuild(build) && SdkVersion == sdkVersion;
+
+    /// <summary>False also for a build that is not known.</summary>
+    internal bool HasBuild(int? build) => build >= WindowsBuild;
 }
 
 /// <summary>The first thing that keeps Load off, in the order in which a person could fix it. None when Load is on.</summary>
@@ -123,7 +127,7 @@ public enum ImageLoadUnavailableReason
     /// <summary>No row of the table has this type of PC.</summary>
     PcTypeNotQualified,
 
-    /// <summary>A row has this type of PC, and none has this build of Windows with it.</summary>
+    /// <summary>A row has this type of PC, and this build of Windows is older than it, or not known.</summary>
     WindowsBuildNotQualified,
 
     /// <summary>A row has this type of PC and this build of Windows, and none has the WSLc SDK of this version of PodWin.</summary>
@@ -135,11 +139,14 @@ public enum ImageLoadUnavailableReason
 
 public static class ImageLoadQualification
 {
-    // Where Load passed on a real host. A row says the PC type, the Windows build and the WSLc SDK; Load is on only for a PC
-    // that is exactly one row, in the Store app. A new row needs the same real-host check with its combination first.
+    // Where Load is on, in the Store app: a row for each type of PC, with the oldest Windows build and the WSLc SDK. Load passed
+    // on a real x64 PC with build 26300 and the SDK of these rows. The owner turned it on for the other PCs that WSLc supports on
+    // 2026-12-25 (.squad/decisions.md): WSLc hands an archive to its engine in the same way on every build from 26100 on, on x64
+    // and on ARM64. A new SDK needs a check on a real host first.
     private static readonly QualifiedHost[] hosts =
     [
-        new(RuntimeArchitecture.X64, RuntimeCapabilities.ImageLoadWindowsBuild, "3.1.0")
+        new(RuntimeArchitecture.X64, RuntimeCapabilities.FirstWslcWindowsBuild, "3.1.0"),
+        new(RuntimeArchitecture.Arm64, RuntimeCapabilities.FirstWslcWindowsBuild, "3.1.0")
     ];
 
     // A minimum, not an exact match: a newer WSLc never turns a feature off.
@@ -185,7 +192,7 @@ public static class ImageLoadQualification
             return ImageLoadUnavailableReason.None;
         if (!table.Any(host => host.Architecture == architecture))
             return ImageLoadUnavailableReason.PcTypeNotQualified;
-        if (!table.Any(host => host.Architecture == architecture && host.WindowsBuild == build))
+        if (!table.Any(host => host.Architecture == architecture && host.HasBuild(build)))
             return ImageLoadUnavailableReason.WindowsBuildNotQualified;
         return ImageLoadUnavailableReason.NotYetProvenWithThisSdk;
     }
@@ -193,8 +200,8 @@ public static class ImageLoadQualification
     internal static string UnavailableReason(RuntimeCapabilityContext context) =>
         WhyUnavailable(context, evaluateInstalledRuntime: false) == ImageLoadUnavailableReason.NotYetProvenWithThisSdk
             ? $"Loading saved images is off until it is qualified with WSLc SDK {WslcSdk.PackageVersion}."
-            : "Loading saved images requires Store on native x64, Windows build 26300 and WSLc client and runtime " +
-              "3.1.0 or later.";
+            : $"Loading saved images requires Store on x64 or ARM64, Windows build {RuntimeCapabilities.FirstWslcWindowsBuild} " +
+              "or later and WSLc client and runtime 3.1.0 or later.";
 }
 
 /// <summary>

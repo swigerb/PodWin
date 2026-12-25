@@ -1125,7 +1125,7 @@ public sealed class AppServicesCompositionTests
     public async Task UnreviewedRuntimeBlocksCreateBeforeAnyOwnerIsBuilt()
     {
         var edges = new Edges();
-        edges.Runner.ClientVersion = "2.0.0";
+        edges.Runner.ClientVersion = "2.9.0";
         await using var provider = edges.Build();
         var flow = provider.GetRequiredService<SessionLaunchFlowViewModel>();
 

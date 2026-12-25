@@ -390,12 +390,10 @@ function Measure-PageLayout([string] $Destination, [string] $Sentinel, [switch] 
         }
         $snapshot.Current.BoundingRectangle.Top - $headerBottom
     }
-    $missingLayoutIds = @(
-        @('SnapshotText', [bool](By-Id 'SnapshotText')),
-        @($Sentinel, [bool](By-Id $Sentinel)),
-        @('SessionStatusButton', [bool](By-Id 'SessionStatusButton'))
-    ) | Where-Object { -not $_[1] } | ForEach-Object { $_[0] }
-    $missingLayoutIds = @($missingLayoutIds)
+    # A page that was just resized can leave the tree for a moment while it is laid out again, so each part gets some time.
+    $missingLayoutIds = @(foreach ($id in 'SnapshotText', $Sentinel, 'SessionStatusButton') {
+        if (-not (Wait-ForUiOptional { By-Id $id } 5000)) { $id }
+    })
     if ($missingLayoutIds.Count) {
         [Console]::Error.WriteLine("LayoutControlsMissing; Destination=$Destination; Missing=$($missingLayoutIds -join ',')")
         throw "$Destination layout controls are missing: $($missingLayoutIds -join ', ')."

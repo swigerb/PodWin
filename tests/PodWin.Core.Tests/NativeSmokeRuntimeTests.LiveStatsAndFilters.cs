@@ -459,6 +459,40 @@ public sealed partial class NativeSmokeRuntimeTests
             run.Error, StringComparison.Ordinal);
     }
 
+    // The key in the same instant as the focus left the focus at the last event and the view at the first one (hosted ARM64 run
+    // 51757901961). The list gets the focus only when it lacks it, and then a moment to settle.
+    [Fact]
+    public async Task TheEventsListHasTheFocusForAMomentBeforeTheKeyThatMovesIt()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Move-EventsList"],
+            """
+            $script:steps = [System.Collections.Generic.List[string]]::new()
+            $script:inside = $false
+            function Initialize-KeyboardInput { }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) { & $Condition }
+            function By-Id([string] $Id) {
+                $list = [pscustomobject]@{ Id = $Id }
+                $list | Add-Member ScriptMethod SetFocus { $script:steps.Add("focus $($this.Id)"); $script:inside = $true } -PassThru
+            }
+            function Test-ContainerRunFocusWithin([string] $Id) { $script:inside }
+            function Assert-FocusWithin([string] $HostId, [string] $Description) { $script:steps.Add("check $HostId") }
+            function Start-Sleep([int] $Milliseconds) { $script:steps.Add("wait $Milliseconds") }
+            function Send-Chord([uint16[]] $Modifiers, [uint16] $Key) { $script:steps.Add("key $Key") }
+
+            Move-EventsList End
+            "outside=$($script:steps -join ',')"
+            $script:steps.Clear()
+            Move-EventsList Start
+            "inside=$($script:steps -join ',')"
+            """);
+
+        Assert.True(run.ExitCode == 0, run.Error);
+        Assert.Equal(
+            ["outside=focus SessionEventsList,check SessionEventsList,wait 500,key 35", "inside=key 36"],
+            run.Output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries));
+    }
+
     [Fact]
     public async Task EventsScenarioSendsTheHeldBurstsOnlyAfterEachPauseOfTheSecondWatch()
     {

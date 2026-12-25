@@ -28,7 +28,9 @@ public sealed class RuntimePrerequisiteTests
     [InlineData("3.1.1", 26300, "3.1.0.1", true, true)]
     [InlineData("3.1.0", 26300, "3.0.5", true, false)]
     [InlineData("3.0.5", 26300, "3.1.0", false, false)]
-    [InlineData("3.1.0", 28000, "3.1.0", false, false)]
+    [InlineData("3.1.0", 26100, "3.1.0", true, true)]
+    [InlineData("3.1.0", 28000, "3.1.0", true, true)]
+    [InlineData("3.1.0", 26099, "3.1.0", false, false)]
     public async Task StoreLoadDefersOnlyTheInstalledRuntimeCheck(
         string client, int build, string runtime, bool readsTheRuntime, bool ready)
     {

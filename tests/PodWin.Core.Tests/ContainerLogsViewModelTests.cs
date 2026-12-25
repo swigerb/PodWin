@@ -190,13 +190,20 @@ public sealed class ContainerLogsViewModelTests
     public async Task StopDrainsCompletedSourceBufferAndFlushesFinalPartialLine()
     {
         var source = new QueuedBeforeStopSource();
-        await using var model = new ContainerLogsViewModel(_ => source);
+        var clock = new Shells.ManualTimeProvider();
+        await using var model = new ContainerLogsViewModel(
+            (_, _) => Task.FromResult<IContainerLogSource>(source), clock);
         await model.StartAsync();
         await source.Waiting.Task.WaitAsync(deadline);
 
+        // The time limit of the drain ends only when the test says so. With the real clock, a busy PC had read 44 of these lines
+        // when the limit passed.
         Task stopping = model.StopAsync();
-        await Task.Delay(50);
+        Assert.Equal(1, clock.ArmedTimers);
         source.Release.TrySetResult();
+        await source.Drained.Task.WaitAsync(deadline);
+        Assert.False(stopping.IsCompleted, "Stop ended before its time limit, although the stream was still open.");
+        clock.Advance(TimeSpan.FromSeconds(1));
         await stopping.WaitAsync(deadline);
 
         Assert.Equal(ContainerLogsState.Stopped, model.State);
@@ -959,6 +966,9 @@ public sealed class ContainerLogsViewModelTests
             new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Release { get; } =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
+        /// <summary>Ends when the last chunk has been read, while the stream stays open.</summary>
+        public TaskCompletionSource Drained { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public QueuedBeforeStopSource()
         {
@@ -979,6 +989,7 @@ public sealed class ContainerLogsViewModelTests
             while (queued.Reader.TryRead(out var chunk))
                 yield return chunk;
             yield return new(LogOutput.StandardOutput, Encoding.UTF8.GetBytes("final"));
+            Drained.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         }
     }

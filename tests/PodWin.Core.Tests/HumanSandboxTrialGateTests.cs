@@ -3,13 +3,9 @@ using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
 
-// Where the sandbox trial is on: one table of the PCs on which it passed on a real host, and the rule that reads it. The
-// ARM64 code is complete. It stays off because the table has no ARM64 row, and a row is the one change that turns it on.
+// Where the sandbox trial is on: one table of PCs, and the rule that reads it.
 public sealed class HumanSandboxTrialGateTests
 {
-    private const string armOffText =
-        "The sandbox trial hasn't been checked on ARM64 with Windows build 28000 yet.";
-
     public static TheoryData<RuntimeArchitecture, int, QualifiedPcReason> ProductionRows()
     {
         var data = new TheoryData<RuntimeArchitecture, int, QualifiedPcReason>();
@@ -24,10 +20,10 @@ public sealed class HumanSandboxTrialGateTests
                      (26301, QualifiedPcReason.None), (26400, QualifiedPcReason.None), (28000, QualifiedPcReason.None),
                      (28100, QualifiedPcReason.None)
                  })
+        {
             data.Add(RuntimeArchitecture.X64, build, expected);
-        // No ARM64 row: every build is off, the newest included.
-        foreach (var build in new[] { 22621, 26100, 26200, 26300, 26301, 28000, 28100, int.MaxValue })
-            data.Add(RuntimeArchitecture.Arm64, build, QualifiedPcReason.PcTypeNotQualified);
+            data.Add(RuntimeArchitecture.Arm64, build, expected);
+        }
         return data;
     }
 
@@ -41,18 +37,15 @@ public sealed class HumanSandboxTrialGateTests
     }
 
     [Fact]
-    public void TheProductionTableHasTheThreeX64RowsAndNoArm64RowUntilTheOwnerRecordsAResult()
+    public void TheProductionTableHasTheThreeX64RowsAndTheArm64RowThatTheOwnerDecidedOn()
     {
-        // Adding an ARM64 row is the owner's decision, after the real-host steps of the issue ran on an ARM64 PC. Change this
-        // test with that row, on purpose.
+        // A row is the owner's decision. Change this test with it, on purpose.
         QualifiedPc[] expectedRows =
         [
-            new(RuntimeArchitecture.X64, 26100), new(RuntimeArchitecture.X64, 26200), new(RuntimeArchitecture.X64, 26300)
+            new(RuntimeArchitecture.X64, 26100), new(RuntimeArchitecture.X64, 26200), new(RuntimeArchitecture.X64, 26300),
+            new(RuntimeArchitecture.Arm64, 26100)
         ];
         Assert.Equal<QualifiedPc>(expectedRows, RuntimeCapabilities.HumanSandboxTrialPcs);
-        Assert.DoesNotContain(RuntimeCapabilities.HumanSandboxTrialPcs, row => row.Architecture != RuntimeArchitecture.X64);
-        Assert.Null(QualifiedPcTable.OldestBuild(RuntimeCapabilities.HumanSandboxTrialPcs, RuntimeArchitecture.Arm64));
-        Assert.Equal(26100, QualifiedPcTable.OldestBuild(RuntimeCapabilities.HumanSandboxTrialPcs, RuntimeArchitecture.X64));
     }
 
     [Theory]
@@ -72,8 +65,7 @@ public sealed class HumanSandboxTrialGateTests
         Assert.Contains("not qualified", text, StringComparison.Ordinal);
     }
 
-    // The code for ARM64 is complete: the same rule and the same provider turn it on as soon as a row says that a real host
-    // passed. Older builds of the same processor and other processors stay off.
+    // A row counts for its own processor only. Older builds of that processor and other processors stay off.
     [Theory]
     [InlineData(RuntimeArchitecture.Arm64, 28000, true)]
     [InlineData(RuntimeArchitecture.Arm64, 28001, true)]
@@ -120,8 +112,8 @@ public sealed class HumanSandboxTrialGateTests
     {
         var strings = LocalizationTests.English;
 
-        var armText = HumanSandboxTrialQualification.UnavailableText(strings, Provider(RuntimeArchitecture.Arm64, 28000));
-        Assert.Equal(armOffText, armText);
+        var armText = HumanSandboxTrialQualification.UnavailableText(strings, Provider(RuntimeArchitecture.Arm64, 22621));
+        Assert.Equal("The sandbox trial hasn't been checked on ARM64 with Windows build 22621 yet.", armText);
         Assert.Equal(
             "The sandbox trial hasn't been checked on x64 with Windows build 22621 yet.",
             HumanSandboxTrialQualification.UnavailableText(strings, Provider(RuntimeArchitecture.X64, 22621)));

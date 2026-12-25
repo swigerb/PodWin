@@ -427,7 +427,7 @@ internal sealed partial class NativeSmokeRuntime
         @"C:\Users\User\AppData\Local\Microsoft\WindowsApps\MightyB.PodWin_d0y5j9g26c5nc\podwin-mcp.exe";
 
     private const string listingAgentExecutable =
-        @"C:\Program Files\WindowsApps\MightyB.PodWin_2.0.0.0_x64__d0y5j9g26c5nc\PodWin.exe";
+        @"C:\Program Files\WindowsApps\MightyB.PodWin_2.0.1.0_x64__d0y5j9g26c5nc\PodWin.exe";
 
     private static NativeSmokeAgentSandboxSnapshot ListingSandboxSnapshot(DateTimeOffset now, RuntimeChannel channel)
     {

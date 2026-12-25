@@ -35,14 +35,14 @@ available in the submitted listing.
 | Category | Exact | Developer tools |
 | Pricing | Exact | Free |
 | Package identity | Exact | MightyB.PodWin |
-| Package version | First section cannot be 0; fourth section must be 0 | 2.0.0.0 |
+| Package version | First section cannot be 0; fourth section must be 0 | 2.0.1.0 |
 | Store package minimum | Read from the Store `TargetDeviceFamily` in `src\PodWin.App\PodWin.App.csproj` | Windows 11 24H2 (build 26100); `10.0.26100.0` |
 | Package architecture | Exact for the first upload | Native x64 and Arm64 packages |
 | Short description | Up to 1,000 characters; 270 or fewer recommended | Use the short description below |
 | Description | Up to 10,000 characters; plain text; no URLs | Use the full description below |
 | Product features | Up to 20 bullets; 200 characters per bullet | Use the product features below |
 | Keywords, formerly Search terms | Up to 7 terms; 40 characters per term; 21 words or fewer | Use the keywords below |
-| What's new in this version | Up to 1,500 characters | Use the 2.0.0 release notes below |
+| What's new in this version | Up to 1,500 characters | Use the 2.0.1 release notes below |
 | Website | Dedicated field | https://podwin.app |
 | Support contact / email | Dedicated field | support@podwin.app |
 | Privacy policy URL | Dedicated field | https://podwin.app/privacy |
@@ -82,7 +82,8 @@ RUN AND MANAGE CONTAINERS
 • Start, stop, restart, and delete containers, and open their web pages in your browser
 • Copy files between Windows and a container
 • Create networks and volumes, and connect containers to a network
-• Try an image in a sandbox with networking off (supported x64 PCs only)
+• Load a saved image from an archive file (.tar or .tar.gz)
+• Try an image in a sandbox with networking off
 
 FIND PROBLEMS FASTER
 • See which containers are healthy
@@ -119,7 +120,7 @@ SYSTEM REQUIREMENTS
 PodWin is developed by Brian Swiger and published by MightyB.
 ```
 
-**Character count:** 2834. **Limit:** 10,000 characters.
+**Character count:** 2869. **Limit:** 10,000 characters.
 
 ### Product features
 
@@ -138,7 +139,7 @@ Watch session events as they happen
 Create networks and volumes
 Remove unused images, volumes, and networks
 See how much disk space sessions and sandboxes use
-Try an image in a sandbox with networking off (supported x64 PCs)
+Try an image in a sandbox with networking off
 Give a local AI coding agent a sandbox, and approve every command
 No account and no telemetry
 Native Windows 11 design in light, dark, or high contrast, readable at 200% text size
@@ -146,7 +147,7 @@ Available in English, German, Spanish, French, and Japanese
 Built-in User Guide that works offline
 ```
 
-**Character counts:** 20 entries; 928 characters total without newlines; each
+**Character counts:** 20 entries; 908 characters total without newlines; each
 entry is 200 characters or fewer.
 **Limit:** 20 entries; 200 characters per entry.
 
@@ -166,7 +167,7 @@ entry is 200 characters or fewer.
 | Create networks and volumes | 27 |
 | Remove unused images, volumes, and networks | 43 |
 | See how much disk space sessions and sandboxes use | 50 |
-| Try an image in a sandbox with networking off (supported x64 PCs) | 65 |
+| Try an image in a sandbox with networking off | 45 |
 | Give a local AI coding agent a sandbox, and approve every command | 65 |
 | No account and no telemetry | 27 |
 | Native Windows 11 design in light, dark, or high contrast, readable at 200% text size | 85 |
@@ -208,13 +209,14 @@ PodWin 2.0 makes it easier to find, run and manage containers.
 • Run with more ports, environment values, folders, volumes and a restart policy, and save the settings as a preset.
 • Set up your first session with one confirmation. Switch between sessions without disconnecting first.
 • Create networks and volumes, and connect containers to a network.
+• Load a saved image from an archive file, and try an image in a sandbox with networking off, on x64 and Arm64 PCs.
 • See a container's health, copy files in and out, watch live CPU and memory use, and filter logs.
 • See how much disk space sessions and sandboxes use, and remove several retained sandboxes at once.
 • Connect GitHub Copilot, Visual Studio Code or Claude Desktop with a ready-made configuration.
 • Lists and dialogs stay readable at 200% text size.
 ```
 
-**Character count:** 907. **Limit:** 1,500 characters.
+**Character count:** 1023. **Limit:** 1,500 characters.
 
 ### Website
 
@@ -442,10 +444,10 @@ This document assigns no regional age rating.
 | Paste-ready block | Characters | Limit |
 |---|---:|---:|
 | Short description | 232 | 270 recommended; 1,000 allowed |
-| Description | 2834 | 10,000 |
-| Product features | 20 entries; 928 characters without newlines | 20 entries; 200 per entry |
+| Description | 2869 | 10,000 |
+| Product features | 20 entries; 908 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
-| What's new | 907 | 1,500 characters |
+| What's new | 1023 | 1,500 characters |
 | Website | 18 | Exact field value |
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |
@@ -468,6 +470,7 @@ This document assigns no regional age rating.
 | Container health | Rows and Details show healthy, unhealthy or starting for a running container that has a health check. PodWin reads it from the list or the inspect data when it refreshes or opens Details, and never by itself | Say that PodWin shows the result. Do not claim monitoring, alerts, restarts or that PodWin runs the check |
 | Container file copy | Copies one file or folder out of or into a container in the PodWin session after a review. A copy out saves into a folder that the person chooses, after PodWin checks everything that the container sent. A copy into a container replaces files with the same names, deletes a folder there that has the name of a file that is sent, and keeps the other files of a folder with the same name as a folder that is sent, whose owner becomes root. A container that is not running needs WSLc 3.0.4 or later. Available with a running PodWin session on Windows 11 build 26100 or later | Say that the person reviews each copy first, and that a copy into a container can replace or delete what is there. Do not claim folder sync, several paths at once, links, permissions, backups or that PodWin can undo a copy |
 | Volume inventory and Delete | Reads and Delete use WSLc 3.0.3 or later with Windows 11 24H2 (build 26100) or later | Say that unused volumes can be removed. Keep the unavailable operations in the user guide |
+| Load archive and the sandbox trial | On for x64 and Arm64 PCs with Windows 11 build 26100 or later. Load archive needs WSLc 3.1.0 or later. Both were tested on x64 only when 2.0.1 was prepared | Say what they do. Do not claim a test on Arm64 or on builds 26100 and 26200 |
 | MCP server and Agent Sandboxes | Available in Store 1.0 on Windows 11 build 26100 or later; builds 26100 and 26200 require installed WSLc runtime 3.0.5 or later | Say that networking is off, that each sandbox and command needs approval, that agent access is off by default and per launch, and that isolation is not independently verified |
 | Compose files | No top-level destination; not loaded or run | State the limitation in About and keep Compose out of paste-ready feature copy |
 | Page shortcuts | Ctrl+1 through Ctrl+6 and Ctrl+, are assigned; Ctrl+7 and Ctrl+8 are unassigned | Name Ctrl+K only. The shortcut map has the rest |

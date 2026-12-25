@@ -23,7 +23,8 @@ CONTAINER AUSFÜHREN UND VERWALTEN
 • Container starten, beenden, neu starten und löschen sowie ihre Webseiten im Browser öffnen
 • Dateien zwischen Windows und einem Container kopieren
 • Netzwerke und Volumes erstellen und Container mit einem Netzwerk verbinden
-• Ein Image in einer Sandbox ohne Netzwerk testen (nur unterstützte x64-PCs)
+• Ein gespeichertes Image aus einer Archivdatei laden (.tar oder .tar.gz)
+• Ein Image in einer Sandbox ohne Netzwerk testen
 
 PROBLEME SCHNELLER FINDEN
 • Sehen, welche Container einwandfrei laufen
@@ -77,7 +78,7 @@ Sitzungsereignisse in Echtzeit beobachten
 Netzwerke und Volumes erstellen
 Ungenutzte Images, Volumes und Netzwerke entfernen
 Sehen, wie viel Speicherplatz Sitzungen und Sandboxes belegen
-Ein Image in einer Sandbox ohne Netzwerk testen (unterstützte x64-PCs)
+Ein Image in einer Sandbox ohne Netzwerk testen
 Einem lokalen KI-Coding-Agenten eine Sandbox geben und jeden Befehl genehmigen
 Kein Konto und keine Telemetrie
 Natives Windows 11-Design in Hell, Dunkel oder mit hohem Kontrast, lesbar bei 200 % Textgröße
@@ -95,6 +96,7 @@ PodWin 2.0 erleichtert es, Container zu finden, auszuführen und zu verwalten.
 • Führen Sie Container mit zusätzlichen Ports, Umgebungswerten, Ordnern, Volumes und einer Neustartrichtlinie aus und speichern Sie die Einstellungen als Voreinstellung.
 • Richten Sie Ihre erste Sitzung mit einer einzigen Bestätigung ein. Wechseln Sie zwischen Sitzungen, ohne die Verbindung zuvor zu trennen.
 • Erstellen Sie Netzwerke und Volumes und verbinden Sie Container mit einem Netzwerk.
+• Laden Sie ein gespeichertes Image aus einer Archivdatei und testen Sie ein Image in einer Sandbox ohne Netzwerk, auf x64- und Arm64-PCs.
 • Prüfen Sie den Health-Status eines Containers, kopieren Sie Dateien in Container hinein und aus ihnen heraus, beobachten Sie die CPU- und Speichernutzung live und filtern Sie Protokolle.
 • Sehen Sie, wie viel Speicherplatz Sitzungen und Sandboxes belegen, und entfernen Sie die beibehaltenen Daten mehrerer Sandboxes auf einmal.
 • Verbinden Sie GitHub Copilot, Visual Studio Code oder Claude Desktop mit einer vorgefertigten Konfiguration.

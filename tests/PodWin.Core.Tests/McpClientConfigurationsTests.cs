@@ -9,7 +9,7 @@ public sealed class McpClientConfigurationsTests
         @"C:\Users\jane\AppData\Local\Microsoft\WindowsApps\MightyB.PodWin_d0y5j9g26c5nc\podwin-mcp.exe";
     private const string pipe = "PodWin.AgentMcp.Store.0f1e2d.4242.9a8b7c";
     private const string appExecutable =
-        @"C:\Program Files\WindowsApps\MightyB.PodWin_2.0.0.0_x64__d0y5j9g26c5nc\PodWin.exe";
+        @"C:\Program Files\WindowsApps\MightyB.PodWin_2.0.1.0_x64__d0y5j9g26c5nc\PodWin.exe";
 
     private static string[] Arguments(string app = appExecutable, string pipeName = pipe) =>
         ["--pipe", pipeName, "--app-executable", app];
@@ -25,7 +25,7 @@ public sealed class McpClientConfigurationsTests
                 "--pipe",
                 "PodWin.AgentMcp.Store.0f1e2d.4242.9a8b7c",
                 "--app-executable",
-                "C:\\Program Files\\WindowsApps\\MightyB.PodWin_2.0.0.0_x64__d0y5j9g26c5nc\\PodWin.exe"
+                "C:\\Program Files\\WindowsApps\\MightyB.PodWin_2.0.1.0_x64__d0y5j9g26c5nc\\PodWin.exe"
               ]
             }
             """
@@ -34,7 +34,7 @@ public sealed class McpClientConfigurationsTests
             McpClientFormat.RawCommand,
             @"C:\Users\jane\AppData\Local\Microsoft\WindowsApps\MightyB.PodWin_d0y5j9g26c5nc\podwin-mcp.exe " +
             @"--pipe PodWin.AgentMcp.Store.0f1e2d.4242.9a8b7c --app-executable " +
-            "\"C:\\Program Files\\WindowsApps\\MightyB.PodWin_2.0.0.0_x64__d0y5j9g26c5nc\\PodWin.exe\""
+            "\"C:\\Program Files\\WindowsApps\\MightyB.PodWin_2.0.1.0_x64__d0y5j9g26c5nc\\PodWin.exe\""
         },
         {
             McpClientFormat.GitHubCopilot,
@@ -48,7 +48,7 @@ public sealed class McpClientConfigurationsTests
                     "--pipe",
                     "PodWin.AgentMcp.Store.0f1e2d.4242.9a8b7c",
                     "--app-executable",
-                    "C:\\Program Files\\WindowsApps\\MightyB.PodWin_2.0.0.0_x64__d0y5j9g26c5nc\\PodWin.exe"
+                    "C:\\Program Files\\WindowsApps\\MightyB.PodWin_2.0.1.0_x64__d0y5j9g26c5nc\\PodWin.exe"
                   ],
                   "tools": ["*"]
                 }
@@ -68,7 +68,7 @@ public sealed class McpClientConfigurationsTests
                     "--pipe",
                     "PodWin.AgentMcp.Store.0f1e2d.4242.9a8b7c",
                     "--app-executable",
-                    "C:\\Program Files\\WindowsApps\\MightyB.PodWin_2.0.0.0_x64__d0y5j9g26c5nc\\PodWin.exe"
+                    "C:\\Program Files\\WindowsApps\\MightyB.PodWin_2.0.1.0_x64__d0y5j9g26c5nc\\PodWin.exe"
                   ],
                   "tools": ["*"]
                 }
@@ -87,7 +87,7 @@ public sealed class McpClientConfigurationsTests
                     "--pipe",
                     "PodWin.AgentMcp.Store.0f1e2d.4242.9a8b7c",
                     "--app-executable",
-                    "C:\\Program Files\\WindowsApps\\MightyB.PodWin_2.0.0.0_x64__d0y5j9g26c5nc\\PodWin.exe"
+                    "C:\\Program Files\\WindowsApps\\MightyB.PodWin_2.0.1.0_x64__d0y5j9g26c5nc\\PodWin.exe"
                   ]
                 }
               }
