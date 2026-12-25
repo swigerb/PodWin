@@ -1140,6 +1140,7 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
   6. Each call of WSLc kept two pipes open until the next garbage collection.
   7. In the session events and in Resource usage, a long ID or name pushed columns away from their names.
   8. Closing the session events canceled a read, and PodWin took that for a failure of its session. Networks, resource usage, new volumes and copying were off until **Check state**. A read that its caller cancels no longer changes what PodWin knows about the session; a read that fails or runs into its limit still does.
+- **Two promotions.** #353 brought 2.0.0 to `main` as `fa977cf2` on 2026-12-24, before this check. A second pull request brings what the check found. The tag `v2.0.0` goes on the merge of the second one.
 - **Lesson.** A fake that takes a pipe, an object or a folder the way PodWin expects can't find these. Before a release, each action that changes something runs once with real WSLc.
 - **Arm64.** The owner runs the Arm64 checks on his Surface Laptop with Scout after the release. The results go to #351. Until then 2.0.0 claims no check on Arm64.
 - **Evidence boundary.** One x64 PC, Windows 11 build 26300, WSL 3.1.0, a test build of the release code registered in developer mode, not the package that the Store signs.
