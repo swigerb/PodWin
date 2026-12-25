@@ -24,14 +24,15 @@ public sealed class SwitchedOffFeatureTextTests
     // the feature, so a rename in the app can't leave a row behind. A list of words can't know every wording, so the
     // sentences of ARewordedOfferIsFoundWhileItsFeatureIsOffAndALookAlikeIsNot are kept as data: when a word gets
     // lost, its sentence is no longer found and that test fails. A row with Proven is on by the rule above, from its table.
-    // OffNote is the one line that may name the feature while it is off, because it says exactly that.
+    // LimitNote is the one line that may name the feature while it is not on for every type of PC, because it says exactly where
+    // it is on.
     private sealed record Row(
         string Feature, Func<bool> IsOn, string[] Words, string[] Labels, string[]? SameLine = null,
-        Func<IEnumerable<(RuntimeArchitecture Architecture, string SdkVersion)>>? Proven = null, string? OffNote = null);
+        Func<IEnumerable<(RuntimeArchitecture Architecture, string SdkVersion)>>? Proven = null, string? LimitNote = null);
 
-    private const string loadIsOff =
-        "- **Load archive…** is turned off in 2.0.0. The version before had it on x64 PCs with Windows 11 build 26300 and " +
-        "WSL 3.1.0. A later update turns it on again once it has passed its check with the new WSL Containers SDK.";
+    private const string whereLoadIsOn =
+        "- **Load archive…** works on x64 PCs with Windows 11 build 26300 and WSL 3.1.0 or later, and nowhere else yet. There it " +
+        "now also reads `.tar.gz` files and OCI archives, and shows what a file holds before you load it (#341).";
 
     private static readonly Row[] rows =
     [
@@ -39,7 +40,7 @@ public sealed class SwitchedOffFeatureTextTests
             ["archive", "saved image", "Archiv laden", "aus einem Archiv", "gespeichertes Image", "gespeicherte Images",
                 "cargar archivo", "cargar un archivo", "imagen guardada", "imágenes guardadas", "アーカイブ",
                 ".tar", "tar file", "tarファイル", "Archiv ", "Archiv.", "Cargue un archivo"],
-            ["ImagesLoadOpenButton.Content"]) with { OffNote = loadIsOff },
+            ["ImagesLoadOpenButton.Content"]) with { LimitNote = whereLoadIsOn },
         ProvenPerPc("Local tags", TagHosts,
             ["local tag", "tagging", "Lokales Tag", "Lokale Tags", "etiqueta local", "etiquetas locales",
                 "étiquette locale", "étiquettes locales", "ローカル タグ", "ローカルタグ",
@@ -137,15 +138,16 @@ public sealed class SwitchedOffFeatureTextTests
         Assert.Equal(["Sandbox trial on Arm64"], rows.Where(row => row.SameLine is not null).Select(row => row.Feature));
     }
 
-    // The version before had Load archive on one type of PC. Whoever used it there learns from the notes that it is off, and why.
+    // Load archive is on for one kind of PC. The notes name exactly that kind, in one line, and nothing else offers it.
     [Fact]
-    public void TheNotesSayThatLoadArchiveIsOffAndOnlyInTheirOwnLine()
+    public void TheNotesSayWhereLoadArchiveWorksAndOnlyInTheirOwnLine()
     {
         var row = rows.Single(candidate => candidate.Feature == "Load archive") with { IsOn = () => false };
 
-        Assert.Contains(loadIsOff, SourceTree.Read("release-notes/2.0.0.md").ReplaceLineEndings("\n").Split('\n'));
-        Assert.Empty(Offered([row], [("test", loadIsOff)]));
-        Assert.Single(Offered([row], [("test", loadIsOff + " Load archives on any PC.")]));
+        Assert.Equal([new QualifiedHost(RuntimeArchitecture.X64, 26300, WslcSdk.PackageVersion)], ImageLoadQualification.QualifiedHosts);
+        Assert.Contains(whereLoadIsOn, SourceTree.Read("release-notes/2.0.0.md").ReplaceLineEndings("\n").Split('\n'));
+        Assert.Empty(Offered([row], [("test", whereLoadIsOn)]));
+        Assert.Single(Offered([row], [("test", whereLoadIsOn + " Load archives on any PC.")]));
     }
 
     [Theory]
@@ -288,7 +290,7 @@ public sealed class SwitchedOffFeatureTextTests
         var offers = new List<string>();
         var texts = lines.ToArray();
         foreach (var row in table.Where(row => !row.IsOn()))
-        foreach (var (source, line) in texts.Where(entry => entry.Line.Trim() != row.OffNote && Offers(row, entry.Line)))
+        foreach (var (source, line) in texts.Where(entry => entry.Line.Trim() != row.LimitNote && Offers(row, entry.Line)))
             offers.Add($"{row.Feature}: {source}: {line.Trim()}");
         return offers;
     }

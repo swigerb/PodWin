@@ -1945,9 +1945,9 @@ WSLc SDK version with which Load passed on a real host. Load is on only in the S
 app, on a PC that is exactly one row, with WSLc client and runtime 3.1.0 or later.
 Parts of different rows do not add up to a row. A new row needs the same real-host
 check with its own combination. Today the table has one row, x64 with Windows build
-26300 and the SDK that Load was last proven with, so Load is off with SDK 3.1.0 until
-that check is repeated. ``ImageLoadUnavailableReason`` names the first part that keeps
-Load off. A newer WSLc version does not turn Load off.
+26300 and SDK 3.1.0, so Load is off on every other kind of PC, and it goes off everywhere
+with the next SDK until that check is repeated. ``ImageLoadUnavailableReason`` names the
+first part that keeps Load off. A newer WSLc version does not turn Load off.
 
 While a feature is off, no Store text and no release note of the version may offer it.
 ``SwitchedOffFeatureTextTests`` makes that check for Load, tags and every other feature that
@@ -2257,7 +2257,7 @@ that does not exist yet is measured on the nearest folder above it, and a failur
 Turning Load and local tags on for a check on a real PC
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Load is off because no row of its table has the SDK that PodWin is built with, and tags
+Load is off on each kind of PC that has no row with the SDK that PodWin is built with, and tags
 are off because their table is empty. The check on a real PC needs a build of your own,
 made on the PC where you check. It is never committed, shipped or uploaded.
 

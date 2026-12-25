@@ -832,12 +832,11 @@ result says that the outcome is unknown, and you check the list before you try a
 Load a saved image
 ~~~~~~~~~~~~~~~~~~
 
-**Load archive…** is turned off in this version of PodWin. It was last proven with an
-earlier WSLc SDK, and PodWin keeps it off until the same check passes with the SDK
-that PodWin is built with. When Load is on, it is available in the Microsoft Store
-app on native x64 PCs with Windows 11 build 26300 and WSLc client and runtime 3.1.0 or later.
-Other builds, versions and Arm64 PCs are not yet supported for Load. Switch to
-your PodWin session first. A session that PodWin didn't create cannot receive a load.
+**Load archive…** is available in the Microsoft Store app on native x64 PCs with Windows 11
+build 26300 and WSLc client and runtime 3.1.0 or later. That is the kind of PC on which it
+passed its check with the WSLc SDK that PodWin is built with. On other builds of Windows and
+on Arm64 PCs the button is not there yet. Switch to your PodWin session first. A session that
+PodWin didn't create cannot receive a load.
 
 In **Images**, select **Load archive…** and pick one trusted local ``.tar``, ``.tar.gz`` or
 ``.tgz`` file. PodWin opens one dialog for that file, with these steps:
