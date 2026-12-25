@@ -5283,7 +5283,7 @@ Puertos: {5}</value>
     <value>No notificado</value>
   </data>
   <data name="ContainersRowActionName" xml:space="preserve">
-    <value>Más acciones de solo lectura para {0}, ID del contenedor {1}</value>
+    <value>Más acciones para {0}, ID del contenedor {1}</value>
   </data>
   <data name="ContainersRowDetailsName" xml:space="preserve">
     <value>Detalles de {0}, ID del contenedor {1}</value>

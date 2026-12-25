@@ -5282,7 +5282,7 @@ ID: {1}
     <value>報告なし</value>
   </data>
   <data name="ContainersRowActionName" xml:space="preserve">
-    <value>{0} (コンテナー ID: {1}) のその他の読み取り専用操作</value>
+    <value>{0} (コンテナー ID: {1}) のその他の操作</value>
   </data>
   <data name="ContainersRowDetailsName" xml:space="preserve">
     <value>{0} (コンテナー ID: {1}) の詳細</value>

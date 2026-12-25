@@ -5156,7 +5156,7 @@ Ports: {5}</value>
     <value>Nicht gemeldet</value>
   </data>
   <data name="ContainersRowActionName" xml:space="preserve">
-    <value>Mehr schreibgeschützte Aktionen für {0}, Container ID {1}</value>
+    <value>Weitere Aktionen für {0}, Container ID {1}</value>
   </data>
   <data name="ContainersRowDetailsName" xml:space="preserve">
     <value>Details für {0}, Container ID {1}</value>

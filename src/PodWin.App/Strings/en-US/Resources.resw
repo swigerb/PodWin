@@ -2208,7 +2208,7 @@ Metadata:
   <data name="ContainersSelectionTarget" xml:space="preserve"><value>Selected: {0}</value><comment>{0} is the container name.</comment></data>
   <data name="ContainersSummaryFormat" xml:space="preserve"><value>Container ID: {0}&#10;Name: {1}&#10;Image: {2}&#10;State: {3}&#10;Status: {4}&#10;Ports: {5}</value></data>
   <data name="ContainersNotReported" xml:space="preserve"><value>Not reported</value></data>
-  <data name="ContainersRowActionName" xml:space="preserve"><value>More read-only actions for {0}, container ID {1}</value></data>
+  <data name="ContainersRowActionName" xml:space="preserve"><value>More actions for {0}, container ID {1}</value></data>
   <data name="ContainersRowDetailsName" xml:space="preserve"><value>Details for {0}, container ID {1}</value></data>
   <data name="SessionEventsRowAccessibleName" xml:space="preserve"><value>{0}, {1} {2}, {3}</value><comment>Accessible name of a session event row. {0} is the local time, {1} is the resource type, {2} is the action, {3} is the short identifier.</comment></data>
   <data name="SessionEventsPause" xml:space="preserve"><value>Pause</value></data>

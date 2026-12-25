@@ -2303,7 +2303,7 @@ public sealed class LocalizationTests
     public void ContainerRowTextKeepsItsEnglishWording() => Assert.Equal(
     [
         "web", "Not reported", "Not reported",
-        "More read-only actions for web, container ID c1", "More read-only actions for Not reported, container ID Not reported",
+        "More actions for web, container ID c1", "More actions for Not reported, container ID Not reported",
         "Not reported", "Not reported · Not reported · c1",
         "Details for web, container ID c1", "Details for Not reported, container ID Not reported",
         "Running · Up", "Image: nginx · Ports: Not reported"
