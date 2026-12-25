@@ -559,7 +559,7 @@ public sealed class AgentSandboxesViewModelTests
         var kill = Assert.Single(page.Descendants(), element => (string?)element.Attribute("Command") == "{x:Bind KillCommand}");
         Assert.Equal("{x:Bind presentation:AgentSandboxItemViewModel.KillAutomationId(Id)}", (string?)kill.Attribute("AutomationProperties.AutomationId"));
         Assert.Equal("{x:Bind KillName}", (string?)kill.Attribute("AutomationProperties.Name"));
-        Assert.Equal("{x:Bind local:AgentSandboxesPage.CanKillSandbox(State, KillCommand.IsRunning), Mode=OneWay}",
+        Assert.Equal("{x:Bind local:AgentSandboxesPage.CanKillSandbox(IsKillOff, KillCommand.IsRunning), Mode=OneWay}",
             (string?)kill.Attribute("IsEnabled"));
         var remove = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute("Command") == "{x:Bind RemoveCommand}");
@@ -807,10 +807,10 @@ public sealed class AgentSandboxesViewModelTests
     [Theory]
     [InlineData(SandboxState.Running, ContainerStateTone.Running, false)]
     [InlineData(SandboxState.Stopping, ContainerStateTone.Attention, true)]
-    [InlineData(SandboxState.Stopped, ContainerStateTone.Neutral, false)]
+    [InlineData(SandboxState.Stopped, ContainerStateTone.Neutral, true)]
     [InlineData(SandboxState.Destroyed, ContainerStateTone.Neutral, false)]
-    public void SandboxStateSelectsTheSemanticToneAndRetryHelp(
-        SandboxState state, ContainerStateTone tone, bool retry)
+    public void SandboxStateSelectsTheSemanticToneAndWhetherKillSwitchIsOff(
+        SandboxState state, ContainerStateTone tone, bool killOff)
     {
         using var vm = Create(new NotificationManager(), new ImmediateSandboxDispatcher());
         var row = new AgentSandboxItemViewModel(
@@ -821,8 +821,11 @@ public sealed class AgentSandboxesViewModelTests
         Assert.Equal(tone == ContainerStateTone.Attention, row.IsAttentionState);
         Assert.Equal(tone == ContainerStateTone.Neutral, row.IsNeutralState);
         Assert.Equal(string.Format(CultureInfo.CurrentCulture, LocalizationTests.English.GetString(
-            retry ? "AgentSandboxKillRetryHelp" : "AgentSandboxKillHelp"),
+            killOff ? "AgentSandboxKillRetryHelp" : "AgentSandboxKillHelp"),
             LocalizationTests.English.GetString("AgentSandboxKillTag")), row.KillHelp);
+        Assert.Equal(killOff, row.IsKillOff);
+        // Only a stop that is still under way says Stopping… on the button.
+        Assert.Equal(state == SandboxState.Stopping, row.IsStopPending);
     }
 
     [Theory]

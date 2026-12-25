@@ -14,7 +14,7 @@ public sealed class PropertyGridControlContractTests
             SourceTree.Root(), "src", "PodWin.App", "Controls", "PropertyGridControl.xaml"));
         var repeater = Assert.Single(control.Descendants(presentation + "ItemsRepeater"));
         Assert.NotNull(repeater.Element(presentation + "ItemsRepeater.Layout"));
-        Assert.Equal("{StaticResource PodWinSpaceSmall}",
+        Assert.Equal("{StaticResource PodWinPropertyRowSpacing}",
             (string?)repeater.Descendants(presentation + "StackLayout").Single()
                 .Attribute("Spacing"));
 
@@ -176,6 +176,49 @@ public sealed class PropertyGridControlContractTests
         var code = SourceTree.Read(@"src\PodWin.App\Controls\PropertyGridControl.xaml.cs");
         Assert.DoesNotContain("FontIcon", code, StringComparison.Ordinal);
         Assert.Contains("shown.Text = row.Glyph", code, StringComparison.Ordinal);
+    }
+
+    // The rows were 8 DIP apart. A thin line now goes between them: a row stands 4 DIP above its line, the line is 1 DIP and the layout
+    // spacing is 3, so the rows are as far apart as before and the list is no taller. The last row has no line and no room for it.
+    [Fact]
+    public void RowsHaveAThinLineBetweenThemAndStayAsFarApartAsBefore()
+    {
+        var control = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Controls", "PropertyGridControl.xaml"));
+        var resources = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Styles", "DesignResources.xaml"));
+        string Token(string key) => Assert.Single(resources.Root!.Elements(), element =>
+            (string?)element.Attribute(xaml + "Key") == key).Value.Trim();
+        double Bottom(string key) => double.Parse(Token(key).Split(',')[^1], System.Globalization.CultureInfo.InvariantCulture);
+        string? Setter(string style, string property) => control.Descendants(presentation + "Style")
+            .Single(element => (string?)element.Attribute(xaml + "Key") == style)
+            .Elements(presentation + "Setter")
+            .SingleOrDefault(setter => (string?)setter.Attribute("Property") == property)?.Attribute("Value")?.Value;
+
+        var row = Assert.Single(control.Descendants(presentation + "DataTemplate")).Elements().Single();
+        Assert.Equal("{StaticResource PropertyGridRowStyle}", (string?)row.Attribute("Style"));
+        foreach (var own in new[] { "Padding", "BorderThickness", "BorderBrush", "ColumnSpacing" })
+            Assert.Null(row.Attribute(own));
+        Assert.Equal("{StaticResource PodWinPropertyRowPadding}", Setter("PropertyGridRowStyle", "Padding"));
+        Assert.Equal("{StaticResource PodWinTableLineThickness}", Setter("PropertyGridRowStyle", "BorderThickness"));
+        Assert.Equal("{ThemeResource PodWinTableRowLineBrush}", Setter("PropertyGridRowStyle", "BorderBrush"));
+
+        // 4 + 1 + 3 is the 8 that PodWinSpaceSmall was.
+        Assert.Equal(
+            double.Parse(Token("PodWinSpaceSmall"), System.Globalization.CultureInfo.InvariantCulture),
+            Bottom("PodWinPropertyRowPadding") + Bottom("PodWinTableLineThickness") +
+            double.Parse(Token("PodWinPropertyRowSpacing"), System.Globalization.CultureInfo.InvariantCulture));
+
+        Assert.Null(Setter("PropertyGridLastRowStyle", "Padding"));
+        Assert.Null(Setter("PropertyGridLastRowStyle", "BorderThickness"));
+        Assert.Null(Setter("PropertyGridLastRowStyle", "BorderBrush"));
+        Assert.Equal(Setter("PropertyGridRowStyle", "ColumnSpacing"), Setter("PropertyGridLastRowStyle", "ColumnSpacing"));
+
+        // A recycled row is prepared again with its new index, so the style is set in both directions.
+        var code = SourceTree.Read(@"src\PodWin.App\Controls\PropertyGridControl.xaml.cs").ReplaceLineEndings("\n");
+        Assert.Contains("root.Style = (Style)Resources[args.Index == ItemsSource.Count - 1\n" +
+            "            ? \"PropertyGridLastRowStyle\"\n" +
+            "            : \"PropertyGridRowStyle\"];", code, StringComparison.Ordinal);
     }
 
     [Fact]

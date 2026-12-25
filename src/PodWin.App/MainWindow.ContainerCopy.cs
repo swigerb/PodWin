@@ -36,15 +36,17 @@ public sealed partial class MainWindow
 #if !PODWIN_UI_SMOKE
     private static WindowsContainerFileCopier CreateContainerFileCopier()
     {
-        // PodWin's own storage is never copied from or into, whichever way a path is spelled.
+        // PodWin's own storage is never copied from or into, whichever way a path is spelled. The folder of the private
+        // files is part of it: the TAR of a copy into a container is packed there.
         var storage = AppServices.ResolveStoragePaths();
         var guard = new PodWinStorageGuard(
             new[]
             {
                 storage.SessionDirectory, storage.SandboxDirectory, storage.PrivateStoreDirectory,
-                storage.SettingsDirectory, storage.DiagnosticsDirectory
+                storage.SettingsDirectory, storage.DiagnosticsDirectory, storage.RunFilesDirectory
             }.Where(path => !string.IsNullOrWhiteSpace(path)).Select(path => path!));
-        return new WindowsContainerFileCopier(new WslcCopyProcess(AppServices.WslcExecutable), storage: guard);
+        return new WindowsContainerFileCopier(
+            new WslcCopyProcess(AppServices.WslcExecutable), storage: guard, privateFolder: storage.RunFilesDirectory);
     }
 #endif
 

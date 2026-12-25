@@ -169,9 +169,10 @@ repository root, set the output folder to the one beside
 Start with an empty ``Screenshots`` folder, or old captions stay. Each capture
 copies ``store-submission\screenshot-captions\<locale>.txt``
 to ``Screenshots\<locale>\CAPTIONS.txt`` unless it already exists. The tool refuses
-a picture that has a black edge, that shows a feature that 2.0.0 ships off (Load
-archive, Add tag, Open shell, Compact, or approved destinations), or that shows test
-text. It names that picture at the end and keeps the others. Review
+a picture that has a black edge, that shows a feature that 2.0.0 ships off (Add
+tag, Open shell, Compact, or approved destinations), or that shows test text. Load
+archive may show, because the pictures show an x64 PC where it is on. The tool names
+a refused picture at the end and keeps the others. Review
 the six PNGs and captions per language for accuracy, legibility, and privacy.
 Keep each numbered filename on its own line followed by one caption of
 1-200 characters. Once any caption file is present, the checker requires

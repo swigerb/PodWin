@@ -7,6 +7,8 @@ namespace PodWin.Core;
 // seam. The manager calls CreateContainerAsync, ExecuteAsync, and KillAsync while
 // holding a lock, so every async method does only cheap validation synchronously
 // and runs all native calls inside Task.Run, returning the task immediately.
+// The window asks from its own thread, and that thread may not call WSLc: the container was created on a pool
+// thread, and WSLc 3.1.0 answers any other kind of thread with RPC_E_WRONG_THREAD (0x8001010E), even for the ID.
 public sealed class NativeSandboxOwner : ISandboxSessionOwner, ISandboxEgressOwner
 {
     public static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(10);
@@ -16,6 +18,8 @@ public sealed class NativeSandboxOwner : ISandboxSessionOwner, ISandboxEgressOwn
     private readonly Action onSessionTerminated;
 
     private ISandboxNativeContainer? container;
+    // Read once, where the container was created, so that the check of a request never asks WSLc.
+    private string? containerId;
     private SandboxEgressLease? egress;
     private bool creating;
     private bool terminated;
@@ -71,7 +75,7 @@ public sealed class NativeSandboxOwner : ISandboxSessionOwner, ISandboxEgressOwn
         lock (sync)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
-            if (container is null || !string.Equals(container.Id, exactContainerId, StringComparison.Ordinal))
+            if (container is null || !string.Equals(containerId, exactContainerId, StringComparison.Ordinal))
                 throw new InvalidOperationException("The container is not owned by this sandbox.");
             return container;
         }
@@ -105,7 +109,8 @@ public sealed class NativeSandboxOwner : ISandboxSessionOwner, ISandboxEgressOwn
                 {
                     token.ThrowIfCancellationRequested();
                     c.Start();
-                    if (string.IsNullOrWhiteSpace(c.Id) || !c.IsRunning)
+                    var id = c.Id;
+                    if (string.IsNullOrWhiteSpace(id) || !c.IsRunning)
                         throw new IOException("The sandbox container did not reach a confirmed running state.");
                     if(network is not null)await network.StartAsync(argv=>c.CreateRelayProcess(argv),
                         c.KillInContainerAsync,token).ConfigureAwait(false);
@@ -113,9 +118,10 @@ public sealed class NativeSandboxOwner : ISandboxSessionOwner, ISandboxEgressOwn
                     {
                         ObjectDisposedException.ThrowIf(disposed, this);
                         container = c;
+                        containerId = id;
                         egress = network;
                     }
-                    return c.Id;
+                    return id;
                 }
                 catch
                 {
@@ -165,8 +171,8 @@ public sealed class NativeSandboxOwner : ISandboxSessionOwner, ISandboxEgressOwn
               EgressShutdownReason.SandboxStopped)??Task.CompletedTask;
             try
             {
-                try{c.Stop(SandboxNativeSignal.Kill,StopTimeout);}catch(Exception)when(!c.IsRunning){}
-                if(c.IsRunning)throw new IOException("The sandbox container could not be confirmed stopped.");
+                try{c.Stop(SandboxNativeSignal.Kill,StopTimeout);}catch(Exception)when(c.HasEnded){}
+                if(!c.HasEnded)throw new IOException("The sandbox container could not be confirmed stopped.");
             }
             finally{await teardown.ConfigureAwait(false);}
         }, CancellationToken.None);
@@ -192,7 +198,7 @@ public sealed class NativeSandboxOwner : ISandboxSessionOwner, ISandboxEgressOwn
             lock (sync)
             {
                 if (ReferenceEquals(container, c))
-                    container = null;
+                    (container, containerId) = (null, null);
             }
             c.Dispose();
         }, CancellationToken.None);
@@ -209,7 +215,7 @@ public sealed class NativeSandboxOwner : ISandboxSessionOwner, ISandboxEgressOwn
             disposed = true;
             toDispose = container;
             retainedEgress = egress;
-            container = null;
+            (container, containerId) = (null, null);
             egress = null;
         }
         session.Terminated -= onSessionTerminated;

@@ -143,8 +143,8 @@ public sealed class SandboxLifecycleIntegrationTests
             await row.KillCommand.ExecuteAsync(null).WaitAsync(stop.Token);
             Assert.Equal(prompts, h.Dialogs.Operations.Count); // The click, not a second dialog, is the authority.
             Assert.Equal([row.ContainerId], h.Scopes.Owner.Kills);
-            Assert.Equal("Stopping", Assert.Single(h.View.Items).State);
-            Assert.NotEqual("Destroyed", Assert.Single(h.View.Items).State);
+            Assert.Equal("Stopped", Assert.Single(h.View.Items).State);
+            Assert.Equal(LocalizationTests.English.GetString("AgentSandboxesStopConfirmed"), h.View.LastAction);
             Assert.True((await executing).IsError);
             await h.View.KillAsync(row.Id, stop.Token);
             Assert.Single(h.Scopes.Owner.Kills);
@@ -161,6 +161,49 @@ public sealed class SandboxLifecycleIntegrationTests
             try { await serving; }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
         }
+    }
+
+    // Found with WSLc 3.1.0 on a real PC: the stop failed and the sandbox kept running, but the registry said Stopping, so the
+    // button of the emergency stop stayed off and nobody could ask again.
+    [Fact]
+    public async Task AfterAStopThatFailedKillSwitchCanBeUsedAgain()
+    {
+        await using var h = new SandboxUiHarness();
+        await h.View.SetMcpEnabledAsync(true, CancellationToken.None);
+        await h.Manager.CreateAsync(h.Config, CancellationToken.None);
+        await h.View.RefreshAsync(CancellationToken.None);
+        var row = Assert.Single(h.View.Items);
+        var changed = new List<string?>();
+        row.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+#pragma warning disable CA2201 // The WinRT projection raises COMException for a failed HRESULT.
+        h.Scopes.Owner.KillFailure = new COMException("PRIVATE_NATIVE_TEXT", unchecked((int)0x8001010E));
+#pragma warning restore CA2201
+
+        await row.KillCommand.ExecuteAsync(null);
+
+        Assert.True(h.View.HasLastActionError);
+        Assert.Contains("0x8001010E", h.View.LastActionErrorDetail, StringComparison.Ordinal);
+        Assert.Same(row, Assert.Single(h.View.Items));
+        Assert.Equal("Stopping", row.State);
+        Assert.False(row.IsStopPending);
+        Assert.False(row.IsKillOff);
+        Assert.Contains("PodWin doesn't ask you to confirm.", row.KillHelp, StringComparison.Ordinal);
+        Assert.Contains(nameof(row.IsStopPending), changed);
+        Assert.Contains(nameof(row.IsKillOff), changed);
+        Assert.Contains(nameof(row.KillHelp), changed);
+
+        h.Scopes.Owner.KillFailure = null;
+        await row.KillCommand.ExecuteAsync(null);
+
+        Assert.Equal([row.ContainerId, row.ContainerId], h.Scopes.Owner.Kills);
+        Assert.False(h.View.HasLastActionError);
+        Assert.Equal("Stopped", row.State);
+        Assert.True(row.IsKillOff);
+        Assert.False(row.IsStopPending);
+
+        // The sandbox stopped, so a third click asks for nothing.
+        await row.KillCommand.ExecuteAsync(null);
+        Assert.Equal(2, h.Scopes.Owner.Kills.Count);
     }
 
     [Fact]
@@ -226,7 +269,7 @@ public sealed class SandboxLifecycleIntegrationTests
             Assert.Equal([instance.ContainerId], h.Scopes.Owner.Kills);
             Assert.Empty(replacement.Kills);
             Assert.Empty(replacement.Deletes);
-            Assert.Equal("Stopping", row.State);
+            Assert.Equal("Stopped", row.State);
             Assert.True(h.Manager.IsExecuting(instance.Id));
             Assert.False(executing.IsCompleted);
             Assert.False(h.Scopes.StorageDisposed);
@@ -642,6 +685,7 @@ internal sealed class SandboxTestOwner : ISandboxSessionOwner, ISandboxEgressOwn
     public bool Registered { get; private set; }
     public string ContainerId { get; } = "exact-owned-container";
     public List<string> Kills { get; } = [];
+    public Exception? KillFailure { get; set; }
     public List<string> Deletes { get; } = [];
     public ImmutableArray<string> Argv { get; private set; } = [];
     public bool BlockExecution { get; set; }
@@ -682,7 +726,11 @@ internal sealed class SandboxTestOwner : ISandboxSessionOwner, ISandboxEgressOwn
         if (BlockExecution) await Task.Delay(Timeout.InfiniteTimeSpan, token);
         return new(0, "", "", false);
     }
-    public Task KillAsync(string exactContainerId, CancellationToken token) { Kills.Add(exactContainerId); return Task.CompletedTask; }
+    public Task KillAsync(string exactContainerId, CancellationToken token)
+    {
+        Kills.Add(exactContainerId);
+        return KillFailure is { } failure ? Task.FromException(failure) : Task.CompletedTask;
+    }
     public Task DestroyAsync(string exactContainerId, CancellationToken token) { Deletes.Add(exactContainerId); return Task.CompletedTask; }
 }
 

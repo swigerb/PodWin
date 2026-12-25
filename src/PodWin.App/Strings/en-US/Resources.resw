@@ -101,7 +101,7 @@
   <data name="SessionStorageRepairFailedMessage" xml:space="preserve"><value>PodWin could not repair {0}. The folder was not deleted. Open the user guide for manual steps.</value></data>
   <data name="SessionStorageRetainedSessionExists" xml:space="preserve"><value>A retained PodWin session already exists on this PC. Choose Reconnect to use it. To start a new session instead, first remove the retained session; see the Stored data section of the user guide.</value></data>
   <data name="SessionStorageUnavailable" xml:space="preserve"><value>PodWin could not create or open its private session storage. The session action did not start a session.</value></data>
-  <data name="SessionStorageRetainedSessionUnusable" xml:space="preserve"><value>PodWin found retained session data or an incomplete session folder on this PC that it can't reuse. PodWin never deletes it. To start over, close PodWin and follow the Stored data section of the user guide for removal steps.</value></data>
+  <data name="SessionStorageRetainedSessionUnusable" xml:space="preserve"><value>PodWin found retained session data or an incomplete session folder on this PC that it can't reuse. PodWin never deletes it. To start over, close PodWin and follow the Stored data section of the user guide for removal steps. Removing the folder permanently deletes every container, image, and volume in it.</value></data>
   <data name="SessionStorageEmptyPrivateRoot" xml:space="preserve"><value>An empty private session folder is blocking creation. Remove the empty folder, then choose Create session.</value></data>
   <data name="SessionStatusRetained" xml:space="preserve"><value>Retained PodWin session available</value></data>
   <data name="SessionStatusRetainedUnusable" xml:space="preserve"><value>Retained PodWin session data cannot be reused</value></data>
@@ -526,7 +526,7 @@
   <data name="FirstRunSessionCheckFailed" xml:space="preserve"><value>PodWin couldn't check for a retained PodWin session.</value></data>
   <data name="FirstRunSessionRetained" xml:space="preserve"><value>PodWin kept your session from last time. It can be reopened.</value></data>
   <data name="FirstRunSessionEmptyPrivateRoot" xml:space="preserve"><value>An empty private session folder is blocking setup. Remove it before creating the session.</value></data>
-  <data name="FirstRunSessionUnusable" xml:space="preserve"><value>PodWin found a session folder that it can't reuse, for example after a setup that didn't finish. PodWin never deletes it. To start over, close PodWin and remove the folder shown below. The Stored data section of the user guide has the steps.</value></data>
+  <data name="FirstRunSessionUnusable" xml:space="preserve"><value>PodWin found a session folder that it can't reuse, for example after a setup that didn't finish. PodWin never deletes it. To start over, close PodWin and remove the folder shown below. That permanently deletes every container, image, and volume in it. The Stored data section of the user guide has the steps.</value></data>
   <data name="FirstRunSessionWorking" xml:space="preserve"><value>The confirmed session action is in progress.</value></data>
   <data name="FirstRunSessionAwaitingConsent" xml:space="preserve"><value>Waiting for your confirmation.</value></data>
   <data name="FirstRunSessionStarted" xml:space="preserve"><value>PodWin holds your session. Check that it runs, then connect.</value></data>
@@ -1086,9 +1086,9 @@ No containers will be created, started, stopped, or removed. If a step fails, Po
   <data name="AgentSandboxesEmpty" xml:space="preserve"><value>No active app-owned sandboxes.</value></data>
   <data name="AgentSandboxesCached" xml:space="preserve"><value>Showing the cached app-owned registry.</value></data>
   <data name="AgentSandboxesRefreshFailed" xml:space="preserve"><value>Registry refresh failed (0x{0:X8}). Showing the last known snapshot.</value></data>
-  <data name="AgentSandboxesStopRequested" xml:space="preserve"><value>Stop requested for the exact owned workload. No disk deletion was requested.</value></data>
+  <data name="AgentSandboxesStopConfirmed" xml:space="preserve"><value>The sandbox stopped. Its data stays on this PC.</value></data>
   <data name="AgentSandboxesStopCanceled" xml:space="preserve"><value>Stop canceled; outcome may be uncertain. Refresh the observed registry.</value></data>
-  <data name="AgentSandboxesStopFailed" xml:space="preserve"><value>PodWin couldn't stop this sandbox. No disk deletion was requested.</value></data>
+  <data name="AgentSandboxesStopFailed" xml:space="preserve"><value>PodWin couldn't stop this sandbox, and it may still be running. Select Kill Switch to try again. No disk deletion was requested.</value></data>
   <data name="AgentSandboxesListenerNotAuthorized" xml:space="preserve"><value>Listener enablement was not authorized.</value></data>
   <data name="AgentSandboxesPreferenceSaved" xml:space="preserve"><value>Preference saved. Only this launch's UI action controls the listener.</value></data>
   <data name="AgentSandboxesListenerCanceled" xml:space="preserve"><value>Listener change canceled; check its current status.</value></data>
@@ -1576,7 +1576,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerCopyFromReviewExplanation" xml:space="preserve"><value>PodWin asks WSLc for this path and saves it into the folder you chose. It runs nothing from the container. PodWin checks everything that comes out before it keeps it, and refuses links, devices, names that Windows can't store, and anything above the size limit. A refused copy saves nothing, and PodWin removes its temporary folder or tells you where it is. If the folder already has an item with this name, PodWin asks you what to do first. Saved files are marked as downloaded where the drive allows it, so Windows treats them with care.</value></data>
   <data name="ContainerCopyFromReviewNoMarks" xml:space="preserve"><value>This drive can't mark files as downloaded, so Windows won't warn you before you open them.</value></data>
   <data name="ContainerCopyToReviewTitle" xml:space="preserve"><value>Copy into this container?</value></data>
-  <data name="ContainerCopyToReviewExplanation" xml:space="preserve"><value>PodWin sends exactly this file or folder into the folder of the container. Files with the same names in the container are replaced. If a folder there has the name of a file that you send, the folder is deleted with everything in it. A folder with the same name as yours keeps its other files, and its owner becomes root. WSLc can't ask first, and PodWin can't undo it. The files belong to root with mode 0644, and folders with mode 0755, so you may need chmod or chown in the container. PodWin refuses links, devices, and anything that changes while it is read.</value></data>
+  <data name="ContainerCopyToReviewExplanation" xml:space="preserve"><value>PodWin packs exactly this file or folder into a private temporary file on this PC, sends it into the folder of the container, and then deletes the temporary file. Files with the same names in the container are replaced. If a folder there has the name of a file that you send, the folder is deleted with everything in it. A folder with the same name as yours keeps its other files, and its owner becomes root. WSLc can't ask first, and PodWin can't undo it. The files belong to root with mode 0644, and folders with mode 0755, so you may need chmod or chown in the container. PodWin refuses links, devices, and anything that changes while it is read.</value></data>
   <data name="ContainerCopyToReviewTag" xml:space="preserve"><value>Can replace or delete items in the container.</value><comment>The one-line tag above the fields of the review of a copy into a container. The primary button, Copy, is described with it.</comment></data>
   <data name="ContainerCopyOnlineOnlyOne" xml:space="preserve"><value>{0:N0} file is only online. Windows downloads it while PodWin copies.</value><comment>{0} is the number of files, here 1. A cloud service such as OneDrive keeps the file, and it is not on this PC yet.</comment></data>
   <data name="ContainerCopyOnlineOnlyMany" xml:space="preserve"><value>{0:N0} files are only online. Windows downloads them while PodWin copies.</value><comment>{0} is the number of files. A cloud service such as OneDrive keeps them, and they are not on this PC yet.</comment></data>
@@ -1588,6 +1588,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerCopyProgressStarting" xml:space="preserve"><value>Starting…</value></data>
   <data name="ContainerCopyProgressOf" xml:space="preserve"><value>{0} of {1}</value><comment>{0} is the size copied so far and {1} is the total size.</comment></data>
   <data name="ContainerCopyProgressSoFar" xml:space="preserve"><value>Files so far: {0}. Size so far: {1}.</value></data>
+  <data name="ContainerCopyProgressPreparing" xml:space="preserve"><value>Getting the files ready: {0} of {1}</value><comment>{0} is the size that PodWin has packed so far and {1} is the total size. PodWin first packs the files of a copy into a temporary file on this PC and then sends it.</comment></data>
   <data name="ContainerCopyUnavailableTitle" xml:space="preserve"><value>Copy isn't available</value></data>
   <data name="ContainerCopyUnavailableDetail" xml:space="preserve"><value>The session that PodWin created isn't running or can't copy files now. Nothing was copied.</value></data>
   <data name="ContainerCopyContainerGoneTitle" xml:space="preserve"><value>The container is gone</value></data>
@@ -1653,6 +1654,8 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerCopyUploadReasonName" xml:space="preserve"><value>A name in it can't be sent into the container.</value></data>
   <data name="ContainerCopyUploadReasonNamesTooLong" xml:space="preserve"><value>The names of its files and folders add up to more than {0}.</value><comment>{0} is the most that PodWin keeps for the names of one copy, for example 64 MB.</comment></data>
   <data name="ContainerCopyUploadReasonChanged" xml:space="preserve"><value>Something changed while PodWin was reading it, so PodWin stopped.</value></data>
+  <data name="ContainerCopyUploadReasonNoSpace" xml:space="preserve"><value>There isn't enough free space on this PC. PodWin first packs the files into a temporary file, and then the container stores them as well, so the copy needs twice their size. PodWin keeps at least {0} free.</value><comment>{0} is the free space that PodWin keeps on the drive, for example 1 GB.</comment></data>
+  <data name="ContainerCopyUploadReasonTemporaryFile" xml:space="preserve"><value>PodWin couldn't write its temporary file on this PC.</value></data>
   <data name="ContainerCopyIssuePathEmpty" xml:space="preserve"><value>Enter the path in the container.</value></data>
   <data name="ContainerCopyIssuePathNotAbsolute" xml:space="preserve"><value>The path must start with a slash and name a full path in the container.</value></data>
   <data name="ContainerCopyIssuePathRoot" xml:space="preserve"><value>Enter a file or folder inside the container, not its root folder.</value></data>
@@ -2151,10 +2154,11 @@ Metadata:
   <data name="ImagesMutationFieldForce" xml:space="preserve"><value>Force removal</value></data>
   <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>Yes (--force)</value></data>
   <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>No</value></data>
-  <data name="ImagesRemoveExplanation" xml:space="preserve"><value>These exact images will be permanently removed. This action cannot be undone. By default, no force option is used; in-use images are refused unless you select the force checkbox.</value></data>
-  <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>This exact image will be permanently removed. This action cannot be undone. By default, no force option is used; if the image is in use, removal is refused unless you select the force checkbox.</value></data>
+  <data name="ImagesRemoveExplanation" xml:space="preserve"><value>These exact images will be permanently removed. This action cannot be undone. No force option is used, so images that are in use stay.</value></data>
+  <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>This exact image will be permanently removed. This action cannot be undone. No force option is used, so an image that is in use stays.</value></data>
   <data name="ImagesRemoveForceExplanation" xml:space="preserve"><value>These exact images will be permanently removed and cannot be undone. You are explicitly allowing --force because an image is in use or its usage is unknown.</value></data>
   <data name="ImagesRemoveForceExplanationOne" xml:space="preserve"><value>This exact image will be permanently removed and cannot be undone. You are explicitly allowing --force because the image is in use or its usage is unknown.</value></data>
+  <data name="ImagesRemoveSeveralTagsExplanation" xml:space="preserve"><value>WSLc removes an image with several tags only with --force. The image will be permanently removed with all tags shown here. This action cannot be undone.</value></data>
   <data name="ImagesRemoveForceOption" xml:space="preserve"><value>Also remove if containers use these images or their usage is unknown. This bypasses in-use protection.</value></data>
   <data name="ImagesRemoveForceOptionOne" xml:space="preserve"><value>Also remove if containers use this image or its usage is unknown. This bypasses in-use protection.</value></data>
   <data name="ImagesPruneExplanation" xml:space="preserve"><value>Every exact image listed in this preview will be permanently removed and cannot be undone. No force option will be used; no other image will be removed.</value></data>
@@ -2168,7 +2172,7 @@ Metadata:
   <data name="ImagesPruneUnavailableUnknownUsage" xml:space="preserve"><value>Unused-image pruning is unavailable because an exact usage preview cannot be created.</value></data>
   <data name="ImagesRemoveForceConfirm" xml:space="preserve"><value>Remove with force</value></data>
   <data name="ImagesPruneConfirm" xml:space="preserve"><value>Remove unused images</value></data>
-  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>No unused image matched the exact preview.</value></data>
+  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>This removes only untagged images that no container uses, and there are none. Remove a tagged image with the … menu in its row.</value></data>
   <data name="ImagesMutationItemSucceeded" xml:space="preserve"><value>{0}: removed.</value></data>
   <data name="ImagesMutationItemFailed" xml:space="preserve"><value>{0}: removal failed.</value></data>
   <data name="ImagesMutationItemNotAttempted" xml:space="preserve"><value>{0}: not attempted.</value></data>
@@ -2208,7 +2212,7 @@ Metadata:
   <data name="ContainersSelectionTarget" xml:space="preserve"><value>Selected: {0}</value><comment>{0} is the container name.</comment></data>
   <data name="ContainersSummaryFormat" xml:space="preserve"><value>Container ID: {0}&#10;Name: {1}&#10;Image: {2}&#10;State: {3}&#10;Status: {4}&#10;Ports: {5}</value></data>
   <data name="ContainersNotReported" xml:space="preserve"><value>Not reported</value></data>
-  <data name="ContainersRowActionName" xml:space="preserve"><value>More read-only actions for {0}, container ID {1}</value></data>
+  <data name="ContainersRowActionName" xml:space="preserve"><value>More actions for {0}, container ID {1}</value></data>
   <data name="ContainersRowDetailsName" xml:space="preserve"><value>Details for {0}, container ID {1}</value></data>
   <data name="SessionEventsRowAccessibleName" xml:space="preserve"><value>{0}, {1} {2}, {3}</value><comment>Accessible name of a session event row. {0} is the local time, {1} is the resource type, {2} is the action, {3} is the short identifier.</comment></data>
   <data name="SessionEventsPause" xml:space="preserve"><value>Pause</value></data>
@@ -2364,8 +2368,8 @@ Metadata:
   <data name="ImagePickerWorkingMore" xml:space="preserve"><value>Reading more from {0}…</value></data>
   <data name="ImagePickerWorkingTag" xml:space="preserve"><value>Looking up the tag on {0}…</value></data>
   <data name="ImagePickerLookupCanceled" xml:space="preserve"><value>Canceled. PodWin stopped waiting for {0}.</value></data>
-  <data name="ImagePickerRepositoriesFound" xml:space="preserve"><value>Repositories found: {0}</value></data>
-  <data name="ImagePickerTagsFound" xml:space="preserve"><value>Tags shown: {0}</value></data>
+  <data name="ImagePickerRepositoriesFound" xml:space="preserve"><value>Repositories found: {0}.</value></data>
+  <data name="ImagePickerTagsFound" xml:space="preserve"><value>Tags shown: {0}.</value></data>
   <data name="ImagePickerMoreAvailable" xml:space="preserve"><value>More are available.</value></data>
   <data name="ImagePickerNoRepositories" xml:space="preserve"><value>No repositories match that search. Try other words.</value></data>
   <data name="ImagePickerNoTags" xml:space="preserve"><value>No tags match. Change the filter, or look up a tag by its exact name.</value></data>
@@ -3524,7 +3528,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunAddFolder.Content" xml:space="preserve"><value>Add a folder…</value></data>
   <data name="ContainerRunAddVolume.Content" xml:space="preserve"><value>Add a volume</value></data>
   <data name="ContainerRunEnvironmentHelp.Text" xml:space="preserve"><value>Hidden values are masked. PodWin never shows them in the review, never saves them in a preset unless you ask, and never writes them to a log.</value></data>
-  <data name="ContainerRunMountsHelp.Text" xml:space="preserve"><value>A shared folder or volume is visible to the container. A Windows folder starts read-only.</value></data>
+  <data name="ContainerRunMountsHelp.Text" xml:space="preserve"><value>A shared folder or volume is visible to the container. A Windows folder that you add starts read-only.</value></data>
   <data name="ContainerRunWorkingDirectory.Header" xml:space="preserve"><value>Working directory</value></data>
   <data name="ContainerRunWorkingDirectory.PlaceholderText" xml:space="preserve"><value>/app</value></data>
   <data name="ContainerRunWorkingDirectory.AutomationProperties.Name" xml:space="preserve"><value>Working directory in the container</value></data>

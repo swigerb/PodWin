@@ -1159,14 +1159,14 @@ function Assert-AgentSandboxKillJourney {
             "AgentSandboxKillStateFailed; Step=Confirmed; SuccessPresent=$([bool](By-Id $successId)); FailurePresent=$([bool](By-Id $failureId))")
         throw 'Confirming the exact stop did not remove only the successful sandbox card.'
     }
-    $stopRequested = Get-ResourceValue 'AgentSandboxesStopRequested'
+    $stopConfirmed = Get-ResourceValue 'AgentSandboxesStopConfirmed'
     $action = Wait-ForUiOptional {
         $element = By-Id 'AgentSandboxesLastAction'
-        if ($element -and $element.Current.Name -ceq $stopRequested) { $element }
+        if ($element -and $element.Current.Name -ceq $stopConfirmed) { $element }
     } 5000
     if (-not $action) {
-        [Console]::Error.WriteLine("AgentSandboxKillStatusFailed; Step=Confirmed; Expected=StopRequested")
-        throw 'The confirmed stop did not show the shipped stop-only status.'
+        [Console]::Error.WriteLine("AgentSandboxKillStatusFailed; Step=Confirmed; Expected=StopConfirmed")
+        throw 'The confirmed stop did not say that the sandbox stopped.'
     }
     Assert-Calls 0 $successTrace
     Write-Host "PASS: Agent Sandbox Kill Switch confirmed one exact stop-only dispatch, removed its card, and dispatched no Destroy; $successTrace"

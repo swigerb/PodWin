@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using PodWin.App.Controls;
 using PodWin.Core;
 using PodWin.Presentation;
 
@@ -26,6 +27,7 @@ public sealed partial class SessionEventsDialog : ContentDialog, IAsyncDisposabl
             DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Normal, () => action()));
         InitializeComponent();
         viewport = new DialogViewport(this, DialogBody, DialogHeader, EventColumns, DialogSectionsRow);
+        TableWidth.FollowHeading(EventColumns, EventList);
         XamlRoot = xamlRoot;
         RequestedTheme = DialogTheme.Of(xamlRoot);
         Title = string.Format(System.Globalization.CultureInfo.CurrentCulture,

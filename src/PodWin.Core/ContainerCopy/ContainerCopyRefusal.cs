@@ -87,7 +87,16 @@ public enum ContainerUploadRefusal
     SourceChanged,
 
     /// <summary>All the names of the files and folders together are longer than PodWin keeps for one copy.</summary>
-    NamesTooLong
+    NamesTooLong,
+
+    /// <summary>
+    /// PodWin first packs the files into a temporary file on this PC, and the drive of that file would keep less free than
+    /// PodWin leaves, or is full. Nothing was sent.
+    /// </summary>
+    NotEnoughSpace,
+
+    /// <summary>PodWin could not create or write its temporary file. Nothing was sent.</summary>
+    TemporaryFileFailed
 }
 
 /// <summary>PodWin stopped a copy into a container. The message is the fixed reason, never data.</summary>

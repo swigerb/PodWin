@@ -198,8 +198,8 @@ public sealed partial class ContainerResourceUsageViewModel
 
     /// <summary>
     /// Ends live usage and says why. The last values stay on screen until the person reads again. A reading in flight
-    /// ends by itself and its values are dropped, because canceling it would make Core forget that the session runs.
-    /// Pass <paramref name="cancelReading"/> when that proof matters less than not waiting for a reading that may hang:
+    /// ends by itself and its values are dropped. Pass <paramref name="cancelReading"/> when nobody should wait for a
+    /// reading that may hang:
     /// <see cref="ReadingCancellation.AfterGrace"/> when PodWin is closing and the person has not decided yet, and
     /// <see cref="ReadingCancellation.Now"/> when the person confirmed the close or the session no longer runs. A
     /// reading can outlive its run, so this reaches the reading of the last run when that run has already ended: the
@@ -215,7 +215,7 @@ public sealed partial class ContainerResourceUsageViewModel
     /// <summary>
     /// The close that gave the reading of the last run its grace did not go on: the person declined, or the close stopped
     /// for another reason. PodWin stays, so that reading is no longer on the clock of the close. It ends by itself, however
-    /// long it takes, and Core keeps the proof that the session runs. A close that is asked again starts a new grace.
+    /// long it takes. A close that is asked again starts a new grace.
     /// </summary>
     public void KeepLiveReading() => lastRun?.KeepReading();
 
@@ -228,8 +228,8 @@ public sealed partial class ContainerResourceUsageViewModel
         if (transition.State == LiveRunState.Stopped && live is { } ended)
         {
             ended.Transitioned -= OnLiveTransition;
-            // Not disposed: disposing cancels a reading in flight, and Core forgets that the session is running
-            // after a canceled read. The ended run lets that reading finish and drops what it read.
+            // Not disposed: disposing cancels a reading in flight. The ended run lets that reading finish and drops what
+            // it read.
             live = null;
             lastTurnSkipped = false;
         }

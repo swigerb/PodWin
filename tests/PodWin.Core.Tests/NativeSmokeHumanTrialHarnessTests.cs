@@ -455,6 +455,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 $script:scrollCalls = 0
                 $script:busyPreSteps = 0
                 $script:closesFirstChecks = 0
+                $script:stopStaysOn = $false
                 $script:listenerStateName = 'MCP is unavailable'
                 $script:resultVisible = $true
                 $script:resultAppeared = $false
@@ -496,6 +497,9 @@ public sealed class NativeSmokeHumanTrialHarnessTests
             function Invoke-Button(
                 [string] $Id, [switch] $Prefix, [switch] $Popup) {
                 $script:buttonCalls.Add($Id)
+                if ($Id -ceq 'HumanSandboxTrialStop' -and -not $script:stopStaysOn) {
+                    $script:stop.Current.IsEnabled = $false
+                }
                 if ($Id -ceq 'CloseButton' -and $script:resultAppeared) {
                     $script:resultVisible = $false
                 }
@@ -508,7 +512,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                     HumanSandboxTrialCanceled = 'Canceled'
                     HumanSandboxTrialBusy = 'Busy'
                     HumanSandboxTrialTimedOut = 'Timed out'
-                    HumanSandboxTrialStopRequested = 'Stop requested'
+                    HumanSandboxTrialStopped = 'Stop confirmed'
                     HumanSandboxTrialStorageRetained = 'Storage retained'
                     'ImageTryInSandboxAction.AutomationProperties.Name' = 'Try in sandbox…'
                 }
@@ -565,7 +569,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                     'HumanTrialDecline' { 'Canceled' }
                     'HumanTrialBusy' { 'Busy' }
                     'HumanTrialTimeout' { 'Timed out Storage retained' }
-                    'HumanTrialStop' { 'Stop requested Storage retained' }
+                    'HumanTrialStop' { 'Stop confirmed Storage retained' }
                     'HumanTrialListenerOff' { 'Succeeded' }
                 }
                 if ($script:statusRequests -notcontains $expectedStatus) {
@@ -616,15 +620,15 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 if ($_.Exception.Message -ceq 'Busy accepted a review.') { throw }
             }
 
-            # A stop that WSLc never confirms leaves the Stop action on, so the person can ask again.
+            # The sandbox stopped, so a Stop action that stays on would promise something that is done.
             Reset-HumanTrial 'HumanTrialStop'
-            $script:stop.Current.IsEnabled = $false
+            $script:stopStaysOn = $true
             try {
                 Assert-HumanSandboxTrialResult 'HumanTrialStop'
-                throw 'Stop accepted a disabled Stop action after the request.'
+                throw 'Stop accepted an enabled Stop action after the sandbox stopped.'
             }
             catch {
-                if ($_.Exception.Message -ceq 'Stop accepted a disabled Stop action after the request.') { throw }
+                if ($_.Exception.Message -ceq 'Stop accepted an enabled Stop action after the sandbox stopped.') { throw }
             }
 
             Reset-HumanTrial 'HumanTrialFull'
@@ -1225,11 +1229,11 @@ public sealed class NativeSmokeHumanTrialHarnessTests
         Assert.EndsWith("ok", result.Output.Trim(), StringComparison.Ordinal);
     }
 
-    // The second trial after a stop that WSLc never confirmed, in a stand-in for the app: the stopped sandbox of the first trial holds
+    // The second trial after a stop, in a stand-in for the app: the stopped sandbox of the first trial holds
     // the slot, so the review of the second trial names it as the sandbox that closes first, Cancel lets go of nothing, and only
     // the confirmed review runs the trial. Every fault that the check is meant to catch has to fail it.
     [Fact]
-    public async Task ASecondTrialAfterAnUnconfirmedStopNamesTheStoppedSandboxAndClosesItOnlyWhenItsReviewIsConfirmed()
+    public async Task ASecondTrialAfterAStopNamesTheStoppedSandboxAndClosesItOnlyWhenItsReviewIsConfirmed()
     {
         var result = await RunPowerShellAsync("""
             $ErrorActionPreference = 'Stop'

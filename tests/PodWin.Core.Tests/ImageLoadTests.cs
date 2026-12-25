@@ -170,7 +170,33 @@ public sealed class ImageLoadTests
         await rig.LoadAsync(progress: progress);
 
         // The check came before, in the dialog, and is not a step of the load any more.
-        Assert.Equal([(ImageLoadPhase.Staging, 7L, 10L), (ImageLoadPhase.Verifying, 10L, 10L)], seen);
+        Assert.Equal(
+            [(ImageLoadPhase.Staging, 7L, 10L), (ImageLoadPhase.Verifying, 10L, 10L), (ImageLoadPhase.Loading, 0L, 0L)], seen);
+    }
+
+    // The check with WSLc 3.1.0 on a real PC showed it: WSLc says nothing while it loads, and the page kept saying that the copy
+    // is being checked, for 15 seconds with an archive of 1.1 GB.
+    [Fact]
+    public async Task TheLoadIsNamedBeforeWslcIsAskedAndNotWhenItIsNotAsked()
+    {
+        await using var rig = await Rig.CreateAsync();
+        var seen = new List<ImageLoadPhase>();
+        var whenAsked = ImageLoadPhase.Staging;
+        rig.Owner.OnLoad = (_, _) =>
+        {
+            whenAsked = seen[^1];
+            return Task.FromResult(ImageLoadNativeResult.Succeeded());
+        };
+
+        await rig.LoadAsync(progress: new ImmediateProgress<ImageLoadProgress>(p => seen.Add(p.Phase)));
+        Assert.Equal(ImageLoadPhase.Loading, whenAsked);
+
+        seen.Clear();
+        using var cts = new CancellationTokenSource();
+        rig.Staging.AfterCopy = cts.Cancel;
+        var canceled = await rig.LoadAsync(progress: new ImmediateProgress<ImageLoadProgress>(p => seen.Add(p.Phase)), token: cts.Token);
+        Assert.Equal((ImageLoadOutcome.Canceled, false), (canceled.Outcome, canceled.Dispatched));
+        Assert.DoesNotContain(ImageLoadPhase.Loading, seen);
     }
 
     [Fact]

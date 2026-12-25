@@ -147,13 +147,13 @@ function Assert-HumanSandboxTrialResult([string] $Scenario) {
             Assert-HumanTrialStatus $succeeded 'stoppable human trial result'
             Assert-HumanTrialOutput
             Invoke-Button 'HumanSandboxTrialStop'
-            # WSLc 3.1.0 never reports the session as ended, so the stop is requested and never confirmed. The person can ask again.
-            $requested = (Get-ResourceValue 'HumanSandboxTrialStopRequested') + ' ' + $retained
-            Assert-HumanTrialStatus $requested 'requested human trial stop'
-            $stop = Wait-ForUi {
+            # The stop returns only after WSLc said that the container ended, so the result says so, and nothing is left to stop.
+            $stopped = (Get-ResourceValue 'HumanSandboxTrialStopped') + ' ' + $retained
+            Assert-HumanTrialStatus $stopped 'confirmed human trial stop'
+            $null = Wait-ForUi {
                 $candidate = By-Id 'HumanSandboxTrialStop'
-                if ($candidate -and $candidate.Current.IsEnabled) { $candidate }
-            } 'enabled Stop action after the human trial stop was requested'
+                if ($candidate -and -not $candidate.Current.IsEnabled) { $candidate }
+            } 'disabled Stop action after the human trial stop was confirmed'
         }
         'HumanTrialListenerOff' {
             Assert-HumanTrialStatus $succeeded 'listener-off human trial result'
@@ -340,8 +340,7 @@ function Get-HumanTrialClosesFirstId([string] $Description) {
     throw "The sandbox that the $Description closes first reads '$($value.Current.Name)', which is not the text of the app with an ID of eight hex digits."
 }
 
-# The stop was requested and never confirmed, as on a real PC with WSLc 3.1.0, so the sandbox of the first trial is stopping and
-# still holds the one slot. A second trial is no refusal: its review names that sandbox in its last field, "Closes first", and
+# The sandbox of the first trial stopped, as on a real PC, and it still holds the one slot. A second trial is no refusal: its review names that sandbox in its last field, "Closes first", and
 # says that its storage stays. Cancel lets go of nothing, so the next review names the same sandbox. Confirm lets it go and runs
 # the new trial. The fake has one slot, so a result proves that the first sandbox was closed before the second was created.
 function Assert-HumanTrialClosesFirstAfterStop {

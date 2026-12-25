@@ -685,8 +685,12 @@ with its own storage directory:
 
 PodWin's owned-session storage follows these facts. A ready ownership record
 may have its disk identity pending until ``storage.vhdx`` exists; the identity
-is bound on a later reconnect. Storage may contain only ``storage.vhdx`` and
-``swap.vhdx``, as ordinary non-reparse files. ``swap.vhdx`` is not
+is bound on a later reconnect. ``storage.vhdx`` and ``swap.vhdx`` must be
+ordinary files, and nothing in the storage folder may be a link. Anything else
+there is WSLc's own and never a reason to refuse the session: since the first
+VHD volume, WSLc 3.1.0 keeps a ``volumes`` folder there with one disk for each
+such volume, and the folder stays when the last one is deleted
+(``src/windows/wslcsession/WSLCVhdVolume.cpp``). ``swap.vhdx`` is not
 ACL-checked. PodWin does not rewrite the runtime disk ACL, and accepts only
 a protected ACL owned by the user with one user ``FullControl`` Allow rule,
 optionally plus one ``BUILTIN\Administrators`` Allow rule, and no Deny rules.

@@ -73,12 +73,18 @@ public sealed class OwnedSessionHelperLease : IAsyncDisposable
     /// Refuse with <see cref="SessionOperationBusyException"/> instead of waiting when another operation holds the
     /// owner gate. A repeating read uses it, so it never queues behind a long operation.
     /// </param>
+    /// <param name="limit">
+    /// The time limit of the read. A read that it ends has failed. A read that the caller cancels has not, and leaves the
+    /// session confirmed running: closing the event dialog says nothing about the session.
+    /// </param>
     internal async IAsyncEnumerable<T> ReadTelemetryAsync<T>(
         Func<Action, CancellationToken, IAsyncEnumerable<WslcJsonLineStreamItem<T>>> read,
-        [EnumeratorCancellation] CancellationToken cancellationToken,
-        bool skipWhenBusy = false) where T : class
+        bool skipWhenBusy,
+        CancellationToken limit,
+        [EnumeratorCancellation] CancellationToken cancellationToken) where T : class
     {
-        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        using var bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit);
+        await gate.WaitAsync(bounded.Token).ConfigureAwait(false);
         var ownerGateHeld = false;
         void ReleaseOwnerGate()
         {
@@ -92,19 +98,19 @@ public sealed class OwnedSessionHelperLease : IAsyncDisposable
             ObjectDisposedException.ThrowIf(disposed, this);
             if (skipWhenBusy)
             {
-                if (!await ownerOperationGate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+                if (!await ownerOperationGate.WaitAsync(0, bounded.Token).ConfigureAwait(false))
                     throw new SessionOperationBusyException();
             }
             else
             {
-                await ownerOperationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                await ownerOperationGate.WaitAsync(bounded.Token).ConfigureAwait(false);
             }
             ownerGateHeld = true;
             ObjectDisposedException.ThrowIf(ownerDisposed(), this);
             if (ownerState() != SessionState.Running)
                 throw new InvalidOperationException("The owned session must be confirmed running before reading.");
             var ownerEnded = runningObservationEnded();
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, ownerEnded);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(bounded.Token, ownerEnded);
             // Hold the owner gate through readiness and process start, not a blocking event read.
             await using var reader = read(ReleaseOwnerGate, linked.Token).GetAsyncEnumerator(linked.Token);
             while (true)
@@ -122,6 +128,10 @@ public sealed class OwnedSessionHelperLease : IAsyncDisposable
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && ownerEnded.IsCancellationRequested)
                 {
                     throw new InvalidOperationException("The owned session is no longer confirmed running.");
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch
                 {
@@ -169,6 +179,8 @@ public sealed class OwnedSessionHelperLease : IAsyncDisposable
                 if (ownerState() != SessionState.Running)
                     throw new InvalidOperationException("The owned session must be confirmed running before reading.");
                 try { return await operation(cancellationToken).ConfigureAwait(false); }
+                // The caller stopped the read, which says nothing about the session.
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
                 catch { invalidateObservation(); throw; }
             }
             finally

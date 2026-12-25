@@ -130,6 +130,59 @@ public sealed class PrivateRunEnvironmentFilesTests : IDisposable
         Assert.True(Directory.Exists(Path.Combine(Folder, "run-" + new string('9', 32) + ".env.d")));
     }
 
+    // A copy into a container packs a TAR into this folder. A power failure can leave one, and it can be many gigabytes.
+    [Fact]
+    public void ALeftoverTarOfACopyIsDeletedAtStartAndNothingElseIs()
+    {
+        var store = Store();
+        using var anchor = store.Create([new("A", new("1"), false)]);
+        var leftover = Path.Combine(Folder, "copy-" + new string('b', 32) + ".tar");
+        var another = Path.Combine(Folder, "copy-0123456789abcdef0123456789abcdef.tar");
+        File.WriteAllText(leftover, "tar");
+        File.WriteAllText(another, "tar");
+        var keep = new[]
+        {
+            Path.Combine(Folder, "copy-" + new string('c', 31) + ".tar"),
+            Path.Combine(Folder, "copy-" + new string('d', 32) + ".tar.bak"),
+            Path.Combine(Folder, "COPY-" + new string('e', 32) + ".TAR"),
+            Path.Combine(Folder, "copy-" + new string('F', 32) + ".tar"),
+            Path.Combine(Folder, "x-copy-" + new string('a', 32) + ".tar"),
+            Path.Combine(Folder, "notes.tar")
+        };
+        foreach (var path in keep)
+            File.WriteAllText(path, "x");
+        Directory.CreateDirectory(Path.Combine(Folder, "copy-" + new string('9', 32) + ".tar"));
+
+        store.DeleteLeftovers();
+
+        Assert.False(File.Exists(leftover));
+        Assert.False(File.Exists(another));
+        Assert.All(keep, path => Assert.True(File.Exists(path), path));
+        Assert.True(Directory.Exists(Path.Combine(Folder, "copy-" + new string('9', 32) + ".tar")));
+    }
+
+    // The file of an environment value is written over before it is deleted. A TAR is not: that would take as long as writing it
+    // again. A reader that allows deletion holds the file open here, which an overwrite (it needs the file to itself) can't be
+    // done through, and the content that the reader sees is not changed.
+    [Fact]
+    public void ALeftoverTarIsDeletedAsItIsAndNotWrittenOverFirst()
+    {
+        var store = Store();
+        using var anchor = store.Create([new("A", new("1"), false)]);
+        var tar = Path.Combine(Folder, "copy-" + new string('b', 32) + ".tar");
+        var content = Encoding.ASCII.GetBytes("not a secret, and not zeros");
+        File.WriteAllBytes(tar, content);
+        using var reader = new FileStream(tar, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
+        store.DeleteLeftovers();
+
+        using var seen = new MemoryStream();
+        reader.CopyTo(seen);
+        Assert.Equal(content, seen.ToArray());
+        reader.Dispose();
+        Assert.False(File.Exists(tar));
+    }
+
     [Fact]
     public void SweepingAFolderThatDoesNotExistOrIsNotSetNeverThrows()
     {

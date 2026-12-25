@@ -104,7 +104,8 @@ to open it. To start over instead, follow the steps in `Stored data
 
 **PodWin found retained session data or an incomplete session folder on this PC
 that it can't reuse. PodWin never deletes it. To start over, close PodWin and
-follow the Stored data section of the user guide for removal steps.**
+follow the Stored data section of the user guide for removal steps. Removing the
+folder permanently deletes every container, image, and volume in it.**
 
 The session folder is there, but its ownership record, settings, or disk can't be used safely.
 This can happen after an interrupted **Create session**. PodWin hides **Create session** and
@@ -145,7 +146,8 @@ PodWin again. PodWin finds the folder that the attempt left, and the card shows 
 
 **PodWin found a session folder that it can't reuse, for example after a setup that didn't
 finish. PodWin never deletes it. To start over, close PodWin and remove the folder shown
-below. The Stored data section of the user guide has the steps.**
+below. That permanently deletes every container, image, and volume in it. The Stored data
+section of the user guide has the steps.**
 
 This is the card after PodWin opened again. The folder that a failed setup left has no usable
 ownership record or disk. If you might need what is in it, keep a copy. Follow the steps in
@@ -422,15 +424,16 @@ Windows, or the drive can no longer mark files as downloaded although the review
 the copy again to see a new review). **PodWin stopped the copy** means that something other than the files of the container
 ended it while it ran: the disk filled up, a folder that PodWin was writing to was changed or
 removed, or the drive refused the mark of the web. Nothing was saved in either case, and the
-folder that you chose is the way it was. For a copy into a container, **PodWin stopped the copy**
-means that a file on this PC changed after some files were already sent: the result says that some
-of the files may already be in the folder of the container. **PodWin didn't copy this** means that
-nothing was sent to the container: the file or folder on this PC holds a link, a junction, a
-special file or something else that PodWin won't send, its names add up to more than 64 MB, or it
-changed before the first file was sent. A file that is
+folder that you chose is the way it was. For a copy into a container, **PodWin didn't copy this**
+means that nothing was sent to the container: the file or folder on this PC holds a link, a
+junction, a special file or something else that PodWin won't send, its names add up to more than
+64 MB, or a file in it changed or couldn't be read while PodWin packed it. A copy into a container
+first packs its files into a private temporary file on this PC and only then starts WSLc, and the
+container stores them once more on the same drive. So it also refuses when the drive doesn't have
+twice the size of the files plus 1 GB free, or when PodWin couldn't write its temporary file. Nothing was sent in any of these cases. A file that is
 only online in OneDrive needs OneDrive to be running and signed in. If Windows can't download
-it, PodWin says that it can't read the file or folder, and the result says whether some files were
-already sent. Choose **Always keep on this device** for it in File Explorer, or try again when
+it, PodWin says that it can't read the file or folder, and the result says that nothing was
+sent. Choose **Always keep on this device** for it in File Explorer, or try again when
 OneDrive works.
 
 **Path not found in the container** and **Folder not found in the container** mean that WSLc
@@ -588,10 +591,8 @@ One reading of live usage is the exception to waiting for the owner gate. A read
 that does not answer holds that gate, so PodWin gives it two seconds after the close
 request and then cancels it. A normal reading ends within those two seconds and is
 left alone. If the close does not go on within those two seconds, for example because
-you decline it, the reading is left alone too, however long it takes. A canceled
-reading makes PodWin lose track of whether the session is
-running. If you choose **Cancel** and keep PodWin open, the title bar can say
-**(state unknown)**: use the session button in the title bar and choose **Check state**.
+you decline it, the reading is left alone too, however long it takes. If you choose
+**Cancel** and keep PodWin open, everything stays available, also after a canceled reading.
 
 **Shutdown incomplete** means owner or teardown cleanup failed before the owner
 phase completed. It is not an empty or stopped environment. Runtime actions are

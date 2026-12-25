@@ -1,18 +1,22 @@
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using System.Text;
 using static PodWin.Core.ProcessCleanup;
 
 namespace PodWin.Core.ContainerCopy;
 
 /// <summary>
-/// Runs <c>wslc</c> for a copy and hands its standard streams to the callbacks as bytes. Nothing is decoded as text, so
-/// a TAR passes through exactly. Standard error is read to the end, so that WSLc never waits for it, and only the fixed
-/// error names in it are used. The process is the copy's own: it is stopped in every outcome except a clean exit.
+/// Runs <c>wslc</c> for a copy. A copy from a container reads the standard output of the process as bytes, and a copy into
+/// a container gives the process a file as its standard input (<see cref="ContainerCopyInput"/>) and watches how far WSLc has
+/// read it. Nothing is decoded as text, so a TAR passes through exactly. Standard error is read to the end, so that WSLc never
+/// waits for it, and only the fixed error names in it are used. The process is the copy's own: it is stopped in every outcome
+/// except a clean exit.
 /// </summary>
+[SupportedOSPlatform("windows")]
 public sealed class WslcCopyProcess(string executable, TimeSpan? exitTimeout = null) : IContainerCopyProcess
 {
     private const int errorTextLimit = 64 * 1024;
-    private static readonly TimeSpan earlyExitWait = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan inputPollInterval = TimeSpan.FromMilliseconds(100);
     private readonly TimeSpan exitWait = exitTimeout ?? TimeSpan.FromMinutes(2);
 
     internal Action<Process>? KillProcessTree { get; init; }
@@ -23,6 +27,9 @@ public sealed class WslcCopyProcess(string executable, TimeSpan? exitTimeout = n
         ArgumentException.ThrowIfNullOrWhiteSpace(executable);
         ArgumentNullException.ThrowIfNull(arguments);
         ArgumentNullException.ThrowIfNull(streams);
+        if (streams.Input is not null && streams.ReadOutput is not null)
+            throw new ArgumentException("A copy has an input or an output, not both.", nameof(streams));
+        var input = streams.Input;
         using var process = new Process
         {
             StartInfo = new ProcessStartInfo
@@ -30,11 +37,15 @@ public sealed class WslcCopyProcess(string executable, TimeSpan? exitTimeout = n
                 FileName = executable,
                 UseShellExecute = false,
                 CreateNoWindow = true,
-                RedirectStandardInput = true,
+                // The input of a copy into a container is the file itself. A copy from a container gives the process an
+                // input that is closed at once.
+                RedirectStandardInput = input is null,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true
             }
         };
+        if (input is not null)
+            process.StartInfo.StandardInputHandle = input.File;
         foreach (var argument in arguments)
             process.StartInfo.ArgumentList.Add(argument);
 
@@ -49,9 +60,10 @@ public sealed class WslcCopyProcess(string executable, TimeSpan? exitTimeout = n
         using var killOnCancel = cancellationToken.Register(() => _ = StartKillTree(process, KillProcessTree));
         try
         {
+            // From here on files may be in the container.
+            input?.Taken(0);
             errorText = ReadErrorTextAsync(process.StandardError.BaseStream);
             exit = process.WaitForExitAsync(CancellationToken.None);
-            var inputEndedEarly = false;
             if (streams.ReadOutput is { } readOutput)
             {
                 // The process never gets input in this direction. It must not wait for it.
@@ -62,20 +74,14 @@ public sealed class WslcCopyProcess(string executable, TimeSpan? exitTimeout = n
             else
             {
                 discard = DiscardAsync(process.StandardOutput.BaseStream);
-                if (streams.WriteInput is { } writeInput)
-                    inputEndedEarly = await WriteInputAsync(process, writeInput, exit, cancellationToken).ConfigureAwait(false);
-                else
+                if (input is null)
                     CloseInput(process);
             }
 
-            try
-            {
-                await exit.WaitAsync(exitWait, cancellationToken).ConfigureAwait(false);
-            }
-            catch (TimeoutException)
-            {
-                throw new TimeoutException("WSLc did not finish after the copy.");
-            }
+            if (input is null)
+                await WaitForExitAsync(exit, cancellationToken).ConfigureAwait(false);
+            else
+                await WatchInputAsync(input, exit, cancellationToken).ConfigureAwait(false);
 
             await WaitBestEffortAsync(discard).ConfigureAwait(false);
             await WaitBestEffortAsync(errorText).ConfigureAwait(false);
@@ -85,7 +91,10 @@ public sealed class WslcCopyProcess(string executable, TimeSpan? exitTimeout = n
             var failure = process.ExitCode == 0
                 ? ContainerCopyProcessFailure.None
                 : Classify(errorText.IsCompletedSuccessfully ? await errorText.ConfigureAwait(false) : "");
-            return new ContainerCopyProcessResult(process.ExitCode, failure, inputEndedEarly);
+            // WSLc that took a part of the file and not the end of it stopped reading early, whatever its exit code says.
+            // A position of 0 says nothing: another WSLc might read the file in another way.
+            var taken = input is null ? 0 : NativeFiles.Position(input.File);
+            return new ContainerCopyProcessResult(process.ExitCode, failure, input is not null && taken > 0 && taken < input.Length);
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
@@ -95,41 +104,73 @@ public sealed class WslcCopyProcess(string executable, TimeSpan? exitTimeout = n
         finally
         {
             await StopAsync(process, exit, errorText, discard).ConfigureAwait(false);
+            await CloseOutputsAsync(process).ConfigureAwait(false);
+            if (input is not null)
+                ReportPositionOnceMore(input);
         }
     }
 
-    private static async Task<bool> WriteInputAsync(
-        Process process, Func<Stream, CancellationToken, Task> write, Task exit, CancellationToken cancellationToken)
-    {
-        var input = process.StandardInput.BaseStream;
-        try
-        {
-            await write(input, cancellationToken).ConfigureAwait(false);
-            await input.FlushAsync(cancellationToken).ConfigureAwait(false);
-            input.Close();
-            return false;
-        }
-        catch (IOException)
-        {
-            // WSLc can stop reading early, for example when the folder in the container does not exist. Its exit code
-            // and its error name say why. A pipe that is broken for any other reason is a failure.
-            if (await ExitedWithinAsync(exit, earlyExitWait, cancellationToken).ConfigureAwait(false))
-                return true;
-            throw;
-        }
-    }
-
-    private static async Task<bool> ExitedWithinAsync(Task exit, TimeSpan timeout, CancellationToken cancellationToken)
+    private async Task WaitForExitAsync(Task exit, CancellationToken cancellationToken)
     {
         try
         {
-            await exit.WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
-            return true;
+            await exit.WaitAsync(exitWait, cancellationToken).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {
-            return false;
+            throw new TimeoutException("WSLc did not finish after the copy.");
         }
+    }
+
+    // A copy has no limit for the whole of it, because a file can be as large as the person likes. WSLc has to keep taking the
+    // file, though: a copy that makes no progress for the wait ends, and so does one that has taken the last byte and does
+    // not end. The position of the file is read about every 100 ms, and the caller is told when it moved.
+    private async Task WatchInputAsync(ContainerCopyInput input, Task exit, CancellationToken cancellationToken)
+    {
+        var position = 0L;
+        var moved = Stopwatch.GetTimestamp();
+        while (!exit.IsCompleted)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                await exit.WaitAsync(inputPollInterval, cancellationToken).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+            }
+
+            var now = NativeFiles.Position(input.File);
+            if (now != position)
+            {
+                position = now;
+                moved = Stopwatch.GetTimestamp();
+                input.Taken(now);
+            }
+            else if (!exit.IsCompleted && Stopwatch.GetElapsedTime(moved) >= exitWait)
+            {
+                throw new TimeoutException(position >= input.Length
+                    ? "WSLc did not finish after the copy."
+                    : "WSLc did not take the copy any further.");
+            }
+        }
+    }
+
+    // After the process has ended or was stopped the position hardly moves any more, so the caller knows closely where a copy
+    // that was canceled or failed ended. A position that can't be read leaves the caller with the last one that it was told.
+    private static void ReportPositionOnceMore(ContainerCopyInput input)
+    {
+        long position;
+        try
+        {
+            position = NativeFiles.Position(input.File);
+        }
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException)
+        {
+            return;
+        }
+
+        input.Taken(position);
     }
 
     private static void CloseInput(Process process)

@@ -299,6 +299,58 @@ public class NativeSandboxOwnerTests
             Assert.Single(activeContainer.Environments));
     }
 
+    // Found with WSLc 3.1.0 on a real PC. The SDK answers a thread of another kind than the one that created the container with
+    // RPC_E_WRONG_THREAD, even when it is only asked for the ID. Kill Switch asks from the thread of the window, so it failed, and
+    // the sandbox kept running. The thread of this test is no pool thread, like the window's.
+    [Theory]
+    [InlineData("kill")]
+    [InlineData("destroy")]
+    [InlineData("execute")]
+    [InlineData("attach")]
+    public async Task ARequestFromTheWindowNeverCallsTheContainerOnTheThreadOfTheWindow(string request)
+    {
+        var container = new FakeContainer { OnRelay = argv => new FakeRelayProcess(argv) };
+        var owner = new NativeSandboxOwner(new FakeSession { NextContainer = container });
+        await owner.CreateContainerAsync(Config(), CancellationToken.None);
+        await using var egress = new SandboxEgressLease(new NetworkPolicy([]), new EgressServices(
+            new Resolver(), new Connector(), new LocalAddresses(), TimeProvider.System));
+        Assert.True(egress.TryAdd("example.test"));
+        container.BeforeCall = () =>
+        {
+#pragma warning disable CA2201 // The WinRT projection raises COMException for a failed HRESULT.
+            if (!Thread.CurrentThread.IsThreadPoolThread)
+                throw new System.Runtime.InteropServices.COMException(
+                    "The application called an interface that was marshalled for a different thread.", unchecked((int)0x8001010E));
+#pragma warning restore CA2201
+        };
+
+        var asked = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var window = new Thread(() =>
+        {
+            try
+            {
+                asked.SetResult(request switch
+                {
+                    "kill" => owner.KillAsync("c1", CancellationToken.None),
+                    "destroy" => owner.DestroyAsync("c1", CancellationToken.None),
+                    "execute" => owner.ExecuteAsync("c1", ["echo", "ok"], new SandboxLimits(), CancellationToken.None),
+                    _ => ((ISandboxEgressOwner)owner).AttachEgressAsync("c1", egress, CancellationToken.None)
+                });
+            }
+            catch (Exception exception)
+            {
+                asked.SetException(exception);
+            }
+        });
+        window.Start();
+        await await asked.Task;
+
+        Assert.Equal(request is "kill" or "destroy", container.StopCalls is [SandboxNativeSignal.Kill]);
+        Assert.Equal(request == "destroy", container.DeleteCalls is [true]);
+        Assert.Equal(request == "execute", container.CreateProcessCalls > 0);
+        Assert.Equal(request == "attach", container.RelayArgvCalls.Count == 1);
+    }
+
     [Fact]
     public async Task KillStopsWithSigkillAndConfirms()
     {
@@ -320,6 +372,26 @@ public class NativeSandboxOwnerTests
         var container = new FakeContainer { OnStop = () => { } };
         var session = new FakeSession { NextContainer = container };
         var owner = new NativeSandboxOwner(session);
+        await owner.CreateContainerAsync(Config(), CancellationToken.None);
+
+        await Assert.ThrowsAsync<IOException>(() => owner.KillAsync("c1", CancellationToken.None));
+    }
+
+    // "Not running" is no proof. WSLc has an answer for "I can't tell", and an emergency stop may not take that for a stop.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task KillThrowsWhenWslcCannotTellWhetherTheContainerEnded(bool stopFails)
+    {
+        var container = new FakeContainer();
+        container.OnStop = () =>
+        {
+            container.IsRunning = false;
+            container.StateIsUnknown = true;
+            if (stopFails)
+                throw new IOException("The stop failed.");
+        };
+        var owner = new NativeSandboxOwner(new FakeSession { NextContainer = container });
         await owner.CreateContainerAsync(Config(), CancellationToken.None);
 
         await Assert.ThrowsAsync<IOException>(() => owner.KillAsync("c1", CancellationToken.None));
@@ -583,8 +655,42 @@ public class NativeSandboxOwnerTests
 
     private sealed class FakeContainer : ISandboxNativeContainer
     {
-        public string Id { get; set; } = "c1";
-        public bool IsRunning { get; set; }
+        private bool isRunning;
+
+        /// <summary>Runs before every call that would go to WSLc, on the thread that makes it.</summary>
+        public Action? BeforeCall { get; set; }
+
+        public string Id
+        {
+            get
+            {
+                BeforeCall?.Invoke();
+                return "c1";
+            }
+        }
+
+        public bool IsRunning
+        {
+            get
+            {
+                BeforeCall?.Invoke();
+                return isRunning;
+            }
+            set => isRunning = value;
+        }
+
+        /// <summary>WSLc can answer neither that the container runs nor that it ended.</summary>
+        public bool StateIsUnknown { get; set; }
+
+        public bool HasEnded
+        {
+            get
+            {
+                BeforeCall?.Invoke();
+                return !isRunning && !StateIsUnknown;
+            }
+        }
+
         public Action? OnStart { get; set; }
         public Action? OnStop { get; set; }
         public Func<ImmutableArray<string>, ISandboxRelayProcess>? OnRelay { get; set; }
@@ -598,6 +704,7 @@ public class NativeSandboxOwnerTests
 
         public void Start()
         {
+            BeforeCall?.Invoke();
             if (OnStart is { } onStart)
                 onStart();
             else
@@ -606,6 +713,7 @@ public class NativeSandboxOwnerTests
 
         public void Stop(SandboxNativeSignal signal, TimeSpan timeout)
         {
+            BeforeCall?.Invoke();
             StopCalls.Add(signal);
             if (OnStop is { } onStop)
                 onStop();
@@ -615,6 +723,7 @@ public class NativeSandboxOwnerTests
 
         public void Delete(bool force)
         {
+            BeforeCall?.Invoke();
             DeleteCalls.Add(force);
             var ex = DeleteThrows?.Invoke();
             if (ex is not null)
@@ -623,6 +732,7 @@ public class NativeSandboxOwnerTests
 
         public ISandboxNativeProcess CreateProcess(ImmutableArray<string> argv)
         {
+            BeforeCall?.Invoke();
             CreateProcessCalls++;
             return new FakeProcess();
         }
@@ -638,6 +748,7 @@ public class NativeSandboxOwnerTests
         public ISandboxRelayProcess CreateRelayProcess(
             ImmutableArray<string> argv)
         {
+            BeforeCall?.Invoke();
             RelayArgvCalls.Add(argv);
             return OnRelay?.Invoke(argv) ??
                 throw new InvalidOperationException("No relay process was configured.");

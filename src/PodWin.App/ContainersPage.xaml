@@ -198,10 +198,9 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
             <Grid x:Name="ContainerInventoryHeader" x:Uid="ContainerInventoryHeader" Grid.Row="0"
+                  Style="{StaticResource PodWinTableHeaderStyle}"
                   AutomationProperties.AutomationId="ContainerInventoryHeader"
                   AutomationProperties.AccessibilityView="Content"
-                  Padding="{StaticResource PodWinListRowPadding}"
-                  ColumnSpacing="{StaticResource PodWinSpaceMedium}"
                   Visibility="{x:Bind ViewModel.IsListVisible, Mode=OneWay}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="{StaticResource PodWinContainerNameColumnWidth}" />
@@ -226,6 +225,7 @@
                       IsMultiSelectCheckBoxEnabled="False"
                       SelectionChanged="Containers_SelectionChanged" ContainerContentChanging="Containers_ContainerContentChanging"
                       HorizontalContentAlignment="Stretch"
+                      ItemContainerStyle="{StaticResource PodWinTableItemStyle}"
                       MinHeight="{StaticResource PodWinContainerRowMinHeight}"
                       Visibility="{x:Bind ViewModel.IsListVisible, Mode=OneWay}"
                       AutomationProperties.AutomationId="ContainerInventory">
@@ -234,15 +234,9 @@
                         <ItemsStackPanel />
                     </ItemsPanelTemplate>
                 </ListView.ItemsPanel>
-                <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="Padding" Value="{StaticResource PodWinNoPadding}" />
-                    </Style>
-                </ListView.ItemContainerStyle>
                 <ListView.ItemTemplate>
                 <DataTemplate x:DataType="core:ContainerSummary">
-                    <Grid MinHeight="{StaticResource PodWinContainerRowMinHeight}" Padding="{StaticResource PodWinListRowPadding}" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                    <Grid Style="{StaticResource PodWinTableRowStyle}" MinHeight="{StaticResource PodWinContainerRowMinHeight}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="{StaticResource PodWinContainerNameColumnWidth}" />
                             <ColumnDefinition Width="{StaticResource PodWinContainerStateColumnWidth}" />
@@ -272,7 +266,7 @@
                             <StackPanel Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
                                 <TextBlock Text="{x:Bind local:ContainerRowText.Display(Name)}"
                                            ToolTipService.ToolTip="{x:Bind local:ContainerRowText.Display(Name)}"
-                                           Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" MaxLines="1"
+                                           Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="NoWrap" MaxLines="1"
                                            TextTrimming="CharacterEllipsis" />
                                 <TextBlock Text="{x:Bind local:ContainerRowText.Display(Image)}"
                                            ToolTipService.ToolTip="{x:Bind local:ContainerRowText.Display(Image)}"

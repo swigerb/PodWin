@@ -26,9 +26,12 @@ internal sealed class McrRegistry(RegistryHttp http, RegistryCache cache) : IMcr
         var repositories = await cache.GetOrAddAsync("mcr:catalog", () => http.RunAsync(ReadCatalogAsync, cancellationToken))
             .ConfigureAwait(false);
 
+        // Every word has to be in the name. "dotnet runtime" is ranked like the name it most likely means, dotnet/runtime.
+        var words = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var likely = string.Join('/', words);
         var matches = repositories
-            .Where(name => name.Contains(text, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(name => Rank(name, text))
+            .Where(name => words.All(word => name.Contains(word, StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(name => Rank(name, likely))
             .ThenBy(name => name, StringComparer.Ordinal)
             .ToArray();
         var skip = (page - 1) * RegistryLookups.MaximumResults;

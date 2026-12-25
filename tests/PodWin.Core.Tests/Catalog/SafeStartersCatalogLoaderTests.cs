@@ -77,6 +77,7 @@ public sealed class SafeStartersCatalogLoaderTests
         ("null args", Edit(root => Preset(root)["args"] = null), CatalogRefusalReason.Malformed, true),
         ("null environment description", Edit(root => Variable(root, 1)["description"] = null), CatalogRefusalReason.Malformed, true),
         ("text for a flag", Edit(root => Item(root)["sandboxFriendly"] = "yes"), CatalogRefusalReason.Malformed, true),
+        ("text for a writable folder", Edit(root => Preset(root)["mounts"]![0]!["writable"] = "yes"), CatalogRefusalReason.Malformed, true),
         ("text for a port", Edit(root => Port(root, 0)["containerPort"] = "80"), CatalogRefusalReason.Malformed, true),
         ("launch kind in another letter case", Edit(root => Item(root)["launchKind"] = "Service"), CatalogRefusalReason.Malformed, true),
         ("launch kind as a number", Edit(root => Item(root)["launchKind"] = 1), CatalogRefusalReason.Malformed, true),

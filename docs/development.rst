@@ -467,7 +467,7 @@ It rejects ``-Maximize``.
 
 ``-ContainerRun`` launches ``--native-smoke-container-run`` (NativeSmoke build only). The fixture reports WSLc 3.1.1 as the client and the installed runtime, so that a restart policy is available, and fakes what the Run form reads from this PC: the folders ``C:\SmokeData`` (a plain folder), ``C:\SmokeMissing``, ``C:\SmokeLink``, ``C:\SMOKED~1`` (a short name that the fixture says is ``C:\SmokeData``) and ``C:\SmokeUnplaced`` (a folder that Windows can't place), a folder picker that returns ``C:\SmokeData``, one host port in use (8090) and one that Windows doesn't let PodWin use (8091), the ``smoke-volume`` volume, and an in-memory preset store. The harness creates and connects the PodWin-owned session, then runs the Run journey against ten synthetic images. For each it checks the exact-target review, that Esc and Cancel change nothing, and the honest outcome with its text, container ID and link. It then fills in one form with every group, in this order. A new form shows every group closed, and **Add a volume** is off with its note until the Volumes list was read, so the harness closes the form, refreshes Volumes and opens the form again. **More ports** needs the first port, and refuses a host port that another program uses and one that Windows doesn't let PodWin use, each with its own message, the second with its number. It also adds and removes port rows to prove where the keyboard goes: after **Add a port** into the new row's host port and never to its **Remove** button, and after a removal into the row that took its place, else the row before it, else back to **Add a port**. The same focus check follows **Add an environment value**, **Add a folder** and **Add a volume**. **Environment values** refuses a name that starts with a digit and, when the value box keeps the character, a value with Ctrl+Z (U+001A), then takes a plain value and a value whose name makes it start hidden, which the harness types into the password box with the keyboard after it has the focus. **Folders and volumes** takes the picker's folder, which starts read-only, refuses a folder that does not exist and a folder that Windows can't place, then takes the short name of the picker's folder, which the review must show as the real path, as a read-write folder, and the volume. **Advanced** refuses a relative working directory and takes the restart policy Always. **Presets** saves the form, and the result of saving comes into view, with the button that made it when both fit. Applying a preset shows its result the same way, and no longer scrolls to the first message: the reason why **Review** is off is next to **Review**. Applying that preset in the same form must empty the hidden value and name it next to **Review** until it is typed again. Each refusal is checked in three places: the message beside the field, the same words next to **Review**, and **Review** off; fixing the field clears all three. The message beside the field has to be on screen when it appears, because the form brings it into view itself (``ScrollReveal``); the harness does not scroll to it. When it does not come, the failure carries the reading that the NativeSmoke build publishes in the ``ItemStatus`` of the scrolling part of the form (``ContainerRunScroll``, ``RevealTrace``): how many reveals were asked for and began, the offset that each look saw and the scroll that it asked for, and why the last one ended. The result of saving or applying a preset is waited for the same way. The harness works in the form like a person: it scrolls the fields and buttons of the rows into view before it uses them, and it gives a number box the keyboard through the text box inside it, because the number box itself can't take the focus. The review must list every group, name the hidden value without showing it, and carry the write warning, the restart note and the command line note, and the Run then goes to the fixture. After the hidden value is typed, in the review and after the Run, the harness reads every UI Automation name, id, help text, status and text value of the window, and fails if the hidden value is in one of them. It never prints that value. A second form applies the saved preset, which leaves the hidden value out, so **Review** stays off with a message that names the value until it is typed again, and the review is canceled with no dispatch. Last, at the 900 x 640 minimum window, with every group open and the form scrolled to its end, the reason why **Review** is off, **Review** and **Cancel** must be on screen, because they are outside the part of the form that scrolls and the body of the form follows the window height and the text size (``FormDialogViewport``). It rejects ``-Maximize``. Run it in the VM once at 100 percent text and once with ``-ExpectTextScale 2``, and once with ``-ExpectHighContrast``. It proves the form, the review and the fixture's Run, not the WSLc command line route, a real volume, a real folder picker, a real port list or a real reserved range. Those need a real PC.
 
-``-HumanTrialFull``, ``-HumanTrialDecline``, ``-HumanTrialBusy``, ``-HumanTrialTimeout``, ``-HumanTrialStop`` and ``-HumanTrialListenerOff`` drive **Try in sandbox…** on Images against a fake sandbox manager that never reaches WSLc. Each opens the review, declines or confirms it, and checks the result dialog and its **Stop sandbox** action. The exception is ``-HumanTrialBusy``: the sandbox of the agent is running and holds the one slot, the slot is read before the review, and so the result comes first and the harness requires that no review opens. ``-HumanTrialStop`` then starts a second trial after the stop was requested, as on a real PC with WSLc 3.1.0, where a stopped sandbox is never reported as ended: its review has to name that sandbox in its last field (**Closes first**, with the first eight hex digits of its ID, from the app's own text), Cancel has to let go of nothing (the next review names the same sandbox), and only the confirmed review runs the new trial. The fake has one slot, so a result proves that the first sandbox was let go of before the second was created. ``-HumanTrialProbes`` checks the list of fixed commands in the review: its name, that it sits above the first field, that the text of the choice lies inside its item at any size of text (the text wraps, and ``Assert-HumanTrialProbeFits`` opens the list at once, right after the review opened, as UI Automation's Expand does for a screen reader or Voice Access, which sends no key and no click, measures the item and closes the list again without choosing anything and with the focus back on **Cancel**, because a closed list that can't be edited shows UI Automation no text, so only a screenshot shows the choice in its box; the review has to keep that list open, as an open control ends its hold on the focus, ``ConsentDialogFocus.OpenControl``, where it once moved the focus back to **Cancel** and closed the list), the five choices, that the exact command in the third field is the command of the choice on screen, that the last choice comes back in the next review, and the plain result of a program that the image does not have. Both reviews of ``-HumanTrialProbes``, the review of ``-ImageRemove`` and the two dialogs of ``-ContainerActions`` are read to their end (``Assert-ConsentReadable``): the keyboard reaches the text and scrolls it, and the explanation ends inside the content area of the dialog. A dialog that puts another control beside the consent view has to give the view a height that ends (``ConsentLayout.Around``), or at 200 percent text the dialog cuts the text off and nothing can scroll it into view. The hosted ``UI journeys`` workflow runs all seven scenarios at 100 percent text, at 200 percent text and in High Contrast, and a test pins that each one is in the list of ``.github/workflows/ui-journeys.yml``, because a scenario that is left out is never run there.
+``-HumanTrialFull``, ``-HumanTrialDecline``, ``-HumanTrialBusy``, ``-HumanTrialTimeout``, ``-HumanTrialStop`` and ``-HumanTrialListenerOff`` drive **Try in sandbox…** on Images against a fake sandbox manager that never reaches WSLc. Each opens the review, declines or confirms it, and checks the result dialog and its **Stop sandbox** action. The exception is ``-HumanTrialBusy``: the sandbox of the agent is running and holds the one slot, the slot is read before the review, and so the result comes first and the harness requires that no review opens. ``-HumanTrialStop`` stops the sandbox, requires that the result says so and that **Stop sandbox** is off, and then starts a second trial. The stopped sandbox still holds the slot, as on a real PC: its review has to name that sandbox in its last field (**Closes first**, with the first eight hex digits of its ID, from the app's own text), Cancel has to let go of nothing (the next review names the same sandbox), and only the confirmed review runs the new trial. The fake has one slot, so a result proves that the first sandbox was let go of before the second was created. ``-HumanTrialProbes`` checks the list of fixed commands in the review: its name, that it sits above the first field, that the text of the choice lies inside its item at any size of text (the text wraps, and ``Assert-HumanTrialProbeFits`` opens the list at once, right after the review opened, as UI Automation's Expand does for a screen reader or Voice Access, which sends no key and no click, measures the item and closes the list again without choosing anything and with the focus back on **Cancel**, because a closed list that can't be edited shows UI Automation no text, so only a screenshot shows the choice in its box; the review has to keep that list open, as an open control ends its hold on the focus, ``ConsentDialogFocus.OpenControl``, where it once moved the focus back to **Cancel** and closed the list), the five choices, that the exact command in the third field is the command of the choice on screen, that the last choice comes back in the next review, and the plain result of a program that the image does not have. Both reviews of ``-HumanTrialProbes``, the review of ``-ImageRemove`` and the two dialogs of ``-ContainerActions`` are read to their end (``Assert-ConsentReadable``): the keyboard reaches the text and scrolls it, and the explanation ends inside the content area of the dialog. A dialog that puts another control beside the consent view has to give the view a height that ends (``ConsentLayout.Around``), or at 200 percent text the dialog cuts the text off and nothing can scroll it into view. The hosted ``UI journeys`` workflow runs all seven scenarios at 100 percent text, at 200 percent text and in High Contrast, and a test pins that each one is in the list of ``.github/workflows/ui-journeys.yml``, because a scenario that is left out is never run there.
 
 ``-PullAndRun`` launches ``--native-smoke-pull-and-run`` (NativeSmoke build only). The fixture reports WSLc 3.1.1, fakes what the Run form reads from this PC as ``-ContainerRun`` does (here only port 8080 is in use), and answers the pull and the lists of the owned session for nine starters of the shipped catalog that each end in their own way: NGINX runs, Caddy exits at once, Apache is created and can't start, Prometheus can't be pulled, the pull of MongoDB ends without an answer (the image is in the list, so a flow that went on would open step 2), Redis is pulled and the next list read fails once, Valkey is pulled and is not in the list, Memcached changes its image ID between the list and the run, and PostgreSQL needs a password. Each ID is a full digest. Once a starter was pulled, a container named ``nginx-web`` is in the list, so the form of NGINX numbers its name, and a tag of the same repository and a base image sit in the list as noise. The harness creates and connects the PodWin-owned session, then requires that **Pull & run…** and **Pull only…** are offered for a starter that keeps running, **Review pull…** only for any other starter and for a typed reference, and that **Pull only…** is the plain review. It declines step 1 and requires that nothing was pulled, declines the form and then the review of step 2 and requires that the image stayed and nothing was created, and then takes each starter to its end. For each it requires the step in the title of the form and of the review, the name, the moved port (8081, with its note), **Cancel** as the default of each review, the run result with its link where there is one, the one result on the Images page with its title and severity, and the exact fake trace: ``owned:image-pull``, ``owned:image-pull-fail`` and ``owned:image-pull-unknown`` count the pulls, and ``owned:run-create`` and ``owned:run-start`` must not change for any exit before the second confirmation. The password of PostgreSQL keeps **Review** off, with the reason beside its field and next to **Review**, until the harness types it into the password box with the keyboard after the box has the focus. The harness reads every UI Automation text of the window for it and never prints it. Last, at the 900 x 640 minimum window, the three buttons of the dialog and the line above them must be whole and must not overlap, and one row of the list must be whole. It runs alone, rejects ``-Maximize``, ``-Language``, ``-RightToLeft`` and ``-UnknownArchitecture``, and needs English. Run it in the VM once at 100 percent text, once with ``-ExpectTextScale 2`` and once with ``-ExpectHighContrast``. It proves the flow, the dialogs and the fixture's pull and run, not a real pull, a real port list, the WSLc command line or a real browser. Those need a real PC.
 
@@ -1708,7 +1708,7 @@ Copying one file or folder to or from a container lives in ``PodWin.Core.Contain
 It uses only the two stream forms of ``container cp``, so that PodWin reads and writes every
 entry itself and WSLc never writes to a folder of this PC. After ``--session <name>`` the
 arguments are ``container cp <full id>:<path> -`` (a TAR on standard output) and
-``container cp - <full id>:<folder>`` (a TAR on standard input). The published WSL source at
+``container cp - <full id>:<folder>`` (a TAR on standard input, which has to be a file). The published WSL source at
 tag 3.1.0 shows that a bare ``-`` is a positional argument
 (``src/windows/wslc/arguments/ArgumentParser.cpp``, lines 253 to 274), that a ``-`` source means standard input and that a
 colon after the first character marks a container path
@@ -1718,6 +1718,15 @@ failure exits with 1 while a declined prompt exits with 0. An exit code of 0 wit
 that isn't whole is therefore not a copy. The operation is a CLI route like Logs.
 ``WslcCopyProcess`` is the one class that starts ``wslc`` with binary standard streams;
 ``CommandRunner`` is unchanged.
+
+The TAR for a copy into a container has to be a file, because ``CopyStdinToContainer`` calls ``GetFileSizeEx`` on its standard
+input and sends that number to the engine as the ``Content-Length`` of the upload (``UploadArchive`` in
+``src/windows/wslcsession/WSLCContainer.cpp`` and ``PutArchive`` in ``src/windows/wslcsession/DockerHTTPClient.cpp``). For a
+pipe Windows answers with the bytes that happen to wait in the pipe at that moment, so WSLc cut the copy off there: a 5 MB file
+arrived with 81,920 bytes, and WSLc failed with "unexpected EOF". When the pipe was still empty, WSLc sent no body and exited with
+0 although nothing was copied. For a file the size is right. ``ContainerCopyStreams.Input`` is therefore a
+``ContainerCopyInput``: a complete file, opened for reading only and standing at its start, so that a pipe is impossible by type.
+The copy out is unchanged and reads the standard output of the process.
 
 The container is untrusted. ``TarReader`` reads USTAR with PAX extended names, bounds every
 size and count, and refuses links, devices, ``..`` and absolute names. ``ContainerCopyNames``
@@ -1790,11 +1799,46 @@ folder that is held and its name, and a folder that is exchanged meanwhile ends 
 storage. The plan also adds up the UTF-8 bytes of every name that it keeps and refuses a source whose
 names take more than 64 MiB together (``ContainerUploadLimits.MaxTotalNameBytes``,
 ``ContainerUploadRefusal.NamesTooLong``), because a plan holds all its names in memory.
-``ContainerUploadWriter`` tells the uploader the path of each file that has data just before its
-header is written, and tells it again when the file and its padding are out. When a copy is canceled,
-refused or fails in between, ``ContainerUploadResult.IncompleteEntry`` holds that path: the extractor
-in the container replaces a file when it reads its header and keeps what arrived, so the container
-can hold a cut-off file where a complete one was, and the result says that it may be incomplete.
+``ContainerUploadWriter`` writes the TAR of the plan, and reads each file once, when it is written: a file that is not
+the one of the plan, that changed its size or that can't be read ends the copy before WSLc starts. ``ContainerUploadArchive``
+writes it into a new file ``copy-<32 hex digits>.tar`` in the private run files folder (``ChannelStoragePaths.RunFilesDirectory``,
+where the environment files of Run live, too). The folder and the file follow the rules of
+``PrivateRunEnvironmentFiles`` (``EnsurePrivateDirectory`` and ``PrivateFileSecurity``): owned by the current user, a protected
+access list with that one rule, no link. The file is made with ``CREATE_NEW`` and ``FILE_FLAG_DELETE_ON_CLOSE``, so that Windows
+deletes it when the last handle to it closes, in every outcome and also when PodWin ends without a chance to clean up. What a
+power failure leaves is deleted at the next start (``PrivateRunEnvironmentFiles.DeleteLeftovers``), as it is, without the
+overwrite that an environment file gets, because a TAR can be many gigabytes. PodWin keeps its handle for writing open until
+the copy has ended, so that nobody else can write to the file, and opens a second one for WSLc that can only read and is
+synchronous: the processes that hold duplicates of a handle share its read position only when the handle is a synchronous one.
+Before anything is written, the exact length of the TAR is worked out from the plan, and the drive of the folder has to have
+room for it twice and keep at least 1 GB free (``ContainerUploadRefusal.NotEnoughSpace``): the virtual disk of the session
+grows on the same drive while WSLc unpacks the files into the container. A full disk while the file is written is the same reason,
+and any other failure to make or write it is ``ContainerUploadRefusal.TemporaryFileFailed``.
+
+WSLc starts to read the file at its position and reads with explicit offsets from there (``InitializeFileOffset`` in
+``src/windows/common/relay.cpp`` takes the position of the handle first), and a synchronous handle takes the end of each read
+as its position. So the position of PodWin's handle follows what WSLc has read, as measured with WSLc 3.1.0, where a file of
+1.5 GB arrived whole. ``WslcCopyProcess`` reads it about every 100 ms and tells ``ContainerCopyInput.Taken``: 0 as soon as the
+process has started, each change, and once more after the process has ended or was stopped, so that the caller knows closely
+where a canceled or failed copy ended. WSLc's session process stops only when it notices that ``wslc`` is gone, so it can read
+a little more. The position is read with
+``NtQueryInformationFile`` and not with ``SetFilePointerEx``: that call reads the position and writes it back, and a write that
+comes after a read of WSLc puts the position back to where it was. A copy has no limit for the whole of it, but WSLc has to make
+progress: a copy that does not move the position for two minutes, and one that has taken the last byte and does not end within
+two minutes, end with a ``TimeoutException``. ``ContainerCopyProcessResult.InputEndedEarly`` is true when the position at the end
+is above 0 and below the length: WSLc took a part of the file, and its exit code of 0 is no copy. A position of 0 says nothing,
+because another WSLc might read the file in another way.
+
+So the files are read while they are packed, before WSLc starts. A source that changes, a file that can't be read, a cancel while
+packing and a full disk end the copy with nothing sent (the result says "PodWin didn't copy this" and that nothing was sent), and
+``PartialCopyMayRemain`` is true only when ``Taken`` was told at all, that is, when the process started. The progress has two
+parts: ``ContainerCopyProgress.Preparing`` while PodWin packs the files ("Getting the files ready"), and then the bytes that WSLc
+has taken. ``ContainerUploadLayout``, which the writer fills, knows where each file lies in the TAR, and
+``ContainerUploadArchive.ProgressAt`` and ``UnfinishedAt`` turn a number of taken bytes into bytes of file data and complete
+files, and into the file that can be cut off: the one with data whose header was at least partly taken and whose end, with its
+padding, was not. For a copy that is canceled or fails after WSLc started, ``ContainerUploadResult.IncompleteEntry`` holds that
+path. The extractor in the container replaces a file when it reads its header and keeps what arrived, so the container can hold a
+cut-off file where a complete one was, and the result says that it may be incomplete. A file without data is never named.
 
 A file or folder that OneDrive or another Cloud Files provider keeps is a reparse point whose tag
 is ``IO_REPARSE_TAG_CLOUD`` (0x9000001A, with the provider's number in the bits 12 to 15). It is
@@ -1841,7 +1885,9 @@ folder>``. ``NativeSmokeRuntime.ContainerCopy.cs`` provides a fake ``wslc`` that
 two exact argument lists, a fake picker that reads its choices from files under the scenario
 folder, and three disk hooks: a target folder named ``full`` reports 4 MiB free, removing the
 staging folder fails in a folder named ``locked``, and the drive of a folder named ``nomarks`` can't
-keep the mark of the web. The slow copies (``slow.bin`` from the container, ``/slow`` into it) hand on
+keep the mark of the web. A copy into the container packs its temporary file in ``private\`` below the scenario folder, and the
+fake reads that file the way WSLc does, from its start, piece by piece, and says after each piece how much it has taken. The slow
+copies (``slow.bin`` from the container, ``/slow`` into it) hand on
 their header and then wait after their first data, until the copy is canceled or two minutes have
 passed (``SlowCopy``), so that no step of the journey depends on how fast the PC is. The scenario covers the review (also with a
 path of about 290 characters that must wrap inside the dialog), a name that
@@ -1849,8 +1895,10 @@ exists (Esc, **Keep both** and **Replace**), Cancel in the middle of a copy, a p
 exist, a link from the container, the size limit, a full drive, a folder that vanishes after the
 review, a folder that can't be cleaned, a drive that can't keep the mark, and the same for a copy
 into the container, where a file that is only online (the offline attribute) is counted in the review, and a
-source that changes after the review ends the copy as "PodWin didn't copy this" before the first byte or as
-"PodWin stopped the copy" after it. A cancel into the container names the file that may be cut off. The review of
+source that changes after the review, in the only file or in a later one, ends the copy as "PodWin didn't copy this" with
+nothing sent and without starting the fake ``wslc``, because PodWin reads the files while it packs them. A cancel into the
+container waits for the progress of the second part of the copy, what WSLc has taken (``Get-ContainerCopyProgressOfPattern``,
+which does not fit the "Getting the files ready" text of the first part), and names the file that may be cut off. The review of
 a copy into the container opens with its one line (``ConsentConsequence``), and **Copy** carries it as its description.
 Every review is scrolled to its end and its explanation is read there, with its last line in view; only the long
 value of a field is measured whole, because the explanation can be taller than the view in a long language. A button or a
@@ -1875,12 +1923,13 @@ Live resource usage
 takes a ``TimeProvider``, one read function and the stop signals, so the tests move
 time by hand and never sleep. The next reading starts one interval after the previous
 one ended, a turn that finds the owner busy is skipped, a failed reading ends the run,
-and ten minutes without input stop it. Core drops its Running evidence for a failed or
-canceled admitted read, so after a failed reading the session is no longer confirmed
-and another reading could not get in. For the same reason an ordinary stop never
-cancels a reading in flight: the reading ends by itself and its result is dropped. A
-reading is canceled only when nothing is left to protect, and ``ReadingCancellation``
-says when: ``Now`` once the person has confirmed closing PodWin, when the window is gone
+and ten minutes without input stop it. Core drops its Running evidence for a failed
+admitted read, so after a failed reading the session is no longer confirmed and another
+reading could not get in. A read that its caller cancels keeps that evidence, because
+stopping a read says nothing about the session. An ordinary stop still doesn't cancel a
+reading in flight: it ends by itself within a second or two and its result is dropped, so
+no WSLc process is stopped without need. ``ReadingCancellation`` says when a reading is
+canceled: ``Now`` once the person has confirmed closing PodWin, when the window is gone
 and when the session no longer runs, and ``AfterGrace`` when PodWin is asked to close and
 the person has not decided yet. A close waits for the owner gate before it asks anything,
 and a reading stuck in ``wsl --version`` holds that gate. A normal reading ends within a
@@ -1893,8 +1942,8 @@ closing, and in ``SealDialogPresentation`` for a close that comes after the dial
 ``ResumeDialogPresentation``, which the close coordinator calls whenever a close does
 not go on, takes the grace back with ``KeepLiveReading``: the person stayed, so a slow
 but healthy reading ends by itself. A close that is asked again starts a new grace.
-A canceled reading leaves the session unconfirmed. A person who then declines to close
-finds **(state unknown)** in the title bar, and **Check state** confirms the session again.
+A canceled reading leaves the session confirmed, so a person who then declines to close
+finds everything as it was.
 A reading belongs to the run that began it. ``ContainerResourceUsageViewModel`` passes
 the session into the reading, and a reading that ends after its run stopped, after a
 newer run began, or while its run is paused is dropped.
@@ -1945,9 +1994,9 @@ WSLc SDK version with which Load passed on a real host. Load is on only in the S
 app, on a PC that is exactly one row, with WSLc client and runtime 3.1.0 or later.
 Parts of different rows do not add up to a row. A new row needs the same real-host
 check with its own combination. Today the table has one row, x64 with Windows build
-26300 and the SDK that Load was last proven with, so Load is off with SDK 3.1.0 until
-that check is repeated. ``ImageLoadUnavailableReason`` names the first part that keeps
-Load off. A newer WSLc version does not turn Load off.
+26300 and SDK 3.1.0, so Load is off on every other kind of PC, and it goes off everywhere
+with the next SDK until that check is repeated. ``ImageLoadUnavailableReason`` names the
+first part that keeps Load off. A newer WSLc version does not turn Load off.
 
 While a feature is off, no Store text and no release note of the version may offer it.
 ``SwitchedOffFeatureTextTests`` makes that check for Load, tags and every other feature that
@@ -2257,7 +2306,7 @@ that does not exist yet is measured on the nearest folder above it, and a failur
 Turning Load and local tags on for a check on a real PC
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Load is off because no row of its table has the SDK that PodWin is built with, and tags
+Load is off on each kind of PC that has no row with the SDK that PodWin is built with, and tags
 are off because their table is empty. The check on a real PC needs a build of your own,
 made on the PC where you check. It is never committed, shipped or uploaded.
 

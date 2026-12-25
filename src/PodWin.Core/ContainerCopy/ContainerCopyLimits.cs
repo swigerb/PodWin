@@ -38,7 +38,11 @@ public sealed record ContainerCopyLimits
 /// <param name="Bytes">What has been written so far.</param>
 /// <param name="Files">The files that have been written or started.</param>
 /// <param name="TotalBytes">The total, when it is known. A copy from a container never knows it.</param>
-public sealed record ContainerCopyProgress(long Bytes, int Files, long? TotalBytes = null);
+/// <param name="Preparing">
+/// True while PodWin packs the files of a copy into a container into its temporary file. The bytes that WSLc has taken of
+/// that file, which is the second part of the copy, are reported without it.
+/// </param>
+public sealed record ContainerCopyProgress(long Bytes, int Files, long? TotalBytes = null, bool Preparing = false);
 
 /// <summary>
 /// What a copy asks of the disk. The defaults are the real disk. A test or the native smoke fakes replace one at a time,
@@ -57,6 +61,13 @@ public sealed class ContainerCopyDisk
     /// stream writes to its handle, and a test makes one that fails like a full disk.
     /// </summary>
     internal Func<SafeFileHandle, Stream> OpenWriter { get; init; } = OpenWriterOn;
+
+    /// <summary>
+    /// The stream that the temporary file of a copy into a container is written through, given the open file. PodWin keeps
+    /// the file open after the TAR is written, so this stream is only flushed and never closed. A test makes one that fails
+    /// like a full disk.
+    /// </summary>
+    internal Func<Stream, Stream> OpenArchiveWriter { get; init; } = static file => file;
 
     /// <summary>
     /// Runs before each attempt to remove a staging folder, with its place. An exception of the disk thrown here holds

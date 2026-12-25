@@ -315,7 +315,7 @@ public sealed class DocsContractTests
         var troubleshooting = Flat(Read("docs", "troubleshooting.rst"));
 
         Assert.Contains("Windows removes them when you uninstall or reset PodWin", guide);
-        Assert.Contains("Both stay when you uninstall or reset PodWin", guide);
+        Assert.Contains("They stay when you uninstall or reset PodWin", guide);
         Assert.Contains("Windows removes both when you uninstall or reset PodWin", troubleshooting);
         Assert.Contains(@"Do not delete ``%USERPROFILE%\.podwin`` as a settings reset, because it holds those disks.",
             troubleshooting);

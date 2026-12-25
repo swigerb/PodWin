@@ -59,9 +59,11 @@ public sealed record StarterEnvPreset(
     string? LicenseUrl = null,
     string? AcceptedValue = null);
 
+/// <param name="Writable">The image keeps its data in this folder and can't run without changing it, for example a database.</param>
 public sealed record StarterMountPreset(
     string ContainerPath,
-    string Purpose);
+    string Purpose,
+    bool Writable = false);
 
 /// <summary>Who stands behind the image, in the words the picker shows next to it.</summary>
 [JsonConverter(typeof(StarterTrustBadgeConverter))]

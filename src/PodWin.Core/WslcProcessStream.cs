@@ -146,8 +146,15 @@ public static class WslcProcessStreamReader
         }
         finally
         {
-            await StopAndDrainAsync(
-                process, exit, stderr, stderrCancellation, exceptionInFlight is not null).ConfigureAwait(false);
+            try
+            {
+                await StopAndDrainAsync(
+                    process, exit, stderr, stderrCancellation, exceptionInFlight is not null).ConfigureAwait(false);
+            }
+            finally
+            {
+                await CloseOutputsAsync(process).ConfigureAwait(false);
+            }
         }
     }
 
@@ -305,7 +312,7 @@ internal sealed class ContainersBlockedScanner
         value is >= (byte)'A' and <= (byte)'Z' or >= (byte)'a' and <= (byte)'z' or >= (byte)'0' and <= (byte)'9' or (byte)'_';
 }
 
-/// <summary>Bounded best-effort process cleanup shared by the stream adapter and <see cref="CommandRunner"/>.</summary>
+/// <summary>Bounded best-effort process cleanup shared by everything that reads the output of a WSLc process.</summary>
 internal static class ProcessCleanup
 {
     private static readonly TimeSpan bound = TimeSpan.FromSeconds(1);
@@ -351,6 +358,22 @@ internal static class ProcessCleanup
         catch (Exception)
         {
         }
+    }
+
+    /// <summary>
+    /// Closes both output streams. Disposing of a process leaves the streams open that somebody has read from, so without
+    /// this each finished process keeps two pipes until the next garbage collection. The bound is for a stream that
+    /// another process still holds: closing it can wait for the read that is pending on it.
+    /// </summary>
+    internal static Task CloseOutputsAsync(Process process)
+    {
+        var output = process.StandardOutput;
+        var error = process.StandardError;
+        return WaitBestEffortAsync(Task.Run(() =>
+        {
+            output.Dispose();
+            error.Dispose();
+        }));
     }
 
     internal static void ObserveIfIncomplete(Task task)

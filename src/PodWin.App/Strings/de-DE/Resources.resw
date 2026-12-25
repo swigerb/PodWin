@@ -298,7 +298,7 @@
     <value>PodWin konnte seinen privaten Sitzungsspeicher nicht erstellen oder öffnen. Die Sitzung-Aktion hat keine Sitzung gestartet.</value>
   </data>
   <data name="SessionStorageRetainedSessionUnusable" xml:space="preserve">
-    <value>PodWin fand beibehaltene Sitzungsdaten oder einen unvollständigen Sitzungsordner auf diesem PC, den er nicht wiederverwenden kann. PodWin löscht sie nie. Um neu zu beginnen, schließen Sie PodWin und folgen Sie dem Abschnitt „Stored data“ des Benutzerhandbuchs für Entfernungsschritte.</value>
+    <value>PodWin fand beibehaltene Sitzungsdaten oder einen unvollständigen Sitzungsordner auf diesem PC, den er nicht wiederverwenden kann. PodWin löscht sie nie. Um neu zu beginnen, schließen Sie PodWin und folgen Sie dem Abschnitt „Stored data“ des Benutzerhandbuchs für Entfernungsschritte. Wenn Sie den Ordner entfernen, löschen Sie alle Container, Images und Volumes darin endgültig.</value>
   </data>
   <data name="SessionStorageEmptyPrivateRoot" xml:space="preserve">
     <value>Ein leerer privater Sitzungsordner blockiert die Erstellung. Entfernen Sie den leeren Ordner und wählen Sie dann Sitzung erstellen.</value>
@@ -1286,7 +1286,7 @@
     <value>Ein leerer privater Sitzungsordner blockiert die Einrichtung. Entfernen Sie es, bevor Sie die Sitzung erstellen.</value>
   </data>
   <data name="FirstRunSessionUnusable" xml:space="preserve">
-    <value>PodWin hat einen Sitzungsordner gefunden, den PodWin nicht wiederverwenden kann, zum Beispiel nach einer Einrichtung, die nicht abgeschlossen wurde. PodWin löscht ihn nie. Um neu zu beginnen, schließen Sie PodWin, und entfernen Sie den unten angezeigten Ordner. Die Schritte stehen im Abschnitt „Stored data“ des Benutzerhandbuchs.</value>
+    <value>PodWin hat einen Sitzungsordner gefunden, den PodWin nicht wiederverwenden kann, zum Beispiel nach einer Einrichtung, die nicht abgeschlossen wurde. PodWin löscht ihn nie. Um neu zu beginnen, schließen Sie PodWin, und entfernen Sie den unten angezeigten Ordner. Damit löschen Sie alle Container, Images und Volumes darin endgültig. Die Schritte stehen im Abschnitt „Stored data“ des Benutzerhandbuchs.</value>
   </data>
   <data name="FirstRunSessionWorking" xml:space="preserve">
     <value>Die bestätigte Sitzungsaktion ist im Gange.</value>
@@ -3018,14 +3018,14 @@ Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt 
   <data name="AgentSandboxesRefreshFailed" xml:space="preserve">
     <value>Aktualisieren der Registrierung fehlgeschlagen (0x{0:X8}). Der zuletzt bekannte Snapshot wird angezeigt.</value>
   </data>
-  <data name="AgentSandboxesStopRequested" xml:space="preserve">
-    <value>Beenden für die genaue eigene Workload angefordert. Es wurde kein Löschen des Datenträgers angefordert.</value>
+  <data name="AgentSandboxesStopConfirmed" xml:space="preserve">
+    <value>Die Sandbox wurde gestoppt. Ihre Daten bleiben auf diesem PC.</value>
   </data>
   <data name="AgentSandboxesStopCanceled" xml:space="preserve">
     <value>Stopp abgesagt; das Ergebnis kann unsicher sein. Aktualisieren Sie das beobachtete Register.</value>
   </data>
   <data name="AgentSandboxesStopFailed" xml:space="preserve">
-    <value>PodWin konnte diese Sandbox nicht beenden. Es wurde kein Löschen des Datenträgers angefordert.</value>
+    <value>PodWin konnte diese Sandbox nicht beenden, und sie läuft möglicherweise noch. Wählen Sie „Killswitch“, um es erneut zu versuchen. Es wurde kein Löschen des Datenträgers angefordert.</value>
   </data>
   <data name="AgentSandboxesListenerNotAuthorized" xml:space="preserve">
     <value>Die Listener Enablement wurde nicht autorisiert.</value>
@@ -3690,7 +3690,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="ContainerCopyFromReviewExplanation" xml:space="preserve"><value>PodWin fordert diesen Pfad bei WSLc an und speichert ihn in dem von Ihnen gewählten Ordner. Aus dem Container wird nichts ausgeführt. PodWin prüft alles, was aus dem Container kommt, bevor es etwas behält, und lehnt Links, Geräte, Namen, die Windows nicht speichern kann, sowie alles oberhalb des Größenlimits ab. Eine abgelehnte Kopie speichert nichts, und PodWin entfernt seinen temporären Ordner oder teilt Ihnen mit, wo er liegt. Enthält der Ordner bereits ein Element mit diesem Namen, fragt PodWin zuerst, was geschehen soll. Gespeicherte Dateien werden, wo das Laufwerk es zulässt, als heruntergeladen gekennzeichnet, sodass Windows sie mit Vorsicht behandelt.</value></data>
   <data name="ContainerCopyFromReviewNoMarks" xml:space="preserve"><value>Dieses Laufwerk kann Dateien nicht als heruntergeladen kennzeichnen, daher warnt Windows Sie nicht, bevor Sie sie öffnen.</value></data>
   <data name="ContainerCopyToReviewTitle" xml:space="preserve"><value>In diesen Container kopieren?</value></data>
-  <data name="ContainerCopyToReviewExplanation" xml:space="preserve"><value>PodWin sendet genau diese Datei bzw. diesen Ordner in den Ordner des Containers. Dateien mit denselben Namen im Container werden ersetzt. Hat dort ein Ordner den Namen einer Datei, die Sie senden, wird der Ordner mit allem Inhalt gelöscht. Ein Ordner, der so heißt wie Ihrer, behält seine anderen Dateien, und sein Besitzer wird root. WSLc kann nicht vorher nachfragen, und PodWin kann das nicht rückgängig machen. Die Dateien gehören root mit dem Modus 0644, die Ordner mit dem Modus 0755; daher benötigen Sie im Container möglicherweise chmod oder chown. PodWin lehnt Links, Geräte und alles ab, was sich während des Lesens ändert.</value></data>
+  <data name="ContainerCopyToReviewExplanation" xml:space="preserve"><value>PodWin packt genau diese Datei bzw. diesen Ordner in eine private temporäre Datei auf diesem PC, sendet sie in den Ordner des Containers und löscht die temporäre Datei danach. Dateien mit denselben Namen im Container werden ersetzt. Hat dort ein Ordner den Namen einer Datei, die Sie senden, wird der Ordner mit allem Inhalt gelöscht. Ein Ordner, der so heißt wie Ihrer, behält seine anderen Dateien, und sein Besitzer wird root. WSLc kann nicht vorher nachfragen, und PodWin kann das nicht rückgängig machen. Die Dateien gehören root mit dem Modus 0644, die Ordner mit dem Modus 0755; daher benötigen Sie im Container möglicherweise chmod oder chown. PodWin lehnt Links, Geräte und alles ab, was sich während des Lesens ändert.</value></data>
   <data name="ContainerCopyToReviewTag" xml:space="preserve"><value>Kann Elemente im Container ersetzen oder löschen.</value></data>
   <data name="ContainerCopyOnlineOnlyOne" xml:space="preserve"><value>{0:N0} Datei ist nur online verfügbar. Windows lädt sie herunter, während PodWin kopiert.</value></data>
   <data name="ContainerCopyOnlineOnlyMany" xml:space="preserve"><value>{0:N0} Dateien sind nur online verfügbar. Windows lädt sie herunter, während PodWin kopiert.</value></data>
@@ -3702,6 +3702,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="ContainerCopyProgressStarting" xml:space="preserve"><value>Wird gestartet…</value></data>
   <data name="ContainerCopyProgressOf" xml:space="preserve"><value>{0} von {1}</value></data>
   <data name="ContainerCopyProgressSoFar" xml:space="preserve"><value>Bisher Dateien: {0}. Bisherige Größe: {1}.</value></data>
+  <data name="ContainerCopyProgressPreparing" xml:space="preserve"><value>Dateien werden vorbereitet: {0} von {1}</value></data>
   <data name="ContainerCopyUnavailableTitle" xml:space="preserve"><value>Kopieren ist nicht verfügbar</value></data>
   <data name="ContainerCopyUnavailableDetail" xml:space="preserve"><value>Die von PodWin erstellte Sitzung wird nicht ausgeführt oder kann derzeit keine Dateien kopieren. Es wurde nichts kopiert.</value></data>
   <data name="ContainerCopyContainerGoneTitle" xml:space="preserve"><value>Der Container ist nicht mehr vorhanden</value></data>
@@ -3767,6 +3768,8 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="ContainerCopyUploadReasonName" xml:space="preserve"><value>Ein Name darin kann nicht in den Container gesendet werden.</value></data>
   <data name="ContainerCopyUploadReasonNamesTooLong" xml:space="preserve"><value>Die Namen der darin enthaltenen Dateien und Ordner ergeben zusammen mehr als {0}.</value></data>
   <data name="ContainerCopyUploadReasonChanged" xml:space="preserve"><value>Etwas hat sich geändert, während PodWin es gelesen hat. Daher hat PodWin angehalten.</value></data>
+  <data name="ContainerCopyUploadReasonNoSpace" xml:space="preserve"><value>Auf diesem PC ist nicht genug freier Speicherplatz vorhanden. PodWin packt die Dateien zuerst in eine temporäre Datei, und danach speichert der Container sie ebenfalls. Der Kopiervorgang braucht deshalb die doppelte Größe der Dateien. PodWin lässt mindestens {0} frei.</value></data>
+  <data name="ContainerCopyUploadReasonTemporaryFile" xml:space="preserve"><value>PodWin konnte seine temporäre Datei auf diesem PC nicht schreiben.</value></data>
   <data name="ContainerCopyIssuePathEmpty" xml:space="preserve"><value>Geben Sie den Pfad im Container ein.</value></data>
   <data name="ContainerCopyIssuePathNotAbsolute" xml:space="preserve"><value>Der Pfad muss mit einem Schrägstrich beginnen und ein vollständiger Pfad im Container sein.</value></data>
   <data name="ContainerCopyIssuePathRoot" xml:space="preserve"><value>Geben Sie eine Datei oder einen Ordner im Container ein, nicht den Stammordner.</value></data>
@@ -4975,10 +4978,10 @@ Metadaten:
     <value>Nein</value>
   </data>
   <data name="ImagesRemoveExplanation" xml:space="preserve">
-    <value>Diese genau bestimmten Images werden dauerhaft entfernt. Diese Aktion kann nicht rückgängig gemacht werden. Standardmäßig wird keine Force-Option verwendet; verwendete Images werden abgelehnt, sofern Sie das Kontrollkästchen für erzwungenes Entfernen nicht auswählen.</value>
+    <value>Diese genau bestimmten Images werden dauerhaft entfernt. Diese Aktion kann nicht rückgängig gemacht werden. Es wird keine Force-Option verwendet, daher bleiben verwendete Images erhalten.</value>
   </data>
   <data name="ImagesRemoveExplanationOne" xml:space="preserve">
-    <value>Dieses genau bestimmte Image wird dauerhaft entfernt. Diese Aktion kann nicht rückgängig gemacht werden. Standardmäßig wird keine Force-Option verwendet; wird das Image verwendet, wird das Entfernen abgelehnt, sofern Sie das Kontrollkästchen für erzwungenes Entfernen nicht auswählen.</value>
+    <value>Dieses genau bestimmte Image wird dauerhaft entfernt. Diese Aktion kann nicht rückgängig gemacht werden. Es wird keine Force-Option verwendet, daher bleibt ein verwendetes Image erhalten.</value>
   </data>
   <data name="ImagesRemoveForceExplanation" xml:space="preserve">
     <value>Diese genau bestimmten Images werden dauerhaft entfernt und können nicht wiederhergestellt werden. Sie erlauben ausdrücklich --force, da ein Image verwendet wird oder seine Verwendung unbekannt ist.</value>
@@ -4986,6 +4989,7 @@ Metadaten:
   <data name="ImagesRemoveForceExplanationOne" xml:space="preserve">
     <value>Dieses genau bestimmte Image wird dauerhaft entfernt und kann nicht wiederhergestellt werden. Sie erlauben ausdrücklich --force, da das Image verwendet wird oder seine Verwendung unbekannt ist.</value>
   </data>
+  <data name="ImagesRemoveSeveralTagsExplanation" xml:space="preserve"><value>WSLc entfernt ein Image mit mehreren Tags nur mit --force. Das Image wird mit allen hier gezeigten Tags dauerhaft entfernt. Diese Aktion kann nicht rückgängig gemacht werden.</value></data>
   <data name="ImagesRemoveForceOption" xml:space="preserve">
     <value>Auch entfernen, wenn Container diese Images verwenden oder ihre Verwendung unbekannt ist. Dadurch wird der Schutz für verwendete Images umgangen.</value>
   </data>
@@ -5026,7 +5030,7 @@ Metadaten:
     <value>Ungenutzte Images entfernen</value>
   </data>
   <data name="ImagesPruneNothingToRemove" xml:space="preserve">
-    <value>Kein ungenutztes Image entspricht der genauen Vorschau.</value>
+    <value>Das entfernt nur Images ohne Tag, die kein Container verwendet, und davon gibt es keine. Ein Image mit Tag entfernen Sie über das Menü … in seiner Zeile.</value>
   </data>
   <data name="ImagesMutationItemSucceeded" xml:space="preserve">
     <value>{0}: entfernt.</value>
@@ -5156,7 +5160,7 @@ Ports: {5}</value>
     <value>Nicht gemeldet</value>
   </data>
   <data name="ContainersRowActionName" xml:space="preserve">
-    <value>Mehr schreibgeschützte Aktionen für {0}, Container ID {1}</value>
+    <value>Weitere Aktionen für {0}, Container ID {1}</value>
   </data>
   <data name="ContainersRowDetailsName" xml:space="preserve">
     <value>Details für {0}, Container ID {1}</value>
@@ -5635,10 +5639,10 @@ Ports: {5}</value>
     <value>Abgebrochen. PodWin wartet nicht mehr auf {0}.</value>
   </data>
   <data name="ImagePickerRepositoriesFound" xml:space="preserve">
-    <value>Gefundene Repositorys: {0}</value>
+    <value>Gefundene Repositorys: {0}.</value>
   </data>
   <data name="ImagePickerTagsFound" xml:space="preserve">
-    <value>Angezeigte Tags: {0}</value>
+    <value>Angezeigte Tags: {0}.</value>
   </data>
   <data name="ImagePickerMoreAvailable" xml:space="preserve">
     <value>Es sind weitere verfügbar.</value>
@@ -7991,7 +7995,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunAddFolder.Content" xml:space="preserve"><value>Ordner hinzufügen…</value></data>
   <data name="ContainerRunAddVolume.Content" xml:space="preserve"><value>Volume hinzufügen</value></data>
   <data name="ContainerRunEnvironmentHelp.Text" xml:space="preserve"><value>Verborgene Werte werden maskiert. PodWin zeigt sie nie in der Überprüfung an, speichert sie nur auf Ihren Wunsch in einer Voreinstellung und schreibt sie nie in ein Protokoll.</value></data>
-  <data name="ContainerRunMountsHelp.Text" xml:space="preserve"><value>Ein freigegebener Ordner oder ein Volume ist für den Container sichtbar. Ein Windows-Ordner ist zunächst schreibgeschützt.</value></data>
+  <data name="ContainerRunMountsHelp.Text" xml:space="preserve"><value>Ein freigegebener Ordner oder ein Volume ist für den Container sichtbar. Ein Windows-Ordner, den Sie hinzufügen, ist zunächst schreibgeschützt.</value></data>
   <data name="ContainerRunWorkingDirectory.Header" xml:space="preserve"><value>Arbeitsverzeichnis</value></data>
   <data name="ContainerRunWorkingDirectory.PlaceholderText" xml:space="preserve"><value>/app</value></data>
   <data name="ContainerRunWorkingDirectory.AutomationProperties.Name" xml:space="preserve"><value>Arbeitsverzeichnis im Container</value></data>

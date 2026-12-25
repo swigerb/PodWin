@@ -207,8 +207,7 @@
                                           AutomationProperties.AutomationId="EnvironmentSessionsList">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="presentation:EnvironmentSessionRow">
-                                        <Grid Padding="{StaticResource PodWinListRowPadding}"
-                                              ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                                        <Grid Style="{StaticResource PodWinTableRowStyle}"
                                               RowSpacing="{StaticResource PodWinSpaceSmall}">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -304,8 +303,7 @@
                                                   AutomationProperties.AutomationId="{x:Bind AutomationId}"
                                                   AutomationProperties.Name="{x:Bind AutomationName}">
                                         <ListViewItem.MinHeight>0</ListViewItem.MinHeight>
-                                        <Grid Padding="{StaticResource PodWinListRowPadding}"
-                                              ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                                        <Grid Style="{StaticResource PodWinTableRowStyle}"
                                               RowSpacing="{StaticResource PodWinSpaceXSmall}">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto" />

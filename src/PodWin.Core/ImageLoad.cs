@@ -139,7 +139,7 @@ public static class ImageLoadQualification
     // that is exactly one row, in the Store app. A new row needs the same real-host check with its combination first.
     private static readonly QualifiedHost[] hosts =
     [
-        new(RuntimeArchitecture.X64, RuntimeCapabilities.ImageLoadWindowsBuild, "3.0.3")
+        new(RuntimeArchitecture.X64, RuntimeCapabilities.ImageLoadWindowsBuild, "3.1.0")
     ];
 
     // A minimum, not an exact match: a newer WSLc never turns a feature off.

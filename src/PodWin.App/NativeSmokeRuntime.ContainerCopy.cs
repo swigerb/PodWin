@@ -11,10 +11,11 @@ using PodWin.Presentation;
 namespace PodWin.App;
 
 // The container-copy scenario. A synthetic owned session lists one container. Its fake wslc streams TARs that the
-// scenario chooses by the path in the container, and records what it received. Everything else is real: the folders,
-// files, staging, marks, renames, plans and cleanup of PodWin's own copy code run against the folder that the harness
-// created. The harness names the next folder or source in next-target.txt and next-source.txt, because a UI Automation
-// script can't drive the pickers of Windows.
+// scenario chooses by the path in the container, and records what it received: for a copy into the container it reads
+// the TAR from the file that PodWin packed for it, as WSLc does. Everything else is real: the folders, files, staging,
+// marks, renames, plans, the temporary file (below the scenario folder) and cleanup of PodWin's own copy code run against
+// the folder that the harness created. The harness names the next folder or source in next-target.txt and
+// next-source.txt, because a UI Automation script can't drive the pickers of Windows.
 internal sealed partial class NativeSmokeRuntime
 {
     internal const string ContainerCopyArgument = "--native-smoke-container-copy";
@@ -55,7 +56,11 @@ internal sealed partial class NativeSmokeRuntime
                     throw new IOException("Synthetic: the temporary folder is locked.");
             }
         };
-        return new WindowsContainerFileCopier(new CopyProcess(this, root, slowCopyHold ?? DefaultSlowCopyHold), disk);
+        // The temporary file of a copy into the container is packed below the scenario folder, so that the run leaves
+        // nothing behind in the folders of PodWin.
+        var privateFolder = root is null ? null : Path.Combine(root, "private");
+        return new WindowsContainerFileCopier(
+            new CopyProcess(this, root, slowCopyHold ?? DefaultSlowCopyHold), disk, privateFolder: privateFolder);
     }
 
     private static bool IsInTargets(string? root, string path, string name)
@@ -112,8 +117,8 @@ internal sealed partial class NativeSmokeRuntime
                 streams.ReadOutput is { } read)
                 return await FromContainerAsync(arguments[4][prefix.Length..], read, cancellationToken);
             if (arguments[4] == "-" && arguments[5].StartsWith(prefix, StringComparison.Ordinal) &&
-                streams.WriteInput is { } write)
-                return await ToContainerAsync(arguments[5][prefix.Length..], write, cancellationToken);
+                streams.Input is { } input)
+                return await ToContainerAsync(arguments[5][prefix.Length..], input, cancellationToken);
             throw new InvalidOperationException("The native smoke runtime rejected an unexpected copy command.");
         }
 
@@ -172,27 +177,48 @@ internal sealed partial class NativeSmokeRuntime
             }
         }
 
+        // Reads the TAR from the file that PodWin packed, as WSLc does, and says after each piece how much it has taken. A slow
+        // copy takes the header at once and then waits, see SlowCopy.
         private async Task<ContainerCopyProcessResult> ToContainerAsync(
-            string folder, Func<Stream, CancellationToken, Task> write, CancellationToken cancellationToken)
+            string folder, ContainerCopyInput input, CancellationToken cancellationToken)
         {
             fixture.Record("copy:to");
+            // The real process says it as soon as it has started, whatever it finds in the container.
+            input.Taken(0);
             if (folder == "/missing")
                 return new ContainerCopyProcessResult(1, ContainerCopyProcessFailure.PathNotFound);
-            await using var sink = new ReceivingStream(folder == "/slow" ? new SlowCopy(hold) : null);
+            var slow = folder == "/slow" ? new SlowCopy(hold) : null;
+            using var archive = new MemoryStream();
+            var buffer = new byte[chunkBytes];
+            long moved = 0;
             try
             {
-                await write(sink, cancellationToken);
+                while (moved < input.Length)
+                {
+                    if (slow is not null)
+                        await slow.BeforeMovingAsync(moved, cancellationToken);
+                    var piece = (int)Math.Min(moved < SlowCopy.HeaderBytes ? SlowCopy.HeaderBytes : chunkBytes, input.Length - moved);
+                    var count = RandomAccess.Read(input.File, buffer.AsSpan(0, piece), moved);
+                    if (count == 0)
+                        break;
+                    archive.Write(buffer, 0, count);
+                    moved += count;
+                    input.Taken(moved);
+                }
             }
             catch (OperationCanceledException)
             {
                 fixture.Record("copy:to-canceled");
                 throw;
             }
+
+            if (moved < input.Length)
+                return new ContainerCopyProcessResult(1, ContainerCopyProcessFailure.Other);
             var manifestFolder = Path.Combine(root!, "received");
             Directory.CreateDirectory(manifestFolder);
             File.WriteAllText(
                 Path.Combine(manifestFolder, (++received).ToString(CultureInfo.InvariantCulture) + ".txt"),
-                "folder " + folder + "\n" + Tar.Describe(sink.ToArray()), new UTF8Encoding(false));
+                "folder " + folder + "\n" + Tar.Describe(archive.ToArray()), new UTF8Encoding(false));
             fixture.Record("copy:to-end");
             return new ContainerCopyProcessResult(0);
         }
@@ -293,11 +319,12 @@ internal sealed partial class NativeSmokeRuntime
 
     // A copy that is slow the way a harness needs it, so that pressing Cancel never depends on how fast a PC is. The
     // header goes through at once, and the first data goes through 250 ms after the first byte, which is longer than the
-    // 100 ms after which PodWin reports its progress, so a report is certain. From then on the copy waits for Cancel,
-    // and for no longer than the hold, so that a run that never presses it still ends. Later bytes move at full speed.
+    // 100 ms after which PodWin reports the progress of a copy out, so a report is certain, and a copy in reports each piece
+    // that is taken. From then on the copy waits for Cancel, and for no longer than the hold, so that a run that never presses
+    // it still ends. Later bytes move at full speed.
     private sealed class SlowCopy(TimeSpan hold)
     {
-        private const int headerBytes = 512;
+        internal const int HeaderBytes = 512;
         private static readonly TimeSpan settle = TimeSpan.FromMilliseconds(250);
         private long startedAt;
         private long heldUntil;
@@ -307,7 +334,7 @@ internal sealed partial class NativeSmokeRuntime
         {
             if (startedAt == 0)
                 startedAt = Stopwatch.GetTimestamp();
-            if (moved < headerBytes)
+            if (moved < HeaderBytes)
                 return;
             if (heldUntil == 0)
             {
@@ -376,50 +403,5 @@ internal sealed partial class NativeSmokeRuntime
         public override void SetLength(long value) => throw new NotSupportedException();
 
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-    }
-
-    // What PodWin writes to the process. A slow copy lets a person press Cancel in the middle of it, see SlowCopy.
-    private sealed class ReceivingStream(SlowCopy? slow) : Stream
-    {
-        private readonly MemoryStream received = new();
-
-        public override bool CanRead => false;
-        public override bool CanSeek => false;
-        public override bool CanWrite => true;
-        public override long Length => received.Length;
-        public override long Position
-        {
-            get => received.Position;
-            set => throw new NotSupportedException();
-        }
-
-        public byte[] ToArray() => received.ToArray();
-
-        public override void Write(byte[] buffer, int offset, int count) => received.Write(buffer, offset, count);
-
-        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (slow is not null)
-                await slow.BeforeMovingAsync(received.Length, cancellationToken);
-            received.Write(buffer.Span);
-        }
-
-        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        public override void Flush()
-        {
-        }
-
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-
-        public override void SetLength(long value) => throw new NotSupportedException();
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-                received.Dispose();
-            base.Dispose(disposing);
-        }
     }
 }

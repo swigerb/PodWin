@@ -69,7 +69,14 @@ public sealed class WslcContainerLogSource(
         finally
         {
             pumps.Cancel();
-            await StopProcessAsync(process, stdout, stderr, pumpsDone).ConfigureAwait(false);
+            try
+            {
+                await StopProcessAsync(process, stdout, stderr, pumpsDone).ConfigureAwait(false);
+            }
+            finally
+            {
+                await ProcessCleanup.CloseOutputsAsync(process).ConfigureAwait(false);
+            }
         }
     }
 

@@ -239,10 +239,9 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
             <Grid x:Name="ImageInventoryHeader" x:Uid="ImageInventoryHeader" Grid.Row="0"
+                  Style="{StaticResource PodWinTableHeaderStyle}"
                   AutomationProperties.AutomationId="ImageInventoryHeader"
-                  AutomationProperties.AccessibilityView="Content"
-                  Padding="{StaticResource PodWinListRowPadding}"
-                  ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                  AutomationProperties.AccessibilityView="Content">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="{StaticResource PodWinImageRepositoryColumnWidth}"
                                       MinWidth="{StaticResource PodWinImageRepositoryColumnMinWidth}" />
@@ -278,6 +277,7 @@
             <ListView x:Name="ImageList" Grid.Row="1" SelectionMode="Single"
                       SelectionChanged="ImageList_SelectionChanged" ContainerContentChanging="ImageList_ContainerContentChanging"
                       DoubleTapped="ImageList_DoubleTapped"
+                      ItemContainerStyle="{StaticResource PodWinTableItemStyle}"
                       AutomationProperties.AutomationId="ImageInventory"
                       x:Uid="ImagesList">
                 <ListView.ItemsPanel>
@@ -285,16 +285,9 @@
                         <ItemsStackPanel />
                     </ItemsPanelTemplate>
                 </ListView.ItemsPanel>
-                <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="Padding" Value="{StaticResource PodWinNoPadding}" />
-                    </Style>
-                </ListView.ItemContainerStyle>
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="presentation:ImageListItem">
-                    <controls:InventoryRow Padding="{StaticResource PodWinListRowPadding}"
-                                           ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                    <controls:InventoryRow Style="{StaticResource PodWinTableRowStyle}"
                                            RowSpacing="{StaticResource PodWinSpaceXSmall}"
                                            LabelStyle="{StaticResource PodWinCaptionStyle}"
                                            ToggleStyle="{StaticResource SubtleButtonStyle}">
@@ -309,32 +302,32 @@
                             <ColumnDefinition Width="{StaticResource PodWinImageActionsColumnWidth}" />
                         </Grid.ColumnDefinitions>
                         <TextBlock controls:InventoryRow.Place="Name"
-                                   Text="{x:Bind Repository}" TextWrapping="Wrap" MaxLines="1"
+                                   Text="{x:Bind Repository}" TextWrapping="NoWrap" MaxLines="1"
                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Repository}"
                                    VerticalAlignment="Center"
                                    AutomationProperties.AutomationId="{x:Bind RepositoryCellAutomationId}"
                                    AutomationProperties.AccessibilityView="Content"
                                    Style="{ThemeResource BodyStrongTextBlockStyle}" />
                         <TextBlock Grid.Column="1" controls:InventoryRow.Place="Subtitle"
-                                   Text="{x:Bind Tag}" TextWrapping="Wrap" MaxLines="1"
+                                   Text="{x:Bind Tag}" TextWrapping="NoWrap" MaxLines="1"
                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Tag}"
                                    VerticalAlignment="Center"
                                    AutomationProperties.AutomationId="{x:Bind TagCellAutomationId}"
                                    AutomationProperties.AccessibilityView="Content" />
                         <TextBlock Grid.Column="2" controls:InventoryRow.Place="SubtitleEnd"
-                                   Text="{x:Bind ShortId}" TextWrapping="Wrap" MaxLines="1"
+                                   Text="{x:Bind ShortId}" TextWrapping="NoWrap" MaxLines="1"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                    ToolTipService.ToolTip="{x:Bind Id}"
                                    FontFamily="{StaticResource PodWinMonospaceFont}"
                                    AutomationProperties.AutomationId="{x:Bind IdCellAutomationId}"
                                    AutomationProperties.AccessibilityView="Content"
                                    Style="{ThemeResource CaptionTextBlockStyle}" />
-                        <TextBlock Grid.Column="3" Text="{x:Bind CreatedText}" TextWrapping="Wrap" MaxLines="1"
+                        <TextBlock Grid.Column="3" Text="{x:Bind CreatedText}" TextWrapping="NoWrap" MaxLines="1"
                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind CreatedText}"
                                    VerticalAlignment="Center"
                                    AutomationProperties.AutomationId="{x:Bind CreatedCellAutomationId}"
                                    AutomationProperties.AccessibilityView="Content" />
-                        <TextBlock Grid.Column="4" Text="{x:Bind local:ImagesPage.FormatImageSize(Size)}" TextWrapping="Wrap" MaxLines="1"
+                        <TextBlock Grid.Column="4" Text="{x:Bind local:ImagesPage.FormatImageSize(Size)}" TextWrapping="NoWrap" MaxLines="1"
                                    TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind local:ImagesPage.FormatImageSize(Size)}"
                                    VerticalAlignment="Center"
                                    AutomationProperties.AutomationId="{x:Bind SizeCellAutomationId}"

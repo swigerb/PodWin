@@ -21,6 +21,8 @@ public interface ISandboxNativeContainer : IDisposable
 {
     string Id { get; }
     bool IsRunning { get; }
+    // The proof of a stop: WSLc says that the container ended. "Not running" can also mean that WSLc can't tell.
+    bool HasEnded { get; }
     void Start();
     // "Stop" is the domain term for halting a container; it is a VB keyword, so CA1716 is a false positive here.
     #pragma warning disable CA1716

@@ -363,9 +363,6 @@ public sealed class DialogLayoutContractTests
         var row = Assert.IsType<XElement>(time.Parent);
         var list = dialog.Descendants().Single(element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "SessionEventsList");
-        var padding = Assert.Single(list.Descendants(), element =>
-            element.Name.LocalName == "Setter" &&
-            (string?)element.Attribute("Property") == "Padding");
 
         Assert.Equal(
             ["{StaticResource PodWinSessionEventsTimeColumnWidth}",
@@ -381,18 +378,30 @@ public sealed class DialogLayoutContractTests
             row.Descendants()
                 .Where(element => element.Name.LocalName == "ColumnDefinition")
                 .Select(element => (string?)element.Attribute("Width")));
-        Assert.Equal("{StaticResource PodWinListRowPadding}", (string?)header.Attribute("Padding"));
-        Assert.Equal((string?)header.Attribute("Padding"), (string?)padding.Attribute("Value"));
-        Assert.Null(row.Attribute("Padding"));
-        Assert.Equal((string?)header.Attribute("ColumnSpacing"), (string?)row.Attribute("ColumnSpacing"));
-        var stretch = Assert.Single(list.Descendants(), element =>
-            element.Name.LocalName == "Setter" &&
-            (string?)element.Attribute("Property") == "HorizontalContentAlignment");
-        Assert.Equal("Stretch", (string?)stretch.Attribute("Value"));
+        // The heading and the row take their padding and column spacing from the shared table styles, and the item container adds
+        // none, so a column name stands over its column.
+        Assert.Equal("{StaticResource PodWinTableHeaderStyle}", (string?)header.Attribute("Style"));
+        Assert.Equal("{StaticResource PodWinTableRowStyle}", (string?)row.Attribute("Style"));
+        foreach (var own in new[] { "Padding", "ColumnSpacing", "BorderThickness" })
+        {
+            Assert.Null(header.Attribute(own));
+            Assert.Null(row.Attribute(own));
+        }
+        Assert.Equal("{StaticResource PodWinTableItemStyle}", (string?)list.Attribute("ItemContainerStyle"));
+        Assert.DoesNotContain(list.Descendants(), element =>
+            element.Name.LocalName == "Setter" && (string?)element.Attribute("Property") == "Padding");
         Assert.Equal("None", (string?)list.Attribute("SelectionMode"));
 
         var resources = XDocument.Load(Path.Combine(
             AppContext.BaseDirectory, "AppSource", "Styles", "DesignResources.xaml"));
+        string? Setter(string style, string property) => resources.Descendants()
+            .Single(element => (string?)element.Attribute(XName.Get("Key", xamlNamespace)) == style)
+            .Elements().Single(element => (string?)element.Attribute("Property") == property)
+            .Attribute("Value")?.Value;
+        Assert.Equal("{StaticResource PodWinListRowPadding}", Setter("PodWinTableRowStyle", "Padding"));
+        Assert.Equal("{StaticResource PodWinSpaceMedium}", Setter("PodWinTableRowStyle", "ColumnSpacing"));
+        Assert.Equal("{StaticResource PodWinNoPadding}", Setter("PodWinTableItemStyle", "Padding"));
+        Assert.Equal("Stretch", Setter("PodWinTableItemStyle", "HorizontalContentAlignment"));
         var timeWidth = resources.Descendants().Single(element =>
             (string?)element.Attribute(XName.Get("Key", xamlNamespace)) ==
                 "PodWinSessionEventsTimeColumnWidth");

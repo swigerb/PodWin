@@ -298,7 +298,7 @@
     <value>PodWin no pudo crear ni abrir su almacenamiento privado de sesión. La acción de sesión no inició ninguna sesión.</value>
   </data>
   <data name="SessionStorageRetainedSessionUnusable" xml:space="preserve">
-    <value>PodWin encontró datos de sesión conservados o una carpeta de sesión incompleta en este equipo que no puede reutilizar. PodWin nunca los elimina. Para empezar de nuevo, cierre PodWin y siga los pasos de eliminación de la sección «Stored data» de la guía del usuario.</value>
+    <value>PodWin encontró datos de sesión conservados o una carpeta de sesión incompleta en este equipo que no puede reutilizar. PodWin nunca los elimina. Para empezar de nuevo, cierre PodWin y siga los pasos de eliminación de la sección «Stored data» de la guía del usuario. Al eliminar la carpeta se eliminan de forma permanente todos los contenedores, las imágenes y los volúmenes que contiene.</value>
   </data>
   <data name="SessionStorageEmptyPrivateRoot" xml:space="preserve">
     <value>Una carpeta de sesión privada vacía está bloqueando la creación. Quite la carpeta vacía y, a continuación, elija Crear sesión.</value>
@@ -1322,7 +1322,7 @@
     <value>Una carpeta de sesión privada vacía está bloqueando la configuración. Quítela antes de crear la sesión.</value>
   </data>
   <data name="FirstRunSessionUnusable" xml:space="preserve">
-    <value>PodWin encontró una carpeta de sesión que no puede reutilizar, por ejemplo tras una configuración que no terminó. PodWin nunca la elimina. Para empezar de nuevo, cierre PodWin y elimine la carpeta que aparece abajo. Los pasos están en la sección «Stored data» de la guía del usuario.</value>
+    <value>PodWin encontró una carpeta de sesión que no puede reutilizar, por ejemplo tras una configuración que no terminó. PodWin nunca la elimina. Para empezar de nuevo, cierre PodWin y elimine la carpeta que aparece abajo. Así se eliminan de forma permanente todos los contenedores, las imágenes y los volúmenes que contiene. Los pasos están en la sección «Stored data» de la guía del usuario.</value>
   </data>
   <data name="FirstRunSessionWorking" xml:space="preserve">
     <value>La acción de sesión confirmada está en curso.</value>
@@ -3054,14 +3054,14 @@ No se creará, iniciará, detendrá ni eliminará ningún contenedor. Si un paso
   <data name="AgentSandboxesRefreshFailed" xml:space="preserve">
     <value>No se pudo actualizar el registro (0x{0:X8}). Se muestra la última instantánea conocida.</value>
   </data>
-  <data name="AgentSandboxesStopRequested" xml:space="preserve">
-    <value>Detención solicitada para la carga de trabajo propia exacta. No se solicitó la eliminación del disco.</value>
+  <data name="AgentSandboxesStopConfirmed" xml:space="preserve">
+    <value>El espacio aislado se detuvo. Sus datos permanecen en este PC.</value>
   </data>
   <data name="AgentSandboxesStopCanceled" xml:space="preserve">
     <value>Detención cancelada; es posible que el resultado sea incierto. Actualice el registro observado.</value>
   </data>
   <data name="AgentSandboxesStopFailed" xml:space="preserve">
-    <value>PodWin no pudo detener este espacio aislado. No se solicitó la eliminación del disco.</value>
+    <value>PodWin no pudo detener este espacio aislado y es posible que siga en ejecución. Seleccione «Parada inmediata» para intentarlo de nuevo. No se solicitó la eliminación del disco.</value>
   </data>
   <data name="AgentSandboxesListenerNotAuthorized" xml:space="preserve">
     <value>No se autorizó la habilitación del agente de escucha.</value>
@@ -3726,7 +3726,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerCopyFromReviewExplanation" xml:space="preserve"><value>PodWin solicita esta ruta a WSLc y la guarda en la carpeta que eligió. No se ejecuta nada del contenedor. PodWin comprueba todo lo que sale antes de conservarlo y rechaza vínculos, dispositivos, nombres que Windows no puede almacenar y cualquier cosa que supere el límite de tamaño. Una copia rechazada no guarda nada, y PodWin quita su carpeta temporal o le indica dónde está. Si la carpeta ya tiene un elemento con este nombre, PodWin le pregunta qué hacer antes de continuar. Los archivos guardados se marcan como descargados cuando la unidad lo permite, por lo que Windows los trata con precaución.</value></data>
   <data name="ContainerCopyFromReviewNoMarks" xml:space="preserve"><value>Esta unidad no puede marcar los archivos como descargados, por lo que Windows no le avisará antes de que los abra.</value></data>
   <data name="ContainerCopyToReviewTitle" xml:space="preserve"><value>¿Copiar en este contenedor?</value></data>
-  <data name="ContainerCopyToReviewExplanation" xml:space="preserve"><value>PodWin envía exactamente este archivo o esta carpeta a la carpeta del contenedor. Los archivos con el mismo nombre en el contenedor se reemplazan. Si allí una carpeta tiene el nombre de un archivo que usted envía, la carpeta se elimina con todo su contenido. Una carpeta con el mismo nombre que la suya conserva sus otros archivos, y su propietario pasa a ser root. WSLc no puede preguntar antes, y PodWin no puede deshacerlo. Los archivos pertenecen a root con el modo 0644 y las carpetas con el modo 0755, por lo que quizá necesite chmod o chown en el contenedor. PodWin rechaza vínculos, dispositivos y cualquier cosa que cambie mientras se lee.</value></data>
+  <data name="ContainerCopyToReviewExplanation" xml:space="preserve"><value>PodWin empaqueta exactamente este archivo o esta carpeta en un archivo temporal privado de este equipo, lo envía a la carpeta del contenedor y después elimina el archivo temporal. Los archivos con el mismo nombre en el contenedor se reemplazan. Si allí una carpeta tiene el nombre de un archivo que usted envía, la carpeta se elimina con todo su contenido. Una carpeta con el mismo nombre que la suya conserva sus otros archivos, y su propietario pasa a ser root. WSLc no puede preguntar antes, y PodWin no puede deshacerlo. Los archivos pertenecen a root con el modo 0644 y las carpetas con el modo 0755, por lo que quizá necesite chmod o chown en el contenedor. PodWin rechaza vínculos, dispositivos y cualquier cosa que cambie mientras se lee.</value></data>
   <data name="ContainerCopyToReviewTag" xml:space="preserve"><value>Puede reemplazar o eliminar elementos del contenedor.</value></data>
   <data name="ContainerCopyOnlineOnlyOne" xml:space="preserve"><value>{0:N0} archivo solo está en línea. Windows lo descarga mientras PodWin copia.</value></data>
   <data name="ContainerCopyOnlineOnlyMany" xml:space="preserve"><value>{0:N0} archivos solo están en línea. Windows los descarga mientras PodWin copia.</value></data>
@@ -3738,6 +3738,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerCopyProgressStarting" xml:space="preserve"><value>Iniciando…</value></data>
   <data name="ContainerCopyProgressOf" xml:space="preserve"><value>{0} de {1}</value></data>
   <data name="ContainerCopyProgressSoFar" xml:space="preserve"><value>Archivos hasta ahora: {0}. Tamaño hasta ahora: {1}.</value></data>
+  <data name="ContainerCopyProgressPreparing" xml:space="preserve"><value>Preparando los archivos: {0} de {1}</value></data>
   <data name="ContainerCopyUnavailableTitle" xml:space="preserve"><value>La copia no está disponible</value></data>
   <data name="ContainerCopyUnavailableDetail" xml:space="preserve"><value>La sesión que creó PodWin no se está ejecutando o no puede copiar archivos ahora. No se copió nada.</value></data>
   <data name="ContainerCopyContainerGoneTitle" xml:space="preserve"><value>El contenedor ya no existe</value></data>
@@ -3803,6 +3804,8 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerCopyUploadReasonName" xml:space="preserve"><value>Un nombre que contiene no se puede enviar al contenedor.</value></data>
   <data name="ContainerCopyUploadReasonNamesTooLong" xml:space="preserve"><value>Los nombres de los archivos y carpetas que contiene suman más de {0}.</value></data>
   <data name="ContainerCopyUploadReasonChanged" xml:space="preserve"><value>Algo cambió mientras PodWin lo leía, por lo que PodWin se detuvo.</value></data>
+  <data name="ContainerCopyUploadReasonNoSpace" xml:space="preserve"><value>No hay suficiente espacio libre en este equipo. PodWin primero empaqueta los archivos en un archivo temporal y después el contenedor también los guarda, así que la copia necesita el doble de su tamaño. PodWin deja libres al menos {0}.</value></data>
+  <data name="ContainerCopyUploadReasonTemporaryFile" xml:space="preserve"><value>PodWin no pudo escribir su archivo temporal en este equipo.</value></data>
   <data name="ContainerCopyIssuePathEmpty" xml:space="preserve"><value>Escriba la ruta en el contenedor.</value></data>
   <data name="ContainerCopyIssuePathNotAbsolute" xml:space="preserve"><value>La ruta debe empezar por una barra diagonal y ser una ruta completa en el contenedor.</value></data>
   <data name="ContainerCopyIssuePathRoot" xml:space="preserve"><value>Escriba un archivo o una carpeta dentro del contenedor, no su carpeta raíz.</value></data>
@@ -5283,7 +5286,7 @@ Puertos: {5}</value>
     <value>No notificado</value>
   </data>
   <data name="ContainersRowActionName" xml:space="preserve">
-    <value>Más acciones de solo lectura para {0}, ID del contenedor {1}</value>
+    <value>Más acciones para {0}, ID del contenedor {1}</value>
   </data>
   <data name="ContainersRowDetailsName" xml:space="preserve">
     <value>Detalles de {0}, ID del contenedor {1}</value>
@@ -5762,10 +5765,10 @@ Puertos: {5}</value>
     <value>Cancelado. PodWin dejó de esperar a {0}.</value>
   </data>
   <data name="ImagePickerRepositoriesFound" xml:space="preserve">
-    <value>Repositorios encontrados: {0}</value>
+    <value>Repositorios encontrados: {0}.</value>
   </data>
   <data name="ImagePickerTagsFound" xml:space="preserve">
-    <value>Etiquetas mostradas: {0}</value>
+    <value>Etiquetas mostradas: {0}.</value>
   </data>
   <data name="ImagePickerMoreAvailable" xml:space="preserve">
     <value>Hay más disponibles.</value>
@@ -7498,10 +7501,11 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ImagesMutationFieldForce" xml:space="preserve"><value>Eliminación forzada</value></data>
   <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>Sí (--force)</value></data>
   <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>No</value></data>
-  <data name="ImagesRemoveExplanation" xml:space="preserve"><value>Estas imágenes concretas se eliminarán de forma permanente. Esta acción no se puede deshacer. De forma predeterminada, no se usa la opción forzada; las imágenes en uso se rechazan a menos que seleccione la casilla de forzado.</value></data>
-  <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>Esta imagen concreta se eliminará de forma permanente. Esta acción no se puede deshacer. De forma predeterminada, no se usa la opción forzada; si la imagen está en uso, se rechaza la eliminación a menos que seleccione la casilla de forzado.</value></data>
+  <data name="ImagesRemoveExplanation" xml:space="preserve"><value>Estas imágenes concretas se eliminarán de forma permanente. Esta acción no se puede deshacer. No se usa la opción forzada, así que las imágenes en uso se conservan.</value></data>
+  <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>Esta imagen concreta se eliminará de forma permanente. Esta acción no se puede deshacer. No se usa la opción forzada, así que una imagen en uso se conserva.</value></data>
   <data name="ImagesRemoveForceExplanation" xml:space="preserve"><value>Estas imágenes concretas se eliminarán de forma permanente y no se podrán recuperar. Está permitiendo explícitamente --force porque una imagen está en uso o se desconoce su uso.</value></data>
   <data name="ImagesRemoveForceExplanationOne" xml:space="preserve"><value>Esta imagen concreta se eliminará de forma permanente y no se podrá recuperar. Está permitiendo explícitamente --force porque la imagen está en uso o se desconoce su uso.</value></data>
+  <data name="ImagesRemoveSeveralTagsExplanation" xml:space="preserve"><value>WSLc solo elimina una imagen con varias etiquetas con --force. La imagen se eliminará de forma permanente con todas las etiquetas que se muestran aquí. Esta acción no se puede deshacer.</value></data>
   <data name="ImagesRemoveForceOption" xml:space="preserve"><value>Eliminar también si los contenedores usan estas imágenes o se desconoce su uso. Esto omite la protección de imágenes en uso.</value></data>
   <data name="ImagesRemoveForceOptionOne" xml:space="preserve"><value>Eliminar también si los contenedores usan esta imagen o se desconoce su uso. Esto omite la protección de imágenes en uso.</value></data>
   <data name="ImagesPruneExplanation" xml:space="preserve"><value>Todas las imágenes concretas enumeradas en esta vista previa se eliminarán de forma permanente y no se podrán recuperar. No se usará la opción forzada ni se eliminará ninguna otra imagen.</value></data>
@@ -7515,7 +7519,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ImagesPruneUnavailableUnknownUsage" xml:space="preserve"><value>No se pueden eliminar imágenes sin usar porque no es posible crear una vista previa exacta de su uso.</value></data>
   <data name="ImagesRemoveForceConfirm" xml:space="preserve"><value>Eliminar forzadamente</value></data>
   <data name="ImagesPruneConfirm" xml:space="preserve"><value>Eliminar imágenes sin usar</value></data>
-  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>Ninguna imagen sin usar coincide con la vista previa exacta.</value></data>
+  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>Esto solo elimina imágenes sin etiqueta que ningún contenedor usa, y no hay ninguna. Para eliminar una imagen con etiqueta, use el menú … de su fila.</value></data>
   <data name="ImagesMutationItemSucceeded" xml:space="preserve"><value>{0}: eliminada.</value></data>
   <data name="ImagesMutationItemFailed" xml:space="preserve"><value>{0}: error al eliminar.</value></data>
   <data name="ImagesMutationItemNotAttempted" xml:space="preserve"><value>{0}: no se intentó.</value></data>
@@ -8090,7 +8094,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunAddFolder.Content" xml:space="preserve"><value>Agregar una carpeta…</value></data>
   <data name="ContainerRunAddVolume.Content" xml:space="preserve"><value>Agregar un volumen</value></data>
   <data name="ContainerRunEnvironmentHelp.Text" xml:space="preserve"><value>Los valores ocultos se enmascaran. PodWin nunca los muestra en la revisión, nunca los guarda en un valor preestablecido salvo que usted lo pida y nunca los escribe en un registro.</value></data>
-  <data name="ContainerRunMountsHelp.Text" xml:space="preserve"><value>El contenedor puede ver una carpeta o un volumen compartido. Una carpeta de Windows empieza como solo lectura.</value></data>
+  <data name="ContainerRunMountsHelp.Text" xml:space="preserve"><value>El contenedor puede ver una carpeta o un volumen compartido. Una carpeta de Windows que agregue empieza como solo lectura.</value></data>
   <data name="ContainerRunWorkingDirectory.Header" xml:space="preserve"><value>Directorio de trabajo</value></data>
   <data name="ContainerRunWorkingDirectory.PlaceholderText" xml:space="preserve"><value>/app</value></data>
   <data name="ContainerRunWorkingDirectory.AutomationProperties.Name" xml:space="preserve"><value>Directorio de trabajo en el contenedor</value></data>

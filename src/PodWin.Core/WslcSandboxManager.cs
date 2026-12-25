@@ -775,10 +775,11 @@ public sealed class WslcSandboxManager(
                     record.StopSignaled = true;
             }
             await ReportCancellationFailureAsync(canceled).ConfigureAwait(false);
-            var observed = record.Resources.Scope?.Lifecycle is { } lifecycle
-                ? await lifecycle.ObserveAsync(token).ConfigureAwait(false) : SessionState.Unknown;
+            // The owner returns from a kill only after WSLc said that the container ended; without that proof it throws, and the
+            // sandbox stays Stopping. The empty session around the container stays until the sandbox is released, and WSLc
+            // reports no end for it, so the session is not asked.
             lock (registryLock)
-                record.State = MapState(observed) == SandboxState.Stopped ? SandboxState.Stopped : SandboxState.Stopping;
+                record.State = SandboxState.Stopped;
             PublishChanged();
         }
         catch (Exception exception)

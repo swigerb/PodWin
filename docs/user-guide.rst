@@ -85,17 +85,22 @@ your browser; images are not shown in this view.
 Stored data
 -----------
 
-PodWin keeps its data on this PC, in three places:
+PodWin keeps its data on this PC, in four places:
 
 * **Settings and diagnostics** are in the app's package folder. Windows removes them when
   you uninstall or reset PodWin. Your saved Run presets are there too, in
   ``run-presets.json``. A preset holds a hidden value only if you chose to save it, and the
   file isn't encrypted.
 * **Your PodWin session** is in ``%USERPROFILE%\.podwin\PodWin.Sessions.Store``. It has a
-  virtual disk (VHDX) and an ownership record, ``owner-v2.json``. Both stay when you
+  virtual disk (VHDX), one more disk for each volume of the type **VHD** (in
+  ``storage\volumes``), and an ownership record, ``owner-v2.json``. They stay when you
   uninstall or reset PodWin, so you can use **Reconnect** later. PodWin never deletes them.
 * **Agent sandboxes** are in ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store``, one folder
   for each sandbox. They stay too. To delete one, see `Retained sandbox data`_.
+* **Temporary files** are in ``%USERPROFILE%\.podwin\PodWin.RunFiles.Store``: the packed files
+  of a copy into a container, and the environment values of some runs. Only you can open them.
+  PodWin deletes each one when the action ends, and deletes what a crash of Windows left when
+  it starts again. If you uninstall PodWin after such a crash, delete this folder yourself.
 
 Closing PodWin releases the session's WSLc registration. **Reconnect** re-registers the
 retained disk.
@@ -588,7 +593,7 @@ using columns. The name, ID, and row menu stay in view. Select the arrow at the 
 to see its other fields.
 
 .. figure:: images/synthetic/images-light.png
-   :alt: PodWin title bar reading "WSLc container manager"; Images page in light theme with Filter images…, Sort: Repository (A-Z), Dangling only (untagged), an About image usage counts button, Refresh, Remove unused images…, Pull image…, Snapshot · 6 images, and six rows (alpine, nginx, postgres, python, redis, and ubuntu), each with its tag, short image ID, Not reported creation time, size, and how many containers use it.
+   :alt: PodWin title bar reading "WSLc container manager"; Images page in light theme with Filter images…, Sort: Repository (A-Z), Dangling only (untagged), an About image usage counts button, Refresh, Remove unused images…, Pull image…, Load archive…, Snapshot · 6 images, and six rows (alpine, nginx, postgres, python, redis, and ubuntu), each with its tag, short image ID, Not reported creation time, size, and how many containers use it.
    :width: 100%
 
 The caption above the list reports the snapshot, for example **Snapshot · 3 images**. When
@@ -599,6 +604,11 @@ Clear filters to tell **No matching images** apart from **No images**.
 mean unused. **Usage unknown** is not zero. The **About image usage counts** button explains
 how usage is determined and keeps the qualifier available to keyboard and screen-reader
 users.
+
+**Remove unused images…** removes only untagged images that no container uses, and first asks
+you with a list of them. To remove a tagged image, choose **Remove…** in its row menu. An image
+with several tags goes with all of them: WSLc does that only with ``--force``, and the
+confirmation says so and names each tag.
 
 Choose an image and then **Image details** to review its configuration, digests, layers,
 and the containers that use it. The **Overview** separates labels and values and shows the
@@ -652,9 +662,10 @@ the dialog opens on **Safe starters**.
   that file, a notice offers **Start a new list**, and PodWin saves nothing until you select
   it. A new list also forgets the registries that you allowed.
 * **Microsoft Artifact Registry** and **Quay.io** search by name. Select **Search**, or press
-  Enter in the search box, then choose a repository to see its tags. Each tag shows the
-  architectures, compressed size and last update that the registry reports, and **Not
-  reported** where it reports nothing. **Filter tags** narrows the list, **Look up tag** finds
+  Enter in the search box, then choose a repository to see its tags. In Microsoft Artifact
+  Registry, several words, such as ``dotnet runtime``, find each name that has all of them.
+  Each tag shows the architectures, compressed size and last update that the registry
+  reports, and **Not reported** where it reports nothing. **Filter tags** narrows the list, **Look up tag** finds
   one tag by its exact name and also shows its architectures and its digest where the
   registry has them, and **Show more** reads the next 100. A tag can move to another image
   later. The review shows the digest that the registry reported when you looked, and PodWin
@@ -702,8 +713,10 @@ runtime can't run a container.
    (PodWin adds a number when a container already has that name), the arguments, the published
    port, the environment values and the folders that the starter suggests. You can change
    every value. A folder that the starter suggests stays empty and is left out unless you
-   choose a Windows folder, which starts read-only. If the port that the starter suggests is
-   in use on this PC, the form proposes the next free one and says so under the port.
+   choose a Windows folder. It starts read-only, except the data folder of a database or
+   another service that keeps its data there: the image can't run without changing it, so it
+   starts writable, and the form and the review say so. If the port that the starter suggests
+   is in use on this PC, the form proposes the next free one and says so under the port.
    A value that the starter leaves for you, such as the password of a database, is named
    beside its field and next to **Review**, and **Review** stays off until you enter it.
    PodWin never makes up a password. A license, such as the one of SQL Server, is accepted
@@ -765,8 +778,8 @@ answer that is not saved lasts until you close PodWin, and PodWin asks again aft
 restart would search without asking. PodWin asks again until you close it, and the row keeps
 **Take back**, so you can choose it again to try the save again. When you close PodWin, it
 waits up to 2 seconds for a save that is running, and no longer.
-Registry text is untrusted: PodWin shows it as one short line, and shows hidden characters as
-codes. A failed lookup says so in plain words, says what to do next, and is never repeated by
+Registry text is untrusted: PodWin shows it as one short line of plain words, without the HTML,
+pictures and marks that a README may hold, and shows hidden characters as codes. A failed lookup says so in plain words, says what to do next, and is never repeated by
 itself. While a lookup runs, the first Escape stops it, wherever the focus is in the dialog, and
 the next Escape closes the dialog. **Cancel search** stops it too. A key that you hold down counts as
 one press: holding Enter in a search box or on a repository, a tag filter or an exact tag sends
@@ -832,12 +845,11 @@ result says that the outcome is unknown, and you check the list before you try a
 Load a saved image
 ~~~~~~~~~~~~~~~~~~
 
-**Load archive…** is turned off in this version of PodWin. It was last proven with an
-earlier WSLc SDK, and PodWin keeps it off until the same check passes with the SDK
-that PodWin is built with. When Load is on, it is available in the Microsoft Store
-app on native x64 PCs with Windows 11 build 26300 and WSLc client and runtime 3.1.0 or later.
-Other builds, versions and Arm64 PCs are not yet supported for Load. Switch to
-your PodWin session first. A session that PodWin didn't create cannot receive a load.
+**Load archive…** is available in the Microsoft Store app on native x64 PCs with Windows 11
+build 26300 and WSLc client and runtime 3.1.0 or later. That is the kind of PC on which it
+passed its check with the WSLc SDK that PodWin is built with. On other builds of Windows and
+on Arm64 PCs the button is not there yet. Switch to your PodWin session first. A session that
+PodWin didn't create cannot receive a load.
 
 In **Images**, select **Load archive…** and pick one trusted local ``.tar``, ``.tar.gz`` or
 ``.tgz`` file. PodWin opens one dialog for that file, with these steps:
@@ -992,10 +1004,9 @@ Choose **Run trial** to confirm. **Cancel** creates nothing and runs nothing.
 
 The result dialog shows the observed exit code and the bounded standard output and
 standard error. Output that reaches a limit is marked truncated. A command that runs past
-its timeout is reported as timed out. **Stop sandbox** reports either that a stop was
-requested but not yet confirmed, or that the stop was confirmed. WSLc 3.1.0 doesn't tell
-PodWin that a stopped sandbox has ended, so there the stop stays requested and
-**Stop sandbox** stays available.
+its timeout is reported as timed out. **Stop sandbox** ends the container. When WSLc reports
+that it ended, the result says that the stop was confirmed. If a stop was requested and WSLc
+doesn't confirm it, the result shows an error, and you can choose **Stop sandbox** again.
 
 Stopping the sandbox, or reaching its lifetime, does not delete retained sandbox storage.
 Cleaning it up needs its own separate consent. Every trial pulls the image again into a new
@@ -1057,8 +1068,8 @@ one is also written next to **Review**, which stays off until the form is valid.
   A value can't contain the Ctrl+Z character (U+001A), because WSLc can read it as the end
   of the values and drop the rest.
 * **Folders and volumes:** Share up to ten Windows folders and named volumes with the
-  container. A folder starts read-only. If you let the container change a folder, the review
-  warns that it can change and delete files there. PodWin asks Windows where each folder
+  container. A folder that you add starts read-only. If you let the container change a folder,
+  the review warns that it can change and delete files there. PodWin asks Windows where each folder
   really is, so a short name such as ``PODWIN~2`` or a drive made with ``subst`` leads to the
   same answer as the long name. The review shows that real path, and the container gets it.
   PodWin refuses a folder on a network or device path, a whole drive, a link (a symbolic
@@ -1310,9 +1321,16 @@ owner becomes root. WSLc can't ask first, and PodWin can't undo it. The copied i
 root. Files get the mode 0644 and folders 0755, so a script needs ``chmod +x`` in the container,
 and a program that runs as another user may need ``chown``. Files keep their modification times.
 
-PodWin reads the contents of the source only after you confirm. It opens each file again when it
-sends it and checks that it is still the same file with the same size, and it stops when something
-changed since the review. It refuses a source that contains a link, a junction or another kind of
+PodWin reads the contents of the source only after you confirm. First it packs the source into a private temporary file on this
+PC, because WSLc needs a file to read. Only you can open that file. PodWin deletes it when the copy ends, whichever way it ends:
+if PodWin stops in the middle, Windows deletes the file with the last handle to it, and PodWin deletes what a power failure or a
+crash of Windows left at its next start. The drive needs room for twice the size of the source, because the temporary file is as
+large as the source and the container stores the files once more, and PodWin keeps at least 1 GB free after that. Without that
+room PodWin refuses and says so, before it writes anything. While it packs, PodWin opens each
+file again, checks that it is still the same file with the same size, and stops when something changed since the review. Only
+then does it start WSLc and send the temporary file.
+
+PodWin refuses a source that contains a link, a junction or another kind of
 reparse point (a file or folder that OneDrive keeps is not one of them), a device or another
 special file, a source on a network location, a whole drive, a source inside PodWin's own storage,
 more than 100,000 files and folders, a file of 8 GB or more, a name that can't be sent, or names
@@ -1320,20 +1338,21 @@ of files and folders that add up to more than 64 MB.
 **Cancel copy** stops the copy. Files that were already sent stay in the container, and the result
 says so. The file that was being sent can stay cut off, and it can have replaced a complete file
 with the same name: the container replaces a file as soon as its first bytes arrive. The result
-names that file with "may be incomplete", so check it or send it again. A copy that stops before
-the first byte was sent, for example because the first file changed after the review, says that
-nothing was sent instead. When something changed after some files were sent, the title of the
-result is "PodWin stopped the copy".
+names that file with "may be incomplete", so check it or send it again. A copy that stops while
+PodWin packs the files, for example because a file changed after the review, because the drive has
+no room for the temporary file or because you canceled, says that nothing was sent instead. The
+title of such a result is "PodWin didn't copy this", except for a cancel.
 
 Files and folders that OneDrive or another Windows cloud service keeps are copied like any other.
 A file that is only online isn't on this PC yet. The review says how many files are only online, for
 example "3 files are only online. Windows downloads them while PodWin copies.", and the copy takes
 as long as those downloads, which need a connection. **Cancel copy** can take a moment to stop
 while a file downloads. If Windows can't download a file, PodWin can't read it, and the copy stops
-with the files that were already sent in the container.
+before anything is sent to the container.
 
 While a copy runs, the page shows its progress and **Cancel copy**, and **Refresh** and the row
-actions stay off until it ends. The result appears in the same place as the result of any other
+actions stay off until it ends. A copy into a container shows **Getting the files ready** while PodWin packs the
+temporary file, and then how much of it WSLc has taken. The result appears in the same place as the result of any other
 action. A copy doesn't change a list, so its result has no **Refresh inventory**. PodWin's
 diagnostic log records a copy only as a fixed event name for its direction and how it ended, like
 every other event. It never records a name, a path, a size, a count or any content.
@@ -1748,9 +1767,10 @@ dialogs and this guide give each one the same short tag:
 * **Remove retained data**: Deletes files for good. It is a separate action for you only, with its
   own confirmation.
 
-* After you use Kill Switch, the row shows **Stopping** and Kill Switch is off for that row. PodWin
-  never infers a stopped state from a stop request. If PodWin can't confirm the stop, it says that
-  it couldn't stop the sandbox.
+* After you use Kill Switch, the row shows **Stopping** until WSLc confirms that the container ended,
+  and then **Stopped**. Kill Switch is off for that row. If PodWin can't confirm the stop, it says
+  that it couldn't stop the sandbox and that the sandbox may still be running. Kill Switch is then
+  on again, so that you can try once more.
 
 After confirmation, **Create** pulls the requested image into a new private WSLc session and
 starts one container with networking disabled. Execute preserves the exact argv within the
@@ -2008,7 +2028,10 @@ Limits
   permissions. A copy into a container replaces files with the same names. If a folder there has
   the name of a file that you send, the folder is deleted with everything in it. A folder with
   the same name as yours keeps its other files, and its owner becomes root. WSLc can't ask first,
-  and PodWin can't undo it. A copy into a container that is canceled or stops can leave the file that
+  and PodWin can't undo it. A copy into a container first packs the files into a private temporary
+  file on this PC, and the container stores them once more, so the drive needs twice their size
+  plus 1 GB. A copy into a
+  container that is canceled or stops can leave the file that
   it was sending cut off, in place of a complete file with the same name; the result names it.
   `Copy files to and from a container`_ lists every limit.
 * **Open shell…** is turned off in this version of PodWin. When it is on, it uses Windows

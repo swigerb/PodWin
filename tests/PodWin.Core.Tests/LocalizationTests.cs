@@ -1508,7 +1508,8 @@ public sealed class LocalizationTests
             "PodWin found retained session data or an incomplete session folder " +
             "on this PC that it can't reuse. " +
             "PodWin never deletes it. To start over, close PodWin and follow the " +
-            "Stored data section of the user guide for removal steps.",
+            "Stored data section of the user guide for removal steps. " +
+            "Removing the folder permanently deletes every container, image, and volume in it.",
             resources["SessionStorageRetainedSessionUnusable"]);
         Assert.Equal(
             "Retained PodWin session data cannot be reused",
@@ -2302,7 +2303,7 @@ public sealed class LocalizationTests
     public void ContainerRowTextKeepsItsEnglishWording() => Assert.Equal(
     [
         "web", "Not reported", "Not reported",
-        "More read-only actions for web, container ID c1", "More read-only actions for Not reported, container ID Not reported",
+        "More actions for web, container ID c1", "More actions for Not reported, container ID Not reported",
         "Not reported", "Not reported · Not reported · c1",
         "Details for web, container ID c1", "Details for Not reported, container ID Not reported",
         "Running · Up", "Image: nginx · Ports: Not reported"

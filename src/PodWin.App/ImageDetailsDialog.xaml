@@ -196,6 +196,7 @@
                 </Grid.RowDefinitions>
                 <TextBlock Text="{x:Bind ViewModel.UsedByStatus, Mode=OneWay}" TextWrapping="Wrap" />
                 <ListView Grid.Row="1" x:Uid="ImageDetailsUsedByList" ItemsSource="{x:Bind ViewModel.UsedByItems, Mode=OneWay}"
+                          ItemContainerStyle="{StaticResource PodWinTableItemStyle}"
                           AutomationProperties.AutomationId="ImageDetailsUsedByList">
                     <ListView.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -204,7 +205,7 @@
                     </ListView.ItemsPanel>
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="presentation:ImageDetailsUsedByItem">
-                            <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                            <Grid Style="{StaticResource PodWinTableRowStyle}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />

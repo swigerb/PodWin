@@ -1020,6 +1020,11 @@ public sealed class PrivateSessionStorageTests
                     "Delete")] =
                     (1, "The receiver is the PodWin native container seam, not the filesystem."),
                 [CallKey(
+                    "src/PodWin.Core/RegistryLookup/RegistryDescription.cs",
+                    "words = mark.Replace(words, stays);",
+                    "Replace")] =
+                    (1, "The receiver is a regular expression over the text of a registry."),
+                [CallKey(
                     "src/PodWin.Presentation/UserGuideDocument.cs",
                     @"var lines = source.Replace(""\r\n"", ""\n"", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');",
                     "Replace")] =
@@ -1056,7 +1061,7 @@ public sealed class PrivateSessionStorageTests
             }
 
             win32Mutations.AddRange(scan.Win32Mutations);
-            scanDeleteFlags.AddRange(scan.DeleteFlags);
+            scanDeleteFlags.AddRange(scan.DeleteFlags.Select(flag => $"{relative}|{flag}"));
         }
 
         Assert.All(
@@ -1067,7 +1072,9 @@ public sealed class PrivateSessionStorageTests
         foreach (var call in approvedNonFileSystemCalls)
             Assert.Equal(call.Value.Occurrences, observedApprovedCalls.Count(key => key == call.Key));
         Assert.Empty(unexpectedInstanceCalls);
-        Assert.Empty(scanDeleteFlags);
+        // The temporary file of a copy into a container is made with CreateNew in a private folder, and Windows deletes it when its
+        // last handle closes, so that nothing of up to several gigabytes stays behind when PodWin ends. No other file is made this way.
+        Assert.Equal([@"src/PodWin.Core/ContainerCopy/ContainerUploadArchive.cs|DeleteOnClose"], scanDeleteFlags);
         Assert.Equal([
             @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle",
             @"src/PodWin.App/AgentSandboxes/PrivateSessionStorage.RetainedSandboxes.cs|Win32.SetFileInformationByHandle",
@@ -1276,39 +1283,64 @@ public sealed class PrivateSessionStorageTests
     }
 
     [Theory]
-    [InlineData("file")]
-    [InlineData("directory")]
-    [InlineData("reparse")]
-    public void MarkReadyRejectsUnexpectedEntriesDirectoriesAndReparsePoints(string kind)
+    [InlineData("storage.vhdx", false)]
+    [InlineData("swap.vhdx", true)]
+    [InlineData("volumes", true)]
+    [InlineData(@"volumes\data.vhdx", true)]
+    [InlineData(@"later\deeper\place", true)]
+    public void MarkReadyRejectsADiskThatIsAFolderAndALinkAnywhereInTheStorage(string name, bool link)
+    {
+        var parent = NewStorageParent();
+        var root = Path.Combine(parent, "direct");
+        var entry = Path.Combine(root, "storage", name);
+        try
+        {
+            using var lease = new PrivateSessionStorage(root).CreateNew(Request);
+            Directory.CreateDirectory(Path.GetDirectoryName(entry)!);
+            if (link)
+            {
+                var target = Path.Combine(parent, "target");
+                Directory.CreateDirectory(target);
+                CreateJunction(entry, target);
+            }
+            else
+                Directory.CreateDirectory(entry);
+            Assert.Throws<IOException>(() => lease.MarkReady(new RuntimeSession(17, Request.Name)));
+        }
+        finally
+        {
+            if (link && Directory.Exists(entry))
+                Directory.Delete(entry);
+            Directory.Delete(parent, true);
+        }
+    }
+
+    // Found with WSLc 3.1.0 on a real PC: a VHD volume makes a folder in the storage that stays when the volume is deleted. PodWin
+    // then refused the session at its next start and told the person to remove the folder, with every container in it.
+    [Theory]
+    [InlineData("volumes", null)]
+    [InlineData("volumes", "data.vhdx")]
+    [InlineData("something-of-a-later-wslc", "state.bin")]
+    [InlineData(null, "state.bin")]
+    public void WhatElseWslcKeepsInTheStorageNeverLocksThePersonOutOfTheSession(string? folder, string? file)
     {
         var parent = NewStorageParent();
         var root = Path.Combine(parent, "direct");
         try
         {
-            using var lease = new PrivateSessionStorage(root).CreateNew(Request);
-            switch (kind)
-            {
-                case "file":
-                    File.WriteAllBytes(Path.Combine(lease.StoragePath, "unexpected.vhdx"), [1]);
-                    break;
-                case "directory":
-                    Directory.CreateDirectory(Path.Combine(lease.StoragePath, "storage.vhdx"));
-                    break;
-                default:
-                    var target = Path.Combine(parent, "swap-target");
-                    Directory.CreateDirectory(target);
-                    CreateJunction(Path.Combine(lease.StoragePath, "swap.vhdx"), target);
-                    break;
-            }
-            Assert.Throws<IOException>(() => lease.MarkReady(new RuntimeSession(17, Request.Name)));
+            CreateReadyStorage(root);
+            var place = Path.Combine(root, "storage", folder ?? "");
+            Directory.CreateDirectory(place);
+            if (file is not null)
+                File.WriteAllBytes(Path.Combine(place, file), [1, 2, 3]);
+
+            Assert.Equal(RetainedSessionProbeResult.Reusable,
+                new PrivateSessionStorage(root).ProbeRetainedSession(Request));
+            using (var opened = new PrivateSessionStorage(root).OpenExisting(Request))
+                Assert.Equal(new RuntimeSession(17, Request.Name), opened.ExpectedSession);
+            Assert.True(Directory.Exists(place));
         }
-        finally
-        {
-            var swap = Path.Combine(root, "storage", "swap.vhdx");
-            if (Directory.Exists(swap))
-                Directory.Delete(swap);
-            Directory.Delete(parent, true);
-        }
+        finally { Directory.Delete(parent, true); }
     }
 
     [Fact]
@@ -1523,7 +1555,7 @@ public sealed class PrivateSessionStorageTests
     }
 
     [Fact]
-    public void RecoveryRejectsMissingReplacedOrAdditionalDiskFiles()
+    public void RecoveryRejectsAMissingOrReplacedDisk()
     {
         var parent = NewStoragePath();
         Directory.CreateDirectory(parent);
@@ -1541,9 +1573,6 @@ public sealed class PrivateSessionStorageTests
             File.Move(disk, disk + ".backup");
             Assert.ThrowsAny<Exception>(() => storage.OpenExisting(Request));
             File.Move(disk + ".backup", disk);
-            File.WriteAllBytes(Path.Combine(root, "storage", "unexpected.vhdx"), [4, 5, 6]);
-            Assert.Throws<IOException>(() => storage.OpenExisting(Request));
-            File.Delete(Path.Combine(root, "storage", "unexpected.vhdx"));
             File.Delete(disk);
             WriteRuntimeDisk(disk, [7, 8, 9]);
             Assert.Throws<IOException>(() => storage.OpenExisting(Request));

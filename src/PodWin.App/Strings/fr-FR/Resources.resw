@@ -298,7 +298,7 @@
     <value>PodWin n'a pas pu créer ou ouvrir son stockage de session privée. L'action de session n'a pas démarré de session.</value>
   </data>
   <data name="SessionStorageRetainedSessionUnusable" xml:space="preserve">
-    <value>PodWin a trouvé des données de session conservées ou un dossier de session incomplet sur ce PC qu'il ne peut pas réutiliser. PodWin ne les supprime jamais. Pour recommencer, fermez PodWin et suivez la section « Stored data » du guide de l'utilisateur pour connaître les étapes de suppression.</value>
+    <value>PodWin a trouvé des données de session conservées ou un dossier de session incomplet sur ce PC qu'il ne peut pas réutiliser. PodWin ne les supprime jamais. Pour recommencer, fermez PodWin et suivez la section « Stored data » du guide de l'utilisateur pour connaître les étapes de suppression. La suppression du dossier supprime définitivement tous les conteneurs, images et volumes qu'il contient.</value>
   </data>
   <data name="SessionStorageEmptyPrivateRoot" xml:space="preserve">
     <value>Un dossier de session privée vide bloque la création. Supprimez le dossier vide, puis choisissez Créer une session.</value>
@@ -1322,7 +1322,7 @@
     <value>Un dossier de session privé vide bloque la configuration. Supprimez-le avant de créer la session.</value>
   </data>
   <data name="FirstRunSessionUnusable" xml:space="preserve">
-    <value>PodWin a trouvé un dossier de session qu'il ne peut pas réutiliser, par exemple après une configuration inachevée. PodWin ne le supprime jamais. Pour recommencer, fermez PodWin et supprimez le dossier indiqué ci-dessous. Les étapes sont dans la section « Stored data » du guide de l'utilisateur.</value>
+    <value>PodWin a trouvé un dossier de session qu'il ne peut pas réutiliser, par exemple après une configuration inachevée. PodWin ne le supprime jamais. Pour recommencer, fermez PodWin et supprimez le dossier indiqué ci-dessous. Cela supprime définitivement tous les conteneurs, images et volumes qu'il contient. Les étapes sont dans la section « Stored data » du guide de l'utilisateur.</value>
   </data>
   <data name="FirstRunSessionWorking" xml:space="preserve">
     <value>L'action de session confirmée est en cours.</value>
@@ -3054,14 +3054,14 @@ Aucun conteneur ne sera créé, démarré, arrêté ou supprimé. Si une étape 
   <data name="AgentSandboxesRefreshFailed" xml:space="preserve">
     <value>Échec de l'actualisation du registre (0x{0:X8}). Affichage du dernier instantané connu.</value>
   </data>
-  <data name="AgentSandboxesStopRequested" xml:space="preserve">
-    <value>Arrêt demandé pour la charge de travail exacte appartenant à PodWin. Aucune suppression de disque n'a été demandée.</value>
+  <data name="AgentSandboxesStopConfirmed" xml:space="preserve">
+    <value>Le bac à sable s'est arrêté. Ses données restent sur ce PC.</value>
   </data>
   <data name="AgentSandboxesStopCanceled" xml:space="preserve">
     <value>Arrêt annulé ; l'issue peut être incertaine. Actualisez le registre observé.</value>
   </data>
   <data name="AgentSandboxesStopFailed" xml:space="preserve">
-    <value>PodWin n'a pas pu arrêter ce bac à sable. Aucune suppression de disque n'a été demandée.</value>
+    <value>PodWin n'a pas pu arrêter ce bac à sable, et il est peut-être encore en cours d'exécution. Sélectionnez « Arrêt d'urgence » pour réessayer. Aucune suppression de disque n'a été demandée.</value>
   </data>
   <data name="AgentSandboxesListenerNotAuthorized" xml:space="preserve">
     <value>L'activation de l'écouteur n'a pas été autorisée.</value>
@@ -3726,7 +3726,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainerCopyFromReviewExplanation" xml:space="preserve"><value>PodWin demande ce chemin à WSLc et l'enregistre dans le dossier que vous avez choisi. Rien n'est exécuté depuis le conteneur. PodWin vérifie tout ce qui en sort avant de le conserver, et refuse les liens, les périphériques, les noms que Windows ne peut pas stocker et tout ce qui dépasse la limite de taille. Une copie refusée n'enregistre rien, et PodWin supprime son dossier temporaire ou vous indique où il se trouve. Si le dossier contient déjà un élément portant ce nom, PodWin vous demande d'abord quoi faire. Les fichiers enregistrés sont marqués comme téléchargés lorsque le lecteur le permet ; Windows les traite donc avec prudence.</value></data>
   <data name="ContainerCopyFromReviewNoMarks" xml:space="preserve"><value>Ce lecteur ne peut pas marquer les fichiers comme téléchargés ; Windows ne vous avertira donc pas avant que vous les ouvriez.</value></data>
   <data name="ContainerCopyToReviewTitle" xml:space="preserve"><value>Copier dans ce conteneur ?</value></data>
-  <data name="ContainerCopyToReviewExplanation" xml:space="preserve"><value>PodWin envoie exactement ce fichier ou ce dossier dans le dossier du conteneur. Les fichiers de même nom dans le conteneur sont remplacés. Si un dossier de ce conteneur porte le nom d'un fichier que vous envoyez, il est supprimé avec tout son contenu. Un dossier de même nom que le vôtre conserve ses autres fichiers, et son propriétaire devient root. WSLc ne peut pas demander avant, et PodWin ne peut pas annuler. Les fichiers appartiennent à root avec le mode 0644, et les dossiers avec le mode 0755 ; vous pouvez donc avoir besoin de chmod ou de chown dans le conteneur. PodWin refuse les liens, les périphériques et tout ce qui change pendant la lecture.</value></data>
+  <data name="ContainerCopyToReviewExplanation" xml:space="preserve"><value>PodWin empaquette exactement ce fichier ou ce dossier dans un fichier temporaire privé sur ce PC, l'envoie dans le dossier du conteneur, puis supprime le fichier temporaire. Les fichiers de même nom dans le conteneur sont remplacés. Si un dossier de ce conteneur porte le nom d'un fichier que vous envoyez, il est supprimé avec tout son contenu. Un dossier de même nom que le vôtre conserve ses autres fichiers, et son propriétaire devient root. WSLc ne peut pas demander avant, et PodWin ne peut pas annuler. Les fichiers appartiennent à root avec le mode 0644, et les dossiers avec le mode 0755 ; vous pouvez donc avoir besoin de chmod ou de chown dans le conteneur. PodWin refuse les liens, les périphériques et tout ce qui change pendant la lecture.</value></data>
   <data name="ContainerCopyToReviewTag" xml:space="preserve"><value>Peut remplacer ou supprimer des éléments du conteneur.</value></data>
   <data name="ContainerCopyOnlineOnlyOne" xml:space="preserve"><value>{0:N0} fichier n'est disponible qu'en ligne. Windows le télécharge pendant que PodWin copie.</value></data>
   <data name="ContainerCopyOnlineOnlyMany" xml:space="preserve"><value>{0:N0} fichiers ne sont disponibles qu'en ligne. Windows les télécharge pendant que PodWin copie.</value></data>
@@ -3738,6 +3738,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainerCopyProgressStarting" xml:space="preserve"><value>Démarrage…</value></data>
   <data name="ContainerCopyProgressOf" xml:space="preserve"><value>{0} sur {1}</value></data>
   <data name="ContainerCopyProgressSoFar" xml:space="preserve"><value>Fichiers jusqu'ici : {0}. Taille jusqu'ici : {1}.</value></data>
+  <data name="ContainerCopyProgressPreparing" xml:space="preserve"><value>Préparation des fichiers : {0} sur {1}</value></data>
   <data name="ContainerCopyUnavailableTitle" xml:space="preserve"><value>La copie n'est pas disponible</value></data>
   <data name="ContainerCopyUnavailableDetail" xml:space="preserve"><value>La session créée par PodWin n'est pas en cours d'exécution ou ne peut pas copier de fichiers pour le moment. Rien n'a été copié.</value></data>
   <data name="ContainerCopyContainerGoneTitle" xml:space="preserve"><value>Le conteneur n'existe plus</value></data>
@@ -3803,6 +3804,8 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainerCopyUploadReasonName" xml:space="preserve"><value>Un nom qu'il contient ne peut pas être envoyé dans le conteneur.</value></data>
   <data name="ContainerCopyUploadReasonNamesTooLong" xml:space="preserve"><value>Les noms des fichiers et dossiers qu'il contient totalisent plus de {0}.</value></data>
   <data name="ContainerCopyUploadReasonChanged" xml:space="preserve"><value>Quelque chose a changé pendant que PodWin le lisait ; PodWin s'est donc arrêté.</value></data>
+  <data name="ContainerCopyUploadReasonNoSpace" xml:space="preserve"><value>Il n'y a pas assez d'espace libre sur ce PC. PodWin empaquette d'abord les fichiers dans un fichier temporaire, puis le conteneur les stocke aussi. La copie a donc besoin du double de leur taille. PodWin garde au moins {0} de libre.</value></data>
+  <data name="ContainerCopyUploadReasonTemporaryFile" xml:space="preserve"><value>PodWin n'a pas pu écrire son fichier temporaire sur ce PC.</value></data>
   <data name="ContainerCopyIssuePathEmpty" xml:space="preserve"><value>Saisissez le chemin dans le conteneur.</value></data>
   <data name="ContainerCopyIssuePathNotAbsolute" xml:space="preserve"><value>Le chemin doit commencer par une barre oblique et être un chemin complet dans le conteneur.</value></data>
   <data name="ContainerCopyIssuePathRoot" xml:space="preserve"><value>Saisissez un fichier ou un dossier dans le conteneur, pas son dossier racine.</value></data>
@@ -5283,7 +5286,7 @@ Ports : {5}</value>
     <value>Non signalé</value>
   </data>
   <data name="ContainersRowActionName" xml:space="preserve">
-    <value>Autres actions en lecture seule pour {0}, ID de conteneur {1}</value>
+    <value>Autres actions pour {0}, ID de conteneur {1}</value>
   </data>
   <data name="ContainersRowDetailsName" xml:space="preserve">
     <value>Détails pour {0}, ID de conteneur {1}</value>
@@ -5762,10 +5765,10 @@ Ports : {5}</value>
     <value>Annulé. PodWin n'attend plus {0}.</value>
   </data>
   <data name="ImagePickerRepositoriesFound" xml:space="preserve">
-    <value>Référentiels trouvés : {0}</value>
+    <value>Référentiels trouvés : {0}.</value>
   </data>
   <data name="ImagePickerTagsFound" xml:space="preserve">
-    <value>Balises affichées : {0}</value>
+    <value>Balises affichées : {0}.</value>
   </data>
   <data name="ImagePickerMoreAvailable" xml:space="preserve">
     <value>D'autres sont disponibles.</value>
@@ -7498,10 +7501,11 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ImagesMutationFieldForce" xml:space="preserve"><value>Suppression forcée</value></data>
   <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>Oui (--force)</value></data>
   <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>Non</value></data>
-  <data name="ImagesRemoveExplanation" xml:space="preserve"><value>Ces images précises seront définitivement supprimées. Cette action est irréversible. Par défaut, aucune option de forçage n’est utilisée ; les images utilisées sont refusées, sauf si vous cochez la case de forçage.</value></data>
-  <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>Cette image précise sera définitivement supprimée. Cette action est irréversible. Par défaut, aucune option de forçage n’est utilisée. Si l’image est utilisée, la suppression est refusée, sauf si vous cochez la case de forçage.</value></data>
+  <data name="ImagesRemoveExplanation" xml:space="preserve"><value>Ces images précises seront définitivement supprimées. Cette action est irréversible. Aucune option de forçage n'est utilisée ; les images utilisées sont donc conservées.</value></data>
+  <data name="ImagesRemoveExplanationOne" xml:space="preserve"><value>Cette image précise sera définitivement supprimée. Cette action est irréversible. Aucune option de forçage n'est utilisée ; une image utilisée est donc conservée.</value></data>
   <data name="ImagesRemoveForceExplanation" xml:space="preserve"><value>Ces images précises seront définitivement supprimées et ne pourront pas être récupérées. Vous autorisez explicitement --force, car une image est utilisée ou son utilisation est inconnue.</value></data>
   <data name="ImagesRemoveForceExplanationOne" xml:space="preserve"><value>Cette image précise sera définitivement supprimée et ne pourra pas être récupérée. Vous autorisez explicitement --force, car l’image est utilisée ou son utilisation est inconnue.</value></data>
+  <data name="ImagesRemoveSeveralTagsExplanation" xml:space="preserve"><value>WSLc supprime une image avec plusieurs balises uniquement avec --force. L'image sera définitivement supprimée avec toutes les balises affichées ici. Cette action est irréversible.</value></data>
   <data name="ImagesRemoveForceOption" xml:space="preserve"><value>Supprimer également les images si des conteneurs les utilisent ou si leur utilisation est inconnue. Cette option contourne la protection des images utilisées.</value></data>
   <data name="ImagesRemoveForceOptionOne" xml:space="preserve"><value>Supprimer également l’image si des conteneurs l’utilisent ou si son utilisation est inconnue. Cette option contourne la protection des images utilisées.</value></data>
   <data name="ImagesPruneExplanation" xml:space="preserve"><value>Chaque image précise de cet aperçu sera définitivement supprimée, sans possibilité de récupération. Aucune option de forçage ne sera utilisée et aucune autre image ne sera supprimée.</value></data>
@@ -7515,7 +7519,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ImagesPruneUnavailableUnknownUsage" xml:space="preserve"><value>La suppression des images inutilisées n’est pas disponible, car il est impossible de créer un aperçu exact de leur utilisation.</value></data>
   <data name="ImagesRemoveForceConfirm" xml:space="preserve"><value>Supprimer de force</value></data>
   <data name="ImagesPruneConfirm" xml:space="preserve"><value>Supprimer les images inutilisées</value></data>
-  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>Aucune image inutilisée ne correspond à l’aperçu exact.</value></data>
+  <data name="ImagesPruneNothingToRemove" xml:space="preserve"><value>Cela supprime uniquement les images sans balise qu'aucun conteneur n'utilise, et il n'y en a aucune. Pour supprimer une image avec balise, utilisez le menu … de sa ligne.</value></data>
   <data name="ImagesMutationItemSucceeded" xml:space="preserve"><value>{0} : supprimée.</value></data>
   <data name="ImagesMutationItemFailed" xml:space="preserve"><value>{0} : échec de la suppression.</value></data>
   <data name="ImagesMutationItemNotAttempted" xml:space="preserve"><value>{0} : aucune tentative.</value></data>
@@ -8090,7 +8094,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunAddFolder.Content" xml:space="preserve"><value>Ajouter un dossier…</value></data>
   <data name="ContainerRunAddVolume.Content" xml:space="preserve"><value>Ajouter un volume</value></data>
   <data name="ContainerRunEnvironmentHelp.Text" xml:space="preserve"><value>Les valeurs masquées sont cachées. PodWin ne les affiche jamais dans la vérification, ne les enregistre dans un préréglage que si vous le demandez et ne les écrit jamais dans un journal.</value></data>
-  <data name="ContainerRunMountsHelp.Text" xml:space="preserve"><value>Un dossier ou un volume partagé est visible par le conteneur. Un dossier Windows est d’abord en lecture seule.</value></data>
+  <data name="ContainerRunMountsHelp.Text" xml:space="preserve"><value>Un dossier ou un volume partagé est visible par le conteneur. Un dossier Windows que vous ajoutez est d’abord en lecture seule.</value></data>
   <data name="ContainerRunWorkingDirectory.Header" xml:space="preserve"><value>Répertoire de travail</value></data>
   <data name="ContainerRunWorkingDirectory.PlaceholderText" xml:space="preserve"><value>/app</value></data>
   <data name="ContainerRunWorkingDirectory.AutomationProperties.Name" xml:space="preserve"><value>Répertoire de travail dans le conteneur</value></data>

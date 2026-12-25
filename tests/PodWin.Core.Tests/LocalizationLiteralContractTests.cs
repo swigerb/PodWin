@@ -174,6 +174,8 @@ public sealed class LocalizationLiteralContractTests
             @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|PropertyGlyphCritical",
             @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|PropertyGridMonospaceValueStyle",
             @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|PropertyGridValueStyle",
+            @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|PropertyGridRowStyle",
+            @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|PropertyGridLastRowStyle",
             @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|Label_",
             @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|Value_",
             @"src\PodWin.App\Controls\PropertyGridControl.xaml.cs|Copy_",

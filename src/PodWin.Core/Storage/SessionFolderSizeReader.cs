@@ -8,7 +8,7 @@ namespace PodWin.Core;
 /// <summary>
 /// Reads the size on disk of the PodWin session's folder. Every file is opened for its attributes only, so it never
 /// conflicts with how a running session shares its disk, never reads a byte of content and never opens a virtual disk. A
-/// link, a folder that holds something else, or a failed read is reported with its reason instead of a size.
+/// link, something else beside the storage folder, or a failed read is reported with its reason instead of a size.
 /// </summary>
 /// <param name="rootPath">The session's folder. Empty when the storage is unavailable on this launch.</param>
 /// <param name="ancestors">Folders above <paramref name="rootPath"/> that must not be links, outermost first.</param>
@@ -49,24 +49,36 @@ public sealed class SessionFolderSizeReader(string rootPath, IReadOnlyList<strin
             ProbeFile(Path.Combine(rootPath, recordName), required: true) is { } record)
             files.Add(record);
         if (names.Contains(storageName, StringComparer.Ordinal))
-        {
-            var storagePath = Path.Combine(rootPath, storageName);
-            using var storage = OpenDirectory(storagePath);
-            var inner = Names(storagePath);
-            if (inner.Any(name => !storageFiles.Contains(name, StringComparer.Ordinal)))
-                throw new Failure(StorageItemState.Unverifiable, RetainedSandboxStorageIssue.UnexpectedContent);
-            foreach (var name in inner)
-            {
-                token.ThrowIfCancellationRequested();
-                // swap.vhdx lives only while the session runs, so it can vanish between the listing and the read.
-                if (ProbeFile(Path.Combine(storagePath, name), required: name == storageFiles[0]) is { } file)
-                    files.Add(file);
-            }
-        }
+            AddFiles(Path.Combine(rootPath, storageName), isStorage: true, files, token);
         token.ThrowIfCancellationRequested();
         return new(StorageItemKind.Session, null, StorageItemState.Measured, RetainedSandboxStorageIssue.None,
             files.Sum(file => file.AllocatedBytes), null,
             files.Count == 0 ? null : files.Max(file => file.LastWrite), null);
+    }
+
+    // The storage folder is WSLc's own: the disk, the swap disk while the session runs, a folder "volumes" with one disk for
+    // each VHD volume, and whatever a later WSLc keeps there. All of it belongs to the session, so all of it counts.
+    private static void AddFiles(string folder, bool isStorage, List<Probe> files, CancellationToken token)
+    {
+        using var held = OpenDirectory(folder);
+        foreach (var name in Names(folder))
+        {
+            token.ThrowIfCancellationRequested();
+            var path = Path.Combine(folder, name);
+            if (!(isStorage && storageFiles.Contains(name, StringComparer.Ordinal)) && IsFolder(path))
+                AddFiles(path, isStorage: false, files, token);
+            // Only the disk of the session has to be there. Anything else can vanish between the listing and the read.
+            else if (ProbeFile(path, required: isStorage && name == storageFiles[0]) is { } file)
+                files.Add(file);
+        }
+    }
+
+    // A link to a folder is no folder here: ProbeFile refuses it.
+    private static bool IsFolder(string path)
+    {
+        using var handle = Open(path, out _);
+        return handle is not null &&
+            (Information(handle).Attributes & (uint)(FileAttributes.Directory | FileAttributes.ReparsePoint)) == (uint)FileAttributes.Directory;
     }
 
     private static string[] Names(string folder)

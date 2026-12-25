@@ -40,7 +40,8 @@ internal sealed class QuayRegistry(RegistryHttp http, RegistryCache cache) : IQu
                 if (RegistryJson.GetString(result, "kind") != "repository" || RegistryJson.GetBool(result, "is_public") == false ||
                     !RegistryGrammar.IsRepository(name))
                     continue;
-                items.Add(new RegistryRepositoryResult(name, Describe(RegistryJson.GetString(result, "description"))));
+                items.Add(new RegistryRepositoryResult(
+                    name, RegistryDescription.ToLine(RegistryJson.GetString(result, "description"), maximumDescriptionRunes)));
             }
             var hasMore = RegistryJson.GetBool(root, "has_additional") == true || items.Count > RegistryLookups.MaximumResults;
             return new RegistryPage<RegistryRepositoryResult>([.. items.Take(RegistryLookups.MaximumResults)], hasMore);
@@ -119,12 +120,6 @@ internal sealed class QuayRegistry(RegistryHttp http, RegistryCache cache) : IQu
         }
         return result.ToImmutable();
     }
-
-    // Registry text is untrusted: a short one-line extract with hidden characters shown as codes.
-    private static string? Describe(string? text) =>
-        string.IsNullOrWhiteSpace(text)
-            ? null
-            : UntrustedText.ShowHiddenCharacters(RegistryQuery.Truncate(text.Trim(), maximumDescriptionRunes));
 
     private readonly record struct QuayTag(RegistryTagResult Result, bool IsManifestList);
 }

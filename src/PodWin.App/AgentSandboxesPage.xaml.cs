@@ -336,16 +336,11 @@ public sealed partial class AgentSandboxesPage : Page
     };
     public static InfoBarSeverity ActionSeverity(bool hasError) =>
         hasError ? InfoBarSeverity.Error : InfoBarSeverity.Informational;
-    public static bool CanKillSandbox(string state, bool isRunning) =>
-        !isRunning && !string.Equals(state, SandboxState.Stopping.ToString(), StringComparison.Ordinal);
-    public static Visibility ShowKillLabel(string state) =>
-        string.Equals(state, SandboxState.Stopping.ToString(), StringComparison.Ordinal)
-            ? Visibility.Collapsed
-            : Visibility.Visible;
-    public static Visibility ShowStoppingLabel(string state) =>
-        string.Equals(state, SandboxState.Stopping.ToString(), StringComparison.Ordinal)
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+    public static bool CanKillSandbox(bool isKillOff, bool isRunning) => !isRunning && !isKillOff;
+    public static Visibility ShowKillLabel(bool isStopPending) =>
+        isStopPending ? Visibility.Collapsed : Visibility.Visible;
+    public static Visibility ShowStoppingLabel(bool isStopPending) =>
+        isStopPending ? Visibility.Visible : Visibility.Collapsed;
     public static string LogsAutomationId(Guid id) => "AgentSandboxLogs_" + id.ToString("N");
     public static InfoBarSeverity RetainedSeverity(RetainedStorageNoticeKind kind) => kind switch
     {

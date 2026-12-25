@@ -61,8 +61,10 @@ public sealed class CaptureSyntheticScreenshotsContractTests
             "The elements on screen are read before a picture is taken.");
         var ids = Quoted(Regex.Match(script, @"\$offFeatureIdPrefixes = @\((?<ids>[^)]*)\)").Groups["ids"].Value);
         foreach (var feature in new[]
-                 { "ImagesLoad", "ImageTagDialog", "ContainerShellAction", "EnvironmentStorageCompact", "SandboxDestinations" })
+                 { "ImageTagDialog", "ContainerShellAction", "EnvironmentStorageCompact", "SandboxDestinations" })
             Assert.Contains(feature, ids);
+        // Load archive is on for the x64 PC that the pictures show.
+        Assert.DoesNotContain("ImagesLoad", ids);
         // The tag column of the Images page is not the feature: its cells are ImageTagCell_<key>.
         Assert.DoesNotContain(ids, id => "ImageTagCell_".StartsWith(id, StringComparison.Ordinal));
         foreach (var text in new[] { "NativeSmoke", "fake only", "UI smoke", "smoke-", "sandbox-a" })

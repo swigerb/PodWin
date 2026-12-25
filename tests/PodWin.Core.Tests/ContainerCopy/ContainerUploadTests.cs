@@ -15,6 +15,15 @@ internal sealed class UploadSource : IDisposable
     /// <summary>The folder that a test copies.</summary>
     public string Folder => Path.Combine(Root, "src");
 
+    /// <summary>
+    /// Where a copy into a container packs its temporary file in a test. It is not made here: PodWin makes it private to the
+    /// current user, and on a hosted PC the folders that a test makes are owned by the administrators group.
+    /// </summary>
+    public string PrivateFolder => Path.Combine(Root, "private");
+
+    /// <summary>The temporary files of copies that are still there, which is none once a copy has ended in any way.</summary>
+    public string[] TemporaryFiles => Directory.Exists(PrivateFolder) ? Directory.GetFiles(PrivateFolder) : [];
+
     public UploadSource()
     {
         Directory.CreateDirectory(Folder);
@@ -280,7 +289,7 @@ public sealed class ContainerUploadWriterTests
         return output.ToArray();
     }
 
-    private static async Task<List<(TarEntry Entry, byte[] Data)>> ReadBackAsync(byte[] tar)
+    internal static async Task<List<(TarEntry Entry, byte[] Data)>> ReadBackAsync(byte[] tar)
     {
         var reader = new TarReader(new MemoryStream(tar), new ContainerCopyLimits());
         var entries = new List<(TarEntry, byte[])>();
@@ -516,11 +525,7 @@ public sealed class ContainerUploadWriterTests
 
         var last = seen[^1];
         Assert.Equal((300_000L, 1, (long?)300_000L), (last.Bytes, last.Files, last.TotalBytes));
-    }
-
-    private sealed class SynchronousProgress(Action<ContainerCopyProgress> report) : IProgress<ContainerCopyProgress>
-    {
-        public void Report(ContainerCopyProgress value) => report(value);
+        Assert.All(seen, report => Assert.True(report.Preparing));
     }
 }
 
@@ -530,13 +535,18 @@ public sealed class ContainerFileUploaderTests
     private static ContainerUploadRequest Request(ContainerUploadPlan plan, string folder = "/home/user") =>
         new(CopyTestSession.Session, CopyTestSession.ContainerId, folder, plan, CopyTestSession.Capabilities);
 
+    // The temporary file of a copy is packed below the folder of the test, never in the folders of PodWin.
+    private static ContainerFileUploader Uploader(
+        UploadSource source, IContainerCopyProcess process, ContainerCopyDisk? disk = null, PodWinStorageGuard? storage = null) =>
+        new(process, storage, privateFolder: source.PrivateFolder, disk: disk);
+
     [Fact]
-    public async Task ACopyInSendsOneTarOnStandardInputWithTheExactArguments()
+    public async Task ACopyInSendsOneTarAsAFileWithTheExactArgumentsAndDeletesTheFileAfterwards()
     {
         using var source = new UploadSource();
         source.Write("a.txt", "alpha");
         var process = new FakeCopyProcess();
-        var uploader = new ContainerFileUploader(process);
+        var uploader = Uploader(source, process);
         var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
 
         var result = await uploader.UploadAsync(Request(plan, "/home/user with space/日本語/"), null, CancellationToken.None);
@@ -546,39 +556,73 @@ public sealed class ContainerFileUploaderTests
             Assert.Single(process.Calls));
         // The folder's header, the file's header and its one block of data, then the two blocks that end a TAR.
         Assert.Equal(512 + 512 + 512 + 1024, process.Input.Length);
+        var entries = await ContainerUploadWriterTests.ReadBackAsync(process.Input);
+        Assert.Equal("alpha", System.Text.Encoding.UTF8.GetString(Assert.Single(entries, item => item.Entry.Name == "src/a.txt").Data));
+        // WSLc was told that it took nothing when it started, and everything at its end.
+        Assert.Equal(0, process.Taken[0]);
+        Assert.Equal(process.Input.Length, process.Taken[^1]);
+        Assert.Empty(source.TemporaryFiles);
     }
 
     [Fact]
-    public async Task ASingleFileThatChangedAfterTheReviewSendsNothingAndSaysSo()
+    public async Task ASingleFileThatChangedAfterTheReviewSendsNothingAndWslcNeverStarts()
     {
         using var source = new UploadSource();
         var file = source.Write("a.txt", "alpha");
         var process = new FakeCopyProcess();
-        var uploader = new ContainerFileUploader(process);
+        var uploader = Uploader(source, process);
         var plan = await uploader.PlanAsync(file, CancellationToken.None);
         File.AppendAllText(file, "!");
 
         var result = await uploader.UploadAsync(Request(plan), null, CancellationToken.None);
 
-        // The file is checked before its header is written, so no byte reached WSLc and nothing can be in the container.
         Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.Refused, ContainerUploadRefusal.SourceChanged), result);
-        Assert.Empty(process.Input);
+        Assert.Empty(process.Calls);
+        Assert.Empty(source.TemporaryFiles);
     }
 
     [Fact]
-    public async Task ACopyThatWasCanceledBeforeTheFirstByteSaysThatNothingWasSent()
+    public async Task ACopyThatWasCanceledBeforeItStartedSaysThatNothingWasSentAndMakesNoFile()
     {
         using var source = new UploadSource();
         source.Write("a.txt", "alpha");
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
         var process = new FakeCopyProcess();
-        var uploader = new ContainerFileUploader(process);
+        var uploader = Uploader(source, process);
         var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
 
         var result = await uploader.UploadAsync(Request(plan), null, cancellation.Token);
 
         Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.Canceled), result);
+        Assert.Empty(process.Calls);
+        Assert.False(Directory.Exists(source.PrivateFolder));
+    }
+
+    // The cancel comes when the last report of the packing is made, which is before WSLc starts.
+    [Fact]
+    public async Task ACancelWhilePackingSaysThatNothingWasSentAndLeavesNoFile()
+    {
+        using var source = new UploadSource();
+        source.Write("a.bin", new byte[3_000_000]);
+        using var cancellation = new CancellationTokenSource();
+        var process = new FakeCopyProcess();
+        var uploader = Uploader(source, process);
+        var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
+        var preparing = new List<ContainerCopyProgress>();
+
+        var result = await uploader.UploadAsync(
+            Request(plan), new SynchronousProgress(report =>
+            {
+                preparing.Add(report);
+                cancellation.Cancel();
+            }),
+            cancellation.Token);
+
+        Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.Canceled), result);
+        Assert.All(preparing, report => Assert.True(report.Preparing));
+        Assert.Empty(process.Calls);
+        Assert.Empty(source.TemporaryFiles);
     }
 
     [Fact]
@@ -586,13 +630,18 @@ public sealed class ContainerFileUploaderTests
     {
         using var source = new UploadSource();
         source.Write("a.txt", "alpha");
-        var process = new FakeCopyProcess { ExitCode = 1, Failure = ContainerCopyProcessFailure.PathNotFound, InputEndsEarly = true };
-        var uploader = new ContainerFileUploader(process);
+        // The engine answers before it takes any file, and WSLc stops reading after a part of what it had read.
+        var process = new FakeCopyProcess
+        {
+            ExitCode = 1, Failure = ContainerCopyProcessFailure.PathNotFound, InputEndsEarly = true, TakeBytes = 4096
+        };
+        var uploader = Uploader(source, process);
         var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
 
         var result = await uploader.UploadAsync(Request(plan, "/missing"), null, CancellationToken.None);
 
         Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.PathNotFound), result);
+        Assert.Empty(source.TemporaryFiles);
     }
 
     [Fact]
@@ -601,75 +650,109 @@ public sealed class ContainerFileUploaderTests
         using var source = new UploadSource();
         source.Write("a.txt", "alpha");
         var process = new FakeCopyProcess { ExitCode = 1, Failure = ContainerCopyProcessFailure.ContainerNotFound };
-        var uploader = new ContainerFileUploader(process);
+        var uploader = Uploader(source, process);
         var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
 
         var result = await uploader.UploadAsync(Request(plan), null, CancellationToken.None);
 
         Assert.Equal(ContainerCopyStatus.ContainerNotFound, result.Status);
+        Assert.Empty(source.TemporaryFiles);
     }
 
+    // WSLc that failed after it took the whole file, and WSLc that took only a part of it and exited with 0: neither made a copy.
     [Theory]
-    [InlineData(1, false)]
-    [InlineData(0, true)]
-    public async Task AFailedWslcOrOneThatStoppedReadingIsAFailureAndSomeFilesMayBeThere(int exitCode, bool endedEarly)
+    [InlineData(1, false, null)]
+    [InlineData(0, true, 100L)]
+    public async Task AFailedWslcOrOneThatTookOnlyAPartIsAFailureAndSomeFilesMayBeThere(int exitCode, bool endedEarly, long? takes)
     {
         using var source = new UploadSource();
         source.Write("a.txt", "alpha");
-        var process = new FakeCopyProcess { ExitCode = exitCode, InputEndsEarly = endedEarly };
-        var uploader = new ContainerFileUploader(process);
+        var process = new FakeCopyProcess { ExitCode = exitCode, InputEndsEarly = endedEarly, TakeBytes = takes };
+        var uploader = Uploader(source, process);
         var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
 
         var result = await uploader.UploadAsync(Request(plan), null, CancellationToken.None);
 
         Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.Failed, PartialCopyMayRemain: true), result);
+        Assert.Empty(source.TemporaryFiles);
     }
 
     [Fact]
-    public async Task CancelEndsTheCopyAndSaysThatSomeFilesMayAlreadyBeThere()
+    public async Task CancelWhileWslcReadsEndsTheCopyAndNamesTheFileThatMayBeCutOff()
     {
         using var source = new UploadSource();
         source.Write("a.bin", new byte[200_000]);
         using var cancellation = new CancellationTokenSource();
-        var process = new FakeCopyProcess { InputFactory = () => new CancelingSink(cancellation, 5_000) };
-        var uploader = new ContainerFileUploader(process);
+        var process = new FakeCopyProcess { TakeBytes = 5_000, WaitsForCancel = true, AfterTaking = () => cancellation.CancelAsync() };
+        var uploader = Uploader(source, process);
         var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
 
         var result = await uploader.UploadAsync(Request(plan), null, cancellation.Token);
 
-        // The container replaces a file when it reads its header and keeps what arrived, so the file that was being sent
+        // The container replaces a file when it reads its header and keeps what arrived, so the file that was being taken
         // may be cut off under the name of a complete one.
         Assert.Equal(
             new ContainerUploadResult(ContainerCopyStatus.Canceled, PartialCopyMayRemain: true, IncompleteEntry: "src/a.bin"), result);
+        Assert.Empty(source.TemporaryFiles);
     }
 
     [Fact]
-    public async Task ACopyThatStopsBetweenTwoFilesNamesNoFileAsCutOff()
+    public async Task ACancelBeforeWslcTookAnythingStillSaysThatFilesMayBeThereButNamesNoFile()
+    {
+        using var source = new UploadSource();
+        source.Write("a.bin", new byte[200_000]);
+        using var cancellation = new CancellationTokenSource();
+        // The position of 0 says nothing: another WSLc might read the file in another way.
+        var process = new FakeCopyProcess { TakeBytes = 0, WaitsForCancel = true, AfterTaking = () => cancellation.CancelAsync() };
+        var uploader = Uploader(source, process);
+        var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
+
+        var result = await uploader.UploadAsync(Request(plan), null, cancellation.Token);
+
+        Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.Canceled, PartialCopyMayRemain: true), result);
+        Assert.Empty(source.TemporaryFiles);
+    }
+
+    // a.bin and b.bin have 1,000 bytes each: the folder's header takes 0 to 512, the header of a.bin 512 to 1,024, its data and its
+    // 24 bytes of padding 1,024 to 2,048, and the header of b.bin starts at 2,048. A file is named from the first byte of its
+    // header taken until its padding is taken, and a file whose header was not started is never named.
+    [Theory]
+    [InlineData(512, null)]
+    [InlineData(513, "src/a.bin")]
+    [InlineData(1_023, "src/a.bin")]
+    [InlineData(1_500, "src/a.bin")]
+    [InlineData(2_047, "src/a.bin")]
+    [InlineData(2_048, null)]
+    [InlineData(2_049, "src/b.bin")]
+    [InlineData(3_000, "src/b.bin")]
+    [InlineData(4_096, null)]
+    public async Task AFileIsNamedAsCutOffExactlyFromItsFirstHeaderByteToItsLastPaddingByte(long takes, string? named)
     {
         using var source = new UploadSource();
         source.Write("a.bin", new byte[1000]);
         source.Write("b.bin", new byte[1000]);
         using var cancellation = new CancellationTokenSource();
-        // The header of the folder, then a.bin: its header, 1,000 bytes and 24 bytes of padding. The cancel comes with the
-        // last byte of that file, so the next header is never sent.
-        var process = new FakeCopyProcess { InputFactory = () => new CancelingSink(cancellation, 512 + 512 + 1000 + 24) };
-        var uploader = new ContainerFileUploader(process);
+        var process = new FakeCopyProcess { TakeBytes = takes, WaitsForCancel = true, AfterTaking = () => cancellation.CancelAsync() };
+        var uploader = Uploader(source, process);
         var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
 
         var result = await uploader.UploadAsync(Request(plan), null, cancellation.Token);
 
-        Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.Canceled, PartialCopyMayRemain: true), result);
+        Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.Canceled, PartialCopyMayRemain: true, IncompleteEntry: named), result);
     }
 
-    [Fact]
-    public async Task AnEmptyFileHasNoDataToCutOffSoItIsNeverNamed()
+    // The folder's header takes 0 to 512, the header of the empty file 512 to 1,024, and the end of the TAR follows.
+    [Theory]
+    [InlineData(600)]
+    [InlineData(1_024)]
+    [InlineData(1_500)]
+    public async Task AnEmptyFileHasNoDataToCutOffSoItIsNeverNamed(long takes)
     {
         using var source = new UploadSource();
         source.Write("empty.txt", "");
         using var cancellation = new CancellationTokenSource();
-        // The header of the folder and the header of the empty file are all that is sent for them.
-        var process = new FakeCopyProcess { InputFactory = () => new CancelingSink(cancellation, 512 + 512) };
-        var uploader = new ContainerFileUploader(process);
+        var process = new FakeCopyProcess { TakeBytes = takes, WaitsForCancel = true, AfterTaking = () => cancellation.CancelAsync() };
+        var uploader = Uploader(source, process);
         var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
 
         var result = await uploader.UploadAsync(Request(plan), null, cancellation.Token);
@@ -678,92 +761,59 @@ public sealed class ContainerFileUploaderTests
     }
 
     [Fact]
-    public async Task AWriteThatFailsInTheMiddleOfAFileNamesThatFile()
+    public async Task AWslcThatFailsInTheMiddleOfAFileNamesThatFile()
     {
         using var source = new UploadSource();
         source.Write("a.bin", new byte[200_000]);
-        var process = new FakeCopyProcess { InputFactory = () => new BrokenPipeSink(5_000) };
-        var uploader = new ContainerFileUploader(process);
+        var process = new FakeCopyProcess { ExitCode = 1, TakeBytes = 5_000 };
+        var uploader = Uploader(source, process);
         var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
 
         var result = await uploader.UploadAsync(Request(plan), null, CancellationToken.None);
 
         Assert.Equal(
             new ContainerUploadResult(ContainerCopyStatus.Failed, PartialCopyMayRemain: true, IncompleteEntry: "src/a.bin"), result);
+        Assert.Empty(source.TemporaryFiles);
     }
 
     [Fact]
-    public async Task AFileThatCanNotBeReadInTheMiddleIsRefusedAndNamed()
+    public async Task AFileThatCanNotBeReadInTheMiddleIsRefusedWhilePackingAndNothingIsSent()
     {
         using var source = new UploadSource();
         var file = source.Write("a.bin", new byte[200_000]);
-        // Another program has locked a range of the file, so the read stops there, after some of its data was sent.
+        // Another program has locked a range of the file, so the read stops there.
         await using var holder = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         holder.Lock(100_000, 50_000);
         var process = new FakeCopyProcess();
-        var uploader = new ContainerFileUploader(process);
+        var uploader = Uploader(source, process);
         var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
 
         var result = await uploader.UploadAsync(Request(plan), null, CancellationToken.None);
 
         Assert.Equal(
-            new ContainerUploadResult(
-                ContainerCopyStatus.Refused, ContainerUploadRefusal.SourceUnreadable, PartialCopyMayRemain: true,
-                IncompleteEntry: "src/a.bin"),
-            result);
-    }
-
-    /// <summary>A pipe whose other end went away: it takes bytes up to a limit, and then every write fails.</summary>
-    private sealed class BrokenPipeSink(long capacity) : Stream
-    {
-        private long written;
-
-        public override bool CanRead => false;
-        public override bool CanSeek => false;
-        public override bool CanWrite => true;
-        public override long Length => written;
-        public override long Position
-        {
-            get => written;
-            set => throw new NotSupportedException();
-        }
-
-        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
-        {
-            if (written + buffer.Length > capacity)
-                throw new IOException("The pipe has been ended.");
-            written += buffer.Length;
-            return ValueTask.CompletedTask;
-        }
-
-        public override void Flush()
-        {
-        }
-
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-
-        public override void SetLength(long value) => throw new NotSupportedException();
+            new ContainerUploadResult(ContainerCopyStatus.Refused, ContainerUploadRefusal.SourceUnreadable), result);
+        Assert.Empty(process.Calls);
+        Assert.Empty(source.TemporaryFiles);
     }
 
     [Fact]
-    public async Task ASourceThatChangedAfterTheReviewEndsTheCopyWithItsReasonAndSomeFilesMayBeThere()
+    public async Task ASourceThatChangedAfterTheReviewEndsTheCopyWithItsReasonBeforeWslcStartsAndNothingWasSent()
     {
         using var source = new UploadSource();
         var first = source.Write("a.txt", "alpha");
         source.Write("b.txt", "bravo");
         var process = new FakeCopyProcess();
-        var uploader = new ContainerFileUploader(process);
+        var uploader = Uploader(source, process);
         var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
         File.AppendAllText(Path.Combine(source.Folder, "b.txt"), "!");
         Assert.True(File.Exists(first));
 
         var result = await uploader.UploadAsync(Request(plan), null, CancellationToken.None);
 
-        Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.Refused, ContainerUploadRefusal.SourceChanged, PartialCopyMayRemain: true), result);
+        // The first file was fine, and the second one ended the packing, so no byte reached WSLc.
+        Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.Refused, ContainerUploadRefusal.SourceChanged), result);
+        Assert.Empty(process.Calls);
+        Assert.Empty(source.TemporaryFiles);
     }
 
     [Fact]
@@ -772,13 +822,14 @@ public sealed class ContainerFileUploaderTests
         using var source = new UploadSource();
         source.Write("a.txt", "alpha");
         var process = new FakeCopyProcess();
-        var plan = await new ContainerFileUploader(process).PlanAsync(source.Folder, CancellationToken.None);
-        var guarded = new ContainerFileUploader(process, new PodWinStorageGuard([Path.Combine(source.Folder, "storage")]));
+        var plan = await Uploader(source, process).PlanAsync(source.Folder, CancellationToken.None);
+        var guarded = Uploader(source, process, storage: new PodWinStorageGuard([Path.Combine(source.Folder, "storage")]));
 
         var result = await guarded.UploadAsync(Request(plan), null, CancellationToken.None);
 
         Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.Refused, ContainerUploadRefusal.PodWinStorage), result);
         Assert.Empty(process.Calls);
+        Assert.False(Directory.Exists(source.PrivateFolder));
     }
 
     [Fact]
@@ -788,7 +839,7 @@ public sealed class ContainerFileUploaderTests
         // Six bytes in five characters, because Linux counts bytes.
         var file = source.Write("é.txt", "alpha");
         var process = new FakeCopyProcess();
-        var uploader = new ContainerFileUploader(process);
+        var uploader = Uploader(source, process);
         var plan = await uploader.PlanAsync(file, CancellationToken.None);
         // The path in the container is the folder, a slash and the name, and Linux stops at 4,096 bytes.
         var fits = "/" + new string('a', 4096 - 6 - 2);
@@ -812,10 +863,189 @@ public sealed class ContainerFileUploaderTests
         using var source = new UploadSource();
         source.Write("a.txt", "alpha");
         var process = new FakeCopyProcess();
-        var uploader = new ContainerFileUploader(process);
+        var uploader = Uploader(source, process);
         var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
 
         await Assert.ThrowsAnyAsync<ArgumentException>(() => uploader.UploadAsync(Request(plan, folder), null, CancellationToken.None));
         Assert.Empty(process.Calls);
     }
+
+    // The drive has to keep PodWin's limit free after the TAR is written, and it is checked before anything is made, so that a
+    // source that can't be read is not what the person hears about when the real problem is the space.
+    [Fact]
+    public async Task ADriveThatWouldKeepLessThanTheLimitFreeRefusesBeforeAnythingIsWrittenAndBeforeWslcStarts()
+    {
+        using var source = new UploadSource();
+        var file = source.Write("a.bin", new byte[200_000]);
+        // The source can't be read, so a copy that began to pack it would end with another reason.
+        await using var holder = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        holder.Lock(100_000, 50_000);
+        var process = new FakeCopyProcess();
+        var packed = false;
+        var uploader = Uploader(source, process);
+        var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
+        var length = ContainerUploadArchive.LengthOf(plan);
+        var tight = new ContainerCopyDisk
+        {
+            // Enough for the temporary file alone, but not for the files that the container then stores on the same drive.
+            FreeBytes = _ => ContainerCopyLimits.DefaultMinFreeBytes + 2 * length - 1,
+            OpenArchiveWriter = stream =>
+            {
+                packed = true;
+                return stream;
+            }
+        };
+
+        var result = await Uploader(source, process, tight).UploadAsync(Request(plan), null, CancellationToken.None);
+
+        Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.Refused, ContainerUploadRefusal.NotEnoughSpace), result);
+        Assert.False(packed);
+        Assert.Empty(process.Calls);
+        Assert.Empty(source.TemporaryFiles);
+    }
+
+    [Fact]
+    public async Task ADriveThatKeepsExactlyTheLimitFreeAfterTheTarAndTheFilesInTheContainerIsEnough()
+    {
+        using var source = new UploadSource();
+        source.Write("a.txt", "alpha");
+        var process = new FakeCopyProcess();
+        var plan = await Uploader(source, process).PlanAsync(source.Folder, CancellationToken.None);
+        var enough = new ContainerCopyDisk { FreeBytes = _ => ContainerCopyLimits.DefaultMinFreeBytes + 2 * ContainerUploadArchive.LengthOf(plan) };
+
+        var result = await Uploader(source, process, enough).UploadAsync(Request(plan), null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyStatus.Completed, result.Status);
+    }
+
+    // A full disk is a drive without space. Any other failure to make or write the file is the temporary file that failed, and
+    // the source is not blamed for it. Nothing was sent in either case, and the file is gone.
+    [Theory]
+    [InlineData(0x80070070, ContainerUploadRefusal.NotEnoughSpace)]
+    [InlineData(0x80070027, ContainerUploadRefusal.NotEnoughSpace)]
+    [InlineData(0x80070005, ContainerUploadRefusal.TemporaryFileFailed)]
+    [InlineData(0x80004005, ContainerUploadRefusal.TemporaryFileFailed)]
+    public async Task AFileThatCanNotBeWrittenRefusesAsFullOrAsFailedAndNothingIsSent(uint hresult, ContainerUploadRefusal reason)
+    {
+        using var source = new UploadSource();
+        source.Write("a.bin", new byte[200_000]);
+        var process = new FakeCopyProcess();
+        var failing = new ContainerCopyDisk
+        {
+            OpenArchiveWriter = stream => new FailingWriter(stream, new IOException("The disk refused.", unchecked((int)hresult)))
+        };
+        var uploader = Uploader(source, process, failing);
+        var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
+
+        var result = await uploader.UploadAsync(Request(plan), null, CancellationToken.None);
+
+        Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.Refused, reason), result);
+        Assert.Empty(process.Calls);
+        Assert.Empty(source.TemporaryFiles);
+    }
+
+    [Fact]
+    public async Task AFileThatIsDeniedIsTheTemporaryFileAndNotTheSource()
+    {
+        using var source = new UploadSource();
+        source.Write("a.bin", new byte[200_000]);
+        var process = new FakeCopyProcess();
+        var denied = new ContainerCopyDisk { OpenArchiveWriter = stream => new FailingWriter(stream, new UnauthorizedAccessException()) };
+        var uploader = Uploader(source, process, denied);
+        var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
+
+        var result = await uploader.UploadAsync(Request(plan), null, CancellationToken.None);
+
+        Assert.Equal(
+            new ContainerUploadResult(ContainerCopyStatus.Refused, ContainerUploadRefusal.TemporaryFileFailed), result);
+        Assert.Empty(process.Calls);
+        Assert.Empty(source.TemporaryFiles);
+    }
+
+    [Fact]
+    public async Task AFolderForTheTemporaryFileThatIsNotPrivateIsRefusedAndNothingIsWrittenInIt()
+    {
+        using var source = new UploadSource();
+        source.Write("a.txt", "alpha");
+        // A folder that the test makes itself has the access list of its parent, so other users can use it.
+        Directory.CreateDirectory(source.PrivateFolder);
+        var process = new FakeCopyProcess();
+        var uploader = Uploader(source, process);
+        var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
+
+        var result = await uploader.UploadAsync(Request(plan), null, CancellationToken.None);
+
+        Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.Refused, ContainerUploadRefusal.TemporaryFileFailed), result);
+        Assert.Empty(process.Calls);
+        Assert.Empty(source.TemporaryFiles);
+    }
+
+    [Fact]
+    public async Task AFolderForTheTemporaryFileThatIsNotAFullPathIsRefusedAndNothingIsSent()
+    {
+        using var source = new UploadSource();
+        source.Write("a.txt", "alpha");
+        var process = new FakeCopyProcess();
+        var plan = await Uploader(source, process).PlanAsync(source.Folder, CancellationToken.None);
+
+        var result = await new ContainerFileUploader(process, privateFolder: "relative").UploadAsync(Request(plan), null, CancellationToken.None);
+
+        // A relative folder depends on where the process happens to run, so PodWin trusts no file in it.
+        Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.Refused, ContainerUploadRefusal.TemporaryFileFailed), result);
+        Assert.Empty(process.Calls);
+    }
+
+    // A copy has two parts: PodWin packs the files, and WSLc takes the file. The first is told with Preparing, the second is not.
+    [Fact]
+    public async Task TheProgressTellsThePackingFirstAndThenWhatWslcTookAndEndsWithTheWholeCopy()
+    {
+        using var source = new UploadSource();
+        source.Write("a.bin", new byte[300_000]);
+        source.Write("b.bin", new byte[5]);
+        var process = new FakeCopyProcess();
+        var uploader = Uploader(source, process);
+        var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
+        var seen = new List<ContainerCopyProgress>();
+
+        var result = await uploader.UploadAsync(Request(plan), new SynchronousProgress(seen.Add), CancellationToken.None);
+
+        Assert.Equal(ContainerCopyStatus.Completed, result.Status);
+        var firstTaken = seen.FindIndex(report => !report.Preparing);
+        Assert.True(firstTaken > 0, "The packing was not reported before what WSLc took.");
+        Assert.All(seen[..firstTaken], report => Assert.True(report.Preparing));
+        Assert.All(seen[firstTaken..], report => Assert.False(report.Preparing));
+        Assert.Equal(new ContainerCopyProgress(300_005, 2, 300_005, Preparing: true), seen[firstTaken - 1]);
+        Assert.Equal(new ContainerCopyProgress(0, 0, 300_005), seen[firstTaken]);
+        Assert.Equal(new ContainerCopyProgress(300_005, 2, 300_005), seen[^1]);
+        // Neither part goes back.
+        Assert.Equal(seen.Where(report => !report.Preparing).Select(report => report.Bytes).Order(), seen.Where(report => !report.Preparing).Select(report => report.Bytes));
+    }
+}
+
+/// <summary>A stream that writes through to the file until a test makes it fail the way a disk can.</summary>
+internal sealed class FailingWriter(Stream inner, Exception failure) : Stream
+{
+    public override bool CanRead => false;
+    public override bool CanSeek => false;
+    public override bool CanWrite => true;
+    public override long Length => inner.Length;
+    public override long Position
+    {
+        get => inner.Position;
+        set => throw new NotSupportedException();
+    }
+
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) => throw failure;
+
+    public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) => throw failure;
+
+    public override void Flush() => inner.Flush();
+
+    public override Task FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
 }

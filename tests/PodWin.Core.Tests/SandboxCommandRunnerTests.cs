@@ -1091,6 +1091,7 @@ public sealed class SandboxCommandRunnerTests
 
         public string Id { get; set; } = "fake";
         public bool IsRunning => false;
+        public bool HasEnded => false;
 
         public ISandboxNativeProcess CreateProcess(ImmutableArray<string> argv)
         {

@@ -187,7 +187,11 @@
                   "required": ["containerPath", "purpose"],
                   "properties": {
                     "containerPath": { "type": "string", "pattern": "^/" },
-                    "purpose": { "type": "string", "minLength": 1 }
+                    "purpose": { "type": "string", "minLength": 1 },
+                    "writable": {
+                      "type": "boolean",
+                      "description": "True when the image keeps its data in this folder and can't run without changing it. A folder without it starts read-only."
+                    }
                   }
                 }
               }

@@ -56,12 +56,22 @@ function Get-ContainerCopySize([long] $Bytes) {
     Get-ContainerCopyText 'RetainedSandboxSizeBytes' @($Bytes)
 }
 
-# What the detail of the progress looks like when the total is known: "{0} of {1}", in the language of the run, ending with
-# the total in megabytes. The decimals of the total follow the culture of the app, so a comma is accepted as well as a point.
-function Get-ContainerCopyProgressOfPattern([int] $TotalMegabytes) {
-    $parts = (Get-ContainerCopyText 'ContainerCopyProgressOf') -split '\{[01]\}'
+# What the detail of the progress looks like when the total is known, in the language of the run, ending with the total in
+# megabytes. The decimals of the total follow the culture of the app, so a comma is accepted as well as a point. A copy into the
+# container has two parts that say it differently: PodWin first packs the files ("Getting the files ready: {0} of {1}"), and then WSLc
+# takes the packed file ("{0} of {1}").
+function Get-ContainerCopyProgressPattern([string] $Key, [int] $TotalMegabytes) {
+    $parts = (Get-ContainerCopyText $Key) -split '\{[01]\}'
     $total = [regex]::Escape((Get-ContainerCopyText 'RetainedSandboxSizeMegabytes')) -replace '\\\{0\}', ('{0}[.,]00' -f $TotalMegabytes)
     '^' + [regex]::Escape($parts[0]) + '.+?' + [regex]::Escape($parts[1]) + $total + [regex]::Escape($parts[2]) + '$'
+}
+
+# The second part: what WSLc has taken. The text of the first part ends the same way, and its words before the first size would
+# be taken for that size, so the pattern says that the detail is not the first part. Without that, the step that waits for the
+# second part would stop at the end of the first.
+function Get-ContainerCopyProgressOfPattern([int] $TotalMegabytes) {
+    '(?!' + (Get-ContainerCopyProgressPattern 'ContainerCopyProgressPreparing' $TotalMegabytes) + ')' +
+        (Get-ContainerCopyProgressPattern 'ContainerCopyProgressOf' $TotalMegabytes)
 }
 
 function Get-ContainerCopyFolder([string] $Name) { Join-Path $script:ContainerCopyRoot "targets\$Name" }
@@ -733,10 +743,11 @@ function Assert-ContainerCopyTo {
     Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyToNotFoundTitle') `
         (Get-ContainerCopyText 'ContainerCopyToNotFoundDetail' @('/missing')) 'copy to a folder that is not there'
 
-    # Something changes between the review and the copy: the copy refuses. A single file is checked before its header is
-    # written, so nothing was sent, and the result says that: PodWin didn't copy this. A change in a later file leaves what was
-    # already sent, and then PodWin stopped the copy.
+    # Something changes between the review and the copy: the copy refuses. PodWin packs the files into a temporary file before it
+    # starts WSLc, and it checks each file when it packs it, so a change in the only file or in a later one ends the copy before
+    # a byte reached WSLc. The result says that: PodWin didn't copy this, and nothing was sent. WSLc is not started at all.
     $script:phase = 'copy to the container: source changed after the review'
+    $starts = Get-ImageLoadTraceCount 'copy:to'
     Open-ContainerCopyToDialog 'notes.txt' '/srv/inbox'
     Invoke-Button 'ContainerCopyToReview'
     $null = Wait-ForUi { By-Id 'ContainerCopyToReviewDialog' } 'the review before the change'
@@ -744,23 +755,28 @@ function Assert-ContainerCopyTo {
     Invoke-Button 'PrimaryButton'
     $changed = (Get-ContainerCopyText 'ContainerCopyUploadReasonChanged') + ' ' + (Get-ContainerCopyText 'ContainerCopyToRefusedUnchanged')
     Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyToRefusedTitle') $changed 'copy of a file that changed'
+    Assert-ContainerCopyDeclined 'copy:to' $starts 'copy of a file that changed'
     [IO.File]::WriteAllText($notes, 'twelve bytes')
     Write-Host 'PASS: a file that changed after the review was refused, and the result said that nothing was sent.'
 
     $script:phase = 'copy to the container: a later file changed after the review'
+    $starts = Get-ImageLoadTraceCount 'copy:to'
     $later = Join-Path $src 'tree\sub\b.txt'
     Open-ContainerCopyToDialog 'tree' '/srv/inbox' -Directory
     Invoke-Button 'ContainerCopyToReview'
     $null = Wait-ForUi { By-Id 'ContainerCopyToReviewDialog' } 'the review before the later change'
     [IO.File]::WriteAllText($later, 'bb, and more')
     Invoke-Button 'PrimaryButton'
-    $changedLater = (Get-ContainerCopyText 'ContainerCopyUploadReasonChanged') + ' ' + (Get-ContainerCopyText 'ContainerCopyToPartial' @('/srv/inbox'))
-    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyPodWinStoppedTitle') $changedLater 'copy of a folder with a file that changed'
+    $changedLater = (Get-ContainerCopyText 'ContainerCopyUploadReasonChanged') + ' ' + (Get-ContainerCopyText 'ContainerCopyToRefusedUnchanged')
+    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyToRefusedTitle') $changedLater 'copy of a folder with a file that changed'
+    Assert-ContainerCopyDeclined 'copy:to' $starts 'copy of a folder with a file that changed'
     [IO.File]::WriteAllText($later, 'bb')
-    Write-Host 'PASS: a later file that changed after the review was refused, and the result said that PodWin stopped and part may have arrived.'
+    Write-Host 'PASS: a later file that changed after the review was refused like the first one, and the result said that nothing was sent.'
 
     # Cancel in the middle: the progress knows the total, and the result says that some files may be there and which file may be
-    # cut off. The copy holds still after its first data, so that the harness can take its time.
+    # cut off. A copy has two parts: PodWin packs the files first, which is quick here and shows "Getting the files ready", and then
+    # WSLc takes the packed file. The copy holds still after its first data, so that the harness can take its time, and the wait is
+    # for the progress of the second part, which a pattern that also fits the first part would not be.
     $script:phase = 'copy to the container: cancel'
     Open-ContainerCopyToDialog 'big.bin' '/slow'
     Invoke-Button 'ContainerCopyToReview'

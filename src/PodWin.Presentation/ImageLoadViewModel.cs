@@ -225,9 +225,9 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
         if (!IsLoading || IsRefreshing || cancellation?.IsCancellationRequested == true ||
             Interlocked.Exchange(ref latestProgress, null) is not { } update)
             return;
-        // Reading and writing the archive is preparation. Only the phase of WSLc says that images are loading. The read of the
-        // finished copy is a step of its own with a count of its own, and does not say copied. None of the texts says how large
-        // the file is. The check of the file was the dialog's, before the person chose Load.
+        // Reading and writing the archive is preparation. Only the phase that begins when WSLc is asked says that images are
+        // loading. The read of the finished copy is a step of its own with a count of its own, and does not say copied. None of
+        // the texts says how large the file is. The check of the file was the dialog's, before the person chose Load.
         (Status, StatusPhase) = update.Phase switch
         {
             ImageLoadPhase.Loading => (strings.GetString("ImageLoadProgressLoading"), loadingPhase),

@@ -96,6 +96,7 @@ internal static class NativeFiles
     private const uint volumeNamedStreams = 0x00040000;
     private const uint volumePersistentAcls = 0x8;
     private const uint volumeNameGuid = 0x1;
+    private const int filePositionInformation = 14;
 
     // The reparse tags of OneDrive and the other sync providers that use the Cloud Files API: 0x9000001A, with the
     // provider's number in the bits 12 to 15.
@@ -340,6 +341,20 @@ internal static class NativeFiles
         }
     }
 
+    /// <summary>
+    /// The position of the open file: where its next read goes. The processes that hold a duplicate of the handle share one
+    /// file object, and so one position, when the handle is a synchronous one. It is read with a query and never with
+    /// <c>SetFilePointerEx</c>: that call reads the position and writes it back, and a write that comes after a read of WSLc
+    /// puts the position back to where it was. Throws an <see cref="IOException"/> when Windows refuses.
+    /// </summary>
+    internal static long Position(SafeFileHandle handle)
+    {
+        var status = NtQueryInformationFile(handle, out _, out var position, sizeof(long), filePositionInformation);
+        if (status < 0)
+            throw new IOException("The position of a file could not be read.", HResultOf((int)RtlNtStatusToDosError(status)));
+        return position;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct SecurityAttributes
     {
@@ -377,6 +392,13 @@ internal static class NativeFiles
     {
         public uint FileAttributes;
         public uint ReparseTag;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct IoStatusBlock
+    {
+        public IntPtr Status;
+        public IntPtr Information;
     }
 
     [DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -419,6 +441,15 @@ internal static class NativeFiles
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetFileTime(SafeFileHandle handle, IntPtr creation, IntPtr access, ref long lastWrite);
+
+    [DllImport("ntdll.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int NtQueryInformationFile(
+        SafeFileHandle handle, out IoStatusBlock ioStatus, out long information, int length, int informationClass);
+
+    [DllImport("ntdll.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern uint RtlNtStatusToDosError(int status);
 
     [DllImport("kernel32.dll", EntryPoint = "GetVolumeInformationByHandleW", CharSet = CharSet.Unicode, SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

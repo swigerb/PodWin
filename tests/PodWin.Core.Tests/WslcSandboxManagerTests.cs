@@ -45,8 +45,7 @@ public sealed partial class WslcSandboxManagerTests
         h.Clock.Advance(TimeSpan.FromSeconds(11)); // fire the scheduled TTL timer
         await owner.Killed.WhenAsync(1); // the expiry task ran
         Assert.Equal(["container-1"], owner.KillCalls); // the exact owner was signaled
-        var listed = await h.Manager.ListAsync(CancellationToken.None);
-        Assert.Equal(SandboxState.Stopping, Assert.Single(listed).State); // unproven termination stays Stopping
+        await WaitForAsync(() => h.Manager.ListAsync(CancellationToken.None).Result.Single().State == SandboxState.Stopped);
         // Admission is closed; a new command is refused without dispatching.
         await Assert.ThrowsAsync<SandboxBusyException>(() =>
             h.Manager.ExecuteAsync(id, ["echo", "hi"], CancellationToken.None));
@@ -1069,8 +1068,35 @@ public sealed partial class WslcSandboxManagerTests
         var error = await Record.ExceptionAsync(async () => await execute);
         Assert.True(error is OperationCanceledException);
         Assert.Equal(["container-1"], owner.KillCalls);
-        var listed = await h.Manager.ListAsync(CancellationToken.None);
-        Assert.Equal(SandboxState.Stopping, Assert.Single(listed).State); // unproven termination stays Stopping
+        // The owner returns only with the proof that the container ended. The session around it never reports an end.
+        Assert.Equal(SessionState.Running, owner.ObservedState);
+        Assert.Equal(SandboxState.Stopped, Assert.Single(await h.Manager.ListAsync(CancellationToken.None)).State);
+
+        // A second stop has nothing to do and does not turn a stopped sandbox back into one that is stopping.
+        await h.Manager.KillAsync(id, CancellationToken.None);
+        Assert.Equal(["container-1"], owner.KillCalls);
+        Assert.Equal(SandboxState.Stopped, Assert.Single(await h.Manager.ListAsync(CancellationToken.None)).State);
+    }
+
+    [Fact]
+    public async Task ASandboxIsStoppingUntilItsStopIsProvenAndStaysSoAfterAFailedStop()
+    {
+        var h = Harness();
+        var id = (await h.Manager.CreateAsync(Config(), CancellationToken.None)).Id;
+        var owner = h.Scopes.Scopes[0].Owner;
+        owner.KillTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var kill = h.Manager.KillAsync(id, CancellationToken.None);
+        await owner.Killed.WhenAsync(1);
+        Assert.Equal(SandboxState.Stopping, Assert.Single(await h.Manager.ListAsync(CancellationToken.None)).State);
+        owner.KillTcs.SetException(new IOException("not confirmed"));
+        await Assert.ThrowsAsync<IOException>(() => kill);
+        Assert.Equal(SandboxState.Stopping, Assert.Single(await h.Manager.ListAsync(CancellationToken.None)).State);
+
+        owner.KillTcs = null;
+        await h.Manager.KillAsync(id, CancellationToken.None);
+        Assert.Equal(2, owner.KillCalls.Count);
+        Assert.Equal(SandboxState.Stopped, Assert.Single(await h.Manager.ListAsync(CancellationToken.None)).State);
     }
 
     // --- Create-after-disposal cannot register a live owner ---

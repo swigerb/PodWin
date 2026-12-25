@@ -69,6 +69,44 @@ public sealed class ContainerCopyConsentWordingTests
         Assert.Equal(consequence, Read(locale)["ContainerCopyToReviewTag"]);
     }
 
+    // PodWin packs the files into a private file on this PC first, because WSLc needs a file. The review has to say so, and that
+    // the file is deleted, in the first sentence of the explanation.
+    public static TheoryData<string, string> Packing => new()
+    {
+        {
+            "en-US",
+            "PodWin packs exactly this file or folder into a private temporary file on this PC, sends it into the folder of the " +
+            "container, and then deletes the temporary file."
+        },
+        {
+            "de-DE",
+            "PodWin packt genau diese Datei bzw. diesen Ordner in eine private temporäre Datei auf diesem PC, sendet sie in den " +
+            "Ordner des Containers und löscht die temporäre Datei danach."
+        },
+        {
+            "es-ES",
+            "PodWin empaqueta exactamente este archivo o esta carpeta en un archivo temporal privado de este equipo, lo envía a la " +
+            "carpeta del contenedor y después elimina el archivo temporal."
+        },
+        {
+            "fr-FR",
+            "PodWin empaquette exactement ce fichier ou ce dossier dans un fichier temporaire privé sur ce PC, l'envoie dans le " +
+            "dossier du conteneur, puis supprime le fichier temporaire."
+        },
+        {
+            "ja-JP",
+            "PodWin は、このファイルまたはフォルダーだけを、この PC 上の非公開の一時ファイルにまとめ、コンテナー内の指定した" +
+            "フォルダーに送ってから、その一時ファイルを削除します。"
+        }
+    };
+
+    [Theory]
+    [MemberData(nameof(Packing))]
+    public void TheReviewOfACopyIntoAContainerSaysFirstThatItPacksAPrivateTemporaryFileAndDeletesIt(string locale, string sentence)
+    {
+        Assert.StartsWith(sentence, Read(locale)["ContainerCopyToReviewExplanation"], StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("en-US")]
     [InlineData("de-DE")]

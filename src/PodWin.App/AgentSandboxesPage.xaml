@@ -302,7 +302,7 @@
                                             <Button x:Uid="AgentSandboxKill" Command="{x:Bind KillCommand}"
                                                     Style="{StaticResource PodWinStopOnlyButtonStyle}"
                                                     Loading="KillButton_Loading"
-                                                    IsEnabled="{x:Bind local:AgentSandboxesPage.CanKillSandbox(State, KillCommand.IsRunning), Mode=OneWay}"
+                                                    IsEnabled="{x:Bind local:AgentSandboxesPage.CanKillSandbox(IsKillOff, KillCommand.IsRunning), Mode=OneWay}"
                                                     AutomationProperties.Name="{x:Bind KillName}"
                                                     AutomationProperties.HelpText="{x:Bind KillHelp, Mode=OneWay}"
                                                     ToolTipService.ToolTip="{x:Bind KillHelp, Mode=OneWay}"
@@ -314,9 +314,9 @@
                                                                       Visibility="{x:Bind KillCommand.IsRunning, Mode=OneWay}"
                                                                       AutomationProperties.Name="{x:Bind KillProgressName}" />
                                                         <TextBlock x:Uid="AgentSandboxKillLabel" Grid.Column="2" TextWrapping="Wrap"
-                                                                   Visibility="{x:Bind local:AgentSandboxesPage.ShowKillLabel(State), Mode=OneWay}" />
+                                                                   Visibility="{x:Bind local:AgentSandboxesPage.ShowKillLabel(IsStopPending), Mode=OneWay}" />
                                                         <TextBlock x:Uid="AgentSandboxKillStoppingLabel" Grid.Column="2" TextWrapping="Wrap"
-                                                                   Visibility="{x:Bind local:AgentSandboxesPage.ShowStoppingLabel(State), Mode=OneWay}" />
+                                                                   Visibility="{x:Bind local:AgentSandboxesPage.ShowStoppingLabel(IsStopPending), Mode=OneWay}" />
                                                     </Grid>
                                                 </Button.Content>
                                             </Button>

@@ -513,7 +513,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         {
             closing = true;
             AppShutdown.Begin();
-            // PodWin is closing, so the proof that the session runs no longer matters: a reading is canceled.
+            // PodWin is closing, so nobody waits for a reading: it is canceled.
             resourceUsage.StopLive(LiveStopReason.DialogClosed, ReadingCancellation.Now);
             titleBarActivationRefresh.Stop();
             titleBarPassthroughRefresh.Stop();
@@ -610,7 +610,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         closing = true;
         AppShutdown.Begin();
         // The person confirmed closing PodWin. A reading that may hang is canceled at once, also when its run ended with
-        // its dialog earlier: the proof that the session runs no longer matters, and the close waits for owner work.
+        // its dialog earlier, because the close waits for owner work.
         resourceUsage.StopLive(LiveStopReason.DialogClosed, ReadingCancellation.Now);
         UpdateControls();
         await CapturePlacementAsync();

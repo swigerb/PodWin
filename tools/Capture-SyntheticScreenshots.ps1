@@ -152,14 +152,15 @@ $phase = 'preflight'
 $width = 1280
 $height = 800
 $problems = [System.Collections.Generic.List[string]]::new()
-# What the Store app of 2.0.0 does not have: Load archive, Add tag, Open shell, Compact and approved destinations are off.
+# What the Store app of 2.0.0 does not have: Add tag, Open shell, Compact and approved destinations are off. Load archive is
+# on for x64 PCs with Windows build 26300, and the pictures show such a PC, so it may be in them.
 # An element with one of these ids, or with the app's own text for one of them, must not be on screen in any picture.
 # SwitchedOffFeatureTextTests compares the label keys with its table of the features that ship off, so a feature that is
 # switched off later has to be listed here too, and one that is switched on has to go.
-$offFeatureIdPrefixes = @('ImagesLoad', 'ImageTagDialog', 'ImageTagUnavailable', 'ImageTagTarget', 'ImageTagReview',
+$offFeatureIdPrefixes = @('ImageTagDialog', 'ImageTagUnavailable', 'ImageTagTarget', 'ImageTagReview',
     'ContainerShellAction', 'ContainerShellChoices', 'ContainerShellReview', 'EnvironmentStorageCompact', 'SandboxDestinations')
 $offFeatureIdParts = @('AddTagAutomationId')
-$offFeatureLabelKeys = @('ImagesLoadOpenButton.Content', 'ImageTagDialog.Title', 'ContainerShellAction.Text',
+$offFeatureLabelKeys = @('ImageTagDialog.Title', 'ContainerShellAction.Text',
     'EnvironmentStorageCompact.Content', 'SandboxDestinationsHeader.Text')
 $offFeatureLabels = $null
 # What only a test says. The fake runtime and its fixtures must not show in a picture.
@@ -174,6 +175,9 @@ function Test-UiElementUnavailable([System.Exception] $Exception) {
     }
     $false
 }
+
+# UI Automation gives no rectangle at all for an element that goes away while it is read. Nothing of it is on screen then.
+function Test-NoBounds($Bounds) { $null -eq $Bounds -or $Bounds.IsEmpty }
 
 function Assert-Running {
     $process.Refresh()
@@ -347,7 +351,7 @@ function Open-Destination([string] $Name, [string] $ContentId) {
         if ($content) { $observed.ContentOffscreen = $content.Current.IsOffscreen; $observed.ContentBounds = $content.Current.BoundingRectangle.ToString() }
         # An empty ItemsControl has no bounds and reports IsOffscreen, so accept it once the page description is on screen.
         $description = By-Id 'PageDescription'
-        $contentReady = $content -and (-not $content.Current.IsOffscreen -or $content.Current.BoundingRectangle.IsEmpty)
+        $contentReady = $content -and (-not $content.Current.IsOffscreen -or (Test-NoBounds $content.Current.BoundingRectangle))
         $selected -and $contentReady -and $description -and -not $description.Current.IsOffscreen
     } "$Name page" }
     catch {
@@ -510,7 +514,7 @@ function Assert-NothingForbiddenOnScreen([string] $Picture) {
                 [System.Windows.Automation.Condition]::TrueCondition)) {
             try {
                 $current = $element.Current
-                if ($current.IsOffscreen -or $current.BoundingRectangle.IsEmpty) { continue }
+                if ($current.IsOffscreen -or (Test-NoBounds $current.BoundingRectangle)) { continue }
                 $id = [string] $current.AutomationId
                 $name = [string] $current.Name
                 foreach ($prefix in $offFeatureIdPrefixes) {
@@ -873,7 +877,7 @@ function Test-InputCutAt($Form, [double] $Y) {
         foreach ($element in $Form.Viewer.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
             try {
                 $bounds = $element.Current.BoundingRectangle
-                if (-not $bounds.IsEmpty -and $bounds.Top + 1 -lt $Y -and $bounds.Bottom - 1 -gt $Y) { return $true }
+                if (-not (Test-NoBounds $bounds) -and $bounds.Top + 1 -lt $Y -and $bounds.Bottom - 1 -gt $Y) { return $true }
             }
             catch { if (-not (Test-UiElementUnavailable $_.Exception)) { throw } }
         }

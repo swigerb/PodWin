@@ -56,17 +56,20 @@ public sealed class ImageQualificationTests
         ImageLoadQualification.WhyUnavailable(Context(architecture, build, sdk, channel, wslc), true, table);
 
     [Fact]
-    public void TodaysTableHasOneRowAndLoadIsOffWithTheSdkThatTheAppBundles()
+    public void TodaysTableHasOneRowSoLoadIsOnForOneKindOfPcWithTheSdkThatWasChecked()
     {
-        // The row records where Load passed on a real host. Load is off with any other SDK, newer ones too.
+        // The row records where Load passed on a real host. Load is off with any other SDK, newer ones too, and the row before
+        // this one (3.0.3) went away with the SDK that it was for.
         var row = Assert.Single(ImageLoadQualification.QualifiedHosts);
-        Assert.Equal(new QualifiedHost(RuntimeArchitecture.X64, 26300, "3.0.3"), row);
-        Assert.True(ImageLoadQualification.IsHostQualified(RuntimeChannel.Store, RuntimeArchitecture.X64, 26300, "3.0.3"));
-        Assert.False(ImageLoadQualification.IsHostQualified(RuntimeChannel.Store, RuntimeArchitecture.X64, 26300, "3.1.0"));
-        Assert.False(ImageLoadQualification.IsHostQualified(RuntimeChannel.Direct, RuntimeArchitecture.X64, 26300, "3.0.3"));
-        Assert.False(ImageLoadQualification.IsHostQualified(RuntimeChannel.Store, RuntimeArchitecture.Arm64, 26300, "3.0.3"));
-        Assert.True(ImageLoadQualification.IsProvenWith("3.0.3"));
-        Assert.False(ImageLoadQualification.IsProvenWith("3.1.0"));
+        Assert.Equal(new QualifiedHost(RuntimeArchitecture.X64, 26300, "3.1.0"), row);
+        Assert.True(ImageLoadQualification.IsHostQualified(RuntimeChannel.Store, RuntimeArchitecture.X64, 26300, "3.1.0"));
+        Assert.False(ImageLoadQualification.IsHostQualified(RuntimeChannel.Store, RuntimeArchitecture.X64, 26300, "3.0.3"));
+        Assert.False(ImageLoadQualification.IsHostQualified(RuntimeChannel.Store, RuntimeArchitecture.X64, 26300, "3.1.1"));
+        Assert.False(ImageLoadQualification.IsHostQualified(RuntimeChannel.Store, RuntimeArchitecture.X64, 26200, "3.1.0"));
+        Assert.False(ImageLoadQualification.IsHostQualified(RuntimeChannel.Direct, RuntimeArchitecture.X64, 26300, "3.1.0"));
+        Assert.False(ImageLoadQualification.IsHostQualified(RuntimeChannel.Store, RuntimeArchitecture.Arm64, 26300, "3.1.0"));
+        Assert.True(ImageLoadQualification.IsProvenWith("3.1.0"));
+        Assert.False(ImageLoadQualification.IsProvenWith("3.0.3"));
     }
 
     [Fact]
@@ -78,8 +81,8 @@ public sealed class ImageQualificationTests
             ImageLoadQualification.UnavailableReason(store));
         foreach (var other in new[]
         {
-            Context(RuntimeArchitecture.Arm64, 26300, "3.0.3"), Context(RuntimeArchitecture.X64, 26200, "3.0.3"),
-            Context(RuntimeArchitecture.X64, 26300, "3.0.3", RuntimeChannel.Direct), Context(RuntimeArchitecture.X64, 26300, "3.0.3", wslc: "3.0.9")
+            Context(RuntimeArchitecture.Arm64, 26300, "3.1.0"), Context(RuntimeArchitecture.X64, 26200, "3.1.0"),
+            Context(RuntimeArchitecture.X64, 26300, "3.1.0", RuntimeChannel.Direct), Context(RuntimeArchitecture.X64, 26300, "3.1.0", wslc: "3.0.9")
         })
             Assert.Contains("requires Store on native x64", ImageLoadQualification.UnavailableReason(other), StringComparison.Ordinal);
     }

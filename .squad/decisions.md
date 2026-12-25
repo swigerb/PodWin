@@ -1103,7 +1103,7 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 ### 2026-12-23: Load archive no longer blocks 2.0.0, and no release text offers a feature that ships off
 
 **By:** Copilot session preparing the 2.0.0 release candidate
-**Status:** Provisional. The owner hasn't confirmed it and can veto it.
+**Status:** Replaced for Load archive by the entry of 2026-12-24 about the check with real WSLc: Load is on. The table of features that ship off stays.
 
 - **What changed.** `ImageLoadTests` no longer holds 2.0.0 to a Load archive that was proven with the bundled SDK. The theory `AMajorReleaseNeedsLoadProvenWithTheBundledSdk`, the test `ThisVersionMayShipWithTheCurrentLoadQualification` and the helper `ReleaseMayShip` are gone. Load stays off with SDK 3.1.0 until the real-host check is repeated.
 - **Why.** The 2026-12-22 entry "WSLc SDK 3.1.0 is bundled and its version lives in one place" says that no owner decision stands behind that block. #351 lets a feature ship switched off while its box is open; a session made that rule and the owner hasn't confirmed it. A test that stops the whole release for one such feature contradicts that. It also stopped the version bump to 2.0.0.
@@ -1120,7 +1120,33 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Decision.** `UiThreadSynchronizationContext` replaces WinUI's context on the UI thread. It waits without messages for up to one second (`QuietWait`), and then as .NET does. That holds for every wait that .NET makes on that thread, also for `lock`. The lock of the table is held for far less than a second. A longer wait may be for a thread that needs an answer from the UI thread, so messages come in again after that second.
 - **Cost.** A wait on the UI thread that really needs messages ends up to one second later, and a wait of one second or less never lets messages in. If another thread holds the lock of the table for more than a second, for example because it gets no processor time, messages come in again and the freeze can still happen. PodWin never waits on the UI thread for work: the rule against `.Result`, `.Wait()` and `Thread.Sleep` there stays.
 - **When it can go.** When the table of WinRT objects in .NET (`ComWrappers`, `RcwCache`) no longer uses a lock whose wait lets messages in. Look at it with each .NET update. `QuietWaitTests` repeats the freeze with a message in the place of the timer.
-- **Not reported yet.** No report to dotnet/runtime was found. The owner decides whether to file one.
+- **Reported.** The owner asked for a report with as much technical detail as possible. It is [dotnet/runtime#139864](https://github.com/dotnet/runtime/issues/139864), with a small program that freezes every time.
+
+### 2026-12-24: 2.0.0 is checked with real WSLc, Load archive is on, and tables have lines
+
+**By:** Owner (Brian Swiger), recorded by the Copilot session working the 2.0.0 backlog
+**Status:** Accepted
+
+- **Owner decisions (verbatim).** "A, and you may tag and publish. I do want "Load archive..." to be on and you to check with the new WSL Containers SDK." "A" was the choice that the session itself checks 2.0.0 with real WSLc on the owner's x64 PC, with test items named `podwin-qual-...` only. For the tables: "If we don't have tables with horizontal lines to show how each column of words aligns, it can be confusing. We should clean up any UX with grid data like this and make it clear to the user."
+- **Tag and release.** For 2.0.0 only, the session creates the tag and publishes the GitHub release. For every other version this stays with the owner, and so does the Microsoft Store submission of 2.0.0.
+- **Load archive is on** for x64 PCs with Windows build 26300 and WSLc 3.1.0 or later. Eighteen archives loaded with the bundled SDK: made with skopeo, crane, Podman, BuildKit (the engine of `docker buildx`) and `wslc image save`, as plain tar and as gzip, and two rebuilt in the layouts of older Docker versions and of Jib. The largest has 1.1 GB. Damaged files were refused before WSLc got them. Arm64 stays off until it is checked there.
+- **Tables.** Every list with columns has a strong line under its heading and a thin line under each row, and a column name stands exactly over its column. `docs/fluent-presentation.rst` has the rule, and `XamlSharedStyleContractTests` holds every table to it.
+- **What real WSLc and the real registries showed, and no stand-in could.** Each of these is fixed and has a test that fails with the old code:
+  1. Copying **into** a container was cut off, or reported success with nothing copied. `wslc container cp -` asks for the length of its input, and a pipe answers only with what waits in it. PodWin now gives it a private temporary file.
+  2. **Kill Switch** failed with `RPC_E_WRONG_THREAD` and the sandbox kept running. SDK objects answer only the kind of thread that created them, even for the ID of a container. After a stop the card then said "Stopping…" for good, because PodWin waited for the end of the whole session, and WSLc reports none. The state now follows what WSLc says about the container.
+  3. After a VHD volume was created, PodWin refused to open its own session, because WSLc keeps a `volumes` folder that PodWin didn't know.
+  4. PostgreSQL and other databases from the starter list ended at once, because their data folder was shared read-only.
+  5. While WSLc loaded an archive, the status still said that the copy was being checked.
+  6. Each call of WSLc kept two pipes open until the next garbage collection.
+  7. In the session events and in Resource usage, a long ID or name pushed columns away from their names.
+  8. Closing the session events canceled a read, and PodWin took that for a failure of its session. Networks, resource usage, new volumes and copying were off until **Check state**. A read that its caller cancels no longer changes what PodWin knows about the session; a read that fails or runs into its limit still does.
+  9. An image with several tags could not be removed. WSLc does that only with `--force`, and PodWin offered no way to use it. The confirmation now names every tag, says so, and removes the image. An image that a container uses keeps its own protection.
+  10. A search in Quay.io showed the start of a README as it is: HTML, badges and codes such as `\u000a`. In Microsoft Artifact Registry, two words such as "dotnet runtime" found nothing. A description is now one line of plain words, and every word of a search has to be in the name.
+- **Two promotions.** #353 brought 2.0.0 to `main` as `fa977cf2` on 2026-12-24, before this check. A second pull request brings what the check found. The tag `v2.0.0` goes on the merge of the second one.
+- **A stop is proven by the container, not by the session.** A kill returns only after WSLc said that the container ended (`Exited` or `Deleted`); "not running" is not enough. The card, the trial and `list_sandboxes` then say "Stopped". The test runtime does the same.
+- **Lesson.** A fake that takes a pipe, an object or a folder the way PodWin expects can't find these. Before a release, each action that changes something runs once with real WSLc.
+- **Arm64.** The owner runs the Arm64 checks on his Surface Laptop with Scout after the release. The results go to #351. Until then 2.0.0 claims no check on Arm64.
+- **Evidence boundary.** One x64 PC, Windows 11 build 26300, WSL 3.1.0, a test build of the release code registered in developer mode, not the package that the Store signs.
 
 ### 2026-12-24: The UI journeys of the 2.0.0 release candidate run on hosted machines
 

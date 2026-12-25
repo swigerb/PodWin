@@ -238,6 +238,11 @@ public sealed class OwnedRuntimeTelemetryTests
             await reader.DisposeAsync().AsTask().WaitAsync(timeout);
             await child.WaitForExitAsync().WaitAsync(timeout);
             Assert.True(child.HasExited);
+            // Stopping the watch says nothing about the session. It used to count as a failed read, and then Networks, resource
+            // usage and copying were off until the person checked the state of the session.
+            Assert.Equal(SessionState.Running, harness.Owner.Lifecycle!.State);
+            await using (var helper = await harness.Owner.AcquireHelperLeaseAsync(harness.Target, default).WaitAsync(timeout))
+                Assert.Empty((await helper.ReadInventoryAsync(default).WaitAsync(timeout)).Containers);
             await harness.Owner.DisposeAsync().AsTask().WaitAsync(timeout);
             Assert.True(harness.Native.Disposed);
         }
@@ -341,7 +346,8 @@ public sealed class OwnedRuntimeTelemetryTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending.WaitAsync(timeout));
         await child.WaitForExitAsync().WaitAsync(timeout);
         Assert.True(child.HasExited);
-        Assert.Equal(SessionState.Unknown, harness.Owner.Lifecycle!.State);
+        // Turning live usage off in the middle of a reading is no failure of the session.
+        Assert.Equal(SessionState.Running, harness.Owner.Lifecycle!.State);
     }
 
     [Fact]
@@ -492,13 +498,8 @@ public sealed class OwnedRuntimeTelemetryTests
 
             // The reading is canceled, the gate is free, and the close goes on to ask the person.
             Assert.Null(await closeWaits.WaitAsync(timeout));
-            // A canceled admitted reading made Core forget that the session runs, which is what a person who declines to
-            // close finds. The window looks again, the page does not offer a read, and checking the session confirms it.
-            Assert.Equal(SessionState.Unknown, harness.Owner.Lifecycle!.State);
-            Look();
-            Assert.False(model.CanRead);
-            Assert.Equal(SessionState.Running,
-                await new SessionLaunchCoordinator(harness.Owner).ObserveAsync(harness.Target, default).WaitAsync(timeout));
+            // The cancellation says nothing about the session, so a person who declines to close finds everything as it was.
+            Assert.Equal(SessionState.Running, harness.Owner.Lifecycle!.State);
             Look();
             Assert.True(model.CanRead);
             Assert.Equal(0, clock.PendingTimers);

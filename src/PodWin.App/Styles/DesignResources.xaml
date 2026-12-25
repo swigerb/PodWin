@@ -8,12 +8,17 @@
             <StaticResource x:Key="PodWinCriticalButtonForeground" ResourceKey="SystemFillColorCriticalBrush" />
             <StaticResource x:Key="PodWinCriticalButtonForegroundPointerOver" ResourceKey="SystemFillColorCriticalBrush" />
             <StaticResource x:Key="PodWinCriticalButtonForegroundPressed" ResourceKey="SystemFillColorCriticalBrush" />
+            <!-- Table lines. The divider brush has 6 to 8% opacity, too faint to follow a row across a gap. -->
+            <StaticResource x:Key="PodWinTableRowLineBrush" ResourceKey="SurfaceStrokeColorDefaultBrush" />
+            <StaticResource x:Key="PodWinTableHeaderLineBrush" ResourceKey="ControlStrongStrokeColorDefaultBrush" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <x:Double x:Key="PodWinStalePillOpacity">0.7</x:Double>
             <StaticResource x:Key="PodWinCriticalButtonForeground" ResourceKey="SystemFillColorCriticalBrush" />
             <StaticResource x:Key="PodWinCriticalButtonForegroundPointerOver" ResourceKey="SystemFillColorCriticalBrush" />
             <StaticResource x:Key="PodWinCriticalButtonForegroundPressed" ResourceKey="SystemFillColorCriticalBrush" />
+            <StaticResource x:Key="PodWinTableRowLineBrush" ResourceKey="SurfaceStrokeColorDefaultBrush" />
+            <StaticResource x:Key="PodWinTableHeaderLineBrush" ResourceKey="ControlStrongStrokeColorDefaultBrush" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <x:Double x:Key="PodWinStalePillOpacity">1.0</x:Double>
@@ -22,6 +27,8 @@
                             ResourceKey="SystemControlHighlightBaseHighBrush" />
             <StaticResource x:Key="PodWinCriticalButtonForegroundPressed"
                             ResourceKey="SystemControlHighlightBaseHighBrush" />
+            <StaticResource x:Key="PodWinTableRowLineBrush" ResourceKey="SystemColorWindowTextColorBrush" />
+            <StaticResource x:Key="PodWinTableHeaderLineBrush" ResourceKey="SystemColorWindowTextColorBrush" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
     <FontFamily x:Key="PodWinMonospaceFont">Cascadia Mono, Consolas</FontFamily>
@@ -60,6 +67,14 @@
     <CornerRadius x:Key="PodWinStatePillCornerRadius">4</CornerRadius>
     <x:Double x:Key="PodWinStatePillMinHeight">24</x:Double>
     <Thickness x:Key="PodWinListRowPadding">4,10</Thickness>
+    <!-- The line under a heading or row is the bottom edge of its grid, so it reaches both edges of the table. -->
+    <Thickness x:Key="PodWinTableLineThickness">0,0,0,1</Thickness>
+    <!-- The body of a dialog has a space between its parts. A heading takes that space back, so its first row starts at its line. -->
+    <Thickness x:Key="PodWinTableHeaderOverSmallSpaceMargin">0,0,0,-8</Thickness>
+    <Thickness x:Key="PodWinTableHeaderOverMediumSpaceMargin">0,0,0,-12</Thickness>
+    <!-- A property row stands 4 DIP above its line and 3 DIP above the next row (the layout spacing), so the 8 DIP between rows stays. -->
+    <Thickness x:Key="PodWinPropertyRowPadding">0,0,0,4</Thickness>
+    <x:Double x:Key="PodWinPropertyRowSpacing">3</x:Double>
     <x:Double x:Key="PodWinCommandPaletteResultsMaxHeight">444</x:Double>
     <x:Double x:Key="PodWinCommandPaletteHeaderMinHeight">24</x:Double>
     <x:Double x:Key="PodWinCommandPaletteIconSize">16</x:Double>
@@ -102,6 +117,23 @@
     <Style x:Key="PodWinCommandLayoutStyle" TargetType="Grid">
         <Setter Property="ColumnSpacing" Value="{StaticResource PodWinSpaceMedium}" />
         <Setter Property="RowSpacing" Value="{StaticResource PodWinSpaceSmall}" />
+    </Style>
+    <!-- A table is a heading and rows that share their columns, so a column name stands exactly over its column. The heading is
+         based on the row, so the two can't differ in padding or column spacing, and the item container adds no padding. -->
+    <Style x:Key="PodWinTableRowStyle" TargetType="Grid">
+        <Setter Property="Padding" Value="{StaticResource PodWinListRowPadding}" />
+        <Setter Property="ColumnSpacing" Value="{StaticResource PodWinSpaceMedium}" />
+        <Setter Property="BorderThickness" Value="{StaticResource PodWinTableLineThickness}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource PodWinTableRowLineBrush}" />
+    </Style>
+    <Style x:Key="PodWinTableHeaderStyle" TargetType="Grid" BasedOn="{StaticResource PodWinTableRowStyle}">
+        <Setter Property="BorderBrush" Value="{ThemeResource PodWinTableHeaderLineBrush}" />
+    </Style>
+    <!-- Stretch, so the line of a row reaches both edges of the list and a row that is shorter than its container ends at the bottom. -->
+    <Style x:Key="PodWinTableItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="Padding" Value="{StaticResource PodWinNoPadding}" />
     </Style>
     <Style x:Key="PodWinPageHeaderStyle" TargetType="StackPanel">
         <Setter Property="Spacing" Value="{StaticResource PodWinSpaceSmall}" />

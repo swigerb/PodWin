@@ -306,7 +306,15 @@ public sealed class ResponsivePageSourceContractTests
         var layout = pageName == "Containers" ? Named(page, "ContainersLayout") : root;
         Assert.Equal(pageName == "Containers" ? "ScrollViewer" : "Grid", root.Name.LocalName);
         Assert.Contains(RowHeights(layout), height => height is "*" or "3*");
-        Assert.DoesNotContain(page.Descendants(), element => (string?)element.Attribute("TextWrapping") == "NoWrap");
+        // Only a cell of one line does not wrap: it is cut at the letter instead of at a hyphen, and its tooltip has the whole text.
+        Assert.All(page.Descendants().Where(element => (string?)element.Attribute("TextWrapping") == "NoWrap"), element =>
+        {
+            Assert.Equal("1", (string?)element.Attribute("MaxLines"));
+            Assert.Equal("CharacterEllipsis", (string?)element.Attribute("TextTrimming"));
+            Assert.Equal((string?)element.Attribute("Text"), (string?)element.Attribute("ToolTipService.ToolTip"));
+        });
+        Assert.Contains(page.Descendants(), element => (string?)element.Attribute("TextWrapping") == "NoWrap" &&
+            (string?)element.Attribute("Text") == "{x:Bind local:ContainerRowText.Display(Name)}");
     }
 
     [Fact]
@@ -319,7 +327,7 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Same(results, headers.Parent);
         Assert.Empty(headers.Ancestors(ui + "ListView"));
         var itemGrid = list.Descendants().Single(grid => grid.Name.LocalName == "InventoryRow" &&
-            (string?)grid.Attribute("Padding") == "{StaticResource PodWinListRowPadding}");
+            (string?)grid.Attribute("Style") == "{StaticResource PodWinTableRowStyle}");
         Assert.Equal(ColumnWidths(headers), ColumnWidths(itemGrid));
         Assert.Equal(["NetworksColumnName", "NetworksColumnDriverScope", "NetworksColumnId",
             "NetworksColumnEndpoints", "NetworksColumnActions"], headers.Elements()
@@ -374,6 +382,8 @@ public sealed class ResponsivePageSourceContractTests
             }
         };
 
+        var designResources = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Styles", "DesignResources.xaml"));
         foreach (var expected in cases)
         {
             var page = Load(expected.Page);
@@ -394,7 +404,13 @@ public sealed class ResponsivePageSourceContractTests
             Assert.DoesNotContain(list.Ancestors(ui + "ScrollViewer"), ancestor =>
                 (string?)ancestor.Attribute(xaml + "Name") != "ContainersPageViewport");
             Assert.Single(list.Descendants(ui + "ItemsStackPanel"));
-            var padding = Assert.Single(list.Descendants(ui + "Setter"), setter =>
+            // The item container adds no padding of its own: the shared item style carries the zero padding, and the list adds none.
+            Assert.Equal("{StaticResource PodWinTableItemStyle}", (string?)list.Attribute("ItemContainerStyle"));
+            Assert.DoesNotContain(list.Descendants(ui + "Setter"), setter =>
+                (string?)setter.Attribute("Property") == "Padding");
+            var itemStyle = Assert.Single(designResources.Root!.Elements(ui + "Style"), style =>
+                (string?)style.Attribute(xaml + "Key") == "PodWinTableItemStyle");
+            var padding = Assert.Single(itemStyle.Elements(ui + "Setter"), setter =>
                 (string?)setter.Attribute("Property") == "Padding");
             Assert.Equal("{StaticResource PodWinNoPadding}", (string?)padding.Attribute("Value"));
 

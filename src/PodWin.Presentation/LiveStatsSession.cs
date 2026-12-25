@@ -23,8 +23,7 @@ public enum LiveStopReason
 public enum ReadingCancellation
 {
     /// <summary>
-    /// Nothing. The reading ends by itself and its values are dropped. Canceling an admitted reading makes Core forget
-    /// that the session runs, so an ordinary stop never does it.
+    /// Nothing. The reading ends by itself and its values are dropped, so an ordinary stop never ends a process of WSLc.
     /// </summary>
     Never,
 
@@ -178,9 +177,8 @@ public sealed class LiveStatsSession : IAsyncDisposable
 
     /// <summary>
     /// Ends the run. The first reason wins. A reading in flight is not canceled unless the caller says so: it ends by
-    /// itself and its result is dropped. Canceling an admitted reading makes Core forget that the session is running,
-    /// so an ordinary stop would leave the session unknown. When PodWin closes or the session no longer runs, that
-    /// proof matters less, and waiting for a reading that may hang would only hold up the person.
+    /// itself and its result is dropped. When PodWin closes or the session no longer runs, waiting for a reading that may
+    /// hang would only hold up the person.
     /// </summary>
     /// <param name="cancelReading">
     /// What to do with the reading in flight. It can be asked for on a run that has already ended, because a reading can
@@ -211,8 +209,7 @@ public sealed class LiveStatsSession : IAsyncDisposable
 
     /// <summary>
     /// The close that gave a reading its grace did not go on: the person declined, so PodWin stays. The reading is no
-    /// longer on that clock and ends by itself, however long it takes, and Core keeps the proof that the session runs. A
-    /// close that is asked again starts a new grace.
+    /// longer on that clock and ends by itself, however long it takes. A close that is asked again starts a new grace.
     /// </summary>
     public void KeepReading()
     {

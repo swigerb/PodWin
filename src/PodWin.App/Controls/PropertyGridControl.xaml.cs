@@ -73,6 +73,12 @@ public sealed partial class PropertyGridControl : UserControl
             args.Element is not FrameworkElement root)
             return;
 
+        // The line goes between rows, so the last one has none and no room for it. A recycled row is prepared again with its new
+        // index, so the style is set in both directions.
+        root.Style = (Style)Resources[args.Index == ItemsSource.Count - 1
+            ? "PropertyGridLastRowStyle"
+            : "PropertyGridRowStyle"];
+
         var row = ItemsSource[args.Index];
         if (root.FindName("PropertyLabel") is not TextBlock label ||
             root.FindName("PropertyValue") is not TextBlock value ||

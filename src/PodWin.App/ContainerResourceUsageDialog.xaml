@@ -65,8 +65,8 @@
                        Visibility="{x:Bind local:ContainerResourceUsageDialog.VisibleText(ViewModel.LiveEmptyNote), Mode=OneWay}"
                        AutomationProperties.AutomationId="ContainerResourceUsageLiveEmptyNote" />
         </StackPanel>
-        <Grid Grid.Row="1" ColumnSpacing="{StaticResource PodWinSpaceMedium}"
-              Padding="{StaticResource PodWinListRowPadding}"
+        <Grid x:Name="UsageColumns" Grid.Row="1" Style="{StaticResource PodWinTableHeaderStyle}"
+              Margin="{StaticResource PodWinTableHeaderOverMediumSpaceMargin}"
               AutomationProperties.AutomationId="ContainerResourceUsageHeaders">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="2*" />
@@ -79,21 +79,19 @@
             <TextBlock Grid.Column="2" x:Uid="ContainerResourceUsageCpuHeader" TextWrapping="Wrap" />
             <TextBlock Grid.Column="3" x:Uid="ContainerResourceUsageMemoryHeader" TextWrapping="Wrap" />
         </Grid>
-        <ListView Grid.Row="2" ItemsSource="{x:Bind ViewModel.Rows, Mode=OneWay}"
+        <ListView x:Name="SnapshotList" Grid.Row="2" ItemsSource="{x:Bind ViewModel.Rows, Mode=OneWay}"
                   Visibility="{x:Bind local:ContainerResourceUsageDialog.Hidden(ViewModel.HasLiveRows), Mode=OneWay}"
                   SelectionMode="None" IsItemClickEnabled="False"
                   HorizontalContentAlignment="Stretch"
                   AutomationProperties.AutomationId="ContainerResourceUsageTable">
             <ListView.ItemContainerStyle>
-                <Style TargetType="ListViewItem">
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Style TargetType="ListViewItem" BasedOn="{StaticResource PodWinTableItemStyle}">
                     <Setter Property="IsTabStop" Value="True" />
                 </Style>
             </ListView.ItemContainerStyle>
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="presentation:ContainerResourceUsageRow">
-                    <Grid Padding="{StaticResource PodWinListRowPadding}"
-                          ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                    <Grid Style="{StaticResource PodWinTableRowStyle}"
                           AutomationProperties.Name="{x:Bind AccessibleName}"
                           AutomationProperties.AccessibilityView="Content">
                         <Grid.ColumnDefinitions>
@@ -113,21 +111,21 @@
             </ListView.ItemTemplate>
         </ListView>
         <!-- Live usage: the rows are updated in place, so a list that has focus is not rebuilt for a reading. -->
-        <ListView Grid.Row="2" x:Uid="ContainerResourceUsageLiveTable"
+        <ListView x:Name="LiveList" Grid.Row="2" x:Uid="ContainerResourceUsageLiveTable"
                   ItemsSource="{x:Bind ViewModel.LiveRows}"
                   Visibility="{x:Bind local:ContainerResourceUsageDialog.Visible(ViewModel.HasLiveRows), Mode=OneWay}"
                   SelectionMode="None" IsItemClickEnabled="False"
                   HorizontalContentAlignment="Stretch"
                   AutomationProperties.AutomationId="ContainerResourceUsageLiveTable">
             <ListView.ItemContainerStyle>
-                <Style TargetType="ListViewItem">
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Style TargetType="ListViewItem" BasedOn="{StaticResource PodWinTableItemStyle}">
                     <Setter Property="IsTabStop" Value="True" />
                 </Style>
             </ListView.ItemContainerStyle>
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="presentation:LiveUsageRow">
-                    <Grid Padding="{StaticResource PodWinListRowPadding}"
+                    <!-- The line goes under the whole row, charts included. The four columns of the first line are the columns of the heading. -->
+                    <Grid Style="{StaticResource PodWinTableRowStyle}"
                           RowSpacing="{StaticResource PodWinSpaceSmall}"
                           AutomationProperties.Name="{x:Bind AccessibleName}"
                           AutomationProperties.AccessibilityView="Content">
